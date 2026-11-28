@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BuiltinStore } from '../builtin/store.js'
+import type { DispatcherDeps } from '../chain/model.js'
 import { commitAndMerge, Gate } from './agent.fixture.js'
 import { Elsewhere } from './elsewhere.fixture.js'
 import { ACCOUNT, Harness, PROJECT_ID } from './service.fixture.js'
@@ -94,8 +95,19 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
 
   it('never shows the row of a task merged on the machine elsewhere waiting between its turn end and its close (BTN-1834)', async () => {
     await connected()
+    // The machine's facts reach the hub's page later than its landing goes through: a quick task would close before
+    // the page ever showed its session. The landing waits for the page to show the ended turn, so the span is seen.
+    const { machine } = (run.service.dispatcher as unknown as { deps: DispatcherDeps }).deps
+    const land = machine.land!.bind(machine)
+    const shown = new Gate()
+    vi.spyOn(machine, 'land').mockImplementation(async (...args) => {
+      await shown.passed
+      return land(...args)
+    })
     await run.startChain(PROJECT_ID)
     const watch = rowWatch(run, 'ABC-1')
+    await run.until(() => (watch.look(), watch.session()?.lamp === 'waiting'), 'the page shows the ended turn of ABC-1', { step: 250 })
+    shown.open()
     let last: string | undefined
     await run.until(() => {
       watch.look()
