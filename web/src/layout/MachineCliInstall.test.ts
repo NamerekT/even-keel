@@ -31,7 +31,7 @@ afterEach(async () => {
 })
 
 async function render(copy: CliCopyView) {
-  live.state = { cliCopies: { codex: copy } } as unknown as EvenKeelState
+  live.state = { cliCopies: { codex: copy }, config: { shared: { execution: {} } }, account: {} } as unknown as EvenKeelState
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -45,7 +45,7 @@ const sent = () => live.command.mock.calls.map(([name]) => name)
 describe("a machine's CLI step moving the hub to the checked copy (BTN-1827)", () => {
   it('asks the download first when the hub has no copy: cancelling sends nothing', async () => {
     const { button } = await render(copyOf({}))
-    await act(async () => button(t.machinePanel.view.useChecked)!.click())
+    await act(async () => button(cliText().switch)!.click())
     expect(sent()).toEqual([])
     await act(async () => button(t.common.cancel)!.click())
     expect(sent()).toEqual([])
@@ -53,21 +53,21 @@ describe("a machine's CLI step moving the hub to the checked copy (BTN-1827)", (
 
   it("the consent's download is what moves the hub", async () => {
     const { button } = await render(copyOf({}))
-    await act(async () => button(t.machinePanel.view.useChecked)!.click())
+    await act(async () => button(cliText().switch)!.click())
     await act(async () => button(cliText().start)!.click())
     expect(live.command.mock.calls).toEqual([['cli/download', { agent: 'codex' }]])
   })
 
   it('moves at once to a copy the hub already has', async () => {
     const { button } = await render(copyOf({ checkedStatus: 'ready' }))
-    await act(async () => button(t.machinePanel.view.useChecked)!.click())
+    await act(async () => button(cliText().switch)!.click())
     expect(live.command.mock.calls).toEqual([['cli/checked', { agent: 'codex' }]])
   })
 
   it('offers the download while the hub is on a copy nobody consented to, instead of saying the machine fetches it', async () => {
     const { host, button } = await render(copyOf({ source: 'checked' }))
     expect(host.textContent).not.toContain(t.machinePanel.view.checkedComing(MACHINE.name))
-    expect(host.textContent).toContain(t.machinePanel.view.checkedWaiting(MACHINE.name))
+    expect(host.textContent).toContain(t.machinePanel.view.copyWaiting(MACHINE.name))
     await act(async () => button(cliText().download(180))!.click())
     expect(live.command.mock.calls).toEqual([['cli/download', { agent: 'codex' }]])
   })

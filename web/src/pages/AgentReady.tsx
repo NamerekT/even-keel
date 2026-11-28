@@ -3,7 +3,7 @@ import { PROVIDERS, readinessOf } from '../accounts.js'
 import { say, t } from '../i18n/index.js'
 import { accountName } from '../accountName.js'
 import { useOpenAdd } from '../layout/AddAccountDialog.js'
-import { CliActions } from '../layout/CliCopies.js'
+import { CliOffer } from '../layout/CliOffer.js'
 import { useCommand } from '../live/useCommand.js'
 import { providerName } from './settingsRun.js'
 import { Status } from './TrackerFields.js'
@@ -29,7 +29,7 @@ export function AgentReady({ state, provider }: { state: EvenKeelState; provider
   const openAdd = useOpenAdd()
   const known = PROVIDERS.find((each) => each === provider)
   const copy = state.cliCopies?.[provider]
-  const actions = <CliActions provider={provider} onDownload={() => { if (known) openAdd(known) }} />
+  const actions = <CliOffer provider={provider} onDownload={() => { if (known) openAdd(known) }} />
   if (copy && (copy.source !== 'system' && copy.status !== 'ready' || copy.source === 'system' && !copy.system)) return actions
   return <>{copy?.status === 'failed' && actions}<Ready state={state} provider={provider} /></>
 }

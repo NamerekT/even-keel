@@ -145,7 +145,7 @@ It opens on the machine in the project (`ProjectMachineSettings`): its folder th
 | --- | --- |
 | `?machines=signIn` | four machines, "Example mini" off the link, so the tab "Machines" and the panel show; "Connect" on the laptop fails at `machine-push`, on the desktop it is done at once (`web/src/live/fakeMachines.ts`); the laptop's git has no user. `/machines/pc` is the own "Workstation" with the state's sessions, `/machines/machine-1` the laptop (a project whose packages are not ready, git without a name, one memory binding), `machine-2` the desktop; a colour or capacity set there changes the state's `machineColors` and `chain.parallel`; add `&machine=machine-2` for the desktop's view |
 | `/projects/add?machines=signIn` | the wizard: the laptop has no agent signed in and "Example mini" is off the link; a folder named with `clone` answers `clone`, with `taken` another repository |
-| `?machines=nocli`, `limit`, `offline` | three machines, as `signIn` without "Example mini": the laptop's "Claude Code: no CLI"; the desktop's accounts at a limit till 18:40; the laptop off the link two hours ago |
+| `?machines=nocli`, `limit`, `offline` | three machines, as `signIn` without "Example mini": the laptop's "Claude Code: no CLI"; the desktop's accounts at a limit till 18:40; the laptop off the link two hours ago; `nocliBox` — the laptop without the CLI in a container, so its step offers the copies, not "Install" |
 | `?machines=pooled` | the laptop in the pool with a long author and folder (the settings tab) |
 | `?machines=follow` | the laptop off the link with a checkout's commit and a failed catch-up with the hub |
 | `?machines=container` | the laptop a container of 0.3.9 the hub refused, with the Compose steps (BTN-1440) |

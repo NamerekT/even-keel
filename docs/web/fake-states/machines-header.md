@@ -29,7 +29,7 @@ The URL parameters of machines and pools, the header's accounts, models, the con
 
 ## Machines (`?machines=…`)
 
-`signIn|login|offline|nocli|token` add two machines elsewhere (BTN-1245): "Example laptop" with no accounts — a sign-in under way, off the link, or without the Claude CLI — and "Example desktop" signed in to every account, with `token` on long tokens (BTN-1002, `.machine-label--token`).
+`signIn|login|offline|nocli|token` add two machines elsewhere (BTN-1245): "Example laptop" with no accounts — a sign-in under way, off the link, or without the Claude CLI — and "Example desktop" signed in to every account, with `token` on long tokens (BTN-1002, `.machine-label--token`). `nocliBox` (BTN-1830) is `nocli` in a container with no install command: with `&copies=fresh` (the fake hub has no copies without a `copies` mode, so the step would show only its lead) the laptop's Claude tile in "Add account" offers the hub's copies — "Download the latest" and "Switch to checked" — instead of "Install"; `&copies=missing` leaves only "Download" of the hub's copy.
 
 - **On `/accounts`**: each row's "Machines" column (BTN-1309) holds the desktop's label; "Add account" with the laptop picked opens its sign-in window (`login` opens it at once), a code typed there signs the laptop in, and "Long token" there signs it in on a token.
 - **`many`** — ten machines: the laptop with the active account's folder signed out (`.machine-label--out`, whose press opens its sign-in window), the desktop, "Example node 3"…"9" (5 and 6 on long tokens, 9 off the link), so the active account's column shows four labels and "+N" (`.machine-labels__more`).
