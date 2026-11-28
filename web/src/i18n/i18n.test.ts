@@ -100,7 +100,8 @@ describe('sayAtField', () => {
 
   it('names no path or key of the config in the texts of "Add a project"', () => {
     const leaves = (value: unknown): unknown[] => (typeof value === 'object' && value !== null ? Object.values(value).flatMap(leaves) : [value])
-    const server = [...Object.entries(serverEn), ...Object.entries(noticesRu)].filter(([code]) => code.startsWith('wizard.')).map(([, render]) => render)
+    // `unknown` values: a union of every code's render function cost the checker over a second (BTN-1832).
+    const server = [...Object.entries<unknown>(serverEn), ...Object.entries<unknown>(noticesRu)].filter(([code]) => code.startsWith('wizard.')).map(([, render]) => render)
     // The parameters of a text (`p.key`) are values, not paths.
     for (const text of [...server, ...leaves(en.wizard), ...leaves(ru.wizard)])
       expect(String(text).replace(/\bp\.\w+/g, '')).not.toMatch(/\bwhere\b|projects\[|\.key\b|\bchain\.\w|trackerProject|mergeInto/)

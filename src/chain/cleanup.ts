@@ -37,6 +37,18 @@ const retryKey = (project: string, machine: string | undefined): string => `${pr
  */
 const retryable = (error: Notice): boolean => transientFailure(error) !== null || error.code === 'machine.lockLost'
 
+/**
+ * A sync's refusal, a throw too. A function rather than `let error: Notice | null` set in a `catch`: narrowing that
+ * variable after the assignment compared every code with every code, ~3 s of each typecheck (BTN-1832).
+ */
+async function syncError(sync: () => Promise<Notice | null>): Promise<Notice | null> {
+  try {
+    return await sync()
+  } catch (failure) {
+    return noticeOf(failure)
+  }
+}
+
 /** The cleanup after tasks the chain no longer leads: released ones once they are done, and ones whose pull request was closed. */
 export class Cleanups {
   /** The project's released tasks the tracker says are done, awaiting their cleanup. */
@@ -176,12 +188,7 @@ export class Cleanups {
         continue
       }
       retry.tries++
-      let error: Notice | null
-      try {
-        error = await this.deps.machine.sync(project, retry.machine)
-      } catch (failure) {
-        error = noticeOf(failure)
-      }
+      const error = await syncError(() => this.deps.machine.sync(project, retry.machine))
       if (error === null) {
         this.syncRetries.delete(key)
         this.deps.log(`git: sync of ${project} after ${retry.task} went through on try ${retry.tries + 1}`)
