@@ -5,6 +5,7 @@ import { BuiltinStore } from '../builtin/store.js'
 import { commitAndMerge, Gate } from './agent.fixture.js'
 import { Elsewhere } from './elsewhere.fixture.js'
 import { ACCOUNT, Harness, PROJECT_ID } from './service.fixture.js'
+import { rowWatch } from './row-watch.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
 
 const TASKS = 'tasks@even-keel'
@@ -89,6 +90,21 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     expect(launches.map((call) => call.task)).toEqual(['ABC-1'])
     expect(launches[0]!.cwd.startsWith(elsewhere.checkout + sep) || launches[0]!.cwd.startsWith(`${elsewhere.checkout}/`)).toBe(true)
     expect(run.gitIn(elsewhere.checkout, 'log', '--format=%s', 'main').split('\n')).toContain('[ABC-1] Work')
+  })
+
+  it('never shows the row of a task merged on the machine elsewhere waiting between its turn end and its close (BTN-1834)', async () => {
+    await connected()
+    await run.startChain(PROJECT_ID)
+    const watch = rowWatch(run, 'ABC-1')
+    let last: string | undefined
+    await run.until(() => {
+      watch.look()
+      void statusOf(1).then((status) => (last = status))
+      return last === 'Done'
+    }, 'ABC-1 done', { step: 250, limitMs: 10 * 60_000 })
+
+    expect(watch.seen.length).toBeGreaterThan(0)
+    expect(watch.seen).not.toContain('waiting')
   })
 
   it('launches on the model the task was given right before the chain started, not on the brief the machine held (BTN-1514)', async () => {

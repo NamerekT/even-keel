@@ -2,6 +2,7 @@ import type { Notice } from '../../src/notice/notice.js'
 import type { EvenKeelState } from '../../src/state.js'
 import { isOpen } from '../../src/tracker/model.js'
 import { needsReply } from '../../src/sessions/needs-reply.js'
+import { mergingTasks } from '../../src/sessions/merging.js'
 
 type CompletionNotice = Extract<Notice, { code: 'tracker.completeRefused' | 'statusMove.notDone' }>
 type MoveNotice = Extract<Notice, { code: 'statusMove.refused' | 'statusMove.outside' }>
@@ -38,20 +39,22 @@ export function completionTasks(state: EvenKeelState | null): ReadonlySet<string
   return new Set(completionNotices(state).map((failure) => failure.params.task))
 }
 
-/** The tasks whose session's merge the dispatcher lands, or landed with the task not closed yet (BTN-1779). */
-export function landingTasks(state: Pick<EvenKeelState, 'chain'> | null): ReadonlySet<string> {
-  const landings = Object.values(state?.chain.landings ?? {}).flat()
-  return new Set(landings.filter((landing) => landing.underway === true).map((landing) => landing.task))
+/**
+ * The tasks whose ended session is taken as merging into main, not as waiting for an answer: the dispatcher lands its
+ * merge, landed it with the task not closed yet, or has not checked the turn yet (BTN-1779, BTN-1834, `mergingTasks`).
+ */
+export function landingTasks(state: Pick<EvenKeelState, 'chain' | 'sessions'> | null, now = new Date()): ReadonlySet<string> {
+  return state === null ? new Set() : mergingTasks(state, now)
 }
 
 /** The tasks whose ended session asks nothing unless `needsReply`: a refused close of the merged task, or its landing. */
-export function quietTasks(state: EvenKeelState | null): ReadonlySet<string> {
-  return new Set([...completionTasks(state), ...landingTasks(state)])
+export function quietTasks(state: EvenKeelState | null, now = new Date()): ReadonlySet<string> {
+  return new Set([...completionTasks(state), ...landingTasks(state, now)])
 }
 
 /** The ids of the ended sessions whose merge is being landed and which ask nothing: the lists that show a bare session lamp. */
-export function landingSessions(state: EvenKeelState | null): ReadonlySet<string> {
-  const tasks = landingTasks(state)
+export function landingSessions(state: EvenKeelState | null, now = new Date()): ReadonlySet<string> {
+  const tasks = landingTasks(state, now)
   const ended = (state?.sessions ?? []).filter((each) => tasks.has(each.task) && (each.lamp === 'waiting' || each.lamp === 'finished') && !needsReply(each))
   return new Set(ended.map((each) => each.sessionId))
 }

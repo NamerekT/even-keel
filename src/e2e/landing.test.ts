@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { commitAndMerge, type Turn } from './agent.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
-import { chainBlocks } from '../../web/src/state.js'
+import { rowWatch } from './row-watch.fixture.js'
 
 const nodeCommand = (script: string) => [process.execPath, script].map((path) => `"${path.replaceAll('\\', '/')}"`).join(' ')
 const IDENTITY = ['-c', 'user.name=John Doe', '-c', 'user.email=john@example.com']
@@ -137,15 +137,15 @@ describe('the landing of a merge into the remote main end to end (BTN-1581)', { 
     await run.start()
     await run.startChain(PROJECT_ID)
 
-    const row = () => chainBlocks(run.service.getState(), PROJECT_ID).find((block) => block.id === 'ABC-1')
-    const session = () => run.service.getState().sessions.find((each) => each.task === 'ABC-1')
+    const watch = rowWatch(run, 'ABC-1')
     // A step waits up to 10 s of real time for the running check; a long one passes the landing's wait at once.
-    await run.until(() => session()?.lamp === 'waiting' && row()?.landing === true, 'ABC-1 ended its turn with the landing underway', { step: 5_000 })
-    expect(row()?.lamp).toBe('working')
+    await run.until(() => (watch.look(), watch.session()?.lamp === 'waiting' && watch.row()?.landing === true), 'ABC-1 ended its turn with the landing underway', { step: 5_000 })
+    expect(watch.row()?.lamp).toBe('working')
     expect(run.board.status('ABC-1')).not.toBe('Done')
 
     await writeFile(gate, 'go\n')
-    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done once the check passes')
+    await run.until(() => (watch.look(), run.board.status('ABC-1') === 'Done'), 'ABC-1 done once the check passes')
+    expect(watch.seen).not.toContain('waiting')
     await run.until(() => calls('launch', 'ABC-2').length === 1, 'ABC-2 launched')
     // ABC-2's own merge may already be landing on a slow runner: only ABC-1's facts must be gone.
     expect((run.service.dispatcher.landingFacts()[PROJECT_ID] ?? []).filter((each) => each.task === 'ABC-1')).toEqual([])

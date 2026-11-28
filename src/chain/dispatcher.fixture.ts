@@ -107,6 +107,8 @@ export interface SetupOptions {
   /** The fast-forward of a machine's main after another one pushed (BTN-1583). */
   forward?: MachinePort['forward']
   landingWaitMs?: number
+  /** The task's own commits the checkout's main has (BTN-1834); absent — none. */
+  merged?: MachinePort['merged']
 }
 
 /** The machines of the chain's pull for a test: `own` first, every one serving every project, each task free to bind. */
@@ -269,7 +271,7 @@ export function setup(options: SetupOptions = {}) {
       reportedTree: () => null,
       tree: async () => null,
       checkMain: async () => ({ state: 'green' }),
-      merged: async () => [],
+      merged: options.merged ?? (async () => []),
       runAfterGreen: async () => ({ state: 'done' }),
       history: async () => ({ commits: [], greens: [] }),
       ...(options.land !== undefined && { land: options.land }),

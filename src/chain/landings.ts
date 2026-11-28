@@ -2,7 +2,7 @@ import { englishOf, fail, notice, noticeOf, type Notice } from '../notice/notice
 import type { LandOutcome } from '../git/landing.js'
 import type { ForwardOutcome, TransientFailure } from '../git/sync.js'
 import type { TaskMoves } from '../machine/tasks.js'
-import type { ActiveChain, ChainState, CurrentTask, DispatcherDeps, Landing } from './model.js'
+import type { ActiveChain, ChainState, CurrentTask, DispatcherDeps, Landing, MergeFact } from './model.js'
 import { isOwnName } from './fix.js'
 import type { LandingFacts } from './landing-hold.js'
 import { LANDING_ROUNDS, landingPrompt, PROMPTS } from './prompts.js'
@@ -73,6 +73,15 @@ function recordOf(state: ChainState, project: string, task: string): Landing {
   return made
 }
 
+/**
+ * Whether the session's last reply ends a turn the dispatcher may check (BTN-1834): one that answered, not being started
+ * and not written to since — a resumed session's reply before the resume is its old turn.
+ */
+function turnEnded(current: CurrentTask, lastReply: string | null): boolean {
+  if (lastReply === null || current.starting !== undefined) return false
+  return current.resumedAt === undefined || Date.parse(lastReply) >= Date.parse(current.resumedAt)
+}
+
 function clearNetwork(landing: Landing): void {
   delete landing.waitingRemote
   delete landing.failures
@@ -96,8 +105,6 @@ export class Landings {
   private readonly flights = new Map<string, Flight[]>()
   /** By task: the task whose landing it waits for, told in the log once. */
   private readonly waits = new Map<string, string>()
-  /** By project, task: the session whose merge landed, until the task leaves its lane or another session takes it. */
-  private readonly landed = new Map<string, Map<string, string>>()
 
   constructor(
     private readonly state: ChainState,
@@ -116,10 +123,10 @@ export class Landings {
     const land = this.deps.machine.land
     const { project } = chain
     const { task } = current
-    if (land === undefined || (this.deps.machine.busy(task) && !this.deps.machine.shell(task))) return false
+    if (this.deps.machine.busy(task) && !this.deps.machine.shell(task)) return false
     const record = landingOf(this.state, project, task)
-    if (record?.message !== undefined) return this.deliver(chain, current, record)
-    if (record?.retryAt !== undefined && Date.parse(record.retryAt) > this.deps.now().getTime()) return true
+    if (land !== undefined && record?.message !== undefined) return this.deliver(chain, current, record)
+    if (land !== undefined && record?.retryAt !== undefined && Date.parse(record.retryAt) > this.deps.now().getTime()) return true
     const flown = this.flightOf(project, task)
     if (flown !== undefined) {
       if (flown.settled === undefined) return true
@@ -129,9 +136,15 @@ export class Landings {
     const machine = this.machineOf(project, task)
     // Nothing is asked of a machine off the link: the call would wait for it.
     if (!this.online(machine)) return false
+    if (land === undefined) {
+      await this.check(project, current)
+      // A skip or a release from the page may end the task while the check awaits: the step starts over.
+      return chain.current !== current
+    }
     const turn = this.turnOf(project)
     if (turn !== undefined) {
       this.waitFor(task, turn)
+      await this.check(project, current)
       return true
     }
     this.waits.delete(task)
@@ -149,17 +162,20 @@ export class Landings {
     return this.settle(chain, current, flight.settled!)
   }
 
-  /** What the page reads of each project's landings (BTN-1779): the records, without the message, and those under way. */
+  /**
+   * What the page reads of each project's landings (BTN-1779): the records, without the message, and those under way. A
+   * landed merge whose task is not closed yet is the lane's `merge` fact instead (BTN-1834).
+   */
   facts(): Record<string, LandingFacts[]> {
     const facts: Record<string, LandingFacts[]> = {}
-    const projects = new Set([...Object.keys(this.state.landings), ...this.flights.keys(), ...this.landed.keys()])
+    const projects = new Set([...Object.keys(this.state.landings), ...this.flights.keys()])
     for (const project of projects) {
       const records = this.state.landings[project] ?? []
       const behind = (this.flights.get(project) ?? []).filter((flight) => flight.behind === true).map((flight) => flight.task)
-      const tasks = new Set([...records.map((record) => record.task), ...behind, ...this.landedOf(project)])
+      const tasks = new Set([...records.map((record) => record.task), ...behind])
       const of = [...tasks].map((task): LandingFacts => {
         const record = records.find((each) => each.task === task)
-        const underway = behind.includes(task) || this.landed.get(project)?.has(task) === true || record?.message !== undefined || record?.retryAt !== undefined
+        const underway = behind.includes(task) || record?.message !== undefined || record?.retryAt !== undefined
         return { task, ...(record?.resolving && { resolving: true }), ...(record?.waitingRemote && { waitingRemote: true }), ...(underway && { underway: true as const }) }
       })
       if (of.length > 0) facts[project] = of
@@ -167,15 +183,38 @@ export class Landings {
     return facts
   }
 
-  /** The tasks of the project whose merge landed, while the session that merged is still their lane's current one. */
-  private landedOf(project: string): string[] {
-    const landed = this.landed.get(project)
-    if (landed === undefined) return []
-    for (const [task, sessionId] of landed) {
-      if (!this.state.active.some((chain) => chain.project === project && chain.current?.task === task && chain.current.sessionId === sessionId)) landed.delete(task)
+  /** Writes what the landing found of the session's last turn (BTN-1834), only when it is news to the page. */
+  private mark(current: CurrentTask, state: MergeFact['state']): void {
+    const session = current.sessionId
+    const lastReply = this.lastReplyOf(current)
+    if (session === null || !turnEnded(current, lastReply)) return
+    const was = current.merge
+    if (was?.session === session && was.state === state && was.lastReply === lastReply) return
+    current.merge = { session, state, at: this.deps.now().toISOString(), lastReply }
+    this.deps.save(this.state)
+  }
+
+  /**
+   * Nothing to land, or the landing waits for its turn: whether the checkout's main has the session's merge — landed
+   * already, the tracker not closing the task yet — or not (BTN-1834). One query a turn: a fact of the turn stands.
+   */
+  private async check(project: string, current: CurrentTask): Promise<void> {
+    const was = current.merge
+    const lastReply = this.lastReplyOf(current)
+    if (!turnEnded(current, lastReply) || (was !== undefined && was.session === current.sessionId && was.lastReply === lastReply)) return
+    let merged: string[]
+    try {
+      merged = await this.deps.machine.merged(project, current.task, true)
+    } catch {
+      // Unchecked, the page waits out `MERGE_CHECK_MS` and shows the question.
+      return
     }
-    if (landed.size === 0) this.landed.delete(project)
-    return [...landed.keys()]
+    this.mark(current, merged.length > 0 ? 'merged' : 'unmerged')
+  }
+
+  private lastReplyOf(current: CurrentTask): string | null {
+    const session = this.deps.machine.handoff(current.task)
+    return session !== undefined && session.sessionId === current.sessionId ? session.lastReplyAt : null
   }
 
   private flightOf(project: string, task: string): Flight | undefined {
@@ -259,21 +298,19 @@ export class Landings {
         clearNetwork(record)
         this.deps.save(this.state)
       }
+      await this.check(project, current)
       return false
     }
+    // Landed, sent back or failing on the way: the session merged.
+    this.mark(current, 'merged')
     if (outcome.state === 'landed') {
       this.deps.log(`chain: ${task} landed in ${main} of the remote`)
-      if (current.sessionId !== null) {
-        const landed = this.landed.get(project) ?? new Map<string, string>()
-        this.landed.set(project, landed.set(task, current.sessionId))
-      }
       dropLanding(this.state, project, task)
       this.deps.save(this.state)
       this.spread(project, task, outcome.commit)
       void this.deps.refresh(project).catch(() => undefined)
       return false
     }
-    this.landed.get(project)?.delete(task)
     if (outcome.state === 'failed') {
       const record = recordOf(this.state, project, task)
       if (outcome.transient !== null) {
