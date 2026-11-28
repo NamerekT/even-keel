@@ -17,6 +17,7 @@ import { newestExtensionBinary } from '../sessions/paths.js'
 import { commandLineFits, promptPointer, writePromptFile } from '../sessions/prompt-file.js'
 import { rareEvents } from '../sessions/rare.js'
 import { TranscriptTail } from '../sessions/tail.js'
+import { withToolHint } from '../sessions/tool-hint.js'
 import type { TurnSpend } from '../state.js'
 import { CallTimeout, FolderCalls, QueueWait } from './calls.js'
 import { contextArgs } from './context.js'
@@ -214,7 +215,9 @@ export class ClaudeCli {
     const fit = keptResume(job, flags)
     if (fit === 'unsettled' || fit === 'other-flags') this.log(`claude: ${task}: resumes ${agentId} with the session's flags, its saved job is ${fit}`)
     const kept = fit === 'in-place'
-    const args = resumeArgs(sessionId, prompt, kept, task, model, extras)
+    // Every resume, in place or a copy: which one the daemon makes is its call, and the hint costs one line.
+    const packaged = (extras.mcp?.length ?? 0) + (extras.plugins?.length ?? 0) > 0
+    const args = resumeArgs(sessionId, packaged ? withToolHint(prompt) : prompt, kept, task, model, extras)
     // A kept job's saved options are put on its line by the daemon itself.
     const saved = kept ? flags : []
     const printed = await this.start(home, args, saved, cwd, notice('claude.resumeFailed', { task, cwd }))

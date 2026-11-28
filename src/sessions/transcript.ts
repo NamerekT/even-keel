@@ -24,6 +24,7 @@ import {
 } from './entry.js'
 import { remoteUrlOf } from './remote.js'
 import { SHARE_TOOL, shareOf, type Share } from './share.js'
+import { withoutToolHint } from './tool-hint.js'
 
 export type Stage = 'task' | 'recon' | 'edit' | 'test' | 'commit' | 'merge'
 /** `credit` — spent API credit; `spend` — a specified API spending cap, even when the CLI reports `unknown`. */
@@ -485,7 +486,7 @@ export class TranscriptFold {
       const answered = this.openAsk ?? this.strayAsk
       this.openAsk = null
       this.strayAsk = null
-      const prompt = this.expand(promptOf(entry.message?.content), entry.cwd)
+      const prompt = withoutToolHint(this.expand(promptOf(entry.message?.content), entry.cwd))
       const line = userLine(entry.timestamp ?? '', prompt, answered, (text) => this.textOf(text))
       if (line !== null) this.addFeed(line)
     }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { statusRequest } from '../badge/status.js'
 import { mailMessage } from './mail.js'
 import { shareOf } from './share.js'
+import { withToolHint } from './tool-hint.js'
 import { noChangesOf, TranscriptFold, withoutMark } from './transcript.js'
 
 const CWD = 'C:\\repos\\example-project'
@@ -297,6 +298,11 @@ describe('TranscriptFold', () => {
       { kind: 'prompt', text: 'Why is it red? <pasted_content id="1">log</pasted_content>' },
     ])
     expect(summary.action).toMatchObject({ kind: 'tool' })
+  })
+
+  it('shows a resumed message without the tool hint Even Keel put after it', () => {
+    const line = JSON.stringify({ type: 'user', timestamp: at(), message: { role: 'user', content: withToolHint('Go on.') } })
+    expect(fold([line]).summary().feed.map(({ text }) => text)).toEqual(['Go on.'])
   })
 
   it('follows the turn from the last prompt and the call still running', () => {
