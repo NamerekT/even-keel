@@ -495,6 +495,10 @@ export function LoginSteps({ login, device, sending, send }: StepsProps) {
   const [code, setCode] = useState('')
   const [opened, setOpened] = useState(false)
   const [copied, setCopied] = useState(false)
+  // A sent code empties the field before the state says `codeSent`: without it the step falls back meanwhile (BTN-1831).
+  // Kept per sign-in: "Try again" brings a new one into the same rows.
+  const [sentFor, setSentFor] = useState<string | null>(null)
+  const sent = sentFor === login.startedAt
   const link = useRef<HTMLAnchorElement>(null)
   // The CLI's own link: no code, but a browser of the service's computer only (BTN-1292).
   const local = device ? undefined : login.localUrl
@@ -509,7 +513,9 @@ export function LoginSteps({ login, device, sending, send }: StepsProps) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (await send('account/code', { code })) setCode('')
+    if (!(await send('account/code', { code }))) return
+    setSentFor(login.startedAt)
+    setCode('')
   }
 
   if (login.error !== null) {
@@ -534,7 +540,7 @@ export function LoginSteps({ login, device, sending, send }: StepsProps) {
   }
 
   // A focus alone is no step: the dialog puts it on the code field by itself.
-  const row = loginRow(login, { opened, coding: copied || code.trim() !== '' })
+  const row = loginRow(login, { opened, coding: copied || sent || code.trim() !== '' })
   const at = (each: LoginRow) => ({ className: `login-rows__row${each === row ? ' login-rows__row--on' : ''}`, 'aria-current': each === row ? ('step' as const) : undefined })
   const hint = device ? t.addAccount.picksUp : login.codeSent ? t.account.codeSent : local !== undefined ? t.account.localHint : null
   return (

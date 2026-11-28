@@ -1,0 +1,79 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { AccountLogin } from '../../../src/account/model.js'
+import { LoginSteps } from './accountParts.js'
+
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+vi.mock('../live/context.js', () => ({ useLive: () => ({ state: null }) }))
+
+const login = (patch: Partial<AccountLogin> = {}): AccountLogin => ({
+  agent: 'claude',
+  target: null,
+  startedAt: '2026-10-24T10:00:00.000Z',
+  urls: ['https://claude.example.com/oauth'],
+  deviceCode: null,
+  output: '',
+  error: null,
+  codeSent: false,
+  ...patch,
+})
+
+let root: Root
+afterEach(async () => {
+  await act(async () => root?.unmount())
+  document.body.innerHTML = ''
+})
+
+async function render(send: (name: string) => Promise<boolean>, opened: boolean) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  await act(async () => root.render(createElement(LoginSteps, { login: login(), device: false, sending: false, send })))
+  if (opened) await act(async () => host.querySelector<HTMLAnchorElement>('.login-rows__link')!.click())
+  return host
+}
+
+async function sendCode(host: HTMLElement) {
+  const input = host.querySelector<HTMLInputElement>('.login-rows__code input')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'abc-123')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => host.querySelector<HTMLFormElement>('.login-rows__code')!.requestSubmit())
+}
+
+const marked = (host: HTMLElement) => [...host.querySelectorAll('.login-rows__row')].findIndex((row) => row.classList.contains('login-rows__row--on'))
+
+describe('LoginSteps', () => {
+  it.each([true, false])('keeps the code step marked after a sent code, before the state says so (link opened here: %s)', async (opened) => {
+    const send = vi.fn(async () => true)
+    const host = await render(send, opened)
+    await sendCode(host)
+    expect(send).toHaveBeenCalledWith('account/code', { code: 'abc-123' })
+    expect(host.querySelector<HTMLInputElement>('.login-rows__code input')!.value).toBe('')
+    expect(marked(host)).toBe(2)
+  })
+
+  it('forgets the sent code when a new sign-in comes into the same rows', async () => {
+    const send = vi.fn(async () => true)
+    const host = await render(send, false)
+    await sendCode(host)
+    const next = login({ startedAt: '2026-10-24T10:05:00.000Z' })
+    await act(async () => root.render(createElement(LoginSteps, { login: next, device: false, sending: false, send })))
+    expect(marked(host)).toBe(0)
+  })
+
+  it('falls back to the earlier step when the code was not taken', async () => {
+    const host = await render(vi.fn(async () => false), true)
+    await sendCode(host)
+    expect(marked(host)).toBe(2)
+    await act(async () => {
+      const input = host.querySelector<HTMLInputElement>('.login-rows__code input')!
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(marked(host)).toBe(1)
+  })
+})
