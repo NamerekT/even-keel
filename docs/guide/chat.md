@@ -47,7 +47,7 @@ The microphone beside the send button types what you say into the reply box.
 
 - **Pictures** the session read and the ones you sent show as thumbnails that open full-window, with a pager through all of them; a folded run of calls shows its pictures as one stack that opens on the first. A picture you send shows in your message at once, even while the session is still starting; one sent from another window or device shows its filename while it loads and can be clicked to open the viewer.
 - **Videos** you send show as their first frame with ▶ and play in the same viewer. The session never reads a video, so once its task is done and its folder is cleaned up, a video sent from another device is only its filename.
-- **Files the session sends you** (Claude Code's `SendUserFile`) stand in a block of their own: a markdown file rendered in place, a picture as a thumbnail, anything else to download — as long as the file is still in the session's folder or its project's folder.
+- **Files the session sends you** (Claude Code's `SendUserFile`) stand in a block of their own: a markdown file rendered in place, a picture as a thumbnail, anything else to download — wherever the file lies, as long as it is still on disk.
 - **Your messages** show at once, with a delivery icon left of the time ([Writing while the session works](#writing-while-the-session-works)); point at the icon for its words and the time of delivery.
 - **The session's last message** has a menu on a right click, or a long press on a phone: **Copy text**, and **Accept as answer** where the task can be closed with it.
 
