@@ -15,6 +15,12 @@ export function ownCopyPath(copy: PinnedCli | undefined, latest: LatestCli | und
   return latest !== undefined && options.latestCli?.() === true ? latest.path() : copy?.path()
 }
 
+/** The version of the copy `ownCopyPath` gives (`Agent.pinned`), `version` — the checked one; `null` — sessions run on the installed CLI. */
+export function ownCopyVersion(copy: PinnedCli | undefined, latest: LatestCli | undefined, options: CliCopyOptions, overridden: boolean, version: string): string | null {
+  if (ownCopyPath(copy, latest, options, overridden) === undefined) return null
+  return latest !== undefined && options.latestCli?.() === true ? latest.version() : version
+}
+
 /** Explicit copy operations; probing availability and periodic cleanup never download. */
 export function cliCopy(copy: PinnedCli | undefined, options: CliCopyOptions, version: string, system: () => boolean, overridden: () => boolean, approximate: number, extra?: PinnedCli, latest?: LatestCli) {
   /** Spans both packages, so the gap between them does not read as a missing copy and fold the banner away. */

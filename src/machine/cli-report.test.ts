@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { AgentAdapter } from '../agent/contract.js'
 import type { BinaryMachine } from '../agent/npm-global.js'
+import { codex } from '../codex/adapter.js'
+import { codexBinaryIn, codexTarget } from '../codex/release.js'
+import { copilot } from '../copilot/adapter.js'
+import { copilotBinaryIn } from '../copilot/release.js'
+import { opencode } from '../opencode/adapter.js'
+import { openCodeBinaryIn } from '../opencode/release.js'
 import { cliReport, installedClis, systemBinary } from './cli-report.js'
 
 const linux = (runnable: string[]): BinaryMachine => ({ platform: 'linux', arch: 'x64', home: '/home/node', runnable: (path) => runnable.includes(path) })
@@ -41,5 +51,32 @@ describe('the CLIs a machine reports', () => {
       (agent) => installed[agent] ?? null,
     )
     expect(report).toEqual({ claude: '2.1.330', codex: null, opencode: null })
+  })
+
+  describe('an agent other than Claude on the checked copy alone (BTN-1826)', () => {
+    let workDir: string
+    beforeEach(() => { workDir = mkdtempSync(join(tmpdir(), 'even-keel-cli-report-')) })
+    afterEach(() => rmSync(workDir, { recursive: true, force: true }))
+
+    const target = codexTarget(process.platform, process.arch)
+    const cases: [string, AgentAdapter, (folder: string) => string][] = [
+      ['codex', codex, (folder) => codexBinaryIn(folder, target!)],
+      ['opencode', opencode, openCodeBinaryIn],
+      ['copilot', copilot, copilotBinaryIn],
+    ]
+
+    it.each(cases)("%s names the copy's version, with no installed CLI at all", (name, adapter, binaryIn) => {
+      const binary = binaryIn(join(workDir, 'cli', name, adapter.checked))
+      mkdirSync(dirname(binary), { recursive: true })
+      writeFileSync(binary, '')
+      chmodSync(binary, 0o755)
+      const agent = adapter.setup({ env: () => ({ PATH: '' }), timeoutMs: 1000, workDir, checkedCli: () => true, log: () => {}, onCliChange: () => {} })
+      expect(cliReport([[name, agent]], () => null)).toEqual({ [name]: adapter.checked })
+    })
+
+    it.each(cases)('%s names none while sessions run on the installed CLI', (name, adapter) => {
+      const agent = adapter.setup({ env: () => ({ PATH: '' }), timeoutMs: 1000, workDir, checkedCli: () => false, log: () => {}, onCliChange: () => {} })
+      expect(agent.pinned?.() ?? null).toBeNull()
+    })
   })
 })

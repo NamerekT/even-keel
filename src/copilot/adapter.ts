@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AccountHome } from '../account/homes.js'
 import type { AgentAdapter } from '../agent/contract.js'
-import { cliCopy, ownCopyPath } from '../agent/copy.js'
+import { cliCopy, ownCopyPath, ownCopyVersion } from '../agent/copy.js'
 import { latestCopyOf } from '../agent/latest.js'
 import { isMuslLinux, npmLatest } from '../agent/npm.js'
 import { PinnedCli } from '../agent/pinned.js'
@@ -105,6 +105,7 @@ export const copilot: AgentAdapter = {
       login: (home) => cli.login(home),
       logout: (home) => cli.logout(home),
       installed: () => findBinary(bin(), env()),
+      pinned: () => ownCopyVersion(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_COPILOT_BIN, version),
       // As a session runs: without it a binary answers with the newer version it updated itself to.
       version: () => cli.version({ ...env(), COPILOT_AUTO_UPDATE: 'false' }),
       system: { installed: onMachine, version: () => cli.version({ ...env(), COPILOT_AUTO_UPDATE: 'false' }, system()) },

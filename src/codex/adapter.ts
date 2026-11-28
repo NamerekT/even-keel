@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { AccountHome } from '../account/homes.js'
 import type { AgentAdapter, AgentOptions } from '../agent/contract.js'
 import type { RateLimits } from '../limits/model.js'
-import { cliCopy, ownCopyPath } from '../agent/copy.js'
+import { cliCopy, ownCopyPath, ownCopyVersion } from '../agent/copy.js'
 import { latestCopyOf } from '../agent/latest.js'
 import { npmLatest } from '../agent/npm.js'
 import { runWithInput } from '../agent/oneturn.js'
@@ -103,6 +103,7 @@ export const codex: AgentAdapter = {
       login: (home) => cli.login(home),
       logout: (home) => cli.logout(home),
       installed: () => findBinary(bin(), env()),
+      pinned: () => ownCopyVersion(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_CODEX_BIN, version),
       version: () => cli.version(env()),
       system: { installed: onMachine, version: () => cli.version(env(), system()) },
       usage: (home, at) => usage.read(home, at),

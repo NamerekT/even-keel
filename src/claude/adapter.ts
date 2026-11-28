@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { AccountHome } from '../account/homes.js'
 import type { Transport } from '../account/transport.js'
 import type { AgentAdapter } from '../agent/contract.js'
-import { cliCopy, ownCopyPath } from '../agent/copy.js'
+import { cliCopy, ownCopyPath, ownCopyVersion } from '../agent/copy.js'
 import { latestCopyOf } from '../agent/latest.js'
 import { PinnedCli } from '../agent/pinned.js'
 import { cliVersionOf } from '../agent/versions.js'
@@ -167,7 +167,7 @@ export const claude: AgentAdapter = {
         return JSON.stringify([binary, await changed(binary), await changed(join(home.dir, 'settings.json'))])
       },
       stopDaemon: (home) => cli.stopDaemon(home),
-      pinned: () => (pinned() === undefined ? null : onLatest() ? latest.version() : version),
+      pinned: () => ownCopyVersion(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_CLAUDE_BIN, version),
       daemonVersion: (home) => cli.daemonVersion(home),
       write: (home, turn) => cli.write(home, turn),
       warm: async (home, { sessionId }, start) => {

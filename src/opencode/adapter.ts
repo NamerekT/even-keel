@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import type { AccountHome } from '../account/homes.js'
 import type { AgentAdapter } from '../agent/contract.js'
-import { cliCopy, ownCopyPath } from '../agent/copy.js'
+import { cliCopy, ownCopyPath, ownCopyVersion } from '../agent/copy.js'
 import { latestCopyOf } from '../agent/latest.js'
 import { isMuslLinux, npmLatest } from '../agent/npm.js'
 import { PinnedCli } from '../agent/pinned.js'
@@ -102,6 +102,7 @@ export const opencode: AgentAdapter = {
       login: (home, method) => cli.login(home, method),
       logout: (home) => cli.logout(home),
       installed: () => findBinary(bin(), env()),
+      pinned: () => ownCopyVersion(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_OPENCODE_BIN, version),
       version: () => cli.version(env()),
       system: { installed: onMachine, version: () => cli.version(env(), system()) },
       write: (home, turn) => cli.write(home, turn),
