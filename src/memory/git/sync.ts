@@ -393,8 +393,11 @@ export class MemorySync {
       return 'failed'
     }
     const upstream = `refs/remotes/origin/${MEMORY_BRANCH}`
-    const remote = (await this.run('rev-parse', '--verify', '-q', upstream)).code === 0
-    const head = await this.hasHead()
+    // Both refs by one process: `show-ref` lists the ones that exist, and fails when neither does.
+    const refs = await this.run('show-ref', '--head', upstream)
+    const shown = refs.code === 0 ? refs.out.split('\n').map((line) => line.slice(line.indexOf(' ') + 1)) : []
+    const remote = shown.includes(upstream)
+    const head = shown.includes('HEAD')
     if (remote && !head) {
       const taken = await this.run('checkout', '-q', '-B', MEMORY_BRANCH, upstream)
       if (taken.code !== 0) {
