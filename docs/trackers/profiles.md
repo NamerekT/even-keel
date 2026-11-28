@@ -25,6 +25,8 @@ A Forgejo profile serves the tracker and the CI on its host with the same `FORGE
 
 "Hide from hand sessions" / "Give to hand sessions" on a tracker profile's row (`tracker_profiles.hand_sessions`, `Profiles.setHandSessions`, route `profiles/handSessions`). As its kind's default, a hidden profile writes nothing into `settings.json` and takes its kind's variables out, as when there is no default; the start takes out each variable still holding its value instead of adding it, and leaves one set by hand to another value. The flag is the profile's, so a new default brings its own. It changes nothing for the service, the gateway's key pool and chain sessions. It is for a tracker only the service and the benches use: hand sessions then work through `tasks` and need none of its keys.
 
+An account folder's `settings.json` loses the keys only at the next transfer into it (a launch there, a sign-in, Remote Control turned on): until then a hand session in that folder still gets them (BTN-1845). Seen live with Huly ([verified](../verified/trackers.md)).
+
 ## Checks
 
 - **Check and save.** The profile dialog's primary action checks new or changed values, then saves in the same operation (`profiles/check`, then `profiles/save`); **Check** alone stays available. A fresh check is reused. A same account on the same host (kind, host, workspace, login) is a warning: it stops the first save, and a second press with unchanged values accepts it. Errors stay in the dialog; the fields are inert until the operation ends; a suggested name is sent with the first save unless the user typed one.
