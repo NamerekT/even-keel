@@ -1,5 +1,6 @@
 import type { LaunchEntry } from '../../../src/chain/dispatcher.js'
 import { launchDays } from '../../../src/chain/launches.js'
+import { CHECKOUT_KEY } from '../../../src/git/checkout-key.js'
 import type { TrackerLinkState } from '../../../src/tracker/health.js'
 import type { LimitHold } from '../../../src/chain/relay.js'
 import type { ActiveChainView, EvenKeelState, SessionView } from '../../../src/state.js'
@@ -209,10 +210,10 @@ export function fakeState(
             'ABC-19': { path: 'D:/work/abc/.claude/worktrees/abc-19', branch: 'abc-19/task', files: 49, ahead: 0 },
           },
         },
-    // The chat's foot counts ABC-5's branch, more than its session's own edits (BTN-1424).
+    // The chat's foot counts ABC-5's branch (BTN-1424); ABC's project chats, what its checkout has not pushed (BTN-1840).
     diffs: idle
       ? {}
-      : { ABC: { 'ABC-5': { added: 720, removed: 89 }, 'ABC-9': { added: 214, removed: 37 }, 'ABC-19': { added: 1_380, removed: 410 } } },
+      : { ABC: { 'ABC-5': { added: 720, removed: 89 }, 'ABC-9': { added: 214, removed: 37 }, 'ABC-19': { added: 1_380, removed: 410 }, [CHECKOUT_KEY]: { added: 52, removed: 1 } } },
     context: { warn: 50, danger: 80 },
     configError: null,
     packages: fakePackages(['ABC', 'DEMO', 'XYZ', 'OPS'], null),

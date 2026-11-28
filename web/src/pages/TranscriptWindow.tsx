@@ -41,7 +41,7 @@ import { SentFiles, Thumbs } from './Thumbs.js'
 import { useLocalPictures } from './localPictures.js'
 import { isReply, observeMessages, sentFeed, shownLines, type FeedMark, type SentLine } from './sentLines.js'
 import { ToolGroup } from './ToolCalls.js'
-import { editTotals, feedEntries } from './toolGroups.js'
+import { feedEntries } from './toolGroups.js'
 import { transcriptMedia, type TranscriptMedia } from './transcriptMedia.js'
 import { turnPhase, turnSession, type TurnFacts } from './turnPhase.js'
 import { useFileDrop } from './useFileDrop.js'
@@ -86,6 +86,8 @@ export interface WindowTask {
   closed?: boolean
   /** A parent task's session, shown from the "Parents" view: it is only read, never answered (BTN-1041). */
   parent?: boolean
+  /** The project whose main checkout the session works in: the foot counts what it has not pushed (BTN-1840). */
+  checkout?: string
 }
 
 /** What a foot of the window's own gets (a project chat, BTN-1231). */
@@ -191,7 +193,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       : feedEntries(all.filter((line) => line.ask === undefined || !(answered.has(line.ask.id) || (chat !== undefined && chat.session.ask?.id === line.ask.id))))
   // The agent's last message carries the menu with "Accept as answer" and "Copy text" (BTN-1363).
   const lastText = entries?.findLastIndex((entry) => entry.kind === 'line' && entry.line.kind === 'text' && entry.line.ask === undefined && entry.line.share === undefined) ?? -1
-  const edits = chatEdits(state?.diffs, task, editTotals(all ?? []))
+  const edits = chatEdits(state?.diffs, task)
   // Files dropped anywhere on the chat window join the composer's list, not only on its small field.
   const drop = useFileDrop(chat !== undefined || foot !== undefined, (files) => composerRef.current?.attach(files))
   const loader = useLoader(error === null && lines === undefined && handing.shown === null)

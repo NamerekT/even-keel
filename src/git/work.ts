@@ -2,6 +2,7 @@ import { englishOf, noticeOf } from '../notice/notice.js'
 import { samePath, spelledUnder } from '../paths.js'
 import type { BranchDiff, TaskWork } from '../state.js'
 import { changesOf } from './changes.js'
+import { CHECKOUT_KEY } from './checkout-key.js'
 import { branchDiffOf } from './diff.js'
 import type { Git } from './types.js'
 import { must, parseWorktrees } from './worktree.js'
@@ -10,14 +11,17 @@ import { must, parseWorktrees } from './worktree.js'
 export interface TaskFolders {
   /** Only the tasks with work beyond the main branch. */
   works: Record<string, TaskWork>
-  /** Every task folder git could read, a clean one with zeros. */
+  /**
+   * Every task folder git could read, a clean one with zeros; under `CHECKOUT_KEY`, the main checkout against its
+   * upstream (BTN-1840).
+   */
   diffs: Record<string, BranchDiff>
 }
 
 /**
  * The work of each task that has a worktree or a slot of its own, whatever its status (BTN-298): a folder is the task's
- * by its branch, `<task>/…`, as Even Keel and a session started by hand name it. The main checkout is nobody's task, and
- * a folder git cannot read is left out rather than failing the rest.
+ * by its branch, `<task>/…`, as Even Keel and a session started by hand name it. The main checkout is nobody's task: it
+ * gives only its count of lines, and a folder git cannot read is left out rather than failing the rest.
  */
 export async function worksOf(git: Git, repo: string, main: string, tasks: string[]): Promise<TaskFolders> {
   const trees = parseWorktrees((await must(git, repo, ['worktree', 'list', '--porcelain'], 'listWorktrees')).out)
@@ -36,6 +40,9 @@ export async function worksOf(git: Git, repo: string, main: string, tasks: strin
     const diff = await branchDiffOf(git, tree.path, main).catch(() => null)
     if (diff !== null) folders.diffs[task] = diff
   }
+  // A branch with no upstream, a detached head: no count of the checkout.
+  const checkout = await branchDiffOf(git, repo, '@{upstream}').catch(() => null)
+  if (checkout !== null) folders.diffs[CHECKOUT_KEY] = checkout
   return folders
 }
 

@@ -87,7 +87,7 @@ interface Props {
  */
 export function ChatStatus({ facts, scale, edits }: Props) {
   const head = t.session.chat.head
-  const changed = edits === null ? null : (edits.of === 'branch' ? head.branchEdits : head.edits)(edits.added, edits.removed)
+  const changed = edits === null ? null : (edits.of === 'branch' ? head.branchEdits : head.checkoutEdits)(edits.added, edits.removed)
   const place = [facts.branch === null ? null : head.branch(facts.branch), changed].filter((part) => part !== null)
   return (
     <div className="chat-status">

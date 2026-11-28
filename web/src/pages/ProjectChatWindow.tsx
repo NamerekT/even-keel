@@ -67,6 +67,8 @@ export function ProjectChatWindow({ chat, choice, onClose, onContinue, onChanged
   const project = state?.config.projects[chat.project]
   const branch = state?.branchDrift[chat.project]
   const session = chat.sessionId === null ? undefined : state?.sessions.find((each) => each.sessionId === chat.sessionId)
+  // The page's counts of folders are the hub's own machine's: a chat elsewhere works in another checkout.
+  const onOwnMachine = chat.machine === undefined || state?.ownMachine === undefined || chat.machine === state.ownMachine
   // Opening the chat reads its answer; one that comes while it is open is read too.
   useEffect(() => {
     if (!archived && chat.unread) void send('chats/read', { id: chat.id })
@@ -76,7 +78,7 @@ export function ProjectChatWindow({ chat, choice, onClose, onContinue, onChanged
       sessionId={chat.sessionId}
       account={chat.account}
       live={!archived && chat.sessionId !== null}
-      task={{ key: t.chats.window.key, title: chat.title }}
+      task={{ key: t.chats.window.key, title: chat.title, ...(onOwnMachine ? { checkout: chat.project } : {}) }}
       known={{ agent: chat.agent, model: chat.model, ...(chat.modelTitle === undefined ? {} : { modelTitle: chat.modelTitle }), effort: chat.effort, branch: project?.git ? (branch === undefined ? project.branch : branch.current) : null }}
       blank={chat.sessionId === null ? t.chats.window.blank : undefined}
       initialPrompt={(chat.state === 'starting' || chat.state === 'working') && chat.last?.from === 'user' ?

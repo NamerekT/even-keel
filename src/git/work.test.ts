@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { TaskWork } from '../state.js'
+import { CHECKOUT_KEY } from './checkout-key.js'
 import { runGit } from './run.js'
 import { slotPaths } from './slot.js'
 import { copyRepository } from './template.fixture.js'
@@ -72,6 +73,28 @@ describe('worksOf', { timeout: 30_000 }, () => {
     await git(repo, 'switch', '-q', '-c', 'abc-1/task')
     writeFileSync(join(repo, 'a.ts'), 'a')
     expect(await worksOf(runGit, repo, 'trunk', ['ABC-1'])).toEqual({ works: {}, diffs: {} })
+  })
+
+  it('counts what the main checkout has not pushed to its upstream, uncommitted and untracked files with it', async () => {
+    const origin = mkdtempSync(join(tmpdir(), 'even-keel-work-origin-'))
+    try {
+      await git(origin, 'init', '-q', '--bare', '--template=')
+      await git(repo, 'remote', 'add', 'origin', origin)
+      await git(repo, 'push', '-q', '-u', 'origin', 'trunk')
+      expect((await worksOf(runGit, repo, 'trunk', [])).diffs).toEqual({ [CHECKOUT_KEY]: { added: 0, removed: 0 } })
+
+      await commit(repo, 'one.ts')
+      writeFileSync(join(repo, '.gitignore'), '.temp/\n')
+      writeFileSync(join(repo, 'two.ts'), 'a\nb\n')
+      mkdirSync(join(repo, '.temp'))
+      writeFileSync(join(repo, '.temp', 'note.md'), 'scratch')
+      expect((await worksOf(runGit, repo, 'trunk', [])).diffs).toEqual({ [CHECKOUT_KEY]: { added: 3, removed: 1 } })
+
+      await git(repo, 'switch', '-q', '--detach')
+      expect((await worksOf(runGit, repo, 'trunk', [])).diffs).toEqual({})
+    } finally {
+      rmSync(origin, { recursive: true, force: true })
+    }
   })
 
   it('knows the main checkout and spells a worktree as the project does when the project is opened through a link', async () => {
