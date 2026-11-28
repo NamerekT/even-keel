@@ -30,6 +30,7 @@ export type MachineChatsContext = Pick<MachineContext,
   | 'resumeIn'
   | 'stopIn'
   | 'toldInbox'
+  | 'typedIn'
 >
 
 /**
@@ -84,8 +85,9 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
       const hung = ctx.liveView(chat)?.hungSince != null
       const went = hung ? undefined : await ctx.agentOf(home).reply?.(home, session, next)
       if (went != null) return went
-      // A live --bg session takes it through its inbox, mid-turn too (BTN-1345): the turn is never cut.
-      if (!hung && (await ctx.toldInbox(chat, session, start.prompt))) return session.sessionId
+      // A live --bg session between turns gets it typed in by its daemon (BTN-1824); else through its inbox, mid-turn too
+      // (BTN-1345): the turn is never cut.
+      if (!hung && ((await ctx.typedIn(chat, session, start.prompt)) || (await ctx.toldInbox(chat, session, start.prompt)))) return session.sessionId
       if (ctx.agentStatus(chat) === 'busy') {
         if (!hung && ctx.mailbox.listens(session.sessionId)) {
           const { text, files } = replyParts(start.prompt, null)
