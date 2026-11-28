@@ -8,6 +8,8 @@ dist/
 .claude/settings.local.json
 .claude/worktrees/
 *.log
+# A heap snapshot Node writes near the heap limit before the next start moves it into logs/ (docs/service/start.md).
+/Heap.*.heapsnapshot
 /state/
 # Folders of projects without git that Even Keel makes in a clone's data folder (docs/chain/worktrees.md).
 /projects/

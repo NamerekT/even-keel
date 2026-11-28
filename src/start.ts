@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { ensureOwner } from './access/store.js'
 import { listenOf, mcpPortOf } from './config.js'
+import { armHeapSnapshot } from './diagnostics/heap-snapshot.js'
 import { startDiagnostics } from './diagnostics/start-watch.js'
 import { logFatalErrors } from './diagnostics/stop.js'
 import { fetchOverHttp1 } from './fetch-dispatcher.js'
@@ -26,6 +27,7 @@ logFatalErrors()
 fetchOverHttp1()
 loadEnv()
 await startDiagnostics(join(home, 'logs'), line => console.log(line))
+await armHeapSnapshot({ cwd: process.cwd(), logsDir: join(home, 'logs'), env: process.env, log: line => console.log(line) })
 const modulesMs = performance.now()
 // A machine's container never starts as a hub before its join (BTN-1440).
 if (machineOnly(process.env)) await waitForJoin(stateDirOf(), { log: (line) => console.log(line) })
