@@ -122,4 +122,26 @@ describe('lastRunReport', () => {
       retried: [{ file: 'src/e2e/a.test.ts', test: 'two', errors: [{ message: 'Test timed out in 60000ms.' }] }],
     })
   })
+
+  it('keeps how long the run took and its slowest files, the slowest first (BTN-1832)', () => {
+    const files = Array.from({ length: 12 }, (_, n) => ({ ...file(`src/f${n}.test.ts`, [passed('one')]), ms: (n + 1) * 1000 }))
+    const report = lastRunReport({ reason: 'passed', files, unhandled: [], ms: 30_500 }, '2026-11-28T10:00:00.000Z')
+    expect(report.durationMs).toBe(30_500)
+    expect(report.slowest).toHaveLength(10)
+    expect(report.slowest?.slice(0, 2)).toEqual([{ file: 'src/f11.test.ts', ms: 12_000 }, { file: 'src/f10.test.ts', ms: 11_000 }])
+    expect(report.slowest?.at(-1)).toEqual({ file: 'src/f2.test.ts', ms: 3000 })
+  })
+
+  it('says nothing of time a run did not measure', () => {
+    const report = lastRunReport({ reason: 'passed', files: [file('src/a.test.ts', [passed('one')])], unhandled: [] }, '2026-11-28T10:00:00.000Z')
+    expect(report).not.toHaveProperty('durationMs')
+    expect(report).not.toHaveProperty('slowest')
+  })
+})
+
+describe('lastRunTail with time', () => {
+  it('names how long the run took in its verdict', () => {
+    const run: LastRun = { reason: 'passed', files: [file('src/a.test.ts', [passed('one')])], unhandled: [], ms: 384_820 }
+    expect(lastRunTail(run, REPORT)).toEqual(['vitest: passed — 1 passed of 1 test in 1 file in 385 s; report .temp/vitest-last.json'])
+  })
 })

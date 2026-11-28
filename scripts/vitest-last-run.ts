@@ -10,9 +10,12 @@ const MAX_TAIL_LINES = 20
 export interface RunError { name?: string, message: string, stack?: string, diff?: string }
 /** `retries` — how many times the test ran again (`retry` of a slow runner, test/slow-runner.ts); a pass keeps the errors of the attempts before. */
 export interface RunTest { name: string, state: 'passed' | 'failed' | 'skipped' | 'pending', errors: RunError[], retries?: number }
-/** A test file: `errors` are its own, outside any test — an import that failed, a hook of a suite. */
-export interface RunFile { file: string, errors: RunError[], tests: RunTest[] }
-export interface LastRun { reason: TestRunEndReason, files: RunFile[], unhandled: RunError[] }
+/** A test file: `errors` are its own, outside any test — an import that failed, a hook of a suite; `ms` — its import and tests. */
+export interface RunFile { file: string, errors: RunError[], tests: RunTest[], ms?: number }
+/** `ms` — the run from its start to its end, as vitest's "Duration". */
+export interface LastRun { reason: TestRunEndReason, files: RunFile[], unhandled: RunError[], ms?: number }
+
+const SLOWEST_FILES = 10
 
 interface Failure { file: string, test?: string, errors: RunError[] }
 
@@ -52,7 +55,8 @@ function verdict(run: LastRun, report: string): string {
     ...(run.unhandled.length > 0 ? [plural(run.unhandled.length, 'unhandled error')] : []),
     ...(retried > 0 ? [`${retried} passed only on a retry`] : []),
   ]
-  const tests = `${counts.length > 0 ? counts.join(', ') : '0'} of ${plural(sum.tests, 'test')} in ${plural(sum.files, 'file')}`
+  const took = run.ms === undefined ? '' : ` in ${Math.round(run.ms / 1000)} s`
+  const tests = `${counts.length > 0 ? counts.join(', ') : '0'} of ${plural(sum.tests, 'test')} in ${plural(sum.files, 'file')}${took}`
   return `${head}${[tests, ...extras].join(', ')}; report ${report}`
 }
 
@@ -83,18 +87,23 @@ export function lastRunTail(run: LastRun, report: string): string[] {
 
 /**
  * The run's report file: the totals and every failure with its errors, so a failure is read without a rerun; `retried`,
- * when any test passed only on a retry, with the errors of its failed attempts.
+ * when any test passed only on a retry, with the errors of its failed attempts; `durationMs` and the `slowest` files, so
+ * a slower suite shows without a run of its own (BTN-1832).
  */
 export function lastRunReport(run: LastRun, finishedAt: string) {
   const { pending, ...sum } = totals(run)
   const retried = passedOnRetry(run)
+  const timed = run.files.flatMap(({ file, ms }) => (ms === undefined ? [] : [{ file, ms }]))
+  const slowest = timed.sort((a, b) => b.ms - a.ms).slice(0, SLOWEST_FILES)
   return {
     reason: run.reason,
     finishedAt,
+    ...(run.ms !== undefined ? { durationMs: run.ms } : {}),
     totals: pending > 0 ? { ...sum, unfinished: pending } : sum,
     failed: failures(run),
     ...(retried.length > 0 ? { retried } : {}),
     unhandled: run.unhandled,
+    ...(slowest.length > 0 ? { slowest } : {}),
   }
 }
 
@@ -110,8 +119,10 @@ function runError(error: SerializedError): RunError {
 
 function runFile(module: TestModule): RunFile {
   const suiteErrors = [...module.children.allSuites()].flatMap(suite => suite.errors())
+  const diagnostic = module.diagnostic()
   return {
     file: module.relativeModuleId,
+    ms: Math.round(diagnostic.collectDuration + diagnostic.setupDuration + diagnostic.duration),
     errors: [...module.errors(), ...suiteErrors].map(runError),
     tests: [...module.children.allTests()].map(test => {
       const result = test.result()
@@ -127,14 +138,20 @@ function runFile(module: TestModule): RunFile {
  */
 export class LastRunReporter implements Reporter {
   private vitest: Vitest | undefined
+  private startedAt: number | undefined
 
   onInit(vitest: Vitest): void {
     this.vitest = vitest
   }
 
+  onTestRunStart(): void {
+    this.startedAt = performance.now()
+  }
+
   onTestRunEnd(modules: ReadonlyArray<TestModule>, unhandled: ReadonlyArray<SerializedError>, reason: TestRunEndReason): void {
     if (this.vitest === undefined) return
-    const run: LastRun = { reason, files: modules.map(runFile), unhandled: unhandled.map(runError) }
+    const ms = this.startedAt === undefined ? undefined : Math.round(performance.now() - this.startedAt)
+    const run: LastRun = { reason, files: modules.map(runFile), unhandled: unhandled.map(runError), ...(ms !== undefined ? { ms } : {}) }
     const path = join(this.vitest.config.root, LAST_RUN_REPORT)
     try {
       mkdirSync(dirname(path), { recursive: true })

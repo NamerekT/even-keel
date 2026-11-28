@@ -15,7 +15,12 @@ export interface NoticeExtras {
   items?: Notice[]
 }
 
-export type Notice = { [K in NoticeCode]: { code: K; params: NoticeParams<K> } & NoticeExtras }[NoticeCode]
+/**
+ * Each code a plain object, `NoticeExtras` written out rather than `& NoticeExtras`: only object members give the checker
+ * its shortcut by `code` when it narrows the union; with intersections a guard compared every code with every code,
+ * ~15 s of the web typecheck (BTN-1832).
+ */
+export type Notice = { [K in NoticeCode]: { code: K; params: NoticeParams<K>; detail?: string; cause?: Notice; items?: Notice[] } }[NoticeCode]
 
 export function notice<K extends NoticeCode>(code: K, params: NoticeParams<K>, extras: NoticeExtras = {}): Notice {
   return { code, params, ...extras } as Notice
@@ -141,8 +146,9 @@ export function englishOf(notice: Notice): string {
 
 function wholePaths(notice: Notice): Notice {
   const { full } = notice.params as { full?: unknown }
+  // Spread as `object`: spreading the union of every code, under three conditional spreads, cost the checker ~24 s (BTN-1832).
   return {
-    ...notice,
+    ...(notice as object),
     ...(typeof full === 'string' && { params: { ...notice.params, path: full } }),
     ...(notice.cause !== undefined && { cause: wholePaths(notice.cause) }),
     ...(notice.items !== undefined && { items: notice.items.map(wholePaths) }),
