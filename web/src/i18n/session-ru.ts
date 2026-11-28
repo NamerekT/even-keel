@@ -208,7 +208,7 @@ export const sessionRu = {
     share: {
       title: 'Файлы от сессии',
       download: (name: string) => `Скачать ${name}`,
-      goneTip: 'Файла уже нет: его worktree убран, или он лежит вне папок сессии',
+      goneTip: 'Файла уже нет: его удалили или убрали его worktree',
     },
     waiting: 'Сессия ждёт ответа — открыть чат',
     idle: 'Открыть чат с сессией',

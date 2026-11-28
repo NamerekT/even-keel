@@ -207,7 +207,7 @@ export const sessionEn = {
     share: {
       title: 'Files from the session',
       download: (name: string) => `Download ${name}`,
-      goneTip: 'The file is no longer there: its worktree was cleaned up, or it lies outside the session’s folders',
+      goneTip: 'The file is no longer there: it was deleted, or its worktree was cleaned up',
     },
     waiting: 'The session waits for a reply — open the chat',
     idle: 'Open the chat with the session',
