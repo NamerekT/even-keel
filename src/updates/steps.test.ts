@@ -7,9 +7,16 @@ describe('stepsOf', () => {
     expect(stepsOf({ mode: 'update', install: 'ci' })).toEqual(['stop', 'fetch', 'checkout', 'install', 'build', 'start', 'answer'])
   })
 
-  it('follows the hub with a fetch first, its commit may be new here', () => {
-    expect(stepsOf({ mode: 'follow', install: null })).toEqual(['stop', 'fetch', 'checkout', 'install', 'build', 'start', 'answer'])
-    expect(rollbackOf('follow', 'build')).toEqual(['stop', 'restore', 'install', 'build', 'start', 'answer'])
+  it('follows the hub building its commit before the stop, a changed lock building it again after the install', () => {
+    expect(stepsOf({ mode: 'follow', install: null })).toEqual(['fetch', 'checkout', 'build', 'stop', 'install', 'build', 'start', 'answer'])
+  })
+
+  it('rolls a follow back with the service still up while it has not stopped', () => {
+    expect(rollbackOf('follow', 'fetch', false, false)).toEqual([])
+    expect(rollbackOf('follow', 'checkout', false, false)).toEqual(['restore', 'build'])
+    expect(rollbackOf('follow', 'build', false, false)).toEqual(['restore', 'build'])
+    const back = ['stop', 'restore', 'install', 'build', 'start', 'answer']
+    for (const step of ['stop', 'install', 'build', 'start', 'answer'] as const) expect(rollbackOf('follow', step, false, true)).toEqual(back)
   })
 
   it('reverts to a tag the checkout already has, without a fetch', () => {
@@ -85,6 +92,18 @@ describe('runSteps', () => {
       expect(calls).toEqual([...done, ...rollbackOf('update', step).map((name) => `back:${name}`)])
     })
   }
+
+  it('tells a follow’s rollback whether the failure came before or after the stop', async () => {
+    const follow = { mode: 'follow' as const, install: null }
+    const before = stub({ build: 'tsc' })
+    expect(await runSteps(follow, before.act)).toEqual({ failed: { step: 'build', output: 'tsc' }, rollback: { failed: null } })
+    expect(before.calls).toEqual(['fetch', 'checkout', 'build', 'back:restore', 'back:build'])
+    const fetch = stub({ fetch: 'offline' })
+    expect(await runSteps(follow, fetch.act)).toEqual({ failed: { step: 'fetch', output: 'offline' }, rollback: null })
+    const after = stub({ install: 'EPERM' })
+    await runSteps(follow, after.act)
+    expect(after.calls.slice(5)).toEqual(['back:stop', 'back:restore', 'back:install', 'back:build', 'back:start', 'back:answer'])
+  })
 
   it('goes on past a failed stop of the rollback: the service may be down already', async () => {
     const { calls, act } = stub({ build: 'tsc', 'back:stop': 'not running' })

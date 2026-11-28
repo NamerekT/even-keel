@@ -44,7 +44,10 @@ It survives the stop of the service, as the sessions do: the Windows host kills 
 | package | stop, `npm install --global --prefix <prefix> even-keel@<version>` (`install`), start, answer |
 | rebuild, `package-lock.json` newer than the installed one | wait for the chains, stop, `npm install`, build, start, answer (the running service holds esbuild's binary) |
 | rebuild, the lock unchanged | build, wait for the chains, stop, start, answer |
-| follow | `git fetch --all --tags`, `git checkout --detach`, `npm ci` only when `package-lock.json` changed, `npm run build:machine`; no stop of a page, the answer is the hub's contact |
+| follow, the lock unchanged | `git fetch --all --tags`, `git checkout --detach`, `npm run build:machine`, stop, start, answer: the hub's contact (BTN-1823) |
+| follow, the checkout changed `package-lock.json` | `git fetch --all --tags`, `git checkout --detach`, stop, `npm ci`, `npm run build:machine`, start, answer |
+
+**A follow builds before the stop** (BTN-1823): with the build under a stopped service a machine was down ~48 s at every merge on the hub, and a session's CLI gives a bridged MCP server up ~18 s after its stream drops (`docs/unverified/packages.md`, BTN-1544), so every long session on the machine lost Playwright. Its checkout and build now run under the service, which keeps the modules it loaded; one it imports later comes from the new sources, as on a hub between a merge and its rebuild. A changed lock still waits for the stop, since npm cannot replace esbuild's binary the running service holds. A failure before the stop puts the commit back and builds it with the service still up (`restore`, build; nothing after a failed fetch); from the stop on the rollback is the full one below.
 
 - The checkout keeps the branch it was on (`git checkout -B <branch> <tag>`, so a `git pull` by hand still works) or stays detached.
 - npm runs through the node of the process (`npm-cli.js` next to it), since the service's `PATH` may lack it.

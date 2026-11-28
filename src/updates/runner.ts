@@ -93,7 +93,9 @@ class Runner {
         if (plan.mode === 'rebuild' && !rollback) return this.stopRebuild()
         // A service that came up meanwhile may be launching a chain's next task, which a stop would cut (BTN-1479).
         if (rollback) await this.settle()
-        return this.stopService()
+        await this.stopService()
+        if (!rollback) this.stopped = true
+        return
       case 'start':
         return this.run(plan.service.start)
       case 'fetch':
@@ -111,6 +113,10 @@ class Runner {
         if (plan.install === null && !dependenciesChanged(plan.root)) return this.log('package-lock.json did not change, nothing to install')
         return this.run(npm(plan.install === 'install' ? 'install' : 'ci', '--no-audit', '--no-fund'))
       case 'build':
+        if (plan.mode === 'follow' && !rollback) {
+          if (this.built) return this.log('built before the stop, nothing to build')
+          if (!this.stopped && dependenciesChanged(plan.root)) return this.log('package-lock.json changed: the build waits for the stop and the install')
+        }
         await this.run(this.buildCommand())
         if (plan.mode === 'rebuild' && (rollback ? this.onward !== null : this.stopped)) await this.catchUp(rollback)
         if (!rollback) this.built = true
