@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runGit } from '../../git/run.js'
 import { memoryFile } from '../record.js'
 import { CONFLICTS_FILE, markSaved, pendingConflicts, SAVED_FILE } from './conflicts.js'
+import { quietGit } from './quiet-git.fixture.js'
 import { MEMORY_BRANCH, MemorySync, SETTLE_MS, RETRY_MS } from './sync.js'
+
+quietGit()
 
 let root: string
 let bare: string
@@ -285,6 +288,28 @@ describe('MemorySync', { timeout: 120_000 }, () => {
     await a.sync.sync()
     expect(await inBare()).toEqual(['.gitattributes', 'MEMORY.md', 'one.md', 'two.md'])
     expect(a.timers).toEqual([])
+  })
+
+  it('lists a renamed record by its new path and a deleted one by its old', async () => {
+    const a = copy('a')
+    await a.sync.start()
+    write(a, 'tone.md', record('tone', 'Short answers'))
+    write(a, 'pace.md', record('pace', 'Slow'))
+    await a.sync.sync()
+    renameSync(join(a.folder, 'tone.md'), join(a.folder, 'voice.md'))
+    unlinkSync(join(a.folder, 'pace.md'))
+    expect((await a.sync.sync()).committed.sort()).toEqual(['pace.md', 'voice.md'])
+    expect(await inBare()).toEqual(['.gitattributes', 'MEMORY.md', 'voice.md'])
+  })
+
+  it('puts back its remote once a fetch fails without it', async () => {
+    const a = copy('a')
+    await a.sync.start()
+    await git(a.folder, 'remote', 'remove', 'origin')
+    write(a, 'one.md', record('one', 'Later'))
+    expect((await a.sync.sync()).reached).toBe(false)
+    expect((await a.sync.sync()).reached).toBe(true)
+    expect(await inBare()).toContain('one.md')
   })
 
   it('commits at start what was edited while it was not running', async () => {

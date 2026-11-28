@@ -6,7 +6,10 @@ import { runGit } from '../../git/run.js'
 import { agentSkillsDir } from '../../account/agent-skills.js'
 import { ConfigCopy } from './config-copy.js'
 import { pendingConflicts } from './conflicts.js'
+import { quietGit } from './quiet-git.fixture.js'
 import { MEMORY_BRANCH } from './sync.js'
+
+quietGit()
 
 let root: string
 let bare: string

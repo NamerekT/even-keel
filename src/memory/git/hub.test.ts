@@ -8,7 +8,10 @@ import { openDatabase } from '../../storage/database.js'
 import { memoryFile } from '../record.js'
 import { MemoryHub, memoryDirOf } from './hub.js'
 import { pendingConflicts } from './conflicts.js'
+import { quietGit } from './quiet-git.fixture.js'
 import { MEMORY_BRANCH, MemorySync } from './sync.js'
+
+quietGit()
 
 const ONE = '11111111-1111-4111-8111-111111111111'
 const TWO = '22222222-2222-4222-8222-222222222222'

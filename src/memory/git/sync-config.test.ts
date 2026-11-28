@@ -4,7 +4,10 @@ import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runGit } from '../../git/run.js'
 import { pendingConflicts } from './conflicts.js'
+import { quietGit } from './quiet-git.fixture.js'
 import { MEMORY_BRANCH, MemorySync } from './sync.js'
+
+quietGit()
 
 let root: string
 let bare: string

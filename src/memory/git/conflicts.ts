@@ -55,8 +55,8 @@ export function conflictTrailer(file: string, trailer = CONFLICT_TRAILER): strin
  * last conflict ends it as a later change of the file does.
  */
 export async function openConflicts(git: RunGit, folder: string, flavor: SyncFlavor = MEMORY_FLAVOR): Promise<MemoryConflict[]> {
-  if ((await git('rev-parse', '--verify', '-q', 'HEAD')).code !== 0) return []
   const { trailer, settled } = flavor
+  // A folder with no commit yet fails here too.
   const log = await git('log', '--format=%H%x1f%aI%x1f%an%x1f%B%x1e', `--grep=^${trailer}:`, `--grep=^${settled}:`, 'HEAD')
   if (log.code !== 0) return []
   const seen = new Set<string>()

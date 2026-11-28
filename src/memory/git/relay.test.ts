@@ -8,7 +8,10 @@ import { memoryFile } from '../record.js'
 import { parseCgi } from './backend.js'
 import { hubMemoryGit } from './hub-git.js'
 import { MemoryRelay } from './relay.js'
+import { quietGit } from './quiet-git.fixture.js'
 import { MEMORY_BRANCH, MemorySync } from './sync.js'
+
+quietGit()
 
 const PROJECT = '0b5f7e1a-1111-4222-8333-944455556666'
 const MACHINE = 'machine-1'
