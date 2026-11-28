@@ -442,8 +442,10 @@ export async function toldInbox(ctx: MachineContext, task: string, session: Hand
 export async function typedIn(ctx: MachineContext, task: string, session: HandoffSession, prompt: string): Promise<boolean> {
   if (!takesLive(ctx, task, session)) return false
   const status = ctx.agentStatus(task)
+  // The chain's status counts a turn ended on a background command as busy for an hour (`turnStatus`): the daemon's own `shell` tells it from mid-turn (BTN-1842).
+  const shell = status === 'busy' && agentOfSession(ctx.agents, session.sessionId)?.status === 'shell' && !ctx.monitor.holds.turning(session.sessionId, null)
   const home = ctx.homes.find(session.account)
-  if ((status !== 'idle' && status !== 'shell') || home === undefined) return false
+  if ((status !== 'idle' && !shell) || home === undefined) return false
   if ((await ctx.agentOf(home).typeIn?.(home, session, prompt)) !== true) return false
   console.log(`chain: ${task}: the page's message was typed into the session ${session.sessionId} by its daemon`)
   return true
