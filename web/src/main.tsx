@@ -2,7 +2,8 @@ import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import { isLanguage } from '../../src/language.js'
-import { asNotice, NoticeError } from '../../src/notice/notice.js'
+import { NoticeError } from '../../src/notice/notice.js'
+import { answerFailure, reach } from './live/answer.js'
 import type { Feed } from '../../src/sessions/transcript.js'
 import type { ProjectCheck, ProjectDraft, SessionRecord } from '../../src/state.js'
 import type { SessionCheckpoint } from '../../src/stats/checkpoint.js'
@@ -37,13 +38,13 @@ async function signedOut(): Promise<boolean> {
 }
 
 async function sendCommand(name: string, body: Record<string, unknown>): Promise<void> {
-  const response = await fetch(`/api/${name}`, {
+  const response = await reach(`/api/${name}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   })
   const answer = (await response.json().catch(() => null)) as { error?: string; notice?: unknown } | null
-  if (!response.ok) throw new NoticeError(asNotice(answer?.notice ?? answer?.error ?? `/api/${name} answered ${response.status}`))
+  if (!response.ok) throw answerFailure(`/api/${name}`, response.status, answer)
 }
 
 async function fetchOrNull<T>(path: string): Promise<T | null> {
@@ -66,13 +67,13 @@ async function fetchCard(task: string): Promise<TaskCard | null> {
   const response = await fetch(path, { cache: 'no-store' })
   if (response.status === 404) return null
   const answer = (await response.json().catch(() => null)) as (TaskCard & { error?: string; notice?: unknown }) | null
-  if (!response.ok) throw new NoticeError(asNotice(answer?.notice ?? answer?.error ?? `${path} answered ${response.status}`))
+  if (!response.ok) throw answerFailure(path, response.status, answer)
   return answer
 }
 
 async function sendQuery(name: string, body: object, options?: QueryOptions): Promise<unknown> {
   const json = JSON.stringify(body)
-  const response = await fetch(`/api/${name}`, {
+  const response = await reach(`/api/${name}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: json,
@@ -80,7 +81,7 @@ async function sendQuery(name: string, body: object, options?: QueryOptions): Pr
     keepalive: options?.keepalive === true && fitsKeepalive(json),
   })
   const answer = (await response.json().catch(() => null)) as { error?: string; notice?: unknown } | null
-  if (!response.ok) throw new NoticeError(asNotice(answer?.notice ?? answer?.error ?? `/api/${name} answered ${response.status}`))
+  if (!response.ok) throw answerFailure(`/api/${name}`, response.status, answer)
   return answer
 }
 
@@ -92,9 +93,9 @@ async function sendFile(task: string, file: File): Promise<AttachedFile> {
   const { files: [copy], unread } = await inMemory([file])
   if (copy === undefined) throw new NoticeError(unreadable(unread))
   const path = `/api/builtin/attach?${new URLSearchParams({ task, name: file.name })}`
-  const response = await fetch(path, { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream' }, body: copy })
+  const response = await reach(path, { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream' }, body: copy })
   const answer = (await response.json().catch(() => null)) as (AttachedFile & { error?: string; notice?: unknown }) | null
-  if (!response.ok) throw new NoticeError(asNotice(answer?.notice ?? answer?.error ?? `${path} answered ${response.status}`))
+  if (!response.ok) throw answerFailure(path, response.status, answer)
   return answer!
 }
 

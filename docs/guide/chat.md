@@ -112,6 +112,8 @@ If the session asks a question, stops, or the task closes before delivery, the m
 - the message and its attachments return to the box ahead of whatever you have typed, even if you closed the chat; on another device, the draft includes the saved file paths;
 - a closed task keeps the draft available to copy.
 
+If Even Keel does not answer a send (it is restarting, say), the box says so and keeps the message, but the message may still have gone through: once the session shows it, the red mark and the text in the box go away by themselves. Send it again only if it does not appear; in a project chat, a repeat of the same message soon after is not delivered twice.
+
 ## Commands
 
 Type `/` at the start of a message, or press the `/` button beside `+` in an empty box, for the chat's commands: a menu above the box lists them, filtered as you type, with ↑/↓ to move, Tab or Enter to pick and Esc to close. A command only counts from the chat: the same text in a tracker comment reaches the session as written.

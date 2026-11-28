@@ -6,7 +6,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { ChatCard } from '../../../src/chats/model.js'
 import type { Mail, SessionMail } from '../../../src/sessions/mail.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
-import { t } from '../i18n/index.js'
+import { notice, NoticeError } from '../../../src/notice/notice.js'
+import { say, t } from '../i18n/index.js'
 import type { Draft } from './chatDraft.js'
 import { permissionAsk } from '../../../src/sessions/permission.js'
 import { ProjectChatWindow } from './ProjectChatWindow.js'
@@ -169,6 +170,55 @@ it("takes a message mid-turn for the session's inbox or hooks and keeps one bubb
   await act(async () => changed())
   expect(bubbles(host)).toEqual(['Run the tests', message])
   expect(entry?.querySelector('.delivery--delivered')).toBeTruthy()
+})
+
+it('shows a send the service did not answer once, delivered, and empties the field when the transcript has it (BTN-1847)', async () => {
+  const { host, box } = await midTurn({ listens: true, steers: true, mail: [] })
+  await type(box, message)
+  command.mockRejectedValueOnce(new NoticeError(notice('request.noAnswer', {})))
+  await act(async () => host.querySelector<HTMLButtonElement>('.chat__send')!.click())
+  await vi.waitFor(() => expect(host.querySelector('.delivery--failed')).toBeTruthy())
+  expect(host.querySelector('.chat-banner')?.textContent).toContain(say(notice('chats.noAnswer', {})))
+  expect(host.querySelector('.chat-banner')?.textContent).not.toContain('/api/')
+  await type(box, `${message}\n\nAnd one more`)
+  transcript.mockResolvedValue({ lines: [{ kind: 'prompt', at: new Date().toISOString(), text: message }], turn: null })
+  await act(async () => changed())
+  expect(bubbles(host)).toEqual(['Run the tests', message])
+  expect(host.querySelector('.delivery--failed')).toBeNull()
+  expect(host.querySelector('.delivery--delivered')).toBeTruthy()
+  expect(host.querySelector('textarea')!.value).toBe('And one more')
+  expect(host.querySelector('.chat-banner')).toBeNull()
+})
+
+it('sends the same message again after no answer under the same id, so the service can tell the repeat (BTN-1847)', async () => {
+  const { host, box } = await midTurn({ listens: true, steers: true, mail: [] })
+  await type(box, message)
+  command.mockRejectedValueOnce(new NoticeError(notice('request.noAnswer', {})))
+  await act(async () => host.querySelector<HTMLButtonElement>('.chat__send')!.click())
+  await vi.waitFor(() => expect(host.querySelector('textarea')!.value).toBe(message))
+  command.mockResolvedValueOnce(undefined)
+  await act(async () => host.querySelector<HTMLButtonElement>('.chat__send')!.click())
+  await vi.waitFor(() => expect(command).toHaveBeenCalledTimes(2))
+  const ids = command.mock.calls.map(([, body]) => (body as { sendId: string }).sendId)
+  expect(ids[0]).toMatch(/^[0-9a-f]{24}$/)
+  expect(ids[1]).toBe(ids[0])
+  await type(host.querySelector('textarea')!, 'Another')
+  command.mockResolvedValueOnce(undefined)
+  await act(async () => host.querySelector<HTMLButtonElement>('.chat__send')!.click())
+  await vi.waitFor(() => expect(command).toHaveBeenCalledTimes(3))
+  expect((command.mock.calls[2]![1] as { sendId: string }).sendId).not.toBe(ids[0])
+})
+
+it('keeps a refused send failed and in the field when the transcript later has the same words', async () => {
+  const { host, box } = await midTurn({ listens: true, steers: true, mail: [] })
+  await type(box, message)
+  command.mockRejectedValueOnce(new NoticeError(notice('chats.busy', {})))
+  await act(async () => host.querySelector<HTMLButtonElement>('.chat__send')!.click())
+  await vi.waitFor(() => expect(host.querySelector('.delivery--failed')).toBeTruthy())
+  transcript.mockResolvedValue({ lines: [{ kind: 'prompt', at: new Date().toISOString(), text: message }], turn: null })
+  await act(async () => changed())
+  expect(host.querySelector('.delivery--failed')).toBeTruthy()
+  expect(host.querySelector('textarea')!.value).toBe(message)
 })
 
 it('restores a returned send and its files ahead of the next draft once, including after reopening', async () => {

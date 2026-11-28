@@ -92,6 +92,8 @@ export const en = {
   'chats.noAccount': (p: { account: string }) => `The account ${p.account} is not on the machine with the project’s folder. Start a new chat with another Account.`,
   'chats.busy': () => 'The chat’s session is working. Send the message once it answers.',
   'chats.starting': () => 'The chat’s session is still starting. Send the message again in a moment.',
+  'chats.noAnswer': () =>
+    'Even Keel did not answer the send: it may be restarting. If the message reached the session, it shows in the chat and leaves the field; send it again only if it does not.',
   'chats.hasSession': () => 'This chat has a session now, so it cannot be deleted. Archive it instead.',
   'chats.noSession': () => 'This chat has no session yet, so there is nothing to continue. Send it a message instead.',
   'chats.noMachine': () => 'The machine with the project’s folder is not connected. Send the message once it is back.',
@@ -594,6 +596,7 @@ export const en = {
 
   'request.tooLarge': (p: { limit: number }) =>
     `the request is larger than ${sizeShown(p.limit, { kb: 'KB', mb: 'MB' })}, the limit of this action: shorten the text or move a part of it into an attached file`,
+  'request.noAnswer': () => 'Even Keel did not answer: it may be restarting. Try again in a moment.',
   'request.notJson': () => 'request body is not JSON',
   'request.notObject': () => 'request body must be an object',
   'request.required': (p: { field: string }) => `${p.field} is required`,

@@ -98,8 +98,14 @@ export interface WindowFoot {
   /** Questions the feed holds answers to: their panel is never offered again. */
   answered: ReadonlySet<string>
   /** Shows a sent message and its chosen `files` in the feed until the transcript has it; gives what takes it back. */
-  onSent: (line: FeedLine, files: File[], midTurn: boolean) => () => void
+  onSent: (line: FeedLine, files: File[], midTurn: boolean) => Retract
 }
+
+/**
+ * Marks a shown send as failed. `landing` — the service did not answer, so the message may have reached the session
+ * all the same: the copy still lands on its line, and then `landing` runs once (BTN-1847).
+ */
+export type Retract = (landing?: () => void) => void
 
 interface Props {
   /** `null` — a project chat before its first message: no session to read yet. */
@@ -327,7 +333,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   }, [listed])
 
   // A new send takes the refused lines out of the feed: their text is back in the field, sent again or dropped.
-  const addSent = (line: FeedLine, files: File[], midTurn: boolean, first = false): (() => void) => {
+  const addSent = (line: FeedLine, files: File[], midTurn: boolean, first = false): Retract => {
     pinned.current = true
     for (const each of sent) if (each.failed && !each.hidden) each.release?.()
     const entry: SentLine = {
@@ -336,8 +342,19 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       release: localPictures.add(files),
     }
     setSent(now => [...now.flatMap(each => !each.failed ? [each] : each.mailId === undefined ? [] : [{ ...each, hidden: true }]), entry])
-    return () => setSent(now => now.map(each => each.id === entry.id ? { ...each, failed: true } : each))
+    return (landing) => setSent(now => now.map(each => each.id === entry.id ? { ...each, failed: true, landing } : each))
   }
+
+  // A send the service did not answer that found its line, queue line or letter after all: one delivered copy, and its
+  // text goes from the field again.
+  const landedNow = sent.filter(each => each.landing !== undefined && !each.hidden &&
+    (!each.failed || each.mailId !== undefined || each.queueKey !== undefined || (feed !== null && !feed.unread.includes(each))))
+  useEffect(() => {
+    if (landedNow.length === 0) return
+    for (const each of landedNow) each.landing!()
+    const ids = new Set(landedNow.map(each => each.id))
+    setSent(now => now.map(each => ids.has(each.id) ? { ...each, failed: false, landing: undefined } : each))
+  }, [landedNow.map(each => each.id).join()])
 
   const turning = turnSession(chat?.session, ownSession, handing.shown !== null)
   const turnLine = turning !== null && (

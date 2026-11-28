@@ -60,7 +60,12 @@ export interface ChatMessageIn {
   text: string
   answers?: AskAnswers
   files: InboxFile[]
+  /** The page's id of the send, the same on its repeat: one whose answer was lost is not delivered twice (BTN-1847). */
+  sendId?: string
 }
+
+/** How long a send's id is kept for a repeat of it. */
+const SEND_KEPT_MS = 10 * 60 * 1000
 
 /** The machine, folder, commands and agent of the account a chat goes on at (`renew`, `continueEarly`). */
 interface ChatTarget {
@@ -95,6 +100,8 @@ export class ProjectChats {
   private readonly moving = new Set<string>()
   /** The chats whose session was stopped as idle (BTN-1653), with the time of the stop. */
   private readonly idled = new Map<string, number>()
+  /** The sends of the last `SEND_KEPT_MS` by chat and the page's id, with their answer; a failed one is dropped. */
+  private readonly sends = new Map<string, { at: number; answer: Promise<ChatCard> }>()
 
   constructor(private readonly deps: ProjectChatsDeps) {}
 
@@ -148,8 +155,31 @@ export class ProjectChats {
     return chat.packages
   }
 
-  /** The user's message: the chat's first one starts its session, a later one goes into it. */
+  /**
+   * The user's message: the chat's first one starts its session, a later one goes into it. A repeat of a send by its id
+   * — the page lost the answer, say on a restart behind a proxy — gets the chat as it is now, or waits for the first
+   * try; only a send whose first try failed goes again.
+   */
   async send(id: string, message: ChatMessageIn): Promise<ChatCard> {
+    if (message.sendId === undefined) return this.deliver(id, message)
+    const now = this.deps.now().getTime()
+    for (const [key, kept] of this.sends) if (now - kept.at > SEND_KEPT_MS) this.sends.delete(key)
+    const key = `${id}\u0000${message.sendId}`
+    const kept = this.sends.get(key)
+    if (kept !== undefined) {
+      const answered = await kept.answer.then(() => true, () => false)
+      if (answered) {
+        this.deps.log(`chats: ${id}: a repeat of the send ${message.sendId} is not delivered again`)
+        return this.card(id)
+      }
+    }
+    const answer = this.deliver(id, message)
+    this.sends.set(key, { at: now, answer })
+    answer.catch(() => this.sends.get(key)?.answer === answer && this.sends.delete(key))
+    return answer
+  }
+
+  private async deliver(id: string, message: ChatMessageIn): Promise<ChatCard> {
     const chat = await this.active(id)
     if (this.starting.has(id)) throw fail('chats.starting', {})
     const machine = chat.machine ?? (await this.deps.placeOf(chat.project)).machine

@@ -37,6 +37,40 @@ describe('ProjectChats', { timeout: 120_000 }, () => {
     }
   })
 
+  it('delivers a repeat of a send with the same id once, and a send whose first try failed again (BTN-1847)', async () => {
+    const { chats, calls, close } = await setup()
+    try {
+      const { id } = await chats.create(ABC, { account: 'global', model: 'opus', effort: null })
+      await chats.send(id, { text: 'Hi', files: [], sendId: 'one' })
+      const [first, again] = await Promise.all([
+        chats.send(id, { text: 'And the tests?', files: [], sendId: 'two' }),
+        chats.send(id, { text: 'And the tests?', files: [], sendId: 'two' }),
+      ])
+      expect(again).toEqual(first)
+      await chats.send(id, { text: 'And the tests?', files: [], sendId: 'two' })
+      expect(calls.filter((call) => call[0] === 'send')).toHaveLength(1)
+      await chats.send(id, { text: 'And the tests?', files: [], sendId: 'three' })
+      await chats.send(id, { text: 'And the tests?', files: [] })
+      expect(calls.filter((call) => call[0] === 'send')).toHaveLength(3)
+    } finally {
+      await close()
+    }
+  })
+
+  it('sends again a repeat whose first try failed (BTN-1847)', async () => {
+    const { chats, calls, switches, close } = await setup()
+    try {
+      const { id } = await chats.create(ABC, { account: 'global', model: 'opus', effort: null })
+      switches.launchFails = true
+      await expect(chats.send(id, { text: 'Hi', files: [], sendId: 'one' })).rejects.toMatchObject({ notice: { code: 'chats.noMachine' } })
+      switches.launchFails = false
+      expect(await chats.send(id, { text: 'Hi', files: [], sendId: 'one' })).toMatchObject({ sessionId: `session-${id}` })
+      expect(calls.filter((call) => call[0] === 'launch')).toHaveLength(2)
+    } finally {
+      await close()
+    }
+  })
+
   it('keeps its own choice of packages, sends it with every call and keeps it on going on in a new session (BTN-1696)', async () => {
     const { chats, calls, store, close } = await setup()
     try {

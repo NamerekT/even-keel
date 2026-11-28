@@ -19,7 +19,15 @@ export interface SentLine {
   queueKey?: string
   hidden?: boolean
   release?: () => void
+  /**
+   * A failed send the service may have taken all the same: it did not answer (BTN-1847). The send still lands on its
+   * transcript line, queue line or letter, and this takes the text it put back out of the field again.
+   */
+  landing?: () => void
 }
+
+/** Whether a send can still find its line: not failed, or failed without an answer from the service. */
+export const mayLand = (each: SentLine): boolean => !each.failed || each.landing !== undefined
 
 export type Delivery = 'delivering' | 'delivered' | 'failed'
 
@@ -43,7 +51,7 @@ export function observeMessages(sent: SentLine[], mail: Mail[], queued: FeedLine
     const line: FeedLine = { kind: 'prompt', at: letter.postedAt, text: letter.text, files: letter.files }
     let index = next.findIndex(each => each.mailId === letter.id)
     if (index < 0) index = next.findIndex(each => each.mailId === undefined && each.afterMail !== undefined &&
-      each.afterMail < letter.id && !each.failed && matchesUpload(each.line, line))
+      each.afterMail < letter.id && mayLand(each) && matchesUpload(each.line, line))
     const entry = next[index] ?? { id: 'mail-' + letter.id, line, midTurn: true, after: 0 }
     const returned = letter.fate === 'returned' ? (letter.reason ?? 'asked') : undefined
     if (entry.mailId === letter.id && entry.returned === returned) continue
@@ -58,7 +66,7 @@ export function observeMessages(sent: SentLine[], mail: Mail[], queued: FeedLine
     occurrences.set(signature, occurrence + 1)
     const queueKey = signature + occurrence
     if (next.some(each => each.queueKey === queueKey)) continue
-    const index = next.findIndex(each => each.queueKey === undefined && !each.failed && queuedFor(each, line) &&
+    const index = next.findIndex(each => each.queueKey === undefined && mayLand(each) && queuedFor(each, line) &&
       sameMessage(each.line, line))
     if (index < 0) next.push({ id: 'queue-' + queueKey, after: 0, midTurn: true, line, queueKey })
     else next[index] = { ...next[index]!, queueKey }
@@ -98,7 +106,7 @@ export function sentFeed(lines: FeedLine[], sent: SentLine[]) {
   for (const each of sent) {
     if (each.hidden) continue
     const after = afterOf(each)
-    const landed = !each.failed && shown.find((line, index) => index >= after && marks.get(line)?.key === null &&
+    const landed = mayLand(each) && shown.find((line, index) => index >= after && marks.get(line)?.key === null &&
       (typeof each.id === 'number' || line.at >= each.line.at) &&
       (each.first ? (shown === lines || index === shown.findIndex(isReply) + 1) :
         matchesUpload(each.line, line) || (each.line.answers?.ask !== undefined && each.line.answers.ask === line.answers?.ask)))

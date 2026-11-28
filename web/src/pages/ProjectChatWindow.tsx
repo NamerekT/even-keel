@@ -152,7 +152,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const menu = useChatMenu(chat.project, null, chat.agent, chat.id)
   const { state, query, deliver } = useLive()
   const mail = chat.sessionId === null ? undefined : state?.mailbox[chat.sessionId]
-  const { text, files, setText, setFiles, attach, sending, failure, dismissFailure, send } = useChatDraft({ project: chat.project, task: chat.id }, chat.sessionId ?? chat.id, mail)
+  const { text, files, setText, setFiles, attach, sending, failure, dismissFailure, landing, send } = useChatDraft({ project: chat.project, task: chat.id }, chat.sessionId ?? chat.id, mail)
   const [renewal, setRenewal] = useState<ChatRenewal | null>(null)
   const [pending, setPending] = useState<string | null>(null)
   const ask = shownAsk(session?.ask ?? null, pending === null ? parts.answered : new Set([...parts.answered, pending]))
@@ -178,12 +178,12 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
     const answers = given ?? (ask === null ? {} : askAnswers(ask, picks))
     const retract = parts.onSent(sentLine(ask?.id ?? null, answers, text, files), files, midTurn)
     if (ask !== null) setPending(ask.id)
-    const ok = await send(async (message) => deliver('chats/send', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)) }), mailing)
+    const ok = await send(async (message, sendId) => deliver('chats/send', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), sendId }), mailing)
     if (ok) {
       command.current?.sent()
       onChanged()
     } else {
-      retract()
+      retract(landing())
       setPending(null)
     }
   }

@@ -1,7 +1,7 @@
 import type { Mail, SessionMail } from '../../../src/sessions/mail.js'
 import { recoverMail, rememberUpload } from './mailRecovery.js'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
-import { noticeOf } from '../../../src/notice/notice.js'
+import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { draftKey, readDraft, writeDraft, type Draft } from './chatDraft.js'
 import { inMemory, unreadable } from './fileCopy.js'
 
@@ -13,6 +13,12 @@ export interface DraftOwner {
 const open = new Map<string, ChatDraft>()
 const empty: Draft = { text: '', files: [] }
 
+/** `crypto.randomUUID` needs a secure page, and the page may be served over plain HTTP on a local network. */
+const newSendId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+
+const sameMessage = (a: Draft, b: Draft): boolean =>
+  a.text.trim() === b.text.trim() && a.files.length === b.files.length && a.files.every((file, index) => file === b.files[index])
+
 /** Shared by windows of the same chat, including the time a request spends without a window. */
 class ChatDraft {
   private state = { draft: empty, sending: false }
@@ -21,6 +27,8 @@ class ChatDraft {
   private loading?: Promise<void>
   private loaded = false
   private dirty = false
+  /** The last send the service did not answer, and the notice it put over the field. */
+  private unsure?: { message: Draft; failure: Notice; sendId: string }
 
   constructor(private key: string, private task: string, private session: string) {}
 
@@ -90,19 +98,50 @@ class ChatDraft {
     }
   }
 
-  send = async (post: (message: Draft) => Promise<unknown>, mailbox?: { session: string; mail: Mail[] }): Promise<boolean> => {
+  /**
+   * For the last send that failed without an answer from the service (BTN-1847): what takes it out of the field again
+   * once the chat shows it reached the session — its text at the field's head, its files and its notice.
+   */
+  landing = (): (() => void) | undefined => {
+    const lost = this.unsure
+    if (lost === undefined) return undefined
+    let done = false
+    return () => {
+      if (done) return
+      done = true
+      if (this.unsure === lost) this.unsure = undefined
+      const { failure, ...rest } = this.state.draft
+      const head = lost.message.text
+      const text = head !== '' && rest.text.startsWith(head) ? rest.text.slice(head.length).replace(/^\n\n/, '') : rest.text
+      const files = rest.files.filter(file => !lost.message.files.includes(file))
+      this.edit({ ...rest, text, files, ...(failure !== undefined && failure !== lost.failure && { failure }) })
+      this.flush()
+    }
+  }
+
+  /**
+   * Sends the draft through `post` with an id of the send; the field is empty meanwhile. The same message sent again
+   * after the service did not answer keeps the id, so the service does not deliver it twice (BTN-1847).
+   */
+  send = async (post: (message: Draft, sendId: string) => Promise<unknown>, mailbox?: { session: string; mail: Mail[] }): Promise<boolean> => {
     if (this.state.sending) return false
     const message = this.state.draft
+    const repeat = this.unsure !== undefined && sameMessage(this.unsure.message, message) ? this.unsure.sendId : undefined
+    const sendId = repeat ?? newSendId()
+    this.unsure = undefined
     this.dirty = true
     const recovery = mailbox && message.files.length ? rememberUpload(message, mailbox.session, mailbox.mail) : message.recovery
     this.update(recovery ? { ...empty, recovery } : empty, true)
     this.flush()
     try {
-      await post(message)
+      await post(message, sendId)
       this.update(this.state.draft, false)
       return true
     } catch (reason) {
       const next = this.state.draft
+      const unanswered = noticeOf(reason).code === 'request.noAnswer'
+      const failure = unanswered ? notice('chats.noAnswer', {}) : noticeOf(reason)
+      this.unsure = unanswered ? { message, failure, sendId } : undefined
       this.dirty = true
       this.update({
         text: [message.text, next.text].filter(Boolean).join('\n\n'),
@@ -110,7 +149,7 @@ class ChatDraft {
         ...(next.recovery && { recovery: {
           ...next.recovery, uploads: next.recovery.uploads.filter(each => each.files !== message.files),
         } }),
-        failure: noticeOf(reason),
+        failure,
       }, false)
       this.flush()
       return false
@@ -128,6 +167,6 @@ export function useChatDraft({ project, task }: DraftOwner, session: string, mai
   useEffect(() => {
     if (mailbox?.mail.length) void entry.settle(session, mailbox.mail)
   }, [entry, session, mailbox?.mail])
-  return { ...draft, sending, setText: entry.setText, setFiles: entry.setFiles, attach: entry.attach, dismissFailure: entry.dismissFailure, send: (post: (message: Draft) => Promise<unknown>, mailing = false) =>
+  return { ...draft, sending, setText: entry.setText, setFiles: entry.setFiles, attach: entry.attach, dismissFailure: entry.dismissFailure, landing: entry.landing, send: (post: (message: Draft, sendId: string) => Promise<unknown>, mailing = false) =>
     entry.send(post, mailing && mailbox ? { session, mail: mailbox.mail } : undefined) }
 }

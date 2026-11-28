@@ -1,0 +1,26 @@
+import { asNotice, notice, NoticeError } from '../../../src/notice/notice.js'
+
+/** The statuses a proxy answers with while the service behind it is down or restarting. */
+const PROXY_DOWN = new Set([502, 503, 504])
+
+/**
+ * The failure of a request the page sent: the service's own notice, or `request.noAnswer` for a proxy's bare 502–504
+ * (BTN-1847) — the service did not answer, and the request may have done its work before it went. Any other bare
+ * status keeps the path and status for the log.
+ */
+export function answerFailure(path: string, status: number, answer: { error?: string; notice?: unknown } | null): NoticeError {
+  const own = answer?.notice ?? answer?.error
+  if (own !== undefined) return new NoticeError(asNotice(own))
+  if (PROXY_DOWN.has(status)) return new NoticeError(notice('request.noAnswer', {}))
+  return new NoticeError(asNotice(`${path} answered ${status}`))
+}
+
+/** `fetch` whose lost connection is `request.noAnswer`; an abort goes on as it is. */
+export async function reach(path: string, init: RequestInit, send: typeof fetch = fetch): Promise<Response> {
+  try {
+    return await send(path, init)
+  } catch (error) {
+    if (error instanceof TypeError) throw new NoticeError(notice('request.noAnswer', {}), { cause: error })
+    throw error
+  }
+}

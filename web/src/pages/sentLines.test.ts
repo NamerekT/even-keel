@@ -36,6 +36,16 @@ describe('sentFeed', () => {
     expect(feed.unread.map((each) => each.id)).toEqual([1, 2])
   })
 
+  it('lands a send the service did not answer once the transcript has it, and never a refused one (BTN-1847)', () => {
+    const lines = [prompt('10:00', 'Start'), prompt('10:03', 'Next')]
+    const unsure = sentFeed(lines, [sent(1, prompt('10:02', 'Next'), 1, { failed: true, landing: () => {} })])
+    expect(unsure.all).toEqual(lines)
+    expect(unsure.unread).toEqual([])
+    expect(unsure.marks.get(lines[1]!)).toEqual({ key: 'sent-1', delivery: 'delivered' })
+    const refused = sentFeed(lines, [sent(1, prompt('10:02', 'Next'), 1, { failed: true })])
+    expect(refused.all.filter((line) => line.text === 'Next')).toHaveLength(2)
+  })
+
   it('keeps a mid-turn send in place when a different user message lands', () => {
     const mine = prompt('10:02', 'Mind X')
     const other = prompt('10:03', 'From another window')
@@ -80,6 +90,15 @@ describe('observeMessages (BTN-1846)', () => {
     const { observed, feed } = lines([sent(1, prompt(at(15), '?'), 1, { midTurn: true })], prompt(at(12), '?'))
     expect(observed).toHaveLength(1)
     expect(feed.unread).toEqual([])
+  })
+
+  it('takes a queue line or a letter for a send the service did not answer, never for a refused one (BTN-1847)', () => {
+    const unsure = sent(1, prompt(at(10), '?'), 1, { failed: true, landing: () => {}, afterMail: 0 })
+    expect(observeMessages([unsure], [], [prompt(at(12), '?')])).toHaveLength(1)
+    const letter = { id: 1, task: 'chat-1', sessionId: 's', text: '?', files: [], postedAt: at(11), fate: 'waiting' as const, event: null, reason: null, settledAt: null }
+    expect(observeMessages([unsure], [letter], [])).toEqual([{ ...unsure, mailId: 1, line: { ...unsure.line, files: [] }, returned: undefined, failed: false }])
+    const refused = { ...unsure, landing: undefined }
+    expect(observeMessages([refused], [], [prompt(at(12), '?')])).toHaveLength(2)
   })
 
   it('leaves a send long before the queue line alone: the queued message is someone else\'s', () => {

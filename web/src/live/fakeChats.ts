@@ -418,6 +418,8 @@ export function fakeChats(mode: string | null) {
           const now = new Date().toISOString()
           replace(id, { state: 'answered', unread: true, last: { from: 'agent', text: 'Here is what I found: the step waits on a port another run holds.', at: now }, lastAt: now })
         }, ANSWER_MS)
+        // The send went through, but its answer was lost on the way back, as on a service restart (BTN-1847).
+        if (mode === 'noAnswer') throw fail('request.noAnswer', {})
         return true
       }
       // The ⋯ menu (BTN-1775): a chat with a session goes to the archive, an empty one is gone for good.

@@ -75,9 +75,11 @@ function messageOf(body: Record<string, unknown>): ChatMessageIn {
   const sent = Array.isArray(files) ? files : []
   if (!answered.every(([, value]) => typeof value === 'string')) throw fail('request.required', { field: 'answers' })
   if (!sent.every((file) => typeof file?.name === 'string' && typeof file?.data === 'string')) throw fail('request.required', { field: 'files' })
+  const sendId = optionalText(body.sendId, 'sendId')
   return {
     text: typeof body.text === 'string' ? body.text : '',
     answers: Object.fromEntries(answered) as Record<string, string>,
     files: sent.map((file: { name: string; data: string }) => ({ name: file.name, data: Buffer.from(file.data, 'base64') })),
+    ...(sendId !== null && { sendId }),
   }
 }

@@ -24,10 +24,17 @@ export function answeredAsks(lines: readonly FeedLine[]): Set<string> {
   return new Set(lines.flatMap((line) => (line.answers?.ask === undefined ? [] : [line.answers.ask])))
 }
 
-/** Sends a reply already shown: `show` puts it in place before the server answers and gives what takes it back on a refusal. */
-export async function sendAhead(show: () => () => void, send: () => Promise<boolean>): Promise<boolean> {
+/**
+ * Sends a reply already shown: `show` puts it in place before the server answers and gives what takes it back on a
+ * refusal; `landing` tells, after the refusal, what runs if the reply reaches the session all the same (BTN-1847).
+ */
+export async function sendAhead(
+  show: () => (landing?: () => void) => void,
+  send: () => Promise<boolean>,
+  landing: () => (() => void) | undefined = () => undefined,
+): Promise<boolean> {
   const retract = show()
   const ok = await send()
-  if (!ok) retract()
+  if (!ok) retract(landing())
   return ok
 }

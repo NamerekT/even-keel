@@ -52,7 +52,7 @@ interface Props {
   /** Questions the feed holds answers to: their panel is never offered again. */
   answered: ReadonlySet<string>
   /** Echo the send before the request starts. */
-  onSent: (line: FeedLine, files: File[], midTurn: boolean) => () => void
+  onSent: (line: FeedLine, files: File[], midTurn: boolean) => (landing?: () => void) => void
   /** A new session is taking the message over (BTN-1281): the field is shut until it is up. */
   handing: boolean
   /** "New session with this message" is pressed; called before the server answers, it gives what takes the press back. */
@@ -139,15 +139,15 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
     const show = () => {
       if (ask !== null) setPending(ask.id)
       const retract = renew ? onRenew(text.trim()) : onSent(sentLine(ask?.id ?? null, answers, text, files), files, midTurn)
-      return () => {
+      return (landing?: () => void) => {
         setPending(null)
-        retract()
+        retract(landing)
       }
     }
     const ok = await sendAhead(show, () => draft.send(async (message) => post('session/answer', {
       project, task, sessionId: session.sessionId, ask: ask?.id ?? null, answers, renew,
       text: message.text, files: await Promise.all(message.files.map(encoded)),
-    }), mailing))
+    }), mailing), draft.landing)
     if (!ok) return
     setPicks((now) => now.map(() => NO_PICK))
     command.current?.sent()
