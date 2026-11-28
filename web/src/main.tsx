@@ -16,6 +16,7 @@ import { pickLanguage, setLanguage } from './i18n/index.js'
 import { LiveConnection, type AttachedFile, type LiveSource, type QueryOptions } from './live/connection.js'
 import { LiveProvider } from './live/context.js'
 import { fitsKeepalive } from './pages/cardDrafts.js'
+import { inMemory, unreadable } from './pages/fileCopy.js'
 import type { AuthPost } from './pages/passkey.js'
 import { InviteJoin } from './pages/InviteJoin.js'
 import { cameraHere } from './pages/qrScan.js'
@@ -87,8 +88,11 @@ const checkProject = (draft: ProjectDraft, askTracker: boolean) => sendQuery('pr
 
 /** The bytes go as the body itself: no form encoding, the service writes them to disk as they come. */
 async function sendFile(task: string, file: File): Promise<AttachedFile> {
+  // Read first: a file the browser lost access to would fail the request as a bare "Failed to fetch" (BTN-1841).
+  const { files: [copy], unread } = await inMemory([file])
+  if (copy === undefined) throw new NoticeError(unreadable(unread))
   const path = `/api/builtin/attach?${new URLSearchParams({ task, name: file.name })}`
-  const response = await fetch(path, { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream' }, body: file })
+  const response = await fetch(path, { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream' }, body: copy })
   const answer = (await response.json().catch(() => null)) as (AttachedFile & { error?: string; notice?: unknown }) | null
   if (!response.ok) throw new NoticeError(asNotice(answer?.notice ?? answer?.error ?? `${path} answered ${response.status}`))
   return answer!

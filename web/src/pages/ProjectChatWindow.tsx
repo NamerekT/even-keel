@@ -11,7 +11,8 @@ import { AskPanel } from './AskPanel.js'
 import type { AskAnswers } from '../../../src/sessions/ask.js'
 import { askAnswers, NO_PICK, permissionAnswer, pickAnswer, type Pick } from './askPick.js'
 import { PermissionBanner } from './PermissionBanner.js'
-import { encoded, sentLine } from './ChatComposer.js'
+import { sentLine } from './ChatComposer.js'
+import { encoded } from './fileCopy.js'
 import { chatRenewal, renewalChoice, type ChatRenewal } from './chatRenewal.js'
 import { ChatMenu } from './ChatMenu.js'
 import type { ChatAction } from './projectChats.js'
@@ -149,7 +150,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const menu = useChatMenu(chat.project, null, chat.agent, chat.id)
   const { state, query, deliver } = useLive()
   const mail = chat.sessionId === null ? undefined : state?.mailbox[chat.sessionId]
-  const { text, files, setText, setFiles, sending, failure, dismissFailure, send } = useChatDraft({ project: chat.project, task: chat.id }, chat.sessionId ?? chat.id, mail)
+  const { text, files, setText, setFiles, attach, sending, failure, dismissFailure, send } = useChatDraft({ project: chat.project, task: chat.id }, chat.sessionId ?? chat.id, mail)
   const [renewal, setRenewal] = useState<ChatRenewal | null>(null)
   const [pending, setPending] = useState<string | null>(null)
   const ask = shownAsk(session?.ask ?? null, pending === null ? parts.answered : new Set([...parts.answered, pending]))
@@ -159,7 +160,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
     setAsked(session?.ask?.id ?? null)
     setPicks(session?.ask?.questions.map(() => NO_PICK) ?? [])
   }
-  useImperativeHandle(parts.handle, () => ({ attach: (more: File[]) => setFiles((now) => [...now, ...more]) }))
+  useImperativeHandle(parts.handle, () => ({ attach: (more: File[]) => void attach(more) }))
   // The server takes no message while the chat's session starts (BTN-1230). Mid-turn it takes one from a session that
   // steers or whose inbox or hooks listen, as the task chat does, and the turn goes on (BTN-1345).
   const starting = chat.state === 'starting' || (parts.awaitingFirstPrompt && chat.state !== 'error' && chat.state !== 'cold')
@@ -260,6 +261,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
         rows={ask === null ? 2 : 1}
         onText={setText}
         onFiles={setFiles}
+        onAttach={(more) => void attach(more)}
         sendOff={off}
         busy={sending}
         reason={locked ?? (sending ? t.session.chat.sending : null)}

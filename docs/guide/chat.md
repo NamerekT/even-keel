@@ -28,6 +28,8 @@ Files you attach land in the task's `.temp/inbox/`, where the session reads them
 
 Before you send, a picture or a video waiting above the box opens full-window with a click. A screenshot in the clipboard panel of a phone keyboard (Gboard) is not in the system clipboard, so Paste finds no picture there: copy it explicitly (Gallery → Share → Copy) or attach it through Photos.
 
+A file is read the moment you attach it, so a screenshot you edit or a tab you leave afterwards does not lose it. A file the browser cannot read is named in a red line above the box: attach it again.
+
 An unsent reply — its text and files — stays with each session's chat in your browser: close the window or reload the page and it is still there, until you send it.
 
 ### Dictation

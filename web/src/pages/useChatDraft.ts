@@ -3,6 +3,7 @@ import { recoverMail, rememberUpload } from './mailRecovery.js'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { noticeOf } from '../../../src/notice/notice.js'
 import { draftKey, readDraft, writeDraft, type Draft } from './chatDraft.js'
+import { inMemory, unreadable } from './fileCopy.js'
 
 export interface DraftOwner {
   project: string
@@ -66,6 +67,14 @@ class ChatDraft {
 
   setText = (text: string) => this.edit({ ...this.state.draft, text })
   setFiles = (change: (now: File[]) => File[]) => this.edit({ ...this.state.draft, files: change(this.state.draft.files) })
+  /** `more` joins the draft as copies in memory (`inMemory`); one the browser cannot read is named over the field instead. */
+  attach = async (more: File[]) => {
+    const { files, unread } = await inMemory(more)
+    const { failure, ...rest } = this.state.draft
+    // A new attach answers the last refusal to read a file: that one goes.
+    const kept = failure?.code === 'file.unreadable' || failure?.code === 'file.gone' ? rest : this.state.draft
+    this.edit({ ...kept, files: [...kept.files, ...files], ...(unread.length > 0 && { failure: unreadable(unread) }) })
+  }
   /** The refusal of the last send is closed; the text it put back stays. */
   dismissFailure = () => {
     const { failure, ...rest } = this.state.draft
@@ -119,6 +128,6 @@ export function useChatDraft({ project, task }: DraftOwner, session: string, mai
   useEffect(() => {
     if (mailbox?.mail.length) void entry.settle(session, mailbox.mail)
   }, [entry, session, mailbox?.mail])
-  return { ...draft, sending, setText: entry.setText, setFiles: entry.setFiles, dismissFailure: entry.dismissFailure, send: (post: (message: Draft) => Promise<unknown>, mailing = false) =>
+  return { ...draft, sending, setText: entry.setText, setFiles: entry.setFiles, attach: entry.attach, dismissFailure: entry.dismissFailure, send: (post: (message: Draft) => Promise<unknown>, mailing = false) =>
     entry.send(post, mailing && mailbox ? { session, mail: mailbox.mail } : undefined) }
 }

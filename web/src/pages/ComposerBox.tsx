@@ -1,7 +1,9 @@
 import type { SessionMail } from '../../../src/sessions/mail.js'
 import { useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
-import { t } from '../i18n/index.js'
+import { say, t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
+import { FoldPresence } from '../ui/Fold.js'
+import { ComposerBanner } from './ComposerBanner.js'
 import { SendIcon, SlashIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AttachButton, FileStrip } from './ComposerFiles.js'
@@ -20,6 +22,8 @@ interface BoxProps {
   rows: number
   onText: (text: string) => void
   onFiles: (change: (now: File[]) => File[]) => void
+  /** Files picked or pasted: the draft's `attach`, which reads them into memory at once (BTN-1841). */
+  onAttach: (files: File[]) => void
   sendOff: boolean
   busy?: boolean
   reason?: string | null
@@ -29,14 +33,14 @@ interface BoxProps {
 }
 
 /** The field of a chat with its files, attach and command buttons and the send button: the same in an open and a shut chat. */
-export function ComposerBox({ command, text, files, sending, rows, onText, onFiles, sendOff, busy, reason, sendTip, menu: given }: BoxProps) {
+export function ComposerBox({ command, text, files, sending, rows, onText, onFiles, onAttach, sendOff, busy, reason, sendTip, menu: given }: BoxProps) {
   const coarsePointer = useCoarsePointer()
   const menu = given === undefined ? evenKeelMenu() : given
   const tip = reason ?? sendTip
   // A command goes only at the start of the message, so the button inserts one into an empty field only.
   const slashFree = text.trim() === '' && !sending
   const attach = (more: File[]) => {
-    if (!sending) onFiles((now) => [...now, ...more])
+    if (!sending) onAttach(more)
   }
   return (
     <div
@@ -137,9 +141,16 @@ interface ShutProps {
  */
 export function ShutComposer({ owner, sessionId, mail, reason, status }: ShutProps) {
   const command = useRef<CommandTextHandle>(null)
-  const { text, files, setText, setFiles } = useChatDraft(owner, sessionId, mail)
+  const { text, files, setText, setFiles, attach, failure, dismissFailure } = useChatDraft(owner, sessionId, mail)
   return (
     <form className="chat" onSubmit={(event) => event.preventDefault()}>
+      <FoldPresence className="chat__banner">
+        {failure !== undefined && (
+          <ComposerBanner tone="error" onClose={dismissFailure}>
+            {say(failure)}
+          </ComposerBanner>
+        )}
+      </FoldPresence>
       <ComposerBox
         command={command}
         text={text}
@@ -148,6 +159,7 @@ export function ShutComposer({ owner, sessionId, mail, reason, status }: ShutPro
         rows={2}
         onText={setText}
         onFiles={setFiles}
+        onAttach={(more) => void attach(more)}
         sendOff
         reason={reason}
       />

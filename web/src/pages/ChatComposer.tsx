@@ -18,6 +18,7 @@ import { useAcceptClosed } from './acceptClosed.js'
 import { ComposerBanner } from './ComposerBanner.js'
 import { ComposerBox } from './ComposerBox.js'
 import { useChatDraft, type DraftOwner } from './useChatDraft.js'
+import { encoded } from './fileCopy.js'
 import { ColdReplyDialog } from './ColdReplyDialog.js'
 import { coldReply } from './coldReply.js'
 import type { CommandTextHandle } from './CommandText.js'
@@ -114,7 +115,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
     }
   }, [restore, text, setText])
   const attach = (more: File[]) => {
-    if (!accept.sending) setFiles((now) => [...now, ...more])
+    if (!accept.sending) void draft.attach(more)
   }
   useImperativeHandle(handle, () => ({ attach, accept: acceptNow }))
   const sent = useHold(holdKey(session), SENT_HOLD_MS)
@@ -239,6 +240,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
         rows={ask === null ? 2 : 1}
         onText={setText}
         onFiles={setFiles}
+        onAttach={attach}
         sendOff={sendOff}
         busy={sending}
         reason={reason}
@@ -247,16 +249,6 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
       {status}
     </form>
   )
-}
-
-export async function encoded(file: File): Promise<{ name: string; data: string }> {
-  const url = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error ?? new Error(`cannot read ${file.name}`))
-    reader.readAsDataURL(file)
-  })
-  return { name: file.name, data: url.slice(url.indexOf(',') + 1) }
 }
 
 /** The reply as the transcript will show it, put into the feed before the session reads it. */
