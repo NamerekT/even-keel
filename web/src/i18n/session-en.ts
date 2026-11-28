@@ -264,7 +264,7 @@ export const sessionEn = {
       copy: 'Press to copy the session id',
       copied: 'Session id copied',
       branch: (name: string) => `Branch ${name}`,
-      edits: (added: number, removed: number) => `Edits of the session: +${added} −${removed} lines`,
+      checkoutEdits: (added: number, removed: number) => `Changes of the folder not pushed to origin: +${added} −${removed} lines`,
       branchEdits: (added: number, removed: number) => `Changes of the branch: +${added} −${removed} lines`,
       model: 'The model of the last answer',
       effort: 'Its effort',

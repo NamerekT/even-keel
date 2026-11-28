@@ -263,7 +263,7 @@ export const sessionRu = {
       copy: 'Нажмите, чтобы скопировать id сессии',
       copied: 'Id сессии скопирован',
       branch: (name: string) => `Ветка ${name}`,
-      edits: (added: number, removed: number) => `Правки за сессию: +${added} −${removed} строк`,
+      checkoutEdits: (added: number, removed: number) => `Изменения папки, не отправленные в origin: +${added} −${removed} строк`,
       branchEdits: (added: number, removed: number) => `Изменения ветки: +${added} −${removed} строк`,
       model: 'Модель последнего ответа',
       effort: 'Его усилие',

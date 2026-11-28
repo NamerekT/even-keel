@@ -12,7 +12,8 @@ const BINARY_PROBE_BYTES = 8000
 /**
  * The lines a task's branch changed against the project's main branch (BTN-1424): from the commit where the branch left
  * `main` to the working tree, so what is not committed yet counts too, untracked files with it. Binary files count no
- * lines, as in `git diff --numstat`; files git ignores (`.temp/`) are not counted.
+ * lines, as in `git diff --numstat`; files git ignores (`.temp/`) are not counted. With `@{upstream}` for `main`, what a
+ * checkout has not pushed (BTN-1840).
  */
 export async function branchDiffOf(git: Git, workdir: string, main: string): Promise<BranchDiff> {
   const base = (await must(git, workdir, ['merge-base', main, 'HEAD'], 'countCommits', main)).out
