@@ -22,7 +22,7 @@ The tracker is the source of truth for statuses; the dispatcher keeps no status 
 
 - the pull requests it opened for tasks in PR mode (`reviews`, [PR mode](pr-mode.md));
 - the landings of merges that have not gone through: the rounds a task went back to its session, whether it resolves a conflict or a red check (`resolving`), the message not delivered yet, whether it waits for a remote out of reach (`waitingRemote`) and the next try (`landings`, BTN-1581, [Landing](worktrees.md#landing-btn-1581));
-- in memory: the landed merges whose task is not closed yet, for the page (BTN-1779).
+- on a lane's current task, whether its session's last turn left it merged into main, as the landing checked it (`CurrentTask.merge`, BTN-1834, [The landing on the page](worktrees.md#the-landing-on-the-page-btn-1779-btn-1834)).
 
 **CI and fixes of main** ([main-ci](main-ci.md))
 

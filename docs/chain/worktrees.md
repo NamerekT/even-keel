@@ -68,9 +68,15 @@ The dispatcher keeps what a landing still holds in `ChainState.landings` ([state
 
 The landing runs on the machine that holds the task's checkout. A project lands one task at a time on all its machines, and a landing that went through brings the other machines' `main` up to the pushed commit (BTN-1583, `docs/machines/landings.md`, "Landings across machines"). A step waits for a landing at most `LANDING_WAIT_MS` (2 s); a longer one — a merge with `commands.check`, a machine off the link — goes on behind the chain with the task held, and its end wakes the chain.
 
-### The landing on the page (BTN-1779)
+### The landing on the page (BTN-1779, BTN-1834)
 
-From its end of turn until Done, a session whose merge is being landed asks nothing, though its own lamp is `waiting`. The page's `chain.landings` (`Landings.facts`) marks such a task `underway`: a landing behind the chain, one waiting to try the remote again or holding a message not delivered yet, and one that went through while the session that merged is still the lane's current one and the tracker has not closed the task. A landing given back to its session (`resolving`) and a task with nothing to land are not under way. The page shows such a task at work, merging into the main branch, not waiting for an answer; a real question, a permission or a startup dialog (`needsReply`) still shows as a question. The state comes from what `Landings` holds in memory, with no git call per tick. How the page draws it: `docs/web/project-page.md`.
+A chain session's ended turn is a question only once the dispatcher checked it found no merge. From its end of turn until Done, a session that merged asks nothing, though its own lamp is `waiting`; so does one whose turn is not checked yet. One function decides it for every reader of "waits for an answer" — the row, the session panel with "Accept as answer", the header's count, the tab's dot, the machine page and the README badge: `mergingTasks` (`src/sessions/merging.ts`). A task merges when:
+
+- its landing is `underway` in the page's `chain.landings` (`Landings.facts`): behind the chain, waiting to try the remote again or holding a message not delivered yet. A landing given back to its session (`resolving`) is not under way;
+- or its lane's `current.merge` fact, written by `Landings.follow` after the turn (`landed`, `returned`, `failed` — merged; nothing to land or a landing waiting for another task's — `merged(project, task, local)`: the task's commits in the checkout's main), says `merged` for this session and is not older than its last activity;
+- or there is no fact for the turn yet, for at most `MERGE_CHECK_MS` (2 min) after it ended: a machine off the link or a failing git shows the question late, never loses it.
+
+A fact `unmerged` of the turn is a question at once; a real question, a permission or a startup dialog (`needsReply`) is one whatever the fact. The fact is rewritten only when the session, the state or its last reply changes, it lives in the lane's JSON and so outlives a restart of the hub, and for a machine elsewhere the hub writes it, as it calls the machine's `land`. The page shows a merging task at work, merging into the main branch. How the page draws it: `docs/web/project-page.md`.
 
 ### The hold while a landing resolves (BTN-1582)
 

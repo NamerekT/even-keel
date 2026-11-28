@@ -30,6 +30,19 @@ export interface CurrentTask {
   ask?: string
   /** The user's message a `message` move started the current session with, for the chat while it boots (BTN-1281); the next move drops it. */
   message?: string
+  /** Whether the session's last turn left the task merged into main, as the landing last checked it (BTN-1834, `mergingTasks`). */
+  merge?: MergeFact
+}
+
+/**
+ * `at` — when the dispatcher checked, `lastReply` — the session's last reply it checked after. The page trusts it for a turn
+ * that ended before `at`; a later turn waits for the next check.
+ */
+export interface MergeFact {
+  session: string
+  state: 'merged' | 'unmerged'
+  at: string
+  lastReply: string | null
 }
 
 export type ReturnReason = 'returned' | 'unblocked' | 'unskipped'

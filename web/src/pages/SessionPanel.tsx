@@ -257,7 +257,7 @@ function Actions({ block, task, scale, ci, chatting, onChat: setChatting, onCard
     !starting &&
     block.answering === undefined &&
     block.review === undefined &&
-    offersAccept(live, block.id, state?.works[body.project]?.[block.id], completionTasks(state).has(live.task))
+    offersAccept(live, block.id, state?.works[body.project]?.[block.id], quietTasks(state).has(live.task))
 
   // The runs of the commits a fix of main went from and landed, beside its chat.
   const runs = isFixName(block.id) && ci && block.fix !== undefined

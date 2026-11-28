@@ -78,8 +78,11 @@ describe('a landing under way (BTN-1779)', () => {
   })
 
   it('does not take a landing that went back to its session for one under way', () => {
-    const { state } = landing()
+    const { state, session } = landing()
     state.chain.landings = { ABC: [{ task: 'ABC-5', resolving: true }] }
+    // The turn after the return is checked and has no merge (BTN-1834).
+    const lane = state.chain.active.find((each) => each.current?.task === 'ABC-5')!
+    lane.current = { ...lane.current!, sessionId: session.sessionId, merge: { session: session.sessionId, state: 'unmerged', at: new Date().toISOString(), lastReply: null } }
     expect(landingTasks(state).size).toBe(0)
     expect(cardTask(state, 'ABC')?.lamp).toBe('waiting')
   })

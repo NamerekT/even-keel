@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { LandOutcome } from '../git/landing.js'
+import type { MachinePort } from '../machine/port.js'
 import { notice } from '../notice/notice.js'
 import { done, setup, task } from './dispatcher.fixture.js'
 import { emptyChainState, type ChainState } from './dispatcher.js'
@@ -32,8 +33,8 @@ function held() {
   return { land, settle: (outcome: LandOutcome) => open!(outcome) }
 }
 
-function context(land: (project: string, task: string) => Promise<LandOutcome>, landingWaitMs?: number) {
-  const made = setup({ state: runningState(), live: { 'ABC-1': 's1' }, land, ...(landingWaitMs !== undefined && { landingWaitMs }) })
+function context(land: (project: string, task: string) => Promise<LandOutcome>, landingWaitMs?: number, merged?: MachinePort['merged']) {
+  const made = setup({ state: runningState(), live: { 'ABC-1': 's1' }, land, ...(landingWaitMs !== undefined && { landingWaitMs }), ...(merged !== undefined && { merged }) })
   made.handoffs['ABC-1'] = handoff('s1')
   return made
 }
@@ -49,7 +50,7 @@ async function settled(made: ReturnType<typeof setup>) {
 }
 
 describe('The landing the page sees under way (BTN-1779)', () => {
-  it('is under way while it goes on behind the chain, and once landed until the task leaves the chain', async () => {
+  it('is under way while it goes on behind the chain', async () => {
     const landing = held()
     const made = context(landing.land, 0)
     await step(made)
@@ -58,21 +59,6 @@ describe('The landing the page sees under way (BTN-1779)', () => {
     landing.settle({ state: 'landed' })
     await settled(made)
     expect(made.dispatcher.state.landings.ABC).toBeUndefined()
-    expect(made.dispatcher.landingFacts()).toEqual({ ABC: [{ task: 'ABC-1', underway: true }] })
-
-    await step(made, [task('ABC-1', done), task('ABC-2')])
-    expect(made.dispatcher.landingFacts()).toEqual({})
-  })
-
-  it('is under way at once after a quick landing went through', async () => {
-    const made = context(async () => ({ state: 'landed' }))
-    await step(made)
-    expect(made.dispatcher.landingFacts()).toEqual({ ABC: [{ task: 'ABC-1', underway: true }] })
-  })
-
-  it('is not under way after a quick landing with nothing to land', async () => {
-    const made = context(async () => ({ state: 'none' }))
-    await step(made)
     expect(made.dispatcher.landingFacts()).toEqual({})
   })
 
@@ -89,11 +75,74 @@ describe('The landing the page sees under way (BTN-1779)', () => {
     await step(made)
     expect(made.dispatcher.landingFacts()).toEqual({ ABC: [{ task: 'ABC-1', underway: true }] })
   })
+})
 
-  it('is not under way for a later session of the task', async () => {
+describe("The lane's merge fact of the session's last turn (BTN-1834)", () => {
+  const merge = (made: ReturnType<typeof setup>) => made.dispatcher.state.active[0]?.current?.merge
+  const CHECKED = '2026-09-26T12:00:00.000Z'
+
+  it('is merged once the landing went through, and stays so after the hub reads the state back', async () => {
     const made = context(async () => ({ state: 'landed' }))
     await step(made)
-    made.dispatcher.state.active[0]!.current!.sessionId = 's2'
-    expect(made.dispatcher.landingFacts()).toEqual({})
+    expect(merge(made)).toEqual({ session: 's1', state: 'merged', at: CHECKED, lastReply: '2026-09-26T11:50:00.000Z' })
+    expect(made.saved.at(-1)?.active[0]?.current?.merge?.state).toBe('merged')
+  })
+
+  it('stays merged when the next pass finds nothing to land: the remote has it, the tracker has not closed the task', async () => {
+    let outcome: LandOutcome = { state: 'landed' }
+    const merged = vi.fn(async () => ['c0ffee1'])
+    const made = context(async () => outcome, undefined, merged)
+    await step(made)
+    outcome = { state: 'none' }
+    await step(made)
+    expect(merge(made)?.state).toBe('merged')
+    expect(merged).not.toHaveBeenCalled()
+  })
+
+  it('asks the checkout once a turn when nothing lands: not merged, then merged after the next turn', async () => {
+    let commits: string[] = []
+    const merged = vi.fn(async () => commits)
+    const made = context(async () => ({ state: 'none' }), undefined, merged)
+    await step(made)
+    expect(merge(made)?.state).toBe('unmerged')
+    await step(made)
+    expect(merged).toHaveBeenCalledTimes(1)
+
+    commits = ['c0ffee1']
+    made.clock.now = new Date('2026-09-26T12:10:00Z')
+    made.handoffs['ABC-1'] = { ...handoff('s1'), lastReplyAt: '2026-09-26T12:09:00.000Z' }
+    await step(made)
+    expect(merge(made)).toEqual({ session: 's1', state: 'merged', at: '2026-09-26T12:10:00.000Z', lastReply: '2026-09-26T12:09:00.000Z' })
+  })
+
+  it('is checked while the landing waits for its turn behind another task', async () => {
+    const landing = held()
+    const merged = vi.fn(async (_project: string, task: string) => (task === 'ABC-2' ? ['c0ffee1'] : []))
+    const made = setup({
+      state: {
+        ...emptyChainState(),
+        active: [
+          { project: 'ABC', current: { task: 'ABC-1', sessionId: 's1', since: '2026-09-26T11:00:00.000Z' }, paused: false, error: null },
+          { project: 'ABC', current: { task: 'ABC-2', sessionId: 's2', since: '2026-09-26T11:00:00.000Z' }, paused: false, error: null },
+        ],
+      },
+      live: { 'ABC-1': 's1', 'ABC-2': 's2' },
+      land: landing.land,
+      landingWaitMs: 0,
+      merged,
+    })
+    made.handoffs['ABC-1'] = handoff('s1')
+    made.handoffs['ABC-2'] = handoff('s2')
+    await step(made)
+    expect(made.dispatcher.state.active[1]?.current?.merge?.state).toBe('merged')
+    expect(made.dispatcher.state.active[0]?.current?.merge).toBeUndefined()
+  })
+
+  it('is left unset when the checkout cannot be asked: the page waits out the check', async () => {
+    const made = context(async () => ({ state: 'none' }), undefined, async () => {
+      throw new Error('the machine did not answer')
+    })
+    await step(made)
+    expect(merge(made)).toBeUndefined()
   })
 })

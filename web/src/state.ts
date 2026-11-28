@@ -527,7 +527,7 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
   // A task waiting on its pull request is out of the chain: its row stands between the closed tasks and the open ones.
   const pulls = [...reviews.keys()].filter((id) => !shut.includes(id) && !open.includes(id)).sort(byNumber)
   const refused = completionTasks(state)
-  const landing = landingTasks(state)
+  const landing = landingTasks(state, now)
 
   const blocks = [...shut, ...pulls, ...open].map((id): ChainBlock => {
     const episode = ended.get(id)
