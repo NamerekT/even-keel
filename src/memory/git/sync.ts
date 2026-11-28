@@ -93,6 +93,8 @@ export class MemorySync {
   private stopped = false
   /** Withheld file contents already logged, so a file left with a key is not logged at every sync. */
   private readonly told = new Set<string>()
+  /** `origin` is known to be `remote`: checked once, again after a new `.git` or a failed fetch. */
+  private origin = false
 
   constructor(private readonly deps: MemorySyncDeps) {
     this.git = deps.git ?? runGit
@@ -248,10 +250,14 @@ export class MemorySync {
     if (!existsSync(join(folder, '.git'))) {
       await this.must('init', '-q', '-b', MEMORY_BRANCH)
       this.deps.log(`${this.label}: ${folder} is a new working copy of ${remote}`)
+      this.origin = false
     }
-    const url = await this.run('remote', 'get-url', 'origin')
-    if (url.code !== 0) await this.must('remote', 'add', 'origin', remote)
-    else if (url.out !== remote) await this.must('remote', 'set-url', 'origin', remote)
+    if (!this.origin) {
+      const url = await this.run('remote', 'get-url', 'origin')
+      if (url.code !== 0) await this.must('remote', 'add', 'origin', remote)
+      else if (url.out !== remote) await this.must('remote', 'set-url', 'origin', remote)
+      this.origin = true
+    }
     if (this.rebasing()) {
       await this.run('rebase', '--abort')
       this.deps.log(`${this.label}: ${folder} a rebase was left unfinished: aborted, the local commits are kept`)
@@ -276,11 +282,14 @@ export class MemorySync {
     const { folder } = this.deps
     if (readdirSync(folder).every((name) => name === '.git')) return
     await this.must('add', '-A')
-    const head = await this.hasHead()
-    for (const path of list(await this.must('diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'))) {
+    const staged = statusList(await this.must('diff', '--cached', '--name-status', '-z'))
+    let head: boolean | undefined
+    for (const { status, path } of staged) {
+      if (!'ACMR'.includes(status)) continue
       const text = readText(join(folder, path))
       const hits = text === null ? [] : findSecrets(text)
       if (hits.length === 0) continue
+      head ??= await this.hasHead()
       const known = head && (await this.run('cat-file', '-e', `HEAD:${path}`)).code === 0
       await this.must(...(known ? ['reset', '-q', 'HEAD', '--', path] : ['rm', '--cached', '-q', '--', path]))
       outcome.withheld.push(path)
@@ -291,7 +300,7 @@ export class MemorySync {
         this.deps.log(`${this.label}: ${folder} ${path} is not committed: it looks like it holds a key (${where}); remove it from the file`)
       }
     }
-    outcome.committed = list(await this.must('diff', '--cached', '--name-only', '-z'))
+    outcome.committed = outcome.withheld.length === 0 ? staged.map((each) => each.path) : list(await this.must('diff', '--cached', '--name-only', '-z'))
     if (outcome.committed.length === 0) return
     const files = outcome.committed.length === 1 ? '1 file' : `${outcome.committed.length} files`
     await this.must('commit', '-q', '--no-verify', '-m', `${this.label}: ${files} from ${this.deps.author}`, '-m', outcome.committed.join('\n'))
@@ -379,12 +388,17 @@ export class MemorySync {
     // `--prune`: a remote made anew drops the old `origin/main`, else HEAD would look pushed already (BTN-1674).
     const fetched = await this.run('fetch', '-q', '--prune', 'origin')
     if (fetched.code !== 0) {
+      this.origin = false
       this.deps.log(`${this.label}: ${folder} cannot reach its repository, the commits stay here: ${fetched.out.split('\n')[0]}`)
       return 'failed'
     }
     const upstream = `refs/remotes/origin/${MEMORY_BRANCH}`
-    const remote = (await this.run('rev-parse', '--verify', '-q', upstream)).code === 0
-    if (remote && !(await this.hasHead())) {
+    // Both refs by one process: `show-ref` lists the ones that exist, and fails when neither does.
+    const refs = await this.run('show-ref', '--head', upstream)
+    const shown = refs.code === 0 ? refs.out.split('\n').map((line) => line.slice(line.indexOf(' ') + 1)) : []
+    const remote = shown.includes(upstream)
+    const head = shown.includes('HEAD')
+    if (remote && !head) {
       const taken = await this.run('checkout', '-q', '-B', MEMORY_BRANCH, upstream)
       if (taken.code !== 0) {
         this.deps.log(`${this.label}: ${folder} cannot take the repository's files: ${taken.out.split('\n')[0]}`)
@@ -393,7 +407,7 @@ export class MemorySync {
     } else if (remote && !(await this.rebase(upstream, outcome))) return 'failed'
     // Nothing here and nothing there: no root commit of `.gitattributes` alone, or a copy with history would have to
     // rebase all of it onto that (BTN-1674). The first copy with a file pushes its history as it is.
-    if (!(await this.hasHead())) return 'pushed'
+    if (!remote && !head) return 'pushed'
     await this.tidy(outcome.withheld)
     if (remote && (await this.must('rev-list', '--count', `${upstream}..HEAD`)) === '0') return 'pushed'
     const pushed = await this.run('push', '-q', 'origin', `HEAD:refs/heads/${MEMORY_BRANCH}`)
@@ -554,8 +568,10 @@ export class MemorySync {
     if (!withheld.includes('.gitattributes')) {
       const lines = had.split(/\r?\n/)
       const missing = this.flavor.attributes.split('\n').filter((line) => line !== '' && !lines.includes(line))
-      if (missing.length > 0) writeFileSync(attributes, `${had}${had === '' || had.endsWith('\n') ? '' : '\n'}${missing.join('\n')}\n`)
-      paths.push('.gitattributes')
+      if (missing.length > 0) {
+        writeFileSync(attributes, `${had}${had === '' || had.endsWith('\n') ? '' : '\n'}${missing.join('\n')}\n`)
+        paths.push('.gitattributes')
+      }
     }
     const index = join(folder, MEMORY_INDEX)
     if (this.flavor.index && !withheld.includes(MEMORY_INDEX)) {
@@ -565,8 +581,10 @@ export class MemorySync {
       for (const path of unknown) files.delete(path)
       const before = existsSync(index) ? readFileSync(index, 'utf8') : null
       const after = reindex(before ?? '', files)
-      if (after !== (before ?? '').replace(/\r\n/g, '\n') && !(before === null && after === '')) writeFileSync(index, after)
-      if (existsSync(index)) paths.push(MEMORY_INDEX)
+      if (after !== (before ?? '').replace(/\r\n/g, '\n') && !(before === null && after === '')) {
+        writeFileSync(index, after)
+        paths.push(MEMORY_INDEX)
+      }
     }
     if (paths.length === 0) return
     await this.must('add', '--', ...paths)
@@ -624,4 +642,17 @@ function writeIfOther(path: string, text: string): void {
 
 function list(out: string): string[] {
   return out.split('\0').filter((path) => path !== '')
+}
+
+/** `diff --name-status -z` as `--name-only` would list it: a rename or a copy by its new path. */
+function statusList(out: string): { status: string; path: string }[] {
+  const fields = list(out)
+  const entries: { status: string; path: string }[] = []
+  for (let at = 0; at < fields.length; ) {
+    const status = fields[at]!.charAt(0)
+    const paths = status === 'R' || status === 'C' ? 2 : 1
+    entries.push({ status, path: fields[at + paths]! })
+    at += 1 + paths
+  }
+  return entries
 }
