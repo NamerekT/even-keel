@@ -53,6 +53,7 @@ export const machinePanelEn: Messages['machinePanel'] = {
     useChecked: 'Use the checked copy',
     checkedNote: 'The hub’s sessions of this agent move to the checked copy too.',
     checkedComing: (name) => `The hub runs the checked copy: "${name}" downloads it itself.`,
+    checkedWaiting: (name) => `The hub is on the checked copy, but nobody downloaded it: without consent neither the hub nor "${name}" fetches it.`,
     addOffline: (name) => `"${name}" is off the link: add an account once it is back`,
     accountsOffline: (name) => `"${name}" is off the link: its accounts can be changed once it is back`,
     signedOut: 'not signed in',
