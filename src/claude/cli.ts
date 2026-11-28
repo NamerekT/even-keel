@@ -1,5 +1,5 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -21,6 +21,7 @@ import type { TurnSpend } from '../state.js'
 import { CallTimeout, FolderCalls, QueueWait } from './calls.js'
 import { contextArgs } from './context.js'
 import { daemonReply } from './daemon-reply.js'
+import { keptResume } from './kept-job.js'
 import { FolderListings } from './listing.js'
 import { openLoginBrowser } from './login-browser.js'
 import { daemonVersionOf, noDaemonIn } from './release.js'
@@ -208,10 +209,14 @@ export class ClaudeCli {
     extras: SessionExtras = {},
   ): Promise<AgentEntry> {
     const resumedAt = Date.now()
-    const kept = existsSync(join(home.dir, 'jobs', agentId, 'state.json'))
+    const flags = sessionArgs(task, model, extras)
+    const job = await readFile(join(home.dir, 'jobs', agentId, 'state.json'), 'utf8').catch(() => undefined)
+    const fit = keptResume(job, flags)
+    if (fit === 'unsettled' || fit === 'other-flags') this.log(`claude: ${task}: resumes ${agentId} with the session's flags, its saved job is ${fit}`)
+    const kept = fit === 'in-place'
     const args = resumeArgs(sessionId, prompt, kept, task, model, extras)
     // A kept job's saved options are put on its line by the daemon itself.
-    const saved = kept ? sessionArgs(task, model, extras) : []
+    const saved = kept ? flags : []
     const printed = await this.start(home, args, saved, cwd, notice('claude.resumeFailed', { task, cwd }))
     const found = await this.appear(home, resumedAs(agentId, sessionId, task, cwd, resumedAt, jobOf(extras, printed)), notice('claude.resumedNotShown', { task }))
     if (found.sessionId !== sessionId) rareEvents.copy(sessionId, { ...found, task }, resumedAt,
@@ -477,6 +482,7 @@ export function warmSpend(answer: WarmResult, model: string | null): TurnSpend {
 /**
  * A background session whose job is saved keeps its own options (model, mode, name, settings): with any flag
  * `--bg --resume` starts a copy under a new session id instead of going on in it (CLI 2.1.302, reason `own-options`).
+ * `kept` — the job goes on in place with the session's own flags (`keptResume`); any other passes them.
  */
 export function resumeArgs(sessionId: string, prompt: string, kept: boolean, task: string, model: string | null, extras: SessionExtras = {}): string[] {
   return [...(kept ? ['--bg'] : sessionArgs(task, model, extras)), '--resume', sessionId, promptArg(prompt)]
