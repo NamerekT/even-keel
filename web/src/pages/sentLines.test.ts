@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { USER_MESSAGE_HEAD } from '../../../src/chain/user-message.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
-import { sentFeed, shownLines, type SentLine } from './sentLines.js'
+import { observeMessages, sentFeed, shownLines, type SentLine } from './sentLines.js'
 
 const text = (at: string, words: string): FeedLine => ({ kind: 'text', at, text: words })
 const prompt = (at: string, words: string): FeedLine => ({ kind: 'prompt', at, text: words })
@@ -57,6 +57,35 @@ describe('sentFeed', () => {
     const marked = feed.all.filter((line) => feed.marks.get(line)?.key === 'sent-1')
     expect(marked).toHaveLength(1)
     expect(marked[0]).toBe(feed.all.at(-1))
+  })
+})
+
+describe('observeMessages (BTN-1846)', () => {
+  const at = (seconds: number) => new Date(Date.UTC(2026, 10, 28, 22, 27, seconds)).toISOString()
+  const lines = (sends: SentLine[], queued: FeedLine) => {
+    const observed = observeMessages(sends, [], [queued])
+    const landed: FeedLine = { ...queued, at: at(40), midTurn: true }
+    const feed = sentFeed([prompt(at(0), 'Start'), text(at(20), 'Checking'), landed], observed)
+    return { observed, feed, landed }
+  }
+
+  it('takes a queue line for a send the page thought went to an idle session, so it shows once', () => {
+    const { observed, feed, landed } = lines([sent(1, prompt(at(10), '?'), 1)], prompt(at(12), '?'))
+    expect(observed).toHaveLength(1)
+    expect(feed.all.filter((line) => line.text === '?')).toEqual([landed])
+    expect(feed.marks.get(landed)).toEqual({ key: 'sent-1', delivery: 'delivered' })
+  })
+
+  it("takes a queue line stamped before the send by a clock behind the browser's", () => {
+    const { observed, feed } = lines([sent(1, prompt(at(15), '?'), 1, { midTurn: true })], prompt(at(12), '?'))
+    expect(observed).toHaveLength(1)
+    expect(feed.unread).toEqual([])
+  })
+
+  it('leaves a send long before the queue line alone: the queued message is someone else\'s', () => {
+    const old = sent(1, prompt(new Date(Date.parse(at(12)) - 30 * 60_000).toISOString(), '?'), 0)
+    const observed = observeMessages([old], [], [prompt(at(12), '?')])
+    expect(observed.map((each) => each.id)).toEqual([1, 'queue-' + JSON.stringify([at(12), '?', undefined]) + 0])
   })
 })
 

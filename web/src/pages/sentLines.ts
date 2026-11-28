@@ -58,12 +58,24 @@ export function observeMessages(sent: SentLine[], mail: Mail[], queued: FeedLine
     occurrences.set(signature, occurrence + 1)
     const queueKey = signature + occurrence
     if (next.some(each => each.queueKey === queueKey)) continue
-    const index = next.findIndex(each => each.queueKey === undefined && each.midTurn && !each.failed &&
-      each.line.at <= line.at && sameMessage(each.line, line))
+    const index = next.findIndex(each => each.queueKey === undefined && !each.failed && queuedFor(each, line) &&
+      sameMessage(each.line, line))
     if (index < 0) next.push({ id: 'queue-' + queueKey, after: 0, midTurn: true, line, queueKey })
     else next[index] = { ...next[index]!, queueKey }
   }
   return next.length === sent.length && next.every((each, i) => each === sent[i]) ? sent : next
+}
+
+const QUEUE_SKEW_MS = 5 * 60_000
+
+/**
+ * Whether the CLI's queue line can be this send. A send the page took for one to an idle session can still be queued:
+ * its view of the turn lags the server's. A local send is stamped by the browser's clock and the queue line by the
+ * agent machine's, so neither one's order nor their distance is exact (BTN-1846).
+ */
+function queuedFor(send: SentLine, line: FeedLine): boolean {
+  const gap = Date.parse(line.at) - Date.parse(send.line.at)
+  return typeof send.id === 'number' ? Math.abs(gap) <= QUEUE_SKEW_MS : send.midTurn && gap >= 0
 }
 
 /** The inbox can rename colliding files or unpack a zip into a folder. */
