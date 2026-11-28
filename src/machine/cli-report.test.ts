@@ -68,7 +68,8 @@ describe('the CLIs a machine reports', () => {
     it.each(cases)("%s names the copy's version, with no installed CLI at all", (name, adapter, binaryIn) => {
       const binary = binaryIn(join(workDir, 'cli', name, adapter.checked))
       mkdirSync(dirname(binary), { recursive: true })
-      writeFileSync(binary, '')
+      // An `.exe` under 4 KB is an npm placeholder to `isRunnable` on Windows: the copy must look like a real binary.
+      writeFileSync(binary, Buffer.alloc(8192))
       chmodSync(binary, 0o755)
       const agent = adapter.setup({ env: () => ({ PATH: '' }), timeoutMs: 1000, workDir, checkedCli: () => true, log: () => {}, onCliChange: () => {} })
       expect(cliReport([[name, agent]], () => null)).toEqual({ [name]: adapter.checked })
