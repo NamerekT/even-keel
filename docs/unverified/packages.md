@@ -32,13 +32,11 @@ On 2026-11-22 Update all updated `agent-bridge` and the service never logged `in
 
 In the BTN-1441 check (2026-11-22, `0.4.0-rc.1`, a hub in Docker) the hub's own machine was put back into a project's pool after a long time out of it: the hub had refused its probes of `memory` and `tasks` with 403 all that time, the probes had backed off to once an hour, and the chain stood "active" with no task for 15 minutes until a restart, while `initialize` on the same route answered in 56 ms. Since BTN-1518 a failing server of a project whose chain runs is asked at least once a minute, and at once when a brief brings a chain started or resumed (`Probes.result`, `PackagesDeps.waited`, `wireMachineSide`); checked by a unit test of the probes over a real HTTP server, not live. If it is wrong, a chain whose package answers again still waits on it for up to an hour. **Workaround:** stop and start the chain, or restart the service.
 
-## A bridge's GET stream kept alive by a comment (BTN-1543)
-
-The CLI 2.1.330 cut a bridge's `GET` stream ~358 s after it opened and every 360 s after, and closed the transport after three cuts ([packages.md](../packages.md), "The gateway"). Since BTN-1543 each open stream gets `: keep-alive` every 30 s, on the assumption that the cut is the idle timeout of the CLI's `fetch`: checked against Bun 1.3.11's own `fetch` (an idle stream failed at 301 s, one with the comment was still open at 450 s) and by unit tests, not against the CLI's binary. If it is wrong (the CLI's timeout counts the whole request, not its silence), the MCP log of the server still shows `HTTP connection dropped after …s uptime` every ~6 minutes and a new `initialize` every ~18. **Workaround:** none needed, the session reconnects by itself; the drops only make a service restart more likely to lose the server.
-
 ## A bridged server through a service restart (BTN-1544)
 
 The CLI 2.1.330 gave a bridged server up about 18 s after its stream dropped, and a restart of the Windows service was down 19–27 s, so a live session lost the server until a resume ([packages.md](../packages.md), "The gateway"). Since BTN-1544 the new process holds the gateway's port from its first seconds and answers what waited once the gateway is ready; checked by unit tests over real sockets, not with a live session through a restart. The assumption is that a request held for the rest of the start is no error to the CLI and its reconnects land in time; if it is wrong (the CLI times a held request out, or node itself takes longer than ~18 s to start), the server's MCP log still ends in `Maximum reconnection attempts` and the server stays `failed`. **Workaround:** resume the session.
+
+A machine's update after its hub (`follow`) was seen live on 2026-11-28 and lost the server every time: it stops the service before the build, so the port stays closed ~48 s and the CLI gave up after 18 s ([verified/packages.md](../verified/packages.md), BTN-1823). Still unchecked: a plain restart and a `rebuild` that builds before the stop.
 
 ## Your own skills for Codex, Copilot and OpenCode from ~/.agents/skills (BTN-1691)
 
