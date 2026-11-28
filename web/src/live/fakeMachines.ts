@@ -53,6 +53,7 @@ export class FakeNetwork {
     // laptop off in the first project's pool (BTN-1562); `tooLarge`: the laptop's state is over the link's limit (BTN-1560).
     const laptop: Partial<MachineAbout> =
       mode === 'nocli' ? { agents: {} }
+      : mode === 'nocliBox' ? { agents: {}, container: true }
       : this.pooled ? { gitName: LONG_GIT.name, gitEmail: LONG_GIT.email, root: LONG_ROOT }
       : mode === 'version' ? { evenKeel: '0.3.9', api: FAKE_API }
       : mode === 'protocol' ? { evenKeel: '0.3.9', api: FAKE_API - 1 }
@@ -573,7 +574,8 @@ function joinJob(state: EvenKeelState, body: Record<string, unknown>): StepJob {
 
 /**
  * `?machines=signIn|login|offline|nocli` (BTN-1245): a machine elsewhere where the active Claude account is not signed
- * in; `login` with its sign-in under way, `offline` gone from the link, `nocli` without the Claude CLI, `token` with the
+ * in; `login` with its sign-in under way, `offline` gone from the link, `nocli` without the Claude CLI (`nocliBox` — in a
+ * container, where nobody can install it: no command, BTN-1830), `token` with the
  * other machine on long tokens (BTN-1002), `tokenAlone` on long tokens of the hub's Claude folders signed out, so no
  * machine polls them (BTN-1266; with `?accounts=tokenOnly`), `tokenDiffer` on long tokens whose windows differ from
  * the hub's poll (BTN-1267), `global` with the laptop's global Claude folder signed in as the active account but not
@@ -598,7 +600,7 @@ export function fakeMachineSignIns(state: EvenKeelState, mode: string | null): M
   const active = state.account.accounts.find((entry) => entry.key === state.account.active)
   const activeEmail = active?.status?.email ?? null
   const laptop: MachineSignIn = {
-    machine: 'machine-1', name: 'Example laptop', online: mode !== 'offline', login: null, missing: mode === 'nocli' ? ['claude'] : [],
+    machine: 'machine-1', name: 'Example laptop', online: mode !== 'offline', login: null, missing: mode === 'nocli' || mode === 'nocliBox' ? ['claude'] : [],
     ...(mode === 'nocli' && { installs: { claude: installCommand('claude', 'linux') } }),
     ...(mode === 'global' && activeEmail !== null && { globals: [{ key: 'global', agent: active?.agent ?? 'claude', email: activeEmail }] }),
     accounts: mode === 'folders' ? FOLDERS : [],
