@@ -20,6 +20,7 @@ import { TranscriptTail } from '../sessions/tail.js'
 import type { TurnSpend } from '../state.js'
 import { CallTimeout, FolderCalls, QueueWait } from './calls.js'
 import { contextArgs } from './context.js'
+import { daemonReply } from './daemon-reply.js'
 import { keptResume } from './kept-job.js'
 import { FolderListings } from './listing.js'
 import { openLoginBrowser } from './login-browser.js'
@@ -266,6 +267,13 @@ export class ClaudeCli {
       if (typeof stdout === 'string' && noDaemonIn(stdout)) return null
       throw fail('claude.daemonStatusFailed', { account: home.key }, { detail: callFailure(error) }, { cause: error })
     }
+  }
+
+  /** `prompt` typed into the live `--bg` job `agentId` by the folder's daemon (`daemonReply`, BTN-1824); `false` — the daemon did not take it. */
+  async typeIn(home: AccountHome, agentId: string, prompt: string): Promise<boolean> {
+    const reply = await daemonReply(home.dir, agentId, prompt)
+    if (!reply.ok) this.log(`sessions: the daemon of ${home.key} did not type the message into the job ${agentId}: ${reply.code}, ${reply.error}`)
+    return reply.ok
   }
 
   async stopDaemon(home: AccountHome): Promise<void> {

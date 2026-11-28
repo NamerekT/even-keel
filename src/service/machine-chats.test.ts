@@ -30,6 +30,7 @@ function setup(status: 'idle' | 'busy', question?: string, hung = false, agent =
   const agentStatus = wireAgentStatus({ agents, liveView, monitor } as unknown as Parameters<typeof wireAgentStatus>[0])
   const reply = vi.fn<() => Promise<string | null>>().mockResolvedValue(null)
   const toldInbox = vi.fn<() => Promise<boolean>>().mockResolvedValue(false)
+  const typedIn = vi.fn<() => Promise<boolean>>().mockResolvedValue(false)
   const approved = vi.fn<() => boolean>().mockReturnValue(false)
   const heard = new Set<string>()
   const mailbox = { listens: (sessionId: string) => heard.has(sessionId), post: vi.fn(), listen: (sessionId: string) => heard.add(sessionId) }
@@ -40,7 +41,7 @@ function setup(status: 'idle' | 'busy', question?: string, hung = false, agent =
   const chatSettingsFor = vi.fn((_project: string, _folder: string, _own: Record<string, boolean>) => CHAT_SETTINGS)
   const chatSessions = new ChatSessions()
   const chats = wireMachineChats({
-    monitor, liveView, agentStatus, stopIn, resumeIn, launchIn, toldInbox, approved, mailbox, chatSessions,
+    monitor, liveView, agentStatus, stopIn, resumeIn, launchIn, toldInbox, typedIn, approved, mailbox, chatSessions,
     homeOf: () => ({ ...home, agent }), agentOf: () => ({ reply }), daemons: { prepare: vi.fn() },
     configStore: { current: { settings: {}, execution: {}, projects: {}, ...config } }, branchOf: () => 'dev',
     packages: { chatStartOf }, chatSettingsFor,
@@ -48,7 +49,7 @@ function setup(status: 'idle' | 'busy', question?: string, hung = false, agent =
   return {
     send: (prompt = start.prompt) => chats.send('project', chat, { ...start, prompt }),
     launch: () => chats.launch('project', '/project', chat, { ...start, account: session.account }),
-    chats, holds, reply, toldInbox, approved, mailbox, stopIn, resumeIn, launchIn, chatStartOf, chatSettingsFor, chatSessions,
+    chats, holds, reply, toldInbox, typedIn, approved, mailbox, stopIn, resumeIn, launchIn, chatStartOf, chatSettingsFor, chatSessions,
   }
 }
 
@@ -125,6 +126,16 @@ describe('a message to an existing project chat', () => {
     toldInbox.mockResolvedValue(true)
     await expect(send()).resolves.toBe(session.sessionId)
     expect(toldInbox).toHaveBeenCalledWith(chat, session, start.prompt)
+    expect(stopIn).not.toHaveBeenCalled()
+    expect(resumeIn).not.toHaveBeenCalled()
+  })
+
+  it('has the message typed into a session between turns before the inbox is tried (BTN-1824)', async () => {
+    const { send, typedIn, toldInbox, stopIn, resumeIn } = setup('idle')
+    typedIn.mockResolvedValue(true)
+    await expect(send()).resolves.toBe(session.sessionId)
+    expect(typedIn).toHaveBeenCalledWith(chat, session, start.prompt)
+    expect(toldInbox).not.toHaveBeenCalled()
     expect(stopIn).not.toHaveBeenCalled()
     expect(resumeIn).not.toHaveBeenCalled()
   })

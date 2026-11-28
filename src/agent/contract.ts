@@ -227,6 +227,11 @@ export interface Agent {
    * its next message. `null` — it cannot, and the caller stops the session and resumes it.
    */
   reply?(home: AccountHome, session: SessionHandle, start: SessionStart): Promise<string | null>
+  /**
+   * Optional. Puts `prompt` into a live session that ended its turn as its user's own typed prompt, with no stop and no
+   * resume (a Claude `--bg` session through its daemon, BTN-1824). `false` — it cannot; the caller goes another way.
+   */
+  typeIn?(home: AccountHome, session: SessionHandle, prompt: string): Promise<boolean>
   /** Stops a session, mid-turn too, and waits until it is gone; a session already gone is left alone. */
   stop(home: AccountHome, session: SessionHandle): Promise<void>
   /** The account's sessions the agent knows, live and finished, each with `account` set to the folder's key. */

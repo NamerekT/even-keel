@@ -140,7 +140,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
     sessionsRead: () => ctx.agentsRead,
     resume: (task, session) => ctx.resumeWith(task, session, resumePrompt(ctx.promptLanguage(ctx.projectOf(task)))),
     reply: async (task, session, prompt, user) =>
-      user === true && (await toldInbox(ctx, task, session, prompt)) ? session.sessionId : ctx.resumeWith(task, session, prompt),
+      user === true && ((await typedIn(ctx, task, session, prompt)) || (await toldInbox(ctx, task, session, prompt))) ? session.sessionId : ctx.resumeWith(task, session, prompt),
     relay: async (task, session, handoff, reason, brief) => {
       // Before the stop: without a brief the handoff pauses, and the session it was to replace is left as it is.
       // The user's message goes last, after the brief and every setting's text: the agent and the page look for it there.
@@ -429,11 +429,31 @@ export function resumeWith(ctx: MachineContext, task: string, session: HandoffSe
  * reply straight in). The reply becomes a mailbox row, for its mark in the transcript and its delivery in the chat.
  */
 export async function toldInbox(ctx: MachineContext, task: string, session: HandoffSession, prompt: string): Promise<boolean> {
-  if (session.stopped || !ctx.inboxes.knows(session.sessionId) || steers(ctx.agents, session.sessionId)) return false
-  const view = ctx.liveView(task)
-  if (view?.ask != null || view?.hungSince != null || ctx.approvals.ask(session.sessionId) !== null) return false
+  if (!ctx.inboxes.knows(session.sessionId) || !takesLive(ctx, task, session)) return false
   const { text, files } = replyParts(prompt, null)
   return tellMail(inboxMailOf(ctx), task, session.sessionId, typedText(text), files)
+}
+
+/**
+ * The user's reply to a live session that ended its turn (a turn on a background command too), typed in as its own
+ * prompt by its agent (`Agent.typeIn`, a Claude `--bg` session's daemon, BTN-1824): unlike the inbox, the session sees
+ * it as its user's, not another session's. Tried before the inbox, never mid-turn; the same sessions are left out.
+ */
+export async function typedIn(ctx: MachineContext, task: string, session: HandoffSession, prompt: string): Promise<boolean> {
+  if (!takesLive(ctx, task, session)) return false
+  const status = ctx.agentStatus(task)
+  const home = ctx.homes.find(session.account)
+  if ((status !== 'idle' && status !== 'shell') || home === undefined) return false
+  if ((await ctx.agentOf(home).typeIn?.(home, session, prompt)) !== true) return false
+  console.log(`chain: ${task}: the page's message was typed into the session ${session.sessionId} by its daemon`)
+  return true
+}
+
+/** A live session that may take the user's message with no stop: not one stopped, hung, steering, or waiting on a question or a permission dialog. */
+function takesLive(ctx: MachineContext, task: string, session: HandoffSession): boolean {
+  if (session.stopped || steers(ctx.agents, session.sessionId)) return false
+  const view = ctx.liveView(task)
+  return view?.ask == null && view?.hungSince == null && ctx.approvals.ask(session.sessionId) === null
 }
 
 export function approved(ctx: MachineContext, task: string, session: HandoffSession, prompt: string): boolean {

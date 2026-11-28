@@ -85,6 +85,8 @@ export interface MachineOwn {
   approved: (task: string, session: HandoffSession, prompt: string) => boolean
   /** The user's message into the session's inbox socket (`chain.toldInbox`, BTN-1322); `false` — it goes another way. */
   toldInbox: (task: string, session: HandoffSession, prompt: string) => Promise<boolean>
+  /** The user's message typed into a session that ended its turn (`chain.typedIn`, BTN-1824); `false` — it goes another way. */
+  typedIn: (task: string, session: HandoffSession, prompt: string) => Promise<boolean>
   goOnWith: (home: AccountHome, task: string, session: HandoffSession, prompt: string) => Promise<SessionStart>
 }
 
@@ -163,6 +165,7 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
     resumeWith: (task, session, prompt) => chain.resumeWith(ctx, task, session, prompt),
     approved: (task, session, prompt) => chain.approved(ctx, task, session, prompt),
     toldInbox: (task, session, prompt) => chain.toldInbox(ctx, task, session, prompt),
+    typedIn: (task, session, prompt) => chain.typedIn(ctx, task, session, prompt),
     goOnWith: (home: AccountHome, task: string, session: HandoffSession, prompt: string) => chain.goOnWith(ctx, home, task, session, prompt),
   } as MachineOwn
   const identities = new AccountIdentities()

@@ -135,6 +135,7 @@ export const claude: AgentAdapter = {
         return (await cli.resume(home, agentId, sessionId, name, cwd, prompt, model, { settings, mcp, plugins, effort, autoTitle, instructions: agentsFallback(cwd) })).sessionId
       },
       reply: async (home, { sessionId }, start) => ((await sdk.knows(sessionId)) ? sdk.reply(home, sessionId, start.prompt) : null),
+      typeIn: async (home, { agentId, sessionId }, prompt) => !(await sdk.knows(sessionId)) && cli.typeIn(home, agentId, prompt),
       stop: async (home, { agentId, sessionId }) => ((await sdk.knows(sessionId)) ? sdk.stop(sessionId) : cli.stop(home, agentId, sessionId)),
       sessions: async (home) => {
         const [viaSdkNow, viaBg] = await Promise.all([sdk.sessions(home), cli.agents(home)])
