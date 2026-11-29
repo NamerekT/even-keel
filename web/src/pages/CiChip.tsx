@@ -332,7 +332,7 @@ export function MirrorTime({ length }: { length: number }) {
 
 /** A mirror is one line — the dot, the name, "same commit" and its length — and opens into the whole card. */
 function CiMirror({ view, now, urls, fixes }: { view: CiView; now: Date; urls: TrackerUrls; fixes: Fixes }) {
-  const length = runDurationMs(leadRun(runsOf(view.current!), view.medians, now), now)
+  const length = runDurationMs(leadRun(runsOf(view.current!), now), now)
   return (
     <section className={sectionClass(view, now, ' ci--mirror')}>
       <Fold
@@ -386,7 +386,6 @@ function CiBody({ view, now, urls, fixes, extras }: { view: CiView; now: Date; u
         <Push
           current={view.current}
           brought={view.current.manual ? undefined : view.brought?.[view.current.commit]}
-          medians={view.medians}
           busy={view.busy}
           now={now}
           urls={urls}
@@ -396,7 +395,7 @@ function CiBody({ view, now, urls, fixes, extras }: { view: CiView; now: Date; u
       )}
       {extras.afterGreen !== null && <AfterGreen run={extras.afterGreen} held={extras.held} now={now} {...(extras.machine !== undefined && { machine: extras.machine })} />}
       {view.history.length > 0 ? (
-        <History runs={view.history} medians={view.medians} now={now} marked={fixes.marked} pushes={fixes.pushes} brought={view.brought ?? {}} urls={urls} />
+        <History runs={view.history} now={now} marked={fixes.marked} pushes={fixes.pushes} brought={view.brought ?? {}} urls={urls} />
       ) : (
         view.checkedAt !== null && view.health === 'ok' && <p className="ci__state">{t.ci.noRuns}</p>
       )}
@@ -421,7 +420,6 @@ function waitText(busy: BusyRunner | undefined): string {
 function Push({
   current,
   brought,
-  medians,
   busy,
   now,
   urls,
@@ -431,7 +429,6 @@ function Push({
   current: CurrentRun
   /** The commits the push brought, merges left out (BTN-1586); absent — unknown. */
   brought: string[] | undefined
-  medians: Record<string, number>
   busy: BusyRunner | undefined
   now: Date
   urls: TrackerUrls
@@ -441,7 +438,7 @@ function Push({
 }) {
   const { search } = useLocation()
   const runs = runsOf(current)
-  const lead = leadRun(runs, medians, now)
+  const lead = leadRun(runs, now)
   const status = pushStatus(runs)
   const single = current.runs.length === 1 ? current.runs[0]! : null
   const fix = fixes.episodes.find((episode) => episode.end?.how === 'landed' && episode.end.commit === current.commit)
@@ -470,7 +467,7 @@ function Push({
         {event !== null && <span className="ci__seg">{event}</span>}
         {/* The fix tag below says who pushed a fix already. */}
         {by !== undefined && !fixed && <span className="ci__seg">{t.ci.by[by]}</span>}
-        <Timing run={lead} median={medians[lead.workflow] ?? null} now={now} meter={single !== null} />
+        <Timing run={lead} median={lead.usual ?? null} now={now} meter={single !== null} />
       </div>
       {single !== null && status === 'notTaken' && <p className="ci__state">{t.ci.notTaken}</p>}
       {hold}
@@ -499,7 +496,7 @@ function Push({
           })}
         </p>
       )}
-      {single !== null ? <Jobs jobs={single.jobs} run={single.run} now={now} /> : <Workflows runs={current.runs} medians={medians} busy={busy} now={now} />}
+      {single !== null ? <Jobs jobs={single.jobs} run={single.run} now={now} /> : <Workflows runs={current.runs} busy={busy} now={now} />}
     </div>
   )
 }
@@ -539,11 +536,11 @@ export function Timing({ run, median, now, meter }: { run: CiRun; median: number
 }
 
 /** A row per workflow of the push: its dot, name, number and own time against its own usual length; its jobs fold under it. */
-function Workflows({ runs, medians, busy, now }: { runs: WorkflowRun[]; medians: Record<string, number>; busy: BusyRunner | undefined; now: Date }) {
+function Workflows({ runs, busy, now }: { runs: WorkflowRun[]; busy: BusyRunner | undefined; now: Date }) {
   return (
     <ul className="ci__workflows">
       {runs.map(({ run, jobs }) => {
-        const line = <WorkflowLine run={run} median={medians[run.workflow] ?? null} busy={busy} now={now} />
+        const line = <WorkflowLine run={run} busy={busy} now={now} />
         return (
           <li key={run.id} className="ci__job">
             {jobs.length === 0 ? (
@@ -560,7 +557,7 @@ function Workflows({ runs, medians, busy, now }: { runs: WorkflowRun[]; medians:
   )
 }
 
-function WorkflowLine({ run, median, busy, now }: { run: CiRun; median: number | null; busy: BusyRunner | undefined; now: Date }) {
+function WorkflowLine({ run, busy, now }: { run: CiRun; busy: BusyRunner | undefined; now: Date }) {
   const look = runLook(run)
   return (
     <span className={`ci__workflow ci__line--${look}`}>
@@ -576,7 +573,7 @@ function WorkflowLine({ run, median, busy, now }: { run: CiRun; median: number |
           {waitText(busy)}
         </span>
       ) : (
-        <Timing run={run} median={median} now={now} meter />
+        <Timing run={run} median={run.usual ?? null} now={now} meter />
       )}
     </span>
   )
@@ -667,7 +664,6 @@ function Line({ status, name, length, steps }: { status: CiRun['status']; name: 
 /** A row per push, folded to the last pushes as dots; open on the fix the panel was opened on, with every push when its one is past the first ones. */
 function History({
   runs,
-  medians,
   now,
   marked,
   pushes: by,
@@ -675,7 +671,6 @@ function History({
   urls,
 }: {
   runs: CiRun[]
-  medians: Record<string, number>
   now: Date
   marked: ReadonlySet<string>
   pushes: Record<string, PushBy>
@@ -702,7 +697,7 @@ function History({
         <>
           <ul className="ci__history">
             {(all ? pushes : pushes.slice(0, HISTORY_SHOWN)).map((push) => (
-              <PushRow key={push.key} push={push} medians={medians} now={now} marked={marked.has(push.commit)} by={by[push.commit]} brought={brought[push.commit]} urls={urls} />
+              <PushRow key={push.key} push={push} now={now} marked={marked.has(push.commit)} by={by[push.commit]} brought={brought[push.commit]} urls={urls} />
             ))}
           </ul>
           {!all && (
@@ -769,7 +764,6 @@ export function PushTitle({ title, brought, urls, className }: { title: string; 
 /** The push's state, commit, title, a dot per workflow when there are several, its time and when; the event and run numbers are its tip. */
 function PushRow({
   push,
-  medians,
   now,
   marked,
   by,
@@ -777,7 +771,6 @@ function PushRow({
   urls,
 }: {
   push: PushRuns
-  medians: Record<string, number>
   now: Date
   marked: boolean
   by: PushBy | undefined
@@ -785,7 +778,7 @@ function PushRow({
   urls: TrackerUrls
 }) {
   const look = pushStatus(push.runs)
-  const lead = leadRun(push.runs, medians, now)
+  const lead = leadRun(push.runs, now)
   const length = runDurationMs(lead, now)
   const tip = pushTip(push, by, brought)
   return (

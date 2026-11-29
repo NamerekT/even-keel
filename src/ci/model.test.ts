@@ -3,7 +3,6 @@ import {
   currentRunOf,
   leadRun,
   medianDuration,
-  mediansOf,
   pushesOf,
   pushStatus,
   runDurationMs,
@@ -13,6 +12,7 @@ import {
   broughtOf,
   pushLabel,
   taskIdsOf,
+  usualLength,
   waitingJobs,
   type CiJob,
   type CiRun,
@@ -136,26 +136,50 @@ describe('pushStatus', () => {
 
 describe('leadRun', () => {
   it('is the run at work expected to end last', () => {
-    const tests = run(1, { workflow: 'Tests', status: 'running', startedAt: '2026-10-12T11:58:00Z', stoppedAt: null })
-    const macos = run(2, { workflow: 'macOS', status: 'running', startedAt: '2026-10-12T11:59:00Z', stoppedAt: null })
-    expect(leadRun([tests, macos], { Tests: 180_000, macOS: 600_000 }, NOW).id).toBe(2)
+    const tests = run(1, { workflow: 'Tests', status: 'running', startedAt: '2026-10-12T11:58:00Z', stoppedAt: null, usual: 180_000 })
+    const macos = run(2, { workflow: 'macOS', status: 'running', startedAt: '2026-10-12T11:59:00Z', stoppedAt: null, usual: 600_000 })
+    expect(leadRun([tests, macos], NOW).id).toBe(2)
   })
 
   it('is the one still going over the finished ones', () => {
     const done = run(1, { stoppedAt: '2026-10-12T11:10:10Z' })
     const going = run(2, { status: 'queued', startedAt: null, stoppedAt: null })
-    expect(leadRun([done, going], {}, NOW).id).toBe(2)
+    expect(leadRun([done, going], NOW).id).toBe(2)
   })
 
   it('is the longest once all are over', () => {
-    expect(leadRun([run(1), run(2, { stoppedAt: '2026-10-12T11:10:10Z' })], {}, NOW).id).toBe(2)
+    expect(leadRun([run(1), run(2, { stoppedAt: '2026-10-12T11:10:10Z' })], NOW).id).toBe(2)
   })
 })
 
-describe('mediansOf', () => {
-  it('keeps each workflow to its own runs', () => {
-    const runs = [run(1, { workflow: 'Tests' }), run(2, { workflow: 'macOS', stoppedAt: '2026-10-12T11:10:10Z' }), run(3, { workflow: 'macOS', status: 'running', stoppedAt: null })]
-    expect(mediansOf(runs, NOW)).toEqual({ Tests: 180_000, macOS: 600_000 })
+describe('usualLength (BTN-1869)', () => {
+  const job = (name: string, status: CiJob['status']): CiJob => ({ id: 0, name, status, startedAt: null, stoppedAt: null, steps: null })
+  const short = (id: number, stoppedAt = '2026-10-12T11:00:30Z') => ({ run: run(id, { stoppedAt }), jobs: [job('gate', 'success'), job('test', 'skipped'), job('e2e', 'skipped')] })
+  const full = (id: number, stoppedAt = '2026-10-12T11:08:10Z', status: CiJob['status'] = 'success') => ({
+    run: run(id, { stoppedAt, status: status === 'failure' ? 'failure' : 'success' }),
+    jobs: [job('gate', 'success'), job('e2e', status), job('test', 'success')],
+  })
+  const past = [short(1), short(2), short(3, '2026-10-12T11:00:40Z'), full(4), full(5, '2026-10-12T11:10:10Z', 'failure')]
+
+  it('compares a run with the past runs that ran the same jobs, skipped ones aside', () => {
+    expect(usualLength(past, [job('gate', 'success'), job('test', 'running'), job('e2e', 'queued')], NOW)).toBe(540_000)
+    expect(usualLength(past, [job('gate', 'success'), job('test', 'skipped'), job('e2e', 'skipped')], NOW)).toBe(20_000)
+  })
+
+  it('takes the past runs that ran the most jobs while its jobs are not decided yet', () => {
+    expect(usualLength(past, [job('gate', 'running'), job('test', 'queued'), job('e2e', 'queued')], NOW)).toBe(540_000)
+    expect(usualLength(past, [], NOW)).toBe(540_000)
+  })
+
+  it('takes the most jobs too when no past run ran what this one does', () => {
+    expect(usualLength(past, [job('lint', 'running')], NOW)).toBe(540_000)
+  })
+
+  it('leaves out runs that did not go to the end or no runner took', () => {
+    const cancelled = { run: run(6, { status: 'cancelled', stoppedAt: '2026-10-12T11:00:20Z' }), jobs: [job('gate', 'success')] }
+    const untaken = { run: run(7, { status: 'failure', notTaken: true }), jobs: [job('gate', 'cancelled'), job('test', 'cancelled'), job('e2e', 'cancelled'), job('deploy', 'cancelled')] }
+    expect(usualLength([short(1), cancelled, untaken], [], NOW)).toBe(20_000)
+    expect(usualLength([cancelled], [], NOW)).toBeNull()
   })
 })
 

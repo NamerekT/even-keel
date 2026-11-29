@@ -34,7 +34,6 @@ function view(overrides: Partial<CiView> = {}): CiView {
     checkedAt: NOW.toISOString(),
     current: push(run()),
     history: [],
-    medians: {},
     pushed: null,
     ...overrides,
   }
