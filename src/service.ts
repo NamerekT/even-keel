@@ -236,6 +236,7 @@ const context = {
   get owners() { return owners },
   get packages() { return packages },
   get packageHub() { return packageHub },
+  get logbookWatch() { return logbookWatch },
   get pinnedCheckpoint() { return pinnedCheckpoint },
   get places() { return places },
   get planFor() { return machine.planFor },
@@ -499,6 +500,8 @@ const {
 const claudeAccount = () => machine.configStore.current.accounts[CLAUDE]!
 /** The projects' memory repositories and the hub's memory folders as their working copies (BTN-1646). */
 const memory = accountsService.wireMemory(context)
+/** The logbook's reads that went without their machine, each caller told once it is back (BTN-1782). */
+const logbookWatch = accountsService.wireLogbookWatch(context)
 const packageHub = accountsService.wirePackageHub(context)
 /**
  * Whether the project's prompts carry its task: its own `brief`, else on exactly when no package brings the tracker's

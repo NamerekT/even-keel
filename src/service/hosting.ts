@@ -90,6 +90,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'agentOf'
   | 'answerSession'
   | 'badges'
+  | 'logbookWatch'
   | 'applyTally'
   | 'approvals'
   | 'archive'
@@ -635,7 +636,12 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     },
     handoffNote: async (sessionId) => (handoffsOf(ctx.launches, sessionId) === undefined ? undefined : transcripts.note(sessionId)),
     mail: (sessionId, event) => (servedSession(ctx.launches, ctx.machineLink.sessions.sessions(), sessionId) ? mailFor(ctx.mailRelay, sessionId, event) : undefined),
-    mailContext: (sessionId, event) => (event === 'PreToolUse' || event === 'PostToolUse' ? ctx.badges.statusAsk(sessionId) : null),
+    // Only on a tool call, mid-turn by its nature: a machine a logbook read missed is told there too (BTN-1782).
+    mailContext: (sessionId, event) => {
+      if (event !== 'PreToolUse' && event !== 'PostToolUse') return null
+      const parts = [ctx.badges.statusAsk(sessionId), ...ctx.logbookWatch.take(sessionId)].filter((each) => each !== null)
+      return parts.length === 0 ? null : parts.join('\n\n')
+    },
     // The hub's own machine's inboxes: a machine elsewhere answers for its own on the way back (`HookReceiver`).
     inboxWanted: (sessionId) => !ctx.inboxes.knows(sessionId),
     inbox: (sessionId, socket, token) => ctx.inboxes.remember(sessionId, socket, token),

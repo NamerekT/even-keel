@@ -27,6 +27,8 @@ export class LogbookRefused extends Error {}
 export interface LogbookFeed {
   lines: FeedLine[]
   machine: string
+  /** Put between the header and the lines: a copy read while the machine is off the link says so (BTN-1782). */
+  note?: string
 }
 
 /** One session of a task or of a chat's renewals, oldest first. */
@@ -61,6 +63,8 @@ export interface LogbookSource {
   query(project: string, sessionId: string, scope: TasksScope, query: LogbookQuery): Promise<LogbookAnswer>
   /** The sessions of the project's task or chat, oldest first; empty — none known. */
   sessions(project: string, of: { task: string } | { chat: string }): Promise<LogbookSession[]>
+  /** What is due to the caller, put before any answer of its call: a machine an earlier read missed is back (BTN-1782). */
+  notices?(scope: TasksScope): string[]
 }
 
 const sessionField = { type: 'string', description: 'the session id, as the prompt or sessions_list gives it' }
@@ -150,11 +154,15 @@ export class LogbookMcp {
       case 'tools/call': {
         const name = typeof params.name === 'string' ? params.name : ''
         const args = typeof params.arguments === 'object' && params.arguments !== null ? (params.arguments as Message) : {}
+        let answer: { text: string; isError?: true }
         try {
-          return result({ content: [{ type: 'text', text: await this.call(name, args, scope) }] })
+          answer = { text: await this.call(name, args, scope) }
         } catch (error) {
-          return result({ content: [{ type: 'text', text: refusalText(error) }], isError: true })
+          answer = { text: refusalText(error), isError: true }
         }
+        const notices = this.source.notices?.(scope) ?? []
+        const text = notices.length === 0 ? answer.text : `${notices.join('\n')}\n\n${answer.text}`
+        return result({ content: [{ type: 'text', text }], ...(answer.isError === true ? { isError: true } : {}) })
       }
       default:
         return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } }
@@ -173,7 +181,7 @@ export class LogbookMcp {
       return `${dataHeader(sessionId, answer.machine)}${answer.text}`
     }
     const feed = await this.source.feed(project, sessionId, scope)
-    return `${dataHeader(sessionId, feed.machine)}${answerOf(feed, query)}`
+    return `${dataHeader(sessionId, feed.machine)}${feed.note ?? ''}${answerOf(feed, query)}`
   }
 
   private async list(project: string, args: Message, scope: TasksScope): Promise<string> {

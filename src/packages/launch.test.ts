@@ -74,6 +74,16 @@ describe('sessionPackages', () => {
     expect(got.mcp.find((each) => each.name === 'tasks')?.url).toBe(`http://127.0.0.1:4748${routeOf(places.projectId, 'tasks@even-keel', 't1', 'tasks')}?task=ABC-1`)
   })
 
+  it('gives the logbook the task too: it knows the caller by it (BTN-1782)', () => {
+    const file = catalog()
+    const logbook = { ...install('l1', []), servers: { logbook: { entry: { type: 'http', url: 'http://127.0.0.1:4748/logbook' }, npm: null } } }
+    file.packages['logbook@even-keel'] = { kind: 'plugin', plugin: { name: 'logbook', marketplace: 'even-keel' }, default: false, settings: {}, installs: [logbook] }
+    file.projects.ABC!.on.push('logbook@even-keel')
+    const url = `http://127.0.0.1:4748${routeOf(places.projectId, 'logbook@even-keel', 'l1', 'logbook')}`
+    expect(sessionPackages(file, 'ABC', 'ABC-1', places).mcp.find((each) => each.name === 'logbook')?.url).toBe(`${url}?task=ABC-1`)
+    expect(sessionPackages(file, 'ABC', null, places).mcp.find((each) => each.name === 'logbook')?.url).toBe(url)
+  })
+
   it("leaves Even Keel's memory server out for an agent that reads the memory folder itself, its plugin in (BTN-1647)", () => {
     const file = catalog()
     const bridge = { ...install('m1', []), servers: { memory: { entry: { type: 'http', url: 'http://127.0.0.1:4748/memory' }, npm: null } } }
