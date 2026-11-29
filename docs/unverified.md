@@ -365,6 +365,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 364 | [A turn with nothing merged gives the landing turn up](unverified/machines.md#a-turn-with-nothing-merged-gives-the-landing-turn-up-btn-1887) | projects of width 2 or more over several machines, a session waiting on a background command | another task's checkpoint or relay waits behind a landing; stop the waiting session from the page | — |
 | 365 | [A past session read while its machine is off the link](unverified/sessions.md#a-past-session-read-while-its-machine-is-off-the-link-btn-1782) | projects with the `logbook` package on and a machine elsewhere that drops off the link | the read is refused though Tally holds the session, or no notice comes when the machine is back; the session reads it again by itself | — |
 | 366 | [No zoom into a field on an iPhone](unverified/page.md#no-zoom-into-a-field-on-an-iphone-btn-1901) | anyone typing into any field of the page on an iPhone | the page zooms in on a field's focus and its right part goes off the screen; pinch it back out | BTN-1327 |
+| 367 | [The description editor's caret at the end on a phone](unverified/page.md#the-description-editors-caret-at-the-end-on-a-phone-btn-1908) | anyone editing a built-in task's description on a phone | a picture added with the "+" before a tap into the text lands at the top; tap at the end of the text first | BTN-1327 |
 
 ### Waiting for the event / not checked by choice
 

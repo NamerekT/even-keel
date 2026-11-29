@@ -107,6 +107,7 @@ BTN-772, a built-in task's card. `CardDescription.tsx` in the card's chunk; `Des
 ### The two views
 
 - "Edit" by the heading (its tip says a double click on the text opens it too) turns the description into the editor. The text is always Markdown; the Preview/Markdown switch (a `Segmented`, remembered in `even-keel.description.look`) only changes how it is edited.
+- Either view opens with the caret at the end of the text, scrolled to it (BTN-1908): a description is added to more often than edited at its top, and a file picked with the "+" before any tap lands last. The Markdown field sets its selection itself rather than through `autoFocus`, since Chrome on Android focuses a filled textarea with the caret at its start.
 - Preview is TipTap with a toolbar (bold, italic, strike, code, H2, H3, lists, a checklist, a quote, a code block, a table, a link). It writes the text only on a real edit, so opening and closing it changes nothing, and an edit undone back is no change.
 - The visual editor is off, with the reason as the switch's tip, when it would lose a part of the text: HTML, a footnote, a picture or anything it would write back otherwise (`previewLoss` compares the text with its round trip through the editor's schema). A table is written unpadded (`compactTable`).
 - Markdown is a plain textarea; HTML pasted into it becomes Markdown (`htmlToMarkdown`).

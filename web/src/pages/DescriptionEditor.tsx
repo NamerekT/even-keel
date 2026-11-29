@@ -1,7 +1,7 @@
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import { Extension } from '@tiptap/core'
 import { Placeholder } from '@tiptap/extensions'
-import { useDeferredValue, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import type { Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import type { AttachedFile } from '../live/connection.js'
@@ -212,6 +212,15 @@ function MarkdownEditor({ field, text, onText }: { field: RefObject<HTMLTextArea
       onText(field.value)
     }
   }
+  // Not `autoFocus`: Chrome on Android opens the field with the caret at the start, and the "+" would put a picture
+  // above the whole description (BTN-1908). A tap into the text moves the caret as usual.
+  useLayoutEffect(() => {
+    const box = field.current
+    if (box === null) return
+    box.focus()
+    box.setSelectionRange(box.value.length, box.value.length)
+    box.scrollTop = box.scrollHeight
+  }, [field])
   return (
     <textarea
       ref={field}
@@ -220,7 +229,6 @@ function MarkdownEditor({ field, text, onText }: { field: RefObject<HTMLTextArea
       placeholder={t.card.edit.describe.placeholder}
       aria-label={t.card.description}
       spellCheck
-      autoFocus
       onChange={(event) => onText(event.target.value)}
       onPaste={paste}
     />
@@ -236,8 +244,8 @@ function VisualEditor({ start, text, onText }: { start: string; text: string; on
   const editor = useEditor({
     extensions: descriptionExtensions([Placeholder.configure({ placeholder: t.card.edit.describe.placeholder }), StopHardBreakSave]),
     content: toDoc(text),
-    // At the top, as the Markdown field opens: a long description stays where it was being read.
-    autofocus: 'start',
+    // At the end, as the Markdown field opens (BTN-1908): a description is added to more often than edited at its top.
+    autofocus: 'end',
     editorProps: { attributes: { 'aria-label': t.card.description, class: 'markdown task-card__markdown description__visual' } },
     onUpdate: ({ editor: changed }) => {
       const markdown = editorMarkdown(changed.getJSON())
