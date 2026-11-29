@@ -18,8 +18,11 @@ import { addPasskey, passkeyById, passkeysOf, passkeyUsed, removePasskey, type P
 export const CHALLENGE_MS = 5 * 60_000
 const RP_NAME = 'Even Keel'
 const USER_NAME = 'owner'
-/** At most this many ceremonies wait at once: the sign-in routes are open to anyone who reaches the page. */
-const PENDING_LIMIT = 200
+/**
+ * At most this many ceremonies wait at once: the sign-in routes are open to anyone who reaches the page. One more is
+ * refused, never let in by evicting an older one, which may be the owner's (BTN-1874).
+ */
+export const PENDING_LIMIT = 200
 
 export interface PasskeyOptions {
   clock?: () => Date
@@ -134,7 +137,7 @@ export class PasskeyDesk {
   private hold(challenge: string, kind: Pending['kind'], host: string): void {
     const now = this.clock().getTime()
     for (const [key, each] of this.pending) if (each.expires <= now) this.pending.delete(key)
-    while (this.pending.size >= PENDING_LIMIT) this.pending.delete(this.pending.keys().next().value!)
+    if (this.pending.size >= PENDING_LIMIT) throw fail('auth.passkeySlowDown', {})
     this.pending.set(challenge, { kind, host, expires: now + CHALLENGE_MS })
   }
 

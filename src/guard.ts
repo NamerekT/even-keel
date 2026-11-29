@@ -273,7 +273,8 @@ export function unmapped(address: string): string {
 
 /**
  * The address a request came from, as the devices list shows it: behind a proxy on this machine the first
- * `X-Forwarded-For`; from elsewhere the socket's, which a header cannot fake.
+ * `X-Forwarded-For`; from elsewhere the socket's, which a header cannot fake. Behind a proxy that appends to the header
+ * the first entry is the client's own word: only shown, never counted — limits go by `peerOf` (BTN-1874).
  */
 export function addressOf(request: Pick<GuardRequest, 'remote' | 'local'>, forwardedFor: string | undefined): string {
   const forwarded = forwardedFor?.split(',')[0]?.trim()

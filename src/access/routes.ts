@@ -18,8 +18,8 @@ const BODY_BYTES = 64 * 1024
 /** The cookie a new device keeps its claim on an invitation in: only the invitation's routes get it. */
 export const INVITE_COOKIE = 'even-keel-invite'
 const INVITE_PATH = '/api/auth/invite/'
-/** How many calls of the invitation's open routes one address makes a minute (`RateLimit`). */
-export const INVITE_CALLS = 30
+/** How many calls one address makes a minute of the invitation's open routes, and apart of `passkey/options` (`RateLimit`). */
+export const OPEN_CALLS = 30
 
 /** The page's sign-in (BTN-1619, `docs/web/sign-in.md`). */
 export interface AccessControl {
@@ -27,8 +27,8 @@ export interface AccessControl {
   passkeys: PasskeyDesk
   /** The invitations of new devices (BTN-1655). */
   invites: InviteDesk
-  /** The open invitation routes, by the caller's address. */
-  inviteRate: RateLimit
+  /** The open routes that cost the hub something — the invitation's and `passkey/options` — by the hop a proxy saw (`peerOf`, BTN-1874). */
+  openRate: RateLimit
   /** The owner key's wrong tries, shared with the guard's `?token=` and bearer (BTN-1853). */
   keyTries: KeyTries
   /** The page's outside addresses an invitation links to (BTN-1661). */
@@ -61,7 +61,7 @@ const OPEN: Record<string, Handler> = {
     const key = call.access.key()
     if (key === null) throw fail('auth.noKey', {})
     // Counted by the hop a proxy on this machine saw, as the guard counts `?token=` and a bearer (BTN-1853).
-    const peer = peerOf({ remote: call.request.socket.remoteAddress, local: call.request.socket.localAddress }, forwardedOf(call.request.headers['x-forwarded-for']))
+    const peer = peerOfCall(call.request)
     const wait = call.access.keyTries.wait(peer)
     if (wait > 0) {
       const notice = noticeOf(fail('auth.keySlowDown', { minutes: Math.ceil(wait / 60_000) }))
@@ -76,8 +76,9 @@ const OPEN: Record<string, Handler> = {
     }
     await signIn(call, keyMarkOf(key))
   },
-  'POST passkey/options': async ({ access, response, host }) => {
-    sendJson(response, 200, await access.passkeys.authenticationOptions(host))
+  // Each call holds a challenge for 5 minutes, and the desk holds a bounded number (BTN-1874).
+  'POST passkey/options': async (call) => {
+    if (!slowed(call, 'passkey', 'auth.passkeySlowDown')) sendJson(call.response, 200, await call.access.passkeys.authenticationOptions(call.host))
   },
   'POST passkey': async (call) => {
     const response = (await body(call.request)).response as AuthenticationResponseJSON
@@ -86,7 +87,7 @@ const OPEN: Record<string, Handler> = {
   },
   // The new device's door (BTN-1655): no sign-in, so a rate limit and one answer for a wrong or an expired link.
   'POST invite/open': async (call) => {
-    if (!slowed(call)) {
+    if (!slowed(call, 'invite', 'auth.inviteSlowDown')) {
       const link = (await body(call.request)).link
       const entry = { device: deviceNameOf(call.request.headers['user-agent']), address: call.visitor.address }
       const answer = typeof link === 'string' && link !== '' ? await call.access.invites.open(link, claimOf(call.request), entry) : { view: { state: 'gone' as const } }
@@ -94,7 +95,7 @@ const OPEN: Record<string, Handler> = {
     }
   },
   'POST invite/wait': async (call) => {
-    if (!slowed(call)) await sendJoin(call, await call.access.invites.wait(claimOf(call.request), call.visitor.address))
+    if (!slowed(call, 'invite', 'auth.inviteSlowDown')) await sendJoin(call, await call.access.invites.wait(claimOf(call.request), call.visitor.address))
   },
 }
 
@@ -221,12 +222,19 @@ async function devicesOf(access: AccessControl, visitor: Visitor): Promise<Devic
   return { passkeys, devices, invites: await access.invites.live(), current: visitor.device?.id ?? null, keySet: access.key() !== null, signInOn: access.book.signInOn() }
 }
 
-/** Over the rate limit: answered 429 here. */
-function slowed({ access, response, visitor }: Call): boolean {
-  if (access.inviteRate.take(visitor.address)) return false
-  const notice = noticeOf(fail('auth.inviteSlowDown', {}))
+/**
+ * Over the rate limit of the route group: answered 429 here. Counted by `peerOf`, not the shown `addressOf`: a first
+ * `X-Forwarded-For` a proxy appended to is the client's own word (BTN-1874).
+ */
+function slowed({ access, request, response }: Call, group: 'invite' | 'passkey', code: 'auth.inviteSlowDown' | 'auth.passkeySlowDown'): boolean {
+  if (access.openRate.take(`${group} ${peerOfCall(request)}`)) return false
+  const notice = noticeOf(fail(code, {}))
   sendJson(response, 429, { error: englishOf(notice), notice })
   return true
+}
+
+function peerOfCall(request: IncomingMessage): string {
+  return peerOf({ remote: request.socket.remoteAddress, local: request.socket.localAddress }, forwardedOf(request.headers['x-forwarded-for']))
 }
 
 /** The new device's view; its claim and, once let in, its token go into cookies it cannot read. */
