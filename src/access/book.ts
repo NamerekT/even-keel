@@ -61,9 +61,12 @@ export class AccessBook implements DeviceBook {
     return token === undefined || this.idle(token) ? undefined : token
   }
 
-  /** The devices signed in, the earliest first. */
+  /** The devices signed in, the newest sign-in first (BTN-1892); of one moment, the later issued first. */
   devices(): AccessToken[] {
-    return [...this.byHash.values()].filter((token) => !this.idle(token))
+    return [...this.byHash.values()]
+      .filter((token) => !this.idle(token))
+      .reverse()
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
   }
 
   /** Signs out every device unseen for `TOKEN_IDLE_MS`; how many. */

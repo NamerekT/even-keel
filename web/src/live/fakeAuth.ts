@@ -48,8 +48,20 @@ function startInvites(now: number): InviteView[] {
 }
 
 /**
- * "Sign-in and devices" of `dev:fake`: three passkeys on two names and four devices, this browser one of them;
- * `?signInOn` — an invitation turned the sign-in on already.
+ * `?devices=45`: the bench's tail (BTN-1892) — throwaway headless browsers signed in by key from the Docker gateway,
+ * newer than the four real devices, so "Devices" runs to pages and this browser's row is pinned above them.
+ */
+function headlessTail(now: number): DevicesView['devices'] {
+  const count = Number(new URLSearchParams(location.search).get('devices') ?? 0) - 4
+  return Array.from({ length: Math.max(0, count) }, (_, index) => {
+    const at = new Date(now - 16 * HOUR_MS - index * 90_000).toISOString()
+    return { id: `dev-headless-${index}`, device: 'Safari on Windows', createdAt: at, seenAt: at, seenFrom: '172.26.0.1', byKey: true, passkeyHost: null, byInvite: false }
+  })
+}
+
+/**
+ * "Sign-in and devices" of `dev:fake`: three passkeys on two names and four devices, this browser one of them, the
+ * newest sign-in first as the hub lists them; `?signInOn` — an invitation turned the sign-in on already.
  */
 function freshView(now: number): DevicesView {
   const at = (hoursAgo: number) => new Date(now - hoursAgo * HOUR_MS).toISOString()
@@ -60,10 +72,11 @@ function freshView(now: number): DevicesView {
       { id: 'pk-local', name: 'Chrome on Windows', host: 'localhost', createdAt: at(26), usedAt: null },
     ],
     devices: [
-      { id: 'dev-phone', device: 'Safari on iPhone', createdAt: at(30), seenAt: at(0), seenFrom: '100.64.0.12', byKey: false, passkeyHost: 'hub.example.ts.net', byInvite: false },
-      { id: 'dev-office', device: 'Chrome on Windows', createdAt: at(28), seenAt: at(2), seenFrom: '100.64.0.7', byKey: true, passkeyHost: null, byInvite: false },
-      { id: 'dev-local', device: 'Chrome on Windows', createdAt: at(26), seenAt: at(5), seenFrom: '172.17.0.1', byKey: false, passkeyHost: 'localhost', byInvite: false },
+      ...headlessTail(now),
       { id: 'dev-tablet', device: 'Safari on iPad', createdAt: at(20), seenAt: at(8), seenFrom: '100.64.0.15', byKey: false, passkeyHost: null, byInvite: true },
+      { id: 'dev-local', device: 'Chrome on Windows', createdAt: at(26), seenAt: at(5), seenFrom: '172.17.0.1', byKey: false, passkeyHost: 'localhost', byInvite: false },
+      { id: 'dev-office', device: 'Chrome on Windows', createdAt: at(28), seenAt: at(2), seenFrom: '100.64.0.7', byKey: true, passkeyHost: null, byInvite: false },
+      { id: 'dev-phone', device: 'Safari on iPhone', createdAt: at(30), seenAt: at(0), seenFrom: '100.64.0.12', byKey: false, passkeyHost: 'hub.example.ts.net', byInvite: false },
     ],
     invites: startInvites(now),
     current: 'dev-phone',
@@ -118,7 +131,7 @@ export function fakeAuthQuery(name: string, body: Record<string, unknown>, keySe
       const invite = current.invites.find((each) => each.id === body.id && each.opened !== null)
       if (invite?.opened == null) throw fail('auth.inviteGone', {})
       const device = { id: `dev-${now}`, device: invite.opened.device, createdAt: new Date(now).toISOString(), seenAt: null, seenFrom: invite.opened.from, byKey: false, passkeyHost: null, byInvite: true }
-      view = { ...current, devices: [...current.devices, device], invites: current.invites.filter((each) => each !== invite), signInOn: true }
+      view = { ...current, devices: [device, ...current.devices], invites: current.invites.filter((each) => each !== invite), signInOn: true }
       changed()
       return { ok: true }
     }

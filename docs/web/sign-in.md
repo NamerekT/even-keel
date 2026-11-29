@@ -118,6 +118,15 @@ The origin (BTN-1661, `web/src/pages/inviteOrigin.ts`) is never a loopback name:
 - **Scan a QR** (BTN-1657) under that line, only where the browser has a camera (`cameraHere`, `web/src/pages/qrScan.ts`: a secure page, `getUserMedia` and a `videoinput` among `enumerateDevices`, which lists kinds before any permission). It is for an installed app: on an iPhone the app keeps its cookies apart from Safari's, and the system camera opens the link in Safari.
 - **The scan window.** `QrScanDialog` (lazy, with its decoder) shows the back camera (`facingMode: environment`, `playsInline` and `muted` or iOS goes full screen) and reads a frame every 200 ms at 720 px at most with jsQR (`qrRead.ts`: plain JS bundled into the page, no network; Safari on iOS has no `BarcodeDetector`). Only a link of this page's own origin with `/invite#<secret>` is opened, by `location.assign` in the same window; an invitation of another address names its host, any other code says it is no invitation, and scanning goes on. A refused or missing camera is the dialog's error band.
 
+## The devices list
+
+The "Devices" card of "Sign-in and devices" (BTN-1892). A bench's throwaway headless browsers each sign in by key with a fresh profile, so the list can run to dozens of rows that pushed the card's buttons out of sight.
+
+- **Order.** `AccessBook.devices()`, and so `DevicesView.devices`, is the newest sign-in first by `created_at`, not by the last seen; tokens of one moment, the later issued first. The row still shows when the device was last seen.
+- **Pages.** The page cuts the other devices into pages of ten (`devicePage`, `DEVICE_PAGE` in `web/src/pages/devicePage.ts`): "Page 2 of 5" with ‹ newer and › older under the list, shown only when there is more than one page. "Invite a device", "Sign out everywhere but here" and "Sign out" stay under the first page. A sign-out that leaves fewer pages moves to the last one.
+- **This device** is pinned as the first row of every page, outside the ten, so it is never on a page of its own and "this device" is always in view.
+- **Fake.** `dev:fake` with `&devices=45` adds the bench's tail: "Safari on Windows" by key from `172.26.0.1`, signed in after the four real devices.
+
 ## Revoking
 
 `AccessBook` keeps the live tokens in memory, so the guard stays synchronous, and writes every change through.

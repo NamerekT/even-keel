@@ -75,6 +75,20 @@ it('signs a device out, or every other one, and tells whose streams to close', a
   expect(revoked).toEqual([[second.token.id], [third.token.id]])
 })
 
+it('lists the devices newest sign-in first, not by the last seen, and so after a load (BTN-1892)', async () => {
+  const { db, book, later } = await bookOf()
+  const first = await book.signIn({ device: 'A', address: '192.0.2.1', keyMark: null })
+  later(60_000)
+  await book.signIn({ device: 'B', address: '192.0.2.2', keyMark: null })
+  later(60_000)
+  await book.signIn({ device: 'C', address: '192.0.2.3', keyMark: null })
+  later(120_000)
+  book.seen(first.token, '192.0.2.9')
+  await book.settled()
+  expect(book.devices().map((each) => each.device)).toEqual(['C', 'B', 'A'])
+  expect((await AccessBook.load(db)).devices().map((each) => each.device)).toEqual(['C', 'B', 'A'])
+})
+
 it('a new owner key signs out every device signed in with the old one; passkey sign-ins stay', async () => {
   const { db, book, revoked } = await bookOf()
   const byKey = await book.signIn({ device: 'Key', address: '192.0.2.1', keyMark: keyMarkOf(KEY) })

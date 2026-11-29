@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { PlusIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
 import { Tipped } from '../ui/Tipped.js'
+import { devicePage } from './devicePage.js'
 import { liveInvites } from './inviteStage.js'
 import { useInvitation } from './useInvitation.js'
 import { addPasskey, openedByIp, passkeysWork, type AuthPost } from './passkey.js'
@@ -37,6 +38,8 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<Notice | null>(null)
   const [turningOff, setTurningOff] = useState(false)
+  const [page, setPage] = useState(0)
+  const shown = devicePage(view?.devices ?? [], view?.current ?? null, page)
   const now = useNow(view?.invites.length ? 1000 : 30_000)
   // The service sends no event when a link expires: the page drops its row by its own clock.
   const invites = liveInvites(view?.invites ?? [], now.getTime())
@@ -150,8 +153,8 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
                 <p className="sign-ins__empty">{t.signIn.devicesEmpty}</p>
               ) : (
                 <ul className="sign-ins">
-                  {view.devices.map((device) => {
-                    const here = device.id === view.current
+                  {[...(shown.here === null ? [] : [shown.here]), ...shown.rows].map((device) => {
+                    const here = device === shown.here
                     const seen = device.seenAt ?? device.createdAt
                     return (
                       <li key={device.id} className="sign-ins__row">
@@ -182,6 +185,26 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
                     )
                   })}
                 </ul>
+              )}
+              {shown.pages > 1 && (
+                <nav className="sign-ins__pager" aria-label={t.signIn.devices}>
+                  <span>{t.signIn.devicesPage(shown.page + 1, shown.pages)}</span>
+                  <span className="sign-ins__pages">
+                    <button type="button" className="button button--small" aria-label={t.signIn.devicesNewer} title={t.signIn.devicesNewer} disabled={shown.page === 0} onClick={() => setPage(shown.page - 1)}>
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      className="button button--small"
+                      aria-label={t.signIn.devicesOlder}
+                      title={t.signIn.devicesOlder}
+                      disabled={shown.page === shown.pages - 1}
+                      onClick={() => setPage(shown.page + 1)}
+                    >
+                      ›
+                    </button>
+                  </span>
+                </nav>
               )}
               {invites.length > 0 && (
                 <ul className="sign-ins">
