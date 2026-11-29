@@ -37,7 +37,7 @@ function setup(status: 'idle' | 'busy', question?: string, hung = false, agent =
   const stopIn = vi.fn()
   const resumeIn = vi.fn().mockResolvedValue(session.sessionId)
   const launchIn = vi.fn().mockResolvedValue(session.sessionId)
-  const chatStartOf = vi.fn((_project: string, _agent: string, _own: Record<string, boolean>) => set)
+  const chatStartOf = vi.fn((_project: string, _chat: string, _agent: string, _own: Record<string, boolean>) => set)
   const chatSettingsFor = vi.fn((_project: string, _folder: string, _own: Record<string, boolean>) => CHAT_SETTINGS)
   const chatSessions = new ChatSessions()
   const chats = wireMachineChats({
@@ -175,7 +175,8 @@ describe('a message to an existing project chat', () => {
     expect(launchIn).toHaveBeenCalledWith(expect.anything(), packages, 'project')
     expect(resumeIn).toHaveBeenCalledWith(expect.anything(), session, packages)
     expect(chatStartOf).toHaveBeenCalledTimes(2)
-    expect(chatStartOf).toHaveBeenCalledWith('project', agent, {})
+    // The chat's id goes into the logbook's address (BTN-1890).
+    expect(chatStartOf).toHaveBeenCalledWith('project', chat, agent, {})
     expect(launchIn.mock.calls[0]![1]).not.toHaveProperty('ownPlugins')
   })
 
@@ -184,7 +185,7 @@ describe('a message to an existing project chat', () => {
     const { chats, chatStartOf, chatSettingsFor } = setup('idle')
     await chats.launch('project', '/project', chat, { ...start, account: session.account, packages: own })
     await chats.send('project', chat, { ...start, packages: own })
-    expect(chatStartOf.mock.calls).toEqual([['project', CLAUDE, own], ['project', CLAUDE, own]])
+    expect(chatStartOf.mock.calls).toEqual([['project', chat, CLAUDE, own], ['project', chat, CLAUDE, own]])
     expect(chatSettingsFor.mock.calls).toEqual([['project', '/project', own], ['project', '/project', own]])
   })
 

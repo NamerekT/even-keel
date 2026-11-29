@@ -141,6 +141,7 @@ export type AccountsContext = Pick<ServiceContext,
   | 'packages'
   | 'profileKindsOf'
   | 'profiles'
+  | 'projectChats'
   | 'projectOf'
   | 'promptLanguage'
   | 'protectionAudit'

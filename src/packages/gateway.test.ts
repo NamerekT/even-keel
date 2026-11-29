@@ -451,6 +451,9 @@ server.listen(Number(process.env.MCP_HTTP_PORT), '127.0.0.1', () => setTimeout((
     const url = `${gateway.origin}${routeOf('p-1', 'logbook', 'i1', 'logbook')}?task=ABC-2`
     expect(await (await post(url, { jsonrpc: '2.0', id: 1, method: 'ping' })).json()).toEqual({ jsonrpc: '2.0', id: 1, result: { ok: true } })
     expect(scopes).toEqual([{ project: 'p-1', task: 'ABC-2' }])
+    // A project chat's session is known by its chat (BTN-1890).
+    await post(`${gateway.origin}${routeOf('p-1', 'logbook', 'i1', 'logbook')}?chat=c1`, { jsonrpc: '2.0', id: 1, method: 'ping' })
+    expect(scopes[1]).toEqual({ project: 'p-1', task: null, chat: 'c1' })
     await gateway.close()
     const bare = await start(target)
     expect((await post(bare, { jsonrpc: '2.0', id: 1, method: 'ping' })).status).toBe(404)

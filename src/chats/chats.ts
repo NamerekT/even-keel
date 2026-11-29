@@ -153,6 +153,20 @@ export class ProjectChats {
     return this.cardOf(chat)
   }
 
+  /**
+   * The current session of the project's active chat, the logbook's caller (BTN-1890); `undefined` once the chat is
+   * archived or renewed, and before its session starts.
+   */
+  sessionOf(project: string, id: string): string | undefined {
+    const chat = this.deps.store.get(id)
+    return chat === undefined || chat.project !== project || chat.successor !== null ? undefined : (chat.sessionId ?? undefined)
+  }
+
+  /** Whether the session is the current one of an active chat (`sessionOf`). */
+  holds(sessionId: string): boolean {
+    return this.deps.store.active().some((chat) => chat.sessionId === sessionId && this.sessionOf(chat.project, chat.id) === sessionId)
+  }
+
   /** A chat's own choice of packages over its project's set (BTN-1696), for its `/` menu (BTN-1716). */
   async packagesOf(id: string): Promise<Record<string, boolean>> {
     const chat = await this.deps.store.find(id)

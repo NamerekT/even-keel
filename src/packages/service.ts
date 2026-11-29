@@ -389,10 +389,11 @@ export class Packages {
    * What a project chat's session gets (BTN-1694): the project's set as a chain session's, on the current installs and
    * pinned to nothing — a chat has no end a pin would wait for, so its next start takes the installs current then.
    * `own` — the chat's own choice over the set (BTN-1696); a package not in the catalog any more is simply not there.
+   * The chat's id goes into the logbook's address (BTN-1890).
    */
-  chatStartOf(project: string, agent: string, own: OwnPackages = {}): Pick<SessionStart, 'mcp' | 'plugins'> {
+  chatStartOf(project: string, chat: string, agent: string, own: OwnPackages = {}): Pick<SessionStart, 'mcp' | 'plugins'> {
     const places = { gateway: this.gateway.origin, cache: this.deps.cache, projectId: project, builtIn: this.builtIn }
-    const found = sessionPackages(this.file, project, null, places, readsFileMemory(agent), own)
+    const found = sessionPackages(this.file, project, null, places, readsFileMemory(agent), own, chat)
     this.ready(project, found.installs)
     return { mcp: found.mcp, plugins: found.plugins }
   }

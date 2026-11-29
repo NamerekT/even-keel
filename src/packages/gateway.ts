@@ -230,7 +230,9 @@ export class McpGateway {
     }
     // The logbook reads where the session is (BTN-1781): a machine's own folders first, the hub for the rest.
     if (isLogbookUrl(target.entry.url)) {
-      const scope = { project: route.project, task: url.searchParams.get('task'), ...machine }
+      // A project chat's session is known by its chat (BTN-1890).
+      const chat = url.searchParams.get('chat')
+      const scope = { project: route.project, task: url.searchParams.get('task'), ...(chat === null || chat === '' ? {} : { chat }), ...machine }
       const routed = this.hub?.logbook
       if (routed !== undefined) {
         const path = `${url.pathname}${url.search}`

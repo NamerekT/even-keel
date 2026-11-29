@@ -1,5 +1,6 @@
 import { isLaunch } from '../chain/launches.js'
 import type { LaunchEntry } from '../chain/model.js'
+import type { TasksScope } from '../taskmcp/calls.js'
 
 /** How long a read without its machine waits for the machine; a session lives no longer on one task. */
 export const WATCH_MS = 24 * 60 * 60_000
@@ -72,4 +73,27 @@ export function taskSession(launches: readonly LaunchEntry[], project: string, t
     if (entry.project === project && entry.task.toUpperCase() === task.toUpperCase() && entry.sessionId !== '' && isLaunch(entry)) return entry.sessionId
   }
   return undefined
+}
+
+/** What tells a logbook call's session: the launch journal for a task's, the hub's active chats for a chat's (BTN-1890). */
+export interface CallerDeps {
+  launches: readonly LaunchEntry[]
+  /** The current session of the project's active chat; `undefined` — no such chat, or it was archived or renewed. */
+  chatSession: (project: string, chat: string) => string | undefined
+  /** Whether the session is the current one of an active chat. */
+  chatHolds: (sessionId: string) => boolean
+}
+
+/** The session a logbook call comes from, by the task or the chat in the call's address. */
+export function callerOf(scope: TasksScope, deps: Pick<CallerDeps, 'launches' | 'chatSession'>): string | undefined {
+  if (scope.project === null) return undefined
+  if (scope.task !== null) return taskSession(deps.launches, scope.project, scope.task)
+  return scope.chat === undefined ? undefined : deps.chatSession(scope.project, scope.chat)
+}
+
+/** Whether the session is still its task's newest or its chat's current one: not handed over, renewed or archived. */
+export function currentCaller(caller: string, deps: CallerDeps): boolean {
+  const own = deps.launches.find((entry) => entry.sessionId === caller && isLaunch(entry))
+  if (own !== undefined) return taskSession(deps.launches, own.project, own.task) === caller
+  return deps.chatHolds(caller)
 }

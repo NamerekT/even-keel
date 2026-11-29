@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LaunchEntry } from '../chain/model.js'
-import { backText, LogbookWatch, taskSession, WATCH_MAX, WATCH_MS } from './watch.js'
+import { backText, callerOf, LogbookWatch, taskSession, WATCH_MAX, WATCH_MS } from './watch.js'
 
 function setup() {
   const online = new Set<string>()
@@ -54,5 +54,22 @@ describe('taskSession', () => {
     ]
     expect(taskSession(launches, 'p', 'abc-7')).toBe('s2')
     expect(taskSession(launches, 'p', 'ABC-8')).toBeUndefined()
+  })
+})
+
+describe('callerOf', () => {
+  const launches: LaunchEntry[] = [{ at: '2026-11-20T10:00:00.000Z', project: 'p', task: 'ABC-7', sessionId: 's1' }]
+  const chatSession = (project: string, chat: string) => (project === 'p' && chat === 'c1' ? 'chat-session' : undefined)
+
+  it("is the task's newest session by the task, and a chat's current session by the chat (BTN-1890)", () => {
+    expect(callerOf({ project: 'p', task: 'ABC-7' }, { launches, chatSession })).toBe('s1')
+    expect(callerOf({ project: 'p', task: null, chat: 'c1' }, { launches, chatSession })).toBe('chat-session')
+  })
+
+  it('is no one for a chat archived or renewed, another project, or an address naming neither', () => {
+    expect(callerOf({ project: 'p', task: null, chat: 'c2' }, { launches, chatSession })).toBeUndefined()
+    expect(callerOf({ project: 'q', task: null, chat: 'c1' }, { launches, chatSession })).toBeUndefined()
+    expect(callerOf({ project: 'p', task: null }, { launches, chatSession })).toBeUndefined()
+    expect(callerOf({ project: null, task: null, chat: 'c1' }, { launches, chatSession })).toBeUndefined()
   })
 })

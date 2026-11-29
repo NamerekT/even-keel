@@ -103,7 +103,7 @@ describe('the built-in bridge transition', () => {
     saved.pins.project = { 'ABC-1': { [BRIDGE]: 'new' } }
     const { packages, file } = fixture(saved)
     const before = readFileSync(file, 'utf8')
-    const start = packages.chatStartOf('project', 'claude')
+    const start = packages.chatStartOf('project', 'chat-1', 'claude')
     expect(start.plugins.map((each) => each.package)).toEqual([BRIDGE, 'notes@example'])
     expect(start.mcp).toEqual([])
     expect(packages.bringsMail(start.plugins)).toBe(true)
@@ -118,8 +118,8 @@ describe('the built-in bridge transition', () => {
     saved.packages['old@example'] = { ...record('old', 'o1'), removed: true }
     const { packages } = fixture(saved)
     const own = { 'notes@example': false, 'lint@example': true, 'old@example': true, 'gone@example': true, [BRIDGE]: false }
-    expect(packages.chatStartOf('project', 'claude', own).plugins.map((each) => each.package)).toEqual([BRIDGE, 'lint@example'])
-    expect(packages.chatStartOf('project', 'claude').plugins.map((each) => each.package)).toEqual([BRIDGE, 'notes@example'])
+    expect(packages.chatStartOf('project', 'chat-1', 'claude', own).plugins.map((each) => each.package)).toEqual([BRIDGE, 'lint@example'])
+    expect(packages.chatStartOf('project', 'chat-1', 'claude').plugins.map((each) => each.package)).toEqual([BRIDGE, 'notes@example'])
     const settings = [{ enabledPlugins: { 'notes@example': true, 'lint@example': true } }]
     expect(packages.otherPlugins('project', null, settings, own)).toEqual({ 'notes@example': false })
   })
@@ -129,7 +129,7 @@ describe('the built-in bridge transition', () => {
     saved.packages[BRIDGE] = record('agent-bridge', 'new')
     const { packages, oldDir } = fixture(saved)
     rmSync(join(oldDir, '..', '..', '..', BRIDGE, 'new'), { recursive: true, force: true })
-    expect(() => packages.chatStartOf('project', 'claude')).toThrow(expect.objectContaining({ notice: expect.objectContaining({ code: 'packages.lostMarketplace' }) }))
+    expect(() => packages.chatStartOf('project', 'chat-1', 'claude')).toThrow(expect.objectContaining({ notice: expect.objectContaining({ code: 'packages.lostMarketplace' }) }))
   })
 
   it('knows which sessions bring the mail hooks: the bridge, not the old pinned plugin', () => {

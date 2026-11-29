@@ -13,9 +13,7 @@ import { chatOfSession, chatSessionsOf } from '../chats/store.js'
 import { hubLogbook } from '../logbook/hub.js'
 import { LogbookMcp, type LogbookSource } from '../logbook/server.js'
 import { foldArchived } from '../logbook/archive.js'
-import { LogbookWatch, taskSession } from '../logbook/watch.js'
-import { handoffsOf } from '../chain/launches.js'
-import type { TasksScope } from '../taskmcp/calls.js'
+import { callerOf, currentCaller, LogbookWatch, type CallerDeps } from '../logbook/watch.js'
 import type { Feed } from '../sessions/transcript.js'
 import { projectOfFolder } from './git-credentials.js'
 import { databaseDirOf, memoryDirOf } from '../storage/owner.js'
@@ -50,27 +48,41 @@ export function wireMemory(ctx: Pick<AccountsContext, 'db' | 'configStore' | 'ho
 }
 
 /**
- * The logbook's reads made without their machine (BTN-1782): a caller lives on while its process does and it is still
- * its task's newest session — a stop, a handover or the task's end drops its reads.
+ * The launch journal and the hub's active chats as the logbook's callers (BTN-1890). The chats are wired after the
+ * gateway starts: a call before that knows no chat's caller.
  */
-export function wireLogbookWatch(ctx: Pick<AccountsContext, 'launches' | 'machineLink'>): LogbookWatch {
+function callers(ctx: Pick<AccountsContext, 'launches' | 'projectChats'>): CallerDeps {
+  const chats = (): AccountsContext['projectChats'] | undefined => {
+    try {
+      return ctx.projectChats
+    } catch {
+      return undefined
+    }
+  }
+  return {
+    launches: ctx.launches,
+    chatSession: (project, chat) => chats()?.sessionOf(project, chat),
+    chatHolds: (sessionId) => chats()?.holds(sessionId) === true,
+  }
+}
+
+/**
+ * The logbook's reads made without their machine (BTN-1782): a caller lives on while its process does and it is still
+ * its task's newest session or its chat's current one — a stop, a handover, the task's end, the chat's archive or
+ * renewal drops its reads (BTN-1890).
+ */
+export function wireLogbookWatch(ctx: Pick<AccountsContext, 'launches' | 'machineLink' | 'projectChats'>): LogbookWatch {
   return new LogbookWatch({
     online: (machine) => ctx.machineLink.network.connected(machine) && ctx.machineLink.network.remote(machine)?.services().transcript !== undefined,
     live: (caller) => {
       const view = ctx.machineLink.sessions.sessions().find((each) => each.sessionId === caller)
-      const run = handoffsOf(ctx.launches, caller)
-      return view !== undefined && view.lamp !== 'finished' && run !== undefined && taskSession(ctx.launches, run.project, run.task) === caller
+      return view !== undefined && view.lamp !== 'finished' && currentCaller(caller, callers(ctx))
     },
   })
 }
 
-/** The session a logbook call comes from: its task's newest one, by the task in the call's address. */
-function callerOf(ctx: Pick<AccountsContext, 'launches'>, scope: TasksScope): string | undefined {
-  return scope.project === null || scope.task === null ? undefined : taskSession(ctx.launches, scope.project, scope.task)
-}
-
 /** The logbook's source in the hub (BTN-1781): the launch journal, the chats and the link's reads on each session's machine. */
-function wireHubLogbook(ctx: Pick<AccountsContext, 'launches' | 'db' | 'machineLink' | 'configStore' | 'stats' | 'logbookWatch'>): LogbookSource {
+function wireHubLogbook(ctx: Pick<AccountsContext, 'launches' | 'db' | 'machineLink' | 'configStore' | 'stats' | 'logbookWatch' | 'projectChats'>): LogbookSource {
   const nameOf = async (machine: string | undefined): Promise<string> => {
     const id = machine ?? ctx.machineLink.own()
     return (await ctx.machineLink.network.record(id))?.name ?? (id === '' ? 'the hub' : id)
@@ -81,13 +93,13 @@ function wireHubLogbook(ctx: Pick<AccountsContext, 'launches' | 'db' | 'machineL
       return answer.state === 'ok' && answer.data.length > 0 ? foldArchived(answer.data, results) : undefined
     },
     missed: (scope, sessionId, machine, name) => {
-      const caller = callerOf(ctx, scope)
+      const caller = callerOf(scope, callers(ctx))
       if (caller === undefined) return false
       ctx.logbookWatch.watch(caller, sessionId, machine, name)
       return true
     },
     notices: (scope) => {
-      const caller = callerOf(ctx, scope)
+      const caller = callerOf(scope, callers(ctx))
       return caller === undefined ? [] : ctx.logbookWatch.take(caller)
     },
     launches: () => ctx.launches,

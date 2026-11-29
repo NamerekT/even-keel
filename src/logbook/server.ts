@@ -109,7 +109,7 @@ export const LOGBOOK_TOOLS: ToolSpec[] = [
   },
   {
     name: 'sessions_list',
-    description: "The sessions of a task or of a project chat's renewals, oldest first: id, machine, account, start, end, why it started. Without arguments — the sessions of your own task.",
+    description: "The sessions of a task or of a project chat's renewals, oldest first: id, machine, account, start, end, why it started. Without arguments — the sessions of your own task or chat.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -185,10 +185,12 @@ export class LogbookMcp {
   }
 
   private async list(project: string, args: Message, scope: TasksScope): Promise<string> {
-    const chat = typeof args.chat === 'string' && args.chat.trim() !== '' ? args.chat.trim() : undefined
+    const asked = typeof args.chat === 'string' && args.chat.trim() !== '' ? args.chat.trim() : undefined
     const named = typeof args.task === 'string' && args.task.trim() !== '' ? args.task.trim().toUpperCase() : undefined
-    const task = named ?? (chat === undefined ? (scope.task ?? undefined) : undefined)
-    if (chat !== undefined && named !== undefined) throw new LogbookRefused('give task or chat, not both')
+    if (asked !== undefined && named !== undefined) throw new LogbookRefused('give task or chat, not both')
+    // Without arguments — the session's own task, or its own chat's line of renewals (BTN-1890).
+    const task = named ?? (asked === undefined ? (scope.task ?? undefined) : undefined)
+    const chat = asked ?? (task === undefined ? scope.chat : undefined)
     if (chat === undefined && task === undefined) throw new LogbookRefused('name a task or a chat: this session has no task of its own')
     const sessions = await this.source.sessions(project, chat !== undefined ? { chat } : { task: task! })
     const of = chat !== undefined ? `chat ${chat}` : `task ${task}`

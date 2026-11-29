@@ -25,6 +25,8 @@ export interface TasksScope {
   /** The project's id; `null` — an address without one (a session started by hand): each call names its project. */
   project: string | null
   task: string | null
+  /** The project chat whose session made the call, from the logbook's address (BTN-1890); absent — none named. */
+  chat?: string
   /**
    * The session's working folder as the call may use it (BTN-895, BTN-990): a chain session's worktree, otherwise the
    * repository of the project; absent — not known, nothing is attached or downloaded.

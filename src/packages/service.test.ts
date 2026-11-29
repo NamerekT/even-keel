@@ -747,8 +747,8 @@ describe("a machine elsewhere follows the hub's catalog (BTN-1299)", () => {
       if (waited > 3_000) throw new Error('not installed')
       await new Promise((done) => setTimeout(done, 10))
     }
-    expect(machine.chatStartOf('project', 'claude').plugins).toEqual([])
-    expect(machine.chatStartOf('project', 'claude', { 'tools@example': true }).plugins?.map((each) => each.package)).toEqual(['tools@example'])
+    expect(machine.chatStartOf('project', 'chat-1', 'claude').plugins).toEqual([])
+    expect(machine.chatStartOf('project', 'chat-1', 'claude', { 'tools@example': true }).plugins?.map((each) => each.package)).toEqual(['tools@example'])
     expect(machine.unready('project')).toEqual([])
     expect(machine.reach('project').servers).toEqual([])
     await Promise.all([machine.close(), hub.close()])

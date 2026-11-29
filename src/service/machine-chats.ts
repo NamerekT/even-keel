@@ -55,7 +55,7 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
       mainBranch: ctx.branchOf(project),
       ...(agent !== CLAUDE && config.execution[agent] === 'bypass' ? { bypassSandbox: true } : {}),
       ...(agent === CLAUDE ? { settings: ctx.chatSettingsFor(project, folder, start.packages ?? {}) } : {}),
-      ...ctx.packages.chatStartOf(project, agent, start.packages ?? {}),
+      ...ctx.packages.chatStartOf(project, chat, agent, start.packages ?? {}),
       ...(isPlain(config, project) ? { outsideRepo: true } : {}),
     }
   }

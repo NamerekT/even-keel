@@ -46,6 +46,25 @@ describe('a project chat going on in a new session (BTN-1232)', { timeout: 120_0
     }
   })
 
+  it("leaves no current session to the old chat once renewed or archived: the logbook's caller is gone (BTN-1890)", async () => {
+    const fixture = await setup()
+    try {
+      const old = await started(fixture)
+      expect(fixture.chats.sessionOf(ABC, old)).toBe(`session-${old}`)
+      expect(fixture.chats.sessionOf('another-project', old)).toBeUndefined()
+      expect(fixture.chats.holds(`session-${old}`)).toBe(true)
+      const next = await fixture.chats.renew(old, { text: 'Fix the header', files: [] }, { account: 'global', model: null, effort: null })
+      expect(fixture.chats.sessionOf(ABC, old)).toBeUndefined()
+      expect(fixture.chats.holds(`session-${old}`)).toBe(false)
+      expect(fixture.chats.sessionOf(ABC, next.id)).toBe(`session-${next.id}`)
+      await fixture.chats.archive(next.id, { anyway: true })
+      expect(fixture.chats.sessionOf(ABC, next.id)).toBeUndefined()
+      expect(fixture.chats.holds(`session-${next.id}`)).toBe(false)
+    } finally {
+      await fixture.close()
+    }
+  })
+
   it("goes on on the old chat's machine elsewhere, in its folder there (BTN-1614)", async () => {
     const fixture = await setup()
     try {

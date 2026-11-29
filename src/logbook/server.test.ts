@@ -142,6 +142,13 @@ describe('LogbookMcp with the hub\'s source', () => {
     expect((await call(mcp, 'sessions_list', { chat: 'c1' })).text).toBe(`Sessions of chat c1, oldest first:\n- x, from ${AT}, (first)`)
   })
 
+  it("lists the own chat's sessions by default in a chat's address (BTN-1890)", async () => {
+    const mcp = new LogbookMcp(hubLogbook(deps({ chatSessions: async (project, chat) => (project === PROJECT && chat === 'c1' ? [{ sessionId: 'x', start: AT, reason: 'first' }] : []) })), '1.0.0')
+    const scope = { project: PROJECT, task: null, chat: 'c1' }
+    expect((await call(mcp, 'sessions_list', {}, scope)).text).toBe(`Sessions of chat c1, oldest first:\n- x, from ${AT}, (first)`)
+    expect((await call(mcp, 'sessions_list', { task: 'abc-7' }, scope)).text).toMatch(/^Sessions of task ABC-7/)
+  })
+
   it('refuses an address without a project and bad numbers', async () => {
     const mcp = new LogbookMcp(hubLogbook(deps()), '1.0.0')
     expect((await call(mcp, 'session_read', { session: 's1' }, { project: null, task: null })).error).toBe(true)

@@ -6,7 +6,7 @@ import type { TasksScope } from '../taskmcp/calls.js'
 import type { ArchivedFeed } from './archive.js'
 import { hubLogbook, type HubLogbookDeps } from './hub.js'
 import { LogbookMcp } from './server.js'
-import { backText, LogbookWatch, taskSession } from './watch.js'
+import { backText, callerOf as callerOfScope, currentCaller, LogbookWatch } from './watch.js'
 
 // A session's machine off the link (BTN-1782): the logbook answers from Tally's copy and tells the caller once the
 // machine is back.
@@ -27,9 +27,16 @@ const launches: LaunchEntry[] = [
 
 function setup(overrides: Partial<HubLogbookDeps> = {}) {
   const online = new Set<string>()
-  const live = new Set(['caller'])
-  const watch = new LogbookWatch({ online: (machine) => online.has(machine), live: (caller) => live.has(caller) })
-  const callerOf = (scope: TasksScope) => (scope.project === null || scope.task === null ? undefined : taskSession(launches, scope.project, scope.task))
+  // Processes alive; the chats active with their current session.
+  const live = new Set(['caller', 'chat-session'])
+  const chats = new Map([['c1', 'chat-session']])
+  const callers = {
+    launches,
+    chatSession: (project: string, chat: string) => (project === PROJECT ? chats.get(chat) : undefined),
+    chatHolds: (sessionId: string) => [...chats.values()].includes(sessionId),
+  }
+  const watch = new LogbookWatch({ online: (machine) => online.has(machine), live: (caller) => live.has(caller) && currentCaller(caller, callers) })
+  const callerOf = (scope: TasksScope) => callerOfScope(scope, callers)
   const archived: Record<string, ArchivedFeed> = { old: { lines: copy, workdir: 'C:/repo', last: AT }, hand: { lines: copy, workdir: 'C:/repo/src', last: AT } }
   const deps: HubLogbookDeps = {
     launches: () => launches,
@@ -55,7 +62,7 @@ function setup(overrides: Partial<HubLogbookDeps> = {}) {
     },
     ...overrides,
   }
-  return { mcp: new LogbookMcp(hubLogbook(deps), '1.0.0'), online, live, watch }
+  return { mcp: new LogbookMcp(hubLogbook(deps), '1.0.0'), online, live, watch, chats }
 }
 
 async function call(mcp: LogbookMcp, name: string, args: Record<string, unknown>, scope: TasksScope = SCOPE) {
@@ -108,7 +115,7 @@ describe('the logbook with a machine off the link', () => {
     expect((await call(mcp, 'sessions_list', {})).text).not.toContain('connected again')
   })
 
-  it('tells nothing to a caller stopped or handed over meanwhile, and nothing without a task to know the caller by', async () => {
+  it('tells nothing to a caller stopped or handed over meanwhile, and nothing without a task or chat to know the caller by', async () => {
     const { mcp, online, live, watch } = setup()
     await call(mcp, 'session_read', { session: 'old' })
     live.delete('caller')
@@ -116,7 +123,42 @@ describe('the logbook with a machine off the link', () => {
     expect(watch.take('nobody')).toEqual([])
     live.add('caller')
     expect((await call(mcp, 'sessions_list', {})).text).not.toContain('connected again')
-    const chat = await call(mcp, 'session_read', { session: 'old' }, { project: PROJECT, task: null })
-    expect(chat.text).not.toContain('tells you in the answer')
+    const bare = await call(mcp, 'session_read', { session: 'old' }, { project: PROJECT, task: null })
+    expect(bare.text).not.toContain('tells you in the answer')
+  })
+
+  describe("a chat's session (BTN-1890)", () => {
+    const CHAT: TasksScope = { project: PROJECT, task: null, chat: 'c1' }
+
+    it('is told once, on its next call or hook after the machine is back', async () => {
+      const { mcp, online, watch } = setup()
+      expect((await call(mcp, 'session_read', { session: 'old' }, CHAT)).text).toContain('tells you in the answer to a later call')
+      expect((await call(mcp, 'sessions_list', { task: 'ABC-6' }, CHAT)).text).not.toContain('connected again')
+      online.add('m1')
+      expect((await call(mcp, 'sessions_list', { task: 'ABC-6' }, CHAT)).text.startsWith(`${backText('laptop', 'old')}\n\n`)).toBe(true)
+      expect((await call(mcp, 'sessions_list', { task: 'ABC-6' }, CHAT)).text).not.toContain('connected again')
+      // The hook takes it by the session's id as well.
+      online.delete('m1')
+      await call(mcp, 'session_read', { session: 'old' }, CHAT)
+      online.add('m1')
+      expect(watch.take('chat-session')).toEqual([backText('laptop', 'old')])
+    })
+
+    it('is told nothing once its chat is archived or renewed into a new session', async () => {
+      for (const change of ['archived', 'renewed'] as const) {
+        const { mcp, online, watch, chats } = setup()
+        await call(mcp, 'session_read', { session: 'old' }, CHAT)
+        if (change === 'archived') chats.delete('c1')
+        else chats.set('c1', 'next-session')
+        online.add('m1')
+        expect(watch.take('chat-session')).toEqual([])
+        expect(watch.size).toBe(0)
+      }
+    })
+
+    it('is told nothing for a chat the hub does not hold', async () => {
+      const { mcp } = setup()
+      expect((await call(mcp, 'session_read', { session: 'old' }, { ...CHAT, chat: 'c9' })).text).not.toContain('tells you in the answer')
+    })
   })
 })
