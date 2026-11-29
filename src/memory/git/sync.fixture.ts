@@ -44,15 +44,19 @@ export interface Copy {
   folder: string
   sync: MemorySync
   timers: { run: () => void; ms: number }[]
+  /** The git commands `sync` ran, by name, in order. */
+  commands: string[]
 }
 
 export function copy(name: string, remote = bare): Copy {
   const folder = join(root, name)
   const timers: Copy['timers'] = []
+  const commands: string[] = []
   const sync = new MemorySync({
     folder,
     remote,
     author: name,
+    git: (cwd, args, env) => (commands.push(args[0]!), runGit(cwd, args, env)),
     log: (line) => logs.push(line),
     schedule: (run, ms) => {
       const drop = () => timers.includes(timer) && timers.splice(timers.indexOf(timer), 1)
@@ -62,7 +66,7 @@ export function copy(name: string, remote = bare): Copy {
     },
     watch: () => () => {},
   })
-  return { folder, sync, timers }
+  return { folder, sync, timers, commands }
 }
 
 export const record = (name: string, description: string, body = 'Body.') => memoryFile({ name, description, type: 'project', body })
