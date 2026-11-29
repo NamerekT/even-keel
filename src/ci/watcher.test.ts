@@ -27,7 +27,7 @@ function run(id: number, overrides: Partial<CiRun> = {}): CiRun {
 }
 
 function setup(
-  options: { runs?: CiRun[]; source?: false; jobs?: CiJob[]; log?: CiSource['log']; rerun?: CiSource['rerun']; main?: string; target?: CiTarget; counted?: boolean } = {},
+  options: { runs?: CiRun[]; source?: false; jobs?: CiJob[]; jobsOf?: (run: CiRun) => CiJob[]; log?: CiSource['log']; rerun?: CiSource['rerun']; main?: string; target?: CiTarget; counted?: boolean } = {},
 ) {
   let main = options.main ?? 'main'
   let counted = options.counted ?? true
@@ -53,7 +53,7 @@ function setup(
     },
     jobs: async (each) => {
       calls.jobs.push(each.id)
-      return jobs
+      return options.jobsOf?.(each) ?? jobs
     },
   }
   const git: Git = async (_cwd, args) => {
@@ -117,14 +117,14 @@ describe('CiWatch', () => {
     t.setRuns([])
     await t.watch.tick()
     expect(t.branches).toEqual(['dev', 'release/v0.1'])
-    expect(t.watch.view).toMatchObject({ current: null, history: [], medians: {}, pushed: null })
+    expect(t.watch.view).toMatchObject({ current: null, history: [], pushed: null })
     expect(t.refs.at(-1)).toBe('refs/remotes/origin/release/v0.1')
   })
 
   it('reads the history once at the start and stays quiet after', async () => {
     const t = setup()
     await t.watch.tick()
-    expect(t.watch.view).toMatchObject({ kind: 'forgejo', remote: 'origin', repository: 'john/app', counted: true, url: 'https://forgejo.example.com/john/app/actions', health: 'ok', medians: { 'test.yml': 180_000 }, pushed: null })
+    expect(t.watch.view).toMatchObject({ kind: 'forgejo', remote: 'origin', repository: 'john/app', counted: true, url: 'https://forgejo.example.com/john/app/actions', health: 'ok', pushed: null })
     expect(t.watch.view.current).toMatchObject({ commit: 'sha2', title: 'run 2', manual: false, runs: [{ run: { id: 2 } }], tasks: ['ABC-2', 'ABC-1'] })
     expect(t.watch.view.history.map((each) => each.id)).toEqual([2, 1])
     expect(t.calls).toMatchObject({ runs: 1, jobs: [2] })
@@ -197,7 +197,8 @@ describe('CiWatch', () => {
     t.advance(1)
     t.setRuns([run(3), run(2)])
     await t.watch.tick()
-    expect(t.calls).toMatchObject({ runs: 2, jobs: [3, 3] })
+    // Run 2 is read once, for the usual length of run 3 while it goes (BTN-1869).
+    expect(t.calls).toMatchObject({ runs: 2, jobs: [3, 2, 3] })
     expect(t.watch.view.current?.runs[0]?.run.status).toBe('success')
     t.advance(POLL_MS)
     await t.watch.tick()
@@ -353,12 +354,11 @@ describe('CiWatch and runs no runner took (BTN-761)', () => {
   const untaken: CiJob = { id: 2, name: 'e2e', status: 'cancelled', startedAt: null, stoppedAt: null, steps: [], notTaken: true }
   const broken: CiJob = { id: 3, name: 'test', status: 'failure', startedAt: null, stoppedAt: null, steps: [] }
 
-  it('marks a failed run whose every unsuccessful job no runner took, asks for its jobs once, and leaves it out of the median', async () => {
+  it('marks a failed run whose every unsuccessful job no runner took, and asks for its jobs once', async () => {
     const t = setup({ runs: [run(3, { status: 'failure' }), run(2, { status: 'failure', stoppedAt: '2026-10-12T11:15:10Z' })], jobs: [passed, untaken] })
     await t.watch.tick()
     expect(t.watch.view.history.map((each) => each.notTaken)).toEqual([true, true])
     expect(t.watch.view.current?.runs[0]?.run.notTaken).toBe(true)
-    expect(t.watch.view.medians).toEqual({})
     expect(t.calls.jobs).toEqual([3, 2])
 
     t.advance(POLL_MS)
@@ -403,6 +403,42 @@ describe('CiWatch and runs no runner took (BTN-761)', () => {
     t.watch.want()
     await t.watch.tick()
     expect(asked).toEqual([1, 2, 2])
+  })
+})
+
+describe('CiWatch and the usual length of a run going (BTN-1869)', () => {
+  const job = (name: string, status: CiJob['status']): CiJob => ({ id: 0, name, status, startedAt: null, stoppedAt: null, steps: null })
+  const short = [job('gate', 'success'), job('test', 'skipped')]
+  const full = [job('gate', 'success'), job('test', 'success')]
+  const going = run(10, { commit: 'sha2', status: 'running', stoppedAt: null })
+  const history = [going, run(9, { commit: 'sha9', stoppedAt: '2026-10-12T11:00:30Z' }), run(8, { commit: 'sha8', stoppedAt: '2026-10-12T11:08:10Z' }), run(7, { commit: 'sha7', stoppedAt: '2026-10-12T11:00:30Z' })]
+
+  it('compares a run with the past runs that ran the same jobs, reading each finished run once', async () => {
+    let now = [job('gate', 'success'), job('test', 'running')]
+    const t = setup({ runs: history, jobsOf: (each) => (each.id === 10 ? now : each.id === 8 ? full : short) })
+    await t.watch.tick()
+    expect(t.watch.view.current?.runs[0]?.run.usual).toBe(480_000)
+    expect(t.watch.view.history.map((each) => each.usual)).toEqual([480_000, undefined, undefined, undefined])
+    expect(t.calls.jobs).toEqual([10, 9, 8, 7])
+
+    now = [job('gate', 'success'), job('test', 'skipped')]
+    t.advance(POLL_MS)
+    await t.watch.tick()
+    expect(t.watch.view.current?.runs[0]?.run.usual).toBe(20_000)
+    expect(t.calls.jobs).toEqual([10, 9, 8, 7, 10])
+  })
+
+  it('takes the past runs that ran the most jobs while the jobs of the run are not decided', async () => {
+    const t = setup({ runs: history, jobsOf: (each) => (each.id === 10 ? [job('gate', 'running'), job('test', 'queued')] : each.id === 8 ? full : short) })
+    await t.watch.tick()
+    expect(t.watch.view.current?.runs[0]?.run.usual).toBe(480_000)
+  })
+
+  it('reads no jobs of finished runs while nothing of their workflow is going', async () => {
+    const t = setup({ runs: [run(11, { workflow: 'Nightly', status: 'running', stoppedAt: null }), ...history.slice(1)] })
+    await t.watch.tick()
+    expect(t.calls.jobs).toEqual([11])
+    expect(t.watch.view.current?.runs[0]?.run.usual).toBeUndefined()
   })
 })
 

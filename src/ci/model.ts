@@ -52,6 +52,11 @@ export interface CiRun {
    * unchecked rather than red. `CiWatch` sets it from the run's jobs; the adapters never do.
    */
   notTaken?: boolean
+  /**
+   * How long a run still going usually takes (`usualLength`, BTN-1869); absent — finished, or no past run to tell.
+   * `CiWatch` sets it; the adapters never do.
+   */
+  usual?: number
 }
 
 /** The latest runs, newest first, the jobs of one run and a job's log. A branch scopes the project's main view; PR feedback omits it. */
@@ -133,8 +138,6 @@ export interface CiView {
   checkedAt: string | null
   current: CurrentRun | null
   history: CiRun[]
-  /** The median duration of the latest finished runs of each workflow; a workflow with none has no key. */
-  medians: Record<string, number>
   /** A commit pushed to the remote's main that no run has taken yet, and since when. */
   pushed: { commit: string; at: string } | null
   /** Set by the service for the page: who holds the runner (`busyRunner`); absent — nobody. */
@@ -172,7 +175,7 @@ export function failedUntaken(jobs: CiJob[]): boolean {
 /** Only runs that went to the end count: a cancelled or skipped run, or one no runner took, says nothing about the usual length. */
 export function medianDuration(runs: CiRun[], now: Date): number | null {
   const lengths = runs
-    .filter((run) => (run.status === 'success' || run.status === 'failure') && run.notTaken !== true)
+    .filter(lengthCounts)
     .map((run) => runDurationMs(run, now))
     .filter((ms): ms is number => ms !== null)
     .sort((a, b) => a - b)
@@ -181,15 +184,35 @@ export function medianDuration(runs: CiRun[], now: Date): number | null {
   return lengths.length % 2 === 1 ? lengths[middle]! : Math.round((lengths[middle - 1]! + lengths[middle]!) / 2)
 }
 
-/** The median of each workflow's own runs (BTN-828): a quick workflow and a slow one beside it have nothing usual in common. */
-export function mediansOf(runs: CiRun[], now: Date): Record<string, number> {
-  const medians: Record<string, number> = {}
-  for (const workflow of new Set(runs.map((run) => run.workflow))) {
-    const median = medianDuration(runs.filter((run) => run.workflow === workflow), now)
-    if (median !== null) medians[workflow] = median
+/** A run that went to the end tells the usual length: not cancelled or skipped, and taken by a runner. */
+export const lengthCounts = (run: CiRun): boolean => (run.status === 'success' || run.status === 'failure') && run.notTaken !== true
+
+/**
+ * The usual length of a run still going (BTN-1869): the median of the past runs of its workflow that ran the same jobs,
+ * a skipped job not counted — a run that skips its tests is no measure for one that runs them. A job of the run at work
+ * or done must have run in those past runs, a skipped one must not; a queued one, or one not listed yet, may go either
+ * way. Of the sets left — or of all, when none is left — the one with the most jobs: a long wait that ends early reads
+ * better than a meter long full. `past` — finished runs of the run's workflow with their jobs.
+ */
+export function usualLength(past: WorkflowRun[], jobs: CiJob[], now: Date): number | null {
+  const sets = new Map<string, { names: Set<string>; runs: CiRun[] }>()
+  for (const each of past.filter((each) => lengthCounts(each.run))) {
+    const names = ranJobs(each.jobs)
+    const key = [...names].sort().join('\n')
+    const set = sets.get(key) ?? { names, runs: [] }
+    set.runs.push(each.run)
+    sets.set(key, set)
   }
-  return medians
+  const ran = jobs.filter((job) => job.status !== 'queued' && job.status !== 'skipped').map((job) => job.name)
+  const skipped = jobs.filter((job) => job.status === 'skipped').map((job) => job.name)
+  const fits = [...sets.values()].filter((set) => ran.every((name) => set.names.has(name)) && !skipped.some((name) => set.names.has(name)))
+  const lengths = (fits.length > 0 ? fits : [...sets.values()]).map((set) => ({ size: set.names.size, median: medianDuration(set.runs, now)! }))
+  const most = lengths.reduce<(typeof lengths)[number] | null>((best, each) => (best === null || each.size > best.size || (each.size === best.size && each.median > best.median) ? each : best), null)
+  return most?.median ?? null
 }
+
+/** The names of the jobs that ran in a run: all but the skipped ones. */
+const ranJobs = (jobs: CiJob[]): Set<string> => new Set(jobs.filter((job) => job.status !== 'skipped').map((job) => job.name))
 
 export function currentRunOf(runs: CiRun[]): CiRun | null {
   return runs.find((run) => !isFinished(run.status)) ?? runs[0] ?? null
@@ -236,12 +259,12 @@ export function pushStatus(runs: CiRun[]): RunLook {
 
 /**
  * The run the push's state and time follow (BTN-828): the verdict waits for the one that ends last — among those still
- * going, the longest by its workflow's median or its time so far; once all are over, the longest.
+ * going, the longest by its usual length (BTN-1869) or its time so far; once all are over, the longest.
  */
-export function leadRun(runs: CiRun[], medians: Readonly<Record<string, number>>, now: Date): CiRun {
+export function leadRun(runs: CiRun[], now: Date): CiRun {
   const going = runs.filter((run) => !isFinished(run.status))
   const length = (run: CiRun) => runDurationMs(run, now) ?? 0
-  const expected = (run: CiRun) => (going.length > 0 ? Math.max(medians[run.workflow] ?? 0, length(run)) : length(run))
+  const expected = (run: CiRun) => (going.length > 0 ? Math.max(run.usual ?? 0, length(run)) : length(run))
   return (going.length > 0 ? going : runs).reduce((lead, run) => (expected(run) > expected(lead) ? run : lead))
 }
 

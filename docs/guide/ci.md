@@ -27,7 +27,7 @@ After a task is merged and the main branch is pushed, the next task's worktree i
 A badge in the project's head shows the CI of each remote — Forgejo Actions, GitHub Actions or GitLab CI, found from `git remote` and the workflow folders or the root `.gitlab-ci.yml`. It opens a panel with:
 
 - whether the API answers and a runner takes the runs;
-- the current push with its tasks, and a row per workflow it started, each with its jobs and steps against that workflow's usual length;
+- the current push with its tasks, and a row per workflow it started, each with its jobs and steps against that workflow's usual length — of its past runs that ran the same jobs, so a run of the tests is not measured against quick runs that skipped them;
 - the recent pushes, a dot per workflow.
 
 All of them are of the project's main branch.

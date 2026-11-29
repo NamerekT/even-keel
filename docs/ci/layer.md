@@ -6,7 +6,7 @@
 
 | File | What is in it |
 | --- | --- |
-| `model.ts` | the neutral model (`CiRun`, `CiJob`, `CiStep`, `CiView`), the adapter contract `CiSource`, and what is computed from runs: pushes, stuck runs, medians, task ids |
+| `model.ts` | the neutral model (`CiRun`, `CiJob`, `CiStep`, `CiView`), the adapter contract `CiSource`, and what is computed from runs: pushes, stuck runs, usual lengths, task ids |
 | `remote.ts` | `parseRemote` (https, ssh and scp forms), `ciTargets`: which remote gets which CI |
 | `forgejo.ts`, `github.ts`, `gitlab.ts` | the CI adapters |
 | `http.ts` | `getJson` and its notices `ci.denied`, `ci.http`, `ci.unreachable` |

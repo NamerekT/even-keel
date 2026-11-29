@@ -16,7 +16,6 @@ function view(over: Partial<CiView> = {}): CiView {
     checkedAt: SINCE,
     current: { commit: 'aaaa', title: 'Merge', manual: false, tasks: [], runs: [] },
     history: [],
-    medians: {},
     pushed: null,
     ...over,
   }

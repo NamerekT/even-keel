@@ -1,7 +1,7 @@
 import { remoteHead } from '../git/remote-head.js'
 import type { Git } from '../git/types.js'
 import { englishOf, fail, notice, noticeOf, sameNotice } from '../notice/notice.js'
-import { broughtOf, currentRunOf, failedKey, failedUntaken, isFinished, mediansOf, pushesOf, pushKey, runOfJobs, type CiJob, type CiRun, type CiSource, type CiView, type CurrentRun, type WorkflowRun } from './model.js'
+import { broughtOf, currentRunOf, failedKey, failedUntaken, isFinished, lengthCounts, pushesOf, pushKey, runOfJobs, usualLength, type CiJob, type CiRun, type CiSource, type CiView, type CurrentRun, type WorkflowRun } from './model.js'
 import type { CiTarget } from './remote.js'
 import { readFailure, type FailedRun } from './report.js'
 import { CI_TITLES } from './verdict.js'
@@ -50,8 +50,11 @@ export class CiWatch {
   private wantedAt = -Infinity
   /** What each push brought, by its `git log` range, kept for the ranges of the last poll's history. */
   private brought = new Map<string, PushBrought>()
-  /** The jobs of each failed run, read once to tell a run no runner took (BTN-761); by `failedKey`. */
-  private readonly failedJobs = new Map<string, CiJob[]>()
+  /**
+   * The jobs of each finished run, read once, by `failedKey`: of a failed run to tell one no runner took (BTN-761), of a
+   * run that went to the end for the usual length of one going (BTN-1869).
+   */
+  private readonly finishedJobs = new Map<string, CiJob[]>()
   /** The failed runs whose jobs could not be read, logged once each. */
   private readonly unread = new Set<string>()
   private busy = false
@@ -72,7 +75,6 @@ export class CiWatch {
       current: null,
       history: [],
       brought: {},
-      medians: {},
       pushed: null,
     }
   }
@@ -130,9 +132,9 @@ export class CiWatch {
         this.head = undefined
         this.polledAt = -Infinity
         this.brought.clear()
-        this.failedJobs.clear()
+        this.finishedJobs.clear()
         this.push = null
-        this.view = { ...this.view, checkedAt: null, current: null, history: [], brought: {}, medians: {}, pushed: null }
+        this.view = { ...this.view, checkedAt: null, current: null, history: [], brought: {}, pushed: null }
       }
       const pushed = await this.readHead(now, branch)
       const counted = this.counted()
@@ -175,7 +177,7 @@ export class CiWatch {
     if (source === null) return failed
     const shown = this.view.current?.runs.find((each) => each.run.id === run.id && each.run.status === run.status)
     try {
-      const known = shown?.jobs ?? this.failedJobs.get(failedKey(run))
+      const known = shown?.jobs ?? this.finishedJobs.get(failedKey(run))
       await readFailure(source, failed, known)
     } catch (error) {
       this.deps.log(`ci: ${this.deps.target.remote} of ${this.deps.repo}: run ${run.number} is reported without its ${failed.jobs === null ? 'jobs' : 'log'}: ${englishOf(noticeOf(error))}`)
@@ -219,12 +221,13 @@ export class CiWatch {
       const current = run === null ? null : await this.currentOf(source, run, read, brought)
       // A run of the push its jobs showed at work (BTN-1576) is at work in the history too.
       const taken = read.map((each) => current?.runs.find((other) => other.run.id === each.id)?.run ?? each)
-      const runs = await this.markUntaken(source, taken, current)
+      const runs = await this.withUsual(source, await this.markUntaken(source, taken, current), current, now)
+      const finished = new Set(runs.filter((each) => isFinished(each.status)).map(failedKey))
+      for (const known of [this.finishedJobs, this.unread]) for (const key of known.keys()) if (!finished.has(key)) known.delete(key)
       const marked = (each: WorkflowRun) => ({ ...each, run: runs.find((other) => other.id === each.run.id) ?? each.run })
       this.view.current = current === null ? null : { ...current, runs: current.runs.map(marked) }
       this.view.history = runs
       this.view.brought = Object.fromEntries([...brought].flatMap(([commit, each]) => (each.subjects === null ? [] : [[commit, each.subjects]])))
-      this.view.medians = mediansOf(runs, now)
       const pushed = this.push
       if (pushed !== null && runs.some((each) => each.commit === pushed.commit || Date.parse(each.createdAt) >= Date.parse(pushed.at))) {
         this.push = null
@@ -267,22 +270,45 @@ export class CiWatch {
    * are read once, and again only when it ends anew; jobs that cannot be read leave the run failed until the next poll.
    */
   private async markUntaken(source: CiSource, runs: CiRun[], current: CurrentRun | null): Promise<CiRun[]> {
-    const seen = new Set<string>()
     const marked: CiRun[] = []
     for (const run of runs) {
       if (run.status !== 'failure') {
         marked.push(run)
         continue
       }
-      const key = failedKey(run)
-      seen.add(key)
-      const shown = current?.runs.find((each) => each.run.id === run.id)?.jobs
-      const jobs = shown ?? this.failedJobs.get(key) ?? (await this.readJobs(source, run, key))
-      if (jobs !== null) this.failedJobs.set(key, jobs)
+      const jobs = await this.finishedJobsOf(source, run, current)
       marked.push(jobs !== null && failedUntaken(jobs) ? { ...run, notTaken: true } : run)
     }
-    for (const known of [this.failedJobs, this.unread]) for (const key of known.keys()) if (!seen.has(key)) known.delete(key)
     return marked
+  }
+
+  /**
+   * The runs with `usual` set on each one still going (BTN-1869), from the finished runs of its workflow and the jobs
+   * each ran: those jobs are read once a run, and only while a run of the same workflow is going.
+   */
+  private async withUsual(source: CiSource, runs: CiRun[], current: CurrentRun | null, now: Date): Promise<CiRun[]> {
+    const going = new Set(runs.filter((run) => !isFinished(run.status)).map((run) => run.workflow))
+    if (going.size === 0) return runs
+    const past: WorkflowRun[] = []
+    for (const run of runs.filter((each) => going.has(each.workflow) && lengthCounts(each))) {
+      const jobs = await this.finishedJobsOf(source, run, current)
+      if (jobs !== null) past.push({ run, jobs })
+    }
+    return runs.map((run) => {
+      if (isFinished(run.status)) return run
+      const jobs = current?.runs.find((each) => each.run.id === run.id)?.jobs ?? []
+      const usual = usualLength(past.filter((each) => each.run.workflow === run.workflow), jobs, now)
+      return usual === null ? run : { ...run, usual }
+    })
+  }
+
+  /** A finished run's jobs: those of the push shown, else read once and again only when it ends anew; `null` — not read. */
+  private async finishedJobsOf(source: CiSource, run: CiRun, current: CurrentRun | null): Promise<CiJob[] | null> {
+    const key = failedKey(run)
+    const shown = current?.runs.find((each) => each.run.id === run.id)?.jobs
+    const jobs = shown ?? this.finishedJobs.get(key) ?? (await this.readJobs(source, run, key))
+    if (jobs !== null) this.finishedJobs.set(key, jobs)
+    return jobs
   }
 
   private async readJobs(source: CiSource, run: CiRun, key: string): Promise<CiJob[] | null> {

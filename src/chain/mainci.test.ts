@@ -30,7 +30,6 @@ const view = (kind: CiKind, status: CiRun['status']): CiView => ({
   checkedAt: '2026-10-12T10:03:00Z',
   current: { commit: run(kind, status).commit, title: '', manual: false, tasks: [], runs: [{ run: run(kind, status), jobs: [] }] },
   history: [],
-  medians: {},
   pushed: null,
 })
 

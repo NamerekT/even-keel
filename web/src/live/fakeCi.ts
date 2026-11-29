@@ -43,8 +43,12 @@ function run(number: number, fake: Fake): CiRun {
     startedAt: status === 'queued' ? null : ago(startedAgo),
     stoppedAt: length === null ? null : ago(startedAgo - length),
     url: `${url}/runs/${number}`,
+    ...(length === null ? { usual: USUAL[workflow]! } : {}),
   }
 }
+
+/** The usual length of a run still going, by its workflow. */
+const USUAL: Record<string, number> = { 'test.yml': 190_000, Tests: 150_000, macOS: 470_000, Nightly: 610_000 }
 
 const HISTORY: CiRun[] = [
   run(40, { push: 4, status: 'success', startedAgo: 1_800, length: 192 }),
@@ -98,7 +102,6 @@ function forgejo(over: Partial<CiView> = {}): CiView {
     checkedAt: ago(6),
     current: current([[going, [job(1, 'test', 'running', 156, null, false), job(2, 'deploy', 'queued', null, null, false)]]], ['ABC-5', 'ABC-4']),
     history: [going, ...HISTORY],
-    medians: { 'test.yml': 190_000 },
     pushed: null,
     ...over,
   }
@@ -161,7 +164,6 @@ function githubView(finished: boolean, partial = false): CiView {
       finished ? ['ABC-4'] : ['ABC-5'],
     ),
     history: finished ? past : [tests, macos, ...past],
-    medians: { Tests: 150_000, macOS: 470_000, Nightly: 610_000 },
     pushed: null,
   }
 }
@@ -177,7 +179,6 @@ export function fakeCi(kind: string | null): Record<string, CiView[]> {
     const url = 'https://gitlab.example.com/group/subgroup/app/-/pipelines'
     const gitlab = (each: CiRun): CiRun => ({ ...each, workflow: 'GitLab CI', url: `${url}/${each.id}` })
     return { ABC: [{ ...view, kind: 'gitlab', url, repository: 'group/subgroup/app', history: view.history.map(gitlab),
-      medians: { 'GitLab CI': 190_000 },
       error: view.error?.code === 'ci.noToken' ? notice('ci.noToken', { kind: 'gitlab' }) : view.error ? notice('ci.unreachable', { ci: 'GitLab CI' }) : null,
       current: view.current ? { ...view.current, runs: view.current.runs.map((each) => ({ ...each, run: gitlab(each.run) })) } : null,
     }] }
@@ -205,7 +206,7 @@ export function fakeCi(kind: string | null): Record<string, CiView[]> {
     mirror: finished,
     push: { ...finished, pushed: { commit: PUSHED, at: ago(40) } },
     error: { ...finished, health: 'error', error: notice('ci.unreachable', { ci: 'Forgejo' }, { detail: 'connect ETIMEDOUT 100.64.0.1:443' }), checkedAt: ago(30) },
-    off: { ...forgejo(), health: 'off', error: notice('ci.noToken', { kind: 'forgejo' }), checkedAt: null, current: null, history: [], medians: {} },
+    off: { ...forgejo(), health: 'off', error: notice('ci.noToken', { kind: 'forgejo' }), checkedAt: null, current: null, history: [] },
     late: forgejo({ current: current([[untaken, [notTakenJob]]], ['ABC-5']), history: [untaken, ...HISTORY] }),
     merges: mergesView(),
     after: finished,
