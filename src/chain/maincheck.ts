@@ -153,6 +153,9 @@ export class MainCheck {
       return
     }
     gate.check = push
+    // A watch polls when its checkout's remote main moves; a push of a machine elsewhere need not move it, and unpolled
+    // the push would pass for one no runner took.
+    this.deps.lookAgain(project)
     this.log(`ci: ${project}: main is at ${shortCommit(commit)} after ${push.tasks.join(', ')}; waiting for the CI`)
   }
 
