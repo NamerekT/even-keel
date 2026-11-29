@@ -6,9 +6,17 @@ One area of [What has not been verified](../unverified.md), which says what an e
 
 The link between a hub and a machine (`docs/machines.md`) went through a real nginx that ends TLS ([verified](../verified/machines.md)): with nginx's defaults, with a proxy that holds the stream and after the guide's fix, idle past nginx's read timeout, a string issued with the switch "Behind a proxy with a public certificate" (BTN-1286) and a pinned one. Not run: a Cloudflare tunnel, an HTTPS-inspecting proxy or antivirus, and a proxy that answers the stream's request with its own error or passes the first frames and holds the later ones.
 
-Assumed: the hub's pulse every 20 s keeps a Cloudflare tunnel (about 100 s idle) from closing an idle stream, and its `noTLSVerify` reaches the hub's self-signed door as nginx's default did; an HTTPS-inspecting proxy refuses a pinned string as nginx's own certificate was refused, and passes one without a fingerprint only when the machine trusts the proxy's authority. A proxy that holds the stream is seen by the machine alone: the hub's page shows it online, without the notice, and its commands wait (BTN-1844).
+Assumed: the hub's pulse every 20 s keeps a Cloudflare tunnel (about 100 s idle) from closing an idle stream, and its `noTLSVerify` reaches the hub's self-signed door as nginx's default did; an HTTPS-inspecting proxy refuses a pinned string as nginx's own certificate was refused, and passes one without a fingerprint only when the machine trusts the proxy's authority. How the hub's page shows a proxy that holds the stream is the entry below.
 
-To check: a Cloudflare tunnel with a string issued with the switch on (the machine joins and stays online through 5 minutes idle), and an HTTPS-inspecting proxy or antivirus between the two (refused with the switch on and off); after BTN-1844, the notice on the hub's machine card with a holding proxy.
+To check: a Cloudflare tunnel with a string issued with the switch on (the machine joins and stays online through 5 minutes idle), and an HTTPS-inspecting proxy or antivirus between the two (refused with the switch on and off).
+
+## The hub hears that a proxy holds a machine's stream (BTN-1844)
+
+`docs/machines/link.md`, "Behind a proxy". A machine that gets no frame sends `held` in its next handshake, the only thing a holding proxy lets reach the hub; the hub marks the machine held, takes it for offline for work and shows "a proxy holds its link back" with "How to fix it" on its card, the header's panel and its page. The first `ping` that comes through clears the mark with the event `link.flowing`. Covered by `src/link/link.test.ts` with `Wire`'s `hold`/`release` and the page's tests; the card and the band were seen only in `dev:fake`.
+
+Assumed: a real buffering proxy passes the stream's request body to the hub at once, though it holds the answer, and the event `link.flowing` posted after the release reaches the hub. If not, the hub's page shows the machine online and silent as before BTN-1844 and its commands wait, or the mark stays after the proxy is fixed until the machine reconnects; the machine's log has "a proxy on the way seems to hold the stream back".
+
+To check, on the `ek-machines` bench: put nginx with `proxy_ignore_headers X-Accel-Buffering;` and `proxy_buffering on;` between the hub and machine-1, and look at the hub's card and machine page after two pulse intervals; then turn buffering off, reload nginx and see the mark go.
 
 ## The chain over the link in a live installation (BTN-1216)
 

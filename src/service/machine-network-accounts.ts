@@ -157,6 +157,7 @@ async function servicesOf(host: NetworkHost, machine: string): Promise<MachineSe
   const peer = host.peers.get(record.id)
   // Its answers come no sooner than its state: a call would wait for good (BTN-1560).
   if (host.tooLarge.has(record.id)) throw fail('machines.tooLarge', { name: record.name })
+  if (host.hub.held(record.id) !== undefined) throw fail('machines.buffered', { name: record.name })
   if (peer === undefined || !host.hub.connected(record.id)) throw fail('machines.offline', { name: record.name })
   return peer.remote.services()
 }

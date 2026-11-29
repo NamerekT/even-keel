@@ -43,6 +43,7 @@ function deps(patch: Partial<MachinePageDeps> = {}): MachinePageDeps {
     paletteColors: () => ({ own: '#6f8f7f', srv: '#a08060' }),
     taken: () => [],
     tooLarge: () => undefined,
+    held: () => undefined,
     setCapacity: vi.fn(async () => {}),
     setColor: vi.fn(async () => {}),
     ownIdentity: vi.fn(async () => {}),

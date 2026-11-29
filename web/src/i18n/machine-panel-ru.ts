@@ -13,6 +13,7 @@ export const machinePanelRu = {
   version: (version: string) => `другая сборка (Even Keel ${version}): хаб её не принимает`,
   packages: 'пакеты проекта не готовы',
   state: 'состояние не доходит до хаба: больше предела связи',
+  proxy: 'прокси держит связь: хаб до неё не достаёт',
   offline: (span: string) => `нет связи ${span}`,
   offlineUnknown: 'нет связи',
   idle: 'задач для неё нет',

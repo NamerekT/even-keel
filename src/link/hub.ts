@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { HubStore, MachineRecord } from './hub-store.js'
 import {
-  API_VERSION, HEARTBEAT_MS, INVITE_MS, MISSED_PULSES, credentialsOf, encodeToken,
+  API_VERSION, HEARTBEAT_MS, INVITE_MS, MISSED_PULSES, STREAM_FLOWS_EVENT, credentialsOf, encodeToken,
   type Command, type EventsAnswer, type EventsPost, type Frame, type HookAnswer, type HookPost, type HookRequest, type JoinAnswer, type JoinPost, type MachineAbout, type MachineEvent, type MachineHello, type McpAnswer, type McpPost,
   type McpRequest, type Refusal, type SnapshotPost, type TallyAnswer, type TallyPost, type CredentialsAnswer, type CredentialsPost, type GitAnswer, type GitPost, type GitRequest,
 } from './protocol.js'
@@ -25,6 +25,7 @@ export interface HubHandlers {
   event(machine: string, event: MachineEvent): Promise<void> | void
   /** What the machine holds right now, the first thing it says on every connection. */
   snapshot(machine: string, snapshot: unknown): Promise<void> | void
+  /** Its stream opened, or one held on the way began to flow (BTN-1844): `HubEnd.connected` tells which it is now. */
   online?(machine: string): void
   /** The connection is gone: the stream closed, two pulses were missed, a newer connection took its place or the token was revoked. */
   offline?(machine: string): void
@@ -87,6 +88,11 @@ const sameHash = (secret: string, hash: string): boolean => {
  */
 export class HubEnd {
   private readonly live = new Map<string, Live>()
+  /**
+   * By machine whose handshake said its stream is held (BTN-1844), since when: kept through its reconnects, gone with a
+   * handshake without it or the machine's `link.flowing`. In memory only: a hub started anew hears it at the next one.
+   */
+  private readonly heldSince = new Map<string, number>()
   private readonly queues = new Map<string, Promise<unknown>>()
   private readonly turn = new AsyncLocalStorage<Turn>()
   private readonly heartbeatMs: number
@@ -161,12 +167,19 @@ export class HubEnd {
   async revoke(machine: string): Promise<void> {
     await this.queued(machine, async () => {
       await this.options.store.revoke(machine, this.now())
+      this.heldSince.delete(machine)
       this.drop(machine)
     })
   }
 
+  /** The machine's stream is open and carries frames: one held by a proxy (`held`) gets nothing the hub sends. */
   connected(machine: string): boolean {
-    return this.live.has(machine)
+    return this.live.has(machine) && !this.heldSince.has(machine)
+  }
+
+  /** Since when the machine's stream is held on the way, as its handshake said (BTN-1844); `undefined` — not so. */
+  held(machine: string): number | undefined {
+    return this.heldSince.get(machine)
   }
 
   /**
@@ -203,6 +216,7 @@ export class HubEnd {
       await store.seen(machine, hello.host, hello.api, this.now())
       if (hello.about !== undefined) await store.described(machine, withApi(hello.about, hello.api))
       await store.dropCommands(machine, hello.lastCommand)
+      this.heldOn(machine, hello.held === true)
       const connection = randomUUID()
       const live: Live = { connection, sink, ping: setInterval(() => sink.send({ kind: 'ping' }), this.heartbeatMs) }
       this.live.set(machine, live)
@@ -221,7 +235,8 @@ export class HubEnd {
       for (const event of post.events) {
         if (event.seq <= taken) continue
         try {
-          await this.options.handlers.event(machine, event)
+          if (event.type === STREAM_FLOWS_EVENT) this.flows(machine)
+          else await this.options.handlers.event(machine, event)
         } catch (error) {
           this.options.log(`link: event ${event.seq} (${event.type}) of machine ${machine} was not taken: ${error instanceof Error ? error.message : String(error)}`)
           break
@@ -271,6 +286,24 @@ export class HubEnd {
   async git(authorization: string | undefined, post: GitPost): Promise<GitAnswer | Refusal> {
     const handler = this.options.handlers.git
     return this.asked(authorization, post.connection, (machine) => handler?.(machine, post.project, post.request) ?? { status: 404, contentType: 'text/plain', body: '' })
+  }
+
+  /** The handshake says whether the stream before it was held: the mark is set, kept or cleared by it. */
+  private heldOn(machine: string, held: boolean): void {
+    if (!held) {
+      if (this.heldSince.delete(machine)) this.options.log(`link: machine ${machine} opens its stream without a proxy holding it back`)
+      return
+    }
+    if (this.heldSince.has(machine)) return
+    this.heldSince.set(machine, this.now())
+    this.options.log(`link: machine ${machine} hears nothing over its stream: a proxy on the way holds it back, so nothing is sent to it till the stream flows`)
+  }
+
+  /** The machine heard a pulse over a stream it said was held: it is online again (BTN-1844). */
+  private flows(machine: string): void {
+    if (!this.heldSince.delete(machine)) return
+    this.options.log(`link: machine ${machine} hears the hub over its stream again`)
+    if (this.live.has(machine)) this.options.handlers.online?.(machine)
   }
 
   private otherVersion(): Refusal {

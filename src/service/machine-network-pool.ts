@@ -155,6 +155,7 @@ export async function target(host: NetworkHost, machine: string): Promise<PoolTa
 export function folders(host: NetworkHost, target: PoolTarget): MachineFolders {
   const peer = host.peers.get(target.id)
   if (host.tooLarge.has(target.id)) throw fail('machines.tooLarge', { name: target.name })
+  if (host.hub.held(target.id) !== undefined) throw fail('machines.buffered', { name: target.name })
   if (peer === undefined || !host.hub.connected(target.id)) throw fail('pool.offline', { name: target.name })
   return peer.remote.services().folders
 }

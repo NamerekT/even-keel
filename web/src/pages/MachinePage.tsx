@@ -27,6 +27,8 @@ import { MachineMemoryCard } from './MachineMemoryCard.js'
 import { BranchDriftBand } from './BranchField.js'
 import { Field, SwitchField } from './settingsParts.js'
 import { TakeOverButton } from './TakeOverButton.js'
+import { FixButton } from './FixButtons.js'
+import { PROXY_GUIDE } from './noticeFix.js'
 import './settings.css'
 import './machinePage.css'
 
@@ -153,6 +155,7 @@ function MachineView({ state, page, reload }: { state: EvenKeelState; page: Mach
           </Band>
         )
       )}
+      {page.streamHeld !== undefined && <Band tone="warn" action={<FixButton project={null} fix={{ to: 'guide', href: PROXY_GUIDE }} />}>{text.streamHeld}</Band>}
       {page.stateTooLarge !== undefined && <Band tone="warn">{text.stateTooLarge(page.stateTooLarge.bytes)}</Band>}
       {page.taken.map((each) => (
         <Band key={each.project} tone="warn" action={<TakeOverButton project={each.project} owner={each.machine} name={each.name} machine={page.id} className="button button--small" />}>

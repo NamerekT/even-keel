@@ -79,7 +79,13 @@ export function hubHandlers(host: NetworkHost): HubHandlers {
     credentials: (machine, project, urls) =>
       peers.credentials?.(machine, project, urls, host.clones.has(`${machine}\0${project}`)) ?? Promise.resolve({ credentials: [] }),
     git: (machine, project, request) => peers.git?.(machine, project, request) ?? { status: 404, contentType: 'text/plain', body: '' },
-    online: (machine) => changed(machine, true),
+    online: (machine) => {
+      const peer = host.peers.get(machine)
+      // Held by a proxy (BTN-1844), the stream carries no command down: a call waiting for an answer would wait for good.
+      if (host.hub.held(machine) !== undefined) peer?.remote.refuseServices(() => fail('machines.buffered', { name: peer.name }))
+      else peers.changed()
+      changed(machine, true)
+    },
     offline: (machine) => {
       host.peers.get(machine)?.remote.lost()
       changed(machine, false)

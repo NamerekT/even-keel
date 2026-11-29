@@ -50,7 +50,8 @@ export class FakeNetwork {
     // `protocol`: another API, refused at the handshake; `follow`: refused too, and its update to the hub's commit failed
     // (BTN-1275); `container`: the laptop runs in a container, an older image the hub refused (BTN-1440); `pooled`: the
     // laptop is in every project's pool, with a long commit author and folder (BTN-1564); `pooledOff`: the same, the
-    // laptop off in the first project's pool (BTN-1562); `tooLarge`: the laptop's state is over the link's limit (BTN-1560).
+    // laptop off in the first project's pool (BTN-1562); `tooLarge`: the laptop's state is over the link's limit (BTN-1560);
+    // `streamHeld`: a proxy holds the laptop's stream back, so it is offline for work (BTN-1844).
     const laptop: Partial<MachineAbout> =
       mode === 'nocli' ? { agents: {} }
       : mode === 'nocliBox' ? { agents: {}, container: true }
@@ -59,10 +60,10 @@ export class FakeNetwork {
       : mode === 'protocol' ? { evenKeel: '0.3.9', api: FAKE_API - 1 }
       : mode === 'container' ? { evenKeel: '0.3.9', api: FAKE_API - 1, container: true, root: '/home/node/.local/share/even-keel/projects', follow: { to: '0.4.0', stuck: 'manual' } }
       : mode === 'follow' ? { api: FAKE_API - 1, commit: '4b1d2c3e5f60718293a4b5c6d7e8f90123456789', follow: { to: FAKE_HUB_COMMIT, stuck: 'failed' } }
-      : mode === 'tooLarge' ? {}
+      : mode === 'tooLarge' || mode === 'streamHeld' ? {}
       : { gitUser: false, gitName: undefined }
     this.machines = [
-      joined('machine-1', 'Example laptop', about('example-laptop', laptop), !['offline', 'follow', 'container', 'protocol'].includes(mode)),
+      joined('machine-1', 'Example laptop', about('example-laptop', laptop), !['offline', 'follow', 'container', 'protocol', 'streamHeld'].includes(mode)),
       joined('machine-2', 'Example desktop', about('example-desktop', { os: 'win32 10.0.26200', agents: { claude: '2.1.322', codex: '0.98.0' }, root: 'D:/Projects' }), true),
     ]
     // The wizard's block (BTN-1297) shows each state of a row: a third machine, off the link.
@@ -126,6 +127,11 @@ export class FakeNetwork {
   /** `?machines=tooLarge` (BTN-1560): the laptop's snapshot of 9.4 MB does not reach the hub. */
   private get tooLarge(): { stateTooLarge?: StateTooLarge } {
     return this.mode === 'tooLarge' ? { stateTooLarge: { bytes: 9_856_000, since: Date.now() - 600_000 } } : {}
+  }
+
+  /** `?machines=streamHeld` (BTN-1844): a proxy has held the laptop's stream back for ten minutes. */
+  private get streamHeld(): { streamHeld?: number } {
+    return this.mode === 'streamHeld' ? { streamHeld: Date.now() - 600_000 } : {}
   }
 
   private get pooled(): boolean {
@@ -214,6 +220,7 @@ export class FakeNetwork {
         ...this.editedAccounts(this.cardAccounts(state, id, id === own, until), id, id === own),
         ...(report !== undefined && report.api !== undefined && report.api !== FAKE_API && { otherBuild: report.evenKeel }),
         ...(id === 'machine-1' && this.tooLarge),
+        ...(id === 'machine-1' && this.streamHeld),
       }
     })
   }
@@ -303,6 +310,7 @@ export class FakeNetwork {
       missing: own ? [] : [...new Set([...(panel?.missing ?? []), ...Object.keys(report.agents).filter((agent) => report.agents[agent] === null)])],
       sessions: own ? state.sessions.filter((session) => session.lamp !== 'finished').map(({ task, sessionId, agent, model, lamp, cwd }) => ({ task, sessionId, agent, model, lamp, cwd })) : [],
       ...(id === 'machine-1' && this.tooLarge),
+      ...(id === 'machine-1' && this.streamHeld),
       taken: id === 'machine-1' && this.held && pooled[0] !== undefined ? [{ project: pooled[0], machine: 'machine-0', name: 'Example old laptop' }] : [],
       ...(!own && this.buildOf(report, view?.online === true, id)),
       ...(!own && { memory: this.memory.get(id) ?? (id === 'machine-1' && state.projects.length > 0 ? [{ project: state.projects.at(-1)!, folder: '/home/example/hand/notes' }] : []) }),

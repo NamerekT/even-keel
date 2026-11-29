@@ -17,10 +17,12 @@ type SharedTab = 'chain' | 'trackers' | 'models' | 'sessions' | 'ci' | 'page' | 
  * `milestoneOrder` — the "Milestone order" block of the project's tracker window (BTN-792); `gitOn` — the "Turn on git"
  * dialog of the project it is shown at (BTN-1025); `takeOver` — the project's folder taken over, once confirmed, from
  * the machine `owner` (`name`) whose mark holds it, on `machine` (none — the hub's own) (BTN-1261); `addOn` — the add
- * account dialog over the page with the sign-in on `machine` picked (BTN-1311).
+ * account dialog over the page with the sign-in on `machine` picked (BTN-1311); `guide` — fixed outside Even Keel, the
+ * guide's section at `href` says how (BTN-1844).
  */
 export type NoticeFix =
   | { to: 'gitOn' }
+  | { to: 'guide'; href: string }
   | { to: 'addOn'; machine: string }
   | { to: 'takeOver'; owner: string; name: string; machine?: string }
   | { to: 'enableProfile'; profile: string }
@@ -36,6 +38,8 @@ export type NoticeFix =
   | { to: 'milestoneOrder' }
 
 export const PROFILES: NoticeFix = { to: 'shared', tab: 'trackers' }
+/** The guide's section on a proxy between a machine and its hub: buffering off and a long read timeout. */
+export const PROXY_GUIDE = 'https://github.com/NamerekT/even-keel/blob/main/docs/guide/hub-machine.md#behind-a-proxy'
 const PAGE: NoticeFix = { to: 'shared', tab: 'page' }
 const SIGN_IN: NoticeFix = { to: 'shared', tab: 'signIn' }
 const ACCOUNTS: NoticeFix = { to: 'accounts' }
@@ -78,6 +82,7 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   'review.denied': PROFILES,
   'git.readOnly': PROFILES,
   'config.token': SIGN_IN,
+  'machines.buffered': { to: 'guide', href: PROXY_GUIDE },
   'config.tokenShape': SIGN_IN,
   'builtin.fileTooLarge': PAGE,
   'claude.untrusted': { to: 'resume' },

@@ -6,7 +6,7 @@ import type { GitCredential } from '../git/credentials.js'
 import type { MachineAbout } from './view.js'
 
 /** The version both ends name in the handshake; another one is refused before anything else is said. */
-export const API_VERSION = 27
+export const API_VERSION = 28
 
 /** The pulse of both directions; two missed ones break the connection. */
 export const HEARTBEAT_MS = 20_000
@@ -72,6 +72,12 @@ export const MAX_BODY_BYTES = 8 * 1024 * 1024
  */
 export const SNAPSHOT_TOO_LARGE_EVENT = 'snapshot.tooLarge'
 
+/**
+ * The stream the machine's handshake said was held (`MachineHello.held`, BTN-1844) carries frames: posted with the
+ * first `ping` that comes over it, so the hub sends its work there again. No payload.
+ */
+export const STREAM_FLOWS_EVENT = 'link.flowing'
+
 export interface SnapshotTooLarge {
   bytes: number
   /** Its largest parts with their sizes (`partsOf`). */
@@ -118,6 +124,11 @@ export interface MachineHello {
   lastCommand: number
   /** What the machine is now; the hub's own machine leaves it out. */
   about?: MachineAbout
+  /**
+   * Its last stream opened and not one frame came over it in two pulses (`link.buffered`, BTN-1844): a proxy on the way
+   * holds it back. The handshake is the one thing such a proxy lets reach the hub, so the hub hears it here.
+   */
+  held?: boolean
 }
 
 /** A connection string exchanged for the machine's secret: under the string's own `Authorization`. */

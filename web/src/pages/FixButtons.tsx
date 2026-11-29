@@ -34,6 +34,7 @@ export function FixButton({ project, fix, className = 'button button--small noti
     const url = state === null ? null : issueLink(state.trackerUrls, fix.task)
     return url === null ? null : <a className={className} href={url} target="_blank" rel="noreferrer">{t.card.openIn(null)}</a>
   }
+  if (fix.to === 'guide') return <a className={className} href={fix.href} target="_blank" rel="noreferrer">{t.fix.guide}</a>
   if (fix.to === 'resume') return project === null ? null : <ResumeButton project={project} className={className} />
   if (fix.to === 'addOn') return <AddOnButton machine={fix.machine} className={className} />
   if (fix.to === 'gitOn') return project === null ? null : <GitOnButton state={state} project={project} className={className} />
@@ -100,7 +101,7 @@ function SendButton({ command, bodies, label, className }: { command: string; bo
 export function useFix() {
   const navigate = useNavigate()
   const { state } = useLive()
-  return (fix: Exclude<NoticeFix, { to: 'resume' | 'enableProfile' | 'stopChains' | 'gitOn' | 'identity' | 'takeOver' }>, project: string | null) => {
+  return (fix: Exclude<NoticeFix, { to: 'resume' | 'enableProfile' | 'stopChains' | 'gitOn' | 'identity' | 'takeOver' | 'guide' }>, project: string | null) => {
     if (fix.to === 'accounts') return void navigate('/accounts')
     if (fix.to === 'tracker') return
     if (fix.to === 'shared') {

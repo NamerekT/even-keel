@@ -14,6 +14,7 @@ export const machinePanelEn: Messages['machinePanel'] = {
   version: (version) => `another build (Even Keel ${version}): the hub does not take it`,
   packages: "the project's packages are not ready",
   state: "its state does not reach the hub: over the link's limit",
+  proxy: 'a proxy holds its link back: the hub cannot reach it',
   offline: (span) => `off the link for ${span}`,
   offlineUnknown: 'off the link',
   idle: 'no task for it',
