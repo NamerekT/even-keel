@@ -109,4 +109,5 @@ The rules each guard holds are in [`blocks.md`](blocks.md) and [`fields.md`](fie
 - a `type="checkbox"` outside a `.map(` over a list (Switch, [`fields.md`](fields.md));
 - a native `<details>` (Disclosure, [`blocks.md`](blocks.md));
 - a `×` glyph as a button's content (Close, [`blocks.md`](blocks.md));
-- a `notice--error` inside an `add-package__body` (the error of a whole form, [`fields.md`](fields.md)).
+- a `notice--error` inside an `add-package__body` (the error of a whole form, [`fields.md`](fields.md));
+- a `base.css` without the touch screen rule that gives every text field 16 px, or a font set with `!important` in any other stylesheet (`touchFieldRules.ts`; Font on a touch screen, [`fields.md`](fields.md)).

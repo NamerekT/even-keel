@@ -155,14 +155,16 @@ describe('a video the user sent (BTN-1704)', () => {
     await render(item)
     return { host, render }
   }
+  /** A thumbnail asks for its first frame by a media fragment: Safari on iOS draws none for `preload="metadata"` alone (BTN-1899). */
+  const frame = (src: string) => `${src}#t=0.001`
   const video = (host: HTMLElement) => host.querySelector<HTMLVideoElement>('.thumb video:not(.thumb__next)')
-  const metadata = (host: HTMLElement, src: string) => act(async () => host.querySelector(`video[src="${src}"]`)!.dispatchEvent(new Event('loadedmetadata')))
-  const broke = (host: HTMLElement, src: string) => act(async () => host.querySelector(`video[src="${src}"]`)!.dispatchEvent(new Event('error')))
+  const metadata = (host: HTMLElement, src: string) => act(async () => host.querySelector(`video[src="${frame(src)}"]`)!.dispatchEvent(new Event('loadedmetadata')))
+  const broke = (host: HTMLElement, src: string) => act(async () => host.querySelector(`video[src="${frame(src)}"]`)!.dispatchEvent(new Event('error')))
 
   it('is a preview with ▶ at once from the chosen file, which opens the viewer at its place', async () => {
     const onOpen = vi.fn()
     const { host } = await sentFiles({ kind: 'video', name: 'clip.mp4', url: 'blob:clip' }, onOpen)
-    expect(video(host)?.getAttribute('src')).toBe('blob:clip')
+    expect(video(host)?.getAttribute('src')).toBe(frame('blob:clip'))
     expect(video(host)?.muted).toBe(true)
     expect(host.querySelector('.thumb .chat__play')).not.toBeNull()
     expect(host.querySelector('.bubble__files li:first-child')!.textContent).not.toContain('📎')
@@ -184,7 +186,7 @@ describe('a video the user sent (BTN-1704)', () => {
     expect(host.querySelector('.bubble__files li:first-child')!.textContent).toBe('📎 clip.mp4')
     expect(host.querySelector('.chat__play')).toBeNull()
     await metadata(host, '/files/clip.mp4')
-    expect(video(host)?.getAttribute('src')).toBe('/files/clip.mp4')
+    expect(video(host)?.getAttribute('src')).toBe(frame('/files/clip.mp4'))
     expect(host.querySelector('.thumb .chat__play')).not.toBeNull()
     expect(host.textContent).not.toContain('📎 clip.mp4')
   })
@@ -195,7 +197,7 @@ describe('a video the user sent (BTN-1704)', () => {
       const { host } = await sentFiles({ kind: 'video', name: 'clip.mp4', url: '/files/clip.mp4', inbox: true })
       await broke(host, '/files/clip.mp4')
       await act(async () => vi.advanceTimersByTime(1000))
-      expect(host.querySelector('video')?.getAttribute('src')).toBe('/files/clip.mp4?retry=1')
+      expect(host.querySelector('video')?.getAttribute('src')).toBe(frame('/files/clip.mp4?retry=1'))
     } finally {
       vi.useRealTimers()
     }
@@ -212,7 +214,7 @@ describe('a video the user sent (BTN-1704)', () => {
     const { host } = await sentFiles({ kind: 'video', name: 'clip.mp4', url: '/files/clip.mp4', inbox: true })
     await metadata(host, '/files/clip.mp4')
     await broke(host, '/files/clip.mp4')
-    expect(video(host)?.getAttribute('src')).toBe('/files/clip.mp4')
+    expect(video(host)?.getAttribute('src')).toBe(frame('/files/clip.mp4'))
     expect(host.textContent).not.toContain('📎 clip.mp4')
   })
 })

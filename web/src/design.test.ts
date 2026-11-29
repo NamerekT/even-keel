@@ -10,6 +10,7 @@ import { compareBaseline, cssViolations, violationCounts } from './ui/cssRules.j
 import { glueCounts, glueScanned, glueSpots } from './ui/glueRules.js'
 import { noteCounts, noteScanned, noteSpots } from './ui/noteRules.js'
 import { rowCounts, rowScanned, rowSpots } from './ui/rowRules.js'
+import { importantFonts, TOUCH_FIELD_SHEET, TOUCH_FIELDS, touchFieldRuleOk } from './ui/touchFieldRules.js'
 
 // Read from the disk, not through `import.meta.glob`: vitest's module cache keeps a glob's file list from the transform
 // that first ran, so a file added later would stay unseen until this test changes.
@@ -88,6 +89,13 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', () =
       [...source.matchAll(/>\s*(?:×|\{(['"`])×\1\})\s*<\/button>/g)].map((found) => `${path}:${source.slice(0, found.index).split('\n').length}`),
     )
     expect(glyphs, 'Put <CloseIcon /> of ui/icons.tsx into the button (docs/design/blocks.md, "Close")').toEqual([])
+  })
+  it('on a touch screen every text field gets 16 px, so Safari on iOS never zooms the page into a field on focus', () => {
+    expect(touchFieldRuleOk(sheets[TOUCH_FIELD_SHEET] ?? ''), `Keep the @media (pointer: coarse) rule of ${TOUCH_FIELD_SHEET} for ${TOUCH_FIELDS.join(', ')} (docs/design/fields.md, "Font on a touch screen")`).toBe(true)
+    const beating = Object.entries(sheets).flatMap(([path, css]) =>
+      path === TOUCH_FIELD_SHEET ? [] : importantFonts(css).map((found) => `${path}:${found.line} ${found.text}`),
+    )
+    expect(beating, 'A font set with !important can beat the touch screen rule of fields: drop the !important').toEqual([])
   })
   it('no stylesheet has more violations than the baseline, and the baseline is not above what is left', () => {
     const baseline = JSON.parse(baselineText) as Record<string, number>

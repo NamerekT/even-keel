@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dictatedText, dictationProblem, saidText, speechRecognitionOf, type SpeechResultsLike } from './dictation.js'
+import { dictatedText, dictationProblem, recognitionLanguage, saidText, speechRecognitionOf, type SpeechResultsLike } from './dictation.js'
 
 function results(...said: string[]): SpeechResultsLike {
   return said.map((transcript) => [{ transcript }])
@@ -21,6 +21,36 @@ describe('speechRecognitionOf', () => {
   it('gives none to a page over plain HTTP', () => {
     expect(speechRecognitionOf({ isSecureContext: false, SpeechRecognition: Recognizer })).toBeNull()
     expect(speechRecognitionOf({ SpeechRecognition: Recognizer })).toBeNull()
+  })
+
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15'
+  const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
+
+  function on(userAgent: string, platform: string, maxTouchPoints: number) {
+    return speechRecognitionOf({ isSecureContext: true, webkitSpeechRecognition: Recognizer, navigator: { userAgent, platform, maxTouchPoints } })
+  }
+
+  it('gives none on an iPhone or an iPad, the iPad asking for the desktop page included', () => {
+    expect(on(IPHONE, 'iPhone', 5)).toBeNull()
+    expect(on(IPHONE.replace('iPhone; CPU iPhone OS', 'iPad; CPU OS'), 'iPad', 5)).toBeNull()
+    expect(on(MAC, 'MacIntel', 5)).toBeNull()
+  })
+
+  it('keeps it on a Mac and on Android', () => {
+    expect(on(MAC, 'MacIntel', 0)).toBe(Recognizer)
+    expect(on(ANDROID, 'Linux armv8l', 5)).toBe(Recognizer)
+  })
+})
+
+describe('recognitionLanguage', () => {
+  it("takes the browser's first language, region and all", () => {
+    expect(recognitionLanguage(['ru-RU', 'en-US'], 'en')).toBe('ru-RU')
+  })
+
+  it("falls back to the page's language without one", () => {
+    expect(recognitionLanguage([], 'en')).toBe('en')
+    expect(recognitionLanguage([''], 'ru')).toBe('ru')
   })
 })
 

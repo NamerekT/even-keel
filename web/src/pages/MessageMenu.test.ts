@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { t } from '../i18n/index.js'
-import { LONG_PRESS_MS, MessageMenu } from './MessageMenu.js'
+import { MessageMenu } from './MessageMenu.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 Object.defineProperties(HTMLElement.prototype, {
@@ -69,28 +69,42 @@ it('copies the whole message', () => {
 it('closes on Escape and on a press elsewhere', () => {
   const message = mount(() => {})
   rightClick(message)
-  act(() => void host.querySelector('[role="menu"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  act(() => void host.querySelector('.message-menu > [role="menu"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
   expect(items()).toEqual([])
   rightClick(message)
   act(() => void document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })))
   expect(items()).toEqual([])
 })
 
-it('opens on a long press of a finger, not on a press that moves or lifts early', () => {
+it('leaves a long press of a finger to the browser: its selection stays and no menu of ours opens', () => {
   vi.useFakeTimers()
   const message = mount(() => {})
+  const range = document.createRange()
+  range.selectNodeContents(message.querySelector('p')!)
   pointer(message, 'pointerdown')
-  act(() => vi.advanceTimersByTime(LONG_PRESS_MS - 50))
-  pointer(message, 'pointerup')
-  act(() => vi.advanceTimersByTime(200))
+  document.getSelection()!.removeAllRanges()
+  document.getSelection()!.addRange(range)
+  act(() => vi.advanceTimersByTime(2000))
+  expect(document.getSelection()!.isCollapsed).toBe(false)
   expect(items()).toEqual([])
+  document.getSelection()!.removeAllRanges()
+})
+
+it("leaves Android's contextmenu of a long press to the browser", () => {
+  const message = mount(() => {})
   pointer(message, 'pointerdown')
-  pointer(message, 'pointermove', 40, 60)
-  act(() => vi.advanceTimersByTime(LONG_PRESS_MS))
+  expect(rightClick(message.querySelector('p')!).defaultPrevented).toBe(false)
   expect(items()).toEqual([])
-  pointer(message, 'pointerdown')
-  act(() => vi.advanceTimersByTime(LONG_PRESS_MS))
-  expect(items()).toHaveLength(2)
+})
+
+it('opens the same items from its ⋯ button', () => {
+  const accept = vi.fn()
+  mount(accept)
+  const more = host.querySelector<HTMLButtonElement>(`button[aria-label="${t.session.chat.message.menu}"]`)!
+  act(() => more.click())
+  expect(items()).toEqual([t.session.accept, t.session.chat.message.copy])
+  act(() => host.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click())
+  expect(accept).toHaveBeenCalledOnce()
 })
 
 it('leaves the browser menu to a right click on text selected in the message', () => {

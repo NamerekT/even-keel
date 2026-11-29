@@ -49,7 +49,7 @@ BTN-1490. The send button stays available while the session listens, with its ho
 
 BTN-1363, `MessageMenu` in `web/src/pages/MessageMenu.tsx`, the look of `MoreMenu`'s list.
 
-- **Opening.** The last text line of the feed opens it on a right click, and on a long press of a finger (500 ms, cancelled by a move of 10 px; Android's own `contextmenu` and the timer for Safari open it once).
+- **Opening.** The last text line of the feed opens it on a right click, and on a touch screen from a quiet ⋯ under the line (`MoreMenu quiet`, `.message-menu__more`, shown only by `@media (hover: none)`). A finger's long press stays the browser's: its word selection and its own menu, so the user can select a part of the text (BTN-1896). A `contextmenu` that follows a touch `pointerdown`, or carries `pointerType: 'touch'` (Android's long press), is not taken.
 - **Items**: "Accept as answer" while `ChatTarget.accepts` (it goes through the composer's handle, so a refusal is the same banner) and "Copy text" where the page has a clipboard.
 - **Closing**: Escape, Tab, a press elsewhere, a scroll and a resize. Text selected in the message keeps the browser's menu, and so does a message with no item.
 

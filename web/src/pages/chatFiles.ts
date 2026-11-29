@@ -34,9 +34,31 @@ export function pastedName(file: File, now: Date): string {
 }
 
 function pictureName(subtype: string, now: Date): string {
+  return `paste-${stampOf(now)}.${EXTENSIONS[subtype] ?? subtype}`
+}
+
+function stampOf(now: Date): string {
   const two = (value: number) => String(value).padStart(2, '0')
-  const stamp = `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`
-  return `paste-${stamp}.${EXTENSIONS[subtype] ?? subtype}`
+  return `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`
+}
+
+/** A name that is an id with an extension, as Safari on iOS names a video just taken: `81767637326__ABE1500F-…-3A4C34246A1B.MOV`. */
+const ID_NAME = /^(?:\d+_+)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(\w+)$/i
+
+/**
+ * The files of a picker (BTN-1899). One a phone named by an id alone is renamed after the moment it was picked, as a
+ * paste is: `video-20261129-211900.mov`. The ones picked together that would share such a name get `-2`, `-3`.
+ */
+export function pickedFiles(files: readonly File[], now: Date): File[] {
+  let renamed = 0
+  return files.map((file) => {
+    const ext = ID_NAME.exec(file.name)?.[1]
+    if (ext === undefined) return file
+    renamed += 1
+    const kind = file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'photo' : 'file'
+    const name = `${kind}-${stampOf(now)}${renamed > 1 ? `-${renamed}` : ''}.${ext.toLowerCase()}`
+    return new File([file], name, { type: file.type, lastModified: file.lastModified })
+  })
 }
 
 /** The part of a `ClipboardItem` the chat reads. */

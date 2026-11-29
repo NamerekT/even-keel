@@ -118,7 +118,7 @@ A task that needs no change in the repository — done in `main` already, resear
 
 With commits or uncommitted changes the session is told to merge them or drop them and end with the line again; with pull requests the line `PULL REQUEST:` works the same way. A session that cannot go on without your answer asks and ends its turn without either line, and the task waits for the reply.
 
-A session may give its answer and forget the line. While its turn has ended on a message, with no question open and no commits or uncommitted changes in its folder, the session panel and the chat show **Accept as answer**: the press puts the session's last message on the task as a comment, moves the task to Done and lets the chain clean up and go on. A folder with commits gets no such button: that work closes by a merge. In the chat the button stands in a banner over the reply box; its ✕ hides the banner until the session's next turn, and the same **Accept as answer** stays in the menu of the session's last message (right click, or a long press on a phone).
+A session may give its answer and forget the line. While its turn has ended on a message, with no question open and no commits or uncommitted changes in its folder, the session panel and the chat show **Accept as answer**: the press puts the session's last message on the task as a comment, moves the task to Done and lets the chain clean up and go on. A folder with commits gets no such button: that work closes by a merge. In the chat the button stands in a banner over the reply box; its ✕ hides the banner until the session's next turn, and the same **Accept as answer** stays in the menu of the session's last message (right click, or its ⋯ on a phone).
 
 ### A task merged but not closed
 

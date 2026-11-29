@@ -50,9 +50,12 @@ const unfinished = async (target: Pick<ConnectionToken, 'hub' | 'fingerprint'>, 
 const holdingProxy = async (hub: ConnectionToken, certificate: HubCertificate) => {
   const sockets = new Set<{ destroy(): void }>()
   const proxy = { holds: true, address: '', close: async () => {} }
+  let closed = false
   const server = createServer({ cert: certificate.cert, key: certificate.key }, (incoming, outgoing) => {
     const holds = proxy.holds && incoming.url === STREAM_PATH
     void connectPinned(hub).then((socket) => {
+      // A socket to the hub that comes after the proxy closed, or after its caller left, would keep the hub's server.close waiting.
+      if (closed || outgoing.destroyed) return void socket.destroy()
       sockets.add(socket)
       outgoing.once('close', () => socket.destroy())
       const headers = { ...incoming.headers, host: '127.0.0.1' }
@@ -72,6 +75,7 @@ const holdingProxy = async (hub: ConnectionToken, certificate: HubCertificate) =
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   proxy.address = `https://127.0.0.1:${(server.address() as AddressInfo).port}`
   proxy.close = async () => {
+    closed = true
     for (const socket of sockets) socket.destroy()
     await new Promise((resolve) => server.close(resolve))
   }

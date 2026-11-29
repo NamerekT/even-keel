@@ -329,8 +329,10 @@
   color: var(--viewer-fg);
 }
 
+/* Columns of minmax(0, 1fr), here and in the figure: a long name or a wide video never widens the track past the window (BTN-1899). */
 .viewer[open] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   animation: viewer-in var(--motion-appear) ease-out;
 }
@@ -348,6 +350,7 @@
 /* The stage takes all the height above the dock, which stays at the bottom whatever the file (BTN-1713). */
 .viewer__figure {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   gap: var(--space-16);
   width: 100%;
