@@ -35,16 +35,32 @@ interface SpeechScope {
   isSecureContext?: boolean
   SpeechRecognition?: unknown
   webkitSpeechRecognition?: unknown
+  navigator?: { userAgent: string; platform: string; maxTouchPoints: number }
 }
 
 /**
- * The browser's recognizer, or `null` where the field shows no microphone: a browser without the API (Firefox) or a
- * page over plain HTTP, where the browser gives no microphone anyway.
+ * The browser's recognizer, or `null` where the field shows no microphone: a browser without the API (Firefox), a
+ * page over plain HTTP, where the browser gives no microphone anyway, and iOS, whose recognizer gave nothing for
+ * English speech on an iPhone (BTN-1898) while the keyboard's own microphone is right there.
  */
 export function speechRecognitionOf(scope: SpeechScope): SpeechRecognitionConstructor | null {
   if (scope.isSecureContext !== true) return null
+  if (scope.navigator !== undefined && isAppleTouch(scope.navigator)) return null
   const found = scope.SpeechRecognition ?? scope.webkitSpeechRecognition
   return typeof found === 'function' ? (found as SpeechRecognitionConstructor) : null
+}
+
+/** An iPhone or an iPad; an iPad asking for the desktop page passes for a Mac but has touch points. */
+function isAppleTouch({ userAgent, platform, maxTouchPoints }: NonNullable<SpeechScope['navigator']>): boolean {
+  return /iPhone|iPad|iPod/.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1)
+}
+
+/**
+ * The language to recognize: the browser's first one, region and all, since the page's language may be the hub's
+ * configured one and not the speaker's (BTN-1898); the page's language when the browser names none.
+ */
+export function recognitionLanguage(browser: readonly string[], page: string): string {
+  return browser[0] || page
 }
 
 /** What was said so far: the best guess of every result, final and interim alike, in order. */

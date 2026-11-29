@@ -7,6 +7,7 @@ import { Tipped } from '../ui/Tipped.js'
 import {
   dictatedText,
   dictationProblem,
+  recognitionLanguage,
   saidText,
   speechRecognitionOf,
   type DictationProblem,
@@ -27,8 +28,8 @@ const RECOGNIZER = typeof window === 'undefined' ? null : speechRecognitionOf(wi
  * The microphone of a chat field. With LiteLLM set (BTN-1391) a press records, the second one stops and the service
  * transcribes the sound in whatever language it was spoken; the text comes after the stop. Otherwise, and for a while
  * after the model refused, it is the browser's recognition (BTN-1343): what is heard goes into the field as it comes,
- * in the interface's language, and a second press, a pause, typing or sending stops it. No button where the page can
- * do neither, or is not on HTTPS.
+ * in the browser's first language, and a second press, a pause, typing or sending stops it. No button where the page
+ * can do neither, or is not on HTTPS; no tip on a touch screen.
  */
 export function DictateButton({ text, onText, sending }: Props) {
   const coarse = useCoarsePointer()
@@ -60,7 +61,7 @@ export function DictateButton({ text, onText, sending }: Props) {
     if (RECOGNIZER === null) return
     const before = text
     const next = new RECOGNIZER()
-    next.lang = language
+    next.lang = recognitionLanguage(navigator.languages, language)
     // Chrome on Android repeats earlier phrases in a continuous session, so a phone stops at the first pause.
     next.continuous = !coarse
     next.interimResults = true
@@ -102,7 +103,8 @@ export function DictateButton({ text, onText, sending }: Props) {
   const tip = active || waiting || failure === null ? label : failure
   const modifiers = [failure !== null && !active && !waiting && 'chat__dictate--problem', recordingNow && 'chat__dictate--recording', waiting && 'chat__dictate--waiting']
   return (
-    <Tipped inline tip={tip}>
+    // On a touch screen a press opened the tip far from the button under an open keyboard (BTN-1898): the button's own look says it listens.
+    <Tipped inline tip={tip} off={coarse}>
       <button
         type="button"
         className={['chat__icon', 'chat__dictate', ...modifiers.filter(Boolean)].join(' ')}
