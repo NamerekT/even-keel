@@ -1,16 +1,27 @@
 import type { PGlite } from '@electric-sql/pglite'
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { HubTransport } from '../link/machine.js'
 import type { MachineAbout } from '../link/view.js'
+import type { MachineUpdate } from '../machine/services.js'
 import type { MachineHost } from '../service/machine-host.js'
 import type { MachineContext } from '../service/machine-context.js'
 import type { MachineSide } from '../service/machine-side.js'
 import type { HookReceiver } from '../machine/hook-receiver.js'
 import type { Writes } from '../storage/database.js'
-import { ACCOUNT, freePort, type Harness } from './service.fixture.js'
+import { ACCOUNT, FORGE_URL, freePort, type Harness } from './service.fixture.js'
 
-/** The forge's remote as the bench's checkouts name it: `prepare` leads every clone of the bench to its bare repository. */
-const FORGE_URL = 'http://127.0.0.1:9/john/example.git'
+/** What a scenario changes in the machine `join` starts. */
+export interface JoinOptions {
+  /** Over the report the machine tells at each handshake: another commit, as a checkout behind its hub (BTN-1609). */
+  about?: Partial<MachineAbout>
+  /** The installation's update process in place of none: the hub's `update.follow` reaches it. */
+  update?: MachineUpdate
+  /** The folder marks of an installation, not a test instance's none: the machine claims its folders (BTN-1555). */
+  marks?: boolean
+  /** Over the machine's HTTPS transport: a post it changes, as a snapshot over the link's limit (BTN-1560). */
+  transport?: (transport: HubTransport) => HubTransport
+}
 
 /**
  * A second installation in the bench's process, joined to the hub of `Harness` as a machine elsewhere (BTN-1306): its
@@ -60,7 +71,7 @@ export class Elsewhere {
   }
 
   /** Joins the hub by a connection string of the page and starts the machine's end of the link: the machine's id. */
-  async join(): Promise<string> {
+  async join(options: JoinOptions = {}): Promise<string> {
     const { headOf } = await import('../updates/checkout.js')
     const { installed } = await import('../updates/watcher.js')
     const { loadEnv, root, source } = await import('../locations.js')
@@ -75,13 +86,14 @@ export class Elsewhere {
     const { assemblePollWorks } = await import('../service/hub-bootstrap.js')
     const { WORK_TICK_MS } = await import('../service/defaults.js')
     const { machinePermission } = await import('../sessions/served.js')
+    const { GitFolderMarks } = await import('../machine/marks.js')
 
     const log = (line: string) => void this.log.push(line)
     const invite = await this.run.answer<{ line: string }>('machines/invite', { name: 'Elsewhere', address: '127.0.0.1' })
     const commit = source === 'git' ? await headOf(root) : null
     const about: MachineAbout = {
       host: 'elsewhere', os: `${process.platform} test`, evenKeel: installed(root).version, node: process.versions.node, git: '2.47.0',
-      agents: {}, gitUser: true, root: this.root, ...(commit !== null && { commit }),
+      agents: {}, gitUser: true, root: this.root, ...(commit !== null && { commit }), ...options.about,
     }
     const joined = await this.settled(joinHub(parseToken(invite.line)!, about, 5_000), 'the join')
     if (isRefusal(joined)) throw new Error(`e2e: the hub refused the machine: ${joined.refused}`)
@@ -111,7 +123,9 @@ export class Elsewhere {
     const { host, machine } = await assembleMachineHost({ machineDb: db, stateDir, writes, env, envFile: loadEnv(), listen: () => receiver.address, mcpPort: () => mcpPort, tell, planFirst: true })
     context = machine
     served = host
-    side = wireMachineSide(machine, { transport: httpsTransport(joined, { log }), store: new DatabaseMachineStore(db), about: async () => about, alone: true, log })
+    const transport = httpsTransport(joined, { log })
+    side = wireMachineSide(machine, { transport: options.transport?.(transport) ?? transport, store: new DatabaseMachineStore(db), about: async () => about, ...(options.update !== undefined && { update: options.update }),
+      ...(options.marks === true && { marks: new GitFolderMarks(() => ({ machine: joined.machine, name: 'elsewhere' })) }), alone: true, log })
     const pollWorks = assemblePollWorks(machine)
     this.parts = { db, writes, receiver, host, context: machine, side, pollWorks }
 
