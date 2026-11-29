@@ -139,7 +139,7 @@ The gateway answers the server in the service (`TasksMcp`, `docs/packages.md`). 
 - **A session started by hand** reaches `/tasks` (or `/tasks/<project GUID>`). Without a project in the address, `tasks_list` and `tasks_create` take `project` (the key); the others find the project by the task's key among the projects it serves (`servesTasks`), by the prefix of their task ids (`idPrefixOf`: a Huly project's `huly` identifier, not Even Keel's key).
 - **An address with a project and no `?task=`** — the page's chat (`docs/sessions/project-chats.md`) or a hand session given one — makes the project a default, not a fence (BTN-1747): `tasks_list` and `tasks_create` take an optional `project` (the key; its `tools/list` description says so), without it the address's. A key the address's project's trackers do not give is looked up among every project, as on `/tasks`, with the same check of a machine's pool.
 - **Access.** `/tasks` has no separate access check: the gateway accepts it only from this machine without `Origin`. A hand session with shell access already has broader rights, so this route does not expand them, while a chain session is scoped to the project in its address.
-- Every write refreshes the chain's read of the project, so the chain sees a new task or link at once.
+- Every write refreshes the chain's read of the project, so the chain sees a new task or link at once. The write waits for that read at most `REFRESH_WAIT_MS` (5 s, BTN-1884): the read is queued behind the project's earlier one, which may wait on a slow tracker or a machine elsewhere, and a session that took a timeout for a write already made would repeat it. A longer read goes on behind the answer.
 
 ## Feeds (BTN-892)
 

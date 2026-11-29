@@ -664,6 +664,15 @@ describe('the rest', () => {
     expect(await call('tasks_list', { text: 'nothing' })).toBe('No tasks.')
   })
 
+  it("a write answers once the tracker took it, without waiting past refreshWaitMs for the project's read (BTN-1884)", async () => {
+    const stuck: string[] = []
+    tools = new TasksTools({ ...deps(), refresh: (project: string) => new Promise<void>(() => void stuck.push(project)), refreshWaitMs: 20 })
+    expect(await call('task_comment', { key: 'ABC-1', text: 'done' })).toBe('ABC-1: comment added')
+    expect(await call('task_update', { key: 'ABC-1', priority: 'high' })).toBe('ABC-1: priority → high')
+    expect(await call('tasks_create', { tasks: [{ title: 'Next' }] })).toBe('ABC-2 Next')
+    expect(stuck).toEqual([ABC, ABC, ABC])
+  })
+
   it('a comment carries the model of the chain session', async () => {
     expect(await call('task_comment', { key: 'ABC-1', text: 'done' })).toBe('ABC-1: comment added')
     const card = await call('task_read', { key: 'ABC-1', comments: true })

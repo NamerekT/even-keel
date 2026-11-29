@@ -95,6 +95,8 @@ export class RemoteMachine {
   /** Results that came while a send had not yet learnt its number. */
   private readonly early = new Map<number, Outcome>()
   private sending = 0
+  /** The calls held against the machine's next loss (`orLost`). */
+  private readonly lossWatch = new Set<() => void>()
   /** Where the state of a move's task the machine kept goes: the chain's moves (`MovesPort.onSaved`). */
   private takeSaved: ((saved: MoveSaved) => void) | undefined
 
@@ -193,14 +195,32 @@ export class RemoteMachine {
   /**
    * The machine went off the link: the lock of main it held goes with the connection (BTN-995). A cleanup or a sync of
    * main it ran is let go with `machine.lockLost`, so the hub's chain is not held until the machine is back; the cleanup
-   * tries the sync again on that machine (`Cleanups`). Other calls keep waiting for their results, which come after a break.
+   * tries the sync again on that machine (`Cleanups`); a call held through `orLost` takes its fallback. Other calls keep
+   * waiting for their results, which come after a break.
    */
   lost(): void {
+    const watching = [...this.lossWatch]
+    this.lossWatch.clear()
+    for (const letGo of watching) letGo()
     for (const [seq, waiter] of this.waiters) {
       if (!LOCKED.has(waiter.type)) continue
       this.waiters.delete(seq)
       waiter.reject(fail('machine.lockLost', { command: waiter.type }))
     }
+  }
+
+  /**
+   * A call the hub makes only for its own bookkeeping and makes again later, such as the merge closer's `merged`
+   * (BTN-1884): the machine's next loss lets it go with `fallback`, so nothing queued behind it waits for the machine
+   * to come back. The command itself stays with the machine; its late result goes nowhere.
+   */
+  orLost<T>(call: Promise<T>, fallback: T): Promise<T> {
+    let letGo = (): void => {}
+    const lost = new Promise<T>((resolve) => {
+      letGo = () => resolve(fallback)
+      this.lossWatch.add(letGo)
+    })
+    return Promise.race([call, lost]).finally(() => this.lossWatch.delete(letGo))
   }
 
   /**

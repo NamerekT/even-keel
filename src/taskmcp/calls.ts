@@ -75,6 +75,8 @@ export interface TasksDeps {
   machineNames?(): Record<string, string>
   /** The project's tasks changed: the chain reads them anew. */
   refresh(project: string): Promise<unknown>
+  /** How long a write waits for that read before it answers (`REFRESH_WAIT_MS`; tests shorten it). */
+  refreshWaitMs?: number
   /** The attachment size limit, bytes, read per call: the setting is live. */
   attachmentLimit(): number
   /**
@@ -90,6 +92,11 @@ export interface TasksDeps {
 }
 
 const LIST_LIMIT = 200
+/**
+ * A write is in the tracker before the project's read it starts, which may wait on a tracker or a machine (BTN-1884):
+ * past this the write answers and the read goes on behind it, so a session never takes a write that went for a timeout.
+ */
+export const REFRESH_WAIT_MS = 5_000
 const LINKS: readonly TaskLink[] = ['blocks', 'blockedBy', 'relates']
 const LINK_WORDS: Record<TaskLink, string> = { blocks: 'blocks', blockedBy: 'blocked by', relates: 'relates' }
 
@@ -300,7 +307,7 @@ export class TasksTools {
             }
           }
         } finally {
-          await this.deps.refresh(reader.project)
+          await this.refreshed(reader.project)
         }
         return done().join('\n')
       }
@@ -476,7 +483,7 @@ export class TasksTools {
         [...done, `${done.length === 0 ? 'The' : 'Then the'} call broke off: ${refusalText(error)}. Not done: ${left.join(', ')}. Repeat the call: a task already changed answers "already so"`].join('\n'),
       )
     } finally {
-      for (const project of changed) await this.deps.refresh(project)
+      for (const project of changed) await this.refreshed(project)
     }
     return lines.join('\n')
   }
@@ -499,7 +506,7 @@ export class TasksTools {
       await files.comment(key, body, uploads, model, notes)
       return uploads.map((file) => file.name)
     }, 'comment')
-    await this.deps.refresh(reader.project)
+    await this.refreshed(reader.project)
     return [`${key}: comment added${attached.length === 0 ? '' : ` with ${attached.join(', ')}`}`, ...notes].join('; ')
   }
 
@@ -527,6 +534,19 @@ export class TasksTools {
 
   private async termsOf(tracker: Tracker, reader: string): Promise<TrackerTerms> {
     return termsOf(tracker, reader, this.deps.rulesOf(reader))
+  }
+
+  /** The project's read after a write, waited at most `REFRESH_WAIT_MS`: a longer one goes on behind the answer. */
+  private async refreshed(project: string): Promise<void> {
+    const read = this.deps.refresh(project)
+    read.catch(() => undefined)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const waited = new Promise<void>((resolve) => (timer = setTimeout(resolve, this.deps.refreshWaitMs ?? REFRESH_WAIT_MS)))
+    try {
+      await Promise.race([read, waited])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   /**
