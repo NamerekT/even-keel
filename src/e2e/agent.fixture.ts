@@ -33,6 +33,8 @@ export class ScriptedAgent extends ScriptCore {
    * the agent has no `usage`, and the chain waits a limit out by the transcript.
    */
   windows: ((account: string, at: string) => LimitWindows | 'missing' | null) | null = null
+  /** Every folder tells without the network that `usage` cannot read its limits, as OpenCode's free models do (`Agent.limitsHidden`). */
+  hidesLimits = false
   /** Holds every `usage` call until it opens, as a slow `/usage` does; the call keeps the time it was asked at. */
   usageGate: Gate | null = null
   /** Each `usage` call: the account and the time it was asked at. */
@@ -108,6 +110,11 @@ export class ScriptedAgent extends ScriptCore {
       if (told === 'missing') return { kind: 'missing', reason: notice('usage.noLimits', {}) }
       return { kind: 'limits', limits: { ...told, updatedAt: at, source: 'usage' } }
     }
+  }
+
+  /** Set by `hidesLimits`: an agent that always reads its limits leaves the method out. */
+  get limitsHidden(): ((home: AccountHome) => boolean) | undefined {
+    return this.hidesLimits ? () => true : undefined
   }
 
   override async stop(home: AccountHome, session: SessionHandle): Promise<void> {

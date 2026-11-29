@@ -1,9 +1,10 @@
+import { existsSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { checkpoint, commitAndMerge, ends, Gate, parked, type Turn } from './agent.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
-import { BACKLOG, TODO } from './tracker.fixture.js'
+import { BACKLOG, DONE, TODO } from './tracker.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
 
 describe('a task that leaves the chain and comes back', { timeout: scaled(60_000) }, () => {
@@ -111,6 +112,36 @@ describe('a task that leaves the chain and comes back', { timeout: scaled(60_000
     expect(second!.prompt).toContain('Stuck on the old format')
     expect(stops()).toContain(first!.sessionId)
     expect(run.service.launches).toEqual(expect.arrayContaining([expect.objectContaining({ task: 'ABC-1', reason: 'relay', cause: 'unskipped', previous: first!.sessionId })]))
+  })
+
+  it('keeps a task released while the tracker reads the released ones, and cleans up after its Done by hand (BTN-766)', async () => {
+    const released = () => run.service.dispatcher.state.released[PROJECT_ID] ?? []
+    run.board.add('ABC-1')
+    run.board.add('ABC-2')
+    run.board.add('ABC-3')
+    run.agent.script('ABC-1', ends({ say: 'Half of it' }))
+    run.agent.script('ABC-2', ends({ say: 'Waiting' }))
+    run.agent.script('ABC-3', ends({ say: 'Later' }))
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.agent.sessionsOf('ABC-1')[0]?.state === 'done', 'the turn of ABC-1 ended')
+    await run.post('chain/skip', { project: PROJECT_ID, task: 'ABC-1' })
+    await run.until(() => run.agent.sessionsOf('ABC-2')[0]?.state === 'done', 'the turn of ABC-2 ended')
+
+    const read = new Gate()
+    run.board.holdReads = { of: ['ABC-1'], until: read.passed }
+    await run.until(() => run.board.heldReads > 0, 'a read of the released tasks under way')
+    await run.post('chain/skip', { project: PROJECT_ID, task: 'ABC-2' })
+    await run.until(() => released().includes('ABC-2'), 'ABC-2 released')
+    run.board.holdReads = null
+    read.open()
+    await run.pass(30_000)
+    expect(released()).toEqual(expect.arrayContaining(['ABC-1', 'ABC-2']))
+
+    const cwd = run.agent.sessionsOf('ABC-2')[0]!.cwd
+    run.board.move('ABC-2', DONE)
+    await run.until(() => !released().includes('ABC-2'), 'ABC-2 cleaned up after its Done')
+    await run.until(() => !existsSync(cwd) && run.git('branch', '--list', 'abc-2*') === '', 'the worktree and branch of ABC-2 removed')
   })
 
   // BTN-689: a session merged half of its work, the merge closed the task, the user took it back from Done, and the

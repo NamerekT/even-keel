@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { englishOf } from '../notice/notice.js'
 import { forReview } from './agent.fixture.js'
 import { OWNER } from './forge.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
@@ -127,6 +128,9 @@ describe('PR mode end to end: opening and closing', { timeout: scaled(60_000) },
     await run.startChain(PROJECT_ID)
     await run.until(() => chain()?.paused === true, 'the chain paused on the external note')
     expect(chain()).toMatchObject({ current: { task: 'ABC-1' }, error: { code: 'review.notOpened', cause: { code: 'review.noNote', params: { reason: 'outside' } } } })
+    // The pause names what to do about the note, not access (BTN-1148).
+    expect(englishOf(chain()!.error!)).not.toContain('fix access')
+    expect(englishOf(chain()!.error!)).toContain('answer its session from the chat')
     expect(run.pulls.creates).toBe(0)
 
     await run.restart()

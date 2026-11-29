@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs'
+import { chmodSync, existsSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { commitAndMerge, Gate, lingers, parked } from './agent.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
@@ -149,5 +150,30 @@ describe('the chain through a restart end to end', { timeout: scaled(60_000) }, 
     await run.until(() => lane() === undefined, 'the lane stopped after the turn')
     expect(run.service.dispatcher.state.released[PROJECT_ID]).toEqual(['ABC-1'])
     expect(stops()).toEqual([])
+  })
+
+  // A read-only parent stands in for a process holding the folder; Windows ignores the mode.
+  it.skipIf(process.platform === 'win32')('removes a worktree folder a cleanup after Done left held once a restart lets it go (BTN-925)', async () => {
+    run.board.add('ABC-1')
+    let worktrees = ''
+    run.agent.script('ABC-1', async (turn) => {
+      const merged = await commitAndMerge('ABC-1.txt')(turn)
+      worktrees = dirname(turn.cwd)
+      chmodSync(worktrees, 0o555)
+      return merged
+    })
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    try {
+      await run.until(() => run.log.some((line) => line.includes('of ABC-1 is held, it will be tried again')), 'the folder of ABC-1 left held')
+      const { cwd } = launches()[0]!
+      expect(existsSync(cwd)).toBe(true)
+
+      await run.restart(() => chmodSync(worktrees, 0o755))
+      await run.until(() => !existsSync(cwd), 'the held folder of ABC-1 removed after the restart')
+      expect(run.service.dispatcher.state.leftovers).toEqual({})
+    } finally {
+      if (worktrees !== '') chmodSync(worktrees, 0o755)
+    }
   })
 })

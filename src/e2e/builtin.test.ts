@@ -176,6 +176,35 @@ describe('the built-in tracker end to end', { timeout: scaled(120_000) }, () => 
     expect((await statusOf(1)) === 'Done').toBe(false)
   })
 
+  // The board's copy keeps neither priority nor status: its own rules would run the tasks by number, and the former
+  // backlog, new to the chain there, would go first.
+  it('keeps the order the chain built when nothing was saved, the former backlog ranked by it, through a switch to a tracker without priorities (BTN-1195, BTN-1199)', async () => {
+    run.project.tracker = 'builtin'
+    for (const task of ['BRD-1', 'BRD-2', 'BRD-3']) run.agent.script(task, commitAndMerge(`${task}.txt`))
+    await run.start()
+    await run.post('builtin/create', { project: PROJECT_ID, title: 'Minor', priority: 'low' })
+    await run.post('builtin/create', { project: PROJECT_ID, title: 'Major', priority: 'urgent' })
+    await run.post('builtin/create', { project: PROJECT_ID, title: 'Someday', priority: 'medium', status: 'Backlog' })
+    await run.until(() => run.service.dispatcher.view(PROJECT_ID).tasks.length === 2, 'the chain tasks read')
+    expect(run.service.dispatcher.state.orders[PROJECT_ID]).toBeUndefined()
+
+    run.board.keys.set(PROJECT_ID, 'BRD')
+    const profile = run.service.profiles.current().profiles.find((each) => each.kind === BOARD_TRACKER)!.id
+    await run.post('builtin/export/start', { project: PROJECT_ID, profile, place: '', key: 'BRD' })
+    let checked = false
+    await run.until(() => {
+      void run.service.db.query<{ checked: string | null }>('select checked from tracker_exports').then(({ rows }) => (checked = rows[0]?.checked != null))
+      return checked
+    }, 'the copy finished and checked')
+    await run.post('builtin/export/switch', { project: PROJECT_ID })
+    expect(run.board.status('BRD-3')).toBe('Todo')
+
+    await run.startChain(PROJECT_ID)
+    await run.until(() => ['BRD-1', 'BRD-2', 'BRD-3'].every((task) => run.board.status(task) === 'Done'), 'the three copies done')
+    const launches = run.agent.calls.filter((call) => call.kind === 'launch').map((call) => call.task)
+    expect(launches).toEqual(['BRD-2', 'BRD-3', 'BRD-1'])
+  })
+
   it('imports the tasks of the board, switches the project to the built-in tracker and runs them there (BTN-1405)', async () => {
     run.board.add('ABC-1')
     run.board.add('ABC-2', 'ABC-1')

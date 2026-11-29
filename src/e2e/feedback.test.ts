@@ -64,18 +64,43 @@ describe('PR mode end to end: feedback', { timeout: scaled(60_000) }, () => {
     const pull = await opened(ends({ say: 'Renamed' }))
 
     run.pulls.comment(pull, 'rick', 'An outsider asks for a rewrite')
+    run.pulls.comment(pull, 'dave', 'A stranger asks for a feature')
     run.pulls.comment(pull, OWNER, `Pushed the rename. ${SESSION_MARK}`)
     run.pulls.comment(pull, 'jane', 'Rename it, please')
     await run.until(() => calls('resume', 'ABC-1').length === 1, 'the remark delivered')
     const prompt = calls('resume', 'ABC-1')[0]!.prompt
     expect(prompt).toContain('Rename it, please')
     expect(prompt).not.toContain('An outsider asks for a rewrite')
+    expect(prompt).not.toContain('A stranger asks for a feature')
     expect(prompt).not.toContain('Pushed the rename.')
 
     await run.pass(180_000)
     expect(calls('resume', 'ABC-1')).toHaveLength(1)
-    const skipped = run.log.filter((line) => line.includes('of rick is skipped: its author has no write access to john/example'))
-    expect(skipped).toHaveLength(1)
+    for (const user of ['rick', 'dave']) {
+      const skipped = run.log.filter((line) => line.includes(`of ${user} is skipped: its author has no write access to john/example`))
+      expect(skipped).toHaveLength(1)
+    }
+  })
+
+  it('trusts only its own account when the token may not read access, not a read collaborator Forgejo still lists (BTN-703)', async () => {
+    run.pulls.admin = false
+    const pull = await opened(ends({ say: 'Renamed' }))
+
+    run.pulls.comment(pull, 'rick', 'A reader asks for a rewrite')
+    run.pulls.comment(pull, 'jane', 'A writer asks for tests')
+    run.pulls.comment(pull, OWNER, 'Rename it, please')
+    await run.until(() => calls('resume', 'ABC-1').length === 1, 'the remark delivered')
+    const prompt = calls('resume', 'ABC-1')[0]!.prompt
+    expect(prompt).toContain('Rename it, please')
+    expect(prompt).not.toContain('A reader asks for a rewrite')
+    expect(prompt).not.toContain('A writer asks for tests')
+
+    await run.pass(180_000)
+    expect(calls('resume', 'ABC-1')).toHaveLength(1)
+    for (const user of ['rick', 'jane']) {
+      const skipped = run.log.filter((line) => line.includes(`of ${user} is skipped: Forgejo tells its author's access only to an admin of john/example`))
+      expect(skipped).toHaveLength(1)
+    }
   })
 
   it('brings a conflict with main to the session once, and not again after it merges main', async () => {
@@ -100,6 +125,15 @@ describe('PR mode end to end: feedback', { timeout: scaled(60_000) }, () => {
     await run.pass(300_000)
     expect(calls('resume', 'ABC-1')).toHaveLength(1)
     expect(record()!.seen.filter((key) => key.startsWith('conflict:'))).toHaveLength(1)
+  })
+
+  it('takes a Forgejo "not mergeable" right after the push for a recheck, not a conflict (BTN-717)', async () => {
+    run.pulls.recheckMs = 59_000
+    await opened(ends({ say: 'Resolved' }))
+
+    await run.pass(240_000)
+    expect(calls('resume', 'ABC-1')).toEqual([])
+    expect(record()!.seen.filter((key) => key.startsWith('conflict:'))).toEqual([])
   })
 
 })

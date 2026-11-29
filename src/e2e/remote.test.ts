@@ -113,4 +113,36 @@ describe('two projects on one remote end to end', { timeout: scaled(90_000) }, (
       expect(calls('launch', 'DEF-FIX')).toEqual([])
     })
   })
+
+  it("leaves a commit another project's push found green out of the red main's suspects (BTN-702)", async () => {
+    const fix = 'ABC-FIX'
+    const defLands = new Gate()
+    const abcBreaks = new Gate()
+    run.second = {}
+    run.config.parallel = 2
+    run.board.add('ABC-1')
+    run.board.add('ABC-2', 'ABC-1')
+    run.board.add('DEF-1')
+    run.agent.script('ABC-1', commitAndMerge('one.txt'))
+    run.agent.script('ABC-2', parked(abcBreaks, commitAndMerge('two.txt')))
+    run.agent.script('DEF-1', parked(defLands, commitAndMerge('three.txt')))
+    run.agent.script(fix, ends({ say: 'Looking' }))
+    const has = (commit: string, file: string) => run.gitIn(run.remote, 'ls-tree', '--name-only', commit, file) === file
+    run.ci.outcome = (_subject, commit) => (has(commit, 'two.txt') ? 'failure' : 'success')
+    const green = (project: string) => run.service.dispatcher.state.ci[project]?.green
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    await run.startChain(SECOND_ID)
+
+    await run.until(() => green(PROJECT_ID) !== undefined, 'ABC-1 green')
+    defLands.open()
+    // DEF's own push, not ABC-1 it had found green before.
+    await run.until(() => { const def = green(SECOND_ID); return def !== undefined && has(def, 'three.txt') }, 'DEF-1 green on top of ABC-1')
+    abcBreaks.open()
+    await run.until(() => calls('launch', fix).length === 1, 'the fix of the red ABC-2 launched')
+    const prompt = calls('launch', fix)[0]!.prompt
+    expect(prompt).toContain('[ABC-2] Work')
+    expect(prompt).not.toContain('[DEF-1] Work')
+    expect(prompt).not.toContain('[ABC-1] Work')
+  })
 })

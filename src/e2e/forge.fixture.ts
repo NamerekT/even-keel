@@ -21,6 +21,8 @@ export interface Pull {
   merged: boolean
   /** The head commit the forge last saw: the branch is gone from the remote after the cleanup. */
   head: string
+  /** When the forge first saw `head`, by the bench's clock. */
+  headAt?: number
 }
 
 interface Review {
@@ -56,6 +58,14 @@ export class Pulls {
   readonly bots = new Set<string>()
   /** The status opening a pull request answers with instead, as for a token without the right to; `null` — it opens. */
   refuse: number | null = null
+  /**
+   * Whether the token's account is an admin of the Forgejo repository: Forgejo tells another user's access only to
+   * one, and answers anyone else's `/permission` with 403 while `/collaborators/{user}` still says yes for any
+   * collaborator, `read` too (BTN-703).
+   */
+  admin = true
+  /** For this long after a new head Forgejo answers `mergeable: false` while it rechecks the pull request (BTN-717). */
+  recheckMs = 0
   /** How many times the service asked to open a pull request. */
   creates = 0
   private readonly reviews: Review[] = []
@@ -120,6 +130,7 @@ export class Pulls {
       [new RegExp(`^${repo}/pulls/\\d+/reviews/(\\d+)/comments$`), ([, id]) => json(200, this.reviews.find((review) => review.id === Number(id))?.comments ?? [])],
       [new RegExp(`^${repo}/issues/(\\d+)/comments$`), ([, number], url) => json(200, this.talk(Number(number), url.searchParams.get('since')))],
       [new RegExp(`^${repo}/collaborators/([^/]+)/permission$`), ([, user]) => this.permission(decodeURIComponent(user!))],
+      [new RegExp(`^${repo}/collaborators/([^/]+)$`), ([, user]) => (this.access.has(decodeURIComponent(user!)) ? new Response(null, { status: 204 }) : json(404, { message: 'not found' }))],
     ]
   }
 
@@ -165,6 +176,7 @@ export class Pulls {
   }
 
   private permission(user: string): Response {
+    if (!this.admin) return json(403, { message: 'user should be an owner or a collaborator with admin write of a repository' })
     if (user.toLowerCase() === OWNER) return json(200, { permission: 'owner' })
     const access = this.access.get(user)
     return access === undefined ? json(404, { message: 'user does not exist' }) : json(200, { permission: access })
@@ -179,8 +191,9 @@ export class Pulls {
   /** The pull request as the API gives it: its head and mergeability read from the bare repository now. */
   private async answer(pull: Pull): Promise<object> {
     const head = await runGit(this.remote(), ['rev-parse', '--verify', '--quiet', `refs/heads/${pull.branch}`])
-    if (head.code === 0) pull.head = head.out.trim()
-    const mergeable = pull.state === 'open' && head.code === 0 ? (await runGit(this.remote(), ['merge-tree', '--write-tree', pull.base, pull.branch])).code === 0 : false
+    if (head.code === 0 && pull.head !== head.out.trim()) Object.assign(pull, { head: head.out.trim(), headAt: Date.now() })
+    const rechecking = this.api === 'forgejo' && Date.now() - (pull.headAt ?? 0) < this.recheckMs
+    const mergeable = pull.state === 'open' && head.code === 0 && !rechecking ? (await runGit(this.remote(), ['merge-tree', '--write-tree', pull.base, pull.branch])).code === 0 : false
     return {
       number: pull.number,
       html_url: this.api === 'github' ? `https://github.com/${OWNER}/${REPO}/pull/${pull.number}` : `${FORGE_WEB}/${OWNER}/${REPO}/pulls/${pull.number}`,

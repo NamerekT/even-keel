@@ -143,6 +143,42 @@ describe('limits end to end', { timeout: scaled(60_000) }, () => {
     await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
   })
 
+  it('launches a task on an account whose limits no poll can read without waiting for the first poll (BTN-738)', async () => {
+    run.agent.windows = () => 'missing'
+    run.agent.hidesLimits = true
+    const gate = new Gate()
+    run.agent.usageGate = gate
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', commitAndMerge())
+    await run.start()
+    await run.startChain(PROJECT_ID)
+
+    await run.until(() => launches().length === 1, 'ABC-1 launched before the first poll answered')
+    expect(run.log.filter((line) => line.includes('waits for the first limits poll'))).toEqual([])
+    gate.open()
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+  })
+
+  it('stops a session on an exhausted Claude window as an allowance used up, not as paid usage seen (BTN-937)', async () => {
+    let used = 40
+    run.agent.windows = () => ({ fiveHour: hours(used, '2026-10-01T13:00:00.000Z'), sevenDay: week(40) })
+    run.board.add('ABC-1')
+    const gate = new Gate()
+    run.agent.script('ABC-1', async (turn) => {
+      used = 100
+      await turn.park(gate)
+      return commitAndMerge()(turn)
+    })
+    await run.start()
+    await run.startChain(PROJECT_ID)
+
+    const stopped = () => run.log.filter((line) => line.includes('ABC-1') && line.includes('waiting for included allowance'))
+    await run.until(() => stopped().length > 0, 'the session stopped', { step: 30_000, limitMs: 20 * 60_000 })
+    expect(stopped()).toEqual([expect.stringContaining('included allowance exhausted; paid usage possible, not confirmed on account script')])
+    expect(run.log.filter((line) => line.includes('paid usage detected'))).toEqual([])
+    gate.open()
+  })
+
   it('keeps the limits through a restart: a fresh snapshot lifts the wait for the first poll', async () => {
     run.agent.windows = () => ({ fiveHour: hours(30, '2026-10-01T13:00:00.000Z'), sevenDay: week(40) })
     run.board.add('ABC-1')

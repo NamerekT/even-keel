@@ -46,6 +46,12 @@ export class Board {
   refuseRelabel: string | null = null
   /** While set, every read of tasks throws with this text, as a tracker that does not answer does. */
   failReads: string | null = null
+  /**
+   * While set, a read of exactly the tasks `of` by id (the released ones) answers with the board as it was when asked,
+   * only once `until` settles; `heldReads` counts the reads that waited (BTN-766).
+   */
+  holdReads: { of: string[]; until: Promise<void> } | null = null
+  heldReads = 0
   /** The key of each project's tasks by its id: a project reads only the tasks of its key; one not here reads all. */
   readonly keys = new Map<string, string>()
   /** The tasks the service created (the fix of a red main), by id, with what it asked for. */
@@ -131,7 +137,13 @@ export class Board {
       },
       tasks: async (ids) => {
         this.read()
-        return ids.flatMap((id) => (this.tasks.has(id) ? [copy(this.tasks.get(id)!)] : []))
+        const found = ids.flatMap((id) => (this.tasks.has(id) ? [copy(this.tasks.get(id)!)] : []))
+        const hold = this.holdReads
+        if (hold !== null && ids.join() === hold.of.join()) {
+          this.heldReads++
+          await hold.until
+        }
+        return found
       },
       brief: async (id) => ({ title: this.tasks.get(id)?.title ?? id, description: '' }),
       complete: async (id, status) => {
