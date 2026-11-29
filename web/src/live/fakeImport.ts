@@ -1,4 +1,5 @@
 import { fail, notice } from '../../../src/notice/notice.js'
+import { answerFailure } from './answer.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import type { ImportAuthorChoice, ImportPlan, ImportPlanAuthor, ImportPlanning, ImportState, ImportSwitching } from '../../../src/tracker/import-plan.js'
 import { importedStatus } from '../../../src/tracker/import-plan.js'
@@ -76,7 +77,7 @@ export function fakeImportQuery(state: EvenKeelState, name: string, body: Record
       return { state, result: stateOf(total, ids, mode) }
     }
     case 'builtin/import/state':
-      if (mode === 'lost' && lostOf()) throw new Error('/api/builtin/import/state answered 502')
+      if (mode === 'lost' && lostOf()) throw answerFailure('/api/builtin/import/state', 502, null)
       return { state, result: stateOf(total, ids, mode) }
     case 'builtin/import/switch': {
       if (mode === 'held') throw fail('switch.held', { key: project }, { items: [notice('switch.chainRuns', {}), notice('switch.current', { task: ids[0] ?? `${project}-1` })] })

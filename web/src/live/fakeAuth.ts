@@ -1,6 +1,7 @@
 import { typedOrigin } from '../../../src/access/origins.js'
 import type { DevicesView, InviteMade, InviteView, JoinView, KnownOrigin } from '../../../src/access/view.js'
 import { fail } from '../../../src/notice/notice.js'
+import { noAnswer } from './answer.js'
 
 /** The owner key `dev:fake` takes on its sign-in screen (`/?signIn`); any other is wrong. */
 export const FAKE_OWNER_KEY = 'owner-key'
@@ -179,7 +180,7 @@ function fakeJoin(name: string, now: number): JoinView | Promise<JoinView> {
     if (outcome === 'used' || outcome === 'gone') return { state: outcome }
     return { state: 'waiting', digits: '47', expiresAt: new Date(now + INVITE_MS).toISOString() }
   }
-  if (outcome === 'lost') throw new TypeError('Failed to fetch')
+  if (outcome === 'lost') throw noAnswer(new TypeError('Failed to fetch'))
   const after: JoinView =
     outcome === 'declined' || outcome === 'expired' || outcome === 'cancelled'
       ? { state: outcome }
