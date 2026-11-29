@@ -127,6 +127,33 @@ describe('chat mail end to end', { timeout: scaled(60_000) }, () => {
     expect(launches()).toHaveLength(1)
   })
 
+  it('keeps a message sent right after the one that resumed the session in its mailbox before the hooks first ask (BTN-1430)', async () => {
+    run.board.add('ABC-1')
+    const gate = new Gate()
+    const got: (string | null)[] = []
+    run.agent.script('ABC-1', ends({ say: 'Half of it is done.' }), async (turn) => {
+      await turn.park(gate)
+      got.push(await turn.mail('PreToolUse'))
+      return commitAndMerge()(turn)
+    })
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    await seen('the session of ABC-1 seen')
+    await run.until(() => run.service.agentStatus('ABC-1') === 'idle', 'the first turn ended')
+    const session = launches()[0]!
+
+    await chat(session.sessionId, 'What is left?')
+    await run.until(() => resumes().length === 1, 'the message resumed the session')
+    await chat(session.sessionId, 'And rename the button.')
+    expect(mailOf(session.sessionId)).toEqual([expect.objectContaining({ fate: 'waiting' })])
+
+    gate.open()
+    await run.until(() => got.length === 1, 'the hook asked for mail')
+    expect(got).toEqual([expect.stringContaining('And rename the button.')])
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+    expect(resumes()).toHaveLength(1)
+  })
+
   it('delivers a message left in the mailbox to the same session once the chain stops after its turn', async () => {
     run.board.add('ABC-1')
     const gate = new Gate()

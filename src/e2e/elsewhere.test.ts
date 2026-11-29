@@ -37,8 +37,11 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     return (read.packages[TASKS]?.installs ?? []).map((install) => install.id)
   }
 
-  /** The hub with the tasks package and one task, the machine joined, connected and, unless `keepOwn`, the project's only machine. */
-  async function connected(prepared?: () => void, keepOwn = false): Promise<string> {
+  /**
+   * The hub with the tasks package and one task, the machine joined, connected and, unless `keepOwn`, the project's only
+   * machine; `hub` runs on the hub before the machine joins.
+   */
+  async function connected(prepared?: () => void, keepOwn = false, hub?: () => Promise<void>): Promise<string> {
     run.forge = true
     run.project.tracker = 'builtin'
     run.agent.script('ABC-1', commitAndMerge('ABC-1.txt'))
@@ -51,6 +54,7 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     const hubInstalls = installsOf(join(run.dir, 'data', 'state', 'packages.json'))
     expect(hubInstalls).toHaveLength(1)
     await run.post('builtin/create', { project: PROJECT_ID, title: 'Work elsewhere' })
+    await hub?.()
 
     const machine = await elsewhere.join()
     // Only the built-in package was seeded there: the tracker's server is missing until the hub's catalog comes.
@@ -189,6 +193,46 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     await run.until(() => !run.service.machineLink.network.connected(machine), 'the machine off the link')
     const offline = await fetch(`http://${host}:${port}/api/sessions/${sessionId}`)
     expect(JSON.stringify(await offline.json())).toContain('machines.transcriptOffline')
+  })
+
+  it('gives a chat elsewhere a package its project has off when the chat turns it on for itself (BTN-1741)', async () => {
+    const TALLY = 'tally@even-keel'
+    const machine = await connected(undefined, false, async () => {
+      await run.post('packages/plugin', { plugin: 'tally', marketplace: 'even-keel' })
+      await run.post('packages/project', { project: PROJECT_ID, name: TALLY, choice: 'off' })
+    })
+    await run.until(() => elsewhere.host.packages.view().packages.some((each) => each.name === TALLY && each.installed), 'the machine installed the package its project has off')
+
+    const card = await run.answer<{ id: string }>('chats/create', { project: PROJECT_ID, account: ACCOUNT, machine, packages: { [TALLY]: true } })
+    run.agent.script(card.id, async () => ({ say: 'Hello there.' }))
+    await run.answer('chats/send', { id: card.id, text: 'Hi' })
+    await run.until(() => run.agent.calls.some((call) => call.kind === 'launch' && call.task === card.id), 'the chat launched')
+
+    const launch = run.agent.calls.find((call) => call.kind === 'launch' && call.task === card.id)!
+    expect(launch.cwd.startsWith(elsewhere.checkout)).toBe(true)
+    expect(launch.plugins).toContain(TALLY)
+  })
+
+  it("renews a chat of a machine gone off the link onto the hub's own machine at once, never waiting for the old machine to come back (BTN-1739)", async () => {
+    const machine = await connected(undefined, true)
+    const own = (await run.answer<{ machines: PoolRow[] }>('machines/pool', { project: PROJECT_ID })).machines.find((row) => row.own)!.id
+    const card = await run.answer<{ id: string }>('chats/create', { project: PROJECT_ID, account: ACCOUNT, machine })
+    run.agent.script(card.id, async () => ({ say: 'Hello there.' }))
+    run.agent.unscripted = (task) => (task.startsWith('chat-') ? async () => ({ say: 'Going on.' }) : undefined)
+    await run.answer('chats/send', { id: card.id, text: 'Hi' })
+    await run.until(() => run.agent.calls.some((call) => call.kind === 'launch' && call.task === card.id), 'the chat launched')
+    const first = run.agent.calls.find((call) => call.kind === 'launch' && call.task === card.id)!
+    await run.until(() => run.service.machineLink.network.holderOf(first.sessionId) === elsewhere.machine, 'the machine holds the chat session')
+
+    elsewhere.offLink()
+    await run.until(() => !run.service.machineLink.network.connected(machine), 'the machine off the link')
+    await run.answer('chats/renew', { id: card.id, text: 'Go on here.', account: ACCOUNT, machine: own })
+    const renewed = () => run.agent.calls.find((call) => call.kind === 'launch' && call.task.startsWith('chat-') && call.task !== card.id)
+    await run.until(() => renewed() !== undefined, 'the renewed chat launched on the hub')
+
+    const second = renewed()!
+    expect(second.cwd.startsWith(elsewhere.checkout)).toBe(false)
+    expect(second.prompt).toContain('Go on here.')
   })
 
   it("reads the transcript and the checkpoint of a session elsewhere on that machine, not in the hub's own folders (BTN-1574)", async () => {

@@ -64,8 +64,8 @@ export type TurnEnd =
   | { done: string }
   /** PR mode's mark: the path of the pull request's note in the session's folder. */
   | { pullRequest: string }
-  /** A question with its options; none — Yes and No. */
-  | { ask: string; options?: string[] }
+  /** A question with its options; none — Yes and No. `also` — more questions of the same ask, with the same options. */
+  | { ask: string; options?: string[]; also?: string[] }
   | { limit: string }
   /** The API refuses for spent credit (`billing_error`): an account signed in by a key waits for money, not for a reset. */
   | { credit: string }
@@ -90,6 +90,8 @@ export interface Call {
   model: string | null
   /** The effort the service asked for; absent — none was passed. */
   effort?: string
+  /** A launch's plugin packages, as the page names them; absent — none were passed. */
+  plugins?: string[]
 }
 
 /** A session as the script keeps it: what its listing and transcript show. */
@@ -159,6 +161,9 @@ export class ScriptedAgent implements Agent {
     private readonly title = 'Script',
   ) {}
 
+  /** The turn of a session whose task has no script left, as a renewed chat under an id the test cannot know ahead. */
+  unscripted?: (task: string) => Turn | undefined
+
   /** The turns the task's sessions play, in order, across launches and resumes. */
   script(task: string, ...turns: Turn[]): void {
     this.scripts.set(task, [...(this.scripts.get(task) ?? []), ...turns])
@@ -200,7 +205,7 @@ export class ScriptedAgent implements Agent {
     const summary = new TranscriptFold().summary()
     const entry: AgentEntry = { id: sessionId, cwd: start.cwd, kind: 'script', startedAt: Date.now(), sessionId, name: start.name, account: home.key }
     this.known.set(sessionId, { entry, summary: { ...summary, workdir: start.cwd }, lines: [], plays: 0, prompt: start.prompt, turn: 0, wroteAt: Date.now(), mcp: start.mcp ?? [], folder: home.dir })
-    this.calls.push({ kind: 'launch', task: start.name, sessionId, cwd: start.cwd, prompt: start.prompt, provider: home.agent, account: home.key, model: start.model, ...(start.effort !== undefined && { effort: start.effort }) })
+    this.calls.push({ kind: 'launch', task: start.name, sessionId, cwd: start.cwd, prompt: start.prompt, provider: home.agent, account: home.key, model: start.model, ...(start.effort !== undefined && { effort: start.effort }), ...(start.plugins !== undefined && { plugins: start.plugins.map((each) => each.package) }) })
     this.play(sessionId, start.prompt)
     return sessionId
   }
@@ -293,7 +298,7 @@ export class ScriptedAgent implements Agent {
 
   /** The turn the session plays next; `undefined` — the script has none left. */
   protected nextTurn(session: ScriptedSession): Turn | undefined {
-    return this.scripts.get(session.entry.name!)?.shift()
+    return this.scripts.get(session.entry.name!)?.shift() ?? this.unscripted?.(session.entry.name!)
   }
 
   /** A session's listing or transcript changed. */
@@ -435,7 +440,8 @@ export class ScriptedAgent implements Agent {
       session.entry = { ...gone, state: 'failed' }
     } else if ('ask' in end) {
       const options = (end.options ?? ['Yes', 'No']).map((label) => ({ label, description: '' }))
-      const ask = { id: `ask-${randomUUID()}`, questions: [{ question: end.ask, header: 'Question', multiSelect: false, options }] }
+      const questions = [end.ask, ...(end.also ?? [])].map((question) => ({ question, header: 'Question', multiSelect: false, options }))
+      const ask = { id: `ask-${randomUUID()}`, questions }
       session.entry = { ...session.entry, status: 'waiting', state: 'blocked', ask }
       session.summary = { ...said(end.ask), ask, asking: true }
     } else if ('limit' in end) {

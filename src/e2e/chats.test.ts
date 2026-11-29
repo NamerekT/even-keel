@@ -54,6 +54,27 @@ describe('idle project chats end to end', { timeout: scaled(60_000) }, () => {
     expect(callsOf(id, 'launch')).toHaveLength(1)
   })
 
+  it('answers the first message as starting while the machine has not reported the new session yet, not cold (BTN-1338)', async () => {
+    await run.start()
+    const card = await create()
+    run.agent.script(card.id, answered('Three tasks.'))
+    const sent = await send(card.id, 'What is in the backlog?')
+    expect(callsOf(card.id, 'launch')).toHaveLength(1)
+    expect(run.service.sessions.some((view) => view.task === card.id)).toBe(false)
+    expect(sent.state).toBe('starting')
+  })
+
+  it('resumes an idle warm chat session with a second message instead of refusing it as working (BTN-1335)', async () => {
+    await run.start()
+    const id = await chatted('What is in the backlog?', answered('Three tasks.'), answered('The first one.'))
+    await run.until(() => run.service.sessions.some((view) => view.task === id && view.lamp !== 'finished') && run.service.agentStatus(id) === 'idle', 'the chat session idle')
+
+    const sessionId = callsOf(id, 'launch')[0]!.sessionId
+    await send(id, 'Which one goes first?')
+    await run.until(() => callsOf(id, 'resume').length === 1, 'the chat session resumed')
+    expect(callsOf(id, 'resume')[0]).toEqual(expect.objectContaining({ sessionId, prompt: expect.stringContaining('Which one goes first?') }))
+  })
+
   it('stops the longest idle chat session of the machine for a chat past the ceiling, never a working one', async () => {
     run.config.chatSessions = 3
     await run.start()

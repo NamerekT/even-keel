@@ -38,3 +38,26 @@ it('adds session instructions on launch and relay, but not to a chat reply after
     await run.stop()
   }
 })
+
+it("ends a new session's prompt from \"New session with this message\" with the user's message, after the task's brief (BTN-1423)", { timeout: scaled(60_000) }, async () => {
+  const run = new Harness()
+  run.board.add('ABC-1')
+  run.board.tasks.get('ABC-1')!.title = 'Carry the brief before the message'
+  run.agent.script('ABC-1', ends({ ask: 'Keep the old format?' }), commitAndMerge())
+  const launches = () => run.agent.calls.filter((call) => call.kind === 'launch')
+  try {
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.service.sessions.some((view) => view.ask !== null), 'the question seen')
+    const session = run.agent.sessionsOf('ABC-1')[0]!
+    await run.post('session/answer', { project: PROJECT_ID, task: 'ABC-1', sessionId: session.sessionId, ask: session.ask!.id, answers: {}, text: 'Use the new format.', renew: true })
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'the new session merged')
+
+    expect(launches()).toHaveLength(2)
+    const prompt = launches()[1]!.prompt
+    expect(prompt).toContain('Carry the brief before the message')
+    expect(prompt.trimEnd().endsWith('Use the new format.')).toBe(true)
+  } finally {
+    await run.stop()
+  }
+})

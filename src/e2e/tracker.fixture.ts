@@ -38,6 +38,10 @@ export class Board {
 
   readonly tasks = new Map<string, TrackerTask>()
   readonly comments = new Map<string, string[]>()
+  /** The files of each comment by its id, as `attach` added them. */
+  readonly files = new Map<string, { name: string; data: string }[]>()
+  /** How many times the service read the comments after one (`commentsAfter`), the poll of a question's reply. */
+  commentReads = 0
   /** While set, `complete` throws with this text, as a tracker refusing the transition does. */
   refuseComplete: string | null = null
   /** How many times the service asked to close a task, refused or not. */
@@ -95,6 +99,11 @@ export class Board {
     list.push(body)
     this.comments.set(id, list)
     return `${id}-comment-${list.length}`
+  }
+
+  /** Adds a file to a posted comment, as Huly writes a message's files after the message itself (BTN-1020). */
+  attach(comment: string, name: string, data: string): void {
+    this.files.set(comment, [...(this.files.get(comment) ?? []), { name, data }])
   }
 
   /** The adapter to register in `ADAPTERS`: every profile and project reads this board. */
@@ -184,9 +193,20 @@ export class Board {
         return id
       },
       commentsAfter: async (id, after) => {
+        this.commentReads++
         const number = after.startsWith(`${id}-comment-`) ? Number(after.slice(`${id}-comment-`.length)) : NaN
         if (!Number.isInteger(number) || number > this.commentsOf(id).length) return []
-        return this.commentsOf(id).slice(number).map((body, index) => ({ id: `${id}-comment-${number + index + 1}`, body, files: [] }))
+        return this.commentsOf(id).slice(number).map((body, index) => {
+          const comment = `${id}-comment-${number + index + 1}`
+          return { id: comment, body, files: (this.files.get(comment) ?? []).map(({ name }) => ({ name, file: `${comment}/${name}` })) }
+        })
+      },
+      file: async (_id, file) => {
+        const slash = file.lastIndexOf('/')
+        const found = this.files.get(file.slice(0, slash))?.find((each) => each.name === file.slice(slash + 1))
+        if (found === undefined) return null
+        const data = Buffer.from(found.data)
+        return { type: 'text/plain', size: data.length, body: (async function* () { yield data })() }
       },
       card: async (id) => this.card(id),
       editor: this.editor(),
