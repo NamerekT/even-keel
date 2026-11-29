@@ -48,6 +48,18 @@ export class DaemonRefresh {
     if (this.snapshot() !== before) this.options.onChange()
   }
 
+  /**
+   * The share into an account folder outside a launch — the global settings changed (BTN-1845): its daemon restarts by
+   * the same rule as at a launch, at once or at the folder's first launch after its sessions.
+   */
+  async share(home: AccountHome): Promise<void> {
+    if (home.global) return
+    const before = this.snapshot()
+    if (this.options.share(home)) this.stale.add(home.key)
+    if (this.stale.has(home.key)) await this.settle(home)
+    if (this.snapshot() !== before) this.options.onChange()
+  }
+
   /** A key left the folder's settings outside the share — the page removed it from the global one (BTN-131). */
   async expire(home: AccountHome): Promise<void> {
     const before = this.snapshot()

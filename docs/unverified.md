@@ -360,6 +360,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 352 | [The daemon's typed reply](unverified/sessions.md#the-daemons-typed-reply-btn-1824) | Claude `--bg` sessions on Windows or macOS that get a chat message or answer between turns, or on a background command | the message goes into the inbox as before and a destructive request may be refused as a peer's, or the daemon takes it and the session never sees it; send it again | BTN-1829 |
 | 353 | [The tools hint of a resume](unverified/sessions.md#the-tools-hint-of-a-resume-btn-1828) | Claude `--bg` sessions with packages resumed after a restart mid-turn, when the CLI starts their first turn before the MCP servers connect | the session says it has no `tasks` tools and neither closes the task nor asks; tell it in the chat to look them up with ToolSearch | — |
 | 354 | [A file attached on a phone read at once](unverified/page.md#a-file-attached-on-a-phone-read-at-once-btn-1841) | anyone attaching a picture to a chat from Chrome on Android | the send is refused with "The browser can no longer read …" and the tile is broken; remove the file and attach it again | — |
+| 355 | [A hidden profile's keys leave every account folder at once](unverified/trackers.md#a-hidden-profiles-keys-leave-every-account-folder-at-once-btn-1845) | hubs with a tracker profile hidden from hand sessions and Claude account folders | a hand session in a folder without a launch since still gets the profile's keys; turn that folder's Remote Control on | — |
 
 ### Waiting for the event / not checked by choice
 
