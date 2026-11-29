@@ -17,6 +17,7 @@ By default the page listens on `127.0.0.1` only, and nothing else on the network
 Read what the page trusts before you open it to the network:
 
 - Requests by a loopback name — `localhost`, `127.0.0.1`, `[::1]` — need no sign-in: the sessions' hooks reach the page so, and so does a browser on the machine itself. A proxy or tunnel on the same machine that forwards a loopback name, or runs before the sign-in is on, must decide itself who can reach Even Keel.
+- The sessions' hook routes (`/api/sessions/<id>/…`) need no sign-in from this machine by any name of the page, a proxy's too: only the session's id guards them. Whoever reaches such a proxy and learns an id can take the chat's messages waiting for that session or report its checks, so keep a public tunnel such as Tailscale Funnel off the page.
 - A public tunnel without its own authentication lets anyone who knows its address drive the page and start sessions with automatic permissions.
 - A name in **Other names of the page** only lets the page answer by that name; it does not check who comes. HTTPS encrypts the connection but does not decide who may enter either.
 - The page and the MCP gateway trust every OS user account on this machine, not just the account running Even Keel. Another local user can call the page at `127.0.0.1:4747` or the gateway at `127.0.0.1:4748` (the default ports) without a token, including the tasks server's tools for any project, and can run code as the service account. Install Even Keel on a machine with no other users, or trust every user as much as the service account.
@@ -54,7 +55,7 @@ Plain HTTP shows the key to anyone on the way and has no passkeys, so prefer a p
 
 Settings → **Sign-in and devices** lists the passkeys (add, remove) and the devices signed in — when each was last seen and from where — with **Sign out** on each and **Sign out everywhere but here**. A device signed out loses its open page at once and is asked to sign in again. Changing the owner key signs out every device that signed in with the old key; passkey sign-ins stay.
 
-An old link with `?token=<key>` still works: it signs the browser in and drops the key from the address. Scripts send `Authorization: Bearer <key>`.
+An old link with `?token=<key>` still works: it signs the browser in and drops the key from the address. The key still stays in the browser's history and in the access log of a proxy on the way, so prefer the sign-in screen, and change the key if such a link was shared. Scripts send `Authorization: Bearer <key>`.
 
 ## Signing in on a new device
 
