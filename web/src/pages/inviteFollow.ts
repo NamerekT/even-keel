@@ -72,9 +72,12 @@ export async function followInvite(first: Ask, deps: FollowDeps): Promise<JoinVi
   }
 }
 
-/** No answer of the hub: the fetch failed, or a proxy answered with no notice of ours (a 502 while the hub restarts). */
+/**
+ * No answer of the hub: the fetch failed or a proxy answered 502–504 (`request.noAnswer` of `reach`, BTN-1847), or a
+ * proxy answered another status with no notice of ours.
+ */
 function lostLink(error: unknown): boolean {
-  return !(error instanceof NoticeError) || error.notice.code === 'text'
+  return !(error instanceof NoticeError) || error.notice.code === 'request.noAnswer' || error.notice.code === 'text'
 }
 
 /** `FollowDeps.pause` of a browser: a timer cut short by the tab coming into view or the network coming back. */

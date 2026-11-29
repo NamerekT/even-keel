@@ -466,4 +466,9 @@ export const STEPS: readonly string[] = [
   `
   alter table chats add column handover text;
   `,
+  // Why a device token was revoked (BTN-1891, `docs/web/sign-in.md`): `idle` — signed out after `TOKEN_IDLE_MS` unseen,
+  // listed in "Devices" for a while. Null — any other revoke, a live token, and every token before the step.
+  `
+  alter table access_tokens add column revoke_reason text;
+  `,
 ]

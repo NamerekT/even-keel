@@ -11,7 +11,7 @@ const PROXY_DOWN = new Set([502, 503, 504])
 export function answerFailure(path: string, status: number, answer: { error?: string; notice?: unknown } | null): NoticeError {
   const own = answer?.notice ?? answer?.error
   if (own !== undefined) return new NoticeError(asNotice(own))
-  if (PROXY_DOWN.has(status)) return new NoticeError(notice('request.noAnswer', {}))
+  if (PROXY_DOWN.has(status)) return noAnswer()
   return new NoticeError(asNotice(`${path} answered ${status}`))
 }
 
@@ -20,7 +20,12 @@ export async function reach(path: string, init: RequestInit, send: typeof fetch 
   try {
     return await send(path, init)
   } catch (error) {
-    if (error instanceof TypeError) throw new NoticeError(notice('request.noAnswer', {}), { cause: error })
+    if (error instanceof TypeError) throw noAnswer(error)
     throw error
   }
+}
+
+/** The page's error for a request the service did not answer; `dev:fake` throws it for a lost link too (BTN-1893). */
+export function noAnswer(cause?: unknown): NoticeError {
+  return new NoticeError(notice('request.noAnswer', {}), cause === undefined ? undefined : { cause })
 }

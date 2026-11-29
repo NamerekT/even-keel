@@ -147,7 +147,9 @@ export class RemoteMachine {
       runAfterGreen: (project, commit, forward) => call('runAfterGreen', { project }, forward === true ? [project, commit, true] : [project, commit]),
       head: (project) => call('head', { project }, [project]),
       tree: (project, commit) => call('tree', { project }, [project, commit]),
-      merged: (project, task, local) => call('merged', { project }, local === true ? [project, task, true] : [project, task]),
+      // The checkout's own main is asked by the landing and the main check, each taking a failure for "not known yet".
+      merged: (project, task, local) =>
+        local === true ? this.untilLost(call('merged', { project }, [project, task, true]), 'merged') : call('merged', { project }, [project, task]),
       carried: (project, commit) => call('carried', { project }, [project, commit]),
       land: (project, task, commit) => call('land', { project }, commit === undefined ? [project, task] : [project, task, commit]),
       forward: (project, commit) => call('forward', { project }, [project, commit]),
@@ -218,6 +220,19 @@ export class RemoteMachine {
     let letGo = (): void => {}
     const lost = new Promise<T>((resolve) => {
       letGo = () => resolve(fallback)
+      this.lossWatch.add(letGo)
+    })
+    return Promise.race([call, lost]).finally(() => this.lossWatch.delete(letGo))
+  }
+
+  /**
+   * A query whose caller takes a failure for "not known yet": the machine's next loss lets it go with
+   * `machine.queryLost`, so the chain's pass that awaits it is not held until the machine is back.
+   */
+  private untilLost<T>(call: Promise<T>, command: string): Promise<T> {
+    let letGo = (): void => {}
+    const lost = new Promise<never>((_resolve, reject) => {
+      letGo = () => reject(fail('machine.queryLost', { command }))
       this.lossWatch.add(letGo)
     })
     return Promise.race([call, lost]).finally(() => this.lossWatch.delete(letGo))

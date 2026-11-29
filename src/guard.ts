@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import type { IncomingMessage } from 'node:http'
 import type { KeyTries } from './access/key-tries.js'
 import type { AccessToken } from './access/store.js'
 import { hookRouteOf } from './link/hooks.js'
@@ -69,6 +70,8 @@ export interface GuardRequest {
   local: string | undefined
   /** The `X-Forwarded-For` header, for the key's tries (`peerOf`). */
   forwardedFor?: string
+  /** The `X-Forwarded-Proto` header: a proxy on this machine that took the page over HTTPS (`overHttps`). */
+  forwardedProto?: string
 }
 
 export type GuardVerdict =
@@ -176,7 +179,7 @@ export function guard(settings: GuardSettings, request: GuardRequest): GuardVerd
     url.searchParams.delete('token')
     const location = url.pathname + url.search
     if (book !== undefined) return { kind: 'signIn', location }
-    return { kind: 'enter', location, cookie: `${TOKEN_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${COOKIE_MAX_AGE}` }
+    return { kind: 'enter', location, cookie: tokenCookie(token, overHttps(request)) }
   }
   if (offersKey) settings.keyTries?.failed(peer)
   if (book !== undefined && ((request.method === 'GET' && !url.pathname.startsWith('/api/')) || url.pathname.startsWith(AUTH_PREFIX))) {
@@ -185,13 +188,40 @@ export function guard(settings: GuardSettings, request: GuardRequest): GuardVerd
   return { kind: 'refuse', status: 401, reason: `${request.remote} came without a valid sign-in; sign in on the page` }
 }
 
-/** The cookie a signed-in device keeps its token's secret in. */
-export function deviceCookie(secret: string): string {
-  return `${TOKEN_COOKIE}=${secret}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${COOKIE_MAX_AGE}`
+/** The cookie a signed-in device keeps its token's secret in; `secure` — the page came over HTTPS (`overHttps`). */
+export function deviceCookie(secret: string, secure: boolean): string {
+  return tokenCookie(secret, secure)
 }
 
 /** The cookie that drops it: signing out. */
-export const SIGNED_OUT_COOKIE = `${TOKEN_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`
+export function signedOutCookie(secure: boolean): string {
+  return `${TOKEN_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure ? '; Secure' : ''}`
+}
+
+function tokenCookie(value: string, secure: boolean): string {
+  return `${TOKEN_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${COOKIE_MAX_AGE}${secure ? '; Secure' : ''}`
+}
+
+/**
+ * Whether the browser reached the page over HTTPS (BTN-1875): its `Origin` says so, or a proxy on this machine does in
+ * `X-Forwarded-Proto` — a top-level GET carries no `Origin`. Its cookies then get `Secure`, so a later visit by a plain
+ * `http://` address never sends them; `localhost` and a bare address go without, or the sign-in would not hold.
+ */
+export function overHttps(request: Pick<GuardRequest, 'origin' | 'remote' | 'local' | 'forwardedProto'>): boolean {
+  if (request.origin?.toLowerCase().startsWith('https://') === true) return true
+  const proto = request.forwardedProto?.split(',')[0]?.trim().toLowerCase()
+  return proto === 'https' && fromThisMachine(request)
+}
+
+/** `overHttps` of a request as Node hands it. */
+export function requestOverHttps(request: IncomingMessage): boolean {
+  return overHttps({
+    origin: request.headers.origin,
+    remote: request.socket.remoteAddress,
+    local: request.socket.localAddress,
+    forwardedProto: forwardedOf(request.headers['x-forwarded-proto']),
+  })
+}
 
 function deviceOf(book: DeviceBook, request: GuardRequest): AccessToken | undefined {
   for (const secret of [cookieOf(request.cookie), bearerOf(request.authorization)]) {

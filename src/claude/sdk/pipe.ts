@@ -8,6 +8,7 @@ import { createInterface } from 'node:readline'
 import { PassThrough, Writable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { yieldMemory } from '../../agent/oom.js'
 import type { ExecutorHello } from './executor.js'
 import type { SdkSpawnedProcess, SdkSpawnOptions } from './types.js'
 
@@ -32,6 +33,7 @@ export async function startExecutor(pipe: string, files: { log: string; spill: s
   child.unref()
   const pid = child.pid
   if (pid === undefined) throw new Error('the executor did not start')
+  yieldMemory(pid)
   const deadline = Date.now() + LISTEN_TIMEOUT_MS
   while (Date.now() < deadline) {
     if (await probe(pipe)) return pid

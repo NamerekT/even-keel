@@ -62,13 +62,18 @@ describe('runAfterGreen', () => {
 describe('accountEnv', () => {
   const codex: AccountHome = { key: 'codex', dir: 'C:/Users/john/.codex', global: true, agent: 'codex' }
   const homes = new Map([[codex.key, codex]])
-  const envOf = (home: AccountHome) => ({ PATH: 'C:/bin', [home.agent === 'codex' ? 'CODEX_HOME' : 'CLAUDE_CONFIG_DIR']: home.dir })
+  const agentOf = () => ({ env: (home: AccountHome) => ({ PATH: 'C:/bin', [home.agent === 'codex' ? 'CODEX_HOME' : 'CLAUDE_CONFIG_DIR']: home.dir }) })
 
   it('is the environment of the account the task runs on, with no Claude folder needed', () => {
-    expect(accountEnv('codex', (key) => homes.get(key), envOf, { PATH: 'C:/bin' })).toEqual({ PATH: 'C:/bin', CODEX_HOME: 'C:/Users/john/.codex' })
+    expect(accountEnv('codex', (key) => homes.get(key), agentOf, { PATH: 'C:/bin' })).toEqual({ PATH: 'C:/bin', CODEX_HOME: 'C:/Users/john/.codex' })
   })
 
   it("is the service's own environment while the account has no folder", () => {
-    expect(accountEnv('global', (key) => homes.get(key), envOf, { PATH: 'C:/bin' })).toEqual({ PATH: 'C:/bin' })
+    expect(accountEnv('global', (key) => homes.get(key), agentOf, { PATH: 'C:/bin' })).toEqual({ PATH: 'C:/bin' })
+  })
+
+  it("takes the agent's environment for commands before that of its own (BTN-1864)", () => {
+    const agent = { env: () => ({ XDG_CONFIG_HOME: 'C:/accounts/zen/config' }), commandEnv: () => ({ XDG_CONFIG_HOME: 'C:/Users/john/.config' }) }
+    expect(accountEnv('codex', (key) => homes.get(key), () => agent, {})).toEqual({ XDG_CONFIG_HOME: 'C:/Users/john/.config' })
   })
 })

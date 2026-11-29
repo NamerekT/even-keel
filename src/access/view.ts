@@ -40,6 +40,16 @@ export interface DeviceView {
   byInvite: boolean
 }
 
+/** A device signed out after 90 days unseen (BTN-1891), listed for 30 days after with that mark. */
+export interface IdleDeviceView {
+  id: string
+  device: string
+  /** When it was last seen: its `seenAt`, else when it signed in. */
+  seenAt: string
+  seenFrom: string | null
+  signedOutAt: string
+}
+
 /** An invitation of a new device still waiting (BTN-1655): unopened, or opened and waiting for "Let in". */
 export interface InviteView {
   id: string
@@ -79,6 +89,8 @@ export type JoinView =
 export interface DevicesView {
   passkeys: PasskeyView[]
   devices: DeviceView[]
+  /** The devices signed out as idle within 30 days, the latest first. */
+  signedOutIdle: IdleDeviceView[]
   /** The invitations still waiting, the earliest first. */
   invites: InviteView[]
   /** This browser's device id; `null` — not one of them. */

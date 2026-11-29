@@ -443,6 +443,8 @@ const hub = new EventHub({ state: { sessions: 'sessionId', eventLog: 'id', track
 const devicesChanged = (): void => hub.broadcast('devices', { changedAt: Date.now() })
 const accessBook = await AccessBook.load(db, { revoked: (ids) => hub.closeTagged(ids), changed: devicesChanged })
 await accessBook.keyIs(token)
+// A device unseen for 90 days is refused at once; the sweep revokes it in the database too (BTN-1875).
+setInterval(() => void accessBook.expireIdle().catch((error: unknown) => console.warn(`access: the idle sweep failed: ${String(error)}`)), 24 * 60 * 60 * 1000).unref()
 const access: AccessControl = {
   book: accessBook,
   passkeys: new PasskeyDesk(db, accessBook.person, { changed: devicesChanged }),

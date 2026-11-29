@@ -150,6 +150,7 @@ Linux)
   units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
   mkdir -p "$units"
   # KillMode=process: stopping the service leaves the claude daemon and its background sessions running.
+  # OOMPolicy=continue: they stay in the unit's cgroup, and a test the kernel kills for memory must not stop the service.
   cat >"$units/$name.service" <<EOF
 [Unit]
 Description=Even Keel
@@ -164,6 +165,7 @@ $unit_listen
 Restart=always
 RestartSec=10
 KillMode=process
+OOMPolicy=continue
 
 [Install]
 WantedBy=default.target

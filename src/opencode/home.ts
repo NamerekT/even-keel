@@ -24,6 +24,20 @@ export function openCodeEnv(base: NodeJS.ProcessEnv, dir: string): NodeJS.Proces
   return { ...base, ...folders, [USER_XDG]: own, OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_DISABLE_EXTERNAL_SKILLS: '1', OPENCODE_DISABLE_CLAUDE_CODE_SKILLS: '1' }
 }
 
+/**
+ * `openCodeEnv` for a project's setup and check commands (BTN-1864): the user's XDG folders back, one the user had not
+ * set dropped, as `user-env-plugin.ts` does for the session's own commands; the account's folders are OpenCode's only.
+ */
+export function commandEnv(base: NodeJS.ProcessEnv, dir: string): NodeJS.ProcessEnv {
+  const env = openCodeEnv(base, dir)
+  for (const name of Object.keys(XDG)) {
+    if (base[name] === undefined) delete env[name]
+    else env[name] = base[name]
+  }
+  delete env[USER_XDG]
+  return env
+}
+
 export function databaseFile(dir: string): string {
   return join(dir, 'data', 'opencode', 'opencode.db')
 }
