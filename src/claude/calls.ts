@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { yieldMemory } from '../agent/oom.js'
 import { pathKey } from '../paths.js'
 
 /** How long a call given up on may still run before it is killed. */
@@ -99,6 +100,8 @@ export class FolderCalls {
               if (error === null) resolve({ stdout, stderr })
               else reject(Object.assign(error, { stdout, stderr }))
             })
+            // A `--bg` call may start the folder's daemon, which inherits the raise.
+            yieldMemory(child.pid)
             // An open stdin makes `-p` wait 3 s for input and print a warning.
             child.stdin?.end()
             kill = setTimeout(() => child.kill(), this.killAfterMs)

@@ -1,6 +1,7 @@
 import { exec } from 'node:child_process'
 import type { AccountHome } from '../account/homes.js'
 import type { Agent } from '../agent/contract.js'
+import { yieldingCommand } from '../agent/oom.js'
 import type { CheckFailure } from '../chain/model.js'
 import { fail } from '../notice/notice.js'
 
@@ -66,11 +67,11 @@ export function accountEnv(
   return agent.commandEnv?.(home) ?? agent.env(home)
 }
 
-/** Runs a command through the system shell (`cmd.exe` on Windows), output and errors together. */
+/** Runs a command through the system shell (`cmd.exe` on Windows), output and errors together; on Linux it yields memory first (`yieldingCommand`). */
 export function systemShell(env: () => NodeJS.ProcessEnv): Shell {
   return (command, cwd) =>
     new Promise((resolve) => {
-      exec(command, { cwd, env: env(), timeout: COMMAND_TIMEOUT_MS, windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
+      exec(yieldingCommand(command), { cwd, env: env(), timeout: COMMAND_TIMEOUT_MS, windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
         const out = [stdout, stderr].map((text) => text.trim()).filter(Boolean).join('\n')
         if (error === null) resolve({ code: 0, out })
         else resolve({ code: typeof error.code === 'number' ? error.code : -1, out: out || error.message })

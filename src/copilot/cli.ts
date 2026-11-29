@@ -8,6 +8,7 @@ import { promisify } from 'node:util'
 import type { AccountHome } from '../account/homes.js'
 import type { AccountStatus } from '../account/model.js'
 import { gatewayName, type SessionStart } from '../agent/contract.js'
+import { yieldMemory } from '../agent/oom.js'
 import { isAlive, killTree, stopTree } from '../agent/process.js'
 import { polledProcessStartedAt, processBelongsToTurn, processStartedAt, turnStartedAt } from '../codex/process.js'
 import { entryOf, lastEvent, outputTail, type CodexSession, type TurnRegistry } from '../codex/turns.js'
@@ -285,6 +286,7 @@ export class CopilotCli {
       // An early CLI exit can close stdin during the write. Its diagnostic is in the turn file below.
       child.stdin!.on('error', () => {}).end(start.prompt)
       child.unref()
+      yieldMemory(child.pid)
     } catch (error) {
       throw new NoticeError({ ...failure, detail: (error as Error).message }, { cause: error })
     } finally {
