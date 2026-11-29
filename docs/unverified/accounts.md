@@ -64,6 +64,7 @@ Assumed: a valid `.credentials.json` observed before `auth status` retains the C
 **Check at the next natural sign-out:** preserve the `account: ...: the CLI emptied the OAuth tokens at ...` line in `logs/even-keel.log`; compare its millisecond mtime, previous expiry dates, CLI version, live PIDs and nearby folder keys with independent file/process evidence, without copying any token text. Confirm one line across repeated checks and a `signed in again` line after normal sign-in. If the service starts with tokens already empty, expect only `OAuth tokens empty since`. **Workaround:** sign in again from Accounts and preserve the log; this diagnostic neither repairs credentials nor establishes whether the server revoked a token or processes raced.
 
 ## A Claude plan change (BTN-393)
+<!-- checked against: BTN-1320, BTN-1477 -->
 
 A ChatGPT plan change revokes the sign-in's access token at once: on 25.10.2026, right after free → Plus, a Codex folder's token with ten days left got 401 from ChatGPT's usage answer until Codex renewed it, and the card had no bars until then. Whether moving a Claude subscription between Pro and Max does the same to the CLI's OAuth token has never been seen. Even Keel assumes the sign-in keeps working and the card takes the new plan and windows at the next `auth status` and `/usage`. If the token is revoked, the card may keep the old plan or show no bars until the CLI renews the token at its next call, or the account may ask to sign in. **Workaround:** start a session on the account, or sign it in again from the accounts drawer.
 
