@@ -292,9 +292,9 @@ export class Packages {
     return this.keys().map((key) => key.name)
   }
 
-  /** Whether a package the project's sessions get brings the server. */
-  bringsServer(project: string, server: string): boolean {
-    return bringsServer(this.file, project, server)
+  /** Whether a package the project's sessions get brings the server; `own` — a chat's own choice over the project's set. */
+  bringsServer(project: string, server: string, own: OwnPackages = {}): boolean {
+    return bringsServer(this.file, project, server, own)
   }
 
   /**

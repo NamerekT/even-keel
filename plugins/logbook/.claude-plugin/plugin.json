@@ -1,0 +1,14 @@
+{
+  "name": "logbook",
+  "version": "0.1.0",
+  "description": "Even Keel's logbook for sessions: the project's past sessions by their id, read from the normalized feed Even Keel's session window shows (the user's words, the agent's text, tool calls in one line, errors), not the raw transcript. Three tools: session_find (a line per hit with its number and a short excerpt), session_read (a piece by line numbers, long messages cut with the number that reads them whole) and sessions_list (the sessions of a task or of a chat's renewals). Even Keel's MCP gateway answers it in the service: a session on the same machine is read there, any other on its machine through the hub. With the package on, a chain handover and a chat renewal give the new session the previous one's id instead of its transcript's path.",
+  "author": {
+    "name": "Even Keel"
+  },
+  "keywords": [
+    "even-keel",
+    "transcript",
+    "handoff",
+    "sessions"
+  ]
+}

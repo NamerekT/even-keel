@@ -175,6 +175,7 @@ export class MachineMoves {
       promptLanguage: () => context.language,
       mainBranch: () => context.mainBranch,
       pullRequests: () => context.pullRequests,
+      logbook: () => context.logbook,
       plain: () => context.plain,
       note: () => context.note,
     }

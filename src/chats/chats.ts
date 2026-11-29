@@ -25,7 +25,7 @@ import {
   type ChatRecord,
 } from './model.js'
 import type { ChatPlace } from './places.js'
-import { handoverOf, renewPrompt, withHandover, type ChatPast } from './prompt.js'
+import { handoverOf, renewPrompt, withHandover, type ChatPast, type PastWhere } from './prompt.js'
 import type { ChatStore } from './store.js'
 
 export type { ChatPlace } from './places.js'
@@ -45,6 +45,11 @@ export interface ProjectChatsDeps {
   sessions: (machine: string) => SessionView[]
   /** The machine's name as the page shows it, for a prompt that says where a transcript stayed. */
   machineName: (machine: string) => string
+  /**
+   * Whether a chat of the project with its own package choice brings the logbook package (BTN-1781): a renewal then
+   * names the old session for its tools and carries no transcript. Absent — none does.
+   */
+  logbook?: (project: string, packages: Record<string, boolean>) => boolean
   /** The account folders of the machine with their agents; `undefined` — not read yet. */
   accounts: (machine: string) => Array<{ key: string; agent: string }> | undefined
   language: (project: string) => Language
@@ -300,7 +305,8 @@ export class ProjectChats {
    * kept at once, and the new session launched; a restart in between launches it at the next sweep.
    * It goes on at `named` when the window named a machine (BTN-1711), else at the old chat's. At another machine the old
    * transcript is carried into the new one's folder (`carryTranscript`); with the old machine off the link there is
-   * nothing to stop, read or carry there, and the prompt says where the transcript stayed.
+   * nothing to stop, read or carry there, and the prompt says where the transcript stayed. A new chat that brings the
+   * logbook package (BTN-1781) gets neither: its prompt names the old session for the package's tools.
    */
   async renew(id: string, message: ChatMessageIn, asked: ChatChoice, named?: string): Promise<ChatCard> {
     const old = await this.active(id)
@@ -315,7 +321,7 @@ export class ProjectChats {
       const files = await this.saveFiles(services, old.project, place.folder, message.files)
       const language = this.deps.language(old.project)
       const said = replyPrompt({ from: 'page', answers: message.answers ?? {}, text: message.text, files }, this.viewOf(old)?.ask ?? null, language)
-      const { carried, stayedOn } = await this.release(old, target, past)
+      const { carried, where } = await this.release(old, target, past, choice)
       const at = this.deps.now().toISOString()
       const text = message.text.trim() === '' ? files.join('\n') : message.text
       const next: ChatRecord = {
@@ -325,7 +331,7 @@ export class ProjectChats {
         said: withSaid('', text),
         last: { from: 'user', text: cut(text), at },
         previous: old.id,
-        pending: renewPrompt(said, carried, language, stayedOn),
+        pending: renewPrompt(said, carried, language, where),
       }
       this.passOn(old, next, choice)
       return await this.launchPending(next, services, place.folder)
@@ -349,12 +355,12 @@ export class ProjectChats {
     try {
       const target = await this.targetOf(old, choice, named)
       const past = await this.pastOf(old)
-      const { carried, stayedOn } = await this.release(old, target, past)
+      const { carried, where } = await this.release(old, target, past, choice)
       const next: ChatRecord = {
         ...this.newRecord(old.project, target.agent, choice, target.place.machine, this.deps.now().toISOString()),
         name: old.name,
         previous: old.id,
-        handover: handoverOf(carried, this.deps.language(old.project), stayedOn),
+        handover: handoverOf(carried, this.deps.language(old.project), where),
       }
       this.passOn(old, next, choice)
       this.deps.changed()
@@ -378,16 +384,20 @@ export class ProjectChats {
    * Stops the old session (exception 12) and, at another machine, carries its transcript there; the past the new chat's
    * prompt tells and the machine it stayed on. With the old machine off the link nothing is stopped or carried.
    */
-  private async release(old: ChatRecord, { place, services }: ChatTarget, past: ChatPast | null): Promise<{ carried: ChatPast | null; stayedOn?: string }> {
+  private async release(old: ChatRecord, { place, services }: ChatTarget, past: ChatPast | null, choice: ChatChoice): Promise<{ carried: ChatPast | null; where: PastWhere }> {
     const from = old.machine !== null && old.machine !== place.machine ? old.machine : null
     const gone = from !== null && this.deps.services(from) === undefined
     if (gone) this.deps.log(`chats: ${old.id}: the session ${old.sessionId} was not stopped: its machine ${from} is off the link`)
     else await this.stop(old)
-    if (from === null || old.sessionId === null) return { carried: past }
+    if (old.sessionId !== null && this.deps.logbook?.(old.project, choice.packages ?? {}) === true) {
+      const carried = { sessionId: old.sessionId, recent: past?.recent ?? [], transcript: null }
+      return { carried, where: { logbook: this.deps.machineName(old.machine ?? place.machine) } }
+    }
+    if (from === null || old.sessionId === null) return { carried: past, where: {} }
     // The old session is stopped by now: its transcript is whole.
     const copy = gone ? null : await this.carryTranscript(old, from, services, place.folder)
     const carried = { sessionId: old.sessionId, recent: past?.recent ?? [], transcript: copy }
-    return copy === null ? { carried, stayedOn: this.deps.machineName(from) } : { carried }
+    return { carried, where: copy === null ? { stayedOn: this.deps.machineName(from) } : {} }
   }
 
   /** Keeps the new chat, makes its choice the project's last one and archives the old chat with it as the successor. */

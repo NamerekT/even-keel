@@ -259,6 +259,8 @@ export function failedOf(session: HandoffSession): FailedSession {
  * `failed` — the sessions after `session` that failed before their first answer, oldest first; `kept` — the text of the
  * note `session` kept with Even Keel (BTN-1046, `noteFrom`): it goes into the prompt whole, and after a checkpoint it
  * stands alone, otherwise the session's last steps follow it. Without one a note file the checkpoint names is pointed at.
+ * `logbook` — the session to read and its machine, when the project brings the logbook package (BTN-1781): the prompt
+ * names it for `session_find`/`session_read` instead of the transcripts' paths, which hold only on that machine.
  */
 export function handoffPrompt(
   task: string,
@@ -270,13 +272,15 @@ export function handoffPrompt(
   failed: FailedSession[] = [],
   git = true,
   kept: string | null = null,
+  logbook: { sessionId: string; machine: string } | null = null,
 ): string {
   const text = PROMPTS[language]
   const lines = [fill`${task}`, '', text.why[reason], git ? text.workdir(session.workdir) : text.plain.folder(session.workdir)]
   if (git && session.branch !== null) lines.push(text.branch(session.branch))
   lines.push(!git ? text.plain.answer : pullRequests ? text.pullRequest(main) : text.cleanup(main))
-  if (session.transcript !== null) lines.push(text.transcript(session.transcript))
-  for (const empty of failed) lines.push(text.failed(empty.error, empty.transcript))
+  if (logbook !== null) lines.push(text.logbook(logbook.sessionId, logbook.machine))
+  else if (session.transcript !== null) lines.push(text.transcript(session.transcript))
+  for (const empty of failed) lines.push(text.failed(empty.error, logbook === null ? empty.transcript : null))
   const note = kept === null ? noteOf(session) : null
   if (note !== null) lines.push(text.note(note))
   lines.push(git ? text.begin(main) : text.plain.begin)

@@ -18,7 +18,7 @@ import type { SessionMail } from '../sessions/mail.js'
 import { steers } from '../sessions/view-index.js'
 import type { MachineContext } from './machine-context.js'
 import { steer, wireMachine } from './machine-chain.js'
-import { machineTasks } from './hub-mcp.js'
+import { machineLogbook, machineTasks } from './hub-mcp.js'
 import { wireMachineChats } from './machine-chats.js'
 import { wireMachineServices } from './machine-services.js'
 import { CLONE_PROGRESS_EVENT, cloneTold, type MachineServices } from '../machine/services.js'
@@ -127,6 +127,21 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
   })
   const identities = new AccountIdentities()
   const ownRun = (project: string, task: string): boolean => !sameJson(machine.choiceFor(project, task), machine.choiceFor(project))
+  const services = wireMachineServices(machine, {
+    steer: (task, session, prompt) => steer(machine, task, session, prompt),
+    restore: async ({ launches, windows, mail, warm, chats }) => {
+      if (launches !== undefined) records.restore(launches)
+      machine.chatSessions.restore(chats ?? [])
+      machine.mailbox.restore(mail)
+      if (windows !== undefined) machine.monitor.restoreWindows(windows)
+      machine.keepWarm.restore(warm ?? [])
+    },
+    launched: async (entry) => records.launched(entry),
+    cloneProgress: cloneTold((payload) => void end.emit(CLONE_PROGRESS_EVENT, payload).catch(() => {})),
+    chats: wireMachineChats(machine),
+    checkouts: () => void checkouts.check(),
+    ...(options.update !== undefined && { update: options.update }),
+  })
   const runner: MachineRunner = new MachineRunner(scopedDeps({
     local,
     emit: (type, payload) => end.emit(type, payload),
@@ -222,21 +237,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     ...(options.alone === true && { checkouts: () => checkouts.view() }),
     gitFound: () => machine.gitFound.view(),
     moves,
-    services: wireMachineServices(machine, {
-      steer: (task, session, prompt) => steer(machine, task, session, prompt),
-      restore: async ({ launches, windows, mail, warm, chats }) => {
-        if (launches !== undefined) records.restore(launches)
-        machine.chatSessions.restore(chats ?? [])
-        machine.mailbox.restore(mail)
-        if (windows !== undefined) machine.monitor.restoreWindows(windows)
-        machine.keepWarm.restore(warm ?? [])
-      },
-      launched: async (entry) => records.launched(entry),
-      cloneProgress: cloneTold((payload) => void end.emit(CLONE_PROGRESS_EVENT, payload).catch(() => {})),
-      chats: wireMachineChats(machine),
-      checkouts: () => void checkouts.check(),
-      ...(options.update !== undefined && { update: options.update }),
-    }),
+    services,
     scope: (body) => machine.account.batch(() => machine.packages.pass(() => machine.choiceFor.pass(() => {
       pass = passOf()
       scoped = scopeOf()
@@ -288,6 +289,6 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     moves,
     online,
     checkouts,
-    throughHub: () => machine.packages.throughHub({ servers: () => machine.brief.hubServers(), relay: (request) => end.mcp(request), tasks: machineTasks(machine, end) }),
+    throughHub: () => machine.packages.throughHub({ servers: () => machine.brief.hubServers(), relay: (request) => end.mcp(request), tasks: machineTasks(machine, end), logbook: machineLogbook(machine, services.transcript, end) }),
   }
 }

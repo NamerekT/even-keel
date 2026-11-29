@@ -12,6 +12,7 @@ import { MACHINE_HEADER } from '../taskmcp/carried.js'
 import { AWAY_TEXT } from '../taskmcp/machine.js'
 import { isTasksUrl, tasksProjectOf } from '../taskmcp/server.js'
 import { isMemoryUrl } from '../memory/mcp.js'
+import { isLogbookUrl } from '../logbook/server.js'
 import { takeHeldPort } from './held-port.js'
 import { parseRoute } from './launch.js'
 import type { ServerEntry } from './model.js'
@@ -77,6 +78,8 @@ export interface GatewayDeps {
   tasks?: LocalMcp
   /** Even Keel's own memory server (BTN-1029): package routes to it, answered only while the gateway is the hub's. */
   memory?: LocalMcp
+  /** Even Keel's own logbook server (BTN-1781): package routes to it, answered here unless the gateway is a machine's. */
+  logbook?: LocalMcp
   /** For tests: how often a bridge's GET streams get a keep-alive comment and how long a bridge lives with no request and no stream. */
   bridgeTiming?: BridgeTiming
 }
@@ -101,6 +104,16 @@ export interface GatewayHub {
   /** The hub's answer; `undefined` — the hub is unreachable now. */
   relay(request: McpRequest): Promise<McpAnswer | undefined>
   tasks: LocalMcp
+  /**
+   * The machine's logbook (BTN-1781): it reads a session of its own folders and sends any other call to the hub by
+   * `path`, the route the session called; absent — every call goes to the hub.
+   */
+  logbook?: RoutedMcp
+}
+
+/** A local server that may send a call on to the hub by the route it came by. */
+export interface RoutedMcp {
+  handle(message: Record<string, unknown>, scope: TasksScope, path: string): Promise<Record<string, unknown> | null>
 }
 
 /** A server that holds a key of the hub's — a key, a token, the tracker Protection guards: it runs only in the hub. */
@@ -214,6 +227,18 @@ export class McpGateway {
       if (this.hub !== undefined) return this.relayed(req, res, url, `${route.name}/${route.server}`, this.hub)
       if (this.deps.memory === undefined) return void res.writeHead(404).end()
       return this.local(req, res, this.deps.memory, { project: route.project, task: url.searchParams.get('task'), ...machine })
+    }
+    // The logbook reads where the session is (BTN-1781): a machine's own folders first, the hub for the rest.
+    if (isLogbookUrl(target.entry.url)) {
+      const scope = { project: route.project, task: url.searchParams.get('task'), ...machine }
+      const routed = this.hub?.logbook
+      if (routed !== undefined) {
+        const path = `${url.pathname}${url.search}`
+        return this.local(req, res, { handle: (message, each) => routed.handle(message, each, path) }, scope)
+      }
+      if (this.hub !== undefined) return this.relayed(req, res, url, `${route.name}/${route.server}`, this.hub)
+      if (this.deps.logbook === undefined) return void res.writeHead(404).end()
+      return this.local(req, res, this.deps.logbook, scope)
     }
     const label = `${route.name}/${route.server}`
     const key = `${route.project}\u0000${label}`

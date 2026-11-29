@@ -23,7 +23,7 @@ const session: HandoffSession = {
 }
 
 /** The hub's chain of the project with ABC-1 current, its moves over the bench's link and what they pause on. */
-async function linked(project = PROJECT, brief?: Parameters<typeof bench>[0], note?: Parameters<typeof bench>[1]) {
+async function linked(project = PROJECT, brief?: Parameters<typeof bench>[0], note?: Parameters<typeof bench>[1], extra: Partial<DispatcherDeps> = {}) {
   const made = await bench(brief, note)
   const machine = made.boot('first')
   await machine.end.start()
@@ -42,6 +42,7 @@ async function linked(project = PROJECT, brief?: Parameters<typeof bench>[0], no
     plain: () => false,
     save: () => void (saves += 1),
     log: (line: string) => made.log.push(line),
+    ...extra,
   } as unknown as DispatcherDeps
   const moves = taskMoves(state, deps, (_chain, error, keep) => void halts.push({ notice: error, keep }))
   made.state.live['ABC-1'] = 'session-1'
@@ -89,6 +90,22 @@ describe('the moves of a task session over the link', () => {
     await tick()
     expect(await handed).toBe('session-2')
     expect(relay).toHaveBeenCalledWith('ABC-1', session, expect.any(String), 'restart', brief)
+  })
+
+  it('names the handed-over session and its machine for the logbook tools when the hub says the project brings them (BTN-1781)', async () => {
+    const named: Array<[string, string]> = []
+    const made = await linked(PROJECT, undefined, undefined, { logbook: (task, sessionId) => (named.push([task, sessionId]), 'Laptop') })
+    stop.push(made.stop)
+    const relay = vi.fn(async (_task: string, _session: HandoffSession, _prompt: string) => 'session-2')
+    const transcript = 'C:/claude/projects/repo/session-1.jsonl'
+    Object.assign(made.local, { relay, locate: async () => ({ ...session, transcript }) })
+    const handed = made.moves.handOver(PROJECT, 'ABC-1', { ...session, transcript }, 'restart')
+    await tick()
+    expect(await handed).toBe('session-2')
+    const prompt = relay.mock.calls[0]?.[2] ?? ''
+    expect(named).toEqual([['ABC-1', 'session-1']])
+    expect(prompt).toContain('`session-1` on the machine "Laptop"')
+    expect(prompt).not.toContain(transcript)
   })
 
   it('puts the note the hub keeps into the handoff prompt only when the handed-over session wrote it (BTN-1046)', async () => {

@@ -138,6 +138,8 @@ export interface LinkedMachine {
   services: MachineServices
   /** The page's and the hooks' reads of a session's transcript, on the machine of the session (BTN-1574). */
   transcripts: TranscriptReads
+  /** The machine that holds or ran the session: its mirror, else the launch journal; `undefined` — none known. */
+  sessionMachine(sessionId: string): string | undefined
   /** The door for machines elsewhere (BTN-1242): open while "Hub address for machines" is set. */
   network: MachineNetwork
   /** The folders of machines elsewhere bound to a project's memory beyond their pools (BTN-1648); read at `start`. */
@@ -638,6 +640,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     },
     services,
     transcripts,
+    sessionMachine,
     network,
     memoryFolders,
     ownConfigs,

@@ -14,6 +14,7 @@ import { withCredentials } from '../git/credentials.js'
 import { runGit } from '../git/run.js'
 import { slotPaths } from '../git/slot.js'
 import { folderGitCredentials } from './git-credentials.js'
+import { LOGBOOK_SERVER } from '../logbook/server.js'
 import { namedBlock } from '../machine/block-names.js'
 import type { MachinePort } from '../machine/port.js'
 import { fail, notice } from '../notice/notice.js'
@@ -227,6 +228,12 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
     pullRequests: (task) => {
       const project = ctx.projectOf(task)
       return project !== undefined && ctx.pullRequestsOn(project)
+    },
+    logbook: (task, sessionId) => {
+      const project = ctx.projectOf(task)
+      if (project === undefined || !ctx.packages.bringsServer(project, LOGBOOK_SERVER)) return undefined
+      const machine = ctx.machineLink.sessionMachine(sessionId) ?? ctx.machineLink.own()
+      return ctx.machineLink.network.names()[machine] ?? machine
     },
     plain: (task) => {
       const project = ctx.projectOf(task)

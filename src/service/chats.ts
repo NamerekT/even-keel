@@ -3,11 +3,12 @@ import { ProjectChats } from '../chats/chats.js'
 import type { ChatMachines } from '../chats/model.js'
 import { pickedOf, placeOf, placesOf, type ChatPlaceDeps } from '../chats/places.js'
 import { ChatStore } from '../chats/store.js'
+import { LOGBOOK_SERVER } from '../logbook/server.js'
 import type { MachineServices } from '../machine/services.js'
 import type { ServiceContext } from '../service.js'
 import type { LinkedMachine } from './machine-link.js'
 
-type ChatsContext = Pick<ServiceContext, 'configStore' | 'db' | 'machineLink' | 'promptLanguage' | 'stateChanged' | 'writes'>
+type ChatsContext = Pick<ServiceContext, 'configStore' | 'db' | 'machineLink' | 'packages' | 'promptLanguage' | 'stateChanged' | 'writes'>
 
 /** How often the chats keep what their sessions said and the day-old ones go to the archive. */
 export const CHATS_SWEEP_MS = 60_000
@@ -70,6 +71,7 @@ export async function wireProjectChats(ctx: ChatsContext): Promise<ProjectChats>
     services: chatServicesOf(link),
     sessions: (machine) => link.mirror(machine)?.page.sessions() ?? [],
     machineName: (machine) => link.network.names()[machine] ?? machine,
+    logbook: (project, packages) => ctx.packages.bringsServer(project, LOGBOOK_SERVER, packages),
     accounts: (machine) => link.mirror(machine)?.page.panel()?.accounts.map((entry) => ({ key: entry.key, agent: entry.agent })),
     language: (project) => ctx.promptLanguage(project),
     changed: () => ctx.stateChanged(),
