@@ -8,6 +8,7 @@ BTN-185, read like Claude Code: the text comes first and the calls between two t
 
 - **Breaks.** A question breaks a group, a pause of over 5 minutes gets a time mark across the column, and a lone call stands as its own row.
 - **The open group** is a list of `CallRow`s (`web/src/pages/ToolCalls.tsx`): the verb and the subject — the file name with its path in a tip, a command's description, a search's pattern — and a call with a command or an error opens under itself to show it; mono is only there.
+- **A lone call that grows into a group.** `ToolGroup` keeps which of its calls are open (by the call's id), not the rows: a lone call opened while the session works stays open when the next call joins it, and the group opens around it, so the fold does not shut under the reader. A lone call left closed, or opened and closed again, folds into the group's line as before (`ToolCalls.test.ts`; `dev:fake` `?grow=calls`).
 - **What the fold gives.** A tool line gets its `name`, `subject` (`subjectOf`) and, for an edit, `added`/`removed` (`callFacts` in `src/sessions/transcript.ts`), and after a result with `is_error` a `failed` line with the error, which the page folds into its call as a red "failed". Codex does the same from the rollout (`status: 'failed'`, a `FileChange`'s `content` or `unified_diff`, `docs/unverified.md`).
 - **dev:fake**: the chat of ABC-5 has a long run of calls with edits and a failed command (`fakeCalls`).
 
