@@ -5,13 +5,13 @@ import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createCertificate, type HubCertificate } from './cert.js'
 import { HubEnd } from './hub.js'
-import { createHubServer } from './hub-server.js'
+import { MAX_ASKING_READS, createHubServer } from './hub-server.js'
 import { MemoryHubStore, MemoryMachineStore } from './link.fixture.js'
 import { MachineEnd } from './machine.js'
 import { JoinRequests } from './join-requests.js'
 import { HOOK_TIMEOUT_MS, askToJoin, connectPinned, frameReader, httpsTransport, joinHub } from './machine-transport.js'
 import {
-  API_VERSION, EVENTS_PATH, JOIN_PATH, REQUEST_PATH, STREAM_PATH, bearerOf, isRefusal, parseToken,
+  API_VERSION, EVENTS_PATH, JOIN_PATH, MCP_PATH, REQUEST_ANSWER_PATH, REQUEST_PATH, STREAM_PATH, bearerOf, isRefusal, parseToken,
   type ConnectionToken, type Frame, type MachineAbout, type MachineEvent, type NumberedCommand,
 } from './protocol.js'
 
@@ -24,6 +24,23 @@ const until = async (holds: () => boolean, what: string) => {
     if (waited > 10_000) throw new Error(`timed out waiting for ${what}`)
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
+}
+
+/** A POST that declares a body of `declared` bytes and sends only its first part: the answer comes only if the door does not wait for the rest. */
+const unfinished = async (target: Pick<ConnectionToken, 'hub' | 'fingerprint'>, path: string, declared: number, authorization?: string) => {
+  const socket = await connectPinned(target)
+  return new Promise<{ status: number; text: string; close: () => void }>((resolve, reject) => {
+    const headers = { Host: '127.0.0.1', 'Content-Length': declared, ...(authorization === undefined ? {} : { Authorization: authorization }) }
+    const sent = request({ createConnection: () => socket, method: 'POST', path, headers })
+    sent.once('error', reject)
+    sent.once('response', (response) => {
+      let text = ''
+      response.setEncoding('utf8')
+      response.on('data', (chunk: string) => { text += chunk })
+      response.once('end', () => resolve({ status: response.statusCode ?? 0, text, close: () => socket.destroy() }))
+    })
+    sent.write(`{"filler":"${'x'.repeat(1_000)}`)
+  })
 }
 
 describe("the hub's certificate", () => {
@@ -213,9 +230,25 @@ describe('the link over HTTPS', { timeout: 30_000 }, () => {
     expect((await made.raw(STREAM_PATH, '', 'GET')).status).toBe(405)
     expect((await made.raw('/api/state', '{}')).status).toBe(404)
     expect((await made.raw(EVENTS_PATH, JSON.stringify({ connection: 'c', lastCommand: 0, events: [], filler: 'x'.repeat(5_000) }))).status).toBe(413)
-    expect((await made.raw(JOIN_PATH, JSON.stringify({ api: API_VERSION }))).status).toBe(400)
+    const invite = parseToken((await made.hub.invite('Example laptop', made.token.hub, made.certificate.fingerprint)).line)!
+    expect((await made.raw(JOIN_PATH, JSON.stringify({ api: API_VERSION }), 'POST', bearerOf(invite))).status).toBe(400)
     // Only the body over the limit is a line in the hub's log (BTN-1559): the machine names its parts in its own.
     expect(made.log).toEqual([expect.stringMatching(/^link: a machine's post to \/link\/events of 0\.0 MB was refused: over the limit of 0\.0 MB; /)])
+  })
+
+  it('turns away a request without a known token before it reads the body (BTN-1873)', async () => {
+    const made = await started()
+    const huge = 200 * 1024 * 1024
+    for (const [path, authorization] of [
+      [MCP_PATH, undefined], [EVENTS_PATH, 'Bearer none.none'], [STREAM_PATH, bearerOf({ ...made.token, secret: 'wrong' })], [JOIN_PATH, bearerOf(made.token)],
+    ] as const) {
+      const answer = await unfinished(made.token, path, huge, authorization)
+      answer.close()
+      expect([path, answer.status, JSON.parse(answer.text)]).toEqual([path, 401, { refused: 'token' }])
+    }
+    expect(made.log).toEqual([])
+    // A known machine's body is still read and held to the limit.
+    expect((await made.raw(MCP_PATH, JSON.stringify({ connection: 'gone', request: { method: 'GET', path: '/', headers: {}, body: '' } }))).status).toBe(409)
   })
 
   it('exchanges a connection string for the machine its own secret, and the string works no more', async () => {
@@ -276,6 +309,32 @@ describe('the link over HTTPS', { timeout: 30_000 }, () => {
       await until(() => requests.waiting().length === 1, 'the request on the page')
       requests.decline(requests.waiting()[0]!.id)
       expect(await asked).toEqual({ refused: 'declined' })
+    })
+
+    it('reads only so many bodies of strangers at once (BTN-1873)', async () => {
+      const { address, certificate } = await asking()
+      const target = { hub: address, fingerprint: certificate.fingerprint }
+      let seen = 0
+      server!.on('request', () => void (seen += 1))
+      const held = [...Array(MAX_ASKING_READS).keys()].map(() => connectPinned(target))
+      const sockets = await Promise.all(held)
+      for (const socket of sockets) {
+        request({ createConnection: () => socket, method: 'POST', path: REQUEST_PATH, headers: { Host: '127.0.0.1', 'Content-Length': 60_000 } }).on('error', () => {}).write('{')
+      }
+      await until(() => seen === MAX_ASKING_READS, 'the held requests at the door')
+      const full = await unfinished(target, REQUEST_PATH, 60_000)
+      expect([full.status, JSON.parse(full.text)]).toEqual([429, { refused: 'full' }])
+      expect((await unfinished(target, REQUEST_ANSWER_PATH, 60_000)).status).toBe(503)
+      for (const socket of sockets) socket.destroy()
+      const certificateOnly = await connectPinned(target)
+      const answered = await new Promise<number>((resolve) => {
+        const sent = request({ createConnection: () => certificateOnly, method: 'POST', path: REQUEST_PATH, headers: { Host: '127.0.0.1', 'Content-Length': 2 } })
+        sent.once('response', (response) => resolve(response.statusCode ?? 0))
+        sent.end('{}')
+      })
+      certificateOnly.destroy()
+      // Read and judged again once the held ones are gone.
+      expect(answered).toBe(400)
     })
 
     it('has no door for requests when the hub takes none', async () => {

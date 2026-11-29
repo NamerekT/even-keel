@@ -44,6 +44,8 @@ Every request but the request by the address carries `Authorization: Bearer <mac
 - `connection` 409: the post names a connection that is no longer the machine's;
 - `expired` and `used` 410: a connection string past its time or already joined with (`elsewhere.md`, "The door").
 
+**No body before the token** (BTN-1873). The door listens on every interface, so it checks `Authorization` before it reads a byte of the body (`HubEnd.admitted`): a joined machine's token, not revoked, with its secret; for `/link/join` a connection string the hub issued and has not revoked, its secret, `used` and `expired` left to the join's own answer (a used string's secret no longer matches, so checking it here would turn `used` into `token`). Anything else is `token` 401 at once with `Connection: close`, the body never read; so the 8 MB and MCP's 256 MB limits are only a known machine's. The request by the address carries no token: its body is at most 64 KB, and at most `MAX_ASKING_READS` (32, `hub-server.ts`) such bodies are read at once — past them a request is refused `full` 429 and an answer's poll gets 503, which the machine polls again.
+
 The handshake: the machine's `{api, host, lastCommand, about?}` is the body of the stream's request, `about` its report about itself (`MachineAbout`), kept by the hub on every handshake that has it; the hub's first frame is `hello` with `{api, connection, heartbeatMs, lastEvent}`. `API_VERSION` (`src/link/protocol.ts`) is 27 (since BTN-1806: a folder's spec carries the hub's remotes by name, `folders.probe` answers the ones a clone lacks, and `folders.addRemotes` adds them) and is compared before anything else; a change of a frame, a post or their meaning is a new version.
 
 ## MCP through the hub
