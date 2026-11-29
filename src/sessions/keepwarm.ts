@@ -306,6 +306,8 @@ export class KeepWarm {
       this.deps.log(pingLine(facts, this.memory.get(sessionId), now, file))
       const { tokens } = await this.deps.ping(facts)
       const prompt = tokens.input + tokens.cacheRead + tokens.cacheWrite
+      // Nothing read and nothing written: the fork sent no request, which says nothing of the cache (BTN-1860).
+      if (prompt === 0) throw new Error('the fork made no request')
       const read = `read ${tokens.cacheRead} of ${prompt} tokens from the cache, wrote ${tokens.cacheWrite}`
       this.failures.delete(sessionId)
       if (!readCache(tokens.cacheRead, prompt)) {

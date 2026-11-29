@@ -114,6 +114,31 @@ describe('a turn the chain cannot see the end of', { timeout: scaled(60_000) }, 
     expect(run.board.status('ABC-1')).not.toBe('Done')
   })
 
+  it('tries again a keep-warm ping that sent no request, keeping the session warm (BTN-1860)', async () => {
+    run.config.keepWarm = 1
+    run.agent.warming = true
+    run.agent.unsentPings = 1
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', async (turn) => {
+      turn.background()
+      turn.cache('5m')
+      return { say: 'Waiting for the build.' }
+    })
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.agent.sessionsOf('ABC-1')[0]?.status === 'shell', 'the turn ended on a background command')
+    const [first] = launches()
+    const cache = () => run.service.sessions.find((view) => view.sessionId === first!.sessionId)?.cache ?? null
+    await run.until(() => cache() !== null, 'the cache window seen', { step: 100 })
+    const until = Date.parse(cache()!.until)
+
+    await run.until(() => run.agent.warms.length > 1, 'the ping tried again', { step: 5_000, limitMs: 6 * 60_000 })
+    expect(run.agent.warms.every((ping) => Date.parse(ping.at) < until)).toBe(true)
+    expect(run.log.some((line) => line.includes('the fork made no request; tried again (1 of 3)'))).toBe(true)
+    await run.until(() => run.log.some((line) => line.includes('the ping 1 kept the cache')), 'the second ping read the cache', { step: 1_000 })
+    expect(run.log.some((line) => line.includes('missed the cache'))).toBe(false)
+  })
+
   it('hands over a task marked CHECKPOINT: whose turn ended on a background command, without waiting for the command', async () => {
     run.board.add('ABC-1')
     run.agent.script('ABC-1', async (turn) => {

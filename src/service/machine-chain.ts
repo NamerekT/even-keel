@@ -372,7 +372,8 @@ export function wireKeepWarm(ctx: MachineContext): KeepWarm {
       const spend = await ctx.agentOf(home).warm!(home, session, start)
       // What the ping took from the limit reaches Tally only this way (BTN-1413): its fork writes no transcript.
       const ping = warmPingOf(spend, { at, sessionId, task, project: project ?? null, account: session.account, model: view.model, ttl: cache?.ttl ?? '5m' })
-      ctx.writes.add(`the keep-warm ping of ${task}`, ctx.tell.record(WARM_EVENT, ping))
+      // A fork that sent no request took nothing, and its zeros would read as a miss after a restart (BTN-1860).
+      if (ping.input + ping.cacheRead + ping.cacheWrite5m + ping.cacheWrite1h > 0) ctx.writes.add(`the keep-warm ping of ${task}`, ctx.tell.record(WARM_EVENT, ping))
       return spend
     },
     onWarm: () => ctx.tell.changed(),

@@ -83,12 +83,15 @@ export class ScriptedAgent extends ScriptCore {
   warmsOnTool = false
   /** Each keep-warm ping: the session and the time it went out. */
   readonly warms: { sessionId: string; at: string }[] = []
+  /** The first pings that send no request, as a fork of a session waiting on a background command once did (BTN-1860). */
+  unsentPings = 0
 
   /** Set by `warming`: every ping reads the cache whole, as a fork of a warm session does. */
   get warm(): ((home: AccountHome, session: SessionHandle, start: SessionStart) => Promise<TurnSpend>) | undefined {
     if (!this.warming) return undefined
     return async (_home, session) => {
       this.warms.push({ sessionId: session.sessionId, at: new Date().toISOString() })
+      if (this.warms.length <= this.unsentPings) return { model: null, tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, cost: 0, durationMs: 0 }
       return { model: null, tokens: { input: 3, output: 1, cacheRead: 50_000, cacheWrite: 0 }, cost: 0, durationMs: 1 }
     }
   }

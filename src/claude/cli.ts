@@ -453,6 +453,7 @@ export interface WarmResult {
   is_error?: boolean
   result?: unknown
   errors?: string[]
+  num_turns?: number
   duration_ms?: number
   usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number }
 }

@@ -295,6 +295,17 @@ describe('KeepWarm', () => {
     expect(pinged).toHaveLength(1)
   })
 
+  it('counts a ping that made no request as a failed one, not a miss (BTN-1860)', async () => {
+    const { keep, clock, pinged, lines } = setup(async () => spend(0, 0, 0))
+    await keep.check()
+    expect(lines.join('\n')).not.toContain('missed')
+    expect(lines.at(-1)).toBe('keepwarm: the ping of ABC-1 (session-1) failed: the fork made no request; tried again (1 of 3)')
+    clock.now = at('12:57')
+    await keep.check()
+    expect(pinged).toHaveLength(2)
+    expect(keep.warmedAt('session-1')).toBeNull()
+  })
+
   it('tries a failed ping again a few times before it turns itself off (BTN-1507)', async () => {
     const { keep, clock, pinged, lines } = setup(async () => {
       throw new Error('exited with 1: boom')

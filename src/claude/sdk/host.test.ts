@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { isAlive } from '../../agent/process.js'
 import { replyPrompt, type Ask } from '../../sessions/ask.js'
-import { replyMove, SdkSessions, sessionOptions, sessionTitle, type SdkHostOptions } from './host.js'
+import { forkAnswer, replyMove, SdkSessions, sessionOptions, sessionTitle, type SdkHostOptions } from './host.js'
+import type { SdkMessage } from './types.js'
 import { newPipe, startExecutor } from './pipe.js'
 
 const ask: Ask = {
@@ -33,6 +34,42 @@ describe('replyMove', () => {
 
   it('sends the reply as the next message to a session that waits on no call', () => {
     expect(replyMove('Go on with the task.', null)).toEqual({ kind: 'message' })
+  })
+})
+
+describe('forkAnswer', () => {
+  async function* stream(...messages: SdkMessage[]) {
+    yield* messages
+  }
+  const usage = { input_tokens: 2, output_tokens: 122, cache_read_input_tokens: 22_440, cache_creation_input_tokens: 2_700 }
+  const empty = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+  // As SDK 0.3.330 streams a fork of a session waiting on a background command (BTN-1860).
+  const notified: SdkMessage[] = [
+    { type: 'system', subtype: 'task_notification' },
+    { type: 'system', subtype: 'init' },
+    { type: 'result', subtype: 'success', num_turns: 0, result: '', usage: empty },
+    { type: 'system', subtype: 'init' },
+    { type: 'assistant' },
+    { type: 'result', subtype: 'success', num_turns: 1, result: 'ok', usage },
+  ]
+
+  it("reads past the turn of a background command's notice to the ping's own request (BTN-1860)", async () => {
+    expect(await forkAnswer(stream(...notified))).toMatchObject({ num_turns: 1, usage })
+  })
+
+  it('gives the first result of a fork with nothing queued', async () => {
+    const first = { type: 'result', subtype: 'success', num_turns: 1, result: 'ok', usage }
+    expect(await forkAnswer(stream({ type: 'system', subtype: 'init' }, first, { ...first, result: 'again' }))).toBe(first)
+  })
+
+  it('gives the turn with no request when no other comes, and an error result as it is', async () => {
+    expect(await forkAnswer(stream(...notified.slice(0, 3)))).toMatchObject({ num_turns: 0, usage: empty })
+    const failed = { type: 'result', subtype: 'error_during_execution', num_turns: 0, result: '', is_error: true }
+    expect(await forkAnswer(stream(failed))).toBe(failed)
+  })
+
+  it('throws on a stream with no result', async () => {
+    await expect(forkAnswer(stream({ type: 'system', subtype: 'init' }))).rejects.toThrow('the fork ended with no result')
   })
 })
 
