@@ -1,8 +1,9 @@
 import type { PGlite } from '@electric-sql/pglite'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { shareConfig } from '../account/share.js'
 import { NoticeError } from '../notice/notice.js'
 import { forgejo } from '../forgejo/adapter.js'
 import { openDatabase, Writes } from '../storage/database.js'
@@ -518,6 +519,35 @@ describe('Profiles', { timeout: 60_000 }, () => {
       profiles.stop()
       expect(sessionEnv()).toEqual({ OTHER: 'x', FAKE_TOKEN: 'by-hand' })
       expect(expired).toBe(1)
+    })
+
+    it('carries the change into an account folder at once, with no launch there, both ways (BTN-1845)', () => {
+      const root = dirname(settingsFile)
+      const folder = join(root, 'jane.roe')
+      const global = { dir: root, config: join(root, '.claude.json') }
+      writeFileSync(settingsFile, JSON.stringify({ env: { OTHER: 'x', FAKE_URL: 'https://fake.example.com', FAKE_TOKEN: 'abc' } }))
+      shareConfig(global, folder)
+      let shares = 0
+      const folderEnv = () => (JSON.parse(readFileSync(join(folder, 'settings.json'), 'utf8')) as { env?: Record<string, string> }).env ?? {}
+      const profiles = make({ profiles: [profile('p1', 'abc', true)], links: {} }, { shared: () => { shares++; shareConfig(global, folder) } })
+      profiles.setHandSessions('p1', false)
+      expect(folderEnv()).toEqual({ OTHER: 'x' })
+      profiles.setHandSessions('p1', true)
+      expect(folderEnv()).toEqual({ OTHER: 'x', FAKE_URL: 'https://fake.example.com', FAKE_TOKEN: 'abc' })
+      profiles.setHandSessions('p1', true)
+      expect(shares).toBe(2)
+    })
+
+    it('carries what the start took out into the account folders too (BTN-1845)', () => {
+      writeFileSync(settingsFile, JSON.stringify({ env: { OTHER: 'x', FAKE_URL: 'https://fake.example.com', FAKE_TOKEN: 'abc' } }))
+      let shares = 0
+      const profiles = make({ profiles: [{ ...profile('p1', 'abc', true), handSessions: false }], links: {} }, { shared: () => shares++ })
+      profiles.start()
+      profiles.stop()
+      expect(shares).toBe(1)
+      profiles.start()
+      profiles.stop()
+      expect(shares).toBe(1)
     })
 
     it('matters only for the default: a profile kept back writes nothing until it becomes the default, then clears its kind', async () => {

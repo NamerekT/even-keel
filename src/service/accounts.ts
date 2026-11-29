@@ -421,6 +421,11 @@ export function wireProfiles(ctx: AccountsContext): Profiles {
     locked: () => ctx.lockedReaders(),
     settingsFile: () => join(ctx.homes.global.dir, 'settings.json'),
     expired: () => void ctx.daemons.expire(ctx.homes.global),
+    shared: () => {
+      for (const home of ctx.homes.list()) {
+        ctx.daemons.share(home).catch((error: unknown) => console.error(`account: ${home.key} keeps the old shared settings: ${String(error)}`))
+      }
+    },
     ci: (id) => ctx.ciOn(id, false),
     hiddenCi: (id) => ctx.ciOn(id, true),
     checkRules: (set, id, rules) => checkProfileRules(ctx.configStore.current, set, id, rules),
