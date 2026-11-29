@@ -29,7 +29,7 @@ export const FEED_KEY = 'GHI'
 export const LANE_TRACKER = 'lane'
 const LANE: BoardKind = { title: 'Lane', variable: 'LANE_TOKEN', server: 'lane' }
 /** The remote's address on the bench's forge; git is pointed at the bare repository by `insteadOf`. */
-const FORGE_URL = `${FORGE_WEB}/john/example.git`
+export const FORGE_URL = `${FORGE_WEB}/john/example.git`
 /** The Claude account folder every project runs on. */
 export const ACCOUNT = 'script'
 /** A second Claude account folder, with `Harness.spare` set: the account a scenario switches to. */
