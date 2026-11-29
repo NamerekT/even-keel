@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { windowOf } from './adapter.js'
-import { keyOf, keyVendor, openCodeEnv, parseAuth, replaceKey, writeKey } from './home.js'
+import { commandEnv, keyOf, keyVendor, openCodeEnv, parseAuth, replaceKey, writeKey } from './home.js'
 
 describe('parseAuth', () => {
   it('takes a folder with no credential as signed in for the free models', () => {
@@ -97,6 +97,14 @@ describe('openCodeEnv', () => {
       OPENCODE_DISABLE_CLAUDE_CODE_SKILLS: '1',
     })
     expect(env.OPENCODE_DISABLE_CLAUDE_CODE).toBeUndefined()
+  })
+})
+
+describe('commandEnv', () => {
+  it("gives a project's commands the user's XDG folders back and drops the ones the user had not set", () => {
+    const env = commandEnv({ PATH: '/bin', XDG_CONFIG_HOME: '/home/john/.config' }, '/accounts/zen')
+    expect(env).toMatchObject({ PATH: '/bin', XDG_CONFIG_HOME: '/home/john/.config', OPENCODE_DISABLE_AUTOUPDATE: '1' })
+    for (const name of ['XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME', 'EVEN_KEEL_USER_XDG']) expect(name in env).toBe(false)
   })
 })
 

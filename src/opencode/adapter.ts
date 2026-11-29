@@ -10,7 +10,7 @@ import { findBinary } from '../paths.js'
 import { OpenCodeCli, resolveOpenCodeBinary, SESSION_MODE } from './cli.js'
 import type { SubagentFeed } from '../sessions/transcript.js'
 import { sessionImage, sessionList, sessionRows, subagentRows } from './db.js'
-import { openCodeEnv, readAuth } from './home.js'
+import { commandEnv, openCodeEnv, readAuth } from './home.js'
 import { OPENCODE } from './name.js'
 import { fetchOpenCode, openCodeBinaryIn, openCodePackage } from './release.js'
 import { OpenCodeTail } from './tail.js'
@@ -60,6 +60,7 @@ export const opencode: AgentAdapter = {
       cli: cliCopy(copy, { checkedCli, latestCli }, version, onMachine, () => !!env().EVEN_KEEL_OPENCODE_BIN, 80 * 1_000_000, undefined, latest),
       mode: SESSION_MODE,
       env: envOf,
+      commandEnv: (home) => commandEnv(env(), home.dir),
       launch: (home, start) => cli.launch(home, start),
       resume: (home, { sessionId }, start) => cli.resume(home, sessionId, start),
       stop: (_home, { sessionId }) => cli.stop(sessionId),
