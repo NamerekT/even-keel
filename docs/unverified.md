@@ -367,6 +367,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 363 | [Keep-warm ahead of a machine's move to the hub's build](unverified/machines.md#keep-warm-ahead-of-a-machines-move-to-the-hubs-build-btn-1888) | machines elsewhere from a git checkout or a global package that follow the hub, with sessions waiting on a 5-minute cache | a session whose cache ends within the machine's restart writes its whole context again at its next request; set `cacheTtl` to `1h` | — |
 | 364 | [A turn with nothing merged gives the landing turn up](unverified/machines.md#a-turn-with-nothing-merged-gives-the-landing-turn-up-btn-1887) | projects of width 2 or more over several machines, a session waiting on a background command | another task's checkpoint or relay waits behind a landing; stop the waiting session from the page | — |
 | 365 | [A past session read while its machine is off the link](unverified/sessions.md#a-past-session-read-while-its-machine-is-off-the-link-btn-1782) | projects with the `logbook` package on and a machine elsewhere that drops off the link | the read is refused though Tally holds the session, or no notice comes when the machine is back; the session reads it again by itself | — |
+| 366 | [No zoom into a field on an iPhone](unverified/page.md#no-zoom-into-a-field-on-an-iphone-btn-1901) | anyone typing into any field of the page on an iPhone | the page zooms in on a field's focus and its right part goes off the screen; pinch it back out | BTN-1327 |
 
 ### Waiting for the event / not checked by choice
 
