@@ -150,7 +150,7 @@ describe('Even Keel HTTP server', () => {
     const refusals = [
       ['dismiss', { entries: { a: 1 } }, 'entries'],
       ['mute', { project: null, kind: 'chain.paused', shown: false }, 'kind'],
-      ['mute', { project: null, kind: 'unattended', shown: 'no' }, 'shown'],
+      ['mute', { project: null, kind: 'usage.unread', shown: 'no' }, 'shown'],
     ] as const
     for (const [path, body, field] of refusals) {
       const refused = await post(path, body)

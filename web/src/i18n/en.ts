@@ -236,7 +236,6 @@ export const en: Messages = {
     machinePackagesHold: (machine: string, packages: string | null) =>
       packages === null ? `The next task waits for the packages of ${machine}: they are not ready there.`
         : `The next task waits for the packages of ${machine}: ${packages} — it starts once they answer there.`,
-    unattended: 'Unattended mode is on: sessions ask no questions. Turn it off in Settings → Chain.',
     configKeptVersion: 'In the file',
     configOtherVersion: 'Other',
     configEmpty: '(empty)',
@@ -276,6 +275,8 @@ export const en: Messages = {
     trimHint:
       'Chain sessions start without claude.ai skills and plugins, and the skills of "Hidden skills" below work only through /name. Settings files stay as they are. Applies from the next launch.',
     unattended: 'Unattended',
+    unattendedSub: 'Sessions decide alone',
+    unattendedOn: 'Unattended mode is on: sessions ask no questions',
     unattendedHint:
       'For when nobody will answer, e.g. overnight. Sessions ask no questions: a task held by one is committed on its branch unmerged, the question is left in the task and the task goes to Backlog. A session idle for 10 minutes without Done is skipped.',
   },

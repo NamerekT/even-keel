@@ -10,9 +10,11 @@ export const NOTICE_KINDS = {
   'cli.versions': 'global',
   'cli.check': 'global',
   'usage.unread': 'global',
-  unattended: 'global',
   'config.conflict': 'global',
 } as const satisfies Record<string, 'global' | 'project'>
+
+/** Kinds whose banner is gone: a stored "not shown" of one is dropped on reading, not refused (`unattended`, BTN-1883). */
+export const RETIRED_NOTICE_KINDS: readonly string[] = ['unattended']
 
 export type NoticeKind = keyof typeof NOTICE_KINDS
 

@@ -2,7 +2,7 @@
 
 ## Unattended mode (`unattended`)
 
-A switch on `/settings`, the Chain group — for when nobody is there to answer, at night say. Stored as Even Keel's setting row `unattended` (`docs/storage.md`; the command `chain/unattended` with `{ on }`); while it is on, the page shows `UnattendedBanner`.
+A switch on `/settings`, the Chain group, and a row right under the theme in the gear menu and the burger's sheet (`UnattendedRow`) — for when nobody is there to answer, at night say. Stored as Even Keel's setting row `unattended` (`docs/storage.md`; the command `chain/unattended` with `{ on }`); while it is on, the header is a night sky with a moon (`NightSky`, [`docs/web/header.md`](../web/header.md#the-night-sky)). The banner it had until BTN-1883 is gone, and so is its notice kind: a stored `notices.unattended` is dropped on read (`RETIRED_NOTICE_KINDS`, `src/notice/kinds.ts`).
 
 - **The prompt.** `PROMPTS.unattended` (`src/chain/prompts.ts`) is appended to each new session's prompt — launch, handoff, "New session", fix and carry:
   - ask no questions and do everything the question does not hold up;

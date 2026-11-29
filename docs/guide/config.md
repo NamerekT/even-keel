@@ -17,7 +17,7 @@ To edit the settings as a file:
 | `language` | the browser's | language of the page: `en` or `ru` ([Languages](page.md#languages)) |
 | `updates.check` | `true` | ask GitHub for Even Keel's releases at start and every 12 hours, without a token; the first start asks about it during setup and checks nothing before. `false` — never ask, and the update window has nothing to offer ([Updating](updating.md#updating)) |
 | `updates.notify` | `true` | a newer release gets a notification in the corner of the page; `false` — only the mark next to the version in the gear menu |
-| `notices` | `{}` | warnings turned off, by kind: `{ "protection.remote": false }`. The shared settings may name `protection.noRules`, `protection.remote`, `branch.drift`, `cli.check`, `usage.unread`, `unattended`, `config.conflict`; a project's own only the first three, over the shared ones. Written by **Don't show again** and **Settings** → **Notices** ([Closing warnings](page.md#closing-warnings)) |
+| `notices` | `{}` | warnings turned off, by kind: `{ "protection.remote": false }`. The shared settings may name `protection.noRules`, `protection.remote`, `branch.drift`, `cli.check`, `usage.unread`, `config.conflict`; a project's own only the first three, over the shared ones. Written by **Don't show again** and **Settings** → **Notices** ([Closing warnings](page.md#closing-warnings)) |
 | `homeShowTests` | `false` | the flask button on the home page: `true` — the cards of test projects are shown there |
 | `statsShowTests` | `false` | **Show test projects** on the statistics page: `true` — their history is in the statistics |
 | `attachmentLimit` | `25` | megabytes, 1–1024: the largest file a task of the built-in tracker takes and the largest a session attaches to a task of any tracker. **Attachment size limit, MB** in **Settings** → **Interface** |
@@ -37,7 +37,7 @@ To edit the settings as a file:
 | Key | Default | What it does |
 | --- | --- | --- |
 | `parallel` | `1` | how many chains on different projects run at once; the rest wait in the queue. Lowered, it stops nothing: no new chain starts until fewer run. **Chains at once** in **Settings** → **Chain** |
-| `unattended` | `false` | [unattended mode](chain.md#unattended-mode). **Unattended** in **Settings** → **Chain** |
+| `unattended` | `false` | [unattended mode](chain.md#unattended-mode). **Unattended** in the gear menu or **Settings** → **Chain** |
 | `defaultGit` | `null` | what the project wizard starts on for a new project: `true` — in a git repository, `false` — without git; `null` — git if it is installed. Written by the setup's Git step and **Settings** → **Chain** → **New projects** |
 | `chain.active` | ready and in-progress categories | status names that enter the chain. **Statuses in work** ([Chain rules](chain.md#chain-rules)) |
 | `chain.terminal` | done and canceled categories | status names that close a task. **Closed statuses** |
