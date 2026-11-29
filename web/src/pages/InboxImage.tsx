@@ -16,7 +16,22 @@ function useRetried(src: string): { src: string; onError: () => void } {
     }, delay)
     return () => clearTimeout(timer)
   }, [attempt, failed])
-  return { src: attempt === 0 ? src : `${src}${src.includes('?') ? '&' : '?'}retry=${attempt}`, onError: () => setFailed(true) }
+  return { src: attempt === 0 ? src : retried(src, attempt), onError: () => setFailed(true) }
+}
+
+/** The address with its attempt in the query, before a fragment such as `firstFrame`'s. */
+function retried(src: string, attempt: number): string {
+  const hash = src.indexOf('#')
+  const [path, fragment] = hash === -1 ? [src, ''] : [src.slice(0, hash), src.slice(hash)]
+  return `${path}${path.includes('?') ? '&' : '?'}retry=${attempt}${fragment}`
+}
+
+/**
+ * A video's address that asks for its first frame: Safari on iOS draws no frame for `preload="metadata"` until a
+ * position is asked for, so a thumbnail is a blank tile with ▶ (BTN-1899). A blob URL takes the fragment too.
+ */
+export function firstFrame(src: string): string {
+  return src.includes('#') ? src : `${src}#t=0.001`
 }
 
 /** A picture of the service that may not be there yet: retried a few times before it stays broken. */

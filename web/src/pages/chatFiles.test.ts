@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { carriesFiles, clipboardPictures, pastedName, takenFiles, type ClipboardEntry, type TransferItem } from './chatFiles.js'
+import { carriesFiles, clipboardPictures, pastedName, pickedFiles, takenFiles, type ClipboardEntry, type TransferItem } from './chatFiles.js'
 
 const NOW = new Date(2026, 9, 18, 9, 5, 7)
 
@@ -21,6 +21,28 @@ describe('pastedName', () => {
   it('keeps the name of a real file', () => {
     expect(pastedName(new File(['x'], 'screen.png', { type: 'image/png' }), NOW)).toBe('screen.png')
     expect(pastedName(new File(['x'], 'image.txt', { type: 'text/plain' }), NOW)).toBe('image.txt')
+  })
+})
+
+describe('pickedFiles (BTN-1899)', () => {
+  const ios = '81767637326__ABE1500F-18EC-4396-BAE3-3A4C34246A1B'
+
+  it('gives a file a phone camera named by an id a short name after the moment it was picked', () => {
+    const [video] = pickedFiles([new File(['x'], `${ios}.MOV`, { type: 'video/quicktime' })], NOW)
+    expect(video!.name).toBe('video-20261018-090507.mov')
+    expect(video!.type).toBe('video/quicktime')
+    expect(pickedFiles([new File(['x'], 'ABE1500F-18EC-4396-BAE3-3A4C34246A1B.jpeg', { type: 'image/jpeg' })], NOW)[0]!.name).toBe('photo-20261018-090507.jpeg')
+  })
+
+  it('numbers the ones picked together, so they do not share a name', () => {
+    const files = [`${ios}.MOV`, 'IMG_7831.png', `${ios.replace('ABE', 'CDE')}.MOV`].map((name) => new File(['x'], name, { type: name.endsWith('.png') ? 'image/png' : 'video/quicktime' }))
+    expect(pickedFiles(files, NOW).map((file) => file.name)).toEqual(['video-20261018-090507.mov', 'IMG_7831.png', 'video-20261018-090507-2.mov'])
+  })
+
+  it('keeps a name a person can read, and the same file object for it', () => {
+    const file = new File(['x'], 'IMG_7831.png', { type: 'image/png' })
+    expect(pickedFiles([file], NOW)[0]).toBe(file)
+    expect(pickedFiles([new File(['x'], 'notes-ABE1500F.txt')], NOW)[0]!.name).toBe('notes-ABE1500F.txt')
   })
 })
 

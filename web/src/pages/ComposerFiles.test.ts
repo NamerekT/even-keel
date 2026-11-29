@@ -160,6 +160,8 @@ it('opens a thumbnail in the viewer from its own object URL, pages through pictu
 
   const view = host.querySelector<HTMLButtonElement>('.chat__tile--video button.chat__view')!
   expect(view.getAttribute('aria-label')).toBe(t.session.chat.viewFile('clip.mp4'))
+  // The preview asks for its first frame, which Safari on iOS draws for no `preload="metadata"` alone (BTN-1899).
+  expect(view.querySelector('video')!.getAttribute('src')).toBe('blob:clip.mp4#t=0.001')
   await act(async () => view.click())
   const viewer = host.querySelector('dialog.viewer')!
   expect(viewer.querySelector('video')!.getAttribute('src')).toBe('blob:clip.mp4')
