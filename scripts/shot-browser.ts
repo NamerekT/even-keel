@@ -1,6 +1,6 @@
 /** The browser shared by `npm run shot` and `npm run guide-shots`: Playwright's headless shell and the in-process `dev:fake` server. */
 import { join } from 'node:path'
-import { chromium, type Browser } from 'playwright'
+import { chromium, webkit, type Browser } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { ROOT } from './shot-step.ts'
 
@@ -14,6 +14,15 @@ export async function launch(extra: string[] = []): Promise<Browser> {
     return await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...extra] })
   } catch (error) {
     throw new Error(`no browser: run \`npx playwright install chromium-headless-shell\`\n${String(error)}`)
+  }
+}
+
+/** Playwright's WebKit, the engine of Safari on iOS: it lays out some things unlike Chromium (BTN-1894). */
+export async function launchWebkit(): Promise<Browser> {
+  try {
+    return await webkit.launch()
+  } catch (error) {
+    throw new Error(`no browser: run \`npx playwright install webkit\`\n${String(error)}`)
   }
 }
 
