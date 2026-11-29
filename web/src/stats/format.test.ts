@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n/index.js'
 import {
   costChange,
@@ -17,6 +17,7 @@ import {
 } from './format.js'
 
 setLanguage('ru')
+afterAll(() => setLanguage('en'))
 
 describe('formatSeconds', () => {
   it('keeps a tenth below ten seconds, whole seconds below two minutes, then minutes', () => {
