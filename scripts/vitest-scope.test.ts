@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { excludedEndToEnd } from './vitest-scope.js'
+import { excludedEndToEnd, poolOf } from './vitest-scope.js'
 
 const ALL = ['src/e2e/**', 'src/e2e-cli/**', 'src/e2e-trackers/**']
 
@@ -24,5 +24,24 @@ describe('excludedEndToEnd', () => {
 
   it('keeps everything under the mode all', () => {
     expect(excludedEndToEnd(['run', '--mode', 'all'], 'all')).toEqual([])
+  })
+})
+
+describe('poolOf', () => {
+  it('runs the unit suite on threads on Windows outside CI', () => {
+    expect(poolOf(['run'], 'test', 'win32', undefined)).toBe('threads')
+    expect(poolOf(['run', 'src/chain/'], 'test', 'win32', '')).toBe('threads')
+  })
+
+  it('keeps the default forks for a run that reaches an end-to-end folder', () => {
+    expect(poolOf(['run', 'src/e2e/'], 'test', 'win32', undefined)).toBeUndefined()
+    expect(poolOf(['run', 'src/e2e-cli/opencode.test.ts'], 'test', 'win32', undefined)).toBeUndefined()
+    expect(poolOf(['run'], 'all', 'win32', undefined)).toBeUndefined()
+  })
+
+  it('keeps the default forks on CI and on other systems', () => {
+    expect(poolOf(['run'], 'test', 'win32', 'true')).toBeUndefined()
+    expect(poolOf(['run'], 'test', 'linux', undefined)).toBeUndefined()
+    expect(poolOf(['run'], 'test', 'darwin', undefined)).toBeUndefined()
   })
 })

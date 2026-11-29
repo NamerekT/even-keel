@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editorMarkdown, fenceFor, previewLoss, roundTrip, toDoc } from './descriptionDoc.js'
+import { editorMarkdown, fenceFor, previewCheck, previewLoss, roundTrip, toDoc } from './descriptionDoc.js'
 
 /** Files read through Vite's glob, with Windows line ends made plain. */
 const markdownFiles = (files: Record<string, string>): Record<string, string> =>
@@ -135,12 +135,12 @@ describe('real texts', () => {
     let kept = 0
     let pictured = 0
     for (const [path, text] of files) {
-      const loss = previewLoss(text)
+      // The check's own two writes, not two more: a document's round trips and parses are this test's whole time.
+      const { loss, back, again } = previewCheck(text)
       if (loss === 'image') pictured += 1
       if (loss !== null) continue
       kept += 1
-      const once = roundTrip(text)
-      expect(roundTrip(once), path).toBe(once)
+      expect(again, path).toBe(back)
     }
     // Most of the documents are plain Markdown; a drop here means the editor stopped holding something it held. A picture
     // is refused by design, and the guide's pages gain frames (BTN-1749), so those pages are left out of the share.

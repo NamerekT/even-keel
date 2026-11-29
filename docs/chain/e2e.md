@@ -41,6 +41,12 @@ The unit tests of `src/chain/` go through `setup()` of `dispatcher.fixture.ts`, 
 - The scope sits in `vitest.config.ts`, not in the scripts (BTN-1108): `src/e2e/`, `src/e2e-cli/` and `src/e2e-trackers/` stay out of every run unless an argument of the run names the folder (`excludedEndToEnd`, `scripts/vitest-scope.ts`). So a bare `npx vitest run` runs what `npm test` does, while `test:e2e`, `test:cli`, `test:trackers`, a single file and the CI jobs still reach theirs; `test:all` keeps `src/e2e/` in through `--mode all`.
 - Vitest runs files side by side, not the scenarios inside one, so a file is kept to about two minutes and split by topic past that (BTN-699; the shared setup of split files is in `redmain.fixture.ts` and `carry.fixture.ts`). Inside the whole suite a scenario runs about twice as long as alone.
 
+## The unit suite's speed (BTN-1856)
+
+Vitest gives each test file a worker of its own (`isolate`), and on Windows starting one costs ~190 ms as a process (forks, the default) and ~130 ms as a thread. So `npm test` and any run that names no end-to-end folder go on threads on Windows outside CI (`poolOf`, `scripts/vitest-scope.ts`): on a quiet 12-core machine 274 s against 299 s, medians of five and two runs. The scenarios of `src/e2e/` stay on forks: threads share one process's libuv pool, and a full run of the scenarios on them lost 29 of 190 to timeouts against 3 on forks. Linux, macOS and CI keep forks, where a process starts cheaply and nothing was measured. On threads the process is every worker at once: a test that measures CPU time reads `process.threadCpuUsage()`, never `process.cpuUsage()`.
+
+`maxWorkers` stays at half the cores: three quarters took the unit suite from ~270 s to ~240 s on a quiet machine, but chain sessions run their suites side by side and timeouts grow with the workers. Without isolation (`--no-isolate`) 13 files fail (BTN-1871). Where the time goes: the memory git tests, real git at ~70 processes a test, are a third of the suite (BTN-1870); the docs round trip of `descriptionDoc.test.ts` reuses the two writes `previewCheck` made instead of repeating them.
+
 ## The fixtures
 
 - **`Harness`** (`service.fixture.ts`) prepares the folder, the config and the environment, imports the service on a fresh module graph (`vi.resetModules`) and reaches it through `service` of `src/service.ts`; `restart()` closes it and imports it again on the same folder. `refused(command, body)` posts a page's command the service is to refuse and returns its notice; `answer(command, body)` returns its JSON.

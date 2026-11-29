@@ -69,14 +69,20 @@ function kindsIn(node: MdNode, found: Set<PreviewLoss>): Set<PreviewLoss> {
   return found
 }
 
-/**
- * Whether `back`, what the editor writes for `markdown`, still says the same; if not, the first kind of thing the
- * editor does not hold that the text has, or `other`. `back` is `null` when the editor refused the text outright.
- */
-export function previewLossOf(markdown: string, back: string | null): PreviewLoss | null {
-  const before = meaning(markdown)
-  if (back !== null && JSON.stringify(before) === JSON.stringify(meaning(back))) return null
-  const kinds = kindsIn(before, new Set())
+/** A text as it reads: its tree, and the tree's JSON two texts are compared by. Parsing is the check's cost, so it is read once. */
+export interface Reading {
+  tree: MdNode
+  said: string
+}
+
+export function readingOf(markdown: string): Reading {
+  const tree = meaning(markdown)
+  return { tree, said: JSON.stringify(tree) }
+}
+
+/** The first kind of thing the editor does not hold that the text has, or `other`. */
+export function lossIn({ tree }: Reading): PreviewLoss {
+  const kinds = kindsIn(tree, new Set())
   for (const kind of ['html', 'footnote', 'image'] as const) if (kinds.has(kind)) return kind
   return 'other'
 }

@@ -12,3 +12,13 @@ export function excludedEndToEnd(args: readonly string[], mode: string): string[
     .filter(folder => !paths.some(path => new RegExp(`(^|/)${folder}(/|$)`).test(path)))
     .map(folder => `${folder}/**`)
 }
+
+/**
+ * The pool of a run, `undefined` for vitest's default forks (docs/chain/e2e.md, "The unit suite's speed"). Threads start
+ * a file's worker faster on Windows; the end-to-end scenarios stay on forks, since threads share one process's libuv
+ * pool and the scenarios timed out on them in a full run.
+ */
+export function poolOf(args: readonly string[], mode: string, platform: NodeJS.Platform, ci: string | undefined): 'threads' | undefined {
+  const unitOnly = excludedEndToEnd(args, mode).length === FOLDERS.length
+  return platform === 'win32' && !ci && unitOnly ? 'threads' : undefined
+}
