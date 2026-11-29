@@ -17,7 +17,7 @@ import { agentsFallback } from '../instructions.js'
 import type { ExecutorHello } from './executor.js'
 import { ExecutorProcess, newPipe, probe, startExecutor, type ExecutorRequest } from './pipe.js'
 import { sdkEntryOf, SdkRegistry, type SdkSession, type SdkTurn } from './registry.js'
-import type { SdkModule, SdkOptions, SdkPermission, SdkQuery, SdkUserMessage } from './types.js'
+import type { SdkMessage, SdkModule, SdkOptions, SdkPermission, SdkQuery, SdkUserMessage } from './types.js'
 
 const INIT_TIMEOUT_MS = 60_000
 const ATTACH_TIMEOUT_MS = 15_000
@@ -197,12 +197,8 @@ export class SdkSessions {
       canUseTool: async () => ({ behavior: 'deny', message: NO_APPROVAL }),
     }
     const query = (await this.sdk()).query({ prompt: start.prompt, options })
-    const result = async () => {
-      for await (const message of query) if (message.type === 'result') return warmSpend(message, start.model)
-      throw new Error('the fork ended with no result')
-    }
     try {
-      return await within(result(), WARM_TIMEOUT_MS, 'the fork did not answer')
+      return warmSpend(await within(forkAnswer(query), WARM_TIMEOUT_MS, 'the fork did not answer'), start.model)
     } finally {
       query.close()
     }
@@ -419,6 +415,22 @@ export class SdkSessions {
     if (this.loaded?.path !== path) this.loaded = { path, module: import(pathToFileURL(path).href) as Promise<SdkModule> }
     return this.loaded.module
   }
+}
+
+/**
+ * The result of the keep-warm fork's own request. A fork of a session waiting on a background command first turns the
+ * command's "didn't finish" notice into a turn of its own with no request, a `success` with no turns and no text, and
+ * only then sends the ping (SDK 0.3.330, BTN-1860): that turn is read past. With no other, it is given as it is.
+ */
+export async function forkAnswer(messages: AsyncIterable<SdkMessage>): Promise<SdkMessage> {
+  let modelLess: SdkMessage | undefined
+  for await (const message of messages) {
+    if (message.type !== 'result') continue
+    if (message.subtype !== 'success' || message.is_error === true || message.num_turns !== 0 || message.result !== '') return message
+    modelLess = message
+  }
+  if (modelLess !== undefined) return modelLess
+  throw new Error('the fork ended with no result')
 }
 
 /**
