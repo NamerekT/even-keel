@@ -79,10 +79,11 @@ export class RolloutFold {
   private readonly mailSeen = new Set<number>()
   private readonly imagePaths = new Map<string, string>()
 
-  /** `whole` keeps texts and prompts as written and adds shell commands to tool lines. */
+  /** `whole` keeps texts and prompts as written and adds shell commands to tool lines; `results` adds calls' outputs to them. */
   constructor(
     private readonly feedSize = FEED_SIZE,
     private readonly whole = false,
+    private readonly results = false,
   ) {}
 
   push(text: string): void {
@@ -305,7 +306,8 @@ export class RolloutFold {
 
   /** The facts of a whole transcript's tool line; the rollout writes a call once it has finished, so it knows its outcome. */
   private callOf(item: Record<string, unknown>, name: string, input: Record<string, unknown>, size?: EditSize): Partial<FeedLine> {
-    return { ...callFacts(name, input, size), ...(typeof item.id === 'string' ? { tool: item.id } : {}) }
+    const result = this.results ? outputOf(item) : undefined
+    return { ...callFacts(name, input, size), ...(typeof item.id === 'string' ? { tool: item.id } : {}), ...(result === undefined ? {} : { result }) }
   }
 
   private touch(at: string): void {
@@ -459,6 +461,22 @@ function changeSize(change: Record<string, unknown> | undefined): EditSize | und
 function failureOf(item: Record<string, unknown>): string {
   const output = [item.stderr, item.aggregated_output, item.stdout].find((value): value is string => typeof value === 'string' && value.trim() !== '') ?? ''
   return typeof item.exit_code === 'number' ? `Exit code ${item.exit_code}\n${output}` : output
+}
+
+/** A finished call's output, whole: a command's, an MCP call's text, a failure's; `undefined` — none (a file change done). */
+function outputOf(item: Record<string, unknown>): string | undefined {
+  if (item.type === 'CommandExecution') {
+    const output = [item.aggregated_output, item.stdout, item.stderr].find((value): value is string => typeof value === 'string') ?? ''
+    return typeof item.exit_code === 'number' && item.exit_code !== 0 ? `Exit code ${item.exit_code}\n${output}`.trim() : output.trim()
+  }
+  const result = record(item.result)
+  if (result === undefined) {
+    const error = typeof item.error === 'string' ? item.error : record(item.error)?.message
+    if (typeof error === 'string') return error
+    return item.status === 'failed' ? failureOf(item).trim() : undefined
+  }
+  const content = Array.isArray(result.content) ? result.content.map((block) => record(block)).filter((block) => typeof block?.text === 'string').map((block) => block!.text as string) : []
+  return content.join('\n').trim()
 }
 
 function textOf(content: unknown): string {

@@ -12,6 +12,7 @@ import { isPlain } from '../config.js'
 import { branchHere } from '../machine/branch-here.js'
 import { addRemotes, checkFolderStep, cloneTarget, completeRemotes, probeFolder } from '../machine/folder-check.js'
 import { taskSessionsHere } from '../machine/scope.js'
+import { answerOf, extrasOf } from '../logbook/feed.js'
 import { fail } from '../notice/notice.js'
 import { readJson } from '../packages/plugins.js'
 import { fromCarried, toCarried, type CarriedFile, type MachineServices } from '../machine/services.js'
@@ -108,6 +109,10 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
           if (feed !== undefined && agent.feedFile !== undefined) void ctx.transcriptWatch.keep(sessionId, () => agent.feedFile!(home, sessionId))
           return feed
         }),
+      logbook: async (sessionId, query) => {
+        const feed = await ctx.inHomes((home) => ctx.agentOf(home).feed(home, sessionId, 0, mailOf(sessionId), extrasOf(query)))
+        return feed === undefined ? undefined : answerOf(feed, query)
+      },
       image: async (sessionId, tool, index) => {
         const image = await ctx.inHomes(async (home) => ctx.agentOf(home).image?.(home, sessionId, tool, index))
         return image === undefined ? undefined : { type: image.type, data: image.data }

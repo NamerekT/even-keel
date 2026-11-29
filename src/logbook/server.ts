@@ -1,7 +1,7 @@
 import type { FeedLine } from '../sessions/transcript.js'
 import { refusalText, type TasksScope } from '../taskmcp/calls.js'
 import type { ToolSpec } from '../taskmcp/tools.js'
-import { FIND_LIMIT, FIND_MAX, findLines, readLines, wordsOf, type ReadRange } from './feed.js'
+import { answerOf, FIND_LIMIT, FIND_MAX, hasExtras, wordsOf, type LogbookQuery, type ReadRange } from './feed.js'
 
 /** The server of the built-in `logbook` plugin (BTN-1781): its name in the plugin's `.mcp.json`. */
 export const LOGBOOK_SERVER = 'logbook'
@@ -42,30 +42,44 @@ export interface LogbookSession {
   reason?: string
 }
 
+/** A query's answer made where the transcript is (`answerOf`), with the name of that machine. */
+export interface LogbookAnswer {
+  text: string
+  machine: string
+}
+
 export interface LogbookSource {
   /**
    * The session's feed when it is the project's; a refusal (`LogbookRefused`, a notice) otherwise, and when its
    * machine is away.
    */
   feed(project: string, sessionId: string, scope: TasksScope): Promise<LogbookFeed>
+  /**
+   * A query that reads calls' outputs or subagents (BTN-1879), answered on the session's machine so the transcript stays
+   * there; refused as `feed`.
+   */
+  query(project: string, sessionId: string, scope: TasksScope, query: LogbookQuery): Promise<LogbookAnswer>
   /** The sessions of the project's task or chat, oldest first; empty — none known. */
   sessions(project: string, of: { task: string } | { chat: string }): Promise<LogbookSession[]>
 }
 
 const sessionField = { type: 'string', description: 'the session id, as the prompt or sessions_list gives it' }
 const numberField = (description: string) => ({ type: 'integer', minimum: 1, description })
+const resultsField = { type: 'boolean', description: "the tools' outputs too: a `result:` line after its call, with the call's number" }
 
 export const LOGBOOK_TOOLS: ToolSpec[] = [
   {
     name: 'session_find',
     description:
-      "Searches another session of the project — its user's words, the agent's text, tool calls in one line, errors (not tool results): a line per hit, `#N HH:MM who: excerpt`. Read a hit with session_read.",
+      "Searches another session of the project — its user's words, the agent's text, tool calls in one line, errors; with results also the tools' outputs, with subagents also its subagents' lines: a line per hit, `#N HH:MM who: excerpt`, a subagent's `<id>#N …`. Read a hit with session_read.",
     inputSchema: {
       type: 'object',
       properties: {
         session: sessionField,
         words: { type: 'string', description: 'words that must all be in the line, case aside' },
         limit: { type: 'integer', minimum: 1, maximum: FIND_MAX, description: `the most hits listed, ${FIND_LIMIT} by default` },
+        results: resultsField,
+        subagents: { type: 'boolean', description: "search the subagents' transcripts too, each numbered on its own; the answer ends with their ids" },
       },
       required: ['session', 'words'],
       additionalProperties: false,
@@ -82,6 +96,8 @@ export const LOGBOOK_TOOLS: ToolSpec[] = [
         from: numberField('the first line number'),
         to: numberField('the last line number'),
         around: numberField('a line number: read a few lines either side of it'),
+        results: resultsField,
+        subagent: { type: 'string', description: "a subagent's id, as session_find with subagents gives it: read its own lines and numbers instead" },
       },
       required: ['session'],
       additionalProperties: false,
@@ -151,23 +167,13 @@ export class LogbookMcp {
     if (name === 'sessions_list') return this.list(project, args, scope)
     if (name !== 'session_find' && name !== 'session_read') throw new LogbookRefused(`there is no tool ${name}`)
     const sessionId = sessionOf(args)
-    if (name === 'session_find') {
-      const words = typeof args.words === 'string' ? args.words : ''
-      wordsOf(words)
-      const limit = integerOf(args, 'limit') ?? FIND_LIMIT
-      const feed = await this.source.feed(project, sessionId, scope)
-      return `${dataHeader(sessionId, feed.machine)}\n\n${findLines(feed.lines, words, limit)}`
+    const query = queryOf(name, args)
+    if (hasExtras(query)) {
+      const answer = await this.source.query(project, sessionId, scope, query)
+      return `${dataHeader(sessionId, answer.machine)}${answer.text}`
     }
-    const range: ReadRange = {}
-    for (const field of ['from', 'to', 'around'] as const) {
-      const value = integerOf(args, field)
-      if (value !== undefined) range[field] = value
-    }
-    if (range.around !== undefined && (range.from !== undefined || range.to !== undefined)) throw new LogbookRefused('give around alone, or from and to')
-    if (range.from !== undefined && range.to !== undefined && range.from > range.to) throw new LogbookRefused('from must not be past to')
     const feed = await this.source.feed(project, sessionId, scope)
-    const span = feed.lines.length === 0 ? '' : ` It has ${feed.lines.length} lines.`
-    return `${dataHeader(sessionId, feed.machine)}${span}\n\n${readLines(feed.lines, range)}`
+    return `${dataHeader(sessionId, feed.machine)}${answerOf(feed, query)}`
   }
 
   private async list(project: string, args: Message, scope: TasksScope): Promise<string> {
@@ -207,6 +213,35 @@ export function sessionOf(args: Message): string {
   const value = args.session
   if (typeof value !== 'string' || value.trim() === '') throw new LogbookRefused('session must be a session id')
   return value.trim()
+}
+
+/** The checked query of a `session_find` or `session_read` call. */
+export function queryOf(name: 'session_find' | 'session_read', args: Message): LogbookQuery {
+  const results = flagOf(args, 'results')
+  if (name === 'session_find') {
+    const words = typeof args.words === 'string' ? args.words : ''
+    wordsOf(words)
+    return { tool: 'find', words, limit: integerOf(args, 'limit') ?? FIND_LIMIT, results, subagents: flagOf(args, 'subagents') }
+  }
+  const range: ReadRange = {}
+  for (const field of ['from', 'to', 'around'] as const) {
+    const value = integerOf(args, field)
+    if (value !== undefined) range[field] = value
+  }
+  if (range.around !== undefined && (range.from !== undefined || range.to !== undefined)) throw new LogbookRefused('give around alone, or from and to')
+  if (range.from !== undefined && range.to !== undefined && range.from > range.to) throw new LogbookRefused('from must not be past to')
+  const raw = args.subagent
+  if (raw !== undefined && raw !== null && (typeof raw !== 'string' || raw.trim() === '')) throw new LogbookRefused("subagent must be a subagent's id")
+  const subagent = typeof raw === 'string' ? raw.trim() : undefined
+  return { tool: 'read', range, results, ...(subagent === undefined ? {} : { subagent }) }
+}
+
+function flagOf(args: Message, field: string): boolean {
+  const raw = args[field]
+  if (raw === undefined || raw === null) return false
+  if (typeof raw === 'boolean') return raw
+  if (raw === 'true' || raw === 'false') return raw === 'true'
+  throw new LogbookRefused(`${field} must be true or false`)
 }
 
 function integerOf(args: Message, field: string): number | undefined {

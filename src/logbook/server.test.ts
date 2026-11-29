@@ -26,6 +26,7 @@ function deps(overrides: Partial<HubLogbookDeps> = {}): HubLogbookDeps {
     chatSessions: async () => [],
     record: async () => undefined,
     feed: async (sessionId) => (['s1', 's2', 'hand', 'chat'].includes(sessionId) ? { lines, turn: null } : undefined),
+    logbook: async (sessionId, query) => (['s1', 's2'].includes(sessionId) ? `\n\nmade on the machine: ${JSON.stringify(query)}` : undefined),
     projectOfFolder: (folder) => (folder.startsWith('C:/repo') ? PROJECT : undefined),
     machineOf: () => 'm1',
     nameOf: async (machine) => (machine === 'm1' ? 'laptop' : 'hub'),
@@ -67,6 +68,29 @@ describe('LogbookMcp with the hub\'s source', () => {
     expect(found.text).toContain('#3 14:31 agent: The gateway test is flaky.')
     const read = await call(mcp, 'session_read', { session: 's1', from: 3, to: 3 })
     expect(read.text).toContain('#3 14:31 agent: The gateway test is flaky.\n#3 14:31 tool: Bash: npm test')
+  })
+
+  it("asks the session's machine for an answer when the query reads results or subagents, the feed not carried", async () => {
+    const feeds: string[] = []
+    const mcp = new LogbookMcp(hubLogbook(deps({ feed: async (id) => (feeds.push(id), { lines, turn: null }) })), '1.0.0')
+    const found = await call(mcp, 'session_find', { session: 's1', words: 'flaky', results: true })
+    expect(found.text).toMatch(/^Session s1 on laptop: lines of another session's transcript/)
+    expect(found.text).toContain('made on the machine: {"tool":"find","words":"flaky","limit":20,"results":true,"subagents":false}')
+    const read = await call(mcp, 'session_read', { session: 's2', around: 4, subagent: ' a1b2 ' })
+    expect(read.text).toContain('made on the machine: {"tool":"read","range":{"around":4},"results":false,"subagent":"a1b2"}')
+    expect(feeds).toEqual([])
+    // The plain query keeps the feed's way, which a machine of an older build answers.
+    await call(mcp, 'session_find', { session: 's1', words: 'flaky', results: false })
+    expect(feeds).toEqual(['s1'])
+  })
+
+  it('refuses a query with extras of another project before its machine is asked, and bad flags', async () => {
+    const asked: string[] = []
+    const mcp = new LogbookMcp(hubLogbook(deps({ logbook: async (id) => (asked.push(id), 'x') })), '1.0.0')
+    expect((await call(mcp, 'session_find', { session: 's1', words: 'a', subagents: true }, { project: OTHER, task: null })).text).toContain('knows no session s1 of this project')
+    expect(asked).toEqual([])
+    expect((await call(mcp, 'session_find', { session: 's1', words: 'a', results: 'yes' })).text).toMatch(/results must be true or false/)
+    expect((await call(mcp, 'session_read', { session: 's1', subagent: '' })).text).toMatch(/subagent must be/)
   })
 
   it('refuses a session of another project alike, whether or not it exists', async () => {

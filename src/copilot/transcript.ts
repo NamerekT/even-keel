@@ -15,6 +15,7 @@ import {
   type CacheWindow,
   type FeedLine,
   type Stage,
+  type SubagentFeed,
   type TokenTotals,
   type TranscriptSummary,
 } from '../sessions/transcript.js'
@@ -59,11 +60,39 @@ type Json = Record<string, unknown>
  * `whole` keeps texts and prompts as written and adds the call facts and the failed lines to the feed. `mail` — the
  * chat's messages hooks delivered, fed at their time unless the transcript holds them.
  */
-export function foldEvents(text: string, feedSize = FEED_SIZE, whole = false, mail: DeliveredMail[] = []): TranscriptSummary {
-  const fold = new CopilotFold(feedSize, whole, mail)
+export function foldEvents(text: string, feedSize = FEED_SIZE, whole = false, mail: DeliveredMail[] = [], extras: CopilotExtras = {}): TranscriptSummary {
+  const fold = new CopilotFold(feedSize, whole, mail, extras)
   for (const line of text.split('\n')) fold.push(line)
   fold.deliver(Infinity)
   return fold.summary()
+}
+
+/** The logbook's read (BTN-1879): `results` puts each call's output on its tool line; `agent` folds that subagent's events alone. */
+export interface CopilotExtras {
+  results?: boolean
+  agent?: string
+}
+
+/**
+ * The subagents of a session, each folded alone (BTN-1879): `subagent.started` names its `agentId`, its kind, what it was
+ * asked and the call that started it; every event of its own carries the `agentId`.
+ */
+export function foldSubagents(text: string, results = false): SubagentFeed[] {
+  const found: SubagentFeed[] = []
+  for (const line of text.split('\n')) {
+    const event = parse(line)
+    if (event?.type !== 'subagent.started' || typeof event.agentId !== 'string' || found.some((each) => each.id === event.agentId)) continue
+    const data = record(event.data) ?? {}
+    const type = typeof data.agentType === 'string' ? data.agentType : typeof data.agentName === 'string' ? data.agentName : undefined
+    found.push({
+      id: event.agentId,
+      ...(type === undefined ? {} : { type }),
+      ...(typeof data.agentDescription === 'string' && data.agentDescription !== '' ? { description: data.agentDescription } : {}),
+      ...(typeof data.toolCallId === 'string' ? { call: data.toolCallId } : {}),
+      lines: [],
+    })
+  }
+  return found.map((agent) => ({ ...agent, lines: foldEvents(text, Infinity, true, [], { results, agent: agent.id }).feed }))
 }
 
 export class CopilotFold {
@@ -91,11 +120,14 @@ export class CopilotFold {
   private readonly mailSeen = new Set<number>()
   /** The delivered messages not fed yet, oldest first. */
   private readonly mail: DeliveredMail[]
+  /** The tool lines waiting for their call's output, by call id: only with `extras.results`. */
+  private readonly callLines = new Map<string, FeedLine>()
 
   constructor(
     private readonly feedSize = FEED_SIZE,
     private readonly whole = false,
     mail: DeliveredMail[] = [],
+    private readonly extras: CopilotExtras = {},
   ) {
     this.mail = [...mail].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
   }
@@ -107,7 +139,7 @@ export class CopilotFold {
     const at = event.timestamp
     this.deliver(Date.parse(at))
     if (event.type === 'session.usage_record') this.pushUsage(data, event.agentId === undefined, at)
-    if (event.agentId !== undefined) return
+    if (event.agentId !== this.extras.agent) return
     switch (event.type) {
       case 'session.start':
       case 'session.resume':
@@ -264,19 +296,21 @@ export class CopilotFold {
       if (this.whole) Object.assign(line, callFacts(name, input, size ?? sizeOf(tool, record(call.arguments) ?? {})), id === undefined ? {} : { tool: id })
       this.addAction(line)
       if (id !== undefined) this.running.set(id, line.text)
+      // An `apply_patch` call is a line a file: its output goes on the first.
+      if (this.whole && this.extras.results === true && id !== undefined && !this.callLines.has(id)) this.callLines.set(id, line)
     }
   }
 
   private pushResult(at: string, data: Json): void {
     const id = typeof data.toolCallId === 'string' ? data.toolCallId : undefined
     if (id !== undefined) this.running.delete(id)
+    const call = id === undefined ? undefined : this.callLines.get(id)
+    if (call !== undefined) {
+      this.callLines.delete(id!)
+      call.result = resultOf(data).trim()
+    }
     if (!this.whole || data.success !== false) return
-    const error = record(data.error)
-    const result = record(data.result)
-    const exit = record(data.shellExecution)?.exitCode
-    const output = typeof error?.message === 'string' ? error.message : typeof result?.content === 'string' ? result.content : ''
-    const text = typeof exit === 'number' ? `Exit code ${exit}\n${output}` : output
-    this.addFeed({ at, kind: 'failed', text: failureText(text), ...(id === undefined ? {} : { tool: id }) })
+    this.addFeed({ at, kind: 'failed', text: failureText(resultOf(data)), ...(id === undefined ? {} : { tool: id }) })
   }
 
   private pushError(at: string, data: Json): void {
@@ -371,6 +405,15 @@ function sizeOf(tool: string, input: Json): EditSize | undefined {
   if (tool === 'edit') return diffSize(text(input.old_str), text(input.new_str))
   if (tool === 'create') return { added: lineCount(text(input.file_text)), removed: 0 }
   return undefined
+}
+
+/** A finished call's output: its error's message or its result's text, after a failed shell's exit code. */
+function resultOf(data: Json): string {
+  const error = record(data.error)
+  const result = record(data.result)
+  const exit = record(data.shellExecution)?.exitCode
+  const output = typeof error?.message === 'string' ? error.message : typeof result?.content === 'string' ? result.content : ''
+  return typeof exit === 'number' && (data.success === false || exit !== 0) ? `Exit code ${exit}\n${output}` : output
 }
 
 function parse(text: string): Json | undefined {

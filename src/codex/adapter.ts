@@ -92,8 +92,9 @@ export const codex: AgentAdapter = {
           account: null,
         }
       },
-      feed: async (home, sessionId, after) => {
-        const summary = await foldRollout(home.dir, sessionId, new RolloutFold(Infinity, true))
+      feed: async (home, sessionId, after, _mail, extras) => {
+        const summary = await foldRollout(home.dir, sessionId, new RolloutFold(Infinity, true, extras?.results === true))
+        // Codex writes no subagents into a session's rollout: `subagents` stays absent, which the logbook says.
         return summary === undefined ? undefined : { lines: summary.feed.slice(after), turn: summary.turn }
       },
       feedFile: (home, sessionId) => rolloutFile(home.dir, sessionId),

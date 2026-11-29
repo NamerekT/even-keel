@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { FeedLine } from '../sessions/transcript.js'
-import { findLines, lineText, numberOf, readLines } from './feed.js'
+import type { FeedLine, SubagentFeed } from '../sessions/transcript.js'
+import { answerOf, extrasOf, findLines, hasExtras, lineText, numberOf, readLines } from './feed.js'
 
 const AT = '2026-11-20T14:31:05.000Z'
 const line = (kind: FeedLine['kind'], text: string, extra: Partial<FeedLine> = {}): FeedLine => ({ at: AT, kind, text, ...extra })
@@ -99,5 +99,63 @@ describe('readLines', () => {
 
   it('says so when no line has the numbers asked for', () => {
     expect(readLines(feed, { from: 100, to: 120 })).toMatch(/^No line #100…#120: the session has #1…#40/)
+  })
+})
+
+describe('results and subagents (BTN-1879)', () => {
+  const calls: FeedLine[] = [
+    line('prompt', 'ABC-7', { entry: 1 }),
+    line('tool', 'Bash: npm test', { entry: 2, tool: 't1', result: 'FAIL src/gateway.test.ts\nport 4748 taken' }),
+    line('failed', 'FAIL src/gateway.test.ts', { entry: 3, tool: 't1' }),
+    line('tool', 'Read a.ts', { entry: 4, tool: 't2', result: 'r'.repeat(2000) }),
+    line('tool', 'Task: look around', { entry: 5, tool: 't3' }),
+  ]
+  const agent: SubagentFeed = {
+    id: 'a1b2',
+    type: 'Explore',
+    description: 'find the port',
+    call: 't3',
+    lines: [line('prompt', 'find the port', { entry: 1 }), line('text', 'The port is 4748.', { entry: 2 })],
+  }
+
+  it('finds in results only when asked, under the number of the call', () => {
+    expect(findLines(calls, 'port 4748')).toMatch(/^No line/)
+    expect(findLines(calls, 'port 4748', 20, { results: true })).toBe('#2 14:31 result: FAIL src/gateway.test.ts port 4748 taken')
+  })
+
+  it("reads a result after its call, cut like a long message, and drops the call's error line", () => {
+    const text = readLines(calls, { from: 1, to: 4 }, true)
+    expect(text).toContain('#2 14:31 tool: Bash: npm test\n#2 14:31 result: FAIL src/gateway.test.ts\nport 4748 taken\n#4 14:31 tool: Read a.ts')
+    expect(text).not.toContain('error:')
+    expect(text).toContain(`#4 14:31 result: ${'r'.repeat(600)} [+1.4k, full: #4]`)
+    expect(readLines(calls, { from: 4, to: 4 }, true)).toBe(`#4 14:31 tool: Read a.ts\n#4 14:31 result: ${'r'.repeat(2000)}`)
+    // Without results the numbers and the error line stay as they were.
+    expect(readLines(calls, { from: 1, to: 4 })).toContain('#3 14:31 error: FAIL src/gateway.test.ts')
+  })
+
+  it('marks a subagent hit with its id and names the subagents at the end', () => {
+    const text = findLines(calls, 'port', 20, { subagents: [agent] })
+    expect(text).toBe(
+      'a1b2#1 14:31 you: find the port' +
+        '\na1b2#2 14:31 agent: The port is 4748.' +
+        '\nSubagents searched (read one with subagent: its id): a1b2 (Explore — find the port, started by #5).',
+    )
+    expect(findLines(calls, 'nothing', 20, { subagents: null })).toMatch(/\nSubagents: this session's agent keeps no subagents' transcripts\.$/)
+    expect(findLines(calls, 'ABC', 20, { subagents: [] })).toBe('#1 14:31 you: ABC-7\nSubagents: the session started none.')
+  })
+
+  it("answers a read of a subagent from its own lines, and says when there is none", () => {
+    const read = (subagent: string, subagents?: SubagentFeed[]) =>
+      answerOf({ lines: calls, ...(subagents === undefined ? {} : { subagents }) }, { tool: 'read', range: {}, results: false, subagent })
+    expect(read('a1b2', [agent])).toBe(' Subagent a1b2 (Explore — find the port, started by #5), numbered on its own: it has 2 lines.\n\n#1 14:31 you: find the port\n#2 14:31 agent: The port is 4748.')
+    expect(read('zz', [agent])).toBe('\n\nThe session has no subagent zz; its subagents: a1b2.')
+    expect(read('zz', [])).toBe('\n\nThe session has no subagent zz; the session started none.')
+    expect(read('a1b2')).toMatch(/keeps no subagents' transcripts/)
+  })
+
+  it('reads extras only for a query that asks for them', () => {
+    expect(hasExtras({ tool: 'find', words: 'a', limit: 20, results: false, subagents: false })).toBe(false)
+    expect(extrasOf({ tool: 'find', words: 'a', limit: 20, results: true, subagents: true })).toEqual({ results: true, subagents: true })
+    expect(extrasOf({ tool: 'read', range: {}, results: false, subagent: 'a1b2' })).toEqual({ subagents: true })
   })
 })

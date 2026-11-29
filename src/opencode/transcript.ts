@@ -72,9 +72,10 @@ type Json = Record<string, unknown>
 /**
  * `whole` keeps texts and prompts as written and adds the call facts and the failed lines to the feed. `errors` — those
  * the turns ended on (`OpenCodeCli.turnErrors`), each in its place by time; one a step of the session holds is not repeated.
+ * `results` (with `whole`, and parts read with their output) puts each call's output on its tool line.
  */
-export function foldSession(messages: MessageRow[], parts: PartRow[], feedSize = FEED_SIZE, whole = false, errors: TurnError[] = []): TranscriptSummary {
-  const fold = new SessionFold(feedSize, whole)
+export function foldSession(messages: MessageRow[], parts: PartRow[], feedSize = FEED_SIZE, whole = false, errors: TurnError[] = [], results = false): TranscriptSummary {
+  const fold = new SessionFold(feedSize, whole, results)
   const byMessage = new Map<string, PartRow[]>()
   for (const part of parts) byMessage.set(part.message, [...(byMessage.get(part.message) ?? []), part])
   const ordered = [...messages].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
@@ -118,6 +119,7 @@ class SessionFold {
   constructor(
     private readonly feedSize: number,
     private readonly whole: boolean,
+    private readonly results: boolean,
   ) {}
 
   push(row: MessageRow, parts: PartRow[], last: boolean): void {
@@ -252,6 +254,10 @@ class SessionFold {
     } else if (EDITS.has(part.tool)) this.advanceStage('edit')
     else if (part.tool.endsWith('get_issue')) this.advanceStage('task')
     if (this.whole) Object.assign(line, callFacts(name, input, sizeOf(part.tool, record(state.input) ?? {})), typeof part.callID === 'string' ? { tool: part.callID } : {})
+    if (this.whole && this.results) {
+      const output = typeof state.output === 'string' ? state.output : typeof state.error === 'string' ? state.error : undefined
+      if (output !== undefined) line.result = output.trim()
+    }
     this.addAction(line)
     if (this.whole && typeof part.callID === 'string' && (row.images ?? 0) > 0) {
       const text = name === 'Read' && typeof input.file_path === 'string' ? input.file_path : ''

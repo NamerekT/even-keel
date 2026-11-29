@@ -8,7 +8,8 @@ import { PinnedCli } from '../agent/pinned.js'
 import { TurnRegistry } from '../codex/turns.js'
 import { findBinary } from '../paths.js'
 import { OpenCodeCli, resolveOpenCodeBinary, SESSION_MODE } from './cli.js'
-import { sessionImage, sessionList, sessionRows } from './db.js'
+import type { SubagentFeed } from '../sessions/transcript.js'
+import { sessionImage, sessionList, sessionRows, subagentRows } from './db.js'
 import { openCodeEnv, readAuth } from './home.js'
 import { OPENCODE } from './name.js'
 import { fetchOpenCode, openCodeBinaryIn, openCodePackage } from './release.js'
@@ -88,11 +89,19 @@ export const opencode: AgentAdapter = {
           account: null,
         }
       },
-      feed: async (home, sessionId, after) => {
-        const rows = await sessionRows(home.dir, sessionId)
+      feed: async (home, sessionId, after, _mail, extras) => {
+        const results = extras?.results === true
+        const rows = await sessionRows(home.dir, sessionId, results)
         if (rows === undefined) return undefined
-        const summary = foldSession(rows.messages, rows.parts, Infinity, true, await cli.turnErrors(sessionId))
-        return { lines: summary.feed.slice(after), turn: summary.turn }
+        const summary = foldSession(rows.messages, rows.parts, Infinity, true, await cli.turnErrors(sessionId), results)
+        if (extras?.subagents !== true) return { lines: summary.feed.slice(after), turn: summary.turn }
+        const subagents = (await subagentRows(home.dir, sessionId, results)).map((child): SubagentFeed => ({
+          id: child.id,
+          ...(child.title === '' ? {} : { description: child.title }),
+          ...(child.call === undefined ? {} : { call: child.call }),
+          lines: foldSession(child.rows.messages, child.rows.parts, Infinity, true, [], results).feed,
+        }))
+        return { lines: summary.feed.slice(after), turn: summary.turn, subagents }
       },
       transcripts: async (home) => (await sessionList(home.dir)).map((session) => session.id),
       image: (home, sessionId, tool, index) => sessionImage(home.dir, sessionId, tool, index),

@@ -153,6 +153,21 @@ describe('RolloutFold', () => {
     expect(fold([failed]).summary().feed.map((value) => value.kind)).toEqual(['tool'])
   })
 
+  it("puts each call's output on its tool line only when results are asked for (BTN-1879)", () => {
+    const ok = item({ id: 'exec-6', type: 'CommandExecution', command: ['pwsh', '-Command', 'git status'], status: 'completed', exit_code: 0, aggregated_output: 'On branch main\n' })
+    const failed = item({ id: 'exec-7', type: 'CommandExecution', command: ['pwsh', '-Command', 'npm test'], status: 'failed', exit_code: 1, aggregated_output: 'FAIL a.test.ts\n' })
+    const mcp = item({ id: 'mcp-1', type: 'McpToolCall', server: 'tasks', tool: 'task_read', arguments: {}, status: 'completed', result: { content: [{ type: 'text', text: '# ABC-1' }] } })
+    const rejected = item({ id: 'exec-8', type: 'FileChange', changes: { 'C:\\repos\\example\\a.ts': { type: 'add', content: 'x\n' } }, status: 'failed', stderr: 'patch rejected' })
+    const done = item({ id: 'exec-9', type: 'FileChange', changes: { 'C:\\repos\\example\\b.ts': { type: 'add', content: 'x\n' } }, status: 'completed' })
+    const read = (results: boolean) => {
+      const each = new RolloutFold(30, true, results)
+      for (const value of [ok, failed, mcp, rejected, done]) each.push(value)
+      return each.summary().feed.filter((line) => line.kind === 'tool').map((line) => line.result)
+    }
+    expect(read(true)).toEqual(['On branch main', 'Exit code 1\nFAIL a.test.ts', '# ABC-1', 'patch rejected', undefined])
+    expect(read(false)).toEqual([undefined, undefined, undefined, undefined, undefined])
+  })
+
   it('names the exit code of a failed command whose output is ordinary, and of one the sandbox did not start', () => {
     const quiet = item({ id: 'exec-3', type: 'CommandExecution', command: ['pwsh', '-Command', 'git status; rg --files -g AGENTS.md'], status: 'failed', exit_code: 1, aggregated_output: 'On branch main\nnothing to commit\n' })
     const unstarted = item({ id: 'exec-4', type: 'CommandExecution', command: ['pwsh', '-Command', 'git status'], status: 'failed', exit_code: -1, aggregated_output: 'Failed to create unified exec process: helper_unknown_error: setup refresh had errors' })

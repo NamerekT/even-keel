@@ -65,6 +65,7 @@ function wireHubLogbook(ctx: Pick<AccountsContext, 'launches' | 'db' | 'machineL
       }))),
     record: async (sessionId) => (await ctx.machineLink.transcripts.record(sessionId)) as { workdir?: string | null } | undefined,
     feed: async (sessionId) => (await ctx.machineLink.transcripts.feed(sessionId, 0)) as Feed | undefined,
+    logbook: (sessionId, query) => ctx.machineLink.transcripts.logbook(sessionId, query),
     projectOfFolder: (folder) => projectOfFolder(ctx.configStore.current.projects, folder),
     machineOf: (sessionId) => ctx.machineLink.sessionMachine(sessionId),
     nameOf,

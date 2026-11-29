@@ -68,4 +68,28 @@ describe('sessionRows', () => {
     expect(parts[2]).toEqual({ type: 'text', text: 'Done.' })
     expect(parts[3]).toEqual(posted)
   })
+
+  it("reads the calls' outputs and the subagents' sessions for the logbook only when asked (BTN-1879)", async () => {
+    const dir = account([
+      { type: 'tool', tool: 'bash', callID: 'c1', state: { status: 'completed', input: { command: 'npm test' }, output: 'FAIL gateway\n' } },
+      { type: 'tool', tool: 'task', callID: 'c2', state: { status: 'completed', input: { description: 'find the port', prompt: 'find it' }, output: 'The port is 4748.', metadata: { sessionId: 'ses_b' } } },
+    ])
+    const db = new DatabaseSync(databaseFile(dir))
+    db.exec(`
+      insert into session values ('ses_b', 'ses_a', 'find the port (@explore subagent)', '/work/demo', 2, 2);
+      insert into message values ('msg_b', 'ses_b', 2, 2, '{"role":"assistant"}');
+      insert into part values ('prt_b', 'msg_b', 'ses_b', 2, 2, '{"type":"tool","tool":"grep","callID":"s1","state":{"status":"completed","input":{"pattern":"port"},"output":"src/port.ts:4748"}}');
+    `)
+    db.close()
+    const agent = opencode.setup({ env: () => ({}), timeoutMs: 1000, workDir: dir, checkedCli: () => false, log: () => {}, onCliChange: () => {} })
+    const home = { key: 'example', dir, agent: 'opencode' as const }
+    const plain = (await agent.feed(home, 'ses_a', 0))!
+    expect(plain.lines.map((line) => line.result)).toEqual([undefined, undefined])
+    expect(plain.subagents).toBeUndefined()
+    const full = (await agent.feed(home, 'ses_a', 0, undefined, { results: true, subagents: true }))!
+    expect(full.lines.map((line) => line.result)).toEqual(['FAIL gateway', 'The port is 4748.'])
+    expect(full.subagents).toEqual([
+      { id: 'ses_b', description: 'find the port (@explore subagent)', call: 'c2', lines: [expect.objectContaining({ kind: 'tool', tool: 's1', result: 'src/port.ts:4748' })] },
+    ])
+  })
 })

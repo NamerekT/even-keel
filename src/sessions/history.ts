@@ -1,9 +1,9 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { SessionRecord } from '../state.js'
 import { blocksOf, imagesOf, parseEntry, type TranscriptImage } from './entry.js'
 import { expandPromptFile } from './prompt-file.js'
-import { TranscriptFold, type Feed, type TranscriptSummary } from './transcript.js'
+import { TranscriptFold, type Feed, type FeedExtras, type SubagentFeed, type TranscriptSummary } from './transcript.js'
 
 const SESSION_ID = /^[0-9a-f][0-9a-f-]{7,63}$/i
 /** Any agent's session id: Codex's are UUIDs as Claude's, OpenCode's `ses_<base62>`; anything else is refused. */
@@ -32,9 +32,51 @@ export async function readSessionRecord(projectsDir: string, sessionId: string):
 }
 
 /** Every prompt, text and tool call of the session, uncut, from line `after` on: lines are only ever appended. */
-export async function readTranscript(projectsDir: string, sessionId: string, after = 0): Promise<Feed | undefined> {
-  const summary = await foldTranscript(projectsDir, sessionId, new TranscriptFold(Infinity, true, expandPromptFile))
-  return summary === undefined ? undefined : { lines: summary.feed.slice(after), turn: summary.turn }
+export async function readTranscript(projectsDir: string, sessionId: string, after = 0, extras: FeedExtras = {}): Promise<Feed | undefined> {
+  const results = extras.results === true
+  if (!results && extras.subagents !== true) {
+    const summary = await foldTranscript(projectsDir, sessionId, new TranscriptFold(Infinity, true, expandPromptFile))
+    return summary === undefined ? undefined : { lines: summary.feed.slice(after), turn: summary.turn }
+  }
+  const file = await transcriptFile(projectsDir, sessionId)
+  const text = file === undefined ? undefined : await readFile(file, 'utf8').catch(() => undefined)
+  if (file === undefined || text === undefined) return undefined
+  const summary = foldText(text, new TranscriptFold(Infinity, true, expandPromptFile, { results }))
+  const feed: Feed = { lines: summary.feed.slice(after), turn: summary.turn }
+  if (extras.subagents === true) feed.subagents = await readSubagents(join(dirname(file), basename(file, '.jsonl'), 'subagents'), results)
+  return feed
+}
+
+const SUBAGENT_FILE = /^agent-([\w-]+)\.jsonl$/
+
+/**
+ * The subagents of a session (BTN-1879): the CLI writes each into `<session>/subagents/agent-<id>.jsonl` next to the
+ * transcript, with `agent-<id>.meta.json` naming its kind, its description and the call that started it.
+ */
+async function readSubagents(dir: string, results: boolean): Promise<SubagentFeed[]> {
+  const found: Array<SubagentFeed & { first: string }> = []
+  for (const name of await readdir(dir).catch(() => [])) {
+    const id = SUBAGENT_FILE.exec(name)?.[1]
+    if (id === undefined) continue
+    const text = await readFile(join(dir, name), 'utf8').catch(() => undefined)
+    if (text === undefined) continue
+    const meta = await readFile(join(dir, `agent-${id}.meta.json`), 'utf8').then((raw) => JSON.parse(raw) as Record<string, unknown>, () => ({}) as Record<string, unknown>)
+    const lines = foldText(text, new TranscriptFold(Infinity, true, expandPromptFile, { results, sidechain: true })).feed
+    found.push({
+      id,
+      ...(typeof meta.agentType === 'string' ? { type: meta.agentType } : {}),
+      ...(typeof meta.description === 'string' ? { description: meta.description } : {}),
+      ...(typeof meta.toolUseId === 'string' ? { call: meta.toolUseId } : {}),
+      lines,
+      first: lines[0]?.at ?? '',
+    })
+  }
+  return found.sort((a, b) => a.first.localeCompare(b.first)).map(({ first: _first, ...feed }) => feed)
+}
+
+function foldText(text: string, fold: TranscriptFold): TranscriptSummary {
+  for (const line of text.split('\n')) fold.push(line)
+  return fold.summary()
 }
 
 /** The path of the session's transcript; `undefined` — the folder has none. */

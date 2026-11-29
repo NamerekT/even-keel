@@ -89,6 +89,28 @@ export interface FeedLine {
    * entries have no ids.
    */
   entry?: number
+  /** The output of a tool line's call, uncut, only in a read for the logbook that asks for results (`FeedExtras.results`). */
+  result?: string
+}
+
+/** What a read of a whole transcript for the logbook adds to its lines (BTN-1879); the page never asks for either. */
+export interface FeedExtras {
+  /** Tool lines carry their call's output (`FeedLine.result`). */
+  results?: boolean
+  /** The feed carries its subagents' own feeds (`Feed.subagents`). */
+  subagents?: boolean
+}
+
+/** A subagent's own feed, numbered on its own: the main feed's numbers stay the same with it and without. */
+export interface SubagentFeed {
+  /** The agent's id of the subagent, as its transcript names it. */
+  id: string
+  /** Its kind and what it was asked to do, as the call that started it says; absent — unknown. */
+  type?: string
+  description?: string
+  /** The id of the main feed's call that started it (`FeedLine.tool`); absent — unknown. */
+  call?: string
+  lines: FeedLine[]
 }
 
 export interface TokenTotals {
@@ -121,6 +143,11 @@ export interface Turn {
 export interface Feed {
   lines: FeedLine[]
   turn: Turn | null
+  /**
+   * Only in a read that asks for them (`FeedExtras.subagents`): empty — the session started none; absent in such a read —
+   * the agent keeps no subagents' transcripts (Codex).
+   */
+  subagents?: SubagentFeed[]
 }
 
 export interface TranscriptSummary {
@@ -251,21 +278,26 @@ export class TranscriptFold {
   private summed: TranscriptSummary | undefined
   /** The entries with a `uuid` pushed so far: the number of a whole transcript's lines (`FeedLine.entry`). */
   private entries = 0
+  /** The tool lines waiting for their call's output, by call id: only with `results`. */
+  private readonly callLines = new Map<string, FeedLine>()
 
   /**
    * `whole` keeps texts and prompts as written and adds shell commands to tool lines. `expand` gives the prompt a
    * `promptPointer` stands for: the server passes `expandPromptFile`, kept out of this module because the page imports it.
+   * `extras.results` (with `whole`) puts each call's output on its tool line; `sidechain` reads a subagent's own file,
+   * whose every entry is marked a sidechain.
    */
   constructor(
     private readonly feedSize = FEED_SIZE,
     private readonly whole = false,
     private readonly expand: (text: string, cwd: string | undefined) => string = (text) => text,
+    private readonly extras: { results?: boolean; sidechain?: boolean } = {},
   ) {}
 
   push(line: string): void {
     this.summed = undefined
     const entry = parseEntry(line)
-    if (entry === undefined || entry.isSidechain === true) return
+    if (entry === undefined || (entry.isSidechain === true && this.extras.sidechain !== true)) return
     if (typeof entry.uuid === 'string') this.entries++
     if (typeof entry.gitBranch === 'string' && entry.gitBranch !== '') this.gitBranch = entry.gitBranch
     if (typeof entry.cwd === 'string' && entry.cwd !== '') this.workdir = entry.cwd
@@ -430,6 +462,7 @@ export class TranscriptFold {
         if (this.whole) Object.assign(line, callFacts(block.name, input, editSize(block.name, input)))
         if (this.whole && typeof block.id === 'string') {
           line.tool = block.id
+          if (this.extras.results === true) this.callLines.set(block.id, line)
           if (block.name === 'Read' && typeof input.file_path === 'string') this.readFiles.set(block.id, input.file_path.split(/[\\/]/).pop()!)
         }
         if (this.whole && block.name === SHARE_TOOL) line.share = shareOf(input, entry.cwd ?? '')
@@ -456,6 +489,11 @@ export class TranscriptFold {
     if (this.whole) this.pushImages(entry)
     for (const block of blocksOf(entry.message?.content)) {
       if (block.type !== 'tool_result' || typeof block.tool_use_id !== 'string') continue
+      const call = this.callLines.get(block.tool_use_id)
+      if (call !== undefined) {
+        this.callLines.delete(block.tool_use_id)
+        call.result = resultText(block.content)
+      }
       this.runningTools.delete(block.tool_use_id)
       const name = this.callTools.get(block.tool_use_id)
       this.callTools.delete(block.tool_use_id)
@@ -663,6 +701,11 @@ export function failureText(content: unknown, limit = ERROR_LIMIT): string {
   const text = typeof content === 'string' ? content : blocksOf(content).map((block) => block.text ?? '').join('\n')
   const trimmed = text.trim()
   return trimmed.length > limit ? `${trimmed.slice(0, limit - 1)}…` : trimmed
+}
+
+/** A call's output as text, whole: its text blocks, pictures and the rest left out. */
+export function resultText(content: unknown): string {
+  return (typeof content === 'string' ? content : blocksOf(content).flatMap((block) => (block.type === 'text' && typeof block.text === 'string' ? [block.text] : [])).join('\n')).trim()
 }
 
 /** Every string inside a value, depth first: where a hook's text sits in an attachment differs between versions. */

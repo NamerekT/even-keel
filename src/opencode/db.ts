@@ -27,9 +27,11 @@ export interface SessionInfo {
 }
 
 const MAIL = `json_extract(data, '$.state.metadata.evenKeel.mail')`
-const STRIPPED = `json_remove(data, '$.state.output', '$.state.metadata', '$.state.attachments')`
-const PART_DATA = `case when ${MAIL} is null then ${STRIPPED}
-  else json_set(${STRIPPED}, '$.state.metadata', json_object('evenKeel', json_object('mail', ${MAIL}))) end`
+const partData = (stripped: string) => `case when ${MAIL} is null then ${stripped}
+  else json_set(${stripped}, '$.state.metadata', json_object('evenKeel', json_object('mail', ${MAIL}))) end`
+const PART_DATA = partData(`json_remove(data, '$.state.output', '$.state.metadata', '$.state.attachments')`)
+/** A part with its tool's output, for the logbook's read of results (BTN-1879). */
+const PART_WITH_OUTPUT = partData(`json_remove(data, '$.state.metadata', '$.state.attachments')`)
 const IMAGE_TYPE = `json_extract(attachment.value, '$.mime')`
 const IMAGE_URL = `json_extract(attachment.value, '$.url')`
 const IMAGE_HEADER = `('data:' || ${IMAGE_TYPE} || ';base64,')`
@@ -41,18 +43,53 @@ const IMAGE_WHERE = `attachment.type = 'object'
   and length(${IMAGE_URL}) > length(${IMAGE_HEADER})`
 const IMAGE_COUNT = `(select count(*) from json_each(part.data, '$.state.attachments') as attachment where ${IMAGE_WHERE})`
 
-export async function sessionRows(dir: string, sessionId: string): Promise<SessionRows | undefined> {
+/** `results` keeps each tool part's output (`state.output`), which the feed leaves out. */
+export async function sessionRows(dir: string, sessionId: string, results = false): Promise<SessionRows | undefined> {
   return withDatabase(dir, (db) => {
     const found = db.prepare('select 1 from session where id = ?').get(sessionId)
     if (found === undefined) return undefined
-    const messages = db
-      .prepare('select id, time_created as at, data from message where session_id = ? order by time_created, id')
-      .all(sessionId) as unknown as MessageRow[]
-    const parts = db
-      .prepare(`select id, message_id as message, time_created as at, ${PART_DATA} as data, ${IMAGE_COUNT} as images from part where session_id = ? order by id`)
-      .all(sessionId) as unknown as PartRow[]
-    return { messages, parts, stamp: stampOf(db, sessionId) }
+    return rowsOf(db, sessionId, results)
   })
+}
+
+function rowsOf(db: DatabaseSync, sessionId: string, results: boolean): SessionRows {
+  const messages = db
+    .prepare('select id, time_created as at, data from message where session_id = ? order by time_created, id')
+    .all(sessionId) as unknown as MessageRow[]
+  const parts = db
+    .prepare(`select id, message_id as message, time_created as at, ${results ? PART_WITH_OUTPUT : PART_DATA} as data, ${IMAGE_COUNT} as images from part where session_id = ? order by id`)
+    .all(sessionId) as unknown as PartRow[]
+  return { messages, parts, stamp: stampOf(db, sessionId) }
+}
+
+/** A subagent's session of a session: its title, the parent's call that started it when its part names it, and its rows. */
+export interface SubagentRows {
+  id: string
+  title: string
+  call?: string
+  rows: SessionRows
+}
+
+/**
+ * The subagents' sessions a session started (`parent_id`), oldest first (BTN-1879). The parent's `task` part names its
+ * child in `state.metadata.sessionId`; a part that does not leaves the child without its call.
+ */
+export async function subagentRows(dir: string, sessionId: string, results = false): Promise<SubagentRows[]> {
+  return (
+    (await withDatabase(dir, (db) => {
+      const children = db
+        .prepare('select id, title from session where parent_id = ? order by time_created, id')
+        .all(sessionId) as unknown as { id: string; title: string }[]
+      const calls = db
+        .prepare(`select json_extract(data, '$.state.metadata.sessionId') as child, json_extract(data, '$.callID') as call from part where session_id = ? and json_extract(data, '$.type') = 'tool' and json_extract(data, '$.state.metadata.sessionId') is not null`)
+        .all(sessionId) as unknown as { child: unknown; call: unknown }[]
+      const callOf = new Map(calls.flatMap(({ child, call }) => (typeof child === 'string' && typeof call === 'string' ? [[child, call] as const] : [])))
+      return children.map((child): SubagentRows => {
+        const call = callOf.get(child.id)
+        return { id: child.id, title: child.title, ...(call === undefined ? {} : { call }), rows: rowsOf(db, child.id, results) }
+      })
+    })) ?? []
+  )
 }
 
 /** Picture `index` of a tool result, kept in OpenCode's database after its source file is gone. */

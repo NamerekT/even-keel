@@ -119,4 +119,53 @@ describe('readSessionRecord', () => {
     expect(await readTranscriptImage(projects, SESSION, 'toolu_2', 0)).toBeUndefined()
     await expect(readTranscriptImage(projects, '../secrets', 'toolu_1', 0)).rejects.toThrow('not a session id')
   })
+
+  it("reads the calls' outputs and the subagents' own files only when asked (BTN-1879)", async () => {
+    const dir = join(projects, 'C--repos-example')
+    mkdirSync(dir)
+    const result = (uuid: string, id: string, content: unknown, extra: Record<string, unknown> = {}) =>
+      JSON.stringify({ type: 'user', uuid, timestamp: '2026-09-27T10:01:00.000Z', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, ...extra }] } })
+    const lines = [
+      entry('2026-09-27T10:00:00.000Z', [{ type: 'tool_use', id: 'toolu_1', name: 'Bash', input: { command: 'npm test' } }], { uuid: 'u1' }),
+      result('u2', 'toolu_1', 'FAIL gateway\nport taken', { is_error: true }),
+      entry('2026-09-27T10:02:00.000Z', [{ type: 'tool_use', id: 'toolu_2', name: 'Task', input: { description: 'find the port', prompt: 'find it', subagent_type: 'Explore' } }], { uuid: 'u3' }),
+      // A sidechain entry left in the main file stays out, as before.
+      entry('2026-09-27T10:02:30.000Z', [{ type: 'text', text: 'inside' }], { uuid: 'u4', isSidechain: true }),
+      result('u5', 'toolu_2', [{ type: 'text', text: 'The port is 4748.' }]),
+    ]
+    writeFileSync(join(dir, `${SESSION}.jsonl`), lines.join('\n') + '\n')
+    const subagents = join(dir, SESSION, 'subagents')
+    mkdirSync(subagents, { recursive: true })
+    const side = { isSidechain: true }
+    writeFileSync(
+      join(subagents, 'agent-a1b2.jsonl'),
+      [
+        JSON.stringify({ type: 'user', uuid: 's1', isSidechain: true, timestamp: '2026-09-27T10:02:01.000Z', message: { role: 'user', content: 'find it' } }),
+        entry('2026-09-27T10:02:10.000Z', [{ type: 'tool_use', id: 'toolu_s', name: 'Grep', input: { pattern: 'port' } }], { uuid: 's2', ...side }),
+        result('s3', 'toolu_s', 'src/port.ts:4748'),
+      ].join('\n') + '\n',
+    )
+    writeFileSync(join(subagents, 'agent-a1b2.meta.json'), JSON.stringify({ agentType: 'Explore', description: 'find the port', toolUseId: 'toolu_2' }))
+
+    const plain = await readTranscript(projects, SESSION)
+    expect(plain?.lines.some((line) => line.result !== undefined)).toBe(false)
+    expect(plain?.subagents).toBeUndefined()
+
+    const full = await readTranscript(projects, SESSION, 0, { results: true, subagents: true })
+    expect(full?.lines.map((line) => [line.kind, line.entry, line.result])).toEqual([
+      ['tool', 1, 'FAIL gateway\nport taken'],
+      ['failed', 2, undefined],
+      ['tool', 3, 'The port is 4748.'],
+    ])
+    expect(full?.subagents).toEqual([
+      {
+        id: 'a1b2',
+        type: 'Explore',
+        description: 'find the port',
+        call: 'toolu_2',
+        lines: [expect.objectContaining({ kind: 'prompt', text: 'find it', entry: 1 }), expect.objectContaining({ kind: 'tool', entry: 2, result: 'src/port.ts:4748' })],
+      },
+    ])
+    expect((await readTranscript(projects, SESSION, 0, { subagents: true }))?.subagents?.[0]?.lines[1]?.result).toBeUndefined()
+  })
 })

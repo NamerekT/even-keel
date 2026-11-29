@@ -17,7 +17,7 @@ import { COPILOT } from './name.js'
 import { machineToken } from './machine.js'
 import { copilotBinaryIn, copilotPackage, fetchCopilot } from './release.js'
 import { CopilotTail } from './tail.js'
-import { foldEvents } from './transcript.js'
+import { foldEvents, foldSubagents } from './transcript.js'
 import { withTurnError } from './errors.js'
 
 const HISTORY_FEED = 5_000
@@ -91,12 +91,14 @@ export const copilot: AgentAdapter = {
           account: null,
         }
       },
-      feed: async (home, sessionId, after, mail) => {
+      feed: async (home, sessionId, after, mail, extras) => {
         const text = await read(home, sessionId)
         const error = await cli.error(home, sessionId)
         if (text === undefined && error === undefined) return undefined
-        const summary = withTurnError(foldEvents(text ?? '', Infinity, true, mail), error, Infinity)
-        return { lines: summary.feed.slice(after), turn: summary.turn }
+        const results = extras?.results === true
+        const summary = withTurnError(foldEvents(text ?? '', Infinity, true, mail, { results }), error, Infinity)
+        const feed = { lines: summary.feed.slice(after), turn: summary.turn }
+        return extras?.subagents === true ? { ...feed, subagents: foldSubagents(text ?? '', results) } : feed
       },
       feedFile: async (home, sessionId) => eventsFile(home.dir, sessionId),
       transcripts: async (home) => [...new Set([...(await sessionIds(home.dir)), ...(await registry.list(home.key)).map((entry) => entry.sessionId)])],

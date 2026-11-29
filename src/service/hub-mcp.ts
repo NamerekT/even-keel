@@ -176,10 +176,11 @@ export function machineTasks(ctx: Pick<MachineContext, 'sessions' | 'configStore
  * The logbook of the machine's gateway (BTN-1781): a session of the machine's account folders is the project's when the
  * folder it ran in, by its transcript or the machine's view of it, is in the project's folder here.
  */
-export function machineLogbook(ctx: Pick<MachineContext, 'sessions' | 'configStore'>, transcript: Pick<TranscriptReads, 'record' | 'feed'>, end: Pick<MachineEnd, 'mcp'>): MachineLogbook {
+export function machineLogbook(ctx: Pick<MachineContext, 'sessions' | 'configStore'>, transcript: Pick<TranscriptReads, 'record' | 'feed' | 'logbook'>, end: Pick<MachineEnd, 'mcp'>): MachineLogbook {
   return new MachineLogbook({
     record: async (sessionId) => (await transcript.record(sessionId)) as { workdir?: string | null } | undefined,
     feed: async (sessionId) => (await transcript.feed(sessionId, 0)) as Feed | undefined,
+    logbook: (sessionId, query) => transcript.logbook(sessionId, query),
     inProject: (project, sessionId, workdir) => {
       const projects = ctx.configStore.current.projects
       const view = ctx.sessions.find((each) => each.sessionId === sessionId)

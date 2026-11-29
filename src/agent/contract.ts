@@ -7,7 +7,7 @@ import type { UsageAnswer } from '../limits/usage.js'
 import type { AgentEntry, SessionRecord as LiveRecord } from '../sessions/agents.js'
 import type { TranscriptImage } from '../sessions/entry.js'
 import type { DeliveredMail } from '../sessions/mail.js'
-import type { CacheWindow, Feed, TranscriptSummary } from '../sessions/transcript.js'
+import type { CacheWindow, Feed, FeedExtras, TranscriptSummary } from '../sessions/transcript.js'
 import type { SessionRecord, TurnSpend } from '../state.js'
 
 /**
@@ -243,8 +243,9 @@ export interface Agent {
   /**
    * Every line of the session's transcript from line `after` on, and its last turn; `undefined` — the folder has no such
    * session. `mail` — the chat's messages hooks delivered, for an agent whose transcript may not hold them (Copilot).
+   * `extras` — the logbook's read (BTN-1879): calls' outputs and subagents' feeds, where the agent keeps them.
    */
-  feed(home: AccountHome, sessionId: string, after: number, mail?: DeliveredMail[]): Promise<Feed | undefined>
+  feed(home: AccountHome, sessionId: string, after: number, mail?: DeliveredMail[], extras?: FeedExtras): Promise<Feed | undefined>
   /** Optional. The file `feed` reads, watched while a chat window reads it; without it the window only polls. */
   feedFile?(home: AccountHome, sessionId: string): Promise<string | undefined>
   /** The ids of every session whose transcript the folder holds: those sessions ran on its account. */

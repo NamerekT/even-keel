@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claudeCall, foldEvents, patchCalls } from './transcript.js'
+import { claudeCall, foldEvents, foldSubagents, patchCalls } from './transcript.js'
 
 /** Events as Copilot CLI 1.0.98 writes them into `session-state/<id>/events.jsonl`, trimmed to the fields read. */
 const T0 = Date.parse('2026-10-22T10:00:00.000Z')
@@ -114,6 +114,30 @@ describe('foldEvents', () => {
     expect(summary.feed[1]).toMatchObject({ kind: 'tool', detail: 'npm test', tool: 'call_1' })
     expect(summary.feed[2]).toMatchObject({ kind: 'failed', tool: 'call_1' })
     expect(summary.feed[2]!.text).toContain('Exit code 1')
+  })
+
+  it("puts the calls' outputs on their lines and folds each subagent alone, only when asked (BTN-1879)", () => {
+    const sub = { agentId: 'ag-1' }
+    const text = [
+      start,
+      prompt,
+      call(2, 'call_1', 'powershell', { command: 'npm test', description: 'Run tests' }),
+      event(3, 'tool.execution_complete', { toolCallId: 'call_1', success: false, shellExecution: { exitCode: 1 }, result: { content: '1 failed' } }),
+      call(4, 'call_2', 'task', { description: 'find the port', prompt: 'find it' }),
+      event(5, 'subagent.started', { toolCallId: 'call_2', agentName: 'explore', agentType: 'explore', agentDescription: 'find the port' }, sub),
+      event(6, 'user.message', { content: 'find it' }, sub),
+      call(7, 'call_3', 'grep', { pattern: 'port' }),
+      event(7, 'assistant.message', { messageId: 'm7s', model: 'gpt-6-luna', content: '', toolRequests: [{ toolCallId: 'call_s', name: 'grep', arguments: { pattern: 'port' } }] }, sub),
+      event(8, 'tool.execution_complete', { toolCallId: 'call_s', success: true, shellExecution: { exitCode: 0 }, result: { content: 'src/port.ts:4748' } }, sub),
+      event(9, 'tool.execution_complete', { toolCallId: 'call_2', success: true, result: { content: 'The port is 4748.' } }),
+    ].join('\n')
+    const results = (summary: ReturnType<typeof foldEvents>) => summary.feed.filter((line) => line.kind === 'tool').map((line) => line.result)
+    expect(results(foldEvents(text, Infinity, true, [], { results: true }))).toEqual(['Exit code 1\n1 failed', 'The port is 4748.', undefined])
+    expect(results(foldEvents(text, Infinity, true))).toEqual([undefined, undefined, undefined])
+    const [agent, ...more] = foldSubagents(text, true)
+    expect(more).toEqual([])
+    expect(agent).toMatchObject({ id: 'ag-1', type: 'explore', description: 'find the port', call: 'call_2' })
+    expect(agent!.lines.map((line) => [line.kind, line.result])).toEqual([['prompt', undefined], ['tool', 'src/port.ts:4748']])
   })
 
   it('skips broken lines and events without a time', () => {

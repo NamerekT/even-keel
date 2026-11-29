@@ -144,7 +144,7 @@ export const claude: AgentAdapter = {
       },
       tail: (home, agent) => new TranscriptTail(projects(home), agent),
       record: (home, sessionId) => readSessionRecord(projects(home), sessionId),
-      feed: (home, sessionId, after) => readTranscript(projects(home), sessionId, after),
+      feed: (home, sessionId, after, _mail, extras) => readTranscript(projects(home), sessionId, after, extras),
       feedFile: (home, sessionId) => transcriptFile(projects(home), sessionId),
       image: (home, sessionId, tool, index) => readTranscriptImage(projects(home), sessionId, tool, index),
       transcripts: (home) => transcriptIds(projects(home)),

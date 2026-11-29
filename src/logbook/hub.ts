@@ -1,7 +1,8 @@
 import type { LaunchEntry } from '../chain/model.js'
 import type { Feed } from '../sessions/transcript.js'
 import type { TasksScope } from '../taskmcp/calls.js'
-import { LogbookRefused, type LogbookFeed, type LogbookSession, type LogbookSource } from './server.js'
+import type { LogbookQuery } from './feed.js'
+import { LogbookRefused, type LogbookAnswer, type LogbookFeed, type LogbookSession, type LogbookSource } from './server.js'
 
 /** The project and machine of the chat whose session it is. */
 export interface ChatOfSession {
@@ -17,6 +18,8 @@ export interface HubLogbookDeps {
   /** The hub's reads on the machine of the session (`sessionTranscripts`): one away throws its notice. */
   record: (sessionId: string) => Promise<{ workdir?: string | null } | undefined>
   feed: (sessionId: string) => Promise<Feed | undefined>
+  /** A query with extras answered on the session's machine (`transcript.logbook`); `undefined` — no such session there. */
+  logbook: (sessionId: string, query: LogbookQuery) => Promise<string | undefined>
   /** The project whose folder on the hub holds `folder`; `undefined` — none. */
   projectOfFolder: (folder: string) => string | undefined
   /** The machine that holds or ran the session; `undefined` — the own one. */
@@ -33,20 +36,30 @@ export const unknownSession = (sessionId: string) =>
  * on the hub, and is read on its machine through the link.
  */
 export function hubLogbook(deps: HubLogbookDeps): LogbookSource {
+  /** The session's chat when it is the project's by one; a refusal when the session is not the project's. */
+  const checked = async (project: string, sessionId: string): Promise<ChatOfSession | undefined> => {
+    if (deps.launches().some((entry) => entry.sessionId === sessionId && entry.project === project)) return undefined
+    const chat = await deps.chatOf(sessionId)
+    if (chat?.project === project) return chat
+    // Another project's session is refused before its folder is read: a machine away must not tell it exists.
+    if (chat !== undefined || deps.launches().some((entry) => entry.sessionId === sessionId)) throw unknownSession(sessionId)
+    const record = await deps.record(sessionId)
+    const workdir = record?.workdir
+    if (typeof workdir !== 'string' || workdir === '' || deps.projectOfFolder(workdir) !== project) throw unknownSession(sessionId)
+    return undefined
+  }
   return {
     feed: async (project: string, sessionId: string, _scope: TasksScope): Promise<LogbookFeed> => {
-      const launched = deps.launches().some((entry) => entry.sessionId === sessionId && entry.project === project)
-      const chat = launched ? undefined : await deps.chatOf(sessionId)
-      if (!launched && chat?.project !== project) {
-        // Another project's session is refused before its folder is read: a machine away must not tell it exists.
-        if (chat !== undefined || deps.launches().some((entry) => entry.sessionId === sessionId)) throw unknownSession(sessionId)
-        const record = await deps.record(sessionId)
-        const workdir = record?.workdir
-        if (typeof workdir !== 'string' || workdir === '' || deps.projectOfFolder(workdir) !== project) throw unknownSession(sessionId)
-      }
+      const chat = await checked(project, sessionId)
       const feed = await deps.feed(sessionId)
       if (feed === undefined) throw unknownSession(sessionId)
       return { lines: feed.lines, machine: await deps.nameOf(deps.machineOf(sessionId) ?? chat?.machine) }
+    },
+    query: async (project, sessionId, _scope, query): Promise<LogbookAnswer> => {
+      const chat = await checked(project, sessionId)
+      const text = await deps.logbook(sessionId, query)
+      if (text === undefined) throw unknownSession(sessionId)
+      return { text, machine: await deps.nameOf(deps.machineOf(sessionId) ?? chat?.machine) }
     },
     sessions: async (project, of) => {
       if ('chat' in of) return deps.chatSessions(project, of.chat)

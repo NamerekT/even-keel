@@ -5,6 +5,7 @@ import type { Remote } from '../ci/remote.js'
 import type { CloneProgress } from '../git/clone-progress.js'
 import type { AccountControl } from '../server-control.js'
 import type { HubBuild, MachineFollow } from '../link/view.js'
+import type { LogbookQuery } from '../logbook/feed.js'
 import type { Notice } from '../notice/notice.js'
 import type { BranchShift } from '../projects/branch.js'
 import type { Mail, MailReason } from '../sessions/mail.js'
@@ -38,6 +39,11 @@ export interface TranscriptReads {
   record(sessionId: string): Promise<unknown>
   /** Lines of the whole transcript from index `after` on, and its last turn. */
   feed(sessionId: string, after: number): Promise<unknown>
+  /**
+   * The logbook's answer to a query that reads calls' outputs or subagents (BTN-1879, `answerOf`): made here, since the
+   * transcript may be far over the link's limit; `undefined` — no account folder has the session.
+   */
+  logbook(sessionId: string, query: LogbookQuery): Promise<string | undefined>
   /** Picture `index` of the result of call `tool`. */
   image(sessionId: string, tool: string, index: number): Promise<CarriedFile | undefined>
   /** A file the user sent the session, by its name. */
@@ -251,7 +257,7 @@ export const SERVICE_COMMANDS = {
     'setManagementKey', 'renew', 'switchTo', 'switchApp', 'remove', 'keep', 'rename', 'resolveSettingsEdit', 'dropOwnSetting', 'enableRemote', 'code', 'cancel',
     'installCli', 'checkClis',
   ],
-  transcript: ['record', 'feed', 'image', 'inboxFile', 'sharedFile', 'note', 'context'],
+  transcript: ['record', 'feed', 'logbook', 'image', 'inboxFile', 'sharedFile', 'note', 'context'],
   chat: ['post', 'giveBack', 'dismiss', 'steer', 'tell', 'saveInbox'],
   records: ['restore', 'launched'],
   folders: ['check', 'clone', 'addRemotes', 'probe'],

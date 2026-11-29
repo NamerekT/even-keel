@@ -1,6 +1,7 @@
 import type { McpAnswer, McpRequest } from '../link/protocol.js'
 import type { Feed } from '../sessions/transcript.js'
 import { refusalText, type TasksScope } from '../taskmcp/calls.js'
+import type { LogbookQuery } from './feed.js'
 import { LOGBOOK_TOOLS, LogbookMcp, logbookInit, sessionOf, type LogbookSource } from './server.js'
 
 type Message = Record<string, unknown>
@@ -9,6 +10,8 @@ export interface MachineLogbookDeps {
   /** The session's transcript in the machine's account folders; `undefined` — none has it. */
   record: (sessionId: string) => Promise<{ workdir?: string | null } | undefined>
   feed: (sessionId: string) => Promise<Feed | undefined>
+  /** A query with extras answered here (`TranscriptReads.logbook`); `undefined` — no account folder has the session. */
+  logbook: (sessionId: string, query: LogbookQuery) => Promise<string | undefined>
   /** Is the session the project's: the folder it ran in (its record's, or its view's) is in the project's folder here. */
   inProject: (project: string, sessionId: string, workdir: string | null) => boolean
   /** The hub's answer to a request of its logbook; `undefined` — the hub is unreachable now. */
@@ -31,13 +34,22 @@ export class MachineLogbook {
   private readonly here: LogbookMcp
 
   constructor(private readonly deps: MachineLogbookDeps) {
+    const checked = async (project: string, sessionId: string) => {
+      const record = await deps.record(sessionId)
+      if (record === undefined || !deps.inProject(project, sessionId, typeof record.workdir === 'string' ? record.workdir : null)) throw new NotHere()
+    }
     const local: LogbookSource = {
       feed: async (project, sessionId) => {
-        const record = await deps.record(sessionId)
-        if (record === undefined || !deps.inProject(project, sessionId, typeof record.workdir === 'string' ? record.workdir : null)) throw new NotHere()
+        await checked(project, sessionId)
         const feed = await deps.feed(sessionId)
         if (feed === undefined) throw new NotHere()
         return { lines: feed.lines, machine: 'this machine' }
+      },
+      query: async (project, sessionId, _scope, query) => {
+        await checked(project, sessionId)
+        const text = await deps.logbook(sessionId, query)
+        if (text === undefined) throw new NotHere()
+        return { text, machine: 'this machine' }
       },
       sessions: () => Promise.reject(new NotHere()),
     }
