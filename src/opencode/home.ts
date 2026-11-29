@@ -11,13 +11,17 @@ import { chatGptProfileOf } from '../limits/chatgpt.js'
  */
 const XDG = { XDG_DATA_HOME: 'data', XDG_CONFIG_HOME: 'config', XDG_STATE_HOME: 'state', XDG_CACHE_HOME: 'cache' } as const
 
+/** The user's own XDG folders as JSON, `null` for one not set: the session's commands get them back (`user-env-plugin.ts`). */
+export const USER_XDG = 'EVEN_KEEL_USER_XDG'
+
 /**
  * What every OpenCode command gets on top of the base: the account's folders, no self-update (the version is the
  * user's to choose), and none of the skills of `~/.claude/skills` and `~/.agents/skills`, which XDG does not hide.
  */
 export function openCodeEnv(base: NodeJS.ProcessEnv, dir: string): NodeJS.ProcessEnv {
   const folders = Object.fromEntries(Object.entries(XDG).map(([name, folder]) => [name, join(dir, folder)]))
-  return { ...base, ...folders, OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_DISABLE_EXTERNAL_SKILLS: '1', OPENCODE_DISABLE_CLAUDE_CODE_SKILLS: '1' }
+  const own = JSON.stringify(Object.fromEntries(Object.keys(XDG).map((name) => [name, base[name] ?? null])))
+  return { ...base, ...folders, [USER_XDG]: own, OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_DISABLE_EXTERNAL_SKILLS: '1', OPENCODE_DISABLE_CLAUDE_CODE_SKILLS: '1' }
 }
 
 export function databaseFile(dir: string): string {

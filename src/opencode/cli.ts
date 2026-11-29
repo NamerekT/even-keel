@@ -112,7 +112,8 @@ export function turnArgs(start: Pick<SessionStart, 'name' | 'model' | 'effort'>,
  * gateway's servers and none of the project's own, the skills and the OpenCode plugins of the project's plugin
  * packages, `external_directory` allowed, which a merge into the main checkout from a worktree needs, and the
  * session's window, if Even Keel sets one (`windowConfig`). The built-in config hook reapplies Protection after
- * agent-specific permissions have been merged.
+ * agent-specific permissions have been merged; the built-in `user-env-plugin` gives the session's commands the user's
+ * XDG folders back.
  */
 export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'protection' | 'outsideRepo'>, projectServers: string[], skillDirs: string[], plugins: string[] = [], window?: SessionWindow): string {
   const huly = start.mcp?.filter(server => server.plugin === 'huly' || server.name === 'huly').map(gatewayName)
@@ -129,12 +130,15 @@ export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'pro
     config.mcp = { ...own, ...gateway }
   }
   if (skillDirs.length > 0) config.skills = { paths: skillDirs }
-  const overlay = rules.bash.length > 0 || rules.tools.length > 0
-    ? [[new URL(import.meta.url.endsWith('.ts') ? './protection-plugin.ts' : './protection-plugin.js', import.meta.url).href, rules]]
-    : []
-  if (plugins.length > 0 || overlay.length > 0) config.plugin = [...plugins, ...overlay]
+  const overlay = rules.bash.length > 0 || rules.tools.length > 0 ? [[ownPlugin('protection-plugin'), rules]] : []
+  config.plugin = [...plugins, ownPlugin('user-env-plugin'), ...overlay]
   if (window !== undefined) Object.assign(config, windowConfig(window))
   return JSON.stringify(config)
+}
+
+/** The file URL of one of Even Keel's own OpenCode plugins next to this module, `.ts` under the tests. */
+function ownPlugin(name: string): string {
+  return new URL(`./${name}.${import.meta.url.endsWith('.ts') ? 'ts' : 'js'}`, import.meta.url).href
 }
 
 /**
