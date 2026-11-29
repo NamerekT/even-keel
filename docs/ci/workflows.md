@@ -80,7 +80,7 @@ Terms: a *push* is a move of the watched branch's ref; the *late watch* (`MainCh
 - the ref moved since the last tick — a push; then for `PUSH_WINDOW_MS` (10 min) until a run of that commit, or one created after the push, shows up;
 - a run is unfinished — every `POLL_MS` (15 s);
 - the last call failed — every `ERROR_RETRY_MS` (60 s);
-- the chain asked for a fresh look (`CiWatch.want`, EKR-88: a fix session found nothing to fix and may have rerun the red commit's runs) — every `POLL_MS` for `WANT_MS` (2 min) after the last ask; the chain asks again on each step while it waits.
+- the chain asked for a fresh look (`CiWatch.want`, EKR-88: a fix session found nothing to fix and may have rerun the red commit's runs) — every `POLL_MS` for `WANT_MS` (2 min) after the last ask; the chain asks again on each step while it waits. It also asks once it starts awaiting its own push (`MainCheck.pushed`): a machine elsewhere pushed it, and the own checkout left off main fetches nothing, so the ref never moves and the commit, unpolled, would pass `STUCK_MS` later for one no runner took.
 
 The ref is read from the files without spawning git (`remoteHead`, `src/git/remote-head.ts`, BTN-1478): the loose ref, then `packed-refs` (parsed again only when its inode, mtime or size changes), in the common folder of a linked worktree. A spawn holds the event loop for tens of milliseconds on Windows, and every watch reads its ref every tick. Git answers when the files cannot be trusted: no `.git` of its own, a reftable store, a symbolic or unparsed ref, an unreadable file.
 

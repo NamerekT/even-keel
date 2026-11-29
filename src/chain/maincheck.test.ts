@@ -24,6 +24,11 @@ describe('Dispatcher and the CI of main', () => {
     expect(dispatcher.state.active[0]?.ciWait).toBeUndefined()
   })
 
+  it("has the CI looked at once the push is awaited: a push of a machine elsewhere may not move the own checkout's remote main", async () => {
+    const { ci } = await afterDone()
+    expect(ci.looks).toEqual(['ABC'])
+  })
+
   it('launches once the wait runs out and still reacts to the late verdict', async () => {
     const { dispatcher, launched, clock, ci } = await afterDone(10 * 60_000)
     expect(launched).toEqual(['ABC/ABC-1'])
