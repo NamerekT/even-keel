@@ -37,7 +37,7 @@ describe('a turn the chain cannot see the end of', { timeout: scaled(60_000) }, 
     expect(await run.refused('chain/restart', { project: PROJECT_ID, task: 'ABC-1', confirmed })).toMatchObject({ code: 'chain.silentTurn' })
     expect(stops()).toEqual([])
 
-    await run.until(() => Date.now() >= Date.parse(since) + TURN_RESTART_MS, 'the threshold passed', { limitMs: TURN_RESTART_MS + 60_000 })
+    await run.until(() => Date.now() >= Date.parse(since) + TURN_RESTART_MS, 'the threshold passed', { step: 10_000, limitMs: TURN_RESTART_MS + 60_000 })
     await run.post('chain/restart', { project: PROJECT_ID, task: 'ABC-1', confirmed })
 
     await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
@@ -58,7 +58,7 @@ describe('a turn the chain cannot see the end of', { timeout: scaled(60_000) }, 
     await run.until(() => silentSince(first!.sessionId) !== null, 'the quiet turn seen')
     const since = silentSince(first!.sessionId)!
 
-    await run.until(() => Date.now() >= Date.parse(since) + TURN_HANG_MS, 'the turn hung', { step: 30_000, limitMs: TURN_HANG_MS + 60_000 })
+    await run.until(() => Date.now() >= Date.parse(since) + TURN_HANG_MS, 'the turn hung', { step: 60_000, limitMs: TURN_HANG_MS + 60_000 })
     await run.pass(30_000)
     expect(stops()).toEqual([])
     await run.post('chain/restart', { project: PROJECT_ID, task: 'ABC-1' })

@@ -40,11 +40,10 @@ describe('idle project chats end to end', { timeout: scaled(60_000) }, () => {
     await run.start()
     const id = await chatted('What is in the backlog?', answered('Three tasks.'), answered('The first one.'))
     await run.until(() => run.service.sessions.some((view) => view.task === id && view.lamp !== 'finished'), 'the chat session seen')
-    await run.pass(30 * 60 * 1000)
+    await run.pass(30 * 60 * 1000, 60_000)
     expect(callsOf(id, 'stop')).toEqual([])
 
-    await run.pass(HOUR)
-    await run.until(() => callsOf(id, 'stop').length === 1, 'the cold chat session stopped')
+    await run.until(() => callsOf(id, 'stop').length === 1, 'the cold chat session stopped', { step: 60_000, limitMs: HOUR })
     expect((await list()).map((chat) => chat.id)).toEqual([id])
 
     const sessionId = callsOf(id, 'launch')[0]!.sessionId

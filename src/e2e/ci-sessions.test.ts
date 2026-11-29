@@ -5,7 +5,8 @@ import { callsOf, chainOf, FIX as fix, underTask as under } from './redmain.fixt
 import { Harness, PROJECT_ID } from './service.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
 
-describe('the sessions a red main finds end to end', { timeout: scaled(60_000) }, () => {
+// A fix beside a session at work and their syncs: real git, not the clock, takes ~40 s of a quiet run (BTN-1889).
+describe('the sessions a red main finds end to end', { timeout: scaled(90_000) }, () => {
   let run: Harness
   /** The turn of the fix session; a scenario may set another before `underTask`. */
   let fixer: Turn

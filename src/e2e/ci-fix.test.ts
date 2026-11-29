@@ -112,7 +112,7 @@ describe('the fix of a red main end to end', { timeout: scaled(60_000) }, () => 
 
     run.ci.finish('ABC-1', 'failure')
     await run.until(() => chain()?.interrupted?.sessionId === session, 'ABC-2 stopped for the fix')
-    await run.pass(10 * 60_000)
+    await run.pass(10 * 60_000, 10_000)
     expect(run.agent.warms.filter((ping) => ping.sessionId === session).length).toBeGreaterThan(1)
     fixing.open()
 
@@ -129,7 +129,7 @@ describe('the fix of a red main end to end', { timeout: scaled(60_000) }, () => 
     await run.until(() => chain()?.paused === true, 'the chain halted')
     expect(chain()).toMatchObject({ error: { code: 'ci.fixFailed' }, current: { task: 'ABC-2', sessionId: session } })
     expect(chain()?.interrupted).toBeUndefined()
-    await run.pass(5 * 60_000)
+    await run.pass(5 * 60_000, 10_000)
     expect(calls('launch', fix)).toHaveLength(1)
     expect(calls('launch', 'ABC-2')).toHaveLength(1)
     expect(calls('resume')).toEqual([])
@@ -165,7 +165,7 @@ describe('the fix of a red main end to end', { timeout: scaled(60_000) }, () => 
     fixer = ends({ noChanges: 'no runner took the jobs' })
     await redAfterOne()
     await run.until(() => run.agent.sessionsOf(fix)[0]?.resting === true, 'the turn of the fix session over')
-    await run.pass(5 * 60_000)
+    await run.pass(5 * 60_000, 10_000)
     expect(chain()?.current?.task).toBe(fix)
     expect(calls('launch', 'ABC-2')).toEqual([])
     expect(run.log.some((line) => line.includes('found nothing to fix, and') && line.includes('is still red; it waits for the user'))).toBe(true)
