@@ -49,6 +49,12 @@ export interface HubOptions {
   now?: () => number
   /** The machines this end serves; another one's token is refused here (the hub's own machine is not served over the network). */
   admits?: (machine: string) => boolean
+  /**
+   * Types of events whose handler runs aside of the machine's turn (BTN-1912): the post is answered without it, the event
+   * is taken once the handler ends, and its repeats meanwhile wait for that run instead of starting another. For a
+   * handler that waits on work which itself may queue behind the machine's turn, as a kept tasks write does.
+   */
+  aside?: ReadonlySet<string>
   /** The hub's version of Even Keel, told to a machine of another API version with its refusal. */
   version?: string
   /** The commit of the checkout the hub runs from, told with `version` (BTN-1275); none for a package of npm. */
@@ -94,6 +100,8 @@ export class HubEnd {
    */
   private readonly heldSince = new Map<string, number>()
   private readonly queues = new Map<string, Promise<unknown>>()
+  /** By machine and number, the events set aside whose handler runs (`HubOptions.aside`). */
+  private readonly asides = new Set<string>()
   private readonly turn = new AsyncLocalStorage<Turn>()
   private readonly heartbeatMs: number
   private readonly now: () => number
@@ -234,6 +242,11 @@ export class HubEnd {
       let taken = lastEvent
       for (const event of post.events) {
         if (event.seq <= taken) continue
+        if (this.options.aside?.has(event.type) === true) {
+          // The events after it wait for it: they come again with the machine's next post.
+          this.aside(machine, event)
+          break
+        }
         try {
           if (event.type === STREAM_FLOWS_EVENT) this.flows(machine)
           else await this.options.handlers.event(machine, event)
@@ -245,6 +258,29 @@ export class HubEnd {
         taken = event.seq
       }
       return taken
+    })
+  }
+
+  /**
+   * Starts the handler of an event set aside, unless its run is under way, outside the machine's turn. Every event
+   * before it is taken, so its end takes it in its own turn; a failure leaves it for the machine's next post.
+   */
+  private aside(machine: string, event: MachineEvent): void {
+    const key = `${machine}\u0000${event.seq}`
+    if (this.asides.has(key)) return
+    this.asides.add(key)
+    const { store, handlers, log } = this.options
+    void this.turn.exit(async () => {
+      try {
+        await handlers.event(machine, event)
+        await this.queued(machine, async () => {
+          if (((await store.machine(machine))?.lastEvent ?? 0) < event.seq) await store.eventTaken(machine, event.seq)
+        })
+      } catch (error) {
+        log(`link: event ${event.seq} (${event.type}) of machine ${machine} was not taken: ${error instanceof Error ? error.message : String(error)}`)
+      } finally {
+        this.asides.delete(key)
+      }
     })
   }
 

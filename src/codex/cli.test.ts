@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { forkSpend, listedModels, modelListOf, parseLoginStatus, parseWriteAnswer, turnArgs, warmArgs, writeArgs } from './cli.js'
+import { replyPrompt } from '../sessions/ask.js'
+import { forkSpend, listedModels, modelListOf, parseLoginStatus, parseWriteAnswer, promptImages, turnArgs, warmArgs, writeArgs } from './cli.js'
 import { mcpArgs } from './mcp.js'
 
 describe('listedModels', () => {
@@ -220,5 +221,34 @@ describe('turnArgs', () => {
   it('puts the plugin flags after the servers and before resume', () => {
     const plugins = ['-c', 'plugins.huly@ek-b.enabled=true']
     expect(turnArgs({ model: null }, 'thread-1', plugins)).toEqual(['exec', '--json', '--approve-for-me', ...fallback, ...plugins, 'resume', 'thread-1', '-'])
+  })
+
+  // BTN-1903: a model that does not open a path in the text still gets the picture, as the turn's input_image.
+  it('attaches the pictures of the reply on a first turn and before resume, one flag each', () => {
+    const images = ['/work/.temp/inbox/shot.png', '/work/.temp/inbox/photo one.jpg']
+    const flags = ['--image=/work/.temp/inbox/shot.png', '--image=/work/.temp/inbox/photo one.jpg']
+    expect(turnArgs({ model: null }, undefined, [], images)).toEqual(['exec', '--json', '--approve-for-me', ...fallback, ...flags, '-'])
+    expect(turnArgs({ model: null }, 'thread-1', [], images)).toEqual(['exec', '--json', '--approve-for-me', ...fallback, ...flags, 'resume', 'thread-1', '-'])
+  })
+})
+
+describe('promptImages', () => {
+  const inbox = '/home/node/sandbox/example/.temp/inbox'
+  const on = (...paths: string[]) => (path: string) => paths.includes(path)
+
+  it('takes the pictures among the files of a chat reply, in either language', () => {
+    const prompt = replyPrompt({ from: 'page', answers: {}, text: 'What is in the picture?', files: [`${inbox}/IMG_1.png`, `${inbox}/log.txt`, `${inbox}/b.JPEG`] }, null, 'en')
+    expect(promptImages(prompt, on(`${inbox}/IMG_1.png`, `${inbox}/log.txt`, `${inbox}/b.JPEG`))).toEqual([`${inbox}/IMG_1.png`, `${inbox}/b.JPEG`])
+    const ru = replyPrompt({ from: 'tracker', answers: {}, text: 'Что на картинке?', files: [`${inbox}/a.webp`] }, null, 'ru')
+    expect(promptImages(ru, on(`${inbox}/a.webp`))).toEqual([`${inbox}/a.webp`])
+  })
+
+  it('leaves out a picture that is not on disk and one whose path the flag would split at a comma', () => {
+    const prompt = replyPrompt({ from: 'tracker', answers: {}, text: 'Look', files: [`${inbox}/gone.png`, `${inbox}/a,b.png`] }, null, 'en')
+    expect(promptImages(prompt, on(`${inbox}/a,b.png`))).toEqual([])
+  })
+
+  it('finds none in a prompt without the files block', () => {
+    expect(promptImages(`Do the task.\n- ${inbox}/a.png\n`, () => true)).toEqual([])
   })
 })

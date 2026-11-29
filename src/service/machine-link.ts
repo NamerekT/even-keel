@@ -384,6 +384,8 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       mcp: (machine, request) => hubMcp.relay(machine, request),
       credentials: gitCredentialsOf,
     },
+    // As a machine elsewhere's (`MachineNetwork`, BTN-1912).
+    aside: new Set([KEPT_WRITE_EVENT]),
     log,
     heartbeatMs: LOCAL_HEARTBEAT_MS,
   })

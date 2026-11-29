@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { bench } from './link.fixture.js'
+import { ASIDE_EVENT, bench } from './link.fixture.js'
 import type { FolderMarks, FolderOwner, MachineEnd } from './machine.js'
 import {
   API_VERSION, ASSIGN_COMMAND, FAILED_EVENT, HEARTBEAT_MS, INTERRUPTED_EVENT, INVITE_MS, REFUSED_EVENT, SNAPSHOT_TOO_LARGE_EVENT, TAKEN_EVENT, bearerOf, encodeToken, isRefusal, parseToken, type MachineAbout, type VersionRefusal,
@@ -240,6 +240,58 @@ describe('the hub ↔ machine link', () => {
     await tick()
     await expect(second).resolves.toMatchObject({ connection: expect.any(String) })
     expect(frames.at(-1)).toBe(`second 2 ${ASSIGN_COMMAND}`)
+  })
+
+  it('answers a post while the handler of an event set aside runs, never runs it twice, and takes it once it ends (BTN-1912)', async () => {
+    const made = await bench()
+    stopHub = () => made.hub.stop()
+    const { hub, wire: { authorization }, token: { machine: id } } = made
+    const opened = await hub.open(authorization, { api: API_VERSION, host: 'example-host', lastCommand: 0 }, { send: () => {}, close: () => {} })
+    if ('refused' in opened) throw new Error('refused')
+    let finish = (): void => {}
+    let runs = 0
+    made.onEvent.then = async (_machine, event) => {
+      if (event.type !== ASIDE_EVENT) return
+      runs += 1
+      await new Promise<void>((resolve) => (finish = resolve))
+    }
+    const post = () => hub.events(authorization, { connection: opened.connection, events: [{ seq: 1, type: 'example.before', at: 1 }, { seq: 2, type: ASIDE_EVENT, at: 2 }, { seq: 3, type: 'example.after', at: 3 }], lastCommand: 0 })
+    await expect(post()).resolves.toEqual({ lastEvent: 1 })
+    // The machine's work does not wait for the handler: a command, its repeat and a new connection go through.
+    await expect(hub.send(id, { type: 'example.command' })).resolves.toBe(1)
+    await expect(post()).resolves.toEqual({ lastEvent: 1 })
+    await expect(hub.open(authorization, { api: API_VERSION, host: 'example-host', lastCommand: 1 }, { send: () => {}, close: () => {} })).resolves.toMatchObject({ connection: expect.any(String) })
+    expect(runs).toBe(1)
+
+    finish()
+    await tick()
+    expect(made.hubStore.machines.get(id)?.lastEvent).toBe(2)
+    const again = await hub.open(authorization, { api: API_VERSION, host: 'example-host', lastCommand: 1 }, { send: () => {}, close: () => {} })
+    if ('refused' in again) throw new Error('refused')
+    await expect(hub.events(authorization, { connection: again.connection, events: [{ seq: 2, type: ASIDE_EVENT, at: 2 }, { seq: 3, type: 'example.after', at: 3 }], lastCommand: 1 })).resolves.toEqual({ lastEvent: 3 })
+    expect(runs).toBe(1)
+    expect(made.taken.map((event) => event.seq)).toEqual([1, 2, 3])
+  })
+
+  it('runs the handler of an event set aside again at its next post once it failed (BTN-1912)', async () => {
+    const made = await bench()
+    stopHub = () => made.hub.stop()
+    const { hub, wire: { authorization } } = made
+    const opened = await hub.open(authorization, { api: API_VERSION, host: 'example-host', lastCommand: 0 }, { send: () => {}, close: () => {} })
+    if ('refused' in opened) throw new Error('refused')
+    let runs = 0
+    made.onEvent.then = async () => {
+      runs += 1
+      if (runs === 1) throw new Error("the hub's MCP gateway answered 502")
+    }
+    const post = () => hub.events(authorization, { connection: opened.connection, events: [{ seq: 1, type: ASIDE_EVENT, at: 1 }], lastCommand: 0 })
+    await expect(post()).resolves.toEqual({ lastEvent: 0 })
+    await tick()
+    expect(made.log).toContain(`link: event 1 (${ASIDE_EVENT}) of machine ${made.token.machine} was not taken: the hub's MCP gateway answered 502`)
+    await expect(post()).resolves.toEqual({ lastEvent: 0 })
+    await tick()
+    await expect(post()).resolves.toEqual({ lastEvent: 1 })
+    expect(runs).toBe(2)
   })
 
   it('brings an event again when the hub could not take it', async () => {
