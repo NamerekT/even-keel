@@ -24,6 +24,11 @@ export interface GuardSettings {
   origins?: { seen(origin: string | undefined): void }
   /** The owner key's wrong tries (BTN-1853), shared with the sign-in form; absent — not counted. */
   keyTries?: KeyTries
+  /**
+   * The name beside loopback the sessions' hooks ask the page by (`hookHostOf`): a hook route by it passes from this
+   * machine without a sign-in, by a proxy's name it does not (BTN-1872).
+   */
+  hookHost?: string
 }
 
 /** The device tokens the guard checks a request against, held in memory (`src/access/book.ts`). */
@@ -112,6 +117,15 @@ export function isLoopbackHost(host: string): boolean {
   return name === 'localhost' || name === '::1' || /^127\.\d+\.\d+\.\d+$/.test(name)
 }
 
+/**
+ * The address the sessions' `EVEN_KEEL_URL` names (`localUrlOf`) when it is not loopback: `EVEN_KEEL_HOST` itself;
+ * a wildcard one gives them 127.0.0.1.
+ */
+export function hookHostOf(listenHost: string): string | undefined {
+  const name = bare(listenHost)
+  return name === '' || WILDCARDS.includes(name) || isLoopbackHost(name) ? undefined : name
+}
+
 /** The token from the environment; a host the network reaches cannot go without one. */
 export function guardToken(env: NodeJS.ProcessEnv, host: string): string | null {
   const token = env.EVEN_KEEL_TOKEN?.trim() ?? ''
@@ -137,8 +151,10 @@ export function guard(settings: GuardSettings, request: GuardRequest): GuardVerd
   const book = settings.book
   // Without the key a hub asks nobody until an invitation let a device in (BTN-1656).
   const asks = token !== null || book?.signInOn() === true
-  // A proxy on this machine sends its own name: only loopback names and the hooks go without a sign-in (BTN-1619).
-  if (fromThisMachine(request) && (!asks || isLoopbackHost(host) || hookRouteOf(request.method, request.url) !== undefined)) return admitted
+  // A proxy on this machine sends its own name (BTN-1619): only loopback names go without a sign-in, and the hooks by
+  // the address the sessions are given; by a proxy's name a session's id alone would open its mail (BTN-1872).
+  const hook = host === settings.hookHost && hookRouteOf(request.method, request.url) !== undefined
+  if (fromThisMachine(request) && (!asks || isLoopbackHost(host) || hook)) return admitted
   if (!asks) return { kind: 'refuse', status: 401, reason: `${request.remote} is not on this machine and no token is set` }
 
   // The owner key as a request offers it: a bearer, `?token=` or the blocked service's cookie, which holds the key itself.

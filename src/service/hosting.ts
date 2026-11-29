@@ -19,7 +19,7 @@ import { checkCopiesDir } from '../storage/backup.js'
 import { saveBrowserHotkeys } from '../storage/browser-hotkeys.js'
 import { englishOf, fail, notice, NoticeError, noticeOf } from '../notice/notice.js'
 import { isBadgeSlug, isHttp } from '../badge/settings.js'
-import { guardHosts, guardToken } from '../guard.js'
+import { guardHosts, guardToken, hookHostOf } from '../guard.js'
 import { readJson } from '../packages/plugins.js'
 import { checkDraft, checkRepo, isTrusted, sourcedDraft } from '../projects/check.js'
 import { addProject } from '../projects/add.js'
@@ -749,7 +749,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     stats: ctx.stats,
     badge: (project, theme, still) => ctx.badges.svg(project, theme, still),
     access: ctx.access,
-    guard: () => ({ hosts: guardHosts(ctx.listen.host, ctx.configStore.current.allowedHosts), token: ctx.token, language: ctx.configStore.current.language ?? ctx.promptLanguage(), book: ctx.access.book, origins: ctx.access.origins, keyTries: ctx.access.keyTries }),
+    guard: () => ({ hosts: guardHosts(ctx.listen.host, ctx.configStore.current.allowedHosts), token: ctx.token, language: ctx.configStore.current.language ?? ctx.promptLanguage(), book: ctx.access.book, origins: ctx.access.origins, keyTries: ctx.access.keyTries, hookHost: hookHostOf(ctx.listen.host) }),
   })
 }
 

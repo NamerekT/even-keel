@@ -9,7 +9,8 @@ The guard (`guard()` in `src/guard.ts`) runs before every route and gives one ve
 | Request | Verdict |
 | --- | --- |
 | From this machine by a loopback name (`localhost`, `127.0.0.1`, `[::1]`) | pass, no sign-in: the sessions' hooks (`EVEN_KEEL_URL`) and the browser on the machine itself |
-| From this machine by any other name — a proxy such as `tailscale serve` or a Tailscale Service — when the owner key is set or an invitation turned the sign-in on | asked to sign in, as from the network; the hook routes (`hookRouteOf`) still pass |
+| From this machine by the address of `EVEN_KEEL_HOST` (not a wildcard), a hook route (`hookRouteOf`) | pass, no sign-in: the sessions' `EVEN_KEEL_URL` names that address (`localUrlOf`, `hookHostOf`) |
+| From this machine by any other name — a proxy such as `tailscale serve` or a Tailscale Service — when the owner key is set or an invitation turned the sign-in on | asked to sign in, as from the network, the hook routes too: by a proxy's name a session's id alone would open its chat mail, its merge check and its holds (BTN-1872) |
 | No owner key set and the sign-in not turned on | from this machine by any name — a proxy on it included — pass, no sign-in; from elsewhere 401, `/invite` too; the settings group shows a band "Sign-in is not set up" whose button invites a device |
 | `Authorization: Bearer <owner key>` | pass: scripts keep the key; past the limit of wrong keys 429 (see "The owner key") |
 | A device token in the cookie (or as a Bearer) | pass, with the device: its `seen_at`/`seen_from` are noted (written at most once a minute) |
@@ -19,7 +20,7 @@ The guard (`guard()` in `src/guard.ts`) runs before every route and gives one ve
 
 - **Docker.** The host's browser reaches the hub through the container's gateway, not loopback: with the owner key set, `localhost` on the host is asked to sign in too, and the devices list shows the gateway's address for every device.
 - **The address** of a request behind a proxy on this machine is the first `X-Forwarded-For` (`addressOf`); from elsewhere the socket's, which a header cannot fake.
-- **Not touched by the sign-in:** the machines' link, the MCP gateway and the hooks.
+- **Not touched by the sign-in:** the machines' link, the MCP gateway and the hooks by the names the sessions are given; a machine's sessions' hooks come over the link and reach the hub's page by its loopback address (`HubHooks`).
 - **A blocked service** (a broken config) has no book: there the cookie holds the key itself and the server's form asks for it, as before BTN-1619.
 
 ### Without the key

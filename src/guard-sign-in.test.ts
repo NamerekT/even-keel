@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ADDRESS_KEY_TRIES, HUB_KEY_TRIES, KEY_TRIES_MS, KeyTries } from './access/key-tries.js'
 import type { AccessToken } from './access/store.js'
-import { guard, guardHosts, TOKEN_COOKIE, type DeviceBook, type GuardRequest, type GuardSettings } from './guard.js'
+import { guard, guardHosts, hookHostOf, TOKEN_COOKIE, type DeviceBook, type GuardRequest, type GuardSettings } from './guard.js'
 
 const KEY = 'f00dfeedcafe0123456789ab'
 const SECRET = 'device-secret-0123456789abcdefghijklmnopqrstu'
@@ -51,10 +51,28 @@ describe('guard: signing in (BTN-1619)', () => {
     for (const host of ['localhost:4747', '127.0.0.1:4747', '[::1]:4747']) expect(guard(proxied, request({ host }))).toEqual({ kind: 'pass' })
   })
 
-  it('lets the hooks of a session on this machine in by any allowed name', () => {
-    expect(guard(proxied, request({ url: '/api/sessions/abc/checkpoint' }))).toEqual({ kind: 'pass' })
-    expect(guard(proxied, request({ method: 'POST', url: '/api/sessions/abc/permission', contentType: 'application/json' }))).toEqual({ kind: 'pass' })
-    expect(guard(proxied, request({ url: '/api/sessions/abc/checkpoint', remote: '192.0.2.7' }))).toMatchObject({ kind: 'refuse', status: 401 })
+  it("asks a proxy's name for a sign-in on the hook routes too (BTN-1872)", () => {
+    const mail = { method: 'POST', url: '/api/sessions/abc/mail', contentType: 'application/json' }
+    expect(guard(proxied, request({ ...mail, host: 'hub.example.com:443' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(proxied, request({ url: '/api/sessions/abc/checkpoint' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(proxied, request({ url: '/api/projects/BTN/calibration' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(proxied, request({ ...mail, host: '127.0.0.1:4747' }))).toEqual({ kind: 'pass' })
+  })
+
+  it('lets the hooks in by the address EVEN_KEEL_HOST names, from this machine only', () => {
+    const bound: GuardSettings = { ...proxied, hosts: guardHosts('100.64.0.1', ['hub.example.com']), hookHost: hookHostOf('100.64.0.1') }
+    const hook = (fields: Partial<GuardRequest>) => request({ url: '/api/sessions/abc/checkpoint', host: '100.64.0.1:4747', remote: '100.64.0.1', local: '100.64.0.1', ...fields })
+    expect(guard(bound, hook({}))).toEqual({ kind: 'pass' })
+    expect(guard(bound, hook({ method: 'POST', url: '/api/sessions/abc/permission', contentType: 'application/json' }))).toEqual({ kind: 'pass' })
+    expect(guard(bound, hook({ remote: '100.64.0.7' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(bound, hook({ url: '/api/state' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(bound, hook({ host: 'hub.example.com' }))).toMatchObject({ kind: 'refuse', status: 401 })
+  })
+
+  it('takes no hook address from a wildcard EVEN_KEEL_HOST: the sessions ask 127.0.0.1 then', () => {
+    expect(hookHostOf('0.0.0.0')).toBeUndefined()
+    expect(hookHostOf('::')).toBeUndefined()
+    expect(hookHostOf('[fd7a::1]')).toBe('fd7a::1')
   })
 
   it('takes a device token from the cookie or a bearer header, the owner key only as a bearer', () => {
@@ -93,12 +111,13 @@ describe('guard: signing in (BTN-1619)', () => {
 describe('guard: the sign-in an invitation turned on, without the key (BTN-1656)', () => {
   const invited: GuardSettings = { ...proxied, token: null, book: { ...book, signInOn: () => true } }
 
-  it('asks a proxy name for a sign-in as with the key, loopback names and the hooks still pass', () => {
+  it('asks a proxy name for a sign-in as with the key, the hooks too; loopback names still pass', () => {
     expect(guard(invited, request())).toMatchObject({ kind: 'refuse', status: 401 })
     expect(guard(invited, request({ url: '/' }))).toEqual({ kind: 'visit' })
     expect(guard(invited, request({ method: 'POST', url: '/api/auth/invite/open', contentType: 'application/json' }))).toEqual({ kind: 'visit' })
     expect(guard(invited, request({ host: 'localhost:4747' }))).toEqual({ kind: 'pass' })
-    expect(guard(invited, request({ url: '/api/sessions/abc/checkpoint' }))).toEqual({ kind: 'pass' })
+    expect(guard(invited, request({ url: '/api/sessions/abc/checkpoint' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(invited, request({ url: '/api/sessions/abc/checkpoint', host: 'localhost:4747' }))).toEqual({ kind: 'pass' })
   })
 
   it('lets a device token in, and no key of any kind', () => {
