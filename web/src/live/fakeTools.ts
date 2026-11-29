@@ -38,7 +38,9 @@ export function fakeTools(project: string, trim: boolean, mode: string | null, p
     row('codex', 'git status', { user: 'allow' }),
     row('codex', 'git [push|fetch]', odd ? { user: 'allow' } : { user: 'allow', project: 'deny' }),
     row('codex', 'npm publish', { project: 'ask' }),
-  ].filter((each) => Object.keys(each.values).length > 0 && !forPackageOff(each, REACH))
+  ]
+    .filter((each) => Object.keys(each.values).length > 0 && !forPackageOff(each, REACH))
+    .filter((each) => mode !== 'clean' || each.session !== null)
 
   return {
     project,

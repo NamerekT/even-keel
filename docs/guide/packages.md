@@ -75,6 +75,8 @@ A batch of tasks interrupted by a restart of the service can be repeated by the 
 
 The `logbook` package lets a session search and read the project's earlier sessions by their id, a piece at a time, from any machine of the pool. It is off until you turn it on for a project or a chat. With it on, a new session after a limit, a checkpoint or "New session" is told the old session's id and machine instead of the path of its transcript file, and a chat continued on another machine no longer gets a copy of the old transcript in its folder. A session reads only the sessions of its own project ([how it works](../sessions/logbook.md)).
 
+When a project's tasks and chats run on more than one machine and the package is off, Even Keel offers it: the project's "What sessions get" turns blue, and its packages open with "Add the logbook package?". Add turns it on for the project; "Not now" hides the offer for that project in this browser.
+
 ## What other agents get
 
 - **Codex** sessions get the same set: the MCP servers, and of a plugin its skills and hooks (not its commands and agents), installed into each Codex folder on its first turn there and kept off for your own Codex sessions.

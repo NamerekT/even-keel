@@ -207,7 +207,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
     </>
   )
   // On a phone the problem chips stay in the title row, so the line under it keeps to the buttons.
-  const toolsChip = <ToolsChip key={`tools-${key}`} project={key} trim={state.trimTools} packages={state.packages} />
+  const toolsChip = <ToolsChip key={`tools-${key}`} project={key} trim={state.trimTools} packages={state.packages} pools={state.pools} />
   // On a narrow screen the switch sits in the head, beside the tools.
   const feedSwitcher = narrow ? undefined : switcher
   const feedFocus = focus === BACKLOG_HASH || focus === SETTINGS_HASH || chatsOpen || helpOpen || ciAt.open ? '' : focus

@@ -451,6 +451,16 @@ export const fakeMachineNames = (mode: string | null): Record<string, string> =>
   : FAKE_MACHINE_NAMES
 
 /**
+ * The machines each project's pool has in the hub's state (`EvenKeelState.pools`) for `?machines=pooled` and
+ * `pooledCommands`, as their pool rows: the laptop in every pool, the desktop too in `pooledCommands`.
+ */
+export function fakeMachinePools(projects: string[], mode: string | null): Record<string, string[]> | undefined {
+  if (mode !== 'pooled' && mode !== 'pooledCommands') return undefined
+  const machines = mode === 'pooledCommands' ? [OWN, 'machine-1', 'machine-2'] : [OWN, 'machine-1']
+  return Object.fromEntries(projects.map((project) => [project, machines]))
+}
+
+/**
  * The wizard's probe of a folder on a machine (BTN-1297): a name with `clone` holds the project's clone, one with `taken`
  * another repository, any other is free. As if the hub had no repository of the project (BTN-1554): `moved-clone` a
  * clone taken as it is, with its note, `moved` any other name, refused with nothing to clone from. `partial-clone` — a

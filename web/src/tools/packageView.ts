@@ -158,6 +158,30 @@ export function trackerDoubled(view: PackagesView, project: string): { server: s
   return { server: tracker.server, also: tracker.also, by: by?.name ?? null }
 }
 
+/** Even Keel's logbook server (BTN-1781): a session reads the project's past sessions on any machine. */
+export const LOGBOOK_SERVER = 'logbook'
+
+/** What "Add" of the logbook offer does: turn the installed package on (`name`), else add Even Keel's plugin (`plugin`). */
+export interface LogbookOffer {
+  name: string | null
+  plugin: string | null
+}
+
+/**
+ * The logbook offered to a project (BTN-1783): with more than one machine taking its work a transcript's path in a
+ * handover stops reaching the next session, so the package is offered there until it is on or the offer is dismissed.
+ * On one machine nothing breaks without it: no offer, the package only stands in the catalog.
+ */
+export function logbookOffer(view: PackagesView, project: string, machines: number, dismissed: boolean): LogbookOffer | null {
+  const found = view.projects[project]
+  if (found === undefined || machines < 2 || dismissed) return null
+  if (view.packages.some((each) => each.servers.includes(LOGBOOK_SERVER) && found.cells[each.name]?.enabled === true)) return null
+  const name = trackerPackageOf(view, LOGBOOK_SERVER)
+  const own = view.marketplace?.name
+  const plugin = name === null && own !== undefined && view.available.some((each) => each.plugin === LOGBOOK_SERVER && each.marketplace === own) ? `${LOGBOOK_SERVER}@${own}` : null
+  return name === null && plugin === null ? null : { name, plugin }
+}
+
 /** The catalog's installed package that brings the server, for one press to turn it on for a project; `null` — it is to be added first. */
 export function trackerPackageOf(view: PackagesView, server: string): string | null {
   return view.packages.find((each) => each.installed && !each.removed && each.servers.includes(server))?.name ?? null

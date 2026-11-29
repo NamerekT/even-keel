@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router'
-import type { PackagesView } from '../../../src/state.js'
+import type { EvenKeelState, PackagesView } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
+import { useLogbookOffer } from '../tools/logbookOffer.js'
 import { problemCount, problemsOf } from '../tools/matrix.js'
 import { packagesPath } from '../tools/packageGroups.js'
 import { choiceTip, trackerDoubled, trackerPackage } from '../tools/packageView.js'
@@ -10,19 +11,21 @@ import '../tools/tools.css'
 
 /**
  * The project's "What sessions get" in its head: problems of its settings, and the tracker's package it lacks — a problem
- * with `brief` off, advice otherwise — and a warning while it gets both the tracker's own server and the tasks server. Amber with the count while there are problems, quiet with only the advice, gone when
+ * with `brief` off, advice otherwise — a warning while it gets both the tracker's own server and the tasks server, and the
+ * logbook's offer (BTN-1783), tinted blue. Amber with the count while there are problems, quiet with only the advice, gone when
  * everything reaches the sessions; the details are its tip, a press goes where they are fixed: the settings problems to
  * /tools, the tracker's package to the project's packages.
  */
-export function ToolsChip({ project, trim, packages }: { project: string; trim: boolean; packages: PackagesView }) {
+export function ToolsChip({ project, trim, packages, pools }: { project: string; trim: boolean; packages: PackagesView; pools: EvenKeelState['pools'] }) {
   const loaded = useToolsViews([project], trim).get(project)
   const tracker = trackerPackage(packages, project)
   const missing = tracker?.state === 'missing' ? tracker : null
   const doubled = trackerDoubled(packages, project)
+  const logbook = useLogbookOffer({ packages, pools }, project)
   const settings = loaded?.state === 'ready' && loaded.view !== null ? problemCount(problemsOf(loaded.view)) : null
   const count = settings === null ? null : settings + (missing?.problem === true ? 1 : 0)
   const warn = (count !== null && count > 0) || missing?.problem === true
-  if (!warn && missing === null && doubled === null) return null
+  if (!warn && missing === null && doubled === null && logbook === null) return null
 
   const tip = (
     <>
@@ -39,12 +42,20 @@ export function ToolsChip({ project, trim, packages }: { project: string; trim: 
           {t.tools.trackerDoubled(doubled.server, doubled.also)}
         </>
       )}
+      {logbook !== null && (
+        <>
+          <br />
+          {t.tools.logbookAdvice}
+        </>
+      )}
     </>
   )
-  const to = missing !== null ? packagesPath(project, missing.choices[0]?.plugin ?? null) : doubled !== null ? packagesPath(project) : `/tools?projects=${encodeURIComponent(project)}`
+  const to =
+    missing !== null ? packagesPath(project, missing.choices[0]?.plugin ?? null) : doubled !== null || (logbook !== null && !warn) ? packagesPath(project) : `/tools?projects=${encodeURIComponent(project)}`
+  const tone = warn ? ' chip--tools-warn' : logbook !== null ? ' chip--tools-offer' : ''
   return (
     <Tipped className="tools-chip" tip={tip} inline>
-      <Link className={warn ? 'chip chip--link chip--tools chip--tools-warn' : 'chip chip--link chip--tools'} to={to}>
+      <Link className={`chip chip--link chip--tools${tone}`} to={to}>
         {t.tools.heading}
         {warn && count !== null && count > 0 && <span className="chip__count">{count}</span>}
       </Link>

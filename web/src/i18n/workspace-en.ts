@@ -25,6 +25,7 @@ export const toolsEN: Messages['tools'] = {
     trackerAdvice: (servers: string[]) =>
       `Sessions get the task in the prompt. With a tracker package${servers.length === 0 ? '' : ` (${servers.join(' or ')})`} they read the task, its comments and relations themselves.`,
     trackerDoubled: (server: string, also: string) => `Sessions get both ${also} and the tracker’s own server ${server}: two tool sets of one tracker double the context.`,
+    logbookAdvice: 'The project has several machines and the logbook package is off: a session on another machine does not see the previous one’s transcript.',
     problems: 'Problems',
     problemsNone: 'Everything reaches the sessions: settings get there, MCP servers connect.',
     problem: {
@@ -213,6 +214,13 @@ export const packagesEN: Messages['packages'] = {
     importTip: 'Chain sessions no longer read the repository’s .mcp.json: its servers reach them only as packages. They join the catalog on for this project only.',
     importAdd: 'Add to the project',
     importDismiss: 'Dismiss',
+    logbookOffer: {
+      title: 'Add the logbook package?',
+      question:
+        'With it a new session finds and reads what it needs in the earlier sessions of its task or chat, on whichever machine they ran. Without it a session on another machine does not see the previous one’s transcript. It costs a few hundred tokens of context a turn.',
+      add: 'Add',
+      later: 'Not now',
+    },
     marketplaceAsk: 'Even Keel’s marketplace',
     marketplaceQuestion: (name: string) =>
       `Add Even Keel’s marketplace ${name} to Claude Code? Sessions you start by hand need it; chain sessions get its plugins without it.`,

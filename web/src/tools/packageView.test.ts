@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PackagesView, PackageView, ProjectPackages } from '../../../src/state.js'
-import { heldLong, importOffers, passes, keyLabel, marketplaceCommand, pendingCommands, problemCount, serverEntry, shownPackages, trackerDoubled, trackerPackage, trackerPackageOf } from './packageView.js'
+import { heldLong, importOffers, logbookOffer, passes, keyLabel, marketplaceCommand, pendingCommands, problemCount, serverEntry, shownPackages, trackerDoubled, trackerPackage, trackerPackageOf } from './packageView.js'
 
 const project = (blocked: boolean, problems: ProjectPackages['problems'] = []): ProjectPackages => ({ cells: {}, problems, blocked, tracker: null })
 
@@ -252,5 +252,40 @@ describe('pendingCommands', () => {
   it('leaves out a removed package and one being installed', () => {
     const packages = [pkg('removed', { latest: '1.1.0', removed: true }), pkg('gone', { installed: false, removed: true }), pkg('busy', { installed: false, installing: true }), pkg('busier', { latest: '2.0.0', installing: true })]
     expect(pendingCommands(view({ packages }))).toEqual([])
+  })
+})
+
+describe('logbookOffer', () => {
+  const marketplace = { name: 'even-keel', dir: 'C:\\even-keel', known: true }
+  const available = [{ plugin: 'logbook', marketplace: 'even-keel' }]
+  const logbook: PackageView = {
+    name: 'logbook@even-keel', kind: 'plugin', installed: true, version: '1', latest: null, fetched: null, installing: false, error: null, note: null,
+    default: false, settings: {}, servers: ['logbook'], unpinned: [], scripts: null, extras: false, removed: false, builtIn: false,
+  }
+  const found = (enabled: boolean | null): ProjectPackages => ({
+    cells: enabled === null ? {} : { 'logbook@even-keel': { choice: enabled ? 'on' : null, enabled, own: {}, problems: [] } },
+    problems: [],
+    blocked: false,
+    tracker: null,
+  })
+
+  it('offers Even Keel’s plugin to a project of two machines while the catalog lacks it', () => {
+    expect(logbookOffer(view({ available, marketplace, projects: { ABC: found(null) } }), 'ABC', 2, false)).toEqual({ name: null, plugin: 'logbook@even-keel' })
+  })
+
+  it('offers the installed package to turn on', () => {
+    expect(logbookOffer(view({ packages: [logbook], available, marketplace, projects: { ABC: found(false) } }), 'ABC', 3, false)).toEqual({ name: 'logbook@even-keel', plugin: null })
+  })
+
+  it('offers nothing on one machine, once the package is on, or after a dismissal', () => {
+    const off = view({ packages: [logbook], marketplace, projects: { ABC: found(false) } })
+    expect(logbookOffer(off, 'ABC', 1, false)).toBeNull()
+    expect(logbookOffer(off, 'ABC', 2, true)).toBeNull()
+    expect(logbookOffer(view({ packages: [logbook], marketplace, projects: { ABC: found(true) } }), 'ABC', 2, false)).toBeNull()
+  })
+
+  it('offers nothing where no package or plugin brings it, or for a project the view does not have', () => {
+    expect(logbookOffer(view({ projects: { ABC: found(null) } }), 'ABC', 2, false)).toBeNull()
+    expect(logbookOffer(view({ available, marketplace }), 'ABC', 2, false)).toBeNull()
   })
 })

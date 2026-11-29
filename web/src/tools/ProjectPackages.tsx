@@ -10,6 +10,7 @@ import { useBackdropClose } from '../ui/backdrop.js'
 import { Band, EmptyState } from '../ui/blocks.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AddPackage, AddPlugin } from './AddPackage.js'
+import { LogbookOfferDialog, useLogbookOffer } from './logbookOffer.js'
 import { PACKAGE_PARAM, projectGroups,projectIssues, type PackageIssue, type ProjectGroup } from './packageGroups.js'
 import { BuiltInTag, GroupBox, IssueBands, PackageBrings, PackageLine, PackageSettings, problemTip, rowId } from './PackagesParts.js'
 import { choiceLabel, choiceTip, passes, problemText, trackerDoubled, trackerPackage, type TrackerChoice } from './packageView.js'
@@ -61,6 +62,9 @@ export function ProjectPackages({ state, project, adding, onAdded, onClose }: Pr
 
   const tracker = trackerPackage(view, project)
   const doubled = trackerDoubled(view, project)
+  // The logbook's offer is asked once each time the packages open, before anything else (BTN-1783).
+  const logbook = useLogbookOffer(state, project)
+  const [asking, setAsking] = useState(true)
   const { send, sending } = useCommand()
   const pick = (choice: TrackerChoice) => (choice.plugin !== null ? setPlugin(choice.plugin) : void send('packages/project', { project, name: choice.name, choice: 'on' }))
   // The tasks server first where it serves the tracker, the tracker's own server beside it (BTN-874).
@@ -141,6 +145,17 @@ export function ProjectPackages({ state, project, adding, onAdded, onClose }: Pr
       </div>
       {shown && adding !== null && offered && <AddPlugin view={view} plugin={adding} project={project} onClose={onAdded} />}
       {plugin !== null && <AddPlugin view={view} plugin={plugin} project={project} onClose={() => setPlugin(null)} />}
+      {shown && asking && logbook !== null && adding === null && plugin === null && (
+        <LogbookOfferDialog
+          project={project}
+          offer={logbook}
+          onPlugin={(name) => {
+            setAsking(false)
+            setPlugin(name)
+          }}
+          onClose={() => setAsking(false)}
+        />
+      )}
     </dialog>,
     document.body,
   )

@@ -46,7 +46,7 @@ import { FAKE_MENU } from './fakeMenu.js'
 import { fakeProfiles, fakeProfileStatuses, fakeProfilesQuery, fakeSaved } from './fakeProfiles.js'
 import { fakeTrackerProblems, withFeedScopeRefusal, withOrgScopeRefusal, withProfileOff, withPublicSources, withScopeRefusal, withTemplateLabels, withTrackerDown } from './fakeTrackers.js'
 import { fakeJob } from './fakeCreation.js'
-import { FakeNetwork, fakeMachineColors, fakeMachineCommand, fakeMachineLaneWait, fakeMachineNames, fakeMachineRequests, fakeMachineSignIns } from './fakeMachines.js'
+import { FakeNetwork, fakeMachineColors, fakeMachineCommand, fakeMachineLaneWait, fakeMachineNames, fakeMachinePools, fakeMachineRequests, fakeMachineSignIns } from './fakeMachines.js'
 import { fakeCheck, fakeGitChanges, fakeNoProjects } from './fakeProjects.js'
 import { fixGroupSteps, withFixGroupBase } from './fakeFixGroup.js'
 import { REORDER_MS, reorderStep } from './fakeReorder.js'
@@ -159,6 +159,8 @@ export function createFakeSource(search: string): LiveSource {
     current.state.machineSignIns = fakeMachineSignIns(current.state, params.get('machines'))
     current.state.machineNames = fakeMachineNames(params.get('machines'))
     Object.assign(current.state, fakeMachineColors(current.state.machineNames))
+    const pools = fakeMachinePools(current.state.projects, params.get('machines'))
+    if (pools !== undefined) current.state.pools = pools
   }
   if (params.has('machineRequest') && current.state !== null) current.state.machineRequests = fakeMachineRequests(params.get('machineRequest'))
   if (params.get('git') === 'plain' && current.state !== null) {
