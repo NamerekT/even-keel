@@ -125,8 +125,8 @@ describe('the sign-in through a proxy on this machine', () => {
     const view = JSON.parse((await send('/api/auth/devices', { cookie: passkeyCookie, body: {} })).body) as DevicesView
     expect(view.passkeys).toMatchObject([{ host: HOST, name: 'Safari on iPhone' }])
     expect(view.devices.map((each) => [each.byKey, each.passkeyHost])).toEqual([
-      [true, null],
       [false, HOST],
+      [true, null],
     ])
   })
 
@@ -242,8 +242,8 @@ describe('an invitation of a new device through the routes (BTN-1655)', () => {
     expect((await send('/api/state', { cookie: device })).status).toBe(200)
     const after = JSON.parse((await send('/api/auth/devices', { cookie: owner, body: {} })).body) as DevicesView
     expect(after.devices.map((each) => [each.device, each.byInvite])).toEqual([
-      ['Safari on iPhone', false],
       ['Chrome on Android', true],
+      ['Safari on iPhone', false],
     ])
     expect(after.invites).toEqual([])
   })
@@ -265,7 +265,7 @@ describe('an invitation of a new device through the routes (BTN-1655)', () => {
     expect(JSON.parse(late.body)).toEqual({ state: 'gone' })
     expect(late.headers['set-cookie']).toBeUndefined()
     const view = JSON.parse((await send('/api/auth/devices', { cookie: owner, body: {} })).body) as DevicesView
-    expect(view.devices.map((each) => each.device)).toEqual(['Safari on iPhone', 'Chrome on Android'])
+    expect(view.devices.map((each) => each.device)).toEqual(['Chrome on Android', 'Safari on iPhone'])
   })
 
   it('answers a wrong link "gone", as an expired one, and a link another browser opened first "used"', async () => {
@@ -330,7 +330,7 @@ describe('a hub without the owner key: the first device let in turns the sign-in
     expect((await send('/api/state', { cookie: joined })).status).toBe(200)
     expect((await send('/api/state', { host: 'localhost' })).status).toBe(200)
     expect(JSON.parse((await send('/api/auth/devices', { cookie: joined, body: {} })).body)).toMatchObject({ keySet: false, signInOn: true })
-    expect(book.devices().map((each) => each.device)).toEqual(['Safari on iPhone', 'Chrome on Android'])
+    expect(book.devices().map((each) => each.device)).toEqual(['Chrome on Android', 'Safari on iPhone'])
   })
 
   it('stays on when every other device signs out, and turning it off signs every device out and opens the proxy name again', async () => {

@@ -63,6 +63,7 @@ How the sign-in works is in `docs/web/sign-in.md`; the fake settings group reads
 
 - **The screen**: `/?signIn`; `?signIn=nokey` — no owner key on the hub, `?signIn=elsewhere` — passkeys made only on other names, `?signIn=nopasskeys` — the passkey refused at once, as by a browser without passkeys. The key is `owner-key`, a passkey otherwise passes without the browser's dialog, and signing in drops the parameter.
 - **The settings group**: three passkeys on two names and four devices, two of them "Chrome on Windows", one by invitation, this browser one of them, and an "Edge on Windows" signed out 5 days ago after 90 days unused. Its band follows the fake `EVEN_KEEL_TOKEN` (unset by default).
+- **`&devices=45`** makes 45 devices: the four and 41 headless "Safari on Windows" by key from the Docker gateway, newer than them, so "Devices" runs to five pages with this browser pinned above each.
 - **`&signInOn`** starts with the sign-in an invitation turned on in "Sign-in and devices"; a fake "Let in" turns it on there too.
 - **`&invites`** starts with two invitations waiting, one opened; an invitation made in the dialog is opened by a fake phone 3 s later, digits 47. `&invites=soon` makes the links live seconds (the two rows expire 3 and 5 s after the page opens, a new one 6 s after "Invite a device"), so a row dropping and the dialog's "The link expired" can be shot; like the hub, the fake neither lists nor decides an expired one.
 - **The link's origin.** dev:fake is open by localhost, so the dialog shows the loopback cases: two known origins by default (`https://hub.example.ts.net:8443` seen last, `http://192.0.2.10:4747`), `&origins=1` the first alone, `&origins=0` none and the address field; a typed address is checked as the hub's `typedOrigin` does.
@@ -75,6 +76,7 @@ The screen, the group, the dialog with and without known origins, the new device
 npm run shot -- '/?signIn&lang=ru' .sign-in__card --size 390x844
 npm run shot -- '/settings?lang=ru' --click '.settings-nav__item:has-text("Вход и устройства")' --wait '.sign-ins'
 npm run shot -- '/settings?lang=ru&signInOn' --click '.settings-nav__item:has-text("Вход и устройства")' --wait '.sign-ins'
+npm run shot -- '/settings?lang=ru&devices=45' --click '.settings-nav__item:has-text("Вход и устройства")' --click 'button[aria-label="Старше"]' '.sign-ins__pager >> xpath=..' --size 1600x1000
 npm run shot -- '/settings?lang=ru&invites' --click '.settings-nav__item:has-text("Вход и устройства")' --click 'button:has-text("Пригласить устройство")' --wait '.invite__qr'
 npm run shot -- '/settings?lang=ru&origins=0' --click '.settings-nav__item:has-text("Вход и устройства")' --click 'button:has-text("Пригласить устройство")' --wait '.invite__ask'
 npm run shot -- '/invite?signIn&invite=waiting&lang=ru#fake' .sign-in__card --wait '.sign-in__digits' --size 390x844

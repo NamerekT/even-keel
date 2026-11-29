@@ -69,7 +69,6 @@ export type ChainContext = Pick<ServiceContext,
   | 'db'
   | 'dispatcher'
   | 'eventLog'
-  | 'envOf'
   | 'getState'
   | 'goOnWith'
   | 'homeOf'

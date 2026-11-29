@@ -295,7 +295,7 @@ export function wirePlaces(ctx: MachineContext): TaskPlaces {
 }
 
 export function taskRun(ctx: MachineContext, task: string, cwd: string, account: string): SetupRun {
-  const env = () => accountEnv(account, (key) => ctx.homes.find(key), ctx.envOf, sessionBase(process.env, ctx.packages.keyNames(), ctx.envFile.own()))
+  const env = () => accountEnv(account, (key) => ctx.homes.find(key), ctx.agentOf, sessionBase(process.env, ctx.packages.keyNames(), ctx.envFile.own()))
   return { task, cwd, shell: systemShell(env), log: (line) => console.log(line) }
 }
 

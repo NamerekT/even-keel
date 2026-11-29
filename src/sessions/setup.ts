@@ -1,5 +1,6 @@
 import { exec } from 'node:child_process'
 import type { AccountHome } from '../account/homes.js'
+import type { Agent } from '../agent/contract.js'
 import type { CheckFailure } from '../chain/model.js'
 import { fail } from '../notice/notice.js'
 
@@ -50,16 +51,19 @@ async function runUntilFailure(stage: string, commands: string[], { task, cwd, s
 
 /**
  * The environment of a project's commands: that of the account the task's session runs on, through that account's
- * agent, or the service's own `own` while the account has no folder — a Codex-only install has no Claude one (EKR-26).
+ * agent (its `commandEnv` before its `env`), or the service's own `own` while the account has no folder — a Codex-only
+ * install has no Claude one (EKR-26).
  */
 export function accountEnv(
   account: string,
   find: (key: string) => AccountHome | undefined,
-  envOf: (home: AccountHome) => NodeJS.ProcessEnv,
+  agentOf: (home: AccountHome) => Pick<Agent, 'env' | 'commandEnv'>,
   own: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {
   const home = find(account)
-  return home === undefined ? own : envOf(home)
+  if (home === undefined) return own
+  const agent = agentOf(home)
+  return agent.commandEnv?.(home) ?? agent.env(home)
 }
 
 /** Runs a command through the system shell (`cmd.exe` on Windows), output and errors together. */
