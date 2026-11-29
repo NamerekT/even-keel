@@ -173,7 +173,7 @@ describe('an invitation of a new device', () => {
     await expect(desk.create(null)).rejects.toMatchObject({ notice: { code: 'auth.invitesFull' } })
   })
 
-  it('tells of the change once more after the first "Let in" turned the sign-in on, so the page state shows it (BTN-1638)', async () => {
+  it('tells of the change once more after the first "Let in" turned the sign-in on, so "Sign-in and devices" shows it (BTN-1638)', async () => {
     const db = await memoryDatabase()
     const book = await AccessBook.load(db)
     const seen: boolean[] = []

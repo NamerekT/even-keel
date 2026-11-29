@@ -39,7 +39,7 @@ import { ListTable } from './settingsTable.js'
 import type { Draft } from './settingsDraft.js'
 import { TableDraft, tablesValid } from './settingsTableDraft.js'
 import { setupLine } from './Setup.js'
-import { SetupGate } from './SetupAsk.js'
+import { lastSetupStep, SetupGate } from './SetupAsk.js'
 import { stepPath } from './setupSteps.js'
 import { Status } from './TrackerFields.js'
 import { checkMarks } from './wizard.js'
@@ -381,7 +381,7 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
         {checkFailure !== null && <p className="notice notice--error">{say(checkFailure)}</p>}
         {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
         <WizardFoot
-          back={first ? { to: stepPath('stats'), label: t.setup.back } : { to: '/', label: t.wizard.back }}
+          back={first ? { to: stepPath(lastSetupStep(state)), label: t.setup.back } : { to: '/', label: t.wizard.back }}
           next={{ label: t.wizard.add, onNext: () => void add(), disabled: sending || job !== undefined || !ready }}
           note={
             <span className="project-add__state">

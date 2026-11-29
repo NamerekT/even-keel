@@ -143,7 +143,7 @@ describe('Even Keel settings HTTP routes', () => {
       ['keepWarm', { keepWarm: '2' }],
       ['cliCheck', { cliCheck: 'on' }],
       ['defaultGit', { defaultGit: 'no' }],
-      ['setupPassed', { setupPassed: ['agent'] }],
+      ['setupPassed', { setupPassed: ['language'] }],
       ['contextHandoffs', { contextHandoffs: 'off' }],
       ['modelPrompts', { modelPrompts: { haiku: 1 } }],
       ['prompt', { prompt: 1 }],

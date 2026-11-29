@@ -149,7 +149,7 @@ export class InviteDesk {
     const turned = await this.book.turnSignInOn()
     if (turned) {
       this.log('access: the sign-in is on: a proxy name asks for it from now')
-      // The page state's `signInOn` checks the setup's "Phone access" step (BTN-1638): the change before this one came too early.
+      // "Sign-in and devices" reads `signInOn` anew: the change before this one came before the sign-in was on.
       this.options.changed?.()
     }
     return turned

@@ -35,12 +35,10 @@ const read = (as: SourceRead, root: string | null = null, place?: ProjectCheck['
   html(createElement(ReadLine, { read: as, repo: repo(root, place), current: 'main', branchLine: branch }))
 
 describe('the wizard and "Add project" glue no facts with a dot (BTN-1380)', () => {
-  it("puts the prompts' language on a line of its own under the page's", () => {
-    expect(summaryOf('language', state({ language: 'ru', promptLanguage: 'en' }))).toEqual({
-      text: t.shared.languages.ru,
-      note: t.setup.promptsIn(t.shared.languages.en),
-    })
-    expect(summaryOf('language', state({}))).toEqual({ text: t.shared.languages.en })
+  it('names the Start step by its pick, and says nothing before it (BTN-1885)', () => {
+    expect(summaryOf('start', state({ setupPassed: ['quick', 'tracker'] }))).toEqual({ text: t.setup.start.modes.quick })
+    expect(summaryOf('start', state({ setupPassed: ['advanced'] }))).toEqual({ text: t.setup.start.modes.advanced })
+    expect(summaryOf('start', state({ setupPassed: [] }))).toBeNull()
   })
 
   it("names git by its version and puts its name and e-mail into the tip", () => {

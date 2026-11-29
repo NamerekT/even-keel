@@ -1,5 +1,4 @@
 import type { CliCopyView } from '../../../src/agent/cli-state.js'
-import type { Language } from '../../../src/language.js'
 import type { PassableStep } from '../../../src/setup.js'
 import type { GitSetupView } from '../../../src/state.js'
 import type { TallyMode } from '../../../src/stats/mode.js'
@@ -8,16 +7,88 @@ import type { TallyMode } from '../../../src/stats/mode.js'
 export const SETUP = '/setup'
 
 /**
- * The steps in order. Git goes before the agent: nothing works without it (BTN-731). The stats go last of the settings:
- * choosing them ends the first run (`firstRun`), and the project wizard comes after them. Phone access comes right after
- * the languages (BTN-1638): once the phone is in, the rest of the setup can be walked from it.
+ * The steps in order, Advanced's line (BTN-1885). Start picks the language and Quick or Advanced. Git goes before the
+ * agent: nothing works without it (BTN-731). The stats go last of the settings: choosing them ends the first run
+ * (`firstRun`), and the project wizard comes after them.
  */
-export const SETUP_STEPS = ['language', 'phone', 'git', 'agent', 'tracker', 'updates', 'stats'] as const
+export const SETUP_STEPS = ['start', 'git', 'agent', 'tracker', 'updates', 'stats'] as const
 export type SetupStep = (typeof SETUP_STEPS)[number]
 
-/** The step of the address; one it does not know is the first. */
+/** The steps Quick may leave to the person; it closes the rest itself. */
+export const QUICK_STEPS = ['git', 'agent'] as const satisfies readonly SetupStep[]
+
+export type SetupMode = 'quick' | 'advanced'
+
+/** The step of the address; one it does not know is the first (the languages and phone access before BTN-1885 too). */
 export function setupStep(search: URLSearchParams): SetupStep {
   return SETUP_STEPS.find((step) => step === search.get('step')) ?? SETUP_STEPS[0]
+}
+
+/** The Start step's pick kept in `setupPassed`; `null` — not gone past yet. */
+export function setupMode(passed: readonly PassableStep[]): SetupMode | null {
+  if (passed.includes('quick')) return 'quick'
+  return passed.includes('advanced') ? 'advanced' : null
+}
+
+/** Quick's pick of the agent: the one agent ready to run (`agentReady`) when it has exactly one account. */
+export interface AgentPick {
+  provider: string
+  key: string
+}
+
+/** Quick's own pick of the agent; `null` — none ready, several, or several accounts of one: the Agent step asks. */
+export function quickAgent(providers: readonly string[], copies: Partial<Record<string, CliCopyView>> | undefined, pool: AccountPool): AgentPick | null {
+  const ready = providers.flatMap((provider) => {
+    const own = pool.accounts.filter((each) => each.agent === provider)
+    return own.length > 0 && cliRunnable(provider, copies?.[provider], pool.missing) ? [own] : []
+  })
+  const only = ready.length === 1 ? ready[0]! : []
+  return only.length === 1 ? { provider: only[0]!.agent, key: only[0]!.key } : null
+}
+
+/**
+ * Quick's answer to git: the `defaultGit` it writes, or `ask` — the Git step asks for the name and e-mail. Git found with
+ * both is a Yes, git not found a No (it can be installed later); a git not read yet, or a Yes already given to a git
+ * not found, is asked.
+ */
+export function quickGit(defaultGit: boolean | null, git: GitSetupView | undefined): boolean | 'ask' {
+  if (defaultGit === false) return false
+  if (git === undefined) return 'ask'
+  if (git.version === null) return defaultGit === true ? 'ask' : false
+  return gitReady(git) ? true : 'ask'
+}
+
+/** The steps Quick leaves to the person now, before its pick is kept. */
+export function quickAsks(facts: SetupFacts): SetupStep[] {
+  return QUICK_STEPS.filter((step) => (step === 'git' ? quickGit(facts.defaultGit, facts.git) === 'ask' : facts.agentPick === null))
+}
+
+/**
+ * `setupPassed` once Quick is picked: the pick, the tracker, update and stats steps it closes, and Git and Agent unless
+ * it leaves them to the person. Advanced's pick and the steps Quick closed before are dropped first.
+ */
+export function quickPassed(passed: readonly PassableStep[], asks: readonly SetupStep[]): PassableStep[] {
+  const kept = passed.filter((step) => !(['advanced', 'quick', 'git', 'agent'] as readonly PassableStep[]).includes(step))
+  const closed = QUICK_STEPS.filter((step) => !asks.includes(step))
+  return [...new Set<PassableStep>([...kept, 'quick', 'tracker', 'updates', 'stats', ...closed])]
+}
+
+/** `setupPassed` once Advanced is picked: its line shows every step, those Quick closed with their answers. */
+export function advancedPassed(passed: readonly PassableStep[]): PassableStep[] {
+  return [...passed.filter((step) => step !== 'quick' && step !== 'advanced'), 'advanced']
+}
+
+/**
+ * The line's steps (BTN-1885): Advanced's are all of them; Quick's are Start and the steps it leaves to the person —
+ * those it left when picked, or those it would leave now while not picked yet or while shown on Start, whose "Next"
+ * picks anew. `chosen` is the pick on Start, shown and not kept yet.
+ */
+export function setupSteps(facts: SetupFacts, chosen: SetupMode | null = null): readonly SetupStep[] {
+  const kept = setupMode(facts.passed)
+  const mode = chosen ?? kept ?? 'quick'
+  if (mode === 'advanced') return SETUP_STEPS
+  const left = kept === 'quick' && chosen === null ? QUICK_STEPS.filter((step) => !(facts.passed as readonly SetupStep[]).includes(step)) : quickAsks(facts)
+  return ['start', ...left]
 }
 
 export const stepPath = (step: SetupStep): string => `${SETUP}?step=${step}`
@@ -29,7 +100,7 @@ export const STATS_SERVER = `${stepPath('stats')}&db=server`
  * The steps that can be left for later: the page says "Skip for now" on them. Git is one while it is not ready: git can
  * be installed later.
  */
-export const OPTIONAL_STEPS: readonly SetupStep[] = ['phone', 'git', 'tracker', 'stats']
+export const OPTIONAL_STEPS: readonly SetupStep[] = ['git', 'tracker', 'stats']
 
 /**
  * A profile's name beside its tracker's icon: one saved before BTN-1382, "Huly · example", is "example" there; a name of
@@ -105,28 +176,27 @@ export function gitDownload(platform: string): string {
 
 /** What tells whether each step of the setup has its answer (BTN-1023). */
 export interface SetupFacts {
-  language: Language | null
   defaultGit: boolean | null
   git: GitSetupView | undefined
   /** `agentReady` of the shared agent and its account. */
   agentReady: boolean
+  /** `quickAgent`: the agent Quick would pick itself. */
+  agentPick: AgentPick | null
   profiles: number
   tally: TallyMode | null
-  /** A device was let in by an invitation (`EvenKeelState.signInOn`). */
-  signInOn: boolean
-  /** `setupPassed`: the steps gone past with no setting of their own. */
+  /** `setupPassed`: the steps gone past with no setting of their own, and the Start step's pick. */
   passed: readonly PassableStep[]
 }
 
 /**
  * Whether a step has its answer, the one fact behind both the line's checks and where the setup stopped (BTN-1023): its
- * setting, or a skip kept in `setupPassed`. Git is answered by No or by a Yes with git ready, never by the Yes shown in
- * advance; the agent only by an account it can run on; the update check, on by default, only once gone past.
+ * setting, or a skip kept in `setupPassed`. Start is answered by its pick; Git by No or by a Yes with git ready, never by
+ * the Yes shown in advance; the agent only by an account it can run on; the update check, on by default, only once gone
+ * past.
  */
 export function stepAnswered(step: SetupStep, facts: SetupFacts): boolean {
-  const passed = (facts.passed as readonly SetupStep[]).includes(step)
-  if (step === 'language') return facts.language !== null
-  if (step === 'phone') return passed || facts.signInOn
+  const passed = (facts.passed as readonly string[]).includes(step)
+  if (step === 'start') return setupMode(facts.passed) !== null
   if (step === 'git') return passed || (facts.defaultGit !== null && gitStepReady(facts.defaultGit, facts.git))
   if (step === 'agent') return facts.agentReady
   if (step === 'tracker') return passed || facts.profiles > 0
@@ -134,12 +204,13 @@ export function stepAnswered(step: SetupStep, facts: SetupFacts): boolean {
   return passed || facts.tally !== null
 }
 
-/** Where the setup stopped: its first step without an answer; `null` — every step has one, the project wizard is next. */
+/** Where the setup stopped: the first step of its line without an answer; `null` — every one has one, the project wizard is next. */
 export function setupStop(facts: SetupFacts): SetupStep | null {
-  return SETUP_STEPS.find((step) => !stepAnswered(step, facts)) ?? null
+  return setupSteps(facts).find((step) => !stepAnswered(step, facts)) ?? null
 }
 
-/** The step before and after; `null` — none, the first step or the last. */
-export function stepBeside(step: SetupStep, by: -1 | 1): SetupStep | null {
-  return SETUP_STEPS[SETUP_STEPS.indexOf(step) + by] ?? null
+/** The step before and after on a line; `null` — none, the first step or the last. */
+export function stepBeside(step: SetupStep, by: -1 | 1, steps: readonly SetupStep[] = SETUP_STEPS): SetupStep | null {
+  const at = steps.indexOf(step)
+  return at < 0 ? null : (steps[at + by] ?? null)
 }

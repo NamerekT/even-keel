@@ -8,22 +8,29 @@ BTN-310. `/setup?step=<step>` (`web/src/pages/Setup.tsx`, the steps and their ad
 
 - Each step is written at once as the shared settings (`settings` with the form in force as `base`), never held in a draft.
 - While `/setup` is open the header shows only the logo and the gear: no Stats link, chain, account or limits (`Header.tsx`).
-- There is no mark of a setup done: the stats go last because choosing them is the end.
+- There is no mark of a setup done: the stats go last because choosing them is the end. Quick writes the stats off itself, so its "Next" on Start ends `firstRun` at once.
 
 ## The steps
 
-### Language
+The line is `setupSteps` (`setupSteps.ts`): Advanced shows every step (`SETUP_STEPS`: Start, Git, Agent, Tracker, Updates, Stats), Quick only Start and the steps it leaves to the person (`QUICK_STEPS`: Git, Agent). "First project" closes both.
 
-`language` and `promptLanguage` as two rows, "Page" and "Session prompts", each an `English | Русский` pick. A page language picked sets both and the page turns at once; "Next" writes the language shown when `language` is still `null`.
+### Start
 
-### Phone access
+`SetupStart.tsx`, BTN-1885; it replaced the Language step. One card, "How to set up":
 
-`SetupPhone.tsx`, BTN-1638. The invitation of a new device from "Sign-in and devices", right in the setup, so the phone comes in without the owner key from `.env`.
+- The language: under Quick one `English | Русский` row that sets both `language` and `promptLanguage` (the tip says so); under Advanced the two rows "Page" and "Session prompts". A page language picked turns the page at once; "Next" writes the language shown when `language` is still `null`.
+- Two choice cards, **Quick** (shown picked while nothing is kept) and **Advanced**. The pick is local to the page until "Next", which keeps it in `setupPassed` (`quick` or `advanced`).
+- Under Quick, the list of what it picks (`quickRows`), headed by "each can be changed later in Settings": Git (version, "commits as <name>"), Agent (the agent and its account), Tracker — Built-in, Updates — checked twice a day, Stats — none. A row Quick cannot close itself (`quickAsks`) is a warn band with a "1" mark and "one step: …", and its step appears on the line. Under Advanced, a lead counting the steps before the first project.
+- "Next" is named after the next step of the line, "Next: First project" when Quick leaves nothing.
 
-- A lead, the three moves (scan, compare the digits, Let in) and "Invite the phone", which opens the same `InviteDialog` through `useInvitation` (`web/src/pages/useInvitation.tsx`, shared with `SignInSettings.tsx`); the step reads `auth/devices` only while the dialog is open.
-- Done once a device is let in: `EvenKeelState.signInOn` (`AccessBook.signInOn`, BTN-1656), sent anew on every change of the invitations (`InviteDesk`'s `changed` also calls `stateChanged`, once more after the first "Let in" turned the sign-in on). Then a line says so, the button becomes "Invite another device" and the foot's "Next" appears.
-- On a page opened by a loopback name (`loopbackName`) the button is there too, and the dialog links to an outside address the hub has seen or asks for one (BTN-1661, `docs/web/sign-in.md`, "Invitations").
-- No key is made: an invitation turns the sign-in on by itself.
+What Quick writes on "Next" (`start` in `Setup.tsx`):
+
+- `updates.check` on; `stats/tally` with `mode: off` when `tally` is still `null`; the tracker is the built-in one, with nothing written.
+- Git by `quickGit`: git found with a name and an e-mail — `defaultGit` Yes; git not found — No (it can be installed later); git without a name or an e-mail, or a Yes already given to a git not found — the Git step stays on the line. A `defaultGit` already given is kept.
+- The agent by `quickAgent`: exactly one agent that can run (`cliRunnable`) with exactly one account — `provider` and its `accounts.<provider>` are written. Several runnable agents, several accounts of one, an agent installed without a sign-in, nothing installed — the Agent step stays on the line.
+- `setupPassed` by `quickPassed`: `quick`, `tracker`, `updates`, `stats`, and Git and Agent when Quick closed them. Advanced's "Next" writes `advancedPassed`: the pick `advanced`, Quick's own pick dropped, so its line shows every step with the answers Quick gave.
+
+Phone access left the setup with BTN-1885: the invitation of a device stays in Settings → "Sign-in and devices" (`docs/web/sign-in.md`). An old `phone` in `setupPassed` is still read and ignored.
 
 ### Git
 
@@ -37,7 +44,7 @@ BTN-310. `/setup?step=<step>` (`web/src/pages/Setup.tsx`, the steps and their ad
   - Even Keel never installs git itself.
 - **A git installed while the service runs (Windows).** A git that does not start makes the read, at the start and on "Check again", add to node's `PATH` the folders the registry's machine and user `Path` have and it lacks (`refreshWindowsPath` in `src/windows-path.ts`, BTN-1723: `reg query`, `%VAR%`s of a `REG_EXPAND_SZ` expanded, the service's own entries kept in front, compared by `pathKey`) and asks `git --version` again, so a git from its installer is seen without a restart. Only when that too finds none, a line says what makes Even Keel see it (`GitSetupView.restart`, `windowsStart` in `src/updates/control.ts` from the parent process): the tray's Restart or a restart of the Windows service by its name, after which node starts with `PATH` read anew (EKR-57), or, for node started in a terminal, a start from a new terminal, since the old one keeps its `PATH`. Linux and macOS have no such line: their package managers install into a folder already on the service's `PATH`.
 - "Name and e-mail for commits", shown once git starts: two fields filled with `user.name`/`user.email` as git reads them in the service's home folder, and "Save", open once both are filled and one changed, which sends `git/identity` (`git config --global`, as the user the service runs as).
-- "Next" waits for `gitStepReady`: No, or Yes with `gitReady` — a version, a name and an e-mail. The step gets "Skip for now" while it is held: nothing picked, or Yes with git not ready (`gitHeld` in `Setup.tsx`).
+- "Next" waits for `gitStepReady`: No, or Yes with `gitReady` — a version, a name and an e-mail. The step gets "Skip for now" while it is held: nothing picked, or Yes with git not ready (`gitHeld` in `Setup.tsx`). On Quick's line it has no skip: its No is the way on, since a skip would drop the step from the line.
 
 ### Agent
 
@@ -65,23 +72,24 @@ BTN-310. `/setup?step=<step>` (`web/src/pages/Setup.tsx`, the steps and their ad
 BTN-346, `WizardFrame` and `WizardFoot` in `web/src/pages/WizardFrame.tsx`, `wizard.css`; the pure part (`stepMarks`, `filledShare`) in `wizard.ts`. The setup and the project wizard both walk in it.
 
 - One column in the middle of the page: its head ("Set up Even Keel" and that anything can be changed in Settings), then the steps as dots on a line, each a link. A done one is filled with a check and, under its label, what it holds (`summaryOf`, a `StepSummary` drawn by `Summary`, no fact glued with a `·`, BTN-1380); the current one a ring; one without its answer empty wherever it stands. The last dot, "First project", leads to the project wizard.
-- The summaries: the page's language with the prompts' under it when they differ, "Sign-in on" for phone access, Git's version with the commit name and e-mail in its tip, the agent's icon before its account (the e-mail cut at `@` by `accountShortName`), the tracker's icon before the first tracker profile with "(+2)" for the rest and every profile in the tip, the update choice, the stats mode.
+- The summaries: Start's mode, Quick or Advanced, Git's version with the commit name and e-mail in its tip, the agent's icon before its account (the e-mail cut at `@` by `accountShortName`), the tracker's icon before the first tracker profile with "(+2)" for the rest and every profile in the tip, the update choice, the stats mode.
 - Under the line the step is one card with its title and its foot: "← Back" at the left, at the right the primary button named after the next step ("Next: Tracker →").
-- An optional step (`OPTIONAL_STEPS`: Phone access, Git, Tracker, Stats) has "Skip for now" instead when there is nothing to go on with — phone access before a device is let in, the tracker without a profile, the stats (to the project wizard; not offered once there is a project, whose `/` would send back to the stats).
+- An optional step (`OPTIONAL_STEPS`: Git, Tracker, Stats) has "Skip for now" instead when there is nothing to go on with — Git held (not on Quick's line), the tracker without a profile, the stats (to the project wizard; not offered once there is a project, whose `/` would send back to the stats).
 - Enter presses the primary button unless the focus is on a control or a link or a dialog is open.
 - Motion (a step sliding in, choice cards rising, `--motion-appear`) is off with reduced motion. On a narrow screen the dots lose their labels and the current step's name stands under the line.
 - A dot is the shared `StepDot` (`DotMark`): the line's done/current/future, and the project wizard's card dots, which add passed (green with a check) and failed (red with "!").
 
 ## Where the setup stopped
 
-BTN-1023. A step is done by its answer, not by its place, and one function says so for both the line's checks (`setupLine` → `WizardStep.done` → `stepMarks`) and the step to come back to (`stepAnswered` and `setupStop` in `setupSteps.ts`).
+BTN-1023. A step is done by its answer, not by its place, and one function says so for both the line's checks (`setupLine` → `WizardStep.done` → `stepMarks`) and the step to come back to (`stepAnswered` and `setupStop` in `setupSteps.ts`). `setupStop` walks the line of the mode kept, so under Quick only Start and the steps Quick left.
 
-- Language — `language` set; Phone access — `signInOn` or a skip; Git — No, or Yes with `gitStepReady` (the Yes shown before a pick is no answer), or a skip; Agent — `agentReady` only, so a provider without an account has no check; Tracker — a profile or a skip; Updates — gone past, since `updates.check` is on by default; Stats — `tally` set or a skip.
-- A skip and the update step are kept in the global setting `setupPassed` (`docs/settings.md`), written by "Skip for now" and by the update step's pick or "Next", so a skipped step is not offered again.
+- Start — a mode kept in `setupPassed`; Git — No, or Yes with `gitStepReady` (the Yes shown before a pick is no answer), or a skip; Agent — `agentReady` only, so a provider without an account has no check; Tracker — a profile or a skip; Updates — gone past, since `updates.check` is on by default; Stats — `tally` set or a skip.
+- A skip and the update step are kept in the global setting `setupPassed` (`docs/settings.md`), written by "Skip for now" and by the update step's pick or "Next", so a skipped step is not offered again; Start's "Next" keeps its mode and the steps Quick closed there.
+- The project wizard's "← Back" goes to the last step of the line (`lastSetupStep` in `SetupAsk.tsx`): Start when Quick left nothing.
 
 ### "Set Even Keel up?"
 
-- While `firstRun` holds and some step has no answer (`unfinishedStep` in `web/src/pages/SetupAsk.tsx`), every way into adding a project asks it first (`AddProjectLink`: Home's "+ Add project" and its empty state, the demo's band and end card "Connect your own"; `SetupGate` on `/projects/add` opened by its address). Yes goes to the first step without an answer; No closes the question and leaves the person where they were — on the wizard when they came by its address.
+- While `firstRun` holds, or Quick is kept and there is no project yet (Quick ends `firstRun` itself), and some step of the line has no answer (`unfinishedStep` in `web/src/pages/SetupAsk.tsx`), every way into adding a project asks it first (`AddProjectLink`: Home's "+ Add project" and its empty state, the demo's band and end card "Connect your own"; `SetupGate` on `/projects/add` opened by its address). Yes goes to the first step without an answer; No closes the question and leaves the person where they were — on the wizard when they came by its address.
 - The setup's own ways into the wizard (the line's last dot, the stats step's end) carry `FROM_SETUP` and are not asked.
 - The welcome with no project at all does not ask either: its project card is itself named "Set up Even Keel and connect a project" and links to that step (`DemoWelcome`).
 - Every step answered — the links go straight to the wizard.

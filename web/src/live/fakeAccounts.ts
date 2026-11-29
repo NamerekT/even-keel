@@ -357,6 +357,7 @@ export function fakeAccount(mode: string | null, idle: boolean, limits: RateLimi
     return { ...signedIn, accounts: [global, { ...same, formerEmail: 'jane.roe@example.com' }, { ...same, key: 'work' },
       { ...gone, key: 'sam.roe', lastEmail: 'sam.roe@example.com' }, { ...gone, key: 'spare' }] }
   }
+  if (mode === 'one') return { ...signedIn, accounts: [global], apps: [] }
   if (mode === 'expired') return { ...signedIn, accounts: [{ ...global, loginExpiresAt: ago(60), needsLogin: true, limits: null }, work] }
   if (mode === 'login') return { ...signedIn, login: FAKE_LOGIN, loginBlock: null }
   if (mode === 'failed') {
