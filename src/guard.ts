@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import type { KeyTries } from './access/key-tries.js'
 import type { AccessToken } from './access/store.js'
 import { hookRouteOf } from './link/hooks.js'
 import { fail } from './notice/notice.js'
@@ -21,6 +22,8 @@ export interface GuardSettings {
   book?: DeviceBook
   /** The page's outside addresses (BTN-1661): every request let in notes its `Origin` (`src/access/origins.ts`). */
   origins?: { seen(origin: string | undefined): void }
+  /** The owner key's wrong tries (BTN-1853), shared with the sign-in form; absent — not counted. */
+  keyTries?: KeyTries
 }
 
 /** The device tokens the guard checks a request against, held in memory (`src/access/book.ts`). */
@@ -59,6 +62,8 @@ export interface GuardRequest {
   /** Socket addresses; equal ones mean a connection from this machine to its own address. */
   remote: string | undefined
   local: string | undefined
+  /** The `X-Forwarded-For` header, for the key's tries (`peerOf`). */
+  forwardedFor?: string
 }
 
 export type GuardVerdict =
@@ -71,6 +76,8 @@ export type GuardVerdict =
   | { kind: 'enter'; location: string; cookie: string }
   /** An old link with the owner key in `?token=`: sign the device in with the key and send it to the address without it. */
   | { kind: 'signIn'; location: string }
+  /** An owner key offered past the limit of wrong ones (`KeyTries`): 429, right or wrong. */
+  | { kind: 'slowed'; waitMs: number }
 
 /** Who the guard let in, for the routes: the sign-in routes and a device's event stream. */
 export interface Visitor {
@@ -134,20 +141,28 @@ export function guard(settings: GuardSettings, request: GuardRequest): GuardVerd
   if (fromThisMachine(request) && (!asks || isLoopbackHost(host) || hookRouteOf(request.method, request.url) !== undefined)) return admitted
   if (!asks) return { kind: 'refuse', status: 401, reason: `${request.remote} is not on this machine and no token is set` }
 
-  if (same(bearerOf(request.authorization), token)) return admitted
-  if (book === undefined && same(cookieOf(request.cookie), token)) return admitted
+  // The owner key as a request offers it: a bearer, `?token=` or the blocked service's cookie, which holds the key itself.
+  const bearer = bearerOf(request.authorization)
+  const keyCookie = book === undefined ? cookieOf(request.cookie) || undefined : undefined
+  const url = new URL(request.url, 'http://localhost')
+  const inUrl = request.method === 'GET' ? (url.searchParams.get('token') ?? undefined) : undefined
+  const offersKey = token !== null && (bearer !== undefined || keyCookie !== undefined || inUrl !== undefined)
+  // Past the limit of wrong keys the key is not even compared (BTN-1853); a device's token still lets it in.
+  const peer = peerOf(request, request.forwardedFor)
+  const wait = offersKey ? (settings.keyTries?.wait(peer) ?? 0) : 0
+  if (wait === 0 && (same(bearer, token) || same(keyCookie, token))) return admitted
   const device = book === undefined ? undefined : deviceOf(book, request)
   if (device !== undefined) return admitted.kind === 'pass' ? { kind: 'pass', device } : admitted
 
-  const url = new URL(request.url, 'http://localhost')
   if (isOAuthCallback(request) && validOAuthCookie(request.cookie, token)) return { kind: 'pass' }
-  const offered = url.searchParams.get('token')
-  if (token !== null && request.method === 'GET' && offered !== null && same(offered, token)) {
+  if (wait > 0) return { kind: 'slowed', waitMs: wait }
+  if (token !== null && same(inUrl, token)) {
     url.searchParams.delete('token')
     const location = url.pathname + url.search
     if (book !== undefined) return { kind: 'signIn', location }
     return { kind: 'enter', location, cookie: `${TOKEN_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${COOKIE_MAX_AGE}` }
   }
+  if (offersKey) settings.keyTries?.failed(peer)
   if (book !== undefined && ((request.method === 'GET' && !url.pathname.startsWith('/api/')) || url.pathname.startsWith(AUTH_PREFIX))) {
     return admitted.kind === 'pass' ? { kind: 'visit' } : admitted
   }
@@ -248,6 +263,21 @@ export function addressOf(request: Pick<GuardRequest, 'remote' | 'local'>, forwa
   const forwarded = forwardedFor?.split(',')[0]?.trim()
   if (fromThisMachine(request) && forwarded !== undefined && forwarded !== '') return forwarded.slice(0, 64)
   return unmapped(request.remote ?? '')
+}
+
+/**
+ * The address the key's tries are counted by (BTN-1853): behind a proxy on this machine the last `X-Forwarded-For`, the
+ * hop the proxy itself saw — a client's own header only comes before it; from elsewhere the socket's.
+ */
+export function peerOf(request: Pick<GuardRequest, 'remote' | 'local'>, forwardedFor: string | undefined): string {
+  const last = forwardedFor?.split(',').at(-1)?.trim()
+  if (fromThisMachine(request) && last !== undefined && last !== '') return last.slice(0, 64)
+  return unmapped(request.remote ?? '')
+}
+
+/** An `X-Forwarded-For` as one line: Node may hand repeated ones as a list. */
+export function forwardedOf(header: string | string[] | undefined): string | undefined {
+  return Array.isArray(header) ? header.join(', ') : header
 }
 
 function cookieOf(header: string | undefined, cookieName = TOKEN_COOKIE): string | undefined {

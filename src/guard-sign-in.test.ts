@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ADDRESS_KEY_TRIES, HUB_KEY_TRIES, KEY_TRIES_MS, KeyTries } from './access/key-tries.js'
 import type { AccessToken } from './access/store.js'
 import { guard, guardHosts, TOKEN_COOKIE, type DeviceBook, type GuardRequest, type GuardSettings } from './guard.js'
 
@@ -109,5 +110,61 @@ describe('guard: the sign-in an invitation turned on, without the key (BTN-1656)
   it('off, or with no book, leaves the hub as before: this machine passes by any name', () => {
     expect(guard({ ...invited, book: { ...book, signInOn: () => false } }, request())).toEqual({ kind: 'pass' })
     expect(guard({ ...invited, book: undefined }, request())).toEqual({ kind: 'pass' })
+  })
+})
+
+describe('guard: the limit of wrong owner keys (BTN-1853)', () => {
+  const limited = () => {
+    const clock = { now: 1_000_000 }
+    const settings: GuardSettings = { ...proxied, keyTries: new KeyTries({ now: () => clock.now, log: () => {} }) }
+    return { settings, clock }
+  }
+  const from = (address: string, fields: Partial<GuardRequest>) => request({ forwardedFor: address, ...fields })
+
+  for (const [entry, wrong, right] of [
+    ['a bearer', { authorization: 'Bearer wrong-key-0123456789' }, { authorization: `Bearer ${KEY}` }],
+    ['?token=', { url: '/?token=wrong-key-0123456789' }, { url: `/?token=${KEY}` }],
+  ] as const) {
+    it(`answers 429 to ${entry} past the limit, the right key too, and takes the right key once the window ends`, () => {
+      const { settings, clock } = limited()
+      for (let i = 0; i < ADDRESS_KEY_TRIES; i++) expect(guard(settings, from('100.64.0.9', wrong)).kind).not.toBe('slowed')
+      expect(guard(settings, from('100.64.0.9', wrong))).toEqual({ kind: 'slowed', waitMs: KEY_TRIES_MS })
+      expect(guard(settings, from('100.64.0.9', right))).toMatchObject({ kind: 'slowed' })
+      clock.now += KEY_TRIES_MS
+      expect(guard(settings, from('100.64.0.9', right)).kind).toMatch(/^(pass|signIn)$/)
+    })
+  }
+
+  it('counts by the hop the proxy saw: a forged X-Forwarded-For in front of it gives no fresh window', () => {
+    const { settings } = limited()
+    for (let i = 0; i < ADDRESS_KEY_TRIES; i++) guard(settings, from(`198.51.100.${i}, 100.64.0.9`, { authorization: 'Bearer wrong-key-0123456789' }))
+    expect(guard(settings, from('203.0.113.5, 100.64.0.9', { authorization: `Bearer ${KEY}` }))).toMatchObject({ kind: 'slowed' })
+    expect(guard(settings, from('100.64.0.10', { authorization: `Bearer ${KEY}` }))).toEqual({ kind: 'pass' })
+  })
+
+  it('stops every address once the hub as a whole had its limit', () => {
+    const { settings } = limited()
+    for (let i = 0; i < HUB_KEY_TRIES; i++) guard(settings, from(`198.51.100.${i}`, { authorization: 'Bearer wrong-key-0123456789' }))
+    expect(guard(settings, from('100.64.0.200', { authorization: `Bearer ${KEY}` }))).toMatchObject({ kind: 'slowed' })
+  })
+
+  it('lets a signed-in device in past the limit, and counts neither a device token nor a request without a key', () => {
+    const { settings } = limited()
+    for (let i = 0; i < 2 * HUB_KEY_TRIES; i++) {
+      guard(settings, request({ cookie: `${TOKEN_COOKIE}=${REVOKED}` }))
+      guard(settings, request({ url: '/' }))
+    }
+    expect(guard(settings, request({ authorization: `Bearer ${KEY}` }))).toEqual({ kind: 'pass' })
+    for (let i = 0; i < HUB_KEY_TRIES; i++) guard(settings, request({ authorization: 'Bearer wrong-key-0123456789' }))
+    expect(guard(settings, request({ cookie: `${TOKEN_COOKIE}=${SECRET}` }))).toEqual({ kind: 'pass', device })
+    expect(guard(settings, request({ authorization: `Bearer ${SECRET}` }))).toEqual({ kind: 'pass', device })
+    expect(guard(settings, request({ url: '/' }))).toEqual({ kind: 'visit' })
+  })
+
+  it('counts the blocked service\'s key cookie as an offered key', () => {
+    const { settings } = limited()
+    const blocked: GuardSettings = { ...settings, book: undefined }
+    for (let i = 0; i < ADDRESS_KEY_TRIES; i++) guard(blocked, request({ cookie: `${TOKEN_COOKIE}=wrong-key-0123456789` }))
+    expect(guard(blocked, request({ cookie: `${TOKEN_COOKIE}=${KEY}` }))).toMatchObject({ kind: 'slowed' })
   })
 })

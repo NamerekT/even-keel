@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { deviceNameOf } from './access/device-name.js'
 import { keyMarkOf } from './access/store.js'
-import { addressOf, deviceCookie, guard, isOAuthCallback, oauthCallbackCookie, tokenForm, type GuardSettings, type Visitor } from './guard.js'
+import { addressOf, deviceCookie, forwardedOf, guard, isOAuthCallback, oauthCallbackCookie, tokenForm, type GuardSettings, type Visitor } from './guard.js'
 import { oauthCallbackPage } from './profiles/oauth-response.js'
 import { securePage } from './server-security.js'
 
@@ -16,6 +16,7 @@ export function guardedServer(settings: () => GuardSettings, handle: GuardedHand
     const current = settings()
     const callback = isOAuthCallback({ method: request.method ?? 'GET', url: request.url ?? '/' })
     const socket = { remote: request.socket.remoteAddress, local: request.socket.localAddress }
+    const forwarded = forwardedOf(request.headers['x-forwarded-for'])
     const verdict = guard(current, {
       method: request.method ?? 'GET',
       url: request.url ?? '/',
@@ -25,9 +26,17 @@ export function guardedServer(settings: () => GuardSettings, handle: GuardedHand
       cookie: request.headers.cookie,
       authorization: request.headers.authorization,
       ...socket,
+      forwardedFor: forwarded,
     })
-    const forwarded = request.headers['x-forwarded-for']
-    const address = addressOf(socket, Array.isArray(forwarded) ? forwarded[0] : forwarded)
+    const address = addressOf(socket, forwarded)
+    if (verdict.kind === 'slowed') {
+      securePage(response)
+      const seconds = Math.ceil(verdict.waitMs / 1000)
+      response
+        .writeHead(429, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'retry-after': String(seconds) })
+        .end(`too many wrong owner keys; try the key again in ${Math.ceil(seconds / 60)} min`)
+      return
+    }
     if (verdict.kind === 'enter') {
       response.writeHead(303, { location: verdict.location, 'set-cookie': verdict.cookie, 'cache-control': 'no-store' }).end()
       return

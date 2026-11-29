@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
+import { KeyTries } from './access/key-tries.js'
 import { ensureOwner } from './access/store.js'
 import { listenOf, mcpPortOf } from './config.js'
 import { armHeapSnapshot } from './diagnostics/heap-snapshot.js'
@@ -76,7 +77,8 @@ async function serveBlocked(error: unknown): Promise<BlockedPage> {
   const listen = listenOf(process.env)
   const token = guardToken(process.env, listen.host)
   const hosts = guardHosts(listen.host, await allowedHosts(configPath()))
-  const deps = { guard: () => ({ hosts, token }), publicDir: join(root, 'dist', 'web'), reason: noticeWithCause(error) }
+  const keyTries = new KeyTries()
+  const deps = { guard: () => ({ hosts, token, keyTries }), publicDir: join(root, 'dist', 'web'), reason: noticeWithCause(error) }
   const server = createBlockedServer(deps)
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)

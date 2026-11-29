@@ -4,6 +4,7 @@ import { AccessBook } from './access/book.js'
 import { InviteDesk } from './access/invites.js'
 import { PageOrigins } from './access/origins.js'
 import { PasskeyDesk } from './access/passkeys.js'
+import { KeyTries } from './access/key-tries.js'
 import { RateLimit } from './access/rate.js'
 import { INVITE_CALLS, type AccessControl } from './access/routes.js'
 import { type AccountHome } from './account/homes.js'
@@ -453,6 +454,7 @@ const access: AccessControl = {
     },
   }),
   inviteRate: new RateLimit(INVITE_CALLS, 60_000),
+  keyTries: new KeyTries(),
   // The page's outside addresses, for an invitation made by `localhost` (BTN-1661).
   origins: await PageOrigins.load(db),
   key: () => token,

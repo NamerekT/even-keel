@@ -1,12 +1,13 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server'
-import { AUTH_PREFIX, deviceCookie, hostnameOf, isLoopbackHost, SIGNED_OUT_COOKIE, type Visitor } from '../guard.js'
+import { AUTH_PREFIX, deviceCookie, forwardedOf, hostnameOf, isLoopbackHost, peerOf, SIGNED_OUT_COOKIE, type Visitor } from '../guard.js'
 import { englishOf, fail, noticeOf } from '../notice/notice.js'
 import { readJsonBody, sendJson } from '../server-response.js'
 import type { AccessBook } from './book.js'
 import { deviceNameOf } from './device-name.js'
 import { INVITE_MS, type InviteDesk, type JoinAnswer } from './invites.js'
+import type { KeyTries } from './key-tries.js'
 import type { PageOrigins } from './origins.js'
 import type { PasskeyDesk } from './passkeys.js'
 import type { RateLimit } from './rate.js'
@@ -28,6 +29,8 @@ export interface AccessControl {
   invites: InviteDesk
   /** The open invitation routes, by the caller's address. */
   inviteRate: RateLimit
+  /** The owner key's wrong tries, shared with the guard's `?token=` and bearer (BTN-1853). */
+  keyTries: KeyTries
   /** The page's outside addresses an invitation links to (BTN-1661). */
   origins: PageOrigins
   /** The owner key as it is now; `null` — none set. */
@@ -57,8 +60,20 @@ const OPEN: Record<string, Handler> = {
   'POST key': async (call) => {
     const key = call.access.key()
     if (key === null) throw fail('auth.noKey', {})
+    // Counted by the hop a proxy on this machine saw, as the guard counts `?token=` and a bearer (BTN-1853).
+    const peer = peerOf({ remote: call.request.socket.remoteAddress, local: call.request.socket.localAddress }, forwardedOf(call.request.headers['x-forwarded-for']))
+    const wait = call.access.keyTries.wait(peer)
+    if (wait > 0) {
+      const notice = noticeOf(fail('auth.keySlowDown', { minutes: Math.ceil(wait / 60_000) }))
+      call.response.setHeader('retry-after', String(Math.ceil(wait / 1000)))
+      sendJson(call.response, 429, { error: englishOf(notice), notice })
+      return
+    }
     const offered = (await body(call.request)).key
-    if (typeof offered !== 'string' || !same(offered.trim(), key)) throw fail('auth.wrongKey', {})
+    if (typeof offered !== 'string' || !same(offered.trim(), key)) {
+      call.access.keyTries.failed(peer)
+      throw fail('auth.wrongKey', {})
+    }
     await signIn(call, keyMarkOf(key))
   },
   'POST passkey/options': async ({ access, response, host }) => {

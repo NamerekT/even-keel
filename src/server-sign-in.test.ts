@@ -6,6 +6,7 @@ import { AccessBook } from './access/book.js'
 import { InviteDesk } from './access/invites.js'
 import { PageOrigins } from './access/origins.js'
 import { PasskeyDesk } from './access/passkeys.js'
+import { ADDRESS_KEY_TRIES, HUB_KEY_TRIES, KeyTries } from './access/key-tries.js'
 import { RateLimit } from './access/rate.js'
 import { INVITE_CALLS, INVITE_COOKIE } from './access/routes.js'
 import type { DevicesView, InviteMade } from './access/view.js'
@@ -38,11 +39,12 @@ async function hubOf(key: string | null = KEY) {
   const book = await AccessBook.load(db, { revoked: (ids) => hub.closeTagged(ids) })
   const invites = new InviteDesk(db, book, { log: () => {}, waitMs: 50, changed: () => hub.broadcast('devices', { changedAt: Date.now() }) })
   const origins = await PageOrigins.load(db)
-  const access = { book, passkeys: new PasskeyDesk(db, book.person), invites, inviteRate: new RateLimit(INVITE_CALLS, 60_000), origins, key: () => key }
+  const keyTries = new KeyTries({ log: () => {} })
+  const access = { book, passkeys: new PasskeyDesk(db, book.person), invites, inviteRate: new RateLimit(INVITE_CALLS, 60_000), keyTries, origins, key: () => key }
   const deps = {
     hub,
     getState: () => ({ fake: true }),
-    guard: () => ({ hosts: guardHosts('127.0.0.1', [HOST, OTHER_HOST]), token: key, book, origins }),
+    guard: () => ({ hosts: guardHosts('127.0.0.1', [HOST, OTHER_HOST]), token: key, book, origins, keyTries }),
     access,
   }
   const server = createEvenKeelServer(deps as unknown as ServerDeps)
@@ -108,6 +110,31 @@ describe('the sign-in through a proxy on this machine', () => {
       [true, null],
       [false, HOST],
     ])
+  })
+
+  it('answers the key form 429 with the wait past the limit of wrong keys, from that address only (BTN-1853)', async () => {
+    const { send } = await hubOf()
+    for (let i = 0; i < ADDRESS_KEY_TRIES; i++) expect((await send('/api/auth/key', { body: { key: 'not-the-key-0123456789' } })).status).toBe(400)
+    const slowed = await send('/api/auth/key', { body: { key: KEY } })
+    expect(slowed.status).toBe(429)
+    expect(slowed.headers['retry-after']).toBe('900')
+    expect(JSON.parse(slowed.body).notice).toEqual({ code: 'auth.keySlowDown', params: { minutes: 15 } })
+    expect((await send('/api/auth/key', { body: { key: KEY }, from: '100.64.0.10' })).status).toBe(200)
+  })
+
+  it('a passkey and a device signed in already go on once the hub as a whole ran out of key tries', async () => {
+    const { send } = await hubOf()
+    const cookie = cookieOf(await send('/api/auth/key', { body: { key: KEY } }))
+    const authenticator = new FakeAuthenticator()
+    const creation = JSON.parse((await send('/api/auth/passkey/register/options', { cookie, body: {} })).body)
+    await send('/api/auth/passkey/register', { cookie, body: { response: authenticator.create(creation, ORIGIN) } })
+    for (let i = 0; i < HUB_KEY_TRIES; i++) await send(i % 2 === 0 ? '/api/auth/key' : '/?token=not-the-key-0123456789', { body: i % 2 === 0 ? { key: 'not-the-key-0123456789' } : undefined, from: `198.51.100.${i}` })
+    expect((await send('/api/auth/key', { body: { key: KEY }, from: '203.0.113.1' })).status).toBe(429)
+    expect((await send(`/?token=${KEY}`, { from: '203.0.113.1' })).status).toBe(429)
+
+    expect((await send('/api/state', { cookie })).status).toBe(200)
+    const request = JSON.parse((await send('/api/auth/passkey/options', { body: {} })).body)
+    expect((await send('/api/auth/passkey', { body: { response: authenticator.get(request, ORIGIN) } })).status).toBe(200)
   })
 
   it('refuses the passkey routes that add one before a sign-in', async () => {

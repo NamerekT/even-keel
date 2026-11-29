@@ -50,7 +50,7 @@ Plain HTTP shows the key to anyone on the way and has no passkeys, so prefer a p
 - The same name the page was opened by when the passkey was added. Its row in the settings shows that name; on a name with no passkey yet the screen offers only the key.
 - A real browser. An app's built-in browser (a link opened in a messenger) may have no passkeys at all: the screen then says so — open the page in Safari or Chrome.
 
-**Owner key** — the first sign-in and the way back in: whoever can read the hub's `.env` can always sign in, so if every passkey is lost, sign in with the key and add a new one. After the key the screen offers to add a passkey on this device.
+**Owner key** — the first sign-in and the way back in: whoever can read the hub's `.env` can always sign in, so if every passkey is lost, sign in with the key and add a new one. After the key the screen offers to add a passkey on this device. After 10 wrong keys from one address, or 50 from all of them, the key is refused for up to 15 minutes and the screen says how long to wait; a passkey and devices signed in already keep working.
 
 Settings → **Sign-in and devices** lists the passkeys (add, remove) and the devices signed in — when each was last seen and from where — with **Sign out** on each and **Sign out everywhere but here**. A device signed out loses its open page at once and is asked to sign in again. Changing the owner key signs out every device that signed in with the old key; passkey sign-ins stay.
 

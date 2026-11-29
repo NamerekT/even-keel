@@ -11,7 +11,7 @@ The guard (`guard()` in `src/guard.ts`) runs before every route and gives one ve
 | From this machine by a loopback name (`localhost`, `127.0.0.1`, `[::1]`) | pass, no sign-in: the sessions' hooks (`EVEN_KEEL_URL`) and the browser on the machine itself |
 | From this machine by any other name — a proxy such as `tailscale serve` or a Tailscale Service — when the owner key is set or an invitation turned the sign-in on | asked to sign in, as from the network; the hook routes (`hookRouteOf`) still pass |
 | No owner key set and the sign-in not turned on | from this machine by any name — a proxy on it included — pass, no sign-in; from elsewhere 401, `/invite` too; the settings group shows a band "Sign-in is not set up" whose button invites a device |
-| `Authorization: Bearer <owner key>` | pass: scripts keep the key |
+| `Authorization: Bearer <owner key>` | pass: scripts keep the key; past the limit of wrong keys 429 (see "The owner key") |
 | A device token in the cookie (or as a Bearer) | pass, with the device: its `seen_at`/`seen_from` are noted (written at most once a minute) |
 | `?token=<owner key>` in the address (an old link) | the device is signed in with the key and sent with 303 to the address without it |
 | Not signed in, a page file (`GET` outside `/api/`) or `/api/auth/*` | a visit: the page loads and draws its sign-in screen |
@@ -63,6 +63,9 @@ WebAuthn through `@simplewebauthn/server` and `@simplewebauthn/browser`. The RP 
 ## The owner key
 
 The owner key is `EVEN_KEEL_TOKEN` in the hub's `.env` (the "Owner key" row of the group, `PageToken`). A token signed in with it keeps the key's mark (`key_mark`, an HMAC of the key, never the key): when the key changes, live, `AccessBook.keyIs` revokes every token signed in with another key; passkey sign-ins stay. Whoever can open the `.env` on the server can always sign in: there is no reset by mail.
+
+- **Wrong keys are limited** (BTN-1853, `KeyTries` in `src/access/key-tries.ts`). The form (`POST key`), `?token=` and `Authorization: Bearer` share one count of wrong keys: `ADDRESS_KEY_TRIES` (10) per address and `HUB_KEY_TRIES` (50) from every address together in `KEY_TRIES_MS` (15 minutes), the window opening at the first wrong one. Past either limit the key is not even compared, right or wrong, until that window ends: the form gets 429 `auth.keySlowDown` with the minutes left and `Retry-After`, the guard's verdict `slowed` gives a plain 429. A passkey, a device token in the cookie or as a bearer, and a request that offers no key are never counted nor stopped, so the hub-wide limit cannot lock out the owner's passkey. A request offers the key when it has a bearer, `?token=` on a GET, or, in the blocked service, the key cookie. Reaching a limit writes one line to the log with the address and the count, never the key. The count is in memory: a restart starts afresh.
+- **The address the tries are counted by** is `peerOf` in `src/guard.ts`: from elsewhere the socket's; behind a proxy on this machine the **last** `X-Forwarded-For`, not the first that the devices list shows (`addressOf`). A proxy puts the client it saw there: `tailscale serve` and a Tailscale Service replace the header, Caddy replaces it unless told to trust the client, nginx's `$proxy_add_x_forwarded_for` appends. A header the client forged only comes before that entry, so it never opens a fresh window, and the hub-wide limit stops a client that changes addresses. Behind two proxies the last entry is the inner proxy's, and every visitor shares that address's count.
 
 ## Invitations
 

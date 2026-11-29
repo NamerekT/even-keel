@@ -911,6 +911,7 @@ export const noticesRu: NoticeTexts = {
     'или поставьте host 127.0.0.1',
   'config.tokenShape': () => 'EVEN_KEEL_TOKEN должен быть от 16 символов из A-Z a-z 0-9 . _ ~ + / = -',
   'auth.wrongKey': () => 'Это не ключ владельца (EVEN_KEEL_TOKEN в .env хаба)',
+  'auth.keySlowDown': (p) => `Слишком много неверных ключей: ключ можно ввести снова через ${p.minutes} мин, passkey работает и сейчас`,
   'auth.noKey': () => 'Ключ владельца на хабе не задан: задайте EVEN_KEEL_TOKEN в его .env',
   'auth.passkeyRefused': () => 'Passkey не принят: попробуйте ещё раз или войдите ключом владельца',
   'auth.passkeyUnknown': () => 'Этот passkey не от этой страницы: войдите ключом владельца и добавьте его заново',
