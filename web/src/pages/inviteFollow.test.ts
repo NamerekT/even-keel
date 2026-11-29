@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { JoinView } from '../../../src/access/view.js'
 import { fail, textNotice, NoticeError } from '../../../src/notice/notice.js'
+import { answerFailure, reach } from '../live/answer.js'
 import { followInvite, GIVE_UP_MS, type FollowDeps, type FollowStep } from './inviteFollow.js'
 
 const WAITING: JoinView = { state: 'waiting', digits: '47', expiresAt: '2026-11-25T10:10:00.000Z' }
-const lost = () => new TypeError('Failed to fetch')
+/** What the page's `post` (`sendQuery` over `reach`) throws when the fetch drops, as on a phone's screen lock (BTN-1893). */
+const DROPPED = (await reach('/api/auth/invite/wait', {}, () => Promise.reject(new TypeError('Failed to fetch'))).catch((error: unknown) => error)) as Error
+const lost = () => DROPPED
 
 /** A follow over scripted answers: each call takes the next one, an Error is thrown; the clock moves only in pauses. */
 function scripted(answers: (JoinView | Error)[], options: { visible?: () => boolean; device?: string | Error } = {}) {
@@ -54,8 +57,14 @@ describe('followInvite', () => {
   })
 
   it('takes an answer the proxy made, not the hub, as a lost link too', async () => {
-    const run = scripted([WAITING, new NoticeError(textNotice('/api/auth/invite/wait answered 502')), { state: 'cancelled' }])
+    const run = scripted([WAITING, answerFailure('/api/auth/invite/wait', 502, null), new NoticeError(textNotice('/api/auth/invite/wait answered 500')), { state: 'cancelled' }])
     expect(await followInvite('auth/invite/open', run.deps)).toEqual({ state: 'cancelled' })
+    expect(run.steps.map((step) => step.at)).toEqual(['view', 'trouble', 'trouble', 'view'])
+  })
+
+  it('takes a bare dropped fetch as a lost link too', async () => {
+    const run = scripted([WAITING, new TypeError('Failed to fetch'), { state: 'declined' }])
+    expect(await followInvite('auth/invite/open', run.deps)).toEqual({ state: 'declined' })
   })
 
   it('repeats the open itself when the first request is lost: no claim yet to wait for', async () => {

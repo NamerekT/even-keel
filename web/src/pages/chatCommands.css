@@ -1,14 +1,30 @@
 /* The chat field with its commands (BTN-557), as the commands of Claude Desktop look. */
 
+/* One cell: the placeholder of an empty field lies in it in flow and sets its height, the field lies over it. */
 .chat__field {
   position: relative;
-  display: flex;
+  display: grid;
   flex: 1;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
 .chat__field .chat__text {
   position: relative;
+  grid-area: 1 / 1;
+  align-self: stretch;
+  scrollbar-gutter: stable;
+}
+
+.chat__placeholder {
+  overflow: hidden;
+  grid-area: 1 / 1;
+  padding: 6px 4px;
+  color: var(--fg-muted);
+  font: var(--text-15)/1.45 var(--font);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
   scrollbar-gutter: stable;
 }
 

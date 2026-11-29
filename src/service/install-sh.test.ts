@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -49,6 +49,12 @@ describe.skipIf(process.platform === 'win32')('install.sh on Linux', () => {
     expect(result.stderr).toBe('')
     expect(result.status).toBe(0)
     expect(existsSync(unit)).toBe(true)
+  })
+
+  it('keeps the service running when the kernel kills a session process for memory', () => {
+    stub('systemctl', 'exit 0')
+    expect(install().status).toBe(0)
+    expect(readFileSync(unit, 'utf8')).toMatch(/^OOMPolicy=continue$/m)
   })
 
   it.each(['22', ''])('refuses a node whose major version is %j', (major) => {

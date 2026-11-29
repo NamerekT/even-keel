@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JoinView } from '../../../src/access/view.js'
 import { t } from '../i18n/index.js'
+import { noAnswer } from '../live/answer.js'
 import { InviteJoin } from './InviteJoin.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -40,7 +41,7 @@ const settle = (ms = 0) => act(async () => void (await vi.advanceTimersByTimeAsy
 
 describe('InviteJoin', () => {
   it('keeps the digits through a lost link and shows the decline without a press', async () => {
-    await join([WAITING, new TypeError('Failed to fetch'), { state: 'declined' }])
+    await join([WAITING, noAnswer(new TypeError('Failed to fetch')), { state: 'declined' }])
     expect(host.textContent).toContain('47')
     expect(host.textContent).toContain(t.signIn.joinReconnecting)
     expect(host.textContent).not.toContain('Failed to fetch')
@@ -51,7 +52,7 @@ describe('InviteJoin', () => {
 
   it('comes to the admission after a lost link', async () => {
     const entered = vi.fn()
-    await join([WAITING, new TypeError('Failed to fetch'), { state: 'admitted', device: 'Chrome on Android' }], entered)
+    await join([WAITING, noAnswer(new TypeError('Failed to fetch')), { state: 'admitted', device: 'Chrome on Android' }], entered)
     await settle(1000)
     // No passkeys in happy-dom: let in, the page is opened at once.
     expect(entered).toHaveBeenCalledOnce()
@@ -59,14 +60,14 @@ describe('InviteJoin', () => {
 
   it('enters the page, not "link not valid", when the lost answer had let this browser in', async () => {
     const entered = vi.fn()
-    await join([WAITING, new TypeError('Failed to fetch'), { state: 'gone' }], entered, 'Chrome on Android')
+    await join([WAITING, noAnswer(new TypeError('Failed to fetch')), { state: 'gone' }], entered, 'Chrome on Android')
     await settle(1000)
     expect(entered).toHaveBeenCalledOnce()
     expect(host.textContent).not.toContain(t.signIn.joinGone)
   })
 
   it('asks again at once when the tab comes back into view', async () => {
-    const asked = await join([WAITING, new TypeError('Failed to fetch'), { state: 'declined' }])
+    const asked = await join([WAITING, noAnswer(new TypeError('Failed to fetch')), { state: 'declined' }])
     expect(asked).toHaveLength(2)
     await act(async () => void document.dispatchEvent(new Event('visibilitychange')))
     await settle()
@@ -75,7 +76,7 @@ describe('InviteJoin', () => {
   })
 
   it('opens the link again when even the first ask was lost', async () => {
-    const asked = await join([new TypeError('Failed to fetch'), WAITING])
+    const asked = await join([noAnswer(new TypeError('Failed to fetch')), WAITING])
     expect(host.textContent).toContain(t.signIn.joinReconnecting)
     await settle(1000)
     expect(asked).toEqual(['auth/invite/open', 'auth/invite/open', 'auth/invite/wait'])

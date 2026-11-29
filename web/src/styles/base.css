@@ -68,6 +68,17 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Safari on iOS zooms the page into a field under 16 px on focus: on a touch screen every text field gets 16 px,
+   over its own class (docs/design/fields.md, "Font on a touch screen"). */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='image'], [type='hidden']),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable='false']) {
+    font-size: var(--text-16) !important;
+  }
+}
+
 a {
   color: var(--accent);
 }

@@ -9,6 +9,7 @@ import { PasskeyDesk } from './access/passkeys.js'
 import { ADDRESS_KEY_TRIES, HUB_KEY_TRIES, KeyTries } from './access/key-tries.js'
 import { RateLimit } from './access/rate.js'
 import { OPEN_CALLS, INVITE_COOKIE } from './access/routes.js'
+import { issueToken, revokeToken } from './access/store.js'
 import type { DevicesView, InviteMade } from './access/view.js'
 import { EventHub } from './events.js'
 import { guardHosts, TOKEN_COOKIE } from './guard.js'
@@ -63,7 +64,7 @@ async function hubOf(key: string | null = KEY) {
       })
       req.on('error', reject).end(options.body === undefined ? undefined : JSON.stringify(options.body))
     })
-  return { send, book, origins, port }
+  return { send, book, origins, port, db }
 }
 
 /** An `X-Forwarded-For` an appending proxy passes on: a different forged first entry each call, the same hop it saw last. */
@@ -92,6 +93,19 @@ describe('the sign-in through a proxy on this machine', () => {
     const view = JSON.parse((await send('/api/auth/devices', { cookie, body: {} })).body) as DevicesView
     expect(view.devices).toMatchObject([{ device: 'Safari on iPhone', seenFrom: '100.64.0.9', byKey: true }])
     expect(view.current).toBe(view.devices[0]!.id)
+    expect(view.signedOutIdle).toEqual([])
+  })
+
+  it('lists a device signed out after the idle limit apart from the live ones, never one signed out by hand (BTN-1891)', async () => {
+    const { send, book, db } = await hubOf()
+    const cookie = cookieOf(await send('/api/auth/key', { body: { key: KEY } }))
+    const idle = await issueToken(db, { person: book.person, rights: 'owner', device: 'Edge on Windows', now: new Date(Date.now() - 1000) })
+    const byHand = await issueToken(db, { person: book.person, rights: 'owner', device: 'Firefox on Linux' })
+    await revokeToken(db, idle.token.id, new Date(), 'idle')
+    await revokeToken(db, byHand.token.id)
+    const view = JSON.parse((await send('/api/auth/devices', { cookie, body: {} })).body) as DevicesView
+    expect(view.devices.map((each) => each.device)).toEqual(['Safari on iPhone'])
+    expect(view.signedOutIdle).toMatchObject([{ id: idle.token.id, device: 'Edge on Windows', seenAt: idle.token.createdAt, seenFrom: null }])
   })
 
   it('adds a passkey after the key and then signs in with it alone', async () => {
@@ -111,8 +125,8 @@ describe('the sign-in through a proxy on this machine', () => {
     const view = JSON.parse((await send('/api/auth/devices', { cookie: passkeyCookie, body: {} })).body) as DevicesView
     expect(view.passkeys).toMatchObject([{ host: HOST, name: 'Safari on iPhone' }])
     expect(view.devices.map((each) => [each.byKey, each.passkeyHost])).toEqual([
-      [true, null],
       [false, HOST],
+      [true, null],
     ])
   })
 
@@ -228,8 +242,8 @@ describe('an invitation of a new device through the routes (BTN-1655)', () => {
     expect((await send('/api/state', { cookie: device })).status).toBe(200)
     const after = JSON.parse((await send('/api/auth/devices', { cookie: owner, body: {} })).body) as DevicesView
     expect(after.devices.map((each) => [each.device, each.byInvite])).toEqual([
-      ['Safari on iPhone', false],
       ['Chrome on Android', true],
+      ['Safari on iPhone', false],
     ])
     expect(after.invites).toEqual([])
   })
@@ -251,7 +265,7 @@ describe('an invitation of a new device through the routes (BTN-1655)', () => {
     expect(JSON.parse(late.body)).toEqual({ state: 'gone' })
     expect(late.headers['set-cookie']).toBeUndefined()
     const view = JSON.parse((await send('/api/auth/devices', { cookie: owner, body: {} })).body) as DevicesView
-    expect(view.devices.map((each) => each.device)).toEqual(['Safari on iPhone', 'Chrome on Android'])
+    expect(view.devices.map((each) => each.device)).toEqual(['Chrome on Android', 'Safari on iPhone'])
   })
 
   it('answers a wrong link "gone", as an expired one, and a link another browser opened first "used"', async () => {
@@ -316,7 +330,7 @@ describe('a hub without the owner key: the first device let in turns the sign-in
     expect((await send('/api/state', { cookie: joined })).status).toBe(200)
     expect((await send('/api/state', { host: 'localhost' })).status).toBe(200)
     expect(JSON.parse((await send('/api/auth/devices', { cookie: joined, body: {} })).body)).toMatchObject({ keySet: false, signInOn: true })
-    expect(book.devices().map((each) => each.device)).toEqual(['Safari on iPhone', 'Chrome on Android'])
+    expect(book.devices().map((each) => each.device)).toEqual(['Chrome on Android', 'Safari on iPhone'])
   })
 
   it('stays on when every other device signs out, and turning it off signs every device out and opens the proxy name again', async () => {

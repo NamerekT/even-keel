@@ -146,7 +146,13 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
   const grouped = new Set(options.map((each) => each.group)).size > 1
 
   return (
-    <div ref={field} className={`chat__field${marked ? ' chat__field--marked' : ''}`}>
+    <div ref={field} className={`chat__field${marked ? ' chat__field--marked' : ''}${value === '' ? ' chat__field--empty' : ''}`}>
+      {/* Not the textarea's placeholder: Safari on iOS neither grows the field by it nor clips it (BTN-1894). */}
+      {value === '' && (
+        <div className="chat__placeholder" aria-hidden>
+          {placeholder}
+        </div>
+      )}
       {(marked || ghost !== null) && (
         <div ref={mirror} className="chat__mirror" aria-hidden>
           {head}
@@ -171,7 +177,7 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
         rows={rows}
         value={value}
         disabled={disabled}
-        placeholder={placeholder}
+        aria-placeholder={placeholder}
         role={open ? 'combobox' : undefined}
         aria-expanded={open ? true : undefined}
         aria-controls={open ? menuId : undefined}

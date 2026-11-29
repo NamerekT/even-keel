@@ -167,9 +167,32 @@ export async function tokenSeen(db: Db, id: string, seen: { at: Date; address: s
   await db.query('update access_tokens set seen_at = $2, seen_from = $3 where id = $1', [id, seen.at.toISOString(), seen.address])
 }
 
-/** A revoked token stays in the list with its time; revoking it again keeps the first time. */
-export async function revokeToken(db: Db, id: string, at = new Date()): Promise<void> {
-  await db.query('update access_tokens set revoked_at = $2 where id = $1 and revoked_at is null', [id, at.toISOString()])
+/** Why a token was revoked, where it matters: `idle` — unseen for `TOKEN_IDLE_MS` (step 91). */
+export type RevokeReason = 'idle'
+
+/** A revoked token stays in the list with its time; revoking it again keeps the first time and reason. */
+export async function revokeToken(db: Db, id: string, at = new Date(), reason: RevokeReason | null = null): Promise<void> {
+  await db.query('update access_tokens set revoked_at = $2, revoke_reason = $3 where id = $1 and revoked_at is null', [id, at.toISOString(), reason])
+}
+
+/** A device signed out for being unseen too long. */
+export interface IdleSignOut {
+  id: string
+  device: string
+  /** When a request last presented it: its `seen_at`, else `created_at`. */
+  seenAt: string
+  seenFrom: string | null
+  signedOutAt: string
+}
+
+/** The devices signed out as idle at `since` or later, the latest first. */
+export async function idleSignOuts(db: Queryable, since: Date): Promise<IdleSignOut[]> {
+  const { rows } = await db.query<{ id: string; device: string; seen_at: string; seen_from: string | null; revoked_at: string }>(
+    `select id, device, coalesce(seen_at, created_at) as seen_at, seen_from, revoked_at from access_tokens
+     where revoke_reason = 'idle' and revoked_at >= $1 order by revoked_at desc, id`,
+    [since.toISOString()],
+  )
+  return rows.map((row) => ({ id: row.id, device: row.device, seenAt: row.seen_at, seenFrom: row.seen_from, signedOutAt: row.revoked_at }))
 }
 
 export interface NewPasskey extends Omit<Passkey, 'createdAt' | 'usedAt'> {

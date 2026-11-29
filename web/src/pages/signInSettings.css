@@ -24,6 +24,12 @@
   border-top: 1px solid var(--border);
 }
 
+/* A device signed out as idle (BTN-1891): a record, not a sign-in, so its name is as quiet as its facts. */
+.sign-ins__row--gone .sign-ins__name {
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+
 /* On a phone the time and the button drop under the name, kept at the right. */
 .sign-ins__main {
   display: flex;
@@ -84,6 +90,20 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8);
+}
+
+/* "Page 2 of 5" and the arrows under the devices, as the chats archive's pager (BTN-1892). */
+.sign-ins__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.sign-ins__pages {
+  display: inline-flex;
+  gap: var(--space-6);
 }
 
 /* The two digits of an opened invitation, to compare with the new device's screen. */

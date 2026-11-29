@@ -637,6 +637,7 @@ export class Dispatcher {
 
   /** The task was moved by hand off a machine gone (BTN-1270): its lane there ends, and the project goes on elsewhere. */
   moved(project: string, task: string): void {
+    this.landings.moved(project, task)
     const lane = laneOf(this.state, project, task)
     if (lane === undefined) return
     this.deps.log(`chain: ${task} was moved off machine ${lane.machine ?? this.deps.machines?.own()}: its lane there ends`)

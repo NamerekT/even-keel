@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
 import { fileName } from './feedLine.js'
 import { StartIcon } from '../ui/icons.js'
-import { InboxImage, InboxVideo } from './InboxImage.js'
+import { firstFrame, InboxImage, InboxVideo } from './InboxImage.js'
 import type { Media } from './MediaViewer.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
 import './media.css'
@@ -105,10 +105,10 @@ export function VideoThumb({ item, onOpen }: { item: Media; onOpen: () => void }
   return (
     <button type="button" className={onScreen ? 'thumb' : 'chat__file'} title={item.name} aria-label={t.session.chat.openPicture(item.name)} onClick={onOpen}>
       {!onScreen && `📎 ${item.name}`}
-      {stale && <video {...frame} src={loaded} />}
+      {stale && <video {...frame} src={firstFrame(loaded)} />}
       {!failed && (item.inbox === true
-        ? <InboxVideo key={item.url} {...frame} className={next} src={item.url} onLoadedMetadata={shown} />
-        : <video key={item.url} {...frame} className={next} src={item.url} onLoadedMetadata={shown} onError={() => setBroken(item.url)} />)}
+        ? <InboxVideo key={item.url} {...frame} className={next} src={firstFrame(item.url)} onLoadedMetadata={shown} />
+        : <video key={item.url} {...frame} className={next} src={firstFrame(item.url)} onLoadedMetadata={shown} onError={() => setBroken(item.url)} />)}
       {onScreen && (
         <span className="chat__play" aria-hidden="true">
           <StartIcon />

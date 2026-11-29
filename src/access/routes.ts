@@ -219,7 +219,7 @@ async function devicesOf(access: AccessControl, visitor: Visitor): Promise<Devic
     passkeyHost: token.passkeyHost,
     byInvite: token.inviteId !== null,
   }))
-  return { passkeys, devices, invites: await access.invites.live(), current: visitor.device?.id ?? null, keySet: access.key() !== null, signInOn: access.book.signInOn() }
+  return { passkeys, devices, signedOutIdle: await access.book.signedOutIdle(), invites: await access.invites.live(), current: visitor.device?.id ?? null, keySet: access.key() !== null, signInOn: access.book.signInOn() }
 }
 
 /**

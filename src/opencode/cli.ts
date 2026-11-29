@@ -11,6 +11,7 @@ import type { AccountStatus } from '../account/model.js'
 import { gatewayName, type OneTurn, type OneTurnAnswer, type SessionStart } from '../agent/contract.js'
 import { npmCliBinary, thisMachine, type BinaryMachine, type NpmCli } from '../agent/npm-global.js'
 import { runWithInput } from '../agent/oneturn.js'
+import { yieldMemory } from '../agent/oom.js'
 import { passedSkillFolders } from '../agent/projectRules.js'
 import { isAlive, killTree, stopTree } from '../agent/process.js'
 import { polledProcessStartedAt, processBelongsToTurn, processStartedAt, turnStartedAt } from '../codex/process.js'
@@ -462,6 +463,7 @@ export class OpenCodeCli {
       // An early CLI exit can close stdin during the write. Its diagnostic is in the turn file below.
       child.stdin!.on('error', () => {}).end(start.prompt)
       child.unref()
+      yieldMemory(child.pid)
     } catch (error) {
       throw new NoticeError({ ...failure, detail: (error as Error).message }, { cause: error })
     } finally {

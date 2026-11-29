@@ -214,6 +214,8 @@ export interface Agent {
   readonly mode: string
   /** The environment the agent's commands run in for an account: the base plus what points the agent at the folder. */
   env(home: AccountHome): NodeJS.ProcessEnv
+  /** The environment of a project's setup and check commands on the account where it differs from `env` (`accountEnv`). */
+  commandEnv?(home: AccountHome): NodeJS.ProcessEnv
 
   /** Starts a session and returns its id once the agent shows it. */
   launch(home: AccountHome, start: SessionStart): Promise<string>

@@ -100,7 +100,7 @@ async function midTurn(mail: SessionMail) {
   await render(working)
   await vi.waitFor(() => expect(host.querySelector('.bubble')?.textContent).toBe('Run the tests'))
   const box = host.querySelector('textarea')!
-  expect(box.placeholder).not.toBe(t.session.chat.working)
+  expect(box.getAttribute('aria-placeholder')).not.toBe(t.session.chat.working)
   return { host, box, rerender: () => render(working) }
 }
 
@@ -246,7 +246,10 @@ it('shuts the field mid-turn for a session that takes no message then', async ()
   const host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
   await render({ ...card, sessionId: 'first-session', state: 'working' })
-  expect(host.querySelector('textarea')!.placeholder).toBe(t.session.chat.working)
+  // The reason is text in the field's place, not a placeholder Safari spills out of the field (BTN-1894).
+  expect(host.querySelector('.chat__placeholder')?.textContent).toBe(t.session.chat.working)
+  expect(host.querySelector('textarea')!.hasAttribute('placeholder')).toBe(false)
+  expect(host.querySelector('textarea')!.getAttribute('aria-placeholder')).toBe(t.session.chat.working)
 })
 
 it('reopens empty during upload and keeps the next draft after success', async () => {
@@ -301,11 +304,11 @@ it('opens empty, keeps one bubble through the launch and missing transcript, the
   const { host, box, delivery } = await start()
   expect(box.value).toBe('')
   expect(host.querySelector('.bubble')?.textContent).toBe(message)
-  expect(box.placeholder).toBe(t.chats.window.starting)
+  expect(host.querySelector('.chat__placeholder')?.textContent).toBe(t.chats.window.starting)
   expect(host.querySelector('.chat__send')?.closest('.tipped')?.textContent).toContain(t.chats.window.starting)
   expect(host.querySelector('.chat__readonly')).toBeNull()
   await act(async () => delivery.resolve())
-  expect(box.placeholder).toBe(t.chats.window.starting)
+  expect(host.querySelector('.chat__placeholder')?.textContent).toBe(t.chats.window.starting)
   transcript.mockResolvedValue(null)
   await render({ ...card, sessionId: 'first-session', state: 'working' })
   expect(host.textContent).not.toContain(t.session.notFound)

@@ -10,7 +10,7 @@
  */
 import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { fakeServer, launch } from './shot-browser.ts'
+import { fakeServer, launch, launchWebkit } from './shot-browser.ts'
 import { ROOT, runStep, type Step } from './shot-step.ts'
 
 interface Audit { box: string; spill: string[]; cut: string[]; overlap: string[]; double: string[] }
@@ -32,6 +32,8 @@ interface Options {
   touch: boolean
   /** The device pixel ratio: 2 for a retina shot, 4–5 to judge how a plaque's text is centred. */
   scale: number
+  /** Playwright's WebKit instead of Chromium's headless shell: how Safari on iOS lays the page out. */
+  webkit: boolean
   full: boolean
   image: boolean
   settle: number
@@ -43,7 +45,7 @@ const STALE_MS = 60 * 60_000
 function parse(args: string[]): Options {
   const options: Options = {
     route: '/', selectors: [], steps: [], evals: [], width: 1280, height: 800,
-    light: false, reducedMotion: false, touch: false, scale: 1, full: false, image: true, settle: 500, limit: 8,
+    light: false, reducedMotion: false, touch: false, scale: 1, webkit: false, full: false, image: true, settle: 500, limit: 8,
   }
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!
@@ -70,6 +72,7 @@ function parse(args: string[]): Options {
       options.scale = Number(value())
       if (!(options.scale > 0 && options.scale <= 8)) throw new Error('--scale is a number above 0, up to 8')
     }
+    else if (arg === '--webkit') options.webkit = true
     else if (arg === '--full') options.full = true
     else if (arg === '--no-image') options.image = false
     else if (arg === '--settle') options.settle = Number(value())
@@ -117,7 +120,7 @@ async function main(): Promise<number> {
   mkdirSync(dir, { recursive: true })
 
   const fake = options.url ? undefined : await fakeServer()
-  const browser = await launch()
+  const browser = options.webkit ? await launchWebkit() : await launch()
   let faults = 0
   try {
     const context = await browser.newContext({
@@ -126,8 +129,8 @@ async function main(): Promise<number> {
       reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference',
       hasTouch: options.touch,
       deviceScaleFactor: options.scale,
-      // A copy button's press reaches its check only with the clipboard granted.
-      permissions: ['clipboard-read', 'clipboard-write'],
+      // A copy button's press reaches its check only with the clipboard granted; WebKit knows no such permission.
+      permissions: options.webkit ? [] : ['clipboard-read', 'clipboard-write'],
     })
     context.setDefaultTimeout(5000)
     await context.addInitScript({ path: join(ROOT, 'scripts/shot.page.js') })

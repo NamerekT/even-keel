@@ -10,6 +10,7 @@ import { gatewayName, type OneTurn, type OneTurnAnswer, type SessionStart } from
 import { execFailure } from '../agent/exec-failure.js'
 import { npmCliBinary, thisMachine, type BinaryMachine, type NpmCli } from '../agent/npm-global.js'
 import { runWithInput, stdoutOf } from '../agent/oneturn.js'
+import { yieldMemory } from '../agent/oom.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import { binaryPath, pathsOf, samePath } from '../paths.js'
 import { blockedAsk, blockedOn, launchedModel, launchedSettings, parseAgents, parseSessionRecord, withLiveRecords, type AgentEntry, type SessionRecord } from '../sessions/agents.js'
@@ -101,6 +102,8 @@ export class ClaudeCli {
   /** `priority` — a listing the chain waits on (a launch, a resume, a stop) goes ahead of the folder's waiting calls. */
   async agents(home: AccountHome, priority = false): Promise<AgentEntry[]> {
     const records = await liveRecords(home)
+    // A session of a daemon started before the raise gets it here; what it starts afterwards inherits it.
+    for (const record of records) yieldMemory(record.pid)
     const ask = async () => (await this.call(home, ['agents', '--json', '--all'], undefined, 16 * 1024 * 1024, this.timeoutMs, priority)).stdout
     const stdout = await this.listings.stdout(home.dir, this.bin(), records, priority, ask)
     return withJobFiles(home, withLiveRecords(parseAgents(stdout, home.key), records))

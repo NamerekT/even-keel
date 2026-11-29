@@ -36,7 +36,7 @@ An unsent reply — its text and files — stays with each session's chat in you
 
 The microphone beside the send button types what you say into the reply box.
 
-- **The browser's recognition**, by default: in the page's language, as you speak. Press it again to stop; on a phone it stops by itself at a pause. Your voice goes to the browser maker's service (Google for Chrome, Microsoft for Edge, Apple for Safari). It shows in Chrome, Edge and Safari on a page opened over HTTPS or on `localhost`. Firefox has no such recognition, and a browser gives no microphone to a page over plain HTTP, so there the button is not shown: use the keyboard's own microphone (Win+H on Windows, dictation on macOS).
+- **The browser's recognition**, by default: in your browser's first language (not the page's), as you speak; to dictate in another language, put it first in the browser's language settings. Press it again to stop; on a phone it stops by itself at a pause. Your voice goes to the browser maker's service (Google for Chrome, Microsoft for Edge, Apple for Safari). It shows in Chrome, Edge and Safari on a page opened over HTTPS or on `localhost`. Firefox has no such recognition, a browser gives no microphone to a page over plain HTTP, and on an iPhone or iPad the browser's recognition does not work reliably, so there the button is not shown: use the keyboard's own microphone (Win+H on Windows, dictation on macOS, the microphone key on an iPhone or iPad).
 - **A model through LiteLLM**, once Settings → **Stats** → **Span classifier** has its **Address** and **Key**. The microphone then records, and the model hears the language itself: speak Russian, German or English, or switch between them in one phrase. This works in Firefox too.
   - Press to record — the button shows the time — and press again to stop; the text comes a second or two after the stop, and the button spins until then. A recording stops by itself at two minutes.
   - The sound goes through Even Keel to your LiteLLM and from there to the model's provider (Google for Gemini); the key stays in Even Keel.
@@ -46,10 +46,10 @@ The microphone beside the send button types what you say into the reply box.
 ### What the feed shows
 
 - **Pictures** the session read and the ones you sent show as thumbnails that open full-window, with a pager through all of them; a folded run of calls shows its pictures as one stack that opens on the first. A picture you send shows in your message at once, even while the session is still starting; one sent from another window or device shows its filename while it loads and can be clicked to open the viewer.
-- **Videos** you send show as their first frame with ▶ and play in the same viewer. The session never reads a video, so once its task is done and its folder is cleaned up, a video sent from another device is only its filename.
+- **Videos** you send show as their first frame with ▶ and play in the same viewer. A video or photo the phone's camera names with a long code arrives as `video-` or `photo-` and the time you picked it. The session never reads a video, so once its task is done and its folder is cleaned up, a video sent from another device is only its filename.
 - **Files the session sends you** (Claude Code's `SendUserFile`) stand in a block of their own: a markdown file rendered in place, a picture as a thumbnail, anything else to download — wherever the file lies, as long as it is still on disk.
 - **Your messages** show at once, with a delivery icon left of the time ([Writing while the session works](#writing-while-the-session-works)); point at the icon for its words and the time of delivery.
-- **The session's last message** has a menu on a right click, or a long press on a phone: **Copy text**, and **Accept as answer** where the task can be closed with it.
+- **The session's last message** has a menu on a right click, or under its ⋯ on a phone (a long press there selects text, as anywhere): **Copy text**, and **Accept as answer** where the task can be closed with it.
 
 ### The line under the box
 

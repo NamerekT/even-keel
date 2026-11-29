@@ -172,6 +172,17 @@ export class Landings {
   }
 
   /**
+   * The task was moved by hand off its machine (`Dispatcher.moved`): a landing still under way there no longer holds the
+   * task's steps on its new machine, which lands the merge of its own session. The old call ends when that machine is back.
+   */
+  moved(project: string, task: string): void {
+    const flown = this.flightOf(project, task)
+    if (flown !== undefined) this.take(project, flown)
+    this.waits.delete(task)
+    this.asked.delete(task)
+  }
+
+  /**
    * What the page reads of each project's landings (BTN-1779): the records, without the message, and those under way. A
    * landed merge whose task is not closed yet is the lane's `merge` fact instead (BTN-1834).
    */

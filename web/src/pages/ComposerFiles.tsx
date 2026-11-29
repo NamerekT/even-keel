@@ -4,7 +4,8 @@ import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { CameraIcon, CloseIcon, FileUpIcon, PasteIcon, PhotoIcon, PlusIcon, StartIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
-import { clipboardPictures, clipboardReader } from './chatFiles.js'
+import { clipboardPictures, clipboardReader, pickedFiles } from './chatFiles.js'
+import { firstFrame } from './InboxImage.js'
 import { ATTACH_SOURCES, sheetSources, shortStem, syncUrls, tileOf, type AttachSource, type AttachSourceId } from './fileTiles.js'
 import { MediaViewer, type Media } from './MediaViewer.js'
 import './composerFiles.css'
@@ -27,7 +28,7 @@ function FileInput({ source, label, disabled, onFiles }: { source: AttachSource;
       onChange={(event) => {
         const picked = [...(event.target.files ?? [])]
         event.target.value = ''
-        if (picked.length > 0) onFiles(picked)
+        if (picked.length > 0) onFiles(pickedFiles(picked, new Date()))
       }}
     />
   )
@@ -227,7 +228,7 @@ export function FileStrip({ files, sending, onRemove }: { files: File[]; sending
                   {kind === 'image' && <img className="chat__thumb" src={url} alt="" />}
                   {kind === 'video' && (
                     <>
-                      <video className="chat__thumb" src={url} muted playsInline preload="metadata" aria-hidden="true" />
+                      <video className="chat__thumb" src={firstFrame(url!)} muted playsInline preload="metadata" aria-hidden="true" />
                       <span className="chat__play" aria-hidden="true">
                         <StartIcon />
                       </span>

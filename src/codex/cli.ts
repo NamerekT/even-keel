@@ -9,6 +9,7 @@ import type { AccountStatus } from '../account/model.js'
 import type { ModelList, OneTurnAnswer, SessionStart } from '../agent/contract.js'
 import { execFailure } from '../agent/exec-failure.js'
 import { runWithInput } from '../agent/oneturn.js'
+import { yieldMemory } from '../agent/oom.js'
 import { isAlive, killTree, stopTree } from '../agent/process.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import type { AgentEntry } from '../sessions/agents.js'
@@ -387,6 +388,7 @@ export class CodexCli {
       // An early CLI exit can close stdin during the write. Its diagnostic is in the turn file below.
       child.stdin!.on('error', () => {}).end(start.prompt)
       child.unref()
+      yieldMemory(child.pid)
     } catch (error) {
       throw new NoticeError({ ...failure, detail: (error as Error).message }, { cause: error })
     } finally {

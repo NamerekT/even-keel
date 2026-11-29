@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { memoryDatabase } from '../storage/memory.js'
-import { AccessBook, TOKEN_IDLE_MS } from './book.js'
+import { AccessBook, IDLE_SHOWN_MS, TOKEN_IDLE_MS } from './book.js'
 import { keyMarkOf, tokensOf } from './store.js'
 
 const KEY = 'owner-key-0123456789abcdef'
@@ -75,6 +75,20 @@ it('signs a device out, or every other one, and tells whose streams to close', a
   expect(revoked).toEqual([[second.token.id], [third.token.id]])
 })
 
+it('lists the devices newest sign-in first, not by the last seen, and so after a load (BTN-1892)', async () => {
+  const { db, book, later } = await bookOf()
+  const first = await book.signIn({ device: 'A', address: '192.0.2.1', keyMark: null })
+  later(60_000)
+  await book.signIn({ device: 'B', address: '192.0.2.2', keyMark: null })
+  later(60_000)
+  await book.signIn({ device: 'C', address: '192.0.2.3', keyMark: null })
+  later(120_000)
+  book.seen(first.token, '192.0.2.9')
+  await book.settled()
+  expect(book.devices().map((each) => each.device)).toEqual(['C', 'B', 'A'])
+  expect((await AccessBook.load(db)).devices().map((each) => each.device)).toEqual(['C', 'B', 'A'])
+})
+
 it('a new owner key signs out every device signed in with the old one; passkey sign-ins stay', async () => {
   const { db, book, revoked } = await bookOf()
   const byKey = await book.signIn({ device: 'Key', address: '192.0.2.1', keyMark: keyMarkOf(KEY) })
@@ -129,6 +143,22 @@ it('revokes a token gone idle while the service was down when the book loads (BT
   expect(loaded.devices()).toEqual([])
   expect((await tokensOf(db, idle.token.person))[0]?.revokedAt).toBe(later.toISOString())
   expect(lines).toEqual(['access: 1 device signed out after 90 days unseen'])
+})
+
+it('keeps why a token went: the idle ones are listed for IDLE_SHOWN_MS, a sign-out by hand never (BTN-1891)', async () => {
+  const { db, book, later } = await bookOf()
+  const idle = await book.signIn({ device: 'Safari on iPhone', address: '192.0.2.7', keyMark: null })
+  const gone = await book.signIn({ device: 'Firefox on Linux', address: '192.0.2.8', keyMark: null })
+  await book.revoke(gone.token.id)
+  later(TOKEN_IDLE_MS)
+  await book.expireIdle()
+  const signedOutAt = new Date(Date.parse('2026-11-24T08:00:00.000Z') + TOKEN_IDLE_MS).toISOString()
+  expect(await book.signedOutIdle()).toEqual([{ id: idle.token.id, device: 'Safari on iPhone', seenAt: '2026-11-24T08:00:00.000Z', seenFrom: '192.0.2.7', signedOutAt }])
+  expect(await (await AccessBook.load(db, { clock: () => new Date(signedOutAt) })).signedOutIdle()).toHaveLength(1)
+  later(IDLE_SHOWN_MS - 1000)
+  expect(await book.signedOutIdle()).toHaveLength(1)
+  later(1000)
+  expect(await book.signedOutIdle()).toEqual([])
 })
 
 it('turning the sign-in off signs every device out, kept across a load (BTN-1656)', async () => {

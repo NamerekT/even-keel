@@ -1,6 +1,21 @@
 import type { DeviceBook } from '../guard.js'
 import type { Db } from '../storage/database.js'
-import { ensureOwner, hashOf, issueToken, keyMarkOf, liveTokens, revokeToken, signInOnSince, tokenSeen, turnSignInOff, turnSignInOn, type AccessToken } from './store.js'
+import {
+  ensureOwner,
+  hashOf,
+  idleSignOuts,
+  issueToken,
+  keyMarkOf,
+  liveTokens,
+  revokeToken,
+  signInOnSince,
+  tokenSeen,
+  turnSignInOff,
+  turnSignInOn,
+  type AccessToken,
+  type IdleSignOut,
+  type RevokeReason,
+} from './store.js'
 
 /** How often a token's `seen_at` and `seen_from` reach the database; the memory has them at once. */
 export const SEEN_WRITE_MS = 60_000
@@ -11,6 +26,9 @@ export const SEEN_WRITE_MS = 60_000
  */
 export const TOKEN_IDLE_MS = 90 * 24 * 60 * 60 * 1000
 const IDLE_DAYS = TOKEN_IDLE_MS / (24 * 60 * 60 * 1000)
+
+/** How long a device signed out as idle stays listed in "Devices" with that mark (BTN-1891). */
+export const IDLE_SHOWN_MS = 30 * 24 * 60 * 60 * 1000
 
 export interface BookOptions {
   clock?: () => Date
@@ -61,16 +79,24 @@ export class AccessBook implements DeviceBook {
     return token === undefined || this.idle(token) ? undefined : token
   }
 
-  /** The devices signed in, the earliest first. */
+  /** The devices signed in, the newest sign-in first (BTN-1892); of one moment, the later issued first. */
   devices(): AccessToken[] {
-    return [...this.byHash.values()].filter((token) => !this.idle(token))
+    return [...this.byHash.values()]
+      .filter((token) => !this.idle(token))
+      .reverse()
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
   }
 
   /** Signs out every device unseen for `TOKEN_IDLE_MS`; how many. */
   async expireIdle(): Promise<number> {
-    const count = await this.revokeWhere((token) => this.idle(token))
+    const count = await this.revokeWhere((token) => this.idle(token), 'idle')
     if (count > 0) (this.options.log ?? console.log)(`access: ${count} device${count === 1 ? '' : 's'} signed out after ${IDLE_DAYS} days unseen`)
     return count
+  }
+
+  /** The devices `expireIdle` signed out within `IDLE_SHOWN_MS`, the latest first. */
+  signedOutIdle(): Promise<IdleSignOut[]> {
+    return idleSignOuts(this.db, new Date(this.now().getTime() - IDLE_SHOWN_MS + 1))
   }
 
   seen(token: AccessToken, address: string): void {
@@ -146,7 +172,7 @@ export class AccessBook implements DeviceBook {
     await this.pending
   }
 
-  private async revokeWhere(match: (token: AccessToken) => boolean): Promise<number> {
+  private async revokeWhere(match: (token: AccessToken) => boolean, reason: RevokeReason | null = null): Promise<number> {
     const gone = [...this.byHash].filter(([, token]) => match(token))
     if (gone.length === 0) return 0
     const at = this.now()
@@ -154,7 +180,7 @@ export class AccessBook implements DeviceBook {
       this.byHash.delete(hash)
       this.unpresented.delete(token.id)
     }
-    for (const [, token] of gone) await revokeToken(this.db, token.id, at)
+    for (const [, token] of gone) await revokeToken(this.db, token.id, at, reason)
     this.options.revoked?.(gone.map(([, token]) => token.id))
     this.options.changed?.()
     return gone.length

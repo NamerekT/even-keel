@@ -1,11 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
+import { MoreMenu } from '../ui/MoreMenu.js'
 import '../ui/moreMenu.css'
 
-/** How long a finger rests on the message before its menu opens: a phone's own long press. */
-export const LONG_PRESS_MS = 500
-/** A finger that moves this far scrolls the feed rather than presses. */
-const SLOP_PX = 10
 const EDGE = 8
 
 interface Item {
@@ -14,26 +11,21 @@ interface Item {
 }
 
 /**
- * The last message of the agent with a menu of its own (BTN-1363): a right click or a long press opens "Accept as answer"
+ * The last message of the agent with a menu of its own (BTN-1363): a right click or its ⋯ button opens "Accept as answer"
  * while `onAccept` is given, and "Copy text" where the page has a clipboard. Text selected in the message keeps the
- * browser's menu, so the selection can be copied; with no item the browser's menu stays too.
+ * browser's menu, so the selection can be copied; with no item the browser's menu stays too. A finger's long press stays
+ * the browser's own, its word selection and callout (BTN-1896): a phone reaches the items through the ⋯ alone.
  */
 export function MessageMenu({ text, onAccept, children }: { text: string; onAccept?: () => void; children: ReactNode }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLUListElement>(null)
-  const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null)
+  const pointer = useRef('')
   const clipboard = typeof navigator !== 'undefined' && navigator.clipboard !== undefined
   const items: Item[] = [
     ...(onAccept === undefined ? [] : [{ label: t.session.accept, pick: onAccept }]),
     ...(clipboard ? [{ label: t.session.chat.message.copy, pick: () => void navigator.clipboard.writeText(text).catch(() => {}) }] : []),
   ]
-
-  const cancelPress = () => {
-    if (press.current !== null) clearTimeout(press.current.timer)
-    press.current = null
-  }
-  useEffect(() => cancelPress, [])
 
   useLayoutEffect(() => {
     const element = menu.current
@@ -59,35 +51,12 @@ export function MessageMenu({ text, onAccept, children }: { text: string; onAcce
     }
   }, [at])
 
-  const open = (x: number, y: number) => {
-    cancelPress()
-    if (at === null) setAt({ x, y })
-  }
-
   const onContextMenu = (event: MouseEvent<HTMLDivElement>) => {
-    if (items.length === 0 || selectedInside(root.current)) return
+    // Android's long press fires `contextmenu` too: preventing it would take the word selection away.
+    const touch = (event.nativeEvent as { pointerType?: string }).pointerType === 'touch' || pointer.current === 'touch'
+    if (items.length === 0 || touch || selectedInside(root.current)) return
     event.preventDefault()
-    open(event.clientX, event.clientY)
-  }
-
-  // A phone that fires no `contextmenu` on a long press (Safari on iOS) gets it from the finger's own timer.
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== 'touch' || items.length === 0) return
-    cancelPress()
-    const { clientX: x, clientY: y } = event
-    press.current = {
-      x,
-      y,
-      timer: setTimeout(() => {
-        // The long press began selecting a word; the menu takes its place.
-        document.getSelection()?.removeAllRanges()
-        open(x, y)
-      }, LONG_PRESS_MS),
-    }
-  }
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const started = press.current
-    if (started !== null && Math.hypot(event.clientX - started.x, event.clientY - started.y) > SLOP_PX) cancelPress()
+    if (at === null) setAt({ x: event.clientX, y: event.clientY })
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
@@ -111,12 +80,12 @@ export function MessageMenu({ text, onAccept, children }: { text: string; onAcce
       ref={root}
       className="message-menu"
       onContextMenu={onContextMenu}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={cancelPress}
-      onPointerCancel={cancelPress}
+      onPointerDown={(event: PointerEvent<HTMLDivElement>) => {
+        pointer.current = event.pointerType
+      }}
     >
       {children}
+      <MoreMenu items={items} label={t.session.chat.message.menu} quiet className="message-menu__more" />
       <ul ref={menu} popover="manual" role="menu" aria-label={t.session.chat.message.menu} className="more-menu__list" onKeyDown={onKeyDown}>
         {at !== null &&
           items.map((item) => (
