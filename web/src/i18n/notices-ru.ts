@@ -916,6 +916,7 @@ export const noticesRu: NoticeTexts = {
   'auth.keySlowDown': (p) => `Слишком много неверных ключей: ключ можно ввести снова через ${p.minutes} мин, passkey работает и сейчас`,
   'auth.noKey': () => 'Ключ владельца на хабе не задан: задайте EVEN_KEEL_TOKEN в его .env',
   'auth.passkeyRefused': () => 'Passkey не принят: попробуйте ещё раз или войдите ключом владельца',
+  'auth.passkeySlowDown': () => 'Слишком много входов по passkey сразу: подождите минуту и попробуйте снова или войдите ключом владельца',
   'auth.passkeyUnknown': () => 'Этот passkey не от этой страницы: войдите ключом владельца и добавьте его заново',
   'auth.passkeyByName': () => 'Passkey работают по имени: откройте localhost или HTTPS-имя',
   'auth.signInFirst': () => 'Сначала войдите на этом устройстве',

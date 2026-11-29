@@ -8,7 +8,7 @@ import { PageOrigins } from './access/origins.js'
 import { PasskeyDesk } from './access/passkeys.js'
 import { ADDRESS_KEY_TRIES, HUB_KEY_TRIES, KeyTries } from './access/key-tries.js'
 import { RateLimit } from './access/rate.js'
-import { INVITE_CALLS, INVITE_COOKIE } from './access/routes.js'
+import { OPEN_CALLS, INVITE_COOKIE } from './access/routes.js'
 import type { DevicesView, InviteMade } from './access/view.js'
 import { EventHub } from './events.js'
 import { guardHosts, TOKEN_COOKIE } from './guard.js'
@@ -40,7 +40,7 @@ async function hubOf(key: string | null = KEY) {
   const invites = new InviteDesk(db, book, { log: () => {}, waitMs: 50, changed: () => hub.broadcast('devices', { changedAt: Date.now() }) })
   const origins = await PageOrigins.load(db)
   const keyTries = new KeyTries({ log: () => {} })
-  const access = { book, passkeys: new PasskeyDesk(db, book.person), invites, inviteRate: new RateLimit(INVITE_CALLS, 60_000), keyTries, origins, key: () => key }
+  const access = { book, passkeys: new PasskeyDesk(db, book.person), invites, openRate: new RateLimit(OPEN_CALLS, 60_000), keyTries, origins, key: () => key }
   const deps = {
     hub,
     getState: () => ({ fake: true }),
@@ -64,6 +64,9 @@ async function hubOf(key: string | null = KEY) {
     })
   return { send, book, origins, port }
 }
+
+/** An `X-Forwarded-For` an appending proxy passes on: a different forged first entry each call, the same hop it saw last. */
+const forged = (count: number) => `203.0.113.${count % 250}, 198.51.100.20`
 
 function cookieOf(answer: Answer): string {
   const line = [answer.headers['set-cookie'] ?? []].flat().find((each) => each.startsWith(`${TOKEN_COOKIE}=`))
@@ -250,12 +253,28 @@ describe('an invitation of a new device through the routes (BTN-1655)', () => {
 
   it('refuses an address past the rate limit of the open routes, and only that address', async () => {
     const { send } = await hubOf()
-    for (let count = 0; count < INVITE_CALLS; count++) expect((await send('/api/auth/invite/open', { body: { link: 'guess' }, from: '198.51.100.20' })).status).toBe(200)
+    for (let count = 0; count < OPEN_CALLS; count++) expect((await send('/api/auth/invite/open', { body: { link: 'guess' }, from: '198.51.100.20' })).status).toBe(200)
     const refused = await send('/api/auth/invite/open', { body: { link: 'guess' }, from: '198.51.100.20' })
     expect(refused.status).toBe(429)
     expect(JSON.parse(refused.body).notice.code).toBe('auth.inviteSlowDown')
     expect((await send('/api/auth/invite/wait', { body: {}, from: '198.51.100.20' })).status).toBe(429)
     expect((await send('/api/auth/invite/open', { body: { link: 'guess' }, from: '198.51.100.21' })).status).toBe(200)
+  })
+
+  it('counts the open routes by the hop the proxy saw: a forged first X-Forwarded-For opens no fresh window (BTN-1874)', async () => {
+    const { send } = await hubOf()
+    for (let count = 0; count < OPEN_CALLS; count++) expect((await send('/api/auth/invite/open', { body: { link: 'guess' }, from: forged(count) })).status).toBe(200)
+    expect((await send('/api/auth/invite/open', { body: { link: 'guess' }, from: forged(OPEN_CALLS) })).status).toBe(429)
+  })
+
+  it('answers passkey options 429 past the rate limit, by the hop the proxy saw and apart from the invitation routes (BTN-1874)', async () => {
+    const { send } = await hubOf()
+    for (let count = 0; count < OPEN_CALLS; count++) expect((await send('/api/auth/passkey/options', { body: {}, from: forged(count) })).status).toBe(200)
+    const refused = await send('/api/auth/passkey/options', { body: {}, from: forged(OPEN_CALLS) })
+    expect(refused.status).toBe(429)
+    expect(JSON.parse(refused.body).notice.code).toBe('auth.passkeySlowDown')
+    expect((await send('/api/auth/invite/open', { body: { link: 'guess' }, from: '198.51.100.20' })).status).toBe(200)
+    expect((await send('/api/auth/passkey/options', { body: {}, from: '198.51.100.21' })).status).toBe(200)
   })
 })
 

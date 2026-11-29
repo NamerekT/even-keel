@@ -3,7 +3,7 @@ import { memoryDatabase } from '../storage/memory.js'
 import { FakeAuthenticator } from './authenticator.fixture.js'
 import { hostnameOf } from '../guard.js'
 import { passkeyHost } from './passkey-host.js'
-import { PasskeyDesk } from './passkeys.js'
+import { CHALLENGE_MS, PasskeyDesk, PENDING_LIMIT } from './passkeys.js'
 import { ensureOwner, passkeysOf } from './store.js'
 
 const HOST = 'hub.example.com'
@@ -92,4 +92,17 @@ it('tells the pages on a passkey made, used or removed, not on a removal that fo
   expect(changes.count).toBe(3)
   expect(await desk.remove(passkey.credentialId)).toBe(false)
   expect(changes.count).toBe(3)
+})
+
+it('refuses a new ceremony past the pending limit instead of evicting the owner one, and takes new ones once they expire (BTN-1874)', async () => {
+  const { desk, later } = await deskOf()
+  const { authenticator } = await registered(desk)
+  const owner = await desk.authenticationOptions(HOST)
+  for (let count = 1; count < PENDING_LIMIT; count++) await desk.authenticationOptions(HOST)
+  await expect(desk.authenticationOptions(HOST)).rejects.toMatchObject({ notice: { code: 'auth.passkeySlowDown' } })
+  await expect(desk.registrationOptions(HOST)).rejects.toMatchObject({ notice: { code: 'auth.passkeySlowDown' } })
+  expect(await desk.authenticate({ host: HOST, origin: ORIGIN, response: authenticator.get(owner, ORIGIN) })).toMatchObject({ credentialId: authenticator.credentialId })
+  await desk.authenticationOptions(HOST)
+  later(CHALLENGE_MS)
+  for (let count = 0; count < PENDING_LIMIT; count++) await desk.authenticationOptions(HOST)
 })

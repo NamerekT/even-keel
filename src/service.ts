@@ -6,7 +6,7 @@ import { PageOrigins } from './access/origins.js'
 import { PasskeyDesk } from './access/passkeys.js'
 import { KeyTries } from './access/key-tries.js'
 import { RateLimit } from './access/rate.js'
-import { INVITE_CALLS, type AccessControl } from './access/routes.js'
+import { OPEN_CALLS, type AccessControl } from './access/routes.js'
 import { type AccountHome } from './account/homes.js'
 import type { SessionStart } from './agent/contract.js'
 import { attachBuiltin } from './builtin/adapter.js'
@@ -448,7 +448,7 @@ const access: AccessControl = {
   passkeys: new PasskeyDesk(db, accessBook.person, { changed: devicesChanged }),
   // The invitations of new devices (BTN-1655): every change makes the pages read "Sign-in and devices" anew.
   invites: new InviteDesk(db, accessBook, { changed: devicesChanged }),
-  inviteRate: new RateLimit(INVITE_CALLS, 60_000),
+  openRate: new RateLimit(OPEN_CALLS, 60_000),
   keyTries: new KeyTries(),
   // The page's outside addresses, for an invitation made by `localhost` (BTN-1661).
   origins: await PageOrigins.load(db),
