@@ -72,6 +72,20 @@ describe('the machine port over the link', () => {
     expect(await second).toEqual(['spare'])
   })
 
+  it("lets the landing's query of the checkout's own main go with an error when the machine goes off the link, never the query of the remotes' main", async () => {
+    let seq = 0
+    const remote = new RemoteMachine({ send: async () => ++seq, machine: () => 'example', projectOf: () => PROJECT, projectOfSession: () => PROJECT, lastSession: () => undefined, saveSnapshot: () => {}, log: () => {} })
+    const port = remote.port()
+    const local = port.merged(PROJECT, 'ABC-1', true).then(() => undefined, (error: unknown) => noticeOf(error))
+    let landed: unknown = 'waiting'
+    void port.merged(PROJECT, 'ABC-1').then((value) => (landed = value), () => (landed = 'failed'))
+    await Promise.resolve()
+    remote.lost()
+    expect(await local).toEqual({ code: 'machine.queryLost', params: { command: 'merged' } })
+    await Promise.resolve()
+    expect(landed).toBe('waiting')
+  })
+
   it('a call held against a loss still answers with its result when the machine is on the link (BTN-1884)', async () => {
     const remote = new RemoteMachine({ send: async () => 7, machine: () => 'example', projectOf: () => PROJECT, projectOfSession: () => PROJECT, lastSession: () => undefined, saveSnapshot: () => {}, log: () => {} })
     const answered = remote.orLost(Promise.resolve(['abc123']), [])
