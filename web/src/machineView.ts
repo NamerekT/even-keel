@@ -18,7 +18,7 @@ export interface MachineState {
   /** `limit` — when the first of its accounts frees. */
   until?: string
   /** `blocked` — why it takes no task. */
-  reason?: 'git' | 'packages' | 'version' | 'state'
+  reason?: 'git' | 'packages' | 'version' | 'state' | 'proxy'
   /** `blocked` by `version` — Even Keel's version the machine runs. */
   version?: string
   /** `offline` — since when, as the hub saw it go; `null` — not seen since the hub started. */
@@ -67,6 +67,8 @@ const titleOf = (state: Pick<EvenKeelState, 'tasks'>, project: string, id: strin
 export function machineState(state: View, cards: readonly MachineCard[], card: MachineCard, project?: string): MachineState {
   // Another protocol is refused at the handshake, so such a machine is off the link: its card says why (BTN-1609).
   if (card.otherBuild !== undefined) return { lamp: 'blocked', reason: 'version', version: card.otherBuild }
+  // A proxy holds its stream (BTN-1844): it reconnects again and again, so the reason outlasts each spell off the link.
+  if (card.streamHeld !== undefined) return { lamp: 'blocked', reason: 'proxy' }
   if (!card.online) return { lamp: 'offline', since: card.offlineSince }
   // The hub sees none of its sessions while its state does not reach it (BTN-1560).
   if (card.stateTooLarge !== undefined) return { lamp: 'blocked', reason: 'state' }

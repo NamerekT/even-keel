@@ -40,6 +40,7 @@ function deps(patch: Partial<MachineCardsDeps> = {}): MachineCardsDeps {
     offlineSince: () => undefined,
     colors: () => ({ pc: '#111111', laptop: '#222222' }),
     tooLarge: () => undefined,
+    held: () => undefined,
     folders: async (machine) => (machine === 'laptop' ? [{ project: 'p1', folder: '/x', enabled: true }] : [{ project: 'p1', folder: '/y', enabled: false }]),
     mirror: () => undefined,
     ownAccounts: () => ({ accounts: [], active: '' }),
@@ -149,6 +150,13 @@ describe('machineCards', () => {
     expect(cards[0]!.stateTooLarge).toBeUndefined()
     expect(cards[1]!.stateTooLarge).toEqual({ bytes: 9_000_000, since: NOW - 60_000 })
     expect((await machineCards(deps()))[1]!.stateTooLarge).toBeUndefined()
+  })
+
+  it('marks a machine elsewhere whose stream a proxy holds, never the own one (BTN-1844)', async () => {
+    const cards = await machineCards(deps({ held: () => NOW - 30_000 }))
+    expect(cards[0]!.streamHeld).toBeUndefined()
+    expect(cards[1]!.streamHeld).toBe(NOW - 30_000)
+    expect((await machineCards(deps()))[1]!.streamHeld).toBeUndefined()
   })
 
   it('has no accounts on a machine elsewhere before its first snapshot', async () => {

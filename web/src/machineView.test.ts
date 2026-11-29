@@ -38,6 +38,9 @@ describe('machineState', () => {
     // Its state over the link's limit: the hub sees none of its sessions (BTN-1560); off the link it is offline still.
     expect(machineState(view, cards, card('srv', { stateTooLarge: { bytes: 9_000_000, since: 1 } }), 'ABC')).toEqual({ lamp: 'blocked', reason: 'state' })
     expect(machineState(view, cards, card('srv', { online: false, offlineSince: 5, stateTooLarge: { bytes: 9_000_000, since: 1 } }), 'ABC')).toEqual({ lamp: 'offline', since: 5 })
+    // A proxy holds its stream (BTN-1844): the reason stands through each spell off the link of its reconnects.
+    expect(machineState(view, cards, card('srv', { streamHeld: 1 }), 'ABC')).toEqual({ lamp: 'blocked', reason: 'proxy' })
+    expect(machineState(view, cards, card('srv', { online: false, offlineSince: 5, streamHeld: 1 }), 'ABC')).toEqual({ lamp: 'blocked', reason: 'proxy' })
     expect(machineState(view, cards, card('srv', { projects: [projectRow('ABC', true, true)] }), 'ABC')).toEqual({ lamp: 'blocked', reason: 'packages' })
     expect(machineState(view, cards, card('srv', { limitedUntil: { claude: '2026-11-17T18:40:00Z' } }), 'ABC')).toEqual({ lamp: 'limit', until: '2026-11-17T18:40:00Z' })
     expect(machineState(view, cards, cards[1]!, 'ABC')).toEqual({ lamp: 'free', task: { id: 'ABC-2', title: 'Title ABC-2' } })

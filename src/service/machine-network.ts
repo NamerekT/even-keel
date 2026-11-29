@@ -192,6 +192,11 @@ export class MachineNetwork {
     return this.tooLarge.get(machine)
   }
 
+  /** Since when a proxy holds the machine's stream back, as its handshake said (BTN-1844); `undefined` — not so. */
+  streamHeld(machine: string): number | undefined {
+    return this.hub.held(machine)
+  }
+
   revoked(machine: string): boolean {
     return this.revokedIds.has(machine)
   }

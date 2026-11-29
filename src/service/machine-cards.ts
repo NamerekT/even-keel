@@ -16,6 +16,8 @@ export interface MachineCardsDeps {
   colors: () => Record<string, string>
   /** The machine's snapshot is over the link's limit (BTN-1560); `undefined` — not so. */
   tooLarge: (machine: string) => StateTooLarge | undefined
+  /** Since when a proxy holds the machine's stream back (BTN-1844); `undefined` — not so. */
+  held: (machine: string) => number | undefined
   folders: (machine: string) => Promise<Array<{ project: string; folder: string; enabled: boolean }>>
   mirror: (machine: string) => Pick<RemoteMachine, 'facts' | 'page'> | undefined
   /** The own machine's accounts panel, with the limits it read. */
@@ -55,6 +57,7 @@ export async function machineCards(deps: MachineCardsDeps): Promise<MachineCard[
     const online = isOwn || deps.online(record.id)
     const ownGit = isOwn ? deps.ownGit() : null
     const tooLarge = isOwn ? undefined : deps.tooLarge(record.id)
+    const held = isOwn ? undefined : deps.held(record.id)
     const git = isOwn
       ? { name: ownGit?.name ?? undefined, email: ownGit?.email ?? undefined, user: ownGit === null ? null : ownGit.name !== null && ownGit.email !== null }
       : { name: record.about?.gitName, email: record.about?.gitEmail, user: record.about?.gitUser ?? null }
@@ -70,6 +73,7 @@ export async function machineCards(deps: MachineCardsDeps): Promise<MachineCard[
       ...(git.email !== undefined && { gitEmail: git.email }),
       ...(!isOwn && record.about !== null && buildGap({ evenKeel: deps.version }, record.about) === 'protocol' && { otherBuild: record.about.evenKeel }),
       ...(tooLarge !== undefined && { stateTooLarge: tooLarge }),
+      ...(held !== undefined && { streamHeld: held }),
       ...limitedOf(accounts.filter((account) => account.signedIn), now),
       accounts,
       active: panel?.active || null,

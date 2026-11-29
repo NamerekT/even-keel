@@ -2,7 +2,7 @@ import { hostname } from 'node:os'
 import { isInside } from '../paths.js'
 import type { Consent, MachineStore } from './machine-store.js'
 import {
-  API_VERSION, ASSIGN_COMMAND, EVENT_BATCH, FAILED_EVENT, HEARTBEAT_MS, INTERRUPTED_EVENT, MISSED_PULSES, RECONNECT_FIRST_MS, RECONNECT_MAX_MS, REFUSED_EVENT, SNAPSHOT_TOO_LARGE_EVENT, TAKEN_EVENT, TooLarge, isRefusal,
+  API_VERSION, ASSIGN_COMMAND, EVENT_BATCH, FAILED_EVENT, HEARTBEAT_MS, INTERRUPTED_EVENT, MISSED_PULSES, RECONNECT_FIRST_MS, RECONNECT_MAX_MS, REFUSED_EVENT, SNAPSHOT_TOO_LARGE_EVENT, STREAM_FLOWS_EVENT, TAKEN_EVENT, TooLarge, isRefusal,
   type AssignPayload, type SnapshotTooLarge, type Command, type FolderTaken, type EventsAnswer, type EventsPost, type Frame, type HookAnswer, type HookPost, type HookRequest, type HubHello, type MachineAbout, type MachineHello, type McpAnswer, type McpPost, type McpRequest, type NumberedCommand,
   type Refusal, type SnapshotPost, type TallyAnswer, type TallyPost, type VersionRefusal, type CredentialsAnswer, type CredentialsPost, type GitAnswer, type GitPost, type GitRequest,
 } from './protocol.js'
@@ -256,7 +256,9 @@ export class MachineEnd {
     this.frames = 0
     this.posting = Promise.resolve()
     this.watch(generation)
-    const stream = this.options.transport.open({ api: this.api, host: this.options.host ?? hostname(), lastCommand, ...(about === undefined ? {} : { about }) }, {
+    const held = this.notice === 'link.buffered'
+    const hello = { api: this.api, host: this.options.host ?? hostname(), lastCommand, ...(about === undefined ? {} : { about }), ...(held && { held }) }
+    const stream = this.options.transport.open(hello, {
       opened: () => { if (mine()) this.opened = true },
       frame: (frame) => { if (mine()) this.frame(generation, frame) },
       closed: (refusal) => { if (mine()) this.lost(refusal) },
@@ -282,8 +284,15 @@ export class MachineEnd {
     this.watch(generation)
     if (frame.kind === 'hello') this.greeted(generation, frame.hello)
     // The handshake alone may be a proxy's first flush; a pulse shows that the stream flows.
-    else if (frame.kind === 'ping') this.set(this.state, this.notice === 'link.buffered' ? undefined : this.notice)
+    else if (frame.kind === 'ping') this.flows()
     else this.take(frame.command)
+  }
+
+  /** The hub heard of the held stream at the handshake: it is told that the stream flows now (BTN-1844). */
+  private flows(): void {
+    if (this.notice !== 'link.buffered') return
+    this.set(this.state, undefined)
+    void this.emit(STREAM_FLOWS_EVENT).catch((error: unknown) => this.options.log(`link: the hub is not told that the stream flows: ${messageOf(error)}`))
   }
 
   private greeted(generation: number, hello: HubHello): void {

@@ -74,6 +74,8 @@ export interface MachinePageDeps {
   taken: (machine: string) => TakenFolder[]
   /** The machine's snapshot is over the link's limit (BTN-1560); `undefined` — not so. */
   tooLarge: (machine: string) => StateTooLarge | undefined
+  /** Since when a proxy holds the machine's stream back (BTN-1844); `undefined` — not so. */
+  held: (machine: string) => number | undefined
   setCapacity: (machine: string, capacity: number) => Promise<void>
   setColor: (machine: string, color: string | null) => Promise<void>
   /** The own machine's git is the hub's: its name and e-mail as the setup's Git step saves them, and its report read again. */
@@ -158,6 +160,7 @@ export function machinePageControl(deps: MachinePageDeps) {
       const color = deps.colors()[record.id] ?? MACHINE_PALETTE[0]!
       const online = own || deps.online(record.id)
       const tooLarge = own ? undefined : deps.tooLarge(record.id)
+      const held = own ? undefined : deps.held(record.id)
       const build = own || record.about === null ? undefined : buildOf(deps, record.id, record.about, online)
       return {
         id: record.id,
@@ -183,6 +186,7 @@ export function machinePageControl(deps: MachinePageDeps) {
           .map(({ task, sessionId, agent, model, lamp, cwd }) => ({ task, sessionId, agent, model, lamp, cwd })),
         taken: deps.taken(record.id),
         ...(tooLarge !== undefined && { stateTooLarge: tooLarge }),
+        ...(held !== undefined && { streamHeld: held }),
         ...(build !== undefined && { build }),
         ...(!own && deps.memory !== undefined && { memory: deps.memory.of(record.id) }),
         ...(deps.ownConfig !== undefined && { ownConfig: deps.ownConfig.has(record.id) }),

@@ -192,6 +192,7 @@ export const en: Messages = {
     addOn: 'Add account',
     moves: 'Open the statuses on actions',
     milestoneOrder: 'Open the milestone order',
+    guide: 'How to fix it',
     resume: 'Check again and resume',
     packages: 'Open the project’s packages',
     machine: 'Open the machine’s page',

@@ -72,6 +72,8 @@ export const machinePageEn: Messages['machinePage'] = {
   packagesBlocked: "The project's packages are not ready here: its tasks do not come here.",
   folderTip: "The project's folder on the machine",
   taken: (name) => `Another machine holds the project's folder: ${name}`,
+  streamHeld:
+    "A proxy between the machine and the hub holds the link's stream back: the machine connects, but nothing the hub sends reaches it, so it takes no task. Turn that proxy's buffering off for the hub's address for machines.",
   stateTooLarge: (bytes) =>
     `The machine cannot send its state to the hub: ${(bytes / 1048576).toFixed(1)} MB is over the link's limit of 8 MB. Till it goes, the hub sees none of its sessions and waits for no answer from it. The machine's log names the largest parts.`,
   memory: "Other projects' memory",

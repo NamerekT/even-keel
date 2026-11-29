@@ -33,6 +33,7 @@ export const ADVICE = {
   'storage.held': () => 'wait for it to finish or close the other Even Keel instance',
   'storage.newerDatabase': () => 'update Even Keel',
   'link.buffered': () => "turn the proxy's buffering off for the hub's address",
+  'machines.buffered': () => "turn that proxy's buffering off for the hub's address for machines",
   'link.token': () => 'connect the machine again with a new token from the hub',
   'link.version': () => 'update the older of the two',
   'link.tooLarge': () => "the machine's log names its largest parts; send that line to the developers",

@@ -413,6 +413,56 @@ describe('the hub ↔ machine link', () => {
     expect(changes).toContain('link.buffered')
   })
 
+  it('tells the hub at its next handshake that a proxy holds its stream, and that it flows with the first pulse (BTN-1844)', async () => {
+    const made = await bench()
+    stopHub = () => made.hub.stop()
+    const id = made.token.machine
+    made.wire.hold = true
+    const machine = made.machine()
+    running.push(machine)
+    await machine.start()
+    await tick()
+    expect(made.hub.connected(id)).toBe(true)
+    await tick(HEARTBEAT_MS * 2 + 1_000)
+    expect(made.wire.opens.map((open) => open.hello.held)).toEqual([undefined, true])
+    expect(made.hub.held(id)).toBeDefined()
+    // The stream is open, but nothing the hub sends reaches the machine: it is not online for the hub's work.
+    expect(made.hub.connected(id)).toBe(false)
+    expect(made.log.filter((line) => line.includes(`machine ${id} hears nothing`))).toHaveLength(1)
+    // The proxy lets the handshake through: that alone does not clear the mark on either end.
+    made.wire.release()
+    await tick()
+    expect(machine.status()).toEqual({ state: 'online', notice: 'link.buffered' })
+    expect(made.hub.connected(id)).toBe(false)
+    const online = made.presence.length
+    await tick(HEARTBEAT_MS)
+    expect(machine.status()).toEqual({ state: 'online' })
+    expect(made.hub.held(id)).toBeUndefined()
+    expect(made.hub.connected(id)).toBe(true)
+    expect(made.presence.slice(online)).toEqual(['online'])
+    expect(made.wire.opens).toHaveLength(2)
+  })
+
+  it('takes the mark off at a handshake that says nothing of a held stream: a machine started anew (BTN-1844)', async () => {
+    const made = await bench()
+    stopHub = () => made.hub.stop()
+    const id = made.token.machine
+    made.wire.hold = true
+    const first = made.machine()
+    running.push(first)
+    await first.start()
+    await tick(HEARTBEAT_MS * 2 + 1_000)
+    expect(made.hub.held(id)).toBeDefined()
+    first.stop()
+    made.wire.hold = false
+    const second = made.machine()
+    running.push(second)
+    await second.start()
+    await tick()
+    expect(made.hub.held(id)).toBeUndefined()
+    expect(made.hub.connected(id)).toBe(true)
+  })
+
   it('runs a command only for an agreed project and folder', async () => {
     const { hub, id, ran, taken, machineStore } = await started()
     await machineStore.agree(PROJECT, '/repos/example')

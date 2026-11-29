@@ -146,6 +146,11 @@ export interface MachineCard {
   otherBuild?: string
   /** Its snapshot is over the link's limit and none has reached the hub since (BTN-1560): it takes no task. */
   stateTooLarge?: StateTooLarge
+  /**
+   * Since when a proxy on the way holds its stream back, as its handshake said (BTN-1844): nothing the hub sends reaches
+   * it, so it is offline for the hub's work and takes no task till the stream flows.
+   */
+  streamHeld?: number
   /** The agents it has a signed-in account of. */
   agents: string[]
   /** By agent, when the first of its accounts frees, where every signed-in account of that agent there is at a limit. */
@@ -309,6 +314,8 @@ export interface MachinePage {
   taken: TakenFolder[]
   /** Its snapshot is over the link's limit (BTN-1560): the hub sees none of its sessions; none — not so, or the own machine. */
   stateTooLarge?: StateTooLarge
+  /** Since when a proxy holds its stream back (BTN-1844), as `MachineCard.streamHeld`; none — not so, or the own machine. */
+  streamHeld?: number
   /** Its build where it is not the hub's (BTN-1609); none — the same build, the own machine or no report yet. */
   build?: MachineBuildView
   /** A machine elsewhere's folders bound to projects' memory beyond its pool (BTN-1648); none on the own machine. */
