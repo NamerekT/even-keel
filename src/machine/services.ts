@@ -125,8 +125,9 @@ export const TRANSCRIPT_PART_BYTES = 4 * 1024 * 1024
 
 /**
  * The records the hub keeps for the machine, handed to its own machine's new process before its monitor, hooks and chat
- * start. A machine elsewhere gets its `mail`, `chats` and its own `launches` of recent tasks (`machineJournal`) at each
- * connection (BTN-1699, BTN-1803); absent `launches` and `windows` leave the machine's as they are.
+ * start. A machine elsewhere gets its `mail`, `chats`, its own `launches` of recent tasks (`machineJournal`), its `warm`
+ * pings and the `windows` at each connection (BTN-1699, BTN-1803, BTN-1886); absent `launches` and `windows` leave the
+ * machine's as they are.
  */
 export interface RetainedRecords {
   launches?: LaunchEntry[]

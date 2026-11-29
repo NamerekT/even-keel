@@ -7,7 +7,10 @@ import { RemoteMachine } from '../machine/remote.js'
 import { CLONE_PROGRESS_EVENT, type CloneTold } from '../machine/services.js'
 import { fail } from '../notice/notice.js'
 import { loadChatSessions } from '../chats/store.js'
+import { restoredPingsSince } from '../sessions/keepwarm.js'
 import { loadMail } from '../sessions/mailbox.js'
+import { readWarmPings } from '../sessions/warm-pings.js'
+import { loadSessionWindows } from '../storage/context-windows.js'
 import { KEPT_WRITE_EVENT, type KeptWrite } from '../taskmcp/machine.js'
 import { BriefSender } from './hub-brief.js'
 import type { NetworkHost, NetworkPeers, Peer } from './machine-network-options.js'
@@ -112,7 +115,9 @@ async function stateOverLimit(host: NetworkHost, machine: string, told: Snapshot
  * The machine's messages the hub keeps, handed back at each connection, which may be a new process with an empty
  * mailbox (BTN-1699): the waiting ones and the last delivered stay in its chat. The machine keeps what it already has.
  * Its active chats' sessions go with them, for a Claude chat's session has no name to be found by (BTN-1772), and its
- * launch journal, which its slots, the account of its sessions and what it tells the hub read (BTN-1803).
+ * launch journal, which its slots, the account of its sessions and what it tells the hub read (BTN-1803). Its keep-warm
+ * pings of the window a restart could cut go too, or a restart ends every series it holds, and the sessions' windows, which
+ * a finished Claude session's record takes from its monitor (BTN-1886); those are kept by session, all machines' at once.
  */
 async function handMail(host: NetworkHost, machine: string, peer: Peer): Promise<void> {
   try {
@@ -122,6 +127,8 @@ async function handMail(host: NetworkHost, machine: string, peer: Peer): Promise
       ...(launches !== undefined && { launches }),
       mail: await loadMail(db, machine),
       chats: await loadChatSessions(db, machine),
+      warm: await readWarmPings(db, restoredPingsSince(), machine),
+      windows: await loadSessionWindows(db),
     })
   } catch (error) {
     host.options.log(`machines: machine ${machine} did not take back its messages: ${error instanceof Error ? error.message : String(error)}`)

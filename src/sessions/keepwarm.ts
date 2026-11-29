@@ -29,6 +29,8 @@ const MAX_FAILURES = 3
 export const KEEP_WARM_TICK_MS = 5_000
 /** The most hours the `keepWarm` setting takes. */
 export const MAX_KEEP_WARM_HOURS = 24
+/** From when a machine is handed its kept pings (`restore`): the longest series a restart could cut, the idle ceiling and an hour's cache warmed past it. */
+export const restoredPingsSince = (now = Date.now()): Date => new Date(now - (MAX_KEEP_WARM_HOURS + 1) * 60 * 60_000)
 export const KEEP_WARM_PROMPT = 'Reply with the single word ok.'
 
 /** What the check reads anew each time about a session the chain will go on in. */
@@ -193,8 +195,12 @@ export class KeepWarm {
 
   constructor(private readonly deps: KeepWarmDeps) {}
 
-  /** The pings the hub kept before this start (`records.restore`). */
+  /**
+   * The pings the hub kept before this start (`records.restore`). Each call names the whole window: a machine elsewhere
+   * is handed it at every connection (BTN-1886), so the ones still waiting for their session are replaced, not added to.
+   */
   restore(pings: WarmPing[]): void {
+    this.restored.clear()
     for (const ping of [...pings].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
       if (this.memory.has(ping.sessionId)) continue
       this.restored.set(ping.sessionId, [...(this.restored.get(ping.sessionId) ?? []), ping])
