@@ -135,8 +135,10 @@ describe('real texts', () => {
     let kept = 0
     let pictured = 0
     for (const [path, text] of files) {
+      // The journal's audit marks (`unverified-audit` skill) are HTML comments by design; the share measures the rest.
+      const unmarked = text.replace(/^<!--\s*checked against:[^\n]*-->\r?\n/gm, '')
       // The check's own two writes, not two more: a document's round trips and parses are this test's whole time.
-      const { loss, back, again } = previewCheck(text)
+      const { loss, back, again } = previewCheck(unmarked)
       if (loss === 'image') pictured += 1
       if (loss !== null) continue
       kept += 1
