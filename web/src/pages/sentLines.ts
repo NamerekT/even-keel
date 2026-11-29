@@ -1,4 +1,5 @@
 import type { Mail, MailReason } from '../../../src/sessions/mail.js'
+import { promptText } from '../../../src/sessions/promptText.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { withUserMessage } from './chatHandover.js'
 import { fileName } from './feedLine.js'
@@ -39,7 +40,7 @@ export interface FeedMark {
 
 export function sameMessage(a: Pick<FeedLine, 'text' | 'files'>, b: Pick<FeedLine, 'text' | 'files'>): boolean {
   const files = b.files ?? []
-  return a.text.trim() === b.text.trim() && (a.files?.length ?? 0) === files.length &&
+  return promptText(a.text) === promptText(b.text) && (a.files?.length ?? 0) === files.length &&
     files.every((path, index) => fileName(path) === fileName(a.files![index]!))
 }
 
@@ -89,7 +90,7 @@ function queuedFor(send: SentLine, line: FeedLine): boolean {
 /** The inbox can rename colliding files or unpack a zip into a folder. */
 export function matchesUpload(local: Pick<FeedLine, 'text' | 'files'>, saved: Pick<FeedLine, 'text' | 'files'>): boolean {
   if (sameMessage(local, saved)) return true
-  return local.text.trim() === saved.text.trim() && !!local.files?.length && local.files.length === saved.files?.length &&
+  return promptText(local.text) === promptText(saved.text) && !!local.files?.length && local.files.length === saved.files?.length &&
     saved.files.every((path, i) => {
       const name = fileName(path).replace(/ \(\d+\)(?=\.[^.]+$|$)/, '')
       const original = fileName(local.files![i]!)

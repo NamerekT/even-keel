@@ -58,7 +58,8 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 function helloOf(body: unknown): MachineHello {
   if (!isObject(body) || !isCount(body.api) || typeof body.host !== 'string' || !isCount(body.lastCommand)) throw new BadRequest(400, 'not a handshake')
   if (body.about !== undefined && !isAbout(body.about)) throw new BadRequest(400, 'not a handshake')
-  return { api: body.api, host: body.host, lastCommand: body.lastCommand, ...(body.about === undefined ? {} : { about: body.about }) }
+  const about = body.about === undefined ? {} : { about: body.about }
+  return { api: body.api, host: body.host, lastCommand: body.lastCommand, ...about, ...(body.held === true && { held: true }) }
 }
 
 function joinOf(body: unknown): JoinPost {
