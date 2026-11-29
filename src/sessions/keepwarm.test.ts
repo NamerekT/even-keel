@@ -350,6 +350,16 @@ describe('KeepWarm', () => {
       expect(keep.kept('session-1', facts().cache)).toEqual({ at: '2026-10-26T14:46:00.000Z', pings: 3 })
     })
 
+    it('counts the kept pings once when a machine elsewhere is handed them at each connection (BTN-1886)', async () => {
+      const { keep, clock, pinged, lines } = setup(async () => spend(30_000))
+      keep.restore([kept('12:56'), kept('13:51')])
+      keep.restore([kept('12:56'), kept('13:51')])
+      clock.now = at('14:46')
+      await keep.check()
+      expect(pinged).toEqual(['session-1'])
+      expect(decisions(lines)[0]).toContain('the ping 3 of session-1')
+    })
+
     it('tells the page and the handoff the restored series before the next ping', async () => {
       const { keep, clock } = setup(async () => spend(30_000))
       keep.restore([kept('12:56')])

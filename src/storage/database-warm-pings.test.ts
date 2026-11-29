@@ -29,6 +29,9 @@ it('step 70 keeps the keep-warm pings with their machine and tokens', { timeout:
     expect(await readWarmPings(upgraded)).toEqual([ping])
     expect(await readWarmPings(upgraded, new Date('2026-11-12T10:08:00.000Z'))).toEqual([ping])
     expect(await readWarmPings(upgraded, new Date('2026-11-12T10:08:00.001Z'))).toEqual([])
+    // A machine is handed only its own (BTN-1886).
+    expect(await readWarmPings(frozen, undefined, 'machine-laptop-0001')).toEqual([pings[1]])
+    expect(await readWarmPings(upgraded, new Date('2026-11-12T10:08:00.000Z'), 'machine-laptop-0001')).toEqual([])
   } finally {
     await Promise.all([frozen.close(), made.close(), upgraded.close()])
   }

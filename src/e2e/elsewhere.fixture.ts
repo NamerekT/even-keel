@@ -2,6 +2,8 @@ import type { PGlite } from '@electric-sql/pglite'
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { HubTransport } from '../link/machine.js'
+import type { joinHub } from '../link/machine-transport.js'
+import type { Refusal } from '../link/protocol.js'
 import type { MachineAbout } from '../link/view.js'
 import type { MachineUpdate } from '../machine/services.js'
 import type { MachineHost } from '../service/machine-host.js'
@@ -37,7 +39,11 @@ export class Elsewhere {
   readonly checkout: string
   readonly log: string[] = []
   machine = ''
-  private parts: { db: PGlite; writes: Writes; receiver: HookReceiver; host: MachineHost; context: MachineContext; side: MachineSide; pollWorks: () => void } | undefined
+  private joined: { joined: Exclude<Awaited<ReturnType<typeof joinHub>>, Refusal>; about: MachineAbout; options: JoinOptions } | undefined
+  private parts: {
+    db: PGlite; writes: Writes; receiver: HookReceiver; host: MachineHost; context: MachineContext; side: MachineSide; pollWorks: () => void
+    ticks: ReturnType<typeof setInterval>[]
+  } | undefined
 
   constructor(private readonly run: Harness) {
     this.dir = join(run.dir, 'elsewhere')
@@ -74,21 +80,10 @@ export class Elsewhere {
   async join(options: JoinOptions = {}): Promise<string> {
     const { headOf } = await import('../updates/checkout.js')
     const { installed } = await import('../updates/watcher.js')
-    const { loadEnv, root, source } = await import('../locations.js')
-    const { encodeToken, isRefusal, parseToken } = await import('../link/protocol.js')
-    const { httpsTransport, joinHub } = await import('../link/machine-transport.js')
-    const { DatabaseMachineStore, MACHINE_DIR, openMachineDatabase, storeJoin } = await import('../link/machine-store.js')
-    const { HookReceiver } = await import('../machine/hook-receiver.js')
-    const { Writes } = await import('../storage/database.js')
-    const { laterTell } = await import('../service/machine-context.js')
-    const { assembleMachineHost } = await import('../service/machine-host.js')
-    const { wireMachineSide } = await import('../service/machine-side.js')
-    const { assemblePollWorks } = await import('../service/hub-bootstrap.js')
-    const { WORK_TICK_MS } = await import('../service/defaults.js')
-    const { machinePermission } = await import('../sessions/served.js')
-    const { GitFolderMarks } = await import('../machine/marks.js')
+    const { root, source } = await import('../locations.js')
+    const { isRefusal, parseToken } = await import('../link/protocol.js')
+    const { joinHub } = await import('../link/machine-transport.js')
 
-    const log = (line: string) => void this.log.push(line)
     const invite = await this.run.answer<{ line: string }>('machines/invite', { name: 'Elsewhere', address: '127.0.0.1' })
     const commit = source === 'git' ? await headOf(root) : null
     const about: MachineAbout = {
@@ -98,7 +93,38 @@ export class Elsewhere {
     const joined = await this.settled(joinHub(parseToken(invite.line)!, about, 5_000), 'the join')
     if (isRefusal(joined)) throw new Error(`e2e: the hub refused the machine: ${joined.refused}`)
     this.machine = joined.machine
+    this.joined = { joined, about, options }
+    await this.boot(true)
+    return this.machine
+  }
 
+  /**
+   * Stops the machine's service and starts it anew on the same folder and token, as a restart of the machine would: a
+   * new process with nothing in memory, the outbox it kept replayed.
+   */
+  async restart(): Promise<void> {
+    if (this.joined === undefined) throw new Error('e2e: the machine elsewhere never joined')
+    await this.stop()
+    await this.boot(false)
+  }
+
+  /** What `src/machine-service.ts` assembles and starts, without the Tally collector; `first` — on the token just joined. */
+  private async boot(first: boolean): Promise<void> {
+    const { loadEnv } = await import('../locations.js')
+    const { encodeToken } = await import('../link/protocol.js')
+    const { httpsTransport } = await import('../link/machine-transport.js')
+    const { DatabaseMachineStore, MACHINE_DIR, openMachineDatabase, storeJoin } = await import('../link/machine-store.js')
+    const { HookReceiver } = await import('../machine/hook-receiver.js')
+    const { Writes } = await import('../storage/database.js')
+    const { laterTell } = await import('../service/machine-context.js')
+    const { assembleMachineHost } = await import('../service/machine-host.js')
+    const { wireMachineSide } = await import('../service/machine-side.js')
+    const { assemblePollWorks } = await import('../service/hub-bootstrap.js')
+    const { machinePermission } = await import('../sessions/served.js')
+    const { GitFolderMarks } = await import('../machine/marks.js')
+    const { joined, about, options } = this.joined!
+
+    const log = (line: string) => void this.log.push(line)
     const stateDir = join(this.dir, 'state')
     const env: NodeJS.ProcessEnv = {
       ...process.env,
@@ -111,7 +137,7 @@ export class Elsewhere {
       CODEX_HOME: join(this.dir, 'codex'),
     }
     const db = await openMachineDatabase(join(stateDir, MACHINE_DIR))
-    await storeJoin(db, encodeToken(joined), this.root)
+    if (first) await storeJoin(db, encodeToken(joined), this.root)
     const writes = new Writes(log)
     const tell = laterTell()
     let side: MachineSide | undefined
@@ -127,15 +153,14 @@ export class Elsewhere {
     side = wireMachineSide(machine, { transport: options.transport?.(transport) ?? transport, store: new DatabaseMachineStore(db), about: async () => about, ...(options.update !== undefined && { update: options.update }),
       ...(options.marks === true && { marks: new GitFolderMarks(() => ({ machine: joined.machine, name: 'elsewhere' })) }), alone: true, log })
     const pollWorks = assemblePollWorks(machine)
-    this.parts = { db, writes, receiver, host, context: machine, side, pollWorks }
+    this.parts = { db, writes, receiver, host, context: machine, side, pollWorks, ticks: [] }
 
-    // What `src/machine-service.ts` starts, without the Tally collector.
     host.monitor.start()
     void host.owners.scan()
     host.limits.start()
     host.account.start()
     void host.packages.start().catch((error: unknown) => log(`packages: ${String(error)}`))
-    setInterval(pollWorks, WORK_TICK_MS)
+    await this.tick()
     await side.end.settleMarks()
     await side.moves.start()
     side.checkouts.start()
@@ -145,7 +170,15 @@ export class Elsewhere {
       pollWorks()
     })
     await this.settled(online, 'the machine online')
-    return this.machine
+  }
+
+  /** The machine service's own ticks: the work poll and the keep-warm check. */
+  private async tick(): Promise<void> {
+    const parts = this.parts!
+    const { WORK_TICK_MS } = await import('../service/defaults.js')
+    const { KEEP_WARM_TICK_MS } = await import('../sessions/keepwarm.js')
+    for (const each of parts.ticks) clearInterval(each)
+    parts.ticks = [setInterval(parts.pollWorks, WORK_TICK_MS), setInterval(() => void parts.host.keepWarm.check(), KEEP_WARM_TICK_MS)]
   }
 
   /** Takes the machine off the link, its service running on: the hub sees it offline until `backOnLink`. */
@@ -160,10 +193,9 @@ export class Elsewhere {
   async backOnLink(): Promise<void> {
     const parts = this.parts
     if (parts === undefined) return
-    const { WORK_TICK_MS } = await import('../service/defaults.js')
     await parts.host.monitor.stop()
     parts.host.monitor.start()
-    setInterval(parts.pollWorks, WORK_TICK_MS)
+    await this.tick()
     await parts.side.end.start()
   }
 
@@ -172,6 +204,7 @@ export class Elsewhere {
     const parts = this.parts
     if (parts === undefined) return
     this.parts = undefined
+    for (const each of parts.ticks) clearInterval(each)
     parts.side.moves.stop()
     parts.side.checkouts.stop()
     parts.host.cliChecks.stop()

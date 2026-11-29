@@ -69,12 +69,16 @@ interface PingRow {
   output: number
 }
 
-/** The kept pings, oldest first; `since` — only those sent from then on. */
-export async function readWarmPings(db: Queryable, since?: Date): Promise<StoredWarmPing[]> {
+/** The kept pings, oldest first; `since` — only those sent from then on, `machine` — only that machine's. */
+export async function readWarmPings(db: Queryable, since?: Date, machine?: string): Promise<StoredWarmPing[]> {
+  const where: string[] = []
+  const values: string[] = []
+  if (since !== undefined) where.push(`at >= $${values.push(since.toISOString())}`)
+  if (machine !== undefined) where.push(`machine_id = $${values.push(machine)}`)
   const { rows } = await db.query<PingRow>(
     `select session_id, at, machine_id, account, task, project_id, model, input, cache_write_5m, cache_write_1h, cache_read, output
-     from warm_pings ${since === undefined ? '' : 'where at >= $1'} order by at, session_id`,
-    since === undefined ? [] : [since.toISOString()],
+     from warm_pings ${where.length === 0 ? '' : `where ${where.join(' and ')}`} order by at, session_id`,
+    values,
   )
   return rows.map((row) => ({
     at: new Date(row.at).toISOString(),

@@ -14,8 +14,11 @@ import { BRIEF_COMMAND, type HubBrief } from '../machine/brief.js'
 import { SELECTION_EVENT } from '../machine/config.js'
 import { CLONE_PROGRESS_EVENT } from '../machine/services.js'
 import { DONE_EVENT, type FactsSnapshot } from '../machine/runner.js'
+import { MAX_KEEP_WARM_HOURS } from '../sessions/keepwarm.js'
 import type { Mail } from '../sessions/mail.js'
 import { saveMailboxChange } from '../sessions/mailbox-store.js'
+import { saveWarmPing, type WarmPing } from '../sessions/warm-pings.js'
+import { saveSessionWindows } from '../storage/context-windows.js'
 import { ABC, fixture } from '../storage/database.fixture.js'
 import { KEPT_WRITE_EVENT, type KeptWrite } from '../taskmcp/machine.js'
 import { folderUnder, MachineNetwork, type MachineNetworkOptions, type NetworkPeers } from './machine-network.js'
@@ -389,7 +392,7 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
 
   // BTN-1699: a machine elsewhere restarted with an empty mailbox, and its next letter took a number the session had seen.
   // BTN-1803: and its launch journal, which its restart emptied.
-  it("hands a machine elsewhere the messages, chats' sessions and launches the hub keeps for it at each connection, never those of another machine", async () => {
+  it("hands a machine elsewhere the messages, chats' sessions, launches and keep-warm pings the hub keeps for it at each connection, never those of another machine", async () => {
     const launch = { at: '2026-11-25T15:00:00.000Z', project: ABC, task: 'ABC-1', sessionId: 's-1', machine: '' }
     const asked: string[] = []
     const peers: NetworkPeers = {
@@ -419,6 +422,16 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
       db.query("insert into chats (id, project_id, agent, account, session_id, machine_id, created_at, last_at) values ($1, $2, 'claude', 'global', $3, $4, 1, 1)", [id, ABC, sessionId, machine])
     await chat('chat-000000000001', 's-1', joined.machine)
     await chat('chat-000000000002', 's-2', OWN)
+    // BTN-1886: and its keep-warm pings of the window a restart could cut, with the sessions' windows, as the own machine's.
+    const ping = (sessionId: string, hoursAgo: number): WarmPing => ({
+      at: new Date(Date.now() - hoursAgo * 60 * 60_000).toISOString(), sessionId, task: 'ABC-1', project: ABC, account: 'global', model: null,
+      input: 2, cacheWrite5m: 0, cacheWrite1h: 100, cacheRead: 30_000, output: 1,
+    })
+    const recent = ping('s-1', 1)
+    await saveWarmPing(db, joined.machine, recent)
+    await saveWarmPing(db, joined.machine, ping('s-1', MAX_KEEP_WARM_HOURS + 2))
+    await saveWarmPing(db, OWN, ping('s-2', 1))
+    await saveSessionWindows(db, [['s-1', 200_000]], 1)
 
     const ran: NumberedCommand[] = []
     const end: MachineEnd = new MachineEnd({
@@ -437,7 +450,10 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     await until(() => ran.some((command) => command.type === 'records.restore'), 'the mail handed back')
     expect(asked).toEqual([joined.machine])
     expect(ran.find((command) => command.type === 'records.restore')?.payload).toEqual({
-      args: [{ launches: [{ ...launch, machine: joined.machine }], mail: [mail(1, 'Why the loader?'), mail(3, 'And the chat?')], chats: [['chat-000000000001', 's-1']] }],
+      args: [{
+        launches: [{ ...launch, machine: joined.machine }], mail: [mail(1, 'Why the loader?'), mail(3, 'And the chat?')], chats: [['chat-000000000001', 's-1']],
+        warm: [{ ...recent, machine: joined.machine }], windows: expect.arrayContaining([['s-1', 200_000]]),
+      }],
     })
 
     // A launch the hub's chain made there reaches the machine's journal at once, not at its next connection.

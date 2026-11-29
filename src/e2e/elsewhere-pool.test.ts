@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { taskSession } from '../../web/src/state.js'
 import type { AccountHome } from '../account/homes.js'
 import { BuiltinStore } from '../builtin/store.js'
+import { readWarmPings } from '../sessions/warm-pings.js'
 import { commitAndMerge, Gate, parked, type Turn, type TurnContext } from './agent.fixture.js'
 import { Elsewhere, type JoinOptions } from './elsewhere.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
@@ -258,5 +259,39 @@ describe("the chain of a machine pool's project", { timeout: scaled(180_000) }, 
       void Promise.all([statusOf(1), statusOf(2)]).then((each) => (done = each))
       return done.every((status) => status === 'Done') && done.length === 2
     }, 'both tasks done once the machine is back', { limitMs: 10 * 60_000 })
+  })
+
+  it('goes on keeping warm the cache of a session on the machine elsewhere through a restart of the machine (BTN-1886)', async () => {
+    run.config.keepWarm = 1
+    run.agent.warming = true
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', async (turn) => {
+      turn.background()
+      turn.cache('5m')
+      return { say: 'Waiting for the build.' }
+    })
+    const { machine } = await pooled()
+    await run.post('task/run', { task: 'ABC-1', machines: [machine] })
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.agent.sessionsOf('ABC-1')[0]?.status === 'shell', 'the turn ended on a background command', { limitMs: 10 * 60_000 })
+    const [first] = launches()
+    expect(there(first!.cwd)).toBe(true)
+
+    await run.until(() => run.agent.warms.length === 1, 'the first keep-warm ping', { step: 5_000, limitMs: 6 * 60_000 })
+    const [ping] = run.agent.warms
+    let kept = 0
+    await run.until(() => {
+      void readWarmPings(run.service.db, undefined, machine).then((pings) => (kept = pings.length))
+      return kept === 1
+    }, 'the hub keeping the first ping', { step: 1_000 })
+    // Down past the cache the turn wrote, as on 2026-11-29: unpinged, it would count as cold by now.
+    await run.pass(90_000)
+    await elsewhere.restart()
+    // The new process takes the series from the pings the hub handed it, and the second ping goes before the cache the
+    // first one warmed goes cold.
+    await run.until(() => run.agent.warms.length === 2, 'the keep-warm ping after the restart', { step: 5_000, limitMs: 6 * 60_000 })
+    expect(Date.parse(run.agent.warms[1]!.at)).toBeLessThan(Date.parse(ping!.at) + 5 * 60_000)
+    expect(run.log.some((line) => line.includes(`1 pings of ${first!.sessionId} before the restart restored`))).toBe(true)
+    expect(run.log.some((line) => line.includes('went cold'))).toBe(false)
   })
 })
