@@ -1,30 +1,35 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, resolve, sep } from 'node:path'
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { resolve, sep } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { audit, culprits, markdown, type Finding } from './unverified-audit.js'
 
 describe('unverified audit on git history', () => {
   let root: string
   const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
+  // The history is one git fast-import stream: a process per git add/commit
+  // took the hook past its timeout under a full npm test on Windows (BTN-1876).
+  const tree = new Map<string, string>()
+  let changed = new Map<string, string>()
+  let stream = ''
+  const data = (text: string) => `data ${Buffer.byteLength(text)}\n${text}\n`
   const put = (file: string, text: string) => {
-    mkdirSync(dirname(resolve(root, file)), { recursive: true })
-    writeFileSync(resolve(root, file), text)
+    tree.set(file, text)
+    changed.set(file, text)
   }
   const commit = (day: number, subject: string) => {
-    git('add', '.')
-    const date = `2025-01-${String(day).padStart(2, '0')}T12:00:00Z`
-    execFileSync('git', ['commit', '-qm', subject], {
-      cwd: root, env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
-    })
+    const time = Date.parse(`2025-01-${String(day).padStart(2, '0')}T12:00:00Z`) / 1000
+    const who = `Test Author <test@example.com> ${time} +0000\n`
+    stream += `commit refs/heads/main\nauthor ${who}committer ${who}${data(subject)}`
+    for (const [file, text] of changed) stream += `M 100644 inline ${file}\n${data(text)}`
+    stream += '\n'
+    changed = new Map()
   }
   beforeAll(() => {
     mkdirSync('.temp', { recursive: true })
     root = mkdtempSync(resolve('.temp/unverified-audit-'))
-    git('init', '-q')
-    git('config', 'user.name', 'Test Author')
-    git('config', 'user.email', 'test@example.com')
-    git('config', 'core.autocrlf', 'false')
+    git('init', '-q', '-b', 'main')
+    appendFileSync(resolve(root, '.git/config'), '[core]\n\tautocrlf = false\n')
     put('src/feature.ts', 'export const existingName = 1\n')
     put('src/notice/en.ts', "export const en = { 'statusMove.failed': 'old', 'statusMoves.old': 'old', 'statusMove.removed': 'old' }\n")
     put('src/only.test.ts', 'old\n')
@@ -58,22 +63,16 @@ describe('unverified audit on git history', () => {
     put('plugins/example/SKILL.md', 'new\n')
     put('test/fixtures/sample.ts', 'new\n')
     commit(6, '[BTN-4] Tests and docs only')
-    const area = readFileSync(resolve(root, 'docs/unverified/area.md'), 'utf8')
-    put('docs/unverified/area.md', area.replace('## Fresh (BTN-1)\n\nStill open.', '## Fresh (BTN-1)\n\nUpdated after the changes.'))
+    put('docs/unverified/area.md', tree.get('docs/unverified/area.md')!.replace('## Fresh (BTN-1)\n\nStill open.', '## Fresh (BTN-1)\n\nUpdated after the changes.'))
     commit(7, 'Narrow just one entry')
     put('src/feature.ts', 'export const existingName = 4\n')
     commit(8, '[BTN-2] Same task touches the feature again')
-    put('src/notice/en.ts', readFileSync(resolve(root, 'src/notice/en.ts'), 'utf8') + '// Shared change\n')
+    put('src/notice/en.ts', tree.get('src/notice/en.ts') + '// Shared change\n')
     commit(8, '[EKR-5] Shared notice change')
     // Forty distinct tasks: feature.ts is exactly 5%, notices are above it.
-    // Import empty task commits together to avoid 35 process launches on Windows.
-    const ref = git('symbolic-ref', 'HEAD').trim()
-    const parent = git('rev-parse', 'HEAD').trim()
-    const input = Array.from({ length: 35 }, (_, i) => {
-      const subject = `[BTN-${i + 6}] No code changes`
-      return `commit ${ref}\ncommitter Test Author <test@example.com> 1735732800 +0000\ndata ${subject.length}\n${subject}\n${i === 0 ? `from ${parent}\n` : ''}\n`
-    }).join('')
-    execFileSync('git', ['fast-import', '--quiet'], { cwd: root, input })
+    for (let i = 0; i < 35; i++) commit(1, `[BTN-${i + 6}] No code changes`)
+    execFileSync('git', ['fast-import', '--quiet'], { cwd: root, input: stream })
+    git('reset', '-q', '--hard')
   }, 30_000)
   afterAll(() => {
     if (root && root.startsWith(resolve('.temp') + sep)) {
