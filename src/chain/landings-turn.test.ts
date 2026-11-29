@@ -164,6 +164,37 @@ describe('The landing turn of a project across machines (BTN-1583)', () => {
     expect(context.dispatcher.state.active[0]?.current?.merge?.state).toBe('merged')
   })
 
+  it("lands a task moved by hand off a machine gone mid-landing on its new machine: the old machine's landing holds it no more", async () => {
+    const landing = lander()
+    const offline = new Set<string>()
+    let moved = false
+    const runs = (_project: string, id: string, machine: string) => !(moved && id === 'ABC-2' && machine === 'server')
+    const { machines, bound } = fakeMachines({ pc: 1, server: 1 }, { width: { ABC: 2 }, held: { 'ABC-2': 'server' }, offline, runs })
+    const state = twoLanes()
+    state.active.shift()
+    const context = setup({ state, live: { 'ABC-2': 's2' }, machines, land: landing.land, landingWaitMs: 0 })
+    context.handoffs['ABC-2'] = handoff('ABC-2', 's2')
+    context.dispatcher.setTasks('ABC', [task('ABC-2')])
+    await context.dispatcher.idle()
+    expect(landing.calls).toEqual(['ABC-2'])
+
+    offline.add('server')
+    moved = true
+    delete bound['ABC-2']
+    // Its session stays on the machine gone: the new machine starts its own.
+    delete context.live['ABC-2']
+    context.dispatcher.moved('ABC', 'ABC-2')
+    await context.dispatcher.idle()
+    expect(context.launched).toEqual(['ABC/ABC-2'])
+    const sessionId = context.dispatcher.state.active[0]!.current!.sessionId!
+    context.clock.now = new Date('2026-09-26T13:00:00Z')
+    context.live['ABC-2'] = sessionId
+    context.handoffs['ABC-2'] = { ...handoff('ABC-2', sessionId), lastReplyAt: '2026-09-26T12:30:00.000Z' }
+    context.dispatcher.check()
+    await context.dispatcher.idle()
+    expect(landing.calls).toEqual(['ABC-2', 'ABC-2'])
+  })
+
   it('asks nothing of a machine off the link', async () => {
     const context = pool(new Set(['server']))
     await step(context)
