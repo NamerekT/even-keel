@@ -83,6 +83,12 @@ export interface FeedLine {
   share?: Share
   /** A tool line as the README badge may publish it (`badgeActionOf`, BTN-915); absent on lines of agents that do not set it. */
   badge?: BadgeAction
+  /**
+   * Of a whole transcript whose entries carry a `uuid` (Claude's): the line's entry is the N-th such one of the file, so
+   * a reader of the same entries elsewhere (Tally keeps only those) numbers it alike (BTN-1781). Absent — the agent's
+   * entries have no ids.
+   */
+  entry?: number
 }
 
 export interface TokenTotals {
@@ -243,6 +249,8 @@ export class TranscriptFold {
   /** The CLI's queue of messages for the session, in order; `line` — `null` for one that is not the user's. */
   private readonly queue: { content: string | undefined; line: FeedLine | null }[] = []
   private summed: TranscriptSummary | undefined
+  /** The entries with a `uuid` pushed so far: the number of a whole transcript's lines (`FeedLine.entry`). */
+  private entries = 0
 
   /**
    * `whole` keeps texts and prompts as written and adds shell commands to tool lines. `expand` gives the prompt a
@@ -258,6 +266,7 @@ export class TranscriptFold {
     this.summed = undefined
     const entry = parseEntry(line)
     if (entry === undefined || entry.isSidechain === true) return
+    if (typeof entry.uuid === 'string') this.entries++
     if (typeof entry.gitBranch === 'string' && entry.gitBranch !== '') this.gitBranch = entry.gitBranch
     if (typeof entry.cwd === 'string' && entry.cwd !== '') this.workdir = entry.cwd
 
@@ -593,6 +602,7 @@ export class TranscriptFold {
   }
 
   private addFeed(line: FeedLine): void {
+    if (this.whole && this.entries > 0) line.entry = this.entries
     this.feed.push(line)
     if (this.feed.length > this.feedSize) this.feed = this.feed.slice(-this.feedSize)
   }

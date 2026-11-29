@@ -9,6 +9,11 @@ import { idPrefixOf, ownerOf, readerIds } from '../config.js'
 import { home as dataHome, root } from '../locations.js'
 import { MemoryHub } from '../memory/git/hub.js'
 import { MemoryMcp } from '../memory/mcp.js'
+import { chatOfSession, chatSessionsOf } from '../chats/store.js'
+import { hubLogbook } from '../logbook/hub.js'
+import { LogbookMcp, type LogbookSource } from '../logbook/server.js'
+import type { Feed } from '../sessions/transcript.js'
+import { projectOfFolder } from './git-credentials.js'
 import { databaseDirOf, memoryDirOf } from '../storage/owner.js'
 import { Packages } from '../packages/service.js'
 import { PackageHub } from '../packages/hub.js'
@@ -40,9 +45,37 @@ export function wireMemory(ctx: Pick<AccountsContext, 'db' | 'configStore' | 'ho
   })
 }
 
+/** The logbook's source in the hub (BTN-1781): the launch journal, the chats and the link's reads on each session's machine. */
+function wireHubLogbook(ctx: Pick<AccountsContext, 'launches' | 'db' | 'machineLink' | 'configStore'>): LogbookSource {
+  const nameOf = async (machine: string | undefined): Promise<string> => {
+    const id = machine ?? ctx.machineLink.own()
+    return (await ctx.machineLink.network.record(id))?.name ?? (id === '' ? 'the hub' : id)
+  }
+  return hubLogbook({
+    launches: () => ctx.launches,
+    chatOf: (sessionId) => chatOfSession(ctx.db, sessionId),
+    chatSessions: async (project, chat) =>
+      Promise.all((await chatSessionsOf(ctx.db, project, chat)).map(async (row, index) => ({
+        sessionId: row.sessionId,
+        machine: await nameOf(row.machine),
+        account: row.account,
+        start: row.start,
+        end: row.end,
+        reason: index === 0 ? `chat ${row.chat}` : `renewal, chat ${row.chat}`,
+      }))),
+    record: async (sessionId) => (await ctx.machineLink.transcripts.record(sessionId)) as { workdir?: string | null } | undefined,
+    feed: async (sessionId) => (await ctx.machineLink.transcripts.feed(sessionId, 0)) as Feed | undefined,
+    projectOfFolder: (folder) => projectOfFolder(ctx.configStore.current.projects, folder),
+    machineOf: (sessionId) => ctx.machineLink.sessionMachine(sessionId),
+    nameOf,
+    accountOf: (sessionId, at) => ctx.machineLink.sessions.sessionAccount(sessionId, at) ?? undefined,
+  })
+}
+
 export function wirePackageHub(ctx: AccountsContext): PackageHub {
   return new PackageHub({
     memory: new MemoryMcp({ hub: ctx.memory }, installed(root).version),
+    logbook: new LogbookMcp(wireHubLogbook(ctx), installed(root).version),
     catalog: () => loadPackages(join(ctx.stateDir, 'packages.json')) ?? emptyPackages(),
     get repos() { return ctx.configStore.current.projects },
     rules: trackerKeyRules(),

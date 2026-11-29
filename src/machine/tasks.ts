@@ -113,11 +113,11 @@ class HubMoves implements TaskMoves {
   }
 
   handOverCurrent(chain: ActiveChain, current: CurrentTask, session: HandoffSession, reason: Reason, extra?: string): Promise<void> {
-    return this.chained(chain, () => this.run('handOverCurrent', chain.project, chain, current, [session, reason, extra]))
+    return this.chained(chain, () => this.run('handOverCurrent', chain.project, chain, current, [session, reason, extra], current.task, session.sessionId))
   }
 
   async handOver(project: string, task: string, session: HandoffSession, reason: HandoffReason, extra?: string): Promise<string> {
-    return (await this.run('handOver', project, undefined, undefined, [task, session, reason, extra], task)) as string
+    return (await this.run('handOver', project, undefined, undefined, [task, session, reason, extra], task, session.sessionId)) as string
   }
 
   /** A move of the chain's task the link failed: the chain pauses, as on a failed move on the machine. */
@@ -134,7 +134,8 @@ class HubMoves implements TaskMoves {
     return false
   }
 
-  private async run(name: MoveName, project: string, chain: ActiveChain | undefined, current: CurrentTask | undefined, args: unknown[], task = current?.task ?? ''): Promise<unknown> {
+  private async run(name: MoveName, project: string, chain: ActiveChain | undefined, current: CurrentTask | undefined, args: unknown[], task = current?.task ?? '', sessionId = current?.sessionId): Promise<unknown> {
+    const logbook = sessionId == null ? undefined : this.deps.logbook?.(task, sessionId)
     const call: MoveCall = {
       project,
       task,
@@ -146,6 +147,7 @@ class HubMoves implements TaskMoves {
         language: this.deps.promptLanguage(task),
         mainBranch: this.deps.mainBranch(task),
         pullRequests: this.deps.pullRequests?.(task) ?? false,
+        ...(logbook === undefined ? {} : { logbook }),
         plain: this.deps.plain?.(task) ?? false,
         report: this.report(task) ?? null,
       },

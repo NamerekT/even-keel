@@ -2,7 +2,7 @@ import { pluginReach } from '../agent/projectRules.js'
 import type { Notice } from '../notice/notice.js'
 import type { PackageCell, PackageProblem, ProjectPackages } from '../state.js'
 import type { ServerKeys } from './keys.js'
-import { current, enabledIn, type PackageInstall, type PackagesFile, type ServerEntry } from './model.js'
+import { current, enabledIn, type OwnPackages, type PackageInstall, type PackagesFile, type ServerEntry } from './model.js'
 import { pageSettings } from './settings.js'
 
 const PROBE_OK_MS = 5 * 60_000
@@ -39,9 +39,12 @@ export interface CheckInput {
   tracker?: { server: string; required: boolean; also?: string }
 }
 
-/** Whether a package the project's sessions get brings the server; `brief` left to itself is on exactly when none does. */
-export function bringsServer(file: PackagesFile, project: string, server: string): boolean {
-  return Object.entries(file.packages).some(([name, record]) => enabledIn(file, project, name) && current(record)?.servers[server] !== undefined)
+/**
+ * Whether a package the project's sessions get brings the server; `brief` left to itself is on exactly when none does.
+ * `own` — a chat's own choice over the project's set.
+ */
+export function bringsServer(file: PackagesFile, project: string, server: string, own: OwnPackages = {}): boolean {
+  return Object.entries(file.packages).some(([name, record]) => enabledIn(file, project, name, own) && current(record)?.servers[server] !== undefined)
 }
 
 /** The project's cells and problems for its next session: the current install of each package its set has. */

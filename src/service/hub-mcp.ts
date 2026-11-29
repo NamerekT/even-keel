@@ -11,6 +11,10 @@ import { KEPT_WRITE_EVENT, MachineTasks, type KeptWrite } from '../taskmcp/machi
 import { tasksProjectOf } from '../taskmcp/server.js'
 import type { Queryable } from '../storage/database.js'
 import { installed } from '../updates/watcher.js'
+import { MachineLogbook } from '../logbook/machine.js'
+import type { TranscriptReads } from '../machine/services.js'
+import type { Feed } from '../sessions/transcript.js'
+import { projectOfFolder } from './git-credentials.js'
 import type { MachineContext } from './machine-context.js'
 
 const RELAY_TIMEOUT_MS = 10 * 60_000
@@ -164,6 +168,24 @@ export function machineTasks(ctx: Pick<MachineContext, 'sessions' | 'configStore
     attachmentLimit: () => ctx.configStore.current.attachmentLimit * 1024 * 1024,
     briefOf: (task) => ctx.briefed.kept(task),
     writerOf: (task) => writerOf(ctx, task),
+    version: installed(root).version,
+  })
+}
+
+/**
+ * The logbook of the machine's gateway (BTN-1781): a session of the machine's account folders is the project's when the
+ * folder it ran in, by its transcript or the machine's view of it, is in the project's folder here.
+ */
+export function machineLogbook(ctx: Pick<MachineContext, 'sessions' | 'configStore'>, transcript: Pick<TranscriptReads, 'record' | 'feed'>, end: Pick<MachineEnd, 'mcp'>): MachineLogbook {
+  return new MachineLogbook({
+    record: async (sessionId) => (await transcript.record(sessionId)) as { workdir?: string | null } | undefined,
+    feed: async (sessionId) => (await transcript.feed(sessionId, 0)) as Feed | undefined,
+    inProject: (project, sessionId, workdir) => {
+      const projects = ctx.configStore.current.projects
+      const view = ctx.sessions.find((each) => each.sessionId === sessionId)
+      return [workdir, view?.cwd].some((folder) => typeof folder === 'string' && folder !== '' && projectOfFolder(projects, folder) === project)
+    },
+    forward: (request) => end.mcp(request),
     version: installed(root).version,
   })
 }

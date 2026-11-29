@@ -39,6 +39,11 @@ export interface MoveContext {
   language: Language
   mainBranch: string
   pullRequests: boolean
+  /**
+   * The machine of the task's current session as the page names it, when the project brings the logbook package
+   * (BTN-1781); absent — no package, or a hub of an older version.
+   */
+  logbook?: string
   plain: boolean
   /** The report of the red main or the carry, for a fix or carry session's handoff. */
   report: string | null

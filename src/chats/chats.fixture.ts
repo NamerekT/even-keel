@@ -49,6 +49,8 @@ export interface SetupOptions {
   launchFails?: boolean
   /** The `chatSessions` ceiling; 3 by default. */
   ceiling?: number
+  /** `ProjectChatsDeps.logbook`; absent — no chat brings the logbook package. */
+  logbook?: ProjectChatsDeps['logbook']
 }
 
 /** Project chats on a fresh database with one machine whose calls are recorded. */
@@ -128,6 +130,7 @@ export async function setup(options: SetupOptions = {}) {
     ceiling: () => switches.ceiling,
     now: () => clock,
     newId: () => `chat-${String((ids += 1)).padStart(12, '0')}`,
+    ...(options.logbook === undefined ? {} : { logbook: options.logbook }),
   }
   const chats = new ProjectChats(deps)
   return {

@@ -436,6 +436,11 @@ export interface DispatcherDeps {
   /** Whether the task's project is in PR mode, which the prompts name; absent — it is not. */
   pullRequests?: (task: string) => boolean
   /**
+   * The machine of the task's session `sessionId` as the page names it, when the task's project brings the logbook package
+   * (BTN-1781): a handover then names the session for its tools instead of its transcript. Absent or `undefined` — no package.
+   */
+  logbook?: (task: string, sessionId: string) => string | undefined
+  /**
    * Whether the task's project has no git (BTN-883): its folder is shared by its tasks, the prompts name no branch or
    * merge, and the mark at a turn's end closes the task with the session's last message as the comment. Absent — it has.
    */

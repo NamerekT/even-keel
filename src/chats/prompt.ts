@@ -42,6 +42,8 @@ const TEXTS = {
     agent: 'You',
     transcript: (path: string) => fill`Its transcript: ${path} — do not read it whole; grep it if something is missing.`,
     stayed: (machine: string) => fill`Its transcript stayed on the machine "${machine}": there is no copy of it here.`,
+    logbook: (sessionId: string, machine: string) =>
+      fill`Its session: \`${sessionId}\` on the machine "${machine}"; search it with session_find, read it in pieces with session_read, do not open its transcript file.`,
   },
   ru: {
     lead: 'Этот чат продолжает прежний чат проекта, его сессия остановлена.',
@@ -50,26 +52,38 @@ const TEXTS = {
     agent: 'Ты',
     transcript: (path: string) => fill`Его транскрипт: ${path} — целиком не читай, ищи в нём grep, если чего-то не хватает.`,
     stayed: (machine: string) => fill`Его транскрипт остался на машине «${machine}»: копии здесь нет.`,
+    logbook: (sessionId: string, machine: string) =>
+      fill`Его сессия: \`${sessionId}\` на машине «${machine}»; ищи в ней через session_find, читай кусками через session_read, файл транскрипта не открывай.`,
   },
 } satisfies Record<Language, unknown>
 
 /**
  * The first prompt of a chat that goes on from another in a new session (BTN-1232): the old chat's last turns and its
  * transcript, then the user's message under `USER_MESSAGE_HEAD`, last, so the page shows it apart (BTN-1281).
- * `stayedOn` — the name of the old chat's machine, whose transcript the new one could not get a copy of (BTN-1711).
  */
-export function renewPrompt(message: string, past: ChatPast | null, language: Language, stayedOn?: string): string {
-  return withHandover(handoverOf(past, language, stayedOn), message, language)
+export function renewPrompt(message: string, past: ChatPast | null, language: Language, where: PastWhere = {}): string {
+  return withHandover(handoverOf(past, language, where), message, language)
+}
+
+/**
+ * Where the old chat's transcript is for the new session. `stayedOn` — the name of the old chat's machine, whose
+ * transcript the new one could not get a copy of (BTN-1711); `logbook` — the old session's machine when the new chat
+ * brings the logbook package (BTN-1781): the session is named for its tools, no path and no copy.
+ */
+export interface PastWhere {
+  stayedOn?: string
+  logbook?: string
 }
 
 /** The head of `renewPrompt` without the message: what a chat continued early keeps until its first message (BTN-1776). */
-export function handoverOf(past: ChatPast | null, language: Language, stayedOn?: string): string {
+export function handoverOf(past: ChatPast | null, language: Language, where: PastWhere = {}): string {
   const text = TEXTS[language]
   const lines = [text.lead]
   const turns = past === null ? [] : turnsOf(past.recent)
   if (turns.length > 0) lines.push('', text.turns, ...turns.map((turn) => fill`- ${turn.from === 'user' ? text.user : text.agent}: ${turn.text}`))
-  if (past?.transcript != null) lines.push('', text.transcript(past.transcript))
-  else if (stayedOn !== undefined) lines.push('', text.stayed(stayedOn))
+  if (past !== null && where.logbook !== undefined) lines.push('', text.logbook(past.sessionId, where.logbook))
+  else if (past?.transcript != null) lines.push('', text.transcript(past.transcript))
+  else if (where.stayedOn !== undefined) lines.push('', text.stayed(where.stayedOn))
   return lines.join('\n')
 }
 

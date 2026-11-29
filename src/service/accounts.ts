@@ -117,6 +117,7 @@ export type AccountsContext = Pick<ServiceContext,
   | 'keySpend'
   | 'runOfTask'
   | 'setTaskRun'
+  | 'launches'
   | 'ledger'
   | 'limitRetries'
   | 'limits'

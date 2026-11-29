@@ -1,6 +1,6 @@
 import { isMemoryUrl } from '../memory/mcp.js'
 import { isTasksUrl } from '../taskmcp/server.js'
-import { hubOwned, McpGateway, withoutAuthorization, type GatewayTarget } from './gateway.js'
+import { hubOwned, McpGateway, withoutAuthorization, type GatewayTarget, type LocalMcp } from './gateway.js'
 import { applySettings, keysOf, substitute } from './keys.js'
 import { routeOf } from './launch.js'
 import type { PackagesFile } from './model.js'
@@ -56,8 +56,15 @@ export function hubRoutes(file: PackagesFile, deps: TargetDeps, projects: string
 export class PackageHub {
   private readonly gateway: McpGateway
 
-  constructor(private readonly deps: TargetDeps & Pick<PackagesDeps, 'repos' | 'baseEnv' | 'tasks' | 'memory' | 'log'> & { catalog: () => PackagesFile }) {
-    this.gateway = new McpGateway({ resolve: (route) => packageTarget(deps.catalog(), deps, route), baseEnv: deps.baseEnv, tasks: deps.tasks, memory: deps.memory, log: deps.log })
+  constructor(private readonly deps: TargetDeps & Pick<PackagesDeps, 'repos' | 'baseEnv' | 'tasks' | 'memory' | 'log'> & { catalog: () => PackagesFile; logbook?: LocalMcp }) {
+    this.gateway = new McpGateway({
+      resolve: (route) => packageTarget(deps.catalog(), deps, route),
+      baseEnv: deps.baseEnv,
+      tasks: deps.tasks,
+      memory: deps.memory,
+      ...(deps.logbook !== undefined && { logbook: deps.logbook }),
+      log: deps.log,
+    })
   }
 
   start(): Promise<void> { return this.gateway.listen(0) }

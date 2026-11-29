@@ -203,3 +203,48 @@ export async function chatMachineOf(db: Queryable, sessionId: string): Promise<s
   )
   return rows[0]?.machine_id
 }
+
+/** The project and machine of the chat whose session `sessionId` is, archived chats too (the logbook, BTN-1781). */
+export async function chatOfSession(db: Queryable, sessionId: string): Promise<{ project: string; machine?: string } | undefined> {
+  const { rows } = await db.query<{ project_id: string; machine_id: string | null }>(
+    'select project_id, machine_id from chats where session_id = $1 order by created_at desc, id limit 1',
+    [sessionId],
+  )
+  const row = rows[0]
+  return row === undefined ? undefined : { project: row.project_id, ...(row.machine_id === null ? {} : { machine: row.machine_id }) }
+}
+
+/** A session of a chat's line of renewals. */
+export interface ChatSessionRow {
+  chat: string
+  sessionId: string
+  machine?: string
+  account: string
+  start: string
+  end: string
+}
+
+/**
+ * The sessions of the project's chat and of every chat it renewed or was renewed into, oldest first (BTN-1781); a chat
+ * of the line that never started a session is left out. Empty — no such chat of the project.
+ */
+export async function chatSessionsOf(db: Queryable, project: string, chat: string): Promise<ChatSessionRow[]> {
+  const { rows } = await db.query<ChatRow>(
+    `with recursive
+       back(id, previous) as (select id, previous from chats where id = $1 and project_id = $2
+         union select c.id, c.previous from chats c join back b on c.id = b.previous where c.project_id = $2),
+       ahead(id, successor) as (select id, successor from chats where id = $1 and project_id = $2
+         union select c.id, c.successor from chats c join ahead a on c.id = a.successor where c.project_id = $2)
+     select ${COLUMNS} from chats where id in (select id from back union select id from ahead) and session_id is not null
+     order by created_at, id`,
+    [chat, project],
+  )
+  return rows.map((row) => ({
+    chat: row.id,
+    sessionId: row.session_id!,
+    ...(row.machine_id === null ? {} : { machine: row.machine_id }),
+    account: row.account,
+    start: iso(row.created_at)!,
+    end: iso(row.last_at)!,
+  }))
+}

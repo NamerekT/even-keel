@@ -135,6 +135,40 @@ describe('a project chat going on in a new session (BTN-1232)', { timeout: 120_0
     }
   })
 
+  it('names the old session for the logbook tools and carries no copy when the new chat brings the package (BTN-1781)', async () => {
+    const asked: Array<[string, Record<string, boolean>]> = []
+    const fixture = await setup({ logbook: (project, packages) => (asked.push([project, packages]), true) })
+    try {
+      const old = await started(fixture)
+      fixture.transcripts.set(old, { name: 'old.jsonl', data: Buffer.from('{}') })
+      await fixture.chats.renew(old, { text: 'Fix the header', files: [] }, { account: 'global', model: null, effort: null, packages: { logbook: true } }, FAR)
+      expect(fixture.calls.map(([name]) => name)).toEqual(['stop', 'launch'])
+      expect(fixture.carried).toEqual([])
+      expect(asked).toEqual([[ABC, { logbook: true }]])
+      const prompt = (fixture.calls[1]![4] as { prompt: string }).prompt
+      expect(prompt).toContain('- User: Why is the build slow?')
+      expect(prompt).toContain(`\`session-${old}\` on the machine "Workstation"`)
+      expect(prompt).toContain('session_find')
+      expect(prompt).not.toContain('old.jsonl')
+      expect(prompt).not.toContain('stayed')
+    } finally {
+      await fixture.close()
+    }
+  })
+
+  it('names the old session for the logbook tools on the same machine too, in place of its transcript', async () => {
+    const fixture = await setup({ logbook: () => true })
+    try {
+      const old = await started(fixture)
+      await fixture.chats.renew(old, { text: 'Fix the header', files: [] }, { account: 'global', model: null, effort: null })
+      const prompt = (fixture.calls[1]![4] as { prompt: string }).prompt
+      expect(prompt).toContain(`\`session-${old}\` on the machine "Workstation"`)
+      expect(prompt).not.toContain('old.jsonl')
+    } finally {
+      await fixture.close()
+    }
+  })
+
   it('refuses a machine off the link named for the new session', async () => {
     const fixture = await setup()
     try {

@@ -287,6 +287,20 @@ describe('handoffPrompt', () => {
     expect(handoff('ABC-1', session())).toContain(CLEANUP_NOTE)
   })
 
+  it('names the previous session by its id and machine for the logbook tools instead of its transcript (BTN-1781)', () => {
+    const failed = [{ sessionId: 'b-session', transcript: 'C:/other/projects/repo/b-session.jsonl', error: 'Invalid API key' }]
+    const logbook = { sessionId: 'abc-session', machine: 'Laptop' }
+    for (const language of ['en', 'ru'] as const) {
+      const prompt = handoffPrompt('ABC-1', session(), 'limit', language, 'main', false, failed, true, null, logbook)
+      expect(prompt).toContain('`abc-session`')
+      expect(prompt).toContain('Laptop')
+      expect(prompt).toContain('session_find')
+      expect(prompt).toContain('session_read')
+      expect(prompt).not.toContain('.jsonl')
+      expect(prompt).toContain('Invalid API key')
+    }
+  })
+
   it('names each session that failed before its first answer, with its error and its transcript, after the main one', () => {
     const failed = [
       { sessionId: 'b-session', transcript: 'C:/other/projects/repo/b-session.jsonl', error: 'Invalid API key' },

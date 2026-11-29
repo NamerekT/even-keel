@@ -366,6 +366,30 @@ describe('TranscriptFold', () => {
     ])
   })
 
+  it('numbers the lines of a whole transcript by the entries with a uuid they come from, not by the feed (BTN-1781)', () => {
+    const withUuid = (line: string, uuid: string) => JSON.stringify({ ...JSON.parse(line), uuid })
+    const lines = [
+      withUuid(JSON.stringify({ type: 'user', timestamp: at(), message: { role: 'user', content: 'ABC-7' } }), 'u1'),
+      JSON.stringify({ type: 'queue-operation', operation: 'enqueue', timestamp: at(), content: 'later' }),
+      withUuid(assistant('m1', [{ type: 'thinking', thinking: 'hm' }]), 'u2'),
+      withUuid(assistant('m2', [text('Looking.'), tool('Read', { file_path: 'a.ts' })]), 'u3'),
+      withUuid(toolResult('toolu_Read', [text('x')]), 'u4'),
+      withUuid(assistant('m3', [text('Done.')]), 'u5'),
+    ]
+    const whole = new TranscriptFold(Infinity, true)
+    for (const line of lines) whole.push(line)
+    expect(whole.summary().feed.map((line) => [line.kind, line.entry])).toEqual([
+      ['prompt', 1],
+      ['text', 3],
+      ['tool', 3],
+      ['text', 5],
+    ])
+
+    const short = new TranscriptFold()
+    for (const line of lines) short.push(line)
+    expect(short.summary().feed.some((line) => line.entry !== undefined)).toBe(false)
+  })
+
   it('adds an image line after a tool result with pictures, in a whole transcript only, the data left out', () => {
     const lines = [
       assistant('m1', [tool('Read', { file_path: `${CWD}\\.temp\\shot.png` }), tool('Grep', { pattern: 'x' })]),

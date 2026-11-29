@@ -438,6 +438,24 @@ server.listen(Number(process.env.MCP_HTTP_PORT), '127.0.0.1', () => setTimeout((
     expect(await (await post(url, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'delete_issue' } }, session)).json()).toMatchObject({ result: { method: 'tools/call' } })
   })
 
+  it('answers the logbook route with its own logbook server, 404 without one (BTN-1781)', async () => {
+    const target: GatewayTarget = { entry: { type: 'http', url: 'http://127.0.0.1:4748/logbook' }, npm: null, env: {} }
+    const scopes: unknown[] = []
+    gateway = new McpGateway({
+      resolve: () => target,
+      baseEnv: () => ({ ...TEMP }),
+      log: () => {},
+      logbook: { handle: async (message, scope) => (scopes.push(scope), { jsonrpc: '2.0', id: message.id, result: { ok: true } }) },
+    })
+    await gateway.listen(0)
+    const url = `${gateway.origin}${routeOf('p-1', 'logbook', 'i1', 'logbook')}?task=ABC-2`
+    expect(await (await post(url, { jsonrpc: '2.0', id: 1, method: 'ping' })).json()).toEqual({ jsonrpc: '2.0', id: 1, result: { ok: true } })
+    expect(scopes).toEqual([{ project: 'p-1', task: 'ABC-2' }])
+    await gateway.close()
+    const bare = await start(target)
+    expect((await post(bare, { jsonrpc: '2.0', id: 1, method: 'ping' })).status).toBe(404)
+  })
+
   it('answers 404 to a route it does not know', async () => {
     const url = await start(null)
     expect((await post(url, {})).status).toBe(404)
@@ -490,6 +508,15 @@ server.listen(Number(process.env.MCP_HTTP_PORT), '127.0.0.1', () => setTimeout((
       gateway!.throughHub({ servers: () => [], relay: async (request) => (relayed.push(request), { status: 200, headers: {}, body: '{"from":"hub"}' }), tasks: { handle: async () => null } })
       expect(await (await post(url, { jsonrpc: '2.0', id: 1, method: 'initialize' })).json()).toEqual({ from: 'hub' })
       expect(relayed.map((each) => each.path)).toEqual([routeOf('p-1', 'echo', 'i1', 'echo')])
+    })
+
+    it('answers the logbook with the machine’s own, which gets the route to send a call on by (BTN-1781)', async () => {
+      const seen: unknown[] = []
+      const url = await start({ entry: { type: 'http', url: 'http://127.0.0.1:4748/logbook' }, npm: null, env: {} })
+      const logbook = { handle: async (message: Record<string, unknown>, scope: unknown, path: string) => (seen.push([scope, path]), { jsonrpc: '2.0', id: message.id, result: {} }) }
+      gateway!.throughHub({ servers: () => [], relay: async () => undefined, tasks: { handle: async () => null }, logbook })
+      expect(await (await post(`${url}?task=ABC-1`, { jsonrpc: '2.0', id: 1, method: 'ping' })).json()).toEqual({ jsonrpc: '2.0', id: 1, result: {} })
+      expect(seen).toEqual([[{ project: 'p-1', task: 'ABC-1' }, `${routeOf('p-1', 'echo', 'i1', 'echo')}?task=ABC-1`]])
     })
 
     it('answers the tasks server with the machine’s stand-in, the task of the address in its scope', async () => {

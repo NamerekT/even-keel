@@ -126,6 +126,8 @@ export interface PromptTexts {
   blockersClosed: (blockers: string[]) => string
   workdir: (path: string) => string
   transcript: (path: string) => string
+  /** The previous session by its id for the logbook package's tools (BTN-1781), in place of its transcript's path. */
+  logbook: (sessionId: string, machine: string) => string
   /** A session started after the previous one that failed before its first answer (BTN-650). */
   failed: (error: string | null, transcript: string | null) => string
   note: (path: string) => string
@@ -310,6 +312,8 @@ export const PROMPTS: Record<Language, PromptTexts> = {
     blockersClosed: (blockers) => fill`Закрытые блокеры: ${blockers.join(', ')}. Прочитай описание задачи и результаты этих блокеров перед продолжением.`,
     workdir: (path) => fill`- Рабочая папка: ${path} — работай в ней, новый worktree не создавай.`,
     transcript: (path) => fill`- Транскрипт прошлой сессии: ${path} — целиком не читай, ищи в нём grep, если чего-то не хватает.`,
+    logbook: (sessionId, machine) =>
+      fill`- Прошлая сессия: \`${sessionId}\` на машине «${machine}»; ищи в ней через session_find, читай кусками через session_read, файл транскрипта не открывай.`,
     failed: (error, transcript) =>
       `- Затем новая сессия упала до первого ответа${error === null ? '' : fill` (${error})`}${transcript === null ? '' : fill`, её транскрипт: ${transcript}`}.`,
     note: (path) => fill`- Записка о передаче: ${path} — прочитай её первой: что сделано, что осталось, следующая команда.`,
@@ -500,6 +504,8 @@ export const PROMPTS: Record<Language, PromptTexts> = {
     blockersClosed: (blockers) => fill`Closed blockers: ${blockers.join(', ')}. Read the task description and these blockers\' results before continuing.`,
     workdir: (path) => fill`- Working folder: ${path} — work in it, do not create a new worktree.`,
     transcript: (path) => fill`- Transcript of the previous session: ${path} — do not read it whole; grep it if something is missing.`,
+    logbook: (sessionId, machine) =>
+      fill`- Previous session: \`${sessionId}\` on the machine "${machine}"; search it with session_find, read it in pieces with session_read, do not open its transcript file.`,
     failed: (error, transcript) =>
       `- Then a new session failed before its first answer${error === null ? '' : fill` (${error})`}${transcript === null ? '' : fill`; its transcript: ${transcript}`}.`,
     note: (path) => fill`- Handoff note: ${path} — read it first: what is done, what is left, the next command.`,
