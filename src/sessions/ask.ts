@@ -1,6 +1,7 @@
 import type { Language } from '../language.js'
 import { fail } from '../notice/notice.js'
 import { commandPrompt } from './commandPrompt.js'
+import { promptText } from './promptText.js'
 
 export interface AskOption {
   label: string
@@ -260,7 +261,7 @@ export function replyParts(prompt: string, ask: Ask | null): ReplyParts {
       if (ask === null && answer !== undefined) answers[question!] = answer.trim()
     } else if (!SERVICE_LINES.has(bare)) kept.push(line)
   }
-  return { answers, text: kept.join('\n').replace(/\n{3,}/g, '\n\n').trim(), files }
+  return { answers, text: promptText(kept.join('\n')), files }
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { USER_MESSAGE_HEAD } from '../../../src/chain/user-message.js'
-import type { FeedLine } from '../../../src/sessions/transcript.js'
+import { userLine, type FeedLine } from '../../../src/sessions/transcript.js'
 import { observeMessages, sentFeed, shownLines, type SentLine } from './sentLines.js'
 
 const text = (at: string, words: string): FeedLine => ({ kind: 'text', at, text: words })
@@ -99,6 +99,18 @@ describe('observeMessages (BTN-1846)', () => {
     expect(observeMessages([unsure], [letter], [])).toEqual([{ ...unsure, mailId: 1, line: { ...unsure.line, files: [] }, returned: undefined, failed: false }])
     const refused = { ...unsure, landing: undefined }
     expect(observeMessages([refused], [], [prompt(at(12), '?')])).toHaveLength(2)
+  })
+
+  it('knows a pasted send in the queue and transcript lines, which keep at most one blank line in a row (BTN-1881)', () => {
+    const typed = 'Honestly \n"""\n\n\n\nr/example  \n• A post\r\n\n\nComments:'
+    const parsed = (seconds: number) => userLine(at(seconds), typed, null, (each) => each.trim())!
+    expect(parsed(12).text).not.toBe(typed)
+    const { observed, feed, landed } = lines([sent(1, prompt(at(10), typed), 1)], parsed(12))
+    expect(observed).toHaveLength(1)
+    expect(feed.all.filter((line) => line.kind === 'prompt' && line.text !== 'Start')).toEqual([landed])
+    expect(feed.marks.get(landed)).toEqual({ key: 'sent-1', delivery: 'delivered' })
+    const idle = sentFeed([prompt(at(0), 'Start'), text(at(5), 'Done'), parsed(12)], [sent(1, prompt(at(10), typed), 2)])
+    expect(idle.unread).toEqual([])
   })
 
   it('leaves a send long before the queue line alone: the queued message is someone else\'s', () => {
