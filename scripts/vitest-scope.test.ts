@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { excludedEndToEnd, poolOf } from './vitest-scope.js'
+import { excludedEndToEnd, isolatedFiles, needsIsolation, poolOf } from './vitest-scope.js'
 
 const ALL = ['src/e2e/**', 'src/e2e-cli/**', 'src/e2e-trackers/**']
 
@@ -43,5 +46,46 @@ describe('poolOf', () => {
     expect(poolOf(['run'], 'test', 'win32', 'true')).toBeUndefined()
     expect(poolOf(['run'], 'test', 'linux', undefined)).toBeUndefined()
     expect(poolOf(['run'], 'test', 'darwin', undefined)).toBeUndefined()
+  })
+})
+
+describe('needsIsolation', () => {
+  it('keeps a file that replaces a module in a worker of its own', () => {
+    expect(needsIsolation('src/a.test.ts', "vi.mock('node:fs/promises', () => ({ stat: vi.fn() }))")).toBe(true)
+    expect(needsIsolation('src/a.test.ts', "  vi.doMock('./npm.js', factory)")).toBe(true)
+    expect(needsIsolation('src/a.test.ts', "vi.unmock('./npm.js')")).toBe(true)
+    expect(needsIsolation('src/a.test.ts', 'vi.doUnmock(path)')).toBe(true)
+  })
+
+  it('keeps every end-to-end scenario in a worker of its own', () => {
+    expect(needsIsolation('src/e2e/chain.test.ts', '')).toBe(true)
+    expect(needsIsolation('src\\e2e-cli\\opencode.test.ts', '')).toBe(true)
+    expect(needsIsolation('src/e2e-trackers/linear.test.ts', '')).toBe(true)
+  })
+
+  it('lets a file without module mocks share a worker', () => {
+    expect(needsIsolation('src/a.test.ts', "vi.spyOn(Date, 'now'); vi.stubGlobal('fetch', fetch); vi.fn()")).toBe(false)
+    expect(needsIsolation('src/a.test.ts', "// vi.mock is not used here: the module takes a reader\nconst mocked = vi.mocked(read)")).toBe(false)
+    expect(needsIsolation('src/e2e-fixtures.test.ts', '')).toBe(false)
+  })
+})
+
+describe('isolatedFiles', () => {
+  it('finds the isolated files under the root, whatever the current folder, without the excluded ones', () => {
+    const root = mkdtempSync(join(tmpdir(), 'vitest-scope-'))
+    try {
+      const write = (path: string, text: string) => {
+        mkdirSync(dirname(join(root, path)), { recursive: true })
+        writeFileSync(join(root, path), text)
+      }
+      write('src/mocks.test.ts', "vi.mock('node:fs')")
+      write('src/plain.test.ts', 'vi.fn()')
+      write('src/e2e/chain.test.ts', '')
+      write('src/e2e-cli/cli.test.ts', '')
+      write('src/mocks.ts', "vi.mock('node:fs')")
+      expect(isolatedFiles(root, ['src/**/*.test.ts'], ['src/e2e-cli/**'])).toEqual(['src/e2e/chain.test.ts', 'src/mocks.test.ts'])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

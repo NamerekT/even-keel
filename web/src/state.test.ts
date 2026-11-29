@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { notice, textNotice, type Notice } from '../../src/notice/notice.js'
 import { fakeTask } from '../../src/tracker/fixture.js'
 import { setAccountNames, setLanguage, t } from './i18n/index.js'
@@ -61,6 +61,7 @@ import {
 } from './state.js'
 
 setLanguage('ru')
+afterAll(() => setLanguage('en'))
 
 function view(task: string, lamp: SessionView['lamp'], lastActivityAt: string | null): SessionView {
   return {

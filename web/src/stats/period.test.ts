@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n/index.js'
 import {
   addMonths,
@@ -15,6 +15,7 @@ import {
 } from './period.js'
 
 setLanguage('ru')
+afterAll(() => setLanguage('en'))
 
 const TODAY = '2026-10-03'
 
