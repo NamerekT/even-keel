@@ -51,11 +51,12 @@ async function hubOf(key: string | null = KEY) {
   servers.push(server)
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const port = (server.address() as AddressInfo).port
-  const send = (path: string, options: { method?: string; cookie?: string; body?: unknown; host?: string; from?: string; agent?: string } = {}) =>
+  const send = (path: string, options: { method?: string; cookie?: string; body?: unknown; host?: string; from?: string; agent?: string; origin?: string; proto?: string } = {}) =>
     new Promise<Answer>((resolve, reject) => {
       const headers: Record<string, string> = { host: options.host ?? HOST, 'user-agent': options.agent ?? AGENT, 'x-forwarded-for': options.from ?? '100.64.0.9' }
       if (options.cookie !== undefined) headers.cookie = options.cookie
-      if (options.body !== undefined) Object.assign(headers, { 'content-type': 'application/json', origin: options.host === undefined ? ORIGIN : `https://${options.host}` })
+      if (options.proto !== undefined) headers['x-forwarded-proto'] = options.proto
+      if (options.body !== undefined) Object.assign(headers, { 'content-type': 'application/json', origin: options.origin ?? (options.host === undefined ? ORIGIN : `https://${options.host}`) })
       const req = request({ port, host: '127.0.0.1', path, method: options.method ?? (options.body === undefined ? 'GET' : 'POST'), agent: false, headers }, (res) => {
         let body = ''
         res.setEncoding('utf8').on('data', (chunk) => (body += chunk)).on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body }))
@@ -179,6 +180,18 @@ describe('the sign-in through a proxy on this machine', () => {
     const out = await send('/api/auth/sign-out', { cookie, body: {} })
     expect([out.headers['set-cookie']].flat()[0]).toMatch(/Max-Age=0/)
     expect((await send('/api/state', { cookie })).status).toBe(401)
+  })
+
+  it('marks the device cookie Secure when the page came over HTTPS, not by a plain http address (BTN-1875)', async () => {
+    const { send } = await hubOf()
+    const lineOf = (answer: Answer) => [answer.headers['set-cookie'] ?? []].flat().find((each) => each.startsWith(`${TOKEN_COOKIE}=`))!
+    const secure = await send('/api/auth/key', { body: { key: KEY } })
+    expect(lineOf(secure)).toMatch(/; Secure$/)
+    const plain = await send('/api/auth/key', { body: { key: KEY }, origin: `http://${HOST}` })
+    expect(lineOf(plain)).not.toContain('Secure')
+    expect(lineOf(await send('/api/auth/sign-out', { cookie: cookieOf(secure), body: {} }))).toMatch(/Max-Age=0; Secure$/)
+    expect(lineOf(await send(`/?token=${KEY}`, { proto: 'https' }))).toMatch(/; Secure$/)
+    expect(lineOf(await send(`/?token=${KEY}`))).not.toContain('Secure')
   })
 })
 

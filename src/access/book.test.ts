@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { memoryDatabase } from '../storage/memory.js'
-import { AccessBook } from './book.js'
+import { AccessBook, TOKEN_IDLE_MS } from './book.js'
 import { keyMarkOf, tokensOf } from './store.js'
 
 const KEY = 'owner-key-0123456789abcdef'
@@ -99,6 +99,36 @@ it('keeps the sign-in turned on by an invitation across a load and through signi
   await book.revoke(phone.token.id)
   expect(book.signInOn()).toBe(true)
   expect((await AccessBook.load(db)).signInOn()).toBe(true)
+})
+
+it('drops a token unseen for TOKEN_IDLE_MS at once and revokes it on the sweep and on a load (BTN-1875)', async () => {
+  const { db, book, revoked, later } = await bookOf()
+  const idle = await book.signIn({ device: 'Safari on iPhone', address: '192.0.2.7', keyMark: null })
+  const busy = await book.signIn({ device: 'Firefox on Linux', address: '192.0.2.8', keyMark: null })
+  later(TOKEN_IDLE_MS - 1000)
+  expect(book.find(idle.secret)).toBeDefined()
+  book.seen(busy.token, '192.0.2.8')
+  later(1000)
+  expect(book.find(idle.secret)).toBeUndefined()
+  expect(book.find(busy.secret)).toBeDefined()
+  expect(book.devices().map((each) => each.id)).toEqual([busy.token.id])
+  const again = await AccessBook.load(db, { clock: () => new Date('2026-11-24T08:00:00.000Z'), log: () => {} })
+  expect(again.find(idle.secret)).toBeDefined()
+  expect(await book.expireIdle()).toBe(1)
+  expect(revoked).toEqual([[idle.token.id]])
+  expect((await tokensOf(db, idle.token.person)).find((each) => each.id === idle.token.id)?.revokedAt).not.toBeNull()
+  expect(await book.expireIdle()).toBe(0)
+})
+
+it('revokes a token gone idle while the service was down when the book loads (BTN-1875)', async () => {
+  const { db, book } = await bookOf()
+  const idle = await book.signIn({ device: 'Safari on iPhone', address: '192.0.2.7', keyMark: null })
+  const lines: string[] = []
+  const later = new Date(Date.parse('2026-11-24T08:00:00.000Z') + TOKEN_IDLE_MS)
+  const loaded = await AccessBook.load(db, { clock: () => later, log: (line) => lines.push(line) })
+  expect(loaded.devices()).toEqual([])
+  expect((await tokensOf(db, idle.token.person))[0]?.revokedAt).toBe(later.toISOString())
+  expect(lines).toEqual(['access: 1 device signed out after 90 days unseen'])
 })
 
 it('turning the sign-in off signs every device out, kept across a load (BTN-1656)', async () => {
