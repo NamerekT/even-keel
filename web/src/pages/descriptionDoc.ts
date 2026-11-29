@@ -6,7 +6,7 @@ import { renderTableToMarkdown, Table, TableKit } from '@tiptap/extension-table'
 import { MarkdownManager } from '@tiptap/markdown'
 import { DOMParser as SchemaParser } from '@tiptap/pm/model'
 import StarterKit from '@tiptap/starter-kit'
-import { previewLossOf, type PreviewLoss } from './descriptionLoss.js'
+import { lossIn, readingOf, type PreviewLoss } from './descriptionLoss.js'
 
 /** A fence one backtick longer than any run inside the code, so a block holding ``` survives (CommonMark, 4.5). */
 export function fenceFor(code: string): string {
@@ -133,17 +133,25 @@ export function htmlToMarkdown(html: string): string {
 
 /** Why the visual editor cannot take this text without losing a part of it; `null` when it can. */
 export function previewLoss(markdown: string): PreviewLoss | null {
-  if (markdown.trim() === '') return null
+  return previewCheck(markdown).loss
+}
+
+/** `previewLoss` with the editor's two writes it compared, `back` of the text and `again` of `back`, unless it refused the text. */
+export function previewCheck(markdown: string): { loss: PreviewLoss | null; back?: string; again?: string } {
+  if (markdown.trim() === '') return { loss: null }
+  const before = readingOf(markdown)
   let back: string
   let again: string
   try {
     back = roundTrip(markdown)
     again = roundTrip(back)
   } catch {
-    return previewLossOf(markdown, null)
+    return { loss: lossIn(before) }
   }
+  const written = readingOf(back).said
   // What the editor writes must read the same once more, or the next opening would lose what this one kept.
-  return previewLossOf(markdown, back) ?? (previewLossOf(back, again) === null ? null : previewLossOf(markdown, null))
+  const kept = written === before.said && readingOf(again).said === written
+  return { loss: kept ? null : lossIn(before), back, again }
 }
 
 export type { PreviewLoss }

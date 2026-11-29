@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { configDefaults, defineConfig } from 'vitest/config'
 import { LastRunReporter } from './scripts/vitest-last-run.js'
-import { excludedEndToEnd } from './scripts/vitest-scope.js'
+import { excludedEndToEnd, poolOf } from './scripts/vitest-scope.js'
 import { slowRunnerConfig } from './test/slow-runner.js'
 
 export default defineConfig(({ mode }) => ({
@@ -18,6 +18,8 @@ export default defineConfig(({ mode }) => ({
     // On a 12-core workstation half the cores run `npm test` in 105 s; all of them in 90 s, but then tests that wait on
     // a child process (the SDK executor's socket, the CLI samples, a plugin hook) time out (2026-11-02). A CI runner keeps the default.
     maxWorkers: process.env.CI ? undefined : '50%',
+    // Threads for `npm test` on Windows outside CI, the default forks for the rest (docs/chain/e2e.md, "The unit suite's speed").
+    pool: poolOf(process.argv.slice(2), mode, process.platform, process.env.CI),
     // Vitest empties every stylesheet by default, `?raw` too; the design test (`web/src/design.test.ts`) reads them raw.
     css: { include: [/\.css\?raw$/] },
     // `E2E_SLOW_RUNNER` of the macOS e2e job: the default timeouts scaled, one retry of a test that timed out (docs/ci/workflows.md, "macOS").
