@@ -14,11 +14,27 @@ interface Props {
   onOpen: (place: number) => void
 }
 
-/** The calls between two texts: one line that opens into the calls, or the call itself when it is alone. */
+/**
+ * The calls between two texts: one line that opens into the calls, or the call itself when it is alone. The group keeps
+ * which calls are open, so a lone call opened before a second one joins stays open, and so does the group around it.
+ */
 export function ToolGroup({ calls, media, onOpen }: Props) {
   const [open, setOpen] = useState(false)
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set())
   const id = useId()
-  if (calls.length === 1) return <CallRow call={calls[0]!} media={media} onOpen={onOpen} />
+  const keyOf = (call: Call, index: number) => call.line.tool ?? String(index)
+  const row = (call: Call, index: number) => {
+    const key = keyOf(call, index)
+    const toggle = () => {
+      const next = new Set(opened)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      setOpened(next)
+      if (calls.length === 1) setOpen(next.has(key))
+    }
+    return <CallRow call={call} media={media} onOpen={onOpen} open={opened.has(key)} onToggle={toggle} />
+  }
+  if (calls.length === 1) return row(calls[0]!, 0)
   const summary = summarize(calls)
   return (
     <div className="tools">
@@ -33,9 +49,7 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
       <FoldBody id={id} open={open}>
         <ul className="tools__calls">
           {calls.map((call, index) => (
-            <li key={call.line.tool ?? index}>
-              <CallRow call={call} media={media} onOpen={onOpen} />
-            </li>
+            <li key={keyOf(call, index)}>{row(call, index)}</li>
           ))}
         </ul>
       </FoldBody>
@@ -43,9 +57,16 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
   )
 }
 
+interface CallProps {
+  call: Call
+  media: TranscriptMedia
+  onOpen: (place: number) => void
+  open: boolean
+  onToggle: () => void
+}
+
 /** A call: its verb and subject; the shell command and the error open under it. */
-function CallRow({ call, media, onOpen }: { call: Call; media: TranscriptMedia; onOpen: (place: number) => void }) {
-  const [open, setOpen] = useState(false)
+function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
   const id = useId()
   const { line, failure, interrupted, expired } = call
   const more = line.detail !== undefined || failure !== null
@@ -61,7 +82,7 @@ function CallRow({ call, media, onOpen }: { call: Call; media: TranscriptMedia; 
     <div className="tools">
       <div className="tools__head">
         {more ? (
-          <FoldToggle className="tools__toggle" aria-controls={id} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <FoldToggle className="tools__toggle" aria-controls={id} aria-expanded={open} onClick={onToggle}>
             {head}
           </FoldToggle>
         ) : (

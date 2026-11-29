@@ -46,6 +46,22 @@ export function fakeTranscript(open: Ask | null, shots: string | null): FeedLine
   ]
 }
 
+/**
+ * `?grow=calls`: what the live transcript's `poll`-th read after the first adds — a text, then a lone shell call with its
+ * command, and three reads later a second call that joins its group; the cycle repeats every eight reads.
+ */
+export function fakeGrowingCalls(poll: number): FeedLine[] {
+  const step = poll % 8
+  const id = `grow-${Math.floor(poll / 8)}`
+  if (step === 0) return [{ at: ago(0), kind: 'text', text: 'Commit, then merge into dev.' }]
+  if (step === 1) {
+    const detail = "git add -A src docs && git commit -q -F - <<'EOF'\n[ABC-5] Order the chain by blocks links\nEOF\ngit log --oneline -3"
+    return [{ at: ago(0), kind: 'tool', tool: `${id}-bash`, name: 'Bash', subject: 'Commit the task’s work', text: 'Bash Commit the task’s work', detail }]
+  }
+  if (step === 4) return [{ at: ago(0), kind: 'tool', tool: `${id}-comment`, name: 'mcp__plugin_tasks_tasks__task_comment', text: 'plugin_tasks_tasks task_comment ABC-5' }]
+  return []
+}
+
 /** The user's messages with pictures at the chat's end (BTN-1504): a long text with four, a short one with one, a picture alone. */
 function fakeSentBubbles(at: (minutes: number) => string): FeedLine[] {
   const inbox = (name: string) => `C:\\repos\\example-project\\.temp\\inbox\\${name}.png`
