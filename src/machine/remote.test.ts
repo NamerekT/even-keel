@@ -58,6 +58,28 @@ describe('the machine port over the link', () => {
     expect(head).toBe('waiting')
   })
 
+  it("lets a call the hub asks again go with its fallback when the machine goes off the link, the next loss too (BTN-1884)", async () => {
+    let seq = 0
+    const remote = new RemoteMachine({ send: async () => ++seq, machine: () => 'example', projectOf: () => PROJECT, projectOfSession: () => PROJECT, lastSession: () => undefined, saveSnapshot: () => {}, log: () => {} })
+    const port = remote.port()
+    const first = remote.orLost(port.merged(PROJECT, 'ABC-1'), [])
+    await Promise.resolve()
+    remote.lost()
+    expect(await first).toEqual([])
+    const second = remote.orLost(port.merged(PROJECT, 'ABC-1'), ['spare'])
+    await Promise.resolve()
+    remote.lost()
+    expect(await second).toEqual(['spare'])
+  })
+
+  it('a call held against a loss still answers with its result when the machine is on the link (BTN-1884)', async () => {
+    const remote = new RemoteMachine({ send: async () => 7, machine: () => 'example', projectOf: () => PROJECT, projectOfSession: () => PROJECT, lastSession: () => undefined, saveSnapshot: () => {}, log: () => {} })
+    const answered = remote.orLost(Promise.resolve(['abc123']), [])
+    expect(await answered).toEqual(['abc123'])
+    remote.lost()
+    expect(await answered).toEqual(['abc123'])
+  })
+
   let stop: Array<() => void> = []
 
   const started = async () => {

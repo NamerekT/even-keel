@@ -130,7 +130,8 @@ export interface LinkedMachine {
   inPool(machine: string, project: string): Promise<boolean>
   /**
    * The merge closer's question about a task a machine elsewhere runs (BTN-1313): the own commits of its branches that
-   * machine's main has; none while it is off the link, so a tracker's read never waits for it. `undefined` — the task
+   * machine's main has; none while it is off the link, so a tracker's read never waits for it, nor when it goes off the
+   * link with the question asked (BTN-1884: the project's writes wait for that read). `undefined` — the task
    * is the own machine's, or its machine has no port: the hub's checkout tells, as the pool falls back.
    */
   mergedElsewhere(project: string, task: string): Promise<string[]> | undefined
@@ -636,7 +637,9 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       const machine = assignments.machineOf(project, task)
       const at = machine === undefined || machine === own ? undefined : network.port(machine)
       if (at === undefined) return undefined
-      return network.connected(machine!) ? at.merged(project, task) : Promise.resolve([])
+      if (!network.connected(machine!)) return Promise.resolve([])
+      const remote = network.remote(machine!)
+      return remote === undefined ? at.merged(project, task) : remote.orLost(at.merged(project, task), [])
     },
     services,
     transcripts,

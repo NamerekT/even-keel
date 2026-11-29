@@ -4,8 +4,9 @@ import { join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { taskSession } from '../../web/src/state.js'
 import type { AccountHome } from '../account/homes.js'
-import { commitAndMerge, Gate, parked, type Turn } from './agent.fixture.js'
-import { Elsewhere } from './elsewhere.fixture.js'
+import { BuiltinStore } from '../builtin/store.js'
+import { commitAndMerge, Gate, parked, type Turn, type TurnContext } from './agent.fixture.js'
+import { Elsewhere, type JoinOptions } from './elsewhere.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
 
@@ -38,12 +39,12 @@ describe("the chain of a machine pool's project", { timeout: scaled(180_000) }, 
   const there = (cwd: string) => cwd.startsWith(elsewhere.checkout + sep) || cwd.startsWith(`${elsewhere.checkout}/`)
 
   /** The hub on the board's tasks with the machine joined and connected, both machines in the project's pool. */
-  async function pooled(prepared?: () => void): Promise<{ machine: string; own: string }> {
+  async function pooled(prepared?: () => void, join?: JoinOptions): Promise<{ machine: string; own: string }> {
     await run.start(() => {
       elsewhere.prepare()
       prepared?.()
     })
-    const machine = await elsewhere.join()
+    const machine = await elsewhere.join(join)
     await run.post('machines/connect', { project: PROJECT_ID, machine, clone: true })
     let rows: PoolRow[] = []
     await run.until(() => {
@@ -176,5 +177,86 @@ describe("the chain of a machine pool's project", { timeout: scaled(180_000) }, 
     await run.until(() => onHub() === 2, `the commands after ABC-2 on the hub: ${JSON.stringify(ran())}`, { limitMs: 10 * 60_000 })
     await run.pass(60_000)
     expect(onMachine()).toBe(1)
+  })
+
+  it("answers a hub session's tracker writes while the project's read asks a machine gone silent whether its task is merged, the read let go with the connection (BTN-1884)", async () => {
+    run.config.parallel = 3
+    run.project.tracker = 'builtin'
+    // Cut off as by a pulled cable: the hub's stream stays open and nothing goes either way, so the hub takes the machine
+    // for connected until its pulses are missed.
+    let silent = false
+    const join_: JoinOptions = {
+      transport: (transport) => {
+        const cut = <T>(post: () => Promise<T>): Promise<T> => (silent ? Promise.reject(new Error('the network is down')) : post())
+        return {
+          ...transport,
+          open: (hello, sink) => {
+            if (silent) return { close: () => {} }
+            const stream = transport.open(hello, { opened: () => sink.opened(), frame: (frame) => (silent ? undefined : sink.frame(frame)), closed: (refusal) => sink.closed(refusal) })
+            return { close: () => (silent ? undefined : stream.close()) }
+          },
+          events: (post) => cut(() => transport.events(post)),
+          snapshot: (post) => cut(() => transport.snapshot(post)),
+        }
+      },
+    }
+    const back = new Gate()
+    const writes = new Gate()
+    const dropped = new Gate()
+    const said: { update?: string; comment?: string } = {}
+    // The machine's task is held and not merged: every read of the project asks its machine about it.
+    run.agent.script('ABC-1', parked(back, commitAndMerge('one.txt')))
+    // A call the service answers on its own clock is parked, so that the steps of the clock do not wait for it.
+    const call = async (turn: TurnContext, name: string, args: Record<string, unknown>): Promise<string> => {
+      const answered = new Gate()
+      let text = ''
+      void turn.tool('tasks', name, args).then((each) => (text = each), (error: Error) => (text = error.message)).finally(answered.open)
+      await turn.park(answered)
+      return text
+    }
+    run.agent.script('ABC-2', async (turn) => {
+      await turn.park(writes)
+      said.update = await call(turn, 'task_update', { key: 'ABC-2', priority: 'high' })
+      await turn.park(dropped)
+      said.comment = await call(turn, 'task_comment', { key: 'ABC-2', text: 'Work done' })
+      return commitAndMerge('two.txt')(turn)
+    })
+    const { machine, own } = await pooled(undefined, join_)
+    run.service.configStore.saveWidth(PROJECT_ID, 2)
+    for (const title of ['On the machine', 'On the hub']) await run.post('builtin/create', { project: PROJECT_ID, title })
+    await run.post('task/run', { task: 'ABC-1', machines: [machine] })
+    await run.post('task/run', { task: 'ABC-2', machines: [own] })
+    await run.post('packages/server', { name: 'tasks', server: { type: 'http', url: 'http://127.0.0.1:4748/tasks' }, project: PROJECT_ID })
+    await run.until(() => run.service.packages.unready(PROJECT_ID).length === 0, 'the tasks package installed')
+    await run.startChain(PROJECT_ID)
+
+    const launched = (task: string) => run.agent.calls.some((call) => call.kind === 'launch' && call.task === task)
+    await run.until(() => launched('ABC-1') && launched('ABC-2'), 'both tasks launched')
+    await run.until(() => run.service.dispatcher.held(PROJECT_ID).includes('ABC-1'), 'the hub holding the machine\'s task')
+    silent = true
+    // The write's own read of the project asks the machine whether ABC-1 is merged: the machine never answers, and the
+    // write answers well before the hub misses the machine's pulses.
+    writes.open()
+    await run.until(() => said.update !== undefined, 'the task_update answered', { limitMs: 30_000 })
+    expect(said.update).toBe('ABC-2: priority → high')
+    await run.until(() => run.log.some((line) => line.includes(`link: machine ${machine} missed`)), "the hub closed the machine's connection", { limitMs: 2 * 60_000 })
+    // The read stuck on the question is let go with the connection: the project's next read goes through.
+    let read = false
+    void run.service.refreshProject(PROJECT_ID).then(() => (read = true))
+    await run.until(() => read, "the project's read with the machine off the link", { step: 100, limitMs: 10_000 })
+    dropped.open()
+    await run.until(() => said.comment !== undefined, 'the task_comment answered')
+    expect(said.comment).toBe('ABC-2: comment added')
+    const store = new BuiltinStore(run.service.db)
+    expect((await store.comments({ project: PROJECT_ID, number: 2 })).map((each) => each.body)).toContain('Work done')
+
+    silent = false
+    back.open()
+    const statusOf = async (number: number) => (await store.get({ project: PROJECT_ID, number }))?.status.name
+    let done: Array<string | undefined> = []
+    await run.until(() => {
+      void Promise.all([statusOf(1), statusOf(2)]).then((each) => (done = each))
+      return done.every((status) => status === 'Done') && done.length === 2
+    }, 'both tasks done once the machine is back', { limitMs: 10 * 60_000 })
   })
 })
