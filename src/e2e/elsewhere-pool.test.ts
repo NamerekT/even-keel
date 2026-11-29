@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { taskSession } from '../../web/src/state.js'
 import type { AccountHome } from '../account/homes.js'
 import { BuiltinStore } from '../builtin/store.js'
 import { readWarmPings } from '../sessions/warm-pings.js'
+import { KEPT_TEXT } from '../taskmcp/machine.js'
 import { checkpoint, commitAndMerge, Gate, parked, type Turn, type TurnContext } from './agent.fixture.js'
 import { Elsewhere, type JoinOptions } from './elsewhere.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
@@ -304,6 +305,56 @@ describe("the chain of a machine pool's project", { timeout: scaled(180_000) }, 
       void Promise.all([statusOf(1), statusOf(2)]).then((each) => (done = each))
       return done.every((status) => status === 'Done') && done.length === 2
     }, 'both tasks done once the machine is back', { limitMs: 10 * 60_000 })
+  })
+
+  it("takes a comment a session on the machine elsewhere wrote while the hub was down once, and the machine is online again after the hub's restart (BTN-1912)", async () => {
+    run.project.tracker = 'builtin'
+    const write = new Gate()
+    const merge = new Gate()
+    const said: { comment?: string } = {}
+    run.agent.script('ABC-1', async (turn) => {
+      await turn.park(write)
+      const answered = new Gate()
+      void turn.tool('tasks', 'task_comment', { key: 'ABC-1', text: 'Written while the hub was down' }).then((text) => (said.comment = text), (error: Error) => (said.comment = error.message)).finally(answered.open)
+      await turn.park(answered)
+      await turn.park(merge)
+      return commitAndMerge('one.txt')(turn)
+    })
+    const { machine } = await pooled()
+    await run.post('builtin/create', { project: PROJECT_ID, title: 'On the machine' })
+    await run.post('task/run', { task: 'ABC-1', machines: [machine] })
+    await run.post('packages/server', { name: 'tasks', server: { type: 'http', url: 'http://127.0.0.1:4748/tasks' }, project: PROJECT_ID })
+    await run.until(() => run.service.packages.unready(PROJECT_ID).length === 0, 'the tasks package installed')
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.service.dispatcher.held(PROJECT_ID).includes('ABC-1'), "the hub holding the machine's task", { limitMs: 10 * 60_000 })
+
+    // The hub is down as `docker stop` takes it, and the session comments meanwhile: the machine keeps the write.
+    const downAt = Date.now()
+    await run.restart(async () => {
+      elsewhere.offLink()
+      write.open()
+      await run.until(() => said.comment !== undefined, 'the comment kept on the machine', { step: 100, limitMs: 60_000 })
+      vi.setSystemTime(downAt + 2 * 60_000)
+    })
+    expect(said.comment).toBe(KEPT_TEXT)
+    await elsewhere.backOnLink()
+    const store = new BuiltinStore(run.service.db)
+    const comments = async () => (await store.comments({ project: PROJECT_ID, number: 1 })).filter((each) => each.body === 'Written while the hub was down')
+    let taken = 0
+    await run.until(() => {
+      void comments().then((each) => (taken = each.length))
+      return taken > 0 && run.service.machineLink.network.connected(machine)
+    }, 'the kept comment taken and the machine online', { limitMs: 2 * 60_000 })
+    await run.pass(60_000)
+    expect(await comments()).toHaveLength(1)
+    expect(run.service.machineLink.network.connected(machine)).toBe(true)
+    expect(run.log.join('\n')).not.toContain('a proxy on the way holds it back')
+
+    merge.open()
+    await run.until(() => {
+      void store.get({ project: PROJECT_ID, number: 1 }).then((task) => (taken = task?.status.name === 'Done' ? -1 : taken))
+      return taken === -1
+    }, 'the task done', { limitMs: 10 * 60_000 })
   })
 
   it('goes on keeping warm the cache of a session on the machine elsewhere through a restart of the machine (BTN-1886)', async () => {

@@ -279,6 +279,9 @@ export class Wire implements HubTransport {
 }
 
 /** A hub with one machine issued, the wire between them and what each end saw. */
+/** An event the bench's hub handles aside of the machine's turn, as the service does a kept tasks write (BTN-1912). */
+export const ASIDE_EVENT = 'example.aside'
+
 export async function bench() {
   const hubStore = new MemoryHubStore()
   const machineStore = new MemoryMachineStore()
@@ -299,6 +302,7 @@ export async function bench() {
     store: hubStore,
     version: '0.4.0',
     commit: 'c0ffee0000000000000000000000000000000000',
+    aside: new Set([ASIDE_EVENT]),
     log: (line) => log.push(line),
     handlers: {
       event: async (machine, event) => {
