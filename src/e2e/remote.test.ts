@@ -21,7 +21,8 @@ describe('two projects on one remote end to end', { timeout: scaled(90_000) }, (
   const calls = (kind: 'launch' | 'resume' | 'stop', task?: string) => run.agent.calls.filter((call) => call.kind === kind && (task === undefined || call.task === task))
   const remoteLog = () => run.gitIn(run.remote, 'log', '--format=%s', 'main').split('\n')
 
-  describe('a red main of the remote', () => {
+  // Two chains, a fix and their syncs: real git, not the clock, takes 60-70 s of a quiet run (BTN-1889).
+  describe('a red main of the remote', { timeout: scaled(120_000) }, () => {
     const fix = 'ABC-FIX'
     let fixing: Gate
     let other: Gate

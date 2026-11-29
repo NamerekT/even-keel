@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { CREDIT_CHECK_MS } from '../account/service-defaults.js'
 import type { LimitWindow } from '../limits/model.js'
 import { commitAndMerge, ends } from './agent.fixture.js'
 import { ACCOUNT, Harness, PROJECT_ID, SPARE_ACCOUNT } from './service.fixture.js'
@@ -47,7 +48,8 @@ describe('accounts and limits end to end', { timeout: scaled(60_000) }, () => {
     await run.until(() => limitSeen('ABC-1'), 'the refusal seen')
     const [first] = launches()
 
-    await run.pass(30 * 60_000, 60_000)
+    // Two credit checks past the refusal hold the session as well as six would (BTN-1889).
+    await run.pass(2 * CREDIT_CHECK_MS + 60_000, 60_000)
     expect(launches()).toHaveLength(1)
     expect(resumes()).toEqual([])
     expect(stops()).toEqual([])

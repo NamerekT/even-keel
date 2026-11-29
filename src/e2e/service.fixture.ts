@@ -353,6 +353,9 @@ export class Harness {
     vi.resetModules()
     // No provider is behind the bench: the network check before an account's call answers at once, without a request.
     vi.doMock('../account/network.js', async (original) => ({ ...(await original<typeof import('../account/network.js')>()), answers: async () => true }))
+    // The watch of the event loop samples every 20 ms: on the fake clock 3,000 of the ~3,200 timers of a service minute,
+    // each a turn of the real loop, and it measures the fake clock's steps, not the loop (BTN-1889).
+    vi.doMock('../diagnostics/start-watch.js', async (original) => ({ ...(await original<typeof import('../diagnostics/start-watch.js')>()), startDiagnostics: async () => {} }))
     const { AGENTS } = await import('../agent/adapters.js')
     const agents = AGENTS as Record<string, unknown>
     const real = Object.fromEntries(this.realAgents.map((name) => [name, agents[name]]))
