@@ -27,7 +27,7 @@ import { SHUTDOWN_MS, WORK_TICK_MS } from './service/defaults.js'
 import { assemblePollWorks } from './service/hub-bootstrap.js'
 import { laterTell } from './service/machine-context.js'
 import { assembleMachineHost, type MachineHost } from './service/machine-host.js'
-import { CONTACT_EVERY_MS, contactKeeper, holdInstallation } from './service/machine-process.js'
+import { CONTACT_EVERY_MS, contactKeeper, holdInstallation, warmAheadOfStop } from './service/machine-process.js'
 import { wireMachineSide } from './service/machine-side.js'
 import type { Inboxes } from './sessions/inboxes.js'
 import { machinePermission } from './sessions/served.js'
@@ -56,9 +56,6 @@ if (token === undefined) {
 const projectsRoot = (await storedRoot(machineDb)) ?? null
 const version = installed(root).version
 const commit = source === 'git' ? await headOf(root) : null
-// At a refusal of its API version, or when the hub asks, the machine moves itself to the hub's commit or version (BTN-1275, BTN-1609).
-const follower = new HubFollower({ root, home, stateDir, source, current: version, container: inContainer, control: () => serviceControl(root), log })
-
 const writes = new Writes((text) => console.warn(text))
 const tell = laterTell()
 // There is no page here: the sessions' hooks ask this receiver at the page's port, and it carries them to the hub's page.
@@ -66,15 +63,29 @@ let linked: { end: MachineEnd } | undefined
 let accounts: (() => unknown) | undefined
 let inboxes: Inboxes | undefined
 let served: MachineHost | undefined
+let machineWrites: Writes | undefined
 const receiver = new HookReceiver({
   forward: async (request) => linked?.end.hook(request),
   account: () => accounts?.() ?? null,
   inbox: (sessionId, socket, token) => inboxes?.remember(sessionId, socket, token) ?? false,
   inboxWanted: (sessionId) => inboxes !== undefined && !inboxes.knows(sessionId),
   permission: machinePermission(() => served),
+  // The update process asks it ahead of the stop, as the hub's asks the hub's page (BTN-1888).
+  warmAhead: warmAheadOfStop({
+    keepWarm: () => served?.keepWarm,
+    settled: async () => void (await Promise.all([machineWrites?.settled(), writes.settled()])),
+    flushed: async () => linked?.end.flushed(),
+    log,
+  }),
   log,
 })
-await receiver.start(listenOf(process.env).port)
+const hooks = await receiver.start(listenOf(process.env).port)
+// At a refusal of its API version, or when the hub asks, the machine moves itself to the hub's commit or version (BTN-1275, BTN-1609).
+const follower = new HubFollower({
+  root, home, stateDir, source, current: version, container: inContainer, control: () => serviceControl(root),
+  warm: () => `http://${hooks.host}:${hooks.port}/api/updates/warm`,
+  log,
+})
 const { host, machine } = await assembleMachineHost({
   machineDb,
   stateDir,
@@ -88,6 +99,7 @@ const { host, machine } = await assembleMachineHost({
 })
 inboxes = machine.inboxes
 served = host
+machineWrites = machine.writes
 // The hub's last brief: a machine without its hub moves the tasks it was given on it (BTN-1226).
 const keptBrief = (await machineValue(machineDb, 'brief.kept')) as HubBrief | undefined
 if (keptBrief !== undefined) machine.brief.keep(keptBrief)

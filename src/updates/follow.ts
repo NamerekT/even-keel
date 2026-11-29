@@ -28,6 +28,8 @@ export interface FollowOptions {
   packageName?: string
   platform?: NodeJS.Platform
   launch?: (plan: UpdatePlan, onError: (error: Error) => void) => void
+  /** The keep-warm route of the machine's hooks' receiver its update process asks ahead of the stop (BTN-1888). */
+  warm?: () => string
   log: (line: string) => void
 }
 
@@ -122,7 +124,7 @@ export class HubFollower {
       steadyMs: STEADY_MS,
       log: join(options.home, LOG_FILE),
       result: join(options.home, RESULT_FILE),
-      machine: { contact: join(options.stateDir, LINK_FILE) },
+      machine: { contact: join(options.stateDir, LINK_FILE), ...(options.warm !== undefined && { warm: options.warm() }) },
     }
     const failed = (error: Error) => this.stay(to, 'failed', `the update process did not start: ${error.message}`)
     try {

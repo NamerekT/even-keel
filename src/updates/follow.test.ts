@@ -58,6 +58,12 @@ describe('HubFollower', () => {
     expect(made.view()).toBeUndefined()
   })
 
+  it('names the keep-warm route of the machine for its update process to ask ahead of the stop (BTN-1888)', async () => {
+    const { made, plans } = follower({ warm: () => 'http://127.0.0.1:7357/api/updates/warm' })
+    await made.refused(REFUSAL)
+    expect(plans[0]?.machine).toEqual({ contact: expect.stringContaining('machine-link.json'), warm: 'http://127.0.0.1:7357/api/updates/warm' })
+  })
+
   it('launches once, however many refusals come while the update runs', async () => {
     const { made, plans } = follower()
     await Promise.all([made.refused(REFUSAL), made.refused(REFUSAL)])

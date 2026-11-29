@@ -36,9 +36,10 @@ export interface UpdatePlan extends StepPlan {
   echo?: boolean
   /**
    * A machine of a hub (BTN-1275): it builds without the page (`build:machine`) and has no `/api/state`, so the answer
-   * is a `contactAt` in its `machine-link.json` newer than this run, written once the hub took its handshake.
+   * is a `contactAt` in its `machine-link.json` newer than this run, written once the hub took its handshake. `warm` —
+   * the keep-warm route of its hooks' receiver, asked ahead of the stop (BTN-1888); absent — a follower before it.
    */
-  machine?: { contact: string }
+  machine?: { contact: string; warm?: string }
 }
 
 export const ANSWER_MS = 120_000
@@ -181,16 +182,18 @@ class Runner {
     this.aimAt(drift, false, 'building it')
   }
 
-  /** The service's keep-warm pings ahead of the stop, then the stop; a machine has no page to ask. */
+  /** The service's keep-warm pings ahead of the stop, then the stop; a machine is asked at its hooks' receiver. */
   private async stopService(): Promise<void> {
-    if (this.plan.machine === undefined) await this.warmAhead()
+    const { machine, state } = this.plan
+    const warm = machine === undefined ? new URL('/api/updates/warm', state) : machine.warm
+    if (warm !== undefined) await this.warmAhead(warm)
     return this.run(this.plan.service.stop)
   }
 
   /** A service that cannot be asked, an older one too, is stopped all the same: its caches may go cold under the stop. */
-  private async warmAhead(): Promise<void> {
+  private async warmAhead(url: URL | string): Promise<void> {
     try {
-      const response = await fetch(new URL('/api/updates/warm', this.plan.state), {
+      const response = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ms: WARM_AHEAD_MS }),

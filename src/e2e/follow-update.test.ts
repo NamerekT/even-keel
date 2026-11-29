@@ -3,6 +3,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { HookReceiver } from '../machine/hook-receiver.js'
+import { warmAheadOfStop } from '../service/machine-process.js'
+import { KeepWarm, type WarmFacts } from '../sessions/keepwarm.js'
 import { runPlan, type UpdatePlan } from '../updates/runner.js'
 import { scaled } from '../../test/slow-runner.js'
 
@@ -96,4 +99,47 @@ it('puts the code back without a stop when the build before the stop fails', asy
   expect(git('rev-parse', 'HEAD')).toBe(running)
   expect(git('branch', '--show-current')).toBe('dev')
   expect(readFileSync(join(root, 'built'), 'utf8')).toBe('running')
+}, scaled(60_000))
+
+// BTN-1888: the machine's update process asks the machine's own keep-warm ahead of the stop, as the hub's asks the hub's.
+it('pings the machine’s cache that would go cold under the restart and sends its record to the hub before the stop', async () => {
+  const running = commit({ marker: 'running', 'package-lock.json': lock('1.0.0') })
+  const hub = commit({ marker: 'hub' })
+  git('branch', '-q', 'hub', hub)
+  git('reset', '-q', '--hard', running)
+  installed()
+  const note = (name: string) => writeFileSync(join(root, 'events'), `${name}\n`, { flag: 'a' })
+  const session: WarmFacts = {
+    task: 'ABC-1', sessionId: 'session-1', busy: false, onTool: false, ended: false, held: false, limited: false,
+    cache: { ttl: '5m', until: new Date(Date.now() + 60_000).toISOString() },
+  }
+  const keepWarm = new KeepWarm({
+    hours: () => 2,
+    sessions: () => [session],
+    ping: async () => {
+      note('ping')
+      return { model: null, tokens: { input: 2, output: 1, cacheRead: 30_000, cacheWrite: 0 }, cost: null, durationMs: 1 }
+    },
+    now: () => new Date(),
+    log: () => {},
+  })
+  const logs: string[] = []
+  const ahead = warmAheadOfStop({
+    keepWarm: () => keepWarm,
+    settled: async () => note('settled'),
+    flushed: async () => note('flushed'),
+    log: (line) => logs.push(line),
+  })
+  const receiver = new HookReceiver({ forward: async () => undefined, account: () => null, warmAhead: ahead, log: () => {} })
+  const { port } = await receiver.start(0)
+  try {
+    const plan = planTo(running, hub)
+    const record = await runPlan({ ...plan, machine: { ...plan.machine!, warm: `http://127.0.0.1:${port}/api/updates/warm` } })
+    expect(record).toMatchObject({ failed: null, rollback: null })
+  } finally {
+    await receiver.close()
+  }
+  expect(events()).toEqual(['build', 'ping', 'settled', 'flushed', 'stop', 'start'])
+  expect(logs).toEqual(['updates: ahead of the stop keep-warm pinged 1 session(s) whose cache would go cold within 240 s'])
+  expect(readFileSync(join(root, 'update.log'), 'utf8')).toContain('keep-warm pinged the caches that would go cold within 240 s')
 }, scaled(60_000))

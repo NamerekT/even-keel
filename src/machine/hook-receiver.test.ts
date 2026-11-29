@@ -180,4 +180,29 @@ describe('HookReceiver', () => {
     expect(polled[0]).toEqual(['chat', 'Bash', { command: 'rm a' }, 5])
     expect(forwarded).toEqual([])
   })
+
+  // BTN-1888: the machine's update process asks its keep-warm ahead of the stop here, never the hub.
+  it('answers the keep-warm ask ahead of a stop once the machine is done with it', async () => {
+    const forwarded: HookRequest[] = []
+    const asked: number[] = []
+    const receiver = new HookReceiver({
+      forward: async (request) => void forwarded.push(request),
+      account: () => ({}),
+      warmAhead: async (ms) => void asked.push(ms),
+      log: () => {},
+    })
+    receivers.push(receiver)
+    const { port } = await receiver.start(0)
+    const warm = (body: string) => ask(port, 'POST', '/api/updates/warm', { body })
+    expect((await warm('{"ms":240000}')).status).toBe(204)
+    expect((await warm('{"ms":"soon"}')).status).toBe(400)
+    expect((await warm('not json')).status).toBe(400)
+    expect(asked).toEqual([240_000])
+    expect(forwarded).toEqual([])
+  })
+
+  it('has no keep-warm ask where the machine gives none', async () => {
+    const { port } = await started(async () => ({ status: 200, body: '' }))
+    expect((await ask(port, 'POST', '/api/updates/warm', { body: '{"ms":240000}' })).status).toBe(404)
+  })
 })

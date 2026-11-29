@@ -2,9 +2,35 @@ import { createServer, type AddressInfo } from 'node:net'
 import { readLinkFile, writeLinkFile } from '../machine/join.js'
 import { claim, removeOwner, writeOwner, type Claim } from '../storage/claim.js'
 import { databaseDirOf } from '../storage/owner.js'
+import type { KeepWarm } from '../sessions/keepwarm.js'
 
 /** How often the time of the last contact with the hub is written while the link holds. */
 export const CONTACT_EVERY_MS = 60_000
+
+export interface WarmAheadDeps {
+  /** `undefined` — the machine's host is not assembled yet: nothing to ping. */
+  keepWarm: () => Pick<KeepWarm, 'ahead'> | undefined
+  /** The machine's writes in flight, the pings' `warm.ping` records among them, handed to the link. */
+  settled: () => Promise<void>
+  /** The link's events kept so far, posted to the hub. */
+  flushed: () => Promise<void>
+  log: (line: string) => void
+}
+
+/**
+ * The machine's answer to its update process ahead of the stop (BTN-1888), as `warmAhead` is the hub's: keep-warm pings
+ * the caches that would go cold within `ms`, then their records go to the hub, so the next start restores the series.
+ */
+export function warmAheadOfStop(deps: WarmAheadDeps): (ms: number) => Promise<void> {
+  return async (ms) => {
+    const keepWarm = deps.keepWarm()
+    if (keepWarm === undefined) return
+    const pinged = await keepWarm.ahead(ms)
+    deps.log(`updates: ahead of the stop keep-warm pinged ${pinged} session(s) whose cache would go cold within ${Math.round(ms / 1000)} s`)
+    await deps.settled()
+    await deps.flushed().catch(() => {})
+  }
+}
 
 /** Whether this installation runs as a machine of a hub elsewhere: `join` wrote its link file (BTN-1242). */
 export function joinedHub(stateDir: string): boolean {

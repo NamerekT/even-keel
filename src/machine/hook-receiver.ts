@@ -29,12 +29,18 @@ export interface HookReceiverOptions {
    * machine serves, or a call closed since the hook began (404); absent — the poll goes to the hub as any route.
    */
   permission?(sessionId: string, tool: string, input: Record<string, unknown>, since: number): ApprovalDecision | null | undefined
+  /**
+   * The machine's update process ahead of its stop (BTN-1888, `/api/updates/warm` {ms}, as the hub's page has it):
+   * resolves once keep-warm pinged the caches that would go cold within `ms` and their records went to the hub.
+   */
+  warmAhead?(ms: number): Promise<void>
   log(line: string): void
 }
 
 const INBOX_ROUTE = /^\/api\/sessions\/([^/]+)\/inbox$/
 const PERMISSION_ROUTE = /^\/api\/sessions\/([^/]+)\/permission$/
 const MAIL_ROUTE = /^\/api\/sessions\/([^/]+)\/mail$/
+const WARM_ROUTE = '/api/updates/warm'
 
 /**
  * Where the hooks of a machine's sessions ask Even Keel on a machine with no page (BTN-1260, `docs/machines/link.md`,
@@ -100,6 +106,7 @@ export class HookReceiver {
     if (inbox !== null) return this.inbox(request, response, inbox[1]!)
     const permission = method === 'POST' && this.options.permission !== undefined ? PERMISSION_ROUTE.exec(path.split('?')[0]!) : null
     if (permission !== null) return this.permission(request, response, permission[1]!)
+    if (method === 'POST' && path.split('?')[0] === WARM_ROUTE) return this.warm(request, response)
     const route = hookRouteOf(method, path)
     if (route === undefined) return void response.writeHead(404).end()
     const body = await bodyOf(request)
@@ -137,6 +144,20 @@ export class HookReceiver {
     const { socket, token } = fields ?? {}
     const known = typeof socket === 'string' && typeof token === 'string' && this.options.inbox(sessionId, socket, token)
     response.writeHead(known ? 204 : 400).end()
+  }
+
+  private async warm(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    if (this.options.warmAhead === undefined) return void response.writeHead(404).end()
+    const body = await bodyOf(request)
+    let ms: unknown
+    try {
+      ms = (JSON.parse(body ?? '') as { ms?: unknown } | null)?.ms
+    } catch {
+      return void response.writeHead(400).end()
+    }
+    if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return void response.writeHead(400).end()
+    await this.options.warmAhead(ms)
+    response.writeHead(204).end()
   }
 
   private async permission(request: IncomingMessage, response: ServerResponse, encoded: string): Promise<void> {
