@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { deviceNameOf } from './access/device-name.js'
 import { keyMarkOf } from './access/store.js'
-import { addressOf, deviceCookie, forwardedOf, guard, isOAuthCallback, oauthCallbackCookie, tokenForm, type GuardSettings, type Visitor } from './guard.js'
+import { addressOf, deviceCookie, forwardedOf, guard, isOAuthCallback, oauthCallbackCookie, requestOverHttps, tokenForm, type GuardSettings, type Visitor } from './guard.js'
 import { oauthCallbackPage } from './profiles/oauth-response.js'
 import { securePage } from './server-security.js'
 
@@ -27,6 +27,7 @@ export function guardedServer(settings: () => GuardSettings, handle: GuardedHand
       authorization: request.headers.authorization,
       ...socket,
       forwardedFor: forwarded,
+      forwardedProto: forwardedOf(request.headers['x-forwarded-proto']),
     })
     const address = addressOf(socket, forwarded)
     if (verdict.kind === 'slowed') {
@@ -46,7 +47,7 @@ export function guardedServer(settings: () => GuardSettings, handle: GuardedHand
       const book = current.book!
       const key = current.token!
       book.signIn({ device: deviceNameOf(request.headers['user-agent']), address, keyMark: keyMarkOf(key) }).then(
-        ({ secret }) => response.writeHead(303, { location: verdict.location, 'set-cookie': deviceCookie(secret), 'cache-control': 'no-store' }).end(),
+        ({ secret }) => response.writeHead(303, { location: verdict.location, 'set-cookie': deviceCookie(secret, requestOverHttps(request)),'cache-control': 'no-store' }).end(),
         (error: unknown) => response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' }).end(String(error)),
       )
       return

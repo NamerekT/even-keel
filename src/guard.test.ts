@@ -198,6 +198,14 @@ describe('guard: token', () => {
     expect(guard(open, fromNetwork({ url: `/?token=${TOKEN}` }))).toMatchObject({ kind: 'enter', location: '/' })
   })
 
+  it('marks the cookie Secure behind a proxy on this machine that says HTTPS, never on a header from elsewhere (BTN-1875)', () => {
+    const viaProxy = request({ host: 'pult.example.com', url: `/?token=${TOKEN}`, forwardedProto: 'https' })
+    expect(guard(open, viaProxy)).toMatchObject({ kind: 'enter', cookie: expect.stringMatching(/; Secure$/) })
+    expect(guard(open, { ...viaProxy, forwardedProto: 'HTTPS, http' })).toMatchObject({ cookie: expect.stringMatching(/; Secure$/) })
+    expect(guard(open, { ...viaProxy, forwardedProto: 'http' })).toMatchObject({ cookie: expect.not.stringContaining('Secure') })
+    expect(guard(open, fromNetwork({ url: `/?token=${TOKEN}`, forwardedProto: 'https' }))).toMatchObject({ cookie: expect.not.stringContaining('Secure') })
+  })
+
   it('refuses a wrong ?token= and takes none on a POST', () => {
     expect(guard(open, fromNetwork({ url: '/?token=wrong-token-0123456789' }))).toMatchObject({ kind: 'refuse', status: 401 })
     expect(guard(open, fromNetwork({ method: 'POST', url: `/api/chain/start?token=${TOKEN}` }))).toMatchObject({ kind: 'refuse', status: 401 })

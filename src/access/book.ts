@@ -5,6 +5,13 @@ import { ensureOwner, hashOf, issueToken, keyMarkOf, liveTokens, revokeToken, si
 /** How often a token's `seen_at` and `seen_from` reach the database; the memory has them at once. */
 export const SEEN_WRITE_MS = 60_000
 
+/**
+ * A token no request presented this long is signed out (BTN-1875): refused at once, revoked when the book loads and on
+ * the service's daily sweep (`expireIdle`). The cookie itself lives a year; a stolen secret must not.
+ */
+export const TOKEN_IDLE_MS = 90 * 24 * 60 * 60 * 1000
+const IDLE_DAYS = TOKEN_IDLE_MS / (24 * 60 * 60 * 1000)
+
 export interface BookOptions {
   clock?: () => Date
   /** The tokens just revoked: their devices' open streams close (`EventHub.closeTagged`). */
@@ -45,16 +52,25 @@ export class AccessBook implements DeviceBook {
     const book = new AccessBook(db, owner.id, options)
     for (const { token, secretHash } of await liveTokens(db)) book.byHash.set(secretHash, token)
     book.on = (await signInOnSince(db)) !== null
+    await book.expireIdle()
     return book
   }
 
   find(secret: string): AccessToken | undefined {
-    return this.byHash.get(hashOf(secret))
+    const token = this.byHash.get(hashOf(secret))
+    return token === undefined || this.idle(token) ? undefined : token
   }
 
   /** The devices signed in, the earliest first. */
   devices(): AccessToken[] {
-    return [...this.byHash.values()]
+    return [...this.byHash.values()].filter((token) => !this.idle(token))
+  }
+
+  /** Signs out every device unseen for `TOKEN_IDLE_MS`; how many. */
+  async expireIdle(): Promise<number> {
+    const count = await this.revokeWhere((token) => this.idle(token))
+    if (count > 0) (this.options.log ?? console.log)(`access: ${count} device${count === 1 ? '' : 's'} signed out after ${IDLE_DAYS} days unseen`)
+    return count
   }
 
   seen(token: AccessToken, address: string): void {
@@ -142,6 +158,10 @@ export class AccessBook implements DeviceBook {
     this.options.revoked?.(gone.map(([, token]) => token.id))
     this.options.changed?.()
     return gone.length
+  }
+
+  private idle(token: AccessToken): boolean {
+    return this.now().getTime() - Date.parse(token.seenAt ?? token.createdAt) >= TOKEN_IDLE_MS
   }
 
   private entryOf(id: string): [string, AccessToken] | undefined {

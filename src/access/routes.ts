@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server'
-import { AUTH_PREFIX, deviceCookie, forwardedOf, hostnameOf, isLoopbackHost, peerOf, SIGNED_OUT_COOKIE, type Visitor } from '../guard.js'
+import { AUTH_PREFIX, deviceCookie, forwardedOf, hostnameOf, isLoopbackHost, peerOf, requestOverHttps, signedOutCookie, type Visitor } from '../guard.js'
 import { englishOf, fail, noticeOf } from '../notice/notice.js'
 import { readJsonBody, sendJson } from '../server-response.js'
 import type { AccessBook } from './book.js'
@@ -143,14 +143,14 @@ const SIGNED_IN: Record<string, Handler> = {
     // A hub without the key that asked nobody asks from now: the browser that let the device in, by a proxy's name, stays in.
     if (turned && access.key() === null && visitor.device === undefined && !isLoopbackHost(host)) {
       const { secret } = await access.book.signIn({ device: deviceNameOf(request.headers['user-agent']), address: visitor.address, keyMark: null })
-      response.setHeader('set-cookie', deviceCookie(secret))
+      response.setHeader('set-cookie', deviceCookie(secret, requestOverHttps(request)))
     }
     sendJson(response, 200, { ok: true })
   },
-  'POST sign-in/off': async ({ access, response }) => {
+  'POST sign-in/off': async ({ access, request, response }) => {
     if (access.key() !== null) throw fail('auth.signInKeepsKey', {})
     await access.invites.signInOff()
-    response.setHeader('set-cookie', SIGNED_OUT_COOKIE)
+    response.setHeader('set-cookie', signedOutCookie(requestOverHttps(request)))
     sendJson(response, 200, { ok: true })
   },
   'POST invites/decline': async ({ access, request, response }) => {
@@ -161,9 +161,9 @@ const SIGNED_IN: Record<string, Handler> = {
     await access.invites.cancel(await idOf(request))
     sendJson(response, 200, { ok: true })
   },
-  'POST sign-out': async ({ access, response, visitor }) => {
+  'POST sign-out': async ({ access, request, response, visitor }) => {
     if (visitor.device !== undefined) await access.book.revoke(visitor.device.id)
-    response.setHeader('set-cookie', SIGNED_OUT_COOKIE)
+    response.setHeader('set-cookie', signedOutCookie(requestOverHttps(request)))
     sendJson(response, 200, { ok: true })
   },
 }
@@ -197,7 +197,7 @@ export async function accessRoute(access: AccessControl | undefined, request: In
 async function signIn({ access, request, response, visitor }: Call, keyMark: string | null, passkeyHost: string | null = null): Promise<void> {
   const { token, secret } = await access.book.signIn({ device: deviceNameOf(request.headers['user-agent']), address: visitor.address, keyMark, passkeyHost })
   if (visitor.device !== undefined) await access.book.revoke(visitor.device.id)
-  response.setHeader('set-cookie', deviceCookie(secret))
+  response.setHeader('set-cookie', deviceCookie(secret, requestOverHttps(request)))
   sendJson(response, 200, { device: token.device })
 }
 
@@ -240,10 +240,12 @@ function peerOfCall(request: IncomingMessage): string {
 /** The new device's view; its claim and, once let in, its token go into cookies it cannot read. */
 async function sendJoin(call: Call, answer: JoinAnswer): Promise<void> {
   const cookies: string[] = []
-  if (answer.claim !== undefined) cookies.push(`${INVITE_COOKIE}=${answer.claim}; Path=${INVITE_PATH}; HttpOnly; SameSite=Strict; Max-Age=${(INVITE_MS / 1000) * 2}`)
+  const secure = requestOverHttps(call.request)
+  const mark = secure ? '; Secure' : ''
+  if (answer.claim !== undefined) cookies.push(`${INVITE_COOKIE}=${answer.claim}; Path=${INVITE_PATH}; HttpOnly; SameSite=Strict; Max-Age=${(INVITE_MS / 1000) * 2}${mark}`)
   if (answer.signedIn !== undefined) {
     if (call.visitor.device !== undefined) await call.access.book.revoke(call.visitor.device.id)
-    cookies.push(deviceCookie(answer.signedIn.secret), `${INVITE_COOKIE}=; Path=${INVITE_PATH}; HttpOnly; SameSite=Strict; Max-Age=0`)
+    cookies.push(deviceCookie(answer.signedIn.secret, secure), `${INVITE_COOKIE}=; Path=${INVITE_PATH}; HttpOnly; SameSite=Strict; Max-Age=0${mark}`)
   }
   if (cookies.length > 0) call.response.setHeader('set-cookie', cookies)
   sendJson(call.response, 200, answer.view)
