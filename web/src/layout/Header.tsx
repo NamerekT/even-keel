@@ -12,6 +12,7 @@ import { MachineAccountsBlock } from './MachineAccounts.js'
 import { useMachineFilter } from './MachineFilter.js'
 import { MachineBlock } from './MachinePanel.js'
 import { MobileMenu } from './Menu.js'
+import { NightSky, useNightDrawn } from './NightSky.js'
 import { QueueMenu } from './Queue.js'
 import { GearMenu, Waiting } from './Status.js'
 import { useNarrow } from './useNarrow.js'
@@ -39,9 +40,13 @@ export function Header() {
   const picked = machines.selected
   const work = live === null || picked === null ? live : machineHeader(live, machines.cards, picked.id)
   const ownAccounts = !machines.shown || picked?.own === true
+  // Unattended mode is a night sky on every page with the header, setup's included (BTN-1883).
+  const night = state?.unattended === true
+  const sky = useNightDrawn(night)
 
   return (
-    <header className="header">
+    <header className={night ? 'header header--night' : 'header'}>
+      {sky && <NightSky />}
       <div className="header__inner">
         <nav className="header__nav" aria-label={t.header.nav}>
           <Link to="/" className="header__brand">

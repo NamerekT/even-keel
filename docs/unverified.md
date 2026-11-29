@@ -366,6 +366,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 359 | [The hub hears that a proxy holds a machine's stream](unverified/machines.md#the-hub-hears-that-a-proxy-holds-a-machines-stream-btn-1844) | machines elsewhere behind a proxy that buffers the stream | the hub's page shows the machine online and silent and its commands wait, or the mark stays after the proxy is fixed; turn the proxy's buffering off and restart the machine | — |
 | 360 | [A past session read through the logbook](unverified/sessions.md#a-past-session-read-through-the-logbook-btn-1781) | projects and chats with the `logbook` package on | a handed-over or renewed session cannot reach the old one and goes on without its details; turn the package off and the prompts name the transcript's path again | — |
 | 361 | [Tools' outputs and subagents through the logbook](unverified/sessions.md#tools-outputs-and-subagents-through-the-logbook-btn-1879) | sessions searching a past one with `results` or its subagents | no `result:` lines or no subagents in the answer, or a link error; the session goes on with the feed alone | — |
+| 362 | [The night sky on a real phone](unverified/page.md#the-night-sky-on-a-real-phone-btn-1883) | the page open on a phone or a tablet while unattended mode is on | the stars follow a finger, the header's glass does not blur, or a page left open all night drains the battery; turn the mode off from the gear to stop the sky | — |
 
 ### Waiting for the event / not checked by choice
 

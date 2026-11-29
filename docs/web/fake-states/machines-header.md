@@ -19,6 +19,7 @@ The URL parameters of machines and pools, the header's accounts, models, the con
 | `?models=many` | an OpenRouter-sized catalogue of 323 models for OpenCode and three model prompts whose matches list a few and fold 312 behind "312 more" (BTN-858); with `account=connections` on `/settings`, "Providers and models" (a narrow screen opens the group menu first: `--click 'button:has-text("Chain") >> nth=0'`) |
 | `?packages=marketplace\|marketplace-missing-cli` on `/accounts` | the Claude Code marketplace button, its missing-CLI error after a press; the default its check mark. With `account=codex-only` neither the account page nor `/p/DEMO?pkg=1&add=linear@even-keel&packages=marketplace` asks a Codex-only installation to register a Claude marketplace |
 | `?configConflict=on\|gone` | two global configuration conflicts in the header's banners (BTN-1692): `settings.json` met on "laptop-01" and a hook with no machine known. A version's tip opens at once on a press (`--click '.config-conflict__version >> nth=3'`); "Keep this" takes the line away; `gone` refuses the choice as settled elsewhere |
+| `?unattended=on` | unattended mode on (BTN-1883): the night sky in the header on every page, the moon in the free room (none on a phone), the switch turned on in the gear's menu (`--click '.gear-toggle'`) and the burger's sheet. The switch turns the mode off and back, the sky fading out and in |
 
 ## The chain over machines
 

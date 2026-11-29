@@ -154,7 +154,7 @@ A closed task whose cleanup had to leave its folder behind stays in the chain li
 
 ## Unattended mode
 
-For when nobody will answer — the **Unattended** switch in **Settings → Chain** (the gear in the header).
+For when nobody will answer — the **Unattended** switch right under **Theme** in the gear menu (in the burger on a phone), or in **Settings → Chain**. While it is on, the header turns into a night sky with a moon (on a phone, stars only), so the mode shows from across the room; pointing at the moon says what it means.
 
 - Sessions are told to ask nothing and do all that does not depend on an answer. A task that cannot go on without one is parked: committed on its branch, unmerged, the question left in the task, the task moved to Backlog. In a [project without git](#a-project-without-git) a parked task leaves the folder's files as they are.
 - A session that sits 10 minutes without the task done is skipped, and the session of a done task that stays busy for 10 quiet minutes is no longer waited for, so one stuck session does not stop the whole run.

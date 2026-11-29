@@ -8,7 +8,7 @@ import { CI_KINDS, type CiKind, type RemoteProfiles } from '../ci/model.js'
 import type { EvenKeelConfig } from '../config.js'
 import { isLanguage, LANGUAGES } from '../language.js'
 import { hubUrlOf, MACHINES_PORT } from '../link/address.js'
-import { NOTICE_KINDS, PROJECT_KINDS } from '../notice/kinds.js'
+import { NOTICE_KINDS, PROJECT_KINDS, RETIRED_NOTICE_KINDS } from '../notice/kinds.js'
 import { fail } from '../notice/notice.js'
 import { isColor } from '../projects/colors.js'
 import { standardsOf } from '../projects/standards.js'
@@ -290,6 +290,7 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
   { key: 'statsShowTests', kind: 'boolean', scopes: ['global'], lands: ['statsShowTests'], default: false, check: boolean('statsShowTests') },
   // The page's warnings by kind (BTN-759): `false` — not shown; a project's entry over Even Keel's, only of a project's kind.
   { key: 'notices', kind: 'boolean', scopes: ['global', 'project'], qualifier: 'notice', lands: ['notices', 'settings'], default: {}, check: (value, place) => {
+    if (RETIRED_NOTICE_KINDS.includes(place.qualifier)) return undefined
     const known = place.project === null ? Object.keys(NOTICE_KINDS) : PROJECT_KINDS
     if (!known.includes(place.qualifier)) throw fail('config.noticeKind', { where: at(place, 'notices'), key: place.qualifier, known })
     return boolean(`notices.${place.qualifier}`)(value, place)

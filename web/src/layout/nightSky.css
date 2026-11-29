@@ -1,0 +1,126 @@
+/* Unattended mode's night sky behind the header (BTN-1883, docs/web/header.md). Under the header's content by a negative
+   z-index inside the header's own stacking context, so the content's boxes and their popovers keep their places. */
+.night-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-night) ease;
+}
+
+.header--night .night-sky {
+  opacity: 1;
+}
+
+@starting-style {
+  .header--night .night-sky {
+    opacity: 0;
+  }
+}
+
+.night-sky__ground {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 260% at 78% -60%, var(--night-nebula-violet), transparent 60%),
+    radial-gradient(50% 240% at 12% 160%, var(--night-nebula-blue), transparent 62%),
+    linear-gradient(180deg, var(--night-top) 0%, var(--night-middle) 70%, var(--night-bottom) 100%);
+}
+
+.night-sky__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.night-sky__horizon {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--night-horizon) 50%, transparent 100%);
+}
+
+.header--night {
+  border-bottom-color: var(--night-line);
+  transition: border-color var(--motion-night) ease;
+}
+
+/* The moon's tip: a round target over the crescent the canvas draws. */
+.night-moon {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  cursor: help;
+}
+
+.header:not(.header--night) .night-moon {
+  display: none;
+}
+
+/* The header's blocks are glass on the sky, so the stars never run under their text. */
+.header--night .hblock,
+.header--night .system-toggle:not(:hover, [aria-expanded='true']) {
+  border-color: var(--night-glass-edge);
+  background-color: var(--night-glass);
+  backdrop-filter: blur(5px);
+}
+
+/* The strip stays night in the light theme too: the header's content takes the dark tokens (the same in the dark
+   theme), and what floats out of it — the gear's menu, the burger's sheet, the queue, the account drawer — the page's. */
+.header--night .header__inner {
+  --bg: var(--dark-bg);
+  --surface: var(--dark-surface);
+  --surface-muted: var(--dark-surface-muted);
+  --border: var(--dark-border);
+  --fg: var(--dark-fg);
+  --fg-muted: var(--dark-fg-muted);
+  --accent: var(--dark-accent);
+  --lamp-done: var(--dark-lamp-done);
+  --lamp-working: var(--dark-lamp-working);
+  --lamp-waiting: var(--dark-lamp-waiting);
+  --lamp-error: var(--dark-lamp-error);
+  --lamp-idle: var(--dark-lamp-idle);
+  --lamp-fix: var(--dark-lamp-fix);
+  --warn-bg: var(--dark-warn-bg);
+  --warn-fg: var(--dark-warn-fg);
+  --error-bg: var(--dark-error-bg);
+  --error-fg: var(--dark-error-fg);
+  color-scheme: dark;
+  color: var(--fg);
+}
+
+:root:not([data-theme='dark']) .header--night .header__inner :is(.queue, .drawer, .menu-sheet, [popover], dialog) {
+  --bg: var(--light-bg);
+  --surface: var(--light-surface);
+  --surface-muted: var(--light-surface-muted);
+  --border: var(--light-border);
+  --fg: var(--light-fg);
+  --fg-muted: var(--light-fg-muted);
+  --accent: var(--light-accent);
+  --lamp-done: var(--light-lamp-done);
+  --lamp-working: var(--light-lamp-working);
+  --lamp-waiting: var(--light-lamp-waiting);
+  --lamp-error: var(--light-lamp-error);
+  --lamp-idle: var(--light-lamp-idle);
+  --lamp-fix: var(--light-lamp-fix);
+  --warn-bg: var(--light-warn-bg);
+  --warn-fg: var(--light-warn-fg);
+  --error-bg: var(--light-error-bg);
+  --error-fg: var(--light-error-fg);
+  color-scheme: light;
+  color: var(--fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .night-sky,
+  .header--night {
+    transition: none;
+  }
+}

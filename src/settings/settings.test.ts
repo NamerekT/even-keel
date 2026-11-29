@@ -61,6 +61,12 @@ describe('the file as rows', () => {
     expect(() => checkRows([{ key: 'changelog', project: null, qualifier: '', value: 'x' }], [], { trackers })).toThrow(/changelog/)
     expect(() => checkRows([{ key: 'models', project: null, qualifier: '', value: 'x' }], [], { trackers })).toThrow(/models/)
   })
+
+  it('drops a turned-off notice of a banner that is gone, and still refuses an unknown one (BTN-1883)', () => {
+    const notice = (qualifier: string): SettingRow => ({ key: 'notices', project: null, qualifier, value: false })
+    expect(checkRows([notice('unattended'), notice('cli.versions')], [], { trackers })).toEqual([notice('cli.versions')])
+    expect(() => checkRows([notice('chain.paused')], [], { trackers })).toThrow(/chain\.paused/)
+  })
 })
 
 describe('resolve', () => {

@@ -27,6 +27,10 @@ The variables in `:root` of `web/src/styles.css`; never a hex or `rgb()` in a pa
 | Text or a knob on a fill that keeps its depth in both themes: on a deep one (accent, red), on a bright one (amber) | `--on-fill`, `--on-bright` |
 | The media viewer, dark in both themes | `--viewer-bg`, `--viewer-fg`, `--viewer-muted`, `--viewer-link`, `--viewer-control`, `--viewer-glass` |
 | A QR code, black on white in both themes | `--qr-bg`, `--qr-fg` |
+| Both themes' base values side by side, for a part that keeps one theme inside the other: the night header's content takes `--dark-*`, its popovers `--light-*` back (BTN-1883) | `--light-*`, `--dark-*` of `bg`, `surface`, `surface-muted`, `border`, `fg`, `fg-muted`, `accent`, the six lamps, `warn-bg`/`warn-fg`, `error-bg`/`error-fg`; the themes' `--bg`… are aliases of them |
+| The night sky of unattended mode, dark in both themes ([`docs/web/header.md`](../web/header.md#the-night-sky)) | `--night-top`, `--night-middle`, `--night-bottom`, `--night-nebula-violet`, `--night-nebula-blue`, `--night-horizon`, `--night-line`, `--night-glass`, `--night-glass-edge`; the violet of its switch and mark `--night-on`, `--night-mark` |
+
+The canvas of the night sky (`web/src/layout/skyDrawing.ts`) keeps its stars', moon's and meteors' tints in the script, as a drawing's palette: they are the light of a picture, not a page colour, and change in neither theme.
 
 Red is only an error or a limit; amber is a warning or a wait for the user; blue is work going on or a neutral note; green is fine. A bright colour is a small mark — a dot, a bar, a 3 px stripe, a chart. A surface larger than a chip that takes a series or lamp colour is mixed down: `color-mix(in srgb, var(--series-1) 18%, var(--surface))`.
 
@@ -81,6 +85,7 @@ One duration per kind (BTN-112), the `--motion-*` tokens:
 | `--motion-spin` | 0.8 s | a spinner turning |
 | `--motion-sway` | 2.4 s | the loader's boat rocking; its sea at half of it |
 | `--motion-tick` | 2 s | the minute hand of a delivering message's clock; its hour hand at twelve times it |
+| `--motion-night` | 0.8 s | the night sky fading in and out with unattended mode |
 
 Folds and their carets have no transition with reduced motion. A new animation takes a token and an existing keyframe rather than a copy. Only the chain's beat choreography (`--beat-*` in `chain.css`) and one-off decorations (the basement, the stats stamp, the scanner) keep their own timings.
 

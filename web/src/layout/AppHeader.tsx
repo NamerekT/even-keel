@@ -11,7 +11,6 @@ import { MachineStrip } from './MachinePanel.js'
 import { MemoryMirrorBanner } from './MemoryMirrorBanner.js'
 import { LinkBanner } from './LinkBanner.js'
 import { PackagesBanner } from './PackagesBanner.js'
-import { UnattendedBanner } from './UnattendedBanner.js'
 import { UsageBanner } from './UsageBanner.js'
 
 /** One measured sticky stack: all viewport-bound panels inherit its height, including during banner motion. */
@@ -43,7 +42,6 @@ export function AppHeader() {
           <CliCopiesBanner />
         </>}
         <ConfigBanner />
-        <UnattendedBanner />
         <PackagesBanner />
         <BackupBanner />
         <MemoryMirrorBanner />

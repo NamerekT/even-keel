@@ -516,6 +516,58 @@
   padding: var(--space-6) var(--space-12);
 }
 
+/* Unattended mode under the theme (BTN-1883): the name with a small moon, a line under it, the switch at the right;
+   the whole row presses the switch. */
+.gear__night-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: var(--space-8) 10px;
+  border-radius: var(--radius-control);
+  color: var(--fg);
+  font-size: var(--text-14);
+  cursor: pointer;
+}
+
+.gear__night-row:hover {
+  background: var(--surface-muted);
+}
+
+.gear__night-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.gear__night-name .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--night-mark);
+}
+
+.gear__night-sub {
+  display: block;
+  margin-top: 1px;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  white-space: nowrap;
+}
+
+.gear__night .switch[aria-checked='true'] {
+  border-color: var(--night-on);
+  background: var(--night-on);
+}
+
+.gear__night-error {
+  margin: var(--space-4) 10px 0;
+}
+
+.sheet__rows .gear__night-row {
+  min-height: 44px;
+  font-size: var(--text-15);
+}
+
 /* The unread warnings and errors next to "Log" (BTN-350): amber, red when one of them is an error. */
 .log-count {
   min-width: 18px;
