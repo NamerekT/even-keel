@@ -25,7 +25,7 @@ A Forgejo profile serves the tracker and the CI on its host with the same `FORGE
 
 "Hide from hand sessions" / "Give to hand sessions" on a tracker profile's row (`tracker_profiles.hand_sessions`, `Profiles.setHandSessions`, route `profiles/handSessions`). As its kind's default, a hidden profile writes nothing into `settings.json` and takes its kind's variables out, as when there is no default; the start takes out each variable still holding its value instead of adding it, and leaves one set by hand to another value. The flag is the profile's, so a new default brings its own. It changes nothing for the service, the gateway's key pool and chain sessions. It is for a tracker only the service and the benches use: hand sessions then work through `tasks` and need none of its keys.
 
-An account folder's `settings.json` loses the keys only at the next transfer into it (a launch there, a sign-in, Remote Control turned on): until then a hand session in that folder still gets them (BTN-1845). Seen live with Huly ([verified](../verified/trackers.md)).
+Every write of the global `settings.json` by the profiles (this switch, a new default, the start's fill) is transferred into every Claude account folder at once (`ProfilesDeps.shared`, `DaemonRefresh.share`, BTN-1845), with the daemon's stop rule of a launch (`docs/accounts/share.md`): an account folder where Even Keel has launched nothing keeps no hidden key. Before BTN-1845 a folder lost them only at its next transfer, seen live with Huly ([verified](../verified/trackers.md)); the fix is [unverified](../unverified/trackers.md#a-hidden-profiles-keys-leave-every-account-folder-at-once-btn-1845).
 
 ## Checks
 

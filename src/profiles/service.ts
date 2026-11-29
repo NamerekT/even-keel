@@ -39,6 +39,11 @@ export interface ProfilesDeps {
   settingsFile: () => string
   /** A variable left the sessions' settings: the daemon of the global folder still hands it out until it restarts. */
   expired: () => void
+  /**
+   * Optional. The global `settings.json` was written: its `env` goes into every account folder at once, not at their next
+   * launch (BTN-1845).
+   */
+  shared?: () => void
   /** The remotes whose CI takes the profile's token and shows (`CiWatches`). */
   ci?: (profileId: string) => CiRemote[]
   /** The remotes whose CI takes the profile's token but does not show: the token does not reach it. */
@@ -526,6 +531,7 @@ export class Profiles {
       if (after === before || JSON.stringify(JSON.parse(after)) === JSON.stringify(before.trim() === '' ? {} : JSON.parse(before))) return
       writeFileSync(file, after)
       if (adapter.variables.some((name) => Object.hasOwn(sessionEnvOf(before), name) && !Object.hasOwn(sessionEnvOf(after), name))) this.deps.expired()
+      this.deps.shared?.()
     } catch (error) {
       this.deps.log(`profiles: the sessions' settings.json keeps the old ${adapter.title} values: ${englishOf(noticeOf(error))}`)
     }

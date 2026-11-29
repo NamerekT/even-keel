@@ -1,6 +1,6 @@
 # Transferring the shared configuration (`src/account/share.ts`)
 
-Every Claude account folder sees the same configuration as the global folder `~/.claude`: before every launch in an account folder Even Keel transfers into it what is listed below. The transfer only reads the global folder, apart from moving its memory and skills into their stores, which leaves what its sessions see the same. Only Claude folders get it; another agent's folder does not.
+Every Claude account folder sees the same configuration as the global folder `~/.claude`: before every launch in an account folder Even Keel transfers into it what is listed below, and into every account folder at once when the tracker profiles write the global `settings.json` (BTN-1845, `docs/trackers/profiles.md`). The transfer only reads the global folder, apart from moving its memory and skills into their stores, which leaves what its sessions see the same. Only Claude folders get it; another agent's folder does not.
 
 ## What is transferred
 
@@ -78,7 +78,7 @@ The daemon does not hold the launch folder (it runs in the home folder), so it d
 
 **The stop rule (`DaemonRefresh`, `src/account/daemon.ts`).** Only `env` was checked; whether the daemon holds other parts of the transfer (`CLAUDE.md`, the plugin registry, the links) was not.
 
-- When the transfer changed something and the folder has no live sessions (a fresh `claude agents` and `sessions/<pid>.json` entries), Even Keel stops its daemon before launching: `claude daemon stop --any` with the folder's `CLAUDE_CONFIG_DIR`. That keeps removed keys out of new sessions.
+- When the transfer changed something and the folder has no live sessions (a fresh `claude agents` and `sessions/<pid>.json` entries), Even Keel stops its daemon before launching: `claude daemon stop --any` with the folder's `CLAUDE_CONFIG_DIR`. That keeps removed keys out of new sessions. A transfer outside a launch (`DaemonRefresh.share`, BTN-1845) stops it by the same rule.
 - With live sessions the daemon is left alone, since `claude daemon stop` ends every background session of it, idle ones between turns included. The account menu says the configuration arrives after they finish, and the stop waits for the first launch without them. The mark lives in the service's memory.
 - The transfer never marks the global folder. Two things do, with the same rule (its live sessions include the user's own in `~/.claude`):
   - **removing a tracker profile's key** on `/settings` → Trackers and CI (BTN-131, `docs/settings.md`): `DaemonRefresh.expire` marks it; while live sessions hold it, the tab says the removal arrives after they end, and the stop is tried again at the next launch in the global folder. A key written or changed needs no stop: sessions read `env` at their start;

@@ -82,6 +82,20 @@ describe('DaemonRefresh', () => {
     expect(refresh.pending('global')).toBe(false)
   })
 
+  it('shares into a folder outside a launch and restarts its daemon only when the share changed something (BTN-1845)', async () => {
+    const { refresh, stopped, changes } = setup([false, true, true], [0, 1])
+    await refresh.share(home)
+    expect(stopped).toEqual([])
+    await refresh.share(home)
+    expect(stopped).toEqual(['jane.roe'])
+    await refresh.share(home)
+    expect(stopped).toEqual(['jane.roe'])
+    expect(refresh.pending(home.key)).toBe(true)
+    expect(changes()).toBe(1)
+    await refresh.share(global)
+    expect(stopped).toEqual(['jane.roe'])
+  })
+
   const newer = { running: '2.1.303', wanted: '2.1.301' }
 
   it('restarts a daemon on another version than the pinned one when no session of the folder is live', async () => {
