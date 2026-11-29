@@ -310,6 +310,19 @@ export class HubEnd {
     })
   }
 
+  /**
+   * Whether the door may read a request's body at all (BTN-1873): a joined machine's token, or for the join a
+   * connection string the hub issued and has not revoked. The join's own answer still tells used, expired and a wrong
+   * secret apart, so this one does not look at the secret.
+   */
+  async admitted(authorization: string | undefined, joining: boolean): Promise<boolean> {
+    if (!joining) return (await this.known(authorization)) !== undefined
+    const credentials = credentialsOf(authorization)
+    if (credentials === undefined) return false
+    const record = await this.options.store.machine(credentials.machine)
+    return record !== undefined && record.revokedAt === null && record.inviteExpires !== null && this.options.admits?.(record.id) !== false
+  }
+
   private async known(authorization: string | undefined): Promise<MachineRecord | undefined> {
     const credentials = credentialsOf(authorization)
     if (credentials === undefined) return undefined

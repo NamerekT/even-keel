@@ -28,6 +28,9 @@ const STATUS: Record<Refusal['refused'], number> = { token: 401, version: 426, c
 /** A request asks with no sign-in: a small body is all it may carry. */
 const REQUEST_BODY_BYTES = 64 * 1024
 
+/** Bodies of requests to join read at once: past them a request is refused `full`, so strangers hold at most 2 MiB. */
+export const MAX_ASKING_READS = 32
+
 class BadRequest extends Error {
   constructor(readonly status: number, message: string) {
     super(message)
@@ -133,6 +136,12 @@ function answer(response: ServerResponse, status: number, body: unknown): void {
 
 const answerOf = (response: ServerResponse, result: object): void => answer(response, isRefusal(result) ? STATUS[result.refused] : 200, result)
 
+/** A refusal before the body is read: the connection closes, so the rest of the body is never taken in. */
+function refuse(response: ServerResponse, refusal: Refusal): void {
+  response.setHeader('Connection', 'close')
+  answerOf(response, refusal)
+}
+
 /** One frame as a server-sent event, written whole and at once. */
 export const frameText = (frame: Frame): string => `event: ${frame.kind}\ndata: ${JSON.stringify(frame)}\n\n`
 
@@ -170,6 +179,15 @@ async function stream(options: HubServerOptions, request: IncomingMessage, respo
 export function createHubServer(options: HubServerOptions): Server {
   const limit = options.maxBodyBytes ?? MAX_BODY_BYTES
   const mcpLimit = Math.max(limit, MAX_MCP_BYTES)
+  let askingReads = 0
+  const askedOf = async (request: IncomingMessage): Promise<unknown> => {
+    askingReads += 1
+    try {
+      return await bodyOf(request, REQUEST_BODY_BYTES)
+    } finally {
+      askingReads -= 1
+    }
+  }
   return createServer({ cert: options.certificate.cert, key: options.certificate.key }, (request, response) => {
     const path = new URL(request.url ?? '/', 'https://hub').pathname
     const handled = (async () => {
@@ -177,9 +195,17 @@ export function createHubServer(options: HubServerOptions): Server {
       const known = [STREAM_PATH, EVENTS_PATH, SNAPSHOT_PATH, MCP_PATH, HOOK_PATH, TALLY_PATH, CREDENTIALS_PATH, GIT_PATH, JOIN_PATH].includes(path)
       if (!known && !(asking && options.requests !== undefined)) throw new BadRequest(404, 'no such path')
       if (request.method !== 'POST') throw new BadRequest(405, 'POST only')
+      // Nobody's body is read before the door knows them (BTN-1873): the socket closes on the rest unread.
+      if (!asking && !(await options.hub.admitted(request.headers.authorization, path === JOIN_PATH))) return refuse(response, { refused: 'token' })
+      if (asking && askingReads >= MAX_ASKING_READS) {
+        // A new request is told the door is full; a machine waiting for its answer takes the error and polls again.
+        if (path === REQUEST_PATH) return refuse(response, { refused: 'full' })
+        response.setHeader('Connection', 'close')
+        throw new BadRequest(503, 'too many requests at once')
+      }
       if (path === STREAM_PATH) return stream(options, request, response, limit)
       if (asking) {
-        const asked = await bodyOf(request, REQUEST_BODY_BYTES)
+        const asked = await askedOf(request)
         if (path === REQUEST_ANSWER_PATH) return answerOf(response, options.requests!.answer(requestAnswerOf(asked)))
         return answerOf(response, await options.requests!.ask(request.socket.remoteAddress ?? '', requestOf(asked)))
       }

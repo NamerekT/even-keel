@@ -100,10 +100,11 @@ describe('a machine elsewhere set up for a project', { timeout: scaled(180_000) 
       },
     })
     const hub = git(process.cwd(), 'rev-parse', 'HEAD')
-    await run.until(() => asked.length > 0, 'the hub asked the machine to follow it')
+    // The hub logs the move only once the machine's answer is back over the link, after `follow` ran.
+    const moves = `machine ${machine} (Elsewhere) moves to the hub's ${hub}`
+    await run.until(() => run.log.some((line) => line.includes(moves)), 'the hub logged the machine moving to its build')
 
     expect(asked).toEqual([expect.objectContaining({ commit: hub })])
-    expect(run.log.join('\n')).toContain(`machine ${machine} (Elsewhere) moves to the hub's ${hub}`)
     // Another commit on the same API still works: the machine takes the project.
     expect(await connect(machine, true)).toMatchObject({ done: true, failure: null })
     expect(asked).toHaveLength(1)
