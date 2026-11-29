@@ -366,6 +366,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 361 | [Tools' outputs and subagents through the logbook](unverified/sessions.md#tools-outputs-and-subagents-through-the-logbook-btn-1879) | sessions searching a past one with `results` or its subagents | no `result:` lines or no subagents in the answer, or a link error; the session goes on with the feed alone | — |
 | 362 | [The night sky on a real phone](unverified/page.md#the-night-sky-on-a-real-phone-btn-1883) | the page open on a phone or a tablet while unattended mode is on | the stars follow a finger, the header's glass does not blur, or a page left open all night drains the battery; turn the mode off from the gear to stop the sky | — |
 | 363 | [Keep-warm ahead of a machine's move to the hub's build](unverified/machines.md#keep-warm-ahead-of-a-machines-move-to-the-hubs-build-btn-1888) | machines elsewhere from a git checkout or a global package that follow the hub, with sessions waiting on a 5-minute cache | a session whose cache ends within the machine's restart writes its whole context again at its next request; set `cacheTtl` to `1h` | — |
+| 364 | [A turn with nothing merged gives the landing turn up](unverified/machines.md#a-turn-with-nothing-merged-gives-the-landing-turn-up-btn-1887) | projects of width 2 or more over several machines, a session waiting on a background command | another task's checkpoint or relay waits behind a landing; stop the waiting session from the page | — |
 
 ### Waiting for the event / not checked by choice
 

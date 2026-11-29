@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { LandOutcome } from '../git/landing.js'
 import type { ForwardOutcome } from '../git/sync.js'
+import type { MachinePort } from '../machine/port.js'
+import { RECHECK_MS } from './landings.js'
 import { fakeMachines, setup, task } from './dispatcher.fixture.js'
 import { emptyChainState, type ChainState } from './dispatcher.js'
 import type { HandoffSession } from './relay.js'
@@ -46,7 +48,7 @@ function lander() {
   return { land, calls, settle }
 }
 
-function pool(offline = new Set<string>()) {
+function pool(offline = new Set<string>(), merged?: MachinePort['merged']) {
   const landing = lander()
   const forwards: string[] = []
   const forward = async (project: string, commit: string, machine?: string): Promise<ForwardOutcome> => {
@@ -54,7 +56,7 @@ function pool(offline = new Set<string>()) {
     return 'forwarded'
   }
   const { machines } = fakeMachines({ pc: 1, server: 1 }, { width: { ABC: 2 }, held: { 'ABC-1': 'pc', 'ABC-2': 'server' }, offline })
-  const context = setup({ state: twoLanes(), live: { 'ABC-1': 's1', 'ABC-2': 's2' }, machines, land: landing.land, forward, landingWaitMs: 0 })
+  const context = setup({ state: twoLanes(), live: { 'ABC-1': 's1', 'ABC-2': 's2' }, machines, land: landing.land, forward, landingWaitMs: 0, ...(merged !== undefined && { merged }) })
   context.handoffs['ABC-1'] = handoff('ABC-1', 's1')
   context.handoffs['ABC-2'] = handoff('ABC-2', 's2')
   return { ...context, ...landing, forwards, offline }
@@ -122,6 +124,44 @@ describe('The landing turn of a project across machines (BTN-1583)', () => {
     expect(context.log).toContain('chain: ABC-2 landed in main of the remote')
     expect(context.calls.filter((id) => id === 'ABC-2')).toHaveLength(1)
     expect(context.forwards).toEqual(['ABC pc ccccccc'])
+  })
+
+  it('lands nothing of a turn that merged nothing: the task takes no turn and another lands at once (BTN-1887)', async () => {
+    const context = pool(undefined, async (_project, id) => (id === 'ABC-2' ? [COMMIT] : []))
+    await step(context)
+    context.dispatcher.check()
+    await context.dispatcher.idle()
+    expect(context.calls).toEqual(['ABC-2'])
+    expect(context.log.filter((line) => line.includes('waits to land'))).toEqual([])
+    expect(context.dispatcher.state.active[0]?.current?.merge?.state).toBe('unmerged')
+  })
+
+  it('hands a checkpoint over at once while another task of the project lands (BTN-1887)', async () => {
+    const context = pool(undefined, async (_project, id) => (id === 'ABC-1' ? [COMMIT] : []))
+    context.handoffs['ABC-2'] = { ...handoff('ABC-2', 's2'), checkpoint: '.temp/handoff.md' }
+    await step(context)
+    expect(context.calls).toEqual(['ABC-1'])
+    expect(context.relays).toMatchObject([{ kind: 'relay', task: 'ABC-2', sessionId: 's2', reason: 'checkpoint' }])
+    expect(context.log.filter((line) => line.includes('ABC-2 waits to land'))).toEqual([])
+  })
+
+  it('asks the checkout again a minute after a turn found unmerged: a merge made by hand lands', async () => {
+    let commits: string[] = []
+    const context = pool(undefined, async (_project, id) => (id === 'ABC-1' ? commits : []))
+    context.dispatcher.state.active.pop()
+    await step(context)
+    expect(context.calls).toEqual([])
+
+    commits = [COMMIT]
+    context.dispatcher.check()
+    await context.dispatcher.idle()
+    expect(context.calls).toEqual([])
+
+    context.clock.now = new Date(context.clock.now.getTime() + RECHECK_MS)
+    context.dispatcher.check()
+    await context.dispatcher.idle()
+    expect(context.calls).toEqual(['ABC-1'])
+    expect(context.dispatcher.state.active[0]?.current?.merge?.state).toBe('merged')
   })
 
   it('asks nothing of a machine off the link', async () => {
