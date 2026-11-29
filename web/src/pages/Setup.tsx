@@ -1,22 +1,39 @@
+import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { LANGUAGES, type Language } from '../../../src/language.js'
 import type { PassableStep } from '../../../src/setup.js'
-import type { EvenKeelState } from '../../../src/state.js'
+import type { EvenKeelState, SharedForm } from '../../../src/state.js'
 import { readinessOf } from '../accounts.js'
 import { accountName } from '../accountName.js'
 import { language, say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { ownProjects } from '../state.js'
-import { Segmented } from '../stats/common.js'
 import { Card } from '../ui/blocks.js'
-import { Row } from './settingsParts.js'
 import { providerName } from './settingsRun.js'
 import { AgentStep } from './SetupAgent.js'
 import { Cards, type Save } from './SetupChoices.js'
 import { GitStep } from './SetupGit.js'
-import { PhoneStep } from './SetupPhone.js'
 import { ADD_PROJECT, FROM_SETUP, setupFacts } from './SetupAsk.js'
-import { accountShortName, gitStepReady, gitYesToKeep, OPTIONAL_STEPS, profileShortName, SETUP_STEPS, setupStep, stepAnswered, stepBeside, stepPath, type SetupStep } from './setupSteps.js'
+import { StartStep } from './SetupStart.js'
+import {
+  accountShortName,
+  advancedPassed,
+  gitStepReady,
+  gitYesToKeep,
+  OPTIONAL_STEPS,
+  profileShortName,
+  quickAsks,
+  quickGit,
+  quickPassed,
+  SETUP_STEPS,
+  setupMode,
+  setupStep,
+  setupSteps,
+  stepAnswered,
+  stepBeside,
+  stepPath,
+  type SetupMode,
+  type SetupStep,
+} from './setupSteps.js'
 import { trackerProfiles, TrackerStep } from './SetupTracker.js'
 import { StatsStep } from './StatsSetup.js'
 import { WizardFoot, WizardFrame, type StepSummary, type WizardStep } from './WizardFrame.js'
@@ -30,31 +47,52 @@ import './tally.css'
 import './setup.css'
 
 /**
- * The first run's setup (BTN-310, BTN-346): the languages, phone access (BTN-1638), the agent and its account, a tracker profile, the update
- * check and the stats in the wizard's own frame, each written at once as the shared settings; the stats end it, and the
- * project wizard comes next, the line's last dot.
+ * The first run's setup (BTN-310, BTN-346, BTN-1885): Start picks the language and Quick or Advanced. Quick writes its
+ * defaults and walks only the steps it could not close itself; Advanced walks git, the agent and its account, a tracker
+ * profile, the update check and the stats, each written at once as the shared settings; the project wizard comes next,
+ * the line's last dot.
  */
 export function SetupPage({ state }: { state: EvenKeelState }) {
   const [search] = useSearchParams()
   const navigate = useNavigate()
   const { send, sending, failure } = useCommand()
+  const [picked, setPicked] = useState<SetupMode | null>(null)
   const step = setupStep(search)
   const shared = state.config.shared
   const save: Save = (change) => send('settings', { ...shared, ...change, base: shared } as unknown as Record<string, unknown>)
-  const previous = stepBeside(step, -1)
-  const next = stepBeside(step, 1)
+  const facts = setupFacts(state)
+  const mode = picked ?? setupMode(shared.setupPassed) ?? 'quick'
+  const line = setupSteps(facts, step === 'start' ? mode : null)
+  // A step opened by its address off Quick's line walks Advanced's.
+  const steps = line.includes(step) ? line : SETUP_STEPS
+  const quickLine = steps !== SETUP_STEPS
+  const previous = stepBeside(step, -1, steps)
+  const next = stepBeside(step, 1, steps)
   const own = ownProjects(state).length
   const done = () => void navigate(own === 0 ? ADD_PROJECT : '/', { replace: true, state: FROM_SETUP })
   // A step gone past with no setting of its own is kept, so it is not offered again (BTN-1023).
   const pass = async (passable: PassableStep) => shared.setupPassed.includes(passable) || (await save({ setupPassed: [...shared.setupPassed, passable] }))
 
-  // The page's language shown is only a guess until it is written: "Next" keeps it.
+  // Start keeps its pick and the page's language shown, only a guess until written; Quick writes its defaults with them.
+  const start = async () => {
+    const languages = shared.language === null ? { language, promptLanguage: language } : {}
+    if (mode === 'advanced') return save({ ...languages, setupPassed: advancedPassed(shared.setupPassed) })
+    const change: Partial<SharedForm> = { ...languages, updates: { ...shared.updates, check: true }, setupPassed: quickPassed(shared.setupPassed, quickAsks(facts)) }
+    const git = quickGit(shared.defaultGit, state.git)
+    if (git !== 'ask' && shared.defaultGit === null) change.defaultGit = git
+    const agent = facts.agentPick
+    if (agent !== null) Object.assign(change, { provider: agent.provider, accounts: { ...shared.accounts, [agent.provider]: agent.key } })
+    if (!(await save(change))) return false
+    return state.tally !== null || (await send('stats/tally', { mode: 'off' }))
+  }
+
   // `picked`: a card on the step has already written its answer, which `shared` of this render does not hold yet.
   const onward = async (picked = false) => {
-    if (step === 'language' && shared.language === null && !(await save({ language, promptLanguage: language }))) return
+    if (step === 'start' && !(await start())) return
     if (step === 'git' && gitYesToKeep(shared.defaultGit, state.git, picked) && !(await save({ defaultGit: true }))) return
     if (step === 'updates' && !(await pass('updates'))) return
     if (next !== null) void navigate(stepPath(next))
+    else done()
   }
   const skipped = async () => {
     if (!(await pass(step as PassableStep))) return
@@ -64,15 +102,20 @@ export function SetupPage({ state }: { state: EvenKeelState }) {
 
   // Nothing to go on with on the tracker step but a profile: without one, skipping is the way on.
   // The stats step goes on by its cards; skipped, it is asked again once there is a project, so with one it is not skipped.
-  // Phone access goes on only once a device is in; until then skipping is the way on (BTN-1638).
-  const ahead = (step === 'tracker' && trackerProfiles(state).length === 0) || (step === 'phone' && state.signInOn !== true) ? null : next
+  const ahead = (step === 'tracker' && trackerProfiles(state).length === 0) || step === 'stats' ? null : (next ?? 'project')
   const gitHeld = step === 'git' && !gitStepReady(shared.defaultGit, state.git)
-  const skippable = OPTIONAL_STEPS.includes(step) && (ahead === null || gitHeld) && !(step === 'stats' && own > 0)
+  // Quick's Git step has its No instead: a skip would drop the step from Quick's line.
+  const skippable = OPTIONAL_STEPS.includes(step) && (ahead === null || gitHeld) && !(step === 'stats' && own > 0) && !(step === 'git' && quickLine)
   const skip = !skippable ? undefined : () => void skipped()
-  const held = gitHeld || (step === 'agent' && !setupFacts(state).agentReady)
+  const held = gitHeld || (step === 'agent' && !facts.agentReady)
   // The Git and agent steps are parts of their own, each in its card with a dot, as in the project wizard (BTN-603).
   const parts = step === 'agent' || step === 'git'
-  const body = <StepBody step={step} state={state} save={save} sending={sending} onDone={done} onPicked={() => void onward(true)} />
+  const body =
+    step === 'start' ? (
+      <StartStep state={state} mode={mode} asks={line.slice(1)} save={save} sending={sending} onMode={setPicked} />
+    ) : (
+      <StepBody step={step} state={state} save={save} sending={sending} onDone={done} onPicked={() => void onward(true)} />
+    )
   const foot = (
     <>
       {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
@@ -86,7 +129,7 @@ export function SetupPage({ state }: { state: EvenKeelState }) {
 
   return (
     <div className="page setup">
-      <WizardFrame title={t.setup.title} lead={t.setup.lead} steps={{ label: t.setup.stepsLabel, list: setupLine(state), current: step }} className={parts ? 'project-add__frame' : undefined}>
+      <WizardFrame title={t.setup.title} lead={t.setup.lead} steps={{ label: t.setup.stepsLabel, list: setupLine(state, steps), current: step }} className={parts ? 'project-add__frame' : undefined}>
         {parts ? (
           <div className="settings__form project-add__steps">
             {body}
@@ -103,26 +146,24 @@ export function SetupPage({ state }: { state: EvenKeelState }) {
   )
 }
 
-/** The first run's line of steps; its last dot is the project wizard. */
-export function setupLine(state: EvenKeelState): WizardStep[] {
+/** The first run's line of steps, Quick's or Advanced's as kept; its last dot is the project wizard. */
+export function setupLine(state: EvenKeelState, steps: readonly SetupStep[] = setupSteps(setupFacts(state))): WizardStep[] {
   const facts = setupFacts(state)
   return [
-    ...SETUP_STEPS.map((each) => ({ id: each, label: t.setup.steps[each], summary: summaryOf(each, state), done: stepAnswered(each, facts), to: stepPath(each) })),
+    ...steps.map((each) => ({ id: each, label: t.setup.steps[each], summary: summaryOf(each, state), done: stepAnswered(each, facts), to: stepPath(each) })),
     { id: 'project', label: t.setup.steps.project, summary: null, done: false, to: ADD_PROJECT, state: FROM_SETUP },
   ]
 }
 
 /**
- * What a step holds, under its dot once it is done (BTN-1380): the prompts' language on a line under the page's, git by
- * its version with its name and e-mail in the tip, the agent and the tracker as their icons before the account's or the
- * profile's name.
+ * What a step holds, under its dot once it is done (BTN-1380): Start's pick, git by its version with its name and
+ * e-mail in the tip, the agent and the tracker as their icons before the account's or the profile's name.
  */
 export function summaryOf(step: SetupStep, state: EvenKeelState): StepSummary | null {
   const shared = state.config.shared
-  if (step === 'language') {
-    const page = shared.language ?? language
-    const text = t.shared.languages[page]
-    return page === shared.promptLanguage ? { text } : { text, note: t.setup.promptsIn(t.shared.languages[shared.promptLanguage]) }
+  if (step === 'start') {
+    const mode = setupMode(shared.setupPassed)
+    return mode === null ? null : { text: t.setup.start.modes[mode] }
   }
   if (step === 'git') {
     const git = state.git
@@ -149,13 +190,12 @@ export function summaryOf(step: SetupStep, state: EvenKeelState): StepSummary | 
     if (profiles.length === 1) return summary
     return { ...summary, more: profiles.length - 1, tip: profiles.map((profile) => `${name(profile)} (${title(profile.kind)})`) }
   }
-  if (step === 'phone') return state.signInOn === true ? { text: t.setup.phone.summary } : null
   if (step === 'updates') return { text: t.setup.updates[shared.updates.check ? 'on' : 'off'] }
   return state.tally === null ? null : { text: t.tally.modes[state.tally] }
 }
 
 interface BodyProps {
-  step: SetupStep
+  step: Exclude<SetupStep, 'start'>
   state: EvenKeelState
   save: Save
   sending: boolean
@@ -166,33 +206,6 @@ interface BodyProps {
 
 function StepBody({ step, state, save, sending, onDone, onPicked }: BodyProps) {
   const shared = state.config.shared
-  if (step === 'language') {
-    const options = LANGUAGES.map((each): [Language, string] => [each, t.shared.languages[each]])
-    return (
-      <div className="setup__rows">
-        <Row
-          className="setup__row"
-          label={t.setup.pageLanguage}
-          hint={t.setup.pageLanguageHint}
-          control={
-            <Segmented
-              label={t.setup.pageLanguage}
-              options={options}
-              value={shared.language ?? language}
-              onChange={(value) => void save({ language: value, promptLanguage: value })}
-            />
-          }
-        />
-        <Row
-          className="setup__row"
-          label={t.setup.promptLanguage}
-          hint={t.setup.promptLanguageHint}
-          control={<Segmented label={t.setup.promptLanguage} options={options} value={shared.promptLanguage} onChange={(value) => void save({ promptLanguage: value })} />}
-        />
-      </div>
-    )
-  }
-  if (step === 'phone') return <PhoneStep state={state} />
   if (step === 'git') return <GitStep state={state} save={save} sending={sending} onPicked={onPicked} />
   if (step === 'agent') return <AgentStep state={state} save={save} sending={sending} />
   if (step === 'tracker') return <TrackerStep state={state} />

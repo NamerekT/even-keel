@@ -361,36 +361,95 @@
   margin-left: auto;
 }
 
-/* Phone access (BTN-1638): the three moves of an invitation, then its button or why the page cannot invite. */
-.setup-phone__how {
+/* Quick's list on the Start step (BTN-1885): a row a step, its mark, name, pick and the pick's aside; a step left to the person is amber. */
+.setup-quick {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.setup-quick__head {
+  margin: 0;
+  padding: var(--space-8) var(--space-16);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.setup-quick__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-quick__row {
   display: grid;
-  gap: var(--space-6);
-  margin: 0;
-  padding-left: var(--space-24);
+  grid-template-columns: 20px 120px auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-12);
+  padding: var(--space-8) var(--space-16);
   font-size: var(--text-14);
 }
 
-.setup-phone__done {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-8);
-  margin: 0;
-  font-size: var(--text-14);
+.setup-quick__row + .setup-quick__row {
+  border-top: 1px solid var(--border);
 }
 
-/* On the first line's middle when the text wraps. */
-.setup-phone__done .icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin-top: calc((1lh - 16px) / 2);
-  color: var(--lamp-done);
+.setup-quick__row--ask {
+  background: var(--warn-bg);
 }
 
-.setup-phone__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
+.setup-quick__mark {
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.setup-quick__mark .icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.4;
+}
+
+.setup-quick__mark--ask {
+  border: 2px solid var(--warn-fg);
+  background: transparent;
+  color: var(--warn-fg);
+  font-size: var(--text-11);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.setup-quick__name {
+  color: var(--fg-muted);
+}
+
+.setup-quick__row--ask .setup-quick__value {
+  color: var(--warn-fg);
+}
+
+.setup-quick__aside {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+/* Narrow: the pick and its aside go under the step's name. */
+@container (max-width: 520px) {
+  .setup-quick__row {
+    grid-template-columns: 20px minmax(0, 1fr);
+    row-gap: var(--space-2);
+  }
+
+  .setup-quick__value,
+  .setup-quick__aside {
+    grid-column: 2;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

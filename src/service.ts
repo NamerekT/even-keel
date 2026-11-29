@@ -445,14 +445,8 @@ await accessBook.keyIs(token)
 const access: AccessControl = {
   book: accessBook,
   passkeys: new PasskeyDesk(db, accessBook.person, { changed: devicesChanged }),
-  // The invitations of new devices (BTN-1655): every change makes the pages read "Sign-in and devices" anew, and the
-  // state carries `signInOn` for the setup's "Phone access" step (BTN-1638).
-  invites: new InviteDesk(db, accessBook, {
-    changed: () => {
-      devicesChanged()
-      stateChanged()
-    },
-  }),
+  // The invitations of new devices (BTN-1655): every change makes the pages read "Sign-in and devices" anew.
+  invites: new InviteDesk(db, accessBook, { changed: devicesChanged }),
   inviteRate: new RateLimit(INVITE_CALLS, 60_000),
   keyTries: new KeyTries(),
   // The page's outside addresses, for an invitation made by `localhost` (BTN-1661).

@@ -1,7 +1,7 @@
 {
   "pages/GitSwitch.tsx": 2,
   "pages/ProjectAdd.tsx": 5,
-  "pages/Setup.tsx": 2,
   "pages/SetupGit.tsx": 2,
+  "pages/SetupStart.tsx": 2,
   "pages/WizardRepo.tsx": 2
 }

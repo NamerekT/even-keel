@@ -9,7 +9,14 @@ import {
   gitStepReady,
   gitYesToKeep,
   profileShortName,
+  quickAgent,
+  quickAsks,
+  quickGit,
+  quickPassed,
+  advancedPassed,
+  setupMode,
   setupStep,
+  setupSteps,
   setupStop,
   stepAnswered,
   stepBeside,
@@ -17,22 +24,22 @@ import {
   type SetupFacts,
 } from './setupSteps.js'
 
-const NOTHING: SetupFacts = { language: null, defaultGit: null, git: undefined, agentReady: false, profiles: 0, tally: null, signInOn: false, passed: [] }
+const NOTHING: SetupFacts = { defaultGit: null, git: undefined, agentReady: false, agentPick: null, profiles: 0, tally: null, passed: [] }
 const ANSWERED: SetupFacts = {
-  language: 'en',
   defaultGit: false,
   git: undefined,
   agentReady: true,
+  agentPick: null,
   profiles: 0,
   tally: null,
-  signInOn: false,
-  passed: ['phone', 'tracker', 'updates', 'stats'],
+  passed: ['advanced', 'tracker', 'updates', 'stats'],
 }
 
 describe('stepAnswered', () => {
   it('takes a step as answered by its own setting (BTN-1023)', () => {
-    expect(stepAnswered('language', NOTHING)).toBe(false)
-    expect(stepAnswered('language', { ...NOTHING, language: 'ru' })).toBe(true)
+    expect(stepAnswered('start', NOTHING)).toBe(false)
+    expect(stepAnswered('start', { ...NOTHING, passed: ['quick'] })).toBe(true)
+    expect(stepAnswered('start', { ...NOTHING, passed: ['advanced'] })).toBe(true)
     expect(stepAnswered('tracker', { ...NOTHING, profiles: 1 })).toBe(true)
     expect(stepAnswered('stats', { ...NOTHING, tally: 'local' })).toBe(true)
   })
@@ -60,20 +67,19 @@ describe('stepAnswered', () => {
     expect(stepAnswered('agent', { ...NOTHING, passed: ['git', 'tracker', 'updates', 'stats'] })).toBe(false)
     expect(stepAnswered('agent', { ...NOTHING, agentReady: true })).toBe(true)
   })
-
-  it('takes phone access as answered once a device was let in by an invitation, or once skipped (BTN-1638)', () => {
-    expect(stepAnswered('phone', NOTHING)).toBe(false)
-    expect(stepAnswered('phone', { ...NOTHING, signInOn: true })).toBe(true)
-    expect(stepAnswered('phone', { ...NOTHING, passed: ['phone'] })).toBe(true)
-  })
 })
 
 describe('setupStop', () => {
   it('names the first step without an answer', () => {
-    expect(setupStop(NOTHING)).toBe('language')
+    expect(setupStop(NOTHING)).toBe('start')
     expect(setupStop({ ...ANSWERED, agentReady: false })).toBe('agent')
-    expect(setupStop({ ...ANSWERED, passed: ['stats'] })).toBe('phone')
-    expect(setupStop({ ...ANSWERED, signInOn: true, passed: ['stats'] })).toBe('tracker')
+    expect(setupStop({ ...ANSWERED, passed: ['advanced', 'stats'] })).toBe('tracker')
+  })
+
+  it("goes over Quick's line only: the steps it closed itself are not asked (BTN-1885)", () => {
+    const quick: SetupFacts = { ...NOTHING, defaultGit: true, git: READY, passed: ['quick', 'git', 'tracker', 'updates', 'stats'] }
+    expect(setupStop(quick)).toBe('agent')
+    expect(setupStop({ ...quick, agentReady: true })).toBeNull()
   })
 
   it('is null once every step has its answer: the project wizard is next', () => {
@@ -157,20 +163,26 @@ describe('setupStep', () => {
   it('reads the step of the address, the first one where it names none it knows', () => {
     expect(setupStep(new URLSearchParams('step=tracker'))).toBe('tracker')
     expect(setupStep(new URLSearchParams('step=stats&db=server'))).toBe('stats')
-    expect(setupStep(new URLSearchParams('step=service'))).toBe('language')
-    expect(setupStep(new URLSearchParams(''))).toBe('language')
+    expect(setupStep(new URLSearchParams('step=service'))).toBe('start')
+    expect(setupStep(new URLSearchParams('step=phone'))).toBe('start')
+    expect(setupStep(new URLSearchParams(''))).toBe('start')
   })
 })
 
 describe('stepBeside', () => {
-  it('goes through the steps with phone access right after the languages and the stats last', () => {
-    expect(stepBeside('language', 1)).toBe('phone')
-    expect(stepBeside('phone', 1)).toBe('git')
+  it("goes through Advanced's steps from Start to the stats", () => {
+    expect(stepBeside('start', 1)).toBe('git')
     expect(stepBeside('git', 1)).toBe('agent')
     expect(stepBeside('updates', 1)).toBe('stats')
     expect(stepBeside('stats', 1)).toBeNull()
-    expect(stepBeside('language', -1)).toBeNull()
+    expect(stepBeside('start', -1)).toBeNull()
     expect(stepBeside('agent', -1)).toBe('git')
+  })
+
+  it('goes through a line of its own, and has nothing beside a step not on it', () => {
+    expect(stepBeside('start', 1, ['start', 'agent'])).toBe('agent')
+    expect(stepBeside('agent', 1, ['start', 'agent'])).toBeNull()
+    expect(stepBeside('tracker', -1, ['start', 'agent'])).toBeNull()
   })
 
   it('makes the address of a step', () => {
@@ -229,5 +241,74 @@ describe('agentReady', () => {
   it('reads the installed CLI from the accounts without copies', () => {
     expect(agentReady('opencode', undefined, signedIn, 'opencode')).toBe(true)
     expect(agentReady('opencode', undefined, { ...signedIn, missing: ['opencode'] }, 'opencode')).toBe(false)
+  })
+})
+
+describe('quickAgent', () => {
+  const providers = ['claude', 'codex']
+  const one = { key: 'global', agent: 'claude' }
+
+  it('picks the one agent ready to run when it has exactly one account (BTN-1885)', () => {
+    expect(quickAgent(providers, undefined, { missing: [], accounts: [one] })).toEqual({ provider: 'claude', key: 'global' })
+  })
+
+  it('picks nothing with several accounts of one agent or several agents ready', () => {
+    expect(quickAgent(providers, undefined, { missing: [], accounts: [one, { key: 'work', agent: 'claude' }] })).toBeNull()
+    expect(quickAgent(providers, undefined, { missing: [], accounts: [one, { key: 'codex', agent: 'codex' }] })).toBeNull()
+  })
+
+  it('picks nothing without an account or without a CLI, and leaves out an agent that cannot run', () => {
+    expect(quickAgent(providers, undefined, { missing: [], accounts: [] })).toBeNull()
+    expect(quickAgent(providers, undefined, { missing: ['claude'], accounts: [one] })).toBeNull()
+    expect(quickAgent(providers, undefined, { missing: ['codex'], accounts: [one, { key: 'codex', agent: 'codex' }] })).toEqual({ provider: 'claude', key: 'global' })
+  })
+})
+
+describe('quickGit', () => {
+  it('says Yes to git found with a name and an e-mail, No to git not found (BTN-1885)', () => {
+    expect(quickGit(null, READY)).toBe(true)
+    expect(quickGit(null, ABSENT)).toBe(false)
+  })
+
+  it('asks for the name and e-mail when git has none, and asks while git is not read', () => {
+    expect(quickGit(null, { ...READY, email: null })).toBe('ask')
+    expect(quickGit(null, undefined)).toBe('ask')
+  })
+
+  it('keeps a No given, and asks after a Yes given to a git not found', () => {
+    expect(quickGit(false, READY)).toBe(false)
+    expect(quickGit(true, ABSENT)).toBe('ask')
+  })
+})
+
+describe('the Quick and Advanced lines', () => {
+  const facts: SetupFacts = { ...NOTHING, git: READY, agentPick: { provider: 'claude', key: 'global' } }
+
+  it('leaves nothing between Start and the project when Quick finds git and one agent (BTN-1885)', () => {
+    expect(quickAsks(facts)).toEqual([])
+    expect(setupSteps(facts)).toEqual(['start'])
+  })
+
+  it('shows the steps Quick would leave, on Start before its pick is kept', () => {
+    expect(setupSteps({ ...facts, agentPick: null })).toEqual(['start', 'agent'])
+    expect(setupSteps({ ...facts, git: { ...READY, name: null } })).toEqual(['start', 'git'])
+  })
+
+  it('keeps the steps Quick left once picked, answered or not', () => {
+    const passed = quickPassed([], ['agent'])
+    expect(setupMode(passed)).toBe('quick')
+    expect(setupSteps({ ...facts, passed })).toEqual(['start', 'agent'])
+    expect(stepAnswered('git', { ...facts, passed })).toBe(true)
+    expect(stepAnswered('stats', { ...facts, passed })).toBe(true)
+  })
+
+  it('shows every step on Advanced, picked on Start or kept', () => {
+    expect(setupSteps(facts, 'advanced')).toEqual(['start', 'git', 'agent', 'tracker', 'updates', 'stats'])
+    expect(setupSteps({ ...facts, passed: advancedPassed(quickPassed([], [])) })).toEqual(['start', 'git', 'agent', 'tracker', 'updates', 'stats'])
+  })
+
+  it('drops Advanced and the steps Quick closed before when Quick is picked again', () => {
+    expect(quickPassed(['advanced', 'git', 'agent', 'tracker'], ['git'])).toEqual(['tracker', 'quick', 'updates', 'stats', 'agent'])
+    expect(advancedPassed(['quick', 'git', 'stats'])).toEqual(['git', 'stats', 'advanced'])
   })
 })

@@ -49,23 +49,18 @@ npm run dev:fake
 
 ## The first start
 
-The projects and the settings live in Even Keel's database and are edited on the page; there is no file to create. The first start walks a short setup, each choice saved as you make it and changed later in **Settings**:
+The projects and the settings live in Even Keel's database and are edited on the page; there is no file to create. The first start opens a short setup, each choice saved as you make it and changed later in **Settings**.
 
-- the languages of the page and of the session prompts;
-- [phone access](#phone-access) (or later) — the phone comes in by an invitation;
-- [git](#the-git-step) — whether it is installed, and the name and e-mail commits are made as;
-- [the agent](#the-agent-step) all projects run on by default, its account and which version of its CLI sessions run on;
-- a tracker profile (or later);
-- whether Even Keel may ask GitHub twice a day for a new release — nothing is asked until you answer;
-- and the [statistics](stats.md#statistics).
+### The Start step
 
-A step gets its tick only once it has its answer, and a step you skip is not offered again.
+The first step picks the language, English or Russian, for the page and the session prompts at once, and how to set up:
+
+- **Quick** (picked in advance) chooses for you and shows what it found: git and the name commits are made as, the agent and its account, the built-in tracker, the check for a new release twice a day, and no statistics. Only what Even Keel could not settle itself is highlighted and becomes a step of its own: [the Git step](#the-git-step) when git has no name or e-mail for commits, [the Agent step](#the-agent-step) unless exactly one agent is installed with exactly one account. Without git, Quick goes on without it; install git later and turn it on in Settings. Most people go straight to their first project.
+- **Advanced** walks every step: [git](#the-git-step), [the agent](#the-agent-step) all projects run on by default with its account and the version of its CLI, a tracker profile, whether Even Keel may ask GitHub twice a day for a new release, and the [statistics](stats.md#statistics). It also sets the page's and the prompts' languages apart.
+
+The button names the step that comes next. A step gets its tick only once it has its answer, and a step you skip is not offered again. To let a phone in, use Settings → **Sign-in and devices** ([Signing in on a new device](remote.md#signing-in-on-a-new-device)).
 
 If you leave the setup unfinished, **Add project** (or **Connect your own** in the demo's band) first asks whether to finish it: **Set up** goes back to the step it stopped at, **Not now** leaves you where you are. On the welcome page with no project yet, the card **Set up Even Keel and connect a project** takes you back to that step at once.
-
-### Phone access
-
-The second step lets your phone in without typing a key: **Invite the phone** opens the invitation's QR and link ([Signing in on a new device](remote.md#signing-in-on-a-new-device)). The step gets its tick once the first device is in. The phone reaches the page by the name of a proxy on this machine, such as a Tailscale Service ([Reaching the page from another machine](remote.md#reaching-the-page-from-another-machine)). No proxy yet? Press **Skip for now**: the same invitation is under Settings → **Sign-in and devices**.
 
 ### The Git step
 

@@ -17,8 +17,7 @@ export interface Invitation {
 }
 
 /**
- * The invitation dialog's flow (BTN-1655), shared by "Sign-in and devices" and the setup's "Phone access" step (BTN-1638):
- * a decision taken in the dialog closes it, a refusal stays in it. `changed` — the invitations changed, read them anew.
+ * The invitation dialog's flow of "Sign-in and devices" (BTN-1655): a decision taken in the dialog closes it, a refusal stays in it. `changed` — the invitations changed, read them anew.
  */
 export function useInvitation(post: AuthPost, changed: () => void): Invitation {
   const [made, setMade] = useState<InviteMade | null>(null)

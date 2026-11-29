@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { PROVIDERS } from '../../../src/agent/providers.js'
 import { firstRun } from '../../../src/setup.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
 import { ownProjects } from '../state.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
-import { agentReady, setupStop, stepPath, type SetupFacts, type SetupStep } from './setupSteps.js'
+import { agentReady, quickAgent, setupMode, setupSteps, setupStop, stepPath, type SetupFacts, type SetupStep } from './setupSteps.js'
 import { trackerProfiles } from './SetupTracker.js'
 
 export const ADD_PROJECT = '/projects/add'
@@ -16,23 +17,31 @@ export const FROM_SETUP = { fromSetup: true }
 export function setupFacts(state: EvenKeelState): SetupFacts {
   const shared = state.config.shared
   return {
-    language: shared.language,
     defaultGit: shared.defaultGit,
     git: state.git,
     agentReady: agentReady(shared.provider, state.cliCopies?.[shared.provider], state.account, shared.accounts[shared.provider] ?? ''),
+    agentPick: quickAgent(PROVIDERS, state.cliCopies, state.account),
     profiles: trackerProfiles(state).length,
     tally: state.tally,
-    signInOn: state.signInOn === true,
     passed: shared.setupPassed,
   }
 }
 
 /**
- * The step the setup stopped at while the first run holds (BTN-1023); `null` — nothing to ask: the first run is over, or
+ * The step the setup stopped at while the first run holds (BTN-1023), or, after Quick, which ends the first run at once
+ * by turning the stats off, while there is no project yet (BTN-1885); `null` — nothing to ask: the first run is over, or
  * every step has its answer and the project wizard is the next one.
  */
 export function unfinishedStep(state: EvenKeelState): SetupStep | null {
-  return firstRun(state.tally, ownProjects(state).length) ? setupStop(setupFacts(state)) : null
+  const projects = ownProjects(state).length
+  const quick = projects === 0 && setupMode(state.config.shared.setupPassed) === 'quick'
+  return quick || firstRun(state.tally, projects) ? setupStop(setupFacts(state)) : null
+}
+
+/** The setup's last step on its line, where the project wizard's "Back" goes. */
+export function lastSetupStep(state: EvenKeelState): SetupStep {
+  const steps = setupSteps(setupFacts(state))
+  return steps[steps.length - 1] ?? 'start'
 }
 
 /**

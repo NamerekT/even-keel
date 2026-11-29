@@ -42,7 +42,7 @@ database's rows keep (BTN-199). A cell gives what the key is; how its feature be
 | `backup.dir` | G | — an absolute folder of the state database's automatic copies; `null` — `backups/` in the state folder (BTN-1083, BTN-1179, `docs/storage/backup.md`) | page, hand | `null` |
 | `backup.keep` | G | — whole checked copies 1–365 the rotation keeps, the copy before schema steps among them | page, hand | 14 |
 | `defaultGit` | G | — the setup's answer to "Use git?", the mode the project wizard starts on; `null` — not asked yet. Never inherited (BTN-886, `docs/web/setup.md`) | the setup's Git step, page, hand | `null` |
-| `setupPassed` | G | — the setup's steps passed with no setting of their own to tell it (`PASSABLE_STEPS` in `src/setup.ts`; BTN-1023, `docs/web/setup.md`); read only by the page | the setup, hand | `[]` |
+| `setupPassed` | G | — the setup's steps passed with no setting of their own to tell it, and the Start step's pick `quick` or `advanced` with the steps Quick closed (`PASSABLE_STEPS` in `src/setup.ts`; BTN-1023, BTN-1885, `docs/web/setup.md`); read only by the page | the setup, hand | `[]` |
 | `context.warn`, `context.danger` | G | — warning and danger thresholds, percent of the window the session's agent reports | page, hand | 50, 80 |
 | `stats.compare.*`, `stats.moves`, `stats.otherBelow` | G | — | page, hand | `DEFAULT_COMPARE`, `{}`, 0 |
 | `contextHandoffs` | G, P | P over G; `false` — no handoff by context size, the agent's own compaction keeps the context (BTN-255, `docs/sessions/checkpoint.md`) | page, hand | `true` |
