@@ -6,7 +6,7 @@ import { taskSession } from '../../web/src/state.js'
 import type { AccountHome } from '../account/homes.js'
 import { BuiltinStore } from '../builtin/store.js'
 import { readWarmPings } from '../sessions/warm-pings.js'
-import { commitAndMerge, Gate, parked, type Turn, type TurnContext } from './agent.fixture.js'
+import { checkpoint, commitAndMerge, Gate, parked, type Turn, type TurnContext } from './agent.fixture.js'
 import { Elsewhere, type JoinOptions } from './elsewhere.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
@@ -178,6 +178,51 @@ describe("the chain of a machine pool's project", { timeout: scaled(180_000) }, 
     await run.until(() => onHub() === 2, `the commands after ABC-2 on the hub: ${JSON.stringify(ran())}`, { limitMs: 10 * 60_000 })
     await run.pass(60_000)
     expect(onMachine()).toBe(1)
+  })
+
+  it("hands a task's checkpoint over at once, its turn ended on a background command, while another task of the project lands behind the chain (BTN-1887)", async () => {
+    const gate = join(run.dir, 'gate.txt')
+    const script = join(run.dir, 'check.js')
+    await writeFile(
+      script,
+      `const fs = require('fs')\nconst end = Date.now() + 300000\nconst wait = () => fs.existsSync(${JSON.stringify(gate)}) || Date.now() > end ? process.exit(0) : setTimeout(wait, 50)\nwait()\n`,
+    )
+    // The check runs only on a merge with a remote main that moved meanwhile.
+    run.project.commands = { check: [nodeCommand(script)] }
+    run.config.parallel = 3
+    run.board.add('ABC-1')
+    run.board.add('ABC-2')
+    run.agent.script('ABC-1', async (turn) => {
+      const other = join(run.dir, 'other')
+      run.gitIn(run.dir, 'clone', '-q', '-c', 'core.autocrlf=false', run.remote, other)
+      await writeFile(join(other, 'elsewhere.txt'), 'elsewhere\n')
+      run.gitIn(other, 'add', 'elsewhere.txt')
+      run.gitIn(other, '-c', 'user.name=John Doe', '-c', 'user.email=john@example.com', 'commit', '-q', '-m', 'Elsewhere')
+      run.gitIn(other, 'push', '-q', 'origin', 'main')
+      return commitAndMerge('one.txt')(turn)
+    })
+    const ready = new Gate()
+    run.agent.script('ABC-2', parked(ready, async (turn) => {
+      turn.background()
+      return checkpoint('.temp/handoff.md', 'Half of it is done.\n')(turn)
+    }), commitAndMerge('two.txt'))
+    const { machine, own } = await pooled()
+    run.service.configStore.saveWidth(PROJECT_ID, 2)
+    await run.post('task/run', { task: 'ABC-1', machines: [own] })
+    await run.post('task/run', { task: 'ABC-2', machines: [machine] })
+    await run.startChain(PROJECT_ID)
+
+    const underway = () => (run.service.dispatcher.landingFacts()[PROJECT_ID] ?? []).some((each) => each.task === 'ABC-1' && each.underway === true)
+    await run.until(underway, 'the landing of ABC-1 behind the chain', { step: 5_000, limitMs: 10 * 60_000 })
+    ready.open()
+    // Each step of the clock waits up to 10 s of real time while the check runs: few and long steps.
+    const launchesOf = (task: string) => launches().filter((call) => call.task === task)
+    await run.until(() => launchesOf('ABC-2').length === 2, 'ABC-2 handed over by its checkpoint', { step: 5_000, limitMs: 30_000 })
+    expect(underway()).toBe(true)
+    expect(run.board.status('ABC-1')).not.toBe('Done')
+
+    await writeFile(gate, 'go\n')
+    await run.until(() => run.board.status('ABC-1') === 'Done' && run.board.status('ABC-2') === 'Done', 'both tasks done', { limitMs: 10 * 60_000 })
   })
 
   it("answers a hub session's tracker writes while the project's read asks a machine gone silent whether its task is merged, the read let go with the connection (BTN-1884)", async () => {

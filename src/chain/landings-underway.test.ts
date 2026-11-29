@@ -96,7 +96,8 @@ describe("The lane's merge fact of the session's last turn (BTN-1834)", () => {
     outcome = { state: 'none' }
     await step(made)
     expect(merge(made)?.state).toBe('merged')
-    expect(merged).not.toHaveBeenCalled()
+    // Once, ahead of the first landing (BTN-1887): a merged turn's fact stands.
+    expect(merged).toHaveBeenCalledTimes(1)
   })
 
   it('asks the checkout once a turn when nothing lands: not merged, then merged after the next turn', async () => {
@@ -115,9 +116,9 @@ describe("The lane's merge fact of the session's last turn (BTN-1834)", () => {
     expect(merge(made)).toEqual({ session: 's1', state: 'merged', at: '2026-09-26T12:10:00.000Z', lastReply: '2026-09-26T12:09:00.000Z' })
   })
 
-  it('is checked while the landing waits for its turn behind another task', async () => {
+  it('is checked ahead of the landing, also while it waits for its turn behind another task', async () => {
     const landing = held()
-    const merged = vi.fn(async (_project: string, task: string) => (task === 'ABC-2' ? ['c0ffee1'] : []))
+    const merged = vi.fn(async () => ['c0ffee1'])
     const made = setup({
       state: {
         ...emptyChainState(),
@@ -134,8 +135,8 @@ describe("The lane's merge fact of the session's last turn (BTN-1834)", () => {
     made.handoffs['ABC-1'] = handoff('s1')
     made.handoffs['ABC-2'] = handoff('s2')
     await step(made)
-    expect(made.dispatcher.state.active[1]?.current?.merge?.state).toBe('merged')
-    expect(made.dispatcher.state.active[0]?.current?.merge).toBeUndefined()
+    expect(made.log).toContain('chain: ABC-2 waits to land until the landing of ABC-1 is over')
+    expect(made.dispatcher.state.active.map((lane) => lane.current?.merge?.state)).toEqual(['merged', 'merged'])
   })
 
   it('is left unset when the checkout cannot be asked: the page waits out the check', async () => {

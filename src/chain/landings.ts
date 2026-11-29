@@ -13,6 +13,8 @@ const RETRY_MS = [30_000, 120_000]
 const REMOTE_WAIT_MS = 600_000
 /** How long a step waits for a landing: one that merges, checks or waits for a machine off the link goes on behind the chain. */
 export const LANDING_WAIT_MS = 2_000
+/** How long a turn found without a merge passes for one before the checkout's main is asked again. */
+export const RECHECK_MS = 60_000
 
 const LANDING_RETRY_WHY: Record<TransientFailure, string> = {
   network: 'the remote is out of reach for its landing',
@@ -105,6 +107,8 @@ export class Landings {
   private readonly flights = new Map<string, Flight[]>()
   /** By task: the task whose landing it waits for, told in the log once. */
   private readonly waits = new Map<string, string>()
+  /** By task: when the checkout's main was last found without the merge of its session's ended turn. */
+  private readonly asked = new Map<string, number>()
 
   constructor(
     private readonly state: ChainState,
@@ -136,15 +140,20 @@ export class Landings {
     const machine = this.machineOf(project, task)
     // Nothing is asked of a machine off the link: the call would wait for it.
     if (!this.online(machine)) return false
+    // A skip or a release from the page may end the task while the check awaits: the step starts over.
     if (land === undefined) {
       await this.check(project, current)
-      // A skip or a release from the page may end the task while the check awaits: the step starts over.
       return chain.current !== current
     }
+    // A turn that merged nothing has nothing to land: it neither takes the project's turn nor waits for it (BTN-1887).
+    if (commit === undefined && (await this.check(project, current)) === 'unmerged') {
+      this.waits.delete(task)
+      return chain.current !== current
+    }
+    if (chain.current !== current) return true
     const turn = this.turnOf(project)
     if (turn !== undefined) {
       this.waitFor(task, turn)
-      await this.check(project, current)
       return true
     }
     this.waits.delete(task)
@@ -195,21 +204,31 @@ export class Landings {
   }
 
   /**
-   * Nothing to land, or the landing waits for its turn: whether the checkout's main has the session's merge — landed
-   * already, the tracker not closing the task yet — or not (BTN-1834). One query a turn: a fact of the turn stands.
+   * Whether the checkout's main has the session's merge of its ended turn — landed already, the tracker not closing the
+   * task yet — or not (BTN-1834); unknown while the turn goes on or when the machine did not answer. One query a turn: a
+   * fact of the turn stands, besides `unmerged`, asked again each `RECHECK_MS` for a merge made by hand (BTN-1887).
    */
-  private async check(project: string, current: CurrentTask): Promise<void> {
+  private async check(project: string, current: CurrentTask): Promise<MergeFact['state'] | undefined> {
     const was = current.merge
     const lastReply = this.lastReplyOf(current)
-    if (!turnEnded(current, lastReply) || (was !== undefined && was.session === current.sessionId && was.lastReply === lastReply)) return
+    if (!turnEnded(current, lastReply)) return undefined
+    const now = this.deps.now().getTime()
+    if (was !== undefined && was.session === current.sessionId && was.lastReply === lastReply) {
+      const asked = this.asked.get(current.task) ?? Date.parse(was.at)
+      if (was.state === 'merged' || now - asked < RECHECK_MS) return was.state
+    }
     let merged: string[]
     try {
       merged = await this.deps.machine.merged(project, current.task, true)
     } catch {
       // Unchecked, the page waits out `MERGE_CHECK_MS` and shows the question.
-      return
+      return undefined
     }
-    this.mark(current, merged.length > 0 ? 'merged' : 'unmerged')
+    const state = merged.length > 0 ? 'merged' : 'unmerged'
+    if (state === 'unmerged') this.asked.set(current.task, now)
+    else this.asked.delete(current.task)
+    this.mark(current, state)
+    return state
   }
 
   private lastReplyOf(current: CurrentTask): string | null {
