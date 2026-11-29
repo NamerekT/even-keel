@@ -16,6 +16,12 @@ export type CleanupContext = Pick<MachineContext, 'journal' | 'agents' | 'agents
 export const STOP_RETRY_MS = 5 * 60_000
 
 /**
+ * How long a cleanup after Done waits for the monitor to list a session the launch log gave the task this recently
+ * (BTN-1880); one never listed by then is taken as gone, its leftover processes swept.
+ */
+export const UNLISTED_MS = 5 * 60_000
+
+/**
  * Stops the task's sessions that are not mid-turn; the rest are kept in `lingering`, to be stopped once their turn ends
  * (BTN-616). A stop that timed out waiting for the account folder's queue is kept too, to be tried again (EKR-99):
  * `retrying` says so, and the cleanup then leaves the worktree folder the session holds to `deferLeftFolder`.
@@ -32,6 +38,13 @@ export async function stopTaskSessions(
   sweep: Sweep = killOrphans,
 ): Promise<{ warnings: Notice[]; retrying: boolean }> {
   const own = new Set(ctx.journal.filter((entry) => entry.task === task).map((entry) => entry.sessionId))
+  // A session launched just before the Done may not be listed yet (BTN-1880): it is waited for, not taken as gone.
+  const listed = new Set(ctx.agents.map((agent) => agent.sessionId))
+  const since = Date.now() - UNLISTED_MS
+  const unlisted = new Set(ctx.journal
+    .filter((entry) => entry.task === task && entry.project === project && entry.sessionId !== '' && Date.parse(entry.at) >= since && !listed.has(entry.sessionId))
+    .map((entry) => entry.sessionId))
+  for (const sessionId of unlisted) ctx.lingering.expect(task, sessionId, project, Date.now() + UNLISTED_MS)
   const slots = slotPaths(repo, count)
   const inPlace = (agent: AgentEntry) =>
     shared
@@ -63,7 +76,7 @@ export async function stopTaskSessions(
   }
   // A session still live, kept for later or not stopped, keeps its processes: only those of the gone ones are killed,
   // and the task's mark (BTN-1389) only once none of its sessions is left live.
-  const live = new Set(ctx.agents.filter((agent) => isLive(agent) && !stopped.has(agent.sessionId)).map((agent) => agent.sessionId))
+  const live = new Set([...ctx.agents.filter((agent) => isLive(agent) && !stopped.has(agent.sessionId)).map((agent) => agent.sessionId), ...unlisted])
   const gone = [...new Set([...own, ...stopped])].filter((id) => !live.has(id))
   const lasting = [...own, ...sessions.map((agent) => agent.sessionId)].some((id) => live.has(id))
   await sweep(lasting ? gone : [...gone, taskMark(project, task)], task)
@@ -95,6 +108,10 @@ export function deferLeftFolder(ctx: CleanupContext, project: string, repo: stri
  */
 export function stopLingering(ctx: CleanupContext, git: Git = runGit, sweep: Sweep = killOrphans): Promise<void> {
   return ctx.lingering.alone(async () => {
+    for (const { task, sessionId, project } of ctx.lingering.lapsed(ctx.agents, Date.now())) {
+      console.log(`cleanup: the session ${sessionId} of ${task} was never listed after its Done, taken as gone`)
+      await sweep(ctx.lingering.holds(project, task) ? [sessionId] : [sessionId, taskMark(project, task)], task)
+    }
     const due = ctx.lingering.due(ctx.agents, midTurn)
     for (const [index, { task, agent, retry, project }] of due.entries()) {
       if (agent.id === undefined) continue

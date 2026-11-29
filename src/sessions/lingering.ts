@@ -25,10 +25,13 @@ interface Kept {
   task: string
   project?: string
   retry?: StopRetry
+  /** A session the monitor has not listed yet (BTN-1880): waited for until this time, then forgotten (`lapsed`). */
+  unlisted?: number
 }
 
 /**
- * The sessions a cleanup after Done left running (BTN-616): found mid-turn, or whose stop timed out (EKR-99). Nothing
+ * The sessions a cleanup after Done left running (BTN-616): found mid-turn, whose stop timed out (EKR-99), or not listed
+ * by the monitor yet (BTN-1880). Nothing
  * else stops them once their task has left the chain, and a Codex session would rest as `waiting` for good. Each is
  * stopped once its turn ends (exception 4 of invariant 1), and the worktree folder it held is removed after it. The
  * sessions are in memory: a restart loses them, as it loses the cleanup that kept them. The left folders are saved
@@ -57,6 +60,25 @@ export class Lingering {
     this.sessions.set(sessionId, { task, ...(retry === undefined ? {} : { retry }), ...(project === undefined ? {} : { project }) })
   }
 
+  /**
+   * A session the launch log gives the task but the monitor has not listed yet (BTN-1880): stopped as a kept one once
+   * listed and not mid-turn; never listed by `until`, it is given by `lapsed`. A session kept already stays as it is.
+   */
+  expect(task: string, sessionId: string, project: string, until: number): void {
+    if (!this.sessions.has(sessionId)) this.sessions.set(sessionId, { task, project, unlisted: until })
+  }
+
+  /** The sessions `expect` waited for that the monitor still has not listed by their time, forgotten as they are given. */
+  lapsed(agents: AgentEntry[], now: number): { task: string; sessionId: string; project: string }[] {
+    const lapsed: { task: string; sessionId: string; project: string }[] = []
+    for (const [sessionId, kept] of this.sessions) {
+      if (kept.unlisted === undefined || now < kept.unlisted || agents.some((each) => each.sessionId === sessionId)) continue
+      this.sessions.delete(sessionId)
+      lapsed.push({ task: kept.task, sessionId, project: kept.project! })
+    }
+    return lapsed
+  }
+
   leave(folder: LeftFolder): void {
     this.folders.set(folder.path, folder)
     this.store?.save(folder)
@@ -72,11 +94,16 @@ export class Lingering {
     this.store?.drop(folder.path)
   }
 
-  /** The kept sessions whose turn has ended, to stop now, forgotten as they are given; a session gone meanwhile is forgotten too. */
+  /**
+   * The kept sessions whose turn has ended, to stop now, forgotten as they are given; a session gone meanwhile is
+   * forgotten too. One still waited for by `expect` and not listed yet is left to wait.
+   */
   due(agents: AgentEntry[], busy: (agent: AgentEntry) => boolean): (Kept & { agent: AgentEntry })[] {
     const due: (Kept & { agent: AgentEntry })[] = []
     for (const [sessionId, kept] of this.sessions) {
       const agent = agents.find((each) => each.sessionId === sessionId)
+      if (agent === undefined && kept.unlisted !== undefined) continue
+      delete kept.unlisted
       if (agent !== undefined && isLive(agent) && busy(agent)) continue
       this.sessions.delete(sessionId)
       if (agent !== undefined && isLive(agent)) due.push({ ...kept, agent })

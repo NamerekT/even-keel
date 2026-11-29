@@ -157,6 +157,24 @@ describe('the chain end to end', { timeout: scaled(60_000) }, () => {
     expect(stops()).toEqual([session.sessionId, hand])
   })
 
+  it('stops a session whose task went to Done before the monitor listed it, once the monitor lists it (BTN-1880)', async () => {
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', commitAndMerge('ABC-1.txt'))
+    await run.start()
+    const listing = new Gate()
+    run.agent.listing = listing
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done before its session is listed')
+    const session = launches()[0]!
+    await run.until(() => run.git('branch', '--list', 'abc-*') === '', 'the cleanup after Done of ABC-1 run')
+    expect(stops()).toEqual([])
+
+    run.agent.listing = null
+    listing.open()
+    await run.until(() => stops().includes(session.sessionId), 'the session of ABC-1 stopped once listed')
+    expect(run.agent.isGone(session.sessionId)).toBe(true)
+  })
+
   it('closes a task that needed no change with the reason as a comment', async () => {
     run.board.add('ABC-1')
     run.board.add('ABC-2', 'ABC-1')

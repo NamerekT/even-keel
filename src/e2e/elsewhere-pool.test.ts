@@ -131,8 +131,7 @@ describe("the chain of a machine pool's project", { timeout: scaled(180_000) }, 
     await run.until(() => !run.service.machineLink.network.connected(machine), 'the machine off the link')
     await run.post('task/run', { task: 'ABC-1', machines: [own] })
     await run.post('chain/reassign', { project: PROJECT_ID, task: 'ABC-1' })
-    // Done before the hub's monitor lists its session, the cleanup would not see it to stop (BTN-1880).
-    await run.until(() => launches().length === 2 && run.service.agents.some((agent) => agent.sessionId === launches()[1]!.sessionId), "the hub's session listed", { limitMs: 10 * 60_000 })
+    await run.until(() => launches().length === 2, "the hub's session launched", { limitMs: 10 * 60_000 })
     gate.open()
     await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done on the hub', { limitMs: 10 * 60_000 })
     await elsewhere.backOnLink()
