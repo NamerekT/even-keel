@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { quietGit } from '../memory/git/quiet-git.fixture.js'
 import { landTask } from './landing.js'
 import { landedCommit, landedCommits } from './merged.js'
 import { runGit } from './run.js'
@@ -11,6 +12,8 @@ import type { Git } from './types.js'
 
 // The main branch is not called `main`: the user's global `git sync` alias, written for main, would take the landing.
 const MAIN = 'trunk'
+
+quietGit()
 
 let root: string
 let remote: string

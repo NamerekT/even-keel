@@ -64,6 +64,32 @@ describe('MemorySync', { timeout: 120_000 }, () => {
     expect(a.timers).toEqual([])
   })
 
+  it('rebases only onto a remote that went ahead and pushes only what is ahead of it (BTN-1870)', async () => {
+    const a = copy('a')
+    await a.sync.start()
+    write(a, 'tone.md', record('tone', 'Short answers'))
+    await a.sync.sync()
+    const b = copy('b')
+    await b.sync.start()
+    a.commands.length = 0
+    expect(await a.sync.sync()).toMatchObject({ reached: true })
+    expect(a.commands).toEqual(['add', 'diff', 'fetch', 'rev-list', 'log'])
+
+    write(b, 'tone.md', record('tone', 'Shorter answers'))
+    await b.sync.sync()
+    a.commands.length = 0
+    expect(await a.sync.sync()).toMatchObject({ reached: true })
+    expect(a.commands).toEqual(['add', 'diff', 'fetch', 'rev-list', 'rebase', 'log'])
+    expect(read(a, 'tone.md')).toBe(record('tone', 'Shorter answers'))
+
+    write(a, 'style.md', record('style', 'Plain words'))
+    a.commands.length = 0
+    expect(await a.sync.sync()).toMatchObject({ committed: ['style.md'], reached: true })
+    expect(a.commands).toContain('push')
+    expect(a.commands).not.toContain('rebase')
+    expect(await inBare()).toEqual(['.gitattributes', 'MEMORY.md', 'style.md', 'tone.md'])
+  })
+
   it('lists a renamed record by its new path and a deleted one by its old', async () => {
     const a = copy('a')
     await a.sync.start()

@@ -87,7 +87,11 @@ async function baseOf(git: Git, repo: string, own: string[], main: string): Prom
   if (line.code !== 0) return null
   for (const commit of line.out.split(/\r?\n/).filter(Boolean)) {
     let clear = true
-    for (const each of own) if ((await git(repo, ['merge-base', '--is-ancestor', each, commit])).code === 0) clear = false
+    for (const each of own) {
+      if ((await git(repo, ['merge-base', '--is-ancestor', each, commit])).code !== 0) continue
+      clear = false
+      break
+    }
     if (clear) return commit
   }
   return null

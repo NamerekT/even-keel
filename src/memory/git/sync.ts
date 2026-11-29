@@ -95,6 +95,8 @@ export class MemorySync {
   private readonly told = new Set<string>()
   /** `origin` is known to be `remote`: checked once, again after a new `.git` or a failed fetch. */
   private origin = false
+  /** `.git` was made by this sync and has no remote ref yet: the counts of `exchange` would fail, `show-ref` goes first. */
+  private fresh = false
 
   constructor(private readonly deps: MemorySyncDeps) {
     this.git = deps.git ?? runGit
@@ -250,7 +252,10 @@ export class MemorySync {
     if (!existsSync(join(folder, '.git'))) {
       await this.must('init', '-q', '-b', MEMORY_BRANCH)
       this.deps.log(`${this.label}: ${folder} is a new working copy of ${remote}`)
-      this.origin = false
+      // A new `.git` has no remote to read first.
+      await this.must('remote', 'add', 'origin', remote)
+      this.origin = true
+      this.fresh = true
     }
     if (!this.origin) {
       const url = await this.run('remote', 'get-url', 'origin')
@@ -393,23 +398,39 @@ export class MemorySync {
       return 'failed'
     }
     const upstream = `refs/remotes/origin/${MEMORY_BRANCH}`
-    // Both refs by one process: `show-ref` lists the ones that exist, and fails when neither does.
-    const refs = await this.run('show-ref', '--head', upstream)
-    const shown = refs.code === 0 ? refs.out.split('\n').map((line) => line.slice(line.indexOf(' ') + 1)) : []
-    const remote = shown.includes(upstream)
-    const head = shown.includes('HEAD')
+    // Every git process counts, on Windows most (BTN-1870): both refs and how far apart they are by one process, which
+    // fails when either is missing; then `show-ref` lists the ones that exist, and fails when neither does.
+    const counts = this.fresh ? null : await this.run('rev-list', '--left-right', '--count', `${upstream}...HEAD`)
+    this.fresh = false
+    const apart = counts?.code === 0 ? /^(\d+)\s+(\d+)$/.exec(counts.out) : null
+    // Unknown counts are taken as both sides ahead: a rebase and a count after it, as before the counts.
+    const behind = Number(apart?.[1] ?? 1)
+    let ahead = Number(apart?.[2] ?? 1)
+    let remote = true
+    let head = true
+    if (apart === null) {
+      const refs = await this.run('show-ref', '--head', upstream)
+      const shown = refs.code === 0 ? refs.out.split('\n').map((line) => line.slice(line.indexOf(' ') + 1)) : []
+      remote = shown.includes(upstream)
+      head = shown.includes('HEAD')
+    }
     if (remote && !head) {
       const taken = await this.run('checkout', '-q', '-B', MEMORY_BRANCH, upstream)
       if (taken.code !== 0) {
         this.deps.log(`${this.label}: ${folder} cannot take the repository's files: ${taken.out.split('\n')[0]}`)
         return 'failed'
       }
-    } else if (remote && !(await this.rebase(upstream, outcome))) return 'failed'
+      ahead = 0
+    } else if (remote && behind > 0) {
+      if (!(await this.rebase(upstream, outcome))) return 'failed'
+      // The replayed commits may have come out empty, or the settling added some.
+      if (ahead > 0) ahead = Number(await this.must('rev-list', '--count', `${upstream}..HEAD`))
+    }
     // Nothing here and nothing there: no root commit of `.gitattributes` alone, or a copy with history would have to
     // rebase all of it onto that (BTN-1674). The first copy with a file pushes its history as it is.
     if (!remote && !head) return 'pushed'
-    await this.tidy(outcome.withheld)
-    if (remote && (await this.must('rev-list', '--count', `${upstream}..HEAD`)) === '0') return 'pushed'
+    const tidied = await this.tidy(outcome.withheld)
+    if (remote && ahead === 0 && !tidied) return 'pushed'
     const pushed = await this.run('push', '-q', 'origin', `HEAD:refs/heads/${MEMORY_BRANCH}`)
     if (pushed.code === 0) {
       this.deps.pushed?.()
@@ -558,9 +579,9 @@ export class MemorySync {
 
   /**
    * `.gitattributes` and `MEMORY.md` as the folder's files call for them, committed when they changed. A withheld file
-   * the repository does not have yet gets no index line: the other copies would drop it again at once.
+   * the repository does not have yet gets no index line: the other copies would drop it again at once. `true` — committed.
    */
-  private async tidy(withheld: readonly string[]): Promise<void> {
+  private async tidy(withheld: readonly string[]): Promise<boolean> {
     const { folder } = this.deps
     const paths: string[] = []
     const attributes = join(folder, '.gitattributes')
@@ -586,10 +607,14 @@ export class MemorySync {
         paths.push(MEMORY_INDEX)
       }
     }
-    if (paths.length === 0) return
+    if (paths.length === 0) return false
     await this.must('add', '--', ...paths)
-    if ((await this.run('diff', '--cached', '--quiet')).code === 0) return
-    await this.must('commit', '-q', '--no-verify', '-m', `${this.label}: ${this.flavor.index ? 'index' : 'attributes'} from ${this.deps.author}`)
+    const title = `${this.label}: ${this.flavor.index ? 'index' : 'attributes'} from ${this.deps.author}`
+    const committed = await this.run('commit', '-q', '--no-verify', '-m', title)
+    if (committed.code === 0) return true
+    // A file written back to what the history has: nothing to commit, asked only then.
+    if ((await this.run('diff', '--cached', '--quiet')).code === 0) return false
+    throw new Error(`git commit: ${committed.out}`)
   }
 
   private watchFolder(): void {
