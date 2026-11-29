@@ -49,7 +49,7 @@ The microphone beside the send button types what you say into the reply box.
 - **Videos** you send show as their first frame with ▶ and play in the same viewer. The session never reads a video, so once its task is done and its folder is cleaned up, a video sent from another device is only its filename.
 - **Files the session sends you** (Claude Code's `SendUserFile`) stand in a block of their own: a markdown file rendered in place, a picture as a thumbnail, anything else to download — wherever the file lies, as long as it is still on disk.
 - **Your messages** show at once, with a delivery icon left of the time ([Writing while the session works](#writing-while-the-session-works)); point at the icon for its words and the time of delivery.
-- **The session's last message** has a menu on a right click, or a long press on a phone: **Copy text**, and **Accept as answer** where the task can be closed with it.
+- **The session's last message** has a menu on a right click, or under its ⋯ on a phone (a long press there selects text, as anywhere): **Copy text**, and **Accept as answer** where the task can be closed with it.
 
 ### The line under the box
 

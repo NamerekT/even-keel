@@ -583,9 +583,17 @@ button.tools__toggle:hover {
   opacity: 1;
 }
 
-/* The agent's last message opens its menu on a long press: the phone's own callout would cover it. */
-.message-menu {
-  -webkit-touch-callout: none;
+/* The ⋯ of the agent's last message (BTN-1896): a finger's long press stays the browser's selection, so a touch screen
+   reaches the menu here; a mouse has the right click. */
+.message-menu__more {
+  display: none;
+}
+
+@media (hover: none) {
+  .message-menu__more {
+    display: flex;
+    margin-top: var(--space-4);
+  }
 }
 
 .chat__box {
