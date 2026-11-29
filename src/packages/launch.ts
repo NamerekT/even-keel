@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import { gatewayName, type SessionMcp, type SessionPlugin } from '../agent/contract.js'
 import { isTasksUrl } from '../taskmcp/server.js'
 import { isMemoryUrl } from '../memory/mcp.js'
+import { isLogbookUrl } from '../logbook/server.js'
 import { current, enabledPackages, installsFor, pluginKey, type OwnPackages, type PackageInstall, type PackagesFile, type SessionReach } from './model.js'
 
 const ROUTE = /^\/mcp\/([^/]+)\/([^/]+)@([^/@]+)\/([^/]+)$/
@@ -88,8 +89,9 @@ export function sessionPackages(file: PackagesFile, project: string, task: strin
     for (const [server, entry] of Object.entries(install.servers)) {
       if (fileMemory && isMemoryUrl(entry.entry.url)) continue
       // The tasks server learns the session's task from its address: the session's own task is in its prompt (BTN-768);
-      // the memory server stamps it on what the session writes (BTN-1029).
-      const own = task !== null && (isTasksUrl(entry.entry.url) || isMemoryUrl(entry.entry.url)) ? `?task=${encodeURIComponent(task)}` : ''
+      // the memory server stamps it on what the session writes (BTN-1029); the logbook knows the caller by it (BTN-1782).
+      const named = isTasksUrl(entry.entry.url) || isMemoryUrl(entry.entry.url) || isLogbookUrl(entry.entry.url)
+      const own = task !== null && named ? `?task=${encodeURIComponent(task)}` : ''
       mcp.push({ name: server, plugin: record.plugin?.name ?? null, url: `${places.gateway}${routeOf(places.projectId, name, id, server)}${own}` })
     }
   }

@@ -4,7 +4,8 @@ import { BASE, excludingProjects, familyOf, onMachine } from './base-sql.js'
 import { mapCalibration, type Calibration } from './calibration.js'
 import { checkpointThreshold, type CheckpointMeasure, type CheckpointThreshold } from './checkpoint.js'
 import { folderGroups, repoTail } from './model.js'
-import { mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } from './reader-maps.js'
+import { iso, mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } from './reader-maps.js'
+import type { ArchivedRow } from '../logbook/archive.js'
 import { readCompare, readRuleDiff, readRules, type RulesDb } from './rules-reader.js'
 import { readSteps, readTaskActive, readTaskSteps } from './steps-reader.js'
 import { builtTallyVersion, TALLY_SCHEMA_VERSION, tallyVersion } from './tally-schema.js'
@@ -318,6 +319,8 @@ order by last_at desc`
 
 const TASK_COMPONENT = `select component from tasks where task = $1::text`
 
+const ARCHIVED = `select l.at, r.raw from lines l join line_raws r on r.uuid = l.uuid where l.session_id = $1::text order by l.at`
+
 // $1 project keys. Requests are those of the main thread, numbered within the session; a successor is a
 // session started from a checkpoint note. The note is whatever a session spent from writing it to its end,
 // the recovery is what a successor spent before its first edit. A note is a write of the note file or a call of the
@@ -570,6 +573,14 @@ export class StatsReader {
 
   ruleDiff(ids: string[]): Promise<StatsAnswer<RuleDiffFile[]>> {
     return this.cached(`diff|${ids.join(',')}`, (pool) => readRuleDiff(this.db(pool), ids))
+  }
+
+  /** The session's records Tally keeps, for the logbook while their machine is off the link (BTN-1782); unordered within a time. */
+  archived(sessionId: string): Promise<StatsAnswer<ArchivedRow[]>> {
+    return this.cached(`archived|${sessionId}`, async (pool) => {
+      const { rows } = await pool.query<Row>(ARCHIVED, [sessionId])
+      return rows.map((row) => ({ at: row.at === null ? null : iso(row.at), raw: row.raw as Record<string, unknown> }))
+    })
   }
 
   compare(query: CompareQuery): Promise<StatsAnswer<StatsCompare>> {

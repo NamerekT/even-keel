@@ -95,6 +95,8 @@ Invariant 1: the dispatcher does not touch a session that has stopped. Below is 
 
 Two writes reach a session without stopping it. Both carry only the user's own act.
 
+Not a write: a line Even Keel adds to the answer of the session's own call — a logbook call or a tool call's hook, mid-turn by its nature — such as the logbook's notice that a machine is back (BTN-1782, [logbook](../sessions/logbook.md), "A machine off the link"). A stopped session gets nothing; the line waits for its next turn.
+
 ### The answer to a permission dialog (BTN-269)
 
 A Claude session waiting on a permission dialog held by the `agent-bridge` plugin's hook (`docs/sessions/chat.md`, "Permission dialogs") has the call as its question. An answer from the page or a tracker comment goes through `Dispatcher.answer` as any answer, but `resumeWith` hands the decision to the hook instead of stopping and resuming: the session goes on in the same turn with the same id. A project chat's call takes the user's message as its decision the same way (BTN-1769). Nothing else decides such a call; in unattended mode, with nobody at the page, the call is refused at once, as for an SDK session (BTN-303).

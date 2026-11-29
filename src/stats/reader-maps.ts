@@ -7,7 +7,7 @@ export type Row = Record<string, unknown>
 export const number = (value: unknown): number => Number(value ?? 0)
 export const maybe = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value))
 export const text = (value: unknown): string | null => (value === null || value === undefined ? null : String(value))
-const iso = (value: unknown): string => (value instanceof Date ? value.toISOString() : String(value))
+export const iso = (value: unknown): string => (value instanceof Date ? value.toISOString() : String(value))
 const round = (value: number, digits: number): number => Number(value.toFixed(digits))
 
 function coverage(rows: Row[]): LimitCoverage | null {
