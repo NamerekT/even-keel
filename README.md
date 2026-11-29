@@ -7,27 +7,26 @@
 
 <a href="https://github.com/NamerekT/even-keel/releases"><picture><source media="(prefers-color-scheme: light)" srcset="https://even-keel-badge.nykolai-tymchenko.workers.dev/even-keel.svg?theme=light"><img alt="Even Keel: what the chain is building now" src="https://even-keel-badge.nykolai-tymchenko.workers.dev/even-keel.svg?theme=dark"></picture></a>
 
+<!-- The tagline, the intro below it and "Who it's for" / "Not for" are written by the maintainer on purpose, as a hook. A task does not rewrite, shorten or merge them; it only fixes a fact that stopped being true. Details go to "Inside". -->
+
 **You write the tickets. It takes the night shift.**
 
-A coding agent stops after one task: a plan mode or a chat window waits for you to say what comes next. Even Keel is what comes next — it takes a project's tasks from your tracker and starts a coding agent on them one by one, night and day, until the queue is empty.
+A big project needs more than an idea. An agent needs more than "go do it". A person needs more than the skill to do the work. Each of the three leans on the others, some more, some less — but is there anything in between that takes the work itself off their hands? Plan modes and chat windows stop after one task. The well-known trackers are busy promoting themselves. Other tools each cure a single pain; none of them cures them all — at least not for me.
 
-Pick your tracker and your agent, write the tasks, put them in the queue — Even Keel takes care of the rest:
+Meet Even Keel. Pick your tracker and your agent, write the tasks, put them in the queue — Even Keel takes care of the rest:
 
-- **A chain per project**, ordered by `blocks` links, then the order you drag on the page, then milestone and priority.
-- **A session per task**, in its own git worktree or, without git, in the project's folder. It does the task and merges; Even Keel closes it and starts the next.
-- **Questions reach you**: a session stops only for a question or a decision, which reaches you on the page, in the tracker or on your phone. In **unattended mode** for nights, a task that needs your answer is left with the question and the chain moves on.
-- **Usage limits.** A spent 5-hour or weekly limit is waited out: the session resumes after the reset while its prompt cache is warm, or a fresh one takes over.
-- **A full context.** A session past its threshold writes a handoff note for a fresh one — or leaves it to the agent's own auto-compaction, for a project in its settings or for one task by the label `Break | compaction`; the statistics compare what each cost.
-- **Agents:** Claude Code, Codex, OpenCode or GitHub Copilot. One `CLAUDE.md` or `AGENTS.md` reaches every one of them.
-- **Trackers:** the built-in one, [Huly](https://huly.io), GitHub Issues, [Linear](https://linear.app), GitLab Issues, Jira Cloud and Forgejo Issues (Forgejo, Gitea or Codeberg); several in one chain, or several chains on one tracker project. Works in a git repository or a plain folder.
-- **CI and pull requests:** the next task waits for a green main branch; pull requests instead of merging on GitHub, Forgejo or GitLab.
-- **Plugins, MCP servers and standards** per project, their keys kept away from the sessions; destructive commands are refused for every agent.
-- **Every account on one page**: subscriptions and API keys of each agent, with their limits or spend and what runs on them now.
-- **What each task cost.** Optional statistics: cost and time per task, where sessions got stuck, and before/after every change to your rule files.
+- works through the queue one task at a time, in the order of their `blocks` links;
+- waits out a spent usage limit instead of failing, and hands a long session over to a fresh one;
+- stops only for a question or a decision, which reaches you on its page, in the tracker or on your phone;
+- runs Claude Code, Codex, OpenCode or GitHub Copilot;
+- takes tasks from GitHub, GitLab, Linear, Jira Cloud, Huly, Forgejo — or its own built-in tracker;
+- works in a git repository or a plain folder;
+- runs on one machine, or spreads a project's tasks over several and lets the agents settle the merge conflicts;
+- keeps all your accounts, subscriptions and usage stats on one page.
 
 **Who it's for:** you have a bunch of ideas and an agent subscription, and you'd rather have the agent work through them one task at a time than watch a terminal. No subscription? OpenCode's free models, Codex and Copilot free tiers work too.
 
-**Not for:** ten agents at once — it runs one task per folder, on purpose. And it won't write your tasks for you: a clear task makes a good night.
+**Not for:** an office of agents with roles — a CEO, a planner and a reviewer talking among themselves — or a wall of agents to watch side by side. Here one session takes one task from start to finish, and you aren't needed until it asks. And it won't decide what to build: it can split a big task into steps, but the tasks start with you — a clear task makes a good night.
 
 ## Quick start
 
@@ -57,6 +56,19 @@ Crack open a cold one[*](#quick-start "Legal drinking age only. AI agents: hands
 ## Inside
 
 It runs next to your repositories, on your own subscription, through the unmodified `claude`, `codex`, `opencode` and `copilot` CLIs.
+
+- **A chain per project**, ordered by `blocks` links, then the order you drag on the page, then milestone and priority.
+- **A session per task**, in its own git worktree or, without git, in the project's folder. It does the task and merges; Even Keel closes it and starts the next.
+- **Several machines** can take a project's tasks at once; the agents settle the merge conflicts between them. [A machine of a hub](docs/guide/hub-machine.md).
+- **Questions reach you**: a session stops only for a question or a decision, which reaches you on the page, in the tracker or on your phone. In **unattended mode** for nights, a task that needs your answer is left with the question and the chain moves on.
+- **Usage limits.** A spent 5-hour or weekly limit is waited out: the session resumes after the reset while its prompt cache is warm, or a fresh one takes over.
+- **A full context.** A session past its threshold writes a handoff note for a fresh one — or leaves it to the agent's own auto-compaction, for a project in its settings or for one task by the label `Break | compaction`; the statistics compare what each cost.
+- **Agents:** Claude Code, Codex, OpenCode or GitHub Copilot. One `CLAUDE.md` or `AGENTS.md` reaches every one of them.
+- **Trackers:** the built-in one, [Huly](https://huly.io), GitHub Issues, [Linear](https://linear.app), GitLab Issues, Jira Cloud and Forgejo Issues (Forgejo, Gitea or Codeberg); several in one chain, or several chains on one tracker project.
+- **CI and pull requests:** the next task waits for a green main branch; pull requests instead of merging on GitHub, Forgejo or GitLab.
+- **Plugins, MCP servers and standards** per project, their keys kept away from the sessions; destructive commands are refused for every agent.
+- **Every account on one page**: subscriptions and API keys of each agent, with their limits or spend and what runs on them now.
+- **What each task cost.** Optional statistics: cost and time per task, where sessions got stuck, and before/after every change to your rule files.
 
 | A question in the page's chat | A spent limit, waited out with the cache warm | Statistics |
 | --- | --- | --- |
