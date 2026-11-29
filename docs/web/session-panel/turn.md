@@ -35,6 +35,7 @@ The words are the icon's tip (`Tipped`), never a `title`.
 
 - **A refused line** stays in the feed without its answer card, while its text and files go back into the draft; it counts as no answer to its question, and the next send takes it out.
 - **One React key.** A sent line and the transcript line that lands for it share one key (`sent-<id>`, one matching transcript reply per send), so the bubble is the same element through the landing however many lines arrive before it: no blink, no jump of the scroll, only the icon changes.
+- **The text as the transcript keeps it.** A send matches its queue, letter or transcript line by text through `promptText` (`src/sessions/promptText.ts`), the same cut the transcript's reader makes: `\n` line ends, at most one blank line in a row, no blank edges. A paste with wider gaps would otherwise stay a second bubble with the clock above the delivered one (BTN-1881).
 
 ## Mail to a working session
 
