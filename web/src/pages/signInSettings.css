@@ -24,6 +24,12 @@
   border-top: 1px solid var(--border);
 }
 
+/* A device signed out as idle (BTN-1891): a record, not a sign-in, so its name is as quiet as its facts. */
+.sign-ins__row--gone .sign-ins__name {
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+
 /* On a phone the time and the button drop under the name, kept at the right. */
 .sign-ins__main {
   display: flex;

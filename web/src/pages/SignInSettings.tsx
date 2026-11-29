@@ -183,6 +183,30 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
                   })}
                 </ul>
               )}
+              {view.signedOutIdle.length > 0 && (
+                <ul className="sign-ins">
+                  {view.signedOutIdle.map((gone) => (
+                    <li key={gone.id} className="sign-ins__row sign-ins__row--gone">
+                      <span className="sign-ins__main">
+                        <span className="sign-ins__name">
+                          {gone.device}
+                          <span className="tag sign-ins__way">{t.signIn.idleTag}</span>
+                        </span>
+                        {gone.seenFrom !== null && (
+                          <bdi className="sign-ins__from" dir="ltr">
+                            {gone.seenFrom}
+                          </bdi>
+                        )}
+                      </span>
+                      <span className="sign-ins__side">
+                        <Tipped tip={t.signIn.idleSeen(formatFullTime(gone.seenAt))} inline>
+                          <span className="sign-ins__when">{t.signIn.idleSignedOut(formatStamp(gone.signedOutAt, now))}</span>
+                        </Tipped>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {invites.length > 0 && (
                 <ul className="sign-ins">
                   {invites.map((each) => (

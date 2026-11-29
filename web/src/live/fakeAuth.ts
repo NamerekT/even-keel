@@ -48,7 +48,8 @@ function startInvites(now: number): InviteView[] {
 }
 
 /**
- * "Sign-in and devices" of `dev:fake`: three passkeys on two names and four devices, this browser one of them;
+ * "Sign-in and devices" of `dev:fake`: three passkeys on two names, four devices, this browser one of them, and one
+ * signed out after 90 days unused;
  * `?signInOn` — an invitation turned the sign-in on already.
  */
 function freshView(now: number): DevicesView {
@@ -65,6 +66,7 @@ function freshView(now: number): DevicesView {
       { id: 'dev-local', device: 'Chrome on Windows', createdAt: at(26), seenAt: at(5), seenFrom: '172.17.0.1', byKey: false, passkeyHost: 'localhost', byInvite: false },
       { id: 'dev-tablet', device: 'Safari on iPad', createdAt: at(20), seenAt: at(8), seenFrom: '100.64.0.15', byKey: false, passkeyHost: null, byInvite: true },
     ],
+    signedOutIdle: [{ id: 'dev-old', device: 'Edge on Windows', seenAt: at(24 * 95), seenFrom: '100.64.0.21', signedOutAt: at(24 * 5) }],
     invites: startInvites(now),
     current: 'dev-phone',
     keySet: true,

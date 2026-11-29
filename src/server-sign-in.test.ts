@@ -9,6 +9,7 @@ import { PasskeyDesk } from './access/passkeys.js'
 import { ADDRESS_KEY_TRIES, HUB_KEY_TRIES, KeyTries } from './access/key-tries.js'
 import { RateLimit } from './access/rate.js'
 import { OPEN_CALLS, INVITE_COOKIE } from './access/routes.js'
+import { issueToken, revokeToken } from './access/store.js'
 import type { DevicesView, InviteMade } from './access/view.js'
 import { EventHub } from './events.js'
 import { guardHosts, TOKEN_COOKIE } from './guard.js'
@@ -63,7 +64,7 @@ async function hubOf(key: string | null = KEY) {
       })
       req.on('error', reject).end(options.body === undefined ? undefined : JSON.stringify(options.body))
     })
-  return { send, book, origins, port }
+  return { send, book, origins, port, db }
 }
 
 /** An `X-Forwarded-For` an appending proxy passes on: a different forged first entry each call, the same hop it saw last. */
@@ -92,6 +93,19 @@ describe('the sign-in through a proxy on this machine', () => {
     const view = JSON.parse((await send('/api/auth/devices', { cookie, body: {} })).body) as DevicesView
     expect(view.devices).toMatchObject([{ device: 'Safari on iPhone', seenFrom: '100.64.0.9', byKey: true }])
     expect(view.current).toBe(view.devices[0]!.id)
+    expect(view.signedOutIdle).toEqual([])
+  })
+
+  it('lists a device signed out after the idle limit apart from the live ones, never one signed out by hand (BTN-1891)', async () => {
+    const { send, book, db } = await hubOf()
+    const cookie = cookieOf(await send('/api/auth/key', { body: { key: KEY } }))
+    const idle = await issueToken(db, { person: book.person, rights: 'owner', device: 'Edge on Windows', now: new Date(Date.now() - 1000) })
+    const byHand = await issueToken(db, { person: book.person, rights: 'owner', device: 'Firefox on Linux' })
+    await revokeToken(db, idle.token.id, new Date(), 'idle')
+    await revokeToken(db, byHand.token.id)
+    const view = JSON.parse((await send('/api/auth/devices', { cookie, body: {} })).body) as DevicesView
+    expect(view.devices.map((each) => each.device)).toEqual(['Safari on iPhone'])
+    expect(view.signedOutIdle).toMatchObject([{ id: idle.token.id, device: 'Edge on Windows', seenAt: idle.token.createdAt, seenFrom: null }])
   })
 
   it('adds a passkey after the key and then signs in with it alone', async () => {
