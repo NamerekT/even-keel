@@ -1,6 +1,6 @@
 import { X509Certificate } from 'node:crypto'
 import { request, type IncomingMessage } from 'node:http'
-import type { Server } from 'node:https'
+import { createServer, type Server } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createCertificate, type HubCertificate } from './cert.js'
@@ -41,6 +41,41 @@ const unfinished = async (target: Pick<ConnectionToken, 'hub' | 'fingerprint'>, 
     })
     sent.write(`{"filler":"${'x'.repeat(1_000)}`)
   })
+}
+
+/**
+ * A proxy in front of the hub's door with the hub's own certificate, like nginx with buffering on: while it `holds`, a
+ * stream's answer gets its status and headers at once and its body only when the hub ends it; other posts pass whole.
+ */
+const holdingProxy = async (hub: ConnectionToken, certificate: HubCertificate) => {
+  const sockets = new Set<{ destroy(): void }>()
+  const proxy = { holds: true, address: '', close: async () => {} }
+  const server = createServer({ cert: certificate.cert, key: certificate.key }, (incoming, outgoing) => {
+    const holds = proxy.holds && incoming.url === STREAM_PATH
+    void connectPinned(hub).then((socket) => {
+      sockets.add(socket)
+      outgoing.once('close', () => socket.destroy())
+      const headers = { ...incoming.headers, host: '127.0.0.1' }
+      const sent = request({ createConnection: () => socket, method: incoming.method, path: incoming.url, headers }, (answer) => {
+        outgoing.writeHead(answer.statusCode ?? 502, answer.headers)
+        outgoing.flushHeaders()
+        if (!holds) return void answer.pipe(outgoing)
+        const body: Buffer[] = []
+        answer.on('data', (chunk: Buffer) => body.push(chunk))
+        answer.once('end', () => outgoing.end(Buffer.concat(body)))
+      })
+      sent.on('error', () => outgoing.destroy())
+      incoming.pipe(sent)
+    }, () => outgoing.destroy())
+  })
+  server.on('connection', (socket) => sockets.add(socket))
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  proxy.address = `https://127.0.0.1:${(server.address() as AddressInfo).port}`
+  proxy.close = async () => {
+    for (const socket of sockets) socket.destroy()
+    await new Promise((resolve) => server.close(resolve))
+  }
+  return proxy
 }
 
 describe("the hub's certificate", () => {
@@ -108,7 +143,7 @@ describe('the link over HTTPS', { timeout: 30_000 }, () => {
     const address = `https://127.0.0.1:${(server.address() as AddressInfo).port}`
     const token = parseToken(await hub.issue('Example server', address, certificate.fingerprint))!
     const ran: NumberedCommand[] = []
-    const machine = (with_: ConnectionToken = token, api?: number) => {
+    const machine = (with_: ConnectionToken = token, api?: number, heartbeatMs?: number) => {
       const end = new MachineEnd({
         transport: httpsTransport(with_, { log: (line) => log.push(line), timeoutMs: 5_000 }),
         store: new MemoryMachineStore(),
@@ -117,6 +152,7 @@ describe('the link over HTTPS', { timeout: 30_000 }, () => {
         command: (command) => void ran.push(command),
         log: (line) => log.push(line),
         ...(api === undefined ? {} : { api }),
+        ...(heartbeatMs === undefined ? {} : { heartbeatMs }),
       })
       machines.push(end)
       return end
@@ -189,6 +225,47 @@ describe('the link over HTTPS', { timeout: 30_000 }, () => {
     await until(() => answer.text().includes('event: command'), 'the command frame')
     answer.close()
     await until(() => !made.hub.connected(made.token.machine), 'the hub to see the stream closed')
+  })
+
+  it('passes the handshake’s held to the hub: set by one, cleared by the next without it (BTN-1882)', async () => {
+    const made = await started()
+    const { machine } = made.token
+    const held = await made.raw(STREAM_PATH, JSON.stringify({ api: API_VERSION, host: 'example-host', lastCommand: 0, held: true }))
+    expect(held.status).toBe(200)
+    await until(() => made.hub.held(machine) !== undefined, 'the held mark')
+    expect(made.log).toContainEqual(expect.stringContaining(`machine ${machine} hears nothing over its stream: a proxy on the way holds it back`))
+    held.close()
+    const flowing = await made.raw(STREAM_PATH, JSON.stringify({ api: API_VERSION, host: 'example-host', lastCommand: 0 }))
+    expect(flowing.status).toBe(200)
+    await until(() => made.hub.held(machine) === undefined, 'the held mark cleared')
+    expect(made.log).toContainEqual(`link: machine ${machine} opens its stream without a proxy holding it back`)
+    flowing.close()
+    // Only a boolean true is a held stream.
+    const odd = await made.raw(STREAM_PATH, JSON.stringify({ api: API_VERSION, host: 'example-host', lastCommand: 0, held: 'yes' }))
+    expect(odd.status).toBe(200)
+    await until(() => made.hub.connected(machine), 'the stream open')
+    expect(made.hub.held(machine)).toBeUndefined()
+    odd.close()
+  })
+
+  it('hears a machine behind a proxy that holds its stream, and hears it flow once the proxy lets it through (BTN-1882)', async () => {
+    const made = await started(100)
+    const proxy = await holdingProxy(made.token, made.certificate)
+    try {
+      const machine = made.machine({ ...made.token, hub: proxy.address }, undefined, 150)
+      await machine.start()
+      await until(() => made.hub.held(made.token.machine) !== undefined, 'the hub to mark the stream held')
+      expect(machine.status().notice).toBe('link.buffered')
+      expect(made.hub.connected(made.token.machine)).toBe(false)
+      expect(made.log).toContainEqual(expect.stringContaining('a proxy on the way holds it back'))
+      proxy.holds = false
+      await until(() => made.hub.held(made.token.machine) === undefined, 'the hub to hear the stream flow')
+      expect(made.log).toContainEqual(`link: machine ${made.token.machine} hears the hub over its stream again`)
+      await until(() => made.hub.connected(made.token.machine), 'the machine online on the hub')
+      machine.stop()
+    } finally {
+      await proxy.close()
+    }
   })
 
   it('sends nothing to a server with another certificate', async () => {
