@@ -35,8 +35,12 @@ describe('limits end to end', { timeout: scaled(60_000) }, () => {
     return gate
   }
 
+  /** A poll after the refusal found the window still spent: the wait held on a reading, not for want of one. */
+  const polledBetween = (from: number, to: number) => run.agent.polls.some(({ at }) => Date.parse(at) > from && Date.parse(at) < to)
+
   it('ends the wait for a limit once a poll shows the account reset early, and resumes the same session', async () => {
-    const early = Date.parse('2026-10-01T09:40:00Z')
+    // Two polls after the refusal: each minute of the service's time costs real time, more so in a run of all of src/e2e/.
+    const early = Date.parse('2026-10-01T09:15:00Z')
     let used = 90
     run.agent.windows = (_account, at) => (Date.parse(at) >= early ? { fiveHour: null, sevenDay: week(40) } : { fiveHour: hours(used, '2026-10-01T13:00:00.000Z'), sevenDay: week(40) })
     run.board.add('ABC-1')
@@ -51,9 +55,11 @@ describe('limits end to end', { timeout: scaled(60_000) }, () => {
     await run.start()
     await run.startChain(PROJECT_ID)
     await run.until(() => run.log.some((line) => line.includes('ABC-1') && line.includes('limit')), 'the limit seen')
+    const seen = Date.now()
 
-    await run.until(() => Date.now() >= early, 'the early reset', { step: 60_000, limitMs: 60 * 60_000 })
+    await run.until(() => Date.now() >= early, 'the early reset', { step: 60_000, limitMs: 20 * 60_000 })
     expect(resumes()).toEqual([])
+    expect(polledBetween(seen, early)).toBe(true)
     await run.until(() => resumes().length === 1, 'the session resumed', { step: 10_000, limitMs: 10 * 60_000 })
 
     // Within one poll of the reset, hours before the reset the refusal named.
@@ -65,7 +71,7 @@ describe('limits end to end', { timeout: scaled(60_000) }, () => {
   })
 
   it('resumes a session the week of Fable refused once a reset empties that week, its end kept in place', async () => {
-    const pressed = Date.parse('2026-10-01T09:40:00Z')
+    const pressed = Date.parse('2026-10-01T09:15:00Z')
     let fable = 93
     run.project.models = { claude: 'fable' }
     run.agent.windows = (_account, at) => {
@@ -88,17 +94,19 @@ describe('limits end to end', { timeout: scaled(60_000) }, () => {
     await run.start()
     await run.startChain(PROJECT_ID)
     await run.until(() => run.log.some((line) => line.includes('ABC-1') && line.includes(`resets at ${WEEK_RESET}`)), 'the week named')
+    const named = Date.now()
 
-    await run.until(() => Date.now() >= pressed, 'the reset pressed', { step: 60_000, limitMs: 60 * 60_000 })
+    await run.until(() => Date.now() >= pressed, 'the reset pressed', { step: 60_000, limitMs: 20 * 60_000 })
     expect(resumes()).toEqual([])
+    expect(polledBetween(named, pressed)).toBe(true)
     await run.until(() => resumes().length === 1, 'the session resumed', { step: 10_000, limitMs: 10 * 60_000 })
     expect(Date.now()).toBeLessThanOrEqual(pressed + 5 * 60_000 + 30_000)
     await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
   })
 
   it('after a restart, holds the next task until the first poll answers, and keeps it out of a spent window', async () => {
-    // Close after the two three-minute holds: each minute of the service's time costs real time on a slow runner.
-    const reset = '2026-10-01T09:30:00.000Z'
+    // Close after the two three-minute holds, which end at ~09:16: each minute of the service's time costs real time.
+    const reset = '2026-10-01T09:20:00.000Z'
     run.agent.windows = (_account, at) => (at < reset ? { fiveHour: hours(100, reset), sevenDay: week(40) } : { fiveHour: null, sevenDay: week(40) })
     run.board.add('ABC-1')
     run.agent.script('ABC-1', commitAndMerge())
@@ -240,7 +248,7 @@ describe('limits end to end', { timeout: scaled(60_000) }, () => {
   })
 
   it('holds the next task while the week of its model is used up, and launches it once the week opens (BTN-816)', async () => {
-    const opens = Date.parse('2026-10-01T09:20:00Z')
+    const opens = Date.parse('2026-10-01T09:10:00Z')
     run.project.models = { claude: 'fable' }
     run.agent.windows = (_account, at) => ({
       fiveHour: hours(20, '2026-10-01T13:00:00.000Z'),
@@ -256,8 +264,8 @@ describe('limits end to end', { timeout: scaled(60_000) }, () => {
     expect(launches()).toEqual([])
     expect(busyChains(run.service.dispatcher.state.active, new Date())).toEqual([])
 
-    await run.pass(25 * 60_000)
-    await run.until(() => launches().length === 1, 'ABC-1 launched', { step: 30_000, limitMs: 10 * 60_000 })
+    await run.until(() => launches().length === 1, 'ABC-1 launched', { step: 60_000, limitMs: 20 * 60_000 })
+    expect(Date.now()).toBeGreaterThanOrEqual(opens)
     expect(run.service.dispatcher.state.active[0]?.modelWeek).toBeUndefined()
     await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
   })
