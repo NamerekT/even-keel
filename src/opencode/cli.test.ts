@@ -106,13 +106,13 @@ describe('sessionConfig', () => {
     const config = JSON.parse(sessionConfig({}, ['local-db'], ['/packages/huly/skills']))
     expect(config.mcp).toBeUndefined()
     expect(config.skills).toEqual({ paths: ['/packages/huly/skills'] })
-    expect(config.plugin).toHaveLength(1)
+    expect(config.plugin).toHaveLength(2)
   })
 
   it("loads the plugin packages' OpenCode plugins", () => {
     const config = JSON.parse(sessionConfig({}, [], [], ['file:///packages/agent-bridge/opencode/agent-bridge.mjs']))
     expect(config.plugin[0]).toBe('file:///packages/agent-bridge/opencode/agent-bridge.mjs')
-    expect(config.plugin).toHaveLength(2)
+    expect(config.plugin).toHaveLength(3)
   })
 
   it('loads the built-in permission overlay last, with exactly the active Protection rules', () => {
@@ -126,9 +126,9 @@ describe('sessionConfig', () => {
     const custom = JSON.parse(sessionConfig({ protection }, [], []))
     expect(custom.plugin.at(-1)[1]).toEqual({ bash: ['echo BLOCK_*'], tools: [] })
     const off = JSON.parse(sessionConfig({ protection: { ...protection, opencode: [] } }, [], []))
-    expect(off.plugin).toBeUndefined()
+    expect(off.plugin).toEqual([expect.stringMatching(/\/opencode\/user-env-plugin\.(ts|js)$/)])
     const packagesOnly = JSON.parse(sessionConfig({ protection: { ...protection, opencode: [] } }, [], [], ['file:///packages/agent-bridge.mjs']))
-    expect(packagesOnly.plugin).toEqual(['file:///packages/agent-bridge.mjs'])
+    expect(packagesOnly.plugin).toEqual(['file:///packages/agent-bridge.mjs', off.plugin[0]])
   })
 
   it("sets the session's window over the model's limit, and leaves the model's own without one", () => {
