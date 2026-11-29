@@ -17,8 +17,18 @@ const ICONS: Record<AttachSourceId, ReactNode> = { camera: <CameraIcon />, photo
 const STEM = 12
 
 function FileInput({ source, label, disabled, onFiles }: { source: AttachSource; label: string; disabled?: boolean; onFiles: (files: File[]) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    // A picker closed without a file fires a bubbling `cancel` at the input: the sheet or the task card around it,
+    // both dialogs, would take it for their own Escape and close (BTN-1907).
+    const own = input.current
+    const keep = (event: Event) => event.stopPropagation()
+    own?.addEventListener('cancel', keep)
+    return () => own?.removeEventListener('cancel', keep)
+  }, [])
   return (
     <input
+      ref={input}
       type="file"
       accept={source.accept}
       capture={source.capture}
