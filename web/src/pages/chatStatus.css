@@ -1,5 +1,18 @@
 /* The chat's status line under the field: the branch and edits at the left, the account, model and context ring at the right. */
 
+/* The line's fold: transcript.css folds it away while the phone keyboard is up, and it slides back from there. */
+.chat-status-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-width: 0;
+  transition: grid-template-rows var(--motion-fold) ease-out, opacity var(--motion-fold) ease-out;
+}
+
+.chat-status-fold__clip {
+  min-width: 0;
+  min-height: 0;
+}
+
 .chat-status {
   display: flex;
   align-items: center;
@@ -210,6 +223,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .chat-status-fold {
+    transition: none;
+  }
+
   .context-pop {
     animation: none;
   }
