@@ -22,6 +22,24 @@ export function fakeHandedTranscript(state: EvenKeelState, view: SessionView): F
   ]
 }
 
+/**
+ * A long chat (BTN-1935): a few hundred entries of varied height — texts from a line to several paragraphs with a list
+ * and code, groups of calls, replies and a compaction every hundred lines — to watch the feed's height while scrolling up.
+ */
+export function fakeLongTranscript(count = 600): FeedLine[] {
+  const at = (index: number) => new Date(Date.now() - (count - index) * 30_000).toISOString()
+  const paragraph = 'Разбираю, что делает этот участок и почему лента меняет высоту при прокрутке. '
+  return Array.from({ length: count }, (_, index): FeedLine => {
+    if (index % 100 === 99) return { at: at(index), kind: 'compact', text: '', saved: 120_000 }
+    if (index % 25 === 0) return { at: at(index), kind: 'prompt', text: `Сообщение ${index}: ${paragraph.repeat(1 + (index % 3))}` }
+    if (index % 3 === 1) return { at: at(index), kind: 'tool', text: `Read src/part-${index}.ts`, tool: `call-${index}`, name: 'Read', subject: `src/part-${index}.ts` }
+    const size = (index * 7) % 6
+    const list = size > 2 ? '\n\n- первый пункт;\n- второй пункт;\n- третий пункт.' : ''
+    const code = size === 5 ? '\n\n```ts\nconst feed = entries.filter((entry) => entry.kind !== "gap")\nreturn feed.length\n```' : ''
+    return { at: at(index), kind: 'text', text: `${index}. ${paragraph.repeat(1 + size * 2)}${list}${code}` }
+  })
+}
+
 export function fakeTranscript(open: Ask | null, shots: string | null): FeedLine[] {
   const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
   return [

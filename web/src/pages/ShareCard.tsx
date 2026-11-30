@@ -75,10 +75,15 @@ function SharedMarkdown({ name, url }: { name: string; url: string }) {
       <Download name={name} url={url} />
       {text === undefined ? (
         <span className="placeholder">{t.common.reading}</span>
-      ) : (
-        <FoldBody id={bodyId} open={!long || open} preview={long} className="share__body">
+      ) : long ? (
+        <FoldBody id={bodyId} open={open} preview className="share__body">
           <SessionMarkdown text={text} />
         </FoldBody>
+      ) : (
+        // No fold for a short text: one that mounts open grows from nothing, the height a far entry remembers (BTN-1935).
+        <div className="share__body">
+          <SessionMarkdown text={text} />
+        </div>
       )}
       {long && (
         <FoldToggle className="bubble__more" aria-controls={bodyId} aria-expanded={open} onClick={() => setOpen(!open)}>
