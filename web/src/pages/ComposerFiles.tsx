@@ -11,7 +11,7 @@ import { MediaViewer, type Media } from './MediaViewer.js'
 import './composerFiles.css'
 import './media.css'
 
-const ICONS: Record<AttachSourceId, ReactNode> = { camera: <CameraIcon />, photos: <PhotoIcon />, files: <FileUpIcon /> }
+const ICONS: Record<AttachSourceId, ReactNode> = { camera: <CameraIcon />, photos: <PhotoIcon />, files: <FileUpIcon />, library: <PhotoIcon /> }
 
 /** A file's name cut to this many characters on its tile. */
 const STEM = 12
@@ -46,8 +46,8 @@ function FileInput({ source, label, disabled, onFiles }: { source: AttachSource;
 
 /**
  * The "+" of the chat field. With a mouse it opens the file picker at once; on a touch screen it opens a sheet of
- * Camera, Photos and Files, since a plain file input there offers the camera and the file manager but no gallery,
- * and Paste where the browser can read the clipboard: a phone keyboard's clipboard panel pastes no picture into a textarea.
+ * Camera, Photos and Files (on iOS Camera and one tile of photos or files, `sheetSources`), since a plain file input
+ * there offers the camera and the file manager but no gallery, and Paste where the browser can read the clipboard: a phone keyboard's clipboard panel pastes no picture into a textarea.
  * `className` is the look of the field it stands in and `title` the sheet's: the chat's, or the description editor's (BTN-1533).
  */
 export function AttachButton({
@@ -117,7 +117,10 @@ function AttachSheet({ title, onPick, onClose }: { title: string; onPick: (files
       ref={dialog}
       className="attach-sheet"
       aria-labelledby={heading}
+      // Only the sheet's own close request: a `cancel` from inside it (a file picker closed without a file, BTN-1907,
+      // BTN-1897) bubbles here through React's tree too.
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
         onClose()
       }}

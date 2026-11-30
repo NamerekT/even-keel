@@ -13,7 +13,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { Loader } from '../ui/Loader.js'
 import { useLoader } from '../ui/loaderPhase.js'
 import { useHeightGlide } from '../ui/useHeightGlide.js'
-import { cardMarkdown, StatusPill } from './CardText.js'
+import { StatusPill, useCardMarkdown } from './CardText.js'
 import { MoreMenu } from '../ui/MoreMenu.js'
 import { PriorityIcon } from '../ui/Priority.js'
 import { Select } from '../ui/Select.js'
@@ -260,7 +260,7 @@ function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, 
   const moving = sending || move.on
   const { state } = useLive()
   const roleText = (role: NonNullable<Card['labels'][number]['role']>) => t.card.roles[role]
-  const markdown = cardMarkdown(state, onOpen, card.attachments)
+  const markdown = useCardMarkdown(state, onOpen, card.attachments)
   const loud = card.labels.filter((label) => LOUD.has(label.role))
   const quiet = card.labels.filter((label) => label.role !== null && !LOUD.has(label.role))
   const editable = editor !== null && card.edit !== null ? { card: card as Card & { edit: NonNullable<Card['edit']> }, editor } : null

@@ -22,7 +22,7 @@ The window's head names the task; point at its title for the session's id, press
 
 Files you attach land in the task's `.temp/inbox/`, where the session reads them:
 
-- **`+`** picks a file. On a phone it offers Camera, Photos and Files, and Paste for a picture in the clipboard, which a phone keyboard cannot paste into the field itself; the browser asks once to let the page read the clipboard.
+- **`+`** picks a file. On a phone it offers Camera, Photos and Files (on an iPhone or iPad Camera and Photos or files, which opens the system menu of the photo library, the camera and files), and Paste for a picture in the clipboard, which a phone keyboard cannot paste into the field itself; the browser asks once to let the page read the clipboard.
 - **Ctrl+V** pastes a file or a screenshot straight from the clipboard.
 - **Dropping** a file on the window attaches it.
 
@@ -46,7 +46,7 @@ The microphone beside the send button types what you say into the reply box.
 ### What the feed shows
 
 - **Pictures** the session read and the ones you sent show as thumbnails that open full-window, with a pager through all of them; a folded run of calls shows its pictures as one stack that opens on the first. A picture you send shows in your message at once, even while the session is still starting; one sent from another window or device shows its filename while it loads and can be clicked to open the viewer.
-- **Videos** you send show as their first frame with ▶ and play in the same viewer. A video or photo the phone's camera names with a long code arrives as `video-` or `photo-` and the time you picked it. The session never reads a video, so once its task is done and its folder is cleaned up, a video sent from another device is only its filename.
+- **Videos** you send show as their first frame with ▶ and play in the same viewer. A video or photo the phone's camera names with a long code or number arrives as `video-` or `photo-` and the time you picked it; two taken in the same second get `-2`, `-3`, so they never share a name. The session never reads a video, so once its task is done and its folder is cleaned up, a video sent from another device is only its filename.
 - **Files the session sends you** (Claude Code's `SendUserFile`) stand in a block of their own: a markdown file rendered in place, a picture as a thumbnail, anything else to download — wherever the file lies, as long as it is still on disk.
 - **Your messages** show at once, with a delivery icon left of the time ([Writing while the session works](#writing-while-the-session-works)); point at the icon for its words and the time of delivery.
 - **The session's last message** has a menu on a right click, or under its ⋯ on a phone (a long press there selects text, as anywhere): **Copy text**, and **Accept as answer** where the task can be closed with it.

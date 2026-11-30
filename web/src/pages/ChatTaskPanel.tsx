@@ -10,7 +10,7 @@ import { Tipped } from '../ui/Tipped.js'
 import { Attachments } from './Attachments.js'
 import { recallCard, rememberCard } from './cardMemory.js'
 import { CardJournal } from './CardJournal.js'
-import { cardMarkdown, StatusPill } from './CardText.js'
+import { StatusPill, useCardMarkdown } from './CardText.js'
 import './card.css'
 import './cardMain.css'
 import './cardSide.css'
@@ -77,7 +77,7 @@ export function ChatTaskPanel({ project, task, beat, onCard, slide, leaving, onL
   // Read anew as the full card is: when the poll brings the task changed, and when the session's turn moves on.
   const row = JSON.stringify(state?.tasks.find((each) => each.project === project && each.id === task) ?? null)
   const phase = useLoader(card === undefined && error === null)
-  const markdown = cardMarkdown(state, onCard, card?.attachments ?? [])
+  const markdown = useCardMarkdown(state, onCard, card?.attachments ?? [])
 
   useEffect(() => {
     let live = true

@@ -34,6 +34,8 @@ interface Options {
   scale: number
   /** Playwright's WebKit instead of Chromium's headless shell: how Safari on iOS lays the page out. */
   webkit: boolean
+  /** The browser's user agent, for the page's branches by it (the attach sheet's tiles on iOS, BTN-1897). */
+  userAgent?: string
   full: boolean
   image: boolean
   settle: number
@@ -73,6 +75,7 @@ function parse(args: string[]): Options {
       if (!(options.scale > 0 && options.scale <= 8)) throw new Error('--scale is a number above 0, up to 8')
     }
     else if (arg === '--webkit') options.webkit = true
+    else if (arg === '--user-agent') options.userAgent = value()
     else if (arg === '--full') options.full = true
     else if (arg === '--no-image') options.image = false
     else if (arg === '--settle') options.settle = Number(value())
@@ -128,6 +131,7 @@ async function main(): Promise<number> {
       colorScheme: options.light ? 'light' : 'dark',
       reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference',
       hasTouch: options.touch,
+      userAgent: options.userAgent,
       deviceScaleFactor: options.scale,
       // A copy button's press reaches its check only with the clipboard granted; WebKit knows no such permission.
       permissions: options.webkit ? [] : ['clipboard-read', 'clipboard-write'],

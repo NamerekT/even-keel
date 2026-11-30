@@ -9,7 +9,7 @@ import type { ClosedTask } from './store.js'
 export function archivedShown(archive: readonly ClosedTask[], project: string, listed: readonly Task[], since: Date): Task[] {
   const ids = new Set(listed.map((task) => task.id))
   return archive.flatMap((closed) =>
-    closed.project !== project || ids.has(closed.task) || !(Date.parse(closed.closedAt) >= since.getTime())
+    closed.project !== project || ids.has(closed.task) || closed.title === '' || !(Date.parse(closed.closedAt) >= since.getTime())
       ? []
       : [
           {
@@ -27,4 +27,20 @@ export function archivedShown(archive: readonly ClosedTask[], project: string, l
           },
         ],
   )
+}
+
+export type ClosedFields = Pick<ClosedTask, 'title' | 'status' | 'milestone' | 'priority' | 'labels'>
+
+/**
+ * What the archive keeps of a task the chain closed: the first of `reads` that gives it — the chain's tasks, then the
+ * parents, where a task that got subtasks went (BTN-1917) — else the archive's earlier row. `null` when none gives a
+ * title: a row without one would show as a closed task with no name.
+ */
+export function closedFields(task: string, reads: readonly (readonly Task[])[], previous: ClosedTask | undefined): ClosedFields | null {
+  const known = reads.flatMap((read) => read.filter((each) => each.id === task))[0]
+  if (known !== undefined && known.title !== '') {
+    return { title: known.title, status: known.status.name, milestone: known.milestone, priority: known.priority, labels: known.labels }
+  }
+  if (previous === undefined || previous.title === '') return null
+  return { title: previous.title, status: previous.status, milestone: previous.milestone, priority: previous.priority, labels: previous.labels }
 }

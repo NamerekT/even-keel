@@ -22,3 +22,7 @@ export const fileMarkdown = (name: string, type: string, url: string): string =>
 const PICTURE = /^image\/(png|jpeg|gif|webp|bmp|svg\+xml)$/
 
 const escaped = (text: string) => text.replace(/[[\]\\]/g, (char) => `\\${char}`)
+
+/** The names of the links and pictures in the text, as `fileMarkdown` wrote them: what a new file's name must not repeat. */
+export const linkedNames = (text: string): string[] =>
+  [...text.matchAll(/\[((?:\\.|[^\]\\])*)\]\(/g)].map((link) => link[1]!.replace(/\\(.)/g, '$1'))
