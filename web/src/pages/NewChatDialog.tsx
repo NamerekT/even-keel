@@ -91,7 +91,7 @@ export function NewChatDialog({ project, choice, onClose, onStarted }: Props) {
         </header>
         <ChatChoiceForm project={project} state={form} />
         {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
-        <footer className="add-package__foot">
+        <footer className="add-package__foot new-chat__foot">
           <button type="button" className="button" aria-haspopup="dialog" onClick={() => setExtras(true)}>
             {t.chats.dialog.more}
             {ownCount(packages) > 0 && (
