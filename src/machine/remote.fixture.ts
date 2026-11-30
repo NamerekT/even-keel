@@ -16,6 +16,7 @@ import { Writes, type Db } from '../storage/database.js'
 import { Assignments } from './assignments.js'
 import { MachineMoves, type HeldMove, type MovesAlone } from './moves.js'
 import type { MachinePort } from './port.js'
+import { MachineRecords } from './records.js'
 import { RemoteMachine, type RemoteDeps } from './remote.js'
 import { MachineRunner } from './runner.js'
 import type { MachineServices } from './services.js'
@@ -139,11 +140,13 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
    * The machine's process: a new one on the same store is the machine after a restart. `alone` — it moves the tasks the
    * hub gave it while the link is down (BTN-1226).
    */
+  // The journal as the machine's service keeps it; what its outbox sends is not this bench's.
+  const records = new MachineRecords(async () => undefined, journal)
   const boot = (name: string, alone?: { permits?: MovesAlone['permits'] }) => {
     const moves: MachineMoves = new MachineMoves({
       local,
       emit: (type, payload) => end.emit(type, payload),
-      journal: (entry) => void journal.push(entry),
+      journal: (entry) => void records.launch(entry),
       now: () => new Date(),
       log: (line) => log.push(line),
       ...(alone === undefined ? {} : {

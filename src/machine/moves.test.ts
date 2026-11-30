@@ -167,6 +167,69 @@ describe('the moves of a task session over the link', () => {
     expect(made.journal).toEqual([{ at: NOW, project: PROJECT, task: 'ABC-1', sessionId: 'session-1', reason: 'answer', previous: 'session-1' }])
   })
 
+  /** The hub's chain after its restart: the task as the hub kept it mid-move, before the move's end reached it. */
+  const restarted = (current: CurrentTask): { chain: ActiveChain; current: CurrentTask } => {
+    const kept = structuredClone(current)
+    return { chain: { project: PROJECT, current: kept, paused: false, error: null }, current: kept }
+  }
+
+  it('journals an answer once when the hub restarted before the move came back: its recovery finds the entry written (BTN-1943)', async () => {
+    const made = await started()
+    let open = () => {}
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    let replied: string | null = null
+    Object.assign(made.local, {
+      handoff: () => ({ ...session, lastReplyAt: replied }),
+      reply: async () => {
+        await gate
+        replied = new Date(Date.parse(NOW) + 5_000).toISOString()
+        return 'session-1'
+      },
+    })
+    void made.moves.deliver(made.chain, made.current, session, 'Yes.', 'Go on?')
+    await tick()
+    const after = restarted(made.current)
+    open()
+    await tick()
+    expect(made.journal).toHaveLength(1)
+
+    await tick(10_000)
+    const followed = made.moves.follow(after.chain, after.current)
+    await tick()
+    await followed
+    expect(after.current).toMatchObject({ sessionId: 'session-1', resumedAt: NOW })
+    expect(after.current.starting).toBeUndefined()
+    expect(made.journal).toEqual([{ at: NOW, project: PROJECT, task: 'ABC-1', sessionId: 'session-1', reason: 'answer', previous: 'session-1' }])
+  })
+
+  it('journals a new session once when the hub restarted before the handover came back (BTN-1943)', async () => {
+    const made = await started()
+    let open = () => {}
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    let current: HandoffSession = session
+    Object.assign(made.local, {
+      handoff: () => current,
+      locate: async () => session,
+      relay: async () => {
+        await gate
+        current = { ...session, sessionId: 'session-2' }
+        return 'session-2'
+      },
+    })
+    void made.moves.handOverCurrent(made.chain, made.current, session, 'restart')
+    await tick()
+    const after = restarted(made.current)
+    open()
+    await tick()
+    expect(made.journal).toHaveLength(1)
+
+    const followed = made.moves.follow(after.chain, after.current)
+    await tick()
+    await followed
+    expect(after.current).toMatchObject({ sessionId: 'session-2', resumedAt: NOW })
+    expect(made.journal).toEqual([{ at: NOW, project: PROJECT, task: 'ABC-1', sessionId: 'session-2', reason: 'restart', previous: 'session-1' }])
+  })
+
   it('pauses the hub chain on the halt the machine came to, keeping its task on a refused model', async () => {
     const made = await started()
     const refusal = notice('chain.modelUnavailable', { model: 'openai/denied' })

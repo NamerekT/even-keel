@@ -104,6 +104,18 @@ describe('machine records over the wire', { timeout: 30_000 }, () => {
     expect(reopened.delivered('session-1')).toEqual([{ ...mail, fate: 'delivered', event: 'PostToolUse', settledAt: entry.at }])
   })
 
+  it("sends a move's entry once when a restart's recovery writes it again, and another move of the session at its own start (BTN-1943)", async () => {
+    const { db, records, end } = await bench()
+    const answer = { ...entry, reason: 'answer' as const, previous: 'session-1' }
+    const next = { ...answer, at: '2026-11-16T10:05:00.000Z' }
+    await records.launch(answer)
+    await records.launch({ ...answer })
+    await records.launch(next)
+    await end.flushed()
+    expect(await readLaunches(db)).toEqual([answer, next])
+    expect(records.journal).toEqual([answer, next])
+  })
+
   it('keeps offline records until reconnect and does not repeat them after a lost answer', async () => {
     const { db, records, end, wire, store } = await bench()
     end.stop()

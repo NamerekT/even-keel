@@ -27,7 +27,12 @@ export class MachineRecords {
     readonly journal: LaunchEntry[] = [],
   ) {}
 
+  /**
+   * A move the hub did not live to see end is recovered from the state it kept mid-move (BTN-1943): the entry the move
+   * wrote, of the same session, reason and start, is in the journal already and goes neither in again nor to the hub.
+   */
   async launch(entry: LaunchEntry): Promise<void> {
+    if (this.journal.some((kept) => sameLaunch(kept, entry) && kept.task === entry.task && kept.reason === entry.reason)) return
     this.journal.push(entry)
     await this.emit(LAUNCH_EVENT, entry)
   }
