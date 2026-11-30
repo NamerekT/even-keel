@@ -243,6 +243,11 @@ function BuiltinImportDialog({ project, tracker, onClose }: { project: string; t
           <button type="button" className="button" disabled={busy && phase !== 'switching'} onClick={onClose}>
             {phase === 'pick' ? t.common.cancel : t.common.close}
           </button>
+          {checkNotice !== null && (
+            <button type="button" className="button" disabled={busy} onClick={() => void start()}>
+              {t.transfer.retry}
+            </button>
+          )}
           {phase === 'pick' && planRefusal !== null && (
             <button type="button" className="button button--primary" disabled={busy} onClick={readPlanAgain}>
               {t.transfer.imports.readAgain}
@@ -256,11 +261,6 @@ function BuiltinImportDialog({ project, tracker, onClose }: { project: string; t
           {phase === 'resume' && (
             <button type="button" className="button button--primary" disabled={busy} onClick={() => void start()}>
               {t.transfer.resume}
-            </button>
-          )}
-          {checkNotice !== null && (
-            <button type="button" className="button" disabled={busy} onClick={() => void start()}>
-              {t.transfer.retry}
             </button>
           )}
           {phase === 'finished' && (

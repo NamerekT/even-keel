@@ -154,14 +154,14 @@ function CatalogLine({ pkg, view, open, alert, onToggle }: { pkg: PackageView; v
   const broken = rowNeedsInstall(pkg)
   const aside = pkg.removed ? null : (
     <>
-      {!pkg.installing && broken && (
-        <button type="button" className="button button--small" aria-busy={busy} disabled={held} onClick={() => void send('packages/install', { name: pkg.name })}>
-          {t.packages.install}
-        </button>
-      )}
       {!pkg.installing && !broken && pkg.latest !== null && (
         <button type="button" className="button button--small packages__update" aria-label={t.packages.updateTo(pkg.latest)} aria-busy={busy} disabled={held} onClick={() => void send('packages/update', { name: pkg.name })}>
           {t.packages.update}
+        </button>
+      )}
+      {!pkg.installing && broken && (
+        <button type="button" className="button button--small button--primary" aria-busy={busy} disabled={held} onClick={() => void send('packages/install', { name: pkg.name })}>
+          {t.packages.install}
         </button>
       )}
       {pkg.builtIn ? (

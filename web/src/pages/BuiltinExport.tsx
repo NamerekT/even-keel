@@ -246,6 +246,11 @@ function BuiltinExportDialog({ state, project, onClose }: { state: EvenKeelState
           <button type="button" className="button" disabled={busy} onClick={onClose}>
             {phase === 'pick' ? t.common.cancel : t.common.close}
           </button>
+          {checkNotice !== null && (
+            <button type="button" className="button" disabled={busy} onClick={() => void retry()}>
+              {t.transfer.retry}
+            </button>
+          )}
           {phase === 'pick' && (
             <button type="button" className="button button--primary" disabled={busy || checking || plan === null || plan.tasks.length === 0} onClick={() => void start()}>
               {fixable ? t.transfer.startWithout : t.transfer.start}
@@ -254,11 +259,6 @@ function BuiltinExportDialog({ state, project, onClose }: { state: EvenKeelState
           {phase === 'resume' && (
             <button type="button" className="button button--primary" disabled={busy} onClick={() => void start()}>
               {t.transfer.resume}
-            </button>
-          )}
-          {checkNotice !== null && (
-            <button type="button" className="button" disabled={busy} onClick={() => void retry()}>
-              {t.transfer.retry}
             </button>
           )}
           {phase === 'finished' && (

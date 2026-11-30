@@ -189,11 +189,11 @@ function FeedAdd({ state, project, onClose }: { state: EvenKeelState; project: s
         )}
         <div className="settings__field feeds__submit">
           <span className="account__actions">
-            <button type="button" className="button button--small button--primary" disabled={sending || profile === undefined || fields.key.trim() === ''} onClick={() => void add()}>
-              {t.settings.feedAdd}
-            </button>
             <button type="button" className="button button--small" disabled={sending} onClick={onClose}>
               {t.common.cancel}
+            </button>
+            <button type="button" className="button button--small button--primary" disabled={sending || profile === undefined || fields.key.trim() === ''} onClick={() => void add()}>
+              {t.settings.feedAdd}
             </button>
           </span>
         </div>

@@ -52,11 +52,11 @@ export function TallySettings({ state }: { state: EvenKeelState }) {
         chosen !== null &&
         chosen !== state.tally && (
           <div className="account__actions">
-            <button type="button" className="button button--primary" disabled={sending} onClick={() => void apply(chosen)}>
-              {t.tally.apply}
-            </button>
             <button type="button" className="button" disabled={sending} onClick={() => setPicked(null)}>
               {t.common.cancel}
+            </button>
+            <button type="button" className="button button--primary" disabled={sending} onClick={() => void apply(chosen)}>
+              {t.tally.apply}
             </button>
           </div>
         )
@@ -124,14 +124,14 @@ export function TallyServerFields({ state, onDone, onCancel }: ServerProps) {
         </label>
       ))}
       <div className="account__actions tally-server__actions">
-        <button type="submit" className="button button--primary" disabled={sending || incomplete}>
-          {sending ? t.tally.checking : t.tally.save}
-        </button>
         {onCancel !== undefined && (
           <button type="button" className="button" disabled={sending} onClick={onCancel}>
             {t.tally.back}
           </button>
         )}
+        <button type="submit" className="button button--primary" disabled={sending || incomplete}>
+          {sending ? t.tally.checking : t.tally.save}
+        </button>
       </div>
       {failure !== null && (
         <p className="notice notice--error tally-server__failure" role="alert">

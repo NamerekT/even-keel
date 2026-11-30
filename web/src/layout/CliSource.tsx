@@ -72,8 +72,8 @@ export function CliSourceChoice({ provider, label, execution, picked, onPick }: 
       <div className="cli-source__install">
         <CommandBlock command={runs ?? installCommand(provider, state.platform)} />
         <div className="cli-source__buttons">
-          {runs !== undefined && <CliButton action="install" provider={provider} busy={busy} send={send} />}
           <CliButton action="again" provider={provider} busy={busy} send={send} />
+          {runs !== undefined && <CliButton action="install" provider={provider} primary busy={busy} send={send} />}
         </div>
       </div>
       {runs !== undefined && install !== null && <InstallOutput install={install} title={titleOf(provider)} />}

@@ -527,11 +527,11 @@ export function LoginSteps({ login, device, sending, send }: StepsProps) {
         <p className="notice notice--error">{missing ? say(login.error).split('\n\n')[0] : say(login.error)}</p>
         {missing && <CommandBlock command={installCommand(missing, state?.platform ?? '')} />}
         <div className="account__actions">
-          <button type="button" className="button button--primary" disabled={sending} onClick={() => void send(...retryBody(login))}>
-            {refused ? t.addAccount.otherAccount : t.common.retry}
-          </button>
           <button type="button" className="button" disabled={sending} onClick={() => void send('account/cancel')}>
             {t.common.close}
+          </button>
+          <button type="button" className="button button--primary" disabled={sending} onClick={() => void send(...retryBody(login))}>
+            {refused ? t.addAccount.otherAccount : t.common.retry}
           </button>
         </div>
         {login.output !== '' && <Output text={login.output} label={refused ? t.addAccount.outputBeforePlan : undefined} />}
