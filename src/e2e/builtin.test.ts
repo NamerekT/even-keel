@@ -105,6 +105,27 @@ describe('the built-in tracker end to end', { timeout: scaled(120_000) }, () => 
     }, 'ABC-1 closed after its subtask')
   })
 
+  it('a task its session split and closed itself is archived with its title and shown once, among the parents (BTN-1917)', async () => {
+    run.project.tracker = 'builtin'
+    run.agent.script('ABC-1', async ({ tool }) => {
+      await tool('tasks', 'tasks_create', { tasks: [{ title: 'Later part', parent: 'ABC-1', status: 'Backlog' }], retry: 'split-1917' })
+      await tool('tasks', 'task_update', { key: 'ABC-1', status: 'Done' })
+      return { say: 'split off ABC-2 and closed ABC-1' }
+    })
+    await run.start()
+    await run.post('builtin/create', { project: PROJECT_ID, title: 'Feature' })
+    await run.post('packages/server', { name: 'tasks', server: { type: 'http', url: 'http://127.0.0.1:4748/tasks' }, project: PROJECT_ID })
+    await run.until(() => run.service.packages.unready(PROJECT_ID).length === 0, 'the tasks package installed')
+    await run.startChain(PROJECT_ID)
+
+    await run.until(() => run.service.archive.some((each) => each.task === 'ABC-1'), 'ABC-1 archived')
+    expect(run.service.archive.find((each) => each.task === 'ABC-1')?.title).toBe('Feature')
+    await run.service.refreshProject(PROJECT_ID)
+    const state = run.service.getState()
+    expect(state.tasks.filter((task) => task.id === 'ABC-1')).toEqual([])
+    expect(state.parents?.[PROJECT_ID]?.map((task) => [task.id, task.title])).toEqual([['ABC-1', 'Feature']])
+  })
+
   it("a session on a feed's task comments and files its blocker in the feed, lists both trackers and is refused a link across them (BTN-892)", async () => {
     run.project.tracker = 'builtin'
     run.project.feeds = [{ id: FEED_ID, tracker: 'builtin', key: FEED_KEY }]

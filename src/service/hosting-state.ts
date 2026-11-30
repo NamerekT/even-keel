@@ -190,10 +190,14 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
   }
 }
 
-/** The project's tasks the page gets: those its readers read, and the archive's lately closed ones they no longer give. */
+/**
+ * The project's tasks the page gets: those its readers read, and the archive's lately closed ones they no longer give
+ * — neither among the tasks nor among the parents, where a closed task that got subtasks has its row (BTN-1917).
+ */
 function shownTasks(ctx: HostingContext, project: string): Task[] {
   const listed = ctx.tasksByProject.get(project) ?? []
-  return [...listed, ...archivedShown(ctx.archive, project, listed, new Date(Date.now() - RAN_SHOWN_MS))]
+  const given = [...listed, ...(ctx.parentsByProject.get(project) ?? [])]
+  return [...listed, ...archivedShown(ctx.archive, project, given, new Date(Date.now() - RAN_SHOWN_MS))]
 }
 
 /** `EvenKeelState.archiveMore` (BTN-1445): the closed tasks the readers' trackers count, less the closed ones shown. */
