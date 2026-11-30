@@ -100,11 +100,12 @@ export class Elsewhere {
 
   /**
    * Stops the machine's service and starts it anew on the same folder and token, as a restart of the machine would: a
-   * new process with nothing in memory, the outbox it kept replayed.
+   * new process with nothing in memory, the outbox it kept replayed; `about` over its report, as a restart on another build.
    */
-  async restart(): Promise<void> {
+  async restart(about: Partial<MachineAbout> = {}): Promise<void> {
     if (this.joined === undefined) throw new Error('e2e: the machine elsewhere never joined')
     await this.stop()
+    Object.assign(this.joined.about, about)
     await this.boot(false)
   }
 

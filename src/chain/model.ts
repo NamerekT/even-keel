@@ -488,6 +488,11 @@ export interface ChainMachines {
   gone?: (machine: string) => boolean
   /** The machine is on the link now, the own one always: a landing there holds the project's turn (BTN-1583). Absent — every one is. */
   online?: (machine: string) => boolean
+  /**
+   * The machine moves to the hub's build, which the hub asked for (BTN-1925): its lanes are not stepped until it is back,
+   * so the restart cuts no move of theirs. Absent — none is.
+   */
+  updating?: (machine: string) => boolean
   /** The task goes to the machine: its facts and its launch are asked there from now on. */
   bind: (project: string, task: string, machine: string) => void
   /**

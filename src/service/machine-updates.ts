@@ -42,10 +42,26 @@ export interface MachineUpdatesOptions {
   /** An entry of the event log opening the machine's page. */
   notify: (notice: Notice, machine: string) => void
   log: (line: string) => void
+  /**
+   * From `true` to `false` the chain's commands to the machine wait on the hub and its lanes are not stepped
+   * (BTN-1925): a restart the hub asked for must not cut a move. Absent — nothing is held.
+   */
+  hold?: (machine: string, held: boolean) => void
+  /** Resolves once no command to the machine waits for its result: `true`, or `false` when `ms` ran out first. */
+  idle?: (machine: string, ms: number) => Promise<boolean>
   settleMs?: number
+  /** How long the hub waits for the commands under way before it asks anyway. */
+  drainMs?: number
+  /** How long the chain is held back at most: an update that hangs does not hold it for good. */
+  holdMs?: number
   now?: () => number
   sleep?: (ms: number) => Promise<void>
 }
+
+/** The machine's own drain (`DRAIN_MS` of `HubFollower`) comes after this one: the hub's waits longer. */
+const DRAIN_MS = 120_000
+/** A fetch, two builds, a restart and the hub's contact, with room to spare. */
+const HOLD_MS = 10 * 60_000
 
 /**
  * The machines elsewhere coming to the hub's build (BTN-1609): at each snapshot of a machine whose report names
@@ -60,6 +76,8 @@ export class MachineUpdates {
   private readonly failures = new Set<string>()
   /** By machine, the target it took and is moving to: until a report of another build comes. */
   private readonly taken = new Map<string, string>()
+  /** By machine held back (`hold`), the timer that lets it go if it does not come back. */
+  private readonly holds = new Map<string, ReturnType<typeof setTimeout>>()
 
   constructor(private readonly options: MachineUpdatesOptions) {}
 
@@ -68,11 +86,17 @@ export class MachineUpdates {
     return this.taken.get(machine)
   }
 
+  /** The chain holds its commands to the machine back while it moves to the hub's build: its lanes wait (BTN-1925). */
+  updating(machine: string): boolean {
+    return this.holds.has(machine)
+  }
+
   /** A snapshot of the machine came: its report is its build now. Resolves once the ask, if any, is answered. */
   async seen(machine: string, about: MachineAbout): Promise<void> {
     const target = followTarget(this.options.hub, about)
     if (target === undefined || buildGap(this.options.hub, about) === 'protocol') {
       this.taken.delete(machine)
+      if (this.release(machine)) this.options.log(`machines: machine ${machine} (${this.options.name(machine)}) is back on the hub's build: the chain's commands go to it again`)
       return
     }
     const to = toOf(target)
@@ -81,6 +105,7 @@ export class MachineUpdates {
     if (about.follow?.stuck === 'failed' && about.follow.to === to) {
       this.asked.add(key)
       this.taken.delete(machine)
+      this.release(machine)
       if (!this.failures.has(key)) {
         this.failures.add(key)
         this.options.log(`machines: machine ${machine} (${this.options.name(machine)}): its update to the hub's ${to} failed and was rolled back; its log is logs/update.log there`)
@@ -119,10 +144,15 @@ export class MachineUpdates {
     if (busy.length > 0) options.log(`machines: ${busy.join(', ')} did not settle on machine ${machine}, it updates anyway`)
     const to = toOf(target)
     const name = options.name(machine)
+    this.hold(machine, to)
+    if (options.idle !== undefined && !(await options.idle(machine, options.drainMs ?? DRAIN_MS))) {
+      options.log(`machines: commands to machine ${machine} (${name}) still wait for their results, it updates anyway`)
+    }
     let answer: MachineFollow | null
     try {
       answer = await options.ask(machine, target, force)
     } catch (error) {
+      this.release(machine)
       const message = error instanceof Error ? error.message : String(error)
       options.log(`machines: machine ${machine} (${name}) was not asked to update to ${to}: ${message}`)
       options.notify(notice('machines.updateFailed', { name, to: shown(to) }, { detail: message }), machine)
@@ -133,9 +163,35 @@ export class MachineUpdates {
       options.log(`machines: machine ${machine} (${name}) moves to the hub's ${to}`)
       return
     }
+    this.release(machine)
     this.taken.delete(machine)
     options.log(`machines: machine ${machine} (${name}) does not move to the hub's ${to}: ${answer.stuck}`)
     const code = answer.stuck === 'dirty' ? 'machines.updateDirty' : answer.stuck === 'manual' ? 'machines.updateManual' : 'machines.updateFailed'
     options.notify(notice(code, { name, to: shown(answer.to) }), machine)
+  }
+
+  private hold(machine: string, to: string): void {
+    const { options } = this
+    if (options.hold === undefined) return
+    clearTimeout(this.holds.get(machine))
+    const ms = options.holdMs ?? HOLD_MS
+    const timer = setTimeout(() => {
+      options.log(`machines: machine ${machine} (${options.name(machine)}) is not back on the hub's ${to} after ${Math.round(ms / 60_000)} min: the chain's commands go to it again`)
+      this.release(machine)
+    }, ms)
+    timer.unref?.()
+    const held = this.holds.has(machine)
+    this.holds.set(machine, timer)
+    if (!held) options.hold(machine, true)
+  }
+
+  /** `true` — the machine was held back. */
+  private release(machine: string): boolean {
+    const timer = this.holds.get(machine)
+    if (timer === undefined) return false
+    clearTimeout(timer)
+    this.holds.delete(machine)
+    this.options.hold?.(machine, false)
+    return true
   }
 }

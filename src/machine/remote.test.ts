@@ -95,6 +95,66 @@ describe('the machine port over the link', () => {
     expect(await answered).toEqual(['abc123'])
   })
 
+  it("holds the chain's commands back while the machine moves to the hub's build, and tells once none waits for its result (BTN-1925)", async () => {
+    const sent: string[] = []
+    let seq = 0
+    const remote = new RemoteMachine({
+      send: async (_machine, command) => {
+        sent.push(command.type)
+        return ++seq
+      },
+      machine: () => 'example', projectOf: () => PROJECT, projectOfSession: () => PROJECT, lastSession: () => undefined, saveSnapshot: () => {}, log: () => {},
+    })
+    const flush = async () => {
+      for (let i = 0; i < 10; i += 1) await Promise.resolve()
+    }
+    const done = (number: number, value: unknown) => remote.handlers().event('example', { seq: number, type: DONE_EVENT, at: 0, payload: { seq: number, value } })
+    const port = remote.port()
+    const head = port.head(PROJECT)
+    await flush()
+    remote.hold(true)
+    let idle: boolean | undefined
+    void remote.idle(60_000).then((all) => (idle = all))
+    let synced: unknown = 'waiting'
+    void port.sync(PROJECT).then((value) => (synced = value))
+    void port.moves!.run('follow', { project: PROJECT, task: 'ABC-1', isCurrent: true, active: true, context: {} as never, args: [] })
+    await flush()
+    expect(sent).toEqual(['port.head'])
+    expect(idle).toBeUndefined()
+    await done(1, 'abc123')
+    expect(await head).toBe('abc123')
+    await flush()
+    expect(idle).toBe(true)
+    // The ask to move is no chain's command: it goes at once.
+    void remote.services().update.follow({ evenKeel: '0.4.0' }, false)
+    await flush()
+    expect(sent).toEqual(['port.head', 'update.follow'])
+    remote.hold(false)
+    await flush()
+    expect(sent).toEqual(['port.head', 'update.follow', 'port.sync', 'task.follow'])
+    await done(3, null)
+    await flush()
+    expect(synced).toBeNull()
+  })
+
+  it('gives up waiting for the commands under way after its time (BTN-1925)', async () => {
+    vi.useFakeTimers()
+    try {
+      const remote = new RemoteMachine({ send: async () => 1, machine: () => 'example', projectOf: () => PROJECT, projectOfSession: () => PROJECT, lastSession: () => undefined, saveSnapshot: () => {}, log: () => {} })
+      expect(await remote.idle(60_000)).toBe(true)
+      void remote.port().head(PROJECT)
+      await tick()
+      let idle: boolean | undefined
+      void remote.idle(60_000).then((all) => (idle = all))
+      await tick(59_000)
+      expect(idle).toBeUndefined()
+      await tick(1_000)
+      expect(idle).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   let stop: Array<() => void> = []
 
   const started = async () => {

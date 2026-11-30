@@ -176,6 +176,50 @@ describe('HubFollower.asked', () => {
     expect(plans[0]).toMatchObject({ package: { prefix: '/usr' }, target: { version: '0.4.1', tag: 'v0.4.1' } })
   })
 
+  it('launches the update only once the commands under way on the machine are done (BTN-1925)', async () => {
+    const steps: string[] = []
+    let finish = (_all: boolean) => {}
+    const { made, plans } = follower({
+      quiet: () => {
+        steps.push('quiet')
+        return new Promise<boolean>((resolve) => (finish = resolve))
+      },
+      launch: (plan) => void plans.push(plan),
+    })
+    const answer = made.asked({ evenKeel: '0.4.0', commit: HUB }, false)
+    await Promise.resolve()
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(steps).toEqual(['quiet'])
+    expect(plans).toEqual([])
+    finish(true)
+    expect(await answer).toBeNull()
+    expect(plans).toHaveLength(1)
+  })
+
+  it('takes commands again when its update does not start, and does not quiet down for an update it does not make', async () => {
+    const steps: string[] = []
+    const quiet = async () => {
+      steps.push('quiet')
+      return true
+    }
+    const resume = () => void steps.push('resume')
+    const broken = follower({ quiet, resume, launch: () => { throw new Error('dist/src/updates/run.js is missing') } })
+    expect(await broken.made.asked({ evenKeel: '0.4.0', commit: HUB }, false)).toEqual({ to: HUB, stuck: 'failed' })
+    expect(steps).toEqual(['quiet', 'resume'])
+
+    steps.length = 0
+    let late = (_error: Error) => {}
+    const later = follower({ quiet, resume, launch: (_plan, onError) => void (late = onError) })
+    expect(await later.made.asked({ evenKeel: '0.4.0', commit: HUB }, false)).toBeNull()
+    late(new Error('spawn EACCES'))
+    expect(steps).toEqual(['quiet', 'resume'])
+
+    steps.length = 0
+    const dirty = follower({ quiet, resume, checkout: async () => ({ ...CLEAN, dirty: true }) })
+    await dirty.made.asked({ evenKeel: '0.4.0', commit: HUB }, false)
+    expect(steps).toEqual([])
+  })
+
   it('takes one update per process, the refusal\'s and the hub\'s together', async () => {
     const { made, plans } = follower()
     await made.refused(REFUSAL)

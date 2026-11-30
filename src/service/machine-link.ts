@@ -403,6 +403,12 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     ask: (machine, build, force) => network.follow(machine, build, force),
     name: (machine) => network.names()[machine] ?? machine,
     notify: (told, machine) => ctx.eventLog.add({ level: 'warning', notice: told, place: { view: 'machine', machine } }),
+    // A move cut by the restart the hub asked for would pause the chain (BTN-1925): its commands wait until the machine is back.
+    hold: (machine, held) => {
+      network.remote(machine)?.hold(held)
+      if (!held) ctx.dispatcher.check()
+    },
+    idle: (machine, ms) => network.remote(machine)?.idle(ms) ?? Promise.resolve(true),
     log,
   })
   const requests: JoinRequests = new JoinRequests({
@@ -565,6 +571,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     machineOf: (project, task) => assignments.machineOf(project, task),
     revoked: (machine) => network.revoked(machine),
     connected: (machine) => network.connected(machine),
+    updating: (machine) => updates.updating(machine),
     // As `BranchControl.held`: the machine reads only its projects with git, so a project without one is never there.
     held: (project, machine) => {
       const current = machine === own ? undefined : network.remote(machine)?.facts()?.checkouts?.[project]?.branch

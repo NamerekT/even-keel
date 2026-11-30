@@ -76,6 +76,27 @@ describe('Dispatcher finishing a done task', () => {
     expect(launched).toEqual(['ABC/ABC-2'])
   })
 
+  it("does not step a lane whose machine moves to the hub's build, and steps it once the machine is back (BTN-1925)", async () => {
+    const state = {
+      ...emptyChainState(),
+      active: [{ project: 'ABC', machine: 'pc', current: { task: 'ABC-1', sessionId: 'session-1', since: '2026-10-31T07:54:28.000Z' }, paused: false, error: null }],
+    }
+    const updating = new Set(['pc'])
+    const { machines } = fakeMachines({ own: 1, pc: 1 }, { held: { 'ABC-1': 'pc' }, updating })
+    const { dispatcher, launched, finished } = setup({ state, machines })
+    dispatcher.setTasks('ABC', [task('ABC-1', done), task('ABC-2')])
+    await dispatcher.idle()
+    expect(finished).toEqual([])
+    expect(launched).toEqual([])
+    expect(dispatcher.state.active[0]).toMatchObject({ current: { task: 'ABC-1' }, paused: false, error: null })
+
+    updating.clear()
+    dispatcher.check()
+    await dispatcher.idle()
+    expect(finished).toEqual(['ABC/ABC-1'])
+    expect(launched).toEqual(['ABC/ABC-2'])
+  })
+
   it('cleans up at once after a done task whose session ended its turn with a background command still running', async () => {
     const shell = new Set<string>()
     const { dispatcher, launched, finished } = setup({ shell })
