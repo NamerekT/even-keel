@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -38,7 +38,9 @@ describe("the chain of a machine pool's project", { timeout: scaled(180_000) }, 
   })
 
   const launches = () => run.agent.calls.filter((call) => call.kind === 'launch')
-  const there = (cwd: string) => cwd.startsWith(elsewhere.checkout + sep) || cwd.startsWith(`${elsewhere.checkout}/`)
+  const inside = (cwd: string, root: string) => cwd.startsWith(root + sep) || cwd.startsWith(`${root}/`)
+  // A command's own process.cwd() is the real path: macOS's temp folder /var/folders is /private/var/folders.
+  const there = (cwd: string) => inside(cwd, elsewhere.checkout) || (existsSync(elsewhere.checkout) && inside(cwd, realpathSync(elsewhere.checkout)))
 
   /** The hub on the board's tasks with the machine joined and connected, both machines in the project's pool. */
   async function pooled(prepared?: () => void, join?: JoinOptions): Promise<{ machine: string; own: string }> {
