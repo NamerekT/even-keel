@@ -71,6 +71,8 @@ describe('the question before a message to a project chat (BTN-1232)', () => {
 
   it('lets a message through to a session that hit a limit once the account has room again', () => {
     expect(chatRenewal(chat(), session({ lamp: 'limit' }), entry('work'), now)).toBeNull()
+    const cold = session({ lamp: 'limit', cache: { until: '2026-11-19T11:20:00.000Z', ttl: '5m' } as SessionView['cache'] })
+    expect(chatRenewal(chat(), cold, entry('work'), now)).toEqual({ kind: 'cold', since: '2026-11-19T11:20:00.000Z', tokens: 182_000 })
   })
 
   it('never asks a chat with no session, at work or archived', () => {
