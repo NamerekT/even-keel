@@ -347,14 +347,6 @@ Assumed: the hub takes the events post the machine sends right before it drops t
 
 To check, on the benches (entry 181): make a machine's snapshot too large (entry 299's few hundred old transcripts, without the scope's cut, or a big account folder), see the hub log `machines: machine … cannot send its state to the hub` once, the machine's card `blocked` and its page's band with the size, and a step of a project on it fail with the notice instead of waiting; then bring the snapshot under the limit and see `… sends its state to the hub again` and the band go without a reload.
 
-## "+ Machine" on a hub with a revoked machine (BTN-1552)
-
-`docs/machines/page.md`, "The pool on the page" ("More than one machine"). A hub restored on another computer keeps its old own machine, revoked; the page counted machines by every name the hub ever had and hid "+ Machine" everywhere with one live machine. Covered by `src/service/machine-network.test.ts` (the live machines after a join and a revoke) and `web/src/machineView.test.ts` (`severalMachines`) with machines made up in the test.
-
-Assumed: a machine that has just joined comes online on the link before the page needs it counted, so the hub reads its machines anew then and the machines panel, the project's "Machines" and the capacity link show at once. If not, "+ Machine" stays under "Hub address for machines" with two live machines until the next pool change or a restart.
-
-To check, on the benches (entry 181): with the bench hub alone and a revoked machine in its list (revoke a joined one), open Settings → Interface and see "Machines" with "+ Machine" under "Hub address for machines" and no machines panel in the header; join a machine and see the panel come and the row go without a reload.
-
 ## A machine's folder on the project's main branch (BTN-1566)
 
 `docs/machines/page.md`, "Connect". `machine-clone` clones with `--branch <the project's branch>`, and `machine-branch` switches a clean folder standing elsewhere onto it (`git switch`, or `git switch --track <remote>/<branch>`), refusing one with uncommitted changes to tracked files (`pool.dirtyBranch`). Covered by `src/service/machine-services.test.ts` and `src/machine/folder-check.test.ts` with git itself on Linux.
