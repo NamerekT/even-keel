@@ -306,8 +306,11 @@
   border-color: var(--border);
 }
 
+.chain__list--dragging .block {
+  cursor: grabbing;
+}
+
 .block--movable {
-  cursor: grab;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -439,6 +442,11 @@ a.button.pull-button__link {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+
+/* A press anywhere on a row with a live key opens what the key opens (BTN-1915); its buttons keep their own cursor. */
+.block:where(:has(> .block__head > :is(a, button).block__key)) {
+  cursor: pointer;
 }
 
 .block:hover {

@@ -56,6 +56,8 @@ export interface SetupOptions {
   modelWeek?: ModelWeekHold | null
   /** The account has not answered its first limits poll; absent — it has. */
   limitsUnread?: LimitsWait
+  /** The tasks whose machine has not read the hub's task runs yet (BTN-1914); the set may change during the test. */
+  runsUnread?: Set<string>
   /** Projects whose set of packages has a problem that holds the chain. */
   packagesBlocked?: Set<string>
   /** What holds them (`MachinePort.packagesHeld`); absent — the port does not tell. */
@@ -221,6 +223,7 @@ export function setup(options: SetupOptions = {}) {
       limitReopenedAt: options.limitReopenedAt ?? (() => null),
       modelWeek: () => options.modelWeek ?? null,
       limitsUnread: () => options.limitsUnread,
+      runsUnread: (_project, id) => options.runsUnread?.has(id) === true,
       packagesBlocked: (project) => options.packagesBlocked?.has(project) ?? false,
       packagesHeld: (project) => (options.packagesBlocked?.has(project) === true ? options.packagesHeld : undefined),
       packagesPause: () => options.packagesPause,

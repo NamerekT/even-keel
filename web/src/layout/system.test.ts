@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { notice } from '../../../src/notice/notice.js'
 import type { TrackerHealth, TrackerView } from '../../../src/tracker/health.js'
 import { setLanguage } from '../i18n/index.js'
 import { systemChecks, worstLevel, type SystemInput } from './system.js'
 
 setLanguage('ru')
+afterAll(() => setLanguage('en'))
 
 const now = new Date('2026-10-03T12:00:00Z')
 const huly = (health: TrackerHealth): TrackerView => ({ name: 'huly', kind: 'huly', title: 'Huly', projects: ['ABC'], ready: true, health, readAt: {} })

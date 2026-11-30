@@ -2,11 +2,12 @@ import type { NoteText } from '../chain/handoff-note.js'
 import type { HandoffSnapshot } from '../chain/snapshots.js'
 import { isOwnName } from '../chain/fix.js'
 import type { HandoffSession } from '../chain/relay.js'
-import { BRIEF_COMMAND, type HubBrief } from './brief.js'
+import { BRIEF_COMMAND, runsStamp, type HubBrief } from './brief.js'
 import { LIMITS_PLAN_COMMAND, type LimitsPlan } from '../limits/polls.js'
 import type { HubHandlers } from '../link/hub.js'
 import { FAILED_EVENT, INTERRUPTED_EVENT, REFUSED_EVENT, type Command, type MachineEvent } from '../link/protocol.js'
 import { asNotice, fail, NoticeError, type Notice } from '../notice/notice.js'
+import type { TaskRun } from '../sessions/runs.js'
 import type { AssignedTask } from '../tracker/source.js'
 import type { HeldChanges } from './assignments.js'
 import type { FolderSpec } from './folder-check.js'
@@ -28,6 +29,8 @@ export interface RemoteDeps {
   projectOfSession: (sessionId: string) => string | undefined
   /** The session of the task's newest entry in the hub's launch journal. */
   lastSession: (project: string, task: string) => string | undefined
+  /** The hub's task runs of the project, which the machine's facts are read against (`MachinePort.runsUnread`). */
+  runsOf?: (project: string) => Record<string, TaskRun>
   /** `retained` avoids reading the tracker on every follow while a limit waits. */
   brief?: (project: string, task: string, retained?: boolean) => Promise<LaunchBrief>
   /** Reads the hub's branch protection before a command that can launch a session. */
@@ -116,6 +119,12 @@ export class RemoteMachine {
     const call = <T>(name: PortCommand, place: Place, args: unknown[]) => this.call(name, place, args) as Promise<T>
     return {
       ...mirrorReads(() => this.facts(), deps.lastSession),
+      ...(deps.runsOf === undefined ? {} : {
+        runsUnread: (project: string) => {
+          const echoed = this.facts()?.projects[project]?.runs
+          return echoed !== undefined && echoed !== runsStamp(deps.runsOf!(project))
+        },
+      }),
       launch: async (project, task, extra, brief) => {
         const prepared = brief ?? await deps.brief?.(project, task)
         const launched = await call<Awaited<ReturnType<MachinePort['launch']>>>('launch', { project }, [project, task, extra, prepared])

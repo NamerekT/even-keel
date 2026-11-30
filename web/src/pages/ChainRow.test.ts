@@ -1,0 +1,225 @@
+// @vitest-environment happy-dom
+import { act, createElement, type ReactNode } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter, useLocation } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { notice } from '../../../src/notice/notice.js'
+import type { ChainBlock } from '../state.js'
+import { Tipped } from '../ui/Tipped.js'
+import { Block } from './ChainRow.js'
+
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+Object.defineProperties(HTMLElement.prototype, {
+  showPopover: { configurable: true, value() {} },
+  hidePopover: { configurable: true, value() {} },
+})
+vi.mock('../live/context.js', () => ({ useLive: () => ({ state: null, command: vi.fn() }) }))
+vi.mock('./sessionStatus.js', () => ({ cardAction: () => ({ text: 'Read src/index.ts' }), lampLabel: () => 'working' }))
+vi.mock('./ActionScreen.js', () => ({ ActionScreen: () => createElement('div', { className: 'block__action' }, 'Read src/index.ts') }))
+// The meter as the row lays it out: the field with the action, the percent at the end under its tip.
+vi.mock('../ui/BlockMetrics.js', () => ({
+  CacheRing: () => null,
+  ActionMeter: ({ children }: { children: ReactNode }) =>
+    createElement(
+      'div',
+      { className: 'block__now' },
+      children,
+      createElement('div', { className: 'block__now-side' }, createElement(Tipped, { tip: '42%', children: createElement('span', { className: 'block__now-value' }, '42%') })),
+    ),
+}))
+
+let root: Root
+let host: HTMLElement
+let hash = ''
+const onCard = vi.fn()
+const onReady = vi.fn()
+const onUnready = vi.fn()
+
+function Probe() {
+  hash = useLocation().hash
+  return null
+}
+
+const session = { lamp: 'working', contextTokens: 84_000, contextWindow: 200_000 } as unknown as ChainBlock['session']
+
+function chainBlock(patch: Partial<ChainBlock> = {}): ChainBlock {
+  return {
+    id: 'ABC-7',
+    title: 'Sort the inbox',
+    status: 'In Progress',
+    stage: 'InProgress',
+    lamp: 'working',
+    open: true,
+    locked: false,
+    blockedBy: [],
+    milestone: null,
+    after: [],
+    current: true,
+    skipped: false,
+    question: false,
+    priority: 'medium',
+    estimate: null,
+    parent: null,
+    labels: [],
+    run: null,
+    session,
+    sessions: [],
+    limit: null,
+    start: null,
+    subtasks: { closed: 1, total: 3 },
+    ...patch,
+  } as ChainBlock
+}
+
+async function render(block: ChainBlock, extra: { ready?: boolean; refused?: boolean } = {}) {
+  const props = {
+    project: 'p-1',
+    block,
+    search: undefined,
+    number: 1,
+    waits: [],
+    links: { blockers: [], dependents: [] },
+    scale: 'window',
+    tier: 'lead',
+    rails: [],
+    kin: false,
+    marks: new Map(),
+    grouped: null,
+    still: true,
+    focused: false,
+    movable: false,
+    relation: null,
+    dropped: false,
+    arrival: null,
+    offset: undefined,
+    onHover: () => {},
+    onDismiss: undefined,
+    onReassign: undefined,
+    ready: extra.ready === true ? { refused: extra.refused === true ? notice('chain.limitsUnread', { account: 'john@example.com' }) : null } : null,
+    onReady: extra.refused === true ? undefined : onReady,
+    onAim: undefined,
+    onUnready: extra.ready === true ? null : onUnready,
+    onCard,
+  } as unknown as Parameters<typeof Block>[0]
+  await act(async () =>
+    root.render(createElement(MemoryRouter, null, createElement(Probe), createElement('ul', null, createElement(Block, props)))),
+  )
+}
+
+const row = () => host.querySelector<HTMLElement>('li.block')!
+const part = (selector: string) => {
+  const found = row().querySelector<HTMLElement | SVGElement>(selector)
+  if (found === null) throw new Error(`no ${selector} in the row`)
+  return found
+}
+
+async function press(target: Element, point: { x: number; y: number } = { x: 0, y: 0 }) {
+  await act(async () => target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y })))
+}
+
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  hash = ''
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  window.getSelection()?.removeAllRanges()
+  document.body.replaceChildren()
+  vi.clearAllMocks()
+})
+
+describe('a press on a chain row (BTN-1915)', () => {
+  it.each([
+    ['the output frame', '.block__now'],
+    ['the context percent', '.block__now-value'],
+    ['the side of the meter', '.block__now-side'],
+    ['the action text', '.block__action'],
+    ['the title', '.block__title'],
+    ['the lamp', '.lamp'],
+    ['the side column', '.block__side'],
+  ])('on %s opens the session panel', async (_name, selector) => {
+    await render(chainBlock())
+    await press(part(selector))
+    expect(hash).toBe('#ABC-7')
+  })
+
+  it('on the empty room of the row opens the session panel', async () => {
+    await render(chainBlock())
+    await press(row())
+    expect(hash).toBe('#ABC-7')
+  })
+
+  it('on the key opens the session panel once, not passed back to the key', async () => {
+    await render(chainBlock())
+    const key = part('.block__key')
+    const clicks = vi.fn()
+    key.addEventListener('click', clicks)
+    await press(key)
+    expect(hash).toBe('#ABC-7')
+    expect(clicks).toHaveBeenCalledTimes(1)
+  })
+
+  it('on "Out of the chain" takes the task out and opens nothing', async () => {
+    await render(chainBlock())
+    await press(part('.block__unready svg'))
+    expect(onUnready).toHaveBeenCalledTimes(1)
+    expect(hash).toBe('')
+  })
+
+  it('on "Into Todo" moves the task and opens nothing', async () => {
+    await render(chainBlock({ current: false, session: null, lamp: 'ahead' }), { ready: true })
+    await press(part('.block__ready'))
+    expect(onReady).toHaveBeenCalledTimes(1)
+    expect(hash).toBe('')
+  })
+
+  it('on a disabled "Into Todo" or its icon opens nothing', async () => {
+    await render(chainBlock({ current: false, session: null, lamp: 'ahead' }), { ready: true, refused: true })
+    const button = part('.block__ready') as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    await press(part('.block__ready svg'))
+    expect(hash).toBe('')
+  })
+
+  it("passed to the row from a disabled button's place opens nothing", async () => {
+    await render(chainBlock({ current: false, session: null, lamp: 'ahead' }), { ready: true, refused: true })
+    const button = part('.block__ready') as HTMLButtonElement
+    button.getBoundingClientRect = () => ({ left: 10, top: 10, right: 32, bottom: 32, width: 22, height: 22, x: 10, y: 10, toJSON() {} })
+    await press(row(), { x: 20, y: 20 })
+    expect(hash).toBe('')
+    await press(row(), { x: 200, y: 20 })
+    expect(hash).toBe('#ABC-7')
+  })
+
+  it('on the subtasks chip or a machine wait chip opens no session panel', async () => {
+    await render(chainBlock({ pinWait: { why: 'gone', machines: ['Laptop'] } }))
+    await press(part('.block__subtasks'))
+    expect(hash).toBe('')
+    await press(part('.block__pin'))
+    expect(hash).toBe('')
+    expect(onCard).toHaveBeenCalledTimes(1)
+  })
+
+  it('that ends a text selection in the row opens nothing', async () => {
+    await render(chainBlock())
+    const title = part('.block__title')
+    const range = document.createRange()
+    range.setStart(title.firstChild!, 0)
+    range.setEnd(title.firstChild!, 4)
+    window.getSelection()!.addRange(range)
+    await press(title)
+    expect(hash).toBe('')
+  })
+
+  it('of a locked blocker opens its card from anywhere on the row, once', async () => {
+    await render(chainBlock({ locked: true, current: false, session: null, lamp: 'ahead', subtasks: undefined }))
+    await press(part('.block__title'))
+    expect(onCard).toHaveBeenCalledWith('ABC-7')
+    await press(part('.block__key'))
+    expect(onCard).toHaveBeenCalledTimes(2)
+    expect(hash).toBe('')
+  })
+})

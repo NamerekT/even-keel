@@ -366,6 +366,25 @@ describe('RolloutFold', () => {
     expect(summary.feed.map((value) => [value.kind, value.text])).toEqual([['prompt', 'third']])
   })
 
+  // BTN-1903: the picture goes in by `--image` too, as the message's local_image block and an input_image response item.
+  it.each([false, true])('feeds a message with an attached picture once, with its file, as before the flag (whole: %s)', (whole) => {
+    const path = '/work/.temp/inbox/shot.png'
+    const text = `What is in the picture?\n\nFiles from the user:\n- ${path}\n`
+    const attached = line('response_item', {
+      type: 'message',
+      role: 'user',
+      content: [
+        { type: 'input_text', text: `<image name=[Image #1] path="${path}">` },
+        { type: 'input_image', image_url: 'data:image/png;base64,AAAA', detail: 'original' },
+        { type: 'input_text', text: '</image>' },
+        { type: 'input_text', text },
+      ],
+    })
+    const message = item({ type: 'UserMessage', content: [{ type: 'local_image', path }, { type: 'text', text, text_elements: [] }] })
+    const summary = fold([meta(), started(), attached, message], whole).summary()
+    expect(summary.feed).toEqual([{ at: expect.any(String), kind: 'prompt', text: 'What is in the picture?', files: [path] }])
+  })
+
   it.each([false, true])('reads Stop HookPrompt fragments once without clearing final marks (whole: %s)', (whole) => {
     const message = '<even-keel-message id="12">\nReply PONG.\nFiles from the user:\n- C:/repo/.temp/inbox/a.png\n</even-keel-message>'
     const hook = item({ type: 'HookPrompt', fragments: [{ text: 'The user wrote to you.' }, { text: message }] })

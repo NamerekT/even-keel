@@ -129,6 +129,21 @@ it('keeps the Escape of the sheet to the sheet: the editor or card around the "+
   expect(outer).toHaveBeenCalledTimes(1)
 })
 
+it.each([
+  ['a touch screen, from the sheet', true],
+  ['a mouse, from the "+"', false],
+])('keeps a picker closed without a file to itself on %s: neither the sheet nor the card around the "+" closes', async (_, touch) => {
+  coarse = touch
+  const card = vi.fn()
+  const button = createElement(AttachButton, { sending: false, onAttach: vi.fn() })
+  await act(async () => root.render(createElement('dialog', { onCancel: card }, button)))
+  if (touch) await act(async () => host.querySelector<HTMLButtonElement>('.chat__attach')!.click())
+  for (const input of host.querySelectorAll<HTMLInputElement>('input[type=file]'))
+    await act(async () => input.dispatchEvent(new Event('cancel', { bubbles: true })))
+  expect(card).not.toHaveBeenCalled()
+  expect(host.querySelector('dialog.attach-sheet') !== null).toBe(touch)
+})
+
 it('takes the look of the field it stands in', async () => {
   await act(async () => root.render(createElement(AttachButton, { sending: true, onAttach: vi.fn(), className: 'description__attach' })))
   expect(host.querySelector('label')!.className).toBe('description__attach chat__attach chat__attach--off')

@@ -49,6 +49,12 @@ export interface HubOptions {
   now?: () => number
   /** The machines this end serves; another one's token is refused here (the hub's own machine is not served over the network). */
   admits?: (machine: string) => boolean
+  /**
+   * Types of events whose handler runs aside of the machine's turn (BTN-1912): the post is answered without it, the event
+   * is taken once the handler ends, and its repeats meanwhile wait for that run instead of starting another. For a
+   * handler that waits on work which itself may queue behind the machine's turn, as a kept tasks write does.
+   */
+  aside?: ReadonlySet<string>
   /** The hub's version of Even Keel, told to a machine of another API version with its refusal. */
   version?: string
   /** The commit of the checkout the hub runs from, told with `version` (BTN-1275); none for a package of npm. */
@@ -88,12 +94,16 @@ const sameHash = (secret: string, hash: string): boolean => {
  */
 export class HubEnd {
   private readonly live = new Map<string, Live>()
+  /** Streams given the handshake whose turn has not come yet (`open`): pulsed, not the machine's yet. */
+  private readonly opening = new Set<Live>()
   /**
    * By machine whose handshake said its stream is held (BTN-1844), since when: kept through its reconnects, gone with a
    * handshake without it or the machine's `link.flowing`. In memory only: a hub started anew hears it at the next one.
    */
   private readonly heldSince = new Map<string, number>()
   private readonly queues = new Map<string, Promise<unknown>>()
+  /** By machine and number, the events set aside whose handler runs (`HubOptions.aside`). */
+  private readonly asides = new Set<string>()
   private readonly turn = new AsyncLocalStorage<Turn>()
   private readonly heartbeatMs: number
   private readonly now: () => number
@@ -197,7 +207,13 @@ export class HubEnd {
     return turn?.machine === machine && turn.running ? body() : this.queued(machine, body)
   }
 
-  /** A machine opens its stream: the handshake, then every command it has not taken yet. */
+  /**
+   * A machine opens its stream: the handshake and the pulse at once, then in the machine's turn the connection becomes
+   * its own and every command it has not taken yet follows. Not the handshake in the turn (BTN-1913): a turn busy past
+   * two pulses left the stream without a frame, and the machine took the hub for a proxy holding it back. The commands
+   * stay in the turn, so one sent meanwhile still never overtakes the ones sent again; the machine's posts with the new
+   * connection are queued behind it too.
+   */
   async open(authorization: string | undefined, hello: MachineHello, sink: FrameSink): Promise<Opened | Refusal> {
     const record = await this.known(authorization)
     if (record === undefined) return { refused: 'token' }
@@ -207,25 +223,46 @@ export class HubEnd {
       return this.otherVersion()
     }
     const machine = record.id
-    return this.queued(machine, async () => {
+    const connection = randomUUID()
+    const live: Live = { connection, sink, ping: setInterval(() => sink.send({ kind: 'ping' }), this.heartbeatMs) }
+    let gone = false
+    const shut = () => {
+      clearInterval(live.ping)
+      this.opening.delete(live)
+      sink.close()
+    }
+    this.opening.add(live)
+    sink.send({ kind: 'hello', hello: { api: API_VERSION, connection, heartbeatMs: this.heartbeatMs, lastEvent: record.lastEvent } })
+    void this.queued(machine, async () => {
       const { store } = this.options
       // The token may have been revoked while this waited its turn.
       const fresh = await store.machine(machine)
-      if (fresh === undefined || fresh.revokedAt !== null) return { refused: 'token' } as const
+      if (fresh === undefined || fresh.revokedAt !== null) return shut()
       this.drop(machine)
       await store.seen(machine, hello.host, hello.api, this.now())
       if (hello.about !== undefined) await store.described(machine, withApi(hello.about, hello.api))
       await store.dropCommands(machine, hello.lastCommand)
       this.heldOn(machine, hello.held === true)
-      const connection = randomUUID()
-      const live: Live = { connection, sink, ping: setInterval(() => sink.send({ kind: 'ping' }), this.heartbeatMs) }
+      if (gone) return
+      this.opening.delete(live)
       this.live.set(machine, live)
       this.watch(machine, live)
-      sink.send({ kind: 'hello', hello: { api: API_VERSION, connection, heartbeatMs: this.heartbeatMs, lastEvent: fresh.lastEvent } })
       for (const command of await store.commandsAfter(machine, hello.lastCommand)) sink.send({ kind: 'command', command })
       this.options.handlers.online?.(machine)
-      return { connection, closed: () => { if (this.live.get(machine) === live) this.drop(machine) } }
+    }).catch((error: unknown) => {
+      this.options.log(`link: the stream of machine ${machine} is closed, its handshake failed: ${error instanceof Error ? error.message : String(error)}`)
+      if (this.live.get(machine) === live) this.drop(machine)
+      else shut()
     })
+    return {
+      connection,
+      closed: () => {
+        gone = true
+        clearInterval(live.ping)
+        this.opening.delete(live)
+        if (this.live.get(machine) === live) this.drop(machine)
+      },
+    }
   }
 
   /** The machine's events and its pulse: an event at or below the last taken number is a repeat and is dropped. */
@@ -234,6 +271,11 @@ export class HubEnd {
       let taken = lastEvent
       for (const event of post.events) {
         if (event.seq <= taken) continue
+        if (this.options.aside?.has(event.type) === true) {
+          // The events after it wait for it: they come again with the machine's next post.
+          this.aside(machine, event)
+          break
+        }
         try {
           if (event.type === STREAM_FLOWS_EVENT) this.flows(machine)
           else await this.options.handlers.event(machine, event)
@@ -245,6 +287,29 @@ export class HubEnd {
         taken = event.seq
       }
       return taken
+    })
+  }
+
+  /**
+   * Starts the handler of an event set aside, unless its run is under way, outside the machine's turn. Every event
+   * before it is taken, so its end takes it in its own turn; a failure leaves it for the machine's next post.
+   */
+  private aside(machine: string, event: MachineEvent): void {
+    const key = `${machine}\u0000${event.seq}`
+    if (this.asides.has(key)) return
+    this.asides.add(key)
+    const { store, handlers, log } = this.options
+    void this.turn.exit(async () => {
+      try {
+        await handlers.event(machine, event)
+        await this.queued(machine, async () => {
+          if (((await store.machine(machine))?.lastEvent ?? 0) < event.seq) await store.eventTaken(machine, event.seq)
+        })
+      } catch (error) {
+        log(`link: event ${event.seq} (${event.type}) of machine ${machine} was not taken: ${error instanceof Error ? error.message : String(error)}`)
+      } finally {
+        this.asides.delete(key)
+      }
     })
   }
 
@@ -323,6 +388,11 @@ export class HubEnd {
   /** Closes every connection, for the shutdown. */
   stop(): void {
     for (const machine of [...this.live.keys()]) this.drop(machine)
+    for (const live of [...this.opening]) {
+      clearInterval(live.ping)
+      live.sink.close()
+    }
+    this.opening.clear()
   }
 
   private async posted(

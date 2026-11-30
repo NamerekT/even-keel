@@ -148,7 +148,7 @@ export const frameText = (frame: Frame): string => `event: ${frame.kind}\ndata: 
 
 async function stream(options: HubServerOptions, request: IncomingMessage, response: ServerResponse, limit: number): Promise<void> {
   const hello = helloOf(await bodyOf(request, limit))
-  // The hub sends the handshake and the kept commands before it answers the open: they wait here for the headers.
+  // The hub sends the handshake before it answers the open: it waits here for the headers.
   let waiting: Frame[] | undefined = []
   const opened = await options.hub.open(request.headers.authorization, hello, {
     send: (frame) => {

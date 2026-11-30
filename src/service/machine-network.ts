@@ -4,6 +4,7 @@ import { colorOf, machineColors } from '../link/colors.js'
 import { kindOf } from '../link/kinds.js'
 import type { MachineKind } from '../state.js'
 import type { MachineRecord } from '../link/hub-store.js'
+import { KEPT_WRITE_EVENT } from '../taskmcp/machine.js'
 import { HubEnd } from '../link/hub.js'
 import { ASSIGN_COMMAND, HEARTBEAT_MS, type AssignPayload } from '../link/protocol.js'
 import type { AddressChoice, HubBuild, MachineProjectSettings, MachineView, StateTooLarge, TakenFolder } from '../link/view.js'
@@ -77,6 +78,8 @@ export class MachineNetwork {
     this.hub = new HubEnd({
       store: options.store,
       admits: (machine) => machine !== options.own(),
+      // The write reaches the hub's tasks server over HTTP, whose work may queue behind the machine's turn (BTN-1912).
+      aside: new Set([KEPT_WRITE_EVENT]),
       heartbeatMs: HEARTBEAT_MS,
       version: options.version,
       ...(options.commit !== undefined && { commit: options.commit }),

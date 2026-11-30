@@ -24,10 +24,18 @@ describe('a merged task between its turn and its close end to end (BTN-1834)', {
   it('never shows the row waiting from the turn end through the landing and the push to the close', async () => {
     run.agent.script('ABC-1', commitAndMerge('one.txt'))
     await run.start()
+    // The turn's end, the landing and the close may all fall into one step of the clock under load, so no step sees the
+    // ended turn: the landing waits until a step has seen it.
+    const { machine } = (run.service.dispatcher as unknown as { deps: DispatcherDeps }).deps
+    const land = machine.land!.bind(machine)
+    let seen = (): void => {}
+    const looked = new Promise<void>((resolve) => (seen = resolve))
+    vi.spyOn(machine, 'land').mockImplementation(async (project, task, commit) => (await looked, land(project, task, commit)))
     await run.startChain(PROJECT_ID)
     const watch = rowWatch(run, 'ABC-1')
 
-    await run.until(() => (watch.look(), run.board.status('ABC-1') === 'Done'), 'ABC-1 done', { step: 250 })
+    const look = (): void => (watch.look(), watch.seen.length > 0 ? seen() : undefined)
+    await run.until(() => (look(), run.board.status('ABC-1') === 'Done'), 'ABC-1 done', { step: 250 })
     expect(watch.seen.length).toBeGreaterThan(0)
     expect(watch.seen).not.toContain('waiting')
     expect(run.gitIn(run.remote, 'log', '--format=%s', 'main').split('\n')).toContain('[ABC-1] Work')

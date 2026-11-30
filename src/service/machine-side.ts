@@ -161,6 +161,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
       return [...new Set([...listed, ...(passOf().get(project) ?? [])])]
         .filter((task) => machine.runOfTask(project, task) !== undefined && ownRun(project, task))
     },
+    runsStamp: (project) => machine.brief.runsStamp(project),
     reported: (project) => machine.brief.reported(project),
     model: (project, task) => machine.choiceFor(project, task).model,
     accounts: () => machine.homes.all().map((home) => home.key),
