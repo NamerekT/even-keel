@@ -452,6 +452,17 @@ export async function typedIn(ctx: MachineContext, task: string, session: Handof
   return true
 }
 
+/**
+ * The user's chat message to a session mid-turn (`MachineChat.tell`, BTN-1923). Only a turn that waits on a background
+ * command (the daemon's `shell`) gets it here: typed in by its daemon, or else through its inbox. A turn at work —
+ * a tool call, a foreground command, the model writing — is `false` and takes it from the hooks' mailbox at its next
+ * call: the CLI hands an inbox message over as another session's, and a model may drop it as not its user's (ASD-60).
+ */
+export async function toldWaiting(ctx: MachineContext, task: string, session: HandoffSession, prompt: string): Promise<boolean> {
+  if (agentOfSession(ctx.agents, session.sessionId)?.status !== 'shell') return false
+  return (await typedIn(ctx, task, session, prompt)) || (await toldInbox(ctx, task, session, prompt))
+}
+
 /** A live session that may take the user's message with no stop: not one stopped, hung, steering, or waiting on a question or a permission dialog. */
 function takesLive(ctx: MachineContext, task: string, session: HandoffSession): boolean {
   if (session.stopped || steers(ctx.agents, session.sessionId)) return false

@@ -22,7 +22,8 @@ const set = {
 }
 const CHAT_SETTINGS = '{"promptCacheTtl":"1h","enabledPlugins":{"own@market":false}}'
 
-function setup(status: 'idle' | 'busy', question?: string, hung = false, agent = CLAUDE, config: Record<string, unknown> = {}) {
+/** `status` is the daemon's: `shell` — a turn that waits on a background command, which the chain takes for busy. */
+function setup(status: 'idle' | 'busy' | 'shell', question?: string, hung = false, agent = CLAUDE, config: Record<string, unknown> = {}) {
   const holds = new ResumeHolds()
   const monitor = { holds, handoff: () => session }
   const liveView = () => ({ sessionId: session.sessionId, ask: question ? { id: question } : null, hungSince: hung ? '2026-11-20T10:00:00Z' : null })
@@ -41,7 +42,7 @@ function setup(status: 'idle' | 'busy', question?: string, hung = false, agent =
   const chatSettingsFor = vi.fn((_project: string, _folder: string, _own: Record<string, boolean>) => CHAT_SETTINGS)
   const chatSessions = new ChatSessions()
   const chats = wireMachineChats({
-    monitor, liveView, agentStatus, stopIn, resumeIn, launchIn, toldInbox, typedIn, approved, mailbox, chatSessions,
+    agents, monitor, liveView, agentStatus, stopIn, resumeIn, launchIn, toldInbox, typedIn, approved, mailbox, chatSessions,
     homeOf: () => ({ ...home, agent }), agentOf: () => ({ reply }), daemons: { prepare: vi.fn() },
     configStore: { current: { settings: {}, execution: {}, projects: {}, ...config } }, branchOf: () => 'dev',
     packages: { chatStartOf }, chatSettingsFor,
@@ -148,6 +149,27 @@ describe('a message to an existing project chat', () => {
     expect(mailbox.post).toHaveBeenCalledWith(chat, session.sessionId, 'Look at this', ['/project/.temp/inbox/a.png'])
     expect(stopIn).not.toHaveBeenCalled()
     expect(resumeIn).not.toHaveBeenCalled()
+  })
+
+  // The CLI hands an inbox message over as another session's, and a model may drop it as not its user's (ASD-60).
+  it("leaves the inbox out for a turn at work whose hooks ask for mail: the hooks hand it over as the user's words (BTN-1923)", async () => {
+    const { send, mailbox, toldInbox, typedIn } = setup('busy')
+    toldInbox.mockResolvedValue(true)
+    mailbox.listen(session.sessionId)
+    await expect(send()).resolves.toBe(session.sessionId)
+    expect(mailbox.post).toHaveBeenCalledWith(chat, session.sessionId, start.prompt, [])
+    expect(typedIn).not.toHaveBeenCalled()
+    expect(toldInbox).not.toHaveBeenCalled()
+  })
+
+  it('still writes into the inbox of a turn on a background command whose hooks ask for mail (BTN-1923)', async () => {
+    const { send, mailbox, toldInbox, typedIn } = setup('shell')
+    toldInbox.mockResolvedValue(true)
+    mailbox.listen(session.sessionId)
+    await expect(send()).resolves.toBe(session.sessionId)
+    expect(typedIn).toHaveBeenCalledWith(chat, session, start.prompt)
+    expect(toldInbox).toHaveBeenCalledWith(chat, session, start.prompt)
+    expect(mailbox.post).not.toHaveBeenCalled()
   })
 
   it('refuses mid-turn when the session neither has an inbox nor hooks that ask for mail', async () => {

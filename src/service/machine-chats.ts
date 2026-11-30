@@ -8,10 +8,12 @@ import { fail } from '../notice/notice.js'
 import { replyParts } from '../sessions/ask.js'
 import { typedText } from '../sessions/commandPrompt.js'
 import { FEED_SIZE } from '../sessions/transcript.js'
+import { agentOfSession } from '../sessions/view-index.js'
 import type { MachineContext } from './machine-context.js'
 
 export type MachineChatsContext = Pick<MachineContext,
   | 'agentOf'
+  | 'agents'
   | 'agentStatus'
   | 'approved'
   | 'branchOf'
@@ -85,10 +87,14 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
       const hung = ctx.liveView(chat)?.hungSince != null
       const went = hung ? undefined : await ctx.agentOf(home).reply?.(home, session, next)
       if (went != null) return went
+      const busy = ctx.agentStatus(chat) === 'busy'
+      // A turn at work whose hooks ask for mail takes it from them at its next call, as its user's words: the CLI hands
+      // an inbox message over as another session's (BTN-1923). A turn on a background command is no turn at work.
+      const hooks = busy && agentOfSession(ctx.agents, session.sessionId)?.status !== 'shell' && ctx.mailbox.listens(session.sessionId)
       // A live --bg session between turns gets it typed in by its daemon (BTN-1824); else through its inbox, mid-turn too
       // (BTN-1345): the turn is never cut.
-      if (!hung && ((await ctx.typedIn(chat, session, start.prompt)) || (await ctx.toldInbox(chat, session, start.prompt)))) return session.sessionId
-      if (ctx.agentStatus(chat) === 'busy') {
+      if (!hung && !hooks && ((await ctx.typedIn(chat, session, start.prompt)) || (await ctx.toldInbox(chat, session, start.prompt)))) return session.sessionId
+      if (busy) {
         if (!hung && ctx.mailbox.listens(session.sessionId)) {
           const { text, files } = replyParts(start.prompt, null)
           ctx.mailbox.post(chat, session.sessionId, typedText(text), files)

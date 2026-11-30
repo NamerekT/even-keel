@@ -65,10 +65,11 @@ export interface MachineChat {
   /** Puts the message into the working session that steers; `false` — it is not live there after all. */
   steer(task: string, session: HandoffSession, prompt: string): Promise<boolean>
   /**
-   * Writes the message into the session's inbox socket (BTN-1322), delivered at once; `false` — no inbox known on the
-   * machine, or it did not take the message: nothing is kept, and the reply goes the old way.
+   * Puts the message into a session mid-turn whose turn waits on a background command: typed in by its daemon
+   * (BTN-1824), or else through its inbox socket (BTN-1322), delivered at once. `false` — a turn at work (BTN-1923), no
+   * way known on the machine, or it did not take the message: nothing is kept, and the reply goes to the hooks' mailbox.
    */
-  tell(task: string, sessionId: string, text: string, files: string[]): Promise<boolean>
+  tell(task: string, session: HandoffSession, prompt: string): Promise<boolean>
   /** Saves the reply's files into the session's folder; their paths there. */
   saveInbox(project: string, workdir: string, files: CarriedInbox[]): Promise<string[]>
 }

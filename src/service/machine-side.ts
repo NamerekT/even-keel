@@ -17,7 +17,7 @@ import { byTrial } from '../sessions/cache.js'
 import type { SessionMail } from '../sessions/mail.js'
 import { steers } from '../sessions/view-index.js'
 import type { MachineContext } from './machine-context.js'
-import { steer, wireMachine } from './machine-chain.js'
+import { steer, toldWaiting, wireMachine } from './machine-chain.js'
 import { machineLogbook, machineTasks } from './hub-mcp.js'
 import { wireMachineChats } from './machine-chats.js'
 import { wireMachineServices } from './machine-services.js'
@@ -129,6 +129,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
   const ownRun = (project: string, task: string): boolean => !sameJson(machine.choiceFor(project, task), machine.choiceFor(project))
   const services = wireMachineServices(machine, {
     steer: (task, session, prompt) => steer(machine, task, session, prompt),
+    tell: (task, session, prompt) => toldWaiting(machine, task, session, prompt),
     restore: async ({ launches, windows, mail, warm, chats }) => {
       if (launches !== undefined) records.restore(launches)
       machine.chatSessions.restore(chats ?? [])

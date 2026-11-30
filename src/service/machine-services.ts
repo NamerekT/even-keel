@@ -18,7 +18,7 @@ import { readJson } from '../packages/plugins.js'
 import { fromCarried, toCarried, type CarriedFile, type MachineServices } from '../machine/services.js'
 import type { MachineContext } from './machine-context.js'
 import { inboxImage, inboxImageIn, saveInbox } from '../sessions/inbox.js'
-import { tellMail, type InboxMail } from '../sessions/inboxes.js'
+import type { InboxMail } from '../sessions/inboxes.js'
 import { deliveredMail } from '../sessions/mail.js'
 import { noteWritten } from '../sessions/note.js'
 import { sharedFile } from '../sessions/shareFile.js'
@@ -31,7 +31,6 @@ export type MachineServicesContext = Pick<MachineContext,
   | 'emailAt'
   | 'homes'
   | 'inHomes'
-  | 'inboxes'
   | 'mailbox'
   | 'monitor'
   | 'owners'
@@ -46,6 +45,8 @@ export type MachineServicesContext = Pick<MachineContext,
 
 export interface MachineServicesDeps {
   steer: (task: string, session: HandoffSession, prompt: string) => Promise<boolean>
+  /** The chat's message to a session mid-turn (`toldWaiting`). */
+  tell: MachineServices['chat']['tell']
   restore: MachineServices['records']['restore']
   /** A launch of the hub's chain into the machine's journal; absent — no journal (tests). */
   launched?: MachineServices['records']['launched']
@@ -142,7 +143,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       giveBack: async (task, sessionId, text, files, reason) => void ctx.mailbox.giveBack(task, sessionId, text, files, reason),
       dismiss: async (sessionId) => ctx.mailbox.dismiss(sessionId),
       steer: deps.steer,
-      tell: (task, sessionId, text, files) => tellMail(inboxMailOf(ctx), task, sessionId, text, files),
+      tell: deps.tell,
       saveInbox: (_project, workdir, files) => saveInbox(workdir, files.map((file) => ({ name: file.name, data: fromCarried(file) }))),
     },
     records: { restore: deps.restore, launched: deps.launched ?? (async () => {}) },

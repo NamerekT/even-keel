@@ -145,8 +145,9 @@ export function createChat(deps: ChatDeps) {
         deps.log(`chain: ${task}: the user's message from the page went into the working session ${sessionId}${files.length > 0 ? ` with ${files.length} file(s)` : ''}`)
         return
       }
-      // Its inbox takes it at once, a turn waiting on a background command too (BTN-1322); the hooks are the fallback.
-      if (await chat.tell(task, sessionId, reply.text, files)) {
+      // A turn waiting on a background command takes it at once, typed in or through the inbox (BTN-1322); a turn at work
+      // takes it from the hooks at its next call, as its user's words, not another session's (BTN-1923).
+      if (await chat.tell(task, session, prompt)) {
         deps.changed()
         return
       }

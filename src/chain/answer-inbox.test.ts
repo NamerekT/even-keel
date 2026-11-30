@@ -21,11 +21,11 @@ async function working(inbox: boolean, elsewhere = false) {
   context.dispatcher.setTasks('ABC', [task('ABC-1')])
   await context.dispatcher.idle()
   const mailbox = memoryMailbox(() => context.clock.now)
-  const told: { task: string; sessionId: string; text: string }[] = []
+  const told: { task: string; sessionId: string; prompt: string }[] = []
   const toldHere: string[] = []
-  const tell = async (task: string, sessionId: string, text: string) => (told.push({ task, sessionId, text }), inbox)
+  const tell = async (task: string, to: HandoffSession, prompt: string) => (told.push({ task, sessionId: to.sessionId, prompt }), inbox)
   const there = memoryMailbox(() => context.clock.now)
-  const own = localChat(mailbox, async () => false, elsewhere ? async (_task, _sessionId, text) => (toldHere.push(text), true) : tell)
+  const own = localChat(mailbox, async () => false, elsewhere ? async (_task, _session, prompt) => (toldHere.push(prompt), true) : tell)
   const chat = createChat({
     dispatcher: context.dispatcher, mailbox, configuredProject: () => 'ABC',
     liveView: () => ({ sessionId: session.sessionId, asking: false, ask: null }),
@@ -40,17 +40,20 @@ async function working(inbox: boolean, elsewhere = false) {
 
 const reply = (text: string) => ({ from: 'page' as const, answers: {}, text, files: [] })
 
-describe('a chat message to a working session with an inbox socket (BTN-1322)', () => {
-  it('goes into the inbox at once, with nothing left for the hooks and no resume', async () => {
+const toldOnce = [{ task: 'ABC-1', sessionId: session.sessionId, prompt: expect.stringContaining('Smaller font, please') }]
+
+// The machine takes it at once only for a turn on a background command (`toldWaiting`, BTN-1923).
+describe('a chat message to a working session its machine takes at once (BTN-1322)', () => {
+  it('goes to the machine with the session and the prompt, with nothing left for the hooks and no resume', async () => {
     const { answerSession, dispatcher, relays, mailbox, told } = await working(true)
     await answerSession('ABC', 'ABC-1', session.sessionId, null, reply('Smaller font, please'))
     await dispatcher.idle()
-    expect(told).toEqual([{ task: 'ABC-1', sessionId: session.sessionId, text: 'Smaller font, please' }])
+    expect(told).toEqual(toldOnce)
     expect(mailbox.waiting()).toEqual([])
     expect(relays).toEqual([])
   })
 
-  it('waits for the hooks when the inbox does not take it', async () => {
+  it('waits for the hooks when the machine does not take it: a turn at work (BTN-1923)', async () => {
     const { answerSession, dispatcher, relays, mailbox } = await working(false)
     await answerSession('ABC', 'ABC-1', session.sessionId, null, reply('Smaller font, please'))
     await dispatcher.idle()
@@ -64,7 +67,7 @@ describe('a chat message to a working session elsewhere (BTN-1633)', () => {
     const { answerSession, dispatcher, relays, mailbox, told, toldHere } = await working(true, true)
     await answerSession('ABC', 'ABC-1', session.sessionId, null, reply('Smaller font, please'))
     await dispatcher.idle()
-    expect(told).toEqual([{ task: 'ABC-1', sessionId: session.sessionId, text: 'Smaller font, please' }])
+    expect(told).toEqual(toldOnce)
     expect(toldHere).toEqual([])
     expect(mailbox.waiting()).toEqual([])
     expect(relays).toEqual([])
