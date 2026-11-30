@@ -31,7 +31,7 @@ Third-party actions (`tailscale/github-action`, `mxschmitt/action-tmate`) and ev
 
 ### macOS
 
-`.github/workflows/macos.yml` (BTN-730) runs on pushes to `main` and `release/**`, every night at 02:10 UTC and by hand, on `macos-latest`, a cheap layer before a live run on a Mac (BTN-312):
+`.github/workflows/macos.yml` (BTN-730) runs on pushes to `main` and `release/**`, every night at 02:10 UTC and by hand, on `macos-latest`, a cheap layer before a live run on a Mac (BTN-312). A run by hand may take `macos-15-intel` instead (the input `runner`: `gh workflow run macos.yml --ref dev -f runner=macos-15-intel`) when GitHub's arm64 runners are short and no job is taken; its green counts for the release gate like any run by hand on `dev`:
 
 - `test` — install, typecheck, unit tests;
 - `e2e` — three shards as in `test.yml`;
