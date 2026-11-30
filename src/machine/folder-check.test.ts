@@ -67,7 +67,8 @@ describe('checkFolderStep', () => {
     expect(await checkFolderStep(depsOf(local), 'branch', spec)).toBeNull()
   })
 
-  describe('branch: a checkout off the main branch (BTN-1566)', () => {
+  // A real clone: about fourteen git processes a test, past vitest's default 5 s on Windows under the full npm test (BTN-1921).
+  describe('branch: a checkout off the main branch (BTN-1566)', { timeout: 30_000 }, () => {
     let root: string | undefined
     afterEach(() => {
       if (root !== undefined) rmSync(root, { recursive: true, force: true })
