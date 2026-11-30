@@ -1,3 +1,4 @@
+import { useMemo, useRef } from 'react'
 import Markdown, { type Components } from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
@@ -21,12 +22,37 @@ export function StatusPill({ status }: { status: TaskStatus }) {
 
 type PrefixSource = Pick<EvenKeelState, 'taskPrefixes'> & { config: Pick<ConfigView, 'feeds'> }
 
-export function cardMarkdown(state: PrefixSource | null, onOpen: (task: string) => void, attachments: Card['attachments']) {
+function prefixesOf(state: PrefixSource | null): string[] {
   const prefixes = new Set(Object.values(state?.taskPrefixes ?? {}))
   for (const feeds of Object.values(state?.config.feeds ?? {})) {
     for (const feed of feeds) prefixes.add(feed.prefix ?? feed.key)
   }
-  const localFiles = new Set(attachments.map((file) => file.url).filter((url) => url.startsWith('/api/tasks/')))
+  return [...prefixes].sort()
+}
+
+const localFilesOf = (attachments: Card['attachments']) => attachments.map((file) => file.url).filter((url) => url.startsWith('/api/tasks/'))
+
+/**
+ * `cardMarkdown` kept across renders while the prefixes and the card's files stay the same. Its renderers are the
+ * element types react-markdown builds with: new ones on every state event remount each picture, and Safari on an
+ * iPhone shows the gap of a reloading `<img>` (BTN-1900). `onOpen` is read at the click, so a new one is no change.
+ */
+export function useCardMarkdown(state: PrefixSource | null, onOpen: (task: string) => void, attachments: Card['attachments']) {
+  const open = useRef(onOpen)
+  open.current = onOpen
+  const prefixes = prefixesOf(state).join('\n')
+  const files = localFilesOf(attachments).join('\n')
+  return useMemo(
+    () => markdownOf(new Set(prefixes.split('\n').filter(Boolean)), new Set(files.split('\n').filter(Boolean)), (task) => open.current(task)),
+    [prefixes, files],
+  )
+}
+
+export function cardMarkdown(state: PrefixSource | null, onOpen: (task: string) => void, attachments: Card['attachments']) {
+  return markdownOf(new Set(prefixesOf(state)), new Set(localFilesOf(attachments)), onOpen)
+}
+
+function markdownOf(prefixes: Set<string>, localFiles: Set<string>, onOpen: (task: string) => void) {
   const reference = (id: string, key?: number) => <button key={key} type="button" className="task-card__inline-ref" onClick={() => onOpen(id)}>{id}</button>
   const components: Components = {
     a: ({ href, children }) => {
