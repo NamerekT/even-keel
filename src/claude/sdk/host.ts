@@ -454,6 +454,9 @@ export function sessionOptions(start: SessionStart, fallback: (cwd: string) => s
     ...(settings !== undefined && { settings }),
     ...(mcp !== undefined && {
       mcpServers: Object.fromEntries(mcp.map((server) => [gatewayName(server), { type: 'http' as const, url: server.url }])),
+      // An SDK session runs only on Even Keel's copy of the CLI the SDK is released with (`sdkVersionOf`, `viaSdk`),
+      // which reads the servers from the initialize request; set, it also stops the SDK's deprecation warning (BTN-1859).
+      mcpServersDelivery: 'initialize' as const,
       strictMcpConfig: true,
     }),
     ...(plugins.length > 0 && { plugins: plugins.map(({ dir }) => ({ type: 'local' as const, path: dir })) }),
