@@ -22,7 +22,7 @@ The window's head names the task; point at its title for the session's id, press
 
 Files you attach land in the task's `.temp/inbox/`, where the session reads them:
 
-- **`+`** picks a file. On a phone it offers Camera, Photos and Files, and Paste for a picture in the clipboard, which a phone keyboard cannot paste into the field itself; the browser asks once to let the page read the clipboard.
+- **`+`** picks a file. On a phone it offers Camera, Photos and Files (on an iPhone or iPad Camera and Photos or files, which opens the system menu of the photo library, the camera and files), and Paste for a picture in the clipboard, which a phone keyboard cannot paste into the field itself; the browser asks once to let the page read the clipboard.
 - **Ctrl+V** pastes a file or a screenshot straight from the clipboard.
 - **Dropping** a file on the window attaches it.
 

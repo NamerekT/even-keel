@@ -7,6 +7,7 @@ export const composerEn = {
     camera: 'Camera',
     photos: 'Photos',
     files: 'Files',
+    library: 'Photos or files',
     paste: 'Paste',
     pasteEmpty: 'The clipboard holds no picture: copy one, then press Paste.',
     pasteDenied: 'The browser did not let the page read the clipboard: allow it in the site settings, then press Paste again.',
