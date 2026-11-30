@@ -1,12 +1,11 @@
-import { FoldBody, FoldToggle } from '../ui/Fold.js'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import type { ReviewView } from '../../../src/chain/dispatcher.js'
 import type { Ask } from '../../../src/sessions/ask.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
 import type { FeedLine, Turn } from '../../../src/sessions/transcript.js'
 import { isOwnName } from '../../../src/chain/fix.js'
 import type { ContextScale, SessionView } from '../../../src/state.js'
-import { formatElapsed, formatFullTime, formatLineTime, formatSavedTokens } from '../format.js'
+import { formatElapsed, formatLineTime } from '../format.js'
 import { formatCombo } from '../hotkeys/combo.js'
 import { useDialogHotkey, useHotkeyLayout } from '../hotkeys/useHotkeys.js'
 import { localized, say, t } from '../i18n/index.js'
@@ -19,10 +18,8 @@ import { useLoader, type LoaderPhase } from '../ui/loaderPhase.js'
 import type { ChatHandover } from '../sessionStart.js'
 import { useHandover } from './useHandover.js'
 import { PullButton } from '../ui/PullChip.js'
-import { CloseIcon, CompactIcon, OpenOutIcon, SidebarIcon } from '../ui/icons.js'
-import { SessionMarkdown } from '../ui/SessionMarkdown.js'
+import { CloseIcon, OpenOutIcon, SidebarIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
-import { AnswerCard, AskCard } from './AskPanel.js'
 import { ChatComposer, type ComposerHandle } from './ChatComposer.js'
 import { ChatKey, ChatTitle } from './ChatHead.js'
 import { useChatViewport } from './useChatViewport.js'
@@ -36,13 +33,12 @@ import { answeredAsks } from './composerHold.js'
 import { DeliveryMark } from './DeliveryMark.js'
 import { MediaViewer } from './MediaViewer.js'
 import { MessageMenu } from './MessageMenu.js'
-import { ShareCard } from './ShareCard.js'
-import { SentFiles, Thumbs } from './Thumbs.js'
 import { useLocalPictures } from './localPictures.js'
 import { isReply, observeMessages, sentFeed, shownLines, type FeedMark, type SentLine } from './sentLines.js'
 import { ToolGroup } from './ToolCalls.js'
 import { feedEntries } from './toolGroups.js'
-import { transcriptMedia, type TranscriptMedia } from './transcriptMedia.js'
+import { transcriptMedia } from './transcriptMedia.js'
+import { Line, LineTime, UserBubble } from './TranscriptLines.js'
 import { turnPhase, turnSession, type TurnFacts } from './turnPhase.js'
 import { useFileDrop } from './useFileDrop.js'
 import { NoticeFixButton } from './FixButtons.js'
@@ -50,9 +46,6 @@ import './transcript.css'
 
 const POLL_MS = 5_000
 const TICK_MS = 1_000
-/** A user's message longer than this is folded, like the task prompt a session starts with. */
-const FOLD_LINES = 8
-const FOLD_CHARS = 600
 
 /** The current session of a chain task: the window becomes a chat that answers it. */
 export interface ChatTarget {
@@ -607,46 +600,6 @@ function HandoverLoader({ handover, phase }: { handover: ChatHandover; phase: Ex
   return <Loader phase={phase} label={t.session.chat.handing[handover.phase]} time={elapsed} fit="fill" />
 }
 
-interface LineProps {
-  line: FeedLine
-  chat: ChatTarget | undefined
-  asks: Map<string, Ask>
-  media: TranscriptMedia
-  onOpen: (place: number) => void
-  /** The address of file `index` the session sent the user by call `tool`. */
-  sharedUrl: (tool: string, index: number) => string
-}
-
-/** A line that is no call: a text of the session, a reply of the user, a question, files the session sent, an error. */
-function Line({ line, chat, asks, media, onOpen, sharedUrl }: LineProps) {
-  if (line.ask !== undefined) return <AskCard ask={line.ask} answers={line.ask.id === chat?.session.ask?.id ? null : {}} />
-  if (isReply(line)) {
-    return (
-      <>
-        {line.answers !== undefined && Object.keys(line.answers.answers).length > 0 && (
-          <AnswerCard answers={line.answers.answers} ask={line.answers.ask === undefined ? undefined : asks.get(line.answers.ask)} />
-        )}
-        {(line.text !== '' || (line.files?.length ?? 0) > 0) && <UserBubble text={line.text} files={line.files ?? []} media={media} onOpen={onOpen} />}
-      </>
-    )
-  }
-  if (line.share !== undefined && line.tool !== undefined) {
-    const tool = line.tool
-    return <ShareCard tool={tool} share={line.share} url={(index) => sharedUrl(tool, index)} media={media} onOpen={onOpen} />
-  }
-  if (line.kind === 'compact') {
-    return (
-      <span className="transcript__compact" role="separator">
-        <CompactIcon />
-        {t.session.compactLine(line.saved === undefined ? null : formatSavedTokens(line.saved))}
-      </span>
-    )
-  }
-  if (line.kind === 'text') return <SessionMarkdown text={line.text} />
-  if (line.kind === 'image') return <Thumbs places={media.byTool.get(line.tool ?? '') ?? []} items={media.items} onOpen={onOpen} />
-  return <span className="transcript__plain">{line.notice === undefined ? line.text : say(line.notice)}</span>
-}
-
 export function toggleTip(label: string, keys: string) {
   return <><span>{label}</span><kbd className="tip__keys">{keys}</kbd></>
 }
@@ -687,43 +640,5 @@ function WindowTitle({ sessionId, title }: { sessionId: string; title: string })
         {title}
       </button>
     </Tipped>
-  )
-}
-
-/** Hours and minutes, the date and the seconds in the tip; `hover` shows it only while the line is pointed at. */
-function LineTime({ at, hover = false }: { at: string; hover?: boolean }) {
-  if (at === '') return null
-  return (
-    <Tipped inline align="start" className={`transcript__time${hover ? ' transcript__time--hover' : ''}`} tip={formatFullTime(at)}>
-      <time dateTime={at}>{formatLineTime(at)}</time>
-    </Tipped>
-  )
-}
-
-interface BubbleProps {
-  text: string
-  files: string[]
-  media: TranscriptMedia
-  onOpen: (place: number) => void
-}
-
-/**
- * A message of the user on the right: their words, a long one folding with its toggle right under them, then the files
- * they sent, pictures as thumbnails, parted from the words by a line across the bubble (BTN-1504).
- */
-function UserBubble({ text, files, media, onOpen }: BubbleProps) {
-  const [open, setOpen] = useState(false)
-  const bodyId = useId()
-  const long = text.split('\n').length > FOLD_LINES || text.length > FOLD_CHARS
-  return (
-    <div className={`bubble${text !== '' && files.length > 0 ? ' bubble--split' : ''}`}>
-      {text !== '' && <FoldBody id={bodyId} open={!long || open} preview={long}><span className="transcript__plain bubble__text">{text}</span></FoldBody>}
-      {long && (
-        <FoldToggle className="bubble__more" aria-controls={bodyId} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? t.session.showLess : t.session.showMore}
-        </FoldToggle>
-      )}
-      <SentFiles files={files} media={media} onOpen={onOpen} />
-    </div>
   )
 }
