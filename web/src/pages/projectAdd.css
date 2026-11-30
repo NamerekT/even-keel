@@ -238,6 +238,32 @@
 
 /* The folder line's rules are in folderField.css: the machines' folder fields share them (BTN-1298). */
 
+/*
+ * A field's state in the wizard is a plain line under it, as the agent's "✓ … signed in" beside it (BTN-1937): the
+ * strip keeps its room, its short form and its tip, without its box. Elsewhere the strip stays glued (fieldStrip.css).
+ */
+.project-add .field-strip {
+  --strip-tuck: 0px;
+}
+
+.project-add .field-strip__line {
+  padding: var(--space-4) 0 0;
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+  line-height: 18px;
+  mask-image: none;
+}
+
+.project-add .field-strip__line--error {
+  color: var(--lamp-error);
+}
+
+.project-add .field-strip__line--warn {
+  color: var(--fg);
+}
+
 /* A reason a choice is closed, with the way to open it. */
 .project-add__gate {
   display: flex;
