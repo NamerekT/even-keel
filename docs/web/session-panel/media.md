@@ -47,7 +47,7 @@ BTN-184, BTN-396.
 
 - **Every picture of the transcript.** `transcriptMedia` lists them in order, and a click opens `MediaViewer` on all of them, with its pager and Esc.
 - **Names.** A picture is named by its file's name; pictures of one name from different folders (`npm run shot` puts each run into its own folder) are named by as many of their folders as tell each from the rest, `mock-a/1-chain.png` (`distinguish`, BTN-1685), while the same file and a bare name with no folder stay as they are.
-- **The picture on view** is held by its key (`TranscriptMedia.keys`: a sent picture by its file's name from the send to the read, the rest by the call, a repeated name `#2`), not its place, so the list built again on delivery never puts a neighbour on view. The viewer closes by itself only when that picture left the chat, or on a handoff — not at a project chat's first session (BTN-1425).
+- **The picture on view** is held by its key (`TranscriptMedia.keys`: a sent picture by its file's name from the send to the read, the rest by the call, a repeated name `#2`), not its place; the send names the chosen file and the transcript the one the inbox saved, which turns a taken name into `name (2)`, so the key and the browser's copy look past that suffix (BTN-1904). It is held so so the list built again on delivery never puts a neighbour on view. The viewer closes by itself only when that picture left the chat, or on a handoff — not at a project chat's first session (BTN-1425).
 - **dev:fake**: the transcript has a read of the past answer's `order.png`, two `Read` screenshots and a browser shot (`fakeShots`), and `?shots=many|gone` adds a group of 18 (`fakeManyShots`).
 
 ## Videos the user sent

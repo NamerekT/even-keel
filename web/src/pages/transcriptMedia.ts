@@ -117,7 +117,7 @@ export function transcriptMedia(lines: FeedLine[], urls: MediaUrls, fallback: st
       }
       const name = fileName(file)
       const read = reads.find((each) => sameSent(each.path, file))
-      const local = urls.local?.(name)
+      const local = urls.local?.(name) ?? urls.local?.(chosenName(name))
       // The browser's copy wins at every stage: the same bytes under a new address would load again and blink (BTN-1425).
       // A video is never read, so the inbox file is its only copy past the browser's (BTN-1704).
       const item: Media = local !== undefined
@@ -162,4 +162,10 @@ function distinguish(items: Media[], paths: (string | undefined)[]): Media[] {
   })
 }
 
-const sentKey = (name: string): string => `sent:${name.toLowerCase()}`
+/**
+ * The name a sent file had when chosen: the inbox saves a taken name as `name (2)` (`freeName`), and the send names the
+ * chosen file while the transcript names the saved one (BTN-1904).
+ */
+const chosenName = (name: string): string => name.replace(/(?: \(\d+\))+(?=\.[^.]+$|$)/, '')
+
+const sentKey = (name: string): string => `sent:${chosenName(name).toLowerCase()}`
