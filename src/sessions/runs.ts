@@ -1,6 +1,6 @@
 import { EFFORTS, isProvider, PROVIDERS } from '../agent/providers.js'
 import { fail } from '../notice/notice.js'
-import { isOpen, runLabelOf, type RunLabel, type Task } from '../tracker/model.js'
+import { isOpen, runLabelOf, runLabelText, type RunLabel, type Task } from '../tracker/model.js'
 
 /**
  * What a task's sessions run on, kept by Even Keel and not by the tracker (BTN-983). A `null` field is "as the project
@@ -89,13 +89,9 @@ export function effortFor(run: TaskRun | undefined, provider: string): string | 
   return effort !== null && EFFORTS[provider]?.includes(effort) === true ? effort : null
 }
 
-/** A provider whose short name is not its key capitalised. */
-const RUN_NAMES: Record<string, string> = { opencode: 'OpenCode' }
-
 /** The run as the page and a tasks server answer name it: `Claude | opus · high`, `Codex`, `high`. */
 export function taskRunText({ provider, model, effort }: TaskRun): string {
-  const name = provider === null ? null : (RUN_NAMES[provider] ?? `${provider.charAt(0).toUpperCase()}${provider.slice(1)}`)
-  const run = name === null ? null : model === null ? name : `${name} | ${model}`
+  const run = provider === null ? null : runLabelText({ provider, model })
   return [run, effort].filter((part) => part !== null).join(' · ')
 }
 

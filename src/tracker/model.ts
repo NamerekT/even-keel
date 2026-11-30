@@ -100,9 +100,12 @@ export function runLabelOf(label: string): RunLabel | null {
   return { provider, model: model ?? null }
 }
 
-/** The label as the user would write it: `Claude | opus`, `Codex`. */
+/** A provider whose short name is not its key capitalised (BTN-1924). */
+const RUN_NAMES: Readonly<Record<string, string>> = { opencode: 'OpenCode' }
+
+/** The label as the user would write it and the page names it: `Claude | opus`, `Codex`, `OpenCode`. */
 export function runLabelText({ provider, model }: RunLabel): string {
-  const name = `${provider.charAt(0).toUpperCase()}${provider.slice(1)}`
+  const name = RUN_NAMES[provider] ?? `${provider.charAt(0).toUpperCase()}${provider.slice(1)}`
   return model === null ? name : `${name} | ${model}`
 }
 

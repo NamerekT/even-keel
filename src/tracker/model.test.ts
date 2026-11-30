@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_RULES } from '../chain/rules.js'
 import { fakeTask } from './fixture.js'
-import { diffStatuses, isOpen, issueLink, parseTaskId, runLabelOf, toTask,type TaskStatus, type TrackerTask } from './model.js'
+import { diffStatuses, isOpen, issueLink, parseTaskId, runLabelOf, runLabelText, toTask, type TaskStatus, type TrackerTask } from './model.js'
 import type { TrackerCard } from './card.js'
 import { trackerOf, type TaskSource } from './source.js'
 
@@ -26,6 +26,19 @@ describe('runLabelOf', () => {
 
   it('takes no run label from a label of an unknown provider, an empty model or an old model alias', () => {
     expect(['Gemini | pro', 'Claude |', 'Sonnet', 'Opus', 'Bug | fix'].map(runLabelOf)).toEqual([null, null, null, null, null])
+  })
+})
+
+describe('runLabelText', () => {
+  it('names the provider as the page does, OpenCode in its own case, the rest capitalised', () => {
+    expect(runLabelText({ provider: 'opencode', model: 'opencode/big-pickle' })).toBe('OpenCode | opencode/big-pickle')
+    expect(runLabelText({ provider: 'opencode', model: null })).toBe('OpenCode')
+    expect(runLabelText({ provider: 'claude', model: 'opus' })).toBe('Claude | opus')
+    expect(runLabelText({ provider: 'codex', model: null })).toBe('Codex')
+  })
+
+  it('writes a label its reading takes back', () => {
+    expect(runLabelOf(runLabelText({ provider: 'opencode', model: 'opencode/big-pickle' }))).toEqual({ provider: 'opencode', model: 'opencode/big-pickle' })
   })
 })
 
