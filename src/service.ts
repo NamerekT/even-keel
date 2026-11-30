@@ -68,7 +68,7 @@ import { Writes } from './storage/database.js'
 import { keptDatabase } from './storage/owner.js'
 import { stateValue } from './storage/service-state.js'
 import { MACHINE_DIR, openMachineDatabase } from './link/machine-store.js'
-import { midTurnOf } from './machine/page.js'
+import { turnPortOf, type TurnReads } from './machine/page.js'
 import { importMachineStores } from './machine/state.js'
 import { VACUUM_EVERY_MS,vacuumDatabase } from './storage/vacuum.js'
 import { ADAPTERS } from './tracker/adapters.js'
@@ -650,6 +650,17 @@ function goOnWith(home: AccountHome, task: string, session: HandoffSession, prom
 /** Puts a chat message into a working session that steers (BTN-291); `false` — it is not live here after all. */
 function steer(task: string, session: HandoffSession, prompt: string): Promise<boolean> { return chainService.steer(machine, task, session, prompt) }
 
+const turnPort = turnPortOf<TurnReads>({
+  port: {
+    midTurn: (task) => machineLink.port.midTurn(task),
+    shell: (task) => machineLink.port.shell(task),
+    handoff: (task) => machineLink.port.handoff(task),
+  },
+  portOf: (machine) => machineLink.network.port(machine),
+  liveView: (task) => machineLink.sessions.liveView(task),
+  sessionMachine: (sessionId) => machineLink.sessionMachine(sessionId),
+  own: () => machineLink.own(),
+})
 const { mailRelay, answerSession } = createChat({
   dispatcher,
   // A reply acts on what the session is doing now: read whole, never a fresh enough mirror.
@@ -659,13 +670,9 @@ const { mailRelay, answerSession } = createChat({
   // A session elsewhere's too, by its machine's mirror (BTN-1633): its chat and its mail's settling are the hub's.
   liveView: (task) => machineLink.sessions.liveView(task),
   sessions: () => machineLink.sessions.sessions(),
-  midTurn: midTurnOf({
-    port: { midTurn: (task) => machineLink.port.midTurn(task) },
-    portOf: (machine) => machineLink.network.port(machine),
-    liveView: (task) => machineLink.sessions.liveView(task),
-    sessionMachine: (sessionId) => machineLink.sessionMachine(sessionId),
-    own: () => machineLink.own(),
-  }),
+  midTurn: (task) => turnPort(task).midTurn(task),
+  shell: (task) => turnPort(task).shell(task),
+  handoff: (task) => turnPort(task).handoff(task),
   steering: (sessionId) => machineLink.sessions.steers(sessionId),
   chat: machineLink.services.chat,
   chatOf: (sessionId) => machineLink.chatOf(sessionId),

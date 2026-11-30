@@ -5,7 +5,7 @@ import { mailFor, settleMail, type MailRelay } from './mailRelay.js'
 const SESSION = '11111111-2222-4333-8444-555555555555'
 const OTHER = '66666666-7777-4888-8999-000000000000'
 
-async function relay(live: { sessionId: string; midTurn: boolean; asking: boolean } | undefined, resume: MailRelay['resume'] = async () => true) {
+async function relay(live: ReturnType<MailRelay['live']>, resume: MailRelay['resume'] = async () => true) {
   let now = Date.parse('2026-10-18T10:00:00.000Z')
   const mailbox = memoryMailbox(() => new Date(now))
   const resumed: { task: string; sessionId: string; prompt: string }[] = []
@@ -171,6 +171,72 @@ describe('settleMail', { timeout: 30_000 }, () => {
       foreign.later(11)
       await settleMail(foreign.deps)
       expect(foreign.resumed).toEqual([])
+    })
+  })
+
+  describe('a turn that ended on a background command (BTN-1942)', () => {
+    /** The session counts as mid-turn while its command runs, but its hooks ask no more until the next turn. */
+    async function shell(told: (prompt: string) => Promise<boolean> = async () => true) {
+      const setup = await relay({ sessionId: SESSION, midTurn: true, asking: false, shell: true })
+      const prompts: string[] = []
+      setup.deps.tell = async (task, sessionId, prompt) => {
+        prompts.push(`${task} ${sessionId} ${prompt}`)
+        return told(prompt)
+      }
+      return { ...setup, prompts }
+    }
+
+    it('tells it the messages at once, all in one prompt, with no stop and no grace', async () => {
+      const { deps, mailbox, prompts, resumed, log, changes } = await shell()
+      mailbox.post('ABC-1', SESSION, 'one', [])
+      mailbox.post('ABC-1', SESSION, 'two', [])
+      await settleMail(deps)
+      expect(resumed).toEqual([])
+      expect(prompts).toHaveLength(1)
+      expect(prompts[0]).toMatch(new RegExp(`^ABC-1 ${SESSION} [\\s\\S]*one[\\s\\S]*two`))
+      expect(mailbox.of(SESSION).map((mail) => [mail.fate, mail.event])).toEqual([
+        ['delivered', 'resume'],
+        ['delivered', 'resume'],
+      ])
+      expect(log.join('\n')).toContain('waits on its background command')
+      expect(changes()).toBe(1)
+    })
+
+    it('leaves the messages waiting, tried once, when the session does not take them', async () => {
+      const { deps, mailbox, prompts, log } = await shell(async () => false)
+      mailbox.post('ABC-1', SESSION, 'one', [])
+      await settleMail(deps)
+      await settleMail(deps)
+      expect(prompts).toHaveLength(1)
+      expect(mailbox.waiting().map((mail) => mail.text)).toEqual(['one'])
+      expect(await mailFor(deps, SESSION, 'Stop')).not.toBeNull()
+      expect(log.join('\n')).toContain('did not take')
+    })
+
+    it('leaves them waiting when telling it throws', async () => {
+      const { deps, mailbox } = await shell(async () => {
+        throw new Error('link down')
+      })
+      mailbox.post('ABC-1', SESSION, 'one', [])
+      await settleMail(deps)
+      expect(mailbox.waiting()).toHaveLength(1)
+    })
+
+    it('gives them back when the task is over for the chain', async () => {
+      const { deps, mailbox, prompts } = await shell()
+      deps.closed = async () => true
+      mailbox.post('ABC-1', SESSION, 'one', [])
+      await settleMail(deps)
+      expect(prompts).toEqual([])
+      expect(mailbox.of(SESSION).map((mail) => [mail.fate, mail.reason])).toEqual([['returned', 'closed']])
+    })
+
+    it('waits for the hooks when the relay cannot tell a session', async () => {
+      const { deps, mailbox, later } = await relay({ sessionId: SESSION, midTurn: true, asking: false, shell: true })
+      mailbox.post('ABC-1', SESSION, 'one', [])
+      later(60)
+      await settleMail(deps)
+      expect(mailbox.waiting()).toHaveLength(1)
     })
   })
 })
