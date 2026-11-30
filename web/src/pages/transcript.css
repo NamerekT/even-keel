@@ -207,23 +207,30 @@
   font: var(--text-15)/1.55 var(--font);
 }
 
+/* Every entry remembers the height it was last laid out at, the last six too: one that a new line pushes away from the
+   end skips its layout with that height instead of the 96 px guess (BTN-1935). Without the skip it changes nothing. */
 .transcript__entry {
   position: relative;
   min-width: 0;
   overflow-wrap: anywhere;
+  contain-intrinsic-block-size: auto 96px;
 }
 
 /* An entry away from the feed's end is laid out only near the view (BTN-1919): a long chat no longer lays out hundreds
    of lines on each change, and the page's search still finds their text. Such an entry clips its paint to its box, so
    the box reaches round the hover time on its left and the focus rings, and gives the room back by its margins: the
-   feed's layout stays as it was. */
+   feed's layout stays as it was. The skip itself (`--skip`) comes only after the entry was laid out whole once
+   (BTN-1935): until then `auto` records its real height, so entries scrolled into view for the first time keep the
+   feed's height instead of growing from the 96 px guess under the scroll. */
 .transcript__entry--far {
   --entry-pad: var(--space-6);
   --entry-reach: 72px;
   margin: calc(-1 * var(--entry-pad)) calc(-1 * var(--entry-pad)) calc(-1 * var(--entry-pad)) calc(-1 * var(--entry-reach));
   padding: var(--entry-pad) var(--entry-pad) var(--entry-pad) var(--entry-reach);
+}
+
+.transcript__entry--skip {
   content-visibility: auto;
-  contain-intrinsic-block-size: auto 96px;
 }
 
 .transcript__entry--prompt,

@@ -54,7 +54,7 @@ import { GROUP_STEP_MS, GROUP_STEPS, withGroupBase } from './fakeGroup.js'
 import { fakeBranchCommand, fakeBranchDrift, fakeMachineDrift, fakeRepoBranches } from './fakeBranches.js'
 import { ago, FEED_STEPS, minutes, session, task, turnStartedAt } from './fakeSessions.js'
 import { closeCurrent, failedRenew, fakeCommand, finishCurrent, setPaused, startChain, startStages, takeNext } from './fakeCommands.js'
-import { fakeCheckpoint, fakeGrowingCalls, fakeHandedTranscript, fakeRecord, fakeTranscript } from './fakeTranscript.js'
+import { fakeCheckpoint, fakeGrowingCalls, fakeHandedTranscript, fakeLongTranscript, fakeRecord, fakeTranscript } from './fakeTranscript.js'
 import { withTrustPause } from './fakeTrust.js'
 
 /** How many live reads `?grow=calls` has answered: what the next one adds. */
@@ -836,6 +836,7 @@ export function createFakeSource(search: string): LiveSource {
       const handed = view === undefined || current.state === null ? null : fakeHandedTranscript(current.state, view)
       // A permission prompt is never written to the transcript: only the question of `AskUserQuestion` is.
       const written = view?.ask?.permission === undefined ? (view?.ask ?? null) : null
+      if (after === 0 && params.get('feed') === 'long') return { lines: fakeLongTranscript(), turn }
       if (after === 0) return { lines: handed ?? content(fakeTranscript(written, params.get('shots'))), turn }
       if (params.get('grow') === 'calls') return { lines: fakeGrowingCalls(growPolls++), turn }
       return { lines: [{ at: ago(0), kind: 'tool', text: `Read src/example-${Date.now() % 1000}.ts` }], turn }

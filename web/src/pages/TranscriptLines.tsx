@@ -1,5 +1,5 @@
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
-import { memo, useId, useState } from 'react'
+import { memo, useEffect, useId, useState } from 'react'
 import type { Ask } from '../../../src/sessions/ask.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { formatFullTime, formatLineTime, formatSavedTokens } from '../format.js'
@@ -45,11 +45,12 @@ interface ListProps {
  * several times a second while sessions work.
  */
 export const TranscriptLines = memo(function TranscriptLines({ entries, marks, lastText, pending, asks, media, onOpen, sharedUrl, onAccept }: ListProps) {
+  const sized = useSized(entries.length)
   const far = entries.length - LAID_OUT
   return (
     <ol className="transcript__lines">
       {entries.map((entry, index) => {
-        const skip = index < far ? ' transcript__entry--far' : ''
+        const skip = index < far ? (index < sized ? ' transcript__entry--far transcript__entry--skip' : ' transcript__entry--far') : ''
         if (entry.kind === 'gap') {
           return (
             <li key={index} className="transcript__gap">
@@ -91,7 +92,28 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
   )
 })
 
-const pictured = (media: TranscriptMedia, tool: string | undefined) => (media.byTool.get(tool ?? '')?.length ?? 0) > 0
+/**
+ * How many of the feed's first entries the browser has laid out whole at least once (BTN-1935). A far entry skips its
+ * layout only then: its `contain-intrinsic-block-size: auto` has remembered its real height by the end of that frame, so
+ * the feed's height no longer changes under a scroll as entries come into view for the first time. The count follows the
+ * feed two frames late, the first frame being the full layout and the second the one after the sizes were recorded.
+ */
+function useSized(count: number): number {
+  const [sized, setSized] = useState(0)
+  useEffect(() => {
+    if (count <= sized) {
+      if (count < sized) setSized(count)
+      return
+    }
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setSized(count))
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [count, sized])
+  return sized
+}
+
+const pictured =(media: TranscriptMedia, tool: string | undefined) => (media.byTool.get(tool ?? '')?.length ?? 0) > 0
 
 /** A group of calls draws again when its calls changed, or the pictures of a call that has some. */
 const Tools = memo(ToolGroup, (a, b) =>
@@ -182,9 +204,12 @@ export function UserBubble({ text, files, media, onOpen }: BubbleProps) {
   const [open, setOpen] = useState(false)
   const bodyId = useId()
   const long = text.split('\n').length > FOLD_LINES || text.length > FOLD_CHARS
+  const words = <span className="transcript__plain bubble__text">{text}</span>
   return (
     <div className={`bubble${text !== '' && files.length > 0 ? ' bubble--split' : ''}`}>
-      {text !== '' && <FoldBody id={bodyId} open={!long || open} preview={long}><span className="transcript__plain bubble__text">{text}</span></FoldBody>}
+      {/* A short message has no fold: one that mounts open grows from nothing, and a far entry would remember that
+          height mid-way (BTN-1935). */}
+      {text !== '' && (long ? <FoldBody id={bodyId} open={open} preview>{words}</FoldBody> : words)}
       {long && (
         <FoldToggle className="bubble__more" aria-controls={bodyId} aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? t.session.showLess : t.session.showMore}
