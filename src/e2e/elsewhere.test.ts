@@ -370,6 +370,69 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     expect(run.service.mailbox.of(sessionId)).toEqual([expect.objectContaining({ fate: 'delivered', event: 'resume' })])
   })
 
+  it("hands the words that came with an allowed call of a task's session elsewhere to its mail hook (BTN-1931)", async () => {
+    const ready = new Gate()
+    const decided: unknown[] = []
+    const got: (string | null)[] = []
+    run.agent.script('ABC-1', async (turn) => {
+      turn.show({ text: 'Working' })
+      await turn.park(ready)
+      got.push(await turn.mail('PreToolUse'))
+      decided.push(await turn.permission('Bash', { command: 'rm -rf build' }))
+      got.push(await turn.mail('PostToolUse'))
+      return commitAndMerge('ABC-1.txt')(turn)
+    })
+    await connected()
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.agent.sessionsOf('ABC-1').length > 0, 'the session launched', { limitMs: 10 * 60_000 })
+    const sessionId = run.agent.sessionsOf('ABC-1')[0]!.sessionId
+    await run.until(() => run.service.machineLink.network.holderOf(sessionId) === elsewhere.machine && run.service.machineLink.port.midTurn('ABC-1'), 'the machine holds the session mid-turn')
+    ready.open()
+    await run.until(() => got.length === 1, 'the hook of ABC-1 asked for mail')
+    const asked = () => run.service.getState().sessions.find((view) => view.task === 'ABC-1')?.ask ?? null
+    await run.until(() => asked()?.permission !== undefined, 'the page shows the call to approve')
+
+    const ask = asked()!
+    const question = ask.questions[0]!
+    await run.post('session/answer', { project: PROJECT_ID, task: 'ABC-1', sessionId, ask: ask.id, answers: { [question.question]: question.options[0]!.label }, text: 'Only the build folder.' })
+    await run.until(() => got.length === 2, 'the hook asked again')
+    expect(decided).toEqual([{ behavior: 'allow' }])
+    expect(got).toEqual([null, expect.stringContaining('Only the build folder.')])
+    expect(run.service.getState().mailbox[sessionId]?.mail).toEqual([expect.objectContaining({ fate: 'delivered', event: 'PostToolUse' })])
+    await done()
+  })
+
+  it("hands the words that came with an allowed call of a project chat's session elsewhere to its mail hook (BTN-1931)", async () => {
+    const machine = await connected()
+    const card = await run.answer<{ id: string }>('chats/create', { project: PROJECT_ID, account: ACCOUNT, machine })
+    const ready = new Gate()
+    const decided: unknown[] = []
+    const got: (string | null)[] = []
+    run.agent.script(card.id, async (turn) => {
+      turn.show({ text: 'Working' })
+      await turn.park(ready)
+      got.push(await turn.mail('PreToolUse'))
+      decided.push(await turn.permission('Bash', { command: 'rm -rf build' }))
+      got.push(await turn.mail('PostToolUse'))
+      return { say: 'Cleaned.' }
+    })
+    await run.answer('chats/send', { id: card.id, text: 'Clean the build' })
+    await run.until(() => run.agent.sessionsOf(card.id).length > 0, 'the chat launched')
+    const sessionId = run.agent.sessionsOf(card.id)[0]!.sessionId
+    await run.until(() => run.service.machineLink.network.holderOf(sessionId) === elsewhere.machine && run.service.machineLink.network.port(machine)?.midTurn(card.id) === true, 'the machine holds the chat session mid-turn')
+    ready.open()
+    await run.until(() => got.length === 1, 'the hook of the chat asked for mail')
+    const asked = () => run.service.getState().sessions.find((view) => view.sessionId === sessionId)?.ask ?? null
+    await run.until(() => asked()?.permission !== undefined, 'the page shows the call to approve')
+
+    const question = asked()!.questions[0]!
+    await run.answer('chats/send', { id: card.id, text: 'Only the build folder.', answers: { [question.question]: question.options[0]!.label } })
+    await run.until(() => got.length === 2, 'the hook asked again')
+    expect(decided).toEqual([{ behavior: 'allow' }])
+    expect(got).toEqual([null, expect.stringContaining('Only the build folder.')])
+    expect(run.service.getState().mailbox[sessionId]?.mail).toEqual([expect.objectContaining({ fate: 'delivered', event: 'PostToolUse' })])
+  })
+
   it("names the wait for the first limits poll of the machine's account in the chain, and launches once it answers (BTN-1521)", async () => {
     const gate = new Gate()
     // Every first poll is held, the hub's too, whose limits of the same account the machine would take: the account is

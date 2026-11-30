@@ -126,7 +126,7 @@ export class Harness {
   readonly pulls = new Pulls(() => this.remote)
   /** The pull requests of github.com, with `githubRemote` set: the real GitHub adapter reads them in place of its API. */
   readonly githubPulls = new Pulls(() => this.githubBare, 'github')
-  readonly agent = new ScriptedAgent((cwd) => this.checkoutOf(cwd), () => this.service.listen)
+  readonly agent = new ScriptedAgent((cwd) => this.checkoutOf(cwd), (cwd) => this.hooksOf(cwd))
   readonly log: string[] = []
   /** Keys of the project's entry in the config file the service starts on, set before `start`. */
   readonly project: Record<string, unknown> = {}
@@ -169,6 +169,8 @@ export class Harness {
   pace = 0
   /** Checkouts besides the projects' own a session's folder may be in: a machine elsewhere's clone (`Elsewhere`). */
   readonly checkouts: string[] = []
+  /** By folder: where the hooks of a session there ask instead of the service's page — a machine elsewhere's receiver. */
+  readonly hooks = new Map<string, () => { host: string; port: number }>()
   private context: ServiceContext | undefined
   /** The shutdown listeners the running service added: a halt takes them off, so that boots do not pile them up. */
   private signals: { signal: NodeJS.Signals; listener: NodeJS.SignalsListener }[] = []
@@ -289,6 +291,11 @@ export class Harness {
   }
 
   /** The project checkout a session's folder is in: its worktrees are inside it. */
+  private hooksOf(cwd: string): { host: string; port: number } {
+    const within = (folder: string) => cwd === folder || cwd.startsWith(folder + sep) || cwd.startsWith(`${folder}/`)
+    return [...this.hooks].find(([folder]) => within(folder))?.[1]() ?? this.service.listen
+  }
+
   private checkoutOf(cwd: string): string {
     return [...this.checkouts, this.repo2, this.releaseRepo, this.repo].find((repo) => cwd === repo || cwd.startsWith(repo + sep) || cwd.startsWith(`${repo}/`)) ?? this.repo
   }

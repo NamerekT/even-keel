@@ -47,6 +47,7 @@ BTN-1246: the machine's assembly — `wireMachine`, `MachineRunner`, `wireMachin
 - **What the machine tells the hub** besides the chain's results is an event of the link (`MachineTell`):
   - `task.leftover` — what a cleanup finished late left on a task (`stopLingering`), which the hub puts on the task's row (`Dispatcher.leftover`);
   - `transcript.changed` — a watched transcript changed, signalled to the page;
+  - `chat.hubMail` — from a machine of its own only (`alone`): words for a session's mail hook, which asks the hub's page — the words that came with an allowed call (BTN-1931) — posted into the hub's mailbox;
   - a change of the task folders or of a found repository has the machine post its facts;
   - `machine.selection` — the CLI choice and its fallback, kept locally first; account activation and filling the accounts' empty shared pool use the same event. The hub applies them to its settings and sends them back in the next brief; a changed CLI choice of the hub supersedes a local fallback;
   - `sessions.read` — the monitor caught up, so the hub settles the mail; the monitor never reads the dispatcher for that.

@@ -306,6 +306,10 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     },
     leftover: (project: string, task: string, notice: Notice) => ctx.dispatcher.leftover(project, task, notice),
     transcript: (sessionId: string) => ctx.hub.signal('transcript', { sessionId }),
+    mail: (task: string, sessionId: string, text: string, files: string[]) => {
+      ctx.mailRelay.mailbox.post(task, sessionId, text, files)
+      log(`chats: ${task}: the words for the session ${sessionId} on ${machine()} wait in the hub's mailbox, where its hooks ask`)
+    },
     assigned: (project: string, task: string) => {
       assignments.assign(project, task, machine())
       moves.launched(project, task)

@@ -6,7 +6,7 @@ import type { TaskRun } from '../sessions/runs.js'
 import type { FoundRepository, SessionView, TaskWork } from '../state.js'
 import { emptyBrief } from './brief.js'
 import { bench, machineOf, PROJECT, tick } from './remote.fixture.js'
-import { DONE_EVENT, FACTS_EVENT, FRESH_MS, HANDOFF_EVENT, MachineRunner, SETTLE_MS } from './runner.js'
+import { DONE_EVENT, FACTS_EVENT, FRESH_MS, HANDOFF_EVENT, HUB_MAIL_EVENT, MachineRunner, SETTLE_MS } from './runner.js'
 import { RemoteMachine } from './remote.js'
 
 describe('the machine port over the link', () => {
@@ -412,6 +412,13 @@ describe('the machine port over the link', () => {
     await end.emit(HANDOFF_EVENT, snapshot)
     await tick()
     expect(snapshots).toEqual([snapshot])
+  })
+
+  it("puts the words the machine hands over for a session's hooks into the hub's mailbox (BTN-1931)", async () => {
+    const { end, hubMail } = await started()
+    await end.emit(HUB_MAIL_EVENT, { task: 'ABC-1', sessionId: 'session-1', text: 'Only the build folder.', files: ['/worktree/.claude/inbox/plan.png'] })
+    await tick()
+    expect(hubMail).toEqual([['ABC-1', 'session-1', 'Only the build folder.', ['/worktree/.claude/inbox/plan.png']]])
   })
 
   it('mirrors session changes and removals, and reconnect replaces stale views', async () => {

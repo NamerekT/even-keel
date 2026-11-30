@@ -38,6 +38,11 @@ export interface MachineTell {
   leftover(project: string, task: string, notice: Notice): void
   /** A session's transcript changed: the page's open feed reads it again. */
   transcript(sessionId: string): void
+  /**
+   * Words for a session's mail hook on a machine elsewhere (`HUB_MAIL_EVENT`, BTN-1931): its hooks ask the hub's page, so
+   * the hub's mailbox takes them. Absent — the machine's own mailbox is the one its hooks ask (the hub's own machine).
+   */
+  mail?(task: string, sessionId: string, text: string, files: string[]): void
   /** Something the page shows of the machine changed: its facts go to the hub's mirror. */
   changed(): void
   /** The tokens of a project's HTTPS remotes for one git call, asked of the hub (BTN-1541); `[]` — none or no link. */
@@ -108,6 +113,10 @@ export function laterTell(): LaterTell {
       else to.leftover(project, task, notice)
     },
     transcript: (sessionId) => to?.transcript(sessionId),
+    get mail() {
+      const link = to
+      return link?.mail === undefined ? undefined : (task: string, sessionId: string, text: string, files: string[]) => link.mail!(task, sessionId, text, files)
+    },
     changed: () => to?.changed(),
     credentials: async (project, urls) => (to === undefined ? [] : to.credentials(project, urls)),
   }
