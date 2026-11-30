@@ -244,6 +244,14 @@ describe('mailMessage and mailIn', () => {
     expect(mailMessage([mail(1, 'Reply PONG.')], 'PostToolUse', language)).not.toContain('NO CHANGES:')
   })
 
+  it.each(['en', 'ru'] as const)('tells the session in %s that a gap in message ids is no lost message', (language) => {
+    const gap = language === 'en' ? 'a gap between them does not mean a message was lost' : 'пропуск в номерах не значит, что сообщение потерялось'
+    for (const event of ['PreToolUse', 'PostToolUse', 'Stop', 'AskUserQuestion', 'inbox'] as const) {
+      const message = mailMessage([mail(2, 'One.'), mail(4, 'Two.')], event, language)
+      expect(message.slice(0, message.indexOf('<even-keel-message'))).toContain(gap)
+    }
+  })
+
   it('hands a fold only the messages a hook delivered, at the time it took them, as the session got them', () => {
     const delivered = { ...mail(5, 'Use the other parser.', ['C:\\repo\\.temp\\inbox\\a.png']), reason: null }
     const others = [
