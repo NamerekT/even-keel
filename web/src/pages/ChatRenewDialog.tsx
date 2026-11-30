@@ -28,7 +28,7 @@ interface Props {
   choice: ChatChoice
   busy: boolean
   failure?: Notice
-  /** "Reply here": the message goes to this chat as usual; only for a cold cache. */
+  /** "Reply here": the message goes to this chat as usual — a cold cache, or a limit the page may see late. */
   onReply?: () => void
   /** "New session with this message" or, early, "Continue", on the machine picked. */
   onRenew: (choice: ChatChoice) => Promise<void>
@@ -154,7 +154,7 @@ export function ChatRenewDialog({ chat, accounts, renewal, message = '', choice,
           <button type="button" className="button renew-chat__cancel" onClick={onClose}>
             {t.common.cancel}
           </button>
-          {renewal?.kind === 'cold' && onReply !== undefined && (
+          {renewal !== undefined && onReply !== undefined && (
             <button type="button" className="button" disabled={busy} onClick={onReply}>
               {text.reply}
             </button>

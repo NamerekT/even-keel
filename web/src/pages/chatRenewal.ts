@@ -27,7 +27,8 @@ export function chatRenewal(chat: ChatCard, session: SessionView | undefined, en
   if (session?.lamp === 'working') return null
   const tightest = entry === undefined ? null : tightestWindow(entry.limits)
   if (tightest !== null && tightest.free === 0) return { kind: 'limit', span: tightest.span, resetsAt: tightest.window.resetsAt }
-  if (session?.lamp === 'limit') return { kind: 'limit', span: null, resetsAt: null }
+  // The session's last word stays a limit until it acts again: it counts only while the account's limits are unknown.
+  if (session?.lamp === 'limit' && tightest === null) return { kind: 'limit', span: null, resetsAt: null }
   if (session !== undefined) {
     const cold = coldReply(session, now)
     return cold === null ? null : { kind: 'cold', ...cold }

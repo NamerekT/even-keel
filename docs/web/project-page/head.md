@@ -118,11 +118,11 @@ A chat opens the session's transcript window (`TranscriptWindow` with the chat's
 
 ### A cold chat or a spent limit
 
-A message to a chat whose cache went cold or whose account is at its limit (`chatRenewal`, BTN-1232) opens `ChatRenewDialog` instead of going out.
+A message to a chat whose cache went cold or whose account is at its limit (`chatRenewal`, BTN-1232) opens `ChatRenewDialog` instead of going out. The account's polled limits decide; the session's own limit (its last transcript word, `lamp: 'limit'`, which stays until it acts again) counts only while they are unknown, so a chat whose window has reset takes the message at once.
 
 - **The why**: the title ("The cache went cold" / "<account> hit the limit"), one line in a few words (`RenewWhy`, BTN-1377) — amber "Went cold 5 min ago", or red "5-hour limit spent" — with an "i" after it whose tip says how many tokens a reply rereads or, as a captioned row, when the window resets; then the message quoted.
 - **The choice**: one row of the account (the chat's machine's accounts, `useChatAccounts`; its agent as the option's icon, an account at its limit or signed out unavailable), the model and the effort, preselected by `renewalChoice`.
-- **The foot**: Cancel, "Reply here" (cold only, sends as usual) and the primary "New session with this message" joined with its "?" (`ButtonWithTip`), which says what the new session gets. On a phone the buttons stand one under another, the primary on top, Cancel last.
+- **The foot**: Cancel, "Reply here" (sends as usual, at a limit too: the limits the page knows can lag behind a reset) and the primary "New session with this message" joined with its "?" (`ButtonWithTip`), which says what the new session gets. On a phone the buttons stand one under another, the primary on top, Cancel last.
 - **The outcome.** The new chat (`chats/renew`) replaces the window's chat at once; Cancel keeps the text and files.
 
 ## The Legend
