@@ -144,6 +144,27 @@ it.each([
   expect(host.querySelector('dialog.attach-sheet') !== null).toBe(touch)
 })
 
+it('closes the sheet only on its own close request, not on a cancel from anything inside it', async () => {
+  const sheet = await openSheet()
+  await act(async () => sheet.querySelector('.attach-sheet__frame')!.dispatchEvent(new Event('cancel', { bubbles: true })))
+  expect(host.querySelector('dialog.attach-sheet')).not.toBeNull()
+  await act(async () => sheet.dispatchEvent(new Event('cancel', { cancelable: true })))
+  expect(host.querySelector('dialog.attach-sheet')).toBeNull()
+})
+
+it('shows Camera and one tile of photos or files on an iPhone, the input without a filter', async () => {
+  const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1')
+  try {
+    const sheet = await openSheet()
+    const text = t.session.chat.attachMenu
+    expect([...sheet.querySelectorAll('.attach-sheet__tile')].map((tile) => tile.textContent)).toEqual([text.camera, text.library])
+    const library = sheet.querySelectorAll<HTMLInputElement>('input[type=file]')[1]!
+    expect([library.hasAttribute('accept'), library.hasAttribute('capture'), library.multiple]).toEqual([false, false, true])
+  } finally {
+    agent.mockRestore()
+  }
+})
+
 it('takes the look of the field it stands in', async () => {
   await act(async () => root.render(createElement(AttachButton, { sending: true, onAttach: vi.fn(), className: 'description__attach' })))
   expect(host.querySelector('label')!.className).toBe('description__attach chat__attach chat__attach--off')

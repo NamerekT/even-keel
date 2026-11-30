@@ -46,7 +46,7 @@ export function syncUrls(urls: Map<File, string>, files: readonly File[], create
   return changed
 }
 
-export type AttachSourceId = 'camera' | 'photos' | 'files'
+export type AttachSourceId = 'camera' | 'photos' | 'files' | 'library'
 
 /** A tile of the phone's attach menu and the file input behind it. */
 export interface AttachSource {
@@ -72,8 +72,14 @@ export const ATTACH_SOURCES: readonly AttachSource[] = [
  * type names neither, and as Chromium's "generic" type it lifts every filter of the file manager, so pictures and
  * videos stay pickable there. Firefox on Android would filter by it, and other browsers are not checked: they keep
  * the plain input.
+ *
+ * iOS (every browser there is WebKit) answers a file input without `capture` with one system menu — Photo Library,
+ * Take Photo or Video, Choose Files — whatever its `accept`, so Photos and Files would be two tiles of the same menu:
+ * the sheet has one tile of photos or files instead (BTN-1897). An iPad's Safari names itself a Mac, and the sheet
+ * shows only on a touch screen, which no Mac has.
  */
 export function sheetSources(userAgent: string): readonly AttachSource[] {
+  if (/iPhone|iPad|iPod|Macintosh/.test(userAgent)) return [ATTACH_SOURCES[0]!, { id: 'library', multiple: true }]
   if (!/Android/.test(userAgent) || !/Chrome\//.test(userAgent)) return ATTACH_SOURCES
   return ATTACH_SOURCES.map((source) => (source.id === 'files' ? { ...source, accept: 'application/octet-stream' } : source))
 }

@@ -54,8 +54,19 @@ it('gives Files of the sheet a generic type in Chromium on Android, so it opens 
   expect(sheetSources(ANDROID_CHROME).filter((source) => source.id !== 'files')).toEqual(ATTACH_SOURCES.filter((source) => source.id !== 'files'))
 })
 
-it('leaves the sheet as it is outside Chromium on Android', () => {
+it('leaves the sheet as it is outside Chromium on Android and iOS', () => {
   expect(sheetSources(ANDROID_FIREFOX)).toEqual(ATTACH_SOURCES)
-  expect(sheetSources(IPHONE_CHROME)).toEqual(ATTACH_SOURCES)
   expect(sheetSources('')).toEqual(ATTACH_SOURCES)
+})
+
+const IPHONE_SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1'
+// An iPad's Safari asks for desktop sites by default and names itself a Mac; the sheet shows only on a touch screen.
+const IPAD_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15'
+
+it.each([
+  ['Safari on an iPhone', IPHONE_SAFARI],
+  ['Chrome on an iPhone', IPHONE_CHROME],
+  ['Safari on an iPad', IPAD_SAFARI],
+])('gives %s one tile for photos and files: any file input there opens the same system menu', (_, agent) => {
+  expect(sheetSources(agent)).toEqual([ATTACH_SOURCES[0], { id: 'library', multiple: true }])
 })

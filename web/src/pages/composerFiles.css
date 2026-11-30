@@ -206,6 +206,7 @@
   border-radius: var(--radius-control);
   background: var(--surface-muted);
   font-size: var(--text-14);
+  text-align: center;
   cursor: pointer;
 }
 
