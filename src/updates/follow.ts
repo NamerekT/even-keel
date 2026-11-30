@@ -30,8 +30,18 @@ export interface FollowOptions {
   launch?: (plan: UpdatePlan, onError: (error: Error) => void) => void
   /** The keep-warm route of the machine's hooks' receiver its update process asks ahead of the stop (BTN-1888). */
   warm?: () => string
+  /**
+   * Ahead of the launch (BTN-1925): the machine takes no more commands and this resolves once the ones under way are
+   * done — `false` when it gave up waiting — so the restart cuts none (`MachineEnd.drain`).
+   */
+  quiet?: () => Promise<boolean>
+  /** The update did not start after all: the machine takes commands again (`MachineEnd.undrain`). */
+  resume?: () => void
   log: (line: string) => void
 }
+
+/** How long a machine waits for the commands under way before its update goes on and cuts them (BTN-1925). */
+export const DRAIN_MS = 60_000
 
 /** Where a machine moves: the hub's commit for a checkout, its version for a package. */
 interface Target {
@@ -126,7 +136,13 @@ export class HubFollower {
       result: join(options.home, RESULT_FILE),
       machine: { contact: join(options.stateDir, LINK_FILE), ...(options.warm !== undefined && { warm: options.warm() }) },
     }
-    const failed = (error: Error) => this.stay(to, 'failed', `the update process did not start: ${error.message}`)
+    if (options.quiet !== undefined && !(await options.quiet())) {
+      options.log(`link: commands under way on this machine are not done yet; it moves to the hub's ${to} anyway and they are cut`)
+    }
+    const failed = (error: Error) => {
+      options.resume?.()
+      return this.stay(to, 'failed', `the update process did not start: ${error.message}`)
+    }
     try {
       ;(options.launch ?? launchRunner)(plan, failed)
     } catch (error) {

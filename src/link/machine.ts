@@ -125,6 +125,12 @@ export class MachineEnd {
   private readonly now: () => number
   /** The projects whose folder another machine's mark holds: their commands are refused by that machine. */
   private readonly taken = new Map<string, FolderOwner>()
+  /** Commands recorded as received and not done yet, by number: what a stop of the machine would cut. */
+  private readonly running = new Map<number, NumberedCommand>()
+  /** Told each time a command under way is done (`drain`). */
+  private readonly ended = new Set<() => void>()
+  /** Ahead of an update (BTN-1925): no command is taken, so none is cut by the restart. */
+  private draining = false
 
   constructor(private readonly options: MachineOptions) {
     this.heartbeatMs = options.heartbeatMs ?? HEARTBEAT_MS
@@ -178,6 +184,37 @@ export class MachineEnd {
     this.stopped = true
     this.release()
     this.set('offline', this.notice)
+  }
+
+  /**
+   * Ahead of a restart for an update (BTN-1925): takes no command from now on and resolves once the ones under way are
+   * done, but those `except` names — `true`, or `false` when `ms` ran out first. A command not taken is not recorded,
+   * so the restart reports it as no cut command and the hub sends it again at the next connection.
+   */
+  drain(ms: number, except: (command: NumberedCommand) => boolean = () => false): Promise<boolean> {
+    this.draining = true
+    const left = () => [...this.running.values()].some((command) => !except(command))
+    if (!left()) return Promise.resolve(true)
+    return new Promise((resolve) => {
+      const done = (all: boolean) => {
+        clearTimeout(timer)
+        this.ended.delete(check)
+        resolve(all)
+      }
+      const check = () => { if (!left()) done(true) }
+      const timer = setTimeout(() => done(false), ms)
+      this.ended.add(check)
+    })
+  }
+
+  /** The update did not start after all: commands are taken again, and the hub sends the ones let pass meanwhile anew. */
+  undrain(): void {
+    if (!this.draining) return
+    this.draining = false
+    if (this.stopped) return
+    this.release()
+    this.set('offline', this.notice)
+    void this.connect()
   }
 
   /** Keeps the event and sends it as soon as the hub is there; the number is the event's. */
@@ -398,9 +435,30 @@ export class MachineEnd {
   }
 
   private async run(command: NumberedCommand): Promise<void> {
+    const { seq, type } = command
+    if (this.draining) {
+      this.options.log(`link: command ${seq} (${type}) is not taken: this machine restarts for an update, the hub sends it again`)
+      return
+    }
+    if (!(await this.options.store.commandReceived(seq, this.now()))) return
+    this.running.set(seq, command)
+    let detached = false
+    try {
+      detached = await this.screen(command)
+    } finally {
+      if (!detached) this.finished(seq)
+    }
+  }
+
+  private finished(seq: number): void {
+    if (!this.running.delete(seq)) return
+    for (const check of [...this.ended]) check()
+  }
+
+  /** Refuses, takes an assignment or runs the command; `true` — its handler goes on beside the next commands. */
+  private async screen(command: NumberedCommand): Promise<boolean> {
     const { store } = this.options
     const { seq, type } = command
-    if (!(await store.commandReceived(seq, this.now()))) return
     void this.flush(true)
     // A project's folder the hub names counts as agreed only inside the root: an assignment never gets one of its own.
     const assigned = type === ASSIGN_COMMAND
@@ -412,13 +470,13 @@ export class MachineEnd {
       this.options.log(`link: command ${seq} (${type}) is refused: the project's folder is served by machine ${holder.machine} (${holder.name})`)
       await this.emit(REFUSED_EVENT, { seq, type, reason: 'taken', ...holder })
       await store.commandDone(seq, this.now())
-      return
+      return false
     }
     if (reason !== undefined) {
       this.options.log(`link: command ${seq} (${type}) is refused: ${reason === 'project' ? 'this machine did not agree to its project' : 'its folder is outside the agreed ones'}`)
       await this.emit(REFUSED_EVENT, { seq, type, reason })
       await store.commandDone(seq, this.now())
-      return
+      return false
     }
     if (assigned) {
       const project = command.project!
@@ -430,28 +488,36 @@ export class MachineEnd {
         this.options.log(`link: the hub put project ${project} into ${folder}, which machine ${owner.machine} (${owner.name}) serves: refused`)
         await this.emit(TAKEN_EVENT, { project, folder, ...owner } satisfies FolderTaken)
         await store.commandDone(seq, this.now())
-        return
+        return false
       }
       if (takeOver !== undefined) this.options.log(`link: the folder ${folder} was taken over from machine ${takeOver}`)
       await store.agree(project, folder)
       this.options.log(`link: the hub put project ${command.project} into ${command.folder}`)
       await store.commandDone(seq, this.now())
-      return
+      return false
     }
     const handled = this.handle(command)
-    if (this.options.concurrent === true) void handled.catch((error: unknown) => this.options.log(`link: command ${seq} (${type}) was not finished: ${messageOf(error)}`))
-    else await handled
+    if (this.options.concurrent !== true) {
+      await handled
+      return false
+    }
+    void handled.catch((error: unknown) => this.options.log(`link: command ${seq} (${type}) was not finished: ${messageOf(error)}`))
+    return true
   }
 
   private async handle(command: NumberedCommand): Promise<void> {
     const { seq, type } = command
     try {
-      await this.options.command(command)
-    } catch (error) {
-      this.options.log(`link: command ${seq} (${type}) failed: ${messageOf(error)}`)
-      await this.emit(FAILED_EVENT, { seq, type, error: messageOf(error) })
+      try {
+        await this.options.command(command)
+      } catch (error) {
+        this.options.log(`link: command ${seq} (${type}) failed: ${messageOf(error)}`)
+        await this.emit(FAILED_EVENT, { seq, type, error: messageOf(error) })
+      }
+      await this.options.store.commandDone(seq, this.now())
+    } finally {
+      this.finished(seq)
     }
-    await this.options.store.commandDone(seq, this.now())
   }
 
   /** Two pulses without a frame: the connection is broken — or, if not one frame came over it, held back on the way. */

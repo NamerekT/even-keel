@@ -627,6 +627,74 @@ describe('the hub ↔ machine link', () => {
     expect(await made.machineStore.unfinishedCommands()).toEqual([])
   })
 
+  describe('drained ahead of an update (BTN-1925)', () => {
+    const slow = () => {
+      const ran: string[] = []
+      const gates = new Map<string, () => void>()
+      const command = async ({ type }: { type: string }) => {
+        ran.push(type)
+        if (type.startsWith('example.long') || type === 'update.follow') await new Promise<void>((resolve) => gates.set(type, resolve))
+      }
+      return { ran, open: (type: string) => gates.get(type)?.(), command }
+    }
+
+    it('finishes the commands under way, takes no new one, and its restart reports none cut: the hub sends the rest again', async () => {
+      const { ran, open, command } = slow()
+      const made = await started({ concurrent: true, command })
+      await made.hub.send(made.id, { type: 'example.long' })
+      await tick()
+      let drained: boolean | undefined
+      void made.end.drain(60_000).then((all) => (drained = all))
+      await made.hub.send(made.id, { type: 'example.next' })
+      await tick()
+      expect(ran).toEqual(['example.long'])
+      expect(drained).toBeUndefined()
+      open('example.long')
+      await tick()
+      expect(drained).toBe(true)
+      made.end.stop()
+      const again = made.machine({ concurrent: true, command })
+      running.push(again)
+      await again.start()
+      await tick()
+      expect(made.taken.filter((event) => event.type === INTERRUPTED_EVENT)).toEqual([])
+      expect(ran).toEqual(['example.long', 'example.next'])
+    })
+
+    it('does not wait for the update\'s own command, and gives up on the rest after its time', async () => {
+      const { ran, command } = slow()
+      const made = await started({ concurrent: true, command })
+      await made.hub.send(made.id, { type: 'update.follow' })
+      await tick()
+      expect(await made.end.drain(60_000, (each) => each.type === 'update.follow')).toBe(true)
+      made.end.undrain()
+      await tick(1_000)
+      await made.hub.send(made.id, { type: 'example.long' })
+      await tick()
+      let drained: boolean | undefined
+      void made.end.drain(60_000, (each) => each.type === 'update.follow').then((all) => (drained = all))
+      await tick(59_000)
+      expect(drained).toBeUndefined()
+      await tick(1_000)
+      expect(drained).toBe(false)
+      expect(ran).toEqual(['update.follow', 'example.long'])
+    })
+
+    it('takes commands again once undrained, the ones it let pass meanwhile among them', async () => {
+      const made = await started()
+      await made.end.drain(60_000)
+      await made.hub.send(made.id, { type: 'example.skipped' })
+      await tick()
+      expect(made.ran).toEqual([])
+      made.end.undrain()
+      await tick(1_000)
+      expect(made.ran.map((command) => command.type)).toEqual(['example.skipped'])
+      await made.hub.send(made.id, { type: 'example.after' })
+      await tick()
+      expect(made.ran.map((command) => command.type)).toEqual(['example.skipped', 'example.after'])
+    })
+  })
+
   it('turns a revoked machine away and says so', async () => {
     const { hub, id, end, wire, presence } = await started()
     await hub.revoke(id)

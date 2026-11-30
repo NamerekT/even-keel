@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { API_VERSION } from '../link/protocol.js'
 import type { HubBuild, MachineAbout } from '../link/view.js'
 import type { Notice } from '../notice/notice.js'
@@ -154,5 +154,87 @@ describe('MachineUpdates', () => {
     const { made } = updates()
     // At once, before any settle: the page's command answers with it.
     expect(() => made.update('m-1', { ...ABOUT, commit: HUB_COMMIT })).toThrow(expect.objectContaining({ notice: expect.objectContaining({ code: 'machines.noUpdate' }) }))
+  })
+})
+
+describe('MachineUpdates holding the chain back (BTN-1925)', () => {
+  const holding = (options: Partial<MachineUpdatesOptions> = {}) => {
+    const steps: string[] = []
+    let quiet = (_all: boolean) => {}
+    const made = updates({
+      hold: (machine, held) => void steps.push(`${held ? 'hold' : 'release'} ${machine}`),
+      idle: () => {
+        steps.push('idle?')
+        return new Promise<boolean>((resolve) => (quiet = resolve))
+      },
+      ask: async (machine) => {
+        steps.push(`ask ${machine}`)
+        return null
+      },
+      ...options,
+    })
+    return { ...made, steps, quiet: (all: boolean) => quiet(all) }
+  }
+  const flush = async () => {
+    for (let i = 0; i < 10; i += 1) await Promise.resolve()
+  }
+
+  it('holds the chain\'s commands, asks only once the ones under way are answered, and lets go when the machine is back on the hub\'s build', async () => {
+    const { made, steps, quiet } = holding()
+    const seen = made.seen('m-1', ABOUT)
+    await flush()
+    expect(steps).toEqual(['hold m-1', 'idle?'])
+    expect(made.updating('m-1')).toBe(true)
+    quiet(true)
+    await seen
+    expect(steps).toEqual(['hold m-1', 'idle?', 'ask m-1'])
+    // Its snapshots on the old build, before the restart, keep the hold.
+    await made.seen('m-1', ABOUT)
+    expect(made.updating('m-1')).toBe(true)
+    await made.seen('m-1', { ...ABOUT, commit: HUB_COMMIT })
+    expect(made.updating('m-1')).toBe(false)
+    expect(steps.at(-1)).toBe('release m-1')
+  })
+
+  it('asks anyway when commands under way are not answered in time', async () => {
+    const { made, steps, quiet, log } = holding()
+    const seen = made.seen('m-1', ABOUT)
+    await flush()
+    quiet(false)
+    await seen
+    expect(steps).toEqual(['hold m-1', 'idle?', 'ask m-1'])
+    expect(log.join('\n')).toContain('still wait for their results')
+  })
+
+  it('lets go when the machine does not move, its ask fails or it reports the update failed', async () => {
+    const stuck = holding({ ask: async () => ({ to: HUB_COMMIT, stuck: 'dirty' }), idle: async () => true })
+    await stuck.made.seen('m-1', ABOUT)
+    expect(stuck.made.updating('m-1')).toBe(false)
+    expect(stuck.steps).toEqual(['hold m-1', 'release m-1'])
+
+    const broken = holding({ ask: async () => { throw new Error('the machine went off the link') }, idle: async () => true })
+    await broken.made.seen('m-1', ABOUT)
+    expect(broken.made.updating('m-1')).toBe(false)
+
+    const failed = holding({ idle: async () => true })
+    await failed.made.seen('m-1', ABOUT)
+    expect(failed.made.updating('m-1')).toBe(true)
+    await failed.made.seen('m-1', { ...ABOUT, follow: { to: HUB_COMMIT, stuck: 'failed' } })
+    expect(failed.made.updating('m-1')).toBe(false)
+  })
+
+  it('lets go after its time when the machine is not back', async () => {
+    vi.useFakeTimers()
+    try {
+      const { made, log } = holding({ idle: async () => true, holdMs: 600_000 })
+      await made.seen('m-1', ABOUT)
+      await vi.advanceTimersByTimeAsync(599_000)
+      expect(made.updating('m-1')).toBe(true)
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(made.updating('m-1')).toBe(false)
+      expect(log.join('\n')).toContain('is not back on the hub\'s')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

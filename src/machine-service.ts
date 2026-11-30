@@ -20,7 +20,8 @@ import { KEEP_WARM_TICK_MS } from './sessions/keepwarm.js'
 import { Writes } from './storage/database.js'
 import { headOf } from './updates/checkout.js'
 import { serviceControl } from './updates/control.js'
-import { HubFollower } from './updates/follow.js'
+import { DRAIN_MS, HubFollower } from './updates/follow.js'
+import { UPDATE_FOLLOW } from './machine/services.js'
 import { installed } from './updates/watcher.js'
 import { CLI_CHECK_TICK_MS } from './service/cli-check.js'
 import { SHUTDOWN_MS, WORK_TICK_MS } from './service/defaults.js'
@@ -84,6 +85,9 @@ const hooks = await receiver.start(listenOf(process.env).port)
 const follower = new HubFollower({
   root, home, stateDir, source, current: version, container: inContainer, control: () => serviceControl(root),
   warm: () => `http://${hooks.host}:${hooks.port}/api/updates/warm`,
+  // The hub's ask is a command itself: the rest under way are done before the restart, so none is cut (BTN-1925).
+  quiet: async () => linked?.end.drain(DRAIN_MS, (command) => command.type === UPDATE_FOLLOW) ?? true,
+  resume: () => linked?.end.undrain(),
   log,
 })
 const { host, machine } = await assembleMachineHost({
