@@ -170,6 +170,7 @@ export function startSky(canvas: HTMLCanvasElement, header: HTMLElement, onMoon:
 
   const tick = (now: number) => {
     frame = 0
+    if (lost(band) || lost(disk)) measure()
     draw(now)
     schedule()
   }
@@ -184,6 +185,9 @@ export function startSky(canvas: HTMLCanvasElement, header: HTMLElement, onMoon:
     measure()
     redraw()
   }
+  const show = () => {
+    if (!document.hidden) resize()
+  }
   const follow = (event: PointerEvent) => {
     if (!fine.matches) return
     pointer.tx = (event.clientX / innerWidth - 0.5) * 2
@@ -194,17 +198,25 @@ export function startSky(canvas: HTMLCanvasElement, header: HTMLElement, onMoon:
   observer.observe(header)
   for (const part of header.querySelectorAll('.header__nav, .header__aside')) observer.observe(part)
   addEventListener('pointermove', follow)
-  document.addEventListener('visibilitychange', schedule)
+  document.addEventListener('visibilitychange', show)
+  canvas.addEventListener('contextrestored', resize)
   reduced.addEventListener('change', redraw)
   resize()
 
   return () => {
     observer.disconnect()
     removeEventListener('pointermove', follow)
-    document.removeEventListener('visibilitychange', schedule)
+    document.removeEventListener('visibilitychange', show)
+    canvas.removeEventListener('contextrestored', resize)
     reduced.removeEventListener('change', redraw)
     cancelAnimationFrame(frame)
   }
+}
+
+/** Whether the browser took away a prepared canvas's backing store: Chrome on Android does it to a tab in the background (BTN-1926). Firefox has no `isContextLost`. */
+function lost(part: HTMLCanvasElement | null): boolean {
+  const context = part?.getContext('2d') as (CanvasRenderingContext2D & { isContextLost?: () => boolean }) | null | undefined
+  return context?.isContextLost?.() === true
 }
 
 function twinkle(star: Star, seconds: number): number {
