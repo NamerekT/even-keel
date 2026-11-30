@@ -4,6 +4,7 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { draftKey, readDraft, writeDraft, type Draft } from './chatDraft.js'
 import { inMemory, unreadable } from './fileCopy.js'
+import { distinctNames } from './chatFiles.js'
 
 export interface DraftOwner {
   project: string
@@ -75,13 +76,17 @@ class ChatDraft {
 
   setText = (text: string) => this.edit({ ...this.state.draft, text })
   setFiles = (change: (now: File[]) => File[]) => this.edit({ ...this.state.draft, files: change(this.state.draft.files) })
-  /** `more` joins the draft as copies in memory (`inMemory`); one the browser cannot read is named over the field instead. */
+  /**
+   * `more` joins the draft as copies in memory (`inMemory`); one the browser cannot read is named over the field instead.
+   * A name the page gave after a moment does not repeat one already in the field (`distinctNames`).
+   */
   attach = async (more: File[]) => {
     const { files, unread } = await inMemory(more)
     const { failure, ...rest } = this.state.draft
     // A new attach answers the last refusal to read a file: that one goes.
     const kept = failure?.code === 'file.unreadable' || failure?.code === 'file.gone' ? rest : this.state.draft
-    this.edit({ ...kept, files: [...kept.files, ...files], ...(unread.length > 0 && { failure: unreadable(unread) }) })
+    const added = distinctNames(files, kept.files.map((file) => file.name))
+    this.edit({ ...kept, files: [...kept.files, ...added], ...(unread.length > 0 && { failure: unreadable(unread) }) })
   }
   /** The refusal of the last send is closed; the text it put back stays. */
   dismissFailure = () => {

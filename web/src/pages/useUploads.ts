@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { t } from '../i18n/index.js'
 import type { AttachedFile } from '../live/connection.js'
-import { fileMarkdown, inserted, settled, uploadMark } from './descriptionUpload.js'
+import { distinctNames } from './chatFiles.js'
+import { fileMarkdown, inserted, linkedNames, settled, uploadMark } from './descriptionUpload.js'
 
 interface Deps {
   text: string
@@ -23,18 +24,24 @@ export function useUploads({ text, limit, onText, onUpload, field }: Deps) {
   const latest = useRef(text)
   latest.current = text
   const counter = useRef(0)
+  const started = useRef(new Set<string>())
 
   const write = (next: string) => {
     latest.current = next
     onText(next)
   }
 
-  /** `at` — the Markdown field, its selection is where the marks go; `null` — at the end. */
+  /**
+   * `at` — the Markdown field, its selection is where the marks go; `null` — at the end. A name the page gave after a
+   * moment is made distinct from the files of the text and the uploads still under way (BTN-1909).
+   */
   const start = (files: File[], at: HTMLTextAreaElement | null) => {
     setFailure(null)
     let from = at?.selectionStart ?? null
     let to = at?.selectionEnd ?? null
-    for (const file of files) {
+    const distinct = distinctNames(files, [...linkedNames(latest.current), ...started.current])
+    for (const file of distinct) started.current.add(file.name)
+    for (const file of distinct) {
       // A refusal at the service could come after the browser sent megabytes, or as a reset connection with no answer.
       if (file.size > limit) {
         setFailure(notice('builtin.fileTooLarge', { name: file.name, limit }))

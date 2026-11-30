@@ -18,13 +18,13 @@ export function carriesFiles(types: readonly string[]): boolean {
  * `image (2).png` and the feed shows it was a paste. A drop passes no moment: its files are on disk under their own names.
  */
 export function takenFiles(items: Iterable<TransferItem>, pastedAt: Date | null): File[] {
-  return [...items].flatMap((item) => {
+  const files = [...items].flatMap((item) => {
     if (item.kind !== 'file' || item.webkitGetAsEntry?.()?.isDirectory === true) return []
     const file = item.getAsFile()
     if (file === null) return []
-    const name = pastedAt === null ? file.name : pastedName(file, pastedAt)
-    return [name === file.name ? file : new File([file], name, { type: file.type, lastModified: file.lastModified })]
+    return [pastedAt === null ? file : renamed(file, pastedName(file, pastedAt))]
   })
+  return pastedAt === null ? files : distinctNames(files, [])
 }
 
 export function pastedName(file: File, now: Date): string {
@@ -42,23 +42,57 @@ function stampOf(now: Date): string {
   return `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`
 }
 
-/** A name that is an id with an extension, as Safari on iOS names a video just taken: `81767637326__ABE1500F-…-3A4C34246A1B.MOV`. */
-const ID_NAME = /^(?:\d+_+)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(\w+)$/i
+/**
+ * A name that is an id with an extension: a UUID, as Safari on iOS names a video just taken
+ * (`81767637326__ABE1500F-…-3A4C34246A1B.MOV`), a long number, as Chrome on Android names a shot
+ * (`17959908401461786466319765353890.jpg`), or 32 hex digits.
+ */
+const ID_NAME = /^(?:(?:\d+_+)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d{10,}|[0-9a-f]{32})\.(\w+)$/i
 
 /**
  * The files of a picker (BTN-1899). One a phone named by an id alone is renamed after the moment it was picked, as a
- * paste is: `video-20261129-211900.mov`. The ones picked together that would share such a name get `-2`, `-3`.
+ * paste is: `video-20261129-211900.mov`, `photo-20261129-211900.jpg`. The ones picked together that would share such
+ * a name get `-2`, `-3`.
  */
 export function pickedFiles(files: readonly File[], now: Date): File[] {
-  let renamed = 0
+  return distinctNames(
+    files.map((file) => {
+      const ext = ID_NAME.exec(file.name)?.[1]
+      if (ext === undefined) return file
+      const kind = file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'photo' : 'file'
+      return renamed(file, `${kind}-${stampOf(now)}.${ext.toLowerCase()}`)
+    }),
+    [],
+  )
+}
+
+/** A name the page gave after a moment: `photo-…`, `video-…`, `file-…`, `paste-…`, perhaps already numbered. */
+const STAMPED = /^((?:photo|video|file|paste)-\d{8}-\d{6})(?:-\d+)?(\.\w+)$/
+
+/**
+ * The files with the names the page gave after a moment made distinct (BTN-1909): from `taken`, the files already in
+ * the field, and from each other — two shots of one second become `photo-…-090507.jpg` and `photo-…-090507-2.jpg`.
+ * A name a person gave stays as it is, a repeated one too.
+ */
+export function distinctNames(files: readonly File[], taken: Iterable<string>): File[] {
+  const used = new Set(taken)
   return files.map((file) => {
-    const ext = ID_NAME.exec(file.name)?.[1]
-    if (ext === undefined) return file
-    renamed += 1
-    const kind = file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'photo' : 'file'
-    const name = `${kind}-${stampOf(now)}${renamed > 1 ? `-${renamed}` : ''}.${ext.toLowerCase()}`
-    return new File([file], name, { type: file.type, lastModified: file.lastModified })
+    const stamped = STAMPED.exec(file.name)
+    if (stamped === null || !used.has(file.name)) {
+      used.add(file.name)
+      return file
+    }
+    const [, base, ext] = stamped
+    let n = 2
+    while (used.has(`${base}-${n}${ext}`)) n += 1
+    const name = `${base}-${n}${ext}`
+    used.add(name)
+    return renamed(file, name)
   })
+}
+
+function renamed(file: File, name: string): File {
+  return name === file.name ? file : new File([file], name, { type: file.type, lastModified: file.lastModified })
 }
 
 /** The part of a `ClipboardItem` the chat reads. */
@@ -88,7 +122,7 @@ export async function clipboardPictures(clipboard: { read(): Promise<ClipboardEn
   } catch {
     return { problem: 'denied' }
   }
-  return files.length > 0 ? { files } : { problem: 'empty' }
+  return files.length > 0 ? { files: distinctNames(files, []) } : { problem: 'empty' }
 }
 
 /** The async clipboard read, where the browser has it: HTTPS or localhost, and not every browser. */

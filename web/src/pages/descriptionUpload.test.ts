@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileMarkdown, inserted, settled, uploadMark } from './descriptionUpload.js'
+import { fileMarkdown, inserted, linkedNames, settled, uploadMark } from './descriptionUpload.js'
 
 describe('the upload of a file into the description', () => {
   it('puts the mark where the caret is, replacing the selection', () => {
@@ -31,5 +31,11 @@ describe('the upload of a file into the description', () => {
     expect(fileMarkdown('notes.pdf', 'application/pdf', '/f')).toBe('[notes.pdf](/f)')
     expect(fileMarkdown('logo.svg', 'image/svg+xml', '/f')).toBe('![logo.svg](/f)')
     expect(fileMarkdown('page.html', 'text/html', '/f')).toBe('[page.html](/f)')
+  })
+
+  it('reads the names of the files and links already in the text (BTN-1909)', () => {
+    const text = `Shot:\n\n${fileMarkdown('photo-20261018-090507.jpg', 'image/jpeg', '/f/1')} and ${fileMarkdown('a [1].pdf', 'application/pdf', '/f/2')}, [docs](https://example.com)`
+    expect(linkedNames(text)).toEqual(['photo-20261018-090507.jpg', 'a [1].pdf', 'docs'])
+    expect(linkedNames('no links [here]')).toEqual([])
   })
 })
