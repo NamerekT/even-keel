@@ -154,9 +154,24 @@ function trackerOf(name: string, mode: string | null): ProjectCheck['tracker'] {
   return { ok: true, missing: [], open: 7, openToAll: forge && mode !== 'templates', ...templateHits, notice: null }
 }
 
+let identityLost = false
+
+/** `?git=late` (BTN-1861): git loses its name and e-mail between the wizard's check and the first Add, once a page load. */
+function losesIdentity(state: EvenKeelState): boolean {
+  if (identityLost || typeof location === 'undefined' || new URLSearchParams(location.search).get('git') !== 'late') return false
+  if (state.git === undefined || state.git.name === null) return false
+  identityLost = true
+  return true
+}
+
 /** `project/add` puts the draft in as the service would, `project/remove` refuses a project whose chain runs. */
 export function fakeProjectCommand(state: EvenKeelState, name: string, body: Record<string, unknown>): EvenKeelState | null {
   if (name === 'project/add') {
+    if (losesIdentity(state)) {
+      // The service's own read of the field refuses, and the wizard's check after it sees git without them.
+      state.git = { ...state.git!, name: null, email: null }
+      throw fail('git.noIdentity', {})
+    }
     const typed = body as unknown as ProjectDraft
     // "Create" reads the one field as the check did (BTN-1093); a refused one would have kept "Add" closed.
     const draft = fakeTarget(state, typed)?.draft ?? typed
