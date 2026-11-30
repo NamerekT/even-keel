@@ -39,7 +39,7 @@ A path must be full: a relative one such as `./my-app` is refused, and so are a 
 
 A clone goes into the projects folder under a name it suggests from the address; type another name, or press **another folder…** for a full path anywhere. It needs an empty folder or one that is not there yet. If the projects folder already has a clone of the same remote and branch that no project uses, the wizard offers **Use it**.
 
-A clone and a new repository need git's name and e-mail for commits: without them the wizard says so under the field, and **Set them** asks for both in a window over the wizard, keeping everything typed. If they turn out to be missing only while the project is being created, the same button appears under the failed step, and the step is retried once they are saved.
+A clone and a new repository need git's name and e-mail for commits: without them the wizard says so under the field, and **Set them** asks for both in a window over the wizard, keeping everything typed. If they are removed after the field was read, **Add project** is refused with the same button under it, and the field is checked again. If they turn out to be missing only while the project is being created, the same button appears under the failed step, and the step is retried once they are saved.
 
 A project without git takes a folder the same way as a clone, with no address.
 

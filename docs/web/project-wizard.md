@@ -53,6 +53,7 @@ BTN-737: each card changes only with what it depends on.
 
 - Entry refusals are routed by code (`entryField` in `projectWizard.ts`), shared by the field messages and step dots. Only `wizard.keyShape` and `wizard.keyTaken` belong to the key (Tracker for the `key` shape, Project otherwise); `wizard.trackerPlace` belongs under the tracker project's field, and `wizard.trackerShared` under milestones.
 - Blank required keys and tracker projects remain neutral: the footer's `missingOf` names what is missing.
+- A failed check and a refusal of `project/add` show above the foot (`WizardRefusal.tsx`) with their `NoticeFixButton`, whose save checks the fields again. A refusal of `project/add` also checks the fields again at once, keeping the tracker's held answer (a check refused before the tracker would leave its dot waiting) (BTN-1861): the service read the field anew and may refuse what the last check passed — git's name and e-mail removed in between — and the field's line must not keep the old answer. Such a refusal fixed from its own button goes; the next "Add project" asks the service anew.
 
 ### A shared tracker project
 
