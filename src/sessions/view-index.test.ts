@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionView } from '../state.js'
 import type { AgentEntry } from './agents.js'
-import { agentOfSession, liveViewOf, steers, viewOf } from './view-index.js'
+import { agentOfSession, holdsTask, liveViewOf, steers, viewOf } from './view-index.js'
 
 const view = (patch: Partial<SessionView>): SessionView => ({ task: 'ABC-1', sessionId: 's1', lamp: 'working', ...patch }) as SessionView
 const agent = (patch: Partial<AgentEntry>): AgentEntry => ({ sessionId: 's1', cwd: '/repo', ...patch }) as AgentEntry
@@ -53,5 +53,14 @@ describe('the agents by session (BTN-1254)', () => {
     expect(steers(list.list, 's2')).toBe(false)
     expect(agentOfSession(list.list, 's3')).toBeUndefined()
     expect(list.walks()).toBe(1)
+  })
+})
+
+describe('a session that holds its task (BTN-1855)', () => {
+  it('holds while it is not finished and has a process, never once its failed job has none', () => {
+    expect(holdsTask(undefined)).toBe(false)
+    expect(holdsTask(view({ lamp: 'working' }))).toBe(true)
+    expect(holdsTask(view({ lamp: 'error' }))).toBe(true)
+    expect(holdsTask(view({ lamp: 'error', ended: true }))).toBe(false)
   })
 })

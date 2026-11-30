@@ -45,6 +45,7 @@ import { answerComment, type AskAnswers } from '../sessions/ask.js'
 import { fromCarried, type CarriedFile } from '../machine/services.js'
 import { mailFor } from '../sessions/mailRelay.js'
 import { handoffNoteOf } from '../sessions/note.js'
+import { holdsTask } from '../sessions/view-index.js'
 import type { TaskFile } from '../tracker/source.js'
 import { TASKS_SERVER } from '../taskmcp/server.js'
 import { guardsOwnAddress } from '../sessions/protection.js'
@@ -210,7 +211,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     busy: (task) =>
       ctx.dispatcher.state.active.some((chain) => chain.current?.task === task)
         ? 'current'
-        : ctx.machineLink.sessions.liveView(task) !== undefined ? 'live' : null,
+        : holdsTask(ctx.machineLink.sessions.liveView(task)) ? 'live' : null,
     renamed: (project, from, to) => ctx.configStore.renameMilestone(project, from, to),
   })
   const builtinExports = new BuiltinExports({
@@ -740,7 +741,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     },
     tasks: taskControl({
       configuredProject: ctx.configuredProject, linkFor: ctx.linkFor, disabled: (reader) => disabledNotice(ctx.profiles.disabledFor(reader)), rulesOf: ctx.rulesOf, readerFor: ctx.readerFor, refreshers: ctx.refreshers, readerTasks: ctx.readerTasks, refreshProject: ctx.refreshProject,
-      live: (task) => ctx.machineLink.sessions.liveView(task) !== undefined,
+      live: (task) => holdsTask(ctx.machineLink.sessions.liveView(task)),
       pollReviews: (project) => ctx.dispatcher.pollReviews(project),
       setRun: (project, task, run) => ctx.setTaskRun(project, task, run),
       runOf: (project, task) => ctx.runOfTask(project, task),

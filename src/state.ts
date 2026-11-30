@@ -87,6 +87,8 @@ export interface SessionView {
   /** The git branch of the session's last line, for the head of the chat window. */
   branch: string | null
   lamp: Lamp
+  /** Its lamp is `error` and it has no process left (a failed or killed job): nothing runs, the task may go (BTN-1855). */
+  ended?: true
   /** The last line of the session's last response is `CHECKPOINT: <path>`: it waits to be handed over, not for an answer. */
   checkpoint: boolean
   waitingFor: string | null

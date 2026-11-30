@@ -46,7 +46,7 @@ The page reaches the tracker only through `builtin/*` POST commands (`routes.ts`
 - a link that already exists (`builtin.linkExists`);
 - a `blocks` that would close a loop through other tasks (`builtin.blockLoop`, `closesLoop` in `links.ts`);
 - a blocker in a later milestone than the task it holds (`builtin.blockerLater`, `laterBlocker`: the chain could not order them, `docs/chain/entry.md`);
-- deleting the chain's current task or one with a live session (`builtin.removeBusy`, the service's `busy` hook in `src/service/hosting.ts`).
+- deleting the chain's current task or one with a live session (`builtin.removeBusy`, the service's `busy` hook in `src/service/hosting.ts`). A session whose job failed or was killed and has no process left keeps its `error` lamp on the page but holds nothing (`SessionView.ended`, `holdsTask` in `src/sessions/view-index.ts`, BTN-1855): its task may be deleted.
 
 The page checks the same before it asks (`web/src/pages/cardEdit.ts`); the service decides.
 

@@ -496,6 +496,8 @@ describe('canUnready', () => {
     expect(canUnready(stateWith({ unready: true, relabel: true }), 'XYZ', { id: 'ABC-1', stage: 'ToDo' })).toBe(false)
     expect(canUnready(stateWith({ relabel: true }, [{ task: 'ABC-1', lamp: 'working' }]), 'ABC', { id: 'ABC-1', stage: 'ToDo' })).toBe(false)
     expect(canUnready(stateWith({ relabel: true }, [{ task: 'ABC-1', lamp: 'finished' }]), 'ABC', { id: 'ABC-1', stage: 'ToDo' })).toBe(true)
+    expect(canUnready(stateWith({ relabel: true }, [{ task: 'ABC-1', lamp: 'error' }]), 'ABC', { id: 'ABC-1', stage: 'ToDo' })).toBe(false)
+    expect(canUnready(stateWith({ relabel: true }, [{ task: 'ABC-1', lamp: 'error', ended: true }]), 'ABC', { id: 'ABC-1', stage: 'ToDo' })).toBe(true)
   })
 })
 

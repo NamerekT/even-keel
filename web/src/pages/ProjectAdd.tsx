@@ -49,6 +49,7 @@ import { useFolderProbes, useWizardMachines } from './WizardMachines.js'
 import { blockShown, machinesDraft, machinesMissing, remoteOf } from './machinePicks.js'
 import { stepOf } from '../../../src/jobs/model.js'
 import { TrackerStep } from './WizardTracker.js'
+import { AddRefusal, WizardRefusal } from './WizardRefusal.js'
 import './settings.css'
 import './projectAdd.css'
 import './folderField.css'
@@ -118,6 +119,8 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
     kept = { ...kept, ...change }
     setFields((before) => ({ ...before, ...change }))
   }
+  // After a fix or a refusal of Add the tracker's answer holds: a check refused before the tracker would leave its dot waiting.
+  const recheck = () => setRound((count) => count + 1)
   const shared = state.config.shared.provider
   const agent = fields.provider || shared
 
@@ -378,8 +381,8 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
           </Section>
         </div>
         <ProjectSummary state={state} fields={fields} shape={shape} draft={draft} root={root} current={current} block={block} />
-        {checkFailure !== null && <p className="notice notice--error">{say(checkFailure)}</p>}
-        {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
+        <WizardRefusal notice={checkFailure} onFixed={recheck} />
+        <AddRefusal notice={failure} onRecheck={recheck} />
         <WizardFoot
           back={first ? { to: stepPath(lastSetupStep(state)), label: t.setup.back } : { to: '/', label: t.wizard.back }}
           next={{ label: t.wizard.add, onNext: () => void add(), disabled: sending || job !== undefined || !ready }}
@@ -398,7 +401,7 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
                   onClick={() => {
                     // Asked by hand: the tracker too.
                     setHeldTracker(null)
-                    setRound((count) => count + 1)
+                    recheck()
                   }}
                 >
                   {t.wizard.checkAgain}

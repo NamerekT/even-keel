@@ -52,7 +52,13 @@ function agentIndex(list: readonly AgentEntry[]): AgentIndex {
 /** The task's session that has not finished. */
 export const liveViewOf = (list: readonly SessionView[], task: string): SessionView | undefined => viewIndex(list).live.get(task)
 
-export const viewOf = (list: readonly SessionView[], task: string, sessionId: string): SessionView | undefined => viewIndex(list).pair.get(pairKey(task, sessionId))
+/**
+ * The task's live view keeps it from being deleted or sent back: a failed job with no process left (`SessionView.ended`)
+ * keeps its `error` lamp for the page but holds nothing (BTN-1855).
+ */
+export const holdsTask = (view: SessionView | undefined): boolean => view !== undefined && view.ended !== true
+
+export const viewOf =(list: readonly SessionView[], task: string, sessionId: string): SessionView | undefined => viewIndex(list).pair.get(pairKey(task, sessionId))
 
 export const agentOfSession = (list: readonly AgentEntry[], sessionId: string): AgentEntry | undefined => agentIndex(list).first.get(sessionId)
 

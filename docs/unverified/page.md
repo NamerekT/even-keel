@@ -13,7 +13,8 @@ Clones, refusals, Cancel and Retry, a new repository, the one field "Folder or r
 - a failure of the project's packages after the project is saved;
 - "compressing · 100%" seen in the window before "receiving" (BTN-1102's half-second hold, tested only on the recorded burst);
 - a path with `%USERPROFILE%`, and a bare name taken by a folder of another letter case on Windows and macOS;
-- the creation window's retry after a save from its error: the service reads the field again on Add project and refuses before any window, so only an identity removed in that gap reaches the window's `init` step; a refusal on Add project shows the notice with no "Set them" (BTN-1861).
+- the creation window's retry after a save from its error: the service reads the field again on Add project and refuses before any window, so only an identity removed in that gap reaches the window's `init` step;
+- a refusal on Add project for git's missing name and e-mail: "Set them" under the button, the field's line turning to the refusal at once, and a save from there checking it again (BTN-1861, tested on the component only).
 
 **If it is wrong:** set them with `git config --global user.name`/`user.email` as the service's user; clone the repository by hand into a folder and type that folder into the field; a folder Cancel left behind is safe to delete.
 
