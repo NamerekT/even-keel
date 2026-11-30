@@ -46,6 +46,8 @@ export interface ProjectFacts {
   run: RunFacts
   /** Only the tasks that have a run of their own. */
   tasks: Record<string, RunFacts>
+  /** `runsStamp` of the project's task runs in the brief the machine holds (BTN-1914); absent from a machine older than it. */
+  runs?: string
   /** `reportedTree` by task. */
   reported: Record<string, string>
 }

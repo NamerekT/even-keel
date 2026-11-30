@@ -10,7 +10,7 @@ import { MachineEnd } from '../link/machine.js'
 import { bearerOf, parseToken, type NumberedCommand } from '../link/protocol.js'
 import { fail } from '../notice/notice.js'
 import type { FoundRepository, PackagesHeld, SessionView, TaskWork } from '../state.js'
-import type { HubBrief } from './brief.js'
+import { runsStamp, type HubBrief } from './brief.js'
 import type { SessionMail } from '../sessions/mail.js'
 import { Writes, type Db } from '../storage/database.js'
 import { Assignments } from './assignments.js'
@@ -87,7 +87,7 @@ export function machineOf() {
 }
 
 /** The hub and one machine over the link; the machine makes the moves of a task's session (`MachineMoves`). */
-export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note'], services?: MachineServices) {
+export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note'], services?: MachineServices, runsOf?: RemoteDeps['runsOf']) {
   const hubStore = new MemoryHubStore()
   const machineStore = new MemoryMachineStore()
   await machineStore.agree(PROJECT, REPO)
@@ -118,6 +118,7 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
     lastSession: () => undefined,
     ...(brief === undefined ? {} : { brief }),
     ...(note === undefined ? {} : { note }),
+    ...(runsOf === undefined ? {} : { runsOf }),
     saveSnapshot: (snapshot) => void snapshots.push(snapshot),
     assigned: (project, task) => assignments.assign(project, task, id),
     released: (project, task) => assignments.release(project, task),
@@ -157,6 +158,7 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
       projects: () => [PROJECT],
       tasks: () => Object.entries({ ...state.stopped, ...state.live }).map(([task, session]) => ({ task, sessions: [session] })),
       runs: () => [],
+      runsStamp: (project) => runsStamp(state.briefs.at(-1)?.runs[project]),
       reported: () => [],
       model: () => null,
       accounts: () => ['main'],

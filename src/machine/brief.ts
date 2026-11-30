@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { CheckReport } from '../chain/checkreports.js'
 import { isCarryName, isFixName, projectOfCarry, projectOfFix } from '../chain/fix.js'
 import { parseConfig, type EvenKeelConfig } from '../config.js'
@@ -65,6 +66,18 @@ export interface HubBrief {
 /** A brief with nothing in it: what the machine holds until the hub's first one comes. */
 export function emptyBrief(): HubBrief {
   return { config: parseConfig({ projects: [] }), runs: {}, tasks: {}, current: {}, demo: [], unattended: false, trimTools: false, warm: [], reports: {} }
+}
+
+/**
+ * A short digest of a project's task runs, the same on both ends of the link for the same runs (BTN-1914): the machine
+ * echoes the one of its brief, and the hub holds a launch until it matches the hub's own runs.
+ */
+export function runsStamp(runs: Record<string, TaskRun> | undefined): string {
+  const sorted = (_key: string, value: unknown): unknown =>
+    value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : value
+  return createHash('sha256').update(JSON.stringify(runs ?? {}, sorted)).digest('hex').slice(0, 16)
 }
 
 /**
@@ -140,6 +153,11 @@ export class BriefCopy {
 
   runOf(project: string | undefined, task: string): TaskRun | undefined {
     return project === undefined ? undefined : this.brief.runs[project]?.[task]
+  }
+
+  /** `runsStamp` of the project's task runs in this brief. */
+  runsStamp(project: string): string {
+    return runsStamp(this.brief.runs[project])
   }
 
   /** Whether the hub has read the project's tasks: an empty list is a list too. */

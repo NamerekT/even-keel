@@ -75,6 +75,8 @@ export interface RunnerDeps {
   tasks: () => Array<{ task: string; sessions: string[] }>
   /** The tasks of the project that have a run of their own. */
   runs: (project: string) => string[]
+  /** `runsStamp` of the project's task runs in the brief the machine holds (`ProjectFacts.runs`). */
+  runsStamp?: (project: string) => string
   /** The tasks of the project whose check before the merge reported. */
   reported: (project: string) => string[]
   /** The model a new session of the project (or of `task`) would ask for. */
@@ -290,7 +292,9 @@ export class MachineRunner {
       const missing = local.trackerMissing(project)
       const blocked = local.packagesBlocked(project)
       const held = blocked ? local.packagesHeld?.(project) : undefined
+      const runs = this.deps.runsStamp?.(project)
       projects[project] = {
+        ...(runs !== undefined && { runs }),
         ...(blocked && { packagesBlocked: true as const }),
         ...(held !== undefined && { packagesHeld: held }),
         ...(pause !== undefined && { packagesPause: pause }),
