@@ -103,7 +103,6 @@
   padding-left: 14px;
   overflow: hidden;
   color: var(--fg);
-  cursor: pointer;
   font-family: var(--mono);
   font-size: var(--text-12);
   line-height: 18px;

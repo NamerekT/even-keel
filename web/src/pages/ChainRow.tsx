@@ -153,12 +153,11 @@ export function Block(props: BlockProps) {
         if (event.detail > 1) event.preventDefault()
       }}
       onDoubleClick={(event) => {
-        if (!ownControl(event.target)) onCard(block.id)
+        if (!ownControl(event.currentTarget, event.target)) onCard(block.id)
       }}
-      // The action line is positioned for its glyph and so paints over the stretched key: a press on it is passed to the key (BTN-1788).
+      // A part of the row that paints over the stretched key (the meter, the side) would swallow its press: the row passes it on (BTN-1915).
       onClick={(event) => {
-        if (!(event.target instanceof Element) || event.target.closest('.block__action') === null) return
-        event.currentTarget.querySelector<HTMLElement>('.block__key')?.click()
+        if (passesToKey(event.currentTarget, event.nativeEvent)) event.currentTarget.querySelector<HTMLElement>('.block__key')?.click()
       }}
     >
       {rails.map((rail) => (
@@ -288,9 +287,29 @@ function RailLink({ project, rail }: { project: string; rail: Rail }) {
   )
 }
 
-/** A control of the row other than its stretched key: a double click there is that control's. */
-function ownControl(target: EventTarget): boolean {
-  return target instanceof Element && target.closest('button, input, a:not(.block__key)') !== null
+/** What in a row takes a press itself: its controls other than the stretched key, anything focusable, a tip, a chip. */
+const OWN = 'button, input, select, textarea, label, summary, a:not(.block__key), [tabindex], [role="button"], [role="tooltip"], .chip'
+
+/** A press or a double click inside one of the row's own controls belongs to that control. */
+function ownControl(row: Element, target: EventTarget | null): boolean {
+  const own = target instanceof Element ? target.closest(OWN) : null
+  return own !== null && own !== row && row.contains(own)
+}
+
+/**
+ * Whether a press on the row opens what its key opens: not the key's own press, nor a control's, nor one where a
+ * disabled button stands (browsers differ in where they deliver it), nor the end of a text selection in the row.
+ */
+function passesToKey(row: HTMLElement, event: MouseEvent): boolean {
+  const target = event.target
+  if (!(target instanceof Element) || target.closest('.block__key') !== null || ownControl(row, target)) return false
+  const under = (button: Element) => {
+    const box = button.getBoundingClientRect()
+    return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom && box.width > 0
+  }
+  if ([...row.querySelectorAll('button:disabled')].some(under)) return false
+  const selection = window.getSelection()
+  return selection === null || selection.isCollapsed || !(row.contains(selection.anchorNode) || row.contains(selection.focusNode))
 }
 
 export function LockIcon() {
