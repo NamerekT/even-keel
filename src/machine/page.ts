@@ -130,24 +130,25 @@ export function allSessions(pages: () => PageReads[]): SessionReads {
   }
 }
 
-type TurnReads = Pick<MachinePort, 'midTurn'>
+/** What the hub's mailbox reads of a session's turn and hands it (`MailRelay.live`, `MailRelay.tell`). */
+export type TurnReads = Pick<MachinePort, 'midTurn' | 'shell' | 'handoff'>
 
 /**
- * Whether the task's session is in the middle of a turn, for the hub's mailbox: a task's through the pool, a project
- * chat's on the machine its session is at (BTN-1930) — a chat is no task of the pool, which reads it on the own machine.
+ * The port that reads the task's session for the hub's mailbox: a task's is the pool, a project chat's the machine its
+ * session is at (BTN-1930) — a chat is no task of the pool, which reads it on the own machine.
  */
-export function midTurnOf(deps: {
-  port: TurnReads
-  portOf: (machine: string) => TurnReads | undefined
+export function turnPortOf<P>(deps: {
+  port: P
+  portOf: (machine: string) => P | undefined
   liveView: (task: string) => { sessionId: string } | undefined
   sessionMachine: (sessionId: string) => string | undefined
   own: () => string
-}): (task: string) => boolean {
+}): (task: string) => P {
   return (task) => {
     const sessionId = isChatName(task) ? deps.liveView(task)?.sessionId : undefined
     const machine = sessionId === undefined ? undefined : deps.sessionMachine(sessionId)
     const port = machine === undefined || machine === deps.own() ? deps.port : deps.portOf(machine)
-    return (port ?? deps.port).midTurn(task)
+    return port ?? deps.port
   }
 }
 

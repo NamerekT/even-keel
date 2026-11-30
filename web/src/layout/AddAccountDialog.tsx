@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { AccountEntry, AccountLogin, AccountView } from '../../../src/account/model.js'
-import { addDepth, addOf, dirty, freshKeys, HUB_PLACE, onToken, placeOf, sameChoices, signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace, type AddAt, type Draft, type Drafts, type Way } from '../accountAdd.js'
+import { addDepth, addOf, cliShown, dirty, freshKeys, HUB_PLACE, onToken, placeOf, sameChoices, signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace, type AddAt, type CliSignIn, type Draft, type Drafts, type Way } from '../accountAdd.js'
 import { defaultPlace, type MachineAddChoice } from '../machineAdd.js'
 import { machineLogin } from '../machineSignIn.js'
 import { MachineAgents, PlacePick, type Place } from './AddAccountPlace.js'
@@ -113,17 +113,19 @@ function AddDialog({ account, at }: { account: AccountView; at: AddAt }) {
   const provider = at.provider !== null && copyNeeded === null && !cliMissing(account, at.provider) ? at.provider : null
   const newAccount = wayGiven(new URLSearchParams(location.search))
   const [checked, setChecked] = useState<string | null>(null)
+  const [held, setHeld] = useState<{ agent: string; account: CliSignIn } | null>(null)
   useEffect(() => {
     if (provider === null || newAccount || login !== null) return
     let cancelled = false
     setChecked(null)
+    setHeld(null)
     void send('account/discover', { agent: provider }).then(() => {
       if (!cancelled) setChecked(provider)
     })
     return () => { cancelled = true }
   }, [provider, newAccount, login !== null])
-  const checking = provider !== null && !newAccount && checked !== provider
-  const candidate = !newAccount && checked === provider && account.globalCheck?.agent === provider ? account.globalCheck.account : null
+  const candidate = cliShown(held, account.globalCheck, provider, newAccount, checked === provider)
+  const checking = provider !== null && !newAccount && checked !== provider && candidate === null
   const shown = login === null ? provider : (PROVIDERS.find((each) => each === login.agent) ?? provider)
   // Where it signs in, while the hub has machines elsewhere (BTN-1308); an opener that names the provider is the hub's.
   const machines = live?.machineSignIns ?? []
@@ -284,6 +286,7 @@ function AddDialog({ account, at }: { account: AccountView; at: AddAt }) {
               )}>{t.addAccount.otherAccount}</button>
               <button type="button" className="button button--primary account-add__use-cli" disabled={sending} onClick={async () => {
                 before.current = account.accounts.map((entry) => entry.key)
+                setHeld({ agent: provider, account: candidate })
                 if (await send('account/global', { agent: provider })) done()
               }}>{t.addAccount.useCli}</button>
             </footer>

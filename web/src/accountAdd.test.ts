@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AccountEntry, AccountLogin } from '../../src/account/model.js'
 import { NO_SIGN_IN, SIGN_INS } from '../../src/agent/providers.js'
 import { notice } from '../../src/notice/notice.js'
-import { addDepth, addOf, dirty, freshKeys, HUB_PLACE, legacyAdd, loginRow, onToken, placeOf, planRefused, retryBody, sameChoices, signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace } from './accountAdd.js'
+import { addDepth, addOf, cliShown, dirty, freshKeys, HUB_PLACE, legacyAdd, loginRow, onToken, placeOf, planRefused, retryBody, sameChoices, signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace } from './accountAdd.js'
 import { PROVIDERS } from './accounts.js'
 
 const search = (text: string) => new URLSearchParams(text)
@@ -223,5 +223,33 @@ describe('planRefused', () => {
     expect(planRefused(login({ agent: 'codex', error: notice('account.sameFree', { account: 'john@example.com' }) }))).toBe(true)
     expect(planRefused(login({ error: notice('login.timeout', { minutes: 5 }) }))).toBe(false)
     expect(planRefused(login())).toBe(false)
+  })
+})
+
+describe('cliShown', () => {
+  const found = { key: 'global-claude', status: { loggedIn: true, authMethod: 'claude.ai', email: 'john@example.com', orgName: null, subscriptionType: 'pro' } }
+  const check = { agent: 'claude', account: found }
+
+  it('offers the sign-in the check found once the check is back', () => {
+    expect(cliShown(null, check, 'claude', false, true)).toBe(found)
+    expect(cliShown(null, check, 'claude', false, false)).toBeNull()
+    expect(cliShown(null, { agent: 'claude', account: null }, 'claude', false, true)).toBeNull()
+    expect(cliShown(null, check, 'codex', false, true)).toBeNull()
+    expect(cliShown(null, check, 'claude', true, true)).toBeNull()
+  })
+
+  it('keeps the taken sign-in on screen after the service clears its check, so the way pick never shows (BTN-1940)', () => {
+    const held = { agent: 'claude', account: found }
+    // `account/global` clears `globalCheck` and pushes the state before the command answers.
+    expect(cliShown(held, undefined, 'claude', false, true)).toBe(found)
+    // A refusal answers over the same screen: the error stands under the sign-in it was about.
+    expect(cliShown(held, { agent: 'claude', account: null }, 'claude', false, true)).toBe(found)
+  })
+
+  it('drops the taken sign-in on another provider or another way', () => {
+    const held = { agent: 'claude', account: found }
+    expect(cliShown(held, undefined, 'codex', false, true)).toBeNull()
+    expect(cliShown(held, undefined, 'claude', true, true)).toBeNull()
+    expect(cliShown(held, undefined, null, false, true)).toBeNull()
   })
 })

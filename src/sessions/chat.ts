@@ -21,6 +21,10 @@ interface ChatDeps {
   /** The same mirror's sessions, for the chat's messages they got and never answered (`MailRelay.unanswered`). */
   sessions?: () => Pick<SessionView, 'task' | 'sessionId' | 'lamp' | 'unansweredMail'>[]
   midTurn: (task: string) => boolean
+  /** The session's turn has ended on its own background command (`MachinePort.shell`); absent — never. */
+  shell?: (task: string) => boolean
+  /** The task's or chat's live session, for the mail told past its hooks (`MailRelay.tell`); absent — never told. */
+  handoff?: (task: string) => HandoffSession | undefined
   steering: (sessionId: string) => boolean
   /**
    * The machine's own read of the task's live session, for settling its mailbox: the machine settles it right after its
@@ -88,7 +92,13 @@ export function createChat(deps: ChatDeps) {
     ...(deps.note === undefined ? {} : { note: deps.note }),
     live: deps.machineLive ?? ((task) => {
       const view = deps.liveView(task)
-      return view === undefined ? undefined : { sessionId: view.sessionId, midTurn: deps.midTurn(task), asking: view.asking }
+      return view === undefined ? undefined : { sessionId: view.sessionId, midTurn: deps.midTurn(task), asking: view.asking, shell: deps.shell?.(task) === true }
+    }),
+    ...(deps.handoff === undefined ? {} : {
+      tell: async (task: string, sessionId: string, prompt: string) => {
+        const session = deps.handoff!(task)
+        return session?.sessionId === sessionId && (await chatOf(sessionId).tell(task, session, prompt))
+      },
     }),
     ...(deps.sessions === undefined ? {} : {
       unanswered: () => deps.sessions!().flatMap(({ task, sessionId, lamp, unansweredMail }) =>
