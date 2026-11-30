@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { closedFields } from '../chain/archive.js'
 import { Dispatcher, type LaunchEntry } from '../chain/dispatcher.js'
 import { carryNameOf, fixNameOf, isCarryName, isFixName, isOwnName, projectOfCarry, projectOfFix } from '../chain/fix.js'
 import { chainQuiet, ForwardMerger } from '../chain/forward.js'
@@ -94,6 +95,7 @@ export type ChainContext = Pick<ServiceContext,
   | 'occupantsOf'
   | 'owners'
   | 'packages'
+  | 'parentsByProject'
   | 'pendingCloses'
   | 'places'
   | 'planFor'
@@ -138,14 +140,16 @@ export type ChainContext = Pick<ServiceContext,
 >
 
 export function archiveClosed(ctx: ChainContext, project: string, task: string): void {
-  const { tracker, profile, url } = ctx.taskSource(project, task)
-  const known = ctx.tasksByProject.get(project)?.find((each) => each.id === task)
-  const closed = {
-    project, task, tracker, title: known?.title ?? '', url, closedAt: new Date().toISOString(), profile, status: known?.status.name ?? null,
-    milestone: known?.milestone ?? null, priority: known?.priority ?? null, labels: known?.labels ?? null,
-  }
-  ctx.writes.add(`the archive of ${task}`, saveClosedTask(ctx.db, closed))
   const at = ctx.archive.findIndex((each) => each.project === project && each.task === task)
+  const reads = [ctx.tasksByProject.get(project) ?? [], ctx.parentsByProject.get(project) ?? []]
+  const fields = closedFields(task, reads, at >= 0 ? ctx.archive[at] : undefined)
+  if (fields === null) {
+    console.warn(`chain: ${task} of ${projectLabel(ctx.configStore.current, project)} is not archived: no tracker read gives its title`)
+    return
+  }
+  const { tracker, profile, url } = ctx.taskSource(project, task)
+  const closed = { project, task, tracker, url, closedAt: new Date().toISOString(), profile, ...fields }
+  ctx.writes.add(`the archive of ${task}`, saveClosedTask(ctx.db, closed))
   if (at >= 0) ctx.archive.splice(at, 1)
   ctx.archive.push(closed)
 }

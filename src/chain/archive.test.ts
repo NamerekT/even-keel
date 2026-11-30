@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fakeTask } from '../tracker/fixture.js'
-import { archivedShown } from './archive.js'
+import { archivedShown, closedFields } from './archive.js'
 import type { ClosedTask } from './store.js'
 
 const closed = (task: string, closedAt: string, fields: Partial<ClosedTask> = {}): ClosedTask => ({
@@ -47,5 +47,31 @@ describe('archivedShown', () => {
       ['ABC-1', milestone, 'medium', ['Bug']],
       ['ABC-2', null, 'none', []],
     ])
+  })
+
+  it('gives no row the archive kept without a title (BTN-1917)', () => {
+    const archive = [closed('ABC-1', '2026-10-20T00:00:00.000Z', { title: '' }), closed('ABC-2', '2026-10-20T00:00:00.000Z')]
+    expect(archivedShown(archive, 'abc', [], since).map((task) => task.id)).toEqual(['ABC-2'])
+  })
+})
+
+describe('closedFields', () => {
+  const done = { name: 'Done', category: 'Won' as const }
+
+  it("takes the title and fields of the chain's read of the task", () => {
+    const tasks = [fakeTask('ABC-1', { title: 'Split the panel', status: done, priority: 'low', labels: ['Bug'] })]
+    expect(closedFields('ABC-1', [tasks, []], undefined)).toEqual({ title: 'Split the panel', status: 'Done', milestone: null, priority: 'low', labels: ['Bug'] })
+  })
+
+  it('takes them from the parents when the task got subtasks and left the chain (BTN-1917)', () => {
+    const parents = [{ ...fakeTask('ABC-1', { title: 'Split the panel', status: done, subtasks: 2 }), closedSubtasks: 0 }]
+    expect(closedFields('ABC-1', [[fakeTask('ABC-2')], parents], undefined)?.title).toBe('Split the panel')
+  })
+
+  it("falls back on the archive's earlier row, and gives nothing when no title is known", () => {
+    const previous = closed('ABC-1', '2026-10-20T00:00:00.000Z', { status: 'Done', priority: 'high' })
+    expect(closedFields('ABC-1', [[], []], previous)).toEqual({ title: 'Title of ABC-1', status: 'Done', milestone: null, priority: 'high', labels: null })
+    expect(closedFields('ABC-1', [[], []], { ...previous, title: '' })).toBeNull()
+    expect(closedFields('ABC-1', [[fakeTask('ABC-1', { title: '' })], []], undefined)).toBeNull()
   })
 })
