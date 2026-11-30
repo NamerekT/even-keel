@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import type { ReviewView } from '../../../src/chain/dispatcher.js'
 import type { Ask } from '../../../src/sessions/ask.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
@@ -30,15 +30,12 @@ import { ChatStatus, useStatusFacts, type StatusFacts } from './ChatStatus.js'
 import { chatEdits } from './chatEdits.js'
 import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
 import { answeredAsks } from './composerHold.js'
-import { DeliveryMark } from './DeliveryMark.js'
 import { MediaViewer } from './MediaViewer.js'
-import { MessageMenu } from './MessageMenu.js'
 import { useLocalPictures } from './localPictures.js'
 import { isReply, observeMessages, sentFeed, shownLines, type FeedMark, type SentLine } from './sentLines.js'
-import { ToolGroup } from './ToolCalls.js'
 import { feedEntries } from './toolGroups.js'
 import { transcriptMedia } from './transcriptMedia.js'
-import { Line, LineTime, UserBubble } from './TranscriptLines.js'
+import { TranscriptLines, UserBubble } from './TranscriptLines.js'
 import { turnPhase, turnSession, type TurnFacts } from './turnPhase.js'
 import { useFileDrop } from './useFileDrop.js'
 import { NoticeFixButton } from './FixButtons.js'
@@ -140,7 +137,11 @@ interface Props {
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
 export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, foot, known, blank, lead, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename }: Props) {
-  const { transcript, onTranscript, imageUrl, sentFileUrl, sharedUrl, state } = useLive()
+  const actions = useLive()
+  const { transcript, onTranscript, state } = actions
+  // The live hook gives new functions on every state event; the feed's addresses must not change with them.
+  const urls = useRef(actions)
+  urls.current = actions
   const mail = chat?.mail ?? ownMail ?? (task?.project && session ? state?.mailbox[session] : undefined)
   const sessionId = session ?? ''
   const [openedEmpty] = useState(session === null)
@@ -164,34 +165,47 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // The picture on view by its key in `media.keys`, not its place: the list is built again as the message is delivered.
   const [viewing, setViewing] = useState<string | null>(null)
   const localPictures = useLocalPictures(sessionId)
-  const { lines, awaitingFirstPrompt, starting } = shownLines(session, recorded, sent)
+  const { lines, awaitingFirstPrompt, starting } = useMemo(() => shownLines(session, recorded, sent), [session, recorded, sent])
   const handing = useHandover(chat?.handover ?? null, sessionId, readFor === sessionId ? lines : undefined)
-  const feed = lines == null ? null : sentFeed(lines, sent)
+  // Everything the feed is built of is kept between renders: a live state event that leaves the feed alone must not
+  // rebuild it, its cost grows with the chat (BTN-1919).
+  const feed = useMemo(() => (lines == null ? null : sentFeed(lines, sent)), [lines, sent])
   const all = feed?.all ?? null
-  const marks = feed?.marks ?? new Map<FeedLine, FeedMark>()
-  const delivered = sent.filter((each) => each.failed !== true)
+  const marks = useMemo(() => feed?.marks ?? new Map<FeedLine, FeedMark>(), [feed])
+  const delivered = useMemo(() => sent.filter((each) => each.failed !== true), [sent])
   useLayoutEffect(() => {
     setSent(now => observeMessages(now, mail?.mail ?? [], []))
   }, [mail?.mail, sessionId])
   const remoteUrl = chat?.session.remoteUrl
   // A reply sent from here counts after the transcript took over too: a late view of the session never brings its question back.
-  const answered = answeredAsks([...(all ?? []), ...delivered.map((each) => each.line)])
-  const asks = new Map<string, Ask>((all ?? []).flatMap((line) => (line.ask === undefined ? [] : [[line.ask.id, line.ask]])))
-  const shared = (tool: string, index: number) => sharedUrl(sessionId, tool, index)
-  const media = transcriptMedia(
-    all ?? [],
-    { image: (tool, index) => imageUrl(sessionId, tool, index), file: (name) => sentFileUrl(sessionId, name), shared, local: localPictures.get },
-    t.session.chat.picture,
+  const answered = useMemo(() => answeredAsks([...(all ?? []), ...delivered.map((each) => each.line)]), [all, delivered])
+  const asks = useMemo(() => new Map<string, Ask>((all ?? []).flatMap((line) => (line.ask === undefined ? [] : [[line.ask.id, line.ask]]))), [all])
+  const shared = useCallback((tool: string, index: number) => urls.current.sharedUrl(sessionId, tool, index), [sessionId])
+  const media = useMemo(
+    () =>
+      transcriptMedia(
+        all ?? [],
+        { image: (tool, index) => urls.current.imageUrl(sessionId, tool, index), file: (name) => urls.current.sentFileUrl(sessionId, name), shared, local: localPictures.get },
+        t.session.chat.picture,
+      ),
+    [all, sessionId, shared, localPictures],
   )
   const viewed = viewing === null ? -1 : media.keys.indexOf(viewing)
-  const view = (place: number) => setViewing(media.keys[place] ?? null)
+  const mediaKeys = useRef(media.keys)
+  mediaKeys.current = media.keys
+  const view = useCallback((place: number) => setViewing(mediaKeys.current[place] ?? null), [])
   // An answered question shows as the card of its answer, the one the session waits on — in the panel under the chat.
-  const entries =
-    all == null
-      ? null
-      : feedEntries(all.filter((line) => line.ask === undefined || !(answered.has(line.ask.id) || (chat !== undefined && chat.session.ask?.id === line.ask.id))))
-  // The agent's last message carries the menu with "Accept as answer" and "Copy text" (BTN-1363).
-  const lastText = entries?.findLastIndex((entry) => entry.kind === 'line' && entry.line.kind === 'text' && entry.line.ask === undefined && entry.line.share === undefined) ?? -1
+  const pending = chat?.session.ask?.id
+  const entries = useMemo(
+    () => (all == null ? null : feedEntries(all.filter((line) => line.ask === undefined || !(answered.has(line.ask.id) || pending === line.ask.id)))),
+    [all, answered, pending],
+  )
+  const lastText = useMemo(
+    () => entries?.findLastIndex((entry) => entry.kind === 'line' && entry.line.kind === 'text' && entry.line.ask === undefined && entry.line.share === undefined) ?? -1,
+    [entries],
+  )
+  const accepts = chat?.accepts === true
+  const accept = useCallback(() => composerRef.current?.accept?.(), [])
   const edits = chatEdits(state?.diffs, task)
   // Files dropped anywhere on the chat window join the composer's list, not only on its small field.
   const drop = useFileDrop(chat !== undefined || foot !== undefined, (files) => composerRef.current?.attach(files))
@@ -441,47 +455,17 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
           {loader === 'done' && lines === null && <p className="placeholder">{t.session.notFound}</p>}
           {listed ? (
             <div ref={listRef} className="transcript__scroll" {...pinHandlers}>
-              <ol className="transcript__lines">
-                {entries?.map((entry, index) => {
-                  if (entry.kind === 'gap') {
-                    return (
-                      <li key={index} className="transcript__gap">
-                        <LineTime at={entry.at} />
-                      </li>
-                    )
-                  }
-                  if (entry.kind === 'tools') {
-                    return (
-                      <li key={index} className="transcript__entry transcript__entry--tools">
-                        <LineTime at={entry.calls[0]!.line.at} hover />
-                        <ToolGroup calls={entry.calls} media={media} onOpen={view} />
-                      </li>
-                    )
-                  }
-                  // A sent line and the transcript line that lands for it share a key: the bubble stays, only its mark changes.
-                  const mark = marks.get(entry.line)
-                  const line = <Line line={entry.line} chat={chat} asks={asks} media={media} onOpen={view} sharedUrl={shared} />
-                  return (
-                    <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}`}>
-                      {mark === undefined ? (
-                        <LineTime at={entry.line.at} hover={!isReply(entry.line)} />
-                      ) : (
-                        <span className="transcript__stamp">
-                          <DeliveryMark delivery={mark.delivery} reason={mark.reason} at={entry.line.at} />
-                          <LineTime at={entry.line.at} />
-                        </span>
-                      )}
-                      {index === lastText ? (
-                        <MessageMenu text={entry.line.text} onAccept={chat?.accepts === true ? () => composerRef.current?.accept?.() : undefined}>
-                          {line}
-                        </MessageMenu>
-                      ) : (
-                        line
-                      )}
-                    </li>
-                  )
-                })}
-              </ol>
+              <TranscriptLines
+                entries={entries}
+                marks={marks}
+                lastText={lastText}
+                pending={pending}
+                asks={asks}
+                media={media}
+                onOpen={view}
+                sharedUrl={shared}
+                onAccept={accepts ? accept : undefined}
+              />
             </div>
           ) : null}
           {blank !== undefined && entries?.length === 0 && loader === 'done' && <p className="placeholder transcript__blank">{blank}</p>}

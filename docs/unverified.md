@@ -368,6 +368,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 367 | [A picture from the chat attached to a Codex turn](unverified/codex.md#a-picture-from-the-chat-attached-to-a-codex-turn-btn-1903) | Codex chats and answers that carry a picture | the model still says it sees no picture, or the turn fails to start; tell it to open the path with `view_image` | BTN-1327 |
 | 368 | [The description editor's caret at the end on a phone](unverified/page.md#the-description-editors-caret-at-the-end-on-a-phone-btn-1908) | anyone editing a built-in task's description on a phone | a picture added with the "+" before a tap into the text lands at the top; tap at the end of the text first | BTN-1327 |
 | 369 | [A hub busy with a machine's queue is not a proxy](unverified/machines.md#a-hub-busy-with-a-machines-queue-is-not-a-proxy-btn-1913) | machines whose work on the hub waits behind a long handler of their event or snapshot | the machine marks its stream held by a proxy and the hub takes it for offline until a pulse comes; it clears by itself once the queue moves | — |
+| 370 | [A long chat stays smooth while sessions work](unverified/page.md#a-long-chat-stays-smooth-while-sessions-work-btn-1919) | anyone with a long chat open (hundreds of lines, several compactions) while sessions work | typing and scrolling still freeze, the feed jumps off its end, or the page's search misses text far up the feed | — |
 
 ### Waiting for the event / not checked by choice
 
