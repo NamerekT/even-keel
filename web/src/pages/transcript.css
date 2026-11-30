@@ -213,6 +213,19 @@
   overflow-wrap: anywhere;
 }
 
+/* An entry away from the feed's end is laid out only near the view (BTN-1919): a long chat no longer lays out hundreds
+   of lines on each change, and the page's search still finds their text. Such an entry clips its paint to its box, so
+   the box reaches round the hover time on its left and the focus rings, and gives the room back by its margins: the
+   feed's layout stays as it was. */
+.transcript__entry--far {
+  --entry-pad: var(--space-6);
+  --entry-reach: 72px;
+  margin: calc(-1 * var(--entry-pad)) calc(-1 * var(--entry-pad)) calc(-1 * var(--entry-pad)) calc(-1 * var(--entry-reach));
+  padding: var(--entry-pad) var(--entry-pad) var(--entry-pad) var(--entry-reach);
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 96px;
+}
+
 .transcript__entry--prompt,
 .transcript__entry--answer {
   display: flex;
@@ -285,8 +298,8 @@
 
 .transcript__time--hover {
   position: absolute;
-  top: 3px;
-  right: calc(100% + 14px);
+  top: calc(3px + var(--entry-pad, 0px));
+  right: calc(100% - var(--entry-reach, 0px) + 14px);
   opacity: 0;
   transition: opacity var(--motion-fast);
 }
