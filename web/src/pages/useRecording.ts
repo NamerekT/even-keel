@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
+import { language } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { base64Of, fallbackUntil, MAX_RECORDING_MS, recorderOf, recordingType } from './recording.js'
 
@@ -35,7 +36,9 @@ interface Recording {
 
 /**
  * The chat microphone's recording for the service (BTN-1391): a press records, the second one (or two minutes, or
- * sending) stops and sends the sound to `dictation/transcribe`; the text comes once, after the stop.
+ * sending) stops and sends the sound to `dictation/transcribe`; the text comes once, after the stop. The interface's
+ * and the browser's languages go with it as the model's hint (BTN-1905): the browser's are the speaker's, the page's
+ * may be the hub's.
  */
 export function useRecording(write: (said: string) => void, sending: boolean): Recording {
   const { query } = useLive()
@@ -65,10 +68,11 @@ export function useRecording(write: (said: string) => void, sending: boolean): R
     }
   }, [])
 
-  const transcribe = async (blob: Blob) => {
+  const transcribe = async (blob: Blob, ms: number) => {
     setPhase('transcribing')
     try {
-      const answer = await query<{ text: string }>('dictation/transcribe', { audio: await base64Of(blob), type: blob.type })
+      const languages = [language, ...navigator.languages]
+      const answer = await query<{ text: string }>('dictation/transcribe', { audio: await base64Of(blob), type: blob.type, languages, ms })
       if (answer.text !== '') said.current(answer.text)
     } catch (reason) {
       const notice = noticeOf(reason)
@@ -114,7 +118,7 @@ export function useRecording(write: (said: string) => void, sending: boolean): R
         setPhase('idle')
         return
       }
-      void transcribe(blob)
+      void transcribe(blob, Date.now() - began)
     }
     if (!keep.current) {
       clearInterval(tick)

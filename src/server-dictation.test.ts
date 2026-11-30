@@ -23,6 +23,13 @@ describe('dictation/transcribe', () => {
     expect(calls).toEqual([['AAAA', 'audio/webm']])
   })
 
+  it('passes the speaker\'s languages and the recording\'s length on, ignoring malformed ones', async () => {
+    const calls: unknown[] = []
+    await post({ transcribe: async (_audio, _type, details) => (calls.push(details), '') }, { audio: 'AAAA', type: 'audio/mp4', languages: ['ru', 'en'], ms: 4200 })
+    await post({ transcribe: async (_audio, _type, details) => (calls.push(details), '') }, { audio: 'AAAA', type: 'audio/mp4', languages: 'ru', ms: 'long' })
+    expect(calls).toEqual([{ languages: ['ru', 'en'], ms: 4200 }, {}])
+  })
+
   it('takes a recording bigger than the usual body limit', async () => {
     const audio = 'A'.repeat(1024 * 1024)
     const answer = await post({ transcribe: async (sent) => String(sent.length) }, { audio, type: 'audio/mp4' })

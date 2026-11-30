@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { readTranslationSpend } from '../badge/translate.js'
 import { NoticeError } from '../notice/notice.js'
 import { memoryDatabase } from '../storage/memory.js'
-import { DICTATION_MODEL, Dictation, MAX_AUDIO_BYTES } from './transcribe.js'
+import { DICTATION_MODEL, Dictation, MAX_AUDIO_BYTES, speakerLanguages } from './transcribe.js'
 
 const env = { TALLY_LLM_URL: 'https://llm.example.com/', TALLY_LLM_KEY: 'fake-key' }
 const audio = Buffer.from('fake opus bytes').toString('base64')
@@ -39,6 +39,45 @@ describe('dictation through LiteLLM', () => {
     expect(body.model).not.toBe('google-gemini-3.1-flash-lite')
     expect(body.messages[0].role).toBe('system')
     expect(body.messages[1].content).toEqual([{ type: 'file', file: { file_data: `data:audio/webm;base64,${audio}` } }])
+  })
+
+  it('names the speaker\'s languages in the prompt and forbids a close language or a dropped part (BTN-1905)', async () => {
+    const request = vi.fn(async () => answer())
+    const dictation = new Dictation(async () => memoryDatabase(), { env: () => env, request, log: () => {} })
+    await dictation.transcribe(audio, 'audio/mp4', { languages: ['ru', 'de-DE', 'en'] })
+    const [, init] = request.mock.calls[0] as unknown as [string, RequestInit]
+    const prompt = JSON.parse(init.body as string).messages[0].content as string
+    expect(prompt).toContain('Russian, German, English')
+    expect(prompt).toMatch(/never .*close language/i)
+    expect(prompt).toMatch(/do not drop/i)
+  })
+
+  it('keeps known language codes only, once each, English always among them', () => {
+    expect(speakerLanguages(['ru-RU', 'ru', 'RU-ua', '<b>', 'qq', 'de'])).toEqual(['Russian', 'German', 'English'])
+    expect(speakerLanguages(['en-US'])).toEqual(['English'])
+    expect(speakerLanguages([])).toEqual(['English'])
+    expect(speakerLanguages(['fr', 'it', 'es', 'pt', 'pl', 'cs'])).toEqual(['French', 'Italian', 'Spanish', 'Portuguese', 'English'])
+  })
+
+  it('logs one line a recording with its format, size, length, model, wait and text length, never the text', async () => {
+    const log = vi.fn()
+    let clock = 1_000
+    const dictation = new Dictation(async () => memoryDatabase(), {
+      env: () => env, log, now: () => clock,
+      request: async () => ((clock += 2_400), answer('Секретная фраза')),
+    })
+    await dictation.transcribe(audio, 'audio/mp4', { ms: 12_340 })
+    expect(log).toHaveBeenCalledTimes(1)
+    const line = log.mock.calls[0]![0] as string
+    expect(line).toBe(`dictation: audio/mp4, ${Buffer.byteLength(audio, 'base64')} bytes, 12.3 s, ${DICTATION_MODEL}, answered in 2.4 s, 15 chars`)
+    expect(line).not.toContain('Секрет')
+  })
+
+  it('names the recording in the line of a failure too', async () => {
+    const log = vi.fn()
+    const dictation = new Dictation(async () => memoryDatabase(), { env: () => env, log, request: async () => new Response('boom', { status: 500 }) })
+    await dictation.transcribe(audio, 'audio/webm', {}).catch(() => undefined)
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^dictation: audio\/webm, \d+ bytes, google-gemini-3\.5-flash-lite, HTTP 500 after \d+(\.\d)? s$/))
   })
 
   it('takes the model of its own variable', async () => {
