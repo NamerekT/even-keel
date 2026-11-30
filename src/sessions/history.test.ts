@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -99,6 +99,25 @@ describe('readSessionRecord', () => {
     expect(tail?.lines.map((line) => line.text)).toEqual([`${long} 38`, `${long} 39`])
     expect((await readTranscript(projects, SESSION, 41))?.lines).toEqual([])
     expect(await transcriptFile(projects, SESSION)).toBe(join(dir, `${SESSION}.jsonl`))
+  })
+
+  it('answers readers of one transcript at the same time alike and sees lines written since (BTN-1838)', async () => {
+    const dir = join(projects, 'C--repos-example')
+    mkdirSync(dir)
+    const file = join(dir, `${SESSION}.jsonl`)
+    const at = (minute: number) => new Date(Date.UTC(2026, 8, 27, 10, minute)).toISOString()
+    writeFileSync(file, Array.from({ length: 30 }, (_, index) => entry(at(index), [{ type: 'text', text: `text ${index}` }])).join('\n') + '\n')
+
+    const [feeds, records] = await Promise.all([
+      Promise.all(Array.from({ length: 20 }, () => readTranscript(projects, SESSION))),
+      Promise.all(Array.from({ length: 20 }, () => readSessionRecord(projects, SESSION))),
+    ])
+    for (const feed of feeds) expect(feed?.lines).toHaveLength(30)
+    for (const record of records) expect(record?.feed).toHaveLength(30)
+
+    appendFileSync(file, entry(at(30), [{ type: 'text', text: 'text 30' }]) + '\n')
+    expect((await readTranscript(projects, SESSION, 30))?.lines.map((line) => line.text)).toEqual(['text 30'])
+    expect((await readSessionRecord(projects, SESSION))?.lastActivityAt).toBe(at(30))
   })
 
   it('reads a picture of a tool result by the call id and its place', async () => {

@@ -62,17 +62,23 @@ const LEADS: Record<Language, Record<'turn' | 'Stop' | 'AskUserQuestion' | 'inbo
   },
 }
 
+/** Ids are shared by the machine and never reused (BTN-1699), so a session's own messages skip numbers (BTN-1922). */
+const IDS: Record<Language, string> = {
+  en: "The id of each message is Even Keel's internal label, not a count: ids are not consecutive, and a gap between them does not mean a message was lost.",
+  ru: 'Номер у сообщения — служебная метка Even Keel, а не счёт: номера идут не подряд, и пропуск в номерах не значит, что сообщение потерялось.',
+}
+
 const MARK = /<even-keel-message id="(\d+)">\n([\s\S]*?)\n<\/even-keel-message>/g
 
 /** The handoff note of a task (`noteFileOf`), for a `/handoff` among the messages; absent — the shared one. */
 export type NoteOf = (task: string) => string
 
-/** What a hook gives the session for its messages: a lead for the event, then each message in its mark. */
+/** What a hook gives the session for its messages: a lead for the event with the note on ids, then each message in its mark. */
 export function mailMessage(mails: Mail[], event: MailEvent, language: Language, noteOf?: NoteOf): string {
   const leads = LEADS[language]
   const lead = event === 'Stop' || event === 'AskUserQuestion' || event === 'inbox' ? leads[event] : leads.turn
   const blocks = mails.map((mail) => `<even-keel-message id="${mail.id}">\n${mailPrompt(mail, language, noteOf)}</even-keel-message>`)
-  return [lead, ...blocks].join('\n\n')
+  return [`${lead} ${IDS[language]}`, ...blocks].join('\n\n')
 }
 
 /** A message as the reply prompt of a resume would carry it: the user's words and the files. */

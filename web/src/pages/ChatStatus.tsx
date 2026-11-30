@@ -89,7 +89,7 @@ export function ChatStatus({ facts, scale, edits }: Props) {
   const head = t.session.chat.head
   const changed = edits === null ? null : (edits.of === 'branch' ? head.branchEdits : head.checkoutEdits)(edits.added, edits.removed)
   const place = [facts.branch === null ? null : head.branch(facts.branch), changed].filter((part) => part !== null)
-  return (
+  const line = (
     <div className="chat-status">
       {place.length > 0 && (
         <Tipped inline align="start" className="chat-status__place" tip={place.map((part) => <span key={part} className="chat-status__tip-line">{part}</span>)} focusable>
@@ -119,6 +119,12 @@ export function ChatStatus({ facts, scale, edits }: Props) {
         )}
         {facts.context !== null && <ContextRing facts={facts} context={facts.context} scale={scale} />}
       </span>
+    </div>
+  )
+  // The fold lets the line slide away while the phone keyboard is up (transcript.css).
+  return (
+    <div className="chat-status-fold">
+      <div className="chat-status-fold__clip">{line}</div>
     </div>
   )
 }

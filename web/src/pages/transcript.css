@@ -897,15 +897,29 @@ button.tools__toggle:hover {
     max-height: calc(2lh + 2 * var(--space-4));
   }
 
+  /* The footer and the accept banner are for looking at the session, not for typing: they fold away while the keyboard is
+     up (BTN-1906). Visible until the fold ends, shown again at once on the way back; the pinned feed follows each frame. */
+  .transcript:not([data-keyboard-closed]) .chat:has(textarea:focus) :is(.chat-status-fold, .chat__banner--accept) {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: grid-template-rows var(--motion-fold) ease-out, opacity var(--motion-fold) ease-out, visibility var(--motion-fold);
+  }
+
+  /* Clipped only while folded: shown, the line lets its context popover rise above it. */
+  .transcript:not([data-keyboard-closed]) .chat:has(textarea:focus) .chat-status-fold__clip {
+    overflow: hidden;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .chat__text {
       transition: none;
     }
-  }
 
-  /* The footer and the accept banner are for looking at the session, not for typing: they wait out the keyboard. */
-  .transcript:not([data-keyboard-closed]) .chat:has(textarea:focus) :is(.chat-status, .chat__banner--accept) {
-    display: none;
+    .transcript:not([data-keyboard-closed]) .chat:has(textarea:focus) :is(.chat-status-fold, .chat__banner--accept) {
+      transition: none;
+    }
   }
 
   .transcript__scroll {
