@@ -70,6 +70,11 @@ export interface SdkOptions {
   /** The CLI's `--settings`: a file or a JSON text. */
   settings?: string
   mcpServers?: Record<string, { type: 'http'; url: string }>
+  /**
+   * How `mcpServers` reach the CLI (an SDK without the option ignores it): `argv` — `--mcp-config`, the SDK's
+   * deprecated default; `initialize` — the initialize request over stdin, read by the CLI the SDK is released with or newer.
+   */
+  mcpServersDelivery?: 'argv' | 'initialize'
   strictMcpConfig?: boolean
   plugins?: { type: 'local'; path: string }[]
   canUseTool: SdkCanUseTool
