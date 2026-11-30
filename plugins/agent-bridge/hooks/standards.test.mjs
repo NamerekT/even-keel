@@ -176,7 +176,11 @@ describe("wantsPullRequest", () => {
   });
 });
 
-describe("standardsRefusal", () => {
+// Each test runs git several times: under the full `npm test` on Windows the default 5 s ran out, and the cleanup then
+// met the still-running `git diff` in the folder with EPERM (BTN-1916).
+const slow = 30_000;
+
+describe("standardsRefusal", { timeout: slow }, () => {
   let repo;
   const hour = 3_600_000;
   const base = Date.now() - 10 * hour;
@@ -193,8 +197,8 @@ describe("standardsRefusal", () => {
     git("commit", "-qm", "base");
     // Not `abc-12/task`: on Windows `rmSync` cannot remove a repository whose refs hold a folder.
     git("checkout", "-qb", "abc-12-task");
-  });
-  afterAll(() => rmSync(repo, { recursive: true, force: true }));
+  }, slow);
+  afterAll(() => rmSync(repo, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
   it("lets a branch through that changed no guarded file", async () => {
     write(repo, "src/a.ts", "b");

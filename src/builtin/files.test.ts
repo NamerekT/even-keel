@@ -12,6 +12,8 @@ const ABC = '11111111-1111-4111-8111-111111111111'
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13])
 const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
 const DAY = 24 * 60 * 60 * 1000
+// Each test runs a few PGlite queries: under the full `npm test` on Windows the default 5 s ran out (BTN-1916).
+const SLOW = 30_000
 
 let db: PGlite
 let store: BuiltinStore
@@ -50,9 +52,9 @@ beforeEach(async () => {
   logged = []
   files = new BuiltinFiles(store, dir, (line) => logged.push(line))
   task = { project: ABC, number: await store.create({ project: ABC, title: 'Parse the example input' }) }
-})
+}, SLOW)
 
-describe('attachments', () => {
+describe('attachments', { timeout: SLOW }, () => {
   it('keeps the same bytes once on disk, and twice into one task gives the record it has', async () => {
     const other = { project: ABC, number: await store.create({ project: ABC, title: 'Accept the second input format' }) }
     const first = await files.add(task, { name: 'screenshot.png', type: 'image/png', bytes: PNG })
@@ -150,7 +152,7 @@ describe('attachments', () => {
   })
 })
 
-describe('sweep', () => {
+describe('sweep', { timeout: SLOW }, () => {
   it('removes a file no record points at once it is a day old, and leaves the rest', async () => {
     const kept = await files.add(task, { name: 'screenshot.png', type: 'image/png', bytes: PNG })
     const dropped = await files.add(task, { name: 'drawing.svg', type: 'image/svg+xml', bytes: SVG })
