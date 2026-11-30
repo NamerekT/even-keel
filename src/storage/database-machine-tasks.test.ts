@@ -75,6 +75,9 @@ describe('step 52: the machines of a project and the machine of a task (BTN-1216
       expect((await machine.eventsAfter(0, 10)).length).toBe(1)
       await fillPool(db, 'another-machine', [ABC])
       expect(await poolOf(db, ABC)).toEqual([token.machine])
+      // A revoked machine leaves the pool, its row kept (BTN-1848).
+      await store.revoke(token.machine, 1)
+      expect(await poolOf(db, ABC)).toEqual([])
     } finally {
       await Promise.all([db.close(), machineDb.close()])
     }

@@ -139,9 +139,12 @@ export class MachineNetwork {
     return [...this.peers].flatMap(([id, peer]) => (this.hub.connected(id) && peer.remote.facts()?.sessionsRead === true ? [{ id, capacity: peer.capacity }] : []))
   }
 
-  /** The machines of the project's pool, turned on, as `refresh` last read them. */
+  /**
+   * The machines of the project's pool, turned on, as `refresh` last read them; a revoked one is left out, its row in
+   * `project_machines` kept (BTN-1848): chats, branches and the gateway's keys read this pool.
+   */
   poolOf(project: string): readonly string[] {
-    return this.pools.get(project) ?? []
+    return (this.pools.get(project) ?? []).filter((machine) => !this.revokedIds.has(machine))
   }
 
   /**

@@ -204,6 +204,20 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     expect(counted.length).toBe(3)
   })
 
+  it("leaves a revoked machine out of the project's pool, its row turned on all the same (BTN-1848)", async () => {
+    const LAPTOP = '99999999-9999-4999-8999-999999999999'
+    const { db, network } = await started()
+    await db.query('update machines set joined_at = 1794653000000, invite_expires = null where id = $1', [LAPTOP])
+    await db.query('update project_machines set enabled = true where project_id = $1 and machine_id = $2', [ABC, LAPTOP])
+    await network.refresh()
+    expect(network.poolOf(ABC)).toEqual([OWN, LAPTOP])
+
+    await network.revoke(LAPTOP)
+    expect(network.poolOf(ABC)).toEqual([OWN])
+    await network.refresh()
+    expect(network.poolOf(ABC)).toEqual([OWN])
+  })
+
   it('gives the machine the colour the window picked with its string', async () => {
     const { network } = await started()
     await expect(network.invite('Example desktop', '127.0.0.1', 'teal')).rejects.toThrow()

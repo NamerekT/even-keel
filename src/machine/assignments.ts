@@ -148,9 +148,13 @@ export async function fillPool(db: Queryable, machine: string, projects: string[
   }
 }
 
-/** The machines the project may run on, the ones turned off left out. */
+/** The machines the project may run on, the ones turned off and the revoked ones (BTN-1848) left out. */
 export async function poolOf(db: Queryable, project: string): Promise<string[]> {
-  const { rows } = await db.query<{ machine_id: string }>('select machine_id from project_machines where project_id = $1 and enabled order by machine_id', [project])
+  const { rows } = await db.query<{ machine_id: string }>(
+    `select pm.machine_id from project_machines pm where pm.project_id = $1 and pm.enabled
+     and not exists (select 1 from machines m where m.id = pm.machine_id and m.revoked_at is not null) order by pm.machine_id`,
+    [project],
+  )
   return rows.map((row) => row.machine_id)
 }
 
