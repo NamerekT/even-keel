@@ -261,14 +261,6 @@ Assumed: a machine elsewhere answers `machines/folder` for a project already mad
 
 To check, on the benches: with a machine elsewhere joined, open a git project's "Machines" tab → "Connect a machine": the default folder says "free — the project is cloned here", "Connect" clones it and every check passes. Then in "Add a machine" for a second machine (or after taking the first out of the pool) tick two projects, name for one the folder of an existing clone ("a clone of this repository is there") and for the other a folder of another repository (the error, "Connect" off); fix it and connect: the first is taken without a clone.
 
-## Machines in Docker (BTN-1440)
-
-`docs/machines/elsewhere.md`, "Machines elsewhere" ("Docker"); guide `docs/guide/docker.md`, "Machines". The join, the start without a restart, a recreate, the hub's own Compose project, a machine on another host and the stop were run on `0.4.0-rc.1` in all four pairings of a hub and a machine in Docker or on a host, each to a task merged on the machine (BTN-1441, [verified](../verified/machines.md)). Still open: the services' `hostname:` (BTN-1496, after `0.4.0-rc.1`), seen on an `alpine` container only, where `compose run` and a `--force-recreate` both answer `even-keel-machine`: a machine joined without a name should then be `even-keel-machine` on the hub, before and after a recreate. And the update: a machine in a container of an older tag than its hub's, whose page should show the `.env` line and the Compose commands (`src/updates/follow.test.ts` covers a container's `manual`, the band was seen on `dev:fake` only). The hub's machines port was published on one address (`EVEN_KEEL_MACHINES_PUBLISH=<address>`), never on `0.0.0.0`.
-
-Assumed: a machine of another version gets the version refusal, its page names the hub's tag and `docker compose pull && docker compose up -d`, and after that command it joins again on its own. If not, the machine stays offline or reconnects again and again; `docker compose logs machine` names it. Put the hub's tag into the machine folder's `.env` and run the command by hand, or install the machine from npm on its host.
-
-To check (BTN-1448), with a second release candidate: update the hub and leave a machine on the older tag; its page shows the `.env` line and the commands, and the command brings it back. Join a new machine without a name: the hub names it `even-keel-machine`, before and after a `--force-recreate`.
-
 ## A machine's checked CLI copy on the hub's consent (BTN-1516)
 
 `docs/machines/elsewhere.md`, "Machines elsewhere" ("The checked CLI"); guide `docs/guide/docker.md`, "Machines". Covered by `src/agent/copies.test.ts`, `src/machine/block-names.test.ts` and `src/service/hub-brief.test.ts`: a copy fetched on the brief's `cliConsent`, the pause named by the machine and its state. Never run with a real machine elsewhere and a real download.
