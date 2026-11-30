@@ -75,8 +75,12 @@ jobs:
       - if: steps.changes.outputs.code == 'true'
         run: npm run typecheck
 
+      # The unit tests' timeouts are doubled too, with the same one retry of a timeout: the Intel runner timed out a
+      # different test on each of three attempts (2026-11-30).
       - if: steps.changes.outputs.code == 'true'
         run: npm test
+        env:
+          E2E_SLOW_RUNNER: 2
 
   e2e:
     name: e2e (${{ matrix.shard }}/3)
