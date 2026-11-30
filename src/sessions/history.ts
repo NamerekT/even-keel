@@ -2,8 +2,8 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { SessionRecord } from '../state.js'
 import { blocksOf, imagesOf, parseEntry, type TranscriptImage } from './entry.js'
-import { FoldCache } from './fold-cache.js'
-import { lineSlices } from './lines.js'
+import { transcriptFolds as folds } from './fold-cache.js'
+import { firstOfLines } from './lines.js'
 import { expandPromptFile } from './prompt-file.js'
 import { TranscriptFold, type Feed, type FeedExtras, type SubagentFeed, type TranscriptSummary } from './transcript.js'
 
@@ -12,8 +12,6 @@ const SESSION_ID = /^[0-9a-f][0-9a-f-]{7,63}$/i
 const ANY_SESSION_ID = /^[\w-]{1,128}$/
 const HISTORY_FEED = 5_000
 
-/** The folds of every account folder's transcripts, by file: the process reads each transcript once, then its tail. */
-const folds = new FoldCache()
 /** Picture reads in progress, by file, call and place: the page asks again before a read of a big file ends. */
 const imageReads = new Map<string, Promise<TranscriptImage | undefined>>()
 
@@ -100,23 +98,12 @@ export async function readTranscriptImage(projectsDir: string, sessionId: string
   return read
 }
 
-/** The picture read line by line: a transcript with screenshots is tens of megabytes, never held whole (BTN-1838). */
 async function findImage(file: string, tool: string, index: number): Promise<TranscriptImage | undefined> {
-  const size = await stat(file).then((info) => info.size, () => undefined)
-  if (size === undefined) return undefined
   const mark = `"tool_use_id":${JSON.stringify(tool)}`
-  try {
-    for await (const { lines } of lineSlices(file, 0, size)) {
-      for (const line of lines) {
-        if (!line.includes(mark)) continue
-        const result = blocksOf(parseEntry(line)?.message?.content).find((block) => block.type === 'tool_result' && block.tool_use_id === tool)
-        if (result !== undefined) return imagesOf(result.content)[index]
-      }
-    }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-  }
-  return undefined
+  const result = await firstOfLines(file, (line) =>
+    line.includes(mark) ? blocksOf(parseEntry(line)?.message?.content).find((block) => block.type === 'tool_result' && block.tool_use_id === tool) : undefined,
+  )
+  return result === undefined ? undefined : imagesOf(result.content)[index]
 }
 
 async function foldTranscript(projectsDir: string, sessionId: string, kind: string, make: () => TranscriptFold): Promise<TranscriptSummary | undefined> {

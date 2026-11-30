@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AccountHome } from '../account/homes.js'
 import type { AgentAdapter } from '../agent/contract.js'
@@ -17,10 +17,9 @@ import { COPILOT } from './name.js'
 import { machineToken } from './machine.js'
 import { copilotBinaryIn, copilotPackage, fetchCopilot } from './release.js'
 import { CopilotTail } from './tail.js'
-import { foldEvents, foldSubagents } from './transcript.js'
+import { CopilotFold, foldEvents } from './transcript.js'
 import { withTurnError } from './errors.js'
-
-const HISTORY_FEED = 5_000
+import { HISTORY_FEED, readCopilotFeed, readCopilotRecord, readCopilotSubagents } from './history.js'
 /** The version the README's "Before you run it" names; raised after the live run of each release (`docs/releases.md`). */
 const CHECKED = '1.0.114'
 
@@ -58,7 +57,6 @@ export const copilot: AgentAdapter = {
     const onMachine = () => findBinary(system(), env())
     const registry = new TurnRegistry(join(workDir, COPILOT))
     const cli = new CopilotCli(bin, timeoutMs, envOf, registry)
-    const read = (home: AccountHome, sessionId: string) => readFile(eventsFile(home.dir, sessionId), 'utf8').catch(() => undefined)
     return {
       cli: cliCopy(copy, { checkedCli, latestCli }, version, onMachine, () => !!env().EVEN_KEEL_COPILOT_BIN, 155 * 1_000_000, undefined, latest),
       mode: SESSION_MODE,
@@ -69,10 +67,10 @@ export const copilot: AgentAdapter = {
       sessions: (home) => cli.sessions(home),
       tail: (home, agent) => new CopilotTail(home.dir, agent, (id) => cli.error(home, id)),
       record: async (home, sessionId) => {
-        const text = await read(home, sessionId)
+        const folded = await readCopilotRecord(home.dir, sessionId)
         const error = await cli.error(home, sessionId)
-        if (text === undefined && error === undefined) return undefined
-        const summary = withTurnError(foldEvents(text ?? '', HISTORY_FEED), error, HISTORY_FEED)
+        if (folded === undefined && error === undefined) return undefined
+        const summary = withTurnError(folded ?? new CopilotFold(HISTORY_FEED).summary(), error, HISTORY_FEED)
         return {
           sessionId,
           startedAt: summary.firstActivityAt,
@@ -92,13 +90,13 @@ export const copilot: AgentAdapter = {
         }
       },
       feed: async (home, sessionId, after, mail, extras) => {
-        const text = await read(home, sessionId)
-        const error = await cli.error(home, sessionId)
-        if (text === undefined && error === undefined) return undefined
         const results = extras?.results === true
-        const summary = withTurnError(foldEvents(text ?? '', Infinity, true, mail, { results }), error, Infinity)
+        const folded = await readCopilotFeed(home.dir, sessionId, mail, results)
+        const error = await cli.error(home, sessionId)
+        if (folded === undefined && error === undefined) return undefined
+        const summary = withTurnError(folded ?? foldEvents('', Infinity, true, mail, { results }), error, Infinity)
         const feed = { lines: summary.feed.slice(after), turn: summary.turn }
-        return extras?.subagents === true ? { ...feed, subagents: foldSubagents(text ?? '', results) } : feed
+        return extras?.subagents === true ? { ...feed, subagents: folded === undefined ? [] : await readCopilotSubagents(home.dir, sessionId, results) } : feed
       },
       feedFile: async (home, sessionId) => eventsFile(home.dir, sessionId),
       transcripts: async (home) => [...new Set([...(await sessionIds(home.dir)), ...(await registry.list(home.key)).map((entry) => entry.sessionId)])],

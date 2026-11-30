@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import { chatGptPool } from '../limits/chatgpt.js'
 import type { LimitWindow, RateLimits, SessionLimits } from '../limits/model.js'
 import { chatGptCredits } from '../limits/overage.js'
@@ -23,7 +22,6 @@ import {
   type TokenTotals,
   type TranscriptSummary,
 } from '../sessions/transcript.js'
-import { rolloutFile } from './rolloutFiles.js'
 import { rolloutImagePath, rolloutImages } from './rolloutImages.js'
 
 /**
@@ -403,25 +401,12 @@ function limitsOfLine(line: Line | undefined): RateLimits | undefined {
   }
 }
 
-/** Folds a whole rollout; `undefined` — the folder has no such session. */
-export async function foldRollout(home: string, sessionId: string, fold: RolloutFold): Promise<TranscriptSummary | undefined> {
-  const file = await rolloutFile(home, sessionId)
-  if (file === undefined) return undefined
-  for (const line of (await readFile(file, 'utf8')).split('\n')) fold.push(line)
-  return fold.summary()
-}
-
-/** Picture `index` of call `tool`, kept in the rollout even when its original file is gone. */
-export async function readRolloutImage(home: string, sessionId: string, tool: string, index: number): Promise<TranscriptImage | undefined> {
-  const file = await rolloutFile(home, sessionId)
-  if (file === undefined) return undefined
-  for (const text of (await readFile(file, 'utf8')).split('\n')) {
-    const line = parseLine(text)
-    if (line?.type !== 'response_item' || line.payload?.call_id !== tool) continue
-    const images = rolloutImages(line.payload)
-    if (images.length > 0) return images[index]
-  }
-  return undefined
+/** The pictures of call `tool` if `text` is the rollout line of its output, else `undefined`. */
+export function rolloutImagesOf(text: string, tool: string): TranscriptImage[] | undefined {
+  const line = parseLine(text)
+  if (line?.type !== 'response_item' || line.payload?.call_id !== tool) return undefined
+  const images = rolloutImages(line.payload)
+  return images.length > 0 ? images : undefined
 }
 
 function windowOf(windows: (Record<string, unknown> | undefined)[], minutes: number): LimitWindow | null {

@@ -22,7 +22,7 @@ import { writeProtection } from './protection.js'
 import { trustProject } from './trust.js'
 import { type CodexPlugins, UntrustedHooks } from './plugins.js'
 import { APPEAR_TIMEOUT_MS, polledProcessStartedAt, processBelongsToTurn, processStartedAt, turnStartedAt } from './process.js'
-import { foldRollout, RolloutFold } from './rollout.js'
+import { foldRollout } from './rolloutReads.js'
 import { entryOf, outputTail, threadOf, turnEnded, type CodexSession, type TurnRegistry } from './turns.js'
 import { windowArgs } from './window.js'
 
@@ -268,7 +268,8 @@ export class CodexCli {
    */
   async warm(home: AccountHome, sessionId: string, start: SessionStart): Promise<TurnSpend> {
     const { cwd, contextWindow } = await this.known(sessionId)
-    const source = await foldRollout(home.dir, sessionId, new RolloutFold(0))
+    // The record's fold: its totals do not depend on the feed size.
+    const source = await foldRollout(home.dir, sessionId, 'record')
     if (source === undefined) throw new Error(`no rollout of ${sessionId} in ${home.dir}`)
     const plugins = await this.pluginArgs(home, start, cwd)
     const started = Date.now()

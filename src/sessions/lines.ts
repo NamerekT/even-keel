@@ -1,4 +1,4 @@
-import { open } from 'node:fs/promises'
+import { open, stat } from 'node:fs/promises'
 import { performance } from 'node:perf_hooks'
 import { setImmediate as yieldLoop } from 'node:timers/promises'
 
@@ -97,4 +97,23 @@ export async function* lineSlices(file: string, from: number, to: number, sizes:
   } finally {
     await handle.close()
   }
+}
+
+/**
+ * The first answer `pick` gives for a complete line of `file`, read in `lineSlices`; `undefined` — none, or the file is
+ * gone. A transcript with screenshots is tens of megabytes and is never held whole (BTN-1838).
+ */
+export async function firstOfLines<T>(file: string, pick: (line: string) => T | undefined): Promise<T | undefined> {
+  try {
+    const { size } = await stat(file)
+    for await (const { lines } of lineSlices(file, 0, size)) {
+      for (const line of lines) {
+        const found = pick(line)
+        if (found !== undefined) return found
+      }
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  return undefined
 }

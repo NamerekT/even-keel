@@ -15,14 +15,13 @@ import { CodexCli, modelListOf, parseWriteAnswer, resolveCodexBinary, SESSION_MO
 import { CODEX } from './name.js'
 import { CodexPlugins } from './plugins.js'
 import { codexBinaryIn, codexTarget, fetchCodex, CODEX_PACKAGE } from './release.js'
-import { CODEX_TTL, foldRollout, readRolloutImage, RolloutFold, sessionLimitsOf } from './rollout.js'
+import { CODEX_TTL, sessionLimitsOf } from './rollout.js'
 import { rolloutFile, rolloutFiles } from './rolloutFiles.js'
+import { foldRollout, readRolloutImage } from './rolloutReads.js'
 import { RolloutTail } from './tail.js'
 import { TurnRegistry } from './turns.js'
 import { chatGptAccountOf, CodexUsage } from './usage.js'
 import { CODEX_CHECKED as CHECKED } from './version.js'
-
-const HISTORY_FEED = 5_000
 
 /**
  * Codex CLI through `codex exec --json`: a turn is a detached process, a session lives between turns in Even Keel's
@@ -73,7 +72,7 @@ export const codex: AgentAdapter = {
       tail: (home, agent) =>
         new RolloutTail(home.dir, agent, onLimits && ((limits) => void tellLimits(home, limits, onLimits).catch((error: unknown) => log(`codex: the limits of a session of ${home.key} were not told: ${String(error)}`)))),
       record: async (home, sessionId) => {
-        const summary = await foldRollout(home.dir, sessionId, new RolloutFold(HISTORY_FEED))
+        const summary = await foldRollout(home.dir, sessionId, 'record')
         if (summary === undefined) return undefined
         return {
           sessionId,
@@ -93,7 +92,7 @@ export const codex: AgentAdapter = {
         }
       },
       feed: async (home, sessionId, after, _mail, extras) => {
-        const summary = await foldRollout(home.dir, sessionId, new RolloutFold(Infinity, true, extras?.results === true))
+        const summary = await foldRollout(home.dir, sessionId, extras?.results === true ? 'feed+results' : 'feed')
         // Codex writes no subagents into a session's rollout: `subagents` stays absent, which the logbook says.
         return summary === undefined ? undefined : { lines: summary.feed.slice(after), turn: summary.turn }
       },

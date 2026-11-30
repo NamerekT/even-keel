@@ -129,6 +129,9 @@ export class FoldCache {
   }
 }
 
+/** The folds of every agent's transcripts in the process, under one byte budget; kinds of other agents than Claude carry its name. */
+export const transcriptFolds = new FoldCache()
+
 async function readHead(file: string): Promise<Buffer> {
   const handle = await open(file, 'r')
   try {

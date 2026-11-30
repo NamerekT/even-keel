@@ -67,6 +67,37 @@ export function foldEvents(text: string, feedSize = FEED_SIZE, whole = false, ma
   return fold.summary()
 }
 
+/**
+ * `feed` of a fold given no mail with `mail`'s messages put in where `CopilotFold.deliver` puts them: each before the
+ * first line of a later time, the ones after every line at the end. `seen` — the ids the transcript itself holds, which
+ * stay where the transcript has them, so a message it shows after its delivery is fed at the transcript's time.
+ */
+export function withMail(feed: FeedLine[], seen: ReadonlySet<number>, mail: DeliveredMail[], whole = true): FeedLine[] {
+  if (mail.length === 0) return feed
+  const fed = new Set(seen)
+  const pending = [...mail].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  const merged: FeedLine[] = []
+  const feedUntil = (until: number) => {
+    while (pending.length > 0 && Date.parse(pending[0]!.at) < until) {
+      const { id, at, prompt } = pending.shift()!
+      if (fed.has(id)) continue
+      fed.add(id)
+      const line = userLine(at, prompt, null, (each) => feedText(whole, each))
+      if (line !== null) merged.push(line)
+    }
+  }
+  for (const line of feed) {
+    feedUntil(Date.parse(line.at))
+    merged.push(line)
+  }
+  feedUntil(Infinity)
+  return merged
+}
+
+function feedText(whole: boolean, text: string): string {
+  return whole ? text.trim() : flatten(text, TEXT_LIMIT)
+}
+
 /** The logbook's read (BTN-1879): `results` puts each call's output on its tool line; `agent` folds that subagent's events alone. */
 export interface CopilotExtras {
   results?: boolean
@@ -80,19 +111,25 @@ export interface CopilotExtras {
 export function foldSubagents(text: string, results = false): SubagentFeed[] {
   const found: SubagentFeed[] = []
   for (const line of text.split('\n')) {
-    const event = parse(line)
-    if (event?.type !== 'subagent.started' || typeof event.agentId !== 'string' || found.some((each) => each.id === event.agentId)) continue
-    const data = record(event.data) ?? {}
-    const type = typeof data.agentType === 'string' ? data.agentType : typeof data.agentName === 'string' ? data.agentName : undefined
-    found.push({
-      id: event.agentId,
-      ...(type === undefined ? {} : { type }),
-      ...(typeof data.agentDescription === 'string' && data.agentDescription !== '' ? { description: data.agentDescription } : {}),
-      ...(typeof data.toolCallId === 'string' ? { call: data.toolCallId } : {}),
-      lines: [],
-    })
+    const agent = startedAgent(line)
+    if (agent !== undefined && !found.some((each) => each.id === agent.id)) found.push(agent)
   }
   return found.map((agent) => ({ ...agent, lines: foldEvents(text, Infinity, true, [], { results, agent: agent.id }).feed }))
+}
+
+/** The subagent a `subagent.started` line names, without lines yet; `undefined` — another line. */
+export function startedAgent(text: string): SubagentFeed | undefined {
+  const event = parse(text)
+  if (event?.type !== 'subagent.started' || typeof event.agentId !== 'string') return undefined
+  const data = record(event.data) ?? {}
+  const type = typeof data.agentType === 'string' ? data.agentType : typeof data.agentName === 'string' ? data.agentName : undefined
+  return {
+    id: event.agentId,
+    ...(type === undefined ? {} : { type }),
+    ...(typeof data.agentDescription === 'string' && data.agentDescription !== '' ? { description: data.agentDescription } : {}),
+    ...(typeof data.toolCallId === 'string' ? { call: data.toolCallId } : {}),
+    lines: [],
+  }
 }
 
 export class CopilotFold {
@@ -182,6 +219,11 @@ export class CopilotFold {
       const { id, at, prompt } = this.mail.shift()!
       this.feedMail(at, id, prompt)
     }
+  }
+
+  /** The ids of the chat's messages fed so far, the transcript's and the delivered ones. */
+  mailIds(): Set<number> {
+    return new Set(this.mailSeen)
   }
 
   summary(): TranscriptSummary {
@@ -344,7 +386,7 @@ export class CopilotFold {
   }
 
   private textOf(text: string): string {
-    return this.whole ? text.trim() : flatten(text, TEXT_LIMIT)
+    return feedText(this.whole, text)
   }
 
   private addAction(line: FeedLine): void {
