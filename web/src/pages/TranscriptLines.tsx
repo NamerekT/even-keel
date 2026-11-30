@@ -1,0 +1,196 @@
+import { FoldBody, FoldToggle } from '../ui/Fold.js'
+import { memo, useId, useState } from 'react'
+import type { Ask } from '../../../src/sessions/ask.js'
+import type { FeedLine } from '../../../src/sessions/transcript.js'
+import { formatFullTime, formatLineTime, formatSavedTokens } from '../format.js'
+import { say, t } from '../i18n/index.js'
+import { CompactIcon } from '../ui/icons.js'
+import { SessionMarkdown } from '../ui/SessionMarkdown.js'
+import { Tipped } from '../ui/Tipped.js'
+import { AnswerCard, AskCard } from './AskPanel.js'
+import { DeliveryMark } from './DeliveryMark.js'
+import { MessageMenu } from './MessageMenu.js'
+import { ShareCard } from './ShareCard.js'
+import { SentFiles, Thumbs } from './Thumbs.js'
+import { isReply, type FeedMark } from './sentLines.js'
+import { ToolGroup } from './ToolCalls.js'
+import type { FeedEntry } from './toolGroups.js'
+import type { TranscriptMedia } from './transcriptMedia.js'
+
+/** A user's message longer than this is folded, like the task prompt a session starts with. */
+const FOLD_LINES = 8
+const FOLD_CHARS = 600
+
+/** How many entries at the feed's end are always laid out: the last message's menu and the turn's new lines never wait on a scroll. */
+const LAID_OUT = 6
+
+interface ListProps {
+  entries: FeedEntry[]
+  /** The delivery marks of the user's messages; a sent line and the transcript line that lands for it share a key. */
+  marks: Map<FeedLine, FeedMark>
+  /** The entry of the agent's last message, which carries the menu with "Accept as answer" and "Copy text" (BTN-1363). */
+  lastText: number
+  /** The question the session waits on: its card takes the answer in the panel under the chat. */
+  pending: string | undefined
+  asks: Map<string, Ask>
+  media: TranscriptMedia
+  onOpen: (place: number) => void
+  sharedUrl: (tool: string, index: number) => string
+  onAccept: (() => void) | undefined
+}
+
+/**
+ * The feed's lines. It draws again only when the feed changed, never on a live state event that left it alone, and a
+ * line draws again only when what it shows changed (BTN-1919): a long chat would otherwise lay out hundreds of lines
+ * several times a second while sessions work.
+ */
+export const TranscriptLines = memo(function TranscriptLines({ entries, marks, lastText, pending, asks, media, onOpen, sharedUrl, onAccept }: ListProps) {
+  const far = entries.length - LAID_OUT
+  return (
+    <ol className="transcript__lines">
+      {entries.map((entry, index) => {
+        const skip = index < far ? ' transcript__entry--far' : ''
+        if (entry.kind === 'gap') {
+          return (
+            <li key={index} className="transcript__gap">
+              <LineTime at={entry.at} />
+            </li>
+          )
+        }
+        if (entry.kind === 'tools') {
+          return (
+            <li key={index} className={`transcript__entry transcript__entry--tools${skip}`}>
+              <LineTime at={entry.calls[0]!.line.at} hover />
+              <Tools calls={entry.calls} media={media} onOpen={onOpen} />
+            </li>
+          )
+        }
+        const mark = marks.get(entry.line)
+        const line = <Line line={entry.line} pending={pending} asks={asks} media={media} onOpen={onOpen} sharedUrl={sharedUrl} />
+        return (
+          <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`}>
+            {mark === undefined ? (
+              <LineTime at={entry.line.at} hover={!isReply(entry.line)} />
+            ) : (
+              <span className="transcript__stamp">
+                <DeliveryMark delivery={mark.delivery} reason={mark.reason} at={entry.line.at} />
+                <LineTime at={entry.line.at} />
+              </span>
+            )}
+            {index === lastText ? (
+              <MessageMenu text={entry.line.text} onAccept={onAccept}>
+                {line}
+              </MessageMenu>
+            ) : (
+              line
+            )}
+          </li>
+        )
+      })}
+    </ol>
+  )
+})
+
+const pictured = (media: TranscriptMedia, tool: string | undefined) => (media.byTool.get(tool ?? '')?.length ?? 0) > 0
+
+/** A group of calls draws again when its calls changed, or the pictures of a call that has some. */
+const Tools = memo(ToolGroup, (a, b) =>
+  a.onOpen === b.onOpen &&
+  a.calls.length === b.calls.length &&
+  a.calls.every((call, index) => {
+    const other = b.calls[index]!
+    return call.line === other.line && call.failure === other.failure && call.interrupted === other.interrupted && call.expired === other.expired
+  }) &&
+  (a.media === b.media || a.calls.every((call) => !pictured(a.media, call.line.tool) && !pictured(b.media, call.line.tool))),
+)
+
+interface LineProps {
+  line: FeedLine
+  pending: string | undefined
+  asks: Map<string, Ask>
+  media: TranscriptMedia
+  onOpen: (place: number) => void
+  /** The address of file `index` the session sent the user by call `tool`. */
+  sharedUrl: (tool: string, index: number) => string
+}
+
+/** What a line shows besides itself: a text never looks at the pictures or the questions. */
+function sameLine(a: LineProps, b: LineProps): boolean {
+  const { line } = a
+  if (line !== b.line || a.onOpen !== b.onOpen || a.sharedUrl !== b.sharedUrl) return false
+  if (line.ask !== undefined) return (line.ask.id === a.pending) === (line.ask.id === b.pending)
+  if (isReply(line)) {
+    const asked = line.answers?.ask
+    return (asked === undefined || a.asks.get(asked) === b.asks.get(asked)) && ((line.files?.length ?? 0) === 0 || a.media === b.media)
+  }
+  if ((line.share !== undefined && line.tool !== undefined) || line.kind === 'image') return a.media === b.media
+  return true
+}
+
+/** A line that is no call: a text of the session, a reply of the user, a question, files the session sent, an error. */
+const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl }: LineProps) {
+  if (line.ask !== undefined) return <AskCard ask={line.ask} answers={line.ask.id === pending ? null : {}} />
+  if (isReply(line)) {
+    return (
+      <>
+        {line.answers !== undefined && Object.keys(line.answers.answers).length > 0 && (
+          <AnswerCard answers={line.answers.answers} ask={line.answers.ask === undefined ? undefined : asks.get(line.answers.ask)} />
+        )}
+        {(line.text !== '' || (line.files?.length ?? 0) > 0) && <UserBubble text={line.text} files={line.files ?? []} media={media} onOpen={onOpen} />}
+      </>
+    )
+  }
+  if (line.share !== undefined && line.tool !== undefined) {
+    const tool = line.tool
+    return <ShareCard tool={tool} share={line.share} url={(index) => sharedUrl(tool, index)} media={media} onOpen={onOpen} />
+  }
+  if (line.kind === 'compact') {
+    return (
+      <span className="transcript__compact" role="separator">
+        <CompactIcon />
+        {t.session.compactLine(line.saved === undefined ? null : formatSavedTokens(line.saved))}
+      </span>
+    )
+  }
+  if (line.kind === 'text') return <SessionMarkdown text={line.text} />
+  if (line.kind === 'image') return <Thumbs places={media.byTool.get(line.tool ?? '') ?? []} items={media.items} onOpen={onOpen} />
+  return <span className="transcript__plain">{line.notice === undefined ? line.text : say(line.notice)}</span>
+}, sameLine)
+
+/** Hours and minutes, the date and the seconds in the tip; `hover` shows it only while the line is pointed at. */
+export function LineTime({ at, hover = false }: { at: string; hover?: boolean }) {
+  if (at === '') return null
+  return (
+    <Tipped inline align="start" className={`transcript__time${hover ? ' transcript__time--hover' : ''}`} tip={formatFullTime(at)}>
+      <time dateTime={at}>{formatLineTime(at)}</time>
+    </Tipped>
+  )
+}
+
+interface BubbleProps {
+  text: string
+  files: string[]
+  media: TranscriptMedia
+  onOpen: (place: number) => void
+}
+
+/**
+ * A message of the user on the right: their words, a long one folding with its toggle right under them, then the files
+ * they sent, pictures as thumbnails, parted from the words by a line across the bubble (BTN-1504).
+ */
+export function UserBubble({ text, files, media, onOpen }: BubbleProps) {
+  const [open, setOpen] = useState(false)
+  const bodyId = useId()
+  const long = text.split('\n').length > FOLD_LINES || text.length > FOLD_CHARS
+  return (
+    <div className={`bubble${text !== '' && files.length > 0 ? ' bubble--split' : ''}`}>
+      {text !== '' && <FoldBody id={bodyId} open={!long || open} preview={long}><span className="transcript__plain bubble__text">{text}</span></FoldBody>}
+      {long && (
+        <FoldToggle className="bubble__more" aria-controls={bodyId} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? t.session.showLess : t.session.showMore}
+        </FoldToggle>
+      )}
+      <SentFiles files={files} media={media} onOpen={onOpen} />
+    </div>
+  )
+}
