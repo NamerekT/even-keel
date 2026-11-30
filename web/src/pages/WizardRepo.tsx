@@ -49,6 +49,21 @@ export function gitReadiness(state: EvenKeelState): { missing: boolean } {
   return { missing: state.git?.version === null }
 }
 
+/**
+ * No git on the service's machine, with the way to the setup's Git step: a calm line while "Without git" is chosen —
+ * nothing is wrong then (BTN-1933) — and an error only while a git repository is chosen, which cannot work.
+ */
+export function GitMissingGate({ git }: { git: boolean }) {
+  return (
+    <span className="project-add__gate">
+      <Status plain={!git}>{git ? t.creation.gitMissing : t.creation.gitAbsent}</Status>
+      <Link className="button button--small" to={stepPath('git')}>
+        {t.creation.gitSetup}
+      </Link>
+    </span>
+  )
+}
+
 interface RepoStepProps {
   state: EvenKeelState
   fields: WizardFields
@@ -121,14 +136,7 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
           />
         }
       >
-        {ready.missing && (
-          <span className="project-add__gate">
-            <Status>{t.creation.gitMissing}</Status>
-            <Link className="button button--small" to={stepPath('git')}>
-              {t.creation.gitSetup}
-            </Link>
-          </span>
-        )}
+        {ready.missing && <GitMissingGate git={fields.git} />}
       </Row>
       {fields.git && (
         <div className="settings__field">

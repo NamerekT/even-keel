@@ -77,7 +77,7 @@ The trust check runs for a project on any agent, since a task's run can give it 
 
 BTN-883, `docs/chain/worktrees.md`.
 
-- The Repository step starts with a `Segmented` "In a git repository / Without git" (`WizardFields.git`). It starts on `defaultGit`, the setup's answer, and before one on "Without git" when git does not start. Git that does not start closes "In a git repository" with the reason and a link to the setup's Git step.
+- The Repository step starts with a `Segmented` "In a git repository / Without git" (`WizardFields.git`). It starts on `defaultGit`, the setup's answer, and before one on "Without git" when git does not start. Git that does not start closes "In a git repository" with a link to the setup's Git step and a line beside it (`GitMissingGate`, BTN-1933): muted "Git is not installed — the project works without it" while "Without git" is chosen, a red error only while "In a git repository" still is (a `defaultGit` Yes given before git went missing).
 - Without git the step is titled "Folder", its field may be blank or name a folder that does not exist, and `checkRepo` asks git nothing: a blank folder passes with `repo.root` = the `projects` folder Even Keel will make the project's own in (the id is not known before the add, and `trusted` is `null`); a typed one is refused only when it is another project's (`wizard.folderTaken`).
 - Tasks' folders is then one line with no choice, and the summary shows the folder and "One folder for all tasks".
 - `git.missing` and `git.noIdentity` come only from git calls, which a project without git never makes: with No and no git project nothing on the page asks for git.
