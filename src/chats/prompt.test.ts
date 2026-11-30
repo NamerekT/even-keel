@@ -42,6 +42,16 @@ describe('the prompt of a chat going on in a new session (BTN-1232)', () => {
     expect(splitUserMessage(prompt)?.message).toBe('Fix the header')
   })
 
+  it('tells a session whose transcript stayed on the old machine not to look for it here and to ask the user (BTN-1850)', () => {
+    for (const language of ['en', 'ru'] as const) {
+      const prompt = renewPrompt('What was the word?', null, language, { stayedOn: 'machine-1' })
+      expect(prompt).toContain('machine-1')
+      expect(prompt).toContain(language === 'en' ? "Do not look for it in this machine's folders" : 'Не ищи его в папках этой машины')
+      expect(prompt).toContain(language === 'en' ? 'belongs to another session' : 'принадлежит другой сессии')
+      expect(prompt).toContain(language === 'en' ? 'ask the user' : 'спроси пользователя')
+    }
+  })
+
   it('goes without the turns and the transcript when the machine knows none, in the project\'s language', () => {
     const prompt = renewPrompt('Поправь шапку', null, 'ru')
     expect(prompt).not.toContain('- ')

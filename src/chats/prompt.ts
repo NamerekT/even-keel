@@ -41,7 +41,8 @@ const TEXTS = {
     user: 'User',
     agent: 'You',
     transcript: (path: string) => fill`Its transcript: ${path} — do not read it whole; grep it if something is missing.`,
-    stayed: (machine: string) => fill`Its transcript stayed on the machine "${machine}": there is no copy of it here.`,
+    stayed: (machine: string) =>
+      fill`Its transcript stayed on the machine "${machine}": there is no copy of it here. Do not look for it in this machine's folders: the earlier chat is not recorded on this machine, and any transcript you find here belongs to another session. For anything of the earlier chat beyond what this message gives, ask the user.`,
     logbook: (sessionId: string, machine: string) =>
       fill`Its session: \`${sessionId}\` on the machine "${machine}"; search it with session_find, read it in pieces with session_read, do not open its transcript file.`,
   },
@@ -51,7 +52,8 @@ const TEXTS = {
     user: 'Пользователь',
     agent: 'Ты',
     transcript: (path: string) => fill`Его транскрипт: ${path} — целиком не читай, ищи в нём grep, если чего-то не хватает.`,
-    stayed: (machine: string) => fill`Его транскрипт остался на машине «${machine}»: копии здесь нет.`,
+    stayed: (machine: string) =>
+      fill`Его транскрипт остался на машине «${machine}»: копии здесь нет. Не ищи его в папках этой машины: прежний чат здесь не записан, и любой транскрипт, который ты здесь найдёшь, принадлежит другой сессии. Обо всём из прежнего чата сверх этого сообщения спроси пользователя.`,
     logbook: (sessionId: string, machine: string) =>
       fill`Его сессия: \`${sessionId}\` на машине «${machine}»; ищи в ней через session_find, читай кусками через session_read, файл транскрипта не открывай.`,
   },
