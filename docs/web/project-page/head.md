@@ -114,6 +114,7 @@ A chat opens the session's transcript window (`TranscriptWindow` with the chat's
 - **An account's row**: its 5-hour and weekly bars (the tip heads with the window, then "Used" and "Resets in" as captioned rows, `barTip`), the tag "chain" on the account whose pool runs the project, an account at its limit greyed with "limit until 19:20".
 - **The model** of the picked account's agent and its effort, the project's last choice preselected.
 - **"More"** at the foot's left (BTN-1696) opens `ChatExtrasDialog` over it: the project's packages by group as the project page groups them (`chatPackageGroups`, `web/src/pages/chatPackages.ts`), each row the short name with "On in Even Keel" / "in the project" / "for this chat" under it (the chat's own value in the accent colour, what the level above gives in its tip) and a Segmented "As above / On / Off". The built-in package says "On in every session" with no switch; a value of a package the project no longer has is a row of its own with the warning and "Reset" (`goneChoices`). "Done" closes it; the count of own values sits on "More", and `chats/create` gets `packages` only when there are some.
+- **The foot**: "More", then Cancel and the primary "Start chat" at the right. On a phone the three stand one under another, "Start chat" on top, Cancel last (`new-chat__foot`, BTN-1849): in one row their Russian words broke mid-word.
 
 ### A cold chat or a spent limit
 
