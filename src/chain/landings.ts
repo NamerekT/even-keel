@@ -35,6 +35,8 @@ export interface LandingHost {
   hold(chain: ActiveChain, error: Notice): void
   /** A landing that went on behind the chain is over: a pass of the chain takes its outcome. */
   wake(): void
+  /** The landing pushed main of the remote at `commit`, the task not closed yet: main CI knows it as the chain's push. */
+  landed(project: string, commit: string): void
 }
 
 /** A landing under way, or over and not taken by a step yet. */
@@ -159,7 +161,11 @@ export class Landings {
     this.waits.delete(task)
     const flight: Flight = { task, machine }
     this.flights.set(project, [...(this.flights.get(project) ?? []), flight])
-    if (!(await this.quickly(flight, land(project, task, commit)))) {
+    const landing = land(project, task, commit).then((outcome) => {
+      if (outcome.state === 'landed' && outcome.commit !== undefined) this.host.landed(project, outcome.commit)
+      return outcome
+    })
+    if (!(await this.quickly(flight, landing))) {
       this.deps.log(`chain: ${task}: its landing goes on behind the chain, the other tasks of ${project} wait to land`)
       flight.behind = true
       // Nothing of the chain state changed, but the page shows the landing under way from now on.
