@@ -506,3 +506,11 @@ To check, on the benches: a machine elsewhere from a git checkout with a session
 Assumed: `merged` with `local` finds the same commits `landTask` would land, and a machine with a blocked event loop answers it within a step. If not, a task's checkpoint waits again behind another task's landing — the log repeats `chain: <task> waits to land until the landing of <task> is over` — or a merged task stays without a landing for a step or two; a person can stop the waiting session from the page.
 
 To check, on the benches: a project of width 2 over the hub and machine-1; one session ends its turn on a long background command without a merge, the other merges with a `commands.check` that runs a few minutes, and a third task writes `CHECKPOINT:` meanwhile: the log has no `waits to land` for the first and the third, and the checkpoint's new session starts within a step.
+
+## A hub busy with a machine's queue is not a proxy (BTN-1913)
+
+`docs/machines/link.md`, "Numbers and what is kept" ("Commands") and "Behind a proxy". The hub answers a machine's stream with its headers, `hello` and the pulse at once and leaves only the connection's take-over and the resent commands to the machine's turn, so a turn busy past two pulses no longer leaves the stream without a frame. `src/link/hub-queue.test.ts` covers the frames while the queue is busy, the order of the resent and the new commands, and a machine that reconnects meanwhile and gets no `link.buffered`. The real HTTPS carrier was not run with a busy queue.
+
+Assumed: the carrier writes the headers and `hello` as soon as `open` answers, before the queue moves, as it does for an idle one. If not, the machine still takes the busy hub for a proxy: its log says `a proxy on the way seems to hold it back`, the hub's `machine … hears nothing over its stream`, and both marks go with the first pulse once the queue moves.
+
+To check, on the benches: hold one machine's queue on the hub for over a minute (a handler of its event that waits, as BTN-1912's kept write did) and cut its stream: the machine's log has no proxy line, its page no proxy band, and it is online again once the handler ends.

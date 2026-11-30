@@ -367,6 +367,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 366 | [No zoom into a field on an iPhone](unverified/page.md#no-zoom-into-a-field-on-an-iphone-btn-1901) | anyone typing into any field of the page on an iPhone | the page zooms in on a field's focus and its right part goes off the screen; pinch it back out | BTN-1327 |
 | 367 | [A picture from the chat attached to a Codex turn](unverified/codex.md#a-picture-from-the-chat-attached-to-a-codex-turn-btn-1903) | Codex chats and answers that carry a picture | the model still says it sees no picture, or the turn fails to start; tell it to open the path with `view_image` | BTN-1327 |
 | 368 | [The description editor's caret at the end on a phone](unverified/page.md#the-description-editors-caret-at-the-end-on-a-phone-btn-1908) | anyone editing a built-in task's description on a phone | a picture added with the "+" before a tap into the text lands at the top; tap at the end of the text first | BTN-1327 |
+| 369 | [A hub busy with a machine's queue is not a proxy](unverified/machines.md#a-hub-busy-with-a-machines-queue-is-not-a-proxy-btn-1913) | machines whose work on the hub waits behind a long handler of their event or snapshot | the machine marks its stream held by a proxy and the hub takes it for offline until a pulse comes; it clears by itself once the queue moves | — |
 
 ### Waiting for the event / not checked by choice
 

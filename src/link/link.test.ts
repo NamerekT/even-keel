@@ -680,8 +680,9 @@ describe('the hub ↔ machine link', () => {
     const first = await made.hub.open(authorization, hello, { send: () => {}, close: () => void closed.push('first') })
     const second = await made.hub.open(authorization, hello, { send: () => {}, close: () => void closed.push('second') })
     if ('refused' in first || 'refused' in second) throw new Error('refused')
-    expect(closed).toEqual(['first'])
+    // The newer stream takes the older one's place in its turn, and a post is queued behind it.
     await expect(made.hub.events(authorization, { connection: first.connection, events: [], lastCommand: 0 })).resolves.toEqual({ refused: 'connection' })
+    expect(closed).toEqual(['first'])
     await expect(made.hub.events(authorization, { connection: second.connection, events: [], lastCommand: 0 })).resolves.toEqual({ lastEvent: 0 })
     // The older stream's end must not take the newer one down.
     first.closed()
