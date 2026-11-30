@@ -32,6 +32,7 @@ const DUST = '220,226,255'
 const HAZE = '150,160,230'
 const MOON_R = 8.5
 const MOON_SIZE = 64
+const MOON_GLIDE_MS = 120
 const METEOR_MS = 900
 const METEOR_FIRST_MS = 4000
 
@@ -82,6 +83,14 @@ export function moonSpot({ navRight, asideLeft, height }: { navRight: number; as
   return { x: (navRight + asideLeft) / 2 + room * 0.18, y: height * 0.48 }
 }
 
+/** The shown moon one frame of `ms` closer to its spot: an easing that settles in about half a second when the header changes. */
+export function moonGlide(shown: Spot, target: Spot, ms: number): Spot {
+  const step = 1 - Math.exp(-Math.max(0, ms) / MOON_GLIDE_MS)
+  const x = shown.x + (target.x - shown.x) * step
+  const y = shown.y + (target.y - shown.y) * step
+  return Math.hypot(target.x - x, target.y - y) < 0.2 ? target : { x, y }
+}
+
 /** Where a star stands `seconds` in: drifted left by its depth, wrapped around the strip, moved against the pointer. */
 export function starPlace(star: Star, seconds: number, pointer: Spot, width: number): Spot {
   const drift = seconds * (0.6 + star.z * 5)
@@ -102,6 +111,8 @@ export function startSky(canvas: HTMLCanvasElement, header: HTMLElement, onMoon:
   let band: HTMLCanvasElement | null = null
   let disk: HTMLCanvasElement | null = null
   let moon: Spot | null = null
+  let shown: Spot | null = null
+  let lastFrame = performance.now()
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
   let meteor: { start: number; x: number; y: number; dx: number; dy: number } | null = null
   let nextMeteor = performance.now() + METEOR_FIRST_MS
@@ -137,10 +148,12 @@ export function startSky(canvas: HTMLCanvasElement, header: HTMLElement, onMoon:
       pointer.x += (pointer.tx - pointer.x) * 0.04
       pointer.y += (pointer.ty - pointer.y) * 0.04
     }
+    shown = still || moon === null || shown === null ? moon : moonGlide(shown, moon, now - lastFrame)
+    lastFrame = now
     context.clearRect(0, 0, width, height)
     if (band !== null) context.drawImage(band, -pointer.x * 2, -pointer.y * 0.6, width, height)
     for (const star of stars) drawStar(context, star, starPlace(star, seconds, pointer, width), still ? 1 : twinkle(star, seconds))
-    if (moon !== null && disk !== null) drawMoon(context, disk, { x: moon.x - pointer.x * 3, y: moon.y - pointer.y })
+    if (shown !== null && disk !== null) drawMoon(context, disk, { x: shown.x - pointer.x * 3, y: shown.y - pointer.y })
     if (!still && moon !== null) drawMeteor(now)
   }
 

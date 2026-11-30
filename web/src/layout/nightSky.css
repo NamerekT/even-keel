@@ -58,6 +58,10 @@
   border-radius: 50%;
   transform: translate(-50%, -50%);
   cursor: help;
+  /* Follows the crescent, which glides to its new spot when the header changes. */
+  transition:
+    left var(--motion-night) ease-out,
+    top var(--motion-night) ease-out;
 }
 
 .header:not(.header--night) .night-moon {
@@ -120,7 +124,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .night-sky,
-  .header--night {
+  .header--night,
+  .night-moon {
     transition: none;
   }
 }
