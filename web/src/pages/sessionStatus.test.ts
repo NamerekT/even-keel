@@ -3,7 +3,7 @@ import type { LimitHold } from '../../../src/chain/relay.js'
 import { setLanguage, t } from '../i18n/index.js'
 import { fakeAccount, FAKE_LIMITS } from '../live/fakeAccounts.js'
 import { session } from '../live/fakeSessions.js'
-import { backgroundTip, cardAction, lampLabel, limitPlan, sessionStatus } from './sessionStatus.js'
+import { backgroundTip, cardAction, lampLabel, limitPlan, rowAction, sessionStatus } from './sessionStatus.js'
 import { formatMoment } from '../format.js'
 
 const now = new Date('2026-01-01T12:00:00Z')
@@ -59,6 +59,17 @@ describe('session limit text', () => {
     expect(tip).toContain(formatMoment('2026-01-01T12:30:00Z', now))
     expect(backgroundTip({ command: null, hangsAt: '2026-01-01T11:30:00Z' }, now)).toContain(language === 'en' ? 'took it for hung' : 'сочёл её зависшей')
     expect(backgroundTip({ command: null, hangsAt: null }, now)).not.toContain('npm test')
+  })
+
+  it.each(['en', 'ru'] as const)('puts the chain\'s limit wait on the row of a session Even Keel stopped, with the reset time (%s, BTN-1936)', (language) => {
+    setLanguage(language)
+    const stopped = { ...session('ABC-5', 0, 'finished'), account: 'john@example.com' }
+    const held = { ...hold, account: 'john@example.com', resetsAt: '2026-01-01T14:59:00Z', then: 'resume' as const }
+    expect(rowAction(stopped, held, now, accounts)).toEqual({ at: held.at, kind: 'error', text: t.session.limitResume(formatMoment(held.resetsAt, now)) })
+    expect(rowAction(stopped, null, now, accounts)).toBe(stopped.action)
+    // The CLI's own refusal stays the line of a session that hit the limit itself.
+    const refused = session('ABC-5', 0, 'limit')
+    expect(rowAction(refused, held, now, accounts)).toBe(refused.action)
   })
 
   it('keeps a known monthly reset for a Copilot key', () => {

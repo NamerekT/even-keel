@@ -40,6 +40,13 @@ describe('showsAction', () => {
     expect(showsAction('near', 'waiting')).toBe(false)
     expect(showsAction('past', 'working')).toBe(false)
   })
+
+  it('shows the lead whose session Even Keel stopped for a limit the chain waits out (BTN-1936)', () => {
+    expect(showsAction('lead', 'finished', true)).toBe(true)
+    expect(showsAction('lead', 'waiting', true)).toBe(true)
+    expect(showsAction('near', 'finished', true)).toBe(false)
+    expect(showsAction('lead', null, true)).toBe(false)
+  })
 })
 
 describe('railsOf', () => {

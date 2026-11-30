@@ -239,12 +239,12 @@ export function fakeState(
 }
 
 function fakeLimit(kind: string | null): { limit: LimitHold } | Record<string, never> {
-  if (kind === null || (!KEY_LIMIT_AGENTS[kind] && kind !== 'relay' && kind !== 'resume' && kind !== 'unknown' && kind !== 'codex' && kind !== 'codexLong')) return {}
+  if (kind === null || (!KEY_LIMIT_AGENTS[kind] && !['relay', 'resume', 'stopped', 'unknown', 'codex', 'codexLong'].includes(kind))) return {}
   const credit = !!KEY_LIMIT_AGENTS[kind] && kind !== 'copilotMonthly'
   const resetsAt = kind === 'spend' ? '2026-11-01T00:00:00.000Z' : kind === 'unknown' || credit ? null : new Date(Date.now() + 95 * 60_000).toISOString()
   const account = KEY_LIMIT_AGENTS[kind] ? 'ci-key' : kind.startsWith('codex') ? 'codex' : 'john@example.com'
   return {
-    limit: { at: ago(3), account, resetsAt, lastReplyAt: ago(4), then: kind === 'resume' ? 'resume' : 'relay', acted: null },
+    limit: { at: ago(3), account, resetsAt, lastReplyAt: ago(4), then: kind === 'resume' || kind === 'stopped' ? 'resume' : 'relay', acted: null },
   }
 }
 
@@ -259,6 +259,8 @@ export function withFakeSpent(state: EvenKeelState, lane: ActiveChainView): Acti
 }
 
 function limitedSession(view: SessionView, kind: string): SessionView {
+  // Even Keel stopped the session at a spent window (BTN-1936): its transcript ends on an ordinary action, with no refusal.
+  if (kind === 'stopped') return { ...view, lamp: 'finished', action: { at: ago(3), kind: 'tool', text: 'Bash npm test' }, lastActivityAt: ago(3), remoteUrl: null, remoteOff: 'no-bridge' }
   if (kind === 'codex' || kind === 'codexLong') return {
     ...view, agent: 'codex', account: 'codex', model: 'gpt-6.1-sol', remoteUrl: null, remoteOff: null,
     apiErrorKind: 'limit', apiError: 'You have hit your usage limit. Try again after the reset.', lastActivityAt: ago(3),

@@ -376,6 +376,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 376 | [An SDK session's MCP servers in the initialize request](unverified/sessions.md#an-sdk-sessions-mcp-servers-in-the-initialize-request-btn-1859) | Claude on Execution = Agent SDK with packages' MCP servers | the session does not start or loses its tracker's tools; set Execution to `CLI --bg` | — |
 | 377 | [A renewed chat without its transcript asks, not searches](unverified/sessions.md#a-renewed-chat-without-its-transcript-asks-not-searches-btn-1850) | project chats renewed onto another machine whose old transcript could not be carried | the new session answers from another chat's transcript found in the account folder; tell it the old chat stayed elsewhere | — |
 | 378 | [A machine session's edits signed with its run](unverified/trackers.md#a-machine-sessions-edits-signed-with-its-run-btn-1928) | built-in tasks a machine other than the hub's own runs | the change history names the session's edits a bare "Agent"; the session's chat shows its run | — |
+| 379 | [A chain row shows the limit of a session Even Keel stopped](unverified/page.md#a-chain-row-shows-the-limit-of-a-session-even-keel-stopped-btn-1936) | anyone whose session Even Keel stops at a spent window | the stopped task's row stays one line; its panel still shows the reset | — |
 
 ### Waiting for the event / not checked by choice
 
