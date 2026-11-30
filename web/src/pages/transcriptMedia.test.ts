@@ -69,6 +69,35 @@ describe('transcriptMedia', () => {
     expect(stages[2]!.byTool.get('toolu_a')).toEqual([0])
   })
 
+  it('keeps the key and the address of a sent picture the inbox saved under a free name (BTN-1904)', () => {
+    const inbox = '/repos/example/.temp/inbox'
+    const local = { ...urls, local: (name: string) => (name === 'IMG_7840.png' ? 'blob:img' : undefined) }
+    const sent: FeedLine = { at, kind: 'prompt', text: 'Look', files: ['IMG_7840.png'] }
+    const landed: FeedLine = { ...sent, files: [`${inbox}/IMG_7840 (2).png`] }
+    const read: FeedLine[] = [
+      { at, kind: 'tool', text: 'Read IMG_7840 (2).png', tool: 'toolu_a', name: 'Read', subject: `${inbox}/IMG_7840 (2).png` },
+      { at, kind: 'image', text: 'IMG_7840 (2).png', tool: 'toolu_a', images: 1 },
+    ]
+
+    const stages = [[sent], [landed], [landed, ...read]].map((lines) => transcriptMedia(lines, local, 'Picture'))
+
+    expect(stages.map((media) => media.keys)).toEqual(Array(3).fill(['sent:img_7840.png']))
+    expect(stages.map((media) => media.items.map((item) => item.url))).toEqual(Array(3).fill(['blob:img']))
+    expect(stages[2]!.byTool.get('toolu_a')).toEqual([0])
+  })
+
+  it('tells two sent pictures of one name apart in their order, whatever names the inbox saved them under', () => {
+    const inbox = '/repos/example/.temp/inbox'
+    const sent: FeedLine[] = [
+      { at, kind: 'prompt', text: 'One', files: [`${inbox}/shot.png`] },
+      { at, kind: 'prompt', text: 'Two', files: ['shot.png'] },
+    ]
+    const landed: FeedLine[] = [sent[0]!, { ...sent[1]!, files: [`${inbox}/shot (2) (3).png`] }]
+
+    expect(transcriptMedia(sent, urls, 'Picture').keys).toEqual(['sent:shot.png', 'sent:shot.png#2'])
+    expect(transcriptMedia(landed, urls, 'Picture').keys).toEqual(['sent:shot.png', 'sent:shot.png#2'])
+  })
+
   it('names each picture by what it shows, so a list built again finds the same one', () => {
     const share = { caption: 'Shots', files: ['C:\\repos\\example\\.temp\\dark.png'], folder: 'C:\\repos\\example' }
     const lines: FeedLine[] = [
