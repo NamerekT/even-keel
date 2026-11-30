@@ -151,6 +151,21 @@ export class StepJobs {
     this.changed?.()
   }
 
+  /**
+   * The project is gone from the config: its finished jobs go too (BTN-1862). Their windows had nothing left to open, and
+   * the wizard, never closed when the project came by the API or from a tab closed mid-way, greeted the next one with
+   * "Open the project". A job still running or failed keeps its window: Cancel and Retry are there to answer it.
+   */
+  forget(project: string): void {
+    let gone = false
+    for (const job of this.jobs.values()) {
+      if (!job.done || (job.plan.project !== project && job.plan.result?.() !== project)) continue
+      this.jobs.delete(job.id)
+      gone = true
+    }
+    if (gone) this.changed?.()
+  }
+
   /** Waits for the job's current run: tests and a shutdown. */
   async settled(id: string): Promise<void> {
     await this.jobs.get(id)?.run

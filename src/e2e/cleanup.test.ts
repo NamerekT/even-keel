@@ -47,6 +47,17 @@ describe('what a project leaves behind', { timeout: scaled(60_000) }, () => {
     expect(run.service.configStore.current.projects[PROJECT_ID]).toBeUndefined()
   })
 
+  it('drops the finished creation job of a removed project, whose window nobody closed (BTN-1862)', async () => {
+    await run.start()
+    // The service's own instance: the Harness loads the service anew after `vi.resetModules`.
+    const { stepJobs } = await import('../jobs/runner.js')
+    const id = stepJobs.start({ kind: 'project', subject: run.repo, steps: [{ id: 'entry', run: async () => {} }], undo: async () => {}, result: () => PROJECT_ID })
+    await stepJobs.settled(id)
+    expect(run.service.getState().jobs).toEqual([expect.objectContaining({ id, done: true, result: PROJECT_ID })])
+    await run.post('project/remove', { project: PROJECT_ID })
+    await run.until(() => run.service.getState().jobs?.length === 0, 'the job gone with its project')
+  })
+
   it.skipIf(process.platform !== 'win32')('removes a worktree after Done that holds an ignored file at a path past 260 characters', async () => {
     /** Leaves an ignored build output at a 373-character path, as a nested `node_modules` does. */
     const deep: Turn = async (turn) => {

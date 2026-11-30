@@ -92,7 +92,7 @@ The steps: the folder; the clone (`cloner`, `git clone --progress`, its stage, p
 - The stages git gives no percent for ("connecting…" from `Cloning into`, "the server lists objects: N" from `remote: Enumerating objects: N`) under a bar with a running glint that reduced motion hides; the running step's ring is then a filled dot, not a still ring.
 - The failure with its fix and "Retry" (`job/retry` runs the failed step again, the done ones are not repeated; a clone empties the folder it filled first, since `git clone` does not resume).
 - "Cancel" (`job/cancel`): until the entry is written it aborts the step and removes only what the job made — the folder it created, the contents of an empty folder it filled, the `.git` it made in a filled one. Once the entry is written (`keptAfter`) the project stays: the note says so, and the button is "Open the project", which drops the job without undoing anything.
-- Esc does not close the window. A finished job keeps its window until "Open the project" (`job/close`), which also removes the demo when asked and clears the kept fields.
+- Esc does not close the window. A finished job keeps its window until "Open the project" (`job/close`), which also removes the demo when asked and clears the kept fields. The window nobody closed (a project added through `project/add` without the page, a tab closed mid-way) goes once its project leaves the config (BTN-1862): `StepJobs.forget` drops the finished jobs whose result or project it was, so the next wizard does not open on "Open the project" of a project that is gone. A job still running or failed keeps its window.
 
 ### A failed step
 

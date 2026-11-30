@@ -5,6 +5,7 @@ import { saveQuestions } from '../chain/store.js'
 import { parseRemote } from '../ci/remote.js'
 import { intakeRepo } from '../intake/github.js'
 import { Intake, type IntakePlace } from '../intake/intake.js'
+import { stepJobs } from '../jobs/runner.js'
 import { feedRules, idPrefixOf, isPlain, ownerOf, projectLabel, readerIds, readerLabel, readersOf, readKeyOf, type EvenKeelConfig } from '../config.js'
 import { englishOf, noticeOf } from '../notice/notice.js'
 import { profileFor } from '../profiles/model.js'
@@ -258,6 +259,7 @@ export function projectsChanged(ctx: TrackersContext, before: EvenKeelConfig): v
     ctx.dispatcher.forget(project)
     ctx.tasksByProject.delete(project)
     ctx.parentsByProject.delete(project)
+    stepJobs.forget(project)
     console.log(`config: ${projectLabel(before, project)} is gone from the config; its chain is let go, its sessions are left as they are`)
   }
   for (const project of Object.keys(after.projects)) if (!Object.hasOwn(before.projects, project)) console.log(`config: ${projectLabel(after, project)} joined`)

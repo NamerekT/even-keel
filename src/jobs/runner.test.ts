@@ -37,6 +37,23 @@ describe('StepJobs', () => {
     expect(jobs.view()).toEqual([])
   })
 
+  it('forgets the finished jobs of a removed project and leaves the rest (BTN-1862)', async () => {
+    const jobs = new StepJobs()
+    const changed = vi.fn()
+    jobs.changed = changed
+    const made = jobs.start(plan([{ id: 'a', run: async () => {} }], { result: () => 'project-1' }))
+    const joined = jobs.start(plan([{ id: 'a', run: async () => {} }], { kind: 'machine', project: 'project-1' }))
+    const other = jobs.start(plan([{ id: 'a', run: async () => {} }], { kind: 'other', result: () => 'project-2' }))
+    const running = jobs.start(plan([{ id: 'a', run: () => new Promise(() => {}) }], { kind: 'busy', project: 'project-1' }))
+    await Promise.all([made, joined, other].map((id) => jobs.settled(id)))
+    changed.mockClear()
+    jobs.forget('project-1')
+    expect(jobs.view().map((job) => job.id)).toEqual([other, running])
+    expect(changed).toHaveBeenCalledOnce()
+    jobs.forget('project-3')
+    expect(changed).toHaveBeenCalledOnce()
+  })
+
   it('names the project a job works on, from its start', () => {
     const jobs = new StepJobs()
     jobs.start(plan([{ id: 'a', run: () => new Promise(() => {}) }], { kind: 'machine', project: 'project-1' }))
