@@ -5,6 +5,7 @@ import { runGit } from '../git/run.js'
 import type { SessionLimits } from '../limits/model.js'
 import { samePath } from '../paths.js'
 import type { AgentEntry } from '../sessions/agents.js'
+import type { ApprovalDecision } from '../sessions/approvals.js'
 import type { MailEvent } from '../sessions/mail.js'
 import { hungEntry } from '../sessions/silence.js'
 import { type CacheTtl, type FeedLine, type Stage, TranscriptFold, type TranscriptSummary, TTL_MS, userLine } from '../sessions/transcript.js'
@@ -31,6 +32,11 @@ export interface TurnContext {
   show(step: TurnStep): void
   /** Asks the service for the chat's mail on `event`, as the `agent-bridge` plugin's mailbox hook does; `null` — none. */
   mail(event: MailEvent): Promise<string | null>
+  /**
+   * Waits to have the call approved, as the `agent-bridge` plugin's permission hook does while the CLI shows its dialog:
+   * the session is `waiting` and the hook asks the service every second until it decides.
+   */
+  permission(tool: string, input: Record<string, unknown>): Promise<ApprovalDecision>
   /**
    * Reports the check before the merge passed on the folder's `HEAD`, with the commands the service gives, as the
    * `agent-bridge` plugin's merge hook does once they pass (EKR-103); the hook's own run is `merges.test.mjs`'s.
@@ -156,8 +162,8 @@ export class ScriptedAgent implements Agent {
   constructor(
     /** The project checkout of a session's folder. */
     private readonly repo: (cwd: string) => string,
-    /** The service's address, for the chat's mail; none — a turn asks for no mail. */
-    private readonly address?: () => { host: string; port: number },
+    /** Where the hooks of a session in the folder ask: the service's page, or a machine's receiver; none — a turn asks for no mail. */
+    private readonly address?: (cwd: string) => { host: string; port: number },
     private readonly title = 'Script',
   ) {}
 
@@ -356,7 +362,7 @@ export class ScriptedAgent implements Agent {
       },
       mail: async (event) => {
         if (this.address === undefined) throw new Error('script: no address for the mail')
-        const { host, port } = this.address()
+        const { host, port } = this.address(cwd)
         const response = await fetch(`http://${host}:${port}/api/sessions/${sessionId}/mail`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -365,9 +371,35 @@ export class ScriptedAgent implements Agent {
         if (!response.ok) throw new Error(`script: mail on ${event}: ${response.status}`)
         return ((await response.json()) as { message: string | null }).message
       },
+      permission: async (tool, input) => {
+        if (this.address === undefined) throw new Error('script: no address for the permission hook')
+        const { host, port } = this.address(cwd)
+        const since = Date.now()
+        const ask = async (): Promise<ApprovalDecision | null> => {
+          const response = await fetch(`http://${host}:${port}/api/sessions/${sessionId}/permission`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ tool, input, since }),
+          })
+          if (!response.ok) throw new Error(`script: permission for ${tool}: ${response.status}`)
+          return ((await response.json()) as { decision: ApprovalDecision | null }).decision
+        }
+        session.entry = { ...session.entry, status: 'waiting', state: 'blocked' }
+        this.changed()
+        try {
+          for (;;) {
+            const decision = await ask()
+            if (decision !== null) return decision
+            await waiting(new Promise((resolve) => setTimeout(resolve, 1000)))
+          }
+        } finally {
+          if (session.turn === id) session.entry = { ...session.entry, status: 'busy', state: 'working' }
+          this.changed()
+        }
+      },
       reportCheck: async () => {
         if (this.address === undefined) throw new Error('script: no address for the check report')
-        const { host, port } = this.address()
+        const { host, port } = this.address(cwd)
         const url = `http://${host}:${port}/api/sessions/${sessionId}/check`
         const asked = await fetch(url)
         if (!asked.ok) throw new Error(`script: check asked: ${asked.status}`)

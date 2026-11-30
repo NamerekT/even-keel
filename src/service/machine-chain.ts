@@ -476,8 +476,11 @@ export function approved(ctx: MachineContext, task: string, session: HandoffSess
   if (move === null) return false
   if (move.kind === 'allow' && move.message !== null) {
     const { text, files } = replyParts(prompt, ask)
-    // The mailbox keeps a chat command as typed: the hook expands it again when it delivers the message.
-    ctx.mailbox.post(task, session.sessionId, typedText(text), files)
+    // The mailbox keeps a chat command as typed: the hook expands it again when it delivers the message. A machine
+    // elsewhere hands it to the hub's, where its sessions' hooks ask (BTN-1931).
+    const toHub = ctx.tell.mail
+    if (toHub === undefined) ctx.mailbox.post(task, session.sessionId, typedText(text), files)
+    else toHub(task, session.sessionId, typedText(text), files)
   }
   console.log(`sessions: ${task}: the user ${move.kind === 'allow' ? 'allowed' : 'denied'} the call the session ${session.sessionId} waited to have approved`)
   return true

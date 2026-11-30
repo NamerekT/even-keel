@@ -93,6 +93,8 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
   await machineStore.agree(PROJECT, REPO)
   const log: string[] = []
   const snapshots: HandoffSnapshot[] = []
+  /** What the hub's mailbox took from the machine: the task, the session, the text and the files. */
+  const hubMail: Array<[string, string, string, string[]]> = []
   const journal: LaunchEntry[] = []
   const { state, local } = machineOf()
   const queries: Array<{ sql: string; params: unknown[] }> = []
@@ -120,6 +122,7 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
     ...(note === undefined ? {} : { note }),
     ...(runsOf === undefined ? {} : { runsOf }),
     saveSnapshot: (snapshot) => void snapshots.push(snapshot),
+    mail: (task, sessionId, text, files) => void hubMail.push([task, sessionId, text, files]),
     assigned: (project, task) => assignments.assign(project, task, id),
     released: (project, task) => assignments.release(project, task),
     held: (named, live) => assignments.reconcile(id, named, live),
@@ -193,5 +196,5 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
     })
     return { runner, end, moves }
   }
-  return { hub, hubStore, machineStore, wire, remote, port: remote.port(), state, local, log, snapshots, journal, ran, boot, id, assignments, moved, liveElsewhere, queries, held: () => kept }
+  return { hub, hubStore, machineStore, wire, remote, port: remote.port(), state, local, log, snapshots, hubMail, journal, ran, boot, id, assignments, moved, liveElsewhere, queries, held: () => kept }
 }

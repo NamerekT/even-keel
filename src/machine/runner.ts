@@ -43,6 +43,11 @@ export const HANDOFF_EVENT = 'handoff.snapshot'
 export const LEFTOVER_EVENT = 'task.leftover'
 /** A session's transcript changed on the machine: `{ sessionId }`, for the page's open feed. */
 export const TRANSCRIPT_EVENT = 'transcript.changed'
+/**
+ * Words for a session whose hooks ask the hub's page (a machine elsewhere, BTN-1931): `{ task, sessionId, text, files }`,
+ * into the hub's mailbox, where those hooks take them.
+ */
+export const HUB_MAIL_EVENT = 'chat.hubMail'
 
 /** What a command gave: its value, or the notice of what it threw with the message of the error under it. */
 export interface CommandDone {
