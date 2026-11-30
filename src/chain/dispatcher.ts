@@ -23,7 +23,7 @@ import {
   type ProjectOrder,
   type ReleaseReason,
 } from './model.js'
-import { goneLanes, laneOf, lanesOf, leaveLane } from './lanes.js'
+import { goneLanes, laneMachine, laneOf, lanesOf, leaveLane } from './lanes.js'
 import { byNumber } from './order.js'
 import { LaunchPauses } from './pauses.js'
 import { LanePlacement } from './placement.js'
@@ -663,6 +663,9 @@ export class Dispatcher {
       const chain = this.state.active.find((each) => !seen.has(each))
       if (chain === undefined) return
       seen.add(chain)
+      // Its machine restarts for the update the hub asked for (BTN-1925): stepped now, a move would be cut and pause the chain.
+      const machines = this.deps.machines
+      if (machines?.updating?.(laneMachine(chain, machines)) === true) continue
       // Until its machine posts its sessions, an empty mirror reads as a session past its turn (BTN-1610): the lane waits.
       const held = chain.current?.task ?? chain.closing
       if (held !== undefined && !this.deps.machine.sessionsRead(held)) continue

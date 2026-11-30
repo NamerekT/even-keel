@@ -102,6 +102,10 @@ export class RemoteMachine {
   private readonly lossWatch = new Set<() => void>()
   /** Where the state of a move's task the machine kept goes: the chain's moves (`MovesPort.onSaved`). */
   private takeSaved: ((saved: MoveSaved) => void) | undefined
+  /** The chain's commands wait for it while the machine moves to the hub's build (`hold`). */
+  private gate: { opened: Promise<void>; open: () => void } | undefined
+  /** Told each time a call stops waiting for its result (`idle`). */
+  private readonly eased = new Set<() => void>()
 
   constructor(private readonly deps: RemoteDeps) {}
 
@@ -218,6 +222,7 @@ export class RemoteMachine {
       this.waiters.delete(seq)
       waiter.reject(fail('machine.lockLost', { command: waiter.type }))
     }
+    this.ease()
   }
 
   /**
@@ -257,6 +262,47 @@ export class RemoteMachine {
       this.waiters.delete(seq)
       waiter.reject(error())
     }
+    this.ease()
+  }
+
+  /**
+   * The machine moves to the hub's build (BTN-1925): from `true` to `false` the chain's commands and moves wait on the
+   * hub instead of going to a machine whose restart would cut them; the page's calls, the brief and the ask to move go.
+   */
+  hold(held: boolean): void {
+    if (held) {
+      if (this.gate !== undefined) return
+      let open = (): void => {}
+      const opened = new Promise<void>((resolve) => (open = resolve))
+      this.gate = { opened, open }
+      return
+    }
+    const gate = this.gate
+    this.gate = undefined
+    gate?.open()
+  }
+
+  /** Resolves once no call waits for the machine's result: `true`, or `false` when `ms` ran out first. */
+  idle(ms: number): Promise<boolean> {
+    if (this.inFlight() === 0) return Promise.resolve(true)
+    return new Promise((resolve) => {
+      const done = (all: boolean) => {
+        clearTimeout(timer)
+        this.eased.delete(check)
+        resolve(all)
+      }
+      const check = () => { if (this.inFlight() === 0) done(true) }
+      const timer = setTimeout(() => done(false), ms)
+      this.eased.add(check)
+    })
+  }
+
+  private inFlight(): number {
+    return this.waiters.size + this.sending
+  }
+
+  private ease(): void {
+    for (const check of [...this.eased]) check()
   }
 
   /** Tells the machine which account folders another machine polls and the newest limits of their accounts (BTN-991). */
@@ -335,17 +381,22 @@ export class RemoteMachine {
       ...(place.folder === undefined ? {} : { folder: place.folder }),
       payload,
     }
+    while (this.gate !== undefined && (type.startsWith(COMMAND_PREFIX) || type.startsWith(MOVE_PREFIX))) await this.gate.opened
     this.sending += 1
     let seq: number
     try {
       seq = await this.deps.send(this.deps.machine(), command)
-    } finally {
+    } catch (error) {
       this.sending -= 1
+      this.ease()
+      throw error
     }
+    this.sending -= 1
     const came = this.early.get(seq)
     if (this.sending === 0) this.early.clear()
     else this.early.delete(seq)
     if (came !== undefined) {
+      this.ease()
       if ('value' in came) return came.value
       throw typeof came.error === 'function' ? came.error(type) : came.error
     }
@@ -402,5 +453,6 @@ export class RemoteMachine {
     this.waiters.delete(seq)
     if ('value' in outcome) waiter.resolve(outcome.value)
     else waiter.reject(typeof outcome.error === 'function' ? outcome.error(waiter.type) : outcome.error)
+    this.ease()
   }
 }

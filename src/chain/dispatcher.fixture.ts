@@ -126,6 +126,8 @@ export function fakeMachines(
     gone?: Set<string>
     /** The machines off the link now (BTN-1583); the set may change during the test. */
     offline?: Set<string>
+    /** The machines moving to the hub's build now (BTN-1925); the set may change during the test. */
+    updating?: Set<string>
     /** The switch "Go on where a limit is left" (BTN-996). */
     switchOnLimit?: boolean
     hasLimit?: ChainMachines['hasLimit']
@@ -147,6 +149,7 @@ export function fakeMachines(
     runs: options.runs ?? (() => true),
     gone: (machine) => options.gone?.has(machine) === true,
     online: (machine) => options.offline?.has(machine) !== true,
+    updating: (machine) => options.updating?.has(machine) === true,
     bind: (_project, task, machine) => {
       bound[task] = machine
     },

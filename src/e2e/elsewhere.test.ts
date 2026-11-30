@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BuiltinStore } from '../builtin/store.js'
 import type { DispatcherDeps } from '../chain/model.js'
 import { commitAndMerge, Gate } from './agent.fixture.js'
-import { Elsewhere } from './elsewhere.fixture.js'
+import { Elsewhere, type JoinOptions } from './elsewhere.fixture.js'
 import { ACCOUNT, Harness, PROJECT_ID } from './service.fixture.js'
 import { rowWatch } from './row-watch.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
@@ -41,7 +41,7 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
    * The hub with the tasks package and one task, the machine joined, connected and, unless `keepOwn`, the project's only
    * machine; `hub` runs on the hub before the machine joins.
    */
-  async function connected(prepared?: () => void, keepOwn = false, hub?: () => Promise<void>): Promise<string> {
+  async function connected(prepared?: () => void, keepOwn = false, hub?: () => Promise<void>, joining?: JoinOptions): Promise<string> {
     run.forge = true
     run.project.tracker = 'builtin'
     run.agent.script('ABC-1', commitAndMerge('ABC-1.txt'))
@@ -56,7 +56,7 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     await run.post('builtin/create', { project: PROJECT_ID, title: 'Work elsewhere' })
     await hub?.()
 
-    const machine = await elsewhere.join()
+    const machine = await elsewhere.join(joining)
     // Only the built-in package was seeded there: the tracker's server is missing until the hub's catalog comes.
     expect(elsewhere.host.packages.view().packages.map((each) => each.name)).not.toContain(TASKS)
     await run.post('machines/connect', { project: PROJECT_ID, machine, clone: true })
@@ -359,6 +359,36 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     await run.until(() => lane() === undefined, 'the lane stopped after the turn', { limitMs: 5 * 60_000 })
     expect(run.service.dispatcher.state.released[PROJECT_ID]).toEqual(['ABC-1'])
     expect(await statusOf(1)).not.toBe('Done')
+  })
+
+  it("sends no move to a machine moving to the hub's build and steps its lane once it is back there, the chain never paused (BTN-1925)", async () => {
+    const asked: string[] = []
+    const machine = await connected(undefined, false, undefined, {
+      update: {
+        follow: async (build) => {
+          asked.push(build.commit ?? '')
+          return null
+        },
+      },
+    })
+    const hub = run.gitIn(process.cwd(), 'rev-parse', 'HEAD')
+    // Restarted on another commit, the machine is asked to come to the hub's at once: it has no lane to settle.
+    await elsewhere.restart({ commit: '0'.repeat(40) })
+    await run.until(() => run.log.some((line) => line.includes(`machine ${machine} (Elsewhere) moves to the hub's ${hub}`)), 'the machine asked to move')
+    expect(asked).toEqual([hub])
+
+    await run.startChain(PROJECT_ID)
+    await run.pass(60_000)
+    const lane = () => run.service.dispatcher.state.active.find((chain) => chain.project === PROJECT_ID)
+    expect(lane()).toMatchObject({ machine, paused: false, error: null })
+    expect(run.agent.calls.filter((call) => call.kind === 'launch')).toEqual([])
+
+    await elsewhere.restart({ commit: hub })
+    await run.until(() => run.log.some((line) => line.includes(`machine ${machine} (Elsewhere) is back on the hub's build`)), 'the machine back on the build')
+    await done()
+    expect(run.agent.calls.filter((call) => call.kind === 'launch').map((call) => call.task)).toEqual(['ABC-1'])
+    expect(run.log.join('\n')).not.toMatch(/chain: \S+ paused/)
+    expect(asked).toHaveLength(1)
   })
 
   it("ends the lane of a machine taken off the pool and the link, never running a second task of the project on the hub's own machine across its restart (BTN-1625)", async () => {

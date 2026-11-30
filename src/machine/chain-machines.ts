@@ -15,6 +15,8 @@ export interface ChainMachineDeps {
   revoked: (machine: string) => boolean
   /** The machine elsewhere is on the link now. */
   connected?: (machine: string) => boolean
+  /** The machine elsewhere moves to the hub's build (`MachineUpdates.updating`, BTN-1925). */
+  updating?: (machine: string) => boolean
   /** The agent the task's sessions run on: its run's provider, else the project's. */
   agentOf: (project: string, task: string) => string
   /** The agents the machine has an account folder of; `undefined` — not known yet. */
@@ -56,6 +58,7 @@ export function chainMachines(deps: ChainMachineDeps): ChainMachines {
     holder: deps.machineOf,
     gone: deps.revoked,
     ...(deps.connected === undefined ? {} : { online: (machine: string) => machine === deps.own() || deps.connected!(machine) }),
+    ...(deps.updating === undefined ? {} : { updating: (machine: string) => machine !== deps.own() && deps.updating!(machine) }),
     runs: (project, task, machine) => {
       if (deps.movedFrom?.(project, task) === machine) return false
       // A pin takes a machine off the list out as if it could not run the task; the one holding it keeps it (BTN-1623).

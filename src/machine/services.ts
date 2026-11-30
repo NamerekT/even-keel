@@ -280,6 +280,9 @@ type Member = (...args: unknown[]) => unknown
 
 const groups = Object.entries(SERVICE_COMMANDS) as Array<[Group, readonly string[]]>
 
+/** The hub's ask to come to its build (BTN-1609): a machine's drain ahead of the restart does not wait for it (BTN-1925). */
+export const UPDATE_FOLLOW = 'update.follow'
+
 /** The type of every service command, `<group>.<name>`. */
 export const SERVICE_TYPES: ReadonlySet<string> = new Set(groups.flatMap(([group, names]) => names.map((name) => `${group}.${name}`)))
 
