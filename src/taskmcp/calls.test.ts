@@ -551,6 +551,25 @@ describe('the change history (BTN-1112)', () => {
     const moves = (await store.history({ project: ABC, number: 1 })).filter((each) => each.field === 'status')
     expect(moves.map((each) => [each.by, each.to])).toEqual([['service', 'Backlog'], ['person', 'In Progress']])
   })
+
+  it("the chain's work the call's read starts, and its timers, stay Even Keel's (BTN-1929)", async () => {
+    let later: Promise<unknown> = Promise.resolve()
+    tools = new TasksTools({
+      ...deps(),
+      refresh: async () => {
+        await tracker.moveTo!('ABC-2', 'In Progress')
+        later = new Promise((resolve) => setTimeout(() => resolve(tracker.moveTo!('ABC-2', 'Done')), 0))
+      },
+    })
+    await call('tasks_create', { tasks: [{ title: 'Child', status: 'Todo' }] })
+    await later
+    const history = await store.history({ project: ABC, number: 2 })
+    expect(history.map((each) => [each.by, each.field, each.to ?? null])).toEqual([
+      ['agent', 'created', null],
+      ['service', 'status', 'In Progress'],
+      ['service', 'status', 'Done'],
+    ])
+  })
 })
 
 describe('task_update of several tasks (BTN-957)', () => {

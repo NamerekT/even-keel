@@ -71,7 +71,10 @@ export async function setup(options: SetupOptions = {}) {
   /** The transcript reads and the inbox saves, with the machine each went to. */
   const carried: Array<[string, 'part' | 'save', ...unknown[]]> = []
   /** `down` — the machines off the link besides all of them with `offline`. */
-  const switches = { offline: options.offline === true, down: new Set<string>(), launchFails: options.launchFails === true, stopFails: options.stopFails === true, ceiling: options.ceiling ?? 3 }
+  /** `toHub` — a `send` with `hubMail` leaves the message to the hub's mailbox, as a turn at work whose hooks ask the hub. */
+  const switches = { offline: options.offline === true, down: new Set<string>(), launchFails: options.launchFails === true, stopFails: options.stopFails === true, ceiling: options.ceiling ?? 3, toHub: false }
+  /** What the hub's mailbox took: the chat, the session and the prompt. */
+  const hubMail: Array<[string, string, string]> = []
   const logged: string[] = []
   const servicesOf = (machine: string): Pick<MachineServices, 'chat' | 'chats'> => ({
     chat: {
@@ -93,7 +96,7 @@ export async function setup(options: SetupOptions = {}) {
       },
       send: async (project, chat, start) => {
         calls.push(['send', project, chat, start])
-        return `session-${chat}`
+        return switches.toHub && start.hubMail === true ? { mailbox: `session-${chat}` } : `session-${chat}`
       },
       stop: async (chat) => {
         calls.push(['stop', chat])
@@ -130,6 +133,7 @@ export async function setup(options: SetupOptions = {}) {
     ceiling: () => switches.ceiling,
     now: () => clock,
     newId: () => `chat-${String((ids += 1)).padStart(12, '0')}`,
+    hubMail: { elsewhere: (machine) => machine !== OWN, post: (chat, sessionId, prompt) => void hubMail.push([chat, sessionId, prompt]) },
     ...(options.logbook === undefined ? {} : { logbook: options.logbook }),
   }
   const chats = new ProjectChats(deps)
@@ -148,6 +152,7 @@ export async function setup(options: SetupOptions = {}) {
     carried,
     switches,
     logged,
+    hubMail,
     close: async () => {
       await writes.settled()
       await db.close()

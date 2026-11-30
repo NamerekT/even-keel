@@ -189,6 +189,17 @@ describe('a message to an existing project chat', () => {
     expect(resumeIn).not.toHaveBeenCalled()
   })
 
+  it.each([CLAUDE, 'opencode'])("leaves a message mid-turn of a %s session to the hub's mailbox when its hooks ask the hub (BTN-1930)", async (agent) => {
+    using _ = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const { chats, mailbox, toldInbox, stopIn, resumeIn } = setup('busy', undefined, false, agent)
+    mailbox.listen(session.sessionId)
+    await expect(chats.send('project', chat, { ...start, hubMail: true })).resolves.toEqual({ mailbox: session.sessionId })
+    expect(mailbox.post).not.toHaveBeenCalled()
+    expect(toldInbox).not.toHaveBeenCalled()
+    expect(stopIn).not.toHaveBeenCalled()
+    expect(resumeIn).not.toHaveBeenCalled()
+  })
+
   it.each([CLAUDE, 'codex', 'copilot', 'opencode'])("starts and resumes a %s chat with the project's packages behind the gateway, as a chain session (BTN-1694)", async (agent) => {
     const { launch, send, launchIn, resumeIn, chatStartOf } = setup('idle', undefined, false, agent)
     await launch()

@@ -59,6 +59,14 @@ export interface ProjectChatsDeps {
   newId?: () => string
   /** The `chatSessions` setting, read at each launch: live chat sessions a machine keeps (BTN-1653). */
   ceiling: () => number
+  /**
+   * The hub's mailbox for a chat on a machine elsewhere (BTN-1930): its session's hooks ask the hub's page, so a message
+   * for a turn at work goes there (`ChatSend.hubMail`). Absent — every machine posts into its own.
+   */
+  hubMail?: {
+    elsewhere: (machine: string) => boolean
+    post: (chat: string, sessionId: string, prompt: string) => void
+  }
 }
 
 export interface ChatMessageIn {
@@ -224,7 +232,7 @@ export class ProjectChats {
       }
       this.deps.log(`chats: ${id} of ${chat.project} started the session ${sessionId}`)
     } else {
-      sessionId = await services.chats.send(chat.project, id, startOf(chat, prompt))
+      sessionId = await this.sendTo(services, machine, chat, prompt)
       this.deps.log(`chats: ${id}: the user's message went to the session ${sessionId}${files.length > 0 ? ` with ${files.length} file(s)` : ''}`)
     }
     const at = this.deps.now().toISOString()
@@ -255,9 +263,20 @@ export class ProjectChats {
     if (chat === undefined || chat.sessionId !== sessionId || chat.machine === null) return false
     const services = this.deps.services(chat.machine)
     if (services === undefined) return false
-    await services.chats.send(chat.project, id, startOf(chat, prompt))
+    await this.sendTo(services, chat.machine, chat, prompt)
     this.deps.log(`chats: ${id}: the session ${sessionId} went on with the message its hooks missed at the end of its turn`)
     return true
+  }
+
+  /** The chat's next message to its session on `machine`; one the machine leaves to the hub's mailbox goes there. */
+  private async sendTo(services: Pick<MachineServices, 'chats'>, machine: string, chat: ChatRecord, prompt: string): Promise<string> {
+    const hub = this.deps.hubMail?.elsewhere(machine) === true ? this.deps.hubMail : undefined
+    const sent = await services.chats.send(chat.project, chat.id, { ...startOf(chat, prompt), ...(hub !== undefined && { hubMail: true as const }) })
+    if (typeof sent === 'string') return sent
+    if (hub === undefined) throw new Error(`the machine ${machine} left a message of ${chat.id} to a mailbox the hub does not keep for it`)
+    hub.post(chat.id, sent.mailbox, prompt)
+    this.deps.log(`chats: ${chat.id}: the message waits in the hub's mailbox for the working session ${sent.mailbox} on ${machine}`)
+    return sent.mailbox
   }
 
   /**

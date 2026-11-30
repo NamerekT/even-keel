@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MOON_ROOM, moonSpot, seeded, skyStars, starPlace } from './skyDrawing.js'
+import { MOON_ROOM, moonGlide, moonSpot, seeded, skyStars, starPlace } from './skyDrawing.js'
 
 describe('seeded', () => {
   it('gives the same numbers in [0, 1) for the same seed', () => {
@@ -37,6 +37,27 @@ describe('moonSpot', () => {
   it('is gone when the room is too narrow, so it never sits on the project name', () => {
     expect(moonSpot({ navRight: 200, asideLeft: 200 + MOON_ROOM, height: 52 })).toBeNull()
     expect(moonSpot({ navRight: 200, asideLeft: 150, height: 52 })).toBeNull()
+  })
+})
+
+describe('moonGlide', () => {
+  it('moves the shown moon part of the way to its new spot, more the longer the frame', () => {
+    const short = moonGlide({ x: 0, y: 10 }, { x: 100, y: 20 }, 16)
+    const long = moonGlide({ x: 0, y: 10 }, { x: 100, y: 20 }, 100)
+    expect(short.x).toBeGreaterThan(0)
+    expect(short.x).toBeLessThan(long.x)
+    expect(long.x).toBeLessThan(100)
+    expect((short.y - 10) / 10).toBeCloseTo(short.x / 100)
+  })
+
+  it('arrives within a second and stays put once there', () => {
+    let shown = { x: 0, y: 0 }
+    for (let elapsed = 0; elapsed < 1000; elapsed += 16) shown = moonGlide(shown, { x: 300, y: 0 }, 16)
+    expect(shown).toEqual({ x: 300, y: 0 })
+  })
+
+  it('does not move on a frame from the past', () => {
+    expect(moonGlide({ x: 0, y: 0 }, { x: 100, y: 0 }, -5)).toEqual({ x: 0, y: 0 })
   })
 })
 

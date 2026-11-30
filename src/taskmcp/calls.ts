@@ -18,7 +18,7 @@ import type { HandoffNote, NoteRefusal } from '../chain/handoff-note.js'
 import type { NoteWriter } from './carried.js'
 import { handoffWrite } from './handoff.js'
 import { historyText } from './history.js'
-import { writingAs } from '../tracker/author.js'
+import { outsideWriting, writingAs } from '../tracker/author.js'
 
 /** Where a call came from: the project of the server's address and, for a chain session, its task. */
 export interface TasksScope {
@@ -540,7 +540,7 @@ export class TasksTools {
 
   /** The project's read after a write, waited at most `REFRESH_WAIT_MS`: a longer one goes on behind the answer. */
   private async refreshed(project: string): Promise<void> {
-    const read = this.deps.refresh(project)
+    const read = outsideWriting(() => this.deps.refresh(project))
     read.catch(() => undefined)
     let timer: ReturnType<typeof setTimeout> | undefined
     const waited = new Promise<void>((resolve) => (timer = setTimeout(resolve, this.deps.refreshWaitMs ?? REFRESH_WAIT_MS)))

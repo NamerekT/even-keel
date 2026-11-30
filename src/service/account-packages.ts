@@ -15,6 +15,7 @@ import { LogbookMcp, type LogbookSource } from '../logbook/server.js'
 import { foldArchived } from '../logbook/archive.js'
 import { callerOf, currentCaller, LogbookWatch, type CallerDeps } from '../logbook/watch.js'
 import type { Feed } from '../sessions/transcript.js'
+import type { SessionView } from '../state.js'
 import { projectOfFolder } from './git-credentials.js'
 import { databaseDirOf, memoryDirOf } from '../storage/owner.js'
 import { Packages } from '../packages/service.js'
@@ -123,6 +124,16 @@ function wireHubLogbook(ctx: Pick<AccountsContext, 'launches' | 'db' | 'machineL
   })
 }
 
+/**
+ * The run a task's edits are signed with in the change history (`Agent (OpenCode | …)`): its live session, else its
+ * first, among the sessions of every machine of the hub (BTN-1928); `null` — the task has no session.
+ */
+export function taskRunLabel(sessions: SessionView[], task: string): string | null {
+  const ofTask = sessions.filter((each) => each.task === task)
+  const live = ofTask.find((each) => each.lamp !== 'finished') ?? ofTask[0]
+  return live === undefined ? null : runLabelText({ provider: live.agent, model: live.model })
+}
+
 export function wirePackageHub(ctx: AccountsContext): PackageHub {
   return new PackageHub({
     memory: new MemoryMcp({ hub: ctx.memory }, installed(root).version),
@@ -158,11 +169,7 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
           return id === undefined ? null : { id, project: ownerOf(readers, id), prefix }
         },
         rulesOf: (reader) => ctx.readerRules(reader),
-        modelOf: (_project, task) => {
-          const ofTask = ctx.sessions.filter((each) => each.task === task)
-          const live = ofTask.find((each) => each.lamp !== 'finished') ?? ofTask[0]
-          return live === undefined ? null : runLabelText({ provider: live.agent, model: live.model })
-        },
+        modelOf: (_project, task) => taskRunLabel(ctx.machineLink.sessions.sessions(), task),
         runOf: (project, task) => ctx.runOfTask(project, task),
         setRun: (project, task, run) => ctx.setTaskRun(project, task, run),
         poolMachines: (project) => {
