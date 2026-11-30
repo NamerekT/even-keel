@@ -262,6 +262,23 @@ describe('quickAgent', () => {
     expect(quickAgent(providers, undefined, { missing: ['claude'], accounts: [one] })).toBeNull()
     expect(quickAgent(providers, undefined, { missing: ['codex'], accounts: [one, { key: 'codex', agent: 'codex' }] })).toEqual({ provider: 'claude', key: 'global' })
   })
+
+  const signIn = (agent: string, key: string, plan: string | null = 'max') => ({ key, agent, status: { loggedIn: true, authMethod: 'claude.ai', email: 'john@example.com', orgName: null, subscriptionType: plan } })
+
+  it('takes the one CLI sign-in found when no agent has an account yet (BTN-1939)', () => {
+    expect(quickAgent(providers, undefined, { missing: [], accounts: [], cliSignIns: [signIn('claude', 'global')] })).toEqual({ provider: 'claude', key: 'global', adopt: true })
+  })
+
+  it('leaves the pick to the person with sign-ins of several agents or on a free plan', () => {
+    expect(quickAgent(providers, undefined, { missing: [], accounts: [], cliSignIns: [signIn('claude', 'global'), signIn('codex', 'codex', 'plus')] })).toBeNull()
+    expect(quickAgent(providers, undefined, { missing: [], accounts: [], cliSignIns: [signIn('codex', 'codex', 'free')] })).toBeNull()
+  })
+
+  it('prefers an account already added, and takes no sign-in of an agent that cannot run', () => {
+    expect(quickAgent(providers, undefined, { missing: [], accounts: [{ key: 'codex', agent: 'codex' }], cliSignIns: [signIn('claude', 'global')] })).toEqual({ provider: 'codex', key: 'codex' })
+    expect(quickAgent(providers, undefined, { missing: ['claude'], accounts: [], cliSignIns: [signIn('claude', 'global')] })).toBeNull()
+    expect(quickAgent(providers, undefined, { missing: [], accounts: [one, { key: 'work', agent: 'claude' }], cliSignIns: [signIn('codex', 'codex')] })).toBeNull()
+  })
 })
 
 describe('quickGit', () => {

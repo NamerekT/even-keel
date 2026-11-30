@@ -268,12 +268,19 @@ export function fakeAccount(mode: string | null, idle: boolean, limits: RateLimi
       : entry.key === 'codex' ? { ...entry, limits: { ...entry.limits!, sevenDay: { ...limits.sevenDay!, usedPercentage: 100 }, resets: { available: 2, applicable: 1, updatedAt: ago(1) } } } : entry)
     return { ...base, accounts: mode === 'rows-noCodex' ? accounts.filter((entry) => entry.agent !== CODEX) : accounts }
   }
-  if (mode === 'empty' || mode === 'cli' || mode === 'cli-long' || mode === 'cli-error') return {
-    ...fakeAccount(null, idle, limits), accounts: [], active: 'global', apps: [], pool: [],
-    ...(mode !== 'empty' && { globalCheck: { agent: CLAUDE, account: { key: 'global', status: {
+  if (mode === 'empty' || mode === 'cli' || mode === 'cli-long' || mode === 'cli-error' || mode === 'cli-two' || mode === 'cli-free') {
+    const status: AccountStatus = {
       ...FAKE_ACCOUNT, email: mode === 'cli-long' ? 'example-team-with-a-very-long-account-name@department.example.com' : FAKE_ACCOUNT.email,
       ...(mode === 'cli-error' && { orgName: 'refused' }),
-    } } } }),
+      ...(mode === 'cli-free' && { subscriptionType: 'free' }),
+    }
+    const codex: AccountStatus = { loggedIn: true, authMethod: 'chatgpt', email: 'jane.roe@example.com', orgName: null, subscriptionType: 'plus' }
+    return {
+      ...fakeAccount(null, idle, limits), accounts: [], active: 'global', apps: [], pool: [],
+      ...(mode !== 'empty' && { globalCheck: { agent: CLAUDE, account: { key: 'global', status } } }),
+      // The setup's check of every CLI folder (BTN-1939): what `account/discoverAll` would find.
+      cliSignIns: mode === 'empty' ? [] : [{ key: 'global', agent: CLAUDE, status }, ...(mode === 'cli-two' ? [{ key: 'codex', agent: CODEX, status: codex }] : [])],
+    }
   }
   const global = fakeEntry({ limits, projects: FAKE_PROJECTS, sessions: idle ? [] : ['ABC-1', 'ABC-2', 'ABC-3', 'ABC-4', 'ABC-5', 'Scratch notes'] })
   const work = fakeEntry({
@@ -581,12 +588,14 @@ export function accountCommand(account: AccountView, name: string, body: Record<
     const agent = String(body.agent)
     return account.globalCheck?.agent === agent ? account : { ...account, globalCheck: { agent, account: null } }
   }
+  if (name === 'account/discoverAll') return account.cliSignIns !== undefined ? account : { ...account, cliSignIns: [] }
   if (name === 'account/global') {
-    const candidate = account.globalCheck?.account
-    if (candidate == null) throw fail('account.unknown', { key: String(body.agent) })
+    const agent = String(body.agent)
+    const candidate = (account.globalCheck?.agent === agent ? account.globalCheck.account : null) ?? account.cliSignIns?.find((each) => each.agent === agent)
+    if (candidate == null) throw fail('account.unknown', { key: agent })
     if (candidate.status.orgName === 'refused') throw fail('account.needsLogin', { account: candidate.status.email ?? '' })
-    const entry = fakeEntry({ key: candidate.key, agent: String(body.agent), status: candidate.status, global: true })
-    return { ...account, globalCheck: undefined, accounts: [...account.accounts, entry] }
+    const entry = fakeEntry({ key: candidate.key, agent, status: candidate.status, global: true })
+    return { ...account, globalCheck: undefined, cliSignIns: account.cliSignIns?.filter((each) => each.key !== candidate.key), accounts: [...account.accounts, entry] }
   }
   const key = String(body.account)
   if (name === 'account/add' || name === 'account/renew') {

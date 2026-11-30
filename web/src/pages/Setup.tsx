@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import type { PassableStep } from '../../../src/setup.js'
 import type { EvenKeelState, SharedForm } from '../../../src/state.js'
@@ -57,10 +57,16 @@ export function SetupPage({ state }: { state: EvenKeelState }) {
   const navigate = useNavigate()
   const { send, sending, failure } = useCommand()
   const [picked, setPicked] = useState<SetupMode | null>(null)
+  // "Change" on Quick's agent row: the CLI's sign-in it took is offered on the Agent step instead (BTN-1939).
+  const [agentAsked, setAgentAsked] = useState(false)
   const step = setupStep(search)
   const shared = state.config.shared
   const save: Save = (change) => send('settings', { ...shared, ...change, base: shared } as unknown as Record<string, unknown>)
-  const facts = setupFacts(state)
+  const found = setupFacts(state)
+  const facts = agentAsked && found.agentPick?.adopt === true ? { ...found, agentPick: null } : found
+  // The CLI sign-ins of the machine, read once the setup opens, for Quick to take one and the Agent step to offer it.
+  const { send: discover } = useCommand()
+  useEffect(() => void discover('account/discoverAll'), [])
   const mode = picked ?? setupMode(shared.setupPassed) ?? 'quick'
   const line = setupSteps(facts, step === 'start' ? mode : null)
   // A step opened by its address off Quick's line walks Advanced's.
@@ -74,13 +80,14 @@ export function SetupPage({ state }: { state: EvenKeelState }) {
   const pass = async (passable: PassableStep) => shared.setupPassed.includes(passable) || (await save({ setupPassed: [...shared.setupPassed, passable] }))
 
   // Start keeps its pick and the page's language shown, only a guess until written; Quick writes its defaults with them.
-  const start = async () => {
+  // A CLI sign-in Quick took is added first, by the same command as "Use this sign-in" (BTN-1939).
+  const start = async (agent = facts.agentPick) => {
     const languages = shared.language === null ? { language, promptLanguage: language } : {}
     if (mode === 'advanced') return save({ ...languages, setupPassed: advancedPassed(shared.setupPassed) })
-    const change: Partial<SharedForm> = { ...languages, updates: { ...shared.updates, check: true }, setupPassed: quickPassed(shared.setupPassed, quickAsks(facts)) }
+    const change: Partial<SharedForm> = { ...languages, updates: { ...shared.updates, check: true }, setupPassed: quickPassed(shared.setupPassed, quickAsks({ ...facts, agentPick: agent })) }
     const git = quickGit(shared.defaultGit, state.git)
     if (git !== 'ask' && shared.defaultGit === null) change.defaultGit = git
-    const agent = facts.agentPick
+    if (agent?.adopt === true && !(await send('account/global', { agent: agent.provider }))) return false
     if (agent !== null) Object.assign(change, { provider: agent.provider, accounts: { ...shared.accounts, [agent.provider]: agent.key } })
     if (!(await save(change))) return false
     return state.tally !== null || (await send('stats/tally', { mode: 'off' }))
@@ -93,6 +100,11 @@ export function SetupPage({ state }: { state: EvenKeelState }) {
     if (step === 'updates' && !(await pass('updates'))) return
     if (next !== null) void navigate(stepPath(next))
     else done()
+  }
+  // "Change": Quick is kept with the agent left to the person, and the Agent step opens with the sign-in offered.
+  const changeAgent = async () => {
+    setAgentAsked(true)
+    if (await start(null)) void navigate(stepPath('agent'))
   }
   const skipped = async () => {
     if (!(await pass(step as PassableStep))) return
@@ -112,7 +124,7 @@ export function SetupPage({ state }: { state: EvenKeelState }) {
   const parts = step === 'agent' || step === 'git'
   const body =
     step === 'start' ? (
-      <StartStep state={state} mode={mode} asks={line.slice(1)} save={save} sending={sending} onMode={setPicked} />
+      <StartStep state={state} mode={mode} asks={line.slice(1)} agentPick={facts.agentPick} save={save} sending={sending} onMode={setPicked} onChangeAgent={() => void changeAgent()} />
     ) : (
       <StepBody step={step} state={state} save={save} sending={sending} onDone={done} onPicked={() => void onward(true)} />
     )

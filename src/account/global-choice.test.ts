@@ -43,6 +43,28 @@ it('does not check hidden folders until Add account asks, and offers the signed-
   expect(accounts.view.accounts).toEqual([])
 })
 
+it('checks every hidden CLI folder at once when the setup asks, and drops one once it is added', async () => {
+  const { accounts, authStatus } = setup()
+  await accounts.discoverGlobals()
+  expect(authStatus).toHaveBeenCalledOnce()
+  expect(accounts.view.cliSignIns).toEqual([{ key: 'codex', agent: 'codex', status: expect.objectContaining({ email: 'john@example.com', subscriptionType: 'plus' }) }])
+  expect(accounts.view.accounts).toEqual([])
+  await accounts.useGlobal('codex')
+  expect(accounts.view.cliSignIns).toEqual([])
+})
+
+it('reports no CLI sign-in for a folder signed out or of an agent not installed', async () => {
+  const signedOut = setup(false)
+  await signedOut.accounts.discoverGlobals()
+  expect(signedOut.accounts.view.cliSignIns).toEqual([])
+  rmSync(root, { recursive: true, force: true })
+  const absent = setup()
+  absent.options.missing = () => ['codex']
+  await absent.accounts.discoverGlobals()
+  expect(absent.authStatus).not.toHaveBeenCalled()
+  expect(absent.accounts.view.cliSignIns).toEqual([])
+})
+
 it('offers a signed-in CLI folder not added on a machine elsewhere, read again only after its interval', async () => {
   const { accounts, authStatus, options } = setup()
   let now = new Date('2026-11-23T10:00:00Z')

@@ -195,6 +195,45 @@
   font-size: var(--text-14);
 }
 
+/* BTN-1939: the CLI's own sign-in offered before any account, picked in advance. */
+.setup-cli {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: start;
+}
+
+.setup-cli__lead,
+.setup-cli__plan {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.setup-cli__row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--text-14);
+}
+
+.setup-cli__mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.setup-cli__who {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.setup-cli__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-top: var(--space-4);
+}
+
 .setup-accounts {
   width: 100%;
   border-collapse: collapse;
@@ -385,7 +424,7 @@
 
 .setup-quick__row {
   display: grid;
-  grid-template-columns: 20px 120px auto minmax(0, 1fr);
+  grid-template-columns: 20px 120px auto minmax(0, 1fr) auto;
   align-items: baseline;
   column-gap: var(--space-12);
   padding: var(--space-8) var(--space-16);
@@ -439,6 +478,17 @@
   font-size: var(--text-13);
 }
 
+/* BTN-1939: "Change" at the row's end, a small line under the pick and its aside. */
+.setup-quick__change {
+  grid-column: 5;
+}
+
+.setup-quick__limits {
+  grid-column: 3 / 6;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
 /* Narrow: the pick and its aside go under the step's name. */
 @container (max-width: 520px) {
   .setup-quick__row {
@@ -447,8 +497,15 @@
   }
 
   .setup-quick__value,
-  .setup-quick__aside {
+  .setup-quick__aside,
+  .setup-quick__limits,
+  .setup-quick__change {
     grid-column: 2;
+  }
+
+  .setup-quick__change {
+    order: 1;
+    justify-self: start;
   }
 }
 

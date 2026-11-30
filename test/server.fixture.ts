@@ -37,6 +37,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
   }
   const account: AccountControl = {
     discoverGlobal: async (...args) => { record('discoverGlobal')(...args) },
+    discoverGlobals: async () => { record('discoverGlobals')() },
     useGlobal: async (...args) => { record('useGlobal')(...args) },
     add: (agent) => {
       if (calls.some(([name]) => name === 'add')) throw new Error('claude: a sign-in is already running')

@@ -1,3 +1,4 @@
+import type { AccountView } from '../../../src/account/model.js'
 import type { CliCopyView } from '../../../src/agent/cli-state.js'
 import type { PassableStep } from '../../../src/setup.js'
 import type { GitSetupView } from '../../../src/state.js'
@@ -34,16 +35,37 @@ export function setupMode(passed: readonly PassableStep[]): SetupMode | null {
 export interface AgentPick {
   provider: string
   key: string
+  /** The CLI's own sign-in, not added yet (BTN-1939): Quick adds it (`account/global`) before it writes the pick. */
+  adopt?: true
 }
 
-/** Quick's own pick of the agent; `null` — none ready, several, or several accounts of one: the Agent step asks. */
+/**
+ * Quick's own pick of the agent; `null` — none ready, several, or several accounts of one: the Agent step asks. With no
+ * account of an agent that can run, the one CLI sign-in found (`cliSignIns`) is taken, unless several agents have one or
+ * its plan is free (BTN-1939).
+ */
 export function quickAgent(providers: readonly string[], copies: Partial<Record<string, CliCopyView>> | undefined, pool: AccountPool): AgentPick | null {
   const ready = providers.flatMap((provider) => {
     const own = pool.accounts.filter((each) => each.agent === provider)
     return own.length > 0 && cliRunnable(provider, copies?.[provider], pool.missing) ? [own] : []
   })
+  if (ready.length === 0) {
+    const found = cliSignInsOf(providers, copies, pool)
+    const only = found.length === 1 ? found[0]! : undefined
+    return only !== undefined && !freePlan(only.status) ? { provider: only.agent, key: only.key, adopt: true } : null
+  }
   const only = ready.length === 1 ? ready[0]! : []
   return only.length === 1 ? { provider: only[0]!.agent, key: only[0]!.key } : null
+}
+
+/** The CLI sign-ins found (`account/discoverAll`) of agents that can run; `[]` while not looked for yet. */
+export function cliSignInsOf(providers: readonly string[], copies: Partial<Record<string, CliCopyView>> | undefined, pool: AccountPool): CliSignIn[] {
+  return (pool.cliSignIns ?? []).filter((each) => providers.includes(each.agent) && cliRunnable(each.agent, copies?.[each.agent], pool.missing))
+}
+
+/** A sign-in on a free plan: Quick asks rather than run sessions on it (BTN-1939). */
+export function freePlan(status: CliSignIn['status']): boolean {
+  return [status.subscriptionType, status.chatgptPlan].some((plan) => plan?.toLowerCase() === 'free')
 }
 
 /**
@@ -131,9 +153,12 @@ export function cliRunnable(provider: string, copy: CliCopyView | undefined, mis
   return copy.source !== 'system' ? copy.status === 'ready' || copy.status === 'downloading' : copy.system
 }
 
+type CliSignIn = NonNullable<AccountView['cliSignIns']>[number]
+
 interface AccountPool {
   missing: readonly string[]
   accounts: readonly { key: string; agent: string }[]
+  cliSignIns?: readonly CliSignIn[]
 }
 
 /** "Next" on the Git step: git starts from the service and has a name and an e-mail to commit with. */

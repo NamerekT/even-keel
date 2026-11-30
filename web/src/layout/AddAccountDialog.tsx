@@ -43,11 +43,14 @@ export function useFreshAccounts(keys: string[]): string[] {
   return fresh
 }
 
-/** Opens the add dialog over the current page: at the provider pick (null) or at a provider's ways. */
-export function useOpenAdd(): (provider: Provider | null) => void {
+/**
+ * Opens the add dialog over the current page: at the provider pick (null) or at a provider's ways; a way given skips
+ * the check for the CLI's own sign-in, offered already.
+ */
+export function useOpenAdd(): (provider: Provider | null, way?: string) => void {
   const location = useLocation()
   const navigate = useNavigate()
-  return (provider) => void navigate({ pathname: location.pathname, search: withAdd(location.search, provider) }, { state: { adding: 1 } })
+  return (provider, way) => void navigate({ pathname: location.pathname, search: withAdd(location.search, provider, way) }, { state: { adding: 1 } })
 }
 
 /**
