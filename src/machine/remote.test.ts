@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AccountEntry } from '../account/model.js'
 import type { HandoffSnapshot } from '../chain/snapshots.js'
 import { noticeOf } from '../notice/notice.js'
+import type { TaskRun } from '../sessions/runs.js'
 import type { FoundRepository, SessionView, TaskWork } from '../state.js'
 import { emptyBrief } from './brief.js'
 import { bench, machineOf, PROJECT, tick } from './remote.fixture.js'
@@ -448,6 +449,32 @@ describe('the machine port over the link', () => {
     await tick()
     await told
     expect(state.plans).toEqual([plan])
+  })
+
+  it("reads the machine's runs as unread until it posts facts on a brief with the hub's runs of the project (BTN-1914)", async () => {
+    let hubRuns: Record<string, TaskRun> = {}
+    const made = await bench(undefined, undefined, undefined, () => hubRuns)
+    const machine = made.boot('first')
+    stop.push(() => machine.end.stop(), () => made.hub.stop())
+    await machine.end.start()
+    await tick()
+    expect(made.port.runsUnread?.(PROJECT, 'ABC-1')).toBe(false)
+
+    // The run is set on the hub; the machine still holds the brief without it.
+    hubRuns = { 'ABC-1': { provider: 'opencode', model: 'example-model', effort: null, machines: [made.id] } }
+    expect(made.port.runsUnread?.(PROJECT, 'ABC-1')).toBe(true)
+    expect(made.port.runsUnread?.('another-project', 'XYZ-1')).toBe(false)
+
+    const told = made.remote.tellBrief({ ...emptyBrief(), runs: { [PROJECT]: { 'ABC-1': { machines: [made.id], effort: null, model: 'example-model', provider: 'opencode' } } } })
+    await tick()
+    await told
+    expect(made.port.runsUnread?.(PROJECT, 'ABC-1')).toBe(false)
+  })
+
+  it("reads the runs as read before the machine's first snapshot: `sessionsRead` holds the chain then", async () => {
+    const made = await bench(undefined, undefined, undefined, () => ({ 'ABC-1': { provider: 'codex', model: null, effort: null } }))
+    stop.push(() => made.hub.stop())
+    expect(made.port.runsUnread?.(PROJECT, 'ABC-1')).toBe(false)
   })
 
   it('hands the machine the hub brief, and mirrors the task folders and the repositories found (BTN-1246)', async () => {

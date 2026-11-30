@@ -70,11 +70,13 @@ export class LaunchPauses {
 
   /**
    * What keeps a new session of the project from starting: the service's blocks, then a tracker its sessions would not
-   * see, then a package only the user can make ready, which a fix session of a red main does not wait for.
+   * see, then a package only the user can make ready, which a fix session of a red main does not wait for. While the
+   * task's machine has not read its run (BTN-1914), only the project's own blocks: the task's account is not known yet.
    */
   block(project: string, task?: string): Notice | undefined {
     const packages = task !== undefined && isFixName(task) ? undefined : this.deps.machine.packagesPause(project, task)
-    return this.deps.blocked(project, task) ?? this.deps.trackerBlock(project) ?? packages
+    const unread = task !== undefined && this.deps.machine.runsUnread?.(project, task) === true
+    return this.deps.blocked(project, unread ? undefined : task) ?? this.deps.trackerBlock(project) ?? packages
   }
 
   /**

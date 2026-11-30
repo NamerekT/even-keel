@@ -24,6 +24,9 @@ import type { Unchanged } from './unchanged.js'
 
 const SLOT_RETRY_MS = 30_000
 
+/** The task each lane was last logged waiting on for its machine to read the task's run, so the wait is logged once. */
+const runsWaits = new WeakMap<ActiveChain, string>()
+
 /** What a part of `Dispatcher.step` needs of the dispatcher: its parts and the moves of a lane. */
 export interface StepHost {
   readonly state: ChainState
@@ -253,6 +256,14 @@ export async function launchNext(host: StepHost, chain: ActiveChain, tasks: Task
     host.halt(chain, blocked)
     return 'end'
   }
+
+  // A run set a moment ago may not have reached the machine: its account and blocks are still the older run's (BTN-1914).
+  if (deps.machine.runsUnread?.(chain.project, task) === true) {
+    if (runsWaits.get(chain) !== task) deps.log(`chain: ${task} waits for its machine to read the task's run`)
+    runsWaits.set(chain, task)
+    return 'end'
+  }
+  runsWaits.delete(chain)
 
   if (own === undefined && returned === undefined && moveOffLimit(state, deps, chain, task)) return 'again'
   if (pauses.waits(chain, task, fix !== undefined)) return 'end'

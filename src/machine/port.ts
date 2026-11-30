@@ -166,6 +166,12 @@ export interface MachinePort {
   /** Snapshot. Why the account or the CLI `task` would start on holds a launch. */
   launchBlock: (project: string, task: string) => Notice | undefined
   /**
+   * Snapshot. The machine that runs `task` has not yet posted facts read on the project's task runs the hub holds now
+   * (BTN-1914): its account, `launchBlock` and limits may still be those of an older run, so the launch waits without a
+   * pause. Absent or `false` — the members read the machine's runs as the hub's.
+   */
+  runsUnread?: (project: string, task: string) => boolean
+  /**
    * Snapshot. Why the account the task's current session runs on cannot take an answer (BTN-1396): its limit is spent
    * (`chain.limitSpent` naming it) or its folder holds a launch. `undefined` — it can, or the task has no session.
    */

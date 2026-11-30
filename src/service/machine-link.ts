@@ -273,6 +273,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
   /** What the hub's port of any machine of its chain needs of the hub, the machine named. */
   const remoteOf = (machine: () => string) => ({
     projectOf: ctx.projectOf,
+    runsOf: ctx.runsOfProject,
     projectOfSession: (sessionId: string) => ctx.launches.findLast((entry) => entry.sessionId === sessionId)?.project,
     lastSession: (project: string, task: string) => ctx.launches.findLast((entry) => entry.project === project && entry.task === task)?.sessionId,
     brief: async (project: string, task: string, retained?: boolean) => {
