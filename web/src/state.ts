@@ -331,9 +331,11 @@ export function readyButton(state: EvenKeelState, project: string, task: { id: s
 
 /**
  * Whether a chain task has the "To the backlog" button: the tracker can move it back to its backlog status or take the
- * required labels off, and no session of it is live — that would be a new way to touch a session (invariant 1).
+ * required labels off, and no session of it is live — that would be a new way to touch a session (invariant 1). A failed
+ * job with no process left (`ended`) is not live, as the service's `holdsTask` has it (BTN-1855).
  */
-export const hasLiveSession = (state: EvenKeelState, task: string): boolean => state.sessions.some((view) => view.task === task && view.lamp !== 'finished')
+export const hasLiveSession = (state: EvenKeelState, task: string): boolean =>
+  state.sessions.some((view) => view.task === task && view.lamp !== 'finished' && view.ended !== true)
 
 export function canUnready(state: EvenKeelState, project: string, task: { id: string; stage: StatusCategory | null }): boolean {
   if (hasLiveSession(state, task.id)) return false
