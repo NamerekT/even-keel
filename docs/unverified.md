@@ -371,7 +371,6 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 374 | [The night sky whole after the background on Android](unverified/page.md#the-night-sky-whole-after-the-background-on-android-btn-1926) | the page open on an Android phone in Chrome while unattended mode is on, back from a long stay in the background | the moon comes back torn and a pink line crosses the logo; turn the mode off and on, or reload | — |
 | 375 | [A built-in task whose session failed can be deleted](unverified/trackers.md#a-built-in-task-whose-session-failed-can-be-deleted-btn-1855) | built-in tasks whose session failed or was killed on a machine elsewhere (the hub's own machine checked) | the task cannot be deleted while its lamp is red; move it to another status | — |
 | 376 | [An SDK session's MCP servers in the initialize request](unverified/sessions.md#an-sdk-sessions-mcp-servers-in-the-initialize-request-btn-1859) | Claude on Execution = Agent SDK with packages' MCP servers | the session does not start or loses its tracker's tools; set Execution to `CLI --bg` | — |
-| 377 | [A renewed chat without its transcript asks, not searches](unverified/sessions.md#a-renewed-chat-without-its-transcript-asks-not-searches-btn-1850) | project chats renewed onto another machine whose old transcript could not be carried | the new session answers from another chat's transcript found in the account folder; tell it the old chat stayed elsewhere | — |
 
 ### Waiting for the event / not checked by choice
 
