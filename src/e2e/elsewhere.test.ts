@@ -302,6 +302,74 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     await done()
   })
 
+  it("takes a project chat's message mid-turn into its session elsewhere: the hub's mailbox gets it, where the hooks ask (BTN-1930)", async () => {
+    const machine = await connected()
+    const card = await run.answer<{ id: string }>('chats/create', { project: PROJECT_ID, account: ACCOUNT, machine })
+    const ready = new Gate()
+    const gate = new Gate()
+    const got: (string | null)[] = []
+    run.agent.script(card.id, async (turn) => {
+      turn.show({ text: 'Working' })
+      await turn.park(ready)
+      got.push(await turn.mail('PreToolUse'))
+      await turn.park(gate)
+      got.push(await turn.mail('PostToolUse'))
+      return { say: 'The code word is walrus.' }
+    })
+    await run.answer('chats/send', { id: card.id, text: 'Hi' })
+    await run.until(() => run.agent.sessionsOf(card.id).length > 0, 'the chat launched')
+    const sessionId = run.agent.sessionsOf(card.id)[0]!.sessionId
+    await run.until(() => run.service.machineLink.network.holderOf(sessionId) === elsewhere.machine && run.service.machineLink.network.port(machine)?.midTurn(card.id) === true, 'the machine holds the chat session mid-turn')
+    ready.open()
+    await run.until(() => got.length === 1, 'the hook of the chat asked for mail')
+    await run.until(() => run.service.getState().mailbox[sessionId]?.listens === true, 'the page sees the session listen')
+
+    await run.answer('chats/send', { id: card.id, text: 'Code word: walrus' })
+    expect(run.service.mailbox.of(sessionId)).toEqual([expect.objectContaining({ task: card.id, fate: 'waiting' })])
+    gate.open()
+    await run.until(() => got.length === 2, 'the hook asked again')
+    expect(got).toEqual([null, expect.stringContaining('Code word: walrus')])
+    expect(run.service.getState().mailbox[sessionId]?.mail).toEqual([expect.objectContaining({ fate: 'delivered', event: 'PostToolUse' })])
+    expect(run.agent.calls.filter((call) => call.kind === 'resume' && call.sessionId === sessionId)).toEqual([])
+  })
+
+  it("resumes a project chat's session elsewhere with the message its hooks missed at the end of the turn (BTN-1930)", async () => {
+    const machine = await connected()
+    const card = await run.answer<{ id: string }>('chats/create', { project: PROJECT_ID, account: ACCOUNT, machine })
+    const ready = new Gate()
+    const gate = new Gate()
+    let asked = false
+    run.agent.script(
+      card.id,
+      async (turn) => {
+        turn.show({ text: 'Working' })
+        await turn.park(ready)
+        await turn.mail('PreToolUse')
+        asked = true
+        await turn.park(gate)
+        return { say: 'Done.' }
+      },
+      async () => ({ say: 'The code word is otter.' }),
+    )
+    await run.answer('chats/send', { id: card.id, text: 'Hi' })
+    await run.until(() => run.agent.sessionsOf(card.id).length > 0, 'the chat launched')
+    const sessionId = run.agent.sessionsOf(card.id)[0]!.sessionId
+    await run.until(() => run.service.machineLink.network.holderOf(sessionId) === elsewhere.machine && run.service.machineLink.network.port(machine)?.midTurn(card.id) === true, 'the machine holds the chat session mid-turn')
+    ready.open()
+    await run.until(() => asked && run.service.getState().mailbox[sessionId]?.listens === true, 'the page sees the session listen')
+
+    await run.answer('chats/send', { id: card.id, text: 'Code word: otter' })
+    // Past the mailbox's grace the hub still reads the turn under way on the chat's machine: no resume yet.
+    await run.pass(30_000)
+    expect(run.service.mailbox.of(sessionId)).toEqual([expect.objectContaining({ fate: 'waiting' })])
+    expect(run.agent.calls.filter((call) => call.kind === 'resume')).toEqual([])
+    gate.open()
+    await run.until(() => run.agent.calls.some((call) => call.kind === 'resume' && call.task === card.id), 'the chat went on by a resume', { limitMs: 2 * 60_000 })
+    expect(run.agent.calls.find((call) => call.kind === 'resume' && call.task === card.id)!.prompt).toContain('Code word: otter')
+    await run.until(() => run.service.mailbox.of(sessionId)[0]?.fate === 'delivered', 'the message settled')
+    expect(run.service.mailbox.of(sessionId)).toEqual([expect.objectContaining({ fate: 'delivered', event: 'resume' })])
+  })
+
   it("names the wait for the first limits poll of the machine's account in the chain, and launches once it answers (BTN-1521)", async () => {
     const gate = new Gate()
     // Every first poll is held, the hub's too, whose limits of the same account the machine would take: the account is

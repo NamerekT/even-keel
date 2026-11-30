@@ -5,10 +5,12 @@ import { pickedOf, placeOf, placesOf, type ChatPlaceDeps } from '../chats/places
 import { ChatStore } from '../chats/store.js'
 import { LOGBOOK_SERVER } from '../logbook/server.js'
 import type { MachineServices } from '../machine/services.js'
+import { replyParts } from '../sessions/ask.js'
+import { typedText } from '../sessions/commandPrompt.js'
 import type { ServiceContext } from '../service.js'
 import type { LinkedMachine } from './machine-link.js'
 
-type ChatsContext = Pick<ServiceContext, 'configStore' | 'db' | 'machineLink' | 'packages' | 'promptLanguage' | 'stateChanged' | 'writes'>
+type ChatsContext = Pick<ServiceContext, 'configStore' | 'db' | 'machineLink' | 'mailbox' | 'packages' | 'promptLanguage' | 'stateChanged' | 'writes'>
 
 /** How often the chats keep what their sessions said and the day-old ones go to the archive. */
 export const CHATS_SWEEP_MS = 60_000
@@ -78,5 +80,13 @@ export async function wireProjectChats(ctx: ChatsContext): Promise<ProjectChats>
     log: (line) => console.log(line),
     now: () => new Date(),
     ceiling: () => ctx.configStore.current.chatSessions,
+    // The mailbox keeps a chat command as typed, as the machine's does: the hook expands it when it delivers the message.
+    hubMail: {
+      elsewhere: (machine) => machine !== link.own(),
+      post: (chat, sessionId, prompt) => {
+        const { text, files } = replyParts(prompt, null)
+        ctx.mailbox.post(chat, sessionId, typedText(text), files)
+      },
+    },
   })
 }

@@ -123,6 +123,28 @@ describe('ProjectChats', { timeout: 120_000 }, () => {
     }
   })
 
+  it("puts a message mid-turn of a chat elsewhere into the hub's mailbox, where its hooks ask (BTN-1930)", async () => {
+    const { chats, calls, switches, hubMail, close } = await setup()
+    try {
+      const far = await chats.create(ABC, { account: 'global', model: 'opus', effort: null }, FAR)
+      const own = await chats.create(ABC, { account: 'global', model: 'opus', effort: null })
+      await chats.send(far.id, { text: 'Hello', files: [] })
+      await chats.send(own.id, { text: 'Hello', files: [] })
+      switches.toHub = true
+      const card = await chats.send(far.id, { text: 'Code word: walrus', files: [] })
+      expect(calls.at(-1)).toEqual(['send', ABC, far.id, { model: 'opus', effort: null, prompt: 'Code word: walrus\n', hubMail: true }])
+      expect(hubMail).toEqual([[far.id, `session-${far.id}`, 'Code word: walrus\n']])
+      expect(card).toMatchObject({ sessionId: `session-${far.id}`, last: { from: 'user', text: 'Code word: walrus' } })
+      // The own machine's mailbox is the hub's: it posts there itself.
+      await chats.send(own.id, { text: 'And here?', files: [] })
+      expect(calls.at(-1)).toEqual(['send', ABC, own.id, { model: 'opus', effort: null, prompt: 'And here?\n' }])
+      await expect(chats.resume(far.id, `session-${far.id}`, 'Still busy')).resolves.toBe(true)
+      expect(hubMail).toHaveLength(2)
+    } finally {
+      await close()
+    }
+  })
+
   it('refuses a message to an archived or unknown chat and to a machine off the link', async () => {
     const { chats, close } = await setup()
     const offline = await setup({ offline: true })

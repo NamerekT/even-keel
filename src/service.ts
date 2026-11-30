@@ -68,6 +68,7 @@ import { Writes } from './storage/database.js'
 import { keptDatabase } from './storage/owner.js'
 import { stateValue } from './storage/service-state.js'
 import { MACHINE_DIR, openMachineDatabase } from './link/machine-store.js'
+import { midTurnOf } from './machine/page.js'
 import { importMachineStores } from './machine/state.js'
 import { VACUUM_EVERY_MS,vacuumDatabase } from './storage/vacuum.js'
 import { ADAPTERS } from './tracker/adapters.js'
@@ -658,7 +659,13 @@ const { mailRelay, answerSession } = createChat({
   // A session elsewhere's too, by its machine's mirror (BTN-1633): its chat and its mail's settling are the hub's.
   liveView: (task) => machineLink.sessions.liveView(task),
   sessions: () => machineLink.sessions.sessions(),
-  midTurn: (task) => machineLink.port.midTurn(task),
+  midTurn: midTurnOf({
+    port: { midTurn: (task) => machineLink.port.midTurn(task) },
+    portOf: (machine) => machineLink.network.port(machine),
+    liveView: (task) => machineLink.sessions.liveView(task),
+    sessionMachine: (sessionId) => machineLink.sessionMachine(sessionId),
+    own: () => machineLink.own(),
+  }),
   steering: (sessionId) => machineLink.sessions.steers(sessionId),
   chat: machineLink.services.chat,
   chatOf: (sessionId) => machineLink.chatOf(sessionId),

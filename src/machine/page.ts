@@ -4,7 +4,9 @@ import type { RateLimits } from '../limits/model.js'
 import type { UsageHealth } from '../limits/usage.js'
 import type { Mail, SessionMail } from '../sessions/mail.js'
 import type { BranchDiff, FoundRepository, SessionView, TaskWork } from '../state.js'
+import { isChatName } from '../chats/model.js'
 import type { MachineFacts } from './facts.js'
+import type { MachinePort } from './port.js'
 
 const WAITING: UsageHealth = { state: 'waiting', reason: null, since: null }
 
@@ -125,6 +127,27 @@ export function allSessions(pages: () => PageReads[]): SessionReads {
       }
       return 0
     },
+  }
+}
+
+type TurnReads = Pick<MachinePort, 'midTurn'>
+
+/**
+ * Whether the task's session is in the middle of a turn, for the hub's mailbox: a task's through the pool, a project
+ * chat's on the machine its session is at (BTN-1930) — a chat is no task of the pool, which reads it on the own machine.
+ */
+export function midTurnOf(deps: {
+  port: TurnReads
+  portOf: (machine: string) => TurnReads | undefined
+  liveView: (task: string) => { sessionId: string } | undefined
+  sessionMachine: (sessionId: string) => string | undefined
+  own: () => string
+}): (task: string) => boolean {
+  return (task) => {
+    const sessionId = isChatName(task) ? deps.liveView(task)?.sessionId : undefined
+    const machine = sessionId === undefined ? undefined : deps.sessionMachine(sessionId)
+    const port = machine === undefined || machine === deps.own() ? deps.port : deps.portOf(machine)
+    return (port ?? deps.port).midTurn(task)
   }
 }
 

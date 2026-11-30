@@ -86,14 +86,28 @@ export interface ChatStart {
 }
 
 /**
+ * A chat's next message. `hubMail` — the hub, not this machine, keeps the mailbox the session's hooks ask: they ask the
+ * hub's page from a machine elsewhere (BTN-1633, BTN-1930). A machine of an older build ignores it.
+ */
+export type ChatSend = Omit<ChatStart, 'account'> & { hubMail?: true }
+
+/** A message `send` left to the hub's mailbox: the session whose hooks take it at their next call (BTN-1930). */
+export interface ChatMail {
+  mailbox: string
+}
+
+/**
  * A project chat's session on the machine where the project's folder is (`src/service/machine-chats.ts`): found by
  * the chat's id, which is its name, through the session monitor.
  */
 export interface MachineChats {
   /** Starts the chat's first session in `folder`; its session id. */
   launch(project: string, folder: string, chat: string, start: ChatStart): Promise<string>
-  /** The user's next message: into the live session, else a resume of it; a turn under way refuses it (`chats.busy`). */
-  send(project: string, chat: string, start: Omit<ChatStart, 'account'>): Promise<string>
+  /**
+   * The user's next message: into the live session, else a resume of it; a turn under way refuses it (`chats.busy`).
+   * With `hubMail`, a message for the mailbox of a turn at work is left to the hub (`ChatMail`).
+   */
+  send(project: string, chat: string, start: ChatSend): Promise<string | ChatMail>
   /** Stops the chat's session, mid-turn too; one the monitor never saw is left alone. */
   stop(chat: string): Promise<void>
   /**

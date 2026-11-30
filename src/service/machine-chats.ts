@@ -96,6 +96,11 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
       if (!hung && !hooks && ((await ctx.typedIn(chat, session, start.prompt)) || (await ctx.toldInbox(chat, session, start.prompt)))) return session.sessionId
       if (busy) {
         if (!hung && ctx.mailbox.listens(session.sessionId)) {
+          // Hooks that ask the hub's page never read this machine's mailbox (BTN-1930).
+          if (start.hubMail === true) {
+            console.log(`chats: ${chat}: the message for the working session ${session.sessionId} goes to the hub's mailbox, where its hooks ask`)
+            return { mailbox: session.sessionId }
+          }
           const { text, files } = replyParts(start.prompt, null)
           ctx.mailbox.post(chat, session.sessionId, typedText(text), files)
           console.log(`chats: ${chat}: the message waits in the mailbox of the working session ${session.sessionId}`)

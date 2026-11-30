@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MachineFacts } from './facts.js'
-import { allSessions, pageReads, withHubMail } from './page.js'
+import { allSessions, midTurnOf, pageReads, withHubMail } from './page.js'
 import type { Mail } from '../sessions/mail.js'
 import type { SessionView } from '../state.js'
 
@@ -74,5 +74,24 @@ describe('withHubMail', () => {
   it('leaves the sessions of the own machine as its mirror has them', () => {
     const box = withHubMail({ a: { listens: true, steers: false, mail: [] } }, [], hub(['a'], [mail(1, 'a', '2026-11-24T10:00:00.000Z')]))
     expect(box).toEqual({ a: { listens: true, steers: false, mail: [] } })
+  })
+})
+
+describe('midTurnOf', () => {
+  const chat = 'chat-0123456789ab'
+  const ports: Record<string, Set<string>> = { own: new Set(['ABC-1']), far: new Set([chat]) }
+  const portOf = (machine: string) => ({ midTurn: (task: string) => ports[machine]?.has(task) === true })
+  const midTurn = midTurnOf({
+    port: portOf('own'),
+    portOf: (machine) => (machine === 'gone' ? undefined : portOf(machine)),
+    liveView: (task) => (task === chat ? { sessionId: 'session-far' } : undefined),
+    sessionMachine: (sessionId) => (sessionId === 'session-far' ? 'far' : undefined),
+    own: () => 'own',
+  })
+
+  it("reads a chat's turn on the machine its session is at, a task's through the pool (BTN-1930)", () => {
+    expect(midTurn(chat)).toBe(true)
+    expect(midTurn('ABC-1')).toBe(true)
+    expect(midTurn('chat-ffffffffffff')).toBe(false)
   })
 })
