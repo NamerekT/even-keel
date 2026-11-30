@@ -93,7 +93,7 @@ Not run:
 
 - a live Codex denial of a main-branch +refspec: per EKR-66, keep the non-main +refspec as an allowed control and check `+HEAD:refs/heads/<main branch>` on a disposable remote;
 - Copilot's main-branch force-refspec rules (EKR-74) in a service-chain launch and on other platforms, and BTN-642's push spellings on Copilot outside Linux;
-- BTN-1173's colon-refspec and `rm -rf C:` rules on Claude in a chain session of the service, and the colon refspec on OpenCode;
+- BTN-1173's colon-refspec and `rm -rf C:` rules on Claude and the colon refspec on OpenCode in a chain session of the service outside Linux (both refused in Docker on Linux on 2026-11-29, [verified](../verified/opencode.md));
 - Codex on other platforms, the `rm -rf` groups on macOS, other agents and subagents.
 
 **Workaround:** retain server-side branch protection and use disposable targets when checking native rules.
