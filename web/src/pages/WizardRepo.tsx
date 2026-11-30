@@ -49,14 +49,25 @@ export function gitReadiness(state: EvenKeelState): { missing: boolean } {
   return { missing: state.git?.version === null }
 }
 
+/** The switch "In a git repository / Without git"; without git the greyed first says why in its tip (BTN-1937). */
+export function modeOptions(missing: boolean): [WizardMode, string, string?][] {
+  return [
+    ['git', t.wizard.modeGit, missing ? t.creation.gitBlocked : undefined],
+    ['plain', t.wizard.modePlain],
+  ]
+}
+
+type WizardMode = 'git' | 'plain'
+
 /**
- * No git on the service's machine, with the way to the setup's Git step: a calm line while "Without git" is chosen —
- * nothing is wrong then (BTN-1933) — and an error only while a git repository is chosen, which cannot work.
+ * No git on the service's machine while a git repository is still chosen, which cannot work: an error with the way to
+ * the setup's Git step. With "Without git" chosen nothing is wrong and nothing is said (BTN-1937).
  */
-export function GitMissingGate({ git }: { git: boolean }) {
+export function GitMissingGate({ missing, git }: { missing: boolean; git: boolean }) {
+  if (!missing || !git) return null
   return (
     <span className="project-add__gate">
-      <Status plain={!git}>{git ? t.creation.gitMissing : t.creation.gitAbsent}</Status>
+      <Status>{t.creation.gitMissing}</Status>
       <Link className="button button--small" to={stepPath('git')}>
         {t.creation.gitSetup}
       </Link>
@@ -126,17 +137,14 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
         control={
           <Segmented
             label={t.wizard.mode}
-            options={[
-              ['git', t.wizard.modeGit],
-              ['plain', t.wizard.modePlain],
-            ]}
+            options={modeOptions(ready.missing)}
             value={fields.git ? 'git' : 'plain'}
             blocked={ready.missing ? ['git'] : []}
             onChange={(mode) => set({ git: mode === 'git' })}
           />
         }
       >
-        {ready.missing && <GitMissingGate git={fields.git} />}
+        <GitMissingGate missing={ready.missing} git={fields.git} />
       </Row>
       {fields.git && (
         <div className="settings__field">
