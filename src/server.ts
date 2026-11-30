@@ -17,7 +17,7 @@ import { englishOf, fail, type Notice } from './notice/notice.js'
 import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
 import { guardedServer } from './server-guard.js'
 import { cleanMachineSettings } from './service/machine-settings.js'
-import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, commandTarget, draftOf, editChoiceOf, feedDraftOf, flagOf, hotkeysOf, joinRequestsOf, labelList, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, optionalText, profileRulesOf, projectFormOf, projectOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
+import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, commandTarget, draftOf, editChoiceOf, feedDraftOf, flagOf, hotkeysOf, joinRequestsOf, labelList, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, optionalText, profileRulesOf, projectFormOf, projectOf, recordingDetailsOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
 import { eventWriter, readJsonBody, sendFailure, sendFile, sendJson, serveStatic } from './server-response.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import { HOOK_EVENTS, type MailEvent } from './sessions/mail.js'
@@ -283,7 +283,7 @@ const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, 
     (await history?.outsideArchive?.(projectOf(body), body.after === null || body.after === undefined ? null : textOf(body.after, 'after'))) ?? { tasks: [], next: null },
   'dictation/transcribe': async ({ dictation }, body) => {
     if (dictation === undefined) throw fail('dictation.off', {})
-    return { text: await dictation.transcribe(textOf(body.audio, 'audio'), textOf(body.type, 'type')) }
+    return { text: await dictation.transcribe(textOf(body.audio, 'audio'), textOf(body.type, 'type'), recordingDetailsOf(body)) }
   },
   'chat/menu': async ({ chatMenu }, body) =>
     (await chatMenu?.(projectOf(body), optionalText(body.task, 'task'), optionalText(body.chat, 'chat'), optionalText(body.agent, 'agent') ?? undefined)) ?? [],

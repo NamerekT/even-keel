@@ -20,6 +20,7 @@ import type { Protection } from './sessions/protection.js'
 import { PASSABLE_STEPS, type PassableStep } from './setup.js'
 import { BROWSER_ID, hotkeyBindingsOf, type HotkeyBindings } from './hotkeys.js'
 import type { JoinRequest } from './jobs/model.js'
+import type { RecordingDetails } from './dictation/transcribe.js'
 
 export function browserOf(body: Record<string, unknown>): string {
   if (typeof body.browser !== 'string' || !BROWSER_ID.test(body.browser)) throw fail('request.required', { field: 'browser' })
@@ -455,6 +456,15 @@ export function listOf(body: Record<string, unknown>, code: Extract<NoticeCode, 
   const { order } = body
   if (!Array.isArray(order) || !order.every((item) => typeof item === 'string')) throw fail(code, {})
   return order
+}
+
+/** What the page tells of a recording besides its sound (BTN-1905); a malformed field is left out, an older page sends none. */
+export function recordingDetailsOf(body: Record<string, unknown>): RecordingDetails {
+  const { languages, ms } = body
+  return {
+    ...(Array.isArray(languages) && languages.every((item) => typeof item === 'string') ? { languages: languages as string[] } : {}),
+    ...(typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 ? { ms } : {}),
+  }
 }
 
 /** A clone asked or refused outright; anything else — the folder decides (BTN-1298): a clone into a free one, a clone there taken. */
