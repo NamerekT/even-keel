@@ -165,6 +165,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     },
     runsStamp: (project) => machine.brief.runsStamp(project),
     reported: (project) => machine.brief.reported(project),
+    pins: (project) => machine.packages.pinsOf(project),
     model: (project, task) => machine.choiceFor(project, task).model,
     accounts: () => machine.homes.all().map((home) => home.key),
     limitsOf: (account) => machine.limits.limits(account),

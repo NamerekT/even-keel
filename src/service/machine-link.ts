@@ -315,10 +315,22 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       moves.launched(project, task)
     },
     released: (project: string, task: string) => {
+      const holder = assignments.machineOf(project, task)
       assignments.release(project, task)
       moves.drop(project, task)
+      // The pins the hub took from a machine elsewhere go with its place there (BTN-1992); the own machine releases its own.
+      if (machine() !== own && (holder === undefined || holder === machine())) ctx.packages.release(project, task)
     },
     held: (named: ReadonlySet<string>, live: AssignedTask[]) => assignments.reconcile(machine(), named, live),
+    // A machine elsewhere's pins hold the hub's installs its tasks run on, and their routes (BTN-1992).
+    pins: (pins: Record<string, Record<string, Record<string, string>>>) => {
+      if (machine() === own) return
+      try {
+        ctx.packages.holdElsewhere(pins, assignments.of(machine()))
+      } catch (error) {
+        log(`packages: the pins of machine ${machine()} were not taken: ${messageOf(error)}`)
+      }
+    },
     log,
   })
 

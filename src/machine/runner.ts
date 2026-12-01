@@ -84,6 +84,8 @@ export interface RunnerDeps {
   runsStamp?: (project: string) => string
   /** The tasks of the project whose check before the merge reported. */
   reported: (project: string) => string[]
+  /** By task, the installs the project's tasks are pinned to here (`ProjectFacts.pins`). */
+  pins?: (project: string) => Record<string, Record<string, string>>
   /** The model a new session of the project (or of `task`) would ask for. */
   model: (project: string, task?: string) => string | null
   accounts: () => string[]
@@ -298,8 +300,10 @@ export class MachineRunner {
       const blocked = local.packagesBlocked(project)
       const held = blocked ? local.packagesHeld?.(project) : undefined
       const runs = this.deps.runsStamp?.(project)
+      const pins = this.deps.pins?.(project)
       projects[project] = {
         ...(runs !== undefined && { runs }),
+        ...(pins !== undefined && { pins }),
         ...(blocked && { packagesBlocked: true as const }),
         ...(held !== undefined && { packagesHeld: held }),
         ...(pause !== undefined && { packagesPause: pause }),

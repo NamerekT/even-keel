@@ -58,6 +58,8 @@ export interface RemoteDeps {
    * with a live session there.
    */
   held?: (named: ReadonlySet<string>, live: AssignedTask[]) => HeldChanges
+  /** A machine elsewhere's package pins by project and task, after each post (`ProjectFacts.pins`, BTN-1992). */
+  pins?: (pins: Record<string, Record<string, Record<string, string>>>) => void
   /**
    * With the machine in this process: has it post what changed and waits until the hub took it, so a step of the chain
    * reads the machine as it is now. Absent for a machine elsewhere, whose mirror is as fresh as its last event.
@@ -325,6 +327,7 @@ export class RemoteMachine {
         this.mirror = snapshot as FactsSnapshot
         this.unsquared = true
         this.square()
+        this.tellPins()
         this.deps.changed?.()
       },
       event: (machine, event) => (this.mine(machine) ? this.event(event) : undefined),
@@ -352,6 +355,15 @@ export class RemoteMachine {
         ? `machine: ${task} has a live session on machine ${machine} and no row in machine_tasks, it is added`
         : `machine: ${task} has a live session on machine ${machine} and was ${from}'s in machine_tasks, it is ${machine}'s now`)
     }
+  }
+
+  /** Only the projects whose facts carry pins: a machine older than BTN-1992 tells none. */
+  private tellPins(): void {
+    const { pins } = this.deps
+    if (pins === undefined) return
+    const projects = this.mirror?.facts?.projects
+    if (projects === undefined) return
+    pins(Object.fromEntries(Object.entries(projects).flatMap(([project, facts]) => (facts.pins === undefined ? [] : [[project, facts.pins] as const]))))
   }
 
   private mine(machine: string): boolean {
@@ -414,6 +426,7 @@ export class RemoteMachine {
       if (this.mirror === undefined || boot !== this.mirror.boot || rev <= this.mirror.rev) return
       this.mirror = { boot, rev, facts: applyPatch(this.mirror.facts, patch) }
       this.square()
+      this.tellPins()
       this.deps.changed?.()
     } else if (event.type === DONE_EVENT) {
       const done = payload as unknown as CommandDone
