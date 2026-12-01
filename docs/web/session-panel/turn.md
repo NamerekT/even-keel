@@ -45,11 +45,20 @@ BTN-1490. The send button stays available while the session listens, with its ho
 - **After the first read.** They join the feed only after the window's first read of the transcript: until then a window with a session shows the loader, a reopened project chat's first message included, and does not look starting (BTN-1698, `shownLines` in `web/src/pages/sentLines.ts`); only a message sent from this window, or one with no session to read yet, shows before the read.
 - **A returned message** shows the red mark with the reason (question, stopped session or closed task). Its text and locally submitted attachments go back ahead of the current draft once: the draft keeps the original files while mail waits and records which returns it has restored. A browser that lacks the original files puts their session paths in the draft.
 
+## A message's foot
+
+BTN-1954, `MessageFoot` and `AgoTime` in `web/src/pages/MessageFoot.tsx`, `web/src/pages/messageFoot.css`.
+
+- **Where.** Under the end of each finished turn — the agent's last text before the next user line, and the feed's last text only while no turn runs (`turnEnds` in `web/src/pages/turnEnds.ts`) — and in the stamp under each user bubble, beside its delivery mark. Calls and texts in mid-turn have no foot: their time stands in the left margin on pointing, on a desktop only.
+- **What.** A copy icon (the message's markdown, a check mark for a second; no icon without a clipboard), the time since the message, and on the feed's last text "Accept as answer" while `ChatTarget.accepts` (`button--small`, through the composer's handle as the banner).
+- **Time** reads "just now", then `Intl.RelativeTimeFormat` minutes, hours and days up to 7 days, then a short date, with the year when it is not this one (`formatAgoLong` in `web/src/format.ts`); it moves on by one shared 20 s clock (`useSharedNow` in `web/src/layout/useNow.ts`); its tip is the full date (`formatFullTime`).
+- **Desktop** (`(hover: hover) and (min-width: 761px)`): the foot fades in on pointing at its message and its room is held all the time, so nothing moves. **Phone**: always shown, its icons 44 px (BTN-1947).
+
 ## The menu of the agent's last message
 
 BTN-1363, `MessageMenu` in `web/src/pages/MessageMenu.tsx`, the look of `MoreMenu`'s list.
 
-- **Opening.** The last text line of the feed opens it on a right click, and on a touch screen from a quiet ⋯ under the line (`MoreMenu quiet`, `.message-menu__more`, shown only by `@media (hover: none)`). A finger's long press stays the browser's: its word selection and its own menu, so the user can select a part of the text (BTN-1896). A `contextmenu` that follows a touch `pointerdown`, or carries `pointerType: 'touch'` (Android's long press), is not taken.
+- **Opening.** The last text line of the feed opens it on a right click; a touch screen has no button for it, its items being in the message's foot (BTN-1954). A finger's long press stays the browser's: its word selection and its own menu, so the user can select a part of the text (BTN-1896). A `contextmenu` that follows a touch `pointerdown`, or carries `pointerType: 'touch'` (Android's long press), is not taken.
 - **Items**: "Accept as answer" while `ChatTarget.accepts` (it goes through the composer's handle, so a refusal is the same banner) and "Copy text" where the page has a clipboard.
 - **Closing**: Escape, Tab, a press elsewhere, a scroll and a resize. Text selected in the message keeps the browser's menu, and so does a message with no item.
 

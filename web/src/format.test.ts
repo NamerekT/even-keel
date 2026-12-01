@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { formatAgo, formatClock, formatElapsed, formatFullTime, formatLineTime, formatMoment, formatSpan, formatSavedTokens, formatStamp, formatTokens, minuteMarks } from './format.js'
+import { formatAgo, formatAgoLong, formatClock, formatElapsed, formatFullTime, formatLineTime, formatMoment, formatSpan, formatSavedTokens, formatStamp, formatTokens, minuteMarks } from './format.js'
 import { setLanguage } from './i18n/index.js'
 
 setLanguage('ru')
@@ -50,6 +50,36 @@ describe('formatAgo', () => {
     expect(formatAgo(earlier(3 * MIN + 40_000), now)).toBe('3 мин назад')
     expect(formatAgo(earlier(2 * HOUR + 50 * MIN), now)).toBe('2 ч назад')
     expect(formatAgo(earlier(3 * DAY + 5 * HOUR), now)).toBe('3 д назад')
+  })
+})
+
+describe('formatAgoLong', () => {
+  afterEach(() => setLanguage('ru'))
+  const local = new Date(2026, 5, 15, 12, 0)
+  const before = (ms: number) => new Date(local.getTime() - ms).toISOString()
+
+  it('says the time since a message in whole words until a week, with the forms of the language (BTN-1954)', () => {
+    const cases = [59_000, 59 * MIN, 23 * HOUR, 6 * DAY + 23 * HOUR].map((ms) => formatAgoLong(before(ms), local))
+    expect(cases).toEqual(['только что', '59 минут назад', '23 часа назад', '6 дней назад'])
+    expect(formatAgoLong(before(25 * MIN), local)).toBe('25 минут назад')
+    expect(formatAgoLong(new Date(local.getTime() + 3_000).toISOString(), local)).toBe('только что')
+    setLanguage('en')
+    expect([59_000, MIN, 59 * MIN, HOUR, 23 * HOUR, 6 * DAY + 23 * HOUR].map((ms) => formatAgoLong(before(ms), local))).toEqual([
+      'just now',
+      '1 minute ago',
+      '59 minutes ago',
+      '1 hour ago',
+      '23 hours ago',
+      '6 days ago',
+    ])
+  })
+
+  it('gives a date from a week on, with the year only when it is not this one', () => {
+    expect(formatAgoLong(before(7 * DAY), local)).toBe('8 июн.')
+    expect(formatAgoLong(new Date(2025, 11, 24, 9, 0).toISOString(), local)).toBe('24 дек. 2025 г.')
+    setLanguage('en')
+    expect(formatAgoLong(before(7 * DAY), local)).toBe('Jun 8')
+    expect(formatAgoLong(new Date(2025, 11, 24, 9, 0).toISOString(), local)).toBe('Dec 24, 2025')
   })
 })
 

@@ -29,6 +29,24 @@ export function formatAgo(at: string, now: Date): string {
   return t.time.ago(`${Math.floor(ms / DAY)} ${day}`)
 }
 
+const RELATIVE = localized((language) => new Intl.RelativeTimeFormat(language, { numeric: 'always' }))
+const DATE_WITH_YEAR = localized((language) => new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', year: 'numeric' }))
+
+/**
+ * The time since a chat message in whole words, as the Claude app writes it under a reply (BTN-1954): "just now" under a
+ * minute, "25 minutes ago", "1 hour ago", "6 days ago" with the language's forms; from a week on the date, "Nov 23", with
+ * the year when it is not this one.
+ */
+export function formatAgoLong(at: string, now: Date): string {
+  const moment = new Date(at)
+  const ms = now.getTime() - moment.getTime()
+  if (ms < MINUTE) return t.time.justNow
+  if (ms < HOUR) return RELATIVE().format(-Math.floor(ms / MINUTE), 'minute')
+  if (ms < DAY) return RELATIVE().format(-Math.floor(ms / HOUR), 'hour')
+  if (ms < 7 * DAY) return RELATIVE().format(-Math.floor(ms / DAY), 'day')
+  return (moment.getFullYear() === now.getFullYear() ? SHORT_DATE() : DATE_WITH_YEAR()).format(moment)
+}
+
 /** How long a session has been quiet, coarse: "2 min", "27 min". */
 export function formatQuiet(ms: number): string {
   return `${Math.max(1, Math.floor(ms / MINUTE))} ${t.units.minute}`

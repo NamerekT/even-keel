@@ -485,7 +485,7 @@ it("shows a mailed picture as the chosen file's thumbnail while it waits for the
 it('opens the picture of a letter that came back, sent where the browser holds no copy (BTN-1431)', async () => {
   const files = ['C:\\repos\\example\\.temp\\inbox\\two.png']
   const { host } = await midTurn({ listens: true, steers: false, mail: [letter({ files, fate: 'returned', reason: 'asked', settledAt: new Date().toISOString() })] })
-  const picture = host.querySelector<HTMLButtonElement>('.transcript__entry:has(.delivery--failed) button[aria-label]')!
+  const picture = host.querySelector<HTMLButtonElement>('.transcript__entry:has(.delivery--failed) .bubble button[aria-label]')!
   expect(picture.getAttribute('aria-label')).toBe(t.session.chat.openPicture('two.png'))
   await act(async () => picture.click())
   expect(host.querySelector('.viewer__name')?.textContent).toBe('two.png')

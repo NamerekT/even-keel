@@ -36,6 +36,7 @@ import { isReply, observeMessages, sentFeed, shownLines, type FeedMark, type Sen
 import { feedEntries } from './toolGroups.js'
 import { transcriptMedia } from './transcriptMedia.js'
 import { TranscriptLines, UserBubble } from './TranscriptLines.js'
+import { isAgentText, turnEnds } from './turnEnds.js'
 import { turnPhase, turnSession, type TurnFacts } from './turnPhase.js'
 import { useFileDrop } from './useFileDrop.js'
 import { NoticeFixButton } from './FixButtons.js'
@@ -201,7 +202,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     [all, answered, pending],
   )
   const lastText = useMemo(
-    () => entries?.findLastIndex((entry) => entry.kind === 'line' && entry.line.kind === 'text' && entry.line.ask === undefined && entry.line.share === undefined) ?? -1,
+    () => entries?.findLastIndex(isAgentText) ?? -1,
     [entries],
   )
   const accepts = chat?.accepts === true
@@ -366,6 +367,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   }, [landedNow.map(each => each.id).join()])
 
   const turning = turnSession(chat?.session, ownSession, handing.shown !== null)
+  const working = turning !== null
+  const ends = useMemo(() => turnEnds(entries ?? [], working), [entries, working])
   const turnLine = turning !== null && (
     <TurnLine
       facts={{
@@ -462,6 +465,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 entries={entries}
                 marks={marks}
                 lastText={lastText}
+                ends={ends}
                 pending={pending}
                 asks={asks}
                 media={media}
