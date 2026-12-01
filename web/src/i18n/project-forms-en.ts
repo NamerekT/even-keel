@@ -227,6 +227,7 @@ export const projectEN: Messages['project'] = {
     stop: 'Stop',
     stopTip: (task: string | null) =>
       `The session${task === null ? '' : ` of ${task}`} is not stopped: the chain waits until it ends its turn, then stops and takes nothing further — no next task, no new session after a checkpoint or a limit.`,
+    dequeueTip: 'Takes the project off the queue: its chain does not start when its turn comes.',
     keepGoing: 'Keep going',
     keepGoingTip: 'The chain goes on as usual.',
     stopping: 'stopping',

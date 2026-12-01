@@ -41,6 +41,7 @@ import { EnqueueIcon, KeepGoingIcon, RefreshIcon, StartIcon, StopIcon } from '..
 import '../ui/fieldStrip.css'
 import { Loading } from '../ui/Loader.js'
 import { Said } from '../ui/ProjectLinks.js'
+import { machinePath } from '../machineColor.js'
 import { Morph } from '../ui/Morph.js'
 import { Tipped } from '../ui/Tipped.js'
 import { TrackerPages } from '../ui/TrackerPages.js'
@@ -537,7 +538,9 @@ function ChainControls({
   const controls = chainControls(status, state.chain.projects[project])
   const error = failure
   const after = queuedAfter(state.chain, project)
-  const off = controls.off === null ? undefined : t.project.off[controls.off]
+  // Why a queued project waits while a place is free (BTN-1975): its tasks stay with a machine off the link.
+  const queueWait = status.kind === 'queued' ? state.queueWaits?.[project] : undefined
+  const off =controls.off === null ? undefined : t.project.off[controls.off]
   useHotkey('chainRun', () => {
     const control = chainRunControl(controls)
     if (control !== null && !sending) void send(`chain/${control}`, { project })
@@ -589,7 +592,9 @@ function ChainControls({
           () => void send('chain/stopAfter', { project, on: !stopsAfter }),
           stopsAfter ? t.project.keepGoingTip : t.project.stopTip(chain?.current?.task ?? chain?.closing ?? null),
         )
-      : button(<StopIcon />, t.project.stop, 'stop')
+      : status.kind === 'queued'
+        ? button(<StopIcon />, t.project.stop, 'stop', () => void send('chain/dequeue', { project }), t.project.dequeueTip)
+        : button(<StopIcon />, t.project.stop, 'stop')
   const stopsOn = chain?.current?.task ?? chain?.closing ?? null
   // What only says how the chain runs lives in the strip and its tip, so a press or a passing wait moves nothing under
   // the head; a wait with a fix of its own keeps its line and button (BTN-1162).
@@ -617,6 +622,18 @@ function ChainControls({
         </div>
       </div>
       <ChainWaits project={project} waits={loud} className="project__wait" />
+      {queueWait !== undefined && (
+        <>
+          <p className="project__wait">
+            <Said notice={queueWait} />
+          </p>
+          {queueWait.code === 'chain.queueHeldAway' && (
+            <Link className="button button--small notice-fix" to={machinePath(queueWait.params.machine)}>
+              {t.fix.machine}
+            </Link>
+          )}
+        </>
+      )}
       {error !== null && (
         <p className="project__error">
           <Said notice={error} />

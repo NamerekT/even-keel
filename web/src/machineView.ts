@@ -33,7 +33,7 @@ export function severalMachines(state: Pick<EvenKeelState, 'machineNames' | 'liv
   return (state?.liveMachines ?? Object.keys(state?.machineNames ?? {})).length > 1
 }
 
-type View = Pick<EvenKeelState, 'chain' | 'tasks' | 'runs' | 'config' | 'ownMachine' | 'taskSessions'>
+type View = Pick<EvenKeelState, 'chain' | 'tasks' | 'runs' | 'config' | 'ownMachine' | 'taskSessions' | 'stranded'>
 
 /** The machines that take a project's tasks: those with its row turned on; none — the own machine alone, as before pools. */
 export function poolOf(cards: readonly MachineCard[], project: string): MachineCard[] {
@@ -105,8 +105,10 @@ function nextOf(state: View, cards: readonly MachineCard[], card: MachineCard, p
     const last = state.taskSessions[id]?.at(-1)
     return last !== undefined && (last.machine ?? own) !== card.id
   })
+  // A machine off the link keeps its tasks until a person reassigns them (BTN-1975), a session of them known or not.
+  const stranded = Object.entries(state.stranded?.[project] ?? {}).flatMap(([id, task]) => (task.machine === card.id ? [] : [id]))
   const tasks: Task[] = state.tasks.filter((task) => task.project === project)
-  return nextTask(tasks, order.order, [...(state.chain.skipped[project] ?? []), ...order.waiting, ...held, ...refused, ...elsewhere])
+  return nextTask(tasks, order.order, [...(state.chain.skipped[project] ?? []), ...order.waiting, ...held, ...refused, ...elsewhere, ...stranded])
 }
 
 /**

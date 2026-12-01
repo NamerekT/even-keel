@@ -375,7 +375,16 @@ export function createFakeSource(search: string): LiveSource {
     Object.assign(state, fakeMachineColors(state.machineNames))
     state.stranded = { [active.project]: { 'ABC-6': { machine: 'srv', pushed: true }, 'ABC-7': { machine: 'srv', pushed: false } } }
   }
-  const packageWaits: Record<string, string> = { packages: 'probing', packagesSilent: 'silent', gateway: 'gateway' }
+  // With `machines=offline`: the project waits in the queue at a free place, its tasks with the laptop off the link (BTN-1975).
+  if (params.get('chain') === 'queuedAway' && active) {
+    const state = current.state!
+    const held = { 'ABC-6': { machine: 'machine-1', pushed: true }, 'ABC-7': { machine: 'machine-1', pushed: false } }
+    state.chain.active = state.chain.active.filter((lane) => lane.project !== active.project)
+    state.chain.queue = [active.project, ...state.chain.queue.filter((each) => each !== active.project)]
+    state.stranded = { [active.project]: held }
+    state.queueWaits = { [active.project]: notice('chain.queueHeldAway', { name: state.machineNames?.['machine-1'] ?? 'Example laptop', machine: 'machine-1', tasks: Object.keys(held) }) }
+  }
+  const packageWaits: Record<string, string> ={ packages: 'probing', packagesSilent: 'silent', gateway: 'gateway' }
   const packageWait = packageWaits[params.get('chain') ?? '']
   if (packageWait !== undefined && active) {
     current.state!.packages = fakePackages(current.state!.projects, packageWait)
