@@ -15,6 +15,7 @@ import { CopilotCli, resolveCopilotBinary, SESSION_MODE } from './cli.js'
 import { copilotEnv, eventsFile, tokenOf } from './home.js'
 import { COPILOT } from './name.js'
 import { machineToken } from './machine.js'
+import { readCopilotModels } from './models.js'
 import { copilotBinaryIn, copilotPackage, fetchCopilot } from './release.js'
 import { CopilotTail } from './tail.js'
 import { CopilotFold, foldEvents } from './transcript.js'
@@ -112,6 +113,7 @@ export const copilot: AgentAdapter = {
       keyUsage: true,
       // A call without `cacheExpiresAt` (`mai-code-1.1-flash`) is taken for GPT's half hour.
       warmMs: (cache) => warmCacheMs(cache?.ttl ?? '30m'),
+      models: (home) => readCopilotModels({ bin: bin(), env: envOf(home), cwd: home.dir, home: home.dir, timeoutMs }),
       usage: async (home, at) => {
         const token = tokenOf(home.dir)
         if (token !== null) return askCopilotToken(token, at, timeoutMs)

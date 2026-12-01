@@ -20,7 +20,7 @@ describe('Copilot adapter account access', () => {
     if (workDir !== undefined) rmSync(workDir, { recursive: true, force: true })
   })
 
-  it('keeps usage unavailable when the machine source cannot be read, and has no model hints', async () => {
+  it('keeps usage unavailable when the machine source cannot be read', async () => {
     workDir = mkdtempSync(join(tmpdir(), 'copilot-adapter-'))
     const agent = copilot.setup({
       env: () => ({}),
@@ -38,7 +38,7 @@ describe('Copilot adapter account access', () => {
       kind: 'missing',
       reason: { code: 'usage.copilotMachine' },
     })
-    expect(agent.models).toBeUndefined()
+    expect(agent.models).toBeDefined()
   })
 
   it.each([false, true])('reads the allowance with the folder token before consulting the machine: %s', async (ownToken) => {
