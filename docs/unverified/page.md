@@ -100,7 +100,10 @@ Fake-page checks cover trusted and untrusted wizard states, English/Russian and 
 ## The setup's Git step on a machine without git (BTN-731)
 
 Since BTN-877, a nonzero exit containing `xcrun: error: invalid active developer path` is also treated as missing git
-on macOS: `/usr/bin/git` may be only the stub without Command Line Tools. The setup always offers
+on macOS: `/usr/bin/git` may be only the stub without Command Line Tools. Since BTN-1989 so is macOS 15's stub, which
+exits 1 with `xcode-select: note: No developer tools were found, requesting install.` (seen live in BTN-1988 on
+macOS 15.8.3): before it, reads through `missing` such as the identity's `configValue` took the stub's refusal for an
+unset name and the page showed "Git has no name or e-mail yet". The setup always offers
 `xcode-select --install`, even with Homebrew on PATH, with a note that full Xcode is unnecessary and an existing
 Xcode installation may need `sudo xcodebuild -license accept`. A license failure stays an ordinary git error with
 its output. Pure-function tests cover the stub, ENOENT, other platforms, successful exits and unrelated failures.

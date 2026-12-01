@@ -14,9 +14,13 @@ export function gitArgs(cwd: string, args: string[], platform: NodeJS.Platform =
   return ['--no-optional-locks', ...(platform === 'win32' ? ['-c', 'core.longpaths=true'] : []), '-C', cwd, ...args]
 }
 
+/** What macOS's git stub prints without Command Line Tools: an old one (BTN-877), and macOS 15's install request (BTN-1989). */
+const MAC_STUBS = ['xcrun: error: invalid active developer path', 'xcode-select: note: No developer tools were found']
+
 /** A missing binary, or macOS's git stub without Command Line Tools; license failures remain git errors. */
 export function gitMissing(errorCode: string | number | null | undefined, out: string, platform: NodeJS.Platform = process.platform): boolean {
-  return errorCode === 'ENOENT' || (platform === 'darwin' && typeof errorCode === 'number' && errorCode !== 0 && out.includes('xcrun: error: invalid active developer path'))
+  if (errorCode === 'ENOENT') return true
+  return platform === 'darwin' && typeof errorCode === 'number' && errorCode !== 0 && MAC_STUBS.some((stub) => out.includes(stub))
 }
 
 export const runGit: Git = (cwd, args, env) =>

@@ -18,6 +18,17 @@ describe('gitMissing', () => {
     expect(gitMissing(1, stub, 'win32')).toBe(false)
   })
 
+  it('recognises the macOS 15 stub that requests the developer tools install', () => {
+    const request = [
+      'xcode-select: note: No developer tools were found, requesting install.',
+      'If developer tools are located at a non-default location on disk, use `sudo xcode-select --switch path/to/Xcode.app` to specify the Xcode that you wish to use for command line developer tools, and cancel the installation dialog.',
+      'See `man xcode-select` for more details.',
+    ].join('\n')
+    expect(gitMissing(1, request, 'darwin')).toBe(true)
+    expect(gitMissing(0, request, 'darwin')).toBe(false)
+    expect(gitMissing(1, request, 'linux')).toBe(false)
+  })
+
   it('keeps license failures, ordinary git errors and empty output as command failures', () => {
     expect(gitMissing(69, 'You have not agreed to the Xcode license agreements', 'darwin')).toBe(false)
     expect(gitMissing(128, 'fatal: not a git repository', 'darwin')).toBe(false)
