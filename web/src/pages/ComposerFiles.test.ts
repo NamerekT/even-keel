@@ -3,8 +3,10 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { t } from '../i18n/index.js'
+import styles from '../styles.css?raw'
 import type { ClipboardEntry } from './chatFiles.js'
 import { AttachButton, FileStrip } from './ComposerFiles.js'
+import files from './composerFiles.css?raw'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 Object.defineProperties(HTMLElement.prototype, {
@@ -207,4 +209,10 @@ it('opens a thumbnail in the viewer from its own object URL, pages through pictu
   await act(async () => viewer.querySelector<HTMLButtonElement>('.viewer__close')!.click())
   expect(host.querySelector('dialog.viewer')).toBeNull()
   expect(create).toHaveBeenCalledTimes(2)
+})
+
+// A tighter corner would paint over the arc of the box's line (BTN-1960).
+it("rounds the strip's top corners as the inside of the box's 1 px line", () => {
+  expect(styles).toContain('--radius-tray: calc(var(--radius-composer) - 1px);')
+  expect(/\.chat__tray \{([^}]*)\}/.exec(files)?.[1]).toContain('border-radius: var(--radius-tray) var(--radius-tray) 0 0;')
 })
