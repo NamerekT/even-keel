@@ -4,6 +4,7 @@ import type { ParentTask, TaskMilestone } from '../../src/tracker/model.js'
 import type { EvenKeelState, SessionView } from '../../src/state.js'
 import { chainCalls, chainTo, hasParents, parentBlocks, parentsTo, parentView, rowLinkSearch } from './parents.js'
 import type { ChainBlock } from './state.js'
+import { archiveView, olderRows } from './ui/archive.js'
 
 const done = { name: 'Done', category: 'Won' as const }
 const milestone = (label: string): TaskMilestone => ({ label, targetDate: null })
@@ -50,7 +51,18 @@ describe('parentBlocks', () => {
   it('is empty for a project without parents', () => {
     expect(parentBlocks(stateOf([]), 'p2')).toEqual([])
   })
+
+  it('archives only the closed parents: the server pages of the closed tasks stay out of the view and its count', () => {
+    const blocks = parentBlocks(stateOf([parent('ABC-2', { status: done }), parent('ABC-4', { status: done }), parent('ABC-6', { status: done }), parent('ABC-9')]), 'p1')
+    const loaded = ['ABC-1', 'ABC-3'].map((id) => ({ ...blocks[0]!, id, subtasks: undefined }))
+    const view = archiveView(blocks, 1, '', olderRows(loaded, 1107, false))
+    expect(ids(view.archived)).toEqual(['ABC-2', 'ABC-4'])
+    expect(view.shown + view.hidden).toBe(2)
+    expect(ids(archiveView(blocks, 1, '', olderRows(loaded, 1107, true)).archived)).toEqual(['ABC-1', 'ABC-3', 'ABC-2', 'ABC-4'])
+  })
 })
+
+const ids = (blocks: { id: string }[]) => blocks.map((block) => block.id)
 
 describe('parentView', () => {
   it('opens the parents only while the project has some', () => {

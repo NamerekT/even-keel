@@ -15,6 +15,33 @@ export function withFakeArchive(state: EvenKeelState, count: number): EvenKeelSt
   return project === undefined || count === 0 ? state : { ...state, archiveMore: { [project]: count } }
 }
 
+/** `?parents=closed` (BTN-1971): the first project has this many more closed parents, so the "Parents" view has an archive of its own. */
+export const FAKE_CLOSED_PARENTS = 20
+
+export function withClosedParents(state: EvenKeelState): EvenKeelState {
+  const project = state.projects[0]
+  if (project === undefined) return state
+  const prefix = (state.taskPrefixes[project] ?? 'APP').toUpperCase()
+  const closed = Array.from({ length: FAKE_CLOSED_PARENTS }, (_, index) => {
+    const subtasks = 2 + (index % 4)
+    return {
+      id: `${prefix}-${1000 + index}`,
+      title: `Closed parent ${index + 1}`,
+      status: { name: 'Done', category: 'Won' as const },
+      blockedBy: [],
+      parent: null,
+      subtasks,
+      closedSubtasks: subtasks,
+      milestone: { label: 'v0.1 — каркас', targetDate: null },
+      priority: 'none' as const,
+      labels: [],
+      estimate: null,
+      question: false,
+    }
+  })
+  return { ...state, parents: { ...state.parents, [project]: [...(state.parents?.[project] ?? []), ...closed] } }
+}
+
 /** The fake trackers' older closed tasks of the project: numbers the state does not use, the newest first. */
 function olderTasks(state: EvenKeelState, project: string, count: number): Task[] {
   const prefix = (state.taskPrefixes[project] ?? 'APP').toUpperCase()

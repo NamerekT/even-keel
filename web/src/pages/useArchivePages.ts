@@ -4,7 +4,7 @@ import type { Task } from '../../../src/tracker/model.js'
 import { useLive } from '../live/context.js'
 import type { ChainBlock } from '../state.js'
 import { taskLamp } from '../taskLamp.js'
-import type { OlderRows } from '../ui/archive.js'
+import { olderRows, type OlderRows } from '../ui/archive.js'
 
 /** Which button asked for the page on its way: the archive line or its "K more". */
 export type ArchiveBusy = 'open' | 'more' | null
@@ -29,11 +29,11 @@ const MAX_REQUESTS = 8
 /**
  * The archive's pages beyond the state's tasks (BTN-1445), asked for by `archive/page` when a press needs more rows than
  * the page has, and when the address names a task that is neither in the chain nor loaded. Its reads go past the page's
- * loader: the pressed button spins instead.
+ * loader: the pressed button spins instead. Not `paged` — a view whose archive the state holds whole: no reads, no rows.
  */
-export function useArchivePages(project: string, focus: string, known: (id: string) => boolean): ArchivePages {
+export function useArchivePages(project: string, focus: string, known: (id: string) => boolean, paged = true): ArchivePages {
   const { state, read } = useLive()
-  const more = state?.archiveMore?.[project] ?? 0
+  const more = paged ? (state?.archiveMore?.[project] ?? 0) : 0
   const [loaded, setLoaded] = useState<Loaded>({ project, tasks: [], next: undefined })
   const [busy, setBusy] = useState<ArchiveBusy>(null)
   const current = loaded.project === project ? loaded : { project, tasks: [], next: undefined }
@@ -75,7 +75,7 @@ export function useArchivePages(project: string, focus: string, known: (id: stri
   }, [seek, focus, project])
 
   const rows = current.tasks.toReversed().map((task) => archivedBlock(task, state?.taskSessions ?? {}))
-  return { rows, left: current.next === null ? 0 : Math.max(0, more - current.tasks.length), busy, load }
+  return { ...olderRows(rows, current.next === null ? 0 : Math.max(0, more - current.tasks.length), paged), busy, load }
 }
 
 /** A row of the archive for a closed task the state does not hold: its lamp by its status, its runs where the state has them. */

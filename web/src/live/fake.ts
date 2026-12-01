@@ -60,7 +60,7 @@ import { withTrustPause } from './fakeTrust.js'
 /** How many live reads `?grow=calls` has answered: what the next one adds. */
 let growPolls = 0
 import { fakeTaskHistory, withHistoryLeft } from './fakeHistory.js'
-import { fakeArchiveCount, fakeArchivePage, withFakeArchive } from './fakeArchive.js'
+import { fakeArchiveCount, fakeArchivePage, withClosedParents, withFakeArchive } from './fakeArchive.js'
 import { fakeOutside, fakeOutsideArchive } from './fakeOutside.js'
 import { withFeeds, withLongNames, withMixedNames } from './fakeLong.js'
 import { withFakeLanding } from './fakeLandings.js'
@@ -134,6 +134,7 @@ export function createFakeSource(search: string): LiveSource {
   if (params.has('feeds') && current.state !== null) current.state = withFeeds(current.state, params.get('feeds')!)
   if (params.get('families') === '3' && current.state !== null) current.state = withFamilies(current.state)
   if (params.has('archive') && current.state !== null) current.state = withFakeArchive(current.state, fakeArchiveCount(params.get('archive')))
+  if (params.get('parents') === 'closed' && current.state !== null) current.state = withClosedParents(current.state)
   // The "Test projects" switches as stored before a reload (BTN-1364): `showTests=home,stats`.
   const shownTests = params.get('showTests')?.split(',') ?? []
   if (current.state !== null) current.state.showTests = { home: shownTests.includes('home'), stats: shownTests.includes('stats') }

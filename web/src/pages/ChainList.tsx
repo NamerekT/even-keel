@@ -60,6 +60,8 @@ interface Props {
   switcher?: ReactNode
   /** The address search a row's link keeps, so a row of the parents view opens its panel there. */
   rowSearch?: string
+  /** The archive asks the server for the project's older closed tasks (BTN-1445); off — the chain holds its whole archive, as the parents view does (BTN-1971). */
+  paged?: boolean
   /** The machine the chain is filtered to; `undefined` — all machines. A switch of it is no motion of the chain (BTN-1577). */
   machine?: string
 }
@@ -86,7 +88,7 @@ interface Relatives {
 }
 
 export function ChainList(props: Props) {
-  const { project, chain, scale, focus, ghost: aimed, arrival, incoming, links, ready, entry, unready, onCard, adding = null, switcher, rowSearch, machine } = props
+  const { project, chain, scale, focus, ghost: aimed, arrival, incoming, links, ready, entry, unready, onCard, adding = null, switcher, rowSearch, paged = true, machine } = props
   const { ghost, leaving } = useLingering(aimed, chain)
   /** The ghost is a locked blocker's: its row stays in the chain beside it and its button is under the cursor. */
   const lockedAim = aimed !== null && chain.some((block) => block.id === aimed.id && block.locked)
@@ -110,7 +112,7 @@ export function ChainList(props: Props) {
 
   const ordered = pending === null ? underWayFirst(chain) : withOrder(chain, pending)
   const target = ghost?.id ?? arrival?.id ?? focus
-  const older = useArchivePages(project, focus, (id) => ordered.some((block) => block.id === id))
+  const older = useArchivePages(project, focus, (id) => ordered.some((block) => block.id === id), paged)
   const archive = archiveView(withGhost(ordered, ghost), archivePages, target, older)
   /** Opens the archive to `count` pages, asking the server first for the rows the page does not have (BTN-1445). */
   const unfold = (count: number, busy: 'open' | 'more') => {

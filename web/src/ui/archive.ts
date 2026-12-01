@@ -25,6 +25,14 @@ export interface OlderRows<T> {
 }
 
 /**
+ * The older pages a view's archive takes. The server's pages are the project's closed tasks of every kind, so a view of a
+ * kind of its own, the parents' (BTN-1971), takes none: the state holds every row of its archive.
+ */
+export function olderRows<T>(rows: T[], left: number, paged: boolean): OlderRows<T> {
+  return paged ? { rows, left } : { rows: [], left: 0 }
+}
+
+/**
  * A closed task whose cleanup left work in its folder stays in view, out of the archive's count (BTN-332). The older
  * pages stand above the live closed blocks, those the chain holds left out, and what the server has left counts folded.
  */

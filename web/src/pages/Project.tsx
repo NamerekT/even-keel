@@ -287,6 +287,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
             onCard={openCard}
             switcher={feedSwitcher}
             rowSearch={parentsTo('').search}
+            paged={false}
           />
         ) : (
           <Loading busy={blocks.length === 0 && order === undefined && tracker?.health.state !== 'down' && tracker?.health.state !== 'off'} label={t.project.chainLoading}>
