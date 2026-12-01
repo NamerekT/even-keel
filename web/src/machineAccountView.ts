@@ -91,10 +91,12 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
       agent: account.agent,
       status: {
         loggedIn: account.signedIn,
-        authMethod: match?.status?.authMethod ?? null,
         email: account.email ?? match?.status?.email ?? null,
         orgName: match?.status?.orgName ?? null,
-        subscriptionType: match?.status?.subscriptionType ?? null,
+        // How an OpenCode folder is signed in is the machine's own: the hub's folder of the e-mail may hold other providers (BTN-1982).
+        ...(account.openCode === undefined
+          ? { authMethod: match?.status?.authMethod ?? null, subscriptionType: match?.status?.subscriptionType ?? null }
+          : { authMethod: account.openCode.authMethod, subscriptionType: account.openCode.providers }),
       },
       limits: account.signedIn ? account.limits : null,
       sessions: account.sessions ?? [],
