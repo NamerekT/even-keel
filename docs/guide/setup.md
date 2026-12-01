@@ -71,7 +71,7 @@ Git is needed only for projects that live in a repository. The step first asks *
 
 The answer is what the project wizard starts on for a new project, each project still picking its own; change it later on the Git step or in Settings → Chain → **New projects**.
 
-After installing git, press **Check again**:
+The step checks git each time you open it, so a git removed or broken since Even Keel started (a macOS update can take the Command Line Tools away) shows as missing. After installing git, press **Check again**:
 
 - **Windows:** Even Keel reads the system and user `PATH` anew and finds git without a restart; only when it still does not, the step says how to restart Even Keel.
 - **macOS:** the step offers `xcode-select --install`, even when Homebrew is installed. It installs only the Command Line Tools; Xcode from the App Store is not needed. If full Xcode is installed but its license has not been accepted, git fails with a license error: run `sudo xcodebuild -license accept`.

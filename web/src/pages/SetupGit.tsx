@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { EvenKeelState, GitSetupView, WindowsStart } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
+import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { CommandBlock } from '../ui/blocks.js'
 import { PartDot } from './SetupAgent.js'
@@ -56,9 +57,18 @@ function GitCheck({ state }: { state: EvenKeelState }) {
   )
 }
 
-/** Whether git starts from the service and, where not, how to install it; also the first step of turning git on for a project (BTN-884). */
+/**
+ * Whether git starts from the service and, where not, how to install it; also the first step of turning git on for a
+ * project (BTN-884). Entering it reads git again (BTN-1990): the service reads it only at its start and on "Check
+ * again", and a git removed since (a macOS update takes the Command Line Tools) would still show as installed.
+ */
 export function GitInstall({ state }: { state: EvenKeelState }) {
   const { send, sending, failure } = useCommand()
+  const live = useLive()
+  // Once per entry: `command` is a new function every render.
+  useEffect(() => {
+    void live.command('git/check').catch(() => {})
+  }, [])
   const git = state.git
   const text = t.setup.git
   const installed = git !== undefined && git.version !== null
