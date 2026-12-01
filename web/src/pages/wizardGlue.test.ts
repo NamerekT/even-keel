@@ -86,7 +86,7 @@ describe('the wizard and "Add project" glue no facts with a dot (BTN-1380)', () 
   it("lists OpenCode's ways to sign in as tags", () => {
     const markup = html(createElement(ProviderHint, { provider: 'opencode', className: 'hint' }))
     expect(markup).not.toContain('·')
-    expect(markup.match(/class="tag"/g)).toHaveLength(4)
+    expect(markup.match(/class="tag"/g)).toHaveLength(5)
     expect(html(createElement(ProviderHint, { provider: 'claude', className: 'hint' }))).toBe(`<span class="hint">${t.account.providerHints.claude}</span>`)
   })
 

@@ -6,7 +6,7 @@ import { COPILOT } from '../../src/copilot/name.js'
 import { limitSpans, type LimitSpan, type LimitWindow, type RateLimits } from '../../src/limits/model.js'
 import { OPENCODE } from '../../src/opencode/name.js'
 import { accountOrder } from './state.js'
-import { copilotOnly } from '../../src/opencode/support.js'
+import { copilotFree } from '../../src/opencode/support.js'
 
 const SERIES = 8
 
@@ -187,6 +187,6 @@ export function readinessOf(view: AccountView, provider: string, key: string): R
   if (view.missing.includes(provider)) return { state: 'cliMissing' }
   const entry = view.accounts.find((each) => each.key === key && each.agent === provider)
   if (entry === undefined) return { state: 'noAccount' }
-  if (copilotOnly(entry)) return { state: 'unsupported', entry }
+  if (copilotFree(entry)) return { state: 'unsupported', entry }
   return { state: entry.needsLogin ? 'signIn' : 'ready', entry }
 }

@@ -17,6 +17,27 @@ const SKIPPED_QUOTA = 'completions'
  * `unlimited` — every quota is, by a flag nothing contradicts (`spentDespiteFlag`); `no-quota` — the provider gives no allowance; `undefined` — nothing readable.
  */
 export function copilotLimits(body: unknown, at: string): RateLimits | 'unlimited' | 'no-quota' | undefined {
+  const limits = allowanceOf(body, at)
+  if (typeof limits !== 'object') return limits
+  const pool = copilotPool((body as Record<string, unknown>).login)
+  const free = isFree(body as Record<string, unknown>) || limits.freePlan === true
+  return { ...limits, ...(pool !== undefined && { pool }), ...(free && { freePlan: true }) }
+}
+
+/**
+ * The pool of a GitHub user's Copilot (BTN-574): a Copilot folder and an OpenCode one signed in to the same user spend
+ * one allowance. By the login, the one field both `copilot_internal/user` and `/user` carry; GitHub's logins ignore case.
+ */
+export function copilotPool(login: unknown): string | undefined {
+  return typeof login === 'string' && login !== '' ? `copilot:${login.toLowerCase()}` : undefined
+}
+
+/** The answer names Copilot Free: its plan, its SKU (`free_limited_copilot`). */
+function isFree(body: Record<string, unknown>): boolean {
+  return body.copilot_plan === 'free' || (typeof body.access_type_sku === 'string' && body.access_type_sku.startsWith('free'))
+}
+
+function allowanceOf(body: unknown, at: string): RateLimits | 'unlimited' | 'no-quota' | undefined {
   if (!isRecord(body)) return undefined
   const resetsAt = resetOf(body.quota_reset_date_utc ?? body.quota_reset_date ?? body.limited_user_reset_date, at)
   const snapshots = isRecord(body.quota_snapshots) ? body.quota_snapshots : undefined
@@ -42,7 +63,7 @@ export function copilotLimits(body: unknown, at: string): RateLimits | 'unlimite
   const left = isRecord(body.limited_user_quotas) ? body.limited_user_quotas.chat : undefined
   const total = isRecord(body.monthly_quotas) ? body.monthly_quotas.chat : undefined
   const window = counted(total, left, resetsAt)
-  return window === undefined ? undefined : monthOnly(window, at)
+  return window === undefined ? undefined : { ...monthOnly(window, at), freePlan: true }
 }
 
 /**
@@ -94,7 +115,8 @@ export async function askCopilotToken(token: string, at: string, timeoutMs: numb
     if (!usage.ok) throw new Error(`GitHub's billing answer was ${usage.status}`)
     const body: unknown = await usage.json().catch(() => undefined)
     const limits = billingLimits(body, at)
-    if (limits !== undefined) return { kind: 'limits', limits }
+    const pool = copilotPool(login)
+    if (limits !== undefined) return { kind: 'limits', limits: { ...limits, ...(pool !== undefined && { pool }) } }
     const empty = isRecord(body) && Array.isArray(body.usageItems) &&
       !body.usageItems.some((item) => isRecord(item) && isCopilotBillingProduct(item.product))
     if (!empty) return { kind: 'unknown', reason: notice('usage.copilotUnread', {}) }

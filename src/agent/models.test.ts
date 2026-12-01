@@ -51,15 +51,11 @@ describe('ModelCatalog', () => {
     expect(asked).toEqual([home.key, 'other', home.key])
   })
 
-  it('refuses Copilot models on OpenCode before asking even an unavailable catalogue', async () => {
-    const { models, asked } = catalog([])
-    expect(await models.refusal(home, 'DEMO-1', 'github-copilot/gpt-6.1')).toEqual({ code: 'chain.opencodeCopilot', params: {} })
-    expect(asked).toEqual([])
-  })
-
-  it('offers no Copilot models even when OpenCode lists them', async () => {
-    const { models } = catalog([{ models: [...FREE.models, 'github-copilot/gpt-6.1'], complete: true }])
-    expect(await models.of(home)).toEqual(FREE)
+  it('offers and admits the Copilot models OpenCode lists (BTN-574)', async () => {
+    const listed = { models: [...FREE.models, 'github-copilot/claude-sonnet-5.5'], complete: true }
+    const { models } = catalog([listed])
+    expect(await models.of(home)).toEqual(listed)
+    expect(await models.refusal(home, 'DEMO-1', 'github-copilot/claude-sonnet-5.5')).toBeUndefined()
   })
 
   it('refuses a model a complete list does not have, naming the account and what it has', async () => {

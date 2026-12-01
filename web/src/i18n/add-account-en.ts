@@ -71,6 +71,14 @@ export const addAccount = {
         rule: 'One free ChatGPT account across Codex and OpenCode; the same e-mail can be used in both. Paid plans — as many as you need.',
         action: 'Sign in with ChatGPT',
       },
+      copilot: {
+        title: 'GitHub Copilot',
+        gets: "The Copilot plan's monthly requests, one count with Copilot's own folders of that GitHub user",
+        tip: "OpenCode signs in with GitHub in a new folder and spends your Copilot plan's monthly requests. Needs a paid plan: Copilot Free gives only the automatic model, and OpenCode asks for models by name.",
+        next: 'Next: a link and a one-time code — open the link, sign in and enter the code there.',
+        rule: '',
+        action: 'Sign in with GitHub',
+      },
       free: {
         title: 'Free models',
         gets: 'OpenCode Zen models: no sign-in',

@@ -35,7 +35,7 @@ export const accountEn = {
       foundry: 'Its token lives about an hour and is not renewed: a chain left alone stops, give the account a new token.',
     },
     limitsLabel: 'Limits',
-    notSupported: 'Not supported yet',
+    notSupported: 'Needs a paid Copilot plan',
     tokensSource: 'No limit to read: the tokens are from the statistics.',
     spendTitle: "Spent on this account's key, by Tally",
     tokensToday: 'Today',

@@ -326,11 +326,20 @@ describe('loginBlockNotice', () => {
 })
 
 describe('launchBlock', () => {
-  it('blocks Copilot-only OpenCode folders for launches and switches, but keeps mixed folders usable', () => {
-    const copilot = entry({ key: 'opencode', agent: 'opencode', status: { ...signedIn(null), subscriptionType: 'github-copilot' } })
+  it('blocks Copilot-only OpenCode folders on Copilot Free alone, keeping paid, unread and mixed folders usable (BTN-574)', () => {
+    const month = { usedPercentage: 10, resetsAt: '2026-12-01T00:00:00.000Z', left: 45 }
+    const free = { fiveHour: null, sevenDay: null, month, updatedAt: '2026-11-20T00:00:00.000Z', source: 'api' as const, freePlan: true as const }
+    const copilot = entry({ key: 'opencode', agent: 'opencode', status: { ...signedIn(null), subscriptionType: 'github-copilot' }, limits: free })
     const held = view({ accounts: [entry({}), copilot] })
     expect(launchBlock(held, copilot.key)).toEqual({ code: 'chain.opencodeCopilot', params: {} })
     expect(switchProblem(held, copilot.key)).toEqual({ code: 'chain.opencodeCopilot', params: {} })
+    const { freePlan: _, ...paid } = free
+    copilot.limits = paid
+    expect(launchBlock(held, copilot.key)).toBeUndefined()
+    expect(switchProblem(held, copilot.key)).toBeUndefined()
+    copilot.limits = null
+    expect(launchBlock(held, copilot.key)).toBeUndefined()
+    copilot.limits = free
     copilot.status!.subscriptionType = 'github-copilot, openai'
     expect(launchBlock(held, copilot.key)).toBeUndefined()
     expect(switchProblem(held, copilot.key)).toBeUndefined()

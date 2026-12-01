@@ -244,6 +244,23 @@ describe('LimitsWatcher.report', () => {
     expect(watcher.limits('opencode')).toMatchObject({ fiveHour: window(97), pool: 'chatgpt:acct-1' })
   })
 
+  it('shares the allowance of one GitHub user between a Copilot and an OpenCode folder (BTN-574)', () => {
+    const homes: AccountHome[] = [
+      { key: 'github', dir: '/home/john/.copilot', global: false, agent: 'copilot' },
+      { key: 'opencode', dir: '/home/john/.opencode', global: false, agent: 'opencode' },
+      { key: 'other', dir: '/home/john/.copilot-2', global: false, agent: 'copilot' },
+    ]
+    const watcher = new LimitsWatcher({
+      file: '/nonexistent/limits.json', intervalMs: 60_000, homes: () => homes, ownerOf: () => undefined, usage: () => undefined,
+      usageIntervalMs: 300_000, online: async () => true, offlineRetryMs: 30_000, notBefore: () => null, accessExpired: () => false,
+      ready: () => true, apiKey: () => false, needsLogin: () => false, onChange: () => {}, onError: () => {},
+    })
+    watcher.report('opencode', { month: window(40), pool: 'copilot:octocat' }, '2026-01-01T12:00:00.000Z')
+    watcher.report('github', { month: window(70), pool: 'copilot:octocat' }, '2026-01-01T12:01:00.000Z')
+    watcher.report('other', { month: window(99), pool: 'copilot:janedoe' }, '2026-01-01T12:02:00.000Z')
+    expect(watcher.limits('opencode')).toMatchObject({ month: window(70), pool: 'copilot:octocat' })
+  })
+
   it('shows nothing for an API account', () => {
     const { watcher } = watcherOf([], () => true, { ready: () => true, apiKey: () => true })
     watcher.report('global', { fiveHour: window(18) }, '2026-01-01T12:01:00.000Z')

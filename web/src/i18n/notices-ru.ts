@@ -111,8 +111,8 @@ export const noticesRu: NoticeTexts = {
     `усилие ${p.effort} неизвестно${p.provider === '' ? '' : ` провайдеру ${p.provider}`}; ${p.known.length === 0 ? 'у этого провайдера усилия нет' : `можно указать ${list(p.known)}`}`,
   'chain.unknownModel': (p) =>
     `${p.task} должна идти на модели ${p.model}, но у аккаунта ${p.account} (${p.agent}) её нет — есть ${list(p.known.slice(0, MODELS_NAMED)) || 'никаких'}${p.known.length > MODELS_NAMED ? ` и ещё ${p.known.length - MODELS_NAMED}` : ''}. Выберите модель в поле «Модель» настроек сессий — цепочка пойдёт дальше сама`,
-  'chain.opencodeCopilot': () => 'OpenCode на Copilot пока не поддерживается. Выберите другую «Модель» или «Аккаунт» в настройках сессий, измените запуск на карточке задачи, если он использует Copilot, и снимите цепочку с паузы.',
-  'account.opencodeCopilot': () => 'OpenCode на Copilot пока не поддерживается',
+  'chain.opencodeCopilot': () => 'OpenCode не работает на Copilot Free. Перейдите на платный Copilot или выберите другой «Аккаунт» в настройках сессий и на карточке задачи, если её запуск на этом аккаунте, и снимите цепочку с паузы.',
+  'account.opencodeCopilot': () => 'OpenCode не работает на Copilot Free: нужен платный план Copilot',
   'chain.modelUnavailable': (p) => `Аккаунту ChatGPT недоступна модель ${p.model} через ${p.agent ?? 'OpenCode'}.Выберите другую «Модель» или «Аккаунт» в настройках сессий и смените модель на карточке задачи, если задана. Нажмите «Новая сессия» и снимите цепочку с паузы.`,
   'answer.moved': (p) => `сессия ${p.task} уже пошла дальше — ответ не отправлен`,
   'answer.busy': (p) => `сессия ${p.task} работает — ответить можно, когда она остановится`,

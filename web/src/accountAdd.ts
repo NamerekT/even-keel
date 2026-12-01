@@ -6,7 +6,7 @@ import { t } from './i18n/index.js'
 
 /** What an agent's card says under its name: a sentence, or for OpenCode its ways to sign in, drawn as tags (BTN-1380). */
 export const providerHint = (provider: Provider): string | readonly string[] => provider === 'opencode'
-  ? (['chatgpt', 'go', 'free', 'apiKey'] as const).map(way => t.addAccount.way.opencode[way].title)
+  ? (['chatgpt', 'copilot', 'go', 'free', 'apiKey'] as const).map(way => t.addAccount.way.opencode[way].title)
   : t.account.providerHints[provider]
 
 /** How a way adds the account: a sign-in through the agent's CLI, a folder placed at once, a key checked first, or a cloud checked by one turn. */
@@ -32,6 +32,7 @@ export const WAYS: Record<Provider, readonly Way[]> = {
   ],
   opencode: [
     { id: 'chatgpt', kind: 'login', method: 'chatgpt' },
+    { id: 'copilot', kind: 'login', method: 'copilot' },
     { id: 'go', kind: 'key' },
     { id: 'free', kind: 'instant', method: NO_SIGN_IN },
     { id: 'apiKey', kind: 'key' },

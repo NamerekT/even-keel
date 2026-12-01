@@ -107,7 +107,7 @@ export class LimitsWatcher {
     if (this.options.apiKey(account)) return null
     const now = new Date()
     const own = currentLimits(newestOf(this.accounts.get(account)), now, this.options.notBefore(account))
-    if (!own?.pool?.startsWith('chatgpt:')) return own
+    if (own?.pool === undefined) return own
     let shared = own
     for (const [key, known] of this.accounts) {
       if (key === account || this.options.apiKey(key) || this.options.needsLogin(key)) continue

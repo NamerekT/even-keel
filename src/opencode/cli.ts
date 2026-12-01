@@ -26,7 +26,6 @@ import { OPENCODE } from './name.js'
 import { markedEnv } from '../sessions/orphans.js'
 import { protectionRules } from '../sessions/protection.js'
 import { OpenCodeLog } from './log.js'
-import { copilotModel, copilotOnly, copilotUnsupported } from './support.js'
 import { foldSession } from './transcript.js'
 import { readCatalogue, sessionWindow, windowConfig, type SessionWindow } from './window.js'
 
@@ -64,7 +63,10 @@ const CONTINUE_ON_DENY = { experimental: { continue_loop_on_deny: true } }
 /** The sign-ins the page offers, as `opencode providers login` takes them through a pipe (BTN-214). */
 export const LOGIN_METHODS: Readonly<Record<string, readonly string[]>> = {
   chatgpt: ['-p', 'openai', '-m', 'ChatGPT Pro/Plus (headless)'],
+  copilot: ['-p', 'github-copilot', '-m', 'Login with GitHub Copilot'],
 }
+/** Copilot's sign-in asks GitHub.com or Enterprise first; Enter takes GitHub.com. */
+const SELECT_DELAY_MS = 3_000
 
 /**
  * The npm install of OpenCode: the native binary is in `opencode-<windows|linux|darwin>-<arch>`, with `-baseline` and
@@ -124,7 +126,7 @@ export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'pro
     ...(rules.bash.length > 0 ? { bash: Object.fromEntries(rules.bash.map(pattern => [pattern, 'deny'])) } : {}),
     ...Object.fromEntries(rules.tools.map(tool => [tool, 'deny'])),
   }
-  const config: Record<string, unknown> = { $schema: 'https://opencode.ai/config.json', permission, disabled_providers: ['github-copilot'], ...CONTINUE_ON_DENY }
+  const config: Record<string, unknown> = { $schema: 'https://opencode.ai/config.json', permission, ...CONTINUE_ON_DENY }
   if (start.mcp !== undefined) {
     const own = Object.fromEntries(projectServers.map((name) => [name, { enabled: false }]))
     const gateway = Object.fromEntries(start.mcp.map((server) => [gatewayName(server), { type: 'remote', url: server.url, enabled: true }]))
@@ -174,7 +176,6 @@ export function writeArgs(model: string | null): string[] {
 export function writeConfig(projectServers: string[]): string {
   const config: Record<string, unknown> = {
     $schema: 'https://opencode.ai/config.json',
-    disabled_providers: ['github-copilot'],
     permission: Object.fromEntries(WRITE_DENIED.map((tool) => [tool, 'deny'])),
     ...CONTINUE_ON_DENY,
   }
@@ -306,7 +307,6 @@ export class OpenCodeCli {
   ) {}
 
   async launch(home: AccountHome, start: SessionStart): Promise<string> {
-    this.requireSupported(home, start.model)
     const { name, cwd } = start
     const window = sessionWindow(await readCatalogue(home.dir), start.model, start.contextWindow)
     const turn = await this.turn(home, start, turnArgs(start), cwd, notice('opencode.startFailed', { task: name, cwd }), window)
@@ -320,7 +320,6 @@ export class OpenCodeCli {
    * live edit of the setting reaches only new sessions.
    */
   async resume(home: AccountHome, sessionId: string, start: SessionStart): Promise<string> {
-    this.requireSupported(home, start.model)
     const session = await this.registry.get(sessionId)
     if (session === undefined) throw fail('opencode.unknownSession', { session: sessionId })
     const { name, cwd } = session
@@ -328,7 +327,6 @@ export class OpenCodeCli {
     if (model === null) {
       const rows = await sessionRows(home.dir, sessionId)
       model = rows === undefined ? null : foldSession(rows.messages, []).model
-      this.requireSupported(home, model)
     }
     const window = sessionWindow(await readCatalogue(home.dir), model, session.contextWindow)
     // Only a hung turn is still live here: two processes must not write one session.
@@ -370,7 +368,6 @@ export class OpenCodeCli {
 
   /** `writeArgs`' turn; its session leaves the account's database after it, so no transcript counts it as a chain session's. */
   async write(home: AccountHome, { cwd, prompt, model, timeoutMs }: OneTurn): Promise<OneTurnAnswer> {
-    this.requireSupported(home, model)
     keepOwnInstructions(home.dir)
     const env = { ...this.envOf(home), PWD: cwd, OPENCODE_CONFIG_CONTENT: writeConfig(projectServers(cwd)) }
     const started = Date.now()
@@ -402,16 +399,16 @@ export class OpenCodeCli {
     return parseAuth(readAuth(home.dir))
   }
 
-  private requireSupported(home: AccountHome, model: string | null): void {
-    if (copilotModel(model) || copilotOnly({ agent: OPENCODE, status: parseAuth(readAuth(home.dir)) })) throw new NoticeError(copilotUnsupported())
-  }
-
   /** A device sign-in (`LOGIN_METHODS`): the page shows the link and the code OpenCode prints. */
   login(home: AccountHome, method: string | undefined): ChildProcessWithoutNullStreams {
     const args = method === undefined ? undefined : LOGIN_METHODS[method]
     if (args === undefined) throw fail('login.method', { method: method ?? '', known: Object.keys(LOGIN_METHODS) })
     keepOwnInstructions(home.dir)
     const child = spawn(this.bin(), ['providers', 'login', ...args], { env: this.envOf(home), windowsHide: true, stdio: 'pipe' })
+    if (method === 'copilot') {
+      const timer = setTimeout(() => child.stdin.write('\r'), SELECT_DELAY_MS)
+      child.on('exit', () => clearTimeout(timer))
+    }
     return child
   }
 

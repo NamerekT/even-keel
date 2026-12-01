@@ -100,11 +100,15 @@ describe('sameAccountAs (BTN-528)', () => {
 })
 
 describe('folderLabel and accountOptions', () => {
-  it('keeps a Copilot-only folder visible with a reason it cannot be selected', () => {
+  it('keeps a Copilot Free folder visible with a reason it cannot be selected, a paid one selectable (BTN-574)', () => {
     const only = entry('opencode', 'opencode', null)
     only.status!.subscriptionType = 'github-copilot'
+    only.limits = { fiveHour: null, sevenDay: null, updatedAt: '2026-11-20T00:00:00.000Z', source: 'api', freePlan: true }
     const listed = { active: only.key, accounts: [only], login: null, loginBlock: null, apps: [], pool: [], missing: [] }
-    expect(accountOptions(listed, 'opencode', only.key)[0]).toMatchObject({ value: only.key, unavailable: expect.stringContaining('Copilot') })
+    expect(accountOptions(listed, 'opencode', only.key)[0]).toMatchObject({ value: only.key, unavailable: expect.stringContaining('Copilot Free') })
+    only.limits = { fiveHour: null, sevenDay: null, updatedAt: '2026-11-20T00:00:00.000Z', source: 'api' }
+    expect(accountOptions(listed, 'opencode', only.key)[0]?.unavailable).toBeUndefined()
+    only.limits.freePlan = true
     only.status!.subscriptionType = 'github-copilot, openai'
     expect(accountOptions(listed, 'opencode', only.key)[0]?.unavailable).toBeUndefined()
   })

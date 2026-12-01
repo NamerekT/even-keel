@@ -32,8 +32,13 @@ export interface RateLimits {
    * provider's own API (ChatGPT's usage, GitHub's Copilot allowance, BTN-341).
    */
   source: 'usage' | 'statusline' | 'sdk' | 'api'
-  /** The subscription the limits are of (`chatgpt:<account id>`): two folders with the same one share their limits. */
+  /**
+   * The subscription the limits are of (`chatgpt:<account id>`, `copilot:<GitHub login>`): two folders with the same one
+   * share their limits.
+   */
   pool?: string
+  /** The provider's answer named its free plan (Copilot Free, BTN-574): OpenCode cannot run on it. Absent — not told. */
+  freePlan?: true
   /** Subscription extras with an independent timestamp; fresh evidence may stop managed paid usage. */
   overage?: Overage
   /**
@@ -133,6 +138,7 @@ export function withSessionLimits(known: RateLimits | undefined, reported: Sessi
     updatedAt: at,
     source: 'sdk',
     ...(pool !== undefined && { pool }),
+    ...(known?.freePlan === true && { freePlan: true }),
     ...(known?.open === false && { open: false }),
     ...(reported.overage !== undefined ? { overage: { ...reported.overage, updatedAt: at } } : known?.overage !== undefined ? { overage: known.overage } : {}),
   }

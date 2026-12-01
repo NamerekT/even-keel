@@ -66,13 +66,15 @@ The checkpoint threshold, the chat mailbox and the merge check come from the `ag
 
 `Agent.write` (the changelog): `opencode run --pure` with the prompt on stdin and a config that denies every tool but Read, Grep and Glob and turns the project's own MCP servers off (`writeArgs`, `writeConfig`); the answer is the last step's text, the tokens and the cost those of every step (`parseWriteAnswer`). The session it leaves is deleted afterwards (`opencode session delete`), so the account's database holds no transcript of it.
 
-### OpenCode on Copilot is blocked (BTN-573)
+### OpenCode on Copilot: paid plans only (BTN-574)
 
-Until a separate live check enables it. Copilot Free's automatic model selection does not match OpenCode's named-model calls, which failed on the checked CLI.
+BTN-573 blocked the pair: Copilot Free gives only the automatic model, OpenCode calls models by name, and that failed on the checked CLI. GitHub supports OpenCode on paid Copilot plans, so only Free stays blocked; a live run on Copilot Pro is BTN-1959.
 
-- `ModelCatalog.refusal` rejects `github-copilot/*` before consulting the catalogue, including a task's run; its offered lists omit those models. `OpenCodeCli` also checks the actual credentials before launch, resume and one-turn writing. A resume with no selected model checks the saved session's model before stopping its old turn.
-- Copilot-only folders are blocked by `launchBlock` and `switchProblem`; mixed folders keep their other providers. Every generated turn config contains `disabled_providers: ['github-copilot']` to prevent an implicit default from selecting it.
-- The chain pauses with `chain.opencodeCopilot`, linked to session settings: choose another Model or Account and update a Copilot run label before resuming. Status and allowance reads remain enabled.
+- **The plan** comes from the `copilot_internal/user` answer the allowance is read from (`copilotLimits`, `src/limits/copilot.ts`): `copilot_plan: free` or an `access_type_sku` starting with `free` (`free_limited_copilot`), or Free's chat-quota shape, set `RateLimits.freePlan`. Pro answers `individual` and `monthly_subscriber_quota`.
+- **The block** (`copilotFree`, `src/opencode/support.ts`) holds a folder signed in to Copilot alone whose limits say `freePlan`: `launchBlock` and `switchProblem` refuse it with `chain.opencodeCopilot`, linked to the session settings, and the card shows `account.opencodeCopilot`. A plan not read yet blocks nothing: the turn refuses on its own and shows its reason. A folder with another provider too runs on that one.
+- **Models.** `github-copilot/*` are offered and taken like any other provider's (names with the prefix and dots, `github-copilot/claude-sonnet-5.5`). OpenCode's catalogue does not know the plan and lists models a plan lacks (Opus and Fable on Pro); such a model is refused by the turn itself, with the provider's reason.
+- **Sign-in** from the page is the `copilot` method: `opencode providers login -p github-copilot -m "Login with GitHub Copilot"`, which first asks GitHub.com or Enterprise; Even Keel answers Enter (GitHub.com) after 3 s and the device link follows (`SIGN_INS`, `src/agent/providers.ts`).
+- **One allowance with the Copilot folders.** The limits carry `pool: copilot:<login>` (the GitHub login, lower case, the one field both `copilot_internal/user` and `/user` answer), for OpenCode and Copilot folders alike, so the same GitHub user's folders show and spend one allowance, as ChatGPT's `chatgpt:<id>` pool does (`limits.md`).
 
 ### Left from the research (BTN-212)
 

@@ -43,7 +43,17 @@ describe('copilotLimits', () => {
       month: { usedPercentage: 60, resetsAt: NEXT_MONTH, left: 120 },
       updatedAt: AT,
       source: 'api',
+      pool: 'copilot:octocat',
     })
+  })
+
+  it('pools the limits by the GitHub login, whatever its case, and marks only the free plan (BTN-574)', () => {
+    expect(copilotLimits({ ...PRO, login: 'OctoCat' }, AT)).toMatchObject({ pool: 'copilot:octocat' })
+    expect(copilotLimits({ ...PRO, access_type_sku: 'monthly_subscriber_quota' }, AT)).not.toHaveProperty('freePlan')
+    expect(copilotLimits({ ...PRO, copilot_plan: 'free' }, AT)).toMatchObject({ freePlan: true })
+    expect(copilotLimits({ ...PRO, copilot_plan: undefined, access_type_sku: 'free_limited_copilot' }, AT)).toMatchObject({ freePlan: true })
+    const { login: _, ...anonymous } = PRO
+    expect(copilotLimits(anonymous, AT)).not.toHaveProperty('pool')
   })
 
   it('takes another limited quota when premium requests are not one, never the completions', () => {
@@ -60,6 +70,7 @@ describe('copilotLimits', () => {
   it('reads the free plan’s monthly chat quota', () => {
     const free = { limited_user_quotas: { chat: 30, completions: 1500 }, monthly_quotas: { chat: 50, completions: 2000 }, limited_user_reset_date: '2026-11-01' }
     expect(copilotLimits(free, AT)?.month).toEqual({ usedPercentage: 40, resetsAt: NEXT_MONTH, left: 30 })
+    expect(copilotLimits(free, AT)).toMatchObject({ freePlan: true })
   })
 
   it('tells an unlimited plan from an answer it cannot read', () => {
@@ -122,7 +133,7 @@ describe('askCopilotToken', () => {
 
   it('falls back to the billing usage of the token’s user', async () => {
     const fetchImpl = routes({ [USER]: { status: 200, body: { login: 'octocat' } }, [USAGE]: { status: 200, body: BILLING } })
-    expect(await askCopilotToken('github_pat_x', AT, 1000, fetchImpl)).toMatchObject({ kind: 'limits', limits: { month: { used: 52.5 } } })
+    expect(await askCopilotToken('github_pat_x', AT, 1000, fetchImpl)).toMatchObject({ kind: 'limits', limits: { month: { used: 52.5 }, pool: 'copilot:octocat' } })
   })
 
   it('names the permission the token lacks', async () => {

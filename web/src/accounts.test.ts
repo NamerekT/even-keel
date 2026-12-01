@@ -272,9 +272,12 @@ describe('offeredProviders', () => {
 })
 
 describe('readinessOf', () => {
-  it('does not mark a Copilot-only OpenCode folder ready for setup or the project wizard', () => {
-    const only = { ...entry('opencode', null), agent: 'opencode', status: { ...entry('opencode', null).status!, subscriptionType: 'github-copilot' } }
+  it('does not mark an OpenCode folder on Copilot Free ready for setup or the project wizard, a paid one is (BTN-574)', () => {
+    const limits = { fiveHour: null, sevenDay: null, updatedAt: '2026-11-20T00:00:00.000Z', source: 'api' as const }
+    const only = { ...entry('opencode', null), agent: 'opencode', status: { ...entry('opencode', null).status!, subscriptionType: 'github-copilot' }, limits: { ...limits, freePlan: true as const } }
     expect(readinessOf(view([only]), 'opencode', 'opencode')).toEqual({ state: 'unsupported', entry: only })
+    const paid = { ...only, limits }
+    expect(readinessOf(view([paid]), 'opencode', 'opencode')).toEqual({ state: 'ready', entry: paid })
     const mixed = { ...only, status: { ...only.status, subscriptionType: 'github-copilot, openai' } }
     expect(readinessOf(view([mixed]), 'opencode', 'opencode')).toEqual({ state: 'ready', entry: mixed })
   })

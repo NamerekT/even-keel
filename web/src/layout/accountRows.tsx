@@ -27,7 +27,7 @@ import { MachineTokenNote } from './MachineTokenNote.js'
 import { useLive } from '../live/context.js'
 import { OverageChip, OverageValue, OverageWarning } from './Overage.js'
 import './accountRows.css'
-import { copilotNote, hasCopilot } from '../../../src/opencode/support.js'
+import { copilotFree, copilotFreeNote } from '../../../src/opencode/support.js'
 import { InfoIcon } from '../ui/icons.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
 import type { MachineUse } from '../machineAccountView.js'
@@ -182,7 +182,7 @@ function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: Acc
   const held = rolesOf(entry, view, send).filter((role) => role.held)
   const plan = planText(entry)
   const shared = sharedLimitText(entry, view.accounts)
-  const unsupported = access === 'github' && hasCopilot(entry)
+  const unsupported = access === 'github' && copilotFree(entry)
   const roles = <div className="account-role-chips">{held.length === 0 ? <span className="account-role account-role--none">{unsupported ? t.account.notSupported : t.account.rolesNone}</span> :
     held.map((role) => <span key={role.label} className={`account-role account-role--${role.label === 'Even Keel' ? 'chain' : 'app'}`}>{role.label}</span>)}</div>
   const counted = limitsNote(entry) !== null
@@ -231,7 +231,7 @@ function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: Acc
     <OverageWarning entry={entry} view={view} />
     <MachineNotes entry={entry} send={send} sending={sending} />
     {page && <OwnSettings entry={entry} send={send} sending={sending} />}
-    {hasCopilot(entry) && !(unsupported && held.length === 0) && <p className="account-provider__state">{say(copilotNote())}</p>}
+    {copilotFree(entry) && !(unsupported && held.length === 0) && <p className="account-provider__state">{say(copilotFreeNote())}</p>}
   </AccountRowMenu>
 }
 

@@ -79,9 +79,9 @@ export const en = {
     `the effort ${p.effort} is not known${p.provider === '' ? '' : ` to ${p.provider}`}; ${p.known.length === 0 ? 'this provider takes none' : `it takes ${list(p.known)}`}`,
   'chain.unknownModel': (p: { task: string; model: string; agent: string; account: string; known: string[] }) =>
     `chain: ${p.task} is to run on ${p.model}, which the ${p.agent} account ${p.account} does not have (it has ${list(p.known.slice(0, MODELS_NAMED)) || 'none'}${p.known.length > MODELS_NAMED ? ` and ${p.known.length - MODELS_NAMED} more` : ''}); pick a model in the Model field of the session settings, and the chain goes on by itself`,
-  'chain.opencodeCopilot': () => 'OpenCode on Copilot is not supported yet. Choose another Model or Account in the session settings, change the run on the task’s card if it uses Copilot, then resume the chain.',
+  'chain.opencodeCopilot': () => 'OpenCode does not run on Copilot Free. Upgrade the Copilot plan, or choose another Account in the session settings and on the task’s card if its run uses this one, then resume the chain.',
   'chain.modelUnavailable': (p: { model: string; agent?: string }) => `The ChatGPT account cannot run ${p.model} through ${p.agent ?? 'OpenCode'}.Choose another Model or Account in the session settings and update the model on the task’s card, if set. Use New session, then resume the chain.`,
-  'account.opencodeCopilot': () => 'OpenCode on Copilot is not supported yet',
+  'account.opencodeCopilot': () => 'OpenCode does not run on Copilot Free: it needs a paid Copilot plan',
   'answer.moved': (p: { task: string }) => `answer: the session of ${p.task} has moved on since the question; the answer was not sent`,
   'answer.busy': (p: { task: string }) => `answer: the session of ${p.task} is working; answer once it waits`,
   'answer.closed': (p: { task: string }) => `${p.task} is already closed, so the message was not sent. Put what it asks into a new task.`,

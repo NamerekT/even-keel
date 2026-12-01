@@ -455,6 +455,11 @@ describe('withSessionLimits', () => {
       expect(withSessionLimits(api, { fiveHour: polled.fiveHour }, at)).not.toHaveProperty('month')
     })
 
+    it('keeps a polled free plan mark a session cannot tell (BTN-574)', () => {
+      expect(withSessionLimits({ ...api, freePlan: true }, { fiveHour: polled.fiveHour }, at)).toMatchObject({ freePlan: true })
+      expect(withSessionLimits(api, { fiveHour: polled.fiveHour }, at)).not.toHaveProperty('freePlan')
+    })
+
     it('keeps a closed account closed and never carries an open one into its snapshot', () => {
       expect(withSessionLimits({ ...api, open: false }, { fiveHour: polled.fiveHour }, at).open).toBe(false)
       expect(withSessionLimits({ ...api, open: true }, { fiveHour: polled.fiveHour }, at)).not.toHaveProperty('open')

@@ -15,7 +15,7 @@ import { cliRunnable, freePlan } from './setupSteps.js'
 import { WAYS } from '../accountAdd.js'
 import type { StepCheck } from './wizard.js'
 import { StepDot } from './WizardFrame.js'
-import { copilotNote } from '../../../src/opencode/support.js'
+import { copilotFreeNote } from '../../../src/opencode/support.js'
 import './providerChoices.css'
 
 /**
@@ -170,7 +170,7 @@ function AccountTable({ state, provider, save }: { state: EvenKeelState; provide
                 </td>
                 <td className="setup-accounts__name">{name}</td>
                 <td className="setup-accounts__state">
-                  {ready.state === 'unsupported' && say(copilotNote())}
+                  {ready.state === 'unsupported' && say(copilotFreeNote())}
                   {ready.state === 'signIn' && <>
                     <span>{text.needsSignIn}</span>
                     <button type="button" className="button button--small" disabled={sending || busy} onClick={() => void send('account/renew', { account: entry.key })}>{t.setup.login}</button>

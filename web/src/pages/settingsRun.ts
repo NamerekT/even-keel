@@ -6,7 +6,7 @@ import { accountName } from '../accountName.js'
 import { t } from '../i18n/index.js'
 import type { Values } from './settingsDraft.js'
 import type { SelectOption } from '../ui/Select.js'
-import { copilotOnly, copilotNote } from '../../../src/opencode/support.js'
+import { copilotFree, copilotFreeNote } from '../../../src/opencode/support.js'
 import { say } from '../i18n/index.js'
 
 /** The keys of a map by provider in the draft: `models` by slot (`MODEL_SLOTS`), the rest by provider. */
@@ -82,6 +82,6 @@ const VENDOR_NAMES: Readonly<Record<string, string>> = {
 export function accountOptions(view: AccountView, provider: string, current: string): SelectOption[] {
   const own = view.accounts
     .filter((account) => account.agent === provider)
-    .map((account) => ({ value: account.key, label: accountName(account, view.accounts), ...(copilotOnly(account) && { unavailable: say(copilotNote()) }) }))
+    .map((account) => ({ value: account.key, label: accountName(account, view.accounts), ...(copilotFree(account) && { unavailable: say(copilotFreeNote()) }) }))
   return current === '' || own.some((option) => option.value === current) ? own : [...own, { value: current, label: current }]
 }
