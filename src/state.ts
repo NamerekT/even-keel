@@ -57,6 +57,8 @@ export interface StrandedTask {
   machine: string
   /** The remote has its branch, so it can move; `null` — not known yet, or the remote did not answer. */
   pushed: boolean | null
+  /** The machine never launched it (BTN-1974): it moves without its branch, `pushed` is not asked. */
+  unlaunched?: true
 }
 
 /** What keep-warm did for a waiting session (`src/sessions/keepwarm.ts`): its last ping that read the cache and their count. */

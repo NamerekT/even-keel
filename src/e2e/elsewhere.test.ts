@@ -452,6 +452,34 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     expect(lane()?.limitsWait).toBeUndefined()
   })
 
+  it('frees the tasks a machine elsewhere was given but never launched: the one a reorder passed over at once, the next once the machine is off the link (BTN-1974)', async () => {
+    const gate = new Gate()
+    run.agent.windows = () => ({ fiveHour: null, sevenDay: null })
+    run.agent.script('ABC-2', commitAndMerge('ABC-2.txt'))
+    const machine = await connected(() => (run.agent.usageGate = gate))
+    await run.post('builtin/create', { project: PROJECT_ID, title: 'Work next' })
+    const own = (await run.answer<{ machines: PoolRow[] }>('machines/pool', { project: PROJECT_ID })).machines.find((row) => row.own)!.id
+    const assignments = run.service.machineLink.assignments
+    const lane = () => run.service.dispatcher.state.active.find((chain) => chain.project === PROJECT_ID)
+    await run.startChain(PROJECT_ID)
+    await run.until(() => lane()?.limitsWait !== undefined && assignments.machineOf(PROJECT_ID, 'ABC-1') === machine, `ABC-1 given to the machine: ${JSON.stringify(lane())}`, { limitMs: 10 * 60_000 })
+
+    // The lane waits for the machine's limits; the order changes under it, and it takes the other task.
+    await run.post('chain/order', { project: PROJECT_ID, order: ['ABC-2', 'ABC-1'] })
+    await run.until(() => assignments.machineOf(PROJECT_ID, 'ABC-2') === machine, 'ABC-2 given to the machine')
+    expect(assignments.machineOf(PROJECT_ID, 'ABC-1')).toBeUndefined()
+
+    // The machine goes off the link before its launch: the hub takes the task, nothing of it was there.
+    elsewhere.offLink()
+    await run.post('machines/enable', { project: PROJECT_ID, machine: own, enabled: true })
+    await run.until(() => assignments.machineOf(PROJECT_ID, 'ABC-2') !== machine, 'ABC-2 let go by the machine off the link', { limitMs: 2 * 60_000 })
+    expect(run.log.join('\n')).toContain(`chain: ABC-2 leaves machine ${machine}: it never launched there and the machine is off the link`)
+    gate.open()
+    await run.until(() => run.agent.calls.some((call) => call.kind === 'launch' && call.task === 'ABC-2'), 'ABC-2 launched on the hub', { limitMs: 10 * 60_000 })
+    const launch = run.agent.calls.find((call) => call.kind === 'launch' && call.task === 'ABC-2')!
+    expect(launch.cwd.startsWith(elsewhere.checkout + sep) || launch.cwd.startsWith(`${elsewhere.checkout}/`)).toBe(false)
+  })
+
   it("asked to stop, waits out the turn of a session elsewhere through the hub's restart before the machine posts its sessions (BTN-1610)", async () => {
     const gate = new Gate()
     run.agent.script('ABC-1', async (turn) => {

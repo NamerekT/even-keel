@@ -3,7 +3,7 @@ import { notice, noticeOf, type Notice } from '../notice/notice.js'
 import type { Task } from '../tracker/model.js'
 import type { MainCarry } from './carry.js'
 import { isCarryName, isFixName } from './fix.js'
-import { doubledLane, laneOff, lanesOf, leaveLane } from './lanes.js'
+import { doubledLane, laneOff, lanesOf, leaveLane, unbindIdle } from './lanes.js'
 import { moveOffLimit } from './limit-moves.js'
 import type { TaskLists } from './lists.js'
 import type { MainCheck } from './maincheck.js'
@@ -218,8 +218,15 @@ export async function launchNext(host: StepHost, chain: ActiveChain, tasks: Task
     endLane(host, chain, tasks)
     return 'end'
   }
-  // `nextOf` gave no task another machine holds: from here on its facts and launch are the lane's machine's.
-  if (machine !== undefined && own === undefined) deps.machines!.bind(chain.project, task, machine)
+  // `nextOf` gave no task another machine holds: from here on its facts and launch are the lane's machine's. One the lane
+  // took before and never launched goes (BTN-1974): a machine holds one task of a project.
+  if (machine !== undefined && own === undefined) {
+    const passed = tasks.filter(({ id }) => id !== task)
+    for (const { task: left } of unbindIdle(state, deps.machines!, chain.project, passed, (id) => id === machine)) {
+      deps.log(`chain: ${left} leaves machine ${machine}: it never launched there, and the lane there takes ${task} instead`)
+    }
+    deps.machines!.bind(chain.project, task, machine)
+  }
 
   const since = deps.now().toISOString()
   const found = deps.machine.liveSession(task)

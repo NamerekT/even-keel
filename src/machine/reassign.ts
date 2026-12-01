@@ -17,16 +17,20 @@ export interface ReassignFacts {
   remote: string | null
   /** The remote has the branch; `{ error }` — the remote did not answer. */
   pushed: boolean | { error: string }
+  /** The task launched on the holder (BTN-1974); `false` — never, so nothing of it is there to move. */
+  launched: boolean
 }
 
 /**
  * Why the task cannot move to another machine now; `null` — it can. A task moves only off a machine elsewhere that is
- * gone (away or revoked), and only with its branch on the remote: the new machine has nothing else to start from.
+ * gone (away or revoked), and only with its branch on the remote: the new machine has nothing else to start from. One
+ * the machine never launched needs no branch.
  */
 export function reassignable(facts: ReassignFacts): Notice | null {
   const { task, holder } = facts
   if (holder === undefined || holder === facts.own) return notice('reassign.notHeld', { task })
   if (facts.connected) return notice('reassign.machineOnline', { task, machine: facts.holderName })
+  if (!facts.launched) return null
   if (facts.remote === null) return notice('reassign.noRemote', { task })
   if (typeof facts.pushed === 'object') return notice('reassign.remoteUnknown', { task, error: facts.pushed.error })
   if (!facts.pushed) return notice('reassign.notPushed', { task, branch: facts.branch, machine: facts.holderName })

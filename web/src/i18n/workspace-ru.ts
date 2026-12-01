@@ -322,6 +322,7 @@ export const chainRU = {
     },
     reassign: 'Переназначить',
     reassignTitle: (machine: string) => `${machine} пропала, задача ждёт её. «Переназначить» — другая машина продолжит с отправленной ветки и последней записки о передаче`,
+    reassignFresh: (machine: string) => `${machine} пропала, не начав задачу. «Переназначить» — другая машина начнёт её заново`,
     reassignUnpushed: (machine: string) => `${machine} пропала и не отправила ветку этой задачи: продолжать на другой машине не с чего`,
     reassignUnknown: (machine: string) => `${machine} пропала; есть ли ветка этой задачи на удалённом, пока не известно`,
     review: {

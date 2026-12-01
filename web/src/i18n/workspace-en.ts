@@ -321,6 +321,7 @@ export const chainEN: Messages['chain'] = {
     },
     reassign: 'Reassign',
     reassignTitle: (machine: string) => `${machine} is gone: the task waits for it. Reassign — another machine goes on from the pushed branch and the last handoff note`,
+    reassignFresh: (machine: string) => `${machine} is gone before it started the task. Reassign — another machine starts it afresh`,
     reassignUnpushed: (machine: string) => `${machine} is gone and did not push this task's branch: there is nothing to go on from elsewhere`,
     reassignUnknown: (machine: string) => `${machine} is gone; whether the remote has this task's branch is not known yet`,
     review: {

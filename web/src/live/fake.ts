@@ -368,12 +368,15 @@ export function createFakeSource(search: string): LiveSource {
     state.taskSessions['ABC-6'] = [{ sessionId: view.sessionId, at: ago(1.5), how: 'launch', resumed: 0, answers: 0, machine: 'srv' }]
   }
   if (current.state !== null) current.state = withDivergedAccounts(current.state, params.get('chain'))
-  // The home server is gone (BTN-1270): one task of its pushed its branch and can move, the other did not.
+  // The home server is gone (BTN-1270): one task of its pushed its branch and can move, the other did not, and a third
+  // it never launched moves without a branch (BTN-1974).
   if (params.get('chain') === 'stranded' && active) {
     const state = current.state!
     state.machineNames = { pc: 'Workstation', srv: 'Home server' }
     Object.assign(state, fakeMachineColors(state.machineNames))
-    state.stranded = { [active.project]: { 'ABC-6': { machine: 'srv', pushed: true }, 'ABC-7': { machine: 'srv', pushed: false } } }
+    state.stranded = {
+      [active.project]: { 'ABC-6': { machine: 'srv', pushed: true }, 'ABC-7': { machine: 'srv', pushed: false }, 'ABC-8': { machine: 'srv', pushed: null, unlaunched: true } },
+    }
   }
   const packageWaits: Record<string, string> = { packages: 'probing', packagesSilent: 'silent', gateway: 'gateway' }
   const packageWait = packageWaits[params.get('chain') ?? '']

@@ -502,3 +502,11 @@ To check, on the benches: hold one machine's queue on the hub for over a minute 
 Assumed: the hold starts before the step that would send the move, so no `task.follow` is on its way when the machine restarts; a command the draining machine did not take comes again on its next contact (`lastCommand`), not lost; the machine's report after the restart names the hub's commit, which ends the hold. If not, the chain pauses with `machine.commandInterrupted` as before, or a lane waits up to 10 minutes after the machine is back (the log says `is not back on the hub's … after 10 min`).
 
 To check, on the benches: a chain over the hub and a machine elsewhere from a git checkout, its lanes waiting for a limit reset; merge into the build branch so the hub rebuilds and asks the machine to follow: the hub's log has `is back on the hub's build`, the machine's has no `command.interrupted`, and the chain has no pause or band. A row in `docs/verified/machines.md`.
+
+## A task never launched leaves a machine gone (BTN-1974)
+
+`docs/machines/landings.md`, "A machine gone" ("A task never launched there"). A lane binds its task before the launch; once the machine is off the link or revoked, the dispatcher's pass lets go of a binding with no launch of the task there in the hub's journal and no session of it in the machine's last facts, and a lane taking another task lets go of the one it passed over. `src/e2e/elsewhere.test.ts` holds a lane waiting for the machine's limits: a reorder, then the machine off the link, and the hub launches the task; `src/service/reassign.test.ts` and `src/machine/reassign.test.ts` cover "Reassign" without a branch.
+
+Assumed: a launch that reached the machine always leaves either a journal entry on the hub or the lane's current task (`starting` or its session), so a task that did start there is never let go; a hub restart, with its machines not yet back on the link, only moves tasks nothing ran of. If not, a task launched on the machine gone starts again elsewhere from main, and the machine's session of it is left alone (invariant 1) when it is back.
+
+To check, on the benches: a chain on a machine elsewhere waiting for a limit reset or for main; take the machine off the link: the hub's log has `leaves machine … it never launched there`, and the task launches on the hub's own machine. A row in `docs/verified/machines.md`.

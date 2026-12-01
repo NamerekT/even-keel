@@ -507,6 +507,11 @@ export interface ChainMachines {
   /** The task goes to the machine: its facts and its launch are asked there from now on. */
   bind: (project: string, task: string, machine: string) => void
   /**
+   * Lets the task go off the machine when it never launched there (BTN-1974): no launch of it there, no session of it in
+   * the machine's facts. `false` — the row names another machine, or the task did launch there and stays. Absent — none goes.
+   */
+  unbind?: (project: string, task: string, machine: string) => boolean
+  /**
    * The switch "Go on where a limit is left" (`switchOnLimit`, BTN-996), off by default: on, a task not started yet
    * leaves a machine whose limit is spent for one with limit left. Until machines have owners (BTN-502) every machine
    * counts as one person's, so the switch decides for each of them. Absent — off.

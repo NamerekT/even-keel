@@ -28,6 +28,7 @@ export interface ChainMachineDeps {
   /** The machine the task was moved off by hand (BTN-1270); `undefined` — it was not moved. */
   movedFrom?: (project: string, task: string) => string | undefined
   bind: (project: string, task: string, machine: string) => void
+  unbind?: ChainMachines['unbind']
   switchOnLimit?: ChainMachines['switchOnLimit']
   hasLimit?: ChainMachines['hasLimit']
   limitMoved?: ChainMachines['limitMoved']
@@ -72,6 +73,7 @@ export function chainMachines(deps: ChainMachineDeps): ChainMachines {
       return !list().some(({ id }) => id !== machine && serves(project, id) && pinnedTo(id) && deps.agents(id)?.includes(agent) === true && !lacks(id))
     },
     bind: deps.bind,
+    ...(deps.unbind === undefined ? {} : { unbind: deps.unbind }),
     ...(deps.componentLanes === undefined ? {} : { componentLanes: deps.componentLanes }),
     ...(deps.switchOnLimit === undefined ? {} : { switchOnLimit: deps.switchOnLimit }),
     ...(deps.hasLimit === undefined ? {} : { hasLimit: deps.hasLimit }),

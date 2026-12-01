@@ -240,9 +240,11 @@ export function Block(props: BlockProps) {
           <button
             type="button"
             className="button button--small block__return"
-            disabled={onReassign === undefined || block.stranded.pushed !== true}
+            disabled={onReassign === undefined || (block.stranded.pushed !== true && block.stranded.unlaunched !== true)}
             title={
-              block.stranded.pushed === true
+              block.stranded.unlaunched === true
+                ? t.chain.reassignFresh(block.stranded.machine)
+                : block.stranded.pushed === true
                 ? t.chain.reassignTitle(block.stranded.machine)
                 : block.stranded.pushed === false
                   ? t.chain.reassignUnpushed(block.stranded.machine)

@@ -23,7 +23,7 @@ import {
   type ProjectOrder,
   type ReleaseReason,
 } from './model.js'
-import { goneLanes, laneMachine, laneOf, lanesOf, leaveLane } from './lanes.js'
+import { goneLanes, laneMachine, laneOf, lanesOf, leaveLane, unbindIdle } from './lanes.js'
 import { byNumber } from './order.js'
 import { LaunchPauses } from './pauses.js'
 import { LanePlacement } from './placement.js'
@@ -651,6 +651,23 @@ export class Dispatcher {
     this.changed()
   }
 
+  /**
+   * A task bound to a machine elsewhere that is off the link or revoked and never launched there goes (BTN-1974): there
+   * is nothing of it to lose, and kept, it would hold the project until the machine is back. A machine moving to the
+   * hub's build is back in a moment and keeps its tasks.
+   */
+  private unbindAway(): void {
+    const machines = this.deps.machines
+    if (machines?.unbind === undefined) return
+    const revoked = (id: string) => machines.gone?.(id) === true
+    const off = (id: string) => id !== machines.own() && machines.updating?.(id) !== true && (revoked(id) || machines.online?.(id) === false)
+    for (const [project, tasks] of this.lists.tasks) {
+      for (const { task, machine } of unbindIdle(this.state, machines, project, tasks, off)) {
+        this.deps.log(`chain: ${task} leaves machine ${machine}: it never launched there and the machine is ${revoked(machine) ? 'revoked' : 'off the link'}`)
+      }
+    }
+  }
+
   private async advance(): Promise<void> {
     await this.deps.machine.catchUp?.()
     if (!this.deps.machine.accountsRead() || !this.deps.machine.sessionsRead()) return
@@ -660,6 +677,7 @@ export class Dispatcher {
       leaveLane(this.state, lane)
     }
     if (gone.length > 0) this.deps.save(this.state)
+    this.unbindAway()
     await this.cleanups.sweep()
     await this.reviews.sweep()
     await this.waits.settle()

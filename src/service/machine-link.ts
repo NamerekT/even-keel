@@ -565,6 +565,15 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     sessionMachine,
     folderMachine: (folder) => (remote.page.sessions().some((view) => samePath(view.cwd, folder)) ? own : network.folderHolder(folder)),
   })
+  // A journal entry that names no machine counts for any: an older one, or the own machine's before it knew its id.
+  const launchedOn = (project: string, task: string, machine: string): boolean =>
+    ctx.launches.some((entry) => entry.project === project && entry.task === task && (entry.machine === undefined || entry.machine === machine))
+    || (machine === own ? ownPort : network.port(machine))?.liveSession(task) !== undefined
+  const unbind = (project: string, task: string, machine: string): boolean => {
+    if (assignments.machineOf(project, task) !== machine || launchedOn(project, task, machine)) return false
+    assignments.release(project, task)
+    return true
+  }
   const chain = chainMachines({
     own: () => own,
     parallel: () => ctx.configStore.current.parallel,
@@ -587,6 +596,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     pinned: (project, task) => ctx.runsOfProject(project)[task]?.machines,
     movedFrom: (project, task) => moves.from(project, task),
     bind: (project, task, machine) => assignments.assign(project, task, machine),
+    unbind,
     switchOnLimit: () => ctx.configStore.current.switchOnLimit,
     hasLimit: (project, task, machine) => {
       const at = machine === own ? ownPort : network.port(machine)
@@ -603,6 +613,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     assignments,
     moves,
     connected: (machine) => network.connected(machine),
+    launched: launchedOn,
     names: () => network.names(),
     repoOf: (project) => ctx.configStore.current.projects[project],
     git: withCredentials(runGit, folderGitCredentials(ctx)),

@@ -17,6 +17,8 @@ export interface ReassignDeps {
   moves: TaskMoves
   /** The machine elsewhere is connected and not revoked. */
   connected: (machine: string) => boolean
+  /** The task launched on the machine (BTN-1974): a launch of it there, or a session of it in the machine's facts. */
+  launched: (project: string, task: string, machine: string) => boolean
   /** The hub's name of each machine. */
   names: () => Record<string, string>
   /** The project's folder on the hub; `undefined` — no such project. */
@@ -57,6 +59,10 @@ export class Reassigner {
     const result: Record<string, Record<string, StrandedTask>> = {}
     for (const { project, task, machine } of this.deps.assignments.all()) {
       if (machine === own || this.deps.connected(machine)) continue
+      if (!this.deps.launched(project, task, machine)) {
+        ;(result[project] ??= {})[task] = { machine, pushed: null, unlaunched: true }
+        continue
+      }
       const key = `${project}\n${task}`
       const answer = this.answers.get(key)
       if (answer === undefined || this.now() - answer.at > PUSHED_FRESH_MS) this.ask(project, task)
@@ -71,15 +77,21 @@ export class Reassigner {
     const repo = this.deps.repoOf(project)
     const holder = this.deps.assignments.machineOf(project, task)
     const { branch } = taskPlace(repo ?? '', task)
-    const remote = repo === undefined ? null : await remoteOf(this.git, repo)
+    const launched = holder === undefined || this.deps.launched(project, task, holder)
+    const remote = repo === undefined || !launched ? null : await remoteOf(this.git, repo)
     const pushed = remote === null ? false : await remoteHas(this.git, repo!, remote, branch)
-    this.answers.set(`${project}\n${task}`, { pushed, at: this.now() })
+    if (launched) this.answers.set(`${project}\n${task}`, { pushed, at: this.now() })
     const holderName = holder === undefined ? '' : (this.deps.names()[holder] ?? holder)
     const refusal: Notice | null = reassignable({
-      task, holder, own: this.deps.own(), connected: holder !== undefined && this.deps.connected(holder), holderName, branch, remote, pushed,
+      task, holder, own: this.deps.own(), connected: holder !== undefined && this.deps.connected(holder), holderName, branch, remote, pushed, launched,
     })
     if (refusal !== null) throw new NoticeError(refusal)
     this.deps.assignments.release(project, task)
+    if (!launched) {
+      this.deps.log(`machine: ${task} is moved off machine ${holderName} by hand; it never launched there, so its next session starts afresh`)
+      this.deps.moved(project, task)
+      return
+    }
     this.deps.moves.add(project, task, holder!, branch)
     this.deps.log(`machine: ${task} is moved off machine ${holderName} by hand; its next session starts from ${remote}/${branch}`)
     this.deps.moved(project, task)

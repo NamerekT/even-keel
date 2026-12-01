@@ -18,11 +18,13 @@ async function rig(answers: Record<string, Partial<GitResult>> = {}) {
   const moved: string[] = []
   let changed = 0
   const connected = new Set(['desk'])
+  const unlaunched = new Set<string>()
   const reassigner = new Reassigner({
     own: () => 'pc',
     assignments,
     moves,
     connected: (machine) => connected.has(machine),
+    launched: (_project, task) => !unlaunched.has(task),
     names: () => ({ pc: 'Workstation', laptop: 'Laptop', desk: 'Desk' }),
     repoOf: (project) => (project === 'p' ? REPO : undefined),
     moved: (project, task) => void moved.push(`${project}/${task}`),
@@ -35,7 +37,7 @@ async function rig(answers: Record<string, Partial<GitResult>> = {}) {
     },
     now: () => 1_000,
   })
-  return { reassigner, assignments, moves, calls, moved, changed: () => changed }
+  return { reassigner, assignments, moves, calls, moved, unlaunched, changed: () => changed }
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -71,5 +73,17 @@ describe('Reassigner', () => {
     await expect(reassigner.reassign('p', 'ABC-2')).rejects.toSatisfy((error: NoticeError) => error.notice.code === 'reassign.machineOnline')
     expect(assignments.machineOf('p', 'ABC-1')).toBe('laptop')
     expect(moved).toEqual([])
+  })
+
+  it('moves a task its machine gone never launched without asking the remote: only the row goes, nothing to restore (BTN-1974)', async () => {
+    const { reassigner, assignments, moves, moved, calls, unlaunched } = await rig({ [ask('abc-1/task')]: { code: 2 } })
+    unlaunched.add('ABC-1')
+    assignments.assign('p', 'ABC-1', 'laptop')
+    expect(reassigner.stranded()).toEqual({ p: { 'ABC-1': { machine: 'laptop', pushed: null, unlaunched: true } } })
+    await reassigner.reassign('p', 'ABC-1')
+    expect(assignments.machineOf('p', 'ABC-1')).toBeUndefined()
+    expect(moves.of('p', 'ABC-1')).toBeUndefined()
+    expect(moved).toEqual(['p/ABC-1'])
+    expect(calls).toEqual([])
   })
 })

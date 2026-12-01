@@ -11,6 +11,7 @@ const facts = (overrides: Partial<ReassignFacts> = {}): ReassignFacts => ({
   branch: 'abc-2/task',
   remote: 'origin',
   pushed: true,
+  launched: true,
   ...overrides,
 })
 
@@ -32,6 +33,12 @@ describe('reassignable', () => {
     expect(reassignable(facts({ remote: null }))?.code).toBe('reassign.noRemote')
     expect(reassignable(facts({ pushed: false }))).toEqual({ code: 'reassign.notPushed', params: { task: 'ABC-2', branch: 'abc-2/task', machine: 'Laptop' } })
     expect(reassignable(facts({ pushed: { error: 'timed out' } }))?.code).toBe('reassign.remoteUnknown')
+  })
+
+  it('lets a task its machine never launched move without its branch, but not off a machine connected (BTN-1974)', () => {
+    expect(reassignable(facts({ launched: false, remote: null, pushed: false }))).toBeNull()
+    expect(reassignable(facts({ launched: false, pushed: false }))).toBeNull()
+    expect(reassignable(facts({ launched: false, connected: true }))?.code).toBe('reassign.machineOnline')
   })
 })
 
