@@ -186,6 +186,7 @@ describe('what a sign-in on a machine names (BTN-1585)', () => {
     expect(loginAccess('codex')).toBe('chatgpt')
     expect(loginAccess('opencode', 'chatgpt')).toBe('chatgpt')
     expect(loginAccess('opencode', 'none')).toBe('zen')
+    expect(loginAccess('opencode', 'copilot')).toBe('github')
     expect(loginAccess('copilot')).toBe('github')
   })
 

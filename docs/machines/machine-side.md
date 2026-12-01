@@ -38,6 +38,10 @@ BTN-1308, `web/src/layout/AddAccountDialog.tsx`, `AddAccountPlace.tsx`.
   - "Full sign-in" goes on with "Sign in" to `machines/login`;
   - "Long token" lists first "The same token as …" (the hub account's name) for each hub Claude folder on a long token not refused, not past its day and not already a token folder of the same name there (`sharedTokens`), a click sending `machines/sharedToken`;
   - then "A new token" — the pick of the hub's Claude subscriptions not signed in there (`tokenAccounts`: the token is tied to one), the command and the field, sent by `machines/token`; with no such subscription the paste is replaced by a note.
+- **OpenCode and GitHub Copilot** (BTN-1984) open the hub's cards of their ways that work on a machine (`machineWays`, `MachineWays` in `web/src/layout/MachineWays.tsx`, texts and icons of `wayCards.tsx`):
+  - OpenCode: "ChatGPT" or "GitHub Copilot", each a device sign-in through the machine's CLI (`machines/login` with `method` `chatgpt` or `copilot`); its keys stay under "API key";
+  - Copilot: "This machine's sign-in" — `machines/login` with `method: none`, the folder made at once on the CLI's sign-in there, as on the hub — or "Token", which goes on to `MachineKeyForm` for Copilot alone (`machines/key` with `agent: copilot`; the machine checks the token as `account/api` does).
+  - No piped `copilot login` on a machine, as on the hub: on Linux without a keyring it cannot keep the token (EKR-48, [`other-agents.md`](../accounts/other-agents.md), "The machine's sign-in").
 - **"API key"** — its tile (`MachineKeyForm`, "An API key").
 
 ### Installing a CLI from the page

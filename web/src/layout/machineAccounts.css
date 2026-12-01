@@ -66,6 +66,12 @@
   line-height: 1.45;
 }
 
+/* "← Back" beside a long action on a phone: the action wraps, not the arrow away from its word. */
+.machine-ways__back {
+  flex: none;
+  white-space: nowrap;
+}
+
 .machine-sign__same {
   display: inline-flex;
   align-items: center;

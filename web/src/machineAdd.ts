@@ -3,9 +3,9 @@ import type { EvenKeelState, MachineAbout, MachineRequest, MachineSignIn, Machin
 import type { JoinRequest } from '../../src/jobs/model.js'
 import { matchPath } from 'react-router'
 import { CLAUDE } from '../../src/claude/name.js'
-import { HUB_PLACE } from './accountAdd.js'
+import { HUB_PLACE, WAYS, type Way } from './accountAdd.js'
 import { accountName } from './accountName.js'
-import { paysPerToken } from './accounts.js'
+import { paysPerToken, type Provider } from './accounts.js'
 import { MACHINE_PARAM } from './machineView.js'
 import { machineGaps, machineTokens, type MachineGap } from './machineSignIn.js'
 
@@ -154,7 +154,7 @@ export function machineAccountsEmpty(machine: string, signIns: MachineSignIn[] |
   return signIns?.some((each) => each.machine === machine) === true ? 'none' : 'waiting'
 }
 
-/** An agent a new account on a machine is of: those that sign in through a browser, with the method that does. */
+/** An agent a new account on a machine is of, with the way picked (`machineWays`) for an agent that has several. */
 export interface MachineAddChoice {
   agent: string
   method?: string
@@ -162,11 +162,24 @@ export interface MachineAddChoice {
   missing: boolean
 }
 
-const BROWSER_SIGN_INS: ReadonlyArray<{ agent: string; method?: string }> = [{ agent: 'claude' }, { agent: 'codex' }, { agent: 'opencode', method: 'chatgpt' }]
+const MACHINE_AGENTS = ['claude', 'codex', 'opencode', 'copilot'] as const
+
+/**
+ * The ways of the hub's add dialog (`WAYS`) an agent's account on a machine elsewhere signs in by, for an agent whose
+ * tile asks the way first (BTN-1984): OpenCode's two device sign-ins; Copilot's folder on the CLI's sign-in of the
+ * machine and its token, which goes as a key (`machines/key`). OpenCode's keys are the "API key" tile's.
+ */
+const MACHINE_WAYS: Readonly<Partial<Record<Provider, readonly string[]>>> = { opencode: ['chatgpt', 'copilot'], copilot: ['machine', 'token'] }
 
 /** The agents "Add account" offers on a machine elsewhere (BTN-1302), each one whose CLI the machine lacks off. */
 export function machineAddChoices(machine: MachineSignIn | undefined): MachineAddChoice[] {
-  return BROWSER_SIGN_INS.map((choice) => ({ ...choice, missing: machine?.missing.includes(choice.agent) === true }))
+  return MACHINE_AGENTS.map((agent) => ({ agent, missing: machine?.missing.includes(agent) === true }))
+}
+
+/** The ways an agent's tile on a machine asks first; none — it signs in at once (Codex) or asks its own (Claude). */
+export function machineWays(agent: string): Way[] {
+  const ids = MACHINE_WAYS[agent as Provider] ?? []
+  return WAYS[agent as Provider]?.filter((way) => ids.includes(way.id)) ?? []
 }
 
 /**

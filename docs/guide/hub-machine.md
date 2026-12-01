@@ -107,7 +107,7 @@ A machine takes no task of an agent it has no account for, nor one whose project
 
 Pointing at the header's block shows the task's, the project's and the shared account as that machine takes them. **Add account** at the top adds an account to that machine only: choose the agent (one whose CLI the machine lacks is greyed with a tip), then sign in in the same window, or choose **API key** and paste an Anthropic, OpenAI or OpenRouter key: the machine checks it and keeps it in its own account folder, not on the hub. Both are greyed while the machine is off the link.
 
-Once the hub has a machine, **Add account** anywhere starts with **Where it signs in**: the hub or one machine on the link. Opened from a machine's accounts, that machine is picked; elsewhere, the hub. On a machine, Claude Code offers the hub's choice of **Full sign-in** or **Long token**.
+Once the hub has a machine, **Add account** anywhere starts with **Where it signs in**: the hub or one machine on the link. Opened from a machine's accounts, that machine is picked; elsewhere, the hub. On a machine, Claude Code offers the hub's choice of **Full sign-in** or **Long token**; OpenCode asks **ChatGPT** or **GitHub Copilot**; GitHub Copilot asks **This machine's sign-in** (the machine's own `copilot login`, added at once) or **Token** (a GitHub token the machine checks and keeps).
 
 ### A long token on a machine
 

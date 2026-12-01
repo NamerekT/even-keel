@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { AccountEntry, AccountLogin, AccountView } from '../../../src/account/model.js'
 import { addDepth, addOf, cliShown, dirty, freshKeys, HUB_PLACE, onToken, placeOf, sameChoices, signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace, type AddAt, type CliSignIn, type Draft, type Drafts, type Way } from '../accountAdd.js'
@@ -14,13 +14,14 @@ import { HelpTip } from '../pages/settingsParts.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
-import { CheckIcon, CloseIcon, CodexIcon, CopilotIcon, GiftIcon, KeyIcon, ServerIcon, TerminalIcon } from '../ui/icons.js'
+import { CheckIcon, CloseIcon } from '../ui/icons.js'
 import { secretInput } from '../ui/secret.js'
 import type { AwsProfiles, AzureCredentials, GcloudCredentials } from '../../../src/account/cloud.js'
 import { cloudBody, cloudReady, EMPTY_CLOUD } from '../cloudDraft.js'
 import { AgentIcon, LOGIN_FOCUS, LoginSteps, ProviderHint } from './accountParts.js'
 import { CloudFields } from './CloudFields.js'
 import { SignFields } from './SignFields.js'
+import { wayIcon, wayText } from './wayCards.js'
 import '../tools/addPackage.css'
 import './accountAdd.css'
 
@@ -64,29 +65,6 @@ export function AddAccountDialog({ account }: { account: AccountView }) {
 }
 
 type Ask = 'discard' | 'stopClose' | 'stopBack'
-
-interface WayText {
-  title: string
-  gets: string
-  tip: string
-  next: string
-  rule: string
-  action: string
-}
-
-function wayText(provider: Provider, way: Way): WayText {
-  return (t.addAccount.way[provider] as Record<string, WayText>)[way.id]!
-}
-
-function wayIcon(provider: Provider, way: Way): ReactNode {
-  if (way.kind === 'key') return <KeyIcon />
-  if (way.kind === 'cloud') return <ServerIcon />
-  if (way.id === 'chatgpt') return <CodexIcon />
-  if (way.id === 'copilot') return <CopilotIcon />
-  if (way.id === 'free') return <GiftIcon />
-  if (way.id === 'machine') return <TerminalIcon />
-  return <AgentIcon agent={provider} />
-}
 
 const FOCUS = `.account-add__use-cli, .account-add__way input:checked, .add-package__kind:not([aria-disabled]), ${LOGIN_FOCUS}`
 

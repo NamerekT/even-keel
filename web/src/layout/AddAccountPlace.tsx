@@ -3,7 +3,8 @@ import type { AccountEntry } from '../../../src/account/model.js'
 import { CLAUDE } from '../../../src/claude/name.js'
 import type { MachineSignIn } from '../../../src/state.js'
 import { HUB_PLACE } from '../accountAdd.js'
-import { machineAddChoices, type MachineAddChoice } from '../machineAdd.js'
+import type { Provider } from '../accounts.js'
+import { machineAddChoices, machineWays, type MachineAddChoice } from '../machineAdd.js'
 import { t } from '../i18n/index.js'
 import { CheckIcon, KeyIcon } from '../ui/icons.js'
 import { MachineMark } from '../ui/MachineIcon.js'
@@ -12,6 +13,7 @@ import { AgentIcon } from './accountParts.js'
 import { MachineClaudeSign } from './MachineClaudeSign.js'
 import { MachineCliInstall } from './MachineCliInstall.js'
 import { MACHINE_KEY_AGENTS, MachineKeyForm } from './MachineKey.js'
+import { MachineWays } from './MachineWays.js'
 import './machineAccounts.css'
 
 export interface Place {
@@ -74,8 +76,9 @@ export function PlacePick({ places, initial, onNext }: { places: Place[]; initia
   )
 }
 
-const gets = ({ agent, method }: MachineAddChoice): string =>
-  (t.addAccount.way as unknown as Record<string, Record<string, { gets: string } | undefined> | undefined>)[agent]?.[method ?? 'subscription']?.gets ?? ''
+const gets = ({ agent }: MachineAddChoice): string =>
+  (t.machinePanel.view.agentGets as Record<string, string>)[agent] ??
+  (t.addAccount.way as unknown as Record<string, Record<string, { gets: string } | undefined> | undefined>)[agent]?.subscription?.gets ?? ''
 
 interface AgentsProps {
   machine: MachineSignIn
@@ -92,17 +95,20 @@ interface AgentsProps {
 /**
  * The agents of a new account on a machine elsewhere (BTN-1302): one whose CLI the machine lacks opens its install there
  * (`MachineCliInstall`, BTN-1502); the pick signs in there and `MachineLoginDialog` follows it. Claude first asks how, as the hub does (BTN-1501): a full
- * sign-in or a long token (`MachineClaudeSign`).
+ * sign-in or a long token (`MachineClaudeSign`); OpenCode and Copilot ask their ways (`MachineWays`, BTN-1984), Copilot's
+ * token going to the key form.
  */
 export function MachineAgents({ machine, accounts, busy, failure, back, onPick, onAdded }: AgentsProps) {
   const view = t.machinePanel.view
   const [claude, setClaude] = useState<MachineAddChoice | null>(null)
+  const [ways, setWays] = useState<Provider | null>(null)
   const [installing, setInstalling] = useState<string | null>(null)
-  const [keying, setKeying] = useState(false)
+  /** The agents of the key form: the "API key" tile's, or the agent whose way is a token. */
+  const [keying, setKeying] = useState<readonly string[] | null>(null)
   const choices = machineAddChoices(machine)
   const keyAgents = MACHINE_KEY_AGENTS.filter((agent) => !machine.missing.includes(agent))
-  if (keying) {
-    return <MachineKeyForm machine={{ id: machine.machine, name: machine.name }} agents={keyAgents} busy={busy} onAdded={onAdded} back={() => setKeying(false)} />
+  if (keying !== null) {
+    return <MachineKeyForm machine={{ id: machine.machine, name: machine.name }} agents={keying} busy={busy} onAdded={onAdded} back={() => setKeying(null)} />
   }
   // The step stays while the CLI is missing: once the machine finds it, its tile is there to pick.
   if (installing !== null && choices.some((choice) => choice.agent === installing && choice.missing)) {
@@ -113,7 +119,24 @@ export function MachineAgents({ machine, accounts, busy, failure, back, onPick, 
       <MachineClaudeSign machine={machine} accounts={accounts} busy={busy} failure={failure} back={() => setClaude(null)} onFull={() => onPick(claude)} onAdded={onAdded} />
     )
   }
-  const pick = (choice: MachineAddChoice) => (choice.agent === CLAUDE ? setClaude(choice) : onPick(choice))
+  if (ways !== null) {
+    return (
+      <MachineWays
+        agent={ways}
+        ways={machineWays(ways)}
+        busy={busy}
+        failure={failure}
+        back={() => setWays(null)}
+        onSign={(method) => onPick({ agent: ways, missing: false, ...(method !== undefined && { method }) })}
+        onKey={() => setKeying([ways])}
+      />
+    )
+  }
+  const pick = (choice: MachineAddChoice) => {
+    if (choice.agent === CLAUDE) setClaude(choice)
+    else if (machineWays(choice.agent).length > 0) setWays(choice.agent as Provider)
+    else onPick(choice)
+  }
   return (
     <>
       <div className="add-package__body">
@@ -145,7 +168,7 @@ export function MachineAgents({ machine, accounts, busy, failure, back, onPick, 
           })}
           {keyAgents.length > 0 && (
             <div className="machine-add__agent">
-              <button type="button" className="add-package__kind" disabled={busy} onClick={() => setKeying(true)}>
+              <button type="button" className="add-package__kind" disabled={busy} onClick={() => setKeying(keyAgents)}>
                 <span className="add-package__kind-icon"><KeyIcon /></span>
                 <span className="add-package__kind-title">{view.wayKey}</span>
                 <span className="add-package__kind-desc">{view.keyTileGets}</span>

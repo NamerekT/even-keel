@@ -25,7 +25,7 @@ export function folderWay(account: Pick<MachineAccount, 'key' | 'agent' | 'email
 /** Whose sign-in a browser one of the agent is: Claude's subscription, ChatGPT, GitHub, OpenCode's own. */
 export function loginAccess(agent: string, method?: string): Access {
   if (agent === CLAUDE) return 'claudeSubscription'
-  if (agent === 'copilot') return 'github'
+  if (agent === 'copilot' || (agent === 'opencode' && method === 'copilot')) return 'github'
   if (agent === 'opencode' && method !== 'chatgpt') return 'zen'
   return 'chatgpt'
 }

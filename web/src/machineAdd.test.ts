@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AccountEntry } from '../../src/account/model.js'
 import type { MachineAbout, MachineRequest, MachineSignIn, MachineView } from '../../src/state.js'
 import { HUB_PLACE } from './accountAdd.js'
-import { addMachineOf, defaultPlace, hubGapsOn, joinedMachine, joinRequests, machineAccounts, machineAccountsEmpty, machineAddChoices, machineAgents, machineChecks, osLabel, sharedTokens, shownRequests, signInOf, takenColors, tokenAccounts, withAddMachine } from './machineAdd.js'
+import { addMachineOf, defaultPlace, hubGapsOn, joinedMachine, joinRequests, machineAccounts, machineAccountsEmpty, machineAddChoices, machineAgents, machineWays, machineChecks, osLabel, sharedTokens, shownRequests, signInOf, takenColors, tokenAccounts, withAddMachine } from './machineAdd.js'
 
 describe('the colours machines have', () => {
   it('are those of the own machine and every joined one not revoked', () => {
@@ -141,12 +141,26 @@ describe("a machine's accounts page (BTN-1302)", () => {
     expect(machineAccountsEmpty('machine-1', [machine()])).toBe('none')
   })
 
-  it('adds an account of each agent that signs in through a browser, one whose CLI is missing off', () => {
-    expect(machineAddChoices(machine({ missing: ['codex'] }))).toEqual([
+  it('adds an account of each agent, Copilot too, one whose CLI is missing off', () => {
+    expect(machineAddChoices(machine({ missing: ['codex', 'copilot'] }))).toEqual([
       { agent: 'claude', missing: false },
       { agent: 'codex', missing: true },
-      { agent: 'opencode', method: 'chatgpt', missing: false },
+      { agent: 'opencode', missing: false },
+      { agent: 'copilot', missing: true },
     ])
+  })
+
+  it('asks OpenCode and Copilot the way first, as the hub does (BTN-1984)', () => {
+    expect(machineWays('opencode')).toEqual([
+      { id: 'chatgpt', kind: 'login', method: 'chatgpt' },
+      { id: 'copilot', kind: 'login', method: 'copilot' },
+    ])
+    expect(machineWays('copilot')).toEqual([
+      { id: 'machine', kind: 'instant', method: 'none' },
+      { id: 'token', kind: 'key' },
+    ])
+    expect(machineWays('codex')).toEqual([])
+    expect(machineWays('claude')).toEqual([])
   })
 })
 
