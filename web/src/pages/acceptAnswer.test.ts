@@ -34,6 +34,10 @@ describe('offersAccept (BTN-885)', () => {
     expect(offersAccept(ended({ feed: [] }), 'ABC-1', undefined, false)).toBe(false)
   })
 
+  it('does not offer a turn a restart broke off after a message (BTN-1966)', () => {
+    expect(offersAccept(ended({ cutOff: true }), 'ABC-1', undefined, false)).toBe(false)
+  })
+
   it('does not offer a folder with work main lacks, a merged task the tracker refused, or a fix of main', () => {
     expect(offersAccept(ended(), 'ABC-1', { path: 'C:/w', branch: 'abc-1/task', files: 0, ahead: 1 }, false)).toBe(false)
     expect(offersAccept(ended(), 'ABC-1', { path: 'C:/w', branch: 'abc-1/task', files: 2, ahead: 0 }, false)).toBe(false)

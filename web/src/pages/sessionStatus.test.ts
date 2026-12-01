@@ -105,3 +105,21 @@ describe('session limit text', () => {
     expect(sessionStatus({ ...view, lamp: 'working' })).toBe(t.lamp.working)
   })
 })
+
+describe('a turn a restart broke off (BTN-1966)', () => {
+  it.each(['en', 'ru'] as const)('says so in the status, the lamp tip and the row in %s', (language) => {
+    setLanguage(language)
+    const view = { ...session('ABC-5', 0, 'waiting'), cutOff: true as const, action: { at: '2026-01-01T11:59:00Z', kind: 'tool' as const, text: 'Edit review.txt' } }
+    const short = language === 'en' ? 'turn broke off by a restart' : 'ход оборвал перезапуск'
+    expect(sessionStatus(view)).toBe(short)
+    expect(lampLabel('waiting', view, now)).toBe(short)
+    expect(cardAction(view)).toMatchObject({ kind: 'error', text: short })
+    expect(rowAction(view, null, now, accounts)).toMatchObject({ kind: 'error', text: short })
+  })
+
+  it('leaves a session that is not waiting to its own lamp', () => {
+    const view = { ...session('ABC-5', 0, 'working'), cutOff: true as const }
+    expect(sessionStatus(view)).toBe(t.lamp.working)
+    expect(cardAction(view)).toBe(view.action)
+  })
+})

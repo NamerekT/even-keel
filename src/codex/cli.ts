@@ -23,7 +23,8 @@ import { trustProject } from './trust.js'
 import { type CodexPlugins, UntrustedHooks } from './plugins.js'
 import { APPEAR_TIMEOUT_MS, polledProcessStartedAt, processBelongsToTurn, processStartedAt, turnStartedAt } from './process.js'
 import { foldRollout } from './rolloutReads.js'
-import { entryOf, outputTail, threadOf, turnEnded, type CodexSession, type TurnRegistry } from './turns.js'
+import { listedEntry, outputTail, threadOf, turnEnded, type CodexSession, type TurnRegistry } from './turns.js'
+import { CODEX } from './name.js'
 import { windowArgs } from './window.js'
 
 const run = promisify(execFile)
@@ -303,7 +304,7 @@ export class CodexCli {
 
   async sessions(home: AccountHome): Promise<AgentEntry[]> {
     const sessions = await this.registry.list(home.key)
-    return Promise.all(sessions.map(async (session) => entryOf(session, session.stopped !== true && (await this.turnLive(session)))))
+    return Promise.all(sessions.map((session) => listedEntry(session, (each) => this.turnLive(each), turnEnded, CODEX)))
   }
 
   /** `codex --version`: `codex-cli 0.162.1`. */

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { commitAndMerge, Gate, lingers, parked } from './agent.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
+import { CUT_OFF_REPLY } from '../sessions/cutoff.js'
 
 describe('the chain through a restart end to end', { timeout: scaled(60_000) }, () => {
   let run: Harness
@@ -175,5 +176,28 @@ describe('the chain through a restart end to end', { timeout: scaled(60_000) }, 
     } finally {
       if (worktrees !== '') chmodSync(worktrees, 0o755)
     }
+  })
+
+  it('shows a turn the restart killed as cut off, touches it not, and goes on from the chat (BTN-1966)', async () => {
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', parked(new Gate(), commitAndMerge('lost.txt')), commitAndMerge('ABC-1.txt'))
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    await run.until(() => launches().length === 1, 'ABC-1 launched')
+    const { sessionId } = launches()[0]!
+    await run.until(() => lampOf(sessionId) === 'working', 'ABC-1 at work')
+
+    await run.restart(() => run.agent.dies(sessionId))
+    const view = () => run.service.sessions.find((each) => each.sessionId === sessionId)
+    await run.until(() => view()?.cutOff === true, 'the cut off turn seen after the restart')
+    expect(view()?.lamp).toBe('waiting')
+    await run.pass(10 * 60_000)
+    expect(run.agent.calls.map((call) => call.kind)).toEqual(['launch'])
+    expect(view()?.cutOff).toBe(true)
+
+    await run.post('session/answer', { project: PROJECT_ID, task: 'ABC-1', sessionId, ask: null, answers: {}, text: CUT_OFF_REPLY })
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+    expect(resumes()).toEqual([expect.objectContaining({ sessionId, prompt: expect.stringContaining(CUT_OFF_REPLY) })])
+    expect(launches()).toHaveLength(1)
   })
 })

@@ -301,6 +301,7 @@ function toView(
     branch: summary.gitBranch,
     lamp,
     ...(lamp === 'error' && !isLive(agent) && { ended: true as const }),
+    ...(present && agent.cutOff === true && lamp === 'waiting' && summary.apiError === null && { cutOff: true as const }),
     background: backgroundWait(present ? agent : undefined, lamp, summary.lastActivityAt, summary.backgroundCommand ?? null),
     checkpoint: summary.checkpoint !== null,
     waitingFor: present && agent.status === 'waiting' ? (agent.waitingFor ?? null) : null,

@@ -142,6 +142,7 @@ Other agents call skills their own way, so their menu has only Even Keel's comma
 ## When something fails
 
 - **A turn stopped on an API error:** send a reply from the chat to resume the session. While the agent is still working or retrying the request, your message waits as during any turn.
+- **A turn a restart broke off:** a Codex, OpenCode or Copilot turn ends with Even Keel itself, so an update or a restart of the machine leaves the session standing midway. The chain row says "turn broke off by a restart", and the chat offers **Continue**: it sends the session a message to check what it left done and go on. Any message of your own does the same; nothing happens until one is sent.
 - **OpenCode silent for 30 seconds:** Even Keel looks for a stream error of that session in its account's log. A usage limit then waits for its reset as usual; another stream error shows its message and lets you send a reply or choose **New session**.
 - **A reply that cannot be delivered:** Even Keel says so and leaves the chain running; the message comes back as [a message that missed its session](#writing-while-the-session-works) does, and you can retry once the cause is resolved.
 

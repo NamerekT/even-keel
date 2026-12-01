@@ -86,6 +86,9 @@ export const sessionEn = {
   accept: 'Accept as answer',
   acceptTitle: "The session's last message goes on the task as a comment, the task moves to Done, and the chain cleans up and takes the next one. For a task with no change in the repository.",
   acceptAsk: 'Close the task with this answer?',
+  cutOffTitle: 'The turn broke off midway',
+  cutOffContinue: 'Continue',
+  cutOffClose: 'Hide. The session still waits: a message in the chat makes it go on.',
   acceptWhy: 'The session ended its turn without a mark.',
   acceptClose: "Hide until the session's next turn. The answer can still be accepted from the menu of its last message: right click, or a long press on a phone.",
   silent: (quiet: string, restartAt: string, hungAt: string) =>

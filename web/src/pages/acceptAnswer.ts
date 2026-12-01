@@ -12,6 +12,6 @@ import { needsReply } from '../completion.js'
 export function offersAccept(session: SessionView, task: string, work: TaskWork | undefined, completing: boolean): boolean {
   if (isOwnName(task) || completing || work !== undefined) return false
   if (session.lamp !== 'waiting' && session.lamp !== 'finished') return false
-  if (needsReply(session) || session.checkpoint || session.apiError !== null) return false
+  if (needsReply(session) || session.checkpoint || session.apiError !== null || session.cutOff === true) return false
   return session.feed.at(-1)?.kind === 'text'
 }
