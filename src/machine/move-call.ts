@@ -14,7 +14,7 @@ export const MOVE_STATE_EVENT = 'task.state'
 export const isMove = (name: string): name is MoveName => (MOVES as readonly string[]).includes(name)
 
 /** The fields of the current task a move changes; the hub keeps the rest of it. */
-const MOVE_FIELDS = ['sessionId', 'resumedAt', 'limit', 'starting', 'move', 'answering', 'reply', 'ask', 'message'] as const
+const MOVE_FIELDS = ['sessionId', 'resumedAt', 'limit', 'starting', 'move', 'answering', 'reply', 'ask', 'message', 'cutOff'] as const
 export type MoveFields = Pick<CurrentTask, (typeof MOVE_FIELDS)[number]>
 
 export function fieldsOf(current: CurrentTask): MoveFields {
@@ -45,6 +45,8 @@ export interface MoveContext {
    */
   logbook?: string
   plain: boolean
+  /** The project continues a turn a restart broke off by itself (BTN-1970); absent — it does not, or a hub of an older version. */
+  continueCutOff?: true
   /** The report of the red main or the carry, for a fix or carry session's handoff. */
   report: string | null
   /** A fresh hub brief for a possible handoff, including after a machine restart. */
@@ -96,13 +98,16 @@ export interface MovesPort {
 type DueReads = Pick<MachinePort, 'limited' | 'handoff' | 'modelRefusal' | 'overage'>
 
 /**
- * Whether a follow has anything to do: a refusal of the model, a move under way, a limit held or hit, a checkpoint.
- * Otherwise `Handovers.follow` changes nothing, so the hub spares a command and the machine alone a move.
+ * Whether a follow has anything to do: a refusal of the model, a move under way, a limit held or hit, a checkpoint, a
+ * broken-off turn not dealt with where the project continues one (`continueCutOff`). Otherwise `Handovers.follow`
+ * changes nothing, so the hub spares a command and the machine alone a move.
  */
-export function followDue(machine: DueReads, current: CurrentTask): boolean {
+export function followDue(machine: DueReads, current: CurrentTask, continueCutOff = false): boolean {
   if (current.starting !== undefined || current.limit !== undefined) return true
   if (current.sessionId !== null && machine.modelRefusal?.(current.task, current.sessionId) !== undefined) return true
-  return machine.limited(current.task) !== undefined || (machine.handoff(current.task)?.checkpoint ?? null) !== null
+  const session = machine.handoff(current.task)
+  if (continueCutOff && session?.cutOff !== undefined && session.cutOff !== current.cutOff) return true
+  return machine.limited(current.task) !== undefined || (session?.checkpoint ?? null) !== null
 }
 
 /** Whether the paid-usage stop has anything to stop: a hold or evidence of paid usage of the session. */

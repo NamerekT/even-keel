@@ -111,6 +111,8 @@ export interface SetupOptions {
   landingWaitMs?: number
   /** The task's own commits the checkout's main has (BTN-1834); absent — none, or one when `land` is given: the session merged. */
   merged?: MachinePort['merged']
+  /** Every project continues a turn a restart broke off by itself (BTN-1970). */
+  continueCutOff?: boolean
 }
 
 const MERGE_COMMIT = 'f'.repeat(40)
@@ -323,6 +325,7 @@ export function setup(options: SetupOptions = {}) {
     ...(options.plain === true ? { plain: () => true } : {}),
     ...(options.machines === undefined ? {} : { machines: options.machines }),
     ...(options.landingWaitMs === undefined ? {} : { landingWaitMs: options.landingWaitMs }),
+    ...(options.continueCutOff === true ? { continueCutOff: () => true } : {}),
   })
   return {
     dispatcher,

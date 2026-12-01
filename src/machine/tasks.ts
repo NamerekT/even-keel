@@ -84,7 +84,7 @@ class HubMoves implements TaskMoves {
   }
 
   async follow(chain: ActiveChain, current: CurrentTask): Promise<void> {
-    if (!followDue(this.deps.machine, current)) return
+    if (!followDue(this.deps.machine, current, this.deps.continueCutOff?.(current.task) === true)) return
     await this.chained(chain, () => this.run('follow', chain.project, chain, current, []))
   }
 
@@ -149,6 +149,7 @@ class HubMoves implements TaskMoves {
         pullRequests: this.deps.pullRequests?.(task) ?? false,
         ...(logbook === undefined ? {} : { logbook }),
         plain: this.deps.plain?.(task) ?? false,
+        ...(this.deps.continueCutOff?.(task) === true && { continueCutOff: true as const }),
         report: this.report(task) ?? null,
       },
       args,

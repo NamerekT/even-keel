@@ -139,6 +139,8 @@ export class SessionMonitor {
     const { agent, transcript } = tracked
     const summary = transcript.summary()
     const account = agent.account ?? GLOBAL_ACCOUNT
+    // As the page's `cutOff`: a waiting session without an API error. The turn's last activity names the turn (BTN-1970).
+    const cut = tracked.present && agent.cutOff === true && summary.apiError === null && lampOf(agent, null) === 'waiting'
     return {
       sessionId: agent.sessionId,
       agentId: agent.id ?? agent.sessionId,
@@ -154,6 +156,7 @@ export class SessionMonitor {
       pullRequest: summary.pullRequest,
       noChanges: summary.noChanges,
       warmMs: tracked.warmMs?.(summary.cache, this.options.apiKey(account)) ?? WARM_CACHE_MS,
+      ...(cut && { cutOff: summary.lastActivityAt ?? new Date(agent.startedAt).toISOString() }),
     }
   }
 

@@ -242,6 +242,10 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
       const project = ctx.projectOf(task)
       return project !== undefined && isPlain(ctx.configStore.current, project)
     },
+    continueCutOff: (task) => {
+      const project = ctx.projectOf(task)
+      return project !== undefined && ctx.configStore.current.settings[project]?.continueCutOff === true
+    },
     refresh: async (project) => void (await ctx.refreshProject(project)),
     log: (message) => console.log(message),
     reviews: reviewDeps({

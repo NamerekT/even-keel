@@ -334,6 +334,9 @@ export const settingsRU = {
     provider: 'Провайдер',
     providerHint: 'На чём идут новые сессии проекта. Задача, в карточке которой выбран другой провайдер, идёт на нём.',
     agents: { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', copilot: 'GitHub Copilot' },
+    continueCutOff: 'Продолжать оборванный ход',
+    continueCutOffHint:
+      'Перезапуск Even Keel обрывает ходы сессий Codex, OpenCode и Copilot на середине. Включено — через три минуты цепочка сама просит такую сессию проверить, что она успела, и продолжить, если ей никто не написал раньше. Выключено — сессия ждёт «Продолжить» в чате.',
     asShared: (value: string) => `${value} (общее)`,
     sharedChip: 'общее',
     sharedTip: 'Значение из общих настроек. Правка здесь сделает его своим у проекта.',

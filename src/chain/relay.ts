@@ -157,6 +157,11 @@ export interface HandoffSession {
   warmedAt?: string | null
   /** How long the cache stays warm after the last reply, by the session's agent (`Agent.warmMs`); absent — `WARM_CACHE_MS`. */
   warmMs?: number
+  /**
+   * The session waits with its last turn broken off (`SessionView.cutOff`, BTN-1966): the turn's last activity, which
+   * names that turn (BTN-1970). Absent — no such turn.
+   */
+  cutOff?: string
 }
 
 /** Whether the session's cache is still warm: within its window since its last answer or a later keep-warm ping. */

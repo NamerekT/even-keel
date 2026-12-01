@@ -17,7 +17,7 @@ import { checkpointOf, CLI_TTL, compactWindowOf, standardRows, switchOf, WINDOW_
 import type { PanelFields } from './projectSettingsFields.js'
 import { labelOf, standardsShown, ttlLabel } from './projectSettingsDraft.js'
 import { protectionText } from './protectionDraft.js'
-import { ErrorStrip, Field, FieldHead, fieldId, FieldNote, Inherit, ModelStrip, Section, SHARE_KEYS, shareOf, sharesText } from './settingsParts.js'
+import { ErrorStrip, Field, FieldHead, fieldId, FieldNote, Inherit, ModelStrip, Section, SHARE_KEYS, shareOf, sharesText, SwitchField } from './settingsParts.js'
 import { SectionLabel } from '../ui/blocks.js'
 import { accountOptions, accountVendorName, modelKey, providerName, WINDOW_KEYS } from './settingsRun.js'
 import { modelsReading, offersOf, type ModelAnswer } from './useModels.js'
@@ -169,6 +169,16 @@ export function ProjectSessionsTab({
             return marks.note(key, (value) => (value === '' ? t.settings.asShared(sharedLabel) : labelOf(options)(value)))
           }}
         />
+        <SwitchField
+          className={marks.box('continueCutOff')}
+          label={t.settings.continueCutOff}
+          hint={t.settings.continueCutOffHint}
+          checked={on('continueCutOff')}
+          mark={marks.note('continueCutOff')}
+          onChange={(checked) => edit('continueCutOff', checked)}
+        >
+          {notes('continueCutOff')}
+        </SwitchField>
       </Section>
       <Section title={t.settings.sections.prompt}>
         {pick(
