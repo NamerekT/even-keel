@@ -2,7 +2,7 @@ import { Fold } from '../ui/Fold.js'
 import { ChevronIcon } from '../ui/icons.js'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { chosenLabels, joinLabels, otherAnswer, type Ask, type AskAnswers, type AskQuestion } from '../../../src/sessions/ask.js'
-import { NO_PICK, chooseLabel, shownPreview, toggleOther, typeOther, type Pick } from './askPick.js'
+import { NO_PICK, chooseLabel, pickAnswer, shownPreview, toggleOther, typeOther, type Pick } from './askPick.js'
 import { t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { sendsReply } from './chatKeys.js'
@@ -15,13 +15,16 @@ interface PanelProps {
   /** The reply can go: the last question's button submits the form. */
   ready: boolean
   onPick: (index: number, pick: Pick) => void
+  /** Skip on the last question left every question unanswered: the card goes and the chat's field comes back. */
+  onSkip: () => void
 }
 
 /**
  * The open `AskUserQuestion` as one card: a question at a time with arrows between them, radios or checkboxes, "Other"
- * with its field, the preview beside; Skip and Next, Submit on the last question.
+ * with its field, the preview beside; Skip and Next, Submit on the last question. While it is open the chat's field
+ * is hidden (BTN-1949): words of one's own go through "Other".
  */
-export function AskPanel({ ask, picks, disabled, ready, onPick }: PanelProps) {
+export function AskPanel({ ask, picks, disabled, ready, onPick, onSkip }: PanelProps) {
   const coarsePointer = useCoarsePointer()
   const [tab, setTab] = useState(0)
   const [pointed, setPointed] = useState<string | null>(null)
@@ -126,6 +129,7 @@ export function AskPanel({ ask, picks, disabled, ready, onPick }: PanelProps) {
           onClick={() => {
             onPick(index, NO_PICK)
             if (!last) setTab(index + 1)
+            else if (ask.questions.every((each, at) => at === index || pickAnswer(each, picks[at] ?? NO_PICK) === '')) onSkip()
           }}
         >
           {t.session.chat.skip}

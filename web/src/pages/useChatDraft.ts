@@ -126,18 +126,22 @@ class ChatDraft {
 
   /**
    * Sends the draft through `post` with an id of the send; the field is empty meanwhile. The same message sent again
-   * after the service did not answer keeps the id, so the service does not deliver it twice (BTN-1847).
+   * after the service did not answer keeps the id, so the service does not deliver it twice (BTN-1847). `keep` sends
+   * an empty message and leaves the draft as it is: the answer of a question card, given while the field is hidden.
    */
-  send = async (post: (message: Draft, sendId: string) => Promise<unknown>, mailbox?: { session: string; mail: Mail[] }): Promise<boolean> => {
+  send = async (post: (message: Draft, sendId: string) => Promise<unknown>, mailbox?: { session: string; mail: Mail[] }, keep = false): Promise<boolean> => {
     if (this.state.sending) return false
-    const message = this.state.draft
+    const message = keep ? empty : this.state.draft
     const repeat = this.unsure !== undefined && sameMessage(this.unsure.message, message) ? this.unsure.sendId : undefined
     const sendId = repeat ?? newSendId()
     this.unsure = undefined
-    this.dirty = true
-    const recovery = mailbox && message.files.length ? rememberUpload(message, mailbox.session, mailbox.mail) : message.recovery
-    this.update(recovery ? { ...empty, recovery } : empty, true)
-    this.flush()
+    if (keep) this.update(this.state.draft, true)
+    else {
+      this.dirty = true
+      const recovery = mailbox && message.files.length ? rememberUpload(message, mailbox.session, mailbox.mail) : message.recovery
+      this.update(recovery ? { ...empty, recovery } : empty, true)
+      this.flush()
+    }
     try {
       await post(message, sendId)
       this.update(this.state.draft, false)
@@ -148,6 +152,11 @@ class ChatDraft {
       const failure = unanswered ? notice('chats.noAnswer', {}) : noticeOf(reason)
       this.unsure = unanswered ? { message, failure, sendId } : undefined
       this.dirty = true
+      if (keep) {
+        this.update({ ...next, failure }, false)
+        this.flush()
+        return false
+      }
       this.update({
         text: [message.text, next.text].filter(Boolean).join('\n\n'),
         files: [...message.files, ...next.files],
@@ -172,6 +181,6 @@ export function useChatDraft({ project, task }: DraftOwner, session: string, mai
   useEffect(() => {
     if (mailbox?.mail.length) void entry.settle(session, mailbox.mail)
   }, [entry, session, mailbox?.mail])
-  return { ...draft, sending, setText: entry.setText, setFiles: entry.setFiles, attach: entry.attach, dismissFailure: entry.dismissFailure, landing: entry.landing, send: (post: (message: Draft, sendId: string) => Promise<unknown>, mailing = false) =>
-    entry.send(post, mailing && mailbox ? { session, mail: mailbox.mail } : undefined) }
+  return { ...draft, sending, setText: entry.setText, setFiles: entry.setFiles, attach: entry.attach, dismissFailure: entry.dismissFailure, landing: entry.landing, send: (post: (message: Draft, sendId: string) => Promise<unknown>, mailing = false, keep = false) =>
+    entry.send(post, mailing && mailbox ? { session, mail: mailbox.mail } : undefined, keep) }
 }

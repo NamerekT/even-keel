@@ -170,17 +170,19 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const locked = chat.state === 'working' && !midTurn ? t.session.chat.working : starting ? t.chats.window.starting : null
   const sendTip = midTurn ? (mail.steers ? t.session.chat.steers : t.session.chat.mailbox) : undefined
   const mailing = midTurn && !mail.steers
+  // The question's card stands in for the field until it is answered or skipped; the draft waits unsent (BTN-1949).
+  const [skipped, setSkipped] = useState<string | null>(null)
+  const asking = ask !== null && ask.permission === undefined && skipped !== ask.id
   const left = ask === null ? 0 : ask.questions.filter((question, index) => pickAnswer(question, picks[index] ?? NO_PICK) === '').length
-  const ready = text.trim() !== '' || files.length > 0 || (ask !== null && left < ask.questions.length)
+  const ready = (!asking && (text.trim() !== '' || files.length > 0)) || (ask !== null && left < ask.questions.length)
   const off = locked !== null || sending || !ready
-
   const submit = async (given?: AskAnswers) => {
     const answers = given ?? (ask === null ? {} : askAnswers(ask, picks))
-    const retract = parts.onSent(sentLine(ask?.id ?? null, answers, text, files), files, midTurn)
+    const retract = parts.onSent(asking ? sentLine(ask.id, answers, '', []) : sentLine(ask?.id ?? null, answers, text, files), asking ? [] : files, midTurn)
     if (ask !== null) setPending(ask.id)
-    const ok = await send(async (message, sendId) => deliver('chats/send', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), sendId }), mailing)
+    const ok = await send(async (message, sendId) => deliver('chats/send', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), sendId }), mailing, asking)
     if (ok) {
-      command.current?.sent()
+      if (!asking) command.current?.sent()
       onChanged()
     } else {
       retract(landing())
@@ -194,9 +196,9 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
       const next = await query<ChatCard>('chats/renew', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), ...picked })
       onChanged()
       onRenewed(next)
-    })
+    }, false, asking)
     if (!ok) return
-    command.current?.sent()
+    if (!asking) command.current?.sent()
     setRenewal(null)
   }
 
@@ -212,7 +214,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
           renewal={renewal}
           busy={sending}
           failure={failure}
-          message={text.trim() !== '' ? text.trim() : files.map((file) => file.name).join(', ')}
+          message={asking ? '' : text.trim() !== '' ? text.trim() : files.map((file) => file.name).join(', ')}
           choice={renewalChoice(chat, renewal, choice, accounts)}
           onClose={() => setRenewal(null)}
           onReply={() => {
@@ -237,13 +239,14 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
           // The call waits mid-turn: the answer starts no new session, so the renewal window is not asked first.
           <PermissionBanner ask={ask} disabled={locked !== null || sending} onDecide={(label) => void submit(permissionAnswer(ask, label))} />
         )}
-        {ask !== null && ask.permission === undefined && (
+        {asking && (
           <AskPanel
             ask={ask}
             picks={picks}
             disabled={locked !== null || sending}
             ready={ready}
             onPick={(index, pick) => setPicks((now) => now.map((each, at) => (at === index ? pick : each)))}
+            onSkip={() => setSkipped(ask.id)}
           />
         )}
       </FoldPresence>
@@ -254,21 +257,23 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
           </ComposerBanner>
         )}
       </FoldPresence>
-      <ComposerBox
-        command={command}
-        menu={menu}
-        text={text}
-        files={files}
-        sending={false}
-        rows={ask === null ? 2 : 1}
-        onText={setText}
-        onFiles={setFiles}
-        onAttach={(more) => void attach(more)}
-        sendOff={off}
-        busy={sending}
-        reason={locked ?? (sending ? t.session.chat.sending : null)}
-        sendTip={sendTip}
-      />
+      {!asking && (
+        <ComposerBox
+          command={command}
+          menu={menu}
+          text={text}
+          files={files}
+          sending={false}
+          rows={ask?.permission === undefined ? 2 : 1}
+          onText={setText}
+          onFiles={setFiles}
+          onAttach={(more) => void attach(more)}
+          sendOff={off}
+          busy={sending}
+          reason={locked ?? (sending ? t.session.chat.sending : null)}
+          sendTip={sendTip}
+        />
+      )}
       {parts.status}
       </form>
     </>

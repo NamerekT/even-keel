@@ -10,6 +10,7 @@ import { notice, NoticeError } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import type { Draft } from './chatDraft.js'
 import { permissionAsk } from '../../../src/sessions/permission.js'
+import type { Ask } from '../../../src/sessions/ask.js'
 import { ProjectChatWindow } from './ProjectChatWindow.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -599,6 +600,53 @@ it('allows the call by its button with the words typed in the field, and the ban
   Object.assign(session, { ask: null, asking: false, lamp: 'working', waitingFor: null })
   await rerender()
   expect(host.querySelector('.permission')).toBeNull()
+})
+
+const question: Ask = {
+  id: 'tool-2',
+  questions: [{ question: 'Which runner?', header: 'Runner', multiSelect: false, options: [{ label: 'vitest', description: '' }, { label: 'jest', description: '' }] }],
+}
+
+/** A waiting chat with a half-typed message, then the session asks a question. */
+async function asked() {
+  const session = { sessionId: 'first-session', ask: null as Ask | null, asking: false, lamp: 'waiting', waitingFor: null as string | null, feed: [], cache: null }
+  live = { config: { projects: {} }, branchDrift: {}, sessions: [session], account: { accounts: [] }, mailbox: {} }
+  transcript.mockResolvedValue({ lines: [{ kind: 'prompt', at: card.lastAt, text: 'Pick a runner' }], turn: null })
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  const waiting = { ...card, sessionId: 'first-session', state: 'waiting' as const }
+  await render(waiting)
+  await vi.waitFor(() => expect(host.querySelector('.bubble')?.textContent).toBe('Pick a runner'))
+  await type(host.querySelector<HTMLTextAreaElement>('.chat__box textarea')!, 'half a thought')
+  Object.assign(session, { ask: question, asking: true, waitingFor: 'question' })
+  await render(waiting)
+  return { host, session, rerender: () => render(waiting) }
+}
+
+const panelButton = (host: HTMLElement, label: string) => [...host.querySelectorAll<HTMLButtonElement>('.ask__actions button')].find((each) => each.textContent?.startsWith(label))!
+
+it('hides the whole field while a question is open and answers it without the words typed before (BTN-1949)', async () => {
+  const { host, session, rerender } = await asked()
+  expect(host.querySelector('.ask')).toBeTruthy()
+  expect(host.querySelector('.chat__box')).toBeNull()
+  await act(async () => host.querySelector<HTMLInputElement>('.ask__option input')!.click())
+  command.mockResolvedValueOnce(undefined)
+  await act(async () => panelButton(host, t.session.chat.submit).click())
+  await vi.waitFor(() => expect(command).toHaveBeenCalledWith('chats/send', expect.objectContaining({ text: '', files: [], answers: { 'Which runner?': 'vitest' } })))
+  Object.assign(session, { ask: null, asking: false, lamp: 'working', waitingFor: null })
+  await rerender()
+  expect(host.querySelector('.ask')).toBeNull()
+  expect(host.querySelector<HTMLTextAreaElement>('.chat__box textarea')?.value).toBe('half a thought')
+})
+
+it('brings the field back with its words once the question is skipped, and they answer it (BTN-1949)', async () => {
+  const { host } = await asked()
+  await act(async () => panelButton(host, t.session.chat.skip).click())
+  expect(host.querySelector('.ask')).toBeNull()
+  expect(host.querySelector<HTMLTextAreaElement>('.chat__box textarea')?.value).toBe('half a thought')
+  command.mockResolvedValueOnce(undefined)
+  await act(async () => host.querySelector<HTMLButtonElement>('.chat__send')!.click())
+  await vi.waitFor(() => expect(command).toHaveBeenCalledWith('chats/send', expect.objectContaining({ text: 'half a thought', answers: { 'Which runner?': '' } })))
 })
 
 it('denies the call by its button', async () => {
