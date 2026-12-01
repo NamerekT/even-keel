@@ -31,6 +31,7 @@ export const REVIEW_NOTICES = {
     : `PR description ${p.path} refused: ${NOTE_REFUSALS[p.reason]}${p.reason === 'tooLarge' ? ` (${p.limit} bytes)` : ''}`,
   'review.noBranch': (p: ShownPath) => `${p.path} is not on a branch`,
   'review.dirty': (p: ShownPath) => `${p.path} has uncommitted changes`,
+  'review.gitFailed': (p: ShownPath) => `git could not read ${p.path}`,
   'review.nothingAhead': (p: { branch: string; base: string }) => `${p.branch} has no commits beyond ${p.base}`,
   'review.pushFailed': (p: { branch: string; remote: string }) => `could not push ${p.branch} to ${p.remote}`,
   /** `files` — the first few, `more` — how many the log names besides; none at all — git could not tell them (BTN-1207). */

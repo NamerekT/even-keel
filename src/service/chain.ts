@@ -246,8 +246,9 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
     log: (message) => console.log(message),
     reviews: reviewDeps({
       gitlabUrls: () => gitlabUrls(ctx.profiles.current().profiles),
-      // The branch is pushed with the profile's token, as the CI and the pull request (BTN-1541).
       git: withCredentials(runGit, folderGitCredentials(ctx)),
+      // The task's machine pushes the branch with the profile's token, as the CI and the pull request (BTN-1541, BTN-1965).
+      push: (project, task, request) => machine.pushPull(project, task, request),
       repo: (project) => ctx.configStore.current.projects[project]!,
       main: ctx.branchOf,
       on: ctx.pullRequestsOn,

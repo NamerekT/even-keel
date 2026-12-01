@@ -169,6 +169,7 @@ export class RemoteMachine {
       land: (project, task, commit) => call('land', { project }, commit === undefined ? [project, task] : [project, task, commit]),
       forward: (project, commit) => call('forward', { project }, [project, commit]),
       changes: (project, workdir) => call('changes', { project, folder: workdir }, [project, workdir]),
+      pushPull: (project, task, request) => call('pushPull', { project, folder: request.workdir }, [project, task, request]),
       history: (project, commit, candidates) => call('history', { project }, [project, commit, candidates]),
       modelBlock: (project, task) => call('modelBlock', { project }, [project, task]),
       ...(deps.catchUp === undefined ? {} : { catchUp: deps.catchUp }),

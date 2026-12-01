@@ -15,10 +15,12 @@ import { changesOf } from '../git/changes.js'
 import { landTask, type LandOutcome } from '../git/landing.js'
 import { landedCommit } from '../git/merged.js'
 import { pushTaskBranch, restoreBranch } from '../git/push.js'
+import type { PullPush, PullPushRequest } from '../review/model.js'
+import { pushPullBranch } from '../review/open.js'
 import { guardedFiles } from '../review/outsider.js'
 import { finishSlot, heldSlot, prepareSlot, slotPaths, type SlotUse } from '../git/slot.js'
 import { DEFAULT_SLOT_CLEANUP } from '../settings/defaults.js'
-import { samePath } from '../paths.js'
+import { samePath, shownUnder } from '../paths.js'
 import { fastForwardMain, fastForwardTo, syncMain, type MergeCheck } from '../git/sync.js'
 import { TaskWorks, worksOf } from '../git/work.js'
 import { ensureIgnored, finishWorktree, prepareWorktree, requireBranch, requireCheckedOut } from '../git/worktree.js'
@@ -28,7 +30,7 @@ import { mainMachineDeps } from '../machine/main.js'
 import type { MachinePort } from '../machine/port.js'
 import { readsFileMemory } from '../memory/mcp.js'
 import { megabytes } from '../notice/en-values.js'
-import { englishOf, fail, notice, noticeOf, type Notice } from '../notice/notice.js'
+import { englishOf, fail, notice, NoticeError, noticeOf, type Notice } from '../notice/notice.js'
 import { replyParts } from '../sessions/ask.js'
 import { withBriefCopies } from '../taskmcp/downloads.js'
 import { typedText } from '../sessions/commandPrompt.js'
@@ -239,6 +241,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
     },
     sync: ctx.syncProject,
     changes: (project, workdir) => changesOf(ctx.git, workdir, ctx.branchOf(project)),
+    pushPull: (project, task, request) => pushPullOf(ctx, project, task, request),
     trackerMissing: (project) => ctx.packages.trackerMissing(project),
     launchBlock: (project, task) => {
       const choice = ctx.choiceFor(project, task)
@@ -549,6 +552,18 @@ export async function pushOf(ctx: MachineContext, project: string | undefined, t
     else if ('branch' in pushed) console.log(`push: ${pushed.branch} of ${task} is pushed to ${pushed.remote}`)
   } catch (error) {
     console.warn(`push: the branch of ${task} was not pushed: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+/** The git half of opening a pull request in the task's folder here (BTN-1965); a refusal names it under the project's checkout (BTN-1150). */
+async function pushPullOf(ctx: MachineContext, project: string, task: string, request: PullPushRequest): Promise<PullPush | null> {
+  const { workdir, note, remote, base, outsider } = request
+  try {
+    return await pushPullBranch(ctx.git, workdir, note, remote, base, outsider === true ? task : undefined)
+  } catch (error) {
+    const why = noticeOf(error)
+    if (why.code !== 'review.noBranch' && why.code !== 'review.dirty' && why.code !== 'review.gitFailed') throw error
+    throw new NoticeError({ ...why, params: shownUnder(why.params.path, ctx.configStore.current.projects[project]!) })
   }
 }
 
