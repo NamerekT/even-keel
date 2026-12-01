@@ -375,6 +375,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 381 | [A private GitHub repository's files in task_read](unverified/trackers.md#a-private-github-repositorys-files-in-task_read-btn-1950) | GitHub projects on a private repository with a non-image file in an issue | `task_read` lists the file as unavailable; images still come | — |
 | 382 | [The phone chat's Usage sheet](unverified/page.md#the-phone-chats-usage-sheet-btn-1948) | anyone reading a chat on a phone | the sheet stands off the bottom edge, does not close on a press above it, or the head's ring is hard to hit | — |
 | 383 | [The question card's tap and "Other" row on a phone](unverified/page.md#the-question-cards-tap-and-other-row-on-a-phone-btn-1962) | anyone answering a question from a phone | a tap sends without the tapped option or not at all, or "Other" sits under the keyboard; answer from a wider screen or the tracker comment | BTN-1327 |
+| 384 | [An OpenCode Copilot sign-in that waits after GitHub approved it](unverified/accounts.md#an-opencode-copilot-sign-in-that-waits-after-github-approved-it-btn-1969) | anyone adding an OpenCode account with GitHub Copilot, a Linux hub for the cancel | the dialog waits for 10 minutes after the code was approved, or a cancelled CLI stays running; cancel and sign in again | — |
 
 ### Waiting for the event / not checked by choice
 

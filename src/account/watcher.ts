@@ -12,6 +12,7 @@ import type { EditChoice } from './settingsLayer.js'
 import { CLAUDE } from '../claude/name.js'
 import type { AwsProfiles, AzureCredentials, CloudConnection, GcloudCredentials } from './cloud.js'
 import { cloudErrorNotice } from './cloud-errors.js'
+import { loginLogLine, stopLogin } from './login-run.js'
 import { noteTokenRefused, tokenOver, type LongToken } from './longToken.js'
 import { addTokenAccount, replaceToken, type TokenAccounts } from './tokenAccount.js'
 import {
@@ -693,9 +694,10 @@ export class AccountWatcher {
 
   cancel(): void {
     const running = this.running
+    if (running !== undefined && this.current !== null) this.logEnd('cancelled')
     this.running = undefined
     this.current = null
-    running?.child.kill()
+    if (running !== undefined) stopLogin(running.child)
     if (running?.adding) this.discard(running.home)
     this.options.onChange()
   }
@@ -743,8 +745,10 @@ export class AccountWatcher {
       codeSent: false,
     }
     const timeout = setTimeout(() => {
-      this.fail(running, notice('login.timeout', { minutes: Math.round(this.options.loginTimeoutMs / 60_000) }))
-      child.kill()
+      const minutes = Math.round(this.options.loginTimeoutMs / 60_000)
+      if (this.running === running) this.logEnd(`timed out after ${minutes} min`)
+      this.fail(running, notice('login.timeout', { minutes }))
+      stopLogin(child)
     }, this.options.loginTimeoutMs)
 
     const read = (chunk: Buffer) => {
@@ -769,6 +773,7 @@ export class AccountWatcher {
         return
       }
       const lastLine = cleanOutput(this.output).trim().split('\n').at(-1) ?? ''
+      if (this.running === running) this.logEnd(`exited with code ${String(code)}`)
       this.fail(running, notice('login.exited', { code: String(code) }, { detail: lastLine }))
     })
     this.options.onChange()
@@ -800,6 +805,10 @@ export class AccountWatcher {
     this.current = null
     this.options.onChange()
     await this.refresh()
+  }
+
+  private logEnd(ending: string): void {
+    if (this.current !== null) this.options.log?.(loginLogLine(this.current, ending, this.output))
   }
 
   private fail(running: Running, error: Notice): void {

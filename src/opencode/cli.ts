@@ -22,6 +22,7 @@ import { samePath } from '../paths.js'
 import type { AgentEntry } from '../sessions/agents.js'
 import { sessionList, sessionRows, sessionStamp } from './db.js'
 import { keepOwnInstructions, parseAuth, readAuth } from './home.js'
+import { answerOnQuestion, COPILOT_QUESTION } from './login.js'
 import { OPENCODE } from './name.js'
 import { markedEnv } from '../sessions/orphans.js'
 import { protectionRules } from '../sessions/protection.js'
@@ -65,8 +66,6 @@ export const LOGIN_METHODS: Readonly<Record<string, readonly string[]>> = {
   chatgpt: ['-p', 'openai', '-m', 'ChatGPT Pro/Plus (headless)'],
   copilot: ['-p', 'github-copilot', '-m', 'Login with GitHub Copilot'],
 }
-/** Copilot's sign-in asks GitHub.com or Enterprise first; Enter takes GitHub.com. */
-const SELECT_DELAY_MS = 3_000
 
 /**
  * The npm install of OpenCode: the native binary is in `opencode-<windows|linux|darwin>-<arch>`, with `-baseline` and
@@ -405,10 +404,7 @@ export class OpenCodeCli {
     if (args === undefined) throw fail('login.method', { method: method ?? '', known: Object.keys(LOGIN_METHODS) })
     keepOwnInstructions(home.dir)
     const child = spawn(this.bin(), ['providers', 'login', ...args], { env: this.envOf(home), windowsHide: true, stdio: 'pipe' })
-    if (method === 'copilot') {
-      const timer = setTimeout(() => child.stdin.write('\r'), SELECT_DELAY_MS)
-      child.on('exit', () => clearTimeout(timer))
-    }
+    if (method === 'copilot') answerOnQuestion(child, COPILOT_QUESTION)
     return child
   }
 
