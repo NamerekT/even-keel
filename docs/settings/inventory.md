@@ -29,7 +29,7 @@ database's rows keep (BTN-199). A cell gives what the key is; how its feature be
 | `promptLanguage` | G, P | P over G | page, hand | `language`, else `en` |
 | `hiddenSkills` | G | — | page, hand | `DEFAULT_HIDDEN_SKILLS` |
 | `protection` | G, P | fields merge; each project's native-rule or disabled-group list replaces the shared field; new launches only (`docs/sessions/protection.md`, "Protection") | page, hand | all twelve built-in groups on (six command groups, one per tracker); no extra native rules |
-| `cacheTtl` | G, P | P over G; a project's `null` is its own value (the CLI's). Chain sessions only (`docs/sessions/cache.md`) | page, hand | `"5m"` since BTN-1401; a value stored before stays |
+| `cacheTtl` | G, P | P over G; a project's `null` is its own value (the CLI's). Chain sessions only (`docs/sessions/cache.md`) | page, hand | `null` (the CLI's): `"5m"` in BTN-1401, back to `null` in BTN-1993 before 0.4.0; a stored value, `"5m"` too, stays |
 | `cacheTrial` | G | — a measuring tool, no field on the page (BTN-1412, `docs/sessions/cache.md`, "The cache trial") | hand | false |
 | `autoCompactWindow`, `codexAutoCompactWindow`, `openCodeAutoCompactWindow` | G, P | P over G; a project's `null` is its own value; see the note under the table | page (the Agent card's window column, shared and project), hand | `null` — the account's or the model's window |
 | `keepWarm` | G | — whole hours 0–24 a waiting chain session's cache is kept warm after its last answer; 0 — off (BTN-437, `docs/chain/exceptions.md`) | page, hand | 2 since BTN-1401; a value stored before stays |

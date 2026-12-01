@@ -5,7 +5,7 @@ import type { ProjectForm, ProjectSettings, SharedForm } from '../state.js'
 const common = {
   prompt: null,
   promptLanguage: 'en' as const,
-  cacheTtl: '5m' as const,
+  cacheTtl: null,
   autoCompactWindow: null,
   codexAutoCompactWindow: null,
   openCodeAutoCompactWindow: null,

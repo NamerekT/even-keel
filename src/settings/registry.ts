@@ -244,7 +244,7 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
     if (!Number.isInteger(value) || (value as number) < 1) throw fail('config.parallel', { value: json(value) })
     return value
   } },
-  // On with the 5-minute cache (BTN-1401): cheaper together than the hour-long one; Claude's pings stop at `BREAK_EVEN`.
+  // On for 2 hours (BTN-1401): on the hour-long cache at most two pings, on 5 minutes Claude's stop at `BREAK_EVEN`.
   { key: 'keepWarm', kind: 'integer', scopes: ['global'], lands: ['keepWarm'], default: DEFAULT_KEEP_WARM, check: (value) => {
     if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > MAX_KEEP_WARM_HOURS) {
       throw fail('config.keepWarm', { value: json(value), max: String(MAX_KEEP_WARM_HOURS) })
@@ -352,7 +352,7 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
     if (!Array.isArray(value) || value.some((name) => typeof name !== 'string' || name.trim() === '')) throw fail('config.hiddenSkills', {})
     return value.map((name: string) => name.trim())
   } },
-  // Chain sessions only (BTN-1401): `null` — the CLI decides; project chats are always on the hour (`machine-chats.ts`).
+  // Chain sessions only (BTN-1401): `null`, the default — the CLI decides (BTN-1993); project chats are always on the hour (`machine-chats.ts`).
   { key: 'cacheTtl', kind: 'enum', scopes: ['global', 'project'], lands: ['cacheTtl', 'settings'], default: DEFAULT_CACHE_TTL, check: (value) => {
     if (value !== null && value !== '5m' && value !== '1h') throw fail('config.cacheTtl', { value: json(value) })
     return value

@@ -134,7 +134,7 @@ You can skip a task, and a session that files a blocker for its task gets the ta
 
 ## Keeping a waiting session warm
 
-A session waiting for your answer keeps its prompt cache only for a while: a Claude Code chain session for five minutes (**Settings** → **Sessions** → **Prompt cache lifetime**, see [Which cache lifetime](#which-cache-lifetime)), a Codex session for half an hour. An answer after that pays for reading the whole context again, and the chain hands the session over to a new one rather than resume it cold.
+A session waiting for your answer keeps its prompt cache only for a while: a Claude Code chain session for an hour on a subscription and five minutes on an API key (**Settings** → **Sessions** → **Prompt cache lifetime**, see [Which cache lifetime](#which-cache-lifetime)), a Codex session for half an hour. An answer after that pays for reading the whole context again, and the chain hands the session over to a new one rather than resume it cold.
 
 **Keep the cache of a waiting session warm, hours** in **Settings** → **Sessions**, 2 by default, avoids that: shortly before the cache would expire, Even Keel asks a copy of the session for one word, so the next real turn reads the cache. 0 turns it off.
 
@@ -154,7 +154,9 @@ The pings stop after the hours you set, counted from the session's last answer, 
 
 ### Which cache lifetime
 
-**Prompt cache lifetime** is 5 minutes by default, and together with keep-warm it is cheaper than an hour at API prices. Most of the saving is the price of the cache write: on Opus a five-minute write costs $5 per million tokens, an hour-long one $8, and writes are about a third of what a chain session costs. Over 10,300 answers of chain sessions, five minutes with keep-warm cost $432 at API prices; the same answers on an hour-long cache would have cost about $490, some 12% more. The pings among them cost about $2, and the cold rebuilds after a pause the pings did not cover $6.
+**Prompt cache lifetime** is left to Claude Code by default: an hour on a subscription, five minutes on an API key, chosen again at every launch, so a chain that moves between the two gets the right one without a setting. On an hour, keep-warm pings only after about 55 minutes of quiet, at most twice in its 2 hours, and each ping only reads the cache.
+
+Five minutes with keep-warm is cheaper than an hour at API prices, which is what an API key pays. Most of the saving is the price of the cache write: on Opus a five-minute write costs $5 per million tokens, an hour-long one $8, and writes are about a third of what a chain session costs. Over 10,300 answers of chain sessions, five minutes with keep-warm cost $432 at API prices; the same answers on an hour-long cache would have cost about $490, some 12% more. The pings among them cost about $2, and the cold rebuilds after a pause the pings did not cover $6.
 
 The hour-long cache costs about $0.58 more per task on average even when the chain asks nothing. On top of that, a late answer to a question costs, at about 108k tokens of context on Opus:
 
@@ -167,7 +169,9 @@ The hour-long cache costs about $0.58 more per task on average even when the cha
 
 A ping goes out every 3½ minutes; the 12th leaves about 42 minutes after the question, and the cache it read lives 5 minutes more. So five minutes loses only on an answer 47–60 minutes after the question; an answer the next morning costs about the same either way. Pick an hour when keep-warm is off, or when you usually answer 47–60 minutes later.
 
-The setting is for chain sessions only: a project chat always writes its cache for an hour, since nothing keeps a chat warm while you are away. Whether a subscription counts a five-minute and an hour-long cache differently against its usage limits is not published, so the saving above is in API prices, not a promise that a subscription's limit lasts longer.
+On a subscription the saving above is in API prices, not necessarily in its usage limits: how a subscription counts a five-minute and an hour-long cache against them is not published, and our own measure so far finds five minutes saving little or none of the limit, while it adds cold rebuilds after a pause of 5–60 minutes. That is why the default leaves a subscription on the hour.
+
+The setting is for chain sessions only: a project chat always writes its cache for an hour, since nothing keeps a chat warm while you are away.
 
 ## Lean sessions
 

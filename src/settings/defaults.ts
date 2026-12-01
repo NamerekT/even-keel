@@ -20,8 +20,11 @@ export const DEFAULT_EXECUTION: Readonly<Record<string, string>> = Object.fromEn
 )
 export const DEFAULT_CLI: Readonly<Record<string, string>> = Object.fromEntries(PINNED_PROVIDERS.map((provider) => [provider, CLI_SOURCES[0]!]))
 export const DEFAULT_LANGUAGE: Language = 'en'
-/** The chain sessions' cache lifetime and keep-warm hours (BTN-1401): 5 minutes kept warm is cheaper than an hour. */
-export const DEFAULT_CACHE_TTL: CacheTtl = '5m'
+/**
+ * The chain sessions' cache lifetime and keep-warm hours. `null` — the CLI decides on every launch: 1 hour on a
+ * subscription, 5 minutes on a key (BTN-1993; BTN-1401 had `5m`). Keep-warm stays on for 2 hours.
+ */
+export const DEFAULT_CACHE_TTL: CacheTtl | null = null
 export const DEFAULT_KEEP_WARM = 2
 /** Live project chat sessions a machine keeps (BTN-1653): a new one past them stops the longest idle. */
 export const DEFAULT_CHAT_SESSIONS = 3

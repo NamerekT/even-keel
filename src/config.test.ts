@@ -154,8 +154,8 @@ describe('parseConfig', () => {
     expect(parse({ projects: {}, promptLanguage: 'ru' })).toMatchObject({ language: null, promptLanguage: 'ru' })
   })
 
-  it('writes the chain cache for 5 minutes unless 1h or the CLI is chosen', () => {
-    expect(parse({ projects: {} }).cacheTtl).toBe('5m')
+  it('leaves the chain cache lifetime to the CLI unless 5m or 1h is chosen (BTN-1993)', () => {
+    expect(parse({ projects: {} }).cacheTtl).toBeNull()
     expect(parse({ projects: {}, cacheTtl: null }).cacheTtl).toBeNull()
     expect(parse({ projects: {}, cacheTtl: '1h' }).cacheTtl).toBe('1h')
     expect(parse({ projects: {}, cacheTtl: '5m' }).cacheTtl).toBe('5m')
