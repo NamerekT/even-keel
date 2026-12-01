@@ -18,6 +18,8 @@ The **Chat** button of the current session opens its whole transcript with a rep
 
 The window's head names the task; point at its title for the session's id, press it to copy the id.
 
+On a phone the reply box is one line while it is empty: `+`, the hint, the microphone and send. Tap it and it grows into two tiers, your text across the whole width and the buttons under it; it stays that way while it holds a draft, even with the keyboard closed. The send button lights up once there is something to send.
+
 ### Attaching files
 
 Files you attach land in the task's `.temp/inbox/`, where the session reads them:
@@ -116,7 +118,7 @@ If Even Keel does not answer a send (it is restarting, say), the box says so and
 
 ## Commands
 
-Type `/` at the start of a message, or press the `/` button beside `+` in an empty box, for the chat's commands: a menu above the box lists them, filtered as you type, with ↑/↓ to move, Tab or Enter to pick and Esc to close. A command only counts from the chat: the same text in a tracker comment reaches the session as written.
+Type `/` at the start of a message, or on a computer press the `/` button beside `+` in an empty box, for the chat's commands: a menu above the box lists them, filtered as you type, with ↑/↓ to move, Tab or Enter to pick and Esc to close. A command only counts from the chat: the same text in a tracker comment reaches the session as written.
 
 **`/handoff`** asks the session to hand the task over to a fresh one: it writes its handoff note, and Even Keel starts the next session on the note, as on a full context. Words after the command (`/handoff option 1 is the one; keep the tests`) go into the request for the note. It works in every state of the session — idle, mid-turn or answering its question — and the chat shows the message as you typed it.
 
