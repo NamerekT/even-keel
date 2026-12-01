@@ -636,9 +636,12 @@ describe('chainControls', () => {
     expect(chainControls({ kind: 'idle' }, order())).toEqual({ enabled: ['start'], primary: 'start', off: 'idle' })
   })
 
+  it('leaves Stop pressable on a queued project, taking it off the queue, and fills nothing (BTN-1975)', () => {
+    expect(chainControls({ kind: 'queued', position: 1 }, order())).toEqual({ enabled: ['stop'], primary: null, off: 'queued' })
+  })
+
   it('fills nothing when no button can be pressed, and names the reason', () => {
     const none = { enabled: [], primary: null }
-    expect(chainControls({ kind: 'queued', position: 1 }, order())).toEqual({ ...none, off: 'queued' })
     expect(chainControls({ kind: 'idle' }, undefined)).toEqual({ ...none, off: 'notLoaded' })
     expect(chainControls({ kind: 'idle' }, order({ error: textNotice('boom') }))).toEqual({ ...none, off: 'failed' })
     expect(chainControls({ kind: 'idle' }, order({ order: [] }))).toEqual({ ...none, off: 'empty' })

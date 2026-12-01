@@ -410,7 +410,9 @@ export interface ChainControls {
 export function chainControls(status: ChainStatus, order: ProjectOrder | undefined): ChainControls {
   if (status.kind === 'running') return { enabled: ['stop'], primary: 'stop', off: 'running' }
   if (status.kind === 'paused') return { enabled: ['resume', 'stop'], primary: 'resume', off: null }
-  const off = status.kind === 'queued' ? 'queued' : order === undefined ? 'notLoaded' : order.error !== null ? 'failed' : order.order.length === 0 ? 'empty' : null
+  // Stop takes a queued project off the queue (BTN-1975): on a phone the queue's panel is out of sight.
+  if (status.kind === 'queued') return { enabled: ['stop'], primary: null, off: 'queued' }
+  const off = order === undefined ? 'notLoaded' : order.error !== null ? 'failed' : order.order.length === 0 ? 'empty' : null
   return off === null ? { enabled: ['start'], primary: 'start', off: 'idle' } : { enabled: [], primary: null, off }
 }
 

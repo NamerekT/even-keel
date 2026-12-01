@@ -108,6 +108,8 @@ export const en = {
   'dictation.empty': () => 'The recording is empty: press the microphone and speak.',
   'dictation.tooLong': () => 'This recording is too long to send. Dictate in parts of up to two minutes.',
   'chain.queueChanged': (p: { queue: string[] }) => `chain: the queue has changed, it is now ${list(p.queue) || 'empty'}`,
+  'chain.queueHeldAway': (p: { name: string; machine: string; tasks: string[] }) =>
+    `A place is free, but the chain waits: ${list(p.tasks)} stay with machine ${p.name}, which is off the link. Bring it back, or Reassign the tasks in the list below.`,
   'chain.currentFirst': (p: { task: string }) => `chain: ${p.task} is running and stays first`,
   'chain.fixReportMissing': (p: { task: string }) => `chain: the report of ${p.task} is gone, so a new session cannot be told what to fix; check main and resume`,
   'chain.briefMissing': (p: { task: string }) => `chain: the machine got no brief of ${p.task} from the hub, so a new session would start without the task; resume the chain for the hub to send it again`,

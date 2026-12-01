@@ -62,6 +62,14 @@ describe('machineState', () => {
     expect(machineState(view, cards, cards[0]!, 'ABC')).toMatchObject({ task: { id: 'ABC-1' } })
   })
 
+  it('guesses past a task a machine off the link holds, though no session of it is known (BTN-1975)', () => {
+    // ABC-3 runs on Codex, of which only the machine off the link has an account.
+    const cards = [card('pc'), card('srv', { online: false, agents: ['claude', 'codex'] })]
+    const view = { ...state(), stranded: { ABC: { 'ABC-1': { machine: 'srv', pushed: true }, 'ABC-2': { machine: 'srv', pushed: null } } } } as unknown as EvenKeelState
+    expect(machineState(view, cards, cards[0]!, 'ABC')).toEqual({ lamp: 'free' })
+    expect(machineState({ ...view, stranded: { ABC: { 'ABC-1': { machine: 'pc', pushed: true } } } } as EvenKeelState, cards, cards[0]!, 'ABC')).toMatchObject({ task: { id: 'ABC-1' } })
+  })
+
   it('judges a card off any project page by the projects of its pool', () => {
     const cards = [card('pc'), card('srv', { projects: [] })]
     expect(machineState(state(), cards, cards[1]!)).toEqual({ lamp: 'free' })

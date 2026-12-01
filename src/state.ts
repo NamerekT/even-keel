@@ -512,6 +512,11 @@ export interface EvenKeelState {
    */
   stranded?: Record<string, Record<string, StrandedTask>>
   /**
+   * By project, why a queued one waits while a place is free (BTN-1975): machines off the link hold its tasks. Absent —
+   * none waits so, or an older service.
+   */
+  queueWaits?: Record<string, Notice>
+  /**
    * By project, the machines a task's run may be pinned to (BTN-1623): the pool's turned on and not revoked, the own
    * one of a project with none. Absent — an older service.
    */

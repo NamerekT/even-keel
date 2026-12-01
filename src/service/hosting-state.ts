@@ -20,6 +20,7 @@ import { RAN_SHOWN_MS } from '../tracker/start.js'
 import { runOf } from './demo.js'
 import type { SessionReads } from '../machine/page.js'
 import { pinnable, pinWaits } from '../machine/pins.js'
+import { queueWaits } from '../machine/queue-wait.js'
 import type { HostingContext } from './hosting.js'
 import { inContainer } from '../locations.js'
 import { kindOf } from '../link/kinds.js'
@@ -186,7 +187,8 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     const state = view(ctx.dispatcher.orders(), panel())
     const current = ctx.dispatcher.state.active.flatMap((chain) => (typeof chain.current?.sessionId === 'string' ? [chain.current.sessionId] : []))
     const recent = recentHistory({ ...state, current }, new Date())
-    return { ...state, ...recent }
+    const waits = queueWaits(ctx.dispatcher.state, ctx.machineLink.machines, state.stranded ?? {}, state.machineNames ?? {})
+    return { ...state, ...recent, ...(Object.keys(waits).length > 0 && { queueWaits: waits }) }
   }
 }
 
