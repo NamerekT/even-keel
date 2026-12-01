@@ -26,6 +26,7 @@ import { answerOnQuestion, COPILOT_QUESTION } from './login.js'
 import { OPENCODE } from './name.js'
 import { markedEnv } from '../sessions/orphans.js'
 import { protectionRules } from '../sessions/protection.js'
+import { clearDeadLocks } from './locks.js'
 import { OpenCodeLog } from './log.js'
 import { foldSession } from './transcript.js'
 import { readCatalogue, sessionWindow, windowConfig, type SessionWindow } from './window.js'
@@ -368,6 +369,7 @@ export class OpenCodeCli {
   /** `writeArgs`' turn; its session leaves the account's database after it, so no transcript counts it as a chain session's. */
   async write(home: AccountHome, { cwd, prompt, model, timeoutMs }: OneTurn): Promise<OneTurnAnswer> {
     keepOwnInstructions(home.dir)
+    clearDeadLocks(home.dir)
     const env = { ...this.envOf(home), PWD: cwd, OPENCODE_CONFIG_CONTENT: writeConfig(projectServers(cwd)) }
     const started = Date.now()
     const stdout = await runWithInput(this.bin(), writeArgs(model), prompt, { cwd, env, timeoutMs })
@@ -433,6 +435,7 @@ export class OpenCodeCli {
    */
   private async turn(home: AccountHome, start: SessionStart, args: string[], cwd: string, failure: Notice, window: SessionWindow | undefined): Promise<{ session: string; pid: number; out: string; at: number }> {
     keepOwnInstructions(home.dir)
+    clearDeadLocks(home.dir)
     const config = sessionConfig(start, projectServers(cwd), skillDirs(start, cwd), pluginFiles(start), window)
     const at = Date.now()
     const out = this.registry.turnFile(start.name, at)
