@@ -2,6 +2,7 @@ import type { SessionMail } from '../../../src/sessions/mail.js'
 import { useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { say, t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
+import { useNarrow } from '../layout/useNarrow.js'
 import { FoldPresence } from '../ui/Fold.js'
 import { ComposerBanner } from './ComposerBanner.js'
 import { SendIcon, SlashIcon } from '../ui/icons.js'
@@ -35,6 +36,8 @@ interface BoxProps {
 /** The field of a chat with its files, attach and command buttons and the send button: the same in an open and a shut chat. */
 export function ComposerBox({ command, text, files, sending, rows, onText, onFiles, onAttach, sendOff, busy, reason, sendTip, menu: given }: BoxProps) {
   const coarsePointer = useCoarsePointer()
+  // A phone has no `/` button (BTN-1947): its row is "+", the field, the microphone and send; a typed `/` opens the menu.
+  const narrow = useNarrow()
   const menu = given === undefined ? evenKeelMenu() : given
   const tip = reason ?? sendTip
   // A command goes only at the start of the message, so the button inserts one into an empty field only.
@@ -58,7 +61,7 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
       <div className="chat__row">
         <AttachButton sending={sending} onAttach={attach} />
         {/* A field already starting with a command keeps the plain tip: the press that put it there leaves the tip open. */}
-        {menu !== null && (
+        {menu !== null && !narrow && (
           <Tipped inline align="start" tip={slashFree || text.startsWith('/') ? t.session.chat.slash : t.session.chat.slashTaken}>
             <button
               type="button"

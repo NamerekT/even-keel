@@ -377,7 +377,8 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 377 | [A renewed chat without its transcript asks, not searches](unverified/sessions.md#a-renewed-chat-without-its-transcript-asks-not-searches-btn-1850) | project chats renewed onto another machine whose old transcript could not be carried | the new session answers from another chat's transcript found in the account folder; tell it the old chat stayed elsewhere | — |
 | 378 | [A machine session's edits signed with its run](unverified/trackers.md#a-machine-sessions-edits-signed-with-its-run-btn-1928) | built-in tasks a machine other than the hub's own runs | the change history names the session's edits a bare "Agent"; the session's chat shows its run | — |
 | 379 | [A chain row shows the limit of a session Even Keel stopped](unverified/page.md#a-chain-row-shows-the-limit-of-a-session-even-keel-stopped-btn-1936) | anyone whose session Even Keel stops at a spent window | the stopped task's row stays one line; its panel still shows the reset | — |
-| 380 | [A private GitHub repository's files in task_read](unverified/trackers.md#a-private-github-repositorys-files-in-task_read-btn-1950) | GitHub projects on a private repository with a non-image file in an issue | `task_read` lists the file as unavailable; images still come | — |
+| 380 | [The phone's composer rising into two tiers](unverified/page.md#the-phones-composer-rising-into-two-tiers-btn-1947) | anyone typing in a chat on a phone | the box jumps or flickers as the keyboard comes up, or a tap on a button folds it and misses | — |
+| 381 | [A private GitHub repository's files in task_read](unverified/trackers.md#a-private-github-repositorys-files-in-task_read-btn-1950) | GitHub projects on a private repository with a non-image file in an issue | `task_read` lists the file as unavailable; images still come | — |
 
 ### Waiting for the event / not checked by choice
 
