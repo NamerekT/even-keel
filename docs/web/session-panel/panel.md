@@ -30,7 +30,7 @@ In the task's session list the launch reason comes first. Resumes, answers and c
 
 ## The chat with the current session
 
-BTN-101; invariant 1, exception 6. The chat is `TranscriptWindow` with a `chat` target (BTN-182). The question's styles are in `web/src/pages/ask.css`; the feed's, the calls' and the composer's in `web/src/pages/transcript.css`.
+BTN-101; invariant 1, exception 6. The chat is `TranscriptWindow` with a `chat` target (BTN-182). The question's styles are in `web/src/pages/ask.css`; the feed's, the calls' and the phone's in `web/src/pages/transcript.css`, the composer's in `web/src/pages/transcriptComposer.css`.
 
 ### Opening
 
