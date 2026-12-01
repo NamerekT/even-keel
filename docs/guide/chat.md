@@ -14,9 +14,11 @@ A session that needs you asks a question and waits. You answer from the page's c
 
 The **Chat** button of the current session opens its whole transcript with a reply box. The button turns amber while the session waits for you; your answer resumes the session. The session's questions come one at a time as a card with radio buttons or checkboxes and free text.
 
-![The chat window of a session waiting on a question: the head with the sidebar button and the task key, the end of the feed, the question card with its options, a preview and a pager through two questions, the reply box with +, / and the microphone, and the line under it with the branch, the account, the model and the context ring](images/chat-window.webp)
+![The chat window of a session waiting on a question: the head with the sidebar button and the task key, the end of the feed, the question card with its options, a preview and a pager through two questions in place of the reply box, and the line under it with the branch, the account, the model and the context ring](images/chat-window.webp)
 
 The window's head names the task; point at its title for the session's id, press it to copy the id.
+
+On a phone the reply box is one line while it is empty: `+`, the hint, the microphone and send. Tap it and it grows into two tiers, your text across the whole width and the buttons under it; it stays that way while it holds a draft, even with the keyboard closed. The send button lights up once there is something to send.
 
 ### Attaching files
 
@@ -55,6 +57,8 @@ The microphone beside the send button types what you say into the reply box.
 
 The line under the reply box says what the session is at: its branch and edits on the left; its account, the model of its last answer and a ring of how full its context is on the right. Press the ring for the token counts, the mark where the session will hand over to a fresh one, and the account's limits. A finished session's transcript keeps the same line at its bottom.
 
+On a phone there is no such line: the ring stands in the chat's head, next to ⋯. Press it for **Usage**, a sheet from the bottom with how full the context is, the session's account with its 5-hour and weekly limits and when they reset, and the model with its effort. The branch and edits are not shown on a phone.
+
 Anything else the chat has to tell you — a message it could not send, a question the session has not saved yet, an answer to accept — comes as a banner over the reply box, with its button and a ✕ that closes it.
 
 ### The task beside the chat
@@ -65,7 +69,7 @@ The chat remembers whether the panel was open. On a narrow window the panel lies
 
 ## Answering a question
 
-A question comes to the chat as a card with its options (as in [the window above](#the-chat-window)). The same question can be answered in other places, and two kinds of question need a word of their own.
+A question comes to the chat as a card with its options (as in [the window above](#the-chat-window)). While the card is open it stands in place of the reply box: your own words go into its "Other". Once you submit it, or press **Skip** on its last question with none answered, the reply box comes back with whatever you had typed in it before. The same question can be answered in other places, and two kinds of question need a word of their own.
 
 ### From the tracker
 
@@ -116,7 +120,7 @@ If Even Keel does not answer a send (it is restarting, say), the box says so and
 
 ## Commands
 
-Type `/` at the start of a message, or press the `/` button beside `+` in an empty box, for the chat's commands: a menu above the box lists them, filtered as you type, with ↑/↓ to move, Tab or Enter to pick and Esc to close. A command only counts from the chat: the same text in a tracker comment reaches the session as written.
+Type `/` at the start of a message, or on a computer press the `/` button beside `+` in an empty box, for the chat's commands: a menu above the box lists them, filtered as you type, with ↑/↓ to move, Tab or Enter to pick and Esc to close. A command only counts from the chat: the same text in a tracker comment reaches the session as written.
 
 **`/handoff`** asks the session to hand the task over to a fresh one: it writes its handoff note, and Even Keel starts the next session on the note, as on a full context. Words after the command (`/handoff option 1 is the one; keep the tests`) go into the request for the note. It works in every state of the session — idle, mid-turn or answering its question — and the chat shows the message as you typed it.
 

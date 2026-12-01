@@ -131,3 +131,51 @@ it('a chat whose session ticks keeps its feed, and a new transcript line draws o
   // The new line, and the one that hands it the last message's menu.
   expect(counts.markdown).toBe(markdown + 2)
 })
+
+it('a short message of the user has no fold, which would grow from nothing as it mounts (BTN-1935)', async () => {
+  transcript.mockResolvedValue({ lines: [...lines, { kind: 'prompt', at, text: 'A long one.\n'.repeat(12) }], turn: null })
+  tick(50)
+  await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, onClose: () => {} }))
+  const bubbles = [...host.querySelectorAll('.bubble')]
+  expect(bubbles).toHaveLength(2)
+  expect(bubbles[0]!.querySelector('.ui-fold__body')).toBeNull()
+  expect(bubbles[0]!.textContent).toBe('Run the tests')
+  expect(bubbles[1]!.querySelector('.ui-fold__body--preview')).not.toBeNull()
+})
+
+it('a far entry skips its layout only after one full layout gave its size (BTN-1935)', async () => {
+  const frames: FrameRequestCallback[] = []
+  const requested = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((step) => frames.push(step))
+  const cancelled = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+  const frame = () => act(async () => { for (const step of frames.splice(0)) step(0) })
+  const texts = (count: number, from = 0): FeedLine[] => Array.from({ length: count }, (_, place) => ({ kind: 'text', at, text: `Line ${from + place}.` }))
+  try {
+    transcript.mockResolvedValue({ lines: texts(10), turn: null })
+    tick(50)
+    await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, onClose: () => {} }))
+    const items = () => [...host.querySelectorAll('.transcript__entry')]
+    const skipped = () => items().filter((item) => item.classList.contains('transcript__entry--skip')).length
+    expect(items()).toHaveLength(10)
+    expect(items().filter((item) => item.classList.contains('transcript__entry--far'))).toHaveLength(4)
+    // The first frame lays the whole feed out, and the browser remembers each entry's size at its end.
+    expect(skipped()).toBe(0)
+    await frame()
+    expect(skipped()).toBe(0)
+    await frame()
+    expect(skipped()).toBe(4)
+
+    // Lines that come in a batch are laid out whole once before those of them already far from the end skip theirs; the
+    // entries that were the last six had been laid out, so they skip theirs at once.
+    transcript.mockResolvedValue({ lines: texts(10, 10), turn: null })
+    await act(async () => changed())
+    expect(items()).toHaveLength(20)
+    expect(skipped()).toBe(10)
+    await frame()
+    expect(skipped()).toBe(10)
+    await frame()
+    expect(skipped()).toBe(14)
+  } finally {
+    requested.mockRestore()
+    cancelled.mockRestore()
+  }
+})

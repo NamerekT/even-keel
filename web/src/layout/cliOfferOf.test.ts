@@ -12,11 +12,11 @@ const machine = (runs?: string): CliHere => ({ missing: true, installable: runs 
 const offer = (view: CliCopyView | undefined, here: CliHere) => cliOfferOf(view, here, { systemAllowed: true })
 
 describe('cliOfferOf', () => {
-  it('offers the hub and a machine in a container the same buttons: the checked copy first, then the latest', () => {
+  it('offers the hub and a machine in a container the same buttons: the latest, then the checked copy, primary at the right', () => {
     const view = copy()
     const onHub = offer(view, hub(view))
     const onMachine = offer(view, machine())
-    expect(onHub?.actions).toEqual(['checked', 'latest'])
+    expect(onHub?.actions).toEqual(['latest', 'checked'])
     expect(onMachine?.actions).toEqual(onHub?.actions)
     expect(onHub?.primary).toBe('checked')
     expect(onMachine?.primary).toBe('checked')
@@ -32,7 +32,7 @@ describe('cliOfferOf', () => {
     const view = copy({ installable: true })
     const onHub = offer(view, hub(view, 'npm i -g hub-cli'))
     const onMachine = offer(view, machine('npm i -g machine-cli'))
-    expect(onMachine?.actions).toEqual(['checked', 'install', 'again'])
+    expect(onMachine?.actions).toEqual(['checked', 'again', 'install'])
     expect(onMachine?.actions).toEqual(onHub?.actions)
     expect(onMachine?.primary).toBe('install')
     expect(onMachine?.install).toBe('command')
@@ -76,7 +76,7 @@ describe('cliOfferOf', () => {
   })
 
   it('offers a machine only the install of an agent Even Keel has no copy of, and the hub nothing', () => {
-    expect(offer(undefined, machine('npm i -g machine-cli'))?.actions).toEqual(['install', 'again'])
+    expect(offer(undefined, machine('npm i -g machine-cli'))?.actions).toEqual(['again', 'install'])
     expect(offer(undefined, machine())?.actions).toEqual([])
     expect(offer(undefined, { missing: true, installable: true })).toBeNull()
   })
@@ -85,5 +85,7 @@ describe('cliOfferOf', () => {
     const view = copy({ source: 'checked' })
     expect(offer(view, hub(view))?.primary).toBeNull()
     expect(cliOfferOf(view, hub(view), { systemAllowed: true, emphasis: true })?.primary).toBe('download')
+    const withYours = copy({ source: 'checked', system: true })
+    expect(cliOfferOf(withYours, hub(withYours), { systemAllowed: true, emphasis: true })?.actions).toEqual(['system', 'download'])
   })
 })

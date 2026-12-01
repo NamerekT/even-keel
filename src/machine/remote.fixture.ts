@@ -16,6 +16,7 @@ import { Writes, type Db } from '../storage/database.js'
 import { Assignments } from './assignments.js'
 import { MachineMoves, type HeldMove, type MovesAlone } from './moves.js'
 import type { MachinePort } from './port.js'
+import { MachineRecords } from './records.js'
 import { RemoteMachine, type RemoteDeps } from './remote.js'
 import { MachineRunner } from './runner.js'
 import type { MachineServices } from './services.js'
@@ -93,6 +94,8 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
   await machineStore.agree(PROJECT, REPO)
   const log: string[] = []
   const snapshots: HandoffSnapshot[] = []
+  /** What the hub's mailbox took from the machine: the task, the session, the text and the files. */
+  const hubMail: Array<[string, string, string, string[]]> = []
   const journal: LaunchEntry[] = []
   const { state, local } = machineOf()
   const queries: Array<{ sql: string; params: unknown[] }> = []
@@ -120,6 +123,7 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
     ...(note === undefined ? {} : { note }),
     ...(runsOf === undefined ? {} : { runsOf }),
     saveSnapshot: (snapshot) => void snapshots.push(snapshot),
+    mail: (task, sessionId, text, files) => void hubMail.push([task, sessionId, text, files]),
     assigned: (project, task) => assignments.assign(project, task, id),
     released: (project, task) => assignments.release(project, task),
     held: (named, live) => assignments.reconcile(id, named, live),
@@ -136,11 +140,13 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
    * The machine's process: a new one on the same store is the machine after a restart. `alone` — it moves the tasks the
    * hub gave it while the link is down (BTN-1226).
    */
+  // The journal as the machine's service keeps it; what its outbox sends is not this bench's.
+  const records = new MachineRecords(async () => undefined, journal)
   const boot = (name: string, alone?: { permits?: MovesAlone['permits'] }) => {
     const moves: MachineMoves = new MachineMoves({
       local,
       emit: (type, payload) => end.emit(type, payload),
-      journal: (entry) => void journal.push(entry),
+      journal: (entry) => void records.launch(entry),
       now: () => new Date(),
       log: (line) => log.push(line),
       ...(alone === undefined ? {} : {
@@ -193,5 +199,5 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
     })
     return { runner, end, moves }
   }
-  return { hub, hubStore, machineStore, wire, remote, port: remote.port(), state, local, log, snapshots, journal, ran, boot, id, assignments, moved, liveElsewhere, queries, held: () => kept }
+  return { hub, hubStore, machineStore, wire, remote, port: remote.port(), state, local, log, snapshots, hubMail, journal, ran, boot, id, assignments, moved, liveElsewhere, queries, held: () => kept }
 }

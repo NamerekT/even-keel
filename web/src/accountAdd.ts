@@ -1,4 +1,4 @@
-import type { AccountEntry, AccountLogin } from '../../src/account/model.js'
+import type { AccountEntry, AccountLogin, AccountView } from '../../src/account/model.js'
 import { NO_SIGN_IN } from '../../src/agent/providers.js'
 import { PROVIDERS, type Provider } from './accounts.js'
 import { cloudDirty, type CloudDraft } from './cloudDraft.js'
@@ -193,6 +193,19 @@ export function freshKeys(before: ReadonlySet<string> | null, keys: string[]): s
 export function addDepth(state: unknown): number {
   const adding = (state as { adding?: unknown } | null)?.adding
   return typeof adding === 'number' && Number.isInteger(adding) && adding > 0 ? adding : 0
+}
+
+export type CliSignIn = NonNullable<NonNullable<AccountView['globalCheck']>['account']>
+
+/**
+ * The machine's CLI sign-in the dialog offers to add: the check's find for this provider, or the one taken by "Use this
+ * sign-in", which stays from the click until the dialog closes — the service clears its check before the command answers
+ * (BTN-1940), and a refusal stands under the sign-in it was about. A new account's ways (`newAccount`) show none.
+ */
+export function cliShown(held: { agent: string; account: CliSignIn } | null, check: AccountView['globalCheck'], provider: Provider | null, newAccount: boolean, checked: boolean): CliSignIn | null {
+  if (provider === null || newAccount) return null
+  if (held?.agent === provider) return held.account
+  return checked && check?.agent === provider ? check.account : null
 }
 
 /** The command that starts a failed sign-in again: the same way for a new account, the renewal for an existing one. */

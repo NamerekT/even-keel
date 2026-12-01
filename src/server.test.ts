@@ -510,7 +510,8 @@ describe('Even Keel HTTP server', () => {
   it('discovers and registers a CLI account only through explicit commands', async () => {
     expect((await post('/api/account/discover', { agent: 'codex' })).status).toBe(200)
     expect((await post('/api/account/global', { agent: 'codex' })).status).toBe(200)
-    expect(calls).toEqual([['discoverGlobal', 'codex'], ['useGlobal', 'codex']])
+    expect((await post('/api/account/discoverAll')).status).toBe(200)
+    expect(calls).toEqual([['discoverGlobal', 'codex'], ['useGlobal', 'codex'], ['discoverGlobals']])
     for (const path of ['/api/account/discover', '/api/account/global']) {
       for (const body of [{}, { agent: 1 }]) expect((await post(path, body)).status).toBe(400)
     }

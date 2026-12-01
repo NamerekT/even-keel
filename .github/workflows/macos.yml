@@ -19,6 +19,13 @@ on:
         description: Open a tmate shell on the service job's runner at its end
         type: boolean
         default: false
+      runner:
+        description: The Mac runner, when GitHub's arm64 ones are short (Intel takes the run)
+        type: choice
+        options:
+          - macos-latest
+          - macos-15-intel
+        default: macos-latest
 
 permissions:
   contents: read
@@ -45,7 +52,7 @@ jobs:
   test:
     needs: already-green
     if: needs.already-green.outputs.green != 'true'
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 20
 
     steps:
@@ -68,14 +75,18 @@ jobs:
       - if: steps.changes.outputs.code == 'true'
         run: npm run typecheck
 
+      # The unit tests' timeouts are doubled too, with the same one retry of a timeout: the Intel runner timed out a
+      # different test on each of three attempts (2026-11-30).
       - if: steps.changes.outputs.code == 'true'
         run: npm test
+        env:
+          E2E_SLOW_RUNNER: 2
 
   e2e:
     name: e2e (${{ matrix.shard }}/3)
     needs: already-green
     if: needs.already-green.outputs.green != 'true'
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     # Above the other jobs' 20: the doubled timeouts and a retry may take a slow shard past them.
     timeout-minutes: 30
     strategy:
@@ -114,7 +125,7 @@ jobs:
   service:
     needs: already-green
     if: needs.already-green.outputs.green != 'true'
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: ${{ inputs.debug && 90 || 20 }}
     env:
       EVEN_KEEL_PORT: 4799

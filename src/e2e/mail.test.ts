@@ -154,6 +154,37 @@ describe('chat mail end to end', { timeout: scaled(60_000) }, () => {
     expect(resumes()).toHaveLength(1)
   })
 
+  it('types a message its hooks missed into a session whose turn ended on a background command, at once and with no stop (BTN-1942)', async () => {
+    run.agent.typing = true
+    run.board.add('ABC-1')
+    const asked = new Gate()
+    const posted = new Gate()
+    const got: (string | null)[] = []
+    run.agent.script('ABC-1', listening(asked, async (turn) => {
+      got.push(await turn.mail('Stop'))
+      await turn.park(posted)
+      turn.background()
+      return { say: 'The build runs in the background.' }
+    }, got), ends({ say: '2 + 2 = 4' }))
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    await run.until(() => got.length === 1, 'the hook of ABC-1 asked for mail')
+    await seen('the session of ABC-1 seen')
+    const session = launches()[0]!
+
+    asked.open()
+    await run.until(() => got.length === 2, 'the Stop hook asked for mail')
+    await chat(session.sessionId, 'What is 2+2?')
+    expect(mailOf(session.sessionId)).toEqual([expect.objectContaining({ fate: 'waiting' })])
+    posted.open()
+    await run.until(() => run.agent.typed.length === 1, 'the message typed into the session')
+    expect(got).toEqual([null, null])
+    expect(run.agent.typed[0]).toMatchObject({ sessionId: session.sessionId, prompt: expect.stringContaining('What is 2+2?') })
+    expect(mailOf(session.sessionId).map((mail) => [mail.fate, mail.event])).toEqual([['delivered', 'resume']])
+    await run.until(() => run.agent.sessionsOf('ABC-1')[0]?.status === 'idle', 'the typed turn ended')
+    expect(run.agent.calls.map((call) => call.kind)).toEqual(['launch'])
+  })
+
   it('delivers a message left in the mailbox to the same session once the chain stops after its turn', async () => {
     run.board.add('ABC-1')
     const gate = new Gate()

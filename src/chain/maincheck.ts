@@ -59,6 +59,8 @@ export class MainCheck {
   private readonly late = new Map<string, { push: MainPush; unanswered: boolean }>()
   /** Who pushed the latest commits of each project's main the service saw (BTN-829), oldest first. */
   private readonly pushers = new Map<string, Map<string, PushBy>>()
+  /** The commit the latest landing of each project pushed, until `pushed` takes it after the task's close (BTN-1941). */
+  private readonly landedCommits = new Map<string, string>()
   /** Whether the red commit of the project's fix is behind its green one, asked of git once per pair (`outrun`). */
   private readonly pasts = new Map<string, { key: string; past: boolean }>()
 
@@ -114,6 +116,16 @@ export class MainCheck {
   }
 
   /**
+   * A landing pushed main of the remote at `commit` (BTN-1941): the push is the chain's from now on, not one from outside,
+   * though `pushed` judges it only after the tracker closed the task. A move to it seen before is taken back.
+   */
+  landed(project: string, commit: string): void {
+    this.landedCommits.set(project, commit)
+    this.pushedBy(project, commit, 'chain')
+    if (this.outside.get(project)?.commit === commit) this.outside.delete(project)
+  }
+
+  /**
    * After the cleanup of a done task synced main: the CI's verdict on the commit is awaited; `tree` — `reportedTree`.
    * `from` — what the machine that pushed said (BTN-995): the commit and tree it pushed, else the machine whose main to
    * read; neither — the own machine's.
@@ -129,6 +141,7 @@ export class MainCheck {
     if (commit === null) return
     this.pushedBy(project, commit, 'chain')
     if (this.outside.get(project)?.commit === commit) this.outside.delete(project)
+    if (this.landedCommits.get(project) === commit) this.landedCommits.delete(project)
     const gate = this.gate(project)
     if (gate.check?.commit === commit) {
       if (!gate.check.tasks.includes(task)) gate.check.tasks.push(task)
@@ -436,6 +449,7 @@ export class MainCheck {
       if (before === undefined || before === head) continue
       const gate = this.state.ci[project]
       if (gate !== undefined && (gate.check?.commit === head || gate.local?.commit === head || gate.green === head)) continue
+      if (this.landedCommits.get(project) === head) continue
       this.outside.set(project, { commit: head, at: this.now().toISOString(), tasks: [] })
       this.pushedBy(project, head, 'hand')
       this.log(`ci: ${project}: main of the remote is at ${shortCommit(head)}, pushed outside the chain; waiting for the CI`)

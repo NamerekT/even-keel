@@ -64,6 +64,7 @@ export class AccountWatcher {
   private clis = 'null'
   private current: AccountLogin | null = null
   private globalCheck: AccountView['globalCheck']
+  private cliSignIns: AccountView['cliSignIns']
   /** `offerGlobals`: how often the CLI folders not added are read, when they were and which ones there were. */
   private globalsEvery: number | undefined
   private globalsAt: number | undefined
@@ -192,6 +193,7 @@ export class AccountWatcher {
       accounts,
       login: this.current,
       ...(this.globalCheck !== undefined && { globalCheck: this.globalCheck }),
+      ...(this.cliSignIns !== undefined && { cliSignIns: this.cliSignIns }),
       ...(this.globals.length > 0 && { globals: this.globals }),
       ...(this.aws !== undefined && { aws: this.aws }),
       ...(this.gcloud !== undefined && { gcloud: this.gcloud }),
@@ -397,6 +399,21 @@ export class AccountWatcher {
     this.options.onChange()
   }
 
+  /**
+   * The setup's check (BTN-1939): every hidden global folder of an installed agent is read for a sign-in once, without
+   * polling its limits, and the signed-in ones go into `view.cliSignIns`, so Quick can take the one it finds.
+   */
+  async discoverGlobals(): Promise<void> {
+    const absent = this.options.missing()
+    const homes = this.options.homes.availableGlobals().filter((home) => !absent.includes(home.agent))
+    const found = await Promise.all(homes.map(async (home) => {
+      const status = await this.options.agentOf(home)?.authStatus(home).catch(() => null)
+      return status?.loggedIn === true ? [{ key: home.key, agent: home.agent, status }] : []
+    }))
+    this.cliSignIns = found.flat()
+    this.options.onChange()
+  }
+
   async useGlobal(agent: string): Promise<void> {
     this.requireIdle()
     await this.discoverGlobal(agent)
@@ -409,6 +426,7 @@ export class AccountWatcher {
     await this.options.homes.register(home)
     if (shared) this.options.makeShared(home.agent, home.key)
     this.globalCheck = undefined
+    this.cliSignIns = this.cliSignIns?.filter((each) => each.key !== home.key)
     await this.refresh()
   }
 

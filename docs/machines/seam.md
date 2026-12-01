@@ -47,6 +47,7 @@ BTN-1246: the machine's assembly — `wireMachine`, `MachineRunner`, `wireMachin
 - **What the machine tells the hub** besides the chain's results is an event of the link (`MachineTell`):
   - `task.leftover` — what a cleanup finished late left on a task (`stopLingering`), which the hub puts on the task's row (`Dispatcher.leftover`);
   - `transcript.changed` — a watched transcript changed, signalled to the page;
+  - `chat.hubMail` — from a machine of its own only (`alone`): words for a session's mail hook, which asks the hub's page — the words that came with an allowed call (BTN-1931) — posted into the hub's mailbox;
   - a change of the task folders or of a found repository has the machine post its facts;
   - `machine.selection` — the CLI choice and its fallback, kept locally first; account activation and filling the accounts' empty shared pool use the same event. The hub applies them to its settings and sends them back in the next brief; a changed CLI choice of the hub supersedes a local fallback;
   - `sessions.read` — the monitor caught up, so the hub settles the mail; the monitor never reads the dispatcher for that.
@@ -104,6 +105,7 @@ BTN-1241: every member of `MachineServices` is the command `<group>.<member>` �
 BTN-1219, `src/machine/records.ts`. Live session views and chat delivery state travel in the facts ("The mirror", `pool.md`); what is kept goes as records.
 
 - **The records.** `MachineRecords` sends `launch.record` (`LaunchEntry`), `session.windows` (the monitor's changed `[sessionId, size]` pairs with their observation time) and `chat.mailbox` (complete changed `Mail` rows and the producer's optional retention cutoff). `Mailbox` keeps its immediate claim/settle behaviour but publishes typed changes, never SQL.
+- **One entry per move.** `launch` skips an entry its journal already has with the same task, session, reason and `at` (BTN-1943): a hub restarted while a move ran keeps the task mid-move (`starting`), and its next `follow` has the machine recover the move it finished already, writing the entry once more at the move's `starting`. The skipped one is neither kept nor sent, so the hub's journal, its log line and a session's `answers` count it once.
 - **The hub's writes.** The hub awaits the writes to `launches`, `session_windows` and `mailbox`; its journal in memory and the event log update after the launch is committed.
 - **Mail by machine.** The hub keeps the sending machine with each `mailbox` row (`machine_id`, BTN-1251): the cutoff removes only that machine's old settled rows. Each machine numbers its own messages, so a row's key is its machine and its number (step 62, BTN-1284): two machines' messages of the same number are two rows, and a machine's change never reaches another's. The own machine takes the rows kept before rows knew their machine (`adoptMail`, at `LinkedMachine.start`, before its replayed records).
 - **Only forward.** A row's `fate` moves only forward (`waiting` to `delivered` or `returned`, `returned` to `dismissed`), so a late or repeated change never brings a settled message back.

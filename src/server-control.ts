@@ -81,6 +81,8 @@ export interface ChainControl {
 
 export interface AccountControl {
   discoverGlobal(agent: string): Promise<void>
+  /** The setup's check of every hidden global folder at once (BTN-1939). */
+  discoverGlobals(): Promise<void>
   useGlobal(agent: string): Promise<void>
   /** `method` — the agent's way to sign in, for an agent with several (`Agent.login`). */
   add(agent: string, method?: string): void

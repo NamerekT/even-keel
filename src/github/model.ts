@@ -1,6 +1,7 @@
-import type { TaskRef, TrackerCard } from '../tracker/card.js'
+import type { TaskAttachment, TaskRef, TrackerCard } from '../tracker/card.js'
 import { PRIORITIES, type TaskPriority, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import type { TrackerPlace } from '../tracker/source.js'
+import { uploadsIn } from './uploads.js'
 
 export type IssueState = 'OPEN' | 'CLOSED'
 export type IssueStateReason = 'COMPLETED' | 'NOT_PLANNED' | 'DUPLICATE' | 'REOPENED'
@@ -150,9 +151,26 @@ export function toCard(issue: GithubCardIssue, repos: RepoMap, trusted: (who: Gi
     comments: [...issue.comments.nodes]
       .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
       .map((node) => ({ author: node.author?.login ?? null, at: Date.parse(node.createdAt), text: node.body, ...(trusted(node) ? {} : { outsider: true as const }) })),
-    attachments: [],
+    attachments: uploadsOf(issue, trusted),
     ...(outsider(issue, trusted) ? { outsider: true as const, author: issue.author?.login ?? null } : {}),
   }
+}
+
+/**
+ * The uploads linked in the description and the comments (BTN-1950), served by `file` through the service: a private
+ * repository's upload opens to no one without the token. A file only outsiders' comments link is marked (BTN-1122).
+ */
+function uploadsOf(issue: GithubCardIssue, trusted: (who: GithubAuthored) => boolean): TaskAttachment[] {
+  const sources = [{ text: issue.body ?? '', outsider: false }, ...issue.comments.nodes.map((node) => ({ text: node.body, outsider: !trusted(node) }))]
+  const files = new Map<string, TaskAttachment>()
+  for (const source of sources) {
+    for (const { file, name } of uploadsIn(source.text)) {
+      const known = files.get(file)
+      if (known === undefined) files.set(file, { file, name, type: '', size: 0, url: null, ...(source.outsider ? { outsider: true as const } : {}) })
+      else if (!source.outsider) delete known.outsider
+    }
+  }
+  return [...files.values()]
 }
 
 const outsider = (issue: GithubAuthored, trusted: (who: GithubAuthored) => boolean) => issue.authorAssociation !== undefined && !trusted(issue)

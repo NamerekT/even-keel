@@ -98,6 +98,23 @@ export class ScriptedAgent extends ScriptCore {
     }
   }
 
+  /** The agent types a message into a live session between turns, as a Claude `--bg` daemon does (`Agent.typeIn`); off — it leaves the method out. */
+  typing = false
+  /** Each message typed in: the session and the prompt. */
+  readonly typed: { sessionId: string; prompt: string }[] = []
+
+  /** Set by `typing`: a live session that is not mid-turn starts its next turn with the message. */
+  get typeIn(): ((home: AccountHome, session: SessionHandle, prompt: string) => Promise<boolean>) | undefined {
+    if (!this.typing) return undefined
+    return async (_home, session, prompt) => {
+      const known = this.known.get(session.sessionId)
+      if (known === undefined || this.isGone(session.sessionId) || known.entry.status === 'busy') return false
+      this.typed.push({ sessionId: session.sessionId, prompt })
+      this.goOn(known, prompt)
+      return true
+    }
+  }
+
   /** Set by `windows`: an agent without a source of limits leaves the method out. */
   get usage(): ((home: AccountHome, at: string) => Promise<UsageAnswer>) | undefined {
     const windows = this.windows

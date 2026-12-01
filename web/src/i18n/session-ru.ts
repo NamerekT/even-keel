@@ -268,6 +268,8 @@ export const sessionRu = {
       model: 'Модель последнего ответа',
       effort: 'Его усилие',
       ring: 'Контекст и лимиты аккаунта',
+      usage: 'Использование',
+      modelPart: 'Модель',
       account: 'Аккаунт',
       checkpoint: (tokens: string) => `Передача с ${tokens}`,
     },

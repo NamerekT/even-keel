@@ -3,6 +3,7 @@ import type { LandOutcome } from '../git/landing.js'
 import { notice } from '../notice/notice.js'
 import { setup, task, type SetupOptions } from './dispatcher.fixture.js'
 import { emptyChainState, type ChainState } from './dispatcher.js'
+import { fakeMain } from './maincheck.fixture.js'
 import type { Landing } from './model.js'
 import type { HandoffSession } from './relay.js'
 
@@ -195,5 +196,46 @@ describe('Landing of a session merge', () => {
     await context.dispatcher.idle()
 
     expect(context.dispatcher.state.landings.ABC).toBeUndefined()
+  })
+
+  it('gives main CI the commit it pushed as the chain’s at once, before the task is closed (BTN-1941)', async () => {
+    const { ci, deps } = fakeMain(null)
+    ci.afterGreen = true
+    ci.remote = { ABC: 'aaaaaaaaaa' }
+    ci.merged.add('ABC-1')
+    const context = setup({ state: runningState(), live: { 'ABC-1': 'old-session' }, land: lander({ state: 'landed', commit: 'bbbbbbbbbb' }).land, main: deps })
+    context.handoffs['ABC-1'] = handoff('old-session')
+    context.dispatcher.check()
+    await context.dispatcher.idle()
+    await step(context)
+    expect(context.dispatcher.main!.view('ABC').pushes).toEqual({ bbbbbbbbbb: 'chain' })
+
+    // The CI judges the pushed commit before the tracker reports the task done.
+    ci.remote.ABC = 'bbbbbbbbbb'
+    ci.verdict = { state: 'green' }
+    context.dispatcher.check()
+    await context.dispatcher.idle()
+    expect(context.log.some((line) => line.includes('outside the chain'))).toBe(false)
+    expect(context.dispatcher.main!.view('ABC').pushes).toEqual({ bbbbbbbbbb: 'chain' })
+    expect(ci.ran).toEqual([])
+  })
+
+  it('takes back a landed commit main CI already saw as a push by hand (BTN-1941)', async () => {
+    const { ci, deps } = fakeMain(null)
+    ci.remote = { ABC: 'aaaaaaaaaa' }
+    const context = setup({ main: deps })
+    context.dispatcher.check()
+    await context.dispatcher.idle()
+    ci.remote.ABC = 'bbbbbbbbbb'
+    context.dispatcher.check()
+    await context.dispatcher.idle()
+    expect(context.dispatcher.main!.view('ABC').pushes).toEqual({ bbbbbbbbbb: 'hand' })
+
+    context.dispatcher.main!.landed('ABC', 'bbbbbbbbbb')
+    ci.verdict = { state: 'red', failed: [] }
+    context.dispatcher.check()
+    await context.dispatcher.idle()
+    expect(context.dispatcher.main!.view('ABC').pushes).toEqual({ bbbbbbbbbb: 'chain' })
+    expect(context.log.some((line) => line.includes('is red, pushed outside the chain'))).toBe(false)
   })
 })

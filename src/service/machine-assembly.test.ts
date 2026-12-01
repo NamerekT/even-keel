@@ -38,3 +38,14 @@ it('builds account and monitor reads from changing briefs and writes only to the
   ctx.sessions = []
   expect(ctx.sessions).toBe(host.sessions)
 })
+
+it("hands words for a session's hooks to the hub only from a link that takes them (BTN-1931)", () => {
+  const tell = laterTell()
+  expect(tell.mail).toBeUndefined()
+  tell.connect({ record: vi.fn(), changed: vi.fn(), leftover: vi.fn(), transcript: vi.fn(), credentials: vi.fn() })
+  expect(tell.mail).toBeUndefined()
+  const mail = vi.fn()
+  tell.connect({ record: vi.fn(), changed: vi.fn(), leftover: vi.fn(), transcript: vi.fn(), credentials: vi.fn(), mail })
+  tell.mail!('ABC-1', 'session-1', 'Only the build folder.', [])
+  expect(mail).toHaveBeenCalledWith('ABC-1', 'session-1', 'Only the build folder.', [])
+})

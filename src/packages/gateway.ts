@@ -84,9 +84,16 @@ export interface GatewayDeps {
   bridgeTiming?: BridgeTiming
 }
 
-interface BridgeTiming {
+export interface BridgeTiming {
   pingMs: number
   idleMs: number
+  /** Arms the idle close and returns its cancel; a test fires it by hand instead of racing a real timer (BTN-1938). */
+  armIdle?: (fire: () => void, ms: number) => () => void
+}
+
+function armTimer(fire: () => void, ms: number): () => void {
+  const timer = setTimeout(fire, ms).unref()
+  return () => clearTimeout(timer)
 }
 
 /** An MCP server answered in the gateway itself: a reply to one JSON-RPC message, `null` for none. */
@@ -494,7 +501,7 @@ class Bridge {
   private buffer = ''
   private readonly waiting = new Map<string, (reply: unknown) => void>()
   private readonly streams = new Set<ServerResponse>()
-  private timer: NodeJS.Timeout | undefined
+  private disarm: (() => void) | undefined
   private ping: NodeJS.Timeout | undefined
   private exited: Promise<void> | undefined
 
@@ -538,7 +545,7 @@ class Bridge {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
     res.flushHeaders()
     this.streams.add(res)
-    clearTimeout(this.timer)
+    this.disarm?.()
     this.ping ??= setInterval(() => {
       for (const each of this.streams) each.write(': keep-alive\n\n')
     }, this.timing.pingMs).unref()
@@ -554,7 +561,7 @@ class Bridge {
   close(): Promise<void> {
     if (this.exited !== undefined) return this.exited
     this.exited = stopProcess(this.child)
-    clearTimeout(this.timer)
+    this.disarm?.()
     clearInterval(this.ping)
     for (const reply of this.waiting.values()) reply(undefined)
     this.waiting.clear()
@@ -586,9 +593,10 @@ class Bridge {
   }
 
   private touch(): void {
-    clearTimeout(this.timer)
+    this.disarm?.()
+    this.disarm = undefined
     if (this.streams.size > 0) return
-    this.timer = setTimeout(() => this.close(), this.timing.idleMs).unref()
+    this.disarm = (this.timing.armIdle ?? armTimer)(() => void this.close(), this.timing.idleMs)
   }
 }
 

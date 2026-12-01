@@ -16,7 +16,7 @@ import { parentsTo } from '../parents.js'
 import { STEP_MS, type Mark } from '../ui/motion.js'
 import { PullChip } from '../ui/PullChip.js'
 import { WorkChip } from '../ui/WorkChip.js'
-import { cardAction, lampLabel } from './sessionStatus.js'
+import { lampLabel, rowAction } from './sessionStatus.js'
 import type { Point } from '../ui/reorder.js'
 import { StartPill } from '../ui/SessionStart.js'
 import { ActionScreen } from './ActionScreen.js'
@@ -94,8 +94,10 @@ export function Block(props: BlockProps) {
   if (dropped) classes.push('block--dropped')
   if (arrival !== null) classes.push(arrival.flying ? 'block--arriving' : 'block--landed')
   const metered = block.start === null && blockMetered(block) ? block.session : null
-  const acting = metered !== null && showsAction(tier, metered.lamp)
-  const action = metered === null ? null : cardAction(metered)
+  // The task's own lane waits out a limit for it (`limitHeld`, `block.limit`), as after Even Keel stopped its session (BTN-1936).
+  const hold = block.lamp === 'limit' ? block.limit : null
+  const acting = metered !== null && showsAction(tier, metered.lamp, hold !== null)
+  const action = metered === null ? null : rowAction(metered, hold, new Date(), state?.account.accounts ?? [])
   if (acting) classes.push('block--acting')
   // The ring takes the place of the current row's ▶, or the empty one of a row without a number.
   const ring = metered !== null && (block.current || number === undefined) ? sessionCache(metered) : null

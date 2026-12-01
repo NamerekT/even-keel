@@ -44,6 +44,7 @@ export const creationEn: Messages['creation'] = {
   cloneThere: (path) => `Even Keel's projects folder has a clone of this remote on this branch already: ${path}`,
   takeIt: 'Use it',
   gitMissing: "Git does not start on Even Keel's machine: a project in a git repository is not available.",
+  gitBlocked: 'Git is not installed: set it up at the Git step of the quick setup',
   gitSetup: 'Set up git',
   window: {
     title: 'Creating the project',

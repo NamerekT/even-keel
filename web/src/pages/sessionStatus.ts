@@ -44,6 +44,15 @@ export function cardAction(session: SessionView): FeedLine | null {
   return { at: session.lastActivityAt ?? '', kind: 'text', text: t.session.chat.background(session.background.command) }
 }
 
+/**
+ * The line of a chain row: the limit its lane waits out (`hold`) over the last action of a session Even Keel stopped for it,
+ * whose transcript says nothing of the limit (BTN-1936); a session that hit the limit itself keeps the CLI's refusal.
+ */
+export function rowAction(session: SessionView, hold: LimitHold | null, now: Date, accounts: readonly AccountEntry[]): FeedLine | null {
+  if (hold === null || session.lamp === 'limit' || session.lamp === 'working') return cardAction(session)
+  return { at: hold.at, kind: 'error', text: limitPlan(hold, now, session, accounts) }
+}
+
 /** The details of a session's wait for its background command: the command and when Even Keel takes it for hung. */
 export function backgroundTip(wait: BackgroundWait, now: Date): string {
   const strings = t.session.background

@@ -26,7 +26,7 @@ import { useChatViewport } from './useChatViewport.js'
 import { useFeedPin } from './feedPin.js'
 import { ShutComposer } from './ComposerBox.js'
 import type { DraftOwner } from './useChatDraft.js'
-import { ChatStatus, useStatusFacts, type StatusFacts } from './ChatStatus.js'
+import { ChatStatus, ChatUsageButton, useStatusFacts, type StatusFacts } from './ChatStatus.js'
 import { chatEdits } from './chatEdits.js'
 import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
 import { answeredAsks } from './composerHold.js'
@@ -225,10 +225,12 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
           effort: told.effort ?? known.effort,
         }
   }
-  const status = <ChatStatus facts={facts} scale={chat?.scale ?? state?.context ?? null} edits={edits} />
+  const narrow = useNarrow()
+  const scale = chat?.scale ?? state?.context ?? null
+  // A phone has no status line: the ring in the head opens its facts in a sheet (BTN-1948).
+  const status = narrow ? null : <ChatStatus facts={facts} scale={scale} edits={edits} />
   // The task panel at the left of the feed; a fix of main has no card, and on a phone the button opens the full card
   // over the chat, which shows again when it closes.
-  const narrow = useNarrow()
   useChatViewport(dialogRef, narrow)
   const taskPanel = useTaskPanelOpen()
   const cardTask = chat !== undefined && onCard !== undefined && task !== undefined && !isOwnName(task.key) ? task.key : null
@@ -434,6 +436,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 <OpenOutIcon />
               </a>
             )}
+            {narrow && <ChatUsageButton facts={facts} scale={scale} />}
             {headMenu}
             <button ref={closeRef} type="button" className="panel__close" aria-label={t.session.closeTranscript} onClick={() => dialogRef.current?.close()}>
               <CloseIcon />

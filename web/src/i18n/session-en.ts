@@ -269,6 +269,8 @@ export const sessionEn = {
       model: 'The model of the last answer',
       effort: 'Its effort',
       ring: 'Context and account limits',
+      usage: 'Usage',
+      modelPart: 'Model',
       account: 'Account',
       checkpoint: (tokens: string) => `Handoff from ${tokens}`,
     },

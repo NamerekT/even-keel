@@ -1,6 +1,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
+import { workingFolder } from '../paths.js'
 import type { HubTransport } from '../link/machine.js'
 import type { joinHub } from '../link/machine-transport.js'
 import type { Refusal } from '../link/protocol.js'
@@ -71,7 +72,9 @@ export class Elsewhere {
     // The machine's clone is made by the connection, not by the bench: its identity comes from the global config.
     appendFileSync(join(this.run.dir, '.gitconfig'), `[url "${this.run.remote.replaceAll('\\', '/')}"]\n\tinsteadOf = ${FORGE_URL}\n[user]\n\tname = John Doe\n\temail = john@example.com\n`)
     // The connection's step `trust` reads the machine's Claude configuration; Windows' CLI keys a folder with forward slashes.
-    const trusted = JSON.stringify({ projects: { [this.checkout.replaceAll('\\', '/')]: { hasTrustDialogAccepted: true } } })
+    // An existing folder is read under its real path, as the CLI keys it: macOS's temp folder /var/folders is /private/var/folders.
+    const keys = new Set([this.checkout, join(workingFolder(this.root), relative(this.root, this.checkout))].map((key) => key.replaceAll('\\', '/')))
+    const trusted = JSON.stringify({ projects: Object.fromEntries([...keys].map((key) => [key, { hasTrustDialogAccepted: true }])) })
     for (const folder of ['claude', `accounts/${ACCOUNT}`]) writeFileSync(join(this.dir, folder, '.claude.json'), trusted)
     this.run.checkouts.push(this.checkout)
   }
@@ -146,6 +149,8 @@ export class Elsewhere {
     let served: MachineHost | undefined
     const receiver = new HookReceiver({ forward: async (request) => side?.end.hook(request), account: () => context?.account.view ?? null, permission: machinePermission(() => served), log })
     await receiver.start(await freePort())
+    // The machine's sessions ask it, as a real one's do at `EVEN_KEEL_URL`: it answers a permission poll itself, the rest goes to the hub.
+    this.run.hooks.set(this.dir, () => receiver.address)
     const mcpPort = await freePort()
     const { host, machine } = await assembleMachineHost({ machineDb: db, stateDir, writes, env, envFile: loadEnv(), listen: () => receiver.address, mcpPort: () => mcpPort, tell, planFirst: true })
     context = machine

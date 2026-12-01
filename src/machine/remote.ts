@@ -17,7 +17,7 @@ import type { LaunchBrief, MachinePort } from './port.js'
 import { pageReads, type PageReads } from './page.js'
 import { isRecordEvent } from './records.js'
 import { remoteServices, SERVICE_TYPES, type MachineServices } from './services.js'
-import { COMMAND_PREFIX, DONE_EVENT, FACTS_EVENT, HANDOFF_EVENT, LEFTOVER_EVENT, TRANSCRIPT_EVENT, type CommandDone, type FactsPosted, type FactsSnapshot, type PortCommand } from './runner.js'
+import { COMMAND_PREFIX, DONE_EVENT, FACTS_EVENT, HANDOFF_EVENT, HUB_MAIL_EVENT, LEFTOVER_EVENT, TRANSCRIPT_EVENT, type CommandDone, type FactsPosted, type FactsSnapshot, type PortCommand } from './runner.js'
 
 export interface RemoteDeps {
   /** Keeps the command for the machine and gives its number. */
@@ -47,6 +47,8 @@ export interface RemoteDeps {
   leftover?: (project: string, task: string, notice: Notice) => void
   /** A session's transcript changed on the machine (`TRANSCRIPT_EVENT`). */
   transcript?: (sessionId: string) => void
+  /** Words for a session whose hooks ask the hub's page (`HUB_MAIL_EVENT`, BTN-1931): into the hub's mailbox. */
+  mail?: (task: string, sessionId: string, text: string, files: string[]) => void
   /** The task went to the machine with a launch; its place there is cleaned up. */
   assigned?: (project: string, task: string) => void
   released?: (project: string, task: string) => void
@@ -434,6 +436,10 @@ export class RemoteMachine {
       this.deps.leftover?.(project, task, asNotice(notice))
     } else if (event.type === TRANSCRIPT_EVENT) {
       this.deps.transcript?.(String(payload.sessionId))
+    } else if (event.type === HUB_MAIL_EVENT) {
+      const { task, sessionId, text, files } = payload as { task: string; sessionId: string; text: string; files?: string[] }
+      if (this.deps.mail === undefined) this.deps.log(`machine: the words for the session ${sessionId} of ${task} have no mailbox on this hub, they are dropped`)
+      else this.deps.mail(task, sessionId, text, files ?? [])
     } else if (isRecordEvent(event.type)) {
       if (this.deps.record === undefined) throw new Error(`machine: no writer for ${event.type}`)
       await this.deps.record(event)

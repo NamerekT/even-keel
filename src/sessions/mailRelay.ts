@@ -8,8 +8,16 @@ export interface MailRelay {
   /** The task's handoff note, for a `/handoff` among the messages (BTN-964); absent — the shared one. */
   note?: NoteOf
   mailbox: Mailbox
-  /** The task's live session: its id, whether it is in the middle of a turn, whether it waits on a question. */
-  live: (task: string) => { sessionId: string; midTurn: boolean; asking: boolean } | undefined
+  /**
+   * The task's live session: its id, whether it is in the middle of a turn, whether it waits on a question, and whether
+   * its turn has ended on its own background command (`shell`, which `midTurn` counts while the command runs).
+   */
+  live: (task: string) => { sessionId: string; midTurn: boolean; asking: boolean; shell?: boolean } | undefined
+  /**
+   * Puts the messages into a live session whose turn ended on a background command, with no stop: typed in by its
+   * daemon, or else through its inbox (`MachineChat.tell`). `false` — it took nothing; absent — never tried.
+   */
+  tell?: (task: string, sessionId: string, prompt: string) => Promise<boolean>
   /**
    * The live sessions whose last row is a chat message they got mid-turn and never answered (`SessionView.unansweredMail`:
    * an OpenCode turn that ended right after its plugin posted the message, BTN-1323); absent — none are read.
@@ -37,6 +45,10 @@ export async function settleMail(relay: MailRelay): Promise<void> {
     const task = mails[0]!.task
     const live = relay.live(task)
     const own = live?.sessionId === sessionId ? live : undefined
+    if (own?.shell === true && !own.asking && relay.tell !== undefined && mails.some((mail) => !triedOf(relay).has(mail.id))) {
+      deliveries.push(told(relay, task, sessionId, mails))
+      continue
+    }
     const outcome = mailOutcome(mails[0]!.postedAt, own, relay.now())
     if (outcome === 'wait') continue
     if (outcome === 'resume') {
@@ -80,6 +92,44 @@ async function answerPosted(relay: MailRelay, task: string, sessionId: string, m
   relay.log(delivered
     ? `chain: ${task}: the session ${sessionId} ended its turn before answering the page's message it got; it went on by a resume`
     : `chain: ${task}: the session ${sessionId} ended its turn before answering the page's message it got, and the resume did not deliver it`)
+}
+
+/** The messages each relay tried to tell a session once (`told`): one it did not take waits for the hooks or the resume. */
+const toldOnce = new WeakMap<MailRelay, Set<number>>()
+
+function triedOf(relay: MailRelay): Set<number> {
+  const tried = toldOnce.get(relay) ?? new Set<number>()
+  toldOnce.set(relay, tried)
+  return tried
+}
+
+/**
+ * The race of a message and a turn that ends on a background command (BTN-1942): the session counts as mid-turn until
+ * the command ends, but its hooks ask no more before its next turn, so what waits goes to it at once, the way a later
+ * message would — never by a stop, which would end the command too. No grace: a hook that takes the messages first
+ * leaves nothing to claim.
+ */
+async function told(relay: MailRelay, task: string, sessionId: string, waiting: Mail[]): Promise<void> {
+  const mails = relay.mailbox.claim(waiting)
+  if (mails.length === 0) return
+  if (await closedFor(relay, task, sessionId, mails)) return
+  for (const mail of mails) triedOf(relay).add(mail.id)
+  const prompt = mails.map((mail) => mailPrompt(mail, relay.language(), relay.note)).join('\n')
+  let delivered = false
+  let failure = ''
+  try {
+    delivered = await relay.tell!(task, sessionId, prompt)
+  } catch (error) {
+    failure = `: ${error instanceof Error ? error.message : String(error)}`
+  }
+  if (!delivered) {
+    relay.mailbox.release(mails)
+    relay.log(`chain: ${task}: the session ${sessionId} waits on its background command and did not take ${mails.length} message(s) from the page${failure}; they wait for its hooks`)
+    return
+  }
+  relay.mailbox.settle(mails, 'delivered', 'resume')
+  relay.log(`chain: ${task}: the session ${sessionId} waits on its background command, past its hooks; ${mails.length} message(s) from the page went into it`)
+  relay.changed()
 }
 
 async function resumed(relay: MailRelay, task: string, sessionId: string, waiting: Mail[]): Promise<void> {

@@ -14,7 +14,7 @@ Object.defineProperties(HTMLElement.prototype, {
   hidePopover: { configurable: true, value() {} },
 })
 vi.mock('../live/context.js', () => ({ useLive: () => ({ state: null, command: vi.fn() }) }))
-vi.mock('./sessionStatus.js', () => ({ cardAction: () => ({ text: 'Read src/index.ts' }), lampLabel: () => 'working' }))
+vi.mock('./sessionStatus.js', () => ({ rowAction: () => ({ text: 'Read src/index.ts' }), lampLabel: () => 'working' }))
 vi.mock('./ActionScreen.js', () => ({ ActionScreen: () => createElement('div', { className: 'block__action' }, 'Read src/index.ts') }))
 // The meter as the row lays it out: the field with the action, the percent at the end under its tip.
 vi.mock('../ui/BlockMetrics.js', () => ({
@@ -221,5 +221,21 @@ describe('a press on a chain row (BTN-1915)', () => {
     await press(part('.block__key'))
     expect(onCard).toHaveBeenCalledTimes(2)
     expect(hash).toBe('')
+  })
+})
+
+describe('the second line of a lead row', () => {
+  const finished = { ...session, lamp: 'finished' } as ChainBlock['session']
+  const hold = { at: '2026-01-01T10:00:00.000Z', account: 'john@example.com', resetsAt: '2026-01-01T14:59:00.000Z', lastReplyAt: null, then: 'resume' as const, acted: null }
+
+  it('opens for a session Even Keel stopped for a limit its lane waits out (BTN-1936)', async () => {
+    await render(chainBlock({ lamp: 'limit', session: finished, limit: hold }))
+    expect(row().classList).toContain('block--acting')
+    expect(row().querySelector('.block__now')).not.toBeNull()
+  })
+
+  it('stays closed for a session that finished with no limit to wait out', async () => {
+    await render(chainBlock({ lamp: 'stopped', session: finished, limit: null }))
+    expect(row().querySelector('.block__now')).toBeNull()
   })
 })

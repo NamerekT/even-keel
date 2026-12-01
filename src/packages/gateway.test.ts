@@ -4,7 +4,7 @@ import { createServer, type Server } from 'node:http'
 import { connect } from 'node:net'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { McpRequest } from '../link/protocol.js'
-import { awayReplies, hubOwned, McpGateway, refusal, shellQuoted, stopProcess, type GatewayTarget } from './gateway.js'
+import { awayReplies, hubOwned, McpGateway, refusal, shellQuoted, stopProcess, type BridgeTiming, type GatewayTarget } from './gateway.js'
 import { routeOf } from './launch.js'
 
 /** A server's process gets only the base environment: the run's temp folder keeps its files out of the OS one (docs/storage.md, "Tests"). */
@@ -127,7 +127,7 @@ describe('McpGateway', () => {
     gateway = upstream = undefined
   })
 
-  const start = async (target: GatewayTarget | null, bridgeTiming?: { pingMs: number; idleMs: number }) => {
+  const start = async (target: GatewayTarget | null, bridgeTiming?: BridgeTiming) => {
     gateway = new McpGateway({ resolve: () => target, baseEnv: () => ({ PATH: process.env.PATH, ...TEMP }), log: () => {}, bridgeTiming })
     await gateway.listen(0)
     return `${gateway.origin}${routeOf('p-1', 'echo', 'i1', 'echo')}`
@@ -252,32 +252,28 @@ describe('McpGateway', () => {
   })
 
   it('does not close a bridge idle while its session holds a GET stream open, and does once the stream is gone (BTN-1543)', async () => {
-    // The idle runs from the initialize's arrival, through the server's start: a loaded machine may open the stream
-    // after it ran out (BTN-1592). The idle doubles until the stream opens in time; the waits below are its multiples.
-    const open = async (idleMs: number) => {
-      await gateway?.close()
-      const url = await start({ entry: { command: 'node', args: ['-e', ECHO] }, npm: null, env: {} }, { pingMs: 60_000, idleMs })
-      const first = await post(url, { jsonrpc: '2.0', id: 1, method: 'initialize' })
-      if (first.status !== 200) return undefined
-      const { result } = (await first.json()) as { result: { pid: number } }
-      const session = first.headers.get('mcp-session-id')!
-      const abort = new AbortController()
-      const stream = await fetch(url, { headers: { accept: 'text/event-stream', 'mcp-session-id': session }, signal: abort.signal })
-      return stream.status === 200 ? { url, session, pid: result.pid, abort } : undefined
+    // The idle is held in the test's hand: a real one raced a loaded machine twice (BTN-1592, BTN-1938).
+    const armed = new Set<() => void>()
+    const armIdle = (fire: () => void) => {
+      armed.add(fire)
+      return () => void armed.delete(fire)
     }
-    let idleMs = 150
-    let opened = await open(idleMs)
-    while (opened === undefined && idleMs < 5_000) opened = await open((idleMs *= 2))
-    expect(opened).toBeDefined()
-    const { url, session, pid, abort } = opened!
-    await wait(idleMs * 3)
+    const url = await start({ entry: { command: 'node', args: ['-e', ECHO] }, npm: null, env: {} }, { pingMs: 60_000, idleMs: 1, armIdle })
+    const first = await post(url, { jsonrpc: '2.0', id: 1, method: 'initialize' })
+    const { result } = (await first.json()) as { result: { pid: number } }
+    const session = first.headers.get('mcp-session-id')!
+    expect(armed.size).toBe(1)
+    const { abort } = await openStream(url, session)
+    expect(armed.size).toBe(0)
     expect((await post(url, { jsonrpc: '2.0', id: 2, method: 'tools/list' }, session)).status).toBe(200)
-    await wait(idleMs * 3)
-    expect((await post(url, { jsonrpc: '2.0', id: 3, method: 'tools/list' }, session)).status).toBe(200)
+    expect(armed.size).toBe(0)
     abort.abort()
-    await vi.waitFor(() => expect(alive(pid)).toBe(false), { timeout: 10_000, interval: 50 })
-    expect((await post(url, { jsonrpc: '2.0', id: 4, method: 'tools/list' }, session)).status).toBe(404)
-  }, 60_000)
+    await vi.waitFor(() => expect(armed.size).toBe(1), { timeout: 10_000, interval: 10 })
+    expect(alive(result.pid)).toBe(true)
+    for (const fire of armed) fire()
+    await vi.waitFor(() => expect(alive(result.pid)).toBe(false), { timeout: 10_000, interval: 50 })
+    expect((await post(url, { jsonrpc: '2.0', id: 3, method: 'tools/list' }, session)).status).toBe(404)
+  })
 
   it('wants an initialize to open a bridged session', async () => {
     const url = await start({ entry: { command: 'node', args: ['-e', ECHO] }, npm: null, env: {} })

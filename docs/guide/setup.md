@@ -55,7 +55,7 @@ The projects and the settings live in Even Keel's database and are edited on the
 
 The first step picks the language, English or Russian, for the page and the session prompts at once, and how to set up:
 
-- **Quick** (picked in advance) chooses for you and shows what it found: git and the name commits are made as, the agent and its account, the built-in tracker, the check for a new release twice a day, and no statistics. Only what Even Keel could not settle itself is highlighted and becomes a step of its own: [the Git step](#the-git-step) when git has no name or e-mail for commits, [the Agent step](#the-agent-step) unless exactly one agent is installed with exactly one account. Without git, Quick goes on without it; install git later and turn it on in Settings. Most people go straight to their first project.
+- **Quick** (picked in advance) chooses for you and shows what it found: git and the name commits are made as, the agent and its account, the built-in tracker, the check for a new release twice a day, and no statistics. Only what Even Keel could not settle itself is highlighted and becomes a step of its own: [the Git step](#the-git-step) when git has no name or e-mail for commits, [the Agent step](#the-agent-step) unless exactly one agent is installed with exactly one account. With no account yet, an agent you already signed in to in its own CLI is taken with that sign-in — its sessions then share the limits with your own CLI, and **Change** picks another; when several agents are signed in, or the sign-in is on a free plan, the Agent step offers it instead. Without git, Quick goes on without it; install git later and turn it on in Settings. Most people go straight to their first project.
 - **Advanced** walks every step: [git](#the-git-step), [the agent](#the-agent-step) all projects run on by default with its account and the version of its CLI, a tracker profile, whether Even Keel may ask GitHub twice a day for a new release, and the [statistics](stats.md#statistics). It also sets the page's and the prompts' languages apart.
 
 The button names the step that comes next. A step gets its tick only once it has its answer, and a step you skip is not offered again. To let a phone in, use Settings → **Sign-in and devices** ([Signing in on a new device](remote.md#signing-in-on-a-new-device)).
@@ -82,7 +82,7 @@ The step has three parts:
 
 - **the agent cards**, each saying whether its CLI is installed and on which version;
 - **Which version to run** for the chosen agent: **Yours** (the CLI installed on the machine) or **Checked** (Even Keel's own copy of the version it was checked against, downloaded with your consent — about 340 MB for Claude Code). In Docker, or where npm cannot install the CLI globally, there is also **Latest**, Even Keel's copy of the newest release ([CLI copies](agents.md#cli-copies));
-- **its accounts** as a table, the one sessions run on ticked, **+ Add** in the heading.
+- **its accounts** as a table, the one sessions run on ticked, **+ Add** in the heading. With no account yet but a sign-in in the agent's own CLI, the part shows that sign-in's e-mail with **Use this sign-in** and **Sign in with another account**.
 
 ![The Agent step: the agent cards with Claude Code picked, Yours or Checked for its version, its accounts with + Add, and Next at the bottom](images/setup-agent-step.webp)
 

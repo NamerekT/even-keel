@@ -23,7 +23,8 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-const socketPath = () => (process.platform === 'win32' ? `\\\\.\\pipe\\ek-test-${randomBytes(6).toString('hex')}` : join(dir, 'control.sock'))
+// A socket in /tmp, as the CLI's own: macOS's temp folder under /var/folders passes the 104 bytes of a socket's path.
+const socketPath = () => (process.platform === 'win32' ? `\\\\.\\pipe\\ek-test-${randomBytes(6).toString('hex')}` : `/tmp/ek-test-${randomBytes(6).toString('hex')}.sock`)
 
 /** A daemon that answers each request line with what `answer` gives for it, and keeps the requests it got. */
 async function daemon(answer: (request: Record<string, unknown>, index: number) => object | null): Promise<{ socket: string; got: Record<string, unknown>[] }> {

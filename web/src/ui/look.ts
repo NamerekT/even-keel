@@ -31,11 +31,12 @@ export function tiersOf(blocks: { id: string; lamp: BlockLamp; current: boolean;
 
 /**
  * Whether a block opens its second line, the session's action filled to its context level: the lead's also while an error or a limit holds it,
- * any other only mid-turn, as when the chain is stopped under it. A session waiting for a reply or finished keeps the row on one line.
+ * any other only mid-turn, as when the chain is stopped under it. A session waiting for a reply or finished keeps the row on one line,
+ * unless its lane waits out a limit for it (`held`): Even Keel stopped it, and its transcript says nothing of the limit (BTN-1936).
  */
-export function showsAction(tier: Tier, lamp: SessionLamp | null): boolean {
+export function showsAction(tier: Tier, lamp: SessionLamp | null, held = false): boolean {
   if (lamp === null || tier === 'past') return false
-  return lamp === 'working' || (tier === 'lead' && (lamp === 'error' || lamp === 'limit'))
+  return lamp === 'working' || (tier === 'lead' && (lamp === 'error' || lamp === 'limit' || held))
 }
 
 /** Rails that tie the subtasks of one parent across the chain, one lane per family that overlaps another. */

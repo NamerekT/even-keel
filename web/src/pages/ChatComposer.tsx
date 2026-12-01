@@ -65,10 +65,9 @@ interface Props {
 }
 
 /**
- * The bottom of the chat window: the options of the open question or a free reply, with files. A reply can be typed
- * at any time and is sent while the session waits, or mid-turn straight in when it steers and into its mailbox when
- * its hooks listen; the draft
- * outlives a new question.
+ * The bottom of the chat window: the options of the open question or a free reply, with files. The open question's
+ * card hides the field until it is answered or skipped, and the draft outlives it unsent. A reply is sent while the
+ * session waits, or mid-turn straight in when it steers and into its mailbox when its hooks listen.
  */
 export function ChatComposer({ project, task, owner, closed, session, aside, renews, accepts, mail, answered, onSent, handing, onRenew, restore, handle, status }: Props) {
   const command = useRef<CommandTextHandle>(null)
@@ -125,9 +124,12 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
   const mailing = midTurn && !steering
   const locked = handing ? t.session.chat.handingHint : closed ? t.session.chat.closed : midTurn ? (aside ? t.session.chat.aside : null) : lockReason(session, aside)
   const disabled = locked !== null || sending || sent.on
+  // The question's card stands in for the field until it is answered or skipped; the draft waits unsent (BTN-1949).
+  const [skipped, setSkipped] = useState<string | null>(null)
+  const asking = ask !== null && ask.permission === undefined && skipped !== ask.id
   const left = ask === null ? 0 : ask.questions.filter((question, index) => pickAnswer(question, picks[index] ?? NO_PICK) === '').length
   // A question may be skipped: any answer, words or file is a reply.
-  const ready = text.trim() !== '' || files.length > 0 || (ask !== null && left < ask.questions.length)
+  const ready = (!asking && (text.trim() !== '' || files.length > 0)) || (ask !== null && left < ask.questions.length)
   const sendOff = disabled || !ready
   const reason = locked ?? (sending ? t.session.chat.sending : sent.on ? t.session.chat.sent : null)
   const sendTip = mailing ? t.session.chat.mailbox : steering ? t.session.chat.steers : session.lamp === 'error' ? t.session.chat.error : undefined
@@ -138,7 +140,8 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
     // in between; on `renew` the window shows the handover with the message instead (BTN-1281).
     const show = () => {
       if (ask !== null) setPending(ask.id)
-      const retract = renew ? onRenew(text.trim()) : onSent(sentLine(ask?.id ?? null, answers, text, files), files, midTurn)
+      const words = asking ? '' : text
+      const retract = renew ? onRenew(words.trim()) : onSent(sentLine(ask?.id ?? null, answers, words, asking ? [] : files), asking ? [] : files, midTurn)
       return (landing?: () => void) => {
         setPending(null)
         retract(landing)
@@ -147,10 +150,10 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
     const ok = await sendAhead(show, () => draft.send(async (message) => post('session/answer', {
       project, task, sessionId: session.sessionId, ask: ask?.id ?? null, answers, renew,
       text: message.text, files: await Promise.all(message.files.map(encoded)),
-    }), mailing), draft.landing)
+    }), mailing, asking), draft.landing)
     if (!ok) return
     setPicks((now) => now.map(() => NO_PICK))
-    command.current?.sent()
+    if (!asking) command.current?.sent()
     if (!midTurn && !renew) sent.begin()
   }
 
@@ -182,13 +185,21 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
         />
       )}
       <FoldPresence className="chat__ask">
-        {ask !== null &&
-          (ask.permission === undefined ? (
-            <AskPanel key={questionsKey(ask)} ask={ask} picks={picks} disabled={disabled} ready={ready} onPick={(index, pick) => setPicks((now) => now.map((each, at) => (at === index ? pick : each)))} />
-          ) : (
-            // The call waits mid-turn: the answer resumes nothing, so a cold cache asks nothing first.
-            <PermissionBanner ask={ask} disabled={disabled} onDecide={(label) => void submit(false, permissionAnswer(ask, label))} />
-          ))}
+        {asking && (
+          <AskPanel
+            key={questionsKey(ask)}
+            ask={ask}
+            picks={picks}
+            disabled={disabled}
+            ready={ready}
+            onPick={(index, pick) => setPicks((now) => now.map((each, at) => (at === index ? pick : each)))}
+            onSkip={() => setSkipped(ask.id)}
+          />
+        )}
+        {ask?.permission !== undefined && (
+          // The call waits mid-turn: the answer resumes nothing, so a cold cache asks nothing first.
+          <PermissionBanner ask={ask} disabled={disabled} onDecide={(label) => void submit(false, permissionAnswer(ask, label))} />
+        )}
       </FoldPresence>
       <FoldPresence className="chat__banner">
         {failure !== null && (
@@ -231,21 +242,23 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
           </ComposerBanner>
         )}
       </FoldPresence>
-      <ComposerBox
-        command={command}
-        menu={menu}
-        text={text}
-        files={files}
-        sending={accept.sending}
-        rows={ask === null ? 2 : 1}
-        onText={setText}
-        onFiles={setFiles}
-        onAttach={attach}
-        sendOff={sendOff}
-        busy={sending}
-        reason={reason}
-        sendTip={sendTip}
-      />
+      {!asking && (
+        <ComposerBox
+          command={command}
+          menu={menu}
+          text={text}
+          files={files}
+          sending={accept.sending}
+          rows={ask?.permission === undefined ? 2 : 1}
+          onText={setText}
+          onFiles={setFiles}
+          onAttach={attach}
+          sendOff={sendOff}
+          busy={sending}
+          reason={reason}
+          sendTip={sendTip}
+        />
+      )}
       {status}
     </form>
   )

@@ -46,6 +46,7 @@ export const creationRu = {
   cloneThere: (path: string) => `В папке проектов уже есть клон этого remote на этой ветке: ${path}`,
   takeIt: 'Взять его',
   gitMissing: 'Git не запускается на машине Even Keel: проект в git-репозитории недоступен.',
+  gitBlocked: 'Git не установлен: его можно поставить на шаге Git быстрой настройки',
   gitSetup: 'Настроить git',
   window: {
     title: 'Создание проекта',

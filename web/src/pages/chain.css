@@ -44,7 +44,9 @@
   interpolate-size: allow-keywords;
 }
 
+/* The row moves in, its family's rail stays in its lane under the other rows' rails (BTN-1944). */
 .chain .block--locked {
+  --rail-shift: var(--blocker-indent);
   margin-left: var(--blocker-indent);
 }
 
@@ -467,7 +469,7 @@
   position: absolute;
   top: -5px;
   bottom: -5px;
-  left: calc(-9px - var(--lane) * 6px);
+  left: calc(-9px - var(--lane) * 6px - var(--rail-shift, 0px));
   width: 2px;
   border-radius: var(--radius-pill);
   background: var(--family);
@@ -524,7 +526,7 @@
   z-index: 1;
   top: -5px;
   bottom: -5px;
-  left: calc(-12px - var(--lane) * 6px);
+  left: calc(-12px - var(--lane) * 6px - var(--rail-shift, 0px));
   width: 8px;
   border-radius: var(--radius-pill);
   cursor: pointer;
@@ -560,11 +562,11 @@
 /* On a phone the rails stand in the page's 16 px margin, off the rows, three lanes 4 px apart (BTN-1162). */
 @media (max-width: 760px) {
   .chain .block__rail {
-    left: calc(-5px - var(--lane) * 4px);
+    left: calc(-5px - var(--lane) * 4px - var(--rail-shift, 0px));
   }
 
   .chain .block__rail-hit {
-    left: calc(-8px - var(--lane) * 4px);
+    left: calc(-8px - var(--lane) * 4px - var(--rail-shift, 0px));
   }
 
   /* A 6 px end would touch the next lane's rail at a 4 px pitch. */

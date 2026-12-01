@@ -11,7 +11,7 @@ import { machineValue, setMachineValue } from '../machine/state.js'
 import { MachineRecords } from '../machine/records.js'
 import { CheckoutWatch } from '../machine/branch-here.js'
 import { isPlain } from '../config.js'
-import { HANDOFF_EVENT, LEFTOVER_EVENT, MachineRunner, TRANSCRIPT_EVENT } from '../machine/runner.js'
+import { HANDOFF_EVENT, HUB_MAIL_EVENT, LEFTOVER_EVENT, MachineRunner, TRANSCRIPT_EVENT } from '../machine/runner.js'
 import { briefAsks, factsScope, scopedDeps, type FactsScope } from '../machine/scope.js'
 import { byTrial } from '../sessions/cache.js'
 import type { SessionMail } from '../sessions/mail.js'
@@ -276,6 +276,11 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     record: async (type, payload) => void await end.emit(type, payload),
     leftover: (project, task, notice) => void end.emit(LEFTOVER_EVENT, { project, task, notice }).catch((error: unknown) => log(`machine: what the cleanup left on ${task} was not told: ${messageOf(error)}`)),
     transcript: (sessionId) => void end.emit(TRANSCRIPT_EVENT, { sessionId }).catch(() => {}),
+    // A machine of its own has no page: its sessions' hooks ask the hub's (`HookReceiver`), and so does their mail.
+    ...(options.alone === true && {
+      mail: (task: string, sessionId: string, text: string, files: string[]) =>
+        void end.emit(HUB_MAIL_EVENT, { task, sessionId, text, files }).catch((error: unknown) => log(`machine: the words for the session ${sessionId} of ${task} did not go to the hub: ${messageOf(error)}`)),
+    }),
     changed: () => runner.changed(),
     credentials: (project, urls) => end.credentials(project, urls),
   })

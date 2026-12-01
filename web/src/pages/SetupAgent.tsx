@@ -11,7 +11,8 @@ import { useCommand } from '../live/useCommand.js'
 import { CheckIcon } from '../ui/icons.js'
 import { ChosenMark, type Save } from './SetupChoices.js'
 import { Section } from './settingsParts.js'
-import { cliRunnable } from './setupSteps.js'
+import { cliRunnable, freePlan } from './setupSteps.js'
+import { WAYS } from '../accountAdd.js'
 import type { StepCheck } from './wizard.js'
 import { StepDot } from './WizardFrame.js'
 import { copilotNote } from '../../../src/opencode/support.js'
@@ -116,6 +117,31 @@ function ChosenAgent({ state, provider, save }: { state: EvenKeelState; provider
   )
 }
 
+/**
+ * The CLI's own sign-in, offered at once while the provider has no account (BTN-1939): "Use this sign-in" adds it by the
+ * add dialog's command, "Sign in with another account" opens the dialog at the provider's ways, past its own offer.
+ */
+function CliOffer({ provider, signIn, busy }: { provider: Provider; signIn: NonNullable<EvenKeelState['account']['cliSignIns']>[number]; busy: boolean }) {
+  const { send, sending, failure } = useCommand()
+  const openAdd = useOpenAdd()
+  const who = signIn.status.email ?? signIn.status.orgName ?? t.account.agents[provider]
+  return (
+    <div className="setup-cli">
+      <p className="setup-cli__lead">{t.setup.cliOffer}</p>
+      <div className="setup-cli__row">
+        <span className="provider-choice__mark setup-cli__mark" aria-hidden="true"><CheckIcon /></span>
+        <span className="setup-cli__who">{who}</span>
+      </div>
+      {freePlan(signIn.status) && <p className="setup-cli__plan">{t.setup.cliFree}</p>}
+      {failure !== null && <p role="alert" className="notice notice--error">{say(failure)}</p>}
+      <div className="setup-cli__actions">
+        <button type="button" className="button" disabled={sending || busy} onClick={() => openAdd(provider, WAYS[provider][0]!.id)}>{t.addAccount.otherAccount}</button>
+        <button type="button" className="button button--primary" disabled={sending || busy} onClick={() => void send('account/global', { agent: provider })}>{t.addAccount.useCli}</button>
+      </div>
+    </div>
+  )
+}
+
 /** The provider's accounts as on the accounts page, the one sessions use checked; a click on another's mark picks it. */
 function AccountTable({ state, provider, save }: { state: EvenKeelState; provider: Provider; save: Save }) {
   const { send, sending, failure } = useCommand()
@@ -123,6 +149,8 @@ function AccountTable({ state, provider, save }: { state: EvenKeelState; provide
   const entries = state.account.accounts.filter((each) => each.agent === provider)
   const busy = state.account.login !== null
   const text = cliText()
+  const signIn = state.account.cliSignIns?.find((each) => each.agent === provider)
+  if (entries.length === 0 && signIn !== undefined) return <CliOffer provider={provider} signIn={signIn} busy={busy} />
   if (entries.length === 0) return <p className="setup-agent__who setup-account__state">{t.setup.noAccount(t.account.agents[provider])}</p>
   return (
     <>

@@ -89,7 +89,13 @@ export class Dispatcher {
       working: (project, task) => this.cleanups.working(project, task),
       dropUnmerged: (project, task, pull) => this.cleanups.dropUnmerged(project, task, pull),
     })
-    this.landings = new Landings(state, deps, this.handovers, { hold: (chain, error) => this.halt(chain, error, true), wake: () => this.kick() }, deps.landingWaitMs)
+    this.landings = new Landings(
+      state,
+      deps,
+      this.handovers,
+      { hold: (chain, error) => this.halt(chain, error, true), wake: () => this.kick(), landed: (project, commit) => this.main?.landed(project, commit) },
+      deps.landingWaitMs,
+    )
     this.unchanged = new Unchanged(deps, this.handovers, (chain, error) => this.halt(chain, error, true))
     this.talks = new Talks(state, deps, this.handovers, this.unchanged, this.pauses, {
       chainOf: (project, task) => this.chainOf(project, task),

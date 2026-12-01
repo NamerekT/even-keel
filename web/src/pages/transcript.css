@@ -207,23 +207,30 @@
   font: var(--text-15)/1.55 var(--font);
 }
 
+/* Every entry remembers the height it was last laid out at, the last six too: one that a new line pushes away from the
+   end skips its layout with that height instead of the 96 px guess (BTN-1935). Without the skip it changes nothing. */
 .transcript__entry {
   position: relative;
   min-width: 0;
   overflow-wrap: anywhere;
+  contain-intrinsic-block-size: auto 96px;
 }
 
 /* An entry away from the feed's end is laid out only near the view (BTN-1919): a long chat no longer lays out hundreds
    of lines on each change, and the page's search still finds their text. Such an entry clips its paint to its box, so
    the box reaches round the hover time on its left and the focus rings, and gives the room back by its margins: the
-   feed's layout stays as it was. */
+   feed's layout stays as it was. The skip itself (`--skip`) comes only after the entry was laid out whole once
+   (BTN-1935): until then `auto` records its real height, so entries scrolled into view for the first time keep the
+   feed's height instead of growing from the 96 px guess under the scroll. */
 .transcript__entry--far {
   --entry-pad: var(--space-6);
   --entry-reach: 72px;
   margin: calc(-1 * var(--entry-pad)) calc(-1 * var(--entry-pad)) calc(-1 * var(--entry-pad)) calc(-1 * var(--entry-reach));
   padding: var(--entry-pad) var(--entry-pad) var(--entry-pad) var(--entry-reach);
+}
+
+.transcript__entry--skip {
   content-visibility: auto;
-  contain-intrinsic-block-size: auto 96px;
 }
 
 .transcript__entry--prompt,
@@ -778,25 +785,57 @@ button.tools__toggle:hover {
   }
 }
 
+/* Send (BTN-1947): the accent circle with a contrasting arrow once there is something to send, quiet in the box until
+   then. The circle is drawn inside the button's box, so it stands as tall as the microphone's glyph and the hit area stays
+   whole. */
 .chat__send {
+  padding: var(--space-4);
   background: var(--accent);
+  background-clip: content-box;
   color: var(--surface);
+  transition: background-color var(--motion-fast), color var(--motion-fast);
+}
+
+.chat__send .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
 }
 
 .chat__send:hover:not(:disabled, [aria-disabled='true']) {
-  background: color-mix(in srgb, var(--accent) 85%, var(--fg));
+  background-color: color-mix(in srgb, var(--accent) 85%, var(--fg));
 }
 
 .chat__send:disabled,
 .chat__send[aria-disabled='true'] {
-  background: var(--surface-muted);
+  background-color: transparent;
   color: var(--fg-muted);
+  opacity: 0.55;
   cursor: default;
 }
 
 .chat__send:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* The phone's composer opening into two tiers: the field's tier grows from nothing, so the box rises from its one-line
+   height while the field, clipped meanwhile, comes into it. */
+@keyframes composer-rise {
+  from {
+    grid-template-rows: 0fr auto;
+  }
+
+  to {
+    grid-template-rows: 1fr auto;
+  }
+}
+
+@keyframes composer-rise-clip {
+  from,
+  to {
+    clip-path: inset(0);
+  }
 }
 
 /* Files dragged over the chat window: the whole window is the drop zone. */
@@ -862,6 +901,71 @@ button.tools__toggle:hover {
     --box-pad: var(--space-2);
   }
 
+  /* The phone's composer (BTN-1947), as a phone chat app's: at rest one line — "+", the field, the microphone and send;
+     focused or holding text, the field takes the whole first tier and the buttons go under it, "+" at the left. The
+     children are "+" (with its sheet, which sits in the top layer), the field, the microphone and send. */
+  .chat__row:not(.chat__row--readonly) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0 var(--space-4);
+  }
+
+  .chat__row:not(.chat__row--readonly) > :first-child {
+    grid-column: 1;
+  }
+
+  .chat__row:not(.chat__row--readonly) > .chat__field {
+    grid-column: 2;
+    min-height: 0;
+  }
+
+  .chat__row:not(.chat__row--readonly) > :nth-last-child(2) {
+    grid-column: 3;
+  }
+
+  .chat__row:not(.chat__row--readonly) > :last-child {
+    grid-column: 4;
+  }
+
+  .chat__row:not(.chat__row--readonly):is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))) {
+    grid-template-rows: 1fr auto;
+    /* Mid-rise the buttons' tier keeps its height rather than take the field's share. */
+    align-content: end;
+  }
+
+  .chat__row:not(.chat__row--readonly):is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))) > * {
+    grid-row: 2;
+  }
+
+  .chat__row:not(.chat__row--readonly):is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))) > .chat__field {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    align-self: stretch;
+    padding: var(--space-4) var(--space-8) 0;
+  }
+
+  /* Quicker than a fold: it keeps pace with the keyboard coming up. */
+  @media (prefers-reduced-motion: no-preference) {
+    .chat__row:not(.chat__row--readonly):is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))) {
+      animation: composer-rise calc(var(--motion-fold) * 0.75) ease-out;
+    }
+
+    .chat__row:not(.chat__row--readonly):is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))) > .chat__field {
+      animation: composer-rise-clip calc(var(--motion-fold) * 0.75);
+    }
+  }
+
+  /* A finger's target. */
+  .chat__icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .chat__dictate--recording {
+    width: auto;
+  }
+
   .chat__box--readonly {
     --box-pad: var(--space-8);
   }
@@ -897,9 +1001,9 @@ button.tools__toggle:hover {
     max-height: calc(2lh + 2 * var(--space-4));
   }
 
-  /* The footer and the accept banner are for looking at the session, not for typing: they fold away while the keyboard is
-     up (BTN-1906). Visible until the fold ends, shown again at once on the way back; the pinned feed follows each frame. */
-  .transcript:not([data-keyboard-closed]) .chat:has(textarea:focus) :is(.chat-status-fold, .chat__banner--accept) {
+  /* The accept banner is for looking at the session, not for typing: it folds away while the keyboard is up (BTN-1906).
+     Visible until the fold ends, shown again at once on the way back; the pinned feed follows each frame. */
+  .transcript:not([data-keyboard-closed]) .chat:has(textarea:focus) .chat__banner--accept {
     grid-template-rows: 0fr;
     opacity: 0;
     visibility: hidden;
@@ -907,17 +1011,12 @@ button.tools__toggle:hover {
     transition: grid-template-rows var(--motion-fold) ease-out, opacity var(--motion-fold) ease-out, visibility var(--motion-fold);
   }
 
-  /* Clipped only while folded: shown, the line lets its context popover rise above it. */
-  .transcript:not([data-keyboard-closed]) .chat:has(textarea:focus) .chat-status-fold__clip {
-    overflow: hidden;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .chat__text {
       transition: none;
     }
 
-    .transcript:not([data-keyboard-closed]) .chat:has(textarea:focus) :is(.chat-status-fold, .chat__banner--accept) {
+    .transcript:not([data-keyboard-closed]) .chat:has(textarea:focus) .chat__banner--accept {
       transition: none;
     }
   }

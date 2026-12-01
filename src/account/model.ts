@@ -168,6 +168,8 @@ export interface AccountView {
   inheritedLevels?: Record<string, AccountLevel[]>
   /** Result of an explicit Add account check; hidden folders are never polled as accounts. */
   globalCheck?: { agent: string; account: { key: string; status: AccountStatus } | null }
+  /** The setup's check of every hidden global folder (`account/discoverAll`, BTN-1939): those signed in. */
+  cliSignIns?: { key: string; agent: string; status: AccountStatus }[]
   /** A machine elsewhere's CLI folders not added, signed in (`AccountWatcher.offerGlobals`, BTN-1568). */
   globals?: GlobalSignIn[]
   /** The AWS profiles the service's user has, read when the cloud form asks (`account/aws`). */

@@ -169,9 +169,10 @@
   min-width: 0;
 }
 
+/* The reset's column holds "10h 29m" whole: 48 px let it run past the card's edge (BTN-1948). */
 .account-level__window {
   display: grid;
-  grid-template-columns: 54px minmax(24px, 1fr) 38px 48px;
+  grid-template-columns: 54px minmax(24px, 1fr) 38px 8ch;
   align-items: center;
   gap: var(--space-6);
   font-size: var(--text-12);

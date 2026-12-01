@@ -46,11 +46,11 @@ export function ImportOffers({ view, projects }: { view: PackagesView; projects:
           tone="warn"
           action={
             <>
-              <button type="button" className="button button--small button--primary" disabled={sending} onClick={() => void send('packages/import', { project })}>
-                {t.packages.importAdd}
-              </button>
               <button type="button" className="button button--small" onClick={() => dismiss(project, servers)}>
                 {t.packages.importDismiss}
+              </button>
+              <button type="button" className="button button--small button--primary" disabled={sending} onClick={() => void send('packages/import', { project })}>
+                {t.packages.importAdd}
               </button>
             </>
           }

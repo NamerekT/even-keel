@@ -6,6 +6,7 @@ import baselineText from './design-baseline.json?raw'
 import glueBaselineText from './glue-baseline.json?raw'
 import noteBaselineText from './note-baseline.json?raw'
 import rowBaselineText from './row-baseline.json?raw'
+import { buttonOrderScanned, buttonOrderSpots } from './ui/buttonOrderRules.js'
 import { compareBaseline, cssViolations, violationCounts } from './ui/cssRules.js'
 import { glueCounts, glueScanned, glueSpots } from './ui/glueRules.js'
 import { noteCounts, noteScanned, noteSpots } from './ui/noteRules.js'
@@ -89,6 +90,11 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', () =
       [...source.matchAll(/>\s*(?:×|\{(['"`])×\1\})\s*<\/button>/g)].map((found) => `${path}:${source.slice(0, found.index).split('\n').length}`),
     )
     expect(glyphs, 'Put <CloseIcon /> of ui/icons.tsx into the button (docs/design/blocks.md, "Close")').toEqual([])
+  })
+  it('in a row of buttons the primary one stands last, at the right of the secondary ones', () => {
+    const files = read(buttonOrderScanned)
+    const before = Object.entries(files).flatMap(([path, source]) => buttonOrderSpots(path, source).map((spot) => `${path}:${spot.line}`))
+    expect(before, 'Move the primary button after the secondary ones of its row (docs/design/blocks.md, "Buttons")').toEqual([])
   })
   it('on a touch screen every text field gets 16 px, so Safari on iOS never zooms the page into a field on focus', () => {
     expect(touchFieldRuleOk(sheets[TOUCH_FIELD_SHEET] ?? ''), `Keep the @media (pointer: coarse) rule of ${TOUCH_FIELD_SHEET} for ${TOUCH_FIELDS.join(', ')} (docs/design/fields.md, "Font on a touch screen")`).toBe(true)

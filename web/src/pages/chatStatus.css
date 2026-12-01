@@ -1,17 +1,5 @@
-/* The chat's status line under the field: the branch and edits at the left, the account, model and context ring at the right. */
-
-/* The line's fold: transcript.css folds it away while the phone keyboard is up, and it slides back from there. */
-.chat-status-fold {
-  display: grid;
-  grid-template-rows: 1fr;
-  min-width: 0;
-  transition: grid-template-rows var(--motion-fold) ease-out, opacity var(--motion-fold) ease-out;
-}
-
-.chat-status-fold__clip {
-  min-width: 0;
-  min-height: 0;
-}
+/* The chat's status line under the field, wider than a phone: the branch and edits at the left, the account, model and
+   context ring at the right. A phone has the head's ring and its Usage sheet instead (BTN-1948). */
 
 .chat-status {
   display: flex;
@@ -101,6 +89,12 @@
   position: relative;
   flex: none;
   display: inline-flex;
+}
+
+/* The meter's colour, before the levels below override it; the phone's head button and its sheet draw it too. */
+.context-ring,
+.chat-usage,
+.usage-sheet {
   --context-meter: var(--lamp-done);
 }
 
@@ -132,7 +126,8 @@
   --context-meter: var(--lamp-error);
 }
 
-.context-ring__button svg {
+.context-ring__button svg,
+.chat-usage svg {
   transform: rotate(-90deg);
 }
 
@@ -215,18 +210,52 @@
   font-size: var(--text-12);
 }
 
-/* A narrow window: the branch gives up its room first. */
-@media (max-width: 760px) {
-  .chat-status__session {
-    max-width: 72%;
-  }
+/* The phone chat's head button (BTN-1948): the quiet ⋯'s look and size, the ring inside. */
+.chat-usage {
+  flex: none;
+}
+
+/* Its sheet: a labelled part each, the context in a framed card as the account's is, its bar's track on the card. */
+.usage-sheet__part {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.usage-sheet__card {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+/* The account's card takes the context card's room at the right too. */
+.usage-sheet .account-level {
+  padding-right: var(--space-12);
+}
+
+.usage-sheet__model {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.usage-sheet__model-effort {
+  flex: none;
+  white-space: pre;
+}
+
+.usage-sheet__model-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-status-fold {
-    transition: none;
-  }
-
   .context-pop {
     animation: none;
   }

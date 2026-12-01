@@ -29,13 +29,14 @@ export interface CliOfferView {
 /**
  * What the page offers for an agent's CLI (BTN-1830), the same on the hub and on a machine elsewhere: the copy and the
  * source are always the hub's, `here` says where the CLI is looked for and who could install it. Where nobody can
- * install it, Even Keel's copies are the way: the checked one first, then the latest. `copy` absent — Even Keel keeps
- * no copy of the agent: a machine still gets its install. `null` — nothing to offer.
+ * install it, Even Keel's copies are the way: the checked one, the primary, then the latest. `actions` are in the order
+ * they stand, the primary last. `copy` absent — Even Keel keeps no copy of the agent: a machine still gets its install.
+ * `null` — nothing to offer.
  */
 export function cliOfferOf(copy: CliCopyView | undefined, here: CliHere, { systemAllowed, emphasis = false }: { systemAllowed: boolean; emphasis?: boolean }): CliOfferView | null {
   if (copy === undefined) {
     if (here.machine === undefined || !here.missing) return null
-    const actions: CliAction[] = here.installable ? [...(here.runs !== undefined ? ['install' as const] : []), 'again'] : []
+    const actions: CliAction[] = here.installable ? ['again', ...(here.runs !== undefined ? ['install' as const] : [])] : []
     return { state: 'offer', problem: null, install: here.installable ? 'command' : 'none', actions, primary: actions.includes('install') ? 'install' : null }
   }
   const onCopy = copy.source !== 'system'
@@ -56,7 +57,8 @@ export function cliOfferOf(copy: CliCopyView | undefined, here: CliHere, { syste
     state: 'offer',
     problem: copy.status === 'failed' ? 'failed' : waiting ? 'missing' : null,
     install: missingSystem ? (noInstall ? 'none' : 'command') : null,
-    actions,
+    // The primary stands last, at the right (docs/design/blocks.md, "Buttons").
+    actions: primary === null ? actions : [...actions.filter((action) => action !== primary), primary],
     primary,
   }
 }
