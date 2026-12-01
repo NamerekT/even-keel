@@ -40,6 +40,27 @@ async function type(text: string) {
 
 const press = (input: HTMLInputElement, key: string) => act(async () => input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })))
 
+describe("a project chat's key in the window head (BTN-1774, BTN-1956)", () => {
+  it('is the Chats icon with the word in its label, and a press copies the session id', async () => {
+    const writeText = vi.fn(async () => {})
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    await act(async () => root.render(createElement(ChatKey, { label: 'Chat', sessionId: 'session-1' })))
+    const key = host.querySelector<HTMLButtonElement>('button.transcript__chat-key')!
+    expect(key.getAttribute('aria-label')).toBe('Chat')
+    expect(key.textContent).toBe('')
+    expect(key.querySelector('svg')).not.toBeNull()
+    await act(async () => key.click())
+    expect(writeText).toHaveBeenCalledWith('session-1')
+  })
+
+  it('is the icon alone, no button, until the session starts', async () => {
+    await act(async () => root.render(createElement(ChatKey, { label: 'Chat', sessionId: '' })))
+    expect(host.querySelector('button')).toBeNull()
+    expect(host.querySelector('.transcript__chat-key svg')).not.toBeNull()
+    expect(host.textContent).toBe('')
+  })
+})
+
 describe("a project chat's title in the window head (BTN-1774)", () => {
   it('saves the typed name on Enter and shows it from then on', async () => {
     const rename = vi.fn(async (name: string) => name)
@@ -75,18 +96,5 @@ describe("a project chat's title in the window head (BTN-1774)", () => {
     expect(shown()).not.toBe('')
     await act(async () => host.querySelector<HTMLButtonElement>('.transcript__title')!.click())
     expect(host.querySelector('input')!.value).toBe('')
-  })
-})
-
-describe("a project chat's key in the window head (BTN-1774)", () => {
-  it("copies the session's id on a press, and is plain text before the chat has a session", async () => {
-    const writeText = vi.fn(async () => {})
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
-    await act(async () => root.render(createElement(ChatKey, { label: 'Chat', sessionId: 'session-1' })))
-    await act(async () => host.querySelector<HTMLButtonElement>('button.panel__key')!.click())
-    expect(writeText).toHaveBeenCalledWith('session-1')
-    await act(async () => root.render(createElement(ChatKey, { label: 'Chat', sessionId: '' })))
-    expect(host.querySelector('button')).toBeNull()
-    expect(host.querySelector('.panel__key')?.textContent).toBe('Chat')
   })
 })

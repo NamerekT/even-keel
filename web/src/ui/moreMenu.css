@@ -80,7 +80,37 @@
   color: var(--fg);
   font: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
+}
+
+/* A list whose lines have icons: each label leads with its icon's place, so the labels stand in one column. */
+.more-menu__list--icons .more-menu__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.more-menu__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--fg-muted);
+}
+
+.more-menu__item--danger .more-menu__icon {
+  color: inherit;
+}
+
+.more-menu__icon .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.more-menu__list--icons .more-menu__why {
+  padding-left: calc(16px + var(--space-8));
 }
 
 .more-menu__item:hover,

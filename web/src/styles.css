@@ -145,6 +145,7 @@
   --radius-outer: calc(var(--radius) + 1px);
   --radius-halo: calc(var(--radius) + 4px);
   --radius-strip: 11px;
+  --radius-composer: 14px;
   --gutter: 16px;
   --header-row-height: 52px;
   --header-height: var(--header-row-height);
@@ -181,6 +182,8 @@
   --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.25);
   --shadow-dialog: 0 24px 64px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.2);
   --shadow-drawer: -10px 0 30px rgb(0 0 0 / 0.14);
+  /* Under a window's head while its feed is scrolled under it. */
+  --shadow-head: 0 6px 10px -6px rgb(0 0 0 / 0.16);
 
   /* Text or a knob on a fill that keeps its depth in both themes: white on a deep one (a red badge, a green button,
      a switch turned on), near-black on a bright one (amber). */
@@ -211,6 +214,7 @@
   --fg: var(--dark-fg);
   --fg-muted: var(--dark-fg-muted);
   --accent: var(--dark-accent);
+  --shadow-head: 0 8px 12px -6px rgb(0 0 0 / 0.5);
 
   --lamp-done: var(--dark-lamp-done);
   --keel: #2e9d57;

@@ -121,8 +121,10 @@ interface Props {
   blank?: string
   /** The first message already accepted by a starting chat when its window is reopened. */
   initialPrompt?: FeedLine
-  /** A line under the head, over the feed: a project chat's link to the chat it goes on from. */
+  /** A line under the head, over the feed: a project chat's failed rename. */
   lead?: ReactNode
+  /** The feed's opening line, scrolling with it: a project chat's link to the chat it goes on from (BTN-1956). */
+  feedTop?: ReactNode
   /** The head's control left of its close button: a project chat's ⋯ menu (BTN-1775). */
   headMenu?: ReactNode
   /** A project chat's mailbox. */
@@ -139,7 +141,7 @@ interface Props {
 }
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
-export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, foot, known, blank, lead, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet }: Props) {
+export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet }: Props) {
   const actions = useLive()
   const { transcript, onTranscript, state } = actions
   // The live hook gives new functions on every state event; the feed's addresses must not change with them.
@@ -155,7 +157,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const listRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const composerRef = useRef<ComposerHandle>(null)
-  const { pinned, pin, handlers: pinHandlers, raised } = useFeedPin(listRef)
+  const { pinned, pin, handlers: pinHandlers, raised, under } = useFeedPin(listRef)
   /** How many lines of the session's transcript are read. */
   const count = useRef(0)
   const [recorded, setLines] = useState<FeedLine[] | null | undefined>(undefined)
@@ -405,7 +407,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         {panelShown && chat !== undefined && cardTask !== null && (
           <ChatTaskPanel project={chat.project} task={cardTask} beat={chat.session.lamp} onCard={leaveForCard} slide={taskPanel.moved} leaving={!panel} onLeft={taskPanel.left} />
         )}
-        <div className="session-window__body" data-feed-raised={raised || undefined} {...drop.handlers}>
+        <div className="session-window__body" data-feed-raised={raised || undefined} data-feed-under={under || undefined} {...drop.handlers}>
           {drop.over && (
             <div className="chat__drop" aria-hidden="true">
               {t.session.chat.drop}
@@ -464,6 +466,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
           {loader === 'done' && lines === null && <p className="placeholder">{t.session.notFound}</p>}
           {listed ? (
             <div ref={listRef} className="transcript__scroll" {...pinHandlers}>
+              {feedTop}
               <TranscriptLines
                 entries={entries}
                 marks={marks}

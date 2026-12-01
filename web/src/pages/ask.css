@@ -6,7 +6,7 @@
   max-width: min(720px, 85%);
   padding: 8px 12px;
   border-radius: var(--radius) var(--radius) var(--radius-small) var(--radius);
-  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  background: var(--surface-muted);
 }
 
 .bubble__text { display: block; }
@@ -22,7 +22,7 @@
 
 /*
  * Words and files in one bubble: a line across the whole bubble parts the files from the words (BTN-1504). The bare
- * border token is lost on the bubble's accent tint, so it leans toward the text colour.
+ * border token is lost on the bubble's muted surface, so it leans toward the text colour.
  */
 .bubble--split .bubble__files {
   align-self: stretch;
@@ -40,6 +40,11 @@
   font: inherit;
   font-size: var(--text-13);
   cursor: pointer;
+}
+
+/* Inside a bubble, which is the muted surface itself, "Show more" stands a step out of it. */
+.bubble .bubble__more {
+  background: color-mix(in srgb, var(--fg) 8%, var(--surface-muted));
 }
 
 .answer-card {

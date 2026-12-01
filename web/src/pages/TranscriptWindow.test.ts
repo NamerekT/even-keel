@@ -132,6 +132,29 @@ it('a chat whose session ticks keeps its feed, and a new transcript line draws o
   expect(counts.markdown).toBe(markdown + 2)
 })
 
+it('marks the feed as gone under the head only while it is scrolled off its top, for the head to cast its shadow (BTN-1956)', async () => {
+  tick(50)
+  await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, onClose: () => {} }))
+  const body = host.querySelector('.session-window__body')!
+  const scroll = host.querySelector<HTMLElement>('.transcript__scroll')!
+  const scrollTo = (top: number) => act(async () => {
+    Object.defineProperty(scroll, 'scrollTop', { configurable: true, get: () => top, set: () => {} })
+    scroll.dispatchEvent(new Event('scroll'))
+  })
+  await scrollTo(0)
+  expect(body.hasAttribute('data-feed-under')).toBe(false)
+  await scrollTo(40)
+  expect(body.hasAttribute('data-feed-under')).toBe(true)
+  await scrollTo(0)
+  expect(body.hasAttribute('data-feed-under')).toBe(false)
+})
+
+it("puts the feed's opening line inside the scroll box, ahead of the lines (BTN-1956)", async () => {
+  tick(50)
+  await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, onClose: () => {}, feedTop: createElement('p', { className: 'opening' }, 'Continued') }))
+  expect(host.querySelector('.transcript__scroll')!.firstElementChild?.className).toBe('opening')
+})
+
 it('a short message of the user has no fold, which would grow from nothing as it mounts (BTN-1935)', async () => {
   transcript.mockResolvedValue({ lines: [...lines, { kind: 'prompt', at, text: 'A long one.\n'.repeat(12) }], turn: null })
   tick(50)

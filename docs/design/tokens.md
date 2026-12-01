@@ -22,7 +22,7 @@ The variables in `:root` of `web/src/styles.css`; never a hex or `rgb()` in a pa
 | Who bills an account's connection: the stripe of its group (Nested group in [`blocks.md`](blocks.md)), aliases of series hues so both themes follow | `--owner-anthropic`, `--owner-openai`, `--owner-openrouter`, `--owner-zen`, `--owner-github`, `--owner-aws`, `--owner-google`, `--owner-microsoft` |
 | A neutral share (models, entry points) | `--tone-1`…`--tone-6` |
 | A band | `--warn-bg`/`--warn-fg`, `--error-bg`/`--error-fg` |
-| The shadow of a menu or a tip over the page, of a dialog, of a side drawer | `--shadow-popover`, `--shadow-dialog`, `--shadow-drawer` |
+| The shadow of a menu or a tip over the page, of a dialog, of a side drawer, of a window's head with the feed scrolled under it | `--shadow-popover`, `--shadow-dialog`, `--shadow-drawer`, `--shadow-head` |
 | The dimming and the blur behind every modal (Modal in [`blocks.md`](blocks.md)) | `--scrim`, `--scrim-blur` |
 | Text or a knob on a fill that keeps its depth in both themes: on a deep one (accent, red), on a bright one (amber) | `--on-fill`, `--on-bright` |
 | The media viewer, dark in both themes | `--viewer-bg`, `--viewer-fg`, `--viewer-muted`, `--viewer-link`, `--viewer-control`, `--viewer-glass` |
@@ -67,6 +67,7 @@ Weights are 400 and 600 only (Chromium draws 500 as 600 in Segoe UI, so a 500 be
 | `--radius-outer` | `--radius` + 1 px | a ring drawn 1 px outside a card |
 | `--radius-halo` | `--radius` + 4 px | the outer edge of a 4 px halo around a card (the running group's edge, `chain.css`) |
 | `--radius-strip` | 11 px | the bottom of a field's strip (Field strip in [`fields.md`](fields.md)) |
+| `--radius-composer` | 14 px | the chat's reply box (`.chat__box`, BTN-1956) |
 | 50 % | — | a dot |
 
 ### Motion

@@ -7,6 +7,7 @@ import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { FoldPresence } from '../ui/Fold.js'
+import { ContinuedIcon } from '../ui/icons.js'
 import { AskPanel } from './AskPanel.js'
 import type { AskAnswers } from '../../../src/sessions/ask.js'
 import { askAnswers, NO_PICK, permissionAnswer, pickAnswer, type Pick } from './askPick.js'
@@ -86,13 +87,9 @@ export function ProjectChatWindow({ chat, choice, onClose, onContinue, onChanged
         { kind: 'prompt', at: chat.last.at, text: chat.last.text } : undefined}
       rename={rename}
       accountQuiet={chatTone(chat.state) === 'idle'}
-      headMenu={<ChatMenu chat={chat} className="transcript__more" onAct={onAct} />}
-      lead={
-        <>
-          {renameFailure !== null && <p className="notice notice--error">{say(renameFailure)}</p>}
-          {chat.previous !== null && <Continued previous={chat.previous} onOpen={onOpen} />}
-        </>
-      }
+      headMenu={<ChatMenu chat={chat} className="transcript__more" onAct={onAct} remote={archived ? null : (session?.remoteUrl ?? null)} />}
+      lead={renameFailure !== null && <p className="notice notice--error">{say(renameFailure)}</p>}
+      feedTop={chat.previous !== null && <Continued previous={chat.previous} onOpen={onOpen} />}
       mail={archived || chat.sessionId === null ? undefined : (state?.mailbox[chat.sessionId] ?? NO_MAIL)}
       session={archived ? undefined : session}
       onClose={onClose}
@@ -114,7 +111,10 @@ export function ProjectChatWindow({ chat, choice, onClose, onContinue, onChanged
   )
 }
 
-/** "Continued from …" over the feed: the chat this one goes on from, its title read once, opened on a press. */
+/**
+ * "Continued from …" as a quiet pill at the start of the feed (BTN-1956): the chat this one goes on from, its title read
+ * once, opened on a press.
+ */
 function Continued({ previous, onOpen }: { previous: string; onOpen: (chat: ChatCard) => void }) {
   const { query } = useLive()
   const [found, setFound] = useState<ChatCard | null>(null)
@@ -130,7 +130,8 @@ function Continued({ previous, onOpen }: { previous: string; onOpen: (chat: Chat
   }, [previous])
   return (
     <p className="chat-continued">
-      {t.chats.renew.continued}{' '}
+      <ContinuedIcon />
+      <span className="chat-continued__words">{t.chats.renew.continued}</span>
       <button type="button" className="link-button chat-continued__link" disabled={found === null} onClick={() => found !== null && onOpen(found)}>
         {found?.title ?? t.chats.renew.previous}
       </button>

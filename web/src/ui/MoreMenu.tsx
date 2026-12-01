@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { MoreIcon } from './icons.js'
 import { usePopoverMenu } from './usePopoverMenu.js'
 import './moreMenu.css'
@@ -8,6 +9,12 @@ export interface MoreItem {
   danger?: boolean
   /** Why it cannot be done now: the line stays, greyed, with the reason under it. */
   problem?: string
+  /** An icon before the label; once one line has one, every line keeps its place, so the labels stand in one column. */
+  icon?: ReactNode
+  /** The line is a link opened in a new tab, `pick` called as it opens (BTN-1956: Remote Control of a project chat). */
+  href?: string
+  /** The line's native tip. */
+  tip?: string
   pick: () => void
 }
 
@@ -41,6 +48,16 @@ interface Props {
 export function MoreMenu({ items, label, disabled = false, quiet = false, className }: Props) {
   const { open, setOpen, root, button, menu, onKeyDown } = usePopoverMenu<HTMLUListElement>(placeEnd)
   if (items.length === 0) return null
+  const icons = items.some((item) => item.icon !== undefined)
+  const line = (item: MoreItem) => (
+    <>
+      <span className="more-menu__label">
+        {icons && <span className="more-menu__icon">{item.icon}</span>}
+        {item.label}
+      </span>
+      {item.problem !== undefined && <span className="more-menu__why">{item.problem}</span>}
+    </>
+  )
   return (
     <div className={className === undefined ? 'more-menu' : `more-menu ${className}`} ref={root}>
       <button
@@ -55,25 +72,42 @@ export function MoreMenu({ items, label, disabled = false, quiet = false, classN
       >
         <MoreIcon />
       </button>
-      <ul ref={menu} popover="manual" role="menu" className="more-menu__list" onKeyDown={onKeyDown}>
+      <ul ref={menu} popover="manual" role="menu" className={icons ? 'more-menu__list more-menu__list--icons' : 'more-menu__list'} onKeyDown={onKeyDown}>
         {open &&
           items.map((item) => (
             <li key={item.label} role="none">
-              <button
-                type="button"
-                role="menuitem"
-                className={item.danger === true ? 'more-menu__item more-menu__item--danger' : 'more-menu__item'}
-                // Not `disabled`: a disabled button takes no focus, and its line says why it cannot be done.
-                aria-disabled={item.problem !== undefined}
-                onClick={() => {
-                  if (item.problem !== undefined) return
-                  setOpen(false)
-                  item.pick()
-                }}
-              >
-                <span className="more-menu__label">{item.label}</span>
-                {item.problem !== undefined && <span className="more-menu__why">{item.problem}</span>}
-              </button>
+              {item.href !== undefined ? (
+                <a
+                  role="menuitem"
+                  className="more-menu__item"
+                  href={item.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={item.tip}
+                  onClick={() => {
+                    setOpen(false)
+                    item.pick()
+                  }}
+                >
+                  {line(item)}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={item.danger === true ? 'more-menu__item more-menu__item--danger' : 'more-menu__item'}
+                  title={item.tip}
+                  // Not `disabled`: a disabled button takes no focus, and its line says why it cannot be done.
+                  aria-disabled={item.problem !== undefined}
+                  onClick={() => {
+                    if (item.problem !== undefined) return
+                    setOpen(false)
+                    item.pick()
+                  }}
+                >
+                  {line(item)}
+                </button>
+              )}
             </li>
           ))}
       </ul>

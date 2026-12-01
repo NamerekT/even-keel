@@ -21,33 +21,44 @@
   border-radius: var(--radius-inner);
 }
 
-/* The head is a band of its own over the feed (BTN-1356): flush with the window's top and sides, on the muted surface,
-   a line under it; its height is `--chat-head`, which the task panel lying over the feed starts under. */
+/* The head stands on the feed's own surface, no line under it (BTN-1956, in place of BTN-1356's band): flush with the
+   window's top and sides, `--chat-head` high, which the task panel lying over the feed starts under. Once the feed is
+   scrolled under it, a soft shadow parts them; at rest there is none. */
 .transcript .panel__head {
+  position: relative;
+  z-index: 1;
   box-sizing: border-box;
   align-items: center;
   min-height: var(--chat-head);
   margin: 0 calc(-1 * var(--head-right)) 0 calc(-1 * var(--head-left));
   padding: var(--space-8) var(--head-right) var(--space-8) var(--head-left);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-muted);
+  background: var(--surface);
+  transition: box-shadow var(--motion-fast);
 }
 
-/* Its buttons are framed as the page's are, so they stand out on the band. */
+.transcript [data-feed-under] > .panel__head {
+  box-shadow: var(--shadow-head);
+}
+
+/* Its buttons are quiet, as the ⋯ beside them (BTN-1775): no frame and no fill, a tint only while pointed. */
 .transcript .panel__close,
 .transcript .panel__remote,
 .transcript .chat__task-toggle {
+  position: relative;
   display: grid;
   place-items: center;
   width: 28px;
   height: 28px;
   margin: 0;
-  /* The browser's own button padding would push a 16 px icon off the middle of 26 px. */
+  /* The browser's own button padding would push a 16 px icon off the middle of 28 px. */
   padding: 0;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: transparent;
   color: var(--fg-muted);
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
 }
 
 .transcript .panel__close .icon,
@@ -60,24 +71,63 @@
 .transcript .panel__close:hover,
 .transcript .panel__remote:hover,
 .transcript .chat__task-toggle:hover:not(.chat__task-toggle--on) {
-  background: color-mix(in srgb, var(--fg) 8%, var(--surface));
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
   color: var(--fg);
 }
 
-.transcript .panel__remote:hover {
-  color: var(--accent);
+.transcript .panel__remote:focus-visible,
+.transcript .chat__task-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
-/* A project chat's quiet ⋯ (BTN-1775): as high as the framed buttons beside it, without their frame. */
+/* A project chat's quiet ⋯ (BTN-1775), as high as the buttons beside it. */
 .transcript__more {
   --more-quiet: 28px;
   flex: none;
 }
 
 .transcript .chat__task-toggle--on {
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--accent);
+}
+
+/* A project chat's key (BTN-1956): the Chats tab's icon, muted, a quiet button that copies the session's id. */
+.transcript__chat-key {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  margin: 0 var(--space-8) 0 calc(-1 * var(--space-4));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg-muted);
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.transcript__chat-key .icon {
+  width: 16px;
+  height: 16px;
+}
+
+button.transcript__chat-key {
+  cursor: pointer;
+}
+
+button.transcript__chat-key:hover {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--fg);
+}
+
+button.transcript__chat-key:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* The head's key and title on one line, the title cut by an ellipsis; the full one is in its tip. */
@@ -115,11 +165,13 @@
 }
 
 .transcript__key-tip {
+  display: inline-flex;
   flex: none;
+  align-self: center;
 }
 
-/* The title's frame reaches 6px out to the left, so the key keeps its usual 8px off the frame rather than the text. */
-.transcript__key-tip .panel__key {
+/* The title's frame reaches 6px out to the left, so the key keeps 8px off the frame rather than the text. */
+.transcript__key-tip .transcript__chat-key {
   margin-right: 14px;
 }
 
@@ -610,13 +662,14 @@ button.tools__toggle:hover {
   gap: 6px;
   padding: var(--box-pad);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
+  border-radius: var(--radius-composer);
+  background: color-mix(in srgb, var(--fg) 3%, var(--surface));
   transition: border-color var(--motion-fast);
 }
 
+/* Focused, the line only leans toward the accent (BTN-1956): the send button is the one blue thing of the field. */
 .chat__box:focus-within {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
 }
 
 /* The frame of a chat that is only read (BTN-1679): nothing in it takes text, so it never lights up. */
@@ -878,6 +931,20 @@ button.tools__toggle:hover {
   .transcript .panel__head {
     min-height: calc(var(--chat-head) - var(--space-8) + max(var(--space-8), env(safe-area-inset-top)));
     padding-top: max(var(--space-8), env(safe-area-inset-top));
+  }
+
+  /* A finger's 44 px target around each 28 px button of the head, grown without moving the head (BTN-1956). */
+  .transcript .panel__close::after,
+  .transcript .panel__remote::after,
+  .transcript .chat__task-toggle::after,
+  .transcript__more .more-menu__quiet::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+
+  .transcript__more .more-menu__quiet {
+    position: relative;
   }
 
   .transcript__foot {

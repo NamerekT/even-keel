@@ -37,6 +37,7 @@ export const chatsRu = {
   successor: 'Продолжен в новой сессии',
   menu: {
     label: 'Действия с чатом',
+    remote: 'Открыть в Remote Control',
     continue: 'Продолжить в новой сессии…',
     archive: 'В архив',
     delete: 'Удалить',

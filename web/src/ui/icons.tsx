@@ -173,6 +173,24 @@ export function OpenOutIcon() {
   )
 }
 
+/** Goes on from something earlier: an arrow down and then to the right, as "↳". */
+export function ContinuedIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M4.5 3v4.5a2 2 0 0 0 2 2h6M10 7l2.5 2.5L10 12" />
+    </svg>
+  )
+}
+
+/** Put away into the archive: a box with its lid. */
+export function ArchiveIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2 3h12v3H2zM3 6v7h10V6M6.5 8.75h3" />
+    </svg>
+  )
+}
+
 /** Search: a magnifier. */
 export function SearchIcon() {
   return (

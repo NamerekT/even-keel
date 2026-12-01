@@ -38,6 +38,7 @@ export const chatsEn: typeof chatsRu = {
   successor: 'Continued in a new session',
   menu: {
     label: 'Chat actions',
+    remote: 'Open in Remote Control',
     continue: 'Continue in new session…',
     archive: 'Archive',
     delete: 'Delete',

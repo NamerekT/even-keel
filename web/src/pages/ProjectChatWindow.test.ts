@@ -20,6 +20,7 @@ Object.defineProperties(HTMLElement.prototype, {
 })
 const command = vi.fn()
 const transcript = vi.fn()
+const query = vi.fn()
 const saved = new Map<string, Draft>()
 vi.mock('./chatDraft.js', async (original) => ({
   ...await original<typeof import('./chatDraft.js')>(),
@@ -30,7 +31,7 @@ let changed: () => void
 let live: unknown = null
 vi.mock('../live/context.js', () => ({
   useLive: () => ({
-    state: live, command, deliver: command, transcript, session: async () => null, sentFileUrl: () => '/file.png', imageUrl: () => '/image.png',
+    state: live, command, deliver: command, transcript, query, session: async () => null, sentFileUrl: () => '/file.png', imageUrl: () => '/image.png',
     read: async () => [],
     onTranscript: (_id: string, listener: () => void) => { changed = listener; return () => {} },
   }),
@@ -563,6 +564,37 @@ it("offers Delete in the head's ⋯ of an empty chat, Continue and Archive of on
     [t.chats.menu.archive, true],
   ])
   expect(onAct).toHaveBeenLastCalledWith(used, 'archive')
+})
+
+it("opens Remote Control from the first line of the head's ⋯, not from a button of the head (BTN-1956)", async () => {
+  const remoteUrl = 'https://example.com/code/session-1'
+  live = { config: { projects: {} }, branchDrift: {}, sessions: [{ sessionId: 'first-session', remoteUrl, feed: [] }], account: { accounts: [] }, mailbox: {} }
+  transcript.mockResolvedValue({ lines: [{ kind: 'prompt', at: card.lastAt, text: 'Run the tests' }], turn: null })
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  await render({ ...card, state: 'answered', sessionId: 'first-session' })
+  expect(host.querySelector('.panel__remote')).toBeNull()
+  await act(async () => host.querySelector<HTMLButtonElement>('.transcript__more button')!.click())
+  const items = [...document.querySelectorAll<HTMLElement>('.more-menu__item')]
+  expect(items.map((item) => item.textContent)).toEqual([t.chats.menu.remote, t.chats.menu.continue, t.chats.menu.archive])
+  const link = items[0]!
+  expect(link.tagName).toBe('A')
+  expect(link.getAttribute('href')).toBe(remoteUrl)
+  expect(link.getAttribute('target')).toBe('_blank')
+  expect(link.getAttribute('title')).toBe(`${t.session.openRemote}${t.session.onlyIn('global')}`)
+  expect(link.querySelector('svg')).not.toBeNull()
+})
+
+it('shows "Continued from" at the start of the feed, scrolling with it, rather than over it (BTN-1956)', async () => {
+  live = { config: { projects: {} }, branchDrift: {}, sessions: [], account: { accounts: [] }, mailbox: {} }
+  transcript.mockResolvedValue({ lines: [{ kind: 'prompt', at: card.lastAt, text: 'Run the tests' }], turn: null })
+  query.mockResolvedValue({ ...card, id: 'chat-000000000000', title: 'Earlier chat' })
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  await render({ ...card, state: 'answered', sessionId: 'first-session', previous: 'chat-000000000000' })
+  await vi.waitFor(() => expect(host.querySelector('.transcript__scroll > .chat-continued')).not.toBeNull())
+  await vi.waitFor(() => expect(host.querySelector('.chat-continued__link')?.textContent).toBe('Earlier chat'))
+  expect(host.querySelector('.transcript__scroll')!.firstElementChild?.classList.contains('chat-continued')).toBe(true)
 })
 
 async function permission(text?: string) {

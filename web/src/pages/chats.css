@@ -354,21 +354,41 @@
   gap: var(--space-6);
 }
 
-/* "Continued from …" over a chat's feed (BTN-1232). */
+/* "Continued from …" (BTN-1232): a quiet pill in the middle of the feed's start, scrolling with it (BTN-1956); a long
+   title takes the ellipsis. */
 .chat-continued {
-  margin: 0;
-  padding: 0 0 var(--space-8);
-  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: var(--space-12) auto var(--space-8);
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
   color: var(--fg-muted);
-  font-size: var(--text-13);
+  font-size: var(--text-12);
+  line-height: 1.4;
+}
+
+.chat-continued .icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.chat-continued__words {
+  flex: none;
+  white-space: nowrap;
 }
 
 .chat-continued__link {
-  max-width: 100%;
+  min-width: 0;
   overflow: hidden;
+  font-size: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
-  vertical-align: bottom;
 }
 
 /* The window before a message to a cold or limited chat: why, the message, the new session's choice (BTN-1232). */

@@ -1,23 +1,34 @@
 import { useState } from 'react'
 import { t } from '../i18n/index.js'
+import { ChatIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { useHeld } from './useHeld.js'
 import { usePlaceEdit } from './usePlaceEdit.js'
 
-/** A project chat's key in the window's head (BTN-1774): a press copies the session's id, which its tip shows. */
+/**
+ * A project chat's key in the window's head (BTN-1774): the Chats tab's icon, muted, with the word in its label
+ * (BTN-1956); a press copies the session's id, which its tip shows. Before the session starts it is the icon alone.
+ */
 export function ChatKey({ label, sessionId }: { label: string; sessionId: string }) {
   const [copied, setCopied] = useState(false)
-  if (sessionId === '') return <span className="panel__key">{label}</span>
+  if (sessionId === '') {
+    return (
+      <span className="transcript__chat-key" role="img" aria-label={label}>
+        <ChatIcon />
+      </span>
+    )
+  }
   const tip = [t.session.chat.head.session(sessionId), copied ? t.session.chat.head.copied : t.session.chat.head.copy]
   return (
     <Tipped inline align="start" className="transcript__key-tip" tip={tip.map((line) => <span key={line} className="transcript__tip-line">{line}</span>)}>
       <button
         type="button"
-        className="panel__key chat__task-key"
+        className="transcript__chat-key"
+        aria-label={label}
         onClick={() => void navigator.clipboard?.writeText(sessionId).then(() => setCopied(true), () => {})}
         onBlur={() => setCopied(false)}
       >
-        {label}
+        <ChatIcon />
       </button>
     </Tipped>
   )

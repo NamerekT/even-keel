@@ -39,7 +39,8 @@ const editable =(target: EventTarget | null) => target instanceof HTMLElement &&
 
 /**
  * A feed that keeps to its end until the reader scrolls up: `pin` after a change, `handlers` on the scroll box. A press
- * on the box (its scrollbar too) counts as the reader's until it is let go. `raised` — see `feedRaised`.
+ * on the box (its scrollbar too) counts as the reader's until it is let go. `raised` — see `feedRaised`; `under` — the
+ * feed is scrolled off its top, so its lines pass under the window's head (BTN-1956).
  */
 export function useFeedPin(ref: RefObject<HTMLElement | null>) {
   const pinned = useRef(true)
@@ -47,6 +48,7 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>) {
   const inputAt = useRef(Number.NEGATIVE_INFINITY)
   const pressed = useRef(false)
   const [raised, setRaised] = useState(false)
+  const [under, setUnder] = useState(false)
   const touched = () => {
     inputAt.current = performance.now()
   }
@@ -65,6 +67,7 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>) {
     pinned.current = now !== 'free'
     placed.current = list.scrollTop
     setRaised((was) => feedRaised(was, pinned.current, gap))
+    setUnder(list.scrollTop > 0)
     if (now === 'end') pin()
   }
 
@@ -96,5 +99,5 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>) {
       touched()
     },
   }
-  return { pinned, pin, handlers, raised }
+  return { pinned, pin, handlers, raised, under }
 }
