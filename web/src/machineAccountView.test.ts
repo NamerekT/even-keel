@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AccountEntry, AccountView } from '../../src/account/model.js'
 import type { RateLimits } from '../../src/limits/model.js'
 import type { MachineCard, MachineCardAccount, MachineSignIn } from '../../src/state.js'
+import { accessOf } from './accounts.js'
 import { machineAccountView, machineLevels, machineUses } from './machineAccountView.js'
 
 const limits = (used: number) => ({ fiveHour: { usedPercentage: used, resetsAt: null }, sevenDay: null, updatedAt: '', source: 'usage' }) as unknown as RateLimits
@@ -72,6 +73,18 @@ describe('machineAccountView', () => {
     const view = machineAccountView(hub([]), card({ accounts, apps }), signIn(accounts))
     expect(view.view.accounts.map((each) => [each.key, each.removing])).toEqual([['claude:folder', true], ['claude:other', false]])
     expect(view.view.apps).toEqual([{ ...apps[0], account: 'claude:other', sessions: [{ ...apps[0]!.sessions[0], account: 'claude:other' }] }])
+  })
+
+  it("groups an OpenCode account by how the machine signed it in, ahead of the hub's folder (BTN-1982)", () => {
+    const accounts = [
+      account('gpt', { agent: 'opencode', email: null, openCode: { authMethod: 'oauth', providers: 'openai' } }),
+      account('zen', { agent: 'opencode', email: 'zen@example.com', openCode: { authMethod: 'subscription_key', providers: null } }),
+      account('old', { agent: 'opencode', email: 'old@example.com' }),
+    ]
+    const hubZen = entry('zen', { agent: 'opencode', status: { loggedIn: true, authMethod: 'oauth', email: 'zen@example.com', orgName: null, subscriptionType: 'openai' } })
+    const hubOld = entry('old', { agent: 'opencode', status: { loggedIn: true, authMethod: 'oauth', email: 'old@example.com', orgName: null, subscriptionType: 'github-copilot' } })
+    const view = machineAccountView(hub([hubZen, hubOld]), card({ accounts }), signIn(accounts))
+    expect(view.view.accounts.map((each) => [each.key, accessOf(each)])).toEqual([['opencode:gpt', 'chatgpt'], ['opencode:zen', 'zen'], ['opencode:old', 'github']])
   })
 
   it('lists no hub account before the machine told its accounts', () => {

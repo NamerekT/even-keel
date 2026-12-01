@@ -182,6 +182,11 @@ export interface MachineCardAccount extends MachineAccount {
   removing?: true
   /** It pays from a key there: its removal asks "Remove the folder with the key?" (BTN-1584). */
   apiKey?: true
+  /**
+   * How an OpenCode folder there is signed in, its own status's fields (`src/opencode/home.ts`): the providers of its
+   * `auth.json` and whether it holds a Zen key. Its view groups it by them, not by the hub's folder of the e-mail (BTN-1982).
+   */
+  openCode?: { authMethod: string | null; providers: string | null }
 }
 
 /** A machine of a project's pool, as the section "Machines" of its settings shows it (BTN-1271). */

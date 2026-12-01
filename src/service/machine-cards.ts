@@ -4,6 +4,7 @@ import type { MachineRecord } from '../link/hub-store.js'
 import type { MachineCard, MachineCardAccount, StateTooLarge } from '../link/view.js'
 import { currentLimits, exhaustedReset, type RateLimits } from '../limits/model.js'
 import type { RemoteMachine } from '../machine/remote.js'
+import { OPENCODE } from '../opencode/name.js'
 import { machineAccountOf } from './machine-page.js'
 import { buildGap } from './machine-updates.js'
 
@@ -53,6 +54,7 @@ export async function machineCards(deps: MachineCardsDeps): Promise<MachineCard[
       ...(entry.transport !== undefined && { transport: entry.transport }),
       ...(entry.removing && { removing: true as const }),
       ...(entry.apiKey && { apiKey: true as const }),
+      ...(entry.agent === OPENCODE && { openCode: { authMethod: entry.status?.authMethod ?? null, providers: entry.status?.subscriptionType ?? null } }),
     }))
     const online = isOwn || deps.online(record.id)
     const ownGit = isOwn ? deps.ownGit() : null

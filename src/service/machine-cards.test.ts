@@ -145,6 +145,21 @@ describe('machineCards', () => {
     expect(cards[1]!.apps).toEqual(apps)
   })
 
+  it("carries how an OpenCode folder there is signed in, and nothing of it for another agent (BTN-1982)", async () => {
+    const gpt = entry('x', 'opencode', null) as AccountEntry
+    gpt.status = { ...gpt.status!, authMethod: 'oauth', subscriptionType: 'openai, github-copilot' }
+    const zen = entry('z', 'opencode', null) as AccountEntry
+    zen.status = { ...zen.status!, authMethod: 'subscription_key', subscriptionType: null }
+    const claude = entry('c', 'claude', half) as AccountEntry
+    claude.status = { ...claude.status!, authMethod: 'claude.ai', subscriptionType: 'max' }
+    const cards = await machineCards(deps({ mirror: (machine) => (machine === 'laptop' ? mirror([gpt, zen, claude]) : undefined) }))
+    expect(cards[1]!.accounts.map(({ key, openCode }) => [key, openCode])).toEqual([
+      ['x', { authMethod: 'oauth', providers: 'openai, github-copilot' }],
+      ['z', { authMethod: 'subscription_key', providers: null }],
+      ['c', undefined],
+    ])
+  })
+
   it('marks a machine elsewhere whose snapshot is over the link\'s limit (BTN-1560)', async () => {
     const cards = await machineCards(deps({ tooLarge: () => ({ bytes: 9_000_000, since: NOW - 60_000 }) }))
     expect(cards[0]!.stateTooLarge).toBeUndefined()
