@@ -7,6 +7,7 @@ import { isMuslLinux, npmLatest } from '../agent/npm.js'
 import { PinnedCli } from '../agent/pinned.js'
 import { TurnRegistry } from '../codex/turns.js'
 import { findBinary } from '../paths.js'
+import { warmCacheMs } from '../sessions/cache.js'
 import { OpenCodeCli, resolveOpenCodeBinary, SESSION_MODE } from './cli.js'
 import type { SubagentFeed } from '../sessions/transcript.js'
 import { sessionImage, sessionList, sessionRows, subagentRows } from './db.js'
@@ -116,6 +117,8 @@ export const opencode: AgentAdapter = {
       version: () => cli.version(env()),
       system: { installed: onMachine, version: () => cli.version(env(), system()) },
       write: (home, turn) => cli.write(home, turn),
+      // The fold names the lifetime by the last call's model; an unknown one keeps the hour, which DeepSeek outlives.
+      warmMs: (cache) => warmCacheMs(cache?.ttl ?? '1h'),
       // `run -m` takes nothing but `<provider>/<model>` of a provider the account is signed in to; an empty list says nothing.
       models: async (home) => {
         const models = await cli.models(home)
