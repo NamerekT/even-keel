@@ -4,15 +4,24 @@ import { matchesUpload } from './sentLines.js'
 
 /** Kept in the same IndexedDB record as the draft so a return survives a closed window or a reload. */
 export interface MailRecovery {
-  uploads: { session: string; afterMail: number; text: string; files: File[]; at: number }[]
+  uploads: Upload[]
   restored: string[]
 }
+
+/**
+ * A send with files to a working session. `seenMail` — the letters already in its mailbox, which it cannot be: their
+ * ids, as the hub and the session's machine number theirs each on its own (BTN-1983). `afterMail`, the highest of them,
+ * is only in an upload remembered before.
+ */
+type Upload = { session: string; seenMail?: number[]; afterMail?: number; text: string; files: File[]; at: number }
+
+const before = (upload: Upload, letter: Mail) => upload.seenMail?.includes(letter.id) ?? (upload.afterMail ?? 0) >= letter.id
 
 export function rememberUpload(draft: Draft, session: string, mail: Mail[]): MailRecovery {
   const since = Date.now() - 7 * 24 * 60 * 60_000
   const uploads = (draft.recovery?.uploads ?? []).filter(each => each.at >= since)
   return {
-    uploads: [...uploads, { session, afterMail: Math.max(0, ...mail.map(each => each.id)), text: draft.text, files: draft.files, at: Date.now() }],
+    uploads: [...uploads, { session, seenMail: mail.map(each => each.id), text: draft.text, files: draft.files, at: Date.now() }],
     restored: draft.recovery?.restored ?? [],
   }
 }
@@ -28,7 +37,7 @@ export function recoverMail(draft: Draft, session: string, mail: Mail[]): Draft 
   for (const letter of [...mail].sort((a, b) => a.id - b.id)) {
     const key = JSON.stringify([session, letter.id, letter.postedAt])
     if (restored.includes(key)) continue
-    const index = uploads.findIndex(each => each.session === session && each.afterMail < letter.id && !held.has(each) &&
+    const index = uploads.findIndex(each => each.session === session && !before(each, letter) && !held.has(each) &&
       matchesUpload({ text: each.text, files: each.files.map(file => file.name) }, letter))
     if (letter.fate === 'waiting') {
       if (index >= 0) held.add(uploads[index]!)

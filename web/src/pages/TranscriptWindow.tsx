@@ -353,7 +353,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     for (const each of sent) if (each.failed && !each.hidden) each.release?.()
     const entry: SentLine = {
       id: sentCount.current++, line, after: count.current, midTurn, first,
-      afterMail: Math.max(0, ...(mail?.mail ?? []).map(letter => letter.id)),
+      seenMail: (mail?.mail ?? []).map(letter => letter.id),
       release: localPictures.add(files),
     }
     setSent(now => [...now.flatMap(each => !each.failed ? [each] : each.mailId === undefined ? [] : [{ ...each, hidden: true }]), entry])
