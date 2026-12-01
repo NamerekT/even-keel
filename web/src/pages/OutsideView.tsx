@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { ArchivePage, OutsideReason, OutsideTask } from '../../../src/state.js'
 import type { Task } from '../../../src/tracker/model.js'
@@ -46,7 +46,8 @@ interface Props {
 /**
  * The "Outside the chain" view of the project's feed (BTN-1428): the open tasks the rules keep out of both the chain and
  * the backlog, in groups by the reason, under them by milestone and by status (BTN-1673), and above them the folded
- * archive of the closed ones an excluding label or a left-out milestone kept out. Read when the view opens, and anew
+ * archive of the closed ones an excluding label or a left-out milestone kept out, and of the canceled ones and duplicates
+ * (BTN-1972). Read when the view opens, and anew
  * without the loader after a card's edit and each read of the tracker; a row only opens the task's card.
  */
 export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCard }: Props) {
@@ -93,6 +94,18 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
     readAll(true)
   }, [edits, readAt])
 
+  const archiveList = useRef<HTMLOListElement>(null)
+  /** The top row before "older" put rows above it, and where it stood on the screen: it stays there (BTN-1972). */
+  const anchor = useRef<{ id: string; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const was = anchor.current
+    anchor.current = null
+    const row = was === null ? null : archiveList.current?.querySelector<HTMLElement>(`li[data-block="${CSS.escape(was.id)}"]`)
+    if (was === null || row == null) return
+    const shift = row.getBoundingClientRect().top - was.top
+    if (Math.abs(shift) >= 1) window.scrollBy(0, shift)
+  }, [archive])
+
   const older = () => {
     if (archive === null || archive.next === null || archiveBusy) return
     const id = reads.current
@@ -100,6 +113,8 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
     read<ArchivePage>('outside/archive', { project, after: archive.next })
       .then((page) => {
         if (id !== reads.current) return
+        const top = archiveList.current?.querySelector<HTMLElement>('li[data-block]')
+        anchor.current = top == null ? null : { id: top.dataset.block!, top: top.getBoundingClientRect().top }
         setArchive((current) => {
           const known = new Set((current?.tasks ?? []).map((task) => task.id))
           return { tasks: [...(current?.tasks ?? []), ...page.tasks.filter((task) => !known.has(task.id))], next: page.next }
@@ -128,6 +143,7 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
         onToggle={() => setArchiveOpen(!archiveOpen)}
         onOlder={older}
         onCard={onCard}
+        listRef={archiveList}
         tools={
           <span className="chain__switch outside__tools">
             {groups.length > 0 && <OrderSwitch value={order} label={t.chain.outside.order} onChange={setOrder} />}
@@ -175,11 +191,15 @@ interface ArchiveProps {
   onToggle: () => void
   onOlder: () => void
   onCard: (task: string) => void
+  listRef: RefObject<HTMLOListElement | null>
 }
 
-/** The top row: the archive's line while it has tasks, the switches at its right; unfolded, the closed rows under it. */
-function OutsideArchive({ archive, open, busy, tools, onToggle, onOlder, onCard }: ArchiveProps) {
-  const tasks = archive?.tasks ?? []
+/**
+ * The top row: the archive's line while it has tasks, the switches at its right; unfolded, the closed rows under it, the
+ * last closed at the bottom next to the open groups, as the chain's archive has them (BTN-1972).
+ */
+function OutsideArchive({ archive, open, busy, tools, onToggle, onOlder, onCard, listRef }: ArchiveProps) {
+  const tasks = (archive?.tasks ?? []).toReversed()
   const left = archive?.next != null
   const line =
     tasks.length === 0 ? null : (
@@ -205,7 +225,7 @@ function OutsideArchive({ archive, open, busy, tools, onToggle, onOlder, onCard 
         {tools}
       </div>
       {open && tasks.length > 0 && (
-        <ol className="chain__archived">
+        <ol className="chain__archived" ref={listRef}>
           {tasks.map((task, index) => (
             <ArchivedRow key={task.id} task={task} milestone={task.milestone?.label !== tasks[index - 1]?.milestone?.label ? (task.milestone?.label ?? null) : null} onCard={onCard} />
           ))}

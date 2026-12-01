@@ -500,14 +500,16 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
   const order = state.chain.projects[project]
   const known = [...tasks, ...(order?.outside ?? [])]
   const byId = new Map(known.map((task) => [task.id, task]))
-  const closed = tasks.filter((task) => !isOpen(task.status))
+  const lanes = lanesOf(state.chain, project)
+  // A canceled task or a duplicate is no work of the chain: the "Outside the chain" archive has it, unless a lane still
+  // runs it (BTN-1972).
+  const closed = tasks.filter((task) => !isOpen(task.status) && (task.status.category !== 'Lost' || lanes.some((lane) => lane.current?.task === task.id)))
   const after = precedence(tasks.filter((task) => isOpen(task.status)))
   const broken = order === undefined || order.error !== null
   const waiting = new Set(broken ? [] : order.waiting)
   const open = broken
     ? tasks.filter((task) => isOpen(task.status)).map((task) => task.id).sort(byNumber)
     : withWaiting(order.order, order.waiting, new Map(known.map((task) => [task.id, task.blockedBy])), new Map(known.map((task) => [task.id, ancestorsOf(task)])))
-  const lanes = lanesOf(state.chain, project)
   // The head lane alone fixes main and carries: the fix and carry rows follow it.
   const active = lanes[0]
   const current = active?.current?.task

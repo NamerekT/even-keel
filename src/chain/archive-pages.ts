@@ -26,6 +26,8 @@ interface Cursor {
   r: number
   /** The tracker's cursor within the reader; `null` — its first page. */
   a: string | null
+  /** How many tasks of the tracker's page at `a` an earlier page already went through (BTN-1972); absent — none. */
+  s?: number
 }
 
 /**
@@ -37,7 +39,8 @@ export async function archivePage(deps: ArchivePagesDeps, project: string, after
   const shown = deps.shown(project)
   return closedPages(deps, project, after, {
     rulesOf: deps.rulesOf,
-    keeps: (rules, task) => !shown.has(task.id) && isLeaf(task) && ownsMilestone(rules, task),
+    // A canceled task or a duplicate is no work of the chain: the "Outside the chain" archive has it (BTN-1972).
+    keeps: (rules, task) => !shown.has(task.id) && isLeaf(task) && task.status.category !== 'Lost' && ownsMilestone(rules, task),
     limit: Math.min(REQUEST_LIMIT, ARCHIVE_PAGE + shown.size),
     ...(focus !== undefined && { focus }),
   })
@@ -50,29 +53,42 @@ export interface ClosedScan {
   keeps: (rules: ChainRules, task: Task) => boolean
   /** How many tasks one request asks the tracker for. */
   limit: number
+  /**
+   * The tasks of a page (BTN-1972): asked on until that many are kept, the page cut there and its cursor pointing inside
+   * the tracker's page; absent — the page is every kept task of the first request that keeps any.
+   */
+  page?: number
   focus?: string
 }
 
 /**
- * A page of the project's closed tasks the scan keeps, past `after`, the readers one by one: a request that keeps none is
- * asked again, up to `REFILLS` times, and then the page comes back empty with a cursor.
+ * A page of the project's closed tasks the scan keeps, past `after`, the readers one by one: a request that keeps too few
+ * is asked again, up to `REFILLS` times, and then the page comes back short, or empty, with a cursor.
  */
 export async function closedPages(deps: Pick<ArchivePagesDeps, 'readers' | 'linkOf'>, project: string, after: string | null, scan: ClosedScan): Promise<ArchivePage> {
   const readers = deps.readers(project)
-  const { focus } = scan
+  const { focus, page: size } = scan
   let cursor: Cursor | null = after === null ? { r: 0, a: null } : parseCursor(after)
   const tasks: Task[] = []
   let requests = 0
   while (cursor !== null && cursor.r < readers.length) {
-    const reader = readers[cursor.r]!
+    const at: Cursor = cursor
+    const reader = readers[at.r]!
     const link = deps.linkOf(reader)
     const rules = scan.rulesOf(reader)
-    const page = link === undefined ? null : await link.run(async (tracker) => (tracker.closedPage === undefined ? null : await tracker.closedPage(reader, rules, { after: cursor!.a, limit: scan.limit })))
+    const page = link === undefined ? null : await link.run(async (tracker) => (tracker.closedPage === undefined ? null : await tracker.closedPage(reader, rules, { after: at.a, limit: scan.limit })))
     requests += 1
-    tasks.push(...(page?.tasks ?? []).filter((task) => scan.keeps(rules, task) && !tasks.some((each) => each.id === task.id)))
-    cursor = page !== null && page.next !== null ? { r: cursor.r, a: page.next } : { r: cursor.r + 1, a: null }
+    const read = page?.tasks ?? []
+    let through = Math.min(at.s ?? 0, read.length)
+    while (through < read.length && (size === undefined || tasks.length < size)) {
+      const task = read[through]!
+      through += 1
+      if (scan.keeps(rules, task) && !tasks.some((each) => each.id === task.id)) tasks.push(task)
+    }
+    cursor = through < read.length ? { r: at.r, a: at.a, s: through } : page !== null && page.next !== null ? { r: at.r, a: page.next } : { r: at.r + 1, a: null }
     const found = focus === undefined || tasks.some((task) => task.id === focus)
-    if ((tasks.length > 0 && found) || requests >= (focus === undefined ? REFILLS : FOCUS_REQUESTS)) break
+    const full = size === undefined ? tasks.length > 0 : tasks.length >= size
+    if ((full && found) || requests >= (focus === undefined ? REFILLS : FOCUS_REQUESTS)) break
   }
   return { tasks, next: cursor === null || cursor.r >= readers.length ? null : JSON.stringify(cursor) }
 }
@@ -80,7 +96,8 @@ export async function closedPages(deps: Pick<ArchivePagesDeps, 'readers' | 'link
 function parseCursor(text: string): Cursor | null {
   try {
     const parsed = JSON.parse(text) as Partial<Cursor>
-    return typeof parsed.r === 'number' && (typeof parsed.a === 'string' || parsed.a === null) ? { r: parsed.r, a: parsed.a } : null
+    if (typeof parsed.r !== 'number' || (typeof parsed.a !== 'string' && parsed.a !== null)) return null
+    return typeof parsed.s === 'number' && parsed.s > 0 ? { r: parsed.r, a: parsed.a, s: parsed.s } : { r: parsed.r, a: parsed.a }
   } catch {
     return null
   }

@@ -53,7 +53,8 @@ function olderTasks(state: EvenKeelState, project: string, count: number): Task[
     tasks.push({
       id,
       title: `Older closed task ${number}`,
-      status: number % 7 === 0 ? { name: 'Canceled', category: 'Lost' } : { name: 'Done', category: 'Won' },
+      // No canceled ones: the chain's archive leaves them to "Outside the chain" (BTN-1972).
+      status: { name: 'Done', category: 'Won' },
       blockedBy: [],
       parent: null,
       subtasks: 0,

@@ -72,6 +72,12 @@ describe('archivePage', () => {
     expect(page.next).toBeNull()
   })
 
+  it('leaves out the canceled tasks and duplicates: the "Outside the chain" archive has them (BTN-1972)', async () => {
+    const tasks = [closed('APP-3'), { ...closed('APP-2'), status: { name: 'Canceled', category: 'Lost' as const } }, closed('APP-1')]
+    const page = await archivePage(deps({ APP: paged(tasks, []) }), 'APP', null)
+    expect(page.tasks.map((task) => task.id)).toEqual(['APP-3', 'APP-1'])
+  })
+
   it('reads a cursor it did not give as the end', async () => {
     expect(await archivePage(deps({ APP: paged([closed('APP-1')], []) }), 'APP', 'nonsense')).toEqual({ tasks: [], next: null })
   })
