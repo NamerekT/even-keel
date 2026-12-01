@@ -177,6 +177,32 @@ describe('landTask (BTN-1581)', { timeout: 60_000 }, () => {
     expect(await git(first, 'rev-parse', MAIN)).toBe(before)
   })
 
+  it('does not roll back over a commit made on main after the session merged, and names it (BTN-1964)', async () => {
+    await mergeTask('ours')
+    await write(first, 'hand.txt', 'a person edit')
+    const head = await git(first, 'rev-parse', MAIN)
+    await pushElsewhere('shared.txt', 'theirs')
+
+    const outcome = await land()
+
+    expect(outcome).toMatchObject({ state: 'failed', transient: null, failure: { code: 'landing.foreign', params: { main: MAIN, commits: head.slice(0, 7) } } })
+    expect(outcome.state === 'failed' && outcome.failure.detail).toContain('hand.txt: a person edit')
+    expect(await git(first, 'rev-parse', MAIN)).toBe(head)
+    expect(await git(first, 'status', '--porcelain')).toBe('')
+  })
+
+  it('rolls back over its own merge of the remote left by an earlier landing whose push failed', async () => {
+    const before = await mergeTask('ours')
+    await pushElsewhere('other.txt', 'theirs')
+    const failing: Git = (cwd, args, env) => (args[0] === 'push' ? Promise.resolve({ code: 1, out: 'remote: Internal Server Error' }) : runGit(cwd, args, env))
+    expect(await land({ git: failing })).toMatchObject({ state: 'failed', failure: { code: 'sync.push' } })
+    await pushElsewhere('shared.txt', 'theirs')
+
+    expect(await land()).toEqual({ state: 'returned', remote: 'origin', files: ['shared.txt'] })
+
+    expect(await git(first, 'rev-parse', MAIN)).toBe(before)
+  })
+
   it('fails as a network failure when the remote is out of reach, main as it was', async () => {
     const before = await mergeTask()
     const head = await git(first, 'rev-parse', MAIN)

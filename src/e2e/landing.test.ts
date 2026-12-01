@@ -101,6 +101,25 @@ describe('the landing of a merge into the remote main end to end (BTN-1581)', { 
     expect(remoteLog()).not.toContain('[ABC-1] Work')
   })
 
+  it('pauses naming a commit a person made on main after the session merged, instead of rolling main back over it (BTN-1964)', async () => {
+    run.agent.script('ABC-1', async (turn) => {
+      const end = await mergeWith('shared.txt', 'ABC-1\n', () => pushedElsewhere('shared.txt', 'elsewhere\n'))(turn)
+      await writeFile(join(turn.repo, 'hand.txt'), 'a person edit\n')
+      run.gitIn(turn.repo, 'add', 'hand.txt')
+      run.gitIn(turn.repo, ...IDENTITY, 'commit', '-q', '-m', 'Hand edit')
+      return end
+    })
+    await run.start()
+    await run.startChain(PROJECT_ID)
+
+    await run.until(() => chain()?.error?.code === 'landing.refused', 'the chain paused on the landing')
+    expect(chain()?.error).toMatchObject({ cause: { code: 'landing.foreign', params: { main: 'main' } } })
+    expect(chain()?.error?.cause?.detail).toContain('Hand edit')
+    expect(localLog().slice(0, 2)).toEqual(['Hand edit', '[ABC-1] Work'])
+    expect(calls('resume', 'ABC-1')).toEqual([])
+    expect(run.board.status('ABC-1')).not.toBe('Done')
+  })
+
   it('returns a red commands.check on a clean merge with the remote to the session, not to a banner', async () => {
     const script = join(run.dir, 'check.js')
     await writeFile(

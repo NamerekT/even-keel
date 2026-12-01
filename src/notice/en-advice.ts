@@ -11,6 +11,10 @@ export const ADVICE = {
   'review.notOpened': () => 'fix access and press Resume, answer its session from the chat, or skip the task',
   'review.notCompleted': () => 'move it there yourself and resume the chain, or skip the task',
   'landing.refused': () => "fix what git names and press Resume to land it again, or push main yourself",
+  // A commit on main is exactly what the roll-back drops (BTN-1964): the advice never sends the edit there.
+  'landing.notReset': (p) => `take the edit git names out of the working copy (git stash) or commit it to a branch of its own, not ${p.main}, then press Resume`,
+  'landing.foreign': (p) =>
+    `move them to a branch of their own and off ${p.main}, or merge the remote's ${p.main} and push it yourself, then press Resume`,
   'landing.exhausted': () => "answer its session from the chat to give it three more rounds, merge main by hand, or skip the task",
   // The mark is the session's and its new one opens the pull request with no Resume, which only rereads the same path (EKR-118).
   'review.noNote': (p) => (p.reason === undefined ? undefined : 'answer its session from the chat to write it under .temp/ and mark again: the chain goes on by itself'),

@@ -62,13 +62,28 @@ export async function landTask(git: Git, repo: string, request: LandRequest): Pr
   const firsts = request.commit === undefined ? await firstCommits(git, repo, request.task, tracked) : []
   const base = await baseOf(git, repo, [...own, ...firsts], main)
   if (base === null) return failed(notice('landing.noBase', { main }))
+  const rollback: Rollback = { base, from: [...own, ...firsts, ...(await branchesOf(git, repo, request.task)), ...tracked] }
 
   const alias = await syncAlias(git, repo, main)
-  let outcome = await landOnce(git, repo, remotes, request, base, alias)
+  let outcome = await landOnce(git, repo, remotes, request, rollback, alias)
   for (let repeat = 2; repeat > 0 && outcome.state === 'failed' && REJECTED.test(outcome.failure.detail ?? ''); repeat--) {
-    outcome = await landOnce(git, repo, remotes, request, base, alias)
+    outcome = await landOnce(git, repo, remotes, request, rollback, alias)
   }
   return outcome
+}
+
+/**
+ * Where `returned` rolls main back to, and what a merge past it may bring in without being anyone else's work: the task's
+ * own commits and branches, a remote's main (BTN-1964).
+ */
+interface Rollback {
+  base: string
+  from: string[]
+}
+
+async function branchesOf(git: Git, repo: string, task: string): Promise<string[]> {
+  const listed = await git(repo, ['for-each-ref', '--format=%(refname)', `refs/heads/${task.toLowerCase()}/`])
+  return listed.code === 0 ? listed.out.split(/\r?\n/).filter(Boolean) : []
 }
 
 async function ownCommits(git: Git, repo: string, { task, main, commit }: LandRequest): Promise<string[]> {
@@ -99,23 +114,23 @@ async function baseOf(git: Git, repo: string, own: string[], main: string): Prom
 
 const failed = (failure: Notice): LandOutcome => ({ state: 'failed', transient: transientFailure(failure), failure })
 
-async function landOnce(git: Git, repo: string, remotes: string[], request: LandRequest, base: string, alias: boolean): Promise<LandOutcome> {
-  return alias ? landByAlias(git, repo, remotes, request.main, base) : landOwn(git, repo, remotes, request, base)
+async function landOnce(git: Git, repo: string, remotes: string[], request: LandRequest, rollback: Rollback, alias: boolean): Promise<LandOutcome> {
+  return alias ? landByAlias(git, repo, remotes, request.main, rollback) : landOwn(git, repo, remotes, request, rollback)
 }
 
-async function landByAlias(git: Git, repo: string, remotes: string[], main: string, base: string): Promise<LandOutcome> {
+async function landByAlias(git: Git, repo: string, remotes: string[], main: string, rollback: Rollback): Promise<LandOutcome> {
   const synced = await git(repo, ['sync'])
   if (synced.code === 0) return landed(git, repo, main)
   const left = await unmerged(git, repo)
   if (left.length > 0 || /^CONFLICT/m.test(synced.out)) {
     await git(repo, ['merge', '--abort'])
     const files = left.length > 0 ? left : conflictedIn(synced.out)
-    return returned(git, repo, base, main, { state: 'returned', remote: remotes[0]!, files })
+    return returned(git, repo, rollback, main, { state: 'returned', remote: remotes[0]!, files })
   }
   return failed(readOnly(synced) ?? notice('sync.alias', { exit: synced.code }, { detail: synced.out }))
 }
 
-async function landOwn(git: Git, repo: string, remotes: string[], { main, check }: LandRequest, base: string): Promise<LandOutcome> {
+async function landOwn(git: Git, repo: string, remotes: string[], { main, check }: LandRequest, rollback: Rollback): Promise<LandOutcome> {
   let mixed: string | null = null
   for (const remote of remotes) {
     const fetched = await git(repo, ['fetch', remote])
@@ -128,12 +143,12 @@ async function landOwn(git: Git, repo: string, remotes: string[], { main, check 
     const files = await unmerged(git, repo)
     await git(repo, ['merge', '--abort'])
     if (files.length === 0) return failed(notice('sync.merge', { remote, main }, { detail: merged.out }))
-    return returned(git, repo, base, main, { state: 'returned', remote, files })
+    return returned(git, repo, rollback, main, { state: 'returned', remote, files })
   }
 
   if (check !== undefined && mixed !== null) {
     const red = await check.run()
-    if (red !== null) return returned(git, repo, base, main, { state: 'returned', remote: mixed, red })
+    if (red !== null) return returned(git, repo, rollback, main, { state: 'returned', remote: mixed, red })
   }
 
   for (const remote of remotes) {
@@ -159,9 +174,51 @@ function conflictedIn(out: string): string[] {
   return [...new Set(files)]
 }
 
-/** Main goes back to before the session's merge, keeping the checkout clean: the session merges again once it resolved. */
-async function returned(git: Git, repo: string, base: string, main: string, outcome: LandOutcome): Promise<LandOutcome> {
+/**
+ * Main goes back to before the session's merge, keeping the checkout clean: the session merges again once it resolved.
+ * Work main got past that merge from anyone else stops it instead, named (BTN-1964): the roll-back would drop it unseen.
+ */
+async function returned(git: Git, repo: string, { base, from }: Rollback, main: string, outcome: LandOutcome): Promise<LandOutcome> {
+  const commit = base.slice(0, 7)
+  const foreign = await foreignOf(git, repo, main, base, from)
+  if (foreign.state === 'unread') return failed(notice('landing.notReset', { main, commit }, { detail: foreign.out }))
+  if (foreign.commits.length > 0) {
+    const named = foreign.commits.slice(0, FOREIGN_NAMED).map((each) => each.slice(0, 7)).join(', ')
+    const commits = foreign.commits.length > FOREIGN_NAMED ? `${named} …` : named
+    const log = await git(repo, ['log', '--no-walk=unsorted', '--format=%h %s', ...foreign.commits])
+    return failed(notice('landing.foreign', { main, commits }, log.code === 0 ? { detail: log.out.trim() } : {}))
+  }
   const reset = await git(repo, ['reset', '--keep', base])
-  if (reset.code !== 0) return failed(notice('landing.notReset', { main, commit: base.slice(0, 7) }, { detail: reset.out }))
+  if (reset.code !== 0) return failed(notice('landing.notReset', { main, commit }, { detail: reset.out }))
   return outcome
+}
+
+/** How many of the commits in the way the text of `landing.foreign` names; its detail lists them all. */
+const FOREIGN_NAMED = 5
+
+/**
+ * The commits of main past `base` that no other branch, remote ref or commit of `from` has, besides merges whose every
+ * other parent comes from `from`: a person's commit, another task's merge — what rolling main back to `base` would drop.
+ * The session's merges and the landing's own merges of a remote's main are what remains, and they go.
+ */
+async function foreignOf(git: Git, repo: string, main: string, base: string, from: string[]): Promise<{ state: 'unread'; out: string } | { state: 'read'; commits: string[] }> {
+  const shas = from.filter((each) => !each.startsWith('refs/'))
+  const listed = await git(repo, ['rev-list', '--parents', `refs/heads/${main}`, `^${base}`, '--not', `--exclude=${main}`, '--branches', '--remotes', ...shas])
+  if (listed.code !== 0) return { state: 'unread', out: listed.out }
+  const commits: string[] = []
+  for (const line of listed.out.split(/\r?\n/).filter(Boolean)) {
+    const [commit, , ...others] = line.trim().split(' ')
+    if (others.length === 0 || !(await allFrom(git, repo, others, from))) commits.push(commit!)
+  }
+  return { state: 'read', commits }
+}
+
+async function allFrom(git: Git, repo: string, commits: string[], from: string[]): Promise<boolean> {
+  for (const commit of commits) if (!(await anyHas(git, repo, commit, from))) return false
+  return true
+}
+
+async function anyHas(git: Git, repo: string, commit: string, refs: string[]): Promise<boolean> {
+  for (const ref of refs) if ((await git(repo, ['merge-base', '--is-ancestor', commit, ref])).code === 0) return true
+  return false
 }
