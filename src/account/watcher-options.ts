@@ -94,6 +94,8 @@ export interface AccountWatcherOptions {
   now: () => Date
   onChange: () => void
   onError: (error: unknown) => void
+  /** A line for the service log: how a sign-in ended without success (BTN-1969). */
+  log?: (line: string) => void
 }
 
 export interface KeyOrganizations {

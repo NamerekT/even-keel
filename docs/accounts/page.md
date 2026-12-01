@@ -66,6 +66,7 @@ The four agents — Claude Code, Codex, OpenCode, Copilot — share the server's
 
 - It follows the server's `account.login`, not the click, so it is there in every tab and after a reload, and goes once the sign-in ends.
 - × and Escape cancel the sign-in (`account/cancel`): left running out of sight, it would keep every sign-in button greyed with nothing on screen. A backdrop click does nothing, so a stray click on return from the sign-in tab does not end it.
+- A cancel and the sign-in's 10-minute timeout end the CLI with its tree: SIGTERM, then SIGKILL to what still stands 3 s later (`stopLogin`, `src/account/login-run.ts`), since OpenCode on Linux outlived a SIGTERM there. A sign-in cancelled, timed out or exited with an error leaves one `login:` line in the service log: the agent, the method, the start, how it ended and the output's tail with a spinner as one line and without device codes, tokens and URL queries (BTN-1969).
 
 ### Adding (BTN-352)
 

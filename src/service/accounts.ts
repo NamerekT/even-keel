@@ -573,6 +573,7 @@ export function wireAccount(ctx: MachineContext): AccountWatcher {
       ctx.machineChanged()
     },
     onError: (error) => console.error(`account: ${error instanceof Error ? error.message : String(error)}`),
+    log: (line) => console.log(line),
   })
 }
 
