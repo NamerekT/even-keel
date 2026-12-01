@@ -9,6 +9,7 @@ import { SessionMarkdown } from '../ui/SessionMarkdown.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AnswerCard, AskCard } from './AskPanel.js'
 import { DeliveryMark } from './DeliveryMark.js'
+import { AgoTime, CopyMessage, MessageFoot } from './MessageFoot.js'
 import { MessageMenu } from './MessageMenu.js'
 import { ShareCard } from './ShareCard.js'
 import { SentFiles, Thumbs } from './Thumbs.js'
@@ -30,6 +31,8 @@ interface ListProps {
   marks: Map<FeedLine, FeedMark>
   /** The entry of the agent's last message, which carries the menu with "Accept as answer" and "Copy text" (BTN-1363). */
   lastText: number
+  /** The entries that end a finished turn: each holds the message's foot (`turnEnds`, BTN-1954). */
+  ends: Set<number>
   /** The question the session waits on: its card takes the answer in the panel under the chat. */
   pending: string | undefined
   asks: Map<string, Ask>
@@ -44,7 +47,7 @@ interface ListProps {
  * line draws again only when what it shows changed (BTN-1919): a long chat would otherwise lay out hundreds of lines
  * several times a second while sessions work.
  */
-export const TranscriptLines = memo(function TranscriptLines({ entries, marks, lastText, pending, asks, media, onOpen, sharedUrl, onAccept }: ListProps) {
+export const TranscriptLines = memo(function TranscriptLines({ entries, marks, lastText, ends, pending, asks, media, onOpen, sharedUrl, onAccept }: ListProps) {
   const sized = useSized(entries.length)
   const far = entries.length - LAID_OUT
   return (
@@ -61,22 +64,24 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
         if (entry.kind === 'tools') {
           return (
             <li key={index} className={`transcript__entry transcript__entry--tools${skip}`}>
-              <LineTime at={entry.calls[0]!.line.at} hover />
+              <AgoTime at={entry.calls[0]!.line.at} hover />
               <Tools calls={entry.calls} media={media} onOpen={onOpen} />
             </li>
           )
         }
         const mark = marks.get(entry.line)
         const line = <Line line={entry.line} pending={pending} asks={asks} media={media} onOpen={onOpen} sharedUrl={sharedUrl} />
+        const end = ends.has(index)
         return (
           <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`}>
-            {mark === undefined ? (
-              <LineTime at={entry.line.at} hover={!isReply(entry.line)} />
-            ) : (
+            {isReply(entry.line) ? (
               <span className="transcript__stamp">
-                <DeliveryMark delivery={mark.delivery} reason={mark.reason} at={entry.line.at} />
-                <LineTime at={entry.line.at} />
+                <CopyMessage text={entry.line.text} fade />
+                {mark !== undefined && <DeliveryMark delivery={mark.delivery} reason={mark.reason} at={entry.line.at} />}
+                <AgoTime at={entry.line.at} />
               </span>
+            ) : (
+              !end && <AgoTime at={entry.line.at} hover />
             )}
             {index === lastText ? (
               <MessageMenu text={entry.line.text} onAccept={onAccept}>
@@ -85,6 +90,7 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
             ) : (
               line
             )}
+            {end && <MessageFoot text={entry.line.text} at={entry.line.at} {...(index === lastText && onAccept !== undefined && { onAccept })} />}
           </li>
         )
       })}
@@ -179,11 +185,11 @@ const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl 
   return <span className="transcript__plain">{line.notice === undefined ? line.text : say(line.notice)}</span>
 }, sameLine)
 
-/** Hours and minutes, the date and the seconds in the tip; `hover` shows it only while the line is pointed at. */
-export function LineTime({ at, hover = false }: { at: string; hover?: boolean }) {
+/** The time of a pause's divider: hours and minutes, the date and the seconds in the tip. */
+export function LineTime({ at }: { at: string }) {
   if (at === '') return null
   return (
-    <Tipped inline align="start" className={`transcript__time${hover ? ' transcript__time--hover' : ''}`} tip={formatFullTime(at)}>
+    <Tipped inline align="start" className="transcript__time" tip={formatFullTime(at)}>
       <time dateTime={at}>{formatLineTime(at)}</time>
     </Tipped>
   )

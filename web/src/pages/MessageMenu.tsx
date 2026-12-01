@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
-import { MoreMenu } from '../ui/MoreMenu.js'
 import '../ui/moreMenu.css'
 
 const EDGE = 8
@@ -11,10 +10,11 @@ interface Item {
 }
 
 /**
- * The last message of the agent with a menu of its own (BTN-1363): a right click or its ⋯ button opens "Accept as answer"
- * while `onAccept` is given, and "Copy text" where the page has a clipboard. Text selected in the message keeps the
- * browser's menu, so the selection can be copied; with no item the browser's menu stays too. A finger's long press stays
- * the browser's own, its word selection and callout (BTN-1896): a phone reaches the items through the ⋯ alone.
+ * The last message of the agent with a menu of its own (BTN-1363): a right click opens "Accept as answer" while
+ * `onAccept` is given, and "Copy text" where the page has a clipboard. Text selected in the message keeps the browser's
+ * menu, so the selection can be copied; with no item the browser's menu stays too. A finger's long press stays the
+ * browser's own, its word selection and callout (BTN-1896): a phone reaches both actions through the message's foot
+ * (`MessageFoot`, BTN-1954).
  */
 export function MessageMenu({ text, onAccept, children }: { text: string; onAccept?: () => void; children: ReactNode }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
@@ -85,7 +85,6 @@ export function MessageMenu({ text, onAccept, children }: { text: string; onAcce
       }}
     >
       {children}
-      <MoreMenu items={items} label={t.session.chat.message.menu} quiet className="message-menu__more" />
       <ul ref={menu} popover="manual" role="menu" aria-label={t.session.chat.message.menu} className="more-menu__list" onKeyDown={onKeyDown}>
         {at !== null &&
           items.map((item) => (

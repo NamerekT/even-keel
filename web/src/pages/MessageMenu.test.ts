@@ -97,14 +97,9 @@ it("leaves Android's contextmenu of a long press to the browser", () => {
   expect(items()).toEqual([])
 })
 
-it('opens the same items from its ⋯ button', () => {
-  const accept = vi.fn()
-  mount(accept)
-  const more = host.querySelector<HTMLButtonElement>(`button[aria-label="${t.session.chat.message.menu}"]`)!
-  act(() => more.click())
-  expect(items()).toEqual([t.session.accept, t.session.chat.message.copy])
-  act(() => host.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click())
-  expect(accept).toHaveBeenCalledOnce()
+it('has no ⋯ button: a phone copies and accepts from the foot of the message (BTN-1954)', () => {
+  mount(() => {})
+  expect(host.querySelectorAll('button')).toHaveLength(0)
 })
 
 it('leaves the browser menu to a right click on text selected in the message', () => {

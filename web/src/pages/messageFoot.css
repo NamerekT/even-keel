@@ -1,0 +1,76 @@
+/* The foot of a chat message (BTN-1954): the copy button, the time since the message, "Accept as answer". */
+
+.message-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  /* The copy icon starts at the text's edge; its button's room reaches into the margin. */
+  margin-left: calc(-1 * var(--space-6));
+}
+
+.message-foot__accept {
+  margin-left: var(--space-8);
+}
+
+.message-foot__button {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.message-foot__button:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.message-foot__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.message-foot__copy--done .message-foot__button {
+  color: var(--lamp-done);
+}
+
+/* A pointer that hovers on a wide screen: the foot comes with pointing at its message, its room held all the time. */
+@media (hover: hover) and (min-width: 761px) {
+  .message-foot__fade {
+    opacity: 0;
+    transition: opacity var(--motion-fast);
+  }
+
+  .transcript__entry:hover .message-foot__fade,
+  .message-foot__fade:focus-within,
+  .message-foot__fade:has(.message-foot__copy--done) {
+    opacity: 1;
+  }
+}
+
+/* A phone: the foot stands always, its icons a finger's 44 px (BTN-1947). */
+@media (hover: none), (max-width: 760px) {
+  .message-foot {
+    margin-left: -14px;
+  }
+
+  .message-foot__button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message-foot__fade {
+    transition: none;
+  }
+}
