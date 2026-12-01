@@ -39,7 +39,7 @@ While the session works, the title has the first line to itself and the second i
 
 ### The archive
 
-The **Archive** line above the chain holds the project's closed tasks of every milestone and age, in the order they closed, the last closed nearest the chain; on Huly, which keeps no closing time, a task the chain did not close itself stands by its last launch. Press it to open the latest page and **N more** for older ones; on the built-in tracker, Huly and GitHub the older pages are read from the tracker as you ask for them, and the pressed button spins meanwhile. Huly and GitHub cannot list tasks by closing time, so there the older pages go by the last change of a task. A link to a closed task opens the archive down to it. On Linear, Jira, GitLab and Forgejo the archive holds only the closed tasks of milestones that still have open ones and those the chain ran in the last week.
+The **Archive** line above the chain holds the project's closed tasks of every milestone and age, in the order they closed, the last closed nearest the chain; on Huly, which keeps no closing time, a task the chain did not close itself stands by its last launch. Canceled tasks and duplicates are not there: they are in the archive of **Outside the chain**. Press it to open the latest page and **N more** for older ones; on the built-in tracker, Huly and GitHub the older pages are read from the tracker as you ask for them, and the pressed button spins meanwhile. Huly and GitHub cannot list tasks by closing time, so there the older pages go by the last change of a task. A link to a closed task opens the archive down to it. On Linear, Jira, GitLab and Forgejo the archive holds only the closed tasks of milestones that still have open ones and those the chain ran in the last week.
 
 ## Task cards
 
@@ -71,7 +71,7 @@ The switch above the chain has a third view, the crossed-out eye: the open tasks
 - **Grouping:** by that reason, inside a group by milestone and inside a milestone by status, from In Review down to Backlog; a task with several reasons goes under the first in that order. A row's dot is its status's colour, its name in the tip.
 - **Held chain tasks:** a task here that blocks a chain task also stands dim with a lock in the chain over the task it holds; here it has a small lock after its key, and its tip names the chain tasks it holds.
 - **Order:** the switch next to the view switch sorts the tasks of each status newest first, oldest first or by priority; this view keeps its own choice, apart from the backlog's.
-- **Closed tasks** the label or the milestone kept out go into the folded **Archive** at the top, the last closed first, with **older** for more; it is shown only when there are any.
+- **Closed tasks** the label or the milestone kept out, and every canceled task and duplicate, go into the folded **Archive** at the top, the last closed at the bottom; **older** adds 16 older ones above them while the rows you see stay in place. It is shown only when there are any.
 - **Folding:** the milestone group starts folded, since it is mostly old milestones' leftovers, and the page remembers which groups you folded, per project on this device. A group shows 50 tasks and then **Show more**.
 - **A row** only opens the task's card: to bring a task into the chain, take its label off or change its milestone there. A status changed in the card moves the row at once. The view reads the tracker each time you open it.
 

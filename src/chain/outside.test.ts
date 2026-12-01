@@ -131,6 +131,52 @@ describe('outsideArchivePage', () => {
     expect(asked[0]!.rules).toMatchObject({ active: null, terminal: null, excludedLabels: ['Manual'] })
   })
 
+  it('keeps the canceled tasks and duplicates of a milestone the chain takes too, never a parent (BTN-1972)', async () => {
+    const tasks = [
+      task('A-4', { status: CANCELED, ...inMilestone('v1') }),
+      task('A-3', { status: DONE, ...inMilestone('v1') }),
+      task('A-2', { status: { name: 'Duplicate', category: 'Lost' } }),
+      task('A-1', { status: CANCELED, subtasks: 1 }),
+    ]
+    const page = await outsideArchivePage({ readers: () => ['A'], linkOf: () => paged(tasks, []), rulesOf: () => rules }, 'A', null)
+    expect(page.tasks.map((each) => each.id)).toEqual(['A-4', 'A-2'])
+  })
+
+  it('gives even pages of 16 whatever a request kept, its cursor inside a tracker page, nothing lost or repeated (BTN-1972)', async () => {
+    const asked: { rules: ChainRules; page: PageRequest }[] = []
+    // Every other task kept, a tracker page of ten: the 16th kept one is the second of the fourth page.
+    const tasks = Array.from({ length: 50 }, (_, index) => task(`A-${50 - index}`, { status: DONE, labels: index % 2 === 0 ? ['Manual'] : [] }))
+    const deps = { readers: () => ['A'], linkOf: () => paged(tasks, asked, 10), rulesOf: () => rules }
+    const first = await outsideArchivePage(deps, 'A', null)
+    expect(first.tasks.map((each) => each.id)).toEqual(tasks.filter((_, index) => index % 2 === 0).slice(0, 16).map((each) => each.id))
+    expect(asked.length).toBe(4)
+    const second = await outsideArchivePage(deps, 'A', first.next)
+    expect(second.tasks.map((each) => each.id)).toEqual(tasks.filter((_, index) => index % 2 === 0).slice(16).map((each) => each.id))
+    expect(second.next).toBeNull()
+  })
+
+  it('stops at four requests a press when few tasks are kept, the page short but its cursor on (BTN-1972)', async () => {
+    const asked: { rules: ChainRules; page: PageRequest }[] = []
+    const tasks = Array.from({ length: 50 }, (_, index) => task(`A-${50 - index}`, { status: DONE, labels: index % 9 === 0 ? ['Manual'] : [] }))
+    const page = await outsideArchivePage({ readers: () => ['A'], linkOf: () => paged(tasks, asked, 10), rulesOf: () => rules }, 'A', null)
+    expect(page.tasks.map((each) => each.id)).toEqual(['A-50', 'A-41', 'A-32', 'A-23', 'A-14'])
+    expect(asked.length).toBe(4)
+    expect(page.next).not.toBeNull()
+  })
+
+  it('takes the 16 from one large tracker page and gives the rest of it next', async () => {
+    const tasks = Array.from({ length: 40 }, (_, index) => task(`A-${40 - index}`, { status: CANCELED }))
+    const asked: { rules: ChainRules; page: PageRequest }[] = []
+    const deps = { readers: () => ['A'], linkOf: () => paged(tasks, asked), rulesOf: () => rules }
+    const first = await outsideArchivePage(deps, 'A', null)
+    const second = await outsideArchivePage(deps, 'A', first.next)
+    const third = await outsideArchivePage(deps, 'A', second.next)
+    expect([first, second, third].map((each) => each.tasks.length)).toEqual([16, 16, 8])
+    expect([...first.tasks, ...second.tasks, ...third.tasks].map((each) => each.id)).toEqual(tasks.map((each) => each.id))
+    expect(third.next).toBeNull()
+    expect(asked.map((each) => each.page.after)).toEqual([null, null, null])
+  })
+
   it('asks again while a page has none of them and gives the cursor on, then the next reader', async () => {
     const asked: { rules: ChainRules; page: PageRequest }[] = []
     const own = [...Array.from({ length: 6 }, (_, index) => task(`A-${20 - index}`, { status: DONE })), task('A-1', { status: DONE, labels: ['Manual'] })]

@@ -3,8 +3,8 @@ import type { Task, TaskPriority, TaskStatus } from '../../../src/tracker/model.
 
 /** How long the fake read takes, so the view's loader shows. */
 const READ_MS = 600
-/** The fake archive's page, small enough that "older" shows. */
-const ARCHIVE_PAGE = 10
+/** The fake archive's page, as the service's `ARCHIVE_PAGE`. */
+const ARCHIVE_PAGE = 16
 
 const BACKLOG: TaskStatus = { name: 'Backlog', category: 'UnStarted' }
 const TODO: TaskStatus = { name: 'Todo', category: 'ToDo' }
@@ -73,21 +73,22 @@ export async function fakeOutside(state: EvenKeelState, body: Record<string, unk
 }
 
 /**
- * What `outside/archive` answers on `dev:fake` (BTN-1673): 14 closed tasks the rules kept out, the last closed first, in
- * pages of ten, so the unfolded archive shows "older"; none with `?outside=none`, a failed read with `error`.
+ * What `outside/archive` answers on `dev:fake` (BTN-1673): 40 closed tasks the rules kept out and canceled ones of any
+ * milestone (BTN-1972), the last closed first, in pages of 16 as the service gives them, so the unfolded archive shows
+ * "older" twice; none with `?outside=none`, a failed read with `error`.
  */
 export async function fakeOutsideArchive(state: EvenKeelState, body: Record<string, unknown>, mode: string | null): Promise<ArchivePage> {
   await new Promise((resolve) => setTimeout(resolve, READ_MS))
   if (mode === 'error') throw new Error('fake: the tracker does not answer')
   if (mode === 'none') return { tasks: [], next: null }
   const prefix = prefixOf(state, body)
-  const all = Array.from({ length: 14 }, (_, index) =>
+  const all = Array.from({ length: 40 }, (_, index) =>
     fakeTask(
       `${prefix}-${880 - index}`,
-      ['Check the badge on the phone', 'Try the release on a clean machine', 'Old milestone cleanup', 'Measure the cache on the bench'][index % 4]!,
-      index % 5 === 3 ? CANCELED : DONE,
-      index < 6 ? 'v0.3' : index < 10 ? 'v0.0' : null,
-      index % 2 === 0 ? ['Manual'] : [],
+      ['Check the badge on the phone', 'Try the release on a clean machine', 'Old milestone cleanup', 'Measure the cache on the bench', 'Duplicate of the sign-in bug'][index % 5]!,
+      index % 5 >= 3 ? CANCELED : DONE,
+      index < 12 ? 'v0.4' : index < 24 ? 'v0.3' : index < 32 ? 'v0.0' : null,
+      index % 5 < 3 && index % 2 === 0 ? ['Manual'] : [],
     ),
   )
   const from = typeof body.after === 'string' ? Number(body.after) : 0

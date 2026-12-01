@@ -1345,7 +1345,15 @@ describe('chainBlocks', () => {
       ],
       chain: chain({ projects: { ABC: { order: ['ABC-5', 'ABC-4'], waiting: [], backlog: [], error:null } } }),
     })
-    expect(chainBlocks(state, 'ABC').map((block) => block.id)).toEqual(['ABC-2', 'ABC-1', 'ABC-3', 'ABC-5', 'ABC-4'])
+    expect(chainBlocks(state, 'ABC').map((block) => block.id)).toEqual(['ABC-2', 'ABC-1', 'ABC-5', 'ABC-4'])
+  })
+
+  it('leaves the canceled tasks and duplicates to the "Outside the chain" archive, unless a lane still runs one (BTN-1972)', () => {
+    const tasks = [task('ABC-1', 'Won'), task('ABC-2', 'Lost'), task('ABC-3', 'Lost'), task('ABC-4', 'ToDo')]
+    const order = { ABC: { order: ['ABC-4'], waiting: [], backlog: [], error: null } }
+    expect(chainBlocks(stateOf({ tasks, chain: chain({ projects: order }) }), 'ABC').map((block) => block.id)).toEqual(['ABC-1', 'ABC-4'])
+    const run = { project: 'ABC', current: { task: 'ABC-3', sessionId: null, since: '2026-01-01T08:00:00.000Z' }, paused: false, error: null }
+    expect(chainBlocks(stateOf({ tasks, chain: chain({ active: run, projects: order }) }), 'ABC').map((block) => block.id)).toEqual(['ABC-1', 'ABC-3', 'ABC-4'])
   })
 
   it('puts closed tasks the chain ran after the others, by their last launch, so the one closed last stays next to the open ones', () => {
@@ -1359,7 +1367,7 @@ describe('chainBlocks', () => {
         'ABC-3': [launch('2026-01-01T10:00:00.000Z')],
       },
     })
-    expect(chainBlocks(state, 'ABC').map((block) => block.id)).toEqual(['ABC-4', 'ABC-3', 'ABC-1', 'ABC-2', 'ABC-5'])
+    expect(chainBlocks(state, 'ABC').map((block) => block.id)).toEqual(['ABC-3', 'ABC-1', 'ABC-2', 'ABC-5'])
   })
 
   it('orders a closed task whose runs the state left out by its last launch all the same', () => {
@@ -1380,7 +1388,7 @@ describe('chainBlocks', () => {
         closed('ABC-1', '2026-01-03T12:00:00.000Z'),
         closed('ABC-2', '2026-01-02T15:00:00.000Z'),
         task('ABC-3', 'Won'),
-        task('ABC-4', 'Lost'),
+        task('ABC-4', 'Won'),
         closed('ABC-5', '2026-01-01T12:00:00.000Z'),
         closed('ABC-6', '2026-01-01T13:00:00.000Z'),
       ],
@@ -1423,13 +1431,13 @@ describe('chainBlocks', () => {
     ])
   })
 
-  it('lights done green, canceled as canceled and open tasks without a session grey', () => {
+  it('lights done green and open tasks without a session grey', () => {
     const state = stateOf({
-      tasks: [task('ABC-1', 'Won'), task('ABC-2', 'Lost'), task('ABC-3', 'ToDo')],
+      tasks: [task('ABC-1', 'Won'), task('ABC-3', 'ToDo')],
       sessions: [view('ABC-1', 'finished', null)],
       chain: chain({ projects: { ABC: { order: ['ABC-3'], waiting: [], backlog: [], error:null } } }),
     })
-    expect(chainBlocks(state, 'ABC').map((block) => block.lamp)).toEqual(['done', 'canceled', 'ahead'])
+    expect(chainBlocks(state, 'ABC').map((block) => block.lamp)).toEqual(['done', 'ahead'])
   })
 
   it('takes the lamp of an open task from its session, a finished one showing as stopped', () => {
