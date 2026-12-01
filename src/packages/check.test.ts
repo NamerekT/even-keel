@@ -265,13 +265,15 @@ describe('Probes', () => {
     await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve))
     const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/mcp`
     let now = 0
-    const probes = new Probes({ urlOf: () => url, now: () => now, onChange: () => {}, timeoutMs: 1_000 })
+    const probes = new Probes({ urlOf: () => url, now: () => now, onChange: () => {}, timeoutMs: 10_000 })
     const result = () => probes.result('p-1', 'huly', 'i1', 'huly')
+    // The clock moves only once the probe has its result: one recorded after the move would restart the wait.
     const asks = async (count: number) => {
       await expect.poll(() => (result(), asked), { timeout: 5_000, interval: 25 }).toBe(count)
-      await expect.poll(result, { timeout: 5_000, interval: 25 }).toBe(false)
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      expect((result(), asked)).toBe(count)
+      await probes.settled()
+      expect(result()).toBe(false)
+      await probes.settled()
+      expect(asked).toBe(count)
     }
     await asks(1)
     now += 31_000
@@ -294,28 +296,31 @@ describe('Probes', () => {
     server = createServer((_req, res) => {
       asked++
       if (mode === 'ok') res.writeHead(200, { 'content-type': 'application/json' }).end('{"jsonrpc":"2.0","id":0,"result":{}}')
-      // The hub refuses a machine outside the project's pool.
-      else res.writeHead(403).end()
+      // The hub refuses a machine outside the project's pool; late, as on a loaded machine (BTN-1985).
+      else setTimeout(() => res.writeHead(403).end(), 50)
     })
     await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve))
     const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/mcp`
     let now = 0
     let waited = false
-    const probes = new Probes({ urlOf: () => url, now: () => now, onChange: () => {}, waited: () => waited, timeoutMs: 1_000 })
+    const probes = new Probes({ urlOf: () => url, now: () => now, onChange: () => {}, waited: () => waited, timeoutMs: 10_000 })
     const blocked = () => projectPackages(input({ probe: (name, id, server) => probes.result('p-1', name, id, server) })).blocked
     const result = () => probes.result('p-1', 'huly@even-keel', 'i1', 'huly')
     // Out of the pool for long: the failures in a row reach the hour's wait.
+    // The clock moves only once the probe has its result: one recorded after the move would restart the wait.
     for (const step of [0, 31_000, 61_000, 2 * 60_000 + 1_000, 5 * 60_000 + 1_000, 15 * 60_000 + 1_000, 30 * 60_000 + 1_000, 60 * 60_000 + 1_000]) {
       now += step
       const before = asked
       await expect.poll(() => (result(), asked), { timeout: 5_000, interval: 25 }).toBe(before + 1)
-      await expect.poll(result, { timeout: 5_000, interval: 25 }).toBe(false)
+      await probes.settled()
+      expect(result()).toBe(false)
     }
     expect(blocked()).toBe(true)
     mode = 'ok'
     now += 61_000
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    expect((result(), asked)).toBe(8)
+    result()
+    await probes.settled()
+    expect(asked).toBe(8)
     // The project's chain runs and waits on the server: it is asked within a minute, however long it failed.
     waited = true
     await expect.poll(blocked, { timeout: 5_000, interval: 25 }).toBe(false)

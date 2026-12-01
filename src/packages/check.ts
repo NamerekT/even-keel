@@ -119,7 +119,7 @@ export class Probes {
   /** `failures` — results `false` in a row, for the wait; `misses` — asks without an answer in a row. */
   private readonly results = new Map<string, { ok: boolean | undefined; at: number; failures: number; misses: number }>()
   private readonly answered = new Set<string>()
-  private readonly running = new Set<string>()
+  private readonly running = new Map<string, Promise<void>>()
 
   constructor(
     private readonly deps: {
@@ -142,7 +142,7 @@ export class Probes {
     const starting = known?.ok === undefined && known?.misses === 0
     const stale = known === undefined || starting || this.deps.now() - known.at > wait
     const url = stale && !this.running.has(key) ? this.deps.urlOf(project, name, install, server) : undefined
-    if (url !== undefined) void this.run(key, url)
+    if (url !== undefined) this.running.set(key, this.run(key, url))
     return known?.ok
   }
 
@@ -156,8 +156,12 @@ export class Probes {
     for (const [key, known] of this.results) if (known.ok === false || known.misses > 0) this.results.set(key, { ...known, at: -Infinity, failures: 0 })
   }
 
+  /** Resolves once the probes running now have their results recorded. */
+  async settled(): Promise<void> {
+    await Promise.all(this.running.values())
+  }
+
   private async run(key: string, url: string): Promise<void> {
-    this.running.add(key)
     const outcome = await probe(url, this.deps.timeoutMs ?? PROBE_TIMEOUT_MS)
     this.running.delete(key)
     if (outcome === 'ok') this.answered.add(key)
