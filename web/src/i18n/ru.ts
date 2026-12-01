@@ -80,6 +80,7 @@ export const ru = {
   time: {
     justNow: 'только что',
     ago: (span: string) => `${span} назад`,
+    agoShort: (count: number, unit: 'minute' | 'hour') => `${count} ${unit === 'minute' ? 'мин' : 'ч'} назад`,
     since: 'с',
   },
   app: {

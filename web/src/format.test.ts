@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { formatAgo, formatAgoLong, formatClock, formatElapsed, formatFullTime, formatLineTime, formatMoment, formatSpan, formatSavedTokens, formatStamp, formatTokens, minuteMarks } from './format.js'
+import { formatAgo, formatAgoLong, formatAgoShort,formatClock, formatElapsed, formatFullTime, formatLineTime, formatMoment, formatSpan, formatSavedTokens, formatStamp, formatTokens, minuteMarks } from './format.js'
 import { setLanguage } from './i18n/index.js'
 
 setLanguage('ru')
@@ -198,6 +198,32 @@ describe('formatStamp', () => {
   it('gives only a short date for an earlier day', () => {
     setLanguage('en')
     expect(formatStamp(new Date(2026, 9, 30, 8, 8).toISOString(), today)).toBe('Oct 30')
+  })
+})
+
+describe('formatAgoShort', () => {
+  afterEach(() => setLanguage('ru'))
+
+  it('counts the last day short and gives a date from 24 hours on', () => {
+    setLanguage('en')
+    const at = new Date(2026, 10, 30, 1, 0)
+    const after = (ms: number) => new Date(at.getTime() + ms)
+    expect(formatAgoShort(at.toISOString(), after(59_000))).toBe('just now')
+    expect(formatAgoShort(at.toISOString(), after(MIN))).toBe('1m ago')
+    expect(formatAgoShort(at.toISOString(), after(59 * MIN + 59_000))).toBe('59m ago')
+    expect(formatAgoShort(at.toISOString(), after(HOUR))).toBe('1h ago')
+    expect(formatAgoShort(at.toISOString(), after(23 * HOUR + 59 * MIN))).toBe('23h ago')
+    expect(formatAgoShort(at.toISOString(), after(DAY))).toBe('Nov 30')
+  })
+
+  it('writes the units in Russian with a space', () => {
+    expect(formatAgoShort(earlier(30_000), now)).toBe('только что')
+    expect(formatAgoShort(earlier(35 * MIN), now)).toBe('35 мин назад')
+    expect(formatAgoShort(earlier(HOUR + 20 * MIN), now)).toBe('1 ч назад')
+  })
+
+  it('takes a moment a little ahead of the clock for now', () => {
+    expect(formatAgoShort(later(5_000), now)).toBe('только что')
   })
 })
 

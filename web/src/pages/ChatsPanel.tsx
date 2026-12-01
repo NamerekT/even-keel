@@ -2,7 +2,7 @@ import { lazy, startTransition, Suspense, useEffect, useRef, useState } from 're
 import type { ChatCard, ChatPage } from '../../../src/chats/model.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { agentLabel } from '../accountName.js'
-import { formatStamp } from '../format.js'
+import { formatAgoShort, formatFullTime, formatStamp } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { AgentIcon } from '../layout/accountParts.js'
 import { useNarrow } from '../layout/useNarrow.js'
@@ -237,7 +237,7 @@ function ChatCardButton({ chat, machine, now, narrow, onOpen }: { chat: ChatCard
       </span>
       <span className="chat-card__when">
         {chip !== null && <span className={`chip chat-card__chip chat-card__chip--${chip}`}>{(narrow ? t.chats.chipsShort : t.chats.chips)[chip]}</span>}
-        <time dateTime={chat.lastAt}>{formatStamp(chat.lastAt, now)}</time>
+        <time dateTime={chat.lastAt} title={formatFullTime(chat.lastAt)}>{formatAgoShort(chat.lastAt, now)}</time>
       </span>
       <span className="chat-card__meta">
         {machine !== null && <MachineTag machines={[machine]} title={t.chats.machineTip(machine.name)} />}

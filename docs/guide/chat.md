@@ -160,7 +160,7 @@ Sessions you start yourself in a terminal or VS Code keep their own settings.
 
 The chats are the **Chats** tab of the project page, between Backlog and Settings (Settings is the sliders icon there). Its badge is amber with the number of chats waiting for you — a question or a permission — and blue with the number of answers you have not opened yet. On a phone the tabs take the first row under the project's name, and the tab opens over the whole screen.
 
-- **Active** lists the chats, those waiting for you first, then by their last event. A card shows the agent's icon in the chat's colour (blue — working, amber — waiting for you, green — answered, grey — the cache went cold, red — a limit or an error), the title, the machine when the project has more than one, the account, the model and effort, how full the context is and the last message.
+- **Active** lists the chats, those waiting for you first, then by their last event. A card shows the agent's icon in the chat's colour (blue — working, amber — waiting for you, green — answered, grey — the cache went cold, red — a limit or an error), the title, the machine when the project has more than one, the account, the model and effort, how full the context is and the last message, with how long ago it came ("35m ago" within a day, a date after; point at it for the exact time).
 - **Archive** lists the older chats, with a search over titles and messages, twenty to a page.
 
 ![The Chats tab with an amber badge of 1 and its Active list of four: a chat with a question first, then a working one, an answered one with its unread dot, and a Codex chat whose cache went cold; New session in the corner](images/project-chats.webp)

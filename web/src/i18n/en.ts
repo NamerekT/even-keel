@@ -72,6 +72,7 @@ export const en: Messages = {
   time: {
     justNow: 'just now',
     ago: (span: string) => `${span} ago`,
+    agoShort: (count: number, unit: 'minute' | 'hour') => `${count}${unit === 'minute' ? 'm' : 'h'} ago`,
     since: 'since',
   },
   app: {

@@ -104,6 +104,19 @@ export function formatStamp(at: string, now: Date): string {
   return moment.toDateString() === now.toDateString() ? LINE_TIME().format(moment) : SHORT_DATE().format(moment)
 }
 
+/**
+ * When something last happened, short enough for a card's corner (BTN-1953): "just now" under a minute, "35m ago" and
+ * "1h ago" within a day, a short date, "Nov 30", from 24 hours on.
+ */
+export function formatAgoShort(at: string, now: Date): string {
+  const moment = new Date(at)
+  const ms = now.getTime() - moment.getTime()
+  if (ms < MINUTE) return t.time.justNow
+  if (ms < HOUR) return t.time.agoShort(Math.floor(ms / MINUTE), 'minute')
+  if (ms < DAY) return t.time.agoShort(Math.floor(ms / HOUR), 'hour')
+  return SHORT_DATE().format(moment)
+}
+
 /** The whole moment with its seconds, for the tip of a short time. */
 export function formatFullTime(at: string): string {
   return FULL_TIME().format(new Date(at))
