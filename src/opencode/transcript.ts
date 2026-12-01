@@ -11,13 +11,16 @@ import {
   noChangesOf,
   pullRequestOf,
   stageOfCommand,
+  TTL_MS,
   userLine,
+  type CacheWindow,
   type FeedLine,
   type Stage,
   type TokenTotals,
   type TranscriptSummary,
 } from '../sessions/transcript.js'
 import type { UnansweredMail } from '../state.js'
+import { opencodeTtl } from './cache.js'
 import type { TurnError } from './cli.js'
 
 /**
@@ -111,6 +114,8 @@ class SessionFold {
   private lastReplyAt: string | null = null
   private workdir: string | null = null
   private model: string | null = null
+  /** The last step that made a request: when and on which model, for the cache's window. */
+  private lastCall: { at: string; model: string | null } | null = null
   private turnStartedAt: string | null = null
   private turnTool: string | null = null
   private unansweredMail: UnansweredMail | null = null
@@ -133,7 +138,7 @@ class SessionFold {
     }
     if (message.role !== 'assistant') return
     this.unansweredMail = null
-    this.pushStep(message)
+    this.pushStep(at, message)
     this.turnTool = null
     for (const part of parts) this.pushPart(part, last)
     const error = record(message.error)
@@ -145,7 +150,7 @@ class SessionFold {
       contextTokens: this.contextTokens,
       contextWindow: null,
       compactions: 0,
-      cache: null,
+      cache: this.cacheWindow(),
       tokens: { ...this.tokens },
       turn: this.turnStartedAt === null ? null : { startedAt: this.turnStartedAt, tool: this.turnTool },
       action: this.action,
@@ -199,7 +204,7 @@ class SessionFold {
   }
 
   /** A step's model and tokens: the context is what its request read, the totals add every step up. */
-  private pushStep(message: Json): void {
+  private pushStep(at: string, message: Json): void {
     const path = record(message.path)
     if (typeof path?.cwd === 'string') this.workdir = path.cwd
     if (typeof message.modelID === 'string' && message.modelID !== '') {
@@ -211,13 +216,23 @@ class SessionFold {
     const read = count(cache?.read)
     const write = count(cache?.write)
     const context = count(tokens.input) + read + write
-    if (context > 0) this.contextTokens = context
+    if (context > 0) {
+      this.contextTokens = context
+      this.lastCall = { at, model: this.model }
+    }
     this.tokens = {
       input: this.tokens.input + count(tokens.input),
       output: this.tokens.output + count(tokens.output) + count(tokens.reasoning),
       cacheRead: this.tokens.cacheRead + read,
       cacheWrite: this.tokens.cacheWrite + write,
     }
+  }
+
+  /** OpenCode writes no lifetime: it is the last call's model's (`opencodeTtl`); unknown — `null`, and the chain's 55 minutes. */
+  private cacheWindow(): CacheWindow | null {
+    const ttl = opencodeTtl(this.lastCall?.model ?? null)
+    if (ttl === null || this.lastCall === null) return null
+    return { ttl, until: new Date(Date.parse(this.lastCall.at) + TTL_MS[ttl]).toISOString() }
   }
 
   private pushPart(row: PartRow, last: boolean): void {
