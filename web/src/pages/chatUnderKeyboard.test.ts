@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest'
+import transcript from './transcript.css?raw'
+import { TYPING } from './useChatViewport.js'
+
+const phone = transcript.slice(transcript.indexOf('@media (max-width: 760px)'))
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const rule = (selector: string) => new RegExp(`\\n  ${escaped(selector)} \\{([^}]*)\\}`).exec(phone)?.[1] ?? ''
+
+const fields = TYPING.split(', ').map((field) => field.replace(':focus', '')).join(', ')
+const typing = `html:has(.transcript:not([data-keyboard-closed]) :is(${fields}):focus)`
+
+describe('under the phone chat while the keyboard is up (BTN-1979)', () => {
+  it("paints the page's canvas as the chat for every field that moves the window", () => {
+    expect(rule(typing)).toMatch(/background: var\(--surface\);/)
+  })
+
+  it('draws nothing of the page but the chat', () => {
+    expect(rule(`${typing} body`)).toMatch(/visibility: hidden;/)
+    expect(rule('.session-window.transcript[open]')).toMatch(/visibility: visible;/)
+  })
+})

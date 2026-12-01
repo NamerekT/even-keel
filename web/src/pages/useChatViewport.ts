@@ -1,7 +1,7 @@
 import { useLayoutEffect, type RefObject } from 'react'
 
-/** A field that brings up a phone's keyboard. */
-const TYPING = 'textarea:focus, input:focus, [contenteditable]:focus'
+/** A field that brings up a phone's keyboard; `transcript.css` hides the page under the chat for the same fields. */
+export const TYPING = 'textarea:focus, input:focus, [contenteditable]:focus'
 /** iOS animates the keyboard and may send no event with the final numbers: read them again until it has surely settled. */
 const SETTLE_MS = [50, 150, 300, 500, 800]
 

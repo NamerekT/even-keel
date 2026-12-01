@@ -580,6 +580,17 @@ button.tools__toggle:hover {
     bottom: auto;
     height: var(--chat-visible-height, 100dvh);
     margin-block: 0;
+    visibility: visible;
+  }
+
+  /* Safari's bars over the keyboard show what lies under the window, and the dialog's backdrop is not drawn there
+     (BTN-1979): while a field of the chat is typed in, the canvas is the chat's colour and the page on it is not drawn. */
+  html:has(.transcript:not([data-keyboard-closed]) :is(textarea, input, [contenteditable]):focus) {
+    background: var(--surface);
+  }
+
+  html:has(.transcript:not([data-keyboard-closed]) :is(textarea, input, [contenteditable]):focus) body {
+    visibility: hidden;
   }
 
   .transcript .session-window__body {
