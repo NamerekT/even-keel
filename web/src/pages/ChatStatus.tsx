@@ -10,6 +10,7 @@ import { useNow } from '../layout/useNow.js'
 import { useLive } from '../live/context.js'
 import { AccountTag } from '../ui/AccountTag.js'
 import { SectionLabel } from '../ui/blocks.js'
+import { BottomSheet } from '../ui/BottomSheet.js'
 import { BranchIcon } from '../ui/icons.js'
 import { modelTip } from '../ui/modelLabel.js'
 import { ModelName } from '../ui/ModelName.js'
@@ -89,7 +90,7 @@ export function ChatStatus({ facts, scale, edits }: Props) {
   const head = t.session.chat.head
   const changed = edits === null ? null : (edits.of === 'branch' ? head.branchEdits : head.checkoutEdits)(edits.added, edits.removed)
   const place = [facts.branch === null ? null : head.branch(facts.branch), changed].filter((part) => part !== null)
-  const line = (
+  return (
     <div className="chat-status">
       {place.length > 0 && (
         <Tipped inline align="start" className="chat-status__place" tip={place.map((part) => <span key={part} className="chat-status__tip-line">{part}</span>)} focusable>
@@ -117,14 +118,8 @@ export function ChatStatus({ facts, scale, edits }: Props) {
             <EffortBars effort={facts.effort} spaced className="chat-status__model-effort" />
           </Tipped>
         )}
-        {facts.context !== null && <ContextRing facts={facts} context={facts.context} scale={scale} />}
+        <ContextRing facts={facts} scale={scale} />
       </span>
-    </div>
-  )
-  // The fold lets the line slide away while the phone keyboard is up (transcript.css).
-  return (
-    <div className="chat-status-fold">
-      <div className="chat-status-fold__clip">{line}</div>
     </div>
   )
 }
@@ -132,19 +127,12 @@ export function ChatStatus({ facts, scale, edits }: Props) {
 const RING_RADIUS = 7
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS
 
-/** A ring filled by the context's share, its figures and the account's limits in a popover opened by a press. */
-function ContextRing({ facts, context, scale }: { facts: StatusFacts; context: { tokens: number; window: number | null }; scale: ContextScale | null }) {
-  const { checkpoint, state } = useLive()
-  const [open, setOpen] = useState(false)
+/** The ring of the session's context; the checkpoint threshold is read while what shows its mark is open. */
+function useRing(facts: StatusFacts, scale: ContextScale | null, open: boolean): { ring: RingFacts | null; threshold: number | null } {
+  const { checkpoint } = useLive()
   const [threshold, setThreshold] = useState<number | null>(null)
-  const rootRef = useRef<HTMLSpanElement>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const popId = useId()
-  const ring = ringFacts(context.tokens, context.window, scale, threshold)
-  const figures = ringFigures(ring)
-
   useEffect(() => {
-    if (!open) return
+    if (!open || facts.sessionId === '') return
     let alive = true
     checkpoint(facts.sessionId).then(
       (found) => alive && setThreshold(checkpointMark(found)),
@@ -154,6 +142,111 @@ function ContextRing({ facts, context, scale }: { facts: StatusFacts; context: {
       alive = false
     }
   }, [open, facts.sessionId])
+  const ring = facts.context === null ? null : ringFacts(facts.context.tokens, facts.context.window, scale, threshold)
+  return { ring, threshold }
+}
+
+/** The ring itself, filled by the context's share; dashed and empty while the window or the context is unknown. */
+function RingIcon({ ring }: { ring: RingFacts | null }) {
+  const filled = ring?.percent == null ? 0 : (RING_LENGTH * ring.percent) / 100
+  return (
+    <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+      <circle className="context-ring__track" cx="9" cy="9" r={RING_RADIUS} />
+      {filled > 0 && <circle className="context-ring__fill" cx="9" cy="9" r={RING_RADIUS} strokeDasharray={`${filled} ${RING_LENGTH}`} />}
+    </svg>
+  )
+}
+
+const ringLook = (ring: RingFacts | null) => `context-ring--${ring?.level ?? 'ok'}${ring?.percent == null ? ' context-ring--unknown' : ''}`
+
+/** How full the context is: the figures, a bar with the checkpoint's mark and the threshold under it. */
+function ContextFill({ ring, threshold }: { ring: RingFacts; threshold: number | null }) {
+  return (
+    <>
+      <span className="context-pop__figures">{ringFigures(ring)}</span>
+      {ring.percent !== null && (
+        <span className={`context-pop__bar context-ring--${ring.level}`}>
+          <span className="context-pop__fill" style={{ width: `${ring.percent}%` }} />
+          {ring.mark !== null && <span className="context-pop__mark" style={{ left: `${ring.mark}%` }} />}
+        </span>
+      )}
+      {ring.mark !== null && threshold !== null && <span className="context-pop__checkpoint">{t.session.chat.head.checkpoint(formatTokens(threshold))}</span>}
+    </>
+  )
+}
+
+/** The session's account with its limits as the service last read them: no read of its own (`/usage` is rationed). */
+function AccountPart({ facts, className }: { facts: StatusFacts; className: string }) {
+  const { state } = useLive()
+  const view = state?.account
+  const entry = facts.account === null ? undefined : accountOf(view, facts.account, facts.agent)
+  if (view === undefined || entry === undefined) return null
+  return (
+    <section className={className}>
+      <SectionLabel>{t.session.chat.head.account}</SectionLabel>
+      <AccountNow account={view} entry={entry} />
+    </section>
+  )
+}
+
+/** The model of the last answer and its effort, quiet text rather than a control. */
+export function ModelPart({ facts }: { facts: StatusFacts }) {
+  if (facts.model === null) return null
+  return (
+    <section className="usage-sheet__part">
+      <SectionLabel>{t.session.chat.head.modelPart}</SectionLabel>
+      <span className="usage-sheet__model" title={facts.effort === null ? undefined : `${t.session.chat.head.effort}: ${facts.effort}`}>
+        <ModelName model={facts.model} title={facts.modelTitle} className="usage-sheet__model-name" />
+        <EffortBars effort={facts.effort} spaced className="usage-sheet__model-effort" />
+      </span>
+    </section>
+  )
+}
+
+/**
+ * The phone chat's head button (BTN-1948): the ring of the session's context, and on a press a sheet from the bottom
+ * with the context, the account and its limits, and the model. It stands in for the status line, which a phone has not.
+ */
+export function ChatUsageButton({ facts, scale }: { facts: StatusFacts; scale: ContextScale | null }) {
+  const [open, setOpen] = useState(false)
+  const { ring, threshold } = useRing(facts, scale, open)
+  const head = t.session.chat.head
+  return (
+    <>
+      <button
+        type="button"
+        className={`more-menu__quiet chat-usage ${ringLook(ring)}`}
+        aria-label={ring === null ? head.usage : `${head.usage}: ${ringFigures(ring)}`}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <RingIcon ring={ring} />
+      </button>
+      {open && (
+        <BottomSheet title={head.usage} className="usage-sheet" onClose={() => setOpen(false)}>
+          {ring !== null && (
+            <section className="usage-sheet__part">
+              <SectionLabel>{t.session.context}</SectionLabel>
+              <div className="usage-sheet__card">
+                <ContextFill ring={ring} threshold={threshold} />
+              </div>
+            </section>
+          )}
+          <AccountPart facts={facts} className="usage-sheet__part" />
+          <ModelPart facts={facts} />
+        </BottomSheet>
+      )}
+    </>
+  )
+}
+
+/** A ring filled by the context's share, its figures and the account's limits in a popover opened by a press. */
+function ContextRing({ facts, scale }: { facts: StatusFacts; scale: ContextScale | null }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLSpanElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const popId = useId()
+  const { ring, threshold } = useRing(facts, scale, open)
 
   // A press outside closes it; Escape closes only it, not the chat window around it.
   useEffect(() => {
@@ -176,44 +269,27 @@ function ContextRing({ facts, context, scale }: { facts: StatusFacts; context: {
     }
   }, [open])
 
-  const view = state?.account
-  const entry = facts.account === null ? undefined : accountOf(view, facts.account, facts.agent)
-  const filled = ring.percent === null ? 0 : (RING_LENGTH * ring.percent) / 100
+  if (ring === null) return null
   return (
     <span ref={rootRef} className="context-ring">
       <button
         ref={buttonRef}
         type="button"
-        className={`context-ring__button context-ring--${ring.level}${ring.percent === null ? ' context-ring--unknown' : ''}`}
-        aria-label={`${t.context.label}: ${figures}`}
+        className={`context-ring__button ${ringLook(ring)}`}
+        aria-label={`${t.context.label}: ${ringFigures(ring)}`}
         aria-expanded={open}
         aria-controls={open ? popId : undefined}
         onClick={() => setOpen(!open)}
       >
-        <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
-          <circle className="context-ring__track" cx="9" cy="9" r={RING_RADIUS} />
-          {filled > 0 && <circle className="context-ring__fill" cx="9" cy="9" r={RING_RADIUS} strokeDasharray={`${filled} ${RING_LENGTH}`} />}
-        </svg>
+        <RingIcon ring={ring} />
       </button>
       {open && (
         <div id={popId} className="context-pop" role="dialog" aria-label={t.session.chat.head.ring}>
           <section className="context-pop__part">
             <SectionLabel>{t.session.context}</SectionLabel>
-            <span className="context-pop__figures">{figures}</span>
-            {ring.percent !== null && (
-              <span className={`context-pop__bar context-ring--${ring.level}`}>
-                <span className="context-pop__fill" style={{ width: `${ring.percent}%` }} />
-                {ring.mark !== null && <span className="context-pop__mark" style={{ left: `${ring.mark}%` }} />}
-              </span>
-            )}
-            {ring.mark !== null && threshold !== null && <span className="context-pop__checkpoint">{t.session.chat.head.checkpoint(formatTokens(threshold))}</span>}
+            <ContextFill ring={ring} threshold={threshold} />
           </section>
-          {view !== undefined && entry !== undefined && (
-            <section className="context-pop__part">
-              <SectionLabel>{t.session.chat.head.account}</SectionLabel>
-              <AccountNow account={view} entry={entry} />
-            </section>
-          )}
+          <AccountPart facts={facts} className="context-pop__part" />
         </div>
       )}
     </span>
