@@ -136,7 +136,8 @@
 
   /* A card, a panel or a band; a control or a box inside a card; a mark inside a control (code, a key, a swatch); a pill.
      Inner and outer: a box set inside a card's 1 px border, a ring drawn 1 px around one; halo: the outer edge of a 4 px
-     glow around one. Strip: the bottom of a line glued under a field. */
+     glow around one. Strip: the bottom of a line glued under a field. Tray: the top of the files' strip inside the chat's
+     reply box. */
   --radius: 10px;
   --radius-control: 8px;
   --radius-small: 4px;
@@ -146,6 +147,7 @@
   --radius-halo: calc(var(--radius) + 4px);
   --radius-strip: 11px;
   --radius-composer: 14px;
+  --radius-tray: calc(var(--radius-composer) - 1px);
   --gutter: 16px;
   --header-row-height: 52px;
   --header-height: var(--header-row-height);

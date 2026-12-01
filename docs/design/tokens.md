@@ -68,6 +68,7 @@ Weights are 400 and 600 only (Chromium draws 500 as 600 in Segoe UI, so a 500 be
 | `--radius-halo` | `--radius` + 4 px | the outer edge of a 4 px halo around a card (the running group's edge, `chain.css`) |
 | `--radius-strip` | 11 px | the bottom of a field's strip (Field strip in [`fields.md`](fields.md)) |
 | `--radius-composer` | 14 px | the chat's reply box (`.chat__box`, BTN-1956) |
+| `--radius-tray` | `--radius-composer` − 1 px | the top of the files' strip inside the reply box's 1 px border (`.chat__tray`) |
 | 50 % | — | a dot |
 
 ### Motion

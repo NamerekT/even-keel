@@ -9,7 +9,7 @@
   margin: calc(-1 * var(--box-pad)) calc(-1 * var(--box-pad)) 0;
   padding: var(--space-8) var(--space-8);
   border-bottom: 1px solid var(--border);
-  border-radius: var(--radius-inner) var(--radius-inner) 0 0;
+  border-radius: var(--radius-tray) var(--radius-tray) 0 0;
   background: var(--surface-muted);
   overflow-x: auto;
   overscroll-behavior-x: contain;
