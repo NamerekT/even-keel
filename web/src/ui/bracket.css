@@ -24,8 +24,19 @@
   stroke-width: 1;
 }
 
-/* Rows a drag moves leave their brackets behind: hidden until the list stands still again. */
-.chain__list--dragging .bracket,
-.chain__list--settling .bracket {
+/* A drag carries a bracket along with its rows, in the rows' own glide; one whose rows move apart hides (BTN-1946). */
+.chain__list--dragging .bracket__lines path,
+.chain__list--settling .bracket__lines path {
+  transition: transform var(--motion-fast) ease;
+}
+
+.bracket__lines path.bracket__run--apart {
   opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chain__list--dragging .bracket__lines path,
+  .chain__list--settling .bracket__lines path {
+    transition: none;
+  }
 }
