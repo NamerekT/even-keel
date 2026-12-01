@@ -14,8 +14,11 @@ export interface SentLine {
   first?: boolean
   failed?: boolean
   returned?: MailReason
-  /** Latest mailbox id already present at the send, so a retry cannot claim the original letter. */
-  afterMail?: number
+  /**
+   * The letters already in the mailbox at the send, so a retry cannot claim the original letter. Their ids, not the
+   * highest: a session elsewhere gets letters from the hub's mailbox and its machine's, each numbered on its own (BTN-1983).
+   */
+  seenMail?: number[]
   mailId?: number
   queueKey?: string
   hidden?: boolean
@@ -51,8 +54,8 @@ export function observeMessages(sent: SentLine[], mail: Mail[], queued: FeedLine
     if (letter.fate === 'dismissed') continue
     const line: FeedLine = { kind: 'prompt', at: letter.postedAt, text: letter.text, files: letter.files }
     let index = next.findIndex(each => each.mailId === letter.id)
-    if (index < 0) index = next.findIndex(each => each.mailId === undefined && each.afterMail !== undefined &&
-      each.afterMail < letter.id && mayLand(each) && matchesUpload(each.line, line))
+    if (index < 0) index = next.findIndex(each => each.mailId === undefined && each.seenMail !== undefined &&
+      !each.seenMail.includes(letter.id) && mayLand(each) && matchesUpload(each.line, line))
     const entry = next[index] ?? { id: 'mail-' + letter.id, line, midTurn: true, after: 0 }
     const returned = letter.fate === 'returned' ? (letter.reason ?? 'asked') : undefined
     if (entry.mailId === letter.id && entry.returned === returned) continue
@@ -169,10 +172,10 @@ function landedTogether(shown: FeedLine[], unread: SentLine[], marks: Map<FeedLi
 /**
  * The lines a chat window shows for `recorded`, its transcript as read: `undefined` while the first read is out, which
  * keeps the loader over mail letters and a reopened chat's first message (BTN-1698). Sends show without a read only while
- * there is no session to read, or when this window sent them: only its own sends carry `afterMail`.
+ * there is no session to read, or when this window sent them: only its own sends carry `seenMail`.
  */
 export function shownLines(session: string | null, recorded: FeedLine[] | null | undefined, sent: SentLine[]) {
-  if (recorded === undefined && session !== null && !sent.some(each => each.afterMail !== undefined)) {
+  if (recorded === undefined && session !== null && !sent.some(each => each.seenMail !== undefined)) {
     return { lines: undefined, awaitingFirstPrompt: false, starting: false }
   }
   const awaitingFirstPrompt = sent[0]?.first === true && sent[0].failed !== true && !recorded?.some(isReply)
