@@ -248,6 +248,19 @@ describe('connectForgejo', () => {
     expect(await source.create!({ project: 'id-app', title: 'New', description: '', priority: 'high' })).toBe('APP-14')
   })
 
+  it('reads a user\'s repository labels when Gitea words the organization scope refusal its own way (BTN-1963)', async () => {
+    const { source } = await connect({
+      [`GET ${BASE}/labels`]: { body: [{ id: 6, name: 'priority: high' }] },
+      [`GET /orgs/example-org/labels`]: {
+        status: 403,
+        body: { message: 'token does not have at least one of required scope(s), required=[read:organization], token scope=write:issue,write:repository,write:user' },
+      },
+      [`GET ${BASE}/teams`]: { status: 405, body: { message: 'repo is not owned by an organization' } },
+      [`POST ${BASE}/issues`]: (body) => ({ status: 201, body: issue({ number: 14, labels: [{ id: (body!.labels as number[])[0]!, name: 'priority: high' }] }) }),
+    })
+    expect(await source.create!({ project: 'id-app', title: 'New', description: '', priority: 'high' })).toBe('APP-14')
+  })
+
   it('names the missing organization scope on an organization\'s repository', async () => {
     const { source } = await connect({
       [`GET ${BASE}/labels`]: { body: [] },

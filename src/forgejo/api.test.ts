@@ -30,6 +30,13 @@ describe('ForgejoApi', () => {
     expect((error as Error).message).not.toContain('write:issue')
   })
 
+  it('reads Gitea\'s wording of the refusal too (BTN-1963)', async () => {
+    const message = 'token does not have at least one of required scope(s), required=[read:organization], token scope=write:issue,write:repository,write:user'
+    const error = await read({ status: 403, body: { message } }).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(ForgejoScopeError)
+    expect((error as NoticeError).notice).toEqual({ code: 'forgejo.scope', params: { scope: 'read:organization' } })
+  })
+
   it('keeps a 401 a refused token and another 403 a plain HTTP error', async () => {
     await expect(read({ status: 401, body: { message: 'user does not exist' } })).rejects.toBeInstanceOf(CredentialsRefused)
     const other = await read({ status: 403, body: { message: 'must be an admin' } }).catch((caught: unknown) => caught)

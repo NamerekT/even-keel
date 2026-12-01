@@ -22,9 +22,12 @@ export class ForgejoScopeError extends NoticeError {
   }
 }
 
-/** The scopes of Forgejo's `token does not have at least one of required scope(s): [read:issue]`, comma-separated; `null` — another refusal. */
+/**
+ * The scopes of the refusal, comma-separated: Forgejo's `required scope(s): [read:issue]` or Gitea's
+ * `required scope(s), required=[read:organization], token scope=…` (BTN-1963); `null` — another refusal.
+ */
 function missingScope(body: string): string | null {
-  const scopes = /required scope\(s\): \[([^\]]*)\]/.exec(body)?.[1]?.trim()
+  const scopes = /required scope\(s\)(?:: |, required=)\[([^\]]*)\]/.exec(body)?.[1]?.trim()
   return scopes === undefined || scopes === '' ? null : scopes.split(/[\s,]+/).join(', ')
 }
 
