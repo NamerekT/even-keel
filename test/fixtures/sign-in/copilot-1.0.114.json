@@ -1,0 +1,12 @@
+{
+ "cli": "copilot",
+ "version": "1.0.114",
+ "command": "copilot login",
+ "recordedAt": "2026-12-01",
+ "chunks": [
+  "To authenticate, visit https://github.com/login/device and enter code WDJB-MJHT\n",
+  "Waiting for authorization...\n",
+  "Failed to open browser. Please visit https://github.com/login/device and enter the code WDJB-MJHT manually.\n",
+  "Failed to copy to clipboard. Please visit https://github.com/login/device and enter the code WDJB-MJHT manually.\n"
+ ]
+}

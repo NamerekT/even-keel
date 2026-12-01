@@ -1,4 +1,5 @@
 import {
+  cleanOutput,
   folderName,
   loginBlockNotice,
   loginCode,
@@ -67,14 +68,21 @@ const FAKE_DEVICE_LOGIN: AccountLogin = {
   output: FAKE_DEVICE_OUTPUT.trim(),
 }
 
-const FAKE_OPENCODE_OUTPUT = '┌  Add credential\n│\n●  Go to: https://github.example.com/login/device\n│\n●  Enter code: WDJB-MJHT\n│\n◒  Waiting for authorization...\n'
+/** OpenCode's Copilot sign-in as its pipe gives it: the menu redrawn into its answer, the spinner redrawn in place. */
+const FAKE_OPENCODE_OUTPUT = [
+  '\u001b[0m\n┌  Add credential\n',
+  '\u001b[?25l│\n◆  Select GitHub deployment type\n│  ● GitHub.com (Public)\n│  ○ GitHub Enterprise\n└\n',
+  '\u001b[999D\u001b[5A\u001b[1B\u001b[J◇  Select GitHub deployment type\n│  GitHub.com\n\u001b[?25h',
+  '│\n●  Go to: https://github.example.com/login/device\n│\n●  Enter code: WDJB-MJHT\n\u001b[?25l│\n',
+  ...['', '.', '..', '...'].flatMap((dots) => ['◒', '◐', '◓', '◑'].map((frame) => `\u001b[999D\u001b[J${frame}  Waiting for authorization${dots}`)),
+].join('')
 
 const FAKE_OPENCODE_LOGIN: AccountLogin = {
   ...FAKE_DEVICE_LOGIN,
   agent: 'opencode',
   urls: ['https://github.example.com/login/device'],
   deviceCode: loginCode(FAKE_OPENCODE_OUTPUT),
-  output: FAKE_OPENCODE_OUTPUT.trim(),
+  output: cleanOutput(FAKE_OPENCODE_OUTPUT).trim(),
 }
 
 const FAKE_LOGINS: Record<string, AccountLogin> = { [CODEX]: FAKE_DEVICE_LOGIN, [OPENCODE]: FAKE_OPENCODE_LOGIN }

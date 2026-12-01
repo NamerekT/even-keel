@@ -1,0 +1,10 @@
+{
+ "cli": "claude",
+ "version": "2.1.333",
+ "command": "claude auth login --claudeai",
+ "recordedAt": "2026-12-01",
+ "chunks": [
+  "Opening browser to sign in…\n",
+  "If the browser didn't open, visit:\nhttps://claude.ai/oauth/authorize?code=true&state=example\nPaste code here if prompted > "
+ ]
+}

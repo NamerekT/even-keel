@@ -1,4 +1,6 @@
+import { StringDecoder } from 'node:string_decoder'
 import type { AccountWatcherOptions, Known, Running } from './watcher-options.js'
+import { TerminalScreen } from '../terminal-screen.js'
 import { NO_SIGN_IN, SIGN_INS } from '../agent/providers.js'
 import { fail, notice, NoticeError, noticeOf, sameNotice, type Notice } from '../notice/notice.js'
 import { appSwitchProblem, type AppId } from './apps.js'
@@ -16,7 +18,6 @@ import { loginLogLine, stopLogin } from './login-run.js'
 import { noteTokenRefused, tokenOver, type LongToken } from './longToken.js'
 import { addTokenAccount, replaceToken, type TokenAccounts } from './tokenAccount.js'
 import {
-  cleanOutput,
   isApiKey,
   loginBlockNotice,
   loginCode,
@@ -73,6 +74,7 @@ export class AccountWatcher {
   private globals: GlobalSignIn[] = []
   private running: Running | undefined
   private output = ''
+  private screen = new TerminalScreen()
   private timer: NodeJS.Timeout | undefined
   private readonly keys: KeyChecks
   private aws: AwsProfiles | undefined
@@ -733,6 +735,7 @@ export class AccountWatcher {
     const running = { child, home, adding }
     this.running = running
     this.output = ''
+    this.screen = new TerminalScreen()
     this.current = {
       agent: home.agent,
       ...(method !== undefined && { method }),
@@ -751,16 +754,18 @@ export class AccountWatcher {
       stopLogin(child)
     }, this.options.loginTimeoutMs)
 
-    const read = (chunk: Buffer) => {
+    const reader = (decoder: StringDecoder) => (chunk: Buffer) => {
       if (this.running !== running || this.current === null) return
-      this.output = (this.output + chunk.toString('utf8')).slice(-MAX_OUTPUT_CHARS)
+      const text = decoder.write(chunk)
+      this.output = (this.output + text).slice(-MAX_OUTPUT_CHARS)
+      this.screen.write(text)
       const urls = [...new Set([...this.current.urls, ...loginUrls(this.output)])]
       const deviceCode = loginCode(this.output) ?? this.current.deviceCode
-      this.current = { ...this.current, urls, deviceCode, output: cleanOutput(this.output).trim().slice(-SHOWN_OUTPUT_CHARS) }
+      this.current = { ...this.current, urls, deviceCode, output: this.screen.text().trim().slice(-SHOWN_OUTPUT_CHARS) }
       this.options.onChange()
     }
-    child.stdout.on('data', read)
-    child.stderr.on('data', read)
+    child.stdout.on('data', reader(new StringDecoder('utf8')))
+    child.stderr.on('data', reader(new StringDecoder('utf8')))
     child.on('error', (error) => {
       clearTimeout(timeout)
       const absent = (error as NodeJS.ErrnoException).code === 'ENOENT'
@@ -772,7 +777,7 @@ export class AccountWatcher {
         void this.finish(running)
         return
       }
-      const lastLine = cleanOutput(this.output).trim().split('\n').at(-1) ?? ''
+      const lastLine = this.screen.text().trim().split('\n').at(-1) ?? ''
       if (this.running === running) this.logEnd(`exited with code ${String(code)}`)
       this.fail(running, notice('login.exited', { code: String(code) }, { detail: lastLine }))
     })

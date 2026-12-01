@@ -2,7 +2,7 @@ import type { CliInstallView } from '../agent/cli-installer.js'
 import type { ActiveChain } from '../chain/dispatcher.js'
 import type { RateLimits } from '../limits/model.js'
 import type { UsageHealth } from '../limits/usage.js'
-import { stripAnsi } from '../ansi.js'
+import { screenText } from '../terminal-screen.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
 import { CLAUDE } from '../claude/name.js'
 import { CODEX } from '../codex/name.js'
@@ -216,7 +216,8 @@ export interface LoginBlock {
   sessions: LoginBlocker[]
 }
 
-const URL_PATTERN = /https:\/\/[^\s"'<>\u001b]+/g
+/** A link counts once something follows it, so a link cut by a chunk is not taken in pieces. */
+const URL_PATTERN = /https:\/\/[^\s"'<>\u001b]+(?=[\s"'<>\u001b])/g
 const TRAILING_PUNCTUATION = /[.,;:!?)\]]+$/
 /** Codex's code is the line under "Enter this one-time code", OpenCode's follows "Enter code:"; a code counts once its line ends. */
 const DEVICE_CODE = /(?:one-time code[^\n]*\n[ \t]*|Enter code:[ \t]*)([A-Z0-9]+(?:-[A-Z0-9]+)*)[ \t]*\n/g
@@ -260,8 +261,9 @@ export function withIdentity(status: AccountStatus, key: string): AccountStatus 
   return status.loggedIn && status.email === null && paysPerToken(status) ? { ...status, email: key } : status
 }
 
+/** A sign-in CLI's output as its terminal would show it: a spinner redrawn in place stays one line (BTN-1968). */
 export function cleanOutput(raw: string): string {
-  return stripAnsi(raw).replace(/\r\n?/g, '\n')
+  return screenText(raw)
 }
 
 export function loginUrls(output: string): string[] {

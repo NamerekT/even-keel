@@ -140,6 +140,11 @@ describe('loginUrls', () => {
   it('finds nothing in output without links', () => {
     expect(loginUrls('Waiting for the browser…')).toEqual([])
   })
+
+  it('waits for the link to end, so a link cut by a chunk is not taken', () => {
+    expect(loginUrls('visit:\nhttps://github.com/login/dev')).toEqual([])
+    expect(loginUrls('visit https://github.com/login/device and enter code')).toEqual(['https://github.com/login/device'])
+  })
 })
 
 describe('loginCode', () => {
