@@ -8,6 +8,7 @@ import type { CatalogBrief } from '../packages/follow.js'
 import type { WarmTask } from '../sessions/keepwarm.js'
 import type { TaskRun } from '../sessions/runs.js'
 import type { BriefAccount } from './account-here.js'
+import { sameJson } from './facts.js'
 
 /** The hub's command that hands the machine what only the hub knows (`docs/machines/seam.md`, "The brief"). */
 export const BRIEF_COMMAND = 'hub.brief'
@@ -66,6 +67,14 @@ export interface HubBrief {
 /** A brief with nothing in it: what the machine holds until the hub's first one comes. */
 export function emptyBrief(): HubBrief {
   return { config: parseConfig({ projects: [] }), runs: {}, tasks: {}, current: {}, demo: [], unattended: false, trimTools: false, warm: [], reports: {} }
+}
+
+/**
+ * Whether a new brief may let a missing CLI copy start downloading on the machine: the hub's consent changed (BTN-1516)
+ * or its choice of copy did, as a switch to the newest release with the consent given long before (BTN-1981).
+ */
+export function copiesMayStart(before: HubBrief, after: HubBrief): boolean {
+  return !sameJson(before.cliConsent ?? [], after.cliConsent ?? []) || !sameJson(before.config.cli, after.config.cli)
 }
 
 /**

@@ -5,6 +5,7 @@ import { accountTie, type AccountTie } from '../limits/polls.js'
 import { MachineEnd, type FolderMarks, type HubTransport } from '../link/machine.js'
 import type { MachineStore } from '../link/machine-store.js'
 import type { MachineAbout, VersionRefusal } from '../link/protocol.js'
+import { copiesMayStart } from '../machine/brief.js'
 import { sameJson } from '../machine/facts.js'
 import { MachineMoves, type HeldMove } from '../machine/moves.js'
 import { machineValue, setMachineValue } from '../machine/state.js'
@@ -212,11 +213,11 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     brief: (brief) => {
       const first = !machine.brief.received
       const changed = !sameJson(brief, machine.brief.whole)
-      const consentBefore = machine.brief.cliConsent()
+      const before = machine.brief.whole
       const runningBefore = running(machine.brief.active())
       machine.brief.take(brief)
-      // The hub's consent to a checked copy is the machine's too (BTN-1516): a copy it now may fetch starts at once.
-      if (!sameJson(consentBefore, machine.brief.cliConsent())) machine.cliCopies.resume()
+      // The hub's consent is the machine's too (BTN-1516): a copy it now may fetch, or the newly chosen one, starts at once.
+      if (copiesMayStart(before, brief)) machine.cliCopies.resume()
       // A chain started or resumed asks its failing servers again at once, not after their backoff (BTN-1518).
       if (running(machine.brief.active()).some((project) => !runningBefore.includes(project))) machine.packages.retryProbes()
       // A machine elsewhere follows the hub's catalog of its projects' packages (BTN-1299).
