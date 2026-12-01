@@ -179,4 +179,32 @@ describe('github card', () => {
     const card = toCard(raw({ comments: { nodes: [node('owner', 'OWNER'), node('stranger', 'NONE')] } }), repos, (comment) => comment.authorAssociation === 'OWNER')
     expect(card.comments.map((each) => [each.author, each.outsider])).toEqual([['owner', undefined], ['stranger', true]])
   })
+
+  it('gives the uploads of the description and the comments as files the service serves, each once', () => {
+    const shot = 'https://github.com/user-attachments/assets/b24027f6-4820-4f55-9258-d80d7b7ca8d0'
+    const text = 'https://github.com/user-attachments/files/123/default.txt'
+    const card = toCard(
+      raw({
+        body: `See ![Image](${shot}) and https://example.com/page.png`,
+        comments: { nodes: [{ author: { login: 'octocat' }, authorAssociation: 'OWNER', createdAt: '2026-10-01T10:00:00Z', body: `[notes.txt](${text}) and again ${shot}` }] },
+      }),
+      repos,
+    )
+    expect(card.attachments).toEqual([
+      { file: shot, name: 'b24027f6-4820-4f55-9258-d80d7b7ca8d0', type: '', size: 0, url: null },
+      { file: text, name: 'notes.txt', type: '', size: 0, url: null },
+    ])
+  })
+
+  it('marks a file only outsiders comments carry, and not one a member links too', () => {
+    const theirs = 'https://github.com/user-attachments/files/1/theirs.txt'
+    const shared = 'https://github.com/user-attachments/files/2/shared.txt'
+    const node = (login: string, authorAssociation: string, body: string) => ({ author: { login }, authorAssociation, createdAt: '2026-10-01T10:00:00Z', body })
+    const card = toCard(
+      raw({ comments: { nodes: [node('stranger', 'NONE', `${theirs} ${shared}`), node('owner', 'OWNER', shared)] } }),
+      repos,
+      (comment) => comment.authorAssociation === 'OWNER',
+    )
+    expect(card.attachments.map((each) => [each.name, each.outsider])).toEqual([['theirs.txt', true], ['shared.txt', undefined]])
+  })
 })
