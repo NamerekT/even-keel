@@ -35,7 +35,7 @@ Installed with npm, Even Keel does not carry Huly's client (about 20 MB): it ins
 
 ### GitHub
 
-A [fine-grained token](https://github.com/settings/personal-access-tokens/new) on the repositories, with the rights in [Token permissions](tracker-several.md#token-permissions). A fine-grained token covers one owner: a personal repository and an organization's need a profile each. The profile shows when its token expires.
+A [fine-grained token](https://github.com/settings/personal-access-tokens/new) on the repositories, with the rights in [Token permissions](tracker-several.md#token-permissions). A fine-grained token covers one owner: a personal repository and an organization's need a profile each. The profile shows when its token expires. In a private repository GitHub gives a fine-grained token the pictures dropped into an issue but not other files: sessions see such a file as unavailable. Paste its text into the issue instead, or use a classic token with `repo`.
 
 The project names its repository in **Repository on GitHub**, such as `octo-org/abc`.
 
