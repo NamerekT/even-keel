@@ -32,6 +32,11 @@ export interface AgentEntry {
   ask?: Ask
   /** The turn ended and no process is left, yet the session goes on with the next `resume` (Codex). */
   resting?: boolean
+  /**
+   * The resting session's last turn broke off (BTN-1966): its process is gone and its output stops short of the turn's
+   * end, as when a restart of Even Keel kills the turn with the service.
+   */
+  cutOff?: true
   /** The last write of a live working turn, including streamed output (Unix ms). */
   silentSince?: number
   /** Since when (ms) the turn whose process lives on has written nothing: taken for hung, the session is idle. */

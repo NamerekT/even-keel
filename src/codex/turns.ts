@@ -106,14 +106,32 @@ export function parseSession(raw: string): CodexSession | undefined {
   return { sessionId, name, cwd, account, startedAt, pid, out, ...window, ...(stopped === true ? { stopped } : {}) }
 }
 
-/** The session as the chain sees it: busy while its turn runs, resting and idle between turns. OpenCode keeps its sessions the same way. */
-export function entryOf(session: CodexSession, live: boolean, kind = CODEX): AgentEntry {
+/**
+ * The session as the chain sees it: busy while its turn runs, resting and idle between turns, `cut` — its last turn's
+ * process went before the turn's end (`cutShort`). OpenCode and Copilot keep their sessions the same way.
+ */
+export function entryOf(session: CodexSession, live: boolean, kind = CODEX, cut = false): AgentEntry {
   const { sessionId, name, cwd, account, startedAt } = session
   const window = session.contextWindow === undefined ? {} : { contextWindow: session.contextWindow, compactAt: compactionLimit(session.contextWindow) }
   const entry: AgentEntry = { id: sessionId, sessionId, kind, name, cwd, account, startedAt, ...window }
   if (session.stopped === true) return { ...entry, state: 'stopped' }
   if (live) return { ...entry, pid: session.pid, processStartedAt: turnStartedAt(session.out) ?? startedAt, status: 'busy', state: 'working' }
-  return { ...entry, status: 'idle', state: 'working', resting: true }
+  return { ...entry, status: 'idle', state: 'working', resting: true, ...(cut && { cutOff: true as const }) }
+}
+
+/**
+ * The output of a turn whose process is gone stops short of the turn's end (BTN-1966): a restart of Even Keel killed
+ * the turn with the service, or its process died. A turn that wrote no event at all never started; its CLI's error says why.
+ */
+export function cutShort(tail: string, ended: (stdout: string) => boolean): boolean {
+  return lastEvent(tail) !== undefined && !ended(tail)
+}
+
+/** The session's entry with its turn read: live, resting, or resting cut off. */
+export async function listedEntry(session: CodexSession, live: (session: CodexSession) => Promise<boolean>, ended: (stdout: string) => boolean, kind: string): Promise<AgentEntry> {
+  if (session.stopped === true) return entryOf(session, false, kind)
+  if (await live(session)) return entryOf(session, true, kind)
+  return entryOf(session, false, kind, cutShort(await outputTail(session.out), ended))
 }
 
 /** The thread a turn runs in, from the first event of `codex exec --json`. */

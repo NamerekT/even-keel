@@ -89,6 +89,11 @@ export interface SessionView {
   lamp: Lamp
   /** Its lamp is `error` and it has no process left (a failed or killed job): nothing runs, the task may go (BTN-1855). */
   ended?: true
+  /**
+   * Its last turn broke off with no answer, its process gone mid-turn, as a restart of Even Keel kills it (`AgentEntry.cutOff`,
+   * BTN-1966): the session waits, and only a message makes it go on. Absent — the turn ended, or the lamp is not `waiting`.
+   */
+  cutOff?: true
   /** The last line of the session's last response is `CHECKPOINT: <path>`: it waits to be handed over, not for an answer. */
   checkpoint: boolean
   waitingFor: string | null

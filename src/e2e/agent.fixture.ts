@@ -59,6 +59,18 @@ export class ScriptedAgent extends ScriptCore {
     this.changed()
   }
 
+  /**
+   * The turn under way dies with the service, as a turn process of OpenCode, Codex or Copilot does on a restart of
+   * Even Keel: its end goes unsaid, and the session rests with its turn cut off (BTN-1966).
+   */
+  dies(sessionId: string): void {
+    const session = this.known.get(sessionId)!
+    session.turn++
+    const { pid: _, ...rest } = session.entry
+    session.entry = { ...rest, resting: true, status: 'idle', state: 'working', cutOff: true }
+    this.changed()
+  }
+
   /** A session ended or stopped: its process left, so the service sees it finished. */
   isGone(sessionId: string): boolean {
     const entry = this.known.get(sessionId)?.entry

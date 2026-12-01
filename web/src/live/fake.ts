@@ -552,6 +552,13 @@ export function createFakeSource(search: string): LiveSource {
     current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? answered : each))
     current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: answered.sessionId, since: ago(42) } }]
   }
+  // An OpenCode turn a restart of the service broke off after an edit: the row's line and the chat's "Continue" (BTN-1966).
+  if (params.get('chain') === 'cutOff' && current.state !== null && active) {
+    const base = session('ABC-5', contextTokens, 'waiting')
+    const cut: SessionView = { ...base, agent: 'opencode', model: null, effort: null, waitingFor: null, asking: false, ask: null, cutOff: true, lastActivityAt: ago(4), feed: [...base.feed, { at: ago(4), kind: 'tool', text: 'Edit src/chain/order.ts' }] }
+    current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? cut : each))
+    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: cut.sessionId, since: ago(42) } }]
+  }
   if ((params.get('chain') === 'mail' || params.get('chain') === 'steer') && current.state !== null && active) {
     const working = session('ABC-5', contextTokens)
     current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? working : each))

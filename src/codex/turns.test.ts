@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { entryOf, parseSession, threadOf, TurnRegistry, turnEnded, turnsOf, type CodexSession } from './turns.js'
+import { cutShort, entryOf, parseSession, threadOf, TurnRegistry, turnEnded, turnsOf, type CodexSession } from './turns.js'
 
 const THREAD = '01a14a18-1d1a-7861-b272-a7d4df8a9b5c'
 
@@ -81,6 +81,26 @@ describe('entryOf', () => {
     const entry = entryOf({ ...session, stopped: true }, false)
     expect(entry).toMatchObject({ state: 'stopped' })
     expect(entry.resting).toBeUndefined()
+  })
+
+  it('rests cut off when its last turn broke off without its end', () => {
+    expect(entryOf(session, false, 'codex', true)).toMatchObject({ status: 'idle', resting: true, cutOff: true })
+    expect(entryOf(session, false).cutOff).toBeUndefined()
+    expect(entryOf(session, true, 'codex', true).cutOff).toBeUndefined()
+    expect(entryOf({ ...session, stopped: true }, false, 'codex', true).cutOff).toBeUndefined()
+  })
+})
+
+describe('cutShort', () => {
+  it('is a turn whose output has events but not its end', () => {
+    expect(cutShort('{"type":"turn.started"}\n{"type":"item.started","item":{}}\n', turnEnded)).toBe(true)
+    expect(cutShort('{"type":"turn.started"}\n{"type":"item.comp', turnEnded)).toBe(true)
+  })
+
+  it('is not an ended turn, nor one that wrote no event', () => {
+    expect(cutShort('{"type":"turn.started"}\n{"type":"turn.completed"}\n', turnEnded)).toBe(false)
+    expect(cutShort('', turnEnded)).toBe(false)
+    expect(cutShort('ERROR spawn failed\n', turnEnded)).toBe(false)
   })
 })
 

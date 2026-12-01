@@ -336,6 +336,7 @@ export class ScriptedAgent implements Agent {
     const at = () => new Date().toISOString()
     session.entry = { ...session.entry, pid: SCRIPT_PID, status: 'busy', state: 'working', resting: false }
     delete session.entry.ask
+    delete session.entry.cutOff
     session.summary = { ...session.summary, apiError: null, checkpoint: null, noChanges: null, pullRequest: null, ask: null, asking: false, lastActivityAt: at(), turn: { startedAt: at(), tool: null } }
     this.changed()
     const cwd = session.entry.cwd

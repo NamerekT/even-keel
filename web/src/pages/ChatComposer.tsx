@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
-import type { Notice } from '../../../src/notice/notice.js'
+import { notice, type Notice } from '../../../src/notice/notice.js'
+import { CUT_OFF_REPLY } from '../../../src/sessions/cutoff.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { SessionView } from '../../../src/state.js'
@@ -86,6 +87,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
   }
   const [acceptClosed, closeAccept] = useAcceptClosed(session)
   const [unsavedClosed, setUnsavedClosed] = useState<string | null>(null)
+  const [cutOffClosed, setCutOffClosed] = useState<string | null>(null)
   // The question being answered leaves at once; a refusal brings it back with its picks, which follow the session's
   // question rather than the shown one.
   const [pending, setPending] = useState<string | null>(null)
@@ -134,14 +136,16 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
   const reason = locked ?? (sending ? t.session.chat.sending : sent.on ? t.session.chat.sent : null)
   const sendTip = mailing ? t.session.chat.mailbox : steering ? t.session.chat.steers : session.lamp === 'error' ? t.session.chat.error : undefined
 
-  const submit = async (renew = false, given?: AskAnswers) => {
+  /** `fixed` — words sent instead of the draft, which stays in the field: "Continue" of a turn that broke off. */
+  const submit = async (renew = false, given?: AskAnswers, fixed?: string) => {
     const answers = given ?? (ask === null ? {} : askAnswers(ask, picks))
+    const keep = asking || fixed !== undefined
     // The reply's card stands in the feed before the server answers, so the question's panel and card never come back
     // in between; on `renew` the window shows the handover with the message instead (BTN-1281).
     const show = () => {
       if (ask !== null) setPending(ask.id)
-      const words = asking ? '' : text
-      const retract = renew ? onRenew(words.trim()) : onSent(sentLine(ask?.id ?? null, answers, words, asking ? [] : files), asking ? [] : files, midTurn)
+      const words = fixed ?? (asking ? '' : text)
+      const retract = renew ? onRenew(words.trim()) : onSent(sentLine(ask?.id ?? null, answers, words, keep ? [] : files), keep ? [] : files, midTurn)
       return (landing?: () => void) => {
         setPending(null)
         retract(landing)
@@ -149,11 +153,11 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
     }
     const ok = await sendAhead(show, () => draft.send(async (message) => post('session/answer', {
       project, task, sessionId: session.sessionId, ask: ask?.id ?? null, answers, renew,
-      text: message.text, files: await Promise.all(message.files.map(encoded)),
-    }), mailing, asking), draft.landing)
+      text: fixed ?? message.text, files: fixed === undefined ? await Promise.all(message.files.map(encoded)) : [],
+    }), mailing, keep), draft.landing)
     if (!ok) return
     setPicks((now) => now.map(() => NO_PICK))
-    if (!asking) command.current?.sent()
+    if (!keep) command.current?.sent()
     if (!midTurn && !renew) sent.begin()
   }
 
@@ -239,6 +243,23 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
             onClose={closeAccept}
           >
             {t.session.acceptAsk}
+          </ComposerBanner>
+        )}
+      </FoldPresence>
+      <FoldPresence className="chat__banner">
+        {session.cutOff === true && !closed && !handing && !sent.on && cutOffClosed !== session.sessionId && (
+          <ComposerBanner
+            tone="warn"
+            tip={say(notice('session.cutOff', {}))}
+            actions={
+              <button type="button" className="button button--small" disabled={sending} onClick={() => void submit(false, undefined, CUT_OFF_REPLY)}>
+                {t.session.cutOffContinue}
+              </button>
+            }
+            closeTip={t.session.cutOffClose}
+            onClose={() => setCutOffClosed(session.sessionId)}
+          >
+            {t.session.cutOffTitle}
           </ComposerBanner>
         )}
       </FoldPresence>

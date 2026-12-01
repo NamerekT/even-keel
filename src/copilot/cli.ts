@@ -11,7 +11,7 @@ import { gatewayName, type SessionStart } from '../agent/contract.js'
 import { yieldMemory } from '../agent/oom.js'
 import { isAlive, killTree, stopTree } from '../agent/process.js'
 import { polledProcessStartedAt, processBelongsToTurn, processStartedAt, turnStartedAt } from '../codex/process.js'
-import { entryOf, lastEvent, outputTail, type CodexSession, type TurnRegistry } from '../codex/turns.js'
+import { lastEvent, listedEntry, outputTail, type CodexSession, type TurnRegistry } from '../codex/turns.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import type { AgentEntry } from '../sessions/agents.js'
 import { eventsFile, loginCommand, parseAuth, tokenFile, tokenOf, trustFolder } from './home.js'
@@ -210,7 +210,7 @@ export class CopilotCli {
 
   async sessions(home: AccountHome): Promise<AgentEntry[]> {
     const sessions = await this.registry.list(home.key)
-    return Promise.all(sessions.map(async (session) => entryOf(session, session.stopped !== true && (await this.turnLive(session)), COPILOT)))
+    return Promise.all(sessions.map((session) => listedEntry(session, (each) => this.turnLive(each), turnEnded, COPILOT)))
   }
 
   async error(home: AccountHome, sessionId: string): Promise<TurnError | undefined> {

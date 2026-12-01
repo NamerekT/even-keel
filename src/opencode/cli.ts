@@ -15,7 +15,7 @@ import { yieldMemory } from '../agent/oom.js'
 import { passedSkillFolders } from '../agent/projectRules.js'
 import { isAlive, killTree, stopTree } from '../agent/process.js'
 import { polledProcessStartedAt, processBelongsToTurn, processStartedAt, turnStartedAt } from '../codex/process.js'
-import { entryOf, lastEvent, outputTail, type CodexSession, type TurnRegistry } from '../codex/turns.js'
+import { lastEvent, listedEntry, outputTail, type CodexSession, type TurnRegistry } from '../codex/turns.js'
 import { parseJsonc } from '../jsonc.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import { samePath } from '../paths.js'
@@ -348,8 +348,8 @@ export class OpenCodeCli {
     const sessions = await this.registry.list(home.key)
     return Promise.all(
       sessions.map(async (session) => {
-        const live = session.stopped !== true && (await this.turnLive(session))
-        const entry = entryOf(session, live, OPENCODE)
+        const entry = await listedEntry(session, (each) => this.turnLive(each), (tail) => turnEnded(tail) || lastEvent(tail)?.type === STREAM_ERROR_EVENT, OPENCODE)
+        const live = entry.pid !== undefined
         if (live && lastEvent(await outputTail(session.out))?.type === STREAM_ERROR_EVENT) return { ...entry, status: 'idle' }
         const changed = live ? await lastChange(home, session) : undefined
         if (changed !== undefined && Date.now() - changed >= LOG_SILENCE_MS) {
