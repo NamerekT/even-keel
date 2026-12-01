@@ -317,7 +317,9 @@ export function ChainList(props: Props) {
                   />
                 </li>
               )}
-              {section.blocks.some((block) => block.locked) && <Bracket blockers=".block--locked" />}
+              {section.blocks.some((block) => block.locked) && (
+                <Bracket blockers=".block--locked" moves={drag?.offsets ?? null} settling={landing !== null || settling || justDropped !== null} />
+              )}
             </ol>
           </section>
         ))}
