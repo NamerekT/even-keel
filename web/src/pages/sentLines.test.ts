@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { USER_MESSAGE_HEAD } from '../../../src/chain/user-message.js'
 import { userLine, type FeedLine } from '../../../src/sessions/transcript.js'
+import { fileName } from './feedLine.js'
 import { observeMessages, sentFeed, shownLines, type SentLine } from './sentLines.js'
 
 const text = (at: string, words: string): FeedLine => ({ kind: 'text', at, text: words })
@@ -93,7 +94,7 @@ describe('observeMessages (BTN-1846)', () => {
   })
 
   it('takes a queue line or a letter for a send the service did not answer, never for a refused one (BTN-1847)', () => {
-    const unsure = sent(1, prompt(at(10), '?'), 1, { failed: true, landing: () => {}, afterMail: 0 })
+    const unsure = sent(1, prompt(at(10), '?'), 1, { failed: true, landing: () => {}, seenMail: [] })
     expect(observeMessages([unsure], [], [prompt(at(12), '?')])).toHaveLength(1)
     const letter = { id: 1, task: 'chat-1', sessionId: 's', text: '?', files: [], postedAt: at(11), fate: 'waiting' as const, event: null, reason: null, settledAt: null }
     expect(observeMessages([unsure], [letter], [])).toEqual([{ ...unsure, mailId: 1, line: { ...unsure.line, files: [] }, returned: undefined, failed: false }])
@@ -111,6 +112,20 @@ describe('observeMessages (BTN-1846)', () => {
     expect(feed.marks.get(landed)).toEqual({ key: 'sent-1', delivery: 'delivered' })
     const idle = sentFeed([prompt(at(0), 'Start'), text(at(5), 'Done'), parsed(12)], [sent(1, prompt(at(10), typed), 2)])
     expect(idle.unread).toEqual([])
+  })
+
+  it("takes the letter of the session's machine for a send while the hub's letter of a higher number is in the mailbox (BTN-1983)", () => {
+    const letter = (id: number, words: string, files: string[]) => ({ id, task: 'chat-1', sessionId: 's', text: words, files, postedAt: at(11),
+      fate: 'waiting' as const, event: null, reason: null, settledAt: null })
+    const earlier = { ...letter(4000, 'Earlier', []), fate: 'delivered' as const }
+    const pictures = ['C:\\repo\\.temp\\inbox\\paste-20261201-163403.png', 'C:\\repo\\.temp\\inbox\\paste-20261201-163403-2.png']
+    const send = sent(1, { ...prompt(at(10), 'Look'), files: pictures.map(fileName) }, 1, { midTurn: true, seenMail: [4000] })
+    const observed = observeMessages([send], [earlier, letter(1201, 'Look', pictures)], [])
+    expect(observed.map((each) => [each.id, each.mailId])).toEqual([[1, 1201], ['mail-4000', 4000]])
+    const feed = sentFeed([prompt(at(0), 'Start'), text(at(20), 'Checking')], observed)
+    expect(feed.all.filter((line) => line.text === 'Look')).toHaveLength(1)
+    const retry = sent(2, prompt(at(30), 'Look'), 2, { seenMail: [4000, 1201] })
+    expect(observeMessages([...observed, retry], [earlier, letter(1201, 'Look', pictures)], []).find((each) => each.id === 2)?.mailId).toBeUndefined()
   })
 
   it('leaves a send long before the queue line alone: the queued message is someone else\'s', () => {
@@ -143,12 +158,12 @@ describe('shownLines (BTN-1698)', () => {
   })
 
   it('shows a message at once while there is no session to read', () => {
-    const mine = sent(0, prompt('09:00', 'Hello'), 0, { first: true, afterMail: 0 })
+    const mine = sent(0, prompt('09:00', 'Hello'), 0, { first: true, seenMail: [] })
     expect(shownLines(null, undefined, [mine])).toEqual({ lines: [], awaitingFirstPrompt: true, starting: true })
   })
 
   it('keeps showing a message sent from this window while the session it started is read', () => {
-    const mine = sent(0, prompt('09:00', 'Hello'), 0, { first: true, afterMail: 0 })
+    const mine = sent(0, prompt('09:00', 'Hello'), 0, { first: true, seenMail: [] })
     expect(shownLines('s1', undefined, [mine])).toEqual({ lines: [], awaitingFirstPrompt: true, starting: true })
   })
 

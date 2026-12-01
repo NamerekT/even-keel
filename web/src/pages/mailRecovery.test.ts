@@ -15,3 +15,22 @@ it('restores the matching bytes when the second of two identical uploads comes b
   expect(restored.recovery?.uploads[0]?.files[0]).toBe(first)
   expect(recoverMail(restored, 'session', mail)).toBe(restored)
 })
+
+it("restores the bytes of a letter the session's machine returned while the hub's letter of a higher number is in the mailbox (BTN-1983)", () => {
+  const file = new File(['one'], 'notes.txt')
+  const hub: Mail = { id: 4000, sessionId: 'session', task: 'ABC-1', files: [], text: 'Earlier', postedAt: '09:00', settledAt: '09:01',
+    event: 'PreToolUse', reason: null, fate: 'delivered' }
+  const recovery = rememberUpload({ text: 'Look', files: [file] }, 'session', [hub])
+  const returned: Mail = { ...hub, id: 1201, files: ['notes.txt'], text: 'Look', postedAt: '10:00', event: null, reason: 'asked', fate: 'returned' }
+  expect(recoverMail({ text: '', files: [], recovery }, 'session', [hub, returned]).files).toEqual([file])
+})
+
+it('restores an upload remembered before BTN-1983 by its highest letter number', () => {
+  const file = new File(['one'], 'notes.txt')
+  const letter: Mail = { id: 3, sessionId: 'session', task: 'ABC-1', files: ['notes.txt'], text: '', postedAt: '10:00', settledAt: '10:01',
+    event: null, reason: 'asked', fate: 'returned' }
+  const recovery = { uploads: [{ session: 'session', afterMail: 2, text: '', files: [file], at: Date.now() }], restored: [] }
+  expect(recoverMail({ text: '', files: [], recovery }, 'session', [letter]).files).toEqual([file])
+  const older = { ...recovery, uploads: [{ ...recovery.uploads[0]!, afterMail: 3 }] }
+  expect(recoverMail({ text: '', files: [], recovery: older }, 'session', [letter]).files).toEqual([])
+})
