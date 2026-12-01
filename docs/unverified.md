@@ -380,6 +380,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 389 | [A task never launched leaves a machine gone](unverified/machines.md#a-task-never-launched-leaves-a-machine-gone-btn-1974) | projects on a hub with machines elsewhere that go off the link while a lane there waits to launch | the project waits with no lane until the machine is back, as before; bring the machine back | — |
 | 390 | [The page of a refused name, on a phone](unverified/page.md#the-page-of-a-refused-name-on-a-phone-btn-1980) | anyone opening the page or an invitation's link on a phone by a name not yet in "Other names of the page" | the phone offers the 403 as a file to download; open the address on a computer or add the name first | — |
 | 391 | [Only the chat's background under Safari's bars over the keyboard](unverified/page.md#only-the-chats-background-under-safaris-bars-over-the-keyboard-btn-1979) | anyone typing in a chat on an iPhone | the page's text shows under Safari's bars, or the page stays blank after the keyboard closes; reload | BTN-1327 |
+| 392 | [The chat field's hint and a video's ▶ on an iPhone](unverified/page.md#the-chat-fields-hint-and-a-videos--on-an-iphone-btn-1978) | anyone writing in a chat on an iPhone | the hint stands at the right of the empty field, or a video's ▶ sits low on its tile; the text still starts at the left | — |
 
 ### Waiting for the event / not checked by choice
 

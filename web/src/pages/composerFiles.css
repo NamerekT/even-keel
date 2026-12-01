@@ -24,6 +24,8 @@
 .chat__tile {
   position: relative;
   display: grid;
+  /* One cell of the tile's size: an auto row grew to a video's or a tall picture's height, and the ▶ centred in that (BTN-1978). */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   flex: none;
   width: 64px;
   height: 64px;

@@ -650,7 +650,8 @@ button.tools__toggle:hover {
     min-height: 0;
   }
 
-  .chat__row:not(.chat__row--readonly) > :nth-last-child(2) {
+  /* The microphone; a browser without dictation (Safari on iOS) has none, and the field is then second from the end (BTN-1978). */
+  .chat__row:not(.chat__row--readonly) > :nth-last-child(2):not(.chat__field) {
     grid-column: 3;
   }
 
