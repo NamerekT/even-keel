@@ -64,7 +64,7 @@ BTN-1363, `MessageMenu` in `web/src/pages/MessageMenu.tsx`, the look of `MoreMen
 
 ## Following the feed's end
 
-The chat and the Activity feed follow their end through `useFeedPin` (BTN-1372). A resize observer keeps a pinned chat at its end through new messages, composer changes and image loads. A wheel, touch, scrollbar or keyboard scroll lets the reader move away. A folded message that was never opened does not scroll its toggle into view as it mounts.
+The chat and the Activity feed follow their end through `useFeedPin` (BTN-1372). A resize observer keeps a pinned chat at its end through new messages, composer changes and image loads; typing in a field of the same window puts it back at once, since a delete that leaves an empty last line makes Chrome clamp the feed a line up for a frame (BTN-1967). A wheel, touch, scrollbar or keyboard scroll lets the reader move away. A folded message that was never opened does not scroll its toggle into view as it mounts.
 
 ## How a live transcript window reads
 
