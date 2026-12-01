@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_RULES } from '../chain/rules.js'
 import { fakeTask } from './fixture.js'
-import { diffStatuses, isOpen, issueLink, parseTaskId, runLabelOf, runLabelText, toTask, type TaskStatus, type TrackerTask } from './model.js'
+import { closedAtOf, diffStatuses, isOpen, issueLink, parseTaskId, runLabelOf, runLabelText, toTask, type TaskStatus, type TrackerTask } from './model.js'
 import type { TrackerCard } from './card.js'
 import { trackerOf, type TaskSource } from './source.js'
 
@@ -225,5 +225,19 @@ describe('trackerOf', () => {
       const loop = tree([raw('ABC-2', { parent: 'ABC-3' }), raw('ABC-3', { parent: 'ABC-2' })])
       expect((await trackerOf(loop).brief!('ABC-3')).ancestors?.map((each) => each.id)).toEqual(['ABC-2'])
     })
+  })
+})
+
+describe('closedAtOf', () => {
+  const done: TaskStatus = { name: 'Done', category: 'Won' }
+  it('dates a closed task in ISO, whatever form the tracker writes', () => {
+    expect(closedAtOf(done, '2026-01-01T10:00:00.000+0000')).toEqual({ closedAt: '2026-01-01T10:00:00.000Z' })
+    expect(closedAtOf({ name: 'Canceled', category: 'Lost' }, '2026-01-01T10:00:00Z')).toEqual({ closedAt: '2026-01-01T10:00:00.000Z' })
+  })
+  it('gives nothing for an open task, a missing or an unreadable time', () => {
+    expect(closedAtOf({ name: 'Todo', category: 'ToDo' }, '2026-01-01T10:00:00Z')).toEqual({})
+    expect(closedAtOf(done, null)).toEqual({})
+    expect(closedAtOf(done, undefined)).toEqual({})
+    expect(closedAtOf(done, 'soon')).toEqual({})
   })
 })

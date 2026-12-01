@@ -379,6 +379,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 385 | [A chat feed still while a delete takes a line off the field](unverified/page.md#a-chat-feed-still-while-a-delete-takes-a-line-off-the-field-btn-1967) | anyone deleting the last line of a multi-line chat draft, on a fast monitor or a phone | the feed jumps a line up and back for one frame; nothing to do, it settles at its end | BTN-1327 |
 | 386 | [A turn a restart broke off](unverified/sessions.md#a-turn-a-restart-broke-off-btn-1966) | Codex, OpenCode and Copilot sessions on a hub or machine that restarts mid-turn, Docker installs on every update | the session stands as waiting with no mark of the break; answer it from the chat | — |
 | 387 | [A turn a restart broke off, continued by the chain](unverified/sessions.md#a-turn-a-restart-broke-off-continued-by-the-chain-btn-1970) | projects with "Continue a broken-off turn" on, Codex, OpenCode and Copilot sessions, Docker installs on every update | the session waits with the "turn broke off" mark; press Continue in the chat | — |
+| 388 | [The archive in the order tasks closed, from a live tracker](unverified/trackers.md#the-archive-in-the-order-tasks-closed-from-a-live-tracker-btn-1973) | projects on GitHub, GitLab, Forgejo, Jira or Linear with closed tasks in the chain's archive | the archive's rows go by their last launch, as before, or a closed task stands out of time order; the tracker lists them by close | — |
 
 ### Waiting for the event / not checked by choice
 

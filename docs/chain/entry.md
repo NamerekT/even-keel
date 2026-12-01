@@ -64,7 +64,7 @@ A project's `fillMilestone` (off by default, applied on the fly) gives a task th
 - Only the move is checked (`jumpsAhead`): what the shown order already has above a running task stays allowed there — one the chain went past, one that got ready since — so a drop far from the running tasks is never refused.
 - The order the service builds holds the same group (BTN-1641): `TaskLists.preferred` puts every running lane's task ahead of the saved order, the head lane's first, and `withFresh` places a new task — and the landing preview of a backlog task — no higher than right after the last of them, so the ghost never stands inside the group "Under way".
 
-`chainOrder` inserts newly unblocked tasks by binary search instead of sorting again; `closedOrder` orders the archive with it, and a test bounds its collation calls for a large archive (BTN-515).
+`chainOrder` inserts newly unblocked tasks by binary search instead of sorting again; `closedOrder` orders the archive with it, and a test bounds its collation calls for a large archive (BTN-515). Over that order `closedOrder` places the closed tasks by when they closed (`closedAt`, BTN-1973, `docs/trackers/layer.md`, "When a task closed"), one without that time by its last launch, a fix of main by its end; only the tasks with neither stand first, in the blocking order.
 
 ## Task feeds (BTN-66)
 

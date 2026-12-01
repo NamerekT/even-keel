@@ -55,6 +55,14 @@ describe('linear issue to task', () => {
     expect(task.milestone?.trackerOrder).toBeUndefined()
   })
 
+  it('dates a done issue by completedAt and a canceled one by canceledAt (BTN-1973)', () => {
+    const done = issue('ENG-7', { state: { name: 'Done', type: 'completed' }, completedAt: '2026-01-02T03:04:05.000Z', canceledAt: null })
+    expect(toTrackerTask(done).closedAt).toBe('2026-01-02T03:04:05.000Z')
+    const canceled = issue('ENG-8', { state: { name: 'Canceled', type: 'canceled' }, completedAt: null, canceledAt: '2026-01-03T00:00:00.000Z' })
+    expect(toTrackerTask(canceled).closedAt).toBe('2026-01-03T00:00:00.000Z')
+    expect(toTrackerTask(issue('ENG-9', { completedAt: '2026-01-02T03:04:05.000Z' }))).not.toHaveProperty('closedAt')
+  })
+
   it('takes the fields the chain needs', () => {
     const raw = issue('ENG-7', {
       title: 'Add login',

@@ -174,6 +174,20 @@ describe('the built-in tracker as a task source', () => {
     expect(await source.closedPage!(XYZ, open, { after: null, limit: 2 })).toEqual({ total: 0, tasks: [], next: null })
   })
 
+  it('dates a closed task by its last status change in the chain\'s read and the archive\'s pages alike, an open one not (BTN-1973)', async () => {
+    const at = (iso: string) => new BuiltinStore(db, undefined, () => new Date(iso))
+    await at('2026-01-01T00:00:00Z').create({ project: ABC, title: 'Closed late', milestone: 'v0.1' })
+    await at('2026-01-02T00:00:00Z').create({ project: ABC, title: 'Born done', status: 'Done', milestone: 'v0.1' })
+    await at('2026-01-03T00:00:00Z').create({ project: ABC, title: 'Open', milestone: 'v0.1' })
+    await at('2026-01-05T00:00:00Z').edit({ project: ABC, number: 1 }, { field: 'status', from: 'Todo', to: 'Done' })
+    await at('2026-01-06T00:00:00Z').edit({ project: ABC, number: 1 }, { field: 'title', from: 'Closed late', to: 'Renamed later' })
+    const dates = (tasks: { id: string; closedAt?: string }[]) => Object.fromEntries(tasks.map((task) => [task.id, task.closedAt ?? null]))
+    const expected = { 'ABC-1': '2026-01-05T00:00:00.000Z', 'ABC-2': '2026-01-02T00:00:00.000Z' }
+    expect(dates((await source.chainTasks(ABC, open)).tasks)).toEqual({ ...expected, 'ABC-3': null })
+    expect(dates((await source.closedPage!(ABC, open, { after: null, limit: 5 })).tasks)).toEqual(expected)
+    expect(dates(await source.tasks!(['ABC-1']))).toEqual({ 'ABC-1': expected['ABC-1'] })
+  })
+
   it('gives a closed task with its labels: the "Outside the chain" archive keeps the excluded ones (BTN-1673)', async () => {
     await store.create({ project: ABC, title: 'Hand work', status: 'Done' })
     await store.relabel({ project: ABC, number: 1 }, { add: ['Manual', 'Bug'], remove: [] })

@@ -90,6 +90,12 @@ describe('github issue to task', () => {
     expect(toTrackerTask(raw, repos)).toMatchObject({ subtasks: 3, milestone: { label: 'Later', targetDate: null } })
   })
 
+  it('dates a closed issue by its closedAt, never an open one (BTN-1973)', () => {
+    const closedAt = '2026-01-02T03:04:05Z'
+    expect(toTrackerTask(issue(7, { state: 'CLOSED', stateReason: 'COMPLETED', closedAt }), repos).closedAt).toBe('2026-01-02T03:04:05.000Z')
+    expect(toTrackerTask(issue(7, { state: 'OPEN', closedAt }), repos)).not.toHaveProperty('closedAt')
+  })
+
   it('takes the status from the state and its reason', () => {
     expect(toTrackerTask(issue(7, { state: 'CLOSED', stateReason: 'NOT_PLANNED' }), repos).status).toEqual({ name: 'Not planned', category: 'Lost' })
   })

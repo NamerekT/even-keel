@@ -1372,6 +1372,28 @@ describe('chainBlocks', () => {
     expect(chainBlocks(state, 'ABC').map((block) => block.id)).toEqual(['ABC-3', 'ABC-2', 'ABC-1'])
   })
 
+  it('orders closed tasks by when they closed, a task without that time by its last launch, only those with neither first', () => {
+    const launch = (at: string) => ({ sessionId: `s-${at}`, at, how: 'launch' as const, resumed: 0, answers: 0 })
+    const closed = (id: string, closedAt: string): ProjectTask => ({ ...task(id, 'Won'), closedAt })
+    const state = stateOf({
+      tasks: [
+        closed('ABC-1', '2026-01-03T12:00:00.000Z'),
+        closed('ABC-2', '2026-01-02T15:00:00.000Z'),
+        task('ABC-3', 'Won'),
+        task('ABC-4', 'Lost'),
+        closed('ABC-5', '2026-01-01T12:00:00.000Z'),
+        closed('ABC-6', '2026-01-01T13:00:00.000Z'),
+      ],
+      taskSessions: {
+        'ABC-2': [launch('2026-01-02T12:00:00.000Z')],
+        'ABC-3': [launch('2026-01-04T12:00:00.000Z')],
+        // Launched again after the close: the close still places it.
+        'ABC-6': [launch('2026-01-05T12:00:00.000Z')],
+      },
+    })
+    expect(chainBlocks(state, 'ABC').map((block) => block.id)).toEqual(['ABC-4', 'ABC-5', 'ABC-6', 'ABC-2', 'ABC-1', 'ABC-3'])
+  })
+
   it('marks which tasks are open and carries their blockers', () => {
     const state = stateOf({
       tasks: [task('ABC-1', 'Won'), task('ABC-2', 'ToDo', ['ABC-1']), task('ABC-3', 'ToDo', ['ABC-2', 'XYZ-4'])],

@@ -43,6 +43,11 @@ export interface TrackerTask {
   /** The name of the task's component in a tracker that keeps them (Huly, Jira, the built-in one; BTN-1273); absent — none. */
   component?: string
   /**
+   * When a closed task closed, ISO (BTN-1973): the tracker's own time, else the chain's (`withClosedAt`); absent — an
+   * open task or one no source dates. Huly keeps none. The archive orders closed tasks by it.
+   */
+  closedAt?: string
+  /**
    * Opened by someone who is not one of the repository's own people, by the comments' trust rule (BTN-1123: GitHub,
    * GitLab, Forgejo, in `chainTasks` and `editor.list`). Such a task enters the chain only with an entry label
    * (`entryLabels`), and without one the tasks tools give none of its text (BTN-1125).
@@ -165,6 +170,16 @@ export function withAncestors(tasks: Task[], open: (task: Task) => boolean): Tas
 
 export function isOpen(status: TaskStatus): boolean {
   return status.category !== 'Won' && status.category !== 'Lost'
+}
+
+/**
+ * `closedAt` of a task in `status` that a tracker dates `at` (any form `Date.parse` reads), as ISO: nothing for an open
+ * task, a missing or an unreadable time — a reopened issue may keep its old one.
+ */
+export function closedAtOf(status: TaskStatus, at: string | null | undefined): Pick<TrackerTask, 'closedAt'> {
+  if (isOpen(status) || at == null) return {}
+  const ms = Date.parse(at)
+  return Number.isNaN(ms) ? {} : { closedAt: new Date(ms).toISOString() }
 }
 
 /** The statuses in their order, a name once whatever its case: the first one of a name stays (`TaskSource.statuses`). */

@@ -82,6 +82,12 @@ describe('toTrackerTask', () => {
     expect(toTrackerTask(issue('ABC-7'), ORDER, 4).subtasks).toBe(4)
   })
 
+  it('dates a closed issue by its resolution date (BTN-1973)', () => {
+    const resolutiondate = '2026-01-02T03:04:05.000+0000'
+    expect(toTrackerTask(issue('ABC-4', { status: DONE, resolutiondate }), ORDER).closedAt).toBe('2026-01-02T03:04:05.000Z')
+    expect(toTrackerTask(issue('ABC-4', { status: DONE, resolutiondate: null }), ORDER)).not.toHaveProperty('closedAt')
+  })
+
   it('names the first component of an issue, and none for one without', () => {
     const task = toTrackerTask(issue('ABC-4', { components: [{ id: '1', name: 'UI' }, { id: '2', name: 'Server' }] }), ORDER)
     expect(task.component).toBe('UI')

@@ -18,6 +18,12 @@ describe('GitLab issue model', () => {
     expect(toTrackerTask(issue({ description: 'blocked by #99', milestone: null }), [], projects)).toMatchObject({ blockedBy: [], milestone: null })
   })
 
+  it('dates a closed issue by its closed_at (BTN-1973)', () => {
+    const closed_at = '2026-01-02T03:04:05.000+01:00'
+    expect(toTrackerTask(issue({ state: 'closed', closed_at }), [], projects).closedAt).toBe('2026-01-02T02:04:05.000Z')
+    expect(toTrackerTask(issue({ closed_at }), [], projects)).not.toHaveProperty('closedAt')
+  })
+
   it('reads the time estimate as hours for the chain and minutes for the card', () => {
     const sized = issue({ time_stats: { time_estimate: 5400 } })
     expect(toTrackerTask(sized, [], projects).estimate).toBe(1.5)

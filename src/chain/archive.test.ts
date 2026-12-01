@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fakeTask } from '../tracker/fixture.js'
-import { archivedShown, closedFields } from './archive.js'
+import { archivedShown, closedFields, withClosedAt } from './archive.js'
 import type { ClosedTask } from './store.js'
 
 const closed = (task: string, closedAt: string, fields: Partial<ClosedTask> = {}): ClosedTask => ({
@@ -52,6 +52,40 @@ describe('archivedShown', () => {
   it('gives no row the archive kept without a title (BTN-1917)', () => {
     const archive = [closed('ABC-1', '2026-10-20T00:00:00.000Z', { title: '' }), closed('ABC-2', '2026-10-20T00:00:00.000Z')]
     expect(archivedShown(archive, 'abc', [], since).map((task) => task.id)).toEqual(['ABC-2'])
+  })
+})
+
+describe('withClosedAt', () => {
+  const done = { status: { name: 'Done', category: 'Won' as const } }
+  const merged: Record<string, string> = { 'ABC-2': '2026-10-02T00:00:00Z', 'ABC-3': '2026-10-03T00:00:00.000Z' }
+  const archive = [
+    closed('ABC-3', '2026-10-13T00:00:00.000Z'),
+    closed('ABC-4', '2026-10-14T00:00:00.000Z'),
+    closed('ABC-5', '2026-10-15T00:00:00.000Z', { project: 'xyz' }),
+  ]
+
+  it('keeps a tracker\'s own close time, else takes the merge closer\'s, else the archive\'s row of the project (BTN-1973)', () => {
+    const tasks = [
+      { ...fakeTask('ABC-1', done), closedAt: '2026-10-01T00:00:00.000Z' },
+      fakeTask('ABC-2', done),
+      fakeTask('ABC-3', done),
+      fakeTask('ABC-4', done),
+      fakeTask('ABC-5', done),
+      fakeTask('ABC-6', done),
+    ]
+    const dated = withClosedAt(tasks, 'abc', archive, (task) => merged[task])
+    expect(dated.map((task) => [task.id, task.closedAt ?? null])).toEqual([
+      ['ABC-1', '2026-10-01T00:00:00.000Z'],
+      ['ABC-2', '2026-10-02T00:00:00.000Z'],
+      ['ABC-3', '2026-10-03T00:00:00.000Z'],
+      ['ABC-4', '2026-10-14T00:00:00.000Z'],
+      ['ABC-5', null],
+      ['ABC-6', null],
+    ])
+  })
+
+  it('dates no open task, whatever closed it before', () => {
+    expect(withClosedAt([fakeTask('ABC-3')], 'abc', archive, (task) => merged[task])[0]).not.toHaveProperty('closedAt')
   })
 })
 

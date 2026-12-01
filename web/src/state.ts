@@ -779,8 +779,8 @@ export function taskSession(sessions: SessionView[], task: string): SessionView 
 }
 
 /**
- * Closed tasks by their last launch, those never launched first; a fix that is over by the time it ended. `ranAt` — the
- * last launch of a task whose runs the state leaves out (BTN-1256).
+ * Closed tasks by when they closed (BTN-1973), one no source dates by its last launch, those with neither first; a fix
+ * that is over by the time it ended. `ranAt` — the last launch of a task whose runs the state leaves out (BTN-1256).
  */
 function closedOrder(tasks: Task[], runs: Record<string, TaskSession[]>, ranAt: Record<string, string>, fixes: FixEpisode[]): string[] {
   let order: string[]
@@ -790,9 +790,11 @@ function closedOrder(tasks: Task[], runs: Record<string, TaskSession[]>, ranAt: 
     order = tasks.map((task) => task.id).sort(byNumber)
   }
   const ends = new Map(fixes.map((episode) => [episode.id, episode.end!.at]))
-  const lastRun = (id: string) => ends.get(id) ?? runs[id]?.reduce((last, run) => (run.at > last ? run.at : last), '') ?? ranAt[id] ?? ''
-  const never = order.filter((id) => lastRun(id) === '')
-  const ran = [...order.filter((id) => lastRun(id) !== ''), ...ends.keys()].sort((a, b) => lastRun(a).localeCompare(lastRun(b)))
-  return [...never, ...ran]
+  const closes = new Map(tasks.flatMap((task) => (task.closedAt === undefined ? [] : [[task.id, task.closedAt]])))
+  const placedAt = (id: string) =>
+    ends.get(id) ?? closes.get(id) ?? runs[id]?.reduce((last, run) => (run.at > last ? run.at : last), '') ?? ranAt[id] ?? ''
+  const undated = order.filter((id) => placedAt(id) === '')
+  const dated = [...order.filter((id) => placedAt(id) !== ''), ...ends.keys()].sort((a, b) => placedAt(a).localeCompare(placedAt(b)))
+  return [...undated, ...dated]
 }
 

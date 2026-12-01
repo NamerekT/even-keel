@@ -2,7 +2,7 @@ import { headerLevels, inheritedLevels } from '../account/header-levels.js'
 import type { AccountView } from '../account/model.js'
 import { AGENTS } from '../agent/adapters.js'
 import { outdatedDaemonView } from '../agent/versions.js'
-import { archivedShown } from '../chain/archive.js'
+import { archivedShown, withClosedAt } from '../chain/archive.js'
 import { archivePage } from '../chain/archive-pages.js'
 import { outsideArchivePage, outsideTasks } from '../chain/outside.js'
 import { fallbacksSince, fixEpisodes, launchDays, taskSessions, type TaskSession } from '../chain/launches.js'
@@ -192,12 +192,15 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
 
 /**
  * The project's tasks the page gets: those its readers read, and the archive's lately closed ones they no longer give
- * — neither among the tasks nor among the parents, where a closed task that got subtasks has its row (BTN-1917).
+ * — neither among the tasks nor among the parents, where a closed task that got subtasks has its row (BTN-1917). A closed
+ * one its tracker does not date takes the chain's close (`withClosedAt`, BTN-1973).
  */
 function shownTasks(ctx: HostingContext, project: string): Task[] {
   const listed = ctx.tasksByProject.get(project) ?? []
   const given = [...listed, ...(ctx.parentsByProject.get(project) ?? [])]
-  return [...listed, ...archivedShown(ctx.archive, project, given, new Date(Date.now() - RAN_SHOWN_MS))]
+  const readers = readerIds(ctx.configStore.current, project)
+  const merged = (task: string) => readers.map((reader) => ctx.mergeMarks.closedAt(reader, task)).find((at) => at !== undefined)
+  return withClosedAt([...listed, ...archivedShown(ctx.archive, project, given, new Date(Date.now() - RAN_SHOWN_MS))], project, ctx.archive, merged)
 }
 
 /** `EvenKeelState.archiveMore` (BTN-1445): the closed tasks the readers' trackers count, less the closed ones shown. */

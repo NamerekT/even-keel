@@ -1,7 +1,7 @@
 import { sameName } from '../chain/rules.js'
 import { milestoneComparator } from '../chain/order.js'
 import type { TaskAttachment, TaskRef, TrackerCard } from '../tracker/card.js'
-import type { TaskMilestone, TaskPriority, TaskStatus, TrackerTask } from '../tracker/model.js'
+import { closedAtOf, type TaskMilestone, type TaskPriority, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import { adfToMarkdown, type AdfNode, type MediaLink } from './adf.js'
 
 export interface JiraStatus {
@@ -54,6 +54,8 @@ export interface JiraFields {
   attachment?: JiraAttachment[]
   /** Empty where time tracking is off or nothing is estimated. */
   timetracking?: { originalEstimate?: string; originalEstimateSeconds?: number } | null
+  /** When the issue got its resolution; empty in a workflow that closes without one. */
+  resolutiondate?: string | null
 }
 
 export interface JiraIssue {
@@ -70,7 +72,7 @@ export interface JiraComment {
 }
 
 /** The fields a task of the chain needs; the card adds the description and the files. */
-export const TASK_FIELDS = ['summary', 'status', 'priority', 'labels', 'fixVersions', 'parent', 'issuelinks', 'subtasks', 'issuetype', 'timetracking', 'components']
+export const TASK_FIELDS = ['summary', 'status', 'priority', 'labels', 'fixVersions', 'parent', 'issuelinks', 'subtasks', 'issuetype', 'timetracking', 'components', 'resolutiondate']
 export const CARD_FIELDS = [...TASK_FIELDS, 'description', 'attachment']
 
 /** The link type the chain orders by; it is found by this name, so a site that renamed it has no blockers (`jira.blocksType`). */
@@ -141,11 +143,13 @@ const isBlocks = (link: JiraLink) => sameName(link.type.name, BLOCKS)
 export function toTrackerTask(issue: JiraIssue, order: readonly string[], children = issue.fields.subtasks?.length ?? 0): TrackerTask {
   const fields = issue.fields
   const component = fields.components?.[0]?.name
+  const status = jiraStatus(fields.status)
   return {
     ...(component === undefined ? {} : { component }),
     id: issue.key,
     title: fields.summary,
-    status: jiraStatus(fields.status),
+    status,
+    ...closedAtOf(status, fields.resolutiondate),
     blockedBy: (fields.issuelinks ?? []).flatMap((link) => (isBlocks(link) && link.inwardIssue !== undefined ? [link.inwardIssue.key] : [])),
     parent: fields.parent?.key ?? null,
     subtasks: children,

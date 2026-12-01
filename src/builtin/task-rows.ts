@@ -31,6 +31,8 @@ export interface BuiltinTask extends TaskKey {
   version: number
   createdAt: string
   updatedAt: string
+  /** The last change of its status (BTN-1973); one never changed — its last change: when a closed task closed. */
+  statusAt: string
   /** Minutes of the agent's work (BTN-911); `null` — none. */
   estimate: number | null
 }
@@ -120,12 +122,16 @@ export type BuiltinTaskHead = Omit<BuiltinTask, 'description'>
 
 type HeadRow = Omit<TaskRow, 'description' | 'milestone_id' | 'parent_id'> & {
   estimate: number | null; milestone: string | null; milestone_date: number | null; component: string | null; parent: number | null; subtasks: number
+  status_at: string
 }
+
+/** The last change of the task `t`'s status, else its last change: `readClosed` orders the archive by the same. */
+const STATUS_AT = `coalesce((select max(h.at) from builtin_history h where h.task_id = t.id and h.field = 'status'), t.updated_at)`
 type LinkRow = { from_id: string; to_id: string; kind: RelationKind; from_project: string; from_number: number; to_project: string; to_number: number }
 
 const HEAD_SELECT = `select t.id, t.project_id, t.number, t.title, t.description_rev, t.status, t.priority, t.version,
             t.created_at, t.updated_at, t.estimate, m.name as milestone, m.date::float8 as milestone_date, k.name as component,
-            p.number as parent, (select count(*)::int from builtin_tasks c where c.parent_id = t.id) as subtasks`
+            p.number as parent, (select count(*)::int from builtin_tasks c where c.parent_id = t.id) as subtasks, ${STATUS_AT} as status_at`
 const HEAD_JOINS = `left join builtin_milestones m on m.id = t.milestone_id
        left join builtin_components k on k.id = t.component_id
        left join builtin_tasks p on p.id = t.parent_id`
@@ -214,6 +220,7 @@ async function withRelations(db: Db, rows: readonly HeadRow[]): Promise<BuiltinT
       version: row.version,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
+      statusAt: row.status_at,
       estimate: row.estimate,
     }
   })
@@ -242,8 +249,7 @@ export async function readClosed(db: Db, project: string, statuses: readonly str
     parent: number | null; subtasks: number; labels: string[] | null; closed_at: string; total: number
   }>(
     `with closed as (
-       select t.id, t.number, t.title, t.status, t.priority, t.milestone_id, t.parent_id,
-              coalesce((select max(h.at) from builtin_history h where h.task_id = t.id and h.field = 'status'), t.updated_at) as closed_at
+       select t.id, t.number, t.title, t.status, t.priority, t.milestone_id, t.parent_id, ${STATUS_AT} as closed_at
          from builtin_tasks t where t.project_id = $1 and t.status = any($2)
      )
      select n.total, c.number, c.title, c.status, c.priority, c.closed_at, m.name as milestone, m.date::float8 as milestone_date,

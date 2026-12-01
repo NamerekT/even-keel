@@ -1,4 +1,4 @@
-import type { Task } from '../tracker/model.js'
+import { closedAtOf, isOpen, type Task } from '../tracker/model.js'
 import type { ClosedTask } from './store.js'
 
 /**
@@ -29,7 +29,21 @@ export function archivedShown(archive: readonly ClosedTask[], project: string, l
   )
 }
 
-export type ClosedFields = Pick<ClosedTask, 'title' | 'status' | 'milestone' | 'priority' | 'labels'>
+/**
+ * The project's closed tasks dated (BTN-1973): a tracker's own `closedAt` stays; one it does not date (Huly) takes the
+ * merge closer's close of it (`merged`, `merge_closes`), else the close the chain archived. Never `modifiedOn`: a comment
+ * on an old task would move it.
+ */
+export function withClosedAt(tasks: readonly Task[], project: string, archive: readonly ClosedTask[], merged: (task: string) => string | undefined): Task[] {
+  const archived = new Map(archive.flatMap((closed) => (closed.project === project ? [[closed.task, closed.closedAt]] : [])))
+  return tasks.map((task) => {
+    if (task.closedAt !== undefined || isOpen(task.status)) return task
+    const dated = closedAtOf(task.status, merged(task.id) ?? archived.get(task.id))
+    return dated.closedAt === undefined ? task : { ...task, ...dated }
+  })
+}
+
+export type ClosedFields =Pick<ClosedTask, 'title' | 'status' | 'milestone' | 'priority' | 'labels'>
 
 /**
  * What the archive keeps of a task the chain closed: the first of `reads` that gives it — the chain's tasks, then the

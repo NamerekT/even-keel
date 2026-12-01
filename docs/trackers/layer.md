@@ -177,6 +177,16 @@ Checked live on all three ([verified](../verified/trackers.md)).
 - GitHub: GraphQL `issues(states: CLOSED, orderBy: UPDATED_AT DESC)` with `totalCount` and `endCursor`, up to 100 a page; GitHub has no order by closing time either.
 - Linear has none: its GraphQL gives no count of a filtered query. Jira, GitLab and Forgejo have none yet.
 
+## When a task closed
+
+A closed task carries `closedAt` (BTN-1973, ISO, `closedAtOf` in `src/tracker/model.ts`): the chain's archive orders its rows by it (`closedOrder` in `web/src/state.ts`). An open task never has it, even where the tracker keeps an old time of a reopened issue.
+
+- The built-in tracker: the last status change in `builtin_history`, else `updated_at` — the same time `readClosed` orders its pages by (`statusAt` of the task's head), so the state's rows and the older pages meet without a swap.
+- GitHub: the issue's `closedAt`; GitLab and Forgejo: `closed_at`; Jira: `resolutiondate` (empty in a workflow that closes without a resolution); Linear: `completedAt`, a canceled issue `canceledAt`.
+- Huly keeps none, and `modifiedOn` is never taken: a comment on an old task would move it to the bottom.
+
+A closed task its tracker does not date takes the chain's own close when the page's state is built (`withClosedAt` in `src/chain/archive.ts`, from `shownTasks`): the merge closer's (`MergeMarks.closedAt`, the table `merge_closes`), else the archive's row (`closed_tasks.closed_at`, written at the cleanup after Done). Nothing new is stored. A task with neither stands by its last launch; only tasks with none of the three head the archive. An unverified part: [unverified](../unverified/trackers.md#the-archive-in-the-order-tasks-closed-from-a-live-tracker-btn-1973).
+
 ## `logTime`
 
 `logTime(id, entry: TimeEntry)` with the adapter's `logsTime` (EKR-35) writes the agent's active time on a done task into the tracker's time tracking. Tally calls it once per task (`docs/tally/time.md`, "Time reports"), through the profile of the task's project as `timeTrackers` gives it. `entryMinutes` makes whole minutes, at least one. `false` — the tracker refuses time in the project and the task needs no report; any other failure throws.

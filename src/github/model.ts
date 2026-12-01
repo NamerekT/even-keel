@@ -1,5 +1,5 @@
 import type { TaskAttachment, TaskRef, TrackerCard } from '../tracker/card.js'
-import { PRIORITIES, type TaskPriority, type TaskStatus, type TrackerTask } from '../tracker/model.js'
+import { closedAtOf, PRIORITIES, type TaskPriority, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import type { TrackerPlace } from '../tracker/source.js'
 import { uploadsIn } from './uploads.js'
 
@@ -21,6 +21,8 @@ export interface GithubIssue extends IssueRef {
   blockedBy: { nodes: IssueRef[] }
   labels: { nodes: { name: string }[] }
   milestone: { number: number; title: string; dueOn: string | null } | null
+  /** When it last closed; absent — not asked. */
+  closedAt?: string | null
   /** The issue's author, which the chain's reads ask for (BTN-1123): absent — not asked, taken as trusted. */
   author?: { login: string } | null
   authorAssociation?: string
@@ -179,10 +181,12 @@ const outsider = (issue: GithubAuthored, trusted: (who: GithubAuthored) => boole
 export function toTrackerTask(issue: GithubIssue, repos: RepoMap, trusted: (who: GithubAuthored) => boolean = () => true): TrackerTask {
   const labels = issue.labels.nodes.map((label) => label.name)
   const { milestone } = issue
+  const status = githubStatus(issue.state, issue.stateReason)
   return {
     id: repos.idOf(issue),
     title: issue.title,
-    status: githubStatus(issue.state, issue.stateReason),
+    status,
+    ...closedAtOf(status, issue.closedAt),
     blockedBy: issue.blockedBy.nodes.map((ref) => repos.idOf(ref)),
     parent: issue.parent === null ? null : repos.idOf(issue.parent),
     subtasks: issue.subIssuesSummary.total,

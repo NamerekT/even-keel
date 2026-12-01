@@ -28,6 +28,11 @@ export class MergeMarks {
     return this.marks.get(keyOf(project, task))?.commits
   }
 
+  /** When the merge closer closed the task (BTN-1973): the archive dates a task by it where its tracker keeps no time. */
+  closedAt(project: string, task: string): string | undefined {
+    return this.marks.get(keyOf(project, task))?.closedAt
+  }
+
   mark(project: string, task: string, commits: string[]): void {
     const mark = { project, task, commits, closedAt: this.now().toISOString() }
     this.marks.set(keyOf(project, task), mark)

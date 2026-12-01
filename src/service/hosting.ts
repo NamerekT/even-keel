@@ -138,6 +138,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'mailRelay'
   | 'mailbox'
   | 'memory'
+  | 'mergeMarks'
   | 'models'
   | 'monitor'
   | 'noAccountFor'

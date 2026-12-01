@@ -44,7 +44,7 @@ const BY_ID_CHUNK = 50
 const CLOSED_TYPES = new Set(['completed', 'canceled', 'duplicate'])
 
 // Linear rejects a query whose estimated complexity is over 10000, and a list without `first` counts as 50.
-const ISSUE = `id identifier title priority
+const ISSUE = `id identifier title priority completedAt canceledAt
   state { name type }
   parent { identifier }
   children(first: 25) { nodes { id } }
