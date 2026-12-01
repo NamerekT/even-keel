@@ -372,10 +372,13 @@ with own as (
   from per
   group by key
 )
--- The config's longest prefix of the model, else the catalogue row the model was priced by (BTN-859).
+-- The config's longest prefix of the model, else the catalogue row the model was priced by (BTN-859). A dotted Claude
+-- name is matched with hyphens, as Tally's price_key does (BTN-1977); inline, so a database before step 25 reads too.
 select t.key, t.handoffs, t.sessions, t.base, t.recovery, t.note, (
   select p.cache_read from model_prices p
-  where (p.source = 'config' and starts_with(t.model, p.model)) or (p.source = 'catalogue' and p.model = t.price_model)
+  where (p.source = 'config'
+      and starts_with(case when starts_with(t.model, 'claude-') then replace(t.model, '.', '-') else t.model end, p.model))
+    or (p.source = 'catalogue' and p.model = t.price_model)
   order by p.source = 'config' desc, length(p.model) desc limit 1
 ) as cache_read
 from total t`

@@ -533,7 +533,7 @@ export class TallyDb implements Store {
     const result = await this.client.query<CatalogueModel>(
       `select distinct m.provider, m.model from messages m
        where m.provider is not null and m.model is not null and not (m.model = any($1::text[]))
-         and not exists (select 1 from model_prices p where p.source = 'config' and starts_with(m.model, p.model))
+         and not exists (select 1 from model_prices p where p.source = 'config' and starts_with(price_key(m.model), p.model))
        order by m.provider, m.model`,
       [unpriced],
     )

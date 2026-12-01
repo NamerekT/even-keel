@@ -24,10 +24,6 @@ Public evidence consulted for BTN-804: [paseo#8478](https://github.com/getpaseo/
 
 A spent Business seat ([bobiverse#7371](https://github.com/SimonBarnett/bobiverse/issues/7371), 2026-11-14) keeps `unlimited: true` and `percent_remaining: 100` on `premium_interactions` while `remaining` and `entitlement` are 0, `credits_used` is above zero and `overage_permitted` is false. Since EKR-133 such a flag is not taken as unlimited: the month shows nothing left until `quota_reset_date`, and the chain waits instead of starting a task into the refusal. The same shape with overage permitted stays unlimited, as in the source's older fixture. The shape comes from the source's summary, not a raw answer (`test/fixtures/limits/copilot-business-spent.json`). Still unseen live: a paid allowance, the billing fallback with either report, empty/no-quota messages, the provider's response at exhaustion and this Business contradiction in a raw answer. **Workaround:** check the allowance and usage on GitHub's billing page.
 
-## Copilot models in the stats
-
-Copilot names Claude models with dots (`claude-sonnet-4.6`), which no price key of `tally.config.json` matches, so such calls show no cost in `/stats` and the collector logs them as unpriced; the GPT names seen were the API's own. **Workaround:** add a price key with the dotted name.
-
 
 ## Copilot folder sign-in refresh (EKR-73)
 
