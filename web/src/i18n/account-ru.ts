@@ -35,7 +35,7 @@ export const accountRu = {
       foundry: 'Токен живёт около часа и сам не обновляется: цепочка без присмотра встанет — дай аккаунту новый токен.',
     },
     limitsLabel: 'Лимиты',
-    notSupported: 'Нужен платный Copilot',
+    notSupported: 'Нужен платный',
     tokensSource: 'Лимит не читается: токены взяты из статистики.',
     spendTitle: 'Потрачено с ключа этого аккаунта, по Tally',
     tokensToday: 'Сегодня',
