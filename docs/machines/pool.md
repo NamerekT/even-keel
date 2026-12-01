@@ -100,6 +100,7 @@ A folder of the same name and another account is not taken. It reads the brief i
 
 - **None there.** The choice keeps its provider with `absent` and no fallback, and the launch is refused `machines.accountAbsent`, named by the hub's chain with the machine and the account's e-mail, its button "Add account" with that machine picked (`addOn`, `web/src/pages/noticeFix.ts`).
 - **The pool** counts such a machine as one that cannot run the task (`lacks`, `chainMachines`): its lane stays free and the project is not paused while another machine of the pool has the account; with none, the first machine takes it and its lane pauses with that notice.
+- **Where the check asks** (BTN-1986, `launchBlockAt`, `src/machine/block-names.ts`). The launch block of a task is asked of the machine it goes to: the one it went to (`machine_tasks`); bound to none yet, the lane's (`LaunchPauses.admit` and `cleared` pass it, and `firstOf` takes the task that lane's machine takes); with no lane (a wake on feedback), every machine that takes tasks now, serves the project and may run the task — one that would start it is no block, and none at all checks no account, the lane asking once it has one. So Start no longer refuses a project whose account only a machine elsewhere has, and a refusal names the machine the task goes to, not the hub.
 
 ### The port by task
 

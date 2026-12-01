@@ -225,18 +225,42 @@ describe('a machine elsewhere set up for a project', { timeout: scaled(180_000) 
     expect(launches[0]!.account).toBe('work')
   })
 
-  it("launches nothing on the machine's folder of the same name signed in to another account, naming the account absent there (BTN-1311)", async () => {
+  /** The machine's launch block of the task, once the machine has told it the hub. */
+  const blockThere = (machine: string, task: string) => run.service.machineLink.network.port(machine)?.launchBlock(PROJECT_ID, task)
+
+  it("refuses the start on the machine's folder of the same name signed in to another account, naming the account absent there (BTN-1311, BTN-1986)", async () => {
     run.board.add('ABC-1')
     run.agent.script('ABC-1', commitAndMerge('ABC-1.txt'))
     // Only the machine's folder is signed in to another claude.ai account: the hub's of the same name is `script@example.com`.
-    await connectedOnly(() => {
+    const machine = await connectedOnly(() => {
       const file = join(elsewhere.dir, 'accounts', ACCOUNT, '.claude.json')
       const config = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
       writeFileSync(file, JSON.stringify({ ...config, oauthAccount: { accountUuid: 'other-account', emailAddress: 'jane@example.com' } }))
     })
-    await run.startChain(PROJECT_ID)
-    const lane = () => run.service.dispatcher.state.active.find((chain) => chain.project === PROJECT_ID)
-    await run.until(() => JSON.stringify(lane()?.error ?? null).includes('machines.accountAbsent'), `the account named absent: ${JSON.stringify(lane())}`, { limitMs: 10 * 60_000 })
+    await run.until(() => blockThere(machine, 'ABC-1') !== undefined, 'the machine tells its block of ABC-1')
+    // The hub has the account, but the task goes only to the machine: the start names the machine, not the hub.
+    expect(await run.refused('chain/start', { project: PROJECT_ID })).toMatchObject({ code: 'machines.accountAbsent', params: { machine, name: 'Elsewhere' } })
     expect(run.agent.calls.filter((call) => call.kind === 'launch')).toEqual([])
+  })
+
+  it('starts the chain of a project whose account only the machine has, its task going there by its run (BTN-1986)', async () => {
+    // The project's account is the machine's folder `work`: the hub has no folder of it.
+    run.project.accounts = { claude: 'work' }
+    run.agent.statuses.set('work', { email: 'john.doe@example.com' })
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', commitAndMerge('ABC-1.txt'))
+    const machine = await joined(() => renameSync(join(elsewhere.dir, 'accounts', ACCOUNT), join(elsewhere.dir, 'accounts', 'work')))
+    expect(await connect(machine, true)).toMatchObject({ done: true, failure: null })
+    await run.post('task/run', { task: 'ABC-1', machines: [machine] })
+    const own = run.service.machineLink.own()
+    expect(run.service.machineLink.port.launchBlock(PROJECT_ID, 'ABC-1')).toMatchObject({ code: 'machines.accountAbsent' })
+    expect(run.service.machineLink.machines.serves(PROJECT_ID, own)).toBe(true)
+
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done', { limitMs: 10 * 60_000 })
+    const launches = run.agent.calls.filter((call) => call.kind === 'launch')
+    expect(launches.map((call) => call.task)).toEqual(['ABC-1'])
+    expect(launches[0]!.cwd.startsWith(elsewhere.checkout)).toBe(true)
+    expect(launches[0]!.account).toBe('work')
   })
 })

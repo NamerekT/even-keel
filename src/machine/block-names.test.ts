@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { notice } from '../notice/notice.js'
-import { namedBlock } from './block-names.js'
+import { launchBlockAt, namedBlock } from './block-names.js'
 
 const machine = { id: 'm-1', name: 'Example box', own: false }
 const missing = (downloading: boolean) => notice('agent.copyMissing', { title: 'Claude Code', agent: 'claude', downloading })
@@ -26,5 +26,46 @@ describe('a machine\'s launch block on the hub', () => {
     const other = notice('pool.noGit', {})
     expect(namedBlock(other, machine, [])).toBe(other)
     expect(namedBlock(undefined, machine, [])).toBeUndefined()
+  })
+})
+
+describe('the launch block of a task, asked where it goes (BTN-1986)', () => {
+  const absent = notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: '', name: '' })
+  /** The account is signed in only on the machines listed. */
+  const signedIn = (...machines: string[]) => {
+    const asked: string[] = []
+    const blockOf = (id: string) => {
+      asked.push(id)
+      return machines.includes(id) ? undefined : absent
+    }
+    return { asked, blockOf }
+  }
+
+  it('asks only the machine the task went to', () => {
+    const { asked, blockOf } = signedIn('hub')
+    expect(launchBlockAt({ bound: 'm-1', lane: 'hub', open: () => ['hub', 'm-1'] }, blockOf)).toEqual({ machine: 'm-1', block: absent })
+    expect(asked).toEqual(['m-1'])
+  })
+
+  it("asks the lane's machine of a task bound to none, never the hub", () => {
+    const { asked, blockOf } = signedIn('m-1')
+    expect(launchBlockAt({ bound: undefined, lane: 'm-1', open: () => ['hub', 'm-1'] }, blockOf)).toBeUndefined()
+    expect(asked).toEqual(['m-1'])
+  })
+
+  it('without a lane is no block when one machine the task may go to would start it', () => {
+    const { blockOf } = signedIn('m-1')
+    expect(launchBlockAt({ bound: undefined, lane: undefined, open: () => ['hub', 'm-1'] }, blockOf)).toBeUndefined()
+  })
+
+  it('without a lane names the first machine the task may go to when none would start it', () => {
+    const { blockOf } = signedIn()
+    expect(launchBlockAt({ bound: undefined, lane: undefined, open: () => ['m-1', 'm-2'] }, blockOf)).toEqual({ machine: 'm-1', block: absent })
+  })
+
+  it('asks nothing when no machine may take the task now: its lane asks once one does', () => {
+    const { asked, blockOf } = signedIn()
+    expect(launchBlockAt({ bound: undefined, lane: undefined, open: () => [] }, blockOf)).toBeUndefined()
+    expect(asked).toEqual([])
   })
 })

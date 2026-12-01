@@ -8,6 +8,32 @@ export interface BlockedOn {
   own: boolean
 }
 
+/** Where a task's launch may go, as the hub knows it (BTN-1986). */
+export interface LaunchPlaces {
+  /** The machine the task went to; `undefined` — none yet. */
+  bound: string | undefined
+  /** The lane's machine, where a task bound to none goes; `undefined` — no lane asks. */
+  lane: string | undefined
+  /** The machines that take tasks now, serve the project and may run the task, in the order they pull. */
+  open: () => readonly string[]
+}
+
+/**
+ * The launch block of a task, asked of the machine it goes to (BTN-1986): the one it went to, else the lane's, else each
+ * one it may go to — a machine that would start it is no block, and none at all is none: the lane that takes the task
+ * asks its own machine. The block comes with the first machine asked, for `namedBlock`.
+ */
+export function launchBlockAt(places: LaunchPlaces, blockOf: (machine: string) => Notice | undefined): { machine: string; block: Notice } | undefined {
+  const asked = places.bound ?? places.lane
+  let first: { machine: string; block: Notice } | undefined
+  for (const machine of asked === undefined ? places.open() : [asked]) {
+    const block = blockOf(machine)
+    if (block === undefined) return undefined
+    first ??= { machine, block }
+  }
+  return first
+}
+
 /**
  * A machine's launch block as the hub's chain shows it: only the hub knows the name the person gave the machine. A
  * missing checked copy on a machine elsewhere is not the hub page's to download (BTN-1516): it says whether the machine

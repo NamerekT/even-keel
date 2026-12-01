@@ -1,6 +1,7 @@
 import { englishOf, NoticeError, type Notice } from '../notice/notice.js'
 import { isFixName } from './fix.js'
 import { waitsForLimits } from './limitNotice.js'
+import { laneMachine } from './lanes.js'
 import type { ActiveChain, ChainState, DispatcherDeps } from './model.js'
 
 /** Launch blocks Start and Resume go in paused on and the chain lifts by itself once they are gone (`cleared`). */
@@ -18,6 +19,11 @@ export class LaunchPauses {
     return SELF_CLEARING.includes(code)
   }
 
+  /** The lane's machine, where its next task goes; `undefined` — no machines. */
+  private machineOf(chain: ActiveChain): string | undefined {
+    return this.deps.machines === undefined ? undefined : laneMachine(chain, this.deps.machines)
+  }
+
   /**
    * A pause because PR mode had nowhere to go ends by itself once it has: a remote or a token added (EKR-12); so does
    * one because sessions would not see their task, once a package brings the tracker's server or brief is on (BTN-656);
@@ -28,7 +34,7 @@ export class LaunchPauses {
     const task = this.firstOf(chain.project, chain)
     const model = error?.code === 'chain.unknownModel'
     if (!model && !SELF_CLEARING.includes(error?.code ?? '')) return false
-    if (this.block(chain.project, task) !== undefined) return false
+    if (this.block(chain.project, task, this.machineOf(chain)) !== undefined) return false
     if (model && !(await this.modelFits(chain.project, task))) return false
     // The user may have resumed or stopped the chain while the model list was read.
     if (!chain.paused || chain.error !== error || !this.state.active.includes(chain)) return false
@@ -56,7 +62,7 @@ export class LaunchPauses {
    * is changed.
    */
   admit(chain: ActiveChain): void {
-    const reason = this.block(chain.project, this.firstOf(chain.project, chain))
+    const reason = this.block(chain.project, this.firstOf(chain.project, chain), this.machineOf(chain))
     if (reason !== undefined && ![...SELF_CLEARING, 'chain.opencodeCopilot'].includes(reason.code)) throw new NoticeError(reason)
     chain.paused = reason !== undefined
     chain.error = reason ?? null
@@ -72,11 +78,12 @@ export class LaunchPauses {
    * What keeps a new session of the project from starting: the service's blocks, then a tracker its sessions would not
    * see, then a package only the user can make ready, which a fix session of a red main does not wait for. While the
    * task's machine has not read its run (BTN-1914), only the project's own blocks: the task's account is not known yet.
+   * `machine` — the lane's, where a task bound to none yet goes (BTN-1986).
    */
-  block(project: string, task?: string): Notice | undefined {
+  block(project: string, task?: string, machine?: string): Notice | undefined {
     const packages = task !== undefined && isFixName(task) ? undefined : this.deps.machine.packagesPause(project, task)
     const unread = task !== undefined && this.deps.machine.runsUnread?.(project, task) === true
-    return this.deps.blocked(project, unread ? undefined : task) ?? this.deps.trackerBlock(project) ?? packages
+    return this.deps.blocked(project, unread ? undefined : task, machine) ?? this.deps.trackerBlock(project) ?? packages
   }
 
   /**

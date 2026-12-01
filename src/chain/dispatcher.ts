@@ -565,13 +565,15 @@ export class Dispatcher {
   }
 
   /**
-   * The task whose launch the chain waits for: the current one, else the next by the list. `undefined` when unknown
-   * or the order is broken — then `blocked` checks no account, and the launch itself does (BTN-521).
+   * The task whose launch the chain waits for: the current one, else the next by the list — with machines, the one the
+   * lane's machine takes (BTN-1986). `undefined` when unknown or the order is broken — then `blocked` checks no account,
+   * and the launch itself does (BTN-521).
    */
   private firstOf(project: string, chain = this.chainOf(project)): string | undefined {
     if (chain?.current != null) return chain.current.task
+    const machine = chain === undefined ? undefined : this.placement.machineOf(chain)
     try {
-      return this.placement.nextOf(project, this.lists.tasks.get(project) ?? [])
+      return this.placement.nextOf(project, this.lists.tasks.get(project) ?? [], machine, machine === undefined ? undefined : chain)
     } catch {
       return undefined
     }

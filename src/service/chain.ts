@@ -16,7 +16,7 @@ import { runGit } from '../git/run.js'
 import { slotPaths } from '../git/slot.js'
 import { folderGitCredentials } from './git-credentials.js'
 import { LOGBOOK_SERVER } from '../logbook/server.js'
-import { namedBlock } from '../machine/block-names.js'
+import { launchBlockAt, namedBlock } from '../machine/block-names.js'
 import type { MachinePort } from '../machine/port.js'
 import { fail, notice } from '../notice/notice.js'
 import { isInside } from '../paths.js'
@@ -183,15 +183,20 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
     fillsMilestone: (project) => ctx.configStore.current.settings[project]?.fillMilestone ?? false,
     landingHold: (project) => ctx.configStore.current.settings[project]?.landingHold ?? true,
     milestoneOrder: (project) => ctx.configStore.current.settings[project]?.milestoneOrder ?? [],
-    blocked: (project, task) => {
+    blocked: (project, task, lane) => {
       const reason = ctx.profileBlock(project) ?? ctx.pullBlock(project)
       if (reason !== undefined || task === undefined) return reason
-      const block = machine.launchBlock(project, task)
-      if (block === undefined) return block
       const link = ctx.machineLink
       const own = link.own()
-      const id = link.assignments.machineOf(project, task) ?? own
-      return namedBlock(block, { id, name: link.network.names()[id] ?? '', own: id === own }, ctx.cliCopies.consented())
+      const { machines } = link
+      const bound = link.assignments.machineOf(project, task)
+      const open = () => machines.list().map(({ id }) => id).filter((id) => machines.serves(project, id) && machines.runs(project, task, id))
+      // The pool routes a task bound to a machine there and one bound to none to the own machine.
+      const blockOf = (id: string) => (id === bound || id === own ? machine.launchBlock(project, task) : link.network.port(id)?.launchBlock(project, task))
+      const found = launchBlockAt({ bound, lane, open }, blockOf)
+      if (found === undefined) return undefined
+      const id = found.machine
+      return namedBlock(found.block, { id, name: link.network.names()[id] ?? '', own: id === own }, ctx.cliCopies.consented())
     },
     save: (state) => {
       ctx.writes.add('the chain state', saveChainState(ctx.db, state))

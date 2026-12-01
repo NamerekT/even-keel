@@ -258,7 +258,7 @@ export async function launchNext(host: StepHost, chain: ActiveChain, tasks: Task
   // A handover keeps the task's place and branch: like a relay after a limit, it does not wait for main.
   if (fix === undefined && returned === undefined && waits.heldByMain(chain, task, listed)) return 'end'
 
-  const blocked = pauses.block(chain.project, task)
+  const blocked = pauses.block(chain.project, task, machine)
   if (blocked !== undefined) {
     host.halt(chain, blocked)
     return 'end'

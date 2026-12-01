@@ -414,9 +414,10 @@ export interface DispatcherDeps {
   milestoneOrder?: (project: string) => readonly string[]
   /**
    * Why no session of the project starts now; `task` — the one about to start, its label may pick another agent.
-   * Without a task only the project's own requirements are checked, not an agent or account (BTN-521).
+   * Without a task only the project's own requirements are checked, not an agent or account (BTN-521). `machine` — the
+   * lane's, where a task bound to none yet would go (BTN-1986); absent — any machine it may go to.
    */
-  blocked: (project: string, task?: string) => Notice | undefined
+  blocked: (project: string, task?: string, machine?: string) => Notice | undefined
   save: (state: ChainState) => void
   journal: (entry: LaunchEntry) => void
   /**

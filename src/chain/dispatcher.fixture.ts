@@ -296,9 +296,9 @@ export function setup(options: SetupOptions = {}) {
     landingHold: () => options.landingHold ?? true,
     milestoneOrder: (project) => options.milestoneOrder?.[project] ?? [],
     rules: (project, task) => (task === undefined ? undefined : options.rules?.[task.slice(0, task.lastIndexOf('-'))]) ?? options.rules?.[project] ?? DEFAULT_RULES,
-    blocked: (project, id) => {
+    blocked: (project, id, machine) => {
       const blocked = options.blocked
-      if (typeof blocked === 'function') return blocked(project, id)
+      if (typeof blocked === 'function') return blocked(project, id, machine)
       return typeof blocked === 'string' ? textNotice(blocked) : blocked
     },
     save: (state) => saved.push(structuredClone(state)),
