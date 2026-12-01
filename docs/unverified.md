@@ -378,6 +378,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 387 | [A turn a restart broke off, continued by the chain](unverified/sessions.md#a-turn-a-restart-broke-off-continued-by-the-chain-btn-1970) | projects with "Continue a broken-off turn" on, Codex, OpenCode and Copilot sessions, Docker installs on every update | the session waits with the "turn broke off" mark; press Continue in the chat | — |
 | 388 | [The archive in the order tasks closed, from a live tracker](unverified/trackers.md#the-archive-in-the-order-tasks-closed-from-a-live-tracker-btn-1973) | projects on GitHub, GitLab, Forgejo, Jira or Linear with closed tasks in the chain's archive | the archive's rows go by their last launch, as before, or a closed task stands out of time order; the tracker lists them by close | — |
 | 389 | [A task never launched leaves a machine gone](unverified/machines.md#a-task-never-launched-leaves-a-machine-gone-btn-1974) | projects on a hub with machines elsewhere that go off the link while a lane there waits to launch | the project waits with no lane until the machine is back, as before; bring the machine back | — |
+| 390 | [The page of a refused name, on a phone](unverified/page.md#the-page-of-a-refused-name-on-a-phone-btn-1980) | anyone opening the page or an invitation's link on a phone by a name not yet in "Other names of the page" | the phone offers the 403 as a file to download; open the address on a computer or add the name first | — |
 
 ### Waiting for the event / not checked by choice
 

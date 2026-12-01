@@ -13,7 +13,7 @@ To edit the settings as a file:
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `allowedHosts` | `[]` | host names the page may be opened by besides `localhost`, `127.0.0.1`, `[::1]` and `EVEN_KEEL_HOST`, such as a proxy's name; any other `Host` gets 403. **Other names of the page** in **Settings** → **Sign-in and devices** |
+| `allowedHosts` | `[]` | host names the page may be opened by besides `localhost`, `127.0.0.1`, `[::1]` and `EVEN_KEEL_HOST`, such as a proxy's name; any other `Host` gets 403, which names the host to add. A name with its port or a whole address, such as `https://hub.example.com:8444/`, is kept as the host name alone: the port is not compared. **Other names of the page** in **Settings** → **Sign-in and devices** |
 | `language` | the browser's | language of the page: `en` or `ru` ([Languages](page.md#languages)) |
 | `updates.check` | `true` | ask GitHub for Even Keel's releases at start and every 12 hours, without a token; the first start asks about it during setup and checks nothing before. `false` — never ask, and the update window has nothing to offer ([Updating](updating.md#updating)) |
 | `updates.notify` | `true` | a newer release gets a notification in the corner of the page; `false` — only the mark next to the version in the gear menu |

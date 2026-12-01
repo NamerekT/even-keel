@@ -57,6 +57,41 @@ export function tokenForm(language: 'en' | 'ru' = 'en'): string {
 <body><form method="get"><p>${text.ask}</p><input name="token" type="password" autocomplete="current-password" required autofocus><button type="submit">${text.open}</button></form></body></html>`
 }
 
+const HOST_PAGE = {
+  en: {
+    refused: (name: string) => `The page does not answer by the name ${name}.`,
+    add: (host: string) => `To open it by this name, add ${host} under Settings → Sign-in and devices → Other names of the page in a browser that already opens it.`,
+  },
+  ru: {
+    refused: (name: string) => `Страница не отвечает по имени ${name}.`,
+    add: (host: string) => `Чтобы открыть её по этому имени, добавьте ${host} в «Настройки → Вход и устройства → Другие имена страницы» в браузере, где страница уже открывается.`,
+  },
+}
+
+/** The 403 of a `Host` the page does not answer by: the name to enter and the field, as the page labels it (BTN-1980). */
+function hostRefusal(header: string | undefined, host: string | undefined): string {
+  if (host === undefined) return `host ${header ?? '(none)'} is not a host name the page answers by`
+  return `host ${header} is not allowed; add ${host} under Settings → Sign-in and devices → Other names of the page`
+}
+
+/**
+ * The same refusal as a page, for a browser (BTN-1980): a plain-text answer at an address such as `/invite` made
+ * Chrome on iOS offer it as a file to download.
+ */
+export function hostRefusalPage(header: string | undefined, language: 'en' | 'ru' = 'en'): string {
+  const text = HOST_PAGE[language]
+  const host = hostnameOf(header)
+  const code = (value: string) => `<code>${escapeHtml(value)}</code>`
+  const add = host === undefined ? '' : `<p>${text.add(code(host))}</p>`
+  return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Even Keel</title>
+<style>body{font:15px system-ui,sans-serif;background:#16181d;color:#e6e6e6;display:grid;place-items:center;min-height:100vh;margin:0}main{max-width:420px;padding:24px}code{overflow-wrap:anywhere}</style></head>
+<body><main><p>${text.refused(code(header ?? ''))}</p>${add}</main></body></html>`
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
+}
+
 export interface GuardRequest {
   method: string
   url: string
@@ -111,7 +146,7 @@ const WILDCARDS = ['0.0.0.0', '::']
 export function guardHosts(host: string, allowed: readonly string[]): Set<string> {
   const hosts = new Set(LOOPBACK_NAMES)
   if (!WILDCARDS.includes(host)) hosts.add(bare(host))
-  for (const name of allowed) hosts.add(bare(name))
+  for (const name of allowed) hosts.add(pageHostOf(name) ?? bare(name))
   return hosts
 }
 
@@ -143,7 +178,7 @@ export function guardToken(env: NodeJS.ProcessEnv, host: string): string | null 
 export function guard(settings: GuardSettings, request: GuardRequest): GuardVerdict {
   const host = hostnameOf(request.host)
   if (host === undefined || !settings.hosts.has(host)) {
-    return { kind: 'refuse', status: 403, reason: `host ${request.host ?? '(none)'} is not allowed; add it to allowedHosts` }
+    return { kind: 'refuse', status: 403, reason: hostRefusal(request.host, host) }
   }
   // The whole origin, port included: another app on an allowed name is another site (BTN-1080).
   if (request.origin !== undefined && !sameOrigin(request.origin, request.host!)) {
@@ -254,6 +289,21 @@ function oauthSignature(token: string | null, expires: number): string {
 
 function bare(host: string): string {
   return host.trim().toLowerCase().replace(/^\[(.*)\]$/, '$1').replace(/\.$/, '')
+}
+
+/**
+ * A name of "Other names of the page" as a person copies it — a name, a name with a port, a bare IPv6 address or a
+ * whole `http(s)://` address (BTN-1980) — as the bare host name the guard compares; `undefined` — no name.
+ */
+export function pageHostOf(value: string): string | undefined {
+  const text = value.trim()
+  if (!/^https?:\/\//i.test(text)) return hostnameOf(/^[^[\]]*:[^[\]]*:[^[\]]*$/.test(text) ? `[${text}]` : text)
+  try {
+    const url = new URL(text)
+    return url.username === '' && url.password === '' && url.hostname !== '' ? bare(url.hostname) : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** The bare host name of a `Host` header: the passkeys' RP ID. */

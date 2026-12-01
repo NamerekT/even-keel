@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { deviceNameOf } from './access/device-name.js'
 import { keyMarkOf } from './access/store.js'
-import { addressOf, deviceCookie, forwardedOf, guard, isOAuthCallback, oauthCallbackCookie, requestOverHttps, tokenForm, type GuardSettings, type Visitor } from './guard.js'
+import { addressOf, deviceCookie, forwardedOf, guard, hostnameOf, hostRefusalPage, isOAuthCallback,oauthCallbackCookie, requestOverHttps, tokenForm, type GuardSettings, type Visitor } from './guard.js'
 import { oauthCallbackPage } from './profiles/oauth-response.js'
 import { securePage } from './server-security.js'
 
@@ -68,6 +68,10 @@ export function guardedServer(settings: () => GuardSettings, handle: GuardedHand
         response.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(tokenForm(current.language))
         return
       }
+      if (verdict.status === 403 && browsesPage(request) && !current.hosts.has(hostnameOf(request.headers.host) ?? '')) {
+        response.writeHead(403, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(hostRefusalPage(request.headers.host, current.language))
+        return
+      }
       response.writeHead(verdict.status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end(verdict.reason)
       return
     }
@@ -85,4 +89,9 @@ export function guardedServer(settings: () => GuardSettings, handle: GuardedHand
       response.end(String(error))
     })
   })
+}
+
+/** A browser opening an address of the page, not a script or the API: it asks for HTML. */
+function browsesPage(request: IncomingMessage): boolean {
+  return request.method === 'GET' && !(request.url ?? '/').startsWith('/api/') && request.headers.accept?.includes('text/html') === true
 }

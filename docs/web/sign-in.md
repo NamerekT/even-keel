@@ -139,7 +139,7 @@ The "Devices" card of "Sign-in and devices" (BTN-1892). A bench's throwaway head
 
 Every request is checked whatever `EVEN_KEEL_HOST` is:
 
-- its `Host` must be `localhost`, `127.0.0.1`, `[::1]`, `EVEN_KEEL_HOST` or a name in `allowedHosts`, otherwise it gets 403. This stops DNS rebinding — a foreign site whose name was pointed at `127.0.0.1`;
+- its `Host` must be `localhost`, `127.0.0.1`, `[::1]`, `EVEN_KEEL_HOST` or a name in `allowedHosts`, otherwise it gets 403. This stops DNS rebinding — a foreign site whose name was pointed at `127.0.0.1`. The port is not compared: a name kept with its port or as a whole address is read as the host name alone (`pageHostOf`, on save and on read, BTN-1980). The 403 names the host to add and the field as the page labels it; a browser opening an address of the page gets it as an HTML page (`hostRefusalPage`), scripts and the API as a plain line;
 - an `Origin`, if the request has one, must be the page's own: the same name and port as its `Host` (`https://name` matches a `Host` of `name` without a port, as an HTTPS proxy sends it). So neither another site open in your browser nor another app on the same name — a dev server on `localhost:5173`, a service on another port of your tailnet name — can post to the page. Requests without `Origin` (the plugins' hooks, `curl`) pass;
 - a `POST` to `/api/` must be `Content-Type: application/json`, otherwise it gets 415: a browser cannot send that type to another site without asking it first. A script posting to the API sends the header, as `curl -H 'Content-Type: application/json'` does.
 

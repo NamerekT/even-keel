@@ -109,7 +109,14 @@ describe('parseConfig', () => {
     expect(parse({ projects: {}, allowedHosts: [' Pult.Example.com '] }).allowedHosts).toEqual(['pult.example.com'])
     expect(() => parse({ projects: {}, allowedHosts: 'pult.example.com' })).toThrow(/allowedHosts/)
     expect(() => parse({ projects: {}, allowedHosts: [''] })).toThrow(/allowedHosts/)
-    expect(() => parse({ projects: {}, allowedHosts: ['https://pult.example.com'] })).toThrow(/allowedHosts/)
+    expect(() => parse({ projects: {}, allowedHosts: ['pult example com'] })).toThrow(/allowedHosts/)
+  })
+
+  it('keeps a name copied with its port or as a whole address as the name alone (BTN-1980)', () => {
+    expect(parse({ projects: {}, allowedHosts: ['pult.example.com:8444', 'https://Other.Example.com:8444/'] }).allowedHosts).toEqual([
+      'pult.example.com',
+      'other.example.com',
+    ])
   })
 
   it('takes the number of chains run at once as a positive integer', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createHmac } from 'node:crypto'
-import { guard, guardHosts, guardToken, isLoopbackHost, TOKEN_COOKIE, type GuardRequest, type GuardSettings } from './guard.js'
+import { guard, guardHosts, guardToken, isLoopbackHost, pageHostOf, TOKEN_COOKIE, type GuardRequest, type GuardSettings } from './guard.js'
 
 const TOKEN = 'f00dfeedcafe0123456789ab'
 
@@ -32,6 +32,30 @@ describe('guardHosts', () => {
     )
     expect(guardHosts('::', []).has('::')).toBe(false)
     expect(guardHosts('192.0.2.1', []).has('192.0.2.1')).toBe(true)
+  })
+
+  it('takes a name with a port or a whole address as the name alone, as a record kept before BTN-1980 may be', () => {
+    const hosts = guardHosts('127.0.0.1', ['hub.example.ts.net:8444', 'https://Other.Example.com:8444/', '[fd00::1]:4747'])
+    for (const name of ['hub.example.ts.net', 'other.example.com', 'fd00::1']) expect(hosts.has(name)).toBe(true)
+    expect(guard({ hosts, token: null }, request({ host: 'hub.example.ts.net:8444' }))).toEqual({ kind: 'pass' })
+  })
+})
+
+describe('pageHostOf', () => {
+  it('reads a name, a name with a port and an address the way a person copies them', () => {
+    expect(pageHostOf(' Hub.Example.com ')).toBe('hub.example.com')
+    expect(pageHostOf('hub.example.com:8444')).toBe('hub.example.com')
+    expect(pageHostOf('https://hub.example.com:8444/')).toBe('hub.example.com')
+    expect(pageHostOf('https://hub.example.com:8444/invite#secret')).toBe('hub.example.com')
+    expect(pageHostOf('[FD00::1]:4747')).toBe('fd00::1')
+    expect(pageHostOf('fd00::1')).toBe('fd00::1')
+    expect(pageHostOf('hub.example.com.')).toBe('hub.example.com')
+  })
+
+  it('refuses what is no name', () => {
+    for (const value of ['', '  ', 'a b', 'user@hub.example.com', 'hub.example.com/path', 'https://', 'ftp://hub.example.com']) {
+      expect(pageHostOf(value)).toBeUndefined()
+    }
   })
 })
 
@@ -74,6 +98,15 @@ describe('guard: Host', () => {
   it('refuses a request without a Host or with one that is not a host', () => {
     expect(guard(local, request({ host: undefined }))).toMatchObject({ kind: 'refuse', status: 403 })
     expect(guard(local, request({ host: 'a/b@c' }))).toMatchObject({ kind: 'refuse', status: 403 })
+  })
+
+  it('names in the refusal the host to enter, without its port, and the field as the page labels it (BTN-1980)', () => {
+    const verdict = guard(local, request({ host: 'Hub.Example.ts.net:8444' }))
+    expect(verdict).toMatchObject({ kind: 'refuse', status: 403 })
+    const reason = (verdict as { reason: string }).reason
+    expect(reason).toContain('Hub.Example.ts.net:8444')
+    expect(reason).toContain('add hub.example.ts.net under Settings → Sign-in and devices → Other names of the page')
+    expect(reason).not.toContain('allowedHosts')
   })
 
   it('lets a name from allowedHosts in, as a proxy on the same machine sends it', () => {

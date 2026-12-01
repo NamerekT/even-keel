@@ -4,6 +4,7 @@ import { statusMovesOf, type StatusMoves } from './chain/moves.js'
 import { DEFAULT_RULES, sameName, splitsMilestones, type ChainRules } from './chain/rules.js'
 import { CI_KINDS } from './ci/model.js'
 import { DEFAULT_BRANCH, DEFAULT_LANGUAGE, isPlainObject, parseConfig, readKeyOf, RULE_KEYS, withProjectSettings, type EvenKeelConfig } from './config.js'
+import { pageHostOf } from './guard.js'
 import type { NoticeKind } from './notice/kinds.js'
 import { fail } from './notice/notice.js'
 import { cleanRules } from './profiles/rules.js'
@@ -344,7 +345,7 @@ export function withSharedForm(raw: unknown, form: SharedForm, base: SharedForm)
     value('ci', 'ci.rerunFailed', form.ci.rerunFailed),
     value('fillMilestone', 'fillMilestone', form.fillMilestone),
     value('landingHold', 'landingHold', form.landingHold),
-    value('allowedHosts', 'allowedHosts', names(form.allowedHosts).map((name) => name.toLowerCase())),
+    value('allowedHosts', 'allowedHosts', names(form.allowedHosts).map((name) => pageHostOf(name) ?? name.toLowerCase())),
     value('machinesAddress', 'machinesAddress', form.machinesAddress?.trim().toLowerCase() || undefined),
     value('memoryMirror', 'memoryMirror', form.memoryMirror?.trim() || undefined),
     ...(['warn', 'danger'] as const).map((key) => value('context', `context.${key}`, form.context[key])),

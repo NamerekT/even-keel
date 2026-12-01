@@ -58,6 +58,23 @@ describe('guarded API', () => {
     expect(handle).not.toHaveBeenCalled()
   })
 
+  it('shows a browser a page for a name the page does not answer by, and curl the line (BTN-1980)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { send } = await fixture()
+    const host = 'Hub.Example.com:8444'
+    const page = await send('/invite', 'GET', { host, accept: 'text/html,application/xhtml+xml,*/*;q=0.8' })
+    expect(page.status).toBe(403)
+    expect(page.headers['content-type']).toBe('text/html; charset=utf-8')
+    expect(page.headers['content-disposition']).toBeUndefined()
+    expect(page.body).toContain('<code>hub.example.com</code>')
+    expect(page.body).toContain('Other names of the page')
+    const evil = await send('/', 'GET', { host: 'a<b>.example.com', accept: 'text/html' })
+    expect(evil.body).not.toContain('<b>')
+    const line = await send('/invite', 'GET', { host })
+    expect(line.headers['content-type']).toBe('text/plain; charset=utf-8')
+    expect((await send('/api/state', 'GET', { host, accept: 'text/html' })).headers['content-type']).toBe('text/plain; charset=utf-8')
+  })
+
   it('keeps nosniff on entry redirects and unexpected errors', async () => {
     const { send, handle } = await fixture()
     const entered = await send(`/?token=${TOKEN}`)

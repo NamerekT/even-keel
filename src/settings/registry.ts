@@ -6,6 +6,7 @@ import { DEFAULT_RULES, type ChainRules } from '../chain/rules.js'
 import { changelogPath, DEFAULT_CHANGELOG } from '../changelog/file.js'
 import { CI_KINDS, type CiKind, type RemoteProfiles } from '../ci/model.js'
 import type { EvenKeelConfig } from '../config.js'
+import { pageHostOf } from '../guard.js'
 import { isLanguage, LANGUAGES } from '../language.js'
 import { hubUrlOf, MACHINES_PORT } from '../link/address.js'
 import { NOTICE_KINDS, PROJECT_KINDS, RETIRED_NOTICE_KINDS } from '../notice/kinds.js'
@@ -220,9 +221,10 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
     return fields
   } },
   { key: 'allowedHosts', kind: 'list', scopes: ['global'], lands: ['allowedHosts'], default: [], check: (value) => {
-    const names = Array.isArray(value) ? value.map((name) => (typeof name === 'string' ? name.trim().toLowerCase() : '')) : ['']
-    if (names.some((name) => name === '' || /[/\\@?#\s]/.test(name))) throw fail('config.allowedHosts', {})
-    return names
+    // A name copied with its port or as the whole address is kept as the name the guard compares (BTN-1980).
+    const names = Array.isArray(value) ? value.map((name) => (typeof name === 'string' ? pageHostOf(name) : undefined)) : [undefined]
+    if (names.some((name) => name === undefined)) throw fail('config.allowedHosts', {})
+    return names as string[]
   } },
   // The name machines reach the hub by (BTN-1242): set, the hub listens for them; `null` — it does not.
   { key: 'machinesAddress', kind: 'string', scopes: ['global'], lands: ['machinesAddress'], default: null, check: (value) => {
