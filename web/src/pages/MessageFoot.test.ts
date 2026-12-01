@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { t } from '../i18n/index.js'
-import { MessageFoot } from './MessageFoot.js'
+import { AgoTime, MessageFoot } from './MessageFoot.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 Object.defineProperties(HTMLElement.prototype, {
@@ -49,6 +49,11 @@ it('says the time since the message and moves it on by itself', () => {
   expect(time()).toBe('25 minutes ago')
   act(() => vi.advanceTimersByTime(60_000))
   expect(time()).toBe('26 minutes ago')
+})
+
+it('says it short in the left margin of a mid-turn step (BTN-1958)', () => {
+  act(() => root.render(createElement(AgoTime, { at: '2026-06-15T11:35:00Z', hover: true })))
+  expect(host.querySelector('time')!.textContent).toBe('25m ago')
 })
 
 it('has no copy button without a clipboard, and "Accept as answer" only when given', () => {

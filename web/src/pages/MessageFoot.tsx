@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { formatAgoLong, formatFullTime } from '../format.js'
+import { formatAgoLong, formatAgoShort, formatFullTime } from '../format.js'
 import { t } from '../i18n/index.js'
 import { useSharedNow } from '../layout/useNow.js'
 import { CheckIcon, CopyIcon } from '../ui/icons.js'
@@ -11,14 +11,15 @@ const COPIED_MS = 1_000
 
 /**
  * The time of a chat message as the time since it, "25 minutes ago", moving on by itself; the exact moment is its tip.
- * `hover` puts it in the left margin, shown only while the line is pointed at, as the calls and the turn's way there show it.
+ * `hover` puts it in the left margin, shown only while the line is pointed at, as the calls and the turn's way there show it;
+ * the margin is narrow, so there it is short, "25m ago" (BTN-1958).
  */
 export function AgoTime({ at, hover = false }: { at: string; hover?: boolean }) {
   const now = useSharedNow()
   if (at === '') return null
   return (
     <Tipped inline align="start" className={`transcript__time${hover ? ' transcript__time--hover' : ''}`} tip={formatFullTime(at)}>
-      <time dateTime={at}>{formatAgoLong(at, now)}</time>
+      <time dateTime={at}>{(hover ? formatAgoShort : formatAgoLong)(at, now)}</time>
     </Tipped>
   )
 }

@@ -222,8 +222,10 @@ button.transcript__chat-key:focus-visible {
 .transcript__scroll {
   flex: 1;
   min-height: 0;
+  /* The side field holds a mid-turn step's time in any language: "59 мин назад" and the 14 px beside it (BTN-1958). */
+  --time-field: 92px;
   margin: 0 -16px;
-  padding: 0 72px;
+  padding: 0 var(--time-field);
   overflow-y: auto;
   overscroll-behavior: contain;
   overflow-anchor: none;
@@ -276,7 +278,7 @@ button.transcript__chat-key:focus-visible {
    feed's height instead of growing from the 96 px guess under the scroll. */
 .transcript__entry--far {
   --entry-pad: var(--space-6);
-  --entry-reach: 72px;
+  --entry-reach: var(--time-field);
   margin: calc(-1 * var(--entry-pad)) calc(-1 * var(--entry-pad)) calc(-1 * var(--entry-pad)) calc(-1 * var(--entry-reach));
   padding: var(--entry-pad) var(--entry-pad) var(--entry-pad) var(--entry-reach);
 }
