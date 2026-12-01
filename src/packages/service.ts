@@ -456,6 +456,34 @@ export class Packages {
     return sessionReach(this.file, project)
   }
 
+  /** By task, the installs the project's tasks are pinned to here: a machine elsewhere tells its hub (BTN-1992). */
+  pinsOf(project: string): Record<string, Record<string, string>> {
+    return structuredClone(this.file.pins[project] ?? {})
+  }
+
+  /**
+   * The hub takes a machine elsewhere's pins as its own (BTN-1992), so an update here keeps the install a task there
+   * runs on, and with it the install's route: `pins` — the machine's, by project and task; `theirs` — the tasks the hub
+   * gives that machine. A project the machine tells no pins of is left as it is; a task it pins no more is unpinned
+   * here too, and an install the hub no longer has is not taken. `release` lets them go after the task.
+   */
+  holdElsewhere(pins: Record<string, Record<string, Record<string, string>>>, theirs: readonly { project: string; task: string }[]): void {
+    let changed = false
+    for (const { project, task } of theirs) {
+      const told = pins[project]
+      if (told === undefined) continue
+      const kept = Object.fromEntries(Object.entries(told[task] ?? {}).filter(([name, id]) => this.file.packages[name]?.installs.some((each) => each.id === id) === true))
+      if (sameInstalls(this.file.pins[project]?.[task] ?? {}, kept)) continue
+      if (Object.keys(kept).length > 0) (this.file.pins[project] ??= {})[task] = kept
+      else this.unpin(project, task)
+      changed = true
+      this.deps.log(`packages: ${task} on a machine elsewhere is pinned to ${JSON.stringify(kept)}: the hub keeps these installs`)
+    }
+    if (!changed) return
+    this.prune()
+    this.save()
+  }
+
   /** The task is done: its pins go, and with them the installs nothing holds any more. */
   release(project: string, task: string): void {
     if (this.file.pins[project]?.[task] === undefined) return

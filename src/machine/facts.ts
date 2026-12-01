@@ -50,6 +50,8 @@ export interface ProjectFacts {
   runs?: string
   /** `reportedTree` by task. */
   reported: Record<string, string>
+  /** By task, the install of each package its sessions here are pinned to (BTN-1992); absent from a machine older than it. */
+  pins?: Record<string, Record<string, string>>
 }
 
 /**
