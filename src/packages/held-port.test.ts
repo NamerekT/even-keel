@@ -11,6 +11,16 @@ async function freePort(): Promise<number> {
   return typeof address === 'object' && address !== null ? address.port : 0
 }
 
+/** A free port, held: under a full run a neighbouring file may take a port between `freePort` and the hold (BTN-1951). */
+async function holdFreePort(): Promise<number> {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const port = await freePort()
+    if (await holdGatewayPort(port)) return port
+    await releaseHeldPort()
+  }
+  throw new Error('no free port could be held')
+}
+
 function ask(port: number, path = '/'): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
     const req = request({ host: '127.0.0.1', port, path, method: 'POST', headers: { 'content-type': 'application/json' } }, (res) => {
@@ -35,8 +45,7 @@ afterEach(async () => {
 
 describe('the gateway port held from the start (BTN-1544)', () => {
   it('accepts a request before the gateway is ready and hands it over with its body', async () => {
-    const port = await freePort()
-    holdGatewayPort(port)
+    const port = await holdFreePort()
     const answer = ask(port)
     await new Promise((resolve) => setTimeout(resolve, 50))
     const server = await takeHeldPort(port, (req, res) => {
@@ -51,8 +60,7 @@ describe('the gateway port held from the start (BTN-1544)', () => {
   })
 
   it('gives nothing for another port, and the hold stays', async () => {
-    const port = await freePort()
-    holdGatewayPort(port)
+    const port = await holdFreePort()
     await expect(takeHeldPort(port + 1, () => {})).resolves.toBeUndefined()
     await expect(takeHeldPort(0, () => {})).resolves.toBeUndefined()
     const server = await takeHeldPort(port, (_req, res) => res.writeHead(204).end())
@@ -66,13 +74,20 @@ describe('the gateway port held from the start (BTN-1544)', () => {
     servers.push(busy)
     const address = busy.address()
     const port = typeof address === 'object' && address !== null ? address.port : 0
-    holdGatewayPort(port)
+    await expect(holdGatewayPort(port)).resolves.toBe(false)
     await expect(takeHeldPort(port, () => {})).resolves.toBeUndefined()
   })
 
+  it('a second hold, or a hold of port 0, takes nothing', async () => {
+    const port = await holdFreePort()
+    await expect(holdGatewayPort(port + 1)).resolves.toBe(false)
+    await expect(holdGatewayPort(0)).resolves.toBe(false)
+    const server = await takeHeldPort(port, (_req, res) => res.writeHead(204).end())
+    servers.push(server!)
+  })
+
   it('a release answers the waiting requests 503 and frees the port', async () => {
-    const port = await freePort()
-    holdGatewayPort(port)
+    const port = await holdFreePort()
     const answer = ask(port)
     await new Promise((resolve) => setTimeout(resolve, 50))
     await releaseHeldPort()
@@ -87,8 +102,7 @@ describe('the gateway port held from the start (BTN-1544)', () => {
   })
 
   it('the gateway listens on the held port and answers what waited', async () => {
-    const port = await freePort()
-    holdGatewayPort(port)
+    const port = await holdFreePort()
     const answer = ask(port, '/no-such-route')
     await new Promise((resolve) => setTimeout(resolve, 50))
     gateway = new McpGateway({ resolve: () => null, baseEnv: () => ({}), log: () => {} })

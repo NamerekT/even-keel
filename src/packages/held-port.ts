@@ -19,9 +19,12 @@ interface Hold {
 
 let hold: Hold | undefined
 
-/** Takes `port` on 127.0.0.1 and keeps what comes until `takeHeldPort`; a port already taken is not an error. */
-export function holdGatewayPort(port: number): void {
-  if (hold !== undefined || port === 0) return
+/**
+ * Takes `port` on 127.0.0.1 and keeps what comes until `takeHeldPort`; a port already taken is not an error. Resolves to
+ * whether this call took the port: `false` for a port taken elsewhere, port 0 or a hold already made.
+ */
+export function holdGatewayPort(port: number): Promise<boolean> {
+  if (hold !== undefined || port === 0) return Promise.resolve(false)
   const waiting: Hold['waiting'] = []
   const server = createServer((req, res) => {
     if (held.handler !== undefined) return held.handler(req, res)
@@ -37,6 +40,7 @@ export function holdGatewayPort(port: number): void {
   })
   const held: Hold = { port, server, bound, waiting, handler: undefined }
   hold = held
+  return bound
 }
 
 /** The held server for `port`, now answering through `handler`, the requests that waited first; `undefined` without such a hold. */
