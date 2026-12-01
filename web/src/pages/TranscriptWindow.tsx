@@ -134,10 +134,12 @@ interface Props {
    * answers with the title shown now.
    */
   rename?: (name: string) => Promise<string | null>
+  /** A project chat's account in the status line is quiet, as on its card (BTN-1952); absent — the session's state tells. */
+  accountQuiet?: boolean
 }
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
-export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, foot, known, blank, lead, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename }: Props) {
+export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, foot, known, blank, lead, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet }: Props) {
   const actions = useLive()
   const { transcript, onTranscript, state } = actions
   // The live hook gives new functions on every state event; the feed's addresses must not change with them.
@@ -213,7 +215,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const loader = useLoader(error === null && lines === undefined && handing.shown === null)
   // The list mounts once the loaders have left, so the effects that pin it to its end wait for that too.
   const listed = entries != null && loader === 'done' && handing.phase === 'done'
-  const told = useStatusFacts(sessionId, account, chat?.session ?? state?.sessions.find((each) => each.sessionId === sessionId) ?? null)
+  const listedSession = chat?.session ?? state?.sessions.find((each) => each.sessionId === sessionId) ?? null
+  const told = useStatusFacts(sessionId, account, listedSession)
   let facts = told
   if (known !== undefined) {
     facts = starting
@@ -229,7 +232,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const narrow = useNarrow()
   const scale = chat?.scale ?? state?.context ?? null
   // A phone has no status line: the ring in the head opens its facts in a sheet (BTN-1948).
-  const status = narrow ? null : <ChatStatus facts={facts} scale={scale} edits={edits} />
+  const status = narrow ? null : <ChatStatus facts={facts} scale={scale} edits={edits} session={listedSession} starting={starting} {...(accountQuiet === undefined ? {} : { quiet: accountQuiet })} />
   // The task panel at the left of the feed; a fix of main has no card, and on a phone the button opens the full card
   // over the chat, which shows again when it closes.
   useChatViewport(dialogRef, narrow)

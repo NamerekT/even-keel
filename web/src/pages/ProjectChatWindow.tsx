@@ -15,7 +15,7 @@ import { sentLine } from './ChatComposer.js'
 import { encoded } from './fileCopy.js'
 import { chatRenewal, renewalChoice, type ChatRenewal } from './chatRenewal.js'
 import { ChatMenu } from './ChatMenu.js'
-import type { ChatAction } from './projectChats.js'
+import { chatTone, type ChatAction } from './projectChats.js'
 import { ChatRenewDialog } from './ChatRenewDialog.js'
 import { shownAsk } from './composerHold.js'
 import { useChatAccounts } from './useChatAccounts.js'
@@ -85,6 +85,7 @@ export function ProjectChatWindow({ chat, choice, onClose, onContinue, onChanged
       initialPrompt={(chat.state === 'starting' || chat.state === 'working') && chat.last?.from === 'user' ?
         { kind: 'prompt', at: chat.last.at, text: chat.last.text } : undefined}
       rename={rename}
+      accountQuiet={chatTone(chat.state) === 'idle'}
       headMenu={<ChatMenu chat={chat} className="transcript__more" onAct={onAct} />}
       lead={
         <>
