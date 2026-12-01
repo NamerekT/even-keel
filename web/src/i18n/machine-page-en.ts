@@ -7,8 +7,8 @@ export const machinePageEn: Messages['machinePage'] = {
   own: 'this machine',
   online: 'online',
   offline: 'off the link',
-  otherProtocol: (machine, hub) =>
-    `The machine is on another build: its link protocol is version ${machine}, the hub's ${hub}. The hub does not take it and gives it no work until it moves to the hub's build, which it usually does by itself.`,
+  otherProtocol: (machine, hub, itself) =>
+    `The machine is on another build: its link protocol is version ${machine}, the hub's ${hub}. The hub does not take it and gives it no work until it moves to the hub's build${itself ? ', which it usually does by itself' : ''}.`,
   otherProtocolManual: (hub) => `If it has not, install ${hub} on the machine:`,
   follow: {
     failed: (to) => `The machine did not update to the hub's build ${to}: the update failed and it went back to the one before. What went wrong is in the machine's update log (logs/update.log).`,

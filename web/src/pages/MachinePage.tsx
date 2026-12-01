@@ -56,6 +56,49 @@ function ContainerSteps({ version }: { version: string }) {
 }
 
 /**
+ * The bands of a machine elsewhere on another build. Another protocol is refused at the handshake (BTN-1609): one band
+ * says so, and that the machine moves by itself only when it can — not in a container (Docker replaces it, the band
+ * gives the Compose commands, BTN-1440) and with no stuck update, whose reason joins that band (BTN-1945). A stuck
+ * update on the hub's protocol is a band of its own, with "Update" where the link can ask for it.
+ */
+export function VersionBands({ page, reload }: { page: MachinePageView; reload: () => void | Promise<void> }) {
+  const text = t.machinePage
+  if (page.own || page.about === null || page.build === undefined) return null
+  const { about, build } = page
+  const boxed = about.container === true
+  const follow = about.follow
+  if (build.gap === 'protocol') {
+    const stuck = follow === undefined ? '' : ` ${text.follow[follow.stuck](shortRef(follow.to))}`
+    return (
+      <Band tone="warn" className="machine-page__version">
+        <span>{text.otherProtocol(about.api ?? 0, build.hubApi, !boxed && follow === undefined)}{!boxed && stuck}</span>
+        {boxed ? (
+          <ContainerSteps version={page.hubVersion} />
+        ) : (
+          about.commit === undefined && (
+            <>
+              {follow === undefined && <span className="machine-page__step">{text.otherProtocolManual(page.hubVersion)}</span>}
+              <CommandBlock command={`even-keel update ${page.hubVersion}`} />
+            </>
+          )
+        )}
+      </Band>
+    )
+  }
+  if (follow === undefined) return null
+  return boxed ? (
+    <Band tone="warn" className="machine-page__version">
+      <span>{text.followContainer(follow.to)}</span>
+      <ContainerSteps version={follow.to} />
+    </Band>
+  ) : (
+    <Band tone="warn" action={build.update && build.moving === undefined ? <UpdateButton machine={page.id} reload={reload} /> : undefined}>
+      {text.follow[follow.stuck](shortRef(follow.to))}
+    </Band>
+  )
+}
+
+/**
  * The machine's page, read again at each `machines` event, every `REREAD_MS` and at `reload`, whose promise ends once
  * that read has landed; `null` while read, `false` — none.
  */
@@ -114,10 +157,6 @@ function MachineView({ state, page, reload }: { state: EvenKeelState; page: Mach
     if (await send('machines/revoke', { machine: page.id })) navigate('/')
   }
   const more = page.own ? [] : [{ label: text.revoke, danger: true, pick: () => setRevoking(true) }]
-  // Another protocol is refused at the handshake; another build on the hub's one works and is marked by its fact (BTN-1609).
-  const otherProtocol = page.build?.gap === 'protocol'
-  // Docker replaces a machine in a container: the page gives the Compose commands, never an update in place (BTN-1440).
-  const boxed = page.about?.container === true
   return (
     <div className="machine-page__body">
       <PageHead
@@ -128,33 +167,7 @@ function MachineView({ state, page, reload }: { state: EvenKeelState; page: Mach
         <span className={`chip machine-page__state${page.online ? ' machine-page__state--online' : ''}`}>{page.online ? text.online : text.offline}</span>
         {page.own && <span className="tag">{text.own}</span>}
       </PageHead>
-      {!page.own && otherProtocol && page.about !== null && (
-        <Band tone="warn" className="machine-page__version">
-          <span>{text.otherProtocol(page.about.api ?? 0, page.build!.hubApi)}</span>
-          {boxed ? (
-            <ContainerSteps version={page.hubVersion} />
-          ) : (
-            page.about.commit === undefined && (
-              <>
-                <span className="machine-page__step">{text.otherProtocolManual(page.hubVersion)}</span>
-                <CommandBlock command={`even-keel update ${page.hubVersion}`} />
-              </>
-            )
-          )}
-        </Band>
-      )}
-      {!page.own && page.about?.follow !== undefined && page.build !== undefined && !(boxed && otherProtocol) && (
-        boxed ? (
-          <Band tone="warn" className="machine-page__version">
-            <span>{text.followContainer(page.about.follow.to)}</span>
-            <ContainerSteps version={page.about.follow.to} />
-          </Band>
-        ) : (
-          <Band tone="warn" action={page.build.update && page.build.moving === undefined ? <UpdateButton machine={page.id} reload={reload} /> : undefined}>
-            {text.follow[page.about.follow.stuck](shortRef(page.about.follow.to))}
-          </Band>
-        )
-      )}
+      <VersionBands page={page} reload={reload} />
       {page.streamHeld !== undefined && <Band tone="warn" action={<FixButton project={null} fix={{ to: 'guide', href: PROXY_GUIDE }} />}>{text.streamHeld}</Band>}
       {page.stateTooLarge !== undefined && <Band tone="warn">{text.stateTooLarge(page.stateTooLarge.bytes)}</Band>}
       {page.taken.map((each) => (

@@ -6,8 +6,9 @@ export const machinePageRu = {
   own: 'эта машина',
   online: 'на связи',
   offline: 'не на связи',
-  otherProtocol: (machine: number, hub: number) =>
-    `Машина на другой сборке: у неё протокол связи версии ${machine}, у хаба — ${hub}. Хаб её не принимает и работы не даёт, пока она не перейдёт на сборку хаба — обычно она делает это сама.`,
+  /** `itself` — the machine can move by itself: not in a container, no stuck update (BTN-1945). */
+  otherProtocol: (machine: number, hub: number, itself: boolean) =>
+    `Машина на другой сборке: у неё протокол связи версии ${machine}, у хаба — ${hub}. Хаб её не принимает и работы не даёт, пока она не перейдёт на сборку хаба${itself ? ' — обычно она делает это сама' : ''}.`,
   otherProtocolManual: (hub: string) => `Если не перешла — поставьте на машине версию ${hub}:`,
   follow: {
     failed: (to: string) => `Машина не обновилась до сборки хаба ${to}: обновление не удалось, и она вернулась на прежнюю. Что пошло не так — в журнале обновления на машине (logs/update.log).`,
