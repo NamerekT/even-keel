@@ -1,4 +1,4 @@
-import { joinLabels, type Ask, type AskAnswers, type AskQuestion } from '../../../src/sessions/ask.js'
+import { joinLabels, type Ask, type AskAnswers, type AskOption, type AskQuestion } from '../../../src/sessions/ask.js'
 
 /** What the user has picked for one question: option labels, whether "Other" is on, and its text (kept while it is off). */
 export interface Pick {
@@ -42,16 +42,37 @@ export function permissionAnswer(ask: Ask, label: string): AskAnswers {
   return { [ask.questions[0]!.question]: label }
 }
 
+/** The preview an option shows under its description: its own, and only while it is chosen (BTN-1962). */
+export function shownPreview(option: AskOption, pick: Pick): string | undefined {
+  return pick.labels.includes(option.label) ? option.preview : undefined
+}
+
 /**
- * What the preview column shows: `undefined` — no column, as no option has a preview; `null` — the column stays, empty,
- * for an option without one, so pointing at it never reflows the options under the pointer (EKR-139). The pointed
- * option wins, then the picked one, then the first with a preview.
+ * Whether a tap on an option answers the question at once on a phone, as in the Claude app: a single choice whose
+ * options show no preview. With previews the tap only chooses, so the preview opens under the option first.
  */
-export function shownPreview(question: AskQuestion, pointed: string | null, picked: string[]): string | null | undefined {
-  const first = question.options.find((option) => option.preview !== undefined)
-  if (first === undefined) return undefined
-  const shown = question.options.find((option) => option.label === pointed) ?? question.options.find((option) => picked.includes(option.label))
-  return (shown ?? first).preview ?? null
+export function answersOnTap(question: AskQuestion): boolean {
+  return !question.multiSelect && question.options.every((option) => option.preview === undefined)
+}
+
+/**
+ * A tap on an option of question `index` of `count` on a phone: the new pick, and where an answering tap goes — the
+ * next question, or the form's submission on the last; `null` when the tap only chooses.
+ */
+export function tapOption(question: AskQuestion, pick: Pick, label: string, index: number, count: number): { pick: Pick; step: 'next' | 'submit' | null } {
+  const next = chooseLabel(question, pick, label, !pick.labels.includes(label) || !question.multiSelect)
+  return { pick: next, step: !answersOnTap(question) ? null : index === count - 1 ? 'submit' : 'next' }
+}
+
+/** The phone's "Other" field of a single choice, always open: what is typed is the answer, in place of a chosen option. */
+export function typeFreeOther(pick: Pick, other: string): Pick {
+  const typed = other.trim() !== ''
+  return { labels: typed ? [] : pick.labels, otherOn: typed, other }
+}
+
+/** How many answers a multi-select's pick holds: its options and a non-empty "Other". */
+export function pickedCount(pick: Pick): number {
+  return pick.labels.length + (pick.otherOn && pick.other.trim() !== '' ? 1 : 0)
 }
 
 export function chooseLabel(question: AskQuestion, pick: Pick, label: string, on: boolean): Pick {

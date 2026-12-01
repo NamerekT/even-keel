@@ -1,3 +1,5 @@
+import { plural } from './plural.js'
+
 export const composerEn = {
   sending: 'Sending your message…',
   removeFile: (name: string) => `Remove ${name}`,
@@ -14,7 +16,6 @@ export const composerEn = {
   },
   other: 'Other',
   otherPlaceholder: 'Your own answer…',
-  noPreview: 'No preview for this option',
   unsavedTitle: 'This question is not saved by the session yet',
   permission: {
     title: (tool: string, several: boolean) => `The session wants to run ${tool}${several ? ' (several commands)' : ''}`,
@@ -77,4 +78,7 @@ export const composerEn = {
   skip: 'Skip',
   next: 'Next',
   submit: 'Submit',
+  asking: (header: string) => `Asking: ${header}`,
+  askingMany: (count: number) => `Asking ${count} ${plural('en', count, { one: 'question', other: 'questions' })}`,
+  picked: (count: number) => `${count} selected`,
 }

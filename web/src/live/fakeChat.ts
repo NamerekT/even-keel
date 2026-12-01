@@ -25,7 +25,7 @@ export const FAKE_ASK: Ask = {
           description: 'Цепочка идёт дальше, задачи цикла уходят в пропущенные.',
           preview: 'ABC-1 ✓\nABC-2 ✓\nABC-3 ⤼ skipped (cycle)\nABC-5 ⤼ skipped (cycle)\nABC-6 …',
         },
-        // Without a preview: pointing at it keeps the column (EKR-139).
+        // Without a preview: chosen, it shows none (BTN-1962).
         { label: 'Решу позже', description: 'Пока ничего не менять.' },
       ],
     },

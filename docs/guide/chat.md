@@ -14,7 +14,7 @@ A session that needs you asks a question and waits. You answer from the page's c
 
 The **Chat** button of the current session opens its whole transcript with a reply box. The button turns amber while the session waits for you; your answer resumes the session. The session's questions come one at a time as a card with radio buttons or checkboxes and free text.
 
-![The chat window of a session waiting on a question: the head with the sidebar button and the task key, the end of the feed, the question card with its options, a preview and a pager through two questions in place of the reply box, and the line under it with the branch, the account, the model and the context ring](images/chat-window.webp)
+![The chat window of a session waiting on a question: the head with the sidebar button and the task key, the end of the feed, the question card with its options and a pager through two questions in place of the reply box, and the line under it with the branch, the account, the model and the context ring](images/chat-window.webp)
 
 The window's head names the task; point at its title for the session's id, press it to copy the id.
 
@@ -69,7 +69,11 @@ The chat remembers whether the panel was open. On a narrow window the panel lies
 
 ## Answering a question
 
-A question comes to the chat as a card with its options (as in [the window above](#the-chat-window)). While the card is open it stands in place of the reply box: your own words go into its "Other". Once you submit it, or press **Skip** on its last question with none answered, the reply box comes back with whatever you had typed in it before. The same question can be answered in other places, and two kinds of question need a word of their own.
+A question comes to the chat as a card with its options (as in [the window above](#the-chat-window)). While the card is open it stands in place of the reply box: your own words go into its "Other". The feed above holds only a line "Asking: …" that opens into the question. An option with a preview shows it under the option once you pick it.
+
+On a phone the card looks like the Claude app's. In a question with one answer, a tap on an option answers it and goes to the next question, or sends the reply on the last one; the "Other" field is always open at the bottom, and the arrow inside it answers with what you typed. A question whose options have previews waits for the arrow, so you can look at each preview first. A question with several answers has checkboxes, the count of your picks and the arrow.
+
+Once you submit it, or press **Skip** on its last question with none answered, the reply box comes back with whatever you had typed in it before. The same question can be answered in other places, and two kinds of question need a word of their own.
 
 ### From the tracker
 
@@ -144,8 +148,8 @@ Other agents call skills their own way, so their menu has only Even Keel's comma
 ## Keys
 
 - On a computer, Enter sends a reply and Shift+Enter starts a new line; Ctrl+Enter and Cmd+Enter also send. Enter that confirms IME input does not send.
-- In a question's "Other" field, Enter goes to the next question or submits the last one, while Shift+Enter starts a new line. Selecting an option never advances by itself.
-- On a phone or tablet, Enter starts a new line: use the buttons to send or go to the next question.
+- In a question's "Other" field, Enter goes to the next question or submits the last one, while Shift+Enter starts a new line. On a computer, selecting an option never advances by itself.
+- On a phone or tablet, Enter starts a new line: use the buttons to send or go to the next question, or tap an option of a one-answer question.
 
 When a reply cannot go yet, the empty box and the tip of the send button say why. The box grows to five lines and then scrolls.
 

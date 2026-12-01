@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Ask, AskQuestion } from '../../../src/sessions/ask.js'
-import { NO_PICK, carriedPicks, chooseLabel, pickAnswer, shownPreview, toggleOther, typeOther } from './askPick.js'
+import { NO_PICK, answersOnTap, carriedPicks, chooseLabel, pickAnswer, pickedCount, shownPreview, tapOption, toggleOther, typeFreeOther, typeOther } from './askPick.js'
 
 describe('the picks of a question seen again (BTN-1778)', () => {
   const first = { ...single, question: 'First?' }
@@ -48,24 +48,74 @@ describe('the Other pick', () => {
   })
 })
 
-describe('the preview column (EKR-139)', () => {
-  const option = (label: string, preview?: string) => ({ label, description: '', ...(preview === undefined ? {} : { preview }) })
-  const partly = { ...single, options: [option('A', 'code A'), option('B'), option('C', 'code C')] } as AskQuestion
+const option = (label: string, preview?: string) => ({ label, description: '', ...(preview === undefined ? {} : { preview }) })
+const plain = { ...single, options: [option('A'), option('B')] } as AskQuestion
+const partly = { ...single, options: [option('A', 'code A'), option('B'), option('C', 'code C')] } as AskQuestion
 
-  it('has no column when no option has a preview', () => {
-    const plain = { ...single, options: [option('A'), option('B')] } as AskQuestion
-    expect(shownPreview(plain, 'A', [])).toBeUndefined()
-    expect(shownPreview(plain, null, [])).toBeUndefined()
+describe('the preview under the chosen option (BTN-1962)', () => {
+  it('shows nothing while no option is chosen', () => {
+    expect(partly.options.map((each) => shownPreview(each, NO_PICK))).toEqual([undefined, undefined, undefined])
   })
 
-  it('keeps the column while the pointer is on an option without a preview', () => {
-    expect(shownPreview(partly, 'B', [])).toBeNull()
-    expect(shownPreview(partly, null, ['B'])).toBeNull()
+  it('shows only the chosen option its own preview', () => {
+    const pick = chooseLabel(partly, NO_PICK, 'C', true)
+    expect(partly.options.map((each) => shownPreview(each, pick))).toEqual([undefined, undefined, 'code C'])
   })
 
-  it('shows the pointed option, then the picked one, then the first with a preview', () => {
-    expect(shownPreview(partly, 'C', ['A'])).toBe('code C')
-    expect(shownPreview(partly, null, ['C'])).toBe('code C')
-    expect(shownPreview(partly, null, [])).toBe('code A')
+  it('shows nothing for a chosen option without one', () => {
+    const pick = chooseLabel(partly, NO_PICK, 'B', true)
+    expect(partly.options.map((each) => shownPreview(each, pick))).toEqual([undefined, undefined, undefined])
+  })
+})
+
+describe('a tap on a phone (BTN-1962)', () => {
+  it('answers a single choice at once: the next question, the form on the last', () => {
+    expect(tapOption(plain, NO_PICK, 'B', 0, 2)).toEqual({ pick: { ...NO_PICK, labels: ['B'] }, step: 'next' })
+    expect(tapOption(plain, NO_PICK, 'B', 1, 2)).toEqual({ pick: { ...NO_PICK, labels: ['B'] }, step: 'submit' })
+    expect(answersOnTap(plain)).toBe(true)
+  })
+
+  it('only chooses when the options have previews, so the preview opens under it', () => {
+    expect(answersOnTap(partly)).toBe(false)
+    expect(tapOption(partly, NO_PICK, 'A', 1, 2)).toEqual({ pick: { ...NO_PICK, labels: ['A'] }, step: null })
+  })
+
+  it('only toggles an option of a multi-select', () => {
+    const many = { ...plain, multiSelect: true } as AskQuestion
+    expect(answersOnTap(many)).toBe(false)
+    expect(tapOption(many, NO_PICK, 'A', 1, 2).step).toBeNull()
+  })
+
+  it('answers with the option over the words typed into Other', () => {
+    const typed = typeFreeOther(NO_PICK, 'my own')
+    expect(pickAnswer(plain, tapOption(plain, typed, 'A', 0, 1).pick)).toBe('A')
+  })
+})
+
+describe("the phone's open Other field (BTN-1962)", () => {
+  it('answers with what is typed', () => {
+    expect(pickAnswer(plain, typeFreeOther(NO_PICK, 'my own'))).toBe('my own')
+  })
+
+  it('takes the place of an option chosen before', () => {
+    const chosen = chooseLabel(partly, NO_PICK, 'A', true)
+    expect(pickAnswer(partly, typeFreeOther(chosen, 'mine'))).toBe('mine')
+  })
+
+  it('answers nothing once emptied', () => {
+    expect(pickAnswer(plain, typeFreeOther(typeFreeOther(NO_PICK, 'x'), ' '))).toBe('')
+  })
+})
+
+describe('the count of a multi-select', () => {
+  const many = { ...plain, multiSelect: true } as AskQuestion
+
+  it('counts the options and a non-empty Other', () => {
+    let pick = chooseLabel(many, NO_PICK, 'A', true)
+    pick = chooseLabel(many, pick, 'B', true)
+    expect(pickedCount(pick)).toBe(2)
+    pick = toggleOther(many, pick, true)
+    expect(pickedCount(pick)).toBe(2)
+    expect(pickedCount(typeOther(pick, 'extra'))).toBe(3)
   })
 })

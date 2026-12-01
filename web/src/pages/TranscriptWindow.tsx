@@ -199,11 +199,11 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const mediaKeys = useRef(media.keys)
   mediaKeys.current = media.keys
   const view = useCallback((place: number) => setViewing(mediaKeys.current[place] ?? null), [])
-  // An answered question shows as the card of its answer, the one the session waits on — in the panel under the chat.
+  // An answered question shows as the card of its answer; the one the session waits on is a folded line, its form under the chat.
   const pending = chat?.session.ask?.id
   const entries = useMemo(
-    () => (all == null ? null : feedEntries(all.filter((line) => line.ask === undefined || !(answered.has(line.ask.id) || pending === line.ask.id)))),
-    [all, answered, pending],
+    () => (all == null ? null : feedEntries(all.filter((line) => line.ask === undefined || !answered.has(line.ask.id)))),
+    [all, answered],
   )
   const lastText = useMemo(
     () => entries?.findLastIndex(isAgentText) ?? -1,

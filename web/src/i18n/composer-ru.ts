@@ -1,3 +1,5 @@
+import { plural } from './plural.js'
+
 export const composerRu = {
   sending: 'Сообщение отправляется…',
   removeFile: (name: string) => `Убрать ${name}`,
@@ -14,7 +16,6 @@ export const composerRu = {
   },
   other: 'Другое',
   otherPlaceholder: 'Свой ответ…',
-  noPreview: 'У этой опции нет превью',
   unsavedTitle: 'Сессия ещё не записала этот вопрос',
   permission: {
     title: (tool: string, several: boolean) => `Сессия хочет выполнить ${tool}${several ? ' (несколько команд)' : ''}`,
@@ -77,4 +78,7 @@ export const composerRu = {
   skip: 'Пропустить',
   next: 'Дальше',
   submit: 'Отправить',
+  asking: (header: string) => `Спрашивает: ${header}`,
+  askingMany: (count: number) => `Спрашивает: ${count} ${plural('ru', count, { one: 'вопрос', few: 'вопроса', other: 'вопросов' })}`,
+  picked: (count: number) => `Выбрано: ${count}`,
 }

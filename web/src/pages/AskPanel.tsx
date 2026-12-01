@@ -1,10 +1,12 @@
-import { Fold } from '../ui/Fold.js'
-import { ChevronIcon } from '../ui/icons.js'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Fold, FoldBody, FoldToggle } from '../ui/Fold.js'
+import { ChevronIcon, PencilIcon, SendIcon } from '../ui/icons.js'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { chosenLabels, joinLabels, otherAnswer, type Ask, type AskAnswers, type AskQuestion } from '../../../src/sessions/ask.js'
-import { NO_PICK, chooseLabel, pickAnswer, shownPreview, toggleOther, typeOther, type Pick } from './askPick.js'
+import { NO_PICK, chooseLabel, pickAnswer, pickedCount, shownPreview, tapOption, toggleOther, typeFreeOther, typeOther, type Pick } from './askPick.js'
 import { t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
+import { useNarrow } from '../layout/useNarrow.js'
 import { sendsReply } from './chatKeys.js'
 import './ask.css'
 
@@ -21,20 +23,23 @@ interface PanelProps {
 
 /**
  * The open `AskUserQuestion` as one card: a question at a time with arrows between them, radios or checkboxes, "Other"
- * with its field, the preview beside; Skip and Next, Submit on the last question. While it is open the chat's field
- * is hidden (BTN-1949): words of one's own go through "Other".
+ * with its field, the chosen option's preview under it; Skip and Next, Submit on the last question. While it is open the
+ * chat's field is hidden (BTN-1949): words of one's own go through "Other". On a phone it is the Claude app's card
+ * (BTN-1962): a numbered option of a single choice answers at a tap, "Other" is an open field at the bottom.
  */
 export function AskPanel({ ask, picks, disabled, ready, onPick, onSkip }: PanelProps) {
   const coarsePointer = useCoarsePointer()
+  const phone = useNarrow()
   const [tab, setTab] = useState(0)
-  const [pointed, setPointed] = useState<string | null>(null)
   const count = ask.questions.length
   const index = Math.min(tab, count - 1)
   const last = index === count - 1
   const question = ask.questions[index]!
   const pick = picks[index] ?? NO_PICK
   const name = `ask-${ask.id}-${index}`
-  const preview = shownPreview(question, pointed, pick.labels)
+  const answered = pickAnswer(question, pick) !== ''
+  // A single choice on a phone: numbered options, and "Other" as an open field under them, not an option of its own.
+  const free = phone && !question.multiSelect
 
   const scroll = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -46,9 +51,42 @@ export function AskPanel({ ask, picks, disabled, ready, onPick, onSkip }: PanelP
     if (!last) setTab(index + 1)
     else if (ready) form?.requestSubmit()
   }
+  // A tap that answers: the pick must be in the form's state before the last question submits it.
+  const tap = (label: string, form: HTMLFormElement | null) => {
+    const { pick: next, step } = tapOption(question, pick, label, index, count)
+    if (step === 'submit') {
+      flushSync(() => onPick(index, next))
+      form?.requestSubmit()
+      return
+    }
+    onPick(index, next)
+    if (step === 'next') setTab(index + 1)
+  }
+  const skip = () => {
+    onPick(index, NO_PICK)
+    if (!last) setTab(index + 1)
+    else if (ask.questions.every((each, at) => at === index || pickAnswer(each, picks[at] ?? NO_PICK) === '')) onSkip()
+  }
+  const skipButton = (
+    <button type="button" className="button ask__skip" disabled={disabled} onClick={skip}>
+      {t.session.chat.skip}
+    </button>
+  )
+  const go = (
+    <button
+      type="button"
+      className="ask__go"
+      aria-label={last ? t.session.chat.submit : t.session.chat.next}
+      disabled={disabled || !answered || (last && !ready)}
+      onClick={(event) => advance(event.currentTarget.form)}
+    >
+      <SendIcon />
+    </button>
+  )
+  const typedFree = free && pick.otherOn
 
   return (
-    <div className={`ask${disabled ? ' ask--off' : ''}`}>
+    <div className={`ask${disabled ? ' ask--off' : ''}${phone ? ' ask--phone' : ''}`}>
       {/* The question and its options scroll as one (EKR-117); Skip and Next stay under them. */}
       <div className="ask__scroll" ref={scroll}>
         <fieldset
@@ -63,7 +101,6 @@ export function AskPanel({ ask, picks, disabled, ready, onPick, onSkip }: PanelP
         >
           {/* The first legend: its switcher stays live while the fieldset is disabled, so the other questions can still be read. */}
           <legend className="ask__head">
-            {/* Before the text, so a narrow screen floats it into the top right corner with the text around it. */}
             {count > 1 && (
               <span className="ask__pager">
                 <button type="button" className="ask__step" aria-label={t.session.chat.previous} disabled={index === 0} onClick={() => setTab(index - 1)}>
@@ -77,23 +114,41 @@ export function AskPanel({ ask, picks, disabled, ready, onPick, onSkip }: PanelP
             )}
             <span className="ask__question">{question.question}</span>
           </legend>
-          <div className={`ask__body${preview === undefined ? '' : ' ask__body--preview'}`}>
-            <ul className="ask__options">
-              {question.options.map((option) => (
-                <li key={option.label} onMouseEnter={() => setPointed(option.label)} onMouseLeave={() => setPointed(null)}>
-                  <label className="ask__option">
-                    <input
-                      type={question.multiSelect ? 'checkbox' : 'radio'}
-                      name={name}
-                      checked={pick.labels.includes(option.label)}
-                      onChange={(event) => choose(option.label, event.target.checked)}
-                      onFocus={() => setPointed(option.label)}
-                    />
-                    <span className="ask__label">{option.label}</span>
-                    {option.description !== '' && <span className="ask__description">{option.description}</span>}
-                  </label>
+          <ul className={`ask__options${typedFree ? ' ask__options--dim' : ''}`}>
+            {question.options.map((option, at) => {
+              const chosen = pick.labels.includes(option.label)
+              const preview = shownPreview(option, pick)
+              const body: ReactNode = (
+                <>
+                  <span className="ask__label">{option.label}</span>
+                  {option.description !== '' && <span className="ask__description">{option.description}</span>}
+                  {preview !== undefined && <pre className="ask__preview">{preview}</pre>}
+                </>
+              )
+              return (
+                <li key={option.label}>
+                  {free ? (
+                    <button type="button" className="ask__option ask__option--tap" aria-pressed={chosen} onClick={(event) => tap(option.label, event.currentTarget.form)}>
+                      <span className="ask__number" aria-hidden="true">
+                        {at + 1}
+                      </span>
+                      <span className="ask__text">{body}</span>
+                    </button>
+                  ) : (
+                    <label className="ask__option">
+                      <input
+                        type={question.multiSelect ? 'checkbox' : 'radio'}
+                        name={name}
+                        checked={chosen}
+                        onChange={(event) => choose(option.label, event.target.checked)}
+                      />
+                      {body}
+                    </label>
+                  )}
                 </li>
-              ))}
+              )
+            })}
+            {!free && (
               <li>
                 <label className="ask__option">
                   <input type={question.multiSelect ? 'checkbox' : 'radio'} name={name} checked={pick.otherOn} onChange={(event) => onPick(index, toggleOther(question, pick, event.target.checked))} />
@@ -115,30 +170,53 @@ export function AskPanel({ ask, picks, disabled, ready, onPick, onSkip }: PanelP
                   />
                 )}
               </li>
-            </ul>
-            {typeof preview === 'string' && <pre className="ask__preview">{preview}</pre>}
-            {preview === null && <p className="ask__preview ask__preview--none">{t.session.chat.noPreview}</p>}
-          </div>
+            )}
+          </ul>
         </fieldset>
       </div>
-      <div className="ask__actions">
-        <button
-          type="button"
-          className="button"
-          disabled={disabled}
-          onClick={() => {
-            onPick(index, NO_PICK)
-            if (!last) setTab(index + 1)
-            else if (ask.questions.every((each, at) => at === index || pickAnswer(each, picks[at] ?? NO_PICK) === '')) onSkip()
-          }}
-        >
-          {t.session.chat.skip}
-        </button>
-        <button type="button" className="button button--primary" disabled={disabled || (last && !ready)} onClick={(event) => advance(event.currentTarget.form)}>
-          {last ? t.session.chat.submit : t.session.chat.next}
-          {!coarsePointer && <kbd className="ask__keys">↵</kbd>}
-        </button>
-      </div>
+      {free && (
+        <div className={`ask__free${typedFree ? ' ask__free--typed' : ''}`}>
+          <span className="ask__pencil" aria-hidden="true">
+            <PencilIcon />
+          </span>
+          <textarea
+            className="ask__free-field"
+            rows={1}
+            value={pick.otherOn ? pick.other : ''}
+            placeholder={t.session.chat.other}
+            aria-label={t.session.chat.otherPlaceholder}
+            disabled={disabled}
+            onChange={(event) => onPick(index, typeFreeOther(pick, event.target.value))}
+            onKeyDown={(event) => {
+              if (!sendsReply(event.nativeEvent, coarsePointer)) return
+              event.preventDefault()
+              advance(event.currentTarget.form)
+            }}
+          />
+          {answered ? go : skipButton}
+        </div>
+      )}
+      {phone && question.multiSelect && (
+        <div className="ask__actions">
+          <span className="ask__count">{t.session.chat.picked(pickedCount(pick))}</span>
+          {skipButton}
+          {go}
+        </div>
+      )}
+      {!phone && (
+        <div className="ask__actions">
+          {skipButton}
+          <button
+            type="button"
+            className={`button button--primary${answered ? '' : ' ask__next--quiet'}`}
+            disabled={disabled || (last && !ready)}
+            onClick={(event) => advance(event.currentTarget.form)}
+          >
+            {last ? t.session.chat.submit : t.session.chat.next}
+            {!coarsePointer && <kbd className="ask__keys">↵</kbd>}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -150,8 +228,8 @@ function shownAnswer(question: AskQuestion, answer: string): string {
 }
 
 /**
- * The answers of one `AskUserQuestion` call: each question in bold, its answer under it. With the call in the
- * transcript, the card opens to its options with the chosen ones marked.
+ * The answers of one `AskUserQuestion` call: each question in bold, its answer under it, on the right as the user's own
+ * message (BTN-1962). With the call in the transcript, the card opens to its options with the chosen ones marked.
  */
 export function AnswerCard({ answers, ask }: { answers: AskAnswers; ask: Ask | undefined }) {
   const known = ask?.questions.filter((question) => answers[question.question] !== undefined) ?? []
@@ -174,6 +252,30 @@ export function AnswerCard({ answers, ask }: { answers: AskAnswers; ask: Ask | u
         </>
       )}
     </Fold>
+  )
+}
+
+/**
+ * An `AskUserQuestion` without an answer in the feed (BTN-1962): one line as a folded call — "Asking: <header>", or the
+ * count of its questions — that opens into the card. The open one is answered in the form under the feed, so the feed
+ * holds no second copy of its options.
+ */
+export function AskLine({ ask, open }: { ask: Ask; open: boolean }) {
+  const [shown, setShown] = useState(false)
+  const id = useId()
+  const first = ask.questions[0]
+  const title = ask.questions.length > 1 || first === undefined ? t.session.chat.askingMany(ask.questions.length) : t.session.chat.asking(first.header || t.session.chat.question)
+  return (
+    <div className="tools">
+      <div className="tools__head">
+        <FoldToggle className="tools__toggle" aria-controls={id} aria-expanded={shown} onClick={() => setShown(!shown)}>
+          <span className="tools__text">{title}</span>
+        </FoldToggle>
+      </div>
+      <FoldBody id={id} open={shown}>
+        <AskCard ask={ask} answers={open ? null : {}} />
+      </FoldBody>
+    </div>
   )
 }
 

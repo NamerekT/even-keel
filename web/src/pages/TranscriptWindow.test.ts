@@ -132,6 +132,28 @@ it('a chat whose session ticks keeps its feed, and a new transcript line draws o
   expect(counts.markdown).toBe(markdown + 2)
 })
 
+it('the question the session waits on stays in the feed as one folded "Asking" line, its options only in the form (BTN-1962)', async () => {
+  const ask = {
+    id: 'call-ask',
+    questions: [
+      { question: 'Where to keep the order?', header: 'Order', multiSelect: false, options: [{ label: 'Tracker', description: 'Links.' }, { label: 'Here', description: 'A file.' }] },
+    ],
+  }
+  transcript.mockResolvedValue({ lines: [...lines, { kind: 'tool', at, text: 'AskUserQuestion Where to keep the order?', tool: 'call-ask', ask }], turn: null })
+  tick(50)
+  const chat: ChatTarget = {
+    project: 'project-1', task: 'BTN-1', session: session({ lamp: 'waiting', asking: true, ask }), aside: false, renews: false,
+    scale: { warn: 50, danger: 90 }, answeredAt: null, delivering: false, handover: null,
+  }
+  await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, chat, task: { key: 'BTN-1', title: 'Tests', project: 'project-1' }, onClose: () => {} }))
+  const feed = host.querySelector('.transcript__scroll')!
+  const line = [...feed.querySelectorAll('.tools__text')].find((each) => each.textContent === 'Asking: Order')
+  expect(line).toBeDefined()
+  expect(feed.querySelector('.ask-card')).toBeNull()
+  await act(async () => line!.closest('button')!.click())
+  expect(feed.querySelector('.ask-card--open')).not.toBeNull()
+})
+
 it('marks the feed as gone under the head only while it is scrolled off its top, for the head to cast its shadow (BTN-1956)', async () => {
   tick(50)
   await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, onClose: () => {} }))

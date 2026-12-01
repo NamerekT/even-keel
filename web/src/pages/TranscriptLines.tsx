@@ -7,7 +7,7 @@ import { say, t } from '../i18n/index.js'
 import { CompactIcon } from '../ui/icons.js'
 import { SessionMarkdown } from '../ui/SessionMarkdown.js'
 import { Tipped } from '../ui/Tipped.js'
-import { AnswerCard, AskCard } from './AskPanel.js'
+import { AnswerCard, AskLine } from './AskPanel.js'
 import { DeliveryMark } from './DeliveryMark.js'
 import { AgoTime, CopyMessage, MessageFoot } from './MessageFoot.js'
 import { MessageMenu } from './MessageMenu.js'
@@ -157,7 +157,7 @@ function sameLine(a: LineProps, b: LineProps): boolean {
 
 /** A line that is no call: a text of the session, a reply of the user, a question, files the session sent, an error. */
 const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl }: LineProps) {
-  if (line.ask !== undefined) return <AskCard ask={line.ask} answers={line.ask.id === pending ? null : {}} />
+  if (line.ask !== undefined) return <AskLine ask={line.ask} open={line.ask.id === pending} />
   if (isReply(line)) {
     return (
       <>
