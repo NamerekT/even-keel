@@ -379,6 +379,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 379 | [A chain row shows the limit of a session Even Keel stopped](unverified/page.md#a-chain-row-shows-the-limit-of-a-session-even-keel-stopped-btn-1936) | anyone whose session Even Keel stops at a spent window | the stopped task's row stays one line; its panel still shows the reset | — |
 | 380 | [The phone's composer rising into two tiers](unverified/page.md#the-phones-composer-rising-into-two-tiers-btn-1947) | anyone typing in a chat on a phone | the box jumps or flickers as the keyboard comes up, or a tap on a button folds it and misses | — |
 | 381 | [A private GitHub repository's files in task_read](unverified/trackers.md#a-private-github-repositorys-files-in-task_read-btn-1950) | GitHub projects on a private repository with a non-image file in an issue | `task_read` lists the file as unavailable; images still come | — |
+| 382 | [The phone chat's Usage sheet](unverified/page.md#the-phone-chats-usage-sheet-btn-1948) | anyone reading a chat on a phone | the sheet stands off the bottom edge, does not close on a press above it, or the head's ring is hard to hit | — |
 
 ### Waiting for the event / not checked by choice
 

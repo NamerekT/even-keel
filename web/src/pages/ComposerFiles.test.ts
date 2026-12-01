@@ -146,7 +146,7 @@ it.each([
 
 it('closes the sheet only on its own close request, not on a cancel from anything inside it', async () => {
   const sheet = await openSheet()
-  await act(async () => sheet.querySelector('.attach-sheet__frame')!.dispatchEvent(new Event('cancel', { bubbles: true })))
+  await act(async () => sheet.querySelector('.bottom-sheet__frame')!.dispatchEvent(new Event('cancel', { bubbles: true })))
   expect(host.querySelector('dialog.attach-sheet')).not.toBeNull()
   await act(async () => sheet.dispatchEvent(new Event('cancel', { cancelable: true })))
   expect(host.querySelector('dialog.attach-sheet')).toBeNull()

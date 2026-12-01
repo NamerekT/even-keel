@@ -1,7 +1,7 @@
-import { useEffect, useId, useReducer, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
-import { useBackdropClose } from '../ui/backdrop.js'
+import { BottomSheet } from '../ui/BottomSheet.js'
 import { CameraIcon, CloseIcon, FileUpIcon, PasteIcon, PhotoIcon, PlusIcon, StartIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { clipboardPictures, clipboardReader, pickedFiles } from './chatFiles.js'
@@ -102,81 +102,49 @@ export function AttachButton({
 }
 
 function AttachSheet({ title, onPick, onClose }: { title: string; onPick: (files: File[]) => void; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const heading = useId()
-  const backdrop = useBackdropClose(dialog, onClose)
   const [reader] = useState(clipboardReader)
   const [reading, setReading] = useState(false)
   const [note, setNote] = useState<'empty' | 'denied' | null>(null)
-  useEffect(() => {
-    dialog.current?.showModal()
-  }, [])
   const text = t.session.chat.attachMenu
   return (
-    <dialog
-      ref={dialog}
-      className="attach-sheet"
-      aria-labelledby={heading}
-      // Only the sheet's own close request: a `cancel` from inside it (a file picker closed without a file, BTN-1907,
-      // BTN-1897) bubbles here through React's tree too.
-      onCancel={(event) => {
-        if (event.target !== event.currentTarget) return
-        event.preventDefault()
-        onClose()
-      }}
-      // The sheet is a React child of the field: its Escape must not also leave the description editor or close the card.
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') event.stopPropagation()
-      }}
-      {...backdrop}
-    >
-      <div className="attach-sheet__frame">
-        <header className="attach-sheet__head">
-          <h2 id={heading} className="attach-sheet__title">
-            {title}
-          </h2>
-          <button type="button" className="panel__close" aria-label={t.common.close} onClick={onClose}>
-            <CloseIcon />
+    <BottomSheet title={title} className="attach-sheet" onClose={onClose}>
+      <div className="attach-sheet__tiles">
+        {sheetSources(navigator.userAgent).map((source) => (
+          <label key={source.id} className="attach-sheet__tile">
+            <span className="attach-sheet__icon">{ICONS[source.id]}</span>
+            {text[source.id]}
+            <FileInput source={source} label={text[source.id]} onFiles={onPick} />
+          </label>
+        ))}
+        {reader !== null && (
+          <button
+            type="button"
+            className="attach-sheet__tile"
+            aria-busy={reading || undefined}
+            onClick={() => {
+              if (reading) return
+              setReading(true)
+              setNote(null)
+              void clipboardPictures(reader, new Date()).then((read) => {
+                setReading(false)
+                if ('files' in read) onPick(read.files)
+                else setNote(read.problem)
+              })
+            }}
+          >
+            <span className="attach-sheet__icon">
+              <PasteIcon />
+            </span>
+            {text.paste}
           </button>
-        </header>
-        <div className="attach-sheet__tiles">
-          {sheetSources(navigator.userAgent).map((source) => (
-            <label key={source.id} className="attach-sheet__tile">
-              <span className="attach-sheet__icon">{ICONS[source.id]}</span>
-              {text[source.id]}
-              <FileInput source={source} label={text[source.id]} onFiles={onPick} />
-            </label>
-          ))}
-          {reader !== null && (
-            <button
-              type="button"
-              className="attach-sheet__tile"
-              aria-busy={reading || undefined}
-              onClick={() => {
-                if (reading) return
-                setReading(true)
-                setNote(null)
-                void clipboardPictures(reader, new Date()).then((read) => {
-                  setReading(false)
-                  if ('files' in read) onPick(read.files)
-                  else setNote(read.problem)
-                })
-              }}
-            >
-              <span className="attach-sheet__icon">
-                <PasteIcon />
-              </span>
-              {text.paste}
-            </button>
-          )}
-        </div>
-        {note !== null && (
-          <p className={`notice attach-sheet__state${note === 'denied' ? ' notice--error' : ''}`} role="status">
-            {note === 'empty' ? text.pasteEmpty : text.pasteDenied}
-          </p>
         )}
       </div>
-    </dialog>
+      {note !== null && (
+        <p className={`notice attach-sheet__state${note === 'denied' ? ' notice--error' : ''}`} role="status">
+          {note === 'empty' ? text.pasteEmpty : text.pasteDenied}
+        </p>
+      )}
+    </BottomSheet>
   )
 }
 
