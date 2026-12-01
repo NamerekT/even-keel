@@ -26,6 +26,7 @@ export const REVIEW_NOTICES_RU = {
     : `описание PR ${p.path} отклонено: ${NOTE_REFUSALS[p.reason]}${p.reason === 'tooLarge' ? ` (${p.limit} байт)` : ''}`,
   'review.noBranch': (p) => `${p.path} не на ветке`,
   'review.dirty': (p) => `в ${p.path} есть незакоммиченные изменения`,
+  'review.gitFailed': (p) => `git не смог прочитать ${p.path}`,
   'review.nothingAhead': (p) => `у ${p.branch} нет коммитов сверх ${p.base}`,
   'review.pushFailed': (p) => `не удалось запушить ${p.branch} в ${p.remote}`,
   'review.outsiderFiles': (p) =>

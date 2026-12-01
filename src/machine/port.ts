@@ -5,6 +5,7 @@ import type { ForwardOutcome } from '../git/sync.js'
 import type { Changes, FinishOutcome } from '../git/types.js'
 import type { OverageSession } from '../limits/overage-session.js'
 import type { Notice } from '../notice/notice.js'
+import type { PullPush, PullPushRequest } from '../review/model.js'
 import type { PackagesHeld } from '../state.js'
 import type { MovesPort } from './move-call.js'
 import type { TaskBrief } from '../tracker/source.js'
@@ -112,6 +113,12 @@ export interface MachinePort {
   forward?: (project: string, commit: string, machine?: string) => Promise<ForwardOutcome>
   /** Query. What a session's working folder holds beyond main: commits ahead and uncommitted files. */
   changes: (project: string, workdir: string) => Promise<Changes>
+  /**
+   * Command. The git half of opening the task's pull request, in its session's folder (`pushPullBranch`, BTN-1965):
+   * checks the folder, reads the description and pushes the branch; the hub then opens it on the forge. `null` — nothing
+   * beyond main and a clean worktree. A refusal names the folder under the machine's checkout of the project.
+   */
+  pushPull: (project: string, task: string, request: PullPushRequest) => Promise<PullPush | null>
   /** Query. The commits a red main's report lists up to `commit`, and which of `candidates` are green commits behind it. */
   history: (project: string, commit: string, candidates: string[]) => Promise<{ commits: string[]; greens: string[] }>
   /**

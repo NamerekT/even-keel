@@ -5,14 +5,13 @@ import { readFailure, type FailedRun } from '../ci/report.js'
 import type { ReviewDeps } from '../chain/model.js'
 import type { Git } from '../git/types.js'
 import { fail, NoticeError, noticeOf } from '../notice/notice.js'
-import { shownUnder } from '../paths.js'
 import { remotesIn } from '../projects/remotes.js'
 import { forgejoPulls } from './forgejo.js'
 import { githubPulls } from './github.js'
 import { gitlabPulls } from './gitlab.js'
 import { eventKey } from './events.js'
-import { othersOnly, type Forge } from './model.js'
-import { closingOf, noToken, openPull, pullReadiness, pullTarget, unsupportedHost } from './open.js'
+import { othersOnly, type Forge, type Opened, type PullPush, type PullPushRequest } from './model.js'
+import { closingOf, noToken, openPushed, pullReadiness, pullTarget, unsupportedHost } from './open.js'
 import type { PullRefusals } from './refusals.js'
 
 const RUNS_POLLED = 20
@@ -31,7 +30,10 @@ export const FORGES: Record<CiKind, (target: CiTarget, token: string, timeoutMs:
 
 export interface ReviewWiring {
   gitlabUrls?: () => readonly string[]
+  /** Reads the remotes of the project's checkout on the hub. */
   git: Git
+  /** The git half of opening a pull request, on the task's machine (`MachinePort.pushPull`, BTN-1965). */
+  push: (project: string, task: string, request: PullPushRequest) => Promise<PullPush | null>
   repo: (project: string) => string
   main: (project: string) => string
   on: (project: string) => boolean
@@ -80,15 +82,16 @@ export function reviewDeps(wiring: ReviewWiring): ReviewDeps {
       const forge = forgeOf(target, ready.token)
       const issue = target.kind === 'forgejo' ? null : await wiring.closingRef?.(project, task)
       const closes = (issue == null ? null : closingOf(target, issue)) ?? undefined
-      let opened: Awaited<ReturnType<typeof openPull>>
+      const base = wiring.main(project)
+      let opened: Opened | null
       try {
-        const outsider = wiring.outsider?.(project, task) === true ? task : undefined
-        opened = await openPull(git, session.workdir, session.pullRequest ?? '', target.remote, forge, wiring.main(project), wiring.now, closes, outsider)
+        const outsider = wiring.outsider?.(project, task) === true
+        const request = { workdir: session.workdir, note: session.pullRequest ?? '', remote: target.remote, base, ...(outsider && { outsider }) }
+        // The session's folder is the task machine's: the hub's git never reads it (BTN-1965).
+        const pushed = await wiring.push(project, task, request)
+        opened = pushed === null ? null : await openPushed(forge, base, pushed, wiring.now().toISOString(), closes)
       } catch (error) {
-        const why = noticeOf(error)
-        if (why.code === 'review.denied') wiring.refusals?.note(project, target, ready.token)
-        // The task folder is named from the project's (BTN-1150).
-        if (why.code === 'review.noBranch' || why.code === 'review.dirty') throw new NoticeError({ ...why, params: shownUnder(why.params.path, wiring.repo(project)) })
+        if (noticeOf(error).code === 'review.denied') wiring.refusals?.note(project, target, ready.token)
         throw error
       }
       wiring.refusals?.clear(project)

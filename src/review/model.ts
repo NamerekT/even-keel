@@ -73,6 +73,25 @@ export interface Opened extends PullRef {
   pushedAt: string
 }
 
+/** The branch the task's machine pushed for its pull request, with the title and body of the session's description. */
+export interface PullPush {
+  branch: string
+  title: string
+  body: string
+}
+
+/** What the hub asks the task's machine to push for a pull request (`MachinePort.pushPull`, BTN-1965). */
+export interface PullPushRequest {
+  /** The session's folder on that machine. */
+  workdir: string
+  /** The description's path the session marked, relative to `workdir` or whole. */
+  note: string
+  remote: string
+  base: string
+  /** The task came from an outsider's issue (`Intake.outsider`): a branch changing a guarded file is not pushed. */
+  outsider?: true
+}
+
 export interface NewPull {
   branch: string
   base: string

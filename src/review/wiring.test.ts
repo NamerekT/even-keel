@@ -4,6 +4,40 @@ import { reviewDeps } from './wiring.js'
 
 afterEach(() => vi.unstubAllGlobals())
 
+it("opens the pull request on the hub from what the task's machine pushed, the hub's git never in the session's folder (BTN-1965)", async () => {
+  const at = '2026-12-01T10:00:00.000Z'
+  const created: unknown[] = []
+  vi.stubGlobal('fetch', async (input: string | URL, init?: RequestInit) => {
+    const path = String(input).replace('https://api.github.com/repos/octo-org/app', '')
+    if (path.startsWith('/pulls?state=open')) return new Response('[]', { status: 200 })
+    created.push(JSON.parse(String(init?.body)))
+    return new Response(JSON.stringify({ number: 9, html_url: 'https://github.com/octo-org/app/pull/9' }), { status: 201 })
+  })
+  const folders: string[] = []
+  const asked: unknown[] = []
+  const deps = reviewDeps({
+    git: async (cwd) => {
+      folders.push(cwd)
+      return { code: 0, out: 'remote.origin.url https://github.com/octo-org/app.git' }
+    },
+    push: async (project, task, request) => {
+      asked.push({ project, task, request })
+      return { branch: 'abc-7/task', title: '[ABC-7] Work', body: 'What it did.' }
+    },
+    repo: () => '/hub/app', main: () => 'dev', on: () => true, outsider: () => true,
+    token: () => 'fake-token', complete: async () => {}, now: () => new Date(at), timeoutMs: 1_000,
+  })
+  const session = { sessionId: 's1', account: 'a1', workdir: '/machine/app/.claude/worktrees/abc-7', lastReplyAt: at, pullRequest: '.temp/pull-request.md' }
+  const opened = await deps.open('p1', 'ABC-7', session)
+  expect(opened).toEqual({ number: 9, url: 'https://github.com/octo-org/app/pull/9', branch: 'abc-7/task', pushedAt: at, remote: 'origin' })
+  expect(asked).toEqual([{
+    project: 'p1', task: 'ABC-7',
+    request: { workdir: session.workdir, note: '.temp/pull-request.md', remote: 'origin', base: 'dev', outsider: true },
+  }])
+  expect(created).toEqual([{ title: '[ABC-7] Work', head: 'abc-7/task', base: 'dev', body: 'What it did.' }])
+  expect(folders.every((folder) => folder === '/hub/app')).toBe(true)
+})
+
 it('keeps task-branch CI failures as PR feedback while the project main is dev', async () => {
   const at = '2026-10-25T10:00:00Z'
   const asked: string[] = []
@@ -27,7 +61,7 @@ it('keeps task-branch CI failures as PR feedback while the project main is dev',
   })
   const deps = reviewDeps({
     git: async () => ({ code: 0, out: 'remote.origin.url https://github.com/octo-org/app.git' }),
-    repo: () => 'D:/repos/app', main: () => 'dev', on: () => true,
+    repo: () => 'D:/repos/app', push: async () => null, main: () => 'dev', on: () => true,
     token: () => 'fake-token', complete: async () => {}, now: () => new Date(at), timeoutMs: 1_000,
   })
   const check = await deps.check('p1', {
@@ -53,7 +87,7 @@ it('takes a Forgejo "not mergeable" for unknown in the first minute after the pu
   })
   const deps = reviewDeps({
     git: async () => ({ code: 0, out: 'remote.origin.url https://git.example.com/acme/app.git' }),
-    repo: () => 'D:/repos/app', main: () => 'main', on: () => true,
+    repo: () => 'D:/repos/app', push: async () => null, main: () => 'main', on: () => true,
     token: () => 'fake-token', complete: async () => {}, now: () => new Date(now), timeoutMs: 1_000,
   })
   const pull = {
@@ -94,7 +128,7 @@ it("gives a failed run of the PR head the log tail of its failed job, once, and 
   })
   const deps = reviewDeps({
     git: async () => ({ code: 0, out: 'remote.origin.url https://github.com/octo-org/app.git' }),
-    repo: () => 'D:/repos/app', main: () => 'dev', on: () => true,
+    repo: () => 'D:/repos/app', push: async () => null, main: () => 'dev', on: () => true,
     token: () => 'fake-token', complete: async () => {}, now: () => new Date(at), timeoutMs: 1_000,
   })
   const pull = {
@@ -135,7 +169,7 @@ it('gives no feedback of a run that failed only because no runner took its jobs,
   })
   const deps = reviewDeps({
     git: async () => ({ code: 0, out: 'remote.origin.url https://github.com/octo-org/app.git' }),
-    repo: () => 'D:/repos/app', main: () => 'dev', on: () => true,
+    repo: () => 'D:/repos/app', push: async () => null, main: () => 'dev', on: () => true,
     token: () => 'fake-token', complete: async () => {}, now: () => new Date(at), timeoutMs: 1_000,
   })
   const pull = {
@@ -179,7 +213,7 @@ it('polls a GitLab merge request: its state, its notes and the failed pipelines 
   })
   const deps = reviewDeps({
     git: async () => ({ code: 0, out: 'remote.origin.url git@gitlab.com:group/sub/app.git' }),
-    repo: () => 'D:/repos/app', main: () => 'dev', on: () => true,
+    repo: () => 'D:/repos/app', push: async () => null, main: () => 'dev', on: () => true,
     token: () => 'fake-token', complete: async () => {}, now: () => new Date(at), timeoutMs: 1_000,
   })
   const check = await deps.check('p1', {
@@ -209,7 +243,7 @@ it("does not give a session its own note on its merge request as a remark, open 
   })
   const deps = reviewDeps({
     git: async () => ({ code: 0, out: 'remote.origin.url git@gitlab.com:group/app.git' }),
-    repo: () => 'D:/repos/app', main: () => 'dev', on: () => true,
+    repo: () => 'D:/repos/app', push: async () => null, main: () => 'dev', on: () => true,
     token: () => 'fake-token', complete: async () => {}, now: () => new Date(at), timeoutMs: 1_000,
   })
   const pull = {

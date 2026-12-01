@@ -3,7 +3,7 @@ import type { CiTarget, Remote, UnsupportedRemote } from '../ci/remote.js'
 import { gitlabRepo, parseRemote, remoteKind } from '../ci/remote.js'
 import type { Git } from '../git/types.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
-import type { Forge, Opened } from './model.js'
+import type { Forge, Opened, PullPush } from './model.js'
 import { readPullNote, refusedNote } from './note.js'
 import { guardedFiles, outsiderHold } from './outsider.js'
 
@@ -109,12 +109,8 @@ const BEHIND = /\[rejected\].*\((?:fetch first|non-fast-forward)\)/
  * Pushes the branch the session's folder is on and opens its pull request, or finds the one already open: a session
  * that fixed what the review asked marks again, and its branch goes to the same pull request. `null` — the branch has
  * nothing beyond the base and its worktree is clean: the task changed nothing in the repository, nothing is pushed
- * (BTN-222). `closes` — the task's issue the forge closes on the merge (`closingOf`), for `closingBody`. A push refused
- * as behind the remote's branch is `review.pushBehind`, never forced: the forge's commits would be lost. `outsider` — the
- * task, when it came from an outsider's issue: a branch that changes a `guardedFiles` file is not pushed at all, since
- * the push itself runs its workflows with the repository's secrets (BTN-1207), and is `review.outsiderFiles`. Any other
- * refused push finds the remote's branch already at HEAD when the machine's end-of-turn push of the same commit raced
- * it (BTN-1419): that counts as pushed.
+ * (BTN-222). `closes` — the task's issue the forge closes on the merge (`closingOf`), for `closingBody`. The chain does
+ * the two halves apart, the git one on the task's machine (`MachinePort.pushPull`, BTN-1965); see `pushPullBranch`.
  */
 export async function openPull(
   git: Git,
@@ -127,7 +123,25 @@ export async function openPull(
   closes?: Closes,
   outsider?: string,
 ): Promise<Opened | null> {
-  const branch = (await git(workdir, ['symbolic-ref', '--quiet', '--short', 'HEAD'])).out.trim()
+  const pushed = await pushPullBranch(git, workdir, note, remote, base, outsider)
+  return pushed === null ? null : openPushed(forge, base, pushed, now().toISOString(), closes)
+}
+
+/**
+ * The git half of `openPull`, run in the session's folder on its own machine (BTN-1965): checks the folder, reads the
+ * description and pushes the branch. `null` — nothing beyond the base and a clean worktree, nothing pushed. A push
+ * refused as behind the remote's branch is `review.pushBehind`, never forced: the forge's commits would be lost.
+ * `outsider` — the task, when it came from an outsider's issue: a branch that changes a `guardedFiles` file is not pushed
+ * at all, since the push itself runs its workflows with the repository's secrets (BTN-1207), and is
+ * `review.outsiderFiles`. Any other refused push finds the remote's branch already at HEAD when the machine's end-of-turn
+ * push of the same commit raced it (BTN-1419): that counts as pushed. A git that cannot read the folder at all is
+ * `review.gitFailed`, never taken for changes or a folder off a branch.
+ */
+export async function pushPullBranch(git: Git, workdir: string, note: string, remote: string, base: string, outsider?: string): Promise<PullPush | null> {
+  const head = await git(workdir, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
+  const branch = head.code === 0 ? head.out.trim() : ''
+  // `--quiet` leaves a detached HEAD only its exit code; anything else git says is a failure to read the folder.
+  if (head.code !== 0 && (head.code !== 1 || head.out.trim() !== '')) throw fail('review.gitFailed', { path: workdir }, { detail: head.out })
   if (branch === '') throw fail('review.noBranch', { path: workdir })
   const notePath = isAbsolute(note) ? note : join(workdir, note)
   if ((await aheadOf(git, workdir, remote, base)) === 0) {
@@ -135,7 +149,8 @@ export async function openPull(
     throw fail('review.nothingAhead', { branch, base })
   }
   const status = await git(workdir, ['status', '--porcelain', '--untracked-files=no'])
-  if (status.code !== 0 || status.out.trim() !== '') throw fail('review.dirty', { path: workdir }, { detail: status.out })
+  if (status.code !== 0) throw fail('review.gitFailed', { path: workdir }, { detail: status.out })
+  if (status.out.trim() !== '') throw fail('review.dirty', { path: workdir }, { detail: status.out })
   const described = describedBy(await readPullNote(workdir, notePath))
   if (described === null) throw refusedNote(workdir, notePath, 'empty')
   if (outsider !== undefined) await holdOutsider(git, workdir, `refs/remotes/${remote}/${base}`, outsider)
@@ -145,9 +160,14 @@ export async function openPull(
   if (pushed.code !== 0 && (BEHIND.test(pushed.out) || !(await remoteAtHead(git, workdir, remote, branch)))) {
     throw fail(BEHIND.test(pushed.out) ? 'review.pushBehind' : 'review.pushFailed', { branch, remote }, { detail: pushed.out })
   }
-  const pushedAt = now().toISOString()
-  const body = closes === undefined ? described.body : closingBody(described.body, closes.issue, closes.repo, closes.gitlab)
-  const pull = (await forge.find(branch)) ?? (await forge.create({ branch, base, title: described.title, body }))
+  return { branch, ...described }
+}
+
+/** The forge half of `openPull`, on the hub: the pull request of the branch `pushed` at `pushedAt`, found or opened. */
+export async function openPushed(forge: Forge, base: string, pushed: PullPush, pushedAt: string, closes?: Closes): Promise<Opened> {
+  const { branch, title } = pushed
+  const body = closes === undefined ? pushed.body : closingBody(pushed.body, closes.issue, closes.repo, closes.gitlab)
+  const pull = (await forge.find(branch)) ?? (await forge.create({ branch, base, title, body }))
   return { ...pull, branch, pushedAt }
 }
 

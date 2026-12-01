@@ -101,6 +101,8 @@ export function machinePool(deps: PoolDeps): MachinePort {
       ? {}
       : { forward: (project: string, commit: string, machine?: string) => at(machine).forward?.(project, commit) ?? Promise.resolve('offMain' as const) }),
     changes: (project, workdir) => at(deps.folderMachine(workdir)).changes(project, workdir),
+    // The session's folder is on the task's machine, never in the hub's place of it (BTN-1965).
+    pushPull: async (project, task, request) => (await runsAt('pushPull', project, task)).pushPull(project, task, request),
     history: (project, commit, candidates) => own().history(project, commit, candidates),
     ...(first.modelBlock === undefined ? {} : { modelBlock: async (project: string, task: string) => byTask(project, task).modelBlock?.(project, task) }),
 

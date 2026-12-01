@@ -6,7 +6,7 @@ import type { CiTarget } from '../ci/remote.js'
 import type { GitResult } from '../git/types.js'
 import type { Forge } from './model.js'
 import { notice } from '../notice/notice.js'
-import { closingBody, closingOf, describedBy, openPull, pullReadiness, pullTarget } from './open.js'
+import { closingBody, closingOf, describedBy, openPull, pullReadiness, pullTarget, pushPullBranch } from './open.js'
 
 describe('openPull', () => {
   const now = () => new Date('2026-10-19T12:00:00Z')
@@ -88,6 +88,23 @@ describe('openPull', () => {
       expect(asked.some((each) => each.startsWith('push'))).toBe(false)
       expect(created).toEqual([])
     }
+  })
+
+  it('names a git that cannot read the folder for what it is, never uncommitted changes or a folder off a branch (BTN-1965)', async () => {
+    const fatal = { code: 128, out: "fatal: cannot change to '/elsewhere/abc-7': No such file or directory\n" }
+    for (const failing of ['symbolic-ref', 'status']) {
+      const asked: string[] = []
+      const git = async (_cwd: string, args: string[]): Promise<GitResult> => {
+        asked.push(args[0]!)
+        if (args[0] === failing) return fatal
+        return args[0] === 'symbolic-ref' ? { code: 0, out: 'abc-7/task\n' } : { code: 0, out: '1\n' }
+      }
+      const result = pushPullBranch(git, '/elsewhere/abc-7', 'pull.md', 'origin', 'trunk')
+      await expect(result).rejects.toMatchObject({ notice: { code: 'review.gitFailed', params: { path: '/elsewhere/abc-7' }, detail: fatal.out } })
+      expect(asked).not.toContain('push')
+    }
+    const detached = async (_cwd: string, args: string[]): Promise<GitResult> => (args[0] === 'symbolic-ref' ? { code: 1, out: '' } : { code: 0, out: '' })
+    await expect(pushPullBranch(detached, '/repo/abc-7', 'pull.md', 'origin', 'trunk')).rejects.toMatchObject({ notice: { code: 'review.noBranch' } })
   })
 
   it('pushes and opens a branch ahead of the base, and leaves the judgement to the forge when git cannot count', async () => {

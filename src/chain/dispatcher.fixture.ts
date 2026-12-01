@@ -274,6 +274,8 @@ export function setup(options: SetupOptions = {}) {
       sessionBlock: options.sessionBlock ?? (() => undefined),
       trackerMissing: () => undefined,
       changes: (project, workdir) => options.unchanged?.changes(project, workdir) ?? Promise.resolve({ ahead: 0, files: 0 }),
+      // PR mode's opening comes whole with `reviews`.
+      pushPull: async () => null,
       head: async () => null,
       prepare: async () => {},
       reportedTree: () => null,
