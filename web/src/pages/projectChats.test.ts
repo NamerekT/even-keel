@@ -1,6 +1,33 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatCard, ChatState } from '../../../src/chats/model.js'
-import { chatActions, chatChip, chatTone, chatsBadge, contextPercent, modelText } from './projectChats.js'
+import type { SessionView } from '../../../src/state.js'
+import { accountQuiet, chatActions, chatChip, chatTone, chatsBadge, contextPercent, modelText } from './projectChats.js'
+
+describe('accountQuiet: the chat window shows its account quiet as the panel shows a cold card (BTN-1952)', () => {
+  const now = new Date('2026-12-01T12:00:00.000Z')
+  const view = (over: Partial<SessionView>): SessionView =>
+    ({ lamp: 'idle', asking: false, ask: null, waitingFor: null, startupDialog: null, apiErrorKind: null, cache: null, lastActivityAt: null, ...over }) as SessionView
+
+  it('is quiet once the cache went cold', () => {
+    expect(accountQuiet(view({ cache: { ttl: '5m', until: '2026-12-01T11:58:00.000Z' } }), false, now)).toBe(true)
+  })
+
+  it('is loud while the cache is warm, at work or waiting for the user', () => {
+    expect(accountQuiet(view({ cache: { ttl: '5m', until: '2026-12-01T12:03:00.000Z' } }), false, now)).toBe(false)
+    expect(accountQuiet(view({ lamp: 'working', cache: { ttl: '5m', until: '2026-12-01T11:58:00.000Z' } }), false, now)).toBe(false)
+    expect(accountQuiet(view({ asking: true, cache: { ttl: '5m', until: '2026-12-01T11:58:00.000Z' } }), false, now)).toBe(false)
+  })
+
+  it('goes by the last activity without a cache window', () => {
+    expect(accountQuiet(view({ lastActivityAt: '2026-12-01T11:58:00.000Z' }), false, now)).toBe(false)
+    expect(accountQuiet(view({ lastActivityAt: '2026-12-01T11:50:00.000Z' }), false, now)).toBe(true)
+  })
+
+  it('is quiet for a session the state does not list, loud for one starting', () => {
+    expect(accountQuiet(null, false, now)).toBe(true)
+    expect(accountQuiet(null, true, now)).toBe(false)
+  })
+})
 
 function card(state: ChatState, unread = false): ChatCard {
   return {

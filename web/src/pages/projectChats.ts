@@ -1,4 +1,4 @@
-import type { ChatCard, ChatState } from '../../../src/chats/model.js'
+import { stateOf, type ChatCard, type ChatState } from '../../../src/chats/model.js'
 import { shortModel } from '../ui/modelLabel.js'
 
 /** The colour of a chat's agent icon (BTN-1231): blue at work, amber waiting for the user, green answered, grey cold, red stopped. */
@@ -17,6 +17,14 @@ const TONES: Record<ChatState, ChatTone> = {
 
 export function chatTone(state: ChatState): ChatTone {
   return TONES[state]
+}
+
+/**
+ * The chat window's account tag is quiet by the rule of a chat card's (BTN-1952): the session's state as `stateOf` tells
+ * it is grey. `view` `null` — the state lists no such session; `starting` — the window waits for its first answer.
+ */
+export function accountQuiet(view: Parameters<typeof stateOf>[1] | null, starting: boolean, now: Date): boolean {
+  return chatTone(stateOf({ sessionId: '', archivedAt: null, last: null }, view ?? undefined, starting, now)) === 'idle'
 }
 
 /** The Chats tab's badge: the chats waiting for the user in amber, else the unread answers in blue; `null` — none. */

@@ -6,7 +6,7 @@ import { formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
 import { AccountCard } from '../layout/AccountLevels.js'
 import '../layout/accountLevels.css'
-import { useNow } from '../layout/useNow.js'
+import { useNow, useSharedNow } from '../layout/useNow.js'
 import { useLive } from '../live/context.js'
 import { AccountTag } from '../ui/AccountTag.js'
 import { SectionLabel } from '../ui/blocks.js'
@@ -19,6 +19,7 @@ import { Tipped } from '../ui/Tipped.js'
 import { checkpointMark, ringFacts, type RingFacts } from './contextRing.js'
 import { EditSize } from './ToolCalls.js'
 import type { ChatEdits } from './chatEdits.js'
+import { accountQuiet } from './projectChats.js'
 import './chatStatus.css'
 
 /** What the status line knows of a session: all of it for one the state lists, its record's facts for a past one. */
@@ -80,13 +81,21 @@ interface Props {
   facts: StatusFacts
   scale: ContextScale | null
   edits: ChatEdits | null
+  /** The session as the state lists it; `null` — it does not. With `starting` it tells whether the account is quiet. */
+  session: SessionView | null
+  starting: boolean
+  /** The account's look told by a project chat's card (`chatTone`), which outranks `session`; absent — none. */
+  quiet?: boolean
 }
 
 /**
  * The line under the chat's field, what the session is at now: its branch and the lines changed (`chatEdits`) at the
- * left; its account, the model and effort of its last answer and the ring of its context at the right.
+ * left; its account, quiet while the cache is cold (`accountQuiet`), the model and effort of its last answer and the
+ * ring of its context at the right.
  */
-export function ChatStatus({ facts, scale, edits }: Props) {
+export function ChatStatus({ facts, scale, edits, session, starting, quiet: told }: Props) {
+  const now = useSharedNow()
+  const quiet = told === undefined ? accountQuiet(session, starting, now) : told && !starting
   const head = t.session.chat.head
   const changed = edits === null ? null : (edits.of === 'branch' ? head.branchEdits : head.checkoutEdits)(edits.added, edits.removed)
   const place = [facts.branch === null ? null : head.branch(facts.branch), changed].filter((part) => part !== null)
@@ -104,7 +113,7 @@ export function ChatStatus({ facts, scale, edits }: Props) {
         </Tipped>
       )}
       <span className="chat-status__session">
-        <AccountTag account={facts.account} agent={facts.agent} />
+        <AccountTag account={facts.account} agent={facts.agent} muted={quiet} />
         {facts.model !== null && (
           <Tipped
             inline
