@@ -1047,6 +1047,7 @@ const CONTINUED: Record<ContinuedWhy, string> = {
   credit: 'сессия продолжена после того, как на ключе кончились деньги',
   mainFixed: 'сессия продолжена после починки main',
   transient: 'сессия продолжена после временной ошибки модели',
+  cutOff: 'сессии сказано продолжить ход, оборванный перезапуском',
 }
 
 const HANDOFFS: Record<HandoffWhy, string> = {
@@ -1059,6 +1060,7 @@ const HANDOFFS: Record<HandoffWhy, string> = {
   review: 'после отзыва на pull request',
   landing: 'после мержа, который не сел',
   transient: 'после временной ошибки модели',
+  cutOff: 'после хода, оборванного перезапуском',
   returned: 'после возврата задачи',
   unblocked: 'после закрытия блокеров',
   unskipped: 'после отмены пропуска',

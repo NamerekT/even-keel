@@ -32,6 +32,11 @@ export interface CurrentTask {
   message?: string
   /** Whether the session's last turn left the task merged into main, as the landing last checked it (BTN-1834, `mergingTasks`). */
   merge?: MergeFact
+  /**
+   * The broken-off turn (`HandoffSession.cutOff`) the chain has dealt with (BTN-1970): continued it, or left it to the
+   * user. A second restart in a row sends it nothing again.
+   */
+  cutOff?: string
 }
 
 /**
@@ -253,9 +258,10 @@ export type FixOutcome = 'landed' | 'dropped' | 'unneeded' | 'carried'
  * Why a new session with a handoff followed a cold cache; a launch without one in the journal is a `limit`. `credit` —
  * the API key ran out of money; `message` — of a `restart`: the user sent a chat message as a new session (BTN-757);
  * `transient` — the same session resumed after a temporary model error; `landing` — the task's merge did not land in the
- * remote's main and went back to its session, resumed or handed over (BTN-1581).
+ * remote's main and went back to its session, resumed or handed over (BTN-1581); `cutOff` — the same session told to go
+ * on after a restart broke its turn off (BTN-1970).
  */
-export type RelayCause = 'limit' | 'credit' | 'mainFixed' | 'review' | 'landing' | 'message' | 'transient' | ReturnReason
+export type RelayCause = 'limit' | 'credit' | 'mainFixed' | 'review' | 'landing' | 'message' | 'transient' | 'cutOff' | ReturnReason
 
 export interface LaunchEntry {
   at: string
@@ -445,6 +451,11 @@ export interface DispatcherDeps {
    * merge, and the mark at a turn's end closes the task with the session's last message as the comment. Absent — it has.
    */
   plain?: (task: string) => boolean
+  /**
+   * Whether the task's project continues a turn a restart broke off by itself (`continueCutOff`, BTN-1970, invariant 1,
+   * exception 15). Absent — it does not.
+   */
+  continueCutOff?: (task: string) => boolean
   /** Reads the project's tasks from its tracker anew and hands them over (`setTasks`); resolves once done or failed. */
   refresh: (project: string) => Promise<void>
   log: (message: string) => void

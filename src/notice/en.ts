@@ -1092,7 +1092,7 @@ const PACKAGE_PROBLEMS: Record<LoggedPackageProblem, (detail: string) => string>
 }
 
 /** What moved a session that goes on (`launchDraft`): the reason of its launch log entry, and for a resume its cause. */
-export type ContinuedWhy = 'answer' | 'resume' | 'review' | 'landing' | 'limit' | 'credit' | 'mainFixed' | 'transient'
+export type ContinuedWhy = 'answer' | 'resume' | 'review' | 'landing' | 'limit' | 'credit' | 'mainFixed' | 'transient' | 'cutOff'
 /** What made a new session in place of the previous one: the entry's cause, or a restart or a checkpoint without one. */
 export type HandoffWhy = RelayCause | 'restart' | 'checkpoint'
 
@@ -1105,6 +1105,7 @@ const CONTINUED: Record<ContinuedWhy, string> = {
   credit: 'the session was resumed after the key ran out of credit',
   mainFixed: 'the session was resumed after main was fixed',
   transient: 'the session was resumed after a temporary model error',
+  cutOff: 'the session was told to go on after a restart broke its turn off',
 }
 
 const HANDOFFS: Record<HandoffWhy, string> = {
@@ -1117,6 +1118,7 @@ const HANDOFFS: Record<HandoffWhy, string> = {
   review: 'after the pull request feedback',
   landing: 'after a merge that did not land',
   transient: 'after a temporary model error',
+  cutOff: 'after a restart broke a turn off',
   returned: 'after the task came back',
   unblocked: 'after the blockers closed',
   unskipped: 'after Skip was undone',

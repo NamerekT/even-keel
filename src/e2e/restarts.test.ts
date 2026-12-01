@@ -200,4 +200,40 @@ describe('the chain through a restart end to end', { timeout: scaled(60_000) }, 
     expect(resumes()).toEqual([expect.objectContaining({ sessionId, prompt: expect.stringContaining(CUT_OFF_REPLY) })])
     expect(launches()).toHaveLength(1)
   })
+
+  describe('with "Continue a broken-off turn" on (BTN-1970)', () => {
+    /** ABC-1's first turn dies with the service; its second commits and merges. */
+    const cutOff = async (): Promise<string> => {
+      run.project.continueCutOff = true
+      run.board.add('ABC-1')
+      run.agent.script('ABC-1', parked(new Gate(), commitAndMerge('lost.txt')), commitAndMerge('ABC-1.txt'))
+      await run.start()
+      await run.startChain(PROJECT_ID)
+      await run.until(() => launches().length === 1, 'ABC-1 launched')
+      const { sessionId } = launches()[0]!
+      await run.until(() => lampOf(sessionId) === 'working', 'ABC-1 at work')
+      await run.restart(() => run.agent.dies(sessionId))
+      await run.until(() => run.service.sessions.find((each) => each.sessionId === sessionId)?.cutOff === true, 'the cut off turn seen after the restart')
+      return sessionId
+    }
+
+    it('continues the turn three minutes after it was seen cut off', async () => {
+      const sessionId = await cutOff()
+      await run.pass(2 * 60_000)
+      expect(resumes()).toEqual([])
+
+      await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+      expect(resumes()).toEqual([expect.objectContaining({ sessionId, prompt: expect.stringContaining(CUT_OFF_REPLY) })])
+      expect(launches()).toHaveLength(1)
+    })
+
+    it('sends nothing once the user answered first', async () => {
+      const sessionId = await cutOff()
+      await run.pass(60_000)
+      await run.post('session/answer', { project: PROJECT_ID, task: 'ABC-1', sessionId, ask: null, answers: {}, text: 'Go on.' })
+      await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+      await run.pass(10 * 60_000)
+      expect(resumes()).toEqual([expect.objectContaining({ sessionId, prompt: expect.stringContaining('Go on.') })])
+    })
+  })
 })

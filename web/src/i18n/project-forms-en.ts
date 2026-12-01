@@ -334,6 +334,9 @@ export const settingsEN: Messages['settings'] = {
     provider: 'Provider',
     providerHint: 'What the new sessions of the project run on. A task whose card names another provider runs on that one.',
     agents: { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', copilot: 'GitHub Copilot' },
+    continueCutOff: 'Continue a broken-off turn',
+    continueCutOffHint:
+      'A restart of Even Keel ends the turns of Codex, OpenCode and Copilot sessions midway. On — three minutes later the chain tells such a session to check what it did and go on, unless someone wrote to it first. Off — the session waits for Continue in the chat.',
     asShared: (value: string) => `${value} (shared)`,
     sharedChip: 'shared',
     sharedTip: 'The shared value. A change here makes it the project’s own.',

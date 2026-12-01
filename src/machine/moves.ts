@@ -177,6 +177,7 @@ export class MachineMoves {
       pullRequests: () => context.pullRequests,
       logbook: () => context.logbook,
       plain: () => context.plain,
+      continueCutOff: () => context.continueCutOff === true,
       note: () => context.note,
     }
     const state = { active: call.active ? [chain] : [] }

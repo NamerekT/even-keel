@@ -1,6 +1,6 @@
 import { isOwnName } from '../chain/fix.js'
 import { noteFrom } from '../chain/handoff-note.js'
-import type { ActiveChain, CurrentTask, Move, ReturnReason } from '../chain/model.js'
+import type { ActiveChain, CurrentTask, Move, RelayCause, ReturnReason } from '../chain/model.js'
 import { PROMPTS } from '../chain/prompts.js'
 import { userMessageOf } from '../chain/user-message.js'
 import {
@@ -19,6 +19,7 @@ import {
 import { LimitRetries } from '../limits/retry.js'
 import { isSpendingLimit } from '../limits/spending.js'
 import { englishOf, noticeOf, type Notice } from '../notice/notice.js'
+import { CUT_OFF_REPLY } from '../sessions/cutoff.js'
 import type { MoveDeps } from './host.js'
 
 /** What the moves of a machine remember between them, in memory only: kept by the machine, shared by every move. */
@@ -26,9 +27,16 @@ export interface HandoverMemory {
   transientRetries: LimitRetries
   /** By task: the session its last handover started and the answered one it carried on from. */
   sources: Map<string, { sessionId: string; source: HandoffSession; failed: FailedSession[] }>
+  /** By session: its broken-off turn (`HandoffSession.cutOff`) and when this process first saw it (Unix ms). */
+  cutOffSeen: Map<string, { turn: string; at: number }>
+  /** The sessions this process has continued after a broken-off turn: once each, so a turn that keeps dying is not chased. */
+  cutOffContinued: Set<string>
 }
 
-export const handoverMemory = (): HandoverMemory => ({ transientRetries: new LimitRetries(), sources: new Map() })
+export const handoverMemory = (): HandoverMemory => ({ transientRetries: new LimitRetries(), sources: new Map(), cutOffSeen: new Map(), cutOffContinued: new Set() })
+
+/** How long a broken-off turn waits for its user before the chain continues it (`continueCutOff`, BTN-1970). */
+export const CUT_OFF_WAIT_MS = 3 * 60_000
 
 /** The chains a move checks its task is still current in: the hub's own, or the one the hub's command described. */
 export interface MoveState {
@@ -55,6 +63,7 @@ function settle(current: CurrentTask): void {
 export class Handovers {
   private readonly transientRetries: LimitRetries
   private readonly sources: HandoverMemory['sources']
+  private readonly memory: HandoverMemory
 
   constructor(
     private readonly state: MoveState,
@@ -64,9 +73,10 @@ export class Handovers {
   ) {
     this.transientRetries = memory.transientRetries
     this.sources = memory.sources
+    this.memory = memory
   }
 
-  /** The current task's session on each step: a move a service restart cut short, a limit, a checkpoint. */
+  /** The current task's session on each step: a move a service restart cut short, a limit, a checkpoint, a broken-off turn. */
   async follow(chain: ActiveChain, current: CurrentTask): Promise<void> {
     const refusal = current.sessionId === null ? undefined : this.deps.machine.modelRefusal?.(current.task, current.sessionId)
     if (refusal !== undefined && !this.deps.machine.midTurn(current.task)) {
@@ -74,7 +84,47 @@ export class Handovers {
       return
     }
     if (!(await this.recover(chain, current))) return
-    if (!(await this.followLimit(chain, current))) await this.followCheckpoint(chain, current)
+    if (await this.followLimit(chain, current)) return
+    await this.followCheckpoint(chain, current)
+    if (chain.current === current && current.starting === undefined) await this.followCutOff(chain, current)
+  }
+
+  /**
+   * Invariant 1, exception 15 (BTN-1970): a turn a restart broke off, where the project continues one by itself, gets
+   * `CUT_OFF_REPLY` once nobody wrote to the session for `CUT_OFF_WAIT_MS` since this process saw it — once per turn
+   * (`CurrentTask.cutOff`), and once per session in a process: a turn that dies again without a restart is left to the user.
+   */
+  private async followCutOff(chain: ActiveChain, current: CurrentTask): Promise<void> {
+    const session = this.deps.machine.handoff(current.task)
+    const turn = session?.cutOff
+    if (session === undefined || turn === undefined || session.sessionId !== current.sessionId || current.cutOff === turn) return
+    if (this.deps.continueCutOff?.(current.task) !== true) return
+    if (this.memory.cutOffContinued.has(session.sessionId)) {
+      current.cutOff = turn
+      this.deps.save()
+      this.deps.log(`chain: ${current.task}: the turn of session ${session.sessionId} broke off again; left to the user`)
+      return
+    }
+    const now = this.deps.now()
+    const seen = this.memory.cutOffSeen.get(session.sessionId)
+    if (seen?.turn !== turn) {
+      this.memory.cutOffSeen.set(session.sessionId, { turn, at: now.getTime() })
+      return
+    }
+    if (now.getTime() - seen.at < CUT_OFF_WAIT_MS) return
+    if (this.deps.machine.busy(current.task) || !this.deps.machine.account(chain.project, current.task).ready || this.deps.blocked(chain.project, current.task) !== undefined) return
+    current.cutOff = turn
+    begin(current, now.toISOString(), 'resume')
+    this.deps.save()
+    this.memory.cutOffContinued.add(session.sessionId)
+    this.memory.cutOffSeen.delete(session.sessionId)
+    try {
+      const sessionId = await this.deps.machine.reply(current.task, session, CUT_OFF_REPLY)
+      this.moved(chain, current, 'resume', sessionId, session.sessionId, current.starting, 'cutOff')
+      this.deps.log(`chain: ${current.task}: continued the turn a restart broke off in session ${sessionId}`)
+    } catch (error) {
+      this.halt(chain, noticeOf(error))
+    }
   }
 
   async followLimit(chain: ActiveChain, current: CurrentTask): Promise<boolean> {
@@ -226,6 +276,8 @@ export class Handovers {
     current.answering = true
     current.reply = prompt
     if (ask !== null) current.ask = ask
+    // The answer carries the session on: the turn a restart broke off is dealt with before the transcript shows it.
+    if (session.cutOff !== undefined) current.cutOff = session.cutOff
     this.deps.save()
     try {
       const sessionId = await this.deps.machine.reply(current.task, session, prompt, user)
@@ -326,15 +378,15 @@ export class Handovers {
   }
 
   /** Returned tasks are relays with their own cause, like a handover after a cold limit. */
-  private moved(chain: ActiveChain, current: CurrentTask, move: Move, sessionId: string, previous: string, at = current.starting!): void {
+  private moved(chain: ActiveChain, current: CurrentTask, move: Move, sessionId: string, previous: string, at = current.starting!, given?: RelayCause): void {
     const returned = move === 'returned' || move === 'unblocked' || move === 'unskipped'
     const reason = returned ? 'relay' : move === 'message' ? 'restart' : move
-    const cause =
-      move === 'relay' ? (current.limit?.credit ? 'credit' : 'limit')
+    const cause = given ??
+      (move === 'relay' ? (current.limit?.credit ? 'credit' : 'limit')
         : move === 'resume' ? (current.limit?.transient ? 'transient' : current.limit?.credit ? 'credit' : 'limit')
           : returned || move === 'message' ? move
             : move === 'review' && sessionId !== previous ? 'review'
-              : undefined
+              : undefined)
     this.deps.journal({ at, project: chain.project, task: current.task, sessionId, reason, ...(cause === undefined ? {} : { cause }), previous })
     current.sessionId = sessionId
     current.resumedAt = at

@@ -40,3 +40,15 @@ describe('saving "Lanes by component" from the form (BTN-1273)', () => {
     expect(withProjectForm(next, entry.id, { ...formOf(next), componentLanes: false }, formOf(next)).projects).toEqual([entry])
   })
 })
+
+describe('saving "Continue a broken-off turn" from the form (BTN-1970)', () => {
+  it('is off by default, writes the switch on and drops the key once it is off again', () => {
+    const raw = { projects: [entry] }
+    const base = formOf(raw)
+    expect(base.continueCutOff).toBe(false)
+    const next = withProjectForm(raw, entry.id, { ...base, continueCutOff: true }, base)
+    expect(next.projects).toEqual([{ ...entry, continueCutOff: true }])
+    expect(formOf(next).continueCutOff).toBe(true)
+    expect(withProjectForm(next, entry.id, { ...formOf(next), continueCutOff: false }, formOf(next)).projects).toEqual([entry])
+  })
+})

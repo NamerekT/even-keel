@@ -67,6 +67,11 @@ export interface ProjectSettings {
   width?: number
   /** "Lanes by component" (BTN-1273): a lane takes no task of the tracker component a sibling lane runs; absent — off. */
   componentLanes?: boolean
+  /**
+   * "Continue a broken-off turn" (BTN-1970): the chain sends the broken-off turn's session `CUT_OFF_REPLY`
+   * three minutes after it saw it, unless someone wrote to it first; absent — off, only the chat's "Continue".
+   */
+  continueCutOff?: boolean
   /** What a slot loses after Done (BTN-1315); the form leaves it alone. Absent — `DEFAULT_SLOT_CLEANUP`. */
   slotCleanup?: SlotCleanup
   /** The README badge (BTN-915): the project's form leaves it alone, the badge dialog writes it (`project/badge`); `null` — none. */
