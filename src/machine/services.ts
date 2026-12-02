@@ -271,7 +271,7 @@ export const SERVICE_COMMANDS = {
   account: [
     'discoverGlobal', 'discoverGlobals', 'useGlobal', 'add', 'addApiKey', 'addCloud', 'addLongToken', 'readAws', 'readGcloud', 'readAzure', 'replaceApiKey',
     'setManagementKey', 'renew', 'switchTo', 'switchApp', 'remove', 'keep', 'rename', 'resolveSettingsEdit', 'dropOwnSetting', 'enableRemote', 'code', 'cancel',
-    'installCli', 'checkClis',
+    'installCli', 'checkClis', 'copyAgain',
   ],
   transcript: ['record', 'feed', 'logbook', 'image', 'inboxFile', 'sharedFile', 'note', 'context'],
   chat: ['post', 'giveBack', 'dismiss', 'steer', 'tell', 'saveInbox'],

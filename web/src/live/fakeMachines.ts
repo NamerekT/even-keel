@@ -700,6 +700,10 @@ export function fakeMachineCommand(state: EvenKeelState, name: string, body: Rec
     })
   }
   if (name === 'machines/checkClis') return state
+  if (name === 'machines/copyAgain') {
+    const agent = String(body.agent)
+    return change(machine, (each) => ({ ...each, copies: { ...each.copies, [agent]: { checked: { status: 'downloading', received: 0, total: 0 } } } }))
+  }
   if (name === 'machines/installCli') {
     const agent = String(body.agent)
     return change(machine, (each) => {

@@ -151,6 +151,7 @@ const COMMANDS: Record<string, Command> = {
   'machines/cancel': ({ machines }, body) => machines?.cancel(textOf(body.machine, 'machine')),
   'machines/installCli': ({ machines }, body) => machines?.installCli(textOf(body.machine, 'machine'), textOf(body.agent, 'agent')),
   'machines/checkClis': ({ machines }, body) => machines?.checkClis(textOf(body.machine, 'machine')),
+  'machines/copyAgain': ({ machines }, body) => machines?.copyAgain(textOf(body.machine, 'machine'), textOf(body.agent, 'agent')),
   'machines/account/remove': ({ machineAccounts }, body) => machineAccounts?.remove(textOf(body.machine, 'machine'), accountOf(body)),
   'machines/account/keep': ({ machineAccounts }, body) => machineAccounts?.keep(textOf(body.machine, 'machine'), accountOf(body)),
   'machines/account/app': ({ machineAccounts }, body) => machineAccounts?.app(textOf(body.machine, 'machine'), appOf(body), accountOf(body)),

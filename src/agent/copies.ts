@@ -93,6 +93,14 @@ export function copies(
       save(name, source)
       fetch(name)
     },
+    /**
+     * A machine elsewhere downloads again the copy the hub runs, `desired` (BTN-2015): choosing it here ends the
+     * fallback to Yours its failed download left; none or Yours — no copy to download.
+     */
+    again(name: string, desired: string | undefined) {
+      if (desired !== 'checked' && desired !== 'latest') throw new Error('The hub runs no copy of this CLI')
+      this.download(name, desired)
+    },
     system(name: string) {
       if (!controlOf(name).view().system) throw new Error('Installed CLI is not found')
       save(name, 'system')

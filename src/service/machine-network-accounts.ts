@@ -114,6 +114,12 @@ export async function checkClis(host: NetworkHost, machine: string): Promise<voi
   await (await accountsOf(host, machine)).checkClis()
 }
 
+/** The machine downloads again the copy the hub runs, its own download of it having failed (BTN-2015). */
+export async function copyAgain(host: NetworkHost, machine: string, agent: string): Promise<void> {
+  host.options.log(`machines: the CLI copy of ${agent} is downloaded again on machine ${machine}`)
+  await (await accountsOf(host, machine)).copyAgain(agent)
+}
+
 /**
  * Git's `user.name` and `user.email` written on the machine (BTN-1503): its report takes what git read back there at
  * once, so its facts and its cards change without waiting for its next handshake, which reports the same.

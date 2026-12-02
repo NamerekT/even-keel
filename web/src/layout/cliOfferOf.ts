@@ -12,8 +12,11 @@ export interface CliHere {
   machine?: string
 }
 
-/** A button of the offer: each one command, sent by `CliOffer` alone. */
-export type CliAction = 'install' | 'again' | 'checked' | 'latest' | 'download' | 'retry' | 'system'
+/**
+ * A button of the offer: each one command, sent by `CliOffer` alone. `fetch` — a machine elsewhere downloads again the
+ * hub's copy its own download of failed (BTN-2015).
+ */
+export type CliAction = 'install' | 'again' | 'checked' | 'latest' | 'download' | 'retry' | 'fetch' | 'system'
 
 export interface CliOfferView {
   /** `progress` — the hub's download; `coming` — a machine downloads the hub's copy itself; `offer` — the buttons. */

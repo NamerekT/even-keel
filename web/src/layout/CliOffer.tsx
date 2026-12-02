@@ -99,6 +99,7 @@ function commandOf(action: Exclude<CliAction, 'checked'>, provider: string, copy
   switch (action) {
     case 'install': return machine !== undefined ? ['machines/installCli', { machine, agent: provider }] : ['account/installCli', { agent: provider }]
     case 'again': return machine !== undefined ? ['machines/checkClis', { machine }] : ['cli/check']
+    case 'fetch': return ['machines/copyAgain', { machine, agent: provider }]
     case 'latest': return ['cli/download', { agent: provider, source: 'latest' }]
     case 'system': return ['cli/system', { agent: provider }]
     default: return ['cli/download', { agent: provider, ...(copy?.source === 'latest' ? { source: 'latest' } : {}) }]
@@ -130,7 +131,7 @@ export function CliButton({ action, provider, machine, primary = false, busy, se
     return <InstallButton primary={primary} install={install} busy={busy} onInstall={() => void send(...commandOf(action, provider, copy, machine?.machine)).then((ok) => { if (ok) after?.() })} />
   }
   const size = mb(copy?.approximate ?? 0)
-  const label = { checked: text.switch, latest: text.latestDownload(size), download: text.download(size), retry: text.retry, system: text.system, again: text.again }[action]
+  const label = { checked: text.switch, latest: text.latestDownload(size), download: text.download(size), retry: text.retry, fetch: text.retry, system: text.system, again: text.again }[action]
   const run = async () => {
     if (action === 'checked') return pick?.('checked')
     if (await send(...commandOf(action, provider, copy, machine?.machine))) after?.()
@@ -182,10 +183,11 @@ export function CliOffer({ provider, machine, onDownload, onSystem, primary = fa
       {offer.install === 'none' && <p>{text.noInstall}</p>}
       {offer.install === 'command' && <><p>{runs === undefined ? text.installingCli : text.installVia}</p><CommandBlock command={runs ?? installCommand(provider, state.platform)} /></>}
     </>
-  const after = (action: CliAction) => action === 'system' ? onSystem : action === 'again' || action === 'install' ? undefined : onDownload
+  const after = (action: CliAction) => action === 'system' ? onSystem : action === 'again' || action === 'install' || action === 'fetch' ? undefined : onDownload
   // The machine's own download of the copy the hub runs (BTN-2012); before it tells any, a moving line while it is on the link.
   const fetching = offer.state === 'coming' && machine !== undefined && copy !== undefined && copy.source !== 'system' ? machine.copies?.[provider]?.[copy.source] : undefined
-  const actions = fetching?.status === 'downloading' ? [] : offer.actions
+  // A failed one is downloaded again there (BTN-2015): "Check again" would not start it.
+  const actions: CliAction[] = fetching?.status === 'downloading' ? [] : fetching?.status === 'failed' ? ['fetch'] : offer.actions
   return <div className={line ? 'banner__inner' : 'cli-copy'}>
     {offer.state === 'progress' && copy && <CliProgress provider={provider} copy={copy} />}
     {offer.state === 'coming' && machine !== undefined && <>
@@ -198,7 +200,7 @@ export function CliOffer({ provider, machine, onDownload, onSystem, primary = fa
       {offer.state === 'offer' && lead}
       {offer.install === 'command' && runs !== undefined && install !== null && <InstallOutput install={install} title={title} />}
       {actions.length > 0 && <div className={line ? 'banner__actions' : 'cli-copy__actions'}>
-        {actions.map((action) => <CliButton key={action} action={action} provider={provider} machine={machine} primary={action === offer.primary} busy={busy} send={send} pick={switcher.pick} after={after(action)} />)}
+        {actions.map((action) => <CliButton key={action} action={action} provider={provider} machine={machine} primary={action === offer.primary || action === 'fetch'} busy={busy} send={send} pick={switcher.pick} after={after(action)} />)}
       </div>}
       {machine !== undefined && actions.some((action) => action === 'checked' || action === 'latest') && <p className="cli-copy__aside">{view.checkedNote}</p>}
     </>}

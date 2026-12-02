@@ -131,6 +131,8 @@ export interface AccountControl {
   installCli(agent: string): Done
   /** The CLIs looked for and asked their version anew, for "Check again" on a machine elsewhere. */
   checkClis(): Promise<void>
+  /** The copy the hub runs downloaded again, for "Try downloading again" on a machine elsewhere (BTN-2015). */
+  copyAgain(agent: string): Done
 }
 
 export interface TaskControl {
@@ -313,6 +315,8 @@ export interface ServerDeps {
     /** The agent's official installer on a machine elsewhere, run as its service's user (BTN-1502). */
     installCli(machine: string, agent: string): Promise<void>
     checkClis(machine: string): Promise<void>
+    /** Its own download of the copy the hub runs, again after it failed (BTN-2015). */
+    copyAgain(machine: string, agent: string): Promise<void>
     /** A long token on a machine elsewhere (BTN-1002), tied to the claude.ai account of the hub's folder `account`. */
     token(machine: string, account: string, token: string, name?: string): Promise<void>
     /** The long token the hub's folder `from` runs on, on a machine elsewhere (BTN-1501): the page never holds it. */

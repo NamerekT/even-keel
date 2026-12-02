@@ -221,6 +221,12 @@ export class AccountWatcher {
     await this.options.installer?.recheck()
   }
 
+  /** "Try downloading again" on a machine elsewhere whose own download of the hub's copy failed (BTN-2015). */
+  copyAgain(agent: string): void {
+    if (this.options.copyAgain === undefined) throw new Error('No copy of the CLI is downloaded here')
+    this.options.copyAgain(agent)
+  }
+
   /**
    * The agents whose CLI is not found right now. `view` names them as of the last poll, up to a minute old, while the
    * page's CLI copy is read live: a CLI installed meanwhile closed the install window but left "CLI not found" (BTN-639).
