@@ -11,7 +11,7 @@ import { Elsewhere, type JoinOptions } from './elsewhere.fixture.js'
 import { ACCOUNT, Harness, PROJECT_ID } from './service.fixture.js'
 import { rowWatch } from './row-watch.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
-import { holdsTask } from '../sessions/view-index.js'
+import { holdsPins, holdsTask } from '../sessions/view-index.js'
 
 const TASKS = 'tasks@even-keel'
 
@@ -668,6 +668,8 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     await connected(undefined, false, undefined, undefined, [async (turn) => (await turn.park(gate), { say: 'Stopped here' })])
     await run.startChain(PROJECT_ID)
     await run.until(() => run.service.packages.pinsOf(PROJECT_ID)['ABC-1'] !== undefined, 'the hub took the pins of the machine')
+    // The pins are written at the launch, before the machine's monitor reads the session: a cancel brief ahead of that read finds nothing running (BTN-2016).
+    await run.until(() => holdsPins(elsewhere.context.liveView('ABC-1'), elsewhere.context.agents), 'the machine sees the session run')
 
     await run.post('builtin/edit', { task: 'ABC-1', field: 'status', from: (await statusOf(1))!, to: 'Canceled' })
     await run.until(() => elsewhere.context.brief.dropped(PROJECT_ID, 'ABC-1'), 'the machine saw the task cancelled', { limitMs: 10 * 60_000 })
