@@ -30,6 +30,17 @@
   gap: 16px;
 }
 
+/* Here and not in stats.css: the build links this sheet's own copy after stats.css (BTN-2001). */
+@media (max-width: 900px) {
+  .stats-page__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stats-page__filters {
+    margin-left: 0;
+  }
+}
+
 .stats-page__main {
   display: flex;
   flex-direction: column;

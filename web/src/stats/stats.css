@@ -850,16 +850,6 @@
   text-decoration: underline;
 }
 
-@media (max-width: 900px) {
-  .stats-page__body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .stats-page__filters {
-    margin-left: 0;
-  }
-}
-
 @media (max-width: 640px) {
   .stats-section [data-open='false'] > .stats-section__head--fold {
     flex-wrap: wrap;
