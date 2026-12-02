@@ -268,6 +268,8 @@ export interface MachineSignIn {
   installs?: Record<string, string>
   /** The install started there, under way or the last one ended. */
   install?: import('../agent/cli-installer.js').CliInstallView | null
+  /** By agent, its own downloads of Even Keel's copies under way or failed (BTN-2012); none — none, or an older machine. */
+  copies?: Record<string, import('../agent/cli-state.js').CliCopyDownloads>
 }
 
 export interface MachineAccount {

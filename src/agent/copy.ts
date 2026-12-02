@@ -1,4 +1,4 @@
-import type { CliCopyStatus, CliCopyView, CliSourceName } from './cli-state.js'
+import type { CliCopyDownloads, CliCopyStatus, CliCopyView, CliSourceName } from './cli-state.js'
 import type { LatestCli } from './latest.js'
 import type { PinnedCli } from './pinned.js'
 
@@ -31,7 +31,9 @@ export function cliCopy(copy: PinnedCli | undefined, options: CliCopyOptions, ve
    */
   let lead: PinnedCli | undefined
   function bytes(): { received: number; total: number } {
-    if (source() === 'latest') return latest!.progress
+    return source() === 'latest' ? latest!.progress : checkedBytes()
+  }
+  function checkedBytes(): { received: number; total: number } {
     const { received, total } = (lead ?? copy)?.progress ?? { received: 0, total: 0 }
     if (!downloading || lead?.downloading) return { received, total }
     const whole = total || received
@@ -55,6 +57,15 @@ export function cliCopy(copy: PinnedCli | undefined, options: CliCopyOptions, ve
     },
     view(): Omit<CliCopyView, 'installable'> {
       return { version, ...this.state(), checkedStatus: checkedStatus(), ...(latest === undefined ? {} : { latest: latest.version() }), system: system(), ...bytes(), approximate }
+    },
+    downloads(): CliCopyDownloads {
+      const checked = checkedStatus()
+      const newest = latest === undefined ? 'missing' : latestStatus()
+      const none = { received: 0, total: 0 }
+      return {
+        ...(checked === 'downloading' ? { checked: { status: checked, ...checkedBytes() } } : checked === 'failed' ? { checked: { status: checked, ...none } } : {}),
+        ...(newest === 'downloading' ? { latest: { status: newest, ...latest!.progress } } : newest === 'failed' ? { latest: { status: newest, ...none } } : {}),
+      }
     },
     /** The copy of the current source; on `latest` a newer release too, when the registry has one. */
     async download(): Promise<void> {

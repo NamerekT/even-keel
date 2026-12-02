@@ -30,12 +30,13 @@ afterEach(async () => {
   live.command.mockClear()
 })
 
-async function render(copy: CliCopyView) {
+async function render(copy: CliCopyView, copies?: MachineSignIn['copies'], online = true) {
   live.state = { cliCopies: { codex: copy }, config: { shared: { execution: {} } }, account: {} } as unknown as EvenKeelState
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root.render(createElement(MachineCliInstall, { machine: MACHINE, agent: 'codex', back: () => {} })))
+  const machine = { ...MACHINE, online, ...(copies !== undefined && { copies }) }
+  await act(async () => root.render(createElement(MachineCliInstall, { machine, agent: 'codex', back: () => {} })))
   const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((each) => each.textContent?.includes(label))
   return { host, button }
 }
@@ -75,5 +76,37 @@ describe("a machine's CLI step moving the hub to the checked copy (BTN-1827)", (
   it('says the machine fetches its own once the hub has the copy', async () => {
     const { host } = await render(copyOf({ source: 'checked', status: 'ready', checkedStatus: 'ready' }))
     expect(host.textContent).toContain(t.machinePanel.view.checkedComing(MACHINE.name))
+  })
+})
+
+describe("the machine's own download of the hub's copy (BTN-2012)", () => {
+  const ready = copyOf({ source: 'latest', status: 'ready', checkedStatus: 'missing', latest: '0.172.0' })
+
+  it('waits with a moving line until the machine tells anything', async () => {
+    const { host, button } = await render(ready)
+    expect(host.textContent).toContain(t.machinePanel.view.latestComing(MACHINE.name))
+    expect(host.querySelector('progress')).not.toBeNull()
+    expect(host.textContent).toContain(cliText().preparing)
+    expect(button(cliText().again)).toBeDefined()
+  })
+
+  it("shows the machine's bytes of the copy the hub runs, with no Check again", async () => {
+    const { host, button } = await render(ready, { codex: { checked: { status: 'failed', received: 0, total: 0 }, latest: { status: 'downloading', received: 45_000_000, total: 180_000_000 } } })
+    expect(host.textContent).toContain(cliText().size('45.0', '180.0'))
+    expect(host.textContent).not.toContain(t.machinePanel.view.copyFailed(t.account.agents.codex, MACHINE.name))
+    expect(button(cliText().again)).toBeUndefined()
+  })
+
+  it("shows the machine's failed download in the same window", async () => {
+    const { host, button } = await render(ready, { codex: { latest: { status: 'failed', received: 0, total: 0 } } })
+    expect(host.textContent).toContain(t.machinePanel.view.copyFailed(t.account.agents.codex, MACHINE.name))
+    expect(host.querySelector('progress')).toBeNull()
+    expect(button(cliText().again)).toBeDefined()
+  })
+
+  it('shows no moving line for a machine off the link', async () => {
+    const { host } = await render(ready, undefined, false)
+    expect(host.textContent).toContain(t.machinePanel.view.latestComing(MACHINE.name))
+    expect(host.querySelector('progress')).toBeNull()
   })
 })

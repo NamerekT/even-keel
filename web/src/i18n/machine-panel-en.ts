@@ -54,6 +54,7 @@ export const machinePanelEn: Messages['machinePanel'] = {
     checkedComing: (name) => `The hub runs the checked copy: "${name}" downloads it itself.`,
     latestComing: (name) => `The hub runs the latest version: "${name}" downloads it itself and keeps it updated.`,
     copyWaiting: (name) => `The hub runs Even Keel’s copy, not downloaded yet. Download it, and "${name}" downloads its own.`,
+    copyFailed: (agent, name) => `"${name}" could not download its copy of ${agent}: the machine’s log says why.`,
     addOffline: (name) => `"${name}" is off the link: add an account once it is back`,
     accountsOffline: (name) => `"${name}" is off the link: its accounts can be changed once it is back`,
     signedOut: 'not signed in',

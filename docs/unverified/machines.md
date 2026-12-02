@@ -497,3 +497,11 @@ To check, on the benches: a chain over the hub and a machine elsewhere from a gi
 Assumed: a launch that reached the machine always leaves either a journal entry on the hub or the lane's current task (`starting` or its session), so a task that did start there is never let go; a hub restart, with its machines not yet back on the link, only moves tasks nothing ran of. If not, a task launched on the machine gone starts again elsewhere from main, and the machine's session of it is left alone (invariant 1) when it is back.
 
 To check, on the benches: a chain on a machine elsewhere waiting for a limit reset or for main; take the machine off the link: the hub's log has `leaves machine … it never launched there`, and the task launches on the hub's own machine. A row in `docs/verified/machines.md`.
+
+## A machine's own download of the hub's copy, on the page (BTN-2012)
+
+`docs/machines/elsewhere.md`, "The checked CLI" ("The progress"). A machine elsewhere puts its copies' downloads into its panel (`AccountView.copies`), and the CLI step of "A new account on …" shows them as the hub's own download line, or the failure. `src/agent/copy.test.ts` covers the downloads, `web/src/layout/MachineCliInstall.test.ts` the step.
+
+Assumed: the panel goes over the link with each settle of the machine's facts while the download runs, so the line moves within a second or two, and the step goes on to the agent's ways once the machine finds the copy. If not, the line stands still at "Preparing download…" until the copy lands, as the still sentence did before.
+
+To check, on the benches: a machine elsewhere in a container without the agent's CLI; in "A new account on …" press "Download the latest" for its tile: once the hub's own copy is in, the step shows the machine's bytes moving, then its sign-in ways. A row in `docs/verified/machines.md`.

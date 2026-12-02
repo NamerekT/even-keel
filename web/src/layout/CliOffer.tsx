@@ -22,9 +22,10 @@ export const mb = (bytes: number) => Math.ceil(bytes / 1_000_000)
  * A download's line (`docs/design.md`, "Download"). The meter's box holds the name (13 px), a full-height divider,
  * a 6 px pill bar (`--accent` on `--surface-muted`, 240 px, shrinking on a narrow screen), a short divider and
  * "A of B MB" in 12 px muted tabular figures; before the size is known it says "Preparing download…", at the full
- * size "Verifying and unpacking…". On a narrow screen the box wraps under the words.
+ * size "Verifying and unpacking…". On a narrow screen the box wraps under the words. `copy` is the hub's own or a
+ * machine elsewhere's download (`CliCopyProgress`).
  */
-export function CliProgress({ provider, copy }: { provider: string; copy: CliCopyView }) {
+export function CliProgress({ provider, copy }: { provider: string; copy: Pick<CliCopyView, 'received' | 'total'> }) {
   const text = cliText()
   return <div className="cli-copy__progress" role="status">
     <span>{text.progress}</span>
@@ -182,16 +183,24 @@ export function CliOffer({ provider, machine, onDownload, onSystem, primary = fa
       {offer.install === 'command' && <><p>{runs === undefined ? text.installingCli : text.installVia}</p><CommandBlock command={runs ?? installCommand(provider, state.platform)} /></>}
     </>
   const after = (action: CliAction) => action === 'system' ? onSystem : action === 'again' || action === 'install' ? undefined : onDownload
+  // The machine's own download of the copy the hub runs (BTN-2012); before it tells any, a moving line while it is on the link.
+  const fetching = offer.state === 'coming' && machine !== undefined && copy !== undefined && copy.source !== 'system' ? machine.copies?.[provider]?.[copy.source] : undefined
+  const actions = fetching?.status === 'downloading' ? [] : offer.actions
   return <div className={line ? 'banner__inner' : 'cli-copy'}>
     {offer.state === 'progress' && copy && <CliProgress provider={provider} copy={copy} />}
-    {offer.state === 'coming' && machine !== undefined && <p>{copy?.source === 'latest' ? view.latestComing(machine.name) : view.checkedComing(machine.name)}</p>}
+    {offer.state === 'coming' && machine !== undefined && <>
+      <p>{copy?.source === 'latest' ? view.latestComing(machine.name) : view.checkedComing(machine.name)}</p>
+      {fetching?.status === 'failed'
+        ? <p className="notice notice--error">{view.copyFailed(title, machine.name)}</p>
+        : machine.online && <CliProgress provider={provider} copy={fetching ?? { received: 0, total: 0 }} />}
+    </>}
     {offer.state !== 'progress' && <>
       {offer.state === 'offer' && lead}
       {offer.install === 'command' && runs !== undefined && install !== null && <InstallOutput install={install} title={title} />}
-      {offer.actions.length > 0 && <div className={line ? 'banner__actions' : 'cli-copy__actions'}>
-        {offer.actions.map((action) => <CliButton key={action} action={action} provider={provider} machine={machine} primary={action === offer.primary} busy={busy} send={send} pick={switcher.pick} after={after(action)} />)}
+      {actions.length > 0 && <div className={line ? 'banner__actions' : 'cli-copy__actions'}>
+        {actions.map((action) => <CliButton key={action} action={action} provider={provider} machine={machine} primary={action === offer.primary} busy={busy} send={send} pick={switcher.pick} after={after(action)} />)}
       </div>}
-      {machine !== undefined && offer.actions.some((action) => action === 'checked' || action === 'latest') && <p className="cli-copy__aside">{view.checkedNote}</p>}
+      {machine !== undefined && actions.some((action) => action === 'checked' || action === 'latest') && <p className="cli-copy__aside">{view.checkedNote}</p>}
     </>}
     {[failure, switcher.failure].map((each, index) => each && <p key={index} className="notice notice--error">{say(each)}</p>)}
     {switcher.dialog}

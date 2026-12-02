@@ -24,3 +24,16 @@ export interface CliCopyView {
   total: number
   approximate: number
 }
+
+/** A download of one of Even Keel's copies under way, or the last one failed. */
+export interface CliCopyProgress {
+  status: 'downloading' | 'failed'
+  received: number
+  total: number
+}
+
+/**
+ * The downloads of an agent's copies by copy, whatever the source (BTN-2012): what a machine elsewhere tells the hub of
+ * the copy it fetches itself, kept after a failed one falls back to the installed CLI. A copy at rest is left out.
+ */
+export type CliCopyDownloads = Partial<Record<'checked' | 'latest', CliCopyProgress>>

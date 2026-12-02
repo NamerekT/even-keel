@@ -36,6 +36,7 @@ export function signIns(host: NetworkHost): MachineSignIn[] {
       ...(panel.globals !== undefined && panel.globals.length > 0 && { globals: panel.globals }),
       ...(panel.installs !== undefined && { installs: panel.installs }),
       ...(panel.install !== undefined && { install: panel.install }),
+      ...(panel.copies !== undefined && { copies: panel.copies }),
     }]
   })
 }

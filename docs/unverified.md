@@ -374,6 +374,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 391 | [Only the chat's background under Safari's bars over the keyboard](unverified/page.md#only-the-chats-background-under-safaris-bars-over-the-keyboard-btn-1979) | anyone typing in a chat on an iPhone | the page's text shows under Safari's bars, or the page stays blank after the keyboard closes; reload | BTN-1327 |
 | 392 | [The chat field's hint and a video's ▶ on an iPhone](unverified/page.md#the-chat-fields-hint-and-a-videos--on-an-iphone-btn-1978) | anyone writing in a chat on an iPhone | the hint stands at the right of the empty field, or a video's ▶ sits low on its tile; the text still starts at the left | — |
 | 393 | [The archive's count without label-excluded tasks on GitHub](unverified/trackers.md#the-archives-count-without-label-excluded-tasks-on-github-btn-2000) | GitHub projects with an excluding label on closed issues | the chain's archive count promises tasks it never shows, or fewer than it has; the archive ends where its pages end | — |
+| 394 | [A machine's own download of the hub's copy, on the page](unverified/machines.md#a-machines-own-download-of-the-hubs-copy-on-the-page-btn-2012) | machines elsewhere downloading Even Keel's copy of a CLI | the download line stands still at "Preparing download…" until the copy lands; wait, the step moves on by itself | — |
 
 ### Waiting for the event / not checked by choice
 

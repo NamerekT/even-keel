@@ -190,7 +190,10 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
       return listens || mail.length > 0 ? [[view.sessionId, { listens, steers: steered, mail }]] : []
     })),
     // Read with the CLI copies the page shows, so it never sees a CLI as found there and missing here (BTN-639).
-    panel: () => ({ ...machine.account.view, missing: machine.account.missingNow() }),
+    panel: () => {
+      const copies = machine.cliCopies.downloads()
+      return { ...machine.account.view, missing: machine.account.missingNow(), ...(Object.keys(copies).length > 0 && { copies }) }
+    },
     usageOf: (account) => machine.limits.usage(account),
     owners: () => {
       const owners: Record<string, string> = {}

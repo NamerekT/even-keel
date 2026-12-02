@@ -54,6 +54,7 @@ export const machinePanelRu = {
     checkedComing: (name: string) => `Хаб запускает проверенную копию: «${name}» скачает её сама.`,
     latestComing: (name: string) => `Хаб запускает последнюю версию: «${name}» скачает её сама и будет обновлять.`,
     copyWaiting: (name: string) => `Хаб запускает копию Even Keel, но она ещё не скачана. Скачайте её, и «${name}» скачает свою.`,
+    copyFailed: (agent: string, name: string) => `Не удалось скачать копию ${agent} на «${name}»: причина — в логе машины.`,
     addOffline: (name: string) => `«${name}» не на связи: добавить аккаунт можно, когда она вернётся`,
     accountsOffline: (name: string) => `«${name}» не на связи: менять её аккаунты можно, когда она вернётся`,
     signedOut: 'не вошёл',

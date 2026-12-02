@@ -598,9 +598,10 @@ function joinJob(state: EvenKeelState, body: Record<string, unknown>): StepJob {
  * machine polls them (BTN-1266; with `?accounts=tokenOnly`), `tokenDiffer` on long tokens whose windows differ from
  * the hub's poll (BTN-1267), `global` with the laptop's global Claude folder signed in as the active account but not
  * added (BTN-1568), `folders` with the laptop's folders signed out — a subscription's, its launch account, a key's and
- * one that tells no way (BTN-1585). Its commands go through `fakeMachineCommand`.
+ * one that tells no way (BTN-1585). Its commands go through `fakeMachineCommand`. `copy` (`?machineCopy=downloading|failed`,
+ * BTN-2012) is the laptop's own download of the hub's checked copy of Claude Code: a third of it, or failed.
  */
-export function fakeMachineSignIns(state: EvenKeelState, mode: string | null): MachineSignIn[] | undefined {
+export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, copy: string | null = null): MachineSignIn[] | undefined {
   if (mode === null) return undefined
   const alone = mode === 'tokenAlone'
   const differ = mode === 'tokenDiffer'
@@ -623,6 +624,8 @@ export function fakeMachineSignIns(state: EvenKeelState, mode: string | null): M
     ...(mode === 'global' && activeEmail !== null && { globals: [{ key: 'global', agent: active?.agent ?? 'claude', email: activeEmail }] }),
     accounts: mode === 'folders' ? FOLDERS : [],
     ...(mode === 'folders' && { active: 'john.doe@example.com' }),
+    ...(copy === 'downloading' && { copies: { claude: { checked: { status: 'downloading' as const, received: 113_000_000, total: 340_000_000 } } } }),
+    ...(copy === 'failed' && { copies: { claude: { checked: { status: 'failed' as const, received: 0, total: 0 } } } }),
   }
   if (mode === 'many') return [...manyMachines(state, laptop), desktop]
   const machines = [laptop, desktop]

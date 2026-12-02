@@ -1,4 +1,4 @@
-import type { CliCopyView, CliSourceName } from './cli-state.js'
+import type { CliCopyDownloads, CliCopyView, CliSourceName } from './cli-state.js'
 import type { Agent } from './contract.js'
 import { AGENTS } from './adapters.js'
 import { notice } from '../notice/notice.js'
@@ -64,6 +64,12 @@ export function copies(
   return {
     view: (): Record<string, CliCopyView> =>
       Object.fromEntries([...runtimes].flatMap(([name, agent]) => agent.cli ? [[name, { ...agent.cli.view(), installable: installable(name) }]] : [])),
+    /** The agents with a copy downloading or failed (`CliCopyDownloads`): a machine elsewhere puts them into its panel. */
+    downloads: (): Record<string, CliCopyDownloads> =>
+      Object.fromEntries([...runtimes].flatMap(([name, agent]) => {
+        const downloads = agent.cli?.downloads()
+        return downloads !== undefined && Object.keys(downloads).length > 0 ? [[name, downloads]] : []
+      })),
     /** `downloading` — the copy is on its way, so the wait ends by itself; the hub tells a machine's pause by it. */
     blocked(name: string) {
       const view = runtimes.get(name)?.cli?.state()

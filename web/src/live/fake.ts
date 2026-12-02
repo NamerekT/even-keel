@@ -160,7 +160,7 @@ export function createFakeSource(search: string): LiveSource {
   const fakeStepJob = fakeJob(params.get('job'))
   if (fakeStepJob !== null && current.state !== null) current.state.jobs = [fakeStepJob]
   if (params.has('machines') && current.state !== null) {
-    current.state.machineSignIns = fakeMachineSignIns(current.state, params.get('machines'))
+    current.state.machineSignIns = fakeMachineSignIns(current.state, params.get('machines'), params.get('machineCopy'))
     current.state.machineNames = fakeMachineNames(params.get('machines'))
     Object.assign(current.state, fakeMachineColors(current.state.machineNames))
     const pools = fakeMachinePools(current.state.projects, params.get('machines'))

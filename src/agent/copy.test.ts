@@ -113,3 +113,33 @@ describe('cliCopy', () => {
     expect(copy.view().status).toBe('failed')
   })
 })
+
+describe("cliCopy's downloads, what a machine elsewhere tells the hub (BTN-2012)", () => {
+  it('gives the bytes of the checked copy under way and nothing once it is in', async () => {
+    const seen: unknown[] = []
+    const cli = pinned('cli', () => seen.push(copy.downloads()), false, [[0, 300], [150, 300], [300, 300]])
+    const copy = cliCopy(cli, { checkedCli: () => true }, '1.0.0', () => false, () => false, 100)
+    expect(copy.downloads()).toEqual({})
+    await copy.download()
+    expect(seen).toContainEqual({ checked: { status: 'downloading', received: 150, total: 300 } })
+    expect(copy.downloads()).toEqual({})
+  })
+
+  it('keeps a failed download after the machine fell back to its installed CLI', async () => {
+    let checked = true
+    const copy = cliCopy(pinned('cli', () => {}, true), { checkedCli: () => checked }, '1.0.0', () => false, () => false, 100)
+    await copy.download()
+    checked = false
+    expect(copy.downloads()).toEqual({ checked: { status: 'failed', received: 0, total: 0 } })
+  })
+
+  it('names the latest copy apart from the checked one', async () => {
+    let onLatest = true
+    const fetch = vi.fn(async () => { throw new Error('offline') })
+    const latest = new LatestCli({ dir: join(dir, 'latest'), latest: async () => '2.0.0', binary, fetch, log: vi.fn(), onReady: vi.fn() })
+    const copy = cliCopy(pinned('cli', () => {}), { checkedCli: () => onLatest, latestCli: () => onLatest }, '1.0.0', () => false, () => false, 100, undefined, latest)
+    await copy.download()
+    onLatest = false
+    expect(copy.downloads()).toEqual({ latest: { status: 'failed', received: 0, total: 0 } })
+  })
+})
