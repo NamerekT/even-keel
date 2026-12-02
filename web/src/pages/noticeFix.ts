@@ -105,6 +105,8 @@ export function noticeFixOf(notice: Notice | null | undefined): NoticeFix | null
     const { task, level } = notice.params
     return level === undefined ? { to: 'tracker', task } : { to: 'moves', level, task }
   }
+  // Every refused landing's advice is Resume once fixed; a cause with a place of its own (a read-only profile) leads there (BTN-1996).
+  if (notice.code === 'landing.refused') return noticeFixOf(notice.cause) ?? { to: 'resume' }
   if (notice.code === 'machines.folderTaken') return { to: 'takeOver', owner: notice.params.owner, name: notice.params.name }
   if (notice.code === 'machines.accountAbsent') return notice.params.machine === '' ? null : { to: 'addOn', machine: notice.params.machine }
   if (notice.code === 'profiles.disabled') return { to: 'enableProfile', profile: notice.params.id }

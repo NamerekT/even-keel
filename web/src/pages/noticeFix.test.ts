@@ -107,6 +107,14 @@ describe('noticeFixOf', () => {
     expect(noticeFixOf(notice('claude.trustWriteFailed', { folder: 'D:/gls' }))).toEqual({ to: 'resume' })
   })
 
+  it('offers Resume for a refused landing, unless its cause has a place of its own (BTN-1996)', () => {
+    const refused = (cause: Parameters<typeof notice>[0], params: object) => notice('landing.refused', { task: 'ABC-1', main: 'main' }, { cause: notice(cause, params as never) })
+    expect(noticeFixOf(refused('landing.foreign', { main: 'main' }))).toEqual({ to: 'resume' })
+    expect(noticeFixOf(refused('landing.notReset', { main: 'main', commit: 'abc1234' }))).toEqual({ to: 'resume' })
+    expect(noticeFixOf(refused('sync.push', { remote: 'origin', main: 'main' }))).toEqual({ to: 'resume' })
+    expect(noticeFixOf(refused('git.readOnly', { profile: 'forge', url: 'https://example.com/abc.git' }))).toEqual({ to: 'shared', tab: 'trackers' })
+  })
+
   it('has no fix for a notice nothing on the page fixes', () => {
     expect(noticeFixOf(notice('chain.emptyNone', {}))).toBeNull()
     expect(noticeFixOf(null)).toBeNull()

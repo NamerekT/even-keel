@@ -290,8 +290,9 @@ export const en = {
   'landing.noBase': (p: { main: string }) => `landing: no commit of ${p.main} before the session's merge was found; push ${p.main} by hand`,
   'landing.notReset': (p: { main: string; commit: string }) =>
     `landing: ${p.main} could not be rolled back to ${p.commit}, before the session's merge`,
-  'landing.foreign': (p: { main: string; commits: string }) =>
-    `landing: rolling ${p.main} back would drop commits made after the session's merge: ${p.commits}`,
+  // Without `commits` the detail, `git log --oneline` of them, follows the colon `joined` puts.
+  'landing.foreign': (p: { main: string; commits?: string }) =>
+    `landing: rolling ${p.main} back would drop commits made after the session's merge${p.commits === undefined ? '' : `: ${p.commits}`}`,
   'landing.refused': (p: { task: string; main: string }) => `the landing of ${p.task} into ${p.main} of the remote was refused`,
   'landing.exhausted': (p: { task: string; main: string; rounds: number }) =>
     `${p.task} came back from its landing into ${p.main} of the remote ${p.rounds} times, and its session is not told again`,

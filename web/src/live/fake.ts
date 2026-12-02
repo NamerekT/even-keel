@@ -316,6 +316,11 @@ export function createFakeSource(search: string): LiveSource {
     const error = notice('git.noBranch', { project: active.project, branch: 'trunk', repo: 'D:/work/abc' })
     current.state!.chain.active = [{ ...active, current: null, paused: true, error }]
   }
+  if (params.get('chain') === 'landingForeign' && active) {
+    const cause = notice('landing.foreign', { main: 'trunk' }, { detail: 'acee4b0 Hand edit on trunk\n5d1f0c2 Merge branch abc-7/task' })
+    const error = notice('landing.refused', { task: 'ABC-5', main: 'trunk' }, { cause })
+    current.state!.chain.active = [{ ...active, current: null, paused: true, error }]
+  }
   if ((params.get('chain') === 'folderTaken' || params.get('chain') === 'folderTakenGone') && active) {
     const error = notice('machines.folderTaken', { name: 'Example desktop', owner: 'machine-elsewhere' })
     current.state!.chain.active = [{ ...active, current: null, paused: true, error }]

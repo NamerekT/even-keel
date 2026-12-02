@@ -183,17 +183,18 @@ async function returned(git: Git, repo: string, { base, from }: Rollback, main: 
   const foreign = await foreignOf(git, repo, main, base, from)
   if (foreign.state === 'unread') return failed(notice('landing.notReset', { main, commit }, { detail: foreign.out }))
   if (foreign.commits.length > 0) {
-    const named = foreign.commits.slice(0, FOREIGN_NAMED).map((each) => each.slice(0, 7)).join(', ')
-    const commits = foreign.commits.length > FOREIGN_NAMED ? `${named} …` : named
+    // The log already starts each line with its SHA: the text names them only when it is unread (BTN-1996).
     const log = await git(repo, ['log', '--no-walk=unsorted', '--format=%h %s', ...foreign.commits])
-    return failed(notice('landing.foreign', { main, commits }, log.code === 0 ? { detail: log.out.trim() } : {}))
+    if (log.code === 0) return failed(notice('landing.foreign', { main }, { detail: log.out.trim() }))
+    const named = foreign.commits.slice(0, FOREIGN_NAMED).map((each) => each.slice(0, 7)).join(', ')
+    return failed(notice('landing.foreign', { main, commits: foreign.commits.length > FOREIGN_NAMED ? `${named} …` : named }))
   }
   const reset = await git(repo, ['reset', '--keep', base])
   if (reset.code !== 0) return failed(notice('landing.notReset', { main, commit }, { detail: reset.out }))
   return outcome
 }
 
-/** How many of the commits in the way the text of `landing.foreign` names; its detail lists them all. */
+/** How many of the commits in the way the text of `landing.foreign` names when their log is unread; the log lists them all. */
 const FOREIGN_NAMED = 5
 
 /**

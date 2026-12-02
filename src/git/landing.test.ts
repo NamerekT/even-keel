@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { quietGit } from '../memory/git/quiet-git.fixture.js'
+import { englishOf } from '../notice/notice.js'
 import { landTask } from './landing.js'
 import { landedCommit, landedCommits } from './merged.js'
 import { runGit } from './run.js'
@@ -185,10 +186,26 @@ describe('landTask (BTN-1581)', { timeout: 60_000 }, () => {
 
     const outcome = await land()
 
-    expect(outcome).toMatchObject({ state: 'failed', transient: null, failure: { code: 'landing.foreign', params: { main: MAIN, commits: head.slice(0, 7) } } })
-    expect(outcome.state === 'failed' && outcome.failure.detail).toContain('hand.txt: a person edit')
+    expect(outcome).toMatchObject({ state: 'failed', transient: null, failure: { code: 'landing.foreign', params: { main: MAIN } } })
+    // The detail lists the commits with their SHAs, so the text names none of them again (BTN-1996).
+    expect(outcome.state === 'failed' && outcome.failure.params).toEqual({ main: MAIN })
+    expect(outcome.state === 'failed' && outcome.failure.detail).toBe(`${head.slice(0, 7)} hand.txt: a person edit`)
+    expect(outcome.state === 'failed' && englishOf(outcome.failure).split(head.slice(0, 7)).length).toBe(2)
     expect(await git(first, 'rev-parse', MAIN)).toBe(head)
     expect(await git(first, 'status', '--porcelain')).toBe('')
+  })
+
+  it('names the commits in the way in its text when their log cannot be read', async () => {
+    await mergeTask('ours')
+    await write(first, 'hand.txt', 'a person edit')
+    const head = await git(first, 'rev-parse', MAIN)
+    await pushElsewhere('shared.txt', 'theirs')
+    const noLog: Git = (cwd, args, env) => (args[0] === 'log' ? Promise.resolve({ code: 128, out: 'fatal: bad object' }) : runGit(cwd, args, env))
+
+    const outcome = await land({ git: noLog })
+
+    expect(outcome).toMatchObject({ state: 'failed', failure: { code: 'landing.foreign', params: { main: MAIN, commits: head.slice(0, 7) } } })
+    expect(outcome.state === 'failed' && outcome.failure.detail).toBeUndefined()
   })
 
   it('rolls back over its own merge of the remote left by an earlier landing whose push failed', async () => {
