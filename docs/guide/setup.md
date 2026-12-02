@@ -12,7 +12,7 @@ For a server or NAS with Docker, see [Installing with Docker](docker.md).
 - **An agent and an account of it:** [Claude Code](https://docs.claude.com/en/docs/claude-code/setup), [Codex](https://github.com/openai/codex), [OpenCode](https://opencode.ai) (preview) or [GitHub Copilot CLI](https://github.com/github/copilot-cli) (preview), on a subscription or an API key; OpenCode also runs its free models. The setup can download the CLI for you.
 - **git**, recommended ([git-scm.com](https://git-scm.com/downloads)), with your name and e-mail set (`git config --global user.name` and `user.email`): sessions commit and merge under that name, and [the Git step](#the-git-step) of the setup sets both. Without git a project is a plain folder: [A project without git](chain.md#a-project-without-git).
 - **A tracker**, optional: a Huly workspace, GitHub, GitLab (GitLab.com or your own server) or Forgejo (Forgejo, Gitea or Codeberg) projects with Issues, a Linear workspace or a Jira Cloud site. Without one the tasks live in the [built-in tracker](tracker-builtin.md#no-account-the-built-in-tracker).
-- **Windows, Linux or macOS.** Windows is where it runs every day; Linux and macOS (Apple silicon) were checked end to end.
+- **Windows, Linux or macOS.** Windows is where it runs every day; Linux and macOS (Apple silicon, and Intel on macOS 15) were checked end to end.
 
 ### From npm
 
