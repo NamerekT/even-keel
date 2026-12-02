@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import type { AccountEntry } from '../../../src/account/model.js'
 import type { MachineSignIn } from '../../../src/state.js'
 import type { Sign } from '../accountAdd.js'
@@ -15,6 +15,8 @@ import { SignWays } from './SignFields.js'
 import './machineAccounts.css'
 
 interface Props {
+  /** Over the choice: the way cards of Claude (`MachineWays`). */
+  head?: ReactNode
   machine: MachineSignIn
   /** The hub's accounts: a long token there is offered as it is, a new one is tied to one of them. */
   accounts: AccountEntry[]
@@ -32,7 +34,7 @@ interface Props {
  * a long token. The token is first one the hub runs on, sent by its folder alone (`machines/sharedToken`), then a new
  * one of `claude setup-token` tied to a hub subscription not signed in there (`machines/token`, BTN-1002).
  */
-export function MachineClaudeSign({ machine, accounts, busy, failure, back, onFull, onAdded }: Props) {
+export function MachineClaudeSign({ head, machine, accounts, busy, failure, back, onFull, onAdded }: Props) {
   const words = t.addAccount.onMachine
   const [sign, setSign] = useState<Sign>('full')
   const shared = sharedTokens(accounts, machine, Date.now())
@@ -63,6 +65,7 @@ export function MachineClaudeSign({ machine, accounts, busy, failure, back, onFu
   return (
     <form className="add-package__form" onSubmit={(event) => void submit(event)}>
       <div className="add-package__body">
+        {head}
         <SignWays sign={sign} tied={tied.length > 0} onSign={setSign} />
         {sign === 'token' && shared.length > 0 && (
           <div className="add-package__field">

@@ -37,21 +37,6 @@
   gap: var(--space-8);
 }
 
-/* "Add account" of a machine: three agents in a row, one under another on a narrow screen. */
-.add-package__kinds.account-add__providers.machine-add__agents {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-@media (max-width: 760px) {
-  .add-package__kinds.account-add__providers.machine-add__agents {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.machine-add__agent {
-  display: grid;
-}
-
 /* Claude on a machine (BTN-1501): the hub's long tokens, a button each, before the field of a new one. */
 .machine-sign__shared {
   display: flex;

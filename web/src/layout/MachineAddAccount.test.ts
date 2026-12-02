@@ -1,0 +1,81 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { EvenKeelState, MachineSignIn } from '../../../src/state.js'
+import { t } from '../i18n/index.js'
+import { MachineAgents } from './AddAccountPlace.js'
+
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+
+const live = vi.hoisted(() => ({
+  state: {} as unknown as EvenKeelState,
+  command: vi.fn(async (_name: string, _body?: Record<string, unknown>) => {}),
+}))
+vi.mock('../live/context.js', () => ({ useLive: () => live }))
+
+const MACHINE: MachineSignIn = { machine: 'machine-1', name: 'Example laptop', online: true, accounts: [], login: null, missing: ['codex'] }
+
+let root: Root
+afterEach(async () => {
+  await act(async () => root?.unmount())
+  document.body.innerHTML = ''
+  live.command.mockClear()
+})
+
+async function open() {
+  const onPick = vi.fn()
+  const host = document.createElement('div')
+  host.className = 'account-add'
+  document.body.append(host)
+  root = createRoot(host)
+  await act(async () => root.render(createElement(MachineAgents, { machine: MACHINE, accounts: [], busy: false, failure: null, back: null, onPick, onAdded: () => {} })))
+  const button = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((each) => each.textContent?.includes(label))
+  const card = (title: string) => [...host.querySelectorAll<HTMLLabelElement>('.account-add__way')].find((each) => each.textContent?.includes(title))
+  return { host, onPick, button, card }
+}
+
+async function type(input: HTMLInputElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+describe('"Add account" on a machine elsewhere: the hub\'s providers and ways (BTN-1999)', () => {
+  it("offers the hub's four providers, no tile of its own for a key, the one with no CLI marked", async () => {
+    const { host, button } = await open()
+    const titles = [...host.querySelectorAll('.add-package__kind-title')].map((each) => each.textContent)
+    expect(titles).toEqual([t.account.agents.claude, t.account.agents.codex, t.account.agents.opencode, t.account.agents.copilot])
+    expect(host.querySelectorAll('.add-package__kind')).toHaveLength(4)
+    expect(button(t.account.agents.codex)!.textContent).toContain(t.account.cliNotFound)
+  })
+
+  it("shows Claude's cloud greyed with why, never hidden; the subscription keeps the full sign-in", async () => {
+    const { button, card, onPick } = await open()
+    await act(async () => button(t.account.agents.claude)!.click())
+    const cloud = card(t.addAccount.way.claude.cloud.title)!
+    expect(cloud.getAttribute('aria-disabled')).toBe('true')
+    expect(cloud.querySelector('input')!.disabled).toBe(true)
+    expect(cloud.parentElement!.textContent).toContain(t.addAccount.place.offCloud('Example laptop'))
+    await act(async () => button(t.addAccount.onMachine.signIn)!.click())
+    expect(onPick).toHaveBeenCalledWith({ agent: 'claude', missing: false })
+  })
+
+  it("sends OpenCode Go's key to the machine with its provider", async () => {
+    const { host, button, card } = await open()
+    await act(async () => button(t.account.agents.opencode)!.click())
+    await act(async () => card(t.addAccount.way.opencode.go.title)!.querySelector('input')!.click())
+    await type(host.querySelector<HTMLInputElement>('input[type=password], .add-package__input--mono')!, 'sk-fake-go')
+    await act(async () => button(t.addAccount.way.opencode.go.action)!.click())
+    expect(live.command).toHaveBeenCalledWith('machines/key', { machine: 'machine-1', agent: 'opencode', key: 'sk-fake-go', name: '', provider: 'opencode-go' })
+  })
+
+  it("places OpenCode's free folder on the machine at once, as the hub does", async () => {
+    const { button, card, onPick } = await open()
+    await act(async () => button(t.account.agents.opencode)!.click())
+    await act(async () => card(t.addAccount.way.opencode.free.title)!.querySelector('input')!.click())
+    await act(async () => button(t.addAccount.way.opencode.free.action)!.click())
+    expect(onPick).toHaveBeenCalledWith({ agent: 'opencode', missing: false, method: 'none' })
+  })
+})

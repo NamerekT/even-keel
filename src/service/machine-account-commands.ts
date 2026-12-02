@@ -42,6 +42,8 @@ export interface MachineKey {
   name: string
   /** The machine's folder the key is entered from: its row signed out. */
   folder?: string
+  /** OpenCode Go's `opencode-go`, as the hub's own `account/api` takes it (BTN-1999). */
+  provider?: string
 }
 
 export function machineAccountCommands(deps: MachineAccountDeps): MachineAccountCommands {
@@ -82,7 +84,7 @@ export function machineAccountCommands(deps: MachineAccountDeps): MachineAccount
       deps.log(`machines: Even Keel's account moves to the hub's folder ${hub.key}, the account of folder ${account} on machine ${machine}`)
       deps.hub.switchTo(hub.key)
     },
-    async key(machine, { agent, key, name, folder }) {
+    async key(machine, { agent, key, name, folder, provider }) {
       const there = await control(machine)
       const entry = folder === undefined ? undefined : deps.panel(machine)?.accounts.find((each) => each.key === folder)
       if (folder !== undefined && entry === undefined) throw fail('account.unknown', { key: folder })
@@ -93,7 +95,8 @@ export function machineAccountCommands(deps: MachineAccountDeps): MachineAccount
       }
       const of = entry?.agent ?? agent
       deps.log(`machines: an API account of ${of} is added on machine ${machine}`)
-      await there.addApiKey(name.trim() === '' ? (folder ?? '') : name, key, of)
+      const label = name.trim() === '' ? (folder ?? '') : name
+      await (provider === undefined ? there.addApiKey(label, key, of) : there.addApiKey(label, key, of, provider))
     },
   }
 }

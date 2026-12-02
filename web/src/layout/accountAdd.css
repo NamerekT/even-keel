@@ -52,23 +52,25 @@
   color: var(--machine, var(--fg-muted));
 }
 
-.account-add__place[aria-disabled='true'] {
+/* A card that cannot be taken (a machine off the link, a way a machine elsewhere cannot sign in by, BTN-1999): dashed, its tip says why. */
+.account-add__way[aria-disabled='true'] {
   border-style: dashed;
   background: transparent;
   color: var(--fg-muted);
   cursor: not-allowed;
 }
 
-.account-add__place[aria-disabled='true']:hover {
+.account-add__way[aria-disabled='true']:hover {
   border-color: var(--border);
 }
 
 /* Over the base rule of a disabled radio, which shows it half-faded. */
-.account-add__way.account-add__place input:disabled {
+.account-add__way[aria-disabled='true'] input:disabled {
   opacity: 0;
 }
 
-.account-add__place-tip {
+.account-add__place-tip,
+.account-add__way-tip {
   display: grid;
 }
 

@@ -263,9 +263,10 @@ export const addAccount = {
     legend: 'Where it signs in',
     hubName: 'Hub',
     hub: 'The hub: every way of signing in',
-    machine: 'Signs in there: through a browser, on a long token or an API key',
+    machine: "Signs in there: the hub's ways, the cloud aside",
     offline: 'Off the link',
     next: 'Next',
+    offCloud: (name: string) => `A cloud cannot be added on "${name}" from here: its credentials (an AWS profile, a gcloud or az sign-in, a key file) would have to stay on the machine`,
     tokenNone: (name: string) => `A long token is tied to a hub Claude subscription not signed in on "${name}": there is none`,
   },
   onMachine: {

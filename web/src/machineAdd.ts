@@ -5,7 +5,7 @@ import { matchPath } from 'react-router'
 import { CLAUDE } from '../../src/claude/name.js'
 import { HUB_PLACE, WAYS, type Way } from './accountAdd.js'
 import { accountName } from './accountName.js'
-import { paysPerToken, type Provider } from './accounts.js'
+import { paysPerToken, PROVIDERS, type Provider } from './accounts.js'
 import { MACHINE_PARAM } from './machineView.js'
 import { machineGaps, machineTokens, type MachineGap } from './machineSignIn.js'
 
@@ -154,7 +154,7 @@ export function machineAccountsEmpty(machine: string, signIns: MachineSignIn[] |
   return signIns?.some((each) => each.machine === machine) === true ? 'none' : 'waiting'
 }
 
-/** An agent a new account on a machine is of, with the way picked (`machineWays`) for an agent that has several. */
+/** An agent a new account on a machine is of, with the method of the way picked for an agent that has several. */
 export interface MachineAddChoice {
   agent: string
   method?: string
@@ -162,24 +162,37 @@ export interface MachineAddChoice {
   missing: boolean
 }
 
-const MACHINE_AGENTS = ['claude', 'codex', 'opencode', 'copilot'] as const
-
-/**
- * The ways of the hub's add dialog (`WAYS`) an agent's account on a machine elsewhere signs in by, for an agent whose
- * tile asks the way first (BTN-1984): OpenCode's two device sign-ins; Copilot's folder on the CLI's sign-in of the
- * machine and its token, which goes as a key (`machines/key`). OpenCode's keys are the "API key" tile's.
- */
-const MACHINE_WAYS: Readonly<Partial<Record<Provider, readonly string[]>>> = { opencode: ['chatgpt', 'copilot'], copilot: ['machine', 'token'] }
-
-/** The agents "Add account" offers on a machine elsewhere (BTN-1302), each one whose CLI the machine lacks off. */
+/** The providers "Add account" offers on a machine elsewhere, the hub's (BTN-1999), each one whose CLI the machine lacks marked. */
 export function machineAddChoices(machine: MachineSignIn | undefined): MachineAddChoice[] {
-  return MACHINE_AGENTS.map((agent) => ({ agent, missing: machine?.missing.includes(agent) === true }))
+  return PROVIDERS.map((agent) => ({ agent, missing: machine?.missing.includes(agent) === true }))
 }
 
-/** The ways an agent's tile on a machine asks first; none — it signs in at once (Codex) or asks its own (Claude). */
-export function machineWays(agent: string): Way[] {
-  const ids = MACHINE_WAYS[agent as Provider] ?? []
-  return WAYS[agent as Provider]?.filter((way) => ids.includes(way.id)) ?? []
+/** Why a way of the hub's dialog is off on a machine: a cloud's credentials (a profile, `gcloud`/`az` sign-in, a key file) would have to stay there. */
+export type MachineWayOff = 'cloud'
+
+/**
+ * What a way of the hub's add dialog (`WAYS`) does on a machine elsewhere (BTN-1999): `sign` — `machines/login` with
+ * its method, a sign-in through the machine's CLI or a folder placed at once; `claude` — Claude's choice of a full
+ * sign-in or a long token (`MachineClaudeSign`); `key` — `machines/key`, the machine checking and keeping it; `off`
+ * — shown greyed with why, never hidden.
+ */
+export type MachineWayAct =
+  | { act: 'sign'; method?: string }
+  | { act: 'claude' }
+  | { act: 'key'; provider?: string }
+  | { act: 'off'; why: MachineWayOff }
+
+export function machineWayAct(provider: Provider, way: Way): MachineWayAct {
+  if (way.kind === 'cloud') return { act: 'off', why: 'cloud' }
+  if (provider === CLAUDE && way.id === 'subscription') return { act: 'claude' }
+  if (way.kind === 'key') return way.id === 'go' ? { act: 'key', provider: 'opencode-go' } : { act: 'key' }
+  return way.method === undefined ? { act: 'sign' } : { act: 'sign', method: way.method }
+}
+
+/** The way a provider's step on a machine starts at: its first one that works there. */
+export function firstMachineWay(provider: Provider): Way {
+  const ways = WAYS[provider]
+  return ways.find((way) => machineWayAct(provider, way).act !== 'off') ?? ways[0]!
 }
 
 /**

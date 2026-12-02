@@ -1,41 +1,81 @@
-import { useId, useState, type FormEvent, type KeyboardEvent } from 'react'
-import type { Way } from '../accountAdd.js'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import type { AccountEntry } from '../../../src/account/model.js'
+import type { MachineSignIn } from '../../../src/state.js'
+import { WAYS, type Way } from '../accountAdd.js'
 import type { Provider } from '../accounts.js'
 import { t } from '../i18n/index.js'
-import { HelpTip } from '../pages/settingsParts.js'
-import { CheckIcon } from '../ui/icons.js'
-import { wayIcon, wayText } from './wayCards.js'
+import { firstMachineWay, machineWayAct } from '../machineAdd.js'
+import { MachineClaudeSign } from './MachineClaudeSign.js'
+import { MachineKeyForm } from './MachineKey.js'
+import { WayCards, wayText } from './wayCards.js'
 import './machineAccounts.css'
 
 interface Props {
-  agent: Provider
-  /** The agent's ways on the machine (`machineWays`), the first picked. */
-  ways: Way[]
+  machine: MachineSignIn
+  provider: Provider
+  /** The hub's accounts: Claude's long token is tied to one of them. */
+  accounts: AccountEntry[]
   busy: boolean
   /** The sign-in's refusal, sent by the window. */
   failure: string | null
   back: () => void
   /** A sign-in through the machine's CLI, or a folder placed at once (`machines/login` with the way's method). */
   onSign: (method: string | undefined) => void
-  /** A key or a token: the machine's key form follows. */
-  onKey: () => void
+  /** The machine took a key or a long token: the account is there. */
+  onAdded: () => void
 }
 
 /**
- * How an OpenCode or Copilot account signs in on a machine elsewhere (BTN-1984): the hub's cards of the agent's ways
- * that work there, and the picked one's action.
+ * How a provider's account signs in on a machine elsewhere (BTN-1999): the hub's cards of every way of the provider,
+ * one that cannot work there greyed with why (`machineWayAct`), and under them the picked way's own step — Claude's
+ * full sign-in or long token, the machine's key form, or the sign-in's one action.
  */
-export function MachineWays({ agent, ways, busy, failure, back, onSign, onKey }: Props) {
-  const group = useId()
-  const [way, setWay] = useState<Way>(ways[0]!)
-  const text = wayText(agent, way)
-  const key = way.kind === 'key'
-  const help = [key ? '' : text.next, text.rule].filter((line) => line !== '').join(' ')
+export function MachineWays({ machine, provider, accounts, busy, failure, back, onSign, onAdded }: Props) {
+  const [way, setWay] = useState<Way>(() => firstMachineWay(provider))
+  const act = machineWayAct(provider, way)
+  const text = wayText(provider, way)
+  const help = [act.act === 'key' ? '' : text.next, text.rule].filter((line) => line !== '').join(' ')
+  const off = (each: Way): string | null => (machineWayAct(provider, each).act === 'off' ? t.addAccount.place.offCloud(machine.name) : null)
+  const cards = (shown: string) => <WayCards provider={provider} ways={WAYS[provider]} picked={way} onPick={setWay} help={shown} off={off} />
+
+  // Another way's step is another form: the picked card is focused again where the old one took the focus away.
+  const shown = useRef(way.id)
+  useEffect(() => {
+    if (shown.current === way.id) return
+    shown.current = way.id
+    if (document.activeElement === null || document.activeElement === document.body) {
+      document.querySelector<HTMLInputElement>('.account-add .account-add__way input:checked')?.focus()
+    }
+  }, [way.id])
+
+  if (act.act === 'claude') {
+    return <MachineClaudeSign head={cards('')} machine={machine} accounts={accounts} busy={busy} failure={failure} back={back} onFull={() => onSign(undefined)} onAdded={onAdded} />
+  }
+  if (act.act === 'key') {
+    return (
+      <MachineKeyForm
+        key={way.id}
+        head={cards('')}
+        machine={{ id: machine.machine, name: machine.name }}
+        agents={[provider]}
+        {...(act.provider !== undefined && { provider: act.provider })}
+        label={t.addAccount.key[way.id === 'token' ? 'token' : 'key']}
+        help={[help, t.machinePanel.view.keyLead(machine.name)].filter((line) => line !== '').join(' ')}
+        action={text.action}
+        busy={busy}
+        onAdded={onAdded}
+        back={back}
+      />
+    )
+  }
+  return <SignStep cards={cards(help)} action={text.action} busy={busy} failure={failure} back={back} onSign={() => act.act === 'sign' && onSign(act.method)} />
+}
+
+/** A way with no field: a sign-in through the machine's CLI or a folder placed at once, by its one action. */
+function SignStep({ cards, action, busy, failure, back, onSign }: { cards: ReactNode; action: string; busy: boolean; failure: string | null; back: () => void; onSign: () => void }) {
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (busy) return
-    if (key) onKey()
-    else onSign(way.method)
+    if (!busy) onSign()
   }
   // Enter on a picked card does the step's action, as on the hub.
   const enter = (event: KeyboardEvent<HTMLFormElement>) => {
@@ -43,38 +83,9 @@ export function MachineWays({ agent, ways, busy, failure, back, onSign, onKey }:
     event.preventDefault()
     event.currentTarget.requestSubmit()
   }
-
   return (
     <form className="add-package__form" onSubmit={submit} onKeyDown={enter}>
-      <div className="add-package__body">
-        <fieldset className="add-package__field">
-          <legend className="add-package__label add-package__legend">
-            <span className="add-package__label-row">
-              {t.addAccount.ways}
-              {help !== '' && <HelpTip text={help} align="start" />}
-            </span>
-          </legend>
-          <div className="account-add__ways">
-            {ways.map((each) => {
-              const card = wayText(agent, each)
-              return (
-                <label key={each.id} className="account-add__way">
-                  <input type="radio" name={group} value={each.id} checked={each.id === way.id} onChange={() => setWay(each)} />
-                  <span className="account-add__way-icon">{wayIcon(agent, each)}</span>
-                  <span className="account-add__way-title">
-                    {card.title}
-                    <HelpTip text={card.tip} align="start" />
-                  </span>
-                  <span className="account-add__way-check">
-                    <CheckIcon />
-                  </span>
-                  <span className="account-add__way-gets">{card.gets}</span>
-                </label>
-              )
-            })}
-          </div>
-        </fieldset>
-      </div>
+      <div className="add-package__body">{cards}</div>
       {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{failure}</p>}
       <footer className="add-package__foot">
         <button type="button" className="button machine-ways__back" disabled={busy} onClick={back}>
@@ -82,7 +93,7 @@ export function MachineWays({ agent, ways, busy, failure, back, onSign, onKey }:
         </button>
         <span className="add-package__spacer" />
         <button type="submit" className="button button--primary" disabled={busy}>
-          {key ? t.addAccount.place.next : text.action}
+          {action}
         </button>
       </footer>
     </form>

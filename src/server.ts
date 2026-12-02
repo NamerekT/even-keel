@@ -162,6 +162,7 @@ const COMMANDS: Record<string, Command> = {
     key: textOf(body.key, 'key'),
     name: typeof body.name === 'string' ? body.name : '',
     ...(typeof body.folder === 'string' && body.folder !== '' && { folder: body.folder }),
+    ...(typeof body.provider === 'string' && body.provider !== '' && { provider: body.provider }),
   }),
   // The page sends its language: on the first run none is chosen yet, and the demo speaks the one the person reads.
   'demo/start': async ({ demo }, body) => void (await demo?.start(isLanguage(body.language) ? body.language : undefined)),

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
+import { HelpTip } from '../pages/settingsParts.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import { CheckIcon, CloseIcon } from '../ui/icons.js'
@@ -13,6 +14,14 @@ import './accountAdd.css'
 export const MACHINE_KEY_AGENTS = ['claude', 'codex', 'opencode'] as const
 
 interface Props {
+  /** Over the fields: the provider's way cards (`MachineWays`), whose texts then name the field and the action. */
+  head?: ReactNode
+  /** OpenCode Go's `opencode-go` (BTN-1999). */
+  provider?: string
+  label?: string
+  /** The "?" of the key's label. */
+  help?: string
+  action?: string
   machine: { id: string; name: string }
   /** The agents to pick from; one — no pick. */
   agents: readonly string[]
@@ -31,7 +40,7 @@ const gets = (agent: string): string => (t.machinePanel.view.keyGets as Record<s
  * An API key for a machine elsewhere (BTN-1684): `machines/key` sends it to the machine, which checks it with the
  * provider and keeps it in its own folder; the refusal shows under the field.
  */
-export function MachineKeyForm({ machine, agents, folder, busy, onAdded, back, extra }: Props) {
+export function MachineKeyForm({ head, provider, label, help, action, machine, agents, folder, busy, onAdded, back, extra }: Props) {
   const view = t.machinePanel.view
   const group = useId()
   const keyId = useId()
@@ -46,13 +55,13 @@ export function MachineKeyForm({ machine, agents, folder, busy, onAdded, back, e
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!ready) return
-    if (await send('machines/key', { machine: machine.id, agent, key, name, ...(folder !== undefined && { folder }) })) onAdded()
+    if (await send('machines/key', { machine: machine.id, agent, key, name, ...(folder !== undefined && { folder }), ...(provider !== undefined && { provider }) })) onAdded()
   }
 
   return (
     <form className="add-package__form" onSubmit={(event) => void submit(event)}>
       <div className="add-package__body">
-        <p className="add-package__lead">{folder === undefined ? view.keyLead(machine.name) : view.keyFolderLead(machine.name)}</p>
+        {head ?? <p className="add-package__lead">{folder === undefined ? view.keyLead(machine.name) : view.keyFolderLead(machine.name)}</p>}
         {agents.length > 1 && (
           <fieldset className="add-package__field">
             <legend className="add-package__label add-package__legend">{view.keyAgent}</legend>
@@ -70,7 +79,10 @@ export function MachineKeyForm({ machine, agents, folder, busy, onAdded, back, e
           </fieldset>
         )}
         <div className="add-package__field">
-          <label className="add-package__label" htmlFor={keyId}>{agents.length > 1 ? t.addAccount.key.key : gets(agent) || t.addAccount.key.key}</label>
+          <span className="add-package__label-row">
+            <label className="add-package__label" htmlFor={keyId}>{label ?? (agents.length > 1 ? t.addAccount.key.key : gets(agent) || t.addAccount.key.key)}</label>
+            {help !== undefined && help !== '' && <HelpTip text={help} align="start" />}
+          </span>
           <FieldStrip line={failure === null ? null : { tone: 'error', text: say(failure) }} fold wide>
             <input
               className="add-package__input add-package__input--mono"
@@ -79,7 +91,7 @@ export function MachineKeyForm({ machine, agents, folder, busy, onAdded, back, e
               value={key}
               aria-invalid={failure !== null}
               onChange={(event) => setKey(event.target.value)}
-              autoFocus
+              autoFocus={head === undefined}
             />
           </FieldStrip>
         </div>
@@ -99,7 +111,7 @@ export function MachineKeyForm({ machine, agents, folder, busy, onAdded, back, e
         {extra}
         <span className="add-package__spacer" />
         <button type="submit" className="button button--primary" disabled={!ready}>
-          {folder === undefined ? view.keyAdd : view.keySave}
+          {action ?? (folder === undefined ? view.keyAdd : view.keySave)}
         </button>
       </footer>
     </form>

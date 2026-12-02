@@ -1,19 +1,16 @@
 import { useId, useState, type CSSProperties } from 'react'
 import type { AccountEntry } from '../../../src/account/model.js'
-import { CLAUDE } from '../../../src/claude/name.js'
 import type { MachineSignIn } from '../../../src/state.js'
 import { HUB_PLACE } from '../accountAdd.js'
 import type { Provider } from '../accounts.js'
-import { machineAddChoices, machineWays, type MachineAddChoice } from '../machineAdd.js'
+import type { MachineAddChoice } from '../machineAdd.js'
 import { t } from '../i18n/index.js'
-import { CheckIcon, KeyIcon } from '../ui/icons.js'
+import { CheckIcon } from '../ui/icons.js'
 import { MachineMark } from '../ui/MachineIcon.js'
 import { Tipped } from '../ui/Tipped.js'
-import { AgentIcon } from './accountParts.js'
-import { MachineClaudeSign } from './MachineClaudeSign.js'
 import { MachineCliInstall } from './MachineCliInstall.js'
-import { MACHINE_KEY_AGENTS, MachineKeyForm } from './MachineKey.js'
 import { MachineWays } from './MachineWays.js'
+import { ProviderTiles } from './wayCards.js'
 import './machineAccounts.css'
 
 export interface Place {
@@ -76,10 +73,6 @@ export function PlacePick({ places, initial, onNext }: { places: Place[]; initia
   )
 }
 
-const gets = ({ agent }: MachineAddChoice): string =>
-  (t.machinePanel.view.agentGets as Record<string, string>)[agent] ??
-  (t.addAccount.way as unknown as Record<string, Record<string, { gets: string } | undefined> | undefined>)[agent]?.subscription?.gets ?? ''
-
 interface AgentsProps {
   machine: MachineSignIn
   /** The hub's accounts: a long token is tied to one of them. */
@@ -93,89 +86,37 @@ interface AgentsProps {
 }
 
 /**
- * The agents of a new account on a machine elsewhere (BTN-1302): one whose CLI the machine lacks opens its install there
- * (`MachineCliInstall`, BTN-1502); the pick signs in there and `MachineLoginDialog` follows it. Claude first asks how, as the hub does (BTN-1501): a full
- * sign-in or a long token (`MachineClaudeSign`); OpenCode and Copilot ask their ways (`MachineWays`, BTN-1984), Copilot's
- * token going to the key form.
+ * A new account on a machine elsewhere, after "Where it signs in": the hub's providers (BTN-1999), then their ways
+ * (`MachineWays`), each signing in through the machine's CLI or kept by the machine. A provider whose CLI the machine
+ * lacks opens its install there instead (`MachineCliInstall`, BTN-1502); a sign-in started goes on in `MachineLoginDialog`.
  */
 export function MachineAgents({ machine, accounts, busy, failure, back, onPick, onAdded }: AgentsProps) {
-  const view = t.machinePanel.view
-  const [claude, setClaude] = useState<MachineAddChoice | null>(null)
-  const [ways, setWays] = useState<Provider | null>(null)
-  const [installing, setInstalling] = useState<string | null>(null)
-  /** The agents of the key form: the "API key" tile's, or the agent whose way is a token. */
-  const [keying, setKeying] = useState<readonly string[] | null>(null)
-  const choices = machineAddChoices(machine)
-  const keyAgents = MACHINE_KEY_AGENTS.filter((agent) => !machine.missing.includes(agent))
-  if (keying !== null) {
-    return <MachineKeyForm machine={{ id: machine.machine, name: machine.name }} agents={keying} busy={busy} onAdded={onAdded} back={() => setKeying(null)} />
-  }
+  const [provider, setProvider] = useState<Provider | null>(null)
+  const [installing, setInstalling] = useState<Provider | null>(null)
+  const missing = (each: Provider) => machine.missing.includes(each)
   // The step stays while the CLI is missing: once the machine finds it, its tile is there to pick.
-  if (installing !== null && choices.some((choice) => choice.agent === installing && choice.missing)) {
+  if (installing !== null && missing(installing)) {
     return <MachineCliInstall machine={machine} agent={installing} back={() => setInstalling(null)} />
   }
-  if (claude !== null) {
-    return (
-      <MachineClaudeSign machine={machine} accounts={accounts} busy={busy} failure={failure} back={() => setClaude(null)} onFull={() => onPick(claude)} onAdded={onAdded} />
-    )
-  }
-  if (ways !== null) {
+  if (provider !== null) {
     return (
       <MachineWays
-        agent={ways}
-        ways={machineWays(ways)}
+        machine={machine}
+        provider={provider}
+        accounts={accounts}
         busy={busy}
         failure={failure}
-        back={() => setWays(null)}
-        onSign={(method) => onPick({ agent: ways, missing: false, ...(method !== undefined && { method }) })}
-        onKey={() => setKeying([ways])}
+        back={() => setProvider(null)}
+        onSign={(method) => onPick({ agent: provider, missing: false, ...(method !== undefined && { method }) })}
+        onAdded={onAdded}
       />
     )
-  }
-  const pick = (choice: MachineAddChoice) => {
-    if (choice.agent === CLAUDE) setClaude(choice)
-    else if (machineWays(choice.agent).length > 0) setWays(choice.agent as Provider)
-    else onPick(choice)
   }
   return (
     <>
       <div className="add-package__body">
-        <p className="add-package__lead">{view.addLead}</p>
-        <div className="add-package__kinds account-add__providers machine-add__agents">
-          {choices.map((choice) => {
-            const tile = (
-              <button
-                type="button"
-                className="add-package__kind"
-                disabled={busy}
-                onClick={() => (choice.missing ? setInstalling(choice.agent) : pick(choice))}
-              >
-                <span className="add-package__kind-icon">
-                  <AgentIcon agent={choice.agent} />
-                </span>
-                <span className="add-package__kind-title">{t.account.agents[choice.agent as keyof typeof t.account.agents]}</span>
-                {choice.missing && <span className="tag account-add__missing">{t.account.cliNotFound}</span>}
-                <span className="add-package__kind-desc">{gets(choice)}</span>
-              </button>
-            )
-            return choice.missing ? (
-              <Tipped key={choice.agent} className="machine-add__agent" tip={view.addNoCli(machine.name)} align="start">
-                {tile}
-              </Tipped>
-            ) : (
-              <div key={choice.agent} className="machine-add__agent">{tile}</div>
-            )
-          })}
-          {keyAgents.length > 0 && (
-            <div className="machine-add__agent">
-              <button type="button" className="add-package__kind" disabled={busy} onClick={() => setKeying(keyAgents)}>
-                <span className="add-package__kind-icon"><KeyIcon /></span>
-                <span className="add-package__kind-title">{view.wayKey}</span>
-                <span className="add-package__kind-desc">{view.keyTileGets}</span>
-              </button>
-            </div>
-          )}
-        </div>
+        <p className="add-package__lead">{t.addAccount.providerLead}</p>
+        <ProviderTiles missing={missing} missingTip={t.machinePanel.view.addNoCli(machine.name)} busy={busy} onPick={(each) => (missing(each) ? setInstalling(each) : setProvider(each))} />
       </div>
       {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{failure}</p>}
       {back !== null && (

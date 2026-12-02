@@ -14,14 +14,14 @@ import { HelpTip } from '../pages/settingsParts.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
-import { CheckIcon, CloseIcon } from '../ui/icons.js'
+import { CloseIcon } from '../ui/icons.js'
 import { secretInput } from '../ui/secret.js'
 import type { AwsProfiles, AzureCredentials, GcloudCredentials } from '../../../src/account/cloud.js'
 import { cloudBody, cloudReady, EMPTY_CLOUD } from '../cloudDraft.js'
-import { AgentIcon, LOGIN_FOCUS, LoginSteps, ProviderHint } from './accountParts.js'
+import { LOGIN_FOCUS, LoginSteps } from './accountParts.js'
 import { CloudFields } from './CloudFields.js'
 import { SignFields } from './SignFields.js'
-import { wayIcon, wayText } from './wayCards.js'
+import { ProviderTiles, WayCards, wayText } from './wayCards.js'
 import '../tools/addPackage.css'
 import './accountAdd.css'
 
@@ -377,26 +377,7 @@ function ProviderPick({ account, onPick, back }: { account: AccountView; onPick:
     <>
     <div className="add-package__body">
       <p className="add-package__lead">{t.addAccount.providerLead}</p>
-      <div className="add-package__kinds account-add__providers">
-        {PROVIDERS.map((provider) => {
-          const missing = cliMissing(account, provider)
-          return (
-            <button
-              key={provider}
-              type="button"
-              className="add-package__kind"
-              onClick={() => onPick(provider)}
-            >
-              <span className="add-package__kind-icon">
-                <AgentIcon agent={provider} />
-              </span>
-              <span className="add-package__kind-title">{t.account.agents[provider]}</span>
-              {missing && <span className="tag account-add__missing">{t.account.cliNotFound}</span>}
-              <ProviderHint provider={provider} className="add-package__kind-desc" />
-            </button>
-          )
-        })}
-      </div>
+      <ProviderTiles missing={(provider) => cliMissing(account, provider)} onPick={onPick} />
     </div>
     {back !== null && (
       <footer className="add-package__foot">
@@ -432,7 +413,6 @@ interface WaysProps {
 
 /** The ways a provider's account signs in, as cards to pick one from, what the picked one needs under them, and its one action. */
 function Ways({ provider, way, draft, onDraft, onPick, back, sending, failure, aws, readAws, gcloud, readGcloud, azure, readAzure, accounts, onSubmit }: WaysProps) {
-  const group = useId()
   const text = wayText(provider, way)
   const key = way.kind === 'key'
   const cloud = way.kind === 'cloud'
@@ -455,33 +435,7 @@ function Ways({ provider, way, draft, onDraft, onPick, back, sending, failure, a
   return (
     <form className="add-package__form" onSubmit={submit} onKeyDown={enter}>
       <div className="add-package__body">
-        <fieldset className="add-package__field">
-          <legend className="add-package__label add-package__legend">
-            <span className="add-package__label-row">
-              {t.addAccount.ways}
-              {help !== '' && !key && !signs && <HelpTip text={help} align="start" />}
-            </span>
-          </legend>
-          <div className="account-add__ways">
-            {WAYS[provider].map((each) => {
-              const card = wayText(provider, each)
-              return (
-                <label key={each.id} className="account-add__way">
-                  <input type="radio" name={group} value={each.id} checked={each.id === way.id} onChange={() => onPick(each)} />
-                  <span className="account-add__way-icon">{wayIcon(provider, each)}</span>
-                  <span className="account-add__way-title">
-                    {card.title}
-                    <HelpTip text={card.tip} align="start" />
-                  </span>
-                  <span className="account-add__way-check">
-                    <CheckIcon />
-                  </span>
-                  <span className="account-add__way-gets">{card.gets}</span>
-                </label>
-              )
-            })}
-          </div>
-        </fieldset>
+        <WayCards provider={provider} ways={WAYS[provider]} picked={way} onPick={onPick} help={key || signs ? '' : help} />
         {signs && <SignFields draft={draft} onDraft={onDraft} choices={sameChoices(accounts)} accounts={accounts} failure={failure} hint={help} />}
         {key && (
           <>

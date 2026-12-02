@@ -106,6 +106,12 @@ describe('machineAccountCommands', () => {
       expect(lines.join(' ')).not.toContain('sk-or-v1')
     })
 
+    it("passes OpenCode Go's provider on, as the hub's own key way does (BTN-1999)", async () => {
+      const { commands, machine } = setup()
+      await commands.key('laptop', { agent: 'opencode', key: 'sk-fake-go-key', name: 'Go', provider: 'opencode-go' })
+      expect(machine.addApiKey).toHaveBeenCalledWith('Go', 'sk-fake-go-key', 'opencode', 'opencode-go')
+    })
+
     it('puts the key into a folder that keeps one of its own, under its agent', async () => {
       const { commands, machine } = setup()
       await commands.key('laptop', { agent: 'codex', key: KEY, name: '', folder: 'key-1' })

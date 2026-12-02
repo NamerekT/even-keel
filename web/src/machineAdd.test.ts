@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { AccountEntry } from '../../src/account/model.js'
 import type { MachineAbout, MachineRequest, MachineSignIn, MachineView } from '../../src/state.js'
-import { HUB_PLACE } from './accountAdd.js'
-import { addMachineOf, defaultPlace, hubGapsOn, joinedMachine, joinRequests, machineAccounts, machineAccountsEmpty, machineAddChoices, machineAgents, machineWays, machineChecks, osLabel, sharedTokens, shownRequests, signInOf, takenColors, tokenAccounts, withAddMachine } from './machineAdd.js'
+import { HUB_PLACE, WAYS } from './accountAdd.js'
+import type { Provider } from './accounts.js'
+import { addMachineOf, defaultPlace, firstMachineWay, hubGapsOn, joinedMachine, joinRequests, machineAccounts, machineAccountsEmpty, machineAddChoices, machineAgents, machineWayAct, machineChecks, osLabel, sharedTokens, shownRequests, signInOf, takenColors, tokenAccounts, withAddMachine } from './machineAdd.js'
 
 describe('the colours machines have', () => {
   it('are those of the own machine and every joined one not revoked', () => {
@@ -150,17 +151,25 @@ describe("a machine's accounts page (BTN-1302)", () => {
     ])
   })
 
-  it('asks OpenCode and Copilot the way first, as the hub does (BTN-1984)', () => {
-    expect(machineWays('opencode')).toEqual([
-      { id: 'chatgpt', kind: 'login', method: 'chatgpt' },
-      { id: 'copilot', kind: 'login', method: 'copilot' },
-    ])
-    expect(machineWays('copilot')).toEqual([
-      { id: 'machine', kind: 'instant', method: 'none' },
-      { id: 'token', kind: 'key' },
-    ])
-    expect(machineWays('codex')).toEqual([])
-    expect(machineWays('claude')).toEqual([])
+  it("offers every way of the hub's dialog on a machine, the cloud off: its credentials would stay there (BTN-1999)", () => {
+    const acts = Object.fromEntries((Object.keys(WAYS) as Provider[]).map((provider) => [provider, WAYS[provider].map((way) => [way.id, machineWayAct(provider, way)])]))
+    expect(acts).toEqual({
+      claude: [['subscription', { act: 'claude' }], ['apiKey', { act: 'key' }], ['cloud', { act: 'off', why: 'cloud' }]],
+      codex: [['subscription', { act: 'sign' }], ['apiKey', { act: 'key' }]],
+      opencode: [
+        ['chatgpt', { act: 'sign', method: 'chatgpt' }],
+        ['copilot', { act: 'sign', method: 'copilot' }],
+        ['go', { act: 'key', provider: 'opencode-go' }],
+        ['free', { act: 'sign', method: 'none' }],
+        ['apiKey', { act: 'key' }],
+      ],
+      copilot: [['machine', { act: 'sign', method: 'none' }], ['token', { act: 'key' }]],
+    })
+  })
+
+  it('picks first the first way that works on the machine', () => {
+    expect(firstMachineWay('claude').id).toBe('subscription')
+    expect(firstMachineWay('opencode').id).toBe('chatgpt')
   })
 })
 
