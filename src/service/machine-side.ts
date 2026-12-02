@@ -16,7 +16,7 @@ import { HANDOFF_EVENT, HUB_MAIL_EVENT, LEFTOVER_EVENT, MachineRunner, TRANSCRIP
 import { briefAsks, factsScope, scopedDeps, type FactsScope } from '../machine/scope.js'
 import { byTrial } from '../sessions/cache.js'
 import type { SessionMail } from '../sessions/mail.js'
-import { holdsTask, steers } from '../sessions/view-index.js'
+import { holdsPins, steers } from '../sessions/view-index.js'
 import type { MachineContext } from './machine-context.js'
 import { steer, toldWaiting, wireMachine } from './machine-chain.js'
 import { machineLogbook, machineTasks } from './hub-mcp.js'
@@ -234,9 +234,9 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
           log(`packages: the hub's catalog was not followed: ${messageOf(error)}`)
         }
       }
-      // A task cancelled or gone from the tracker gets no cleanup: its pins go here, unless a live session holds them (BTN-1994).
+      // A task cancelled or gone from the tracker gets no cleanup: its pins go here, unless a running session holds them (BTN-1994, BTN-1997).
       try {
-        machine.packages.releaseDropped((project, task) => machine.brief.dropped(project, task) && !holdsTask(machine.liveView(task)) && options.pinHeld?.(project, task) !== true)
+        machine.packages.releaseDropped((project, task) => machine.brief.dropped(project, task) && !holdsPins(machine.liveView(task), machine.agents) && options.pinHeld?.(project, task) !== true)
       } catch (error) {
         log(`packages: the pins of the tasks out of the chain were not released: ${messageOf(error)}`)
       }

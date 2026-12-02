@@ -39,12 +39,14 @@ describe("a machine elsewhere's pins hold the hub's installs (BTN-1992)", () => 
   })
 
   it('lets the install go once the machine pins the task no more', () => {
-    const { packages, file, cache } = hub()
+    const { packages, file, cache, lines } = hub()
     const theirs = [{ project: 'project', task: 'ABC-1' }]
     packages.holdElsewhere({ project: { 'ABC-1': { 'tools@example': 'old' } } }, theirs)
     expect(ids(file)).toEqual(['old', 'new'])
     packages.holdElsewhere({ project: {} }, theirs)
     expect(ids(file)).toEqual(['new'])
+    // The log says the hub lets the installs go, not that it keeps none (BTN-1997).
+    expect(lines.at(-1)).toContain('ABC-1 on a machine elsewhere pins nothing any more: the hub lets its installs go')
     expect(existsSync(join(cache, 'tools@example', 'old'))).toBe(false)
     expect(loadPackages(file)!.pins.project).toEqual({ 'ABC-9': { 'tools@example': 'new' } })
   })

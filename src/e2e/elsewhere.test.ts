@@ -661,6 +661,26 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     await run.until(() => elsewhere.host.packages.pinsOf(PROJECT_ID)['ABC-1'] === undefined, 'the machine let the pins go', { limitMs: 10 * 60_000 })
     await run.until(() => run.service.packages.pinsOf(PROJECT_ID)['ABC-1'] === undefined, 'the hub let the pins go', { limitMs: 10 * 60_000 })
   })
+
+  it('keeps the pins of a task elsewhere cancelled mid-turn, and lets them go once its session rests without a process (BTN-1997)', async () => {
+    // A turn of the scripted agent ends at rest with no process, as a Codex or OpenCode session between turns.
+    const gate = new Gate()
+    await connected(undefined, false, undefined, undefined, [async (turn) => (await turn.park(gate), { say: 'Stopped here' })])
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.service.packages.pinsOf(PROJECT_ID)['ABC-1'] !== undefined, 'the hub took the pins of the machine')
+
+    await run.post('builtin/edit', { task: 'ABC-1', field: 'status', from: (await statusOf(1))!, to: 'Canceled' })
+    await run.until(() => elsewhere.context.brief.dropped(PROJECT_ID, 'ABC-1'), 'the machine saw the task cancelled', { limitMs: 10 * 60_000 })
+    expect(elsewhere.host.packages.pinsOf(PROJECT_ID)['ABC-1']).toBeDefined()
+
+    gate.open()
+    const resting = () => run.agent.sessionsOf('ABC-1')[0]?.resting === true && elsewhere.context.liveView('ABC-1')?.lamp === 'waiting'
+    await run.until(resting, 'the session rests after its turn', { limitMs: 10 * 60_000 })
+    // A later brief finds the session at rest: the chain has ended, and a new task changes the brief.
+    await run.post('builtin/create', { project: PROJECT_ID, title: 'Later work' })
+    await run.until(() => elsewhere.host.packages.pinsOf(PROJECT_ID)['ABC-1'] === undefined, 'the machine let the pins go', { limitMs: 10 * 60_000 })
+    await run.until(() => run.service.packages.pinsOf(PROJECT_ID)['ABC-1'] === undefined, 'the hub let the pins go', { limitMs: 10 * 60_000 })
+  })
 })
 
 /** A remote MCP server with one tool, `echo`, that answers only the bearer `token`, 401 otherwise. */

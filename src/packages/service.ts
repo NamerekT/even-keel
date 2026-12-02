@@ -474,10 +474,14 @@ export class Packages {
       if (told === undefined) continue
       const kept = Object.fromEntries(Object.entries(told[task] ?? {}).filter(([name, id]) => this.file.packages[name]?.installs.some((each) => each.id === id) === true))
       if (sameInstalls(this.file.pins[project]?.[task] ?? {}, kept)) continue
-      if (Object.keys(kept).length > 0) (this.file.pins[project] ??= {})[task] = kept
-      else this.unpin(project, task)
       changed = true
-      this.deps.log(`packages: ${task} on a machine elsewhere is pinned to ${JSON.stringify(kept)}: the hub keeps these installs`)
+      if (Object.keys(kept).length > 0) {
+        (this.file.pins[project] ??= {})[task] = kept
+        this.deps.log(`packages: ${task} on a machine elsewhere is pinned to ${JSON.stringify(kept)}: the hub keeps these installs`)
+      } else {
+        this.unpin(project, task)
+        this.deps.log(`packages: ${task} on a machine elsewhere pins nothing any more: the hub lets its installs go`)
+      }
     }
     if (!changed) return
     this.prune()
