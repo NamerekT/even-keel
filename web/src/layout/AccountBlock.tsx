@@ -110,7 +110,7 @@ export function AccountSheet({ account, now }: BlockProps) {
   return <div ref={rootRef}>
     <button type="button" className="gear__item account-sheet-button" aria-expanded={open} aria-controls="account-panel" onClick={() => setOpen(!open)}>
       {t.account.title}<OverageChip entry={active} now={now} plain /><CompactLimit entry={active} now={now} />
-      {account.accounts.some((entry) => entry.needsLogin || entry.error !== null) && <span className="account-problem-dot" aria-label={t.account.checkFailedShort} />}
+      {account.accounts.some((entry) => entry.needsLogin || entry.planLapsed !== undefined || entry.error !== null) && <span className="account-problem-dot" aria-label={t.account.checkFailedShort} />}
       <span className="sheet__chevron" aria-hidden="true">›</span>
     </button>
     {open && <ViewAccountPanel account={account} card={selected} onClose={() => setOpen(false)} />}

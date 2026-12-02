@@ -131,6 +131,8 @@ export const accountEn = {
     loggingIn: 'Signing in…',
     loginFailed: 'Sign-in failed',
     needsLogin: 'Sign-in needed',
+    planLapsed: 'Plan ended',
+    renewPlan: 'Renew on claude.ai',
     terminalLogin: (shell: string) => `Not signed in. Run in ${shell} as the service user, or add an account with a token:`,
     authUnknown: 'Could not check',
     authUnknownNote: 'Could not check sign-in.',

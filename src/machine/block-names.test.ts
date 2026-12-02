@@ -11,6 +11,13 @@ describe('a machine\'s launch block on the hub', () => {
     expect(namedBlock(block, machine, [])).toEqual(notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: 'm-1', name: 'Example box' }))
   })
 
+  it('names the machine elsewhere an account is signed out or its login run out on (BTN-2013)', () => {
+    const named = (account: string) => notice('machines.accountSignedOut', { account, machine: 'm-1', name: 'Example box' })
+    expect(namedBlock(notice('account.signedOut', { account: 'Work' }), machine, [])).toEqual(named('Work'))
+    expect(namedBlock(notice('account.loginExpired', { account: 'john.doe@example.com' }), machine, [])).toEqual(named('john.doe@example.com'))
+    expect(namedBlock(notice('account.signedOut', { account: 'Work' }), { ...machine, own: true }, [])).toEqual(notice('account.signedOut', { account: 'Work' }))
+  })
+
   it('keeps the own machine\'s missing copy, which the hub\'s page downloads', () => {
     expect(namedBlock(missing(false), { ...machine, own: true }, [])).toEqual(missing(false))
   })

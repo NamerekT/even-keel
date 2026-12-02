@@ -42,6 +42,13 @@ Words used across the area:
 - The page counts to the early end: the days left, "Renew" next to them in the last week, the yellow problem a day before it, "any moment now" inside the window; the tip of the days left names both ends. Only `needsLogin` — past the late end, or the CLI signed out — makes it an error.
 - "Renew" signs in again in the same account folder; the link and the code field are in the sign-in dialog ([`page.md`](page.md), "The sign-in dialog").
 
+### A plan the CLI refuses (BTN-2013)
+
+- A Claude Pro or Max that ran out or is unpaid does not show in `claude auth status`: on 2026-12-02 a lapsed Pro still read `loggedIn: true`, `subscriptionType: "pro"`. The CLI refuses only a session's first request, as the transcript error `oauth_org_not_allowed` (403 `oauth_not_allowed_for_organization`, "Claude Code can't use your Claude subscription, usually because a payment is past due"), with 0 tokens spent.
+- The transcript fold reads it as the API error kind `plan` (`src/sessions/transcript.ts`), the session's lamp is an error. The session monitor of the machine that ran it marks the folder (`AccountWatcher.planRefused`, `PlanHolds` in `src/account/planHolds.ts`), and the account view carries `planLapsed`, the refusal's time.
+- While it is set, `launchBlock` answers `account.planLapsed` (renew on claude.ai, or switch the project to another account or an API key) with the button to Accounts; a chain on it goes on by itself once it is gone (`SELF_CLEARING`, `src/chain/pauses.ts`). The badge reads "Plan ended", the row has the red problem with the same words.
+- The mark is in the process's memory: it goes on a new sign-in into the folder (its sign-in's end changes) or an hour after the refusal (`PLAN_RETRY_MS`), since a renewal on claude.ai shows nowhere. An unpaid folder thus costs at most one refused start an hour; the same failed session seen again does not mark it anew. A restart forgets it, and the next launch finds it again.
+
 ### Removing an account
 
 - An added folder: `claude auth logout`, then the folder goes.

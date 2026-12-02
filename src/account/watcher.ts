@@ -8,6 +8,7 @@ import { assertApiKey, keyProvider, type AccountHome } from './homes.js'
 import { consoleKey, readAuth } from '../opencode/home.js'
 import { checkGoKey } from '../opencode/go.js'
 import { CreditChecks } from './credit.js'
+import { PlanHolds } from './planHolds.js'
 import { KeyChecks, type KeyLimit, type KeyVerdict } from './keycheck.js'
 import type { BalanceVerdict } from './management.js'
 import type { EditChoice } from './settingsLayer.js'
@@ -99,6 +100,8 @@ export class AccountWatcher {
     this.credit = new CreditChecks(options.creditCheckMs)
   }
 
+  private readonly plans = new PlanHolds()
+
   /** Readable by the limits watcher without constructing `view`, which itself asks for limits and usage. */
   needsLogin(key: string): boolean {
     const known = this.known.find((entry) => entry.home.key === key)
@@ -120,6 +123,12 @@ export class AccountWatcher {
     const known = this.known.find((entry) => entry.home.key === key)
     if (known === undefined) return null
     return known.status?.email ?? this.options.signedInAs?.(key)?.last ?? null
+  }
+
+  /** A session found the folder's subscription refused to the CLI, its plan run out or unpaid (BTN-2013). */
+  planRefused(key: string, at: string): void {
+    const home = this.options.homes.find(key)
+    if (home !== undefined && this.plans.note(key, at, this.options.homes.times(home).loginExpiresAt)) this.options.onChange()
   }
 
   /** A session's request was refused as not signed in: on a long token the account needs a new one, as after a sign-out. */
@@ -156,6 +165,7 @@ export class AccountWatcher {
       const seen = this.options.signedInAs?.(home.key)
       const signedOut = this.needsLogin(home.key)
       const terminalLogin = signedOut && !paysPerToken(status) ? this.options.agentOf(home).terminalLogin?.(home) : undefined
+      const plan = this.plans.of(home.key, now, times.loginExpiresAt)
       return {
         key: home.key,
         name: this.options.nameOf(home.key),
@@ -186,6 +196,7 @@ export class AccountWatcher {
         ...(this.options.limitsOutdated?.(home.key) === true && { limitsOutdated: true }),
         lastLimitAt: this.options.lastLimit?.(home.key) ?? null,
         spendingLimit: this.credit.spendingLimit(home.key, now),
+        ...(plan !== undefined && { planLapsed: plan }),
         ...(this.keys.limit(home.key) !== null && { keyLimit: this.keys.limit(home.key)! }),
         ...(openRouter && { managementKey: this.options.managementKeys.of(home.key) !== undefined }),
         ...(openRouter && this.balances.has(home.key) && { balance: this.balances.get(home.key)! }),

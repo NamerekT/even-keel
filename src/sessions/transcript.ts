@@ -28,14 +28,18 @@ import { SHARE_TOOL, shareOf, type Share } from './share.js'
 import { withoutToolHint } from './tool-hint.js'
 
 export type Stage = 'task' | 'recon' | 'edit' | 'test' | 'commit' | 'merge'
-/** `credit` — spent API credit; `spend` — a specified API spending cap, even when the CLI reports `unknown`. */
-export type ApiErrorKind = 'limit' | 'credit' | 'spend' | 'transient' | 'model' | 'auth' | 'error'
+/**
+ * `credit` — spent API credit; `spend` — a specified API spending cap, even when the CLI reports `unknown`; `plan` — a
+ * subscription the CLI may not use, its plan run out or unpaid (BTN-2013).
+ */
+export type ApiErrorKind = 'limit' | 'credit' | 'spend' | 'transient' | 'model' | 'auth' | 'plan' | 'error'
 
 const API_ERROR_KINDS = new Map<unknown, ApiErrorKind>([
   ['rate_limit', 'limit'],
   // An error like any other for the session; the account on a long token learns from it that the token is refused (BTN-1005).
   ['authentication_failed', 'auth'],
   ['billing_error', 'credit'],
+  ['oauth_org_not_allowed', 'plan'],
   ['overloaded_error', 'transient'],
   // The CLI's class of a 5xx or a dropped connection; a refused request is `invalid_request` (BTN-1998).
   ['server_error', 'transient'],

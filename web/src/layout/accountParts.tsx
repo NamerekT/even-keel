@@ -314,7 +314,7 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
           {!left.renew && actions(<RenewButton entry={entry} view={view} sending={sending} send={send} again />)}
         </div>
       )}
-      {held?.code === 'account.extraFree' && <p className="accounts__problem">{say(held)}</p>}
+      {(held?.code === 'account.extraFree' || held?.code === 'account.planLapsed') && <p className="accounts__problem">{say(held)}</p>}
       {entry.usage.reason?.code === 'usage.chatGptSpendCap' && <p className="accounts__problem">{say(entry.usage.reason)}</p>}
       {entry.spendingLimit != null && (
         <Tipped className="accounts__problem" tip={t.session.spendWait(spendAt)} align="start" focusable>

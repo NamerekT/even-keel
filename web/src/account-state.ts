@@ -22,6 +22,7 @@ export function entryBadge(entry: AccountEntry, login: AccountLogin | null, acco
   const name = accountName(entry, accounts)
   if (entry.status == null) return { kind: 'unknown', label: name }
   if (entry.needsLogin) return { kind: 'out', label: t.account.needsLogin }
+  if (entry.planLapsed !== undefined) return { kind: 'out', label: t.account.planLapsed }
   return { kind: 'in', label: entry.name === null && name === entry.status.email ? name.split('@')[0]! : name }
 }
 
@@ -70,7 +71,7 @@ export function limitedUntil(entry: AccountEntry, now: Date): string | null {
 }
 
 export function canWork(entry: AccountEntry, now: Date): boolean {
-  return entry.status?.loggedIn === true && !entry.needsLogin && !entry.removing && limitedUntil(entry, now) === null
+  return entry.status?.loggedIn === true && !entry.needsLogin && entry.planLapsed === undefined && !entry.removing && limitedUntil(entry, now) === null
 }
 
 export function accountOrder(entries: AccountEntry[], now: Date): AccountEntry[] {

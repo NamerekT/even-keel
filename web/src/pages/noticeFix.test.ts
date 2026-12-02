@@ -50,6 +50,11 @@ describe('noticeFixOf', () => {
     expect(noticeFixOf(notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: '', name: '' }))).toBeNull()
   })
 
+  it('signs an account signed out on a machine elsewhere in again there (BTN-2013)', () => {
+    const out = notice('machines.accountSignedOut', { account: 'john.doe@example.com', machine: 'machine-elsewhere', name: 'Example desktop' })
+    expect(noticeFixOf(out)).toEqual({ to: 'addOn', machine: 'machine-elsewhere' })
+  })
+
   it('sends a model the account does not have to the sessions tab of the project', () => {
     expect(noticeFixOf(notice('chain.modelUnavailable', { model: 'openai/denied' }))).toEqual({ to: 'project', tab: 'sessions' })
     expect(noticeFixOf(notice('chain.opencodeCopilot', {}))).toEqual({ to: 'project', tab: 'sessions' })

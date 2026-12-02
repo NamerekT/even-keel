@@ -131,6 +131,8 @@ export const accountRu = {
     loggingIn: 'Вход…',
     loginFailed: 'Вход не удался',
     needsLogin: 'Нужен вход',
+    planLapsed: 'План закончился',
+    renewPlan: 'Продлить на claude.ai',
     terminalLogin: (shell: string) => `Вход не выполнен. Выполните в ${shell} от пользователя службы или добавьте аккаунт с токеном:`,
     authUnknown: 'Не удалось проверить',
     authUnknownNote: 'Не удалось проверить вход.',
