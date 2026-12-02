@@ -5,9 +5,10 @@
   --help-width: 36px;
 }
 
+/* No `min-width: 0`: with it WebKit sizes the pair in a shrink-to-fit foot narrower than the label, "Canc|el" (BTN-2009).
+   The label's longest word is the floor. */
 .button-with-tip > .button {
   flex: 1;
-  min-width: 0;
   border-radius: var(--radius-control) 0 0 var(--radius-control);
 }
 
