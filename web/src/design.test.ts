@@ -9,6 +9,7 @@ import rowBaselineText from './row-baseline.json?raw'
 import { buttonOrderScanned, buttonOrderSpots } from './ui/buttonOrderRules.js'
 import { compareBaseline, cssViolations, violationCounts } from './ui/cssRules.js'
 import { glueCounts, glueScanned, glueSpots } from './ui/glueRules.js'
+import { labelWrapSpots, missingLabelBases } from './ui/labelWrapRules.js'
 import { noteCounts, noteScanned, noteSpots } from './ui/noteRules.js'
 import { rowCounts, rowScanned, rowSpots } from './ui/rowRules.js'
 import { sharedSheetOverrides } from './ui/sheetOrderRules.js'
@@ -103,6 +104,11 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', () =
       path === TOUCH_FIELD_SHEET ? [] : importantFonts(css).map((found) => `${path}:${found.line} ${found.text}`),
     )
     expect(beating, 'A font set with !important can beat the touch screen rule of fields: drop the !important').toEqual([])
+  })
+  it('a button, a plaque and a task key never split mid-word, as Safari split "Cancel" and "ASD-2"', () => {
+    expect(missingLabelBases(sheets), 'Put the base rule of the short label back (docs/design/blocks.md, "Short labels")').toEqual([])
+    const spots = Object.entries(sheets).flatMap(([path, css]) => labelWrapSpots(css).map((spot) => `${path}:${spot.line} ${spot.text}`))
+    expect(spots, 'Drop overflow-wrap: anywhere from a short label and min-width: 0 from a button (docs/design/blocks.md, "Short labels")').toEqual([])
   })
   it('a stylesheet both @imported and imported by a module is not restyled by its importer, whose rule its later copy beats', () => {
     const modules = read((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))

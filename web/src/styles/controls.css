@@ -140,6 +140,8 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
+  /* Over the body's `anywhere`: a label wraps between words, and a box squeezed in WebKit never splits "Cancel" (BTN-2009). */
+  overflow-wrap: break-word;
 }
 
 /* After `.button`: the same weight, so the later rule wins. */

@@ -201,7 +201,7 @@
 .archived {
   position: relative;
   display: grid;
-  grid-template-columns: calc(var(--key-chars, 9) * 0.6em + 18px) minmax(8em, 1fr) auto;
+  grid-template-columns: calc(var(--key-chars, 9) * 0.625em + 18px) minmax(8em, 1fr) auto;
   align-items: center;
   gap: 12px;
   min-height: 28px;
@@ -433,7 +433,8 @@ a.button.pull-button__link {
 .block {
   position: relative;
   display: grid;
-  grid-template-columns: 2.5ch calc(var(--key-chars, 9) * 0.6em + 18px) minmax(8em, 1fr) auto;
+  /* A mono letter is 0.55–0.6em in Windows' and Linux's fonts but ~0.62em in Safari's SF Mono: 0.625em fits each (BTN-2009). */
+  grid-template-columns: 2.5ch calc(var(--key-chars, 9) * 0.625em + 18px) minmax(8em, 1fr) auto;
   grid-template-areas: 'number head title side';
   align-items: center;
   gap: 4px 12px;

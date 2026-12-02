@@ -377,6 +377,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 394 | [A machine's own download of the hub's copy, on the page](unverified/machines.md#a-machines-own-download-of-the-hubs-copy-on-the-page-btn-2012) | machines elsewhere downloading Even Keel's copy of a CLI | the download line stands still at "Preparing download…" until the copy lands; wait, the step moves on by itself | — |
 | 395 | [A machine's failed download of the hub's copy, downloaded again from the page](unverified/machines.md#a-machines-failed-download-of-the-hubs-copy-downloaded-again-from-the-page-btn-2015) | machines elsewhere whose own download of Even Keel's copy of a CLI failed | "Try downloading again" answers with an error or nothing moves; switch the hub's CLI away and back | — |
 | 396 | [A Claude plan the CLI refuses](unverified/accounts.md#a-claude-plan-the-cli-refuses-btn-2013) | Claude subscriptions that lapsed or are unpaid | the pause does not name the plan, the account stays held until a restart, or the chain waits after the hour | — |
+| 397 | [Short labels whole in Safari on a Mac](unverified/page.md#short-labels-whole-in-safari-on-a-mac-btn-2009) | anyone opening the page in Safari on a Mac | "Cancel" of the creation window or a task key on the chain still breaks onto a second line; nothing is lost, the button and the row still work | BTN-1988 |
 
 ### Waiting for the event / not checked by choice
 
