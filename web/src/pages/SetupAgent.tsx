@@ -58,7 +58,9 @@ interface CardProps {
 /** The pick is the card's button stretched over it. */
 function AgentCard({ state, provider, chosen, disabled, onPick }: CardProps) {
   const copy = state.cliCopies?.[provider]
-  const installed = copy ? copy.system : !state.account.missing.includes(provider)
+  const runnable = cliRunnable(provider, copy, state.account.missing)
+  const own = copy !== undefined && copy.source !== 'system'
+  const version = copy === undefined ? null : own ? (copy.source === 'latest' ? copy.latest ?? null : copy.version) : copy.installed ?? null
   const text = cliText()
   return (
     <li className="setup-agent" aria-current={chosen ? 'true' : undefined}>
@@ -70,7 +72,7 @@ function AgentCard({ state, provider, chosen, disabled, onPick }: CardProps) {
         <ProviderHint provider={provider} className="setup-agent__desc" />
       </button>
       {chosen && <ChosenMark />}
-      <div className="setup-agent__cli">{installed ? text.installed(copy?.installed ?? null) : text.absent}</div>
+      <div className="setup-agent__cli">{runnable ? (own ? text.ownCopy(version) : text.installed(version)) : text.absent}</div>
     </li>
   )
 }
