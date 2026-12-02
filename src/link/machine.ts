@@ -1,4 +1,4 @@
-import { hostname } from 'node:os'
+import { machineHost } from '../machine/about.js'
 import { isInside } from '../paths.js'
 import type { Consent, MachineStore } from './machine-store.js'
 import {
@@ -294,7 +294,7 @@ export class MachineEnd {
     this.posting = Promise.resolve()
     this.watch(generation)
     const held = this.notice === 'link.buffered'
-    const hello = { api: this.api, host: this.options.host ?? hostname(), lastCommand, ...(about === undefined ? {} : { about }), ...(held && { held }) }
+    const hello = { api: this.api, host: this.options.host ?? machineHost(), lastCommand, ...(about === undefined ? {} : { about }), ...(held && { held }) }
     const stream = this.options.transport.open(hello, {
       opened: () => { if (mine()) this.opened = true },
       frame: (frame) => { if (mine()) this.frame(generation, frame) },
