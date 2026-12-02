@@ -43,8 +43,9 @@ export async function outsideTasks(deps: OutsideDeps, project: string): Promise<
 /**
  * `outside/archive` (BTN-1673): a page of `ARCHIVE_PAGE` of the project's closed tasks without subtasks that an excluding
  * label or a milestone the rules leave out kept out of the chain, and the canceled ones and duplicates (BTN-1972), the
- * last closed first. Closed is the tracker's category, as in `outsideTasks`; the chain's archive may show some of them
- * too, a label-excluded task of a milestone it takes.
+ * last closed first. Closed is the tracker's category, as in `outsideTasks`. The chain's archive leaves these out, so a
+ * closed task is in one of the two (BTN-2000), with two exceptions: a label-excluded one stays in the chain's archive
+ * while the chain still holds it, and one the chain ran of a milestone the rules leave out stays there a week.
  */
 export function outsideArchivePage(deps: Pick<OutsideDeps, 'readers' | 'linkOf' | 'rulesOf'>, project: string, after: string | null): Promise<ArchivePage> {
   return closedPages(deps, project, after, {

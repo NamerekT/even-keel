@@ -1,7 +1,7 @@
 import type { ArchivePage } from '../state.js'
 import type { TrackerLink } from '../tracker/link.js'
 import { isLeaf, type Task } from '../tracker/model.js'
-import { ownsMilestone, type ChainRules } from './rules.js'
+import { outsideReason, ownsMilestone, type ChainRules } from './rules.js'
 
 /** The tasks of one page of the archive, as the page unfolds it. */
 export const ARCHIVE_PAGE = 16
@@ -39,8 +39,9 @@ export async function archivePage(deps: ArchivePagesDeps, project: string, after
   const shown = deps.shown(project)
   return closedPages(deps, project, after, {
     rulesOf: deps.rulesOf,
-    // A canceled task or a duplicate is no work of the chain: the "Outside the chain" archive has it (BTN-1972).
-    keeps: (rules, task) => !shown.has(task.id) && isLeaf(task) && task.status.category !== 'Lost' && ownsMilestone(rules, task),
+    // A canceled task or a duplicate, or one an excluding label or a left-out milestone keeps out, is no work of the
+    // chain: the "Outside the chain" archive has it (BTN-1972, BTN-2000).
+    keeps: (rules, task) => !shown.has(task.id) && isLeaf(task) && task.status.category !== 'Lost' && outsideReason(rules, task)?.reason !== 'label' && ownsMilestone(rules, task),
     limit: Math.min(REQUEST_LIMIT, ARCHIVE_PAGE + shown.size),
     ...(focus !== undefined && { focus }),
   })

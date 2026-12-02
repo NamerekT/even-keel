@@ -199,6 +199,16 @@ describe('the built-in tracker as a task source', () => {
     ])
   })
 
+  it('leaves the tasks with an uncounted label out of the total, ignoring case, the rows keeping them (BTN-2000)', async () => {
+    await store.create({ project: ABC, title: 'Hand work', status: 'Done' })
+    await store.relabel({ project: ABC, number: 1 }, { add: ['Manual', 'Bug'], remove: [] })
+    await store.create({ project: ABC, title: 'Plain', status: 'Done' })
+    await store.create({ project: ABC, title: 'Bug only', status: 'Done' })
+    await store.relabel({ project: ABC, number: 3 }, { add: ['Bug'], remove: [] })
+    const page = await source.closedPage!(ABC, open, { after: null, limit: 5, uncounted: ['manual'] })
+    expect([page.total, page.tasks.map((task) => task.id)]).toEqual([2, ['ABC-3', 'ABC-2', 'ABC-1']])
+  })
+
   it('gives the attachments on the card with their paths, in the brief while their files are there, and serves them', async () => {
     const dir = join(mkdtempSync(join(tmpdir(), 'ek-source-')), 'files')
     const withFiles = builtinSource(db, PLACES, dir)

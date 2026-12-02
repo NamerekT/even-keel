@@ -102,6 +102,16 @@ describe('github source', () => {
     expect(calls[1]!.variables).toMatchObject({ owner: 'octo-org', name: 'abc', states: ['CLOSED'], first: 2, after: null })
   })
 
+  it('counts the closed issues with an uncounted label in the same request and leaves them out of the total (BTN-2000)', async () => {
+    const { source, calls } = await connect([
+      { body: { data: { repository: { issues: { totalCount: 40, ...page([issue(9, { state: 'CLOSED', stateReason: 'COMPLETED' })]) }, uncounted: { totalCount: 6 } } } } },
+    ])
+    const read = await source.closedPage!('ABC', notTerminal, { after: null, limit: 1, uncounted: ['manual', 'check'] })
+    expect([read.total, read.tasks.map((task) => task.id)]).toEqual([34, ['ABC-9']])
+    expect(calls).toHaveLength(2)
+    expect(calls[1]!.variables).toMatchObject({ states: ['CLOSED'], labels: ['manual', 'check'] })
+  })
+
   it('adds the closed issues of the milestones its open leaf issues are in', async () => {
     const v1 = { number: 4, title: 'v1.0', dueOn: null }
     const { source, calls } = await connect([

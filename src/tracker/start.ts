@@ -1,6 +1,6 @@
 import type { Dispatcher } from '../chain/dispatcher.js'
 import type { DoneMove } from '../chain/moves.js'
-import { ownsMilestone, type ChainRules } from '../chain/rules.js'
+import { isTerminal, outsideReason, ownsMilestone, type ChainRules } from '../chain/rules.js'
 import { MilestoneFiller } from '../chain/milestones.js'
 import { landedCommits } from '../git/merged.js'
 import { NoticeError } from '../notice/notice.js'
@@ -321,8 +321,9 @@ export function startTracker(view: TrackerView, setup: TrackerSetup, deps: Track
   const counted = new Map<string, { closed: string; at: number }>()
   const countFailures = new Map<string, string>()
   /**
-   * How many closed tasks the tracker has for the reader (BTN-1445), by a page of one: recounted only when the closed
-   * tasks of the live read change or `CLOSED_RECOUNT_MS` passed. A failed count keeps the last and is logged once.
+   * How many closed tasks the tracker has for the reader (BTN-1445), by a page of one, less those an excluding label keeps
+   * out (BTN-2000): recounted only when the closed tasks of the live read change or `CLOSED_RECOUNT_MS` passed. A failed
+   * count keeps the last and is logged once.
    */
   const countClosed = async (project: string, rules: ChainRules, shown: readonly Task[]): Promise<void> => {
     if (!pagesClosed) return
@@ -330,8 +331,9 @@ export function startTracker(view: TrackerView, setup: TrackerSetup, deps: Track
     const last = counted.get(project)
     if (last !== undefined && last.closed === closed && Date.now() - last.at < CLOSED_RECOUNT_MS) return
     try {
-      const key = JSON.stringify(['closedPage', readKey(project), rules.active, rules.terminal])
-      const page = await link.run(async (tracker) => (tracker.closedPage === undefined ? null : await tracker.closedPage(project, rules, { after: null, limit: 1 })), key)
+      const key = JSON.stringify(['closedPage', readKey(project), rules.active, rules.terminal, rules.excludedLabels])
+      const request = { after: null, limit: 1, ...(rules.excludedLabels.length > 0 && { uncounted: rules.excludedLabels }) }
+      const page = await link.run(async (tracker) => (tracker.closedPage === undefined ? null : await tracker.closedPage(project, rules, request)), key)
       countFailures.delete(project)
       if (page === null || stopped) return
       counted.set(project, { closed, at: Date.now() })
@@ -348,7 +350,11 @@ export function startTracker(view: TrackerView, setup: TrackerSetup, deps: Track
     try {
       const rules = rulesOf(project)
       const read = await chainTasks(project, rules)
-      const tasks = read.tasks.filter((task) => ownsMilestone(rules, task))
+      // A closed task an excluding label keeps out is in the "Outside the chain" archive alone (BTN-2000); one the chain
+      // still holds stays, so it sees the task close.
+      const held = new Set(dispatcher.held(project))
+      const archived = (task: Task) => !isTerminal(rules, task.status) || held.has(task.id) || outsideReason(rules, task)?.reason !== 'label'
+      const tasks = read.tasks.filter((task) => ownsMilestone(rules, task) && archived(task))
       const parents = read.parents.filter((task) => ownsMilestone(rules, task))
       const closedParents = read.closedParents.filter((task) => ownsMilestone(rules, task))
       const { unknownStatuses } = read
@@ -364,7 +370,7 @@ export function startTracker(view: TrackerView, setup: TrackerSetup, deps: Track
       const missing = [...new Set(tasks.filter((task) => isOpen(task.status)).flatMap((task) => task.blockedBy))].filter((id) => !listed.has(id))
       const others = missing.length === 0 ? [] : await link.run((tracker) => tracker.tasks(missing), JSON.stringify(['tasks', ...missing]))
       const unlisted = ranSince(project, new Date(Date.now() - RAN_SHOWN_MS)).filter((id) => !listed.has(id))
-      const ran = unlisted.length === 0 ? [] : (await link.run((tracker) => tracker.tasks(unlisted), JSON.stringify(['tasks', ...unlisted]))).filter((task) => !isOpen(task.status))
+      const ran = unlisted.length === 0 ? [] : (await link.run((tracker) => tracker.tasks(unlisted), JSON.stringify(['tasks', ...unlisted]))).filter((task) => !isOpen(task.status) && archived(task))
       if (stopped) return
       const closed = await closeParents(project, parents, tasks)
       if (stopped) return

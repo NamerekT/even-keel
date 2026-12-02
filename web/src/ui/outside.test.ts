@@ -3,7 +3,7 @@ import type { OutsideTask } from '../../../src/state.js'
 import type { Task, TaskMilestone, TaskStatus } from '../../../src/tracker/model.js'
 import { compareTasks } from '../pages/backlogOrder.js'
 import { CHAIN_MORE, CHAIN_PAGE } from './chainPage.js'
-import { chainHolders, heldInChain, outsideGroups, outsidePage, outsideShown, parseOpen, openText, type OutsideSection } from './outside.js'
+import { chainHolders, freshArchive, heldInChain, outsideGroups, outsidePage, outsideShown, parseOpen, openText, type OutsideSection } from './outside.js'
 
 const milestone = (label: string, targetDate: number | null = null): TaskMilestone => ({ label, targetDate })
 const task = (id: string, at: TaskMilestone | null = null): Task => ({
@@ -177,5 +177,34 @@ describe('heldInChain', () => {
     const chain = [block('A-8', ['A-9'], true), block('A-9', ['A-8'], true), block('A-17', ['A-7'], false, 'done'), block('A-18', [])]
     expect(heldInChain('A-7', chain)).toEqual([])
     expect(heldInChain('A-8', chain)).toEqual([])
+  })
+})
+
+describe('freshArchive', () => {
+  const tasks = (...numbers: number[]) => numbers.map((number) => task(`A-${number}`))
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => from + index)
+  const page = (numbers: number[], next: string | null) => ({ tasks: tasks(...numbers), next })
+  const numbers = (archive: { tasks: Task[] }) => archive.tasks.map((each) => Number(each.id.slice(2)))
+
+  it('takes the first page when nothing or no more than it was loaded', () => {
+    const first = page(range(1, 4), 'c4')
+    expect(freshArchive(null, first)).toBe(first)
+    expect(freshArchive(page(range(2, 5), 'c5'), first)).toBe(first)
+  })
+
+  it('keeps the older pages and their cursor, a newly closed task on top (BTN-2000)', () => {
+    const loaded = page(range(1, 8), 'c8')
+    const fresh = freshArchive(loaded, page([0, ...range(1, 3)], 'c3'))
+    expect([numbers(fresh), fresh.next]).toEqual([range(0, 8), 'c8'])
+  })
+
+  it('drops a task of the first page that left the archive, keeping the rest', () => {
+    const fresh = freshArchive(page(range(1, 8), null), page([1, 2, 4, 5], 'c5'))
+    expect([numbers(fresh), fresh.next]).toEqual([[1, 2, 4, 5, 6, 7, 8], null])
+  })
+
+  it('takes the first page alone when it is the whole archive', () => {
+    const first = page([1, 2], null)
+    expect(freshArchive(page(range(1, 8), null), first)).toBe(first)
   })
 })

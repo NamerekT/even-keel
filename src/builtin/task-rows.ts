@@ -242,29 +242,45 @@ export interface ClosedRow extends TaskKey {
   closedAt: string
 }
 
-/** The project's tasks in `statuses`, the last closed first, `limit` from `offset` on, and how many there are: one query. */
-export async function readClosed(db: Db, project: string, statuses: readonly string[], offset: number, limit: number): Promise<{ total: number; rows: ClosedRow[] }> {
+export interface ClosedRows {
+  /** How many tasks are in `statuses`. */
+  total: number
+  /** How many of them carry none of the uncounted labels (BTN-2000). */
+  counted: number
+  rows: ClosedRow[]
+}
+
+/**
+ * The project's tasks in `statuses`, the last closed first, `limit` from `offset` on, and how many there are, with and
+ * without those carrying an `uncounted` label, its case ignored: one query.
+ */
+export async function readClosed(db: Db, project: string, statuses: readonly string[], offset: number, limit: number, uncounted: readonly string[] = []): Promise<ClosedRows> {
   const { rows } = await db.query<{
     number: number; title: string; status: string; priority: string; milestone: string | null; milestone_date: number | null
-    parent: number | null; subtasks: number; labels: string[] | null; closed_at: string; total: number
+    parent: number | null; subtasks: number; labels: string[] | null; closed_at: string; total: number; counted: number
   }>(
     `with closed as (
        select t.id, t.number, t.title, t.status, t.priority, t.milestone_id, t.parent_id, ${STATUS_AT} as closed_at
          from builtin_tasks t where t.project_id = $1 and t.status = any($2)
      )
-     select n.total, c.number, c.title, c.status, c.priority, c.closed_at, m.name as milestone, m.date::float8 as milestone_date,
+     select n.total, n.counted, c.number, c.title, c.status, c.priority, c.closed_at, m.name as milestone, m.date::float8 as milestone_date,
             p.number as parent, (select count(*)::int from builtin_tasks s where s.parent_id = c.id) as subtasks,
             (select array_agg(l.name order by lower(l.name)) from builtin_task_labels tl join builtin_labels l on l.id = tl.label_id
               where tl.task_id = c.id) as labels
-       from (select count(*)::int as total from closed) n
+       from (select count(*)::int as total,
+                    (count(*) filter (where not exists (
+                      select 1 from builtin_task_labels tl join builtin_labels l on l.id = tl.label_id
+                       where tl.task_id = closed.id and lower(trim(l.name)) = any($5::text[]))))::int as counted
+               from closed) n
        left join lateral (select * from closed order by closed_at desc, number desc offset $3 limit $4) c on true
        left join builtin_milestones m on m.id = c.milestone_id
        left join builtin_tasks p on p.id = c.parent_id
       order by c.closed_at desc, c.number desc`,
-    [project, statuses, offset, limit],
+    [project, statuses, offset, limit, uncounted.map((label) => label.trim().toLocaleLowerCase())],
   )
   return {
     total: rows[0]?.total ?? 0,
+    counted: rows[0]?.counted ?? 0,
     rows: rows.flatMap((row) =>
       row.number === null
         ? []

@@ -120,9 +120,9 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
       const closed = all.filter((task) => !open(task.status) && task.milestone !== null && milestones.has(task.milestone.name.toLocaleLowerCase()))
       return { tasks: [...live, ...closed].map(trackerTask), statuses: BUILTIN_STATUSES.map((status) => status.name) }
     },
-    async closedPage(project, open, { after, limit }) {
+    async closedPage(project, open, { after, limit, uncounted = [] }) {
       const offset = after === null ? 0 : Number(after)
-      const { total, rows } = await store.closed(project, BUILTIN_STATUSES.filter((status) => !open(status)).map((status) => status.name), offset, limit)
+      const { total, counted, rows } = await store.closed(project, BUILTIN_STATUSES.filter((status) => !open(status)).map((status) => status.name), offset, limit, uncounted)
       const tasks = rows.map((row): TrackerTask => ({
         id: names.name(row),
         title: row.title,
@@ -136,7 +136,7 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
         labels: row.labels,
         estimate: null,
       }))
-      return { total: Math.max(0, total - offset), tasks, next: offset + rows.length < total && rows.length > 0 ? String(offset + rows.length) : null }
+      return { total: Math.max(0, counted - offset), tasks, next: offset + rows.length < total && rows.length > 0 ? String(offset + rows.length) : null }
     },
     // One pass for the whole list, as the status poll asks for a thousand tasks every 5 s (BTN-1473); each id is still
     // the first of its candidates there is, as `find` takes it.

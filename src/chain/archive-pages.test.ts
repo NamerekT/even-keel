@@ -78,6 +78,12 @@ describe('archivePage', () => {
     expect(page.tasks.map((task) => task.id)).toEqual(['APP-3', 'APP-1'])
   })
 
+  it('leaves out the tasks an excluding label keeps out: the "Outside the chain" archive has them (BTN-2000)', async () => {
+    const tasks = [closed('APP-3'), { ...closed('APP-2'), labels: ['Check'] }, closed('APP-1')]
+    const page = await archivePage(deps({ APP: paged(tasks, []) }, [], { ...DEFAULT_RULES, excludedLabels: ['check'] }), 'APP', null)
+    expect(page.tasks.map((task) => task.id)).toEqual(['APP-3', 'APP-1'])
+  })
+
   it('reads a cursor it did not give as the end', async () => {
     expect(await archivePage(deps({ APP: paged([closed('APP-1')], []) }), 'APP', 'nonsense')).toEqual({ tasks: [], next: null })
   })

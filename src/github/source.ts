@@ -64,6 +64,16 @@ const CLOSED_ISSUES = `query($owner: String!, $name: String!, $states: [IssueSta
   }
 }`
 
+// The same, with how many of them carry any of `labels`: the total leaves those out (BTN-2000).
+const CLOSED_ISSUES_UNCOUNTED = `query($owner: String!, $name: String!, $states: [IssueState!], $first: Int!, $after: String, $labels: [String!]) {
+  repository(owner: $owner, name: $name) {
+    issues(states: $states, first: $first, after: $after, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      totalCount pageInfo { hasNextPage endCursor } nodes { ${ISSUE} }
+    }
+    uncounted: issues(states: $states, labels: $labels) { totalCount }
+  }
+}`
+
 const MILESTONE_ISSUES = `query($owner: String!, $name: String!, $number: Int!, $states: [IssueState!], $after: String) {
   repository(owner: $owner, name: $name) {
     milestone(number: $number) {
@@ -370,20 +380,22 @@ export async function connectGithub(
       return { tasks: tasks.map((task) => (edits.has(task.id) ? { ...task, edited: edits.get(task.id)! } : task)), statuses: GITHUB_STATUSES.map((status) => status.name) }
     },
 
-    async closedPage(project, open, { after, limit }) {
+    async closedPage(project, open, { after, limit, uncounted = [] }) {
       const repo = repoOf(project)
       const states = statesOf(GITHUB_STATUSES.filter((status) => !open(status)))
       if (states.length === 0) return { total: 0, tasks: [], next: null }
-      const data = await graphql<{ repository: { issues: Connection<GithubIssue> & { totalCount: number } } | null }>(CLOSED_ISSUES, {
+      const labeled = uncounted.length > 0
+      const data = await graphql<{ repository: { issues: Connection<GithubIssue> & { totalCount: number }; uncounted?: { totalCount: number } } | null }>(labeled ? CLOSED_ISSUES_UNCOUNTED : CLOSED_ISSUES, {
         ...repo,
         states,
         first: Math.min(PAGE, Math.max(1, limit)),
         after,
+        ...(labeled && { labels: [...uncounted] }),
       })
       const issues = data.repository?.issues
       if (issues == null) throw new TrackerNotFound(`github: ${repo.owner}/${repo.name} not found or the token cannot see it`)
       return {
-        total: issues.totalCount,
+        total: Math.max(0, issues.totalCount - (data.repository?.uncounted?.totalCount ?? 0)),
         tasks: issues.nodes.filter((issue) => !open(githubStatus(issue.state, issue.stateReason))).map((issue) => toTrackerTask(issue, repos, trusted)),
         next: issues.pageInfo.hasNextPage ? issues.pageInfo.endCursor : null,
       }

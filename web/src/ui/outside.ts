@@ -1,5 +1,5 @@
 import { milestoneComparator } from '../../../src/chain/order.js'
-import type { OutsideReason, OutsideTask } from '../../../src/state.js'
+import type { ArchivePage, OutsideReason, OutsideTask } from '../../../src/state.js'
 import type { StatusCategory, Task, TaskMilestone, TaskStatus } from '../../../src/tracker/model.js'
 import { isClosedLamp, type BlockLamp } from '../state.js'
 import { milestonePage } from './chainPage.js'
@@ -136,6 +136,19 @@ export function heldInChain<B extends { id: string; lamp: BlockLamp; locked: boo
     }
   }
   return chain.filter((block) => held.has(block.id))
+}
+
+/**
+ * The archive after a quiet re-read gave its first page anew (BTN-2000): the first page in place of the loaded ones it
+ * covers, then the older ones loaded so far with their cursor. A loaded task newer than the first page's last that the
+ * page lacks has left the archive and goes; one the page cannot place stays.
+ */
+export function freshArchive(current: ArchivePage | null, first: ArchivePage): ArchivePage {
+  if (current === null || first.next === null || current.tasks.length <= first.tasks.length) return first
+  const fresh = new Set(first.tasks.map((task) => task.id))
+  const last = first.tasks.at(-1)
+  const from = last === undefined ? -1 : current.tasks.findIndex((task) => task.id === last.id)
+  return { tasks: [...first.tasks, ...current.tasks.slice(from + 1).filter((task) => !fresh.has(task.id))], next: current.next }
 }
 
 /** The groups open on this device, from their saved text; nothing saved — the default ones. */

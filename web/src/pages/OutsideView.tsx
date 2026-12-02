@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { ArchivePage, OutsideReason, OutsideTask } from '../../../src/state.js'
 import type { Task } from '../../../src/tracker/model.js'
@@ -12,7 +12,7 @@ import { ChevronIcon, FlagIcon } from '../ui/icons.js'
 import { FoldBody } from '../ui/Fold.js'
 import { Lamp } from '../ui/Lamp.js'
 import { Loading } from '../ui/Loader.js'
-import { chainHolders, heldInChain, openText, outsideGroups, outsidePage, outsideShown, parseOpen, type OutsideGroup } from '../ui/outside.js'
+import { chainHolders, freshArchive, heldInChain, openText, outsideGroups, outsidePage, outsideShown, parseOpen, type OutsideGroup } from '../ui/outside.js'
 import { Tipped } from '../ui/Tipped.js'
 import { compareTasks, OUTSIDE_ORDER_KEY, useBacklogOrder } from './backlogOrder.js'
 import { Divider } from './ChainDivider.js'
@@ -61,7 +61,10 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
   const [order, setOrder] = useBacklogOrder(OUTSIDE_ORDER_KEY)
   const [more, setMore] = useState<Partial<Record<OutsideReason, number>>>({})
   const readAt = state?.trackers.find((view) => view.projects.includes(project))?.readAt[project]
+  /** Bumped by every read: an answer of an earlier one is late. */
   const reads = useRef(0)
+  /** Bumped when the view reads another project or reads anew by hand: an "older" page asked before is no more of it. */
+  const epoch = useRef(0)
 
   const readAll = (silent: boolean) => {
     const id = ++reads.current
@@ -73,8 +76,9 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
         // A silent re-read that fails keeps the rows; with none read yet it is the failed read, not an endless loader.
         if (current()) setLoaded((was) => (silent && was.tasks !== null ? was : { tasks: null, failed: true }))
       })
+    // A silent re-read renews the first page and keeps the older pages loaded so far (BTN-2000).
     read<ArchivePage>('outside/archive', { project, after: null })
-      .then((page) => current() && setArchive(page))
+      .then((page) => current() && setArchive((was) => (silent ? freshArchive(was, page) : page)))
       .catch((error: unknown) => console.warn(`outside/archive ${project}: ${error instanceof Error ? error.message : String(error)}`))
   }
 
@@ -82,6 +86,7 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
     readAll(false)
     return () => {
       reads.current += 1
+      epoch.current += 1
     }
   }, [project, attempt])
 
@@ -94,27 +99,14 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
     readAll(true)
   }, [edits, readAt])
 
-  const archiveList = useRef<HTMLOListElement>(null)
-  /** The top row before "older" put rows above it, and where it stood on the screen: it stays there (BTN-1972). */
-  const anchor = useRef<{ id: string; top: number } | null>(null)
-  useLayoutEffect(() => {
-    const was = anchor.current
-    anchor.current = null
-    const row = was === null ? null : archiveList.current?.querySelector<HTMLElement>(`li[data-block="${CSS.escape(was.id)}"]`)
-    if (was === null || row == null) return
-    const shift = row.getBoundingClientRect().top - was.top
-    if (Math.abs(shift) >= 1) window.scrollBy(0, shift)
-  }, [archive])
-
+  // The screen stays where it is, the older rows coming above the ones it shows, as in the chain's archive (BTN-2000).
   const older = () => {
     if (archive === null || archive.next === null || archiveBusy) return
-    const id = reads.current
+    const id = epoch.current
     setArchiveBusy(true)
     read<ArchivePage>('outside/archive', { project, after: archive.next })
       .then((page) => {
-        if (id !== reads.current) return
-        const top = archiveList.current?.querySelector<HTMLElement>('li[data-block]')
-        anchor.current = top == null ? null : { id: top.dataset.block!, top: top.getBoundingClientRect().top }
+        if (id !== epoch.current) return
         setArchive((current) => {
           const known = new Set((current?.tasks ?? []).map((task) => task.id))
           return { tasks: [...(current?.tasks ?? []), ...page.tasks.filter((task) => !known.has(task.id))], next: page.next }
@@ -143,7 +135,6 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
         onToggle={() => setArchiveOpen(!archiveOpen)}
         onOlder={older}
         onCard={onCard}
-        listRef={archiveList}
         tools={
           <span className="chain__switch outside__tools">
             {groups.length > 0 && <OrderSwitch value={order} label={t.chain.outside.order} onChange={setOrder} />}
@@ -191,14 +182,13 @@ interface ArchiveProps {
   onToggle: () => void
   onOlder: () => void
   onCard: (task: string) => void
-  listRef: RefObject<HTMLOListElement | null>
 }
 
 /**
  * The top row: the archive's line while it has tasks, the switches at its right; unfolded, the closed rows under it, the
  * last closed at the bottom next to the open groups, as the chain's archive has them (BTN-1972).
  */
-function OutsideArchive({ archive, open, busy, tools, onToggle, onOlder, onCard, listRef }: ArchiveProps) {
+function OutsideArchive({ archive, open, busy, tools, onToggle, onOlder, onCard }: ArchiveProps) {
   const tasks = (archive?.tasks ?? []).toReversed()
   const left = archive?.next != null
   const line =
@@ -225,7 +215,7 @@ function OutsideArchive({ archive, open, busy, tools, onToggle, onOlder, onCard,
         {tools}
       </div>
       {open && tasks.length > 0 && (
-        <ol className="chain__archived" ref={listRef}>
+        <ol className="chain__archived">
           {tasks.map((task, index) => (
             <ArchivedRow key={task.id} task={task} milestone={task.milestone?.label !== tasks[index - 1]?.milestone?.label ? (task.milestone?.label ?? null) : null} onCard={onCard} />
           ))}

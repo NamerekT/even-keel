@@ -21,7 +21,7 @@ import {
 
 import {
   estimateOf, FILE_COLUMNS, fileOf, normal, priorityOf, readClosed, readTaskHeads, readTasks, shown, statusOf, TASK_COLUMNS, titleOf,
-  type BuiltinComment, type ClosedRow, type BuiltinFile, type BuiltinTask, type BuiltinTaskHead, type FieldEdit, type NewBuiltinTask, type TaskKey, type TaskRow,
+  type BuiltinComment, type ClosedRows, type BuiltinFile, type BuiltinTask, type BuiltinTaskHead, type FieldEdit, type NewBuiltinTask, type TaskKey, type TaskRow,
 } from './task-rows.js'
 
 export type { BuiltinComment, BuiltinFile, BuiltinTask, BuiltinTaskHead, FieldEdit, NewBuiltinTask, TaskKey } from './task-rows.js'
@@ -103,8 +103,8 @@ export class BuiltinStore {
   }
 
   /** A page of the project's tasks in `statuses`, the last closed first (BTN-1445). */
-  closed(project: string, statuses: readonly string[], offset: number, limit: number): Promise<{ total: number; rows: ClosedRow[] }> {
-    return readClosed(this.db, project, statuses, offset, limit)
+  closed(project: string, statuses: readonly string[], offset: number, limit: number, uncounted: readonly string[] = []): Promise<ClosedRows> {
+    return readClosed(this.db, project, statuses, offset, limit, uncounted)
   }
 
   /** Every task of the projects, by project and number. */

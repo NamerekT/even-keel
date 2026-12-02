@@ -280,6 +280,12 @@ The chain's archive orders closed tasks by when they closed (`closedAt` on the t
 
 If it is wrong, a task closed by hand without a launch stands at the archive's top again, or a read fails with the tracker's error. **Workaround:** none needed; the tracker lists its closed tasks in their order. To check: on the DT GitHub sandbox close by hand one issue of a milestone the chain reads, a day after the last task the chain closed: its row stands last in the archive, under the chain's.
 
+## The archive's count without label-excluded tasks on GitHub (BTN-2000)
+
+The chain's archive count leaves out the closed tasks an excluding label keeps out (`PageRequest.uncounted`, `docs/trackers/layer.md`, "closedPage — the archive"); on GitHub the same GraphQL query subtracts the `totalCount` of a second `issues(states, labels:)` connection. Checked by a unit test on a canned answer only. Assumed: GitHub's `labels:` filter matches a label by name ignoring its case and surrounding spaces, as the rules compare excluding labels, and counts an issue with two excluding labels once; the second connection costs nothing that brings the query near its rate limit.
+
+If it is wrong, "N of M" still promises closed tasks the chain's archive never shows, or promises fewer than it has. **Workaround:** none needed; a `next` of `null` ends the archive whatever the count says. To check: on the DT GitHub sandbox close two issues of a milestone the chain reads, one with the project's excluding label written in another case; the count drops by both and the chain's archive shows neither, the "Outside the chain" archive both.
+
 ## The import plan's read in parallel (BTN-1452)
 
 The import's plan reads 8 tasks at once on Huly and 4 on GitHub and Linear, once a project, kept 30 minutes (`docs/trackers/import.md`, "The plan's read"). Checked by tests on an in-memory source and the fake page, and live on GitHub and Linear on 2026-11-22 ([verified](../verified/trackers.md)): DT's 93 issues were read in 15 s and NAM's 60 in 3 s with no refusal of a limit, and every count of the plan equalled the check's after the run. Never timed on a big Huly project. Assumed: Huly's transactor answers 8 tasks' threads at once (24 queries) without slowing the rest of the service, and the read of CBL (672 tasks) drops well under the 5–6 minutes one at a time; the Huly adapter's one-task thread cache gives each task its own comments and files when tasks interleave.

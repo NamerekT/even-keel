@@ -234,6 +234,11 @@ export interface TrackerComment {
 export interface PageRequest {
   after: string | null
   limit: number
+  /**
+   * The labels whose tasks `total` leaves out, the rows keeping them (BTN-2000): the chain's excluding labels, so the
+   * count of the chain's archive does not promise the tasks the "Outside the chain" archive has. Huly counts them all.
+   */
+  uncounted?: readonly string[]
 }
 
 export interface ClosedPage<T> {

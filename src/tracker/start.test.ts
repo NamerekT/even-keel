@@ -176,6 +176,19 @@ describe('startTracker', () => {
     expect(plain.view.closedTotal).toBeUndefined()
   })
 
+  it('asks the count of closed tasks without those the excluding labels keep out (BTN-2000)', async () => {
+    const asked: unknown[] = []
+    const { view } = start(['APP'], async () => ({
+      chainTasks: async () => ({ tasks: [], statuses: [] }), tasks: async () => [], close: async () => {},
+      closedPage: async (_project: string, _open: unknown, page: unknown) => {
+        asked.push(page)
+        return { total: 7, tasks: [], next: null }
+      },
+    }), { rulesOf: () => ({ ...DEFAULT_RULES, excludedLabels: ['Check'] }) })
+    await vi.waitFor(() => expect(view.closedTotal).toEqual({ APP: 7 }))
+    expect(asked).toEqual([{ after: null, limit: 1, uncounted: ['Check'] }])
+  })
+
   it('reads each reader\'s vocabulary once the link is live and keeps a refusal for the page, the tracker staying live (EKR-106)', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     let refused = true
@@ -314,6 +327,23 @@ describe('startTracker', () => {
       ['APP-4', 1],
     ])
     expect((deps.tasksByProject.get('APP') ?? []).map((each) => each.id)).toEqual(['APP-2', 'APP-5'])
+  })
+
+  it('leaves out the closed tasks an excluding label keeps out, read or ran, but for one the chain holds (BTN-2000)', async () => {
+    const done = { name: 'Done', category: 'Won' as const }
+    const check = (id: string): TrackerTask => ({ ...task(id), status: done, labels: ['Check'] })
+    const { deps } = start(['APP'], async () => ({
+      chainTasks: async () => ({ tasks: [task('APP-1'), { ...task('APP-2'), labels: ['Check'] }, check('APP-3'), check('APP-4'), { ...task('APP-5'), status: done }], statuses: ['Todo', 'Done'] }),
+      tasks: async (ids: string[]) => ids.map(check),
+      close: async () => {},
+    }), {
+      rulesOf: () => ({ ...DEFAULT_RULES, excludedLabels: ['check'] }),
+      ranSince: () => ['APP-6'],
+      dispatcher: { setTasks: vi.fn(), setOutside: vi.fn(), released: () => [], setReleased: vi.fn(), held: () => ['APP-4'], preview: vi.fn() } as unknown as TrackerStartDeps['dispatcher'],
+    })
+    await vi.waitFor(() => expect(deps.tasksByProject.get('APP')).toBeDefined())
+    expect(deps.tasksByProject.get('APP')!.map((each) => each.id)).toEqual(['APP-1', 'APP-2', 'APP-4', 'APP-5'])
+    expect(vi.mocked(deps.dispatcher.setTasks).mock.calls.at(-1)![1].map((each) => each.id)).toEqual(['APP-1', 'APP-2', 'APP-4', 'APP-5'])
   })
 
   it('tells the chain which released tasks it read, not those released while the read was on its way', async () => {
