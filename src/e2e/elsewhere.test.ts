@@ -648,13 +648,14 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
   })
 
   it('lets the pins of a task elsewhere cancelled after its session stopped go on the machine and on the hub (BTN-1994)', async () => {
-    await connected(undefined, false, undefined, undefined, [async () => ({ ask: 'Go on?' })])
+    // The session's process dies: a session resting after its turn, on a question or not, is live and holds the pins.
+    await connected(undefined, false, undefined, undefined, [async () => ({ crash: true })])
     await run.startChain(PROJECT_ID)
-    await run.until(() => run.agent.sessionsOf('ABC-1')[0]?.ask != null, 'the question of the first turn')
     await run.until(() => run.service.packages.pinsOf(PROJECT_ID)['ABC-1'] !== undefined, 'the hub took the pins of the machine')
     expect(elsewhere.host.packages.pinsOf(PROJECT_ID)['ABC-1']).toBeDefined()
     // A live session keeps its task's pins until a later brief: the cancel comes once the machine has seen it end.
-    await run.until(() => !holdsTask(elsewhere.context.liveView('ABC-1')), 'the machine saw the session end')
+    const ended = () => elsewhere.context.sessions.some((view) => view.task === 'ABC-1') && !holdsTask(elsewhere.context.liveView('ABC-1'))
+    await run.until(ended, 'the machine saw the session end')
 
     await run.post('builtin/edit', { task: 'ABC-1', field: 'status', from: (await statusOf(1))!, to: 'Canceled' })
     await run.until(() => elsewhere.host.packages.pinsOf(PROJECT_ID)['ABC-1'] === undefined, 'the machine let the pins go', { limitMs: 10 * 60_000 })
