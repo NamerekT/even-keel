@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { USER_MESSAGE_HEAD } from '../../../src/chain/user-message.js'
-import { userLine, type FeedLine } from '../../../src/sessions/transcript.js'
+import { TranscriptFold, userLine, type FeedLine } from '../../../src/sessions/transcript.js'
 import { fileName } from './feedLine.js'
 import { observeMessages, sentFeed, shownLines, type SentLine } from './sentLines.js'
 
@@ -112,6 +112,18 @@ describe('observeMessages (BTN-1846)', () => {
     expect(feed.marks.get(landed)).toEqual({ key: 'sent-1', delivery: 'delivered' })
     const idle = sentFeed([prompt(at(0), 'Start'), text(at(5), 'Done'), parsed(12)], [sent(1, prompt(at(10), typed), 2)])
     expect(idle.unread).toEqual([])
+  })
+
+  it('lands a sent slash command on the transcript line the CLI wrote for it, so it shows once (BTN-2005)', () => {
+    const typed = '/tally:session-audit by the way\nthe last week too'
+    const fold = new TranscriptFold(Infinity, true)
+    fold.push(JSON.stringify({ type: 'user', timestamp: at(12), origin: { kind: 'human' }, message: { role: 'user',
+      content: '<command-message>tally:session-audit</command-message>\n<command-name>/tally:session-audit</command-name>\n<command-args>by the way\nthe last week too</command-args>' } }))
+    const saved = fold.summary().feed[0]!
+    const feed = sentFeed([prompt(at(0), 'Start'), text(at(5), 'Done'), saved], [sent(1, prompt(at(10), typed), 2)])
+    expect(feed.unread).toEqual([])
+    expect(feed.all).toHaveLength(3)
+    expect(feed.marks.get(saved)).toEqual({ key: 'sent-1', delivery: 'delivered' })
   })
 
   it("takes the letter of the session's machine for a send while the hub's letter of a higher number is in the mailbox (BTN-1983)", () => {

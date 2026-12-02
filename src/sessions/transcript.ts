@@ -7,6 +7,7 @@ import { notice, type Notice } from '../notice/notice.js'
 import type { UnansweredMail } from '../state.js'
 import { isTransientError } from './transient.js'
 import { questionsOf, replyParts, toolAnswers, type Ask, type AskAnswers } from './ask.js'
+import { cliPrompt, isLocalOutput, typedCommand } from './cliCommand.js'
 import { typedText } from './commandPrompt.js'
 import { mailIn } from './mail.js'
 import {
@@ -267,6 +268,8 @@ export class TranscriptFold {
   private readonly readFiles = new Map<string, string>()
   private turnStartedAt: string | null = null
   private turnEnded = false
+  /** The turn was started by a slash command and the model has not answered in it: a built-in command's output ends it. */
+  private commandTurn = false
   private readonly mailSeen = new Set<number>()
   /** A hook asked for a `status: …` line in this turn and none came yet. */
   private statusAsked = false
@@ -324,6 +327,10 @@ export class TranscriptFold {
     }
     if (entry.type === 'system' && entry.subtype === 'turn_duration') {
       this.turnEnded = this.turnStartedAt !== null
+      return
+    }
+    if (entry.type === 'system' && entry.subtype === 'local_command') {
+      this.endCommandTurn()
       return
     }
     if (entry.type === 'system' && typeof entry.content === 'string' && entry.content.startsWith(REMOTE_DROPPED)) {
@@ -416,6 +423,7 @@ export class TranscriptFold {
   }
 
   private pushAssistant(entry: Entry): void {
+    this.commandTurn = false
     const at = entry.timestamp ?? ''
     const blocks = blocksOf(entry.message?.content)
 
@@ -521,7 +529,12 @@ export class TranscriptFold {
       if (answers !== null) this.addFeed({ at: entry.timestamp ?? '', kind: 'answer', text: '', answers: { ask: ask.id, answers } })
       else if (!declined) this.strayAsk = ask
     }
-    if (isPrompt(entry.message?.content) && this.pushMail(entry.timestamp ?? '', promptOf(entry.message?.content), false)) {
+    const content = entry.message?.content
+    if (typeof content === 'string' && isLocalOutput(content)) {
+      this.endCommandTurn()
+      return
+    }
+    if (isPrompt(content) && this.pushMail(entry.timestamp ?? '', promptOf(content), false)) {
       // The inbox socket's message between turns starts the turn that works on it (BTN-1322).
       if (entry.origin?.kind === 'peer') this.startTurn(entry.timestamp ?? '')
       return
@@ -532,13 +545,14 @@ export class TranscriptFold {
       this.addAction({ at, kind: 'error', text: WRAP_UP_TEXT })
     } else if (entry.isMeta !== true && isPrompt(entry.message?.content)) {
       this.startTurn(entry.timestamp ?? '')
+      this.commandTurn = typeof content === 'string' && typedCommand(content) !== null
       if (entry.origin?.kind !== undefined && entry.origin.kind !== 'human') return
       // The summary a compaction resumes from is written as the user's line; the divider of its boundary stands for it.
       if (entry.isCompactSummary === true) return
       const answered = this.openAsk ?? this.strayAsk
       this.openAsk = null
       this.strayAsk = null
-      const prompt = withoutToolHint(this.expand(promptOf(entry.message?.content), entry.cwd))
+      const prompt = withoutToolHint(this.expand(cliPrompt(promptOf(content)), entry.cwd))
       const line = userLine(entry.timestamp ?? '', prompt, answered, (text) => this.textOf(text))
       if (line !== null) this.addFeed(line)
     }
@@ -551,6 +565,7 @@ export class TranscriptFold {
     this.noChanges = null
     this.turnStartedAt = at
     this.turnEnded = false
+    this.commandTurn = false
     this.statusAsked = false
     this.runningTools.clear()
     this.callTools.clear()
@@ -587,7 +602,7 @@ export class TranscriptFold {
    * Keel wrote into the inbox socket comes from a peer, and only its mark tells it (BTN-1322).
    */
   private pushQueued(at: string, attachment: NonNullable<Entry['attachment']>): void {
-    const prompt = promptOf(attachment.prompt)
+    const prompt = cliPrompt(promptOf(attachment.prompt))
     if (this.pushMail(at, prompt, this.running())) return
     const kind = attachment.origin?.kind
     if (kind !== undefined && kind !== 'human') return
@@ -598,6 +613,11 @@ export class TranscriptFold {
 
   private addUserLine(line: FeedLine | null, midTurn: boolean): void {
     if (line !== null) this.addFeed(midTurn ? { ...line, midTurn } : line)
+  }
+
+  /** A built-in command runs without the model: its output is the end of the turn its line started. */
+  private endCommandTurn(): void {
+    if (this.commandTurn) this.turnEnded = true
   }
 
   private running(): boolean {
@@ -613,7 +633,7 @@ export class TranscriptFold {
     if (entry.operation === 'enqueue') {
       // A message through the inbox is the chat's, already shown there as delivered.
       const user = content !== undefined && !isContextBlock(content) && mailIn(content).length === 0
-      this.queue.push({ content, line: user ? userLine(entry.timestamp ?? '', content, null, (text) => this.textOf(text)) : null })
+      this.queue.push({ content, line: user ? userLine(entry.timestamp ?? '', cliPrompt(content), null, (text) => this.textOf(text)) : null })
       return
     }
     if (entry.operation !== 'dequeue' && entry.operation !== 'remove') return

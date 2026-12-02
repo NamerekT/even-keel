@@ -82,6 +82,11 @@ function remoteChange(url: string): string {
   return JSON.stringify({ type: 'attachment', timestamp: at(), attachment: { type: 'remote_session_change', url } })
 }
 
+/** A slash command's line as the CLI writes it into the transcript. */
+function commandLine(name: string, args: string): string {
+  return `<command-message>${name.slice(1)}</command-message>\n<command-name>${name}</command-name>\n<command-args>${args}</command-args>`
+}
+
 function fold(lines: string[]): TranscriptFold {
   const result = new TranscriptFold()
   for (const line of lines) result.push(line)
@@ -1197,9 +1202,55 @@ describe('TranscriptFold', () => {
       })
     })
 
+    it('shows a slash command sent mid-turn as typed', () => {
+      const started = fold([JSON.stringify({ type: 'user', timestamp: at(), message: { role: 'user', content: 'ABC-1' } })])
+      started.push(queued(commandLine('/review', 'the parser'), { kind: 'human' }))
+      expect(started.summary().feed.at(-1)).toMatchObject({ kind: 'prompt', text: '/review the parser', midTurn: true })
+    })
+
     it('leaves thinking blocks out of the feed, even those with text', () => {
       const summary = fold([assistant('m1', [thinking(''), thinking('Some thinking.'), tool('Read', { file_path: 'a.ts' })])]).summary()
       expect(summary.feed.map((line) => line.kind)).toEqual(['tool'])
+    })
+  })
+
+  describe('a slash command typed into the CLI (BTN-2005)', () => {
+    const user = (content: string, extra: Record<string, unknown> = {}) =>
+      JSON.stringify({ type: 'user', timestamp: at(), origin: { kind: 'human' }, message: { role: 'user', content }, ...extra })
+    const caveat = user('<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request.</local-command-caveat>', { isMeta: true })
+
+    it('shows the command with its arguments as the person typed it, never the skill body', () => {
+      const lines = [user(commandLine('/tally:session-audit', 'by the way, the\nlast week too')), user('Base directory for this skill: …', { isMeta: true })]
+      const whole = new TranscriptFold(Infinity, true)
+      for (const line of lines) whole.push(line)
+      expect(whole.summary().feed).toEqual([{ at: expect.any(String), kind: 'prompt', text: '/tally:session-audit by the way, the\nlast week too' }])
+    })
+
+    it('shows a command without arguments as its name alone, in the order the CLI writes its tags', () => {
+      const usage = '<command-name>/usage</command-name>\n            <command-message>usage</command-message>\n            <command-args></command-args>'
+      expect(fold([caveat, user(usage)]).summary().feed).toEqual([{ at: expect.any(String), kind: 'prompt', text: '/usage' }])
+    })
+
+    it("leaves a built-in command's output out of the feed and ends the turn it started", () => {
+      const output = (subtype: string) => (subtype === 'user'
+        ? user('<local-command-stdout>Set model to opus</local-command-stdout>')
+        : JSON.stringify({ type: 'system', subtype: 'local_command', timestamp: at(), content: '<local-command-stdout>Total cost: $0.00</local-command-stdout>' }))
+      for (const kind of ['user', 'system']) {
+        const summary = fold([caveat, user(commandLine('/model', 'opus')), output(kind)]).summary()
+        expect(summary.feed.map((line) => line.text)).toEqual(['/model opus'])
+        expect(summary.turn?.ended).toBe(true)
+      }
+    })
+
+    it("keeps a model turn running when a command's output comes after the model answered", () => {
+      const output = user('<local-command-stdout>Set model to opus</local-command-stdout>')
+      const summary = fold([user('ABC-1'), assistant('m1', [tool('Read', { file_path: 'a.ts' })]), output]).summary()
+      expect(summary.turn?.ended).toBeUndefined()
+    })
+
+    it('keeps a typed message that only mentions the tags as written', () => {
+      const typed = 'Why does the page show <command-name>/x</command-name> here?'
+      expect(fold([user(typed)]).summary().feed.map((line) => line.text)).toEqual([typed])
     })
   })
 
