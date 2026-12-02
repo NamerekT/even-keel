@@ -460,7 +460,7 @@ export class ProjectChats {
         await this.archive(chat.id, { anyway: true }).catch((error: unknown) => this.deps.log(`chats: ${chat.id} did not go to the archive: ${messageOf(error)}`))
         continue
       }
-      if (!this.moving.has(chat.id) && this.running(chat) && stateOf(chat, view, false, now) === 'cold') await this.stopIdle(chat, 'its cache went cold')
+      if (!this.moving.has(chat.id) && this.linked(chat) && this.running(chat) && stateOf(chat, view, false, now) === 'cold') await this.stopIdle(chat, 'its cache went cold')
       const title = await this.titleOf(chat)
       const last = lastMessageOf(view) ?? chat.last
       if (title === chat.title && lastAt === chat.lastAt && JSON.stringify(last) === JSON.stringify(chat.last)) continue
@@ -578,6 +578,14 @@ export class ProjectChats {
       const other = live.find((each) => each.id === id)!
       await this.stopIdle(other, `${chat.id} starts on its machine past the ceiling of ${ceiling} live chat sessions`)
     }
+  }
+
+  /**
+   * The chat's machine is on the link (BTN-2002): a cold chat on one off it keeps the last view of its session, and a
+   * stop tried at every sweep would only log its failure; it is stopped once the machine is back.
+   */
+  private linked(chat: ChatRecord): boolean {
+    return chat.machine === null || this.deps.services(chat.machine) !== undefined
   }
 
   /** Stops an idle chat's session; the chat stays active and its next message resumes it. */
