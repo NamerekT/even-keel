@@ -24,6 +24,8 @@ describe('npmGlobalFolder', () => {
   it('follows the prefix npm is given, else the one beside node', () => {
     expect(npmGlobalFolder({ npm_config_prefix: '/home/node/.local' }, '/usr/local/bin/node', 'linux')).toBe('/home/node/.local/lib/node_modules')
     expect(npmGlobalFolder({}, '/usr/local/bin/node', 'linux')).toBe('/usr/local/lib/node_modules')
+    expect(npmGlobalFolder({}, '/usr/local/bin/node', 'linux', () => '/Users/me/.npm-global')).toBe('/Users/me/.npm-global/lib/node_modules')
+    expect(npmGlobalFolder({ npm_config_prefix: '/a' }, '/usr/local/bin/node', 'linux', () => '/b')).toBe('/a/lib/node_modules')
     expect(npmGlobalFolder({}, 'C:\\Program Files\\nodejs\\node.exe', 'win32')).toBe('C:\\Program Files\\nodejs\\node_modules')
   })
 })

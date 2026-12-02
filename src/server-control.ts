@@ -79,13 +79,20 @@ export interface ChainControl {
   setTrimTools(on: boolean): void
 }
 
+/**
+ * What an `AccountControl` member that answers nothing returns: the hub's own account folders answer at once, while a
+ * machine's through the link (`remoteServices`) answer with the command's promise, which rejects with the machine's
+ * refusal. A caller awaits it, or returns it to a route that does (BTN-2014).
+ */
+export type Done = void | Promise<void>
+
 export interface AccountControl {
   discoverGlobal(agent: string): Promise<void>
   /** The setup's check of every hidden global folder at once (BTN-1939). */
   discoverGlobals(): Promise<void>
   useGlobal(agent: string): Promise<void>
   /** `method` — the agent's way to sign in, for an agent with several (`Agent.login`). */
-  add(agent: string, method?: string): void
+  add(agent: string, method?: string): Done
   /** An account of the agent paying from a key: Anthropic's for Claude, OpenAI's for Codex, either for OpenCode. */
   addApiKey(name: string, key: string, agent: string, provider?: string): Promise<void>
   /** A Claude account on a cloud, checked by one short turn before it is kept (BTN-822). */
@@ -96,32 +103,32 @@ export interface AccountControl {
    */
   addLongToken(name: string, token: string, sameAs?: string | null, account?: TokenAccountOf | null): Promise<void>
   /** The AWS profiles of the service's user into `AccountView.aws`, for the cloud form. */
-  readAws(): void
+  readAws(): Done
   /** The Google Cloud credentials of the service's user into `AccountView.gcloud`, for the Vertex form (BTN-823). */
-  readGcloud(): void
+  readGcloud(): Done
   /** The Azure sign-in of the service's user into `AccountView.azure`, for the Foundry form (BTN-824). */
-  readAzure(): void
+  readAzure(): Done
   /** A new key in the folder of an API account, its name, roles and pools kept (BTN-418). */
   replaceApiKey(account: string, key: string): Promise<void>
   /** An OpenRouter account's management key for its balance, checked first; null removes it (BTN-868). */
   setManagementKey(account: string, key: string | null): Promise<void>
-  renew(account: string): void
-  switchTo(account: string): void
+  renew(account: string): Done
+  switchTo(account: string): Done
   switchApp(app: string, account: string): Promise<void>
   remove(account: string): Promise<void>
-  keep(account: string): void
+  keep(account: string): Done
   /** The name the page shows for the account; blank — its default. */
-  rename(account: string, name: string): void
+  rename(account: string, name: string): Done
   /** A key changed right in a Claude folder's `settings.json` (BTN-901): made shared, kept as the account's own, or dropped. */
   resolveSettingsEdit(account: string, keys: string | readonly string[], choice: EditChoice): Promise<void>
   /** A key of the account's own settings layer goes; the global value comes back. */
   dropOwnSetting(account: string, key: string): Promise<void>
   /** Remote Control from the account's next session, for a claude.ai sign-in (EKR-148). */
   enableRemote(account: string): Promise<void>
-  code(code: string): void
-  cancel(): void
+  code(code: string): Done
+  cancel(): Done
   /** The agent's official installer, run as the service's user (BTN-1502). */
-  installCli(agent: string): void
+  installCli(agent: string): Done
   /** The CLIs looked for and asked their version anew, for "Check again" on a machine elsewhere. */
   checkClis(): Promise<void>
 }

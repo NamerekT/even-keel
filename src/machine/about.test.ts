@@ -55,3 +55,12 @@ describe("the machine's report about itself", () => {
     expect('container' in (await machineAbout({ ...sources, container: false }))).toBe(false)
   })
 })
+
+describe('the host name', () => {
+  it('drops the Bonjour suffix of a Mac and leaves other names', async () => {
+    const { machineHost } = await import('./about.js')
+    expect(machineHost('MacBook-Air-Leo.local')).toBe('MacBook-Air-Leo')
+    expect(machineHost('build.example.com')).toBe('build.example.com')
+    expect(machineHost('.local')).toBe('.local')
+  })
+})

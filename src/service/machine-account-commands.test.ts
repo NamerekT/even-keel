@@ -88,6 +88,36 @@ describe('machineAccountCommands', () => {
     expect(hub.switchTo).not.toHaveBeenCalled()
   })
 
+  describe("the hub's own account through the link to its own machine (BTN-2014)", () => {
+    const refusing = (code: string) => async () => {
+      throw new NoticeError({ code, params: { key: 'hub-work' } } as never)
+    }
+
+    it('answers the route with the refusal of the hub\'s switch, never leaving it unhandled', async () => {
+      const hub = { rename: vi.fn(), switchTo: vi.fn(refusing('account.needsLogin')) }
+      const { commands } = setup({ hub })
+      expect(await codeOf(commands.switchTo('laptop', 'work'))).toBe('account.needsLogin')
+    })
+
+    it("does nothing for an account whose hub folder already has Even Keel's account", async () => {
+      const { commands, hub } = setup({ hubView: () => view([entry('hub-work', 'john@example.com')], 'hub-work') })
+      await commands.switchTo('laptop', 'work')
+      expect(hub.switchTo).not.toHaveBeenCalled()
+    })
+
+    it('takes the hub\'s "already active" as done when its view lagged behind', async () => {
+      const hub = { rename: vi.fn(), switchTo: vi.fn(refusing('account.alreadyActive')) }
+      const { commands } = setup({ hub })
+      expect(await codeOf(commands.switchTo('laptop', 'work'))).toBeNull()
+    })
+
+    it("answers the route with the refusal of the hub's rename", async () => {
+      const hub = { rename: vi.fn(refusing('account.unknown')), switchTo: vi.fn() }
+      const { commands } = setup({ hub })
+      expect(await codeOf(commands.rename('laptop', 'work', 'Work'))).toBe('account.unknown')
+    })
+  })
+
   it("refuses a folder the machine's panel does not list", async () => {
     const { commands } = setup()
     expect(await codeOf(commands.rename('laptop', 'missing', 'X'))).toBe('account.unknown')

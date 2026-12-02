@@ -9,7 +9,7 @@ import type { MachineContext } from './machine-context.js'
 import { AGENTS } from '../agent/adapters.js'
 import { CLI_INSTALL_TIMEOUT_MS, CliInstaller } from '../agent/cli-installer.js'
 import { copies } from '../agent/copies.js'
-import { installableClis, writableFolder } from '../agent/installable.js'
+import { installableClis, npmConfiguredPrefix, writableFolder } from '../agent/installable.js'
 import { forgetNpmBinaries } from '../agent/npm-global.js'
 import { inContainer } from '../locations.js'
 import { plainProjects, projectLabel, type EvenKeelConfig } from '../config.js'
@@ -52,7 +52,7 @@ export function assembleKeySpend(ctx: Pick<MachineContext, 'homes' | 'account' |
 
 /** The agents whose CLI the service's user can install on this machine: none in a container, whose CLIs come as copies. */
 function installableHere(ctx: Pick<MachineContext, 'runtimes'>): string[] {
-  return installableClis([...ctx.runtimes.keys()], { container: inContainer, env: process.env, execPath: process.execPath, platform: process.platform, writable: writableFolder })
+  return installableClis([...ctx.runtimes.keys()], { container: inContainer, env: process.env, execPath: process.execPath, platform: process.platform, writable: writableFolder, configuredPrefix: npmConfiguredPrefix })
 }
 
 /**

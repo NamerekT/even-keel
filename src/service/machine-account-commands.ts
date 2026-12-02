@@ -1,6 +1,6 @@
 import type { AccountView } from '../account/model.js'
 import { hubFolderOf } from '../account/same-account.js'
-import { fail } from '../notice/notice.js'
+import { fail, NoticeError } from '../notice/notice.js'
 import type { AccountControl } from '../server-control.js'
 import { machineAccountOf } from './machine-page.js'
 
@@ -75,14 +75,19 @@ export function machineAccountCommands(deps: MachineAccountDeps): MachineAccount
       const there = await control(machine)
       const { hub } = folder(machine, account)
       if (hub === undefined) await there.rename(account, name)
-      else deps.hub.rename(hub.key, name)
+      else await deps.hub.rename(hub.key, name)
     },
     async switchTo(machine, account) {
       await control(machine)
       const { email, hub } = folder(machine, account)
       if (hub === undefined) throw fail('machines.accountNotOnHub', { name: deps.name(machine), account: email ?? account })
+      if (hub.key === deps.hubView().active) return
       deps.log(`machines: Even Keel's account moves to the hub's folder ${hub.key}, the account of folder ${account} on machine ${machine}`)
-      deps.hub.switchTo(hub.key)
+      try {
+        await deps.hub.switchTo(hub.key)
+      } catch (error) {
+        if (!(error instanceof NoticeError && error.notice.code === 'account.alreadyActive')) throw error
+      }
     },
     async key(machine, { agent, key, name, folder, provider }) {
       const there = await control(machine)

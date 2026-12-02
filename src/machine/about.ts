@@ -1,4 +1,6 @@
+import { execFile } from 'node:child_process'
 import { hostname, release } from 'node:os'
+import { promisify } from 'node:util'
 import { readGitSetup } from '../git/setup.js'
 import type { Git } from '../git/types.js'
 import type { MachineAbout } from '../link/protocol.js'
@@ -21,6 +23,24 @@ export interface AboutSources {
   clis?: () => Promise<Record<string, string | null>>
 }
 
+/** The host name as a person names the machine: macOS's Bonjour suffix `.local` is not part of it. */
+export function machineHost(host: string = hostname()): string {
+  return host.replace(/\.local$/i, '') || host
+}
+
+/** `process.platform` and the release; on macOS the product version (15.x), not the Darwin kernel's (`os.release()`). */
+export async function machineOs(): Promise<string> {
+  if (process.platform === 'darwin') {
+    try {
+      const { stdout } = await promisify(execFile)('sw_vers', ['-productVersion'], { timeout: 5000 })
+      if (stdout.trim() !== '') return `darwin ${stdout.trim()}`
+    } catch {
+      // the kernel's release is still a true answer
+    }
+  }
+  return `${process.platform} ${release()}`
+}
+
 /**
  * What a machine tells the hub about itself (BTN-1242): enough for the hub's page to say what it can run before a
  * task goes there. A CLI that is missing or silent is `null`, never a failure of the report. Sent at each handshake;
@@ -30,8 +50,8 @@ export async function machineAbout(sources: AboutSources): Promise<MachineAbout>
   const git = await readGitSetup(sources.git, sources.home, () => null, async () => null)
   const agents = await (sources.clis ?? installedClis)()
   return {
-    host: hostname(),
-    os: `${process.platform} ${release()}`,
+    host: machineHost(),
+    os: await machineOs(),
     evenKeel: sources.evenKeel,
     node: process.versions.node,
     git: git.version,
