@@ -121,9 +121,11 @@ export function entryOf(session: CodexSession, live: boolean, kind = CODEX, cut 
 
 /**
  * The output of a turn whose process is gone stops short of the turn's end (BTN-1966): a restart of Even Keel killed
- * the turn with the service, or its process died. A turn that wrote no event at all never started; its CLI's error says why.
+ * the turn with the service, or its process died. An empty output is a turn killed before its first event (BTN-1995):
+ * a start that failed is never saved, and a CLI that fails on its own writes its error, not events, and stays as it is.
  */
 export function cutShort(tail: string, ended: (stdout: string) => boolean): boolean {
+  if (tail.trim() === '') return true
   return lastEvent(tail) !== undefined && !ended(tail)
 }
 

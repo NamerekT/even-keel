@@ -45,10 +45,10 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 describe.each(CLIS)('a $name turn whose process is gone (BTN-1966)', ({ cli, midTurn, ended }) => {
   const home: AccountHome = { key: 'demo', dir: '', agent: 'demo', global: false }
 
-  async function listed(events: unknown[], stopped = false): Promise<AgentEntry> {
+  async function listed(events: unknown[] | string, stopped = false): Promise<AgentEntry> {
     const registry = new TurnRegistry(join(root, 'turns'))
     const out = registry.turnFile('DEMO-1', 1_000)
-    writeFileSync(out, events.map((event) => `${JSON.stringify(event)}\n`).join(''))
+    writeFileSync(out, typeof events === 'string' ? events : events.map((event) => `${JSON.stringify(event)}\n`).join(''))
     registry.save({ sessionId: 'ses_demo', name: 'DEMO-1', cwd: root, account: 'demo', startedAt: 1_000, pid: 4242, out, ...(stopped && { stopped }) })
     return (await cli(registry).sessions({ ...home, dir: root }))[0]!
   }
@@ -57,9 +57,13 @@ describe.each(CLIS)('a $name turn whose process is gone (BTN-1966)', ({ cli, mid
     expect(await listed(midTurn)).toMatchObject({ status: 'idle', resting: true, cutOff: true })
   })
 
-  it('rests as usual when the turn wrote its end, or wrote nothing', async () => {
+  it('rests cut off when it was killed before its first event (BTN-1995)', async () => {
+    expect(await listed([])).toMatchObject({ status: 'idle', resting: true, cutOff: true })
+  })
+
+  it("rests as usual when the turn wrote its end, or its CLI's error instead of events", async () => {
     expect((await listed(ended)).cutOff).toBeUndefined()
-    expect((await listed([])).cutOff).toBeUndefined()
+    expect((await listed('Error: unknown provider\n')).cutOff).toBeUndefined()
   })
 
   it('is no cut off turn once Even Keel stopped the session', async () => {

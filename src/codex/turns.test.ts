@@ -97,9 +97,13 @@ describe('cutShort', () => {
     expect(cutShort('{"type":"turn.started"}\n{"type":"item.comp', turnEnded)).toBe(true)
   })
 
-  it('is not an ended turn, nor one that wrote no event', () => {
+  it('is a turn killed before its first event: its output is empty (BTN-1995)', () => {
+    expect(cutShort('', turnEnded)).toBe(true)
+    expect(cutShort('\n', turnEnded)).toBe(true)
+  })
+
+  it('is not an ended turn, nor one whose CLI wrote its error instead of events', () => {
     expect(cutShort('{"type":"turn.started"}\n{"type":"turn.completed"}\n', turnEnded)).toBe(false)
-    expect(cutShort('', turnEnded)).toBe(false)
     expect(cutShort('ERROR spawn failed\n', turnEnded)).toBe(false)
   })
 })
