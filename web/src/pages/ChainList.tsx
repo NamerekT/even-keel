@@ -216,7 +216,7 @@ export function ChainList(props: Props) {
   const pointed = relativesOf(blocks, hovered)
 
   return (
-    <div className="chain" style={{ '--key-chars': keyChars(ordered) } as CSSProperties}>
+    <div className="chain" style={{ '--key-chars': keyChars([...ordered, ...archive.archived]) } as CSSProperties}>
       <ChainArchive
         archive={archive}
         switcher={switcher}
@@ -460,7 +460,7 @@ function GhostBlock({ block, tier, leaving }: { block: ChainBlock; tier: Tier; l
   )
 }
 
-/** The key column fits the longest key of the whole chain, folded parts too, so it does not jump on unfolding. */
+/** The key column fits the longest key of the whole chain and its archive, folded parts too, so it does not jump on unfolding. */
 function keyChars(blocks: ChainBlock[]): number {
   return Math.max(0, ...blocks.map((block) => block.id.length))
 }

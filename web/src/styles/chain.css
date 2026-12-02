@@ -238,6 +238,7 @@
 }
 
 .archived__key {
+  white-space: nowrap;
   color: inherit;
   font-family: var(--mono);
   font-weight: 600;
@@ -547,6 +548,7 @@ a.button.pull-button__link {
 }
 
 .block__key {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   min-height: 24px;
