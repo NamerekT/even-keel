@@ -13,7 +13,7 @@ import { AccountPolls } from '../limits/polls.js'
 import { AccountIdentities } from '../limits/identity.js'
 import { briefAccounts } from '../machine/account-here.js'
 import { foldersHere } from './folders-here.js'
-import { listenOf, localUrlOf, projectLabel, runSettings } from '../config.js'
+import { listenOf, localUrlOf, projectLabel, readerIds, runSettings } from '../config.js'
 import { fitWidths } from './width-cap.js'
 import { inContainer, root, source } from '../locations.js'
 import { headOf } from '../updates/checkout.js'
@@ -165,7 +165,7 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
  * the local port runs behind `MachineRunner`, and the two talk through `HubEnd` and `MachineEnd` over a carrier that
  * is a call. Nothing is connected until `start`.
  */
-export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'runsOfProject' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'memory'>, machine: MachineContext): Promise<LinkedMachine> {
+export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'runsOfProject' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'memory' | 'readerTasks'>, machine: MachineContext): Promise<LinkedMachine> {
   const log = (line: string): void => console.log(line)
   const { machineDb } = ctx
   const memoryFolders = new MemoryFolders(ctx.db)
@@ -255,6 +255,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       runsOf: ctx.runsOfProject,
       tasksOf: (project) => (ctx.tasksByProject.get(project) ?? []).map((task) => task.id),
       closedOf: (project) => (ctx.tasksByProject.get(project) ?? []).filter((task) => !isOpen(task.status)).map((task) => task.id),
+      readOf: (project) => readerIds(ctx.configStore.current, project).every((reader) => ctx.readerTasks.has(reader)),
       state: () => ctx.dispatcher.state,
       demoOwns: (project) => ctx.demo.owns(project),
       reports: ctx.checkReports,
@@ -535,6 +536,11 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
   const { end, runner, records, online: first, throughHub } = wireMachineSide(machine, {
     transport: new LocalTransport(hub, bearerOf(token)),
     store: machineStore,
+    // The hub's file holds the pins it took for a machine elsewhere: they go with that machine's own (BTN-1992).
+    pinHeld: (project, task) => {
+      const holder = assignments.machineOf(project, task)
+      return holder !== undefined && holder !== own
+    },
     log,
   })
   linked = end

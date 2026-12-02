@@ -492,6 +492,19 @@ export class Packages {
     this.save()
   }
 
+  /**
+   * The pins of the tasks `dropped` names go (BTN-1994): a task cancelled or gone from the tracker gets no cleanup, so
+   * `release` never comes for it. The installs nothing holds any more go with them, as after Done.
+   */
+  releaseDropped(dropped: (project: string, task: string) => boolean): void {
+    const gone = Object.entries(this.file.pins).flatMap(([project, tasks]) => Object.keys(tasks).filter((task) => dropped(project, task)).map((task) => ({ project, task })))
+    if (gone.length === 0) return
+    for (const { project, task } of gone) this.unpin(project, task)
+    this.deps.log(`packages: the pins of ${gone.map((each) => each.task).join(', ')} go: the tracker holds these tasks open no more`)
+    this.prune()
+    this.save()
+  }
+
   /** The task's pins on installs whose files are gone here and that are not current go: it takes the current ones. */
   private unpinLost(project: string, task: string): boolean {
     const pinned = this.file.pins[project]?.[task]

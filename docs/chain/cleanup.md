@@ -4,7 +4,7 @@ The stop, deferred-stop and retry wiring is in `src/service/cleanup.ts`, re-expo
 
 ## The current task went to Done
 
-Done is category `Won`; a cancelled or dropped task gets no cleanup. The chain's `closing`, in order:
+Done is category `Won`; a cancelled or dropped task gets no cleanup, only its package pins go on the next brief ([link](../machines/link.md), BTN-1994). The chain's `closing`, in order:
 
 - wait until the task's session is not busy ([words of the area](../chain.md#words-of-the-area)); a session in `shell` does not hold a done task ([background commands](background.md));
 - `claude stop` its sessions in this worktree: otherwise a live process holds the folder — a `--bg` session does not exit after a turn, `claude agents` shows it `done`/`idle`;

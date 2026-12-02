@@ -48,6 +48,11 @@ export interface HubBrief {
    * them only what it tells of a task not listed (BTN-1563); a hub before it sends none.
    */
   closed?: Record<string, string[]>
+  /**
+   * The projects whose every tracker, the project's and its feeds', the hub has read (BTN-1994): `tasks` holds each
+   * project even before, empty. A hub before it sends none.
+   */
+  read?: string[]
   /** The current task of each running chain, with its project: a task the lists no longer have. */
   current: Record<string, string>
   /** The projects of the demo (BTN-776), which run on its own model. */
@@ -176,6 +181,18 @@ export class BriefCopy {
 
   tasksOf(project: string): string[] {
     return this.brief.tasks[project] ?? []
+  }
+
+  /**
+   * Whether the hub's trackers no longer hold the task open (BTN-1994): closed, or not listed at all, and no chain's
+   * current one. `false` for a fix or a carry, for a project the hub has not read every tracker of, and from a hub
+   * before BTN-1994.
+   */
+  dropped(project: string, task: string): boolean {
+    const { read, closed, tasks, current } = this.brief
+    if (read === undefined || closed === undefined || !read.includes(project)) return false
+    if (isFixName(task) || isCarryName(task) || current[task] !== undefined) return false
+    return !(tasks[project] ?? []).includes(task) || (closed[project] ?? []).includes(task)
   }
 
   demoOwns(project: string | undefined): boolean {

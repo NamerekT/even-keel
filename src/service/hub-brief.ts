@@ -21,6 +21,8 @@ export interface BriefSources {
   tasksOf: (project: string) => string[]
   /** The tasks of `tasksOf` already closed (BTN-1563). */
   closedOf?: (project: string) => string[]
+  /** Whether the hub has read every tracker of the project (BTN-1994). */
+  readOf?: (project: string) => boolean
   state: () => ChainState
   demoOwns: (project: string) => boolean
   reports: Pick<CheckReports, 'ofProject'>
@@ -63,6 +65,7 @@ export function hubBrief(sources: BriefSources): HubBrief {
     runs: byProject(sources.runsOf),
     tasks: byProject(sources.tasksOf),
     ...(sources.closedOf === undefined ? {} : { closed: byProject(sources.closedOf) }),
+    ...(sources.readOf === undefined ? {} : { read: projects.filter(sources.readOf) }),
     current,
     demo: projects.filter(sources.demoOwns),
     unattended: state.unattended,

@@ -16,7 +16,7 @@ import { HANDOFF_EVENT, HUB_MAIL_EVENT, LEFTOVER_EVENT, MachineRunner, TRANSCRIP
 import { briefAsks, factsScope, scopedDeps, type FactsScope } from '../machine/scope.js'
 import { byTrial } from '../sessions/cache.js'
 import type { SessionMail } from '../sessions/mail.js'
-import { steers } from '../sessions/view-index.js'
+import { holdsTask, steers } from '../sessions/view-index.js'
 import type { MachineContext } from './machine-context.js'
 import { steer, toldWaiting, wireMachine } from './machine-chain.js'
 import { machineLogbook, machineTasks } from './hub-mcp.js'
@@ -45,6 +45,11 @@ export interface MachineSideOptions {
    * the hub's last word on them and the hub's brief in its database. The hub's own machine never loses its link.
    */
   alone?: boolean
+  /**
+   * A task's pins here something besides this machine's sessions holds (BTN-1994): on the hub's own machine, a task
+   * given to a machine elsewhere, whose pins the hub keeps for it.
+   */
+  pinHeld?: (project: string, task: string) => boolean
   log: (line: string) => void
 }
 
@@ -228,6 +233,12 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
         } catch (error) {
           log(`packages: the hub's catalog was not followed: ${messageOf(error)}`)
         }
+      }
+      // A task cancelled or gone from the tracker gets no cleanup: its pins go here, unless a live session holds them (BTN-1994).
+      try {
+        machine.packages.releaseDropped((project, task) => machine.brief.dropped(project, task) && !holdsTask(machine.liveView(task)) && options.pinHeld?.(project, task) !== true)
+      } catch (error) {
+        log(`packages: the pins of the tasks out of the chain were not released: ${messageOf(error)}`)
       }
       if (options.alone === true && changed) machine.writes.add('the hub brief', setMachineValue(machine.machineDb, 'brief.kept', brief))
       // The projects without git are known from the first brief on: what their folders have become is read then.

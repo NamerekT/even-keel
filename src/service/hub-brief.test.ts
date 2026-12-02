@@ -79,6 +79,36 @@ describe('the hub brief', () => {
     expect(copy.configStore.current.projects['project-1']).toBe('/machine/one')
   })
 
+  it('names the projects whose every tracker the hub has read, none from a source that does not say (BTN-1994)', () => {
+    expect(hubBrief(sources())).not.toHaveProperty('read')
+    expect(hubBrief(sources({ readOf: () => false })).read).toEqual([])
+    expect(hubBrief(sources({ readOf: (project) => project === 'project-1' })).read).toEqual(['project-1'])
+  })
+
+  it("tells a task the hub's trackers no longer hold open: closed or not listed, never a chain's current one or a fix (BTN-1994)", () => {
+    const state = emptyChainState()
+    state.active.push({ project: 'project-1', current: { task: 'ABC-7' } } as unknown as ChainState['active'][number])
+    const copy = new BriefCopy()
+    copy.take(hubBrief(sources({ state: () => state, closedOf: () => ['ABC-2'], readOf: () => true })))
+    expect(copy.dropped('project-1', 'ABC-1')).toBe(false)
+    expect(copy.dropped('project-1', 'ABC-2')).toBe(true)
+    expect(copy.dropped('project-1', 'ABC-5')).toBe(true)
+    expect(copy.dropped('project-1', 'ABC-7')).toBe(false)
+    expect(copy.dropped('project-1', 'ABC-FIX')).toBe(false)
+    expect(copy.dropped('project-2', 'DEF-5')).toBe(false)
+  })
+
+  it('tells nothing dropped of a project the hub has not read every tracker of, or from a hub that does not say (BTN-1994)', () => {
+    const copy = new BriefCopy()
+    expect(copy.dropped('project-1', 'ABC-5')).toBe(false)
+    copy.take(hubBrief(sources({ closedOf: () => ['ABC-2'], readOf: () => false })))
+    expect(copy.dropped('project-1', 'ABC-2')).toBe(false)
+    copy.take(hubBrief(sources({ closedOf: () => ['ABC-2'] })))
+    expect(copy.dropped('project-1', 'ABC-2')).toBe(false)
+    copy.take(hubBrief(sources({ readOf: () => true })))
+    expect(copy.dropped('project-1', 'ABC-5')).toBe(false)
+  })
+
   it('reads a brief kept from before without counting it as the hub own, and gives way to the hub own (BTN-1226)', () => {
     const state = emptyChainState()
     state.active.push({ project: 'project-1', current: { task: 'ABC-9' }, paused: false } as unknown as ChainState['active'][number])
