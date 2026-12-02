@@ -196,7 +196,7 @@ To check, on the benches: a Huly project of width 2 with two machines (or `paral
 
 Assumed: the detached update process outlives the machine service's stop under each service manager as the page's update does; `git fetch --all --tags` reaches the hub's commit through the machine's remotes (the chain pushed it before the hub rebuilt); `npm run build:machine` is enough for the machine service to start; the machine's first contact after the start writes `contactAt` within the answer's 2 min; the global npm install runs as the page's does. If not, the machine stays refused with `stuck: failed` on its page, or is left on the old commit after a rollback.
 
-To check, on the benches: a hub on a `dev` checkout and a machine elsewhere from a git checkout one API version behind; start the machine and see its log's `link:` line, `logs/update.log` and the machine come back online at the hub's commit ("Even Keel X · abc1234" on its page); then point the hub at a commit that does not build on the machine and see one failed attempt, the band "could not update to …" and no second attempt until the hub moves on; a checkout with a tracked change gets only the band.
+The way forward is seen under the Windows tray from a git checkout ([verified](../verified/machines.md)): ten refusals by API version and every build of the hub followed, the machine back within a minute each time. Still to check, on the benches: point the hub at a commit that does not build on the machine and see one failed attempt, the band "could not update to …" and no second attempt until the hub moves on; a checkout with a tracked change gets only the band; the same under systemd and launchd, and from a global npm package.
 
 ## A machine elsewhere following the hub's catalog (BTN-1299)
 
