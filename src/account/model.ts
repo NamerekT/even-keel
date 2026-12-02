@@ -127,6 +127,11 @@ export interface AccountEntry {
   lastLimitAt?: string | null
   /** The spending cap a current chain is waiting out; absent or null when none is known. */
   spendingLimit?: { resetsAt: string | null } | null
+  /**
+   * When a session found the account's subscription refused to the CLI — its plan lapsed or unpaid while `auth status`
+   * still names it (BTN-2013): no session starts in the folder while it is set (`PlanHolds`).
+   */
+  planLapsed?: string
   /** What is left of the limit set on the key itself, as last read (an OpenRouter key, BTN-847); absent — none known. */
   keyLimit?: ReadKeyLimit
   /** Present only for an account on an OpenRouter key: whether it has a management key for the balance (BTN-868). */
@@ -411,7 +416,8 @@ export function launchBlock(view: AccountView, key = view.active): Notice | unde
   if (active === undefined) return key === view.active ? notice('account.activeGone', { key }) : notice('account.homeGone', { key })
   if (copilotFree(active)) return copilotFreeRefused()
   if (view.login !== null && view.login.target === key && view.login.error === null) return notice('account.signingIn', {})
-  if (active.status?.loggedIn === false) return notice('account.signedOut', {})
+  if (active.status?.loggedIn === false) return notice('account.signedOut', { account: active.name ?? active.lastEmail ?? active.key })
+  if (active.planLapsed !== undefined) return notice('account.planLapsed', { account: active.status?.email ?? active.name ?? active.key })
   if (active.needsLogin) {
     const account = active.status?.email ?? active.key
     // An API folder has no login to renew: its key was refused and a new one is the fix.

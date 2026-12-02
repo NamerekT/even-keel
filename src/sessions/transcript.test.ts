@@ -545,6 +545,11 @@ describe('TranscriptFold', () => {
     expect(fold([apiError('authentication_failed', 'Invalid API key')]).summary().apiError).toMatchObject({ kind: 'auth' })
   })
 
+  it('tells a subscription the CLI may not use, its plan lapsed or unpaid, from a sign-in refused (BTN-2013)', () => {
+    const message = "Claude Code can't use your Claude subscription, usually because a payment is past due"
+    expect(fold([apiError('oauth_org_not_allowed', message)]).summary().apiError).toMatchObject({ kind: 'plan', text: message })
+  })
+
   it.each(['API', 'workspace API'])('recognizes a specified %s spending limit even when the CLI calls it unknown', (scope) => {
     const message = `API Error: 400 You have reached your specified ${scope} usage limits. You will regain access on 2026-11-01 at 00:00 UTC.`
     expect(fold([apiError('unknown', message)]).summary().apiError).toMatchObject({ kind: 'spend', text: message })

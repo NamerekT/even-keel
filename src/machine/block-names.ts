@@ -41,6 +41,10 @@ export function launchBlockAt(places: LaunchPlaces, blockOf: (machine: string) =
  */
 export function namedBlock(block: Notice | undefined, machine: BlockedOn, consents: readonly string[]): Notice | undefined {
   if (block?.code === 'machines.accountAbsent') return notice('machines.accountAbsent', { ...block.params, machine: machine.id, name: machine.name })
+  // A sign-in run out elsewhere is renewed on that machine, not on the hub's Accounts page (BTN-2013).
+  if ((block?.code === 'account.signedOut' || block?.code === 'account.loginExpired') && !machine.own) {
+    return notice('machines.accountSignedOut', { account: block.params.account ?? '', machine: machine.id, name: machine.name })
+  }
   if (block?.code !== 'agent.copyMissing' || machine.own) return block
   const { title, agent = '', downloading } = block.params
   const state = downloading === true ? 'downloading' : consents.includes(agent) ? 'failed' : 'consent'

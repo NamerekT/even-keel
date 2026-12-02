@@ -25,7 +25,7 @@ import {
   type AccountView,
   type AccountStatus,
 } from './model.js'
-import { englishOf, textNotice, type Notice } from '../notice/notice.js'
+import { englishOf, notice, textNotice, type Notice } from '../notice/notice.js'
 
 const say = (notice: Notice | undefined) => (notice === undefined ? undefined : englishOf(notice))
 
@@ -372,6 +372,20 @@ describe('launchBlock', () => {
       /not signed in/,
     )
     expect(say(launchBlock(view({ accounts: [entry({ needsLogin: true })] })))).toMatch(/login of john\.doe@example\.com has run out/)
+  })
+
+  it('names the signed-out account, for the hub to say which machine it is signed out on (BTN-2013)', () => {
+    const out = { status: { ...signedIn(null), loggedIn: false }, needsLogin: true }
+    expect(launchBlock(view({ accounts: [entry({ ...out, name: 'Work' })] }))).toEqual(notice('account.signedOut', { account: 'Work' }))
+    expect(launchBlock(view({ accounts: [entry({ ...out, lastEmail: 'jane.roe@example.com' })] }))).toEqual(notice('account.signedOut', { account: 'jane.roe@example.com' }))
+    expect(launchBlock(view({ accounts: [entry(out)] }))).toEqual(notice('account.signedOut', { account: 'global' }))
+  })
+
+  it('holds sessions back while the account\'s plan is refused, with what to do instead of a sign-in (BTN-2013)', () => {
+    const lapsed = launchBlock(view({ accounts: [entry({ planLapsed: '2026-12-02T21:42:23.216Z' })] }))
+    expect(lapsed).toEqual(notice('account.planLapsed', { account: 'john.doe@example.com' }))
+    expect(say(lapsed)).toMatch(/claude\.ai/)
+    expect(say(lapsed)).not.toMatch(/sign in on the Accounts page/)
   })
 
   it('holds sessions back when the active folder is gone', () => {

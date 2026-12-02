@@ -71,6 +71,7 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   'account.signedOut': ACCOUNTS,
   'usage.goKeyExpired': ACCOUNTS,
   'account.loginExpired': ACCOUNTS,
+  'account.planLapsed': ACCOUNTS,
   'account.keyRejected': ACCOUNTS,
   'account.activeGone': ACCOUNTS,
   'account.sharedPool': { to: 'shared', tab: 'models' },
@@ -108,7 +109,9 @@ export function noticeFixOf(notice: Notice | null | undefined): NoticeFix | null
   // Every refused landing's advice is Resume once fixed; a cause with a place of its own (a read-only profile) leads there (BTN-1996).
   if (notice.code === 'landing.refused') return noticeFixOf(notice.cause) ?? { to: 'resume' }
   if (notice.code === 'machines.folderTaken') return { to: 'takeOver', owner: notice.params.owner, name: notice.params.name }
-  if (notice.code === 'machines.accountAbsent') return notice.params.machine === '' ? null : { to: 'addOn', machine: notice.params.machine }
+  if (notice.code === 'machines.accountAbsent' || notice.code === 'machines.accountSignedOut') {
+    return notice.params.machine === '' ? null : { to: 'addOn', machine: notice.params.machine }
+  }
   if (notice.code === 'profiles.disabled') return { to: 'enableProfile', profile: notice.params.id }
   if (notice.code === 'profiles.chainsRunning') return { to: 'stopChains', projects: notice.params.projects.split(',').filter((each) => each !== '') }
   if (notice.code === 'account.renewChainsRunning') return { to: 'stopChains', projects: notice.params.projects }

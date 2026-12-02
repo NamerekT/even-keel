@@ -1944,6 +1944,11 @@ describe('accountBadge', () => {
     expect(entryBadge(work, { ...login, target: 'work' })).toEqual({ kind: 'login', label: 'Вход…' })
     expect(entryBadge({ ...work, needsLogin: true }, null)).toEqual({ kind: 'out', label: 'Нужен вход' })
   })
+
+  it('does not show green an account whose plan the CLI refused (BTN-2013)', () => {
+    const work = entry({ key: 'work', global: false, status: account(true, 'jane.roe@example.com'), planLapsed: '2026-12-02T21:42:23.216Z' })
+    expect(entryBadge(work, null)).toEqual({ kind: 'out', label: 'План закончился' })
+  })
 })
 
 describe('headerAccounts', () => {

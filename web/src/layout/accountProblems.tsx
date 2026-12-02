@@ -14,6 +14,8 @@ export type ProblemTone = 'error' | 'warn'
 
 const DAY_MS = 86_400_000
 const ANCHOR = 'account-'
+/** Where the CLI's refusal of a lapsed plan sends the user to pay or renew (BTN-2013). */
+const CLAUDE_BILLING = 'https://claude.ai/settings/billing'
 
 /**
  * How bad the account's exceptions are (BTN-1420): an error where its sessions cannot run or run on the wrong account,
@@ -21,7 +23,7 @@ const ANCHOR = 'account-'
  */
 export function problemTone(entry: AccountEntry, view: AccountView, now: Date): ProblemTone | null {
   const token = entry.longToken === undefined ? 'fine' : tokenState(entry.longToken, now)
-  if (entry.needsLogin || entry.error !== null || entry.usage.reason?.code === 'usage.goKeyExpired' || signInMixup(entry, view.accounts) !== null ||
+  if (entry.needsLogin || entry.planLapsed !== undefined || entry.error !== null || entry.usage.reason?.code === 'usage.goKeyExpired' || signInMixup(entry, view.accounts) !== null ||
     token === 'refused' || token === 'over') return 'error'
   // A day before the early end of the sign-in's window: it may end any moment of the window (BTN-1443).
   const ending = entry.loginExpiresAt !== null && Date.parse(loginEndsFrom(entry.loginExpiresAt)) - now.getTime() < DAY_MS
@@ -104,6 +106,8 @@ export function AccountProblem({ entry, view, now, send, sending }: ProblemProps
   return <Band tone={tone} className="account-problem" action={<>
     <NoteActions entry={entry} view={view} now={now} send={send} sending={sending} />
     {entry.error !== null && !entry.needsLogin && <a className="button button--small" href="/status">{t.account.checkConnection}</a>}
+    {launchBlock(view, entry.key)?.code === 'account.planLapsed' &&
+      <a className="button button--small" href={CLAUDE_BILLING} target="_blank" rel="noreferrer">{t.account.renewPlan}</a>}
     {launchBlock(view, entry.key)?.code === 'account.extraFree' && <Link className="button button--small" to="/settings" onClick={() => openTab(SHARED_SCOPE, 'models')}>{t.account.manageProviders}</Link>}
   </>}>
     <AccountNotes entry={entry} view={view} now={now} send={send} sending={sending} bare />

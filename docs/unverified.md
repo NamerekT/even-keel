@@ -376,6 +376,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 393 | [The archive's count without label-excluded tasks on GitHub](unverified/trackers.md#the-archives-count-without-label-excluded-tasks-on-github-btn-2000) | GitHub projects with an excluding label on closed issues | the chain's archive count promises tasks it never shows, or fewer than it has; the archive ends where its pages end | — |
 | 394 | [A machine's own download of the hub's copy, on the page](unverified/machines.md#a-machines-own-download-of-the-hubs-copy-on-the-page-btn-2012) | machines elsewhere downloading Even Keel's copy of a CLI | the download line stands still at "Preparing download…" until the copy lands; wait, the step moves on by itself | — |
 | 395 | [A machine's failed download of the hub's copy, downloaded again from the page](unverified/machines.md#a-machines-failed-download-of-the-hubs-copy-downloaded-again-from-the-page-btn-2015) | machines elsewhere whose own download of Even Keel's copy of a CLI failed | "Try downloading again" answers with an error or nothing moves; switch the hub's CLI away and back | — |
+| 396 | [A Claude plan the CLI refuses](unverified/accounts.md#a-claude-plan-the-cli-refuses-btn-2013) | Claude subscriptions that lapsed or are unpaid | the pause does not name the plan, the account stays held until a restart, or the chain waits after the hour | — |
 
 ### Waiting for the event / not checked by choice
 

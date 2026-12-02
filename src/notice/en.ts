@@ -198,6 +198,8 @@ export const en = {
   'machines.transcriptOffline': (p: { name: string }) => `The session runs on machine ${p.name}, which is not connected to the hub now: its transcript opens once the machine is back`,
   'machines.accountAbsent': (p: { account: string; machine: string; name: string }) =>
     `The project's account ${p.account} is not signed in on ${p.name === '' ? 'this machine' : `machine ${p.name}`}: add it there`,
+  'machines.accountSignedOut': (p: { account: string; machine: string; name: string }) =>
+    `The project's account ${p.account} is signed out on ${p.name === '' ? 'this machine' : `machine ${p.name}`}, or its login there has run out: sign in to it there, then resume`,
   'machines.copyMissing': (p: { title: string; agent: string; machine: string; name: string; state: 'downloading' | 'consent' | 'failed' }) => {
     const where = p.name === '' ? 'the machine' : `machine ${p.name}`
     if (p.state === 'downloading') return `Waiting for ${where} to download the checked copy of ${p.title}: the chain goes on by itself once it is there`
@@ -536,7 +538,10 @@ export const en = {
   'account.homeGone': (p: { key: string }) => `claude: the account folder ${p.key} is gone`,
   'account.activeGone': (p: { key: string }) => `claude: the active account folder ${p.key} is gone; switch to another account, then resume`,
   'account.signingIn': () => 'claude: sign-in is in progress; resume once it is done',
-  'account.signedOut': () => 'claude: not signed in; sign in on the Accounts page, then resume',
+  'account.signedOut': (p: { account?: string }) =>
+    `${p.account === undefined ? 'claude: not signed in' : `${p.account} is not signed in`}; sign in on the Accounts page, then resume`,
+  'account.planLapsed': (p: { account: string }) =>
+    `Claude Code can't use the plan of ${p.account}: it ran out or is unpaid. Renew it on claude.ai or switch the project to another account or an API key; the chain retries within an hour`,
   'account.loginExpired': (p: { account: string }) => `the login of ${p.account} has run out; renew it on the Accounts page, then resume`,
   'account.keyRejected': (p: { account: string }) =>
     `the provider doesn't accept the API key of ${p.account}; replace it on the Accounts page, then resume`,

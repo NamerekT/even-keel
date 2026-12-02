@@ -121,6 +121,17 @@ describe('AccountProblem', () => {
     expect(html).not.toContain('›')
   })
 
+  it('says an account\'s plan was refused, in red, with no sign-in to fix it (BTN-2013)', () => {
+    const account = view('planLapsed')
+    const entry = account.accounts.find((each) => each.planLapsed !== undefined)!
+    expect(problemTone(entry, account, NOW)).toBe('error')
+    const html = renderToStaticMarkup(createElement(AccountProblem, { entry, view: account, now: NOW, send, sending: false }))
+    expect(html).toContain('ui-band--error')
+    expect(html).toContain('Renew it on claude.ai')
+    expect(html).toContain('href="https://claude.ai/settings/billing"')
+    expect(html).not.toContain('Sign in')
+  })
+
   it('is absent for an account that works', () => {
     const account = view('copilot')
     const entry = account.accounts.find((each) => each.key === 'copilot')!
