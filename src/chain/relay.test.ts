@@ -24,6 +24,7 @@ import {
   withTracker,
   withUnattended,
   withUnbriefed,
+  withEstimateAsk,
   withVocabulary,
   type HandoffReason,
   type HandoffSession,
@@ -658,6 +659,7 @@ describe('prompts in English', () => {
   it("adds the trackers' roles lines under a head, and nothing when none was read", () => {
     const line = 'chain: into it — Ready; skip — Manual; question — Question; no milestones; priority: yes; estimate: no'
     expect(withVocabulary('ABC-1\n', [line], 'en')).toMatch(/^ABC-1\n\nThe trackers' terms for the task tools: .*not from a skill\.\nchain: into it — Ready; .*\n$/)
+    expect(withEstimateAsk('ABC-1\n', 'ABC-1', 'en')).toBe('ABC-1\n\nThe task has no estimate: set one first with `task_update("ABC-1", estimate: <minutes>)`.\n')
     expect(withVocabulary('ABC-1\n', [line], 'ru')).toContain(`не из навыка.\n${line}\n`)
     expect(withVocabulary('ABC-1\n', [], 'en')).toBe('ABC-1\n')
   })

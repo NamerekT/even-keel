@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isOwnName } from '../chain/fix.js'
-import { withBrief, withMemory, withPrompts, withTracker, withUnbriefed, withVocabulary } from '../chain/relay.js'
+import { withBrief, withEstimateAsk, withMemory, withPrompts, withTracker, withUnbriefed, withVocabulary } from '../chain/relay.js'
 import { MEMORY_SERVER } from '../memory/mcp.js'
 import { ChangelogDrafts } from '../changelog/drafts.js'
 import { DEFAULT_CHANGELOG } from '../changelog/file.js'
@@ -110,8 +110,11 @@ export function wireBriefed(ctx: ChainContext): Briefed {
     const reader = ctx.readerFor(project, task)
     const language = ctx.promptLanguage(project)
     const own = idPrefixOf(ctx.readers(), reader).toUpperCase()
-    const vocabulary = promptLines(await promptTrackers(ctx, project), own)
-    const prompt = withVocabulary(withTracker('', ctx.trackerPlace(reader), language), vocabulary, language)
+    const trackers = await promptTrackers(ctx, project)
+    const vocabulary = promptLines(trackers, own)
+    const asked = withVocabulary(withTracker('', ctx.trackerPlace(reader), language), vocabulary, language)
+    const unestimated = trackers.find((each) => each.prefix === own)?.terms?.estimate === true && (await lacksEstimate(ctx, reader, task))
+    const prompt = unestimated ? withEstimateAsk(asked, task, language) : asked
     const link = ctx.briefOn(project, reader) ? ctx.linkOf(reader) : undefined
     const brief = link === undefined ? undefined : await link.run(async (tracker) => tracker.brief?.(task))
     const tasks = ctx.packages.bringsServer(project, TASKS_SERVER)
@@ -124,6 +127,12 @@ export function wireBriefed(ctx: ChainContext): Briefed {
     return result
   }
   return { prepare }
+}
+
+/** A failed read counts as an estimate that is there: the line is a nudge, never a reason to hold a launch. */
+async function lacksEstimate(ctx: ChainContext, reader: string, task: string): Promise<boolean> {
+  const found = await ctx.linkOf(reader)?.run(async (tracker) => tracker.tasks([task])).catch(() => undefined)
+  return found?.find((each) => each.id === task)?.estimate === null
 }
 
 export function launchBriefs(): LaunchBriefs {

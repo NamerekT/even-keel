@@ -113,6 +113,11 @@ export function withVocabulary(prompt: string, lines: string[], language: Langua
   return lines.length === 0 ? prompt : `${prompt}\n${PROMPTS[language].vocabulary(lines)}\n`
 }
 
+/** A task with no estimate in a tracker that keeps them is told to set one first (BTN-2007). */
+export function withEstimateAsk(prompt: string, task: string, language: Language): string {
+  return `${prompt}\n${PROMPTS[language].noEstimate(task)}\n`
+}
+
 /** The project memory's tools and the index lines of its records (BTN-1029): in place of the agent's own `MEMORY.md`. */
 export function withMemory(prompt: string, lines: string[], language: Language): string {
   const texts = PROMPTS[language]

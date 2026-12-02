@@ -117,6 +117,8 @@ export interface PromptTexts {
   unbriefed: (task: string, tasks: boolean) => string
   /** The roles lines of the project's trackers for the tasks tools (BTN-893), under a head; never called with none. */
   vocabulary: (lines: string[]) => string
+  /** The task has no estimate where its tracker keeps them (BTN-2007): set it first. */
+  noEstimate: (task: string) => string
   /** The project memory through Even Keel's memory server (BTN-1029): its tools and the records' index lines, none — `memoryEmpty`. */
   memory: (lines: string[]) => string
   memoryEmpty: string
@@ -286,6 +288,7 @@ export const PROMPTS: Record<Language, PromptTexts> = {
       tasks
         ? fill`Заголовка и описания задачи в этом промпте нет: сначала прочитай их через \`task_read("${task}", comments: true)\` инструментов задач.`
         : fill`Заголовка и описания задачи в этом промпте нет: сначала прочитай ${task} с комментариями инструментами трекера.`,
+    noEstimate: (task) => fill`У задачи нет оценки: первым делом поставь её через \`task_update("${task}", estimate: <минуты>)\`.`,
     vocabulary: (lines) =>
       ['Словарь трекеров для инструментов задач: статус, с которым задача попадает в цепочку, метки пропуска и вопроса, вехи — бери отсюда, не из навыка.', ...lines.map((line) => fill`${line}`)].join('\n'),
     memory: (lines) =>
@@ -478,6 +481,7 @@ export const PROMPTS: Record<Language, PromptTexts> = {
       tasks
         ? fill`The task's title and description are not in this prompt: read them first with \`task_read("${task}", comments: true)\` of the tasks tools.`
         : fill`The task's title and description are not in this prompt: read ${task} with its comments first through the tracker's tools.`,
+    noEstimate: (task) => fill`The task has no estimate: set one first with \`task_update("${task}", estimate: <minutes>)\`.`,
     vocabulary: (lines) =>
       ["The trackers' terms for the task tools: the status that puts a task into the chain, the skip and question labels, the milestones — take them from here, not from a skill.", ...lines.map((line) => fill`${line}`)].join('\n'),
     memory: (lines) =>
