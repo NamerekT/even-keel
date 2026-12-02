@@ -51,6 +51,29 @@ describe('ProjectChats: idle sessions (BTN-1653)', { timeout: 120_000 }, () => {
     }
   })
 
+  it('tries no stop of a cold chat while its machine is off the link and stops it once the machine is back (BTN-2002)', async () => {
+    const { chats, calls, sessions, switches, logged, close, tick } = await setup()
+    try {
+      const { id } = await chats.create(ABC, { account: 'global', model: null, effort: null })
+      await chats.send(id, { text: 'Why is the build slow?', files: [] })
+      sessions.push(view(id, `session-${id}`, { lastActivityAt: at(1), cache: warm(5) }))
+      tick(60 * 60_000)
+      switches.offline = true
+      for (let minute = 0; minute < 5; minute++) {
+        await chats.sweep()
+        tick(60_000)
+      }
+      expect(stops(calls)).toEqual([])
+      expect(logged.filter((line) => line.includes('was not stopped'))).toEqual([])
+      switches.offline = false
+      await chats.sweep()
+      expect(stops(calls)).toEqual([id])
+      expect(logged.filter((line) => line.includes(`${id}: the session session-${id} stopped: its cache went cold`))).toHaveLength(1)
+    } finally {
+      await close()
+    }
+  })
+
   it('leaves a cold chat that works or waits on a question', async () => {
     const { chats, calls, sessions, close, tick } = await setup()
     try {
