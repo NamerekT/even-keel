@@ -18,27 +18,6 @@ Clones, refusals, Cancel and Retry, a new repository, the one field "Folder or r
 
 **If it is wrong:** set them with `git config --global user.name`/`user.email` as the service's user; clone the repository by hand into a folder and type that folder into the field; a folder Cancel left behind is safe to delete.
 
-## The badge's warm-up after a start (BTN-973)
-<!-- checked against: BTN-920, BTN-970 -->
-
-Unit tests cover the wait: no push until the project's trackers, the sessions, the stats (when a stats field is picked)
-and the git identity are read once, the whole state in the first push, a push with what there is after 2 min, the
-preview and "Check" not waiting. Not checked live: a restart of the service with a chain running and its badge
-published — that the first push after it carries the agent, the queue, the milestone and the numbers, and that the
-Worker's picture does not turn stale meanwhile. **If it is wrong:** after a restart the badge shows a task without its
-agent and an empty chain for two minutes, as before, or keeps the old picture for two minutes with a line `badge: … is
-pushed before the warm-up ended` in the log; nothing to do, the next push corrects it.
-
-## The badge's first stats read a minute after a start (BTN-1531)
-
-Unit tests cover the wait: no stats read and no numbers until `BADGE_FIRST_STATS_MS` (1 min) after the wiring, then one
-read and a push with the numbers, nothing logged. The minute comes from the log of 19–22.11: 56 of 59 `badge: the stats
-of BTN are not read (error: timeout expired)` lines fell in the first minute after a start, the event loop was blocked
-for up to 5 s in its first ~30 s, and the retry a minute later went through. Not checked live: a restart of the service
-with a badge published from an external Tally — that the log has no `badge: … not read` line for the first minute and the
-badge gets its numbers by itself. **If it is wrong:** the line still shows after a restart (the start held the loop past
-the minute) and the badge keeps its old numbers until the retry a minute later, as before; nothing to do.
-
 ## The badge's status line from the agent (BTN-932)
 
 Unit tests cover when the service asks (no badge, a badge without the action, no push yet, a failed push, a session the
@@ -129,11 +108,6 @@ Tests with a fake KV cover the Worker's answers (401 for a wrong, missing or uns
 ## A paused chain's toast and band in two lines (BTN-1149)
 
 Tests cover the one advice of a chain of causes, the title and the line under it for sample entries in both languages with their lengths, the path written from the task folder and the whole one kept beside it; the toast and the band were shot on `dev:fake` (`?event=noNote`: dark at 1600×1000 and 390×844, light, Russian). On a real chain the band of a refused pull request description is seen, with the short path, the whole one in its tip, on `/log` and in the service log ([verified](../verified/page.md)). Not seen on a real chain: the toast itself (the shot came after its 12 s), and the toasts of the other pauses a real error brings (a task that did not reach its status, a pull request not opened for lack of access). **If it is wrong:** the whole text of the pause is on the project page's band and on `/log`; the description's file is `.temp/` of the task's folder.
-
-## Server Tally through the installed API after the password fix (BTN-1184)
-<!-- checked against: BTN-1208, BTN-1233, BTN-1280, BTN-1413 -->
-
-Entry 166, checked by BTN-1185. The source reader authenticated to the existing external Postgres twice, read schema version 15, returned `spend('UTC')` as `ok` before and after pool recreation, and returned an empty TSK period as `ok` ([verified](../verified/page.md)). Not checked through the installed service: `/api/stats/spend?tz=UTC` after a build and restart, and the project and `/stats` pages on desktop and a narrow screen without the SASL error. Project Protection refused the service's address before the HTTP request ran; the user must turn off the "Even Keel's address" group for the check, then restore it. **If it is wrong:** stats may still show unavailable while the collector works; check the installed version and reader connection in the service log.
 
 ## A long question in the chat on a phone (EKR-117)
 
