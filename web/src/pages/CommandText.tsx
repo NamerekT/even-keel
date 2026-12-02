@@ -42,6 +42,7 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
   const field = useRef<HTMLDivElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
   const mirror = useRef<HTMLDivElement>(null)
+  const tip = useRef<HTMLDivElement>(null)
   const token = useRef<HTMLSpanElement>(null)
   const caret = useRef<number | null>(null)
   const menuId = useId()
@@ -137,6 +138,19 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
     const inside = rect !== undefined && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
     setTokenSpot(inside && box !== undefined ? { left: rect.left - box.left, bottom: box.bottom - rect.top + 6 } : null)
   }
+
+  // The tip stands at its row, but never lower than the menu's bottom edge: the field sits at the window's bottom.
+  useLayoutEffect(() => {
+    const box = tip.current
+    const menu = box?.parentElement
+    if (!box || !menu) return
+    if (window.matchMedia('(max-width: 760px)').matches) {
+      box.style.top = ''
+      return
+    }
+    const room = menu.clientHeight - box.offsetHeight - 4
+    box.style.top = `${Math.max(0, Math.min(pointed?.top ?? 0, room))}px`
+  }, [pointed])
 
   const marked = typed !== null
   const head = typed === null ? '' : value.slice(0, typed.start)
@@ -238,7 +252,7 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
             ])}
           </ul>
           {pointedCommand !== undefined && pointedCommand.description !== '' && (
-            <div className="chat__commands-tip" style={{ '--row-top': `${pointed!.top}px` } as CSSProperties} role="tooltip">
+            <div ref={tip} className="chat__commands-tip" style={{ '--row-top': `${pointed!.top}px` } as CSSProperties} role="tooltip">
               {pointedCommand.description}
             </div>
           )}
