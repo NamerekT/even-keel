@@ -49,6 +49,10 @@ export interface Entry {
   compactMetadata?: { trigger?: string; preTokens?: unknown; postTokens?: unknown }
   isApiErrorMessage?: boolean
   error?: string
+  /** Of the CLI's synthetic API error: `connection_failed` for a dropped connection. */
+  apiError?: string
+  /** Of the CLI's synthetic API error: why the stream was cut mid-response, such as `stale_connection`. */
+  streamCutCause?: string
   usageLimitNote?: string
   timestamp?: string
   cwd?: string

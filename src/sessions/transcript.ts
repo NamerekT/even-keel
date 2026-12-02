@@ -36,7 +36,12 @@ const API_ERROR_KINDS = new Map<unknown, ApiErrorKind>([
   ['authentication_failed', 'auth'],
   ['billing_error', 'credit'],
   ['overloaded_error', 'transient'],
+  // The CLI's class of a 5xx or a dropped connection; a refused request is `invalid_request` (BTN-1998).
+  ['server_error', 'transient'],
 ])
+
+/** A stream the CLI lost mid-response: its own fields, whatever `error` says (BTN-1998). */
+const isStreamCut = (entry: Entry): boolean => entry.apiError === 'connection_failed' || typeof entry.streamCutCause === 'string'
 
 export interface FeedLine {
   at: string
@@ -418,7 +423,7 @@ export class TranscriptFold {
       const text = flatten(blocks.map((block) => block.text ?? '').join(' '), TEXT_LIMIT) || String(entry.error)
       // A cloud's refusal, its throttling too, is an error with its own message: a cloud has no reset to wait out (BTN-822).
       const cloud = cloudErrorNotice(text)
-      const kind = cloud !== undefined ? 'error' : isSpendingLimit(text) ? 'spend' : API_ERROR_KINDS.get(entry.error) ?? (isTransientError(text) ? 'transient' : 'error')
+      const kind = cloud !== undefined ? 'error' : isSpendingLimit(text) ? 'spend' : isStreamCut(entry) ? 'transient' : API_ERROR_KINDS.get(entry.error) ?? (isTransientError(text) ? 'transient' : 'error')
       this.apiError = { kind, text, at, ...(cloud !== undefined && { notice: cloud }) }
       this.addAction({ at, kind: 'error', text, ...(cloud !== undefined && { notice: cloud }) })
       return

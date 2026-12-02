@@ -38,6 +38,23 @@ describe('temporary model errors', () => {
     expect(foldEvents(JSON.stringify({ type: 'session.error', timestamp: at, data: { errorType: 'overloaded_error', message: 'Try again' } })).apiError?.kind).toBe('transient')
   })
 
+  it('treats a Claude stream cut mid-response and a server error as temporary, by the line fields', () => {
+    const cut = (fields: Record<string, unknown>, text = 'API Error: Connection lost mid-response. The response above may be incomplete.') => {
+      const fold = new TranscriptFold()
+      fold.push(JSON.stringify({
+        type: 'assistant', timestamp: at, isApiErrorMessage: true, message: { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text }] }, ...fields,
+      }))
+      return fold.summary().apiError
+    }
+    expect(cut({ apiError: 'connection_failed', error: 'server_error', truncatedAfterOutput: true, streamCutCause: 'stale_connection', failedResponseHadNoToolCall: true }))
+      .toMatchObject({ kind: 'transient', text: 'API Error: Connection lost mid-response. The response above may be incomplete.', at })
+    expect(cut({ error: 'unknown', apiError: 'connection_failed' }, 'Lost')?.kind).toBe('transient')
+    expect(cut({ error: 'unknown', streamCutCause: 'stale_connection' }, 'Lost')?.kind).toBe('transient')
+    expect(cut({ error: 'unknown' })?.kind).toBe('transient')
+    expect(cut({ error: 'server_error' }, 'API Error: 500 {"type":"error","error":{"type":"api_error","message":"Internal server error"}}')?.kind).toBe('transient')
+    expect(cut({ error: 'invalid_request' }, 'API Error: 400 prompt is too long')?.kind).toBe('error')
+  })
+
   it('recognizes Codex code-only server_overloaded', () => {
     expect(codex('Try again', 'server_overloaded').apiError?.kind).toBe('transient')
     const fold = new RolloutFold()
@@ -66,8 +83,20 @@ describe('temporary model errors', () => {
     expect(lampOf({ ...agent, state: 'failed' }, 'transient')).toBe('waiting')
   })
 
-  it.each([true, false])('offers a transient refusal to the chain for an API or subscription account (%s)', async (apiKey) => {
-    const summary = claude('Selected model is at capacity.')
+  const streamCut = () => {
+    const fold = new TranscriptFold()
+    fold.push(JSON.stringify({
+      type: 'assistant', timestamp: at, isApiErrorMessage: true, error: 'server_error', apiError: 'connection_failed', streamCutCause: 'stale_connection',
+      message: { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: 'API Error: Connection lost mid-response. The response above may be incomplete.' }] },
+    }))
+    return fold.summary()
+  }
+  it.each([
+    [true, 'at capacity', () => claude('Selected model is at capacity.')],
+    [false, 'at capacity', () => claude('Selected model is at capacity.')],
+    [false, 'stream cut', streamCut],
+  ])('offers a transient refusal to the chain for an API or subscription account (%s, %s)', async (apiKey, _, summaryOf) => {
+    const summary = summaryOf()
     const error = vi.fn()
     const monitor = new SessionMonitor({
       homes: () => [{ key: 'global', configDir: 'D:/fake/account', global: true, agent: 'claude' }],
