@@ -97,11 +97,13 @@ describe("the machine's own download of the hub's copy (BTN-2012)", () => {
     expect(button(cliText().again)).toBeUndefined()
   })
 
-  it("shows the machine's failed download in the same window", async () => {
+  it("shows the machine's failed download in the same window, with its download again (BTN-2015)", async () => {
     const { host, button } = await render(ready, { codex: { latest: { status: 'failed', received: 0, total: 0 } } })
     expect(host.textContent).toContain(t.machinePanel.view.copyFailed(t.account.agents.codex, MACHINE.name))
     expect(host.querySelector('progress')).toBeNull()
-    expect(button(cliText().again)).toBeDefined()
+    expect(button(cliText().again)).toBeUndefined()
+    await act(async () => button(cliText().retry)!.click())
+    expect(live.command).toHaveBeenCalledWith('machines/copyAgain', { machine: MACHINE.machine, agent: 'codex' })
   })
 
   it('shows no moving line for a machine off the link', async () => {

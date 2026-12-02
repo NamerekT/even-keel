@@ -314,6 +314,10 @@ export class MachineNetwork {
     return accounts.checkClis(this.host, machine)
   }
 
+  copyAgain(machine: string, agent: string) {
+    return accounts.copyAgain(this.host, machine, agent)
+  }
+
   gitIdentity(machine: string, name: string, email: string) {
     return accounts.gitIdentity(this.host, machine, name, email)
   }

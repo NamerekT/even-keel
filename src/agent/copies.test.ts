@@ -137,6 +137,26 @@ describe('CLI copy control', () => {
     expect(remember).toHaveBeenCalledWith(['codex'])
   })
 
+  it("downloads the hub's copy again on a machine that fell back to Yours after a failure (BTN-2015)", async () => {
+    const { manager, download, save } = fixture(true, { source: 'latest', latest: '2.0.0', hub: ['codex'] })
+    download.mockRejectedValueOnce(new Error('offline'))
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(manager.resume()).toEqual(['codex'])
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith('codex', 'system'))
+    manager.again('codex', 'latest')
+    expect(save).toHaveBeenLastCalledWith('codex', 'latest')
+    await vi.waitFor(() => expect(download).toHaveBeenCalledTimes(2))
+    log.mockRestore()
+  })
+
+  it('refuses to download again where the hub runs no copy (BTN-2015)', () => {
+    const { manager, save, download } = fixture(true, { source: 'system' })
+    expect(() => manager.again('codex', 'system')).toThrow()
+    expect(() => manager.again('codex', undefined)).toThrow()
+    expect(save).not.toHaveBeenCalled()
+    expect(download).not.toHaveBeenCalled()
+  })
+
   it("gives the hub only its own consents, never the hub's it was told (BTN-1516)", async () => {
     expect(fixture(true, { hub: ['codex'] }).manager.consented()).toEqual([])
     expect(fixture(true, { downloaded: ['codex'] }).manager.consented()).toEqual(['codex'])

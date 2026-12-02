@@ -505,3 +505,11 @@ To check, on the benches: a chain on a machine elsewhere waiting for a limit res
 Assumed: the panel goes over the link with each settle of the machine's facts while the download runs, so the line moves within a second or two, and the step goes on to the agent's ways once the machine finds the copy. If not, the line stands still at "Preparing download…" until the copy lands, as the still sentence did before.
 
 To check, on the benches: a machine elsewhere in a container without the agent's CLI; in "A new account on …" press "Download the latest" for its tile: once the hub's own copy is in, the step shows the machine's bytes moving, then its sign-in ways. A row in `docs/verified/machines.md`.
+
+## A machine's failed download of the hub's copy, downloaded again from the page (BTN-2015)
+
+`docs/machines/elsewhere.md`, "The checked CLI" ("The download again"). The step's "Try downloading again" sends `machines/copyAgain`, and the machine downloads the copy the hub runs again, ending its fallback to Yours. `src/agent/copies.test.ts` covers `again`, `web/src/layout/MachineCliInstall.test.ts` the button.
+
+Assumed: the command reaches the machine's `AccountWatcher.copyAgain` over the link, its brief names the hub's copy, and the panel's failure turns into a moving line at once. If not, the button answers with an error or nothing moves; switching the hub's `cli.<agent>` away and back still starts it.
+
+To check, on the benches: as above, with the machine's network to the copy's registry cut until its download fails; restore it and press "Try downloading again": the step shows the machine's bytes moving, then its sign-in ways. A row in `docs/verified/machines.md`.
