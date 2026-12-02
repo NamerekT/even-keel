@@ -58,6 +58,17 @@ export const liveViewOf = (list: readonly SessionView[], task: string): SessionV
  */
 export const holdsTask = (view: SessionView | undefined): boolean => view !== undefined && view.ended !== true
 
+/**
+ * The task's live view keeps the pins of a task out of the chain (BTN-1997) only while it runs: a process of its own,
+ * by `agents`, or a working lamp for a session they do not list. A Codex or OpenCode session at rest between turns has
+ * no process and holds none: resumed later, it moves to the current installs (`unpinLost`).
+ */
+export function holdsPins(view: SessionView | undefined, agents: readonly AgentEntry[]): boolean {
+  if (view === undefined || !holdsTask(view)) return false
+  const agent = agentOfSession(agents, view.sessionId)
+  return agent === undefined ? view.lamp === 'working' : agent.pid !== undefined
+}
+
 export const viewOf =(list: readonly SessionView[], task: string, sessionId: string): SessionView | undefined => viewIndex(list).pair.get(pairKey(task, sessionId))
 
 export const agentOfSession = (list: readonly AgentEntry[], sessionId: string): AgentEntry | undefined => agentIndex(list).first.get(sessionId)

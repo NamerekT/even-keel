@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionView } from '../state.js'
 import type { AgentEntry } from './agents.js'
-import { agentOfSession, holdsTask, liveViewOf, steers, viewOf } from './view-index.js'
+import { agentOfSession, holdsPins, holdsTask, liveViewOf, steers, viewOf } from './view-index.js'
 
 const view = (patch: Partial<SessionView>): SessionView => ({ task: 'ABC-1', sessionId: 's1', lamp: 'working', ...patch }) as SessionView
 const agent = (patch: Partial<AgentEntry>): AgentEntry => ({ sessionId: 's1', cwd: '/repo', ...patch }) as AgentEntry
@@ -62,5 +62,21 @@ describe('a session that holds its task (BTN-1855)', () => {
     expect(holdsTask(view({ lamp: 'working' }))).toBe(true)
     expect(holdsTask(view({ lamp: 'error' }))).toBe(true)
     expect(holdsTask(view({ lamp: 'error', ended: true }))).toBe(false)
+  })
+})
+
+describe('a session that holds the pins of a task out of the chain (BTN-1997)', () => {
+  it('holds while a turn goes or its process lives, never at rest between turns without one', () => {
+    expect(holdsPins(undefined, [])).toBe(false)
+    expect(holdsPins(view({ lamp: 'working' }), [agent({ pid: 7 })])).toBe(true)
+    expect(holdsPins(view({ lamp: 'waiting' }), [agent({ pid: 7 })])).toBe(true)
+    expect(holdsPins(view({ lamp: 'waiting' }), [agent({ resting: true })])).toBe(false)
+    expect(holdsPins(view({ lamp: 'limit' }), [agent({ resting: true })])).toBe(false)
+    expect(holdsPins(view({ lamp: 'error', ended: true }), [agent({ pid: 7 })])).toBe(false)
+  })
+
+  it('takes a session the agents do not list by its lamp: only a working one holds', () => {
+    expect(holdsPins(view({ lamp: 'working' }), [])).toBe(true)
+    expect(holdsPins(view({ lamp: 'waiting' }), [])).toBe(false)
   })
 })
