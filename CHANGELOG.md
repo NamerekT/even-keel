@@ -4,6 +4,75 @@ All notable changes to Even Keel are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-03
+
+**0.4 is the hub and its machines, and chats — and everything still on one page.** Machines take Even Keel beyond one computer: the hub hands a project's tasks to several computers at once, you run all of them from the hub's page, and you decide which task goes to which machine. Chats start an agent without a task, on the account and the machine you pick, from your desk or from your phone. Even Keel now comes as a Docker image with Compose files. A host install still needs Node.js, but the setup is shorter: it finds the installed agents, their sign-ins and git by itself, so a new installation gets to its first project in fewer steps. Also new: passkeys and device invitations instead of a token in the address, moving a project's whole history from Huly, GitHub or Linear onto the built-in tracker, a chat rebuilt for the phone, and the Unattended switch in the gear menu.
+
+### Added
+
+- **A hub and its machines (preview).** The first installation is the hub: it keeps the page, the trackers and the chains. Another computer joins it as a machine, with no page and no projects of its own, and runs the sessions of the tasks the hub gives it. Each project has a pool of machines; a task branch is pushed and lands on the remote main one task at a time, a red main is fixed by one machine, and a merge of another machine's commits is checked before its push. A machine cut off from the hub goes on with its tasks and catches up when it is back. Joining, running tasks to Done and project chats on machines are checked in Docker and from npm on Linux; the machine installer on Windows and macOS is not checked live yet.
+- **Joining a machine.** **+ Machine** gives one install command for the other computer (`npx even-keel install --machine …` on Windows, Linux and macOS, or the Compose file of a machine): with the hub's address, the machine shows a code in its terminal and the hub's page asks to **Admit** or **Decline** it; a one-time connection string works too, also for a hub behind a proxy that ends TLS. The window picks the machine's name and colour, its projects and, for each, a folder already on the machine or a clone; the machine's clone takes the hub folder's remotes and stands on the project's main branch. A folder a machine works in is marked, so a second machine is refused it, and **Take the folder over** moves it on purpose.
+- **Which task goes where.** **Project's tasks at once** runs up to one task per machine of the project's pool. A task's **Runs on** can pin it to machines. **Go on where a limit is left** (off by default, with a warning) gives the next task to a machine whose account still has limit, and **Lanes by component** keeps two machines off tasks of one component. A task whose machine is gone is handed to another by a button.
+- **Machines on the page.** The header's machines block opens a panel with a card per machine, its lamp and its current or next task; picking a machine filters the chain, the header's queue, the accounts and the tools down to it. Each machine has a page, `/machines/<id>`: its link, version, capacity and colour, projects, sessions, its git author for commits and **Disconnect**. A machine's icon tells the hub from a machine, its OS and Docker.
+- **Accounts on machines from the hub's page.** **Add account** asks where to sign in: the hub or a machine. A machine's CLI signs in through a link you open and a code it gets, and the token stays on the machine; a long Claude token or an API key goes in the same way. The hub polls each claude.ai account's limits once and gives them to every machine that uses the account. An agent's CLI installs from the page on a machine as on the hub.
+- **Machines follow the hub.** A machine from npm or a checkout updates to the hub's version by itself (one in Docker is updated with its Compose commands) and takes the hub's checked CLI copy once the hub agrees to the download. It gets the hub's packages, the project memory as a git copy that syncs between machines, Tally's rows for `/stats`, and your Claude Code configuration — `settings.json`, `CLAUDE.md`, your skills — synced across the hub and machines, unless the machine's **Own configuration** is on. Your own skills now reach Codex, Copilot and OpenCode sessions too.
+- **Project chats.** The project page's new **Chats** tab starts an agent without a task in the project's main checkout: **New session** picks the agent, the account with its limits, the model and effort, the machine and the chat's own packages. A chat takes messages mid-turn on every agent, can be renamed, archived, deleted while empty, or continued in a new session; once its cache goes cold the session stops, and the next message offers a new session with the same choices. `/stats` counts chats apart from tasks.
+- **The chat on a phone and a desktop.** **+** opens Camera, Photos, Files and Paste, attachments wait as thumbnails and open in the viewer before sending; pictures and videos show in the bubbles and the viewer. Dictation through the browser's speech recognition (not on iOS, where the keyboard's microphone works better). A delivered message gets two checks by its time, a finished turn a copy button and how long ago it came, a compaction a divider with the tokens it saved. The `/` menu lists your commands and skills and the packages' skills, for Codex too. A question's form follows the Claude app; on a phone the field sits over the keyboard, folds the footer while you type, and the context ring in the head opens the session's usage.
+- **Passkeys and device invitations.** The page's sign-in is a passkey or the owner key (`EVEN_KEEL_TOKEN`); a device signed in invites another one by a link or a QR, and both show the same digits before **Let in**. The sign-in screen can **Scan a QR** with the camera. Settings → **Sign-in and devices** lists the passkeys and the devices with when and where each was last seen, signs a device out, and holds **Page addresses**; a device unseen for 90 days is signed out by itself. The setup offers a phone step with the invitation's QR.
+- **Docker.** An official image on GHCR (`linux/amd64` and `linux/arm64`) and Compose files for a hub, a machine, or both on one host; the update window gives the two Compose commands, and the guide covers the volume's backup, your own tools in the image and moving a host install's settings in. Where the CLI cannot be installed — in a container, or when npm's global folder is not writable — the agent's version offers **Latest**, Even Keel's copy of the newest release.
+- **A project's history moves onto the built-in tracker.** **Move to the built-in tracker** on the Tracker tab reads a Huly, GitHub or Linear project whole — tasks, comments, attachments, links, milestones with their dates, the change history — lets you choose what each of the tracker's authors becomes, and switches the project over taking only what changed since the read.
+- **The built-in tracker grows:** milestones with a description, status and dates, created, edited and deleted in the milestones window; **Components**; the task's journal keeps the change history of every field, signed with who made it and the model of an agent; the copy into another tracker can take the closed tasks too, waits out the tracker's rate limit, checks the result at the end and keeps its report.
+- **Outside the chain**, a third view of the project feed: the open tasks neither the chain nor the backlog shows, by status, with the chain's blockers that hold them and a folded archive.
+- **The setup starts with a Start step** for the language of the page and the prompts, takes an agent's existing CLI sign-in by itself, and reads git again each time its step opens, so a git installed or removed meanwhile shows without a restart. The project wizard picks several machines with a folder on each.
+- **Unattended mode** switches from the gear menu and shows as a night sky in the header.
+- **Report a problem** in the gear menu opens GitHub's issue forms with your versions filled in.
+- **A turn a restart broke off** on Codex, OpenCode and Copilot is marked in the chain row with **Continue** in the chat; **Continue a broken-off turn** in a project's Sessions settings does it by itself.
+- **The logbook package**, offered where a project's pool has several machines: a session finds and reads past sessions' feeds, their tool results and subagents.
+- Codex shows a ChatGPT account's banked limit resets on its card, and a live Codex session's limits reach the page as it reports them, not every 5 minutes. OpenCode runs on a paid Copilot plan, sharing one limit with the Copilot account of the same GitHub user; Copilot Free stays blocked.
+- Ctrl+S saves a settings form or a tracker window, Ctrl+Z and Ctrl+Shift+Z step a field's edit back and forth. Every markdown code block has a copy button, and a bare task number in a description opens that task's card.
+- A tracker profile can be hidden from sessions started by hand (**Hide from hand sessions**). The home page hides test projects behind a switch kept in the settings, as `/stats` does.
+
+### Changed
+
+- **Machines must run the hub's version.** The hub gives tasks only to machines on its protocol; a machine on another one finishes its tasks and its page says to update it.
+- **A chat message reaches a live session without stopping it**: through a Claude session's inbox, as the user's own line in OpenCode, and by the hooks' mail elsewhere; a message to a session whose turn ended on a background command is typed in at once.
+- **Even Keel's own plugins follow its version by themselves**, `agent-bridge` included: no **Update** to press after an update of Even Keel.
+- **The setting "Window" (`context.window`) is removed**: the context window always comes from the agent.
+- **The page is tidied up:** facts are never glued with "·" but stand in their own cells, tags and badges; an effort shows as a scale of five bars and models by short names; an explanation is the "?" of its heading; buttons stand in one order everywhere, the primary one last; shared and project settings stand in one column; the header's **Accounts** opens a drawer in every view.
+- A task branch is pushed at the end of every turn while its task is open. An open subtask of a blocking parent stands before the tasks the parent holds, and the chain ends after the last subtask's Done without waiting for the parent. The archive orders closed tasks by when they closed and keeps their milestone, priority and labels; a milestone draws at most 50 rows, the rest behind **Show more**.
+- A Claude sign-in offers **On this computer**: a link that ends the sign-in with no code to paste, also under the Windows service.
+- The rebuild after a green main restores the commit that ran before when the new build does not answer, under systemd too.
+- A Codex account signed in to ChatGPT refuses a model its plan lacks before the launch. OpenCode's cache window follows the last call's model.
+- The task's parents go into the session's prompt.
+- Chain sessions run on Claude Code 2.1.335, codex-cli 0.173.0 and Copilot CLI 1.0.119, the versions this release was checked against; OpenCode 1.19.6 stays.
+
+### Security
+
+- **The page's sign-in limits wrong owner keys**: 10 per address and 50 per hub in 15 minutes, with the wait shown; the passkey routes are rate limited, the device cookies are `Secure` over HTTPS, and a page opened by a bare IP gets no passkey.
+- **The sessions' hook routes pass without a sign-in only by a loopback name or `EVEN_KEEL_HOST`**, and the machines' door checks a joined machine's token before it reads a request's body.
+- **An outsider's task whose branch changes CI, hooks, agent rules or package files waits for a person** before its merge and before its pull request is pushed; the handoff, checkpoint and stop pushes keep such a branch off the remote too.
+
+### Fixed
+
+- **The service no longer crashes** on an idle HTTP/2 connection, on a skip of a fix session mid-step, or on a rebuild after a merged task added a dependency.
+- **A long task prompt no longer stops the chain** with `ENAMETOOLONG`: Codex, OpenCode, Copilot and Claude get it through stdin or a file.
+- **Packages no longer all "do not answer" after a restart**, and one missed probe of a server that answered before is no failure.
+- An answer sent the moment its task closed is no longer lost. A fix of main whose session found nothing to change ends once main is green past the red commit, even when it was fixed outside the chain.
+- A finished task's leftover session processes are found by Even Keel's mark and stopped, for OpenCode and Copilot too; a slot's temporary files go after Done.
+- A session stopped on a limit shows the limit, not a stopped session; Claude's "Connection lost mid-response" and server errors count as temporary.
+- A Huly subtask two levels down counts under its own parent, not the root.
+- The badge's statistics recover a minute after a failed Tally read instead of staying empty for 15 minutes.
+- On a phone the chat opens at the end of its feed, Safari on iOS no longer zooms into a field, and short labels no longer break mid-word in Safari.
+- A Claude project chat keeps its title instead of becoming `chat-<id>`; the task's session list names an ended Codex session's agent on an e-mail shared with Claude.
+- A settings save shows "Saving…" until its state comes back, without a flash.
+- Forgejo with Actions turned off no longer shows "CI hidden", Gitea's wording of a missing scope is recognised, and a GitHub run with a job at work is running, not queued.
+- OpenCode clears its account's stale locks before a turn and tells a silent resume from a failure.
+- macOS 15's git stub without the developer tools reads as missing git, and the Git step on Windows finds a git installed after the start.
+- Signing in again to the active account no longer waits for the chains; a launch on an API key the provider refused says to replace the key.
+- npm's global folder is read from its config, and the advice for it names the right shell when `SHELL` is empty.
+- Paid Copilot over its allowance shows the month at 100 % instead of no data.
+- An SVG attachment shows as a picture, and a long chat no longer jumps while scrolled up for the first time.
+
 ## [0.3.4] - 2026-11-20
 
 A patch of 0.3: Remote Control for a Claude account added from the page, and fewer "changed directly" plates on the Accounts page.
