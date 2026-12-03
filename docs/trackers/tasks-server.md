@@ -85,7 +85,8 @@ A tracker's `chain:` line names, in its own spelling:
 
 `run` of `tasks_create` and `task_update` is `{ provider, model, effort }` — what the task's sessions run on, kept by Even Keel and never written to the tracker (`docs/sessions/models.md`, "The run of a task").
 
-- On an update it is a patch: only the fields named change, `null` clears one, a new provider drops the model not named, `run: null` clears the run; an unchanged run is `already so`.
+- On an update it is a patch: only the fields named change, `null` clears one, a new provider drops the model not named, every field `null` (or `run: null`) clears the run; an unchanged run is `already so`.
+- No input schema of the server has a `type` list with `array` or `object` (EKR-162): Gemini through the Copilot API answers such a tool with 400 `invalid request body` and the session never gets a turn. So the schemas name `machines: []` and every field `null` as the ways to clear, while the handler still takes `null` for both; `src/taskmcp/schemas.test.ts` holds this for the tasks, memory and logbook servers.
 - It is checked with the rest of the batch before anything is written (a model without a provider, an unknown provider or effort are refused), and the task must exist. The answers say `run Claude | opus · high` and `run → …`; `task_read` names a task's run in its head line.
 - `run.machines` (BTN-1623) pins the task to machines of the project's pool, by name or id, a single string or a list, `null` or `[]` for any (`pinnedPatch`, `src/taskmcp/run-machines.ts`). A name off the pool is refused with the pool's names, and the run's text ends with `machines A, B` (`docs/machines/pool.md`, "A task pinned to machines").
 
