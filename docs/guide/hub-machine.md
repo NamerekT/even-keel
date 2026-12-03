@@ -2,7 +2,7 @@
 
 The first installation is the hub: it has the page, the trackers and the chains, and runs sessions itself. Another computer can join it as a machine: an installation with no page and no projects of its own that the hub gives projects to. The hub gives the chain's tasks to the machines of each project's pool.
 
-**Preview:** joining, running tasks to Done and project chats on machines are checked in Docker and from npm on Linux; the machine installer on Windows and macOS and a hub behind a real proxy are not checked yet.
+**Preview:** joining, running tasks to Done and project chats on machines are checked in Docker and from npm on Linux; a Mac joined by the installer and ran a task to Done, a Windows machine runs from a git checkout, and a hub behind nginx holds its machines. The machine installer on Windows, a Cloudflare tunnel and an HTTPS-inspecting proxy are not checked yet.
 
 ## Joining a machine
 
