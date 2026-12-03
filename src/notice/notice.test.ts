@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asNotice, causeLine, englishOf, fail, notice, noticeOf, noticeWithCause, renderNotice, sameNotice, textNotice, withLabels, type Notice, type NoticeTexts } from './notice.js'
+import { asNotice, causeLine, englishOf, fail, notice, NoticeError, noticeOf, noticeWithCause, renderNotice, sameNotice, textNotice, withLabels, type Notice, type NoticeTexts } from './notice.js'
 import { AGENTS } from '../agent/adapters.js'
 import { AGENT_NAMES, en } from './en.js'
 import { ADVICE } from './en-advice.js'
@@ -15,6 +15,21 @@ describe('withLabels', () => {
 
 it('names every agent as its adapter does', () => {
   expect(AGENT_NAMES).toEqual(Object.fromEntries(Object.entries(AGENTS).map(([name, adapter]) => [name, adapter.title])))
+})
+
+describe('detail from a CLI output (EKR-161)', () => {
+  const colored = '\u001b[91m\u001b[1mError: \u001b[0mUnexpected error\r\ndatabase is locked\r'
+
+  it('drops colour codes and carriage returns and keeps the line breaks, however the notice is built', () => {
+    const failure = notice('opencode.startFailed', { task: 'EKD-46', cwd: 'C:/work' })
+    expect(new NoticeError({ ...failure, detail: colored }).notice.detail).toBe('Error: Unexpected error\ndatabase is locked\n')
+    expect(fail('opencode.startFailed', { task: 'EKD-46', cwd: 'C:/work' }, { detail: colored }).notice.detail).toBe('Error: Unexpected error\ndatabase is locked\n')
+    expect(notice('login.startFailed', {}, { detail: colored }).detail).toBe('Error: Unexpected error\ndatabase is locked\n')
+  })
+
+  it('leaves a notice without a detail as it is', () => {
+    expect(new NoticeError(notice('login.startFailed', {})).notice).toEqual({ code: 'login.startFailed', params: {} })
+  })
 })
 
 describe('notices', () => {
