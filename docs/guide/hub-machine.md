@@ -130,6 +130,7 @@ They live in `~/.claude-config`, which `~/.claude` and the account folders link 
 - Hooks, `settings.json` and `CLAUDE.md` take effect from the next session's start; an account folder takes `settings.json` and `CLAUDE.md` at its next launch.
 - When two computers changed the same lines of a text before they met, the newer version is kept and the next Claude session that reads the file is asked to merge the other one in.
 - A hook or `settings.json` changed on both keeps the newer version for now, and the hub's page shows a yellow band at the top with the file, the computer where the two met and both versions (point at one to read it whole): press **Keep this** or **Take the other**, and every computer gets your choice.
+- A computer joining the network takes the network's `settings.json`, `CLAUDE.md` and skills over its own files of the same name, even when its own are newer (the Claude Code installer writes a fresh `settings.json`). Its own version is the other one of a conflict as above, so nothing is lost: take it on the band if it was the right one.
 - **Own configuration** in the settings of a machine's page, the hub's own too, is for a computer that needs its own `CLAUDE.md` and `settings.json` (another model, other permissions): while it is on, these two files neither leave that computer nor change from the others, and its skills, agents, commands and hooks keep syncing. Turned off, its two files meet the network's: the same text joins, a different one is a conflict as above, never a silent overwrite.
 
 ## Behind a proxy

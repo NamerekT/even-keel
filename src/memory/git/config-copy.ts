@@ -91,22 +91,28 @@ export class ConfigCopy {
     return this.sync.sync()
   }
 
-  /** The open conflicts a person settles, as the page shows them (BTN-1692). */
-  conflicts(): ConfigConflictView[] {
+  /**
+   * The open conflicts a person settles, as the page shows them (BTN-1692). `nameOf` gives a machine's name by the id
+   * its commits carry (EKR-166); a commit author it does not know, such as a host name of an older build, stays as it is.
+   */
+  conflicts(nameOf: (author: string) => string | undefined = () => undefined): ConfigConflictView[] {
     return pendingConflicts(this.folder)
       .filter((conflict) => conflict.human === true)
-      .map((conflict) => ({
-        file: conflict.file,
-        machine: conflict.by ?? null,
-        since: conflict.since,
-        notice:
-          conflict.by === undefined
-            ? notice('memory.configConflictAnywhere', { file: conflict.file })
-            : notice('memory.configConflict', { file: conflict.file, machine: conflict.by }),
-        hash: conflict.hash,
-        kept: cut(readFileSync(join(this.folder, conflict.file), 'utf8')),
-        other: cut(conflict.otherText),
-      }))
+      .map((conflict) => {
+        const machine = conflict.by === undefined ? null : (nameOf(conflict.by) ?? conflict.by)
+        return {
+          file: conflict.file,
+          machine,
+          since: conflict.since,
+          notice:
+            machine === null
+              ? notice('memory.configConflictAnywhere', { file: conflict.file })
+              : notice('memory.configConflict', { file: conflict.file, machine }),
+          hash: conflict.hash,
+          kept: cut(readFileSync(join(this.folder, conflict.file), 'utf8')),
+          other: cut(conflict.otherText),
+        }
+      })
   }
 
   /** A person's choice for a conflict of `conflicts` (`MemorySync.settle`); `false` — it is settled or changed already. */

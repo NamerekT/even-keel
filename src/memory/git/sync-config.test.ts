@@ -96,17 +96,44 @@ describe('MemorySync of the global configuration (BTN-1690)', { timeout: 120_000
     expect((await runGit(b.folder, ['log', '-1', '--format=%B'])).out).toContain('Config-Conflict: ')
   })
 
-  it("takes a CLAUDE.md both machines had before they met as a conflict for sessions, never replacing one silently", async () => {
+  it("takes a CLAUDE.md both machines had before they met as a conflict for sessions, the network's kept (EKR-166)", async () => {
     const a = copy('a')
     write(a, 'CLAUDE.md', '# Rules of a\n')
     await a.sync.start()
     const b = copy('b')
     write(b, 'CLAUDE.md', '# Rules of b\n')
     expect(await b.sync.start()).toMatchObject({ conflicts: ['CLAUDE.md'], reached: true })
+    expect(read(b, 'CLAUDE.md')).toBe('# Rules of a\n')
     const [conflict] = pendingConflicts(b.folder)
-    expect(conflict).toMatchObject({ file: 'CLAUDE.md', otherText: '# Rules of a\n' })
+    expect(conflict).toMatchObject({ file: 'CLAUDE.md', otherText: '# Rules of b\n' })
     expect(conflict!.human).toBeUndefined()
     expect(conflict!.note).toContain('global configuration')
+    expect(logs.some((line) => line.includes("the network's version is kept"))).toBe(true)
+  })
+
+  it('keeps a joining copy joined across a restart: a skill added later on both sides keeps the newer', async () => {
+    const a = copy('a')
+    write(a, 'CLAUDE.md', '# Rules\n')
+    await a.sync.start()
+    await copy('b').sync.start()
+    const b = copy('b')
+    write(a, 'skills/review/SKILL.md', '# Review of a\n')
+    await a.sync.sync()
+    write(b, 'skills/review/SKILL.md', '# Review of b\n')
+    expect(await b.sync.start()).toMatchObject({ conflicts: ['skills/review/SKILL.md'], reached: true })
+    expect(read(b, 'skills/review/SKILL.md')).toBe('# Review of b\n')
+  })
+
+  it("keeps a copy joining while the network is out of reach until its first exchange", async () => {
+    const a = copy('a')
+    write(a, 'settings.json', SETTINGS('opus', 'dark'))
+    await a.sync.start()
+    const b = new MemorySync({ kind: 'config', folder: join(root, 'b'), remote: join(root, 'missing.git'), author: 'b', log: () => {}, schedule: () => () => {}, watch: () => () => {} })
+    write({ folder: join(root, 'b'), sync: b }, 'settings.json', SETTINGS('haiku', 'light'))
+    expect(await b.start()).toMatchObject({ reached: false })
+    const later = copy('b')
+    expect(await later.sync.start()).toMatchObject({ conflicts: ['settings.json'], reached: true })
+    expect(read(later, 'settings.json')).toBe(SETTINGS('opus', 'dark'))
   })
 
   describe("a person's choice of a version (BTN-1692)", () => {
