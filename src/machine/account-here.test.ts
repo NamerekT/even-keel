@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { briefAccounts, folderHere, type FolderHere } from './account-here.js'
+import { accountsHere, briefAccounts, folderHere, type FolderHere } from './account-here.js'
 
 const CLAUDE_ACCOUNT = { agent: 'claude', account: 'account-1', email: 'john.doe@example.com' }
 
@@ -16,6 +16,11 @@ describe('briefAccounts', () => {
       token: { agent: 'claude', account: 'account-2', email: null },
       codex: { agent: 'codex', email: 'john.doe@example.com' },
     })
+  })
+
+  it("names a folder of a key by its fingerprint (EKR-159)", () => {
+    const folders: FolderHere[] = [{ key: 'copilot', agent: 'copilot', email: null, keyPrint: 'print-1' }]
+    expect(briefAccounts(folders)).toEqual({ copilot: { agent: 'copilot', email: null, keyPrint: 'print-1' } })
   })
 })
 
@@ -70,5 +75,45 @@ describe('folderHere', () => {
 
   it('finds none when the hub knows nothing of the folder and the one of that name here is of another agent', () => {
     expect(folderHere({ agent: 'opencode', email: null }, 'opencode', [{ key: 'opencode', agent: 'codex', email: null }])).toBeNull()
+  })
+
+  describe("by the key's fingerprint (EKR-159)", () => {
+    const COPILOT = { agent: 'copilot', email: null, keyPrint: 'print-1' }
+
+    it('finds the folder of another name holding the same key', () => {
+      const folders: FolderHere[] = [
+        { key: 'copilot-2', agent: 'copilot', email: null, keyPrint: 'print-2' },
+        { key: 'work', agent: 'copilot', email: null, keyPrint: 'print-1' },
+      ]
+      expect(folderHere(COPILOT, 'copilot', folders)).toBe('work')
+    })
+
+    it('takes the folder of the same name first among those of the key', () => {
+      const folders: FolderHere[] = [
+        { key: 'work', agent: 'copilot', email: null, keyPrint: 'print-1' },
+        { key: 'copilot', agent: 'copilot', email: null, keyPrint: 'print-1' },
+      ]
+      expect(folderHere(COPILOT, 'copilot', folders)).toBe('copilot')
+    })
+
+    it('takes no folder of the same name or e-mail holding another key, nor one of no key', () => {
+      const folders: FolderHere[] = [
+        { key: 'copilot', agent: 'copilot', email: null, keyPrint: 'print-2' },
+        { key: 'signed', agent: 'copilot', email: 'john.doe@example.com' },
+      ]
+      expect(folderHere({ ...COPILOT, email: 'john.doe@example.com' }, 'copilot', folders)).toBeNull()
+    })
+
+    it('takes no folder of another agent holding the same key', () => {
+      expect(folderHere(COPILOT, 'copilot', [{ key: 'copilot', agent: 'codex', email: null, keyPrint: 'print-1' }])).toBeNull()
+    })
+  })
+})
+
+describe('accountsHere', () => {
+  it("answers each hub folder of the brief with the machine's folder of its account, leaving out one with none", () => {
+    const brief = { copilot: { agent: 'copilot', email: null, keyPrint: 'print-1' }, main: CLAUDE_ACCOUNT }
+    const folders: FolderHere[] = [{ key: 'work', agent: 'copilot', email: null, keyPrint: 'print-1' }]
+    expect(accountsHere(brief, folders)).toEqual({ copilot: 'work' })
   })
 })

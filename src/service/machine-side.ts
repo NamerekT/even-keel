@@ -5,7 +5,9 @@ import { accountTie, type AccountTie } from '../limits/polls.js'
 import { MachineEnd, type FolderMarks, type HubTransport } from '../link/machine.js'
 import type { MachineStore } from '../link/machine-store.js'
 import type { MachineAbout, VersionRefusal } from '../link/protocol.js'
+import { accountsHere } from '../machine/account-here.js'
 import { copiesMayStart } from '../machine/brief.js'
+import { foldersHere } from './folders-here.js'
 import { sameJson } from '../machine/facts.js'
 import { MachineMoves, type HeldMove } from '../machine/moves.js'
 import { machineValue, setMachineValue } from '../machine/state.js'
@@ -218,6 +220,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
       }
       return ties
     },
+    accountsHere: () => accountsHere(machine.brief.accounts(), foldersHere(machine, identities, machine.brief.keySalt())),
     limitsPlan: (plan) => machine.limits.plan(plan),
     brief: (brief) => {
       const first = !machine.brief.received

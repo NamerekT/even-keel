@@ -100,6 +100,8 @@ export interface RunnerDeps {
   compactions?: () => Record<string, number>
   /** By folder, whose claude.ai account it is (`MachineFacts.identities`). */
   identities?: () => Record<string, AccountTie>
+  /** By the hub's folder, the machine's folder of its account (`MachineFacts.accountsHere`). */
+  accountsHere?: () => Record<string, string>
   /** Takes what the hub tells of the account folders: which ones another machine polls, and its newest limits. */
   limitsPlan?: (plan: LimitsPlan) => void
   /** Takes the hub's brief (`BRIEF_COMMAND`): what the machine's assembly reads of the hub, replaced whole. */
@@ -325,6 +327,7 @@ export class MachineRunner {
       ...(this.deps.owners === undefined ? {} : { owners: this.deps.owners() }),
       ...(this.deps.compactions === undefined ? {} : { compactions: this.deps.compactions() }),
       ...(this.deps.identities === undefined ? {} : { identities: this.deps.identities() }),
+      ...(this.deps.accountsHere === undefined ? {} : { accountsHere: this.deps.accountsHere() }),
       ...(this.deps.works === undefined ? {} : { works: this.deps.works() }),
       ...(this.deps.diffs === undefined ? {} : { diffs: this.deps.diffs() }),
       ...(this.deps.gitFound === undefined ? {} : { gitFound: this.deps.gitFound() }),

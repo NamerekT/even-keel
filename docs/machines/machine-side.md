@@ -87,6 +87,14 @@ BTN-1684: `machines/key {machine, agent, key, name?, folder?, provider?}` (`Mach
 - **Keys**: Anthropic for Claude Code, OpenAI for Codex, Anthropic, OpenAI or OpenRouter for OpenCode (the provider by the key's start), OpenCode Go's with `provider: opencode-go` as the hub's `account/api` takes it (BTN-1999), a GitHub token for Copilot.
 - **Where the page offers it**: a key folder's "Enter key", the unknown way's "API key" tile (`MachineKeyDialog`) and "Add account" on a machine (each provider's key ways, `MachineKeyForm`, `web/src/layout/MachineKey.tsx`). `dev:fake`: `?machines=folders`, folder `example-api`.
 
+### A key's fingerprint
+
+EKR-159. A folder of a key (an API key, a Copilot token) has no e-mail and no claude.ai account, so the hub and its machines tell it by its key's fingerprint: `keyPrint(salt, key)` (`src/account/key-print.ts`), HMAC-SHA256 of the key `apiKeyOf` reads (`AccountHomes.apiKeyOf`, the CLI's own folder never), base64url. The key never leaves its folder; the print does.
+
+- **The salt** is the hub's own, random, made at its first need and kept in `service_state` as `machines.keySalt` (`hubKeySalt`, `src/link/identity.ts`). The brief carries it (`keySalt`) with each key folder's print (`BriefAccount.keyPrint`); the machine prints its own folders' keys on it (`foldersHere`). A machine with no brief of a hub that has a salt prints nothing.
+- **What it ties**: a hub folder to a machine's folder holding the same key, whatever their names and however the key got there (typed in by hand, or a copy). A key replaced in either folder is another print: the two are no longer one account until the other gets the new key too. Two keys of one person are two accounts.
+- **Who reads it**: the chain on the machine (`folderHere`, `pool.md`, "The project's account on a machine") and, through the facts' `accountsHere`, the hub's panel of the machine (`machineAccountView`).
+
 ## The folder's mark
 
 BTN-1244: a project's folder is served by one machine, whatever host and path reach it — a container, a network share, a second installation on the same repository. It holds for the own machine as for a machine elsewhere. The machine that takes the folder writes `.git/even-keel-machine`, one line of JSON `{machine, name}`: its id and the name it knows itself by (the own machine's is its row's, the host's name; a machine elsewhere writes its host's). `GitFolderMarks` (`src/machine/marks.ts`) keeps it in the repository's common git folder, so a linked worktree shares its checkout's mark; a folder without git has none and is free; a mark that cannot be read is nobody's.

@@ -88,8 +88,9 @@ BTN-993: the hub's one chain runs the tasks of a project on the machines of its 
 
 ### The project's account on a machine
 
-BTN-1311. The run names the hub's account folder; a machine finds its own folder of the same account, not of the same name. The brief's `accounts` (`briefAccounts`, `src/machine/account-here.ts`) tells by each hub folder its agent, its claude.ai account (`oauthAccount.accountUuid`, or `LongToken.account` of a long token) and its e-mail. The machine's `choiceFor` (`ChoiceContext.folderOf`, `src/service/accounts.ts`, `folderHere`) looks in this order and takes the first found:
+BTN-1311. The run names the hub's account folder; a machine finds its own folder of the same account, not of the same name. The brief's `accounts` (`briefAccounts`, `src/machine/account-here.ts`) tells by each hub folder its agent, its claude.ai account (`oauthAccount.accountUuid`, or `LongToken.account` of a long token) and its e-mail, and of a folder holding a key its fingerprint (`keyPrint`, EKR-159, `machine-side.md`, "A key's fingerprint"). The machine's `choiceFor` (`ChoiceContext.folderOf`, `src/service/accounts.ts`, `folderHere`) looks in this order and takes the first found:
 
+- for a hub folder of a key, only a folder of the agent holding the same key, the one of the same name first: no e-mail, account or name ties it;
 - the folder of the hub folder's name, when it is of the same account;
 - a full sign-in of the account;
 - a long token of it;
@@ -97,6 +98,8 @@ BTN-1311. The run names the hub's account folder; a machine finds its own folder
 - with neither told (a long token with no `sameAs`, BTN-1512), only a folder of the same name and agent — none here makes the account absent rather than a key passed on to fail `account.activeGone`.
 
 A folder of the same name and another account is not taken. It reads the brief it holds, so a machine off the link chooses the same.
+
+- **The panel says the same** (EKR-159). The machine posts its answer for every hub folder of the brief in the facts' `accountsHere` (`accountsHere`, hub folder → its folder); the hub puts it on the card's account as `hubKeys` (`machineCards`), and the hub's view of the machine (`machineAccountView`, `web/src/machineAccountView.ts`) takes that hub folder's name, plan and "Used by" for the folder, so an account the chain would run there is never shown as another and one shown as the hub's is never called absent. Only a folder a machine before EKR-159 told nothing of is matched by e-mail (`hubFolderOf`).
 
 - **None there.** The choice keeps its provider with `absent` and no fallback, and the launch is refused `machines.accountAbsent`, named by the hub's chain with the machine and the account's e-mail, its button "Add account" with that machine picked (`addOn`, `web/src/pages/noticeFix.ts`).
 - **Signed out there.** A folder of the account that is there but signed out, or whose sign-in ran out (`account.signedOut`, `account.loginExpired` of the machine's `launchBlock`), is renamed by the hub's chain to `machines.accountSignedOut` with the machine's name (`namedBlock`, `src/machine/block-names.ts`, BTN-2013), so the pause says on which machine to sign in, not a bare "not signed in"; its button is the same "Add account" with that machine picked. The hub's own machine keeps the plain codes.

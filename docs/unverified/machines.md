@@ -513,3 +513,11 @@ To check, on the benches: a machine elsewhere in a container without the agent's
 Assumed: the command reaches the machine's `AccountWatcher.copyAgain` over the link, its brief names the hub's copy, and the panel's failure turns into a moving line at once. If not, the button answers with an error or nothing moves; switching the hub's `cli.<agent>` away and back still starts it.
 
 To check, on the benches: as above, with the machine's network to the copy's registry cut until its download fails; restore it and press "Try downloading again": the step shows the machine's bytes moving, then its sign-in ways. A row in `docs/verified/machines.md`.
+
+## A key folder found on a machine by its key's fingerprint (EKR-159)
+
+`docs/machines/machine-side.md`, "A key's fingerprint"; `docs/machines/pool.md`, "The project's account on a machine". A hub folder of an API key or a Copilot token is found on a machine as its folder holding the same key, whatever its name, and the hub's panel of the machine names that folder as the hub's. `src/machine/account-here.test.ts`, `web/src/machineAccountView.test.ts` and the scenario in `src/e2e/elsewhere-setup.test.ts` (a Claude key folder) cover it.
+
+Assumed: Copilot's, Codex's and OpenCode's CLIs keep the key where `apiKeyOf` reads it on the machine as on the hub, and a machine of 0.4.0 that took the new brief posts `accountsHere` at its next settle. If not, a project's key account still pauses with "is not signed in on machine …: add it there" while the machine's panel shows the account; entering the key on the machine in a folder of the hub folder's name still runs it.
+
+To check, on the benches: a hub and a machine elsewhere with the same Copilot token under folders of different names, a project whose run is that Copilot account and whose pool has only the machine: the chain starts the task there, and the machine's accounts panel names the folder as the hub's, with the project under "Used by". A row in `docs/verified/machines.md`.

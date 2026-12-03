@@ -12,6 +12,7 @@ import type { Queryable } from './database.js'
  * `cli.downloaded` — the providers whose checked CLI copy was once downloaded with consent (`string[]`, BTN-1175);
  * `machines.certificate` — the hub's certificate and key for machines (`HubCertificate`, BTN-988, `hubIdentity`);
  * `machines.own` — the id of the machine this installation itself is (BTN-1216, `ownMachine`);
+ * `machines.keySalt` — the salt of the hub's fingerprints of account keys (`string`, EKR-159, `hubKeySalt`);
  * `memory.transferred` — the projects whose `memory_records` went into their memory folder on the hub (`string[]`, BTN-1646);
  * `memory.folders` — by machine, its folders outside the projects' pools bound to their memory (`MemoryFolder[]`, BTN-1648);
  * `config.own` — the machines whose `settings.json` and `CLAUDE.md` stay out of the configuration's sync (`string[]`, BTN-1745).
@@ -28,6 +29,7 @@ export type StateName =
   | 'cli.downloaded'
   | 'machines.certificate'
   | 'machines.own'
+  | 'machines.keySalt'
   | 'memory.transferred'
   | 'memory.folders'
   | 'config.own'
