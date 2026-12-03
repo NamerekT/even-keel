@@ -379,6 +379,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 396 | [A Claude plan the CLI refuses](unverified/accounts.md#a-claude-plan-the-cli-refuses-btn-2013) | Claude subscriptions that lapsed or are unpaid | the pause does not name the plan, the account stays held until a restart, or the chain waits after the hour | — |
 | 397 | [Short labels whole in Safari on a Mac](unverified/page.md#short-labels-whole-in-safari-on-a-mac-btn-2009) | anyone opening the page in Safari on a Mac | "Cancel" of the creation window or a task key on the chain still breaks onto a second line; nothing is lost, the button and the row still work | BTN-1988 |
 | 398 | [Paid Copilot over its allowance](unverified/claude-limits.md#paid-copilot-over-its-allowance-btn-2018) | paid Copilot plans that went over their chosen monthly allowance | the card shows a full month when the allowance is not spent | — |
+| 399 | [A locked database at an OpenCode turn's start](unverified/opencode.md#a-locked-database-at-an-opencode-turns-start-ekr-160) | the first turn of a fresh OpenCode folder | the chain still pauses with "database is locked"; press "Resume" | — |
 
 ### Waiting for the event / not checked by choice
 
