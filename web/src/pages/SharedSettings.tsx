@@ -150,6 +150,8 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
   const leftover = unplaced(null, failure, config)
   const text = (key: string) => draft.edit[key] as string
   const offered = offeredProviders(state.account, namedProviders(text, [text('provider')], ['models']))
+  // In a container Codex's `sandbox` runs without its own sandbox: the container is it (EKR-165).
+  const modeLabel = (mode: string) => (mode === 'sandbox' && state.updates.blocked === 'container' ? t.shared.sandboxContainer : (t.shared.modes[mode] ?? mode))
   const models = useModelCatalog(offered.map((provider) => text(`accounts.${provider}`)))
   const titleOf = (id: GroupId) => t.shared[id]
   const hintOf: Partial<Record<GroupId, string>> = { ci: t.shared.ciNote, notices: noticeTexts().hint }
@@ -459,7 +461,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
                 : pick(
                     `execution.${provider}`,
                     t.shared.executionOf(name),
-                    modes.map((mode) => ({ value: mode, label: t.shared.modes[mode] ?? mode })),
+                    modes.map((mode) => ({ value: mode, label: modeLabel(mode) })),
                   )
             }}
             cellMark={(column, provider) => {
@@ -475,7 +477,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
                 return window === undefined ? null : tokensNote(window, windowEmpty(provider))
               }
               if (column !== 'execution') return null
-              return marks.note(key, (value) => t.shared.modes[String(value)] ?? String(value))
+              return marks.note(key, (value) => modeLabel(String(value)))
             }}
           />
           {check('cliCheck', t.shared.cliCheck, t.shared.cliCheckHint)}

@@ -383,6 +383,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 400 | [A key folder found on a machine by its key's fingerprint](unverified/machines.md#a-key-folder-found-on-a-machine-by-its-keys-fingerprint-ekr-159) | projects run on an API key or a Copilot token on a machine elsewhere | the chain says the account is not signed in on the machine while its panel shows it; enter the key there in a folder of the hub folder's name | — |
 | 401 | [A key from another place](unverified/machines.md#a-key-from-another-place-ekr-155) | machines elsewhere with API keys or Copilot tokens | the window refuses or the copy shows under its own name; type the key on the machine | — |
 | 402 | [Gemini through Copilot with the tasks server](unverified/opencode.md#gemini-through-copilot-with-the-tasks-server-ekr-162) | OpenCode sessions on a Copilot Gemini model | every turn ends on `invalid request body` and the chain pauses; run the task on another model | EKR-163 |
+| 403 | [Codex in a container runs commands without its own sandbox](unverified/codex.md#codex-in-a-container-runs-commands-without-its-own-sandbox-ekr-165) | Codex sessions and chats in the Docker image, hub or machine | every shell command still fails on `bwrap`; set Execution of Codex to Without the sandbox | — |
 
 ### Waiting for the event / not checked by choice
 

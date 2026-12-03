@@ -96,6 +96,8 @@ If the CLI still refuses folder trust, the pause gives one command that opens th
 
 On Windows, run Codex chains only with **Execution** of Codex set to **Without the sandbox**: from the Windows service the Codex sandbox does not start (a Codex bug), and a session can neither edit files nor run commands. Without the sandbox a session does everything without limits on the machine.
 
+In Docker, **In the sandbox** needs nothing from you: the Codex sandbox cannot start in a container, so the container is the sandbox. Commands run inside it with no sandbox of Codex's own, and Codex's automatic reviewer still approves each call.
+
 ### Folder trust in Codex
 
 Codex applies a folder's [Protection](protection.md) rules only in a project its account trusts, so before each Codex turn Even Keel adds the project's folder as trusted to that account's `config.toml`; task worktrees inside it inherit the trust. This also turns on the project's own `.codex` configuration and hooks. A folder you marked `untrusted` there is left as it is: its sessions then run without those rules, and the service log says so. If the file cannot be read or written, the task does not start and the message names the file.

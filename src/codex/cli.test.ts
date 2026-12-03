@@ -186,6 +186,13 @@ describe('turnArgs', () => {
     expect(turnArgs({ model: null, bypassSandbox: false }, 'thread-1')).toEqual(['exec', '--json', '--approve-for-me', ...fallback, 'resume', 'thread-1', '-'])
   })
 
+  it('in a container keeps the reviewer but no sandbox of its own, which cannot start there (EKR-165)', () => {
+    const boxed = ['--sandbox', 'danger-full-access', '-c', 'approval_policy="on-request"', '-c', 'approvals_reviewer="auto_review"']
+    expect(turnArgs({ model: null }, undefined, [], [], true)).toEqual(['exec', '--json', ...boxed, ...fallback, '-'])
+    expect(turnArgs({ model: null }, 'thread-1', [], [], true)).toEqual(['exec', '--json', ...boxed, ...fallback, 'resume', 'thread-1', '-'])
+    expect(turnArgs({ model: null, bypassSandbox: true }, undefined, [], [], true)).toEqual(['exec', '--json', '--dangerously-bypass-approvals-and-sandbox', ...fallback, '-'])
+  })
+
   it('keeps the memory out, neither read nor written, when the start asks so', () => {
     const off = ['-c', 'features.memories=false', '-c', 'memories.use_memories=false', '-c', 'memories.generate_memories=false']
     expect(turnArgs({ model: null, noMemory: true }, 'thread-1')).toEqual(['exec', '--json', '--approve-for-me', ...fallback, ...off, 'resume', 'thread-1', '-'])
