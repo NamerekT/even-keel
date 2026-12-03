@@ -16,7 +16,7 @@ export function quietGit(): void {
     saved = process.env.GIT_CONFIG_GLOBAL
     folder = mkdtempSync(join(tmpdir(), 'even-keel-quiet-git-'))
     const own = saved !== undefined ? [saved] : [join(homedir(), '.gitconfig'), join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'git', 'config')]
-    const includes = own.map((path) => `\tpath = "${path.replace(/\\/g, '/').replace(/"/g, '\\"')}"\n`).join('')
+    const includes = own.map((path) => `\tpath = "${path.replace(/[\\"]/g, '\\$&')}"\n`).join('')
     const file = join(folder, 'gitconfig')
     writeFileSync(file, `[include]\n${includes}[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n[receive]\n\tautogc = false\n`)
     process.env.GIT_CONFIG_GLOBAL = file
