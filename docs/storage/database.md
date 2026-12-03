@@ -77,6 +77,7 @@ One row a name, the value JSON:
 - `eventLog.memory` — what the event log saw at its last look and each chain's mark, so a restart writes nothing that held before it (`docs/web/event-log.md`).
 - `machines.certificate` — the hub's certificate and its key for machines, PEM, in the clear like the profiles' secrets (`docs/machines.md`).
 - `machines.own` — the id of the machine this installation itself is (`ownMachine`).
+- `machines.keySalt` — the salt of the hub's fingerprints of account keys (`hubKeySalt`, EKR-159, `docs/machines/machine-side.md`, "A key's fingerprint").
 - `memory.transferred` — the projects whose `memory_records` went into their memory repository (`transferRecords`).
 - `memory.folders` — by machine elsewhere, its folders bound to a project's memory beyond its pool, `{project, folder}[]` (`MemoryFolders`, `docs/sessions/memory.md`).
 - `config.own` — the machines, the hub's own one too, whose `settings.json` and `CLAUDE.md` stay out of the global configuration's sync, ids (`OwnConfigs`, `docs/sessions/memory.md`).

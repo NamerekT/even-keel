@@ -225,6 +225,36 @@ describe('a machine elsewhere set up for a project', { timeout: scaled(180_000) 
     expect(launches[0]!.account).toBe('work')
   })
 
+  it("runs a task on the machine's folder of another name holding the key of the hub's folder, which has no e-mail (EKR-159)", async () => {
+    const keyIn = (folder: string) => {
+      const file = join(folder, 'settings.json')
+      const settings = (() => { try { return JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown> } catch { return {} } })()
+      writeFileSync(file, JSON.stringify({ ...settings, env: { ANTHROPIC_API_KEY: 'sk-ant-api03-0000fake0example' } }))
+    }
+    // Neither folder tells an e-mail: only the key ties them.
+    run.agent.statuses.set(ACCOUNT, { email: null })
+    run.agent.statuses.set('work', { email: null })
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', commitAndMerge('ABC-1.txt'))
+    const machine = await connectedOnly(() => {
+      keyIn(join(run.dir, 'accounts', ACCOUNT))
+      renameSync(join(elsewhere.dir, 'accounts', ACCOUNT), join(elsewhere.dir, 'accounts', 'work'))
+      keyIn(join(elsewhere.dir, 'accounts', 'work'))
+    })
+    // The hub's panel of the machine names the folder there by the same rule the chain takes it.
+    const told = () => run.service.machineLink.network.remote(machine)?.facts()?.accountsHere
+    await run.until(() => told()?.[ACCOUNT] !== undefined, `the machine tells its folder of the hub's: ${JSON.stringify(told())}`)
+    const cards = await run.answer<MachineCard[]>('machines/cards', {})
+    expect(cards.find((card) => card.id === machine)?.accounts.find((each) => each.key === 'work')?.hubKeys).toEqual([ACCOUNT])
+
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done', { limitMs: 10 * 60_000 })
+    const launches = run.agent.calls.filter((call) => call.kind === 'launch')
+    expect(launches.map((call) => call.task)).toEqual(['ABC-1'])
+    expect(launches[0]!.cwd.startsWith(elsewhere.checkout)).toBe(true)
+    expect(launches[0]!.account).toBe('work')
+  })
+
   /** The machine's launch block of the task, once the machine has told it the hub. */
   const blockThere = (machine: string, task: string) => run.service.machineLink.network.port(machine)?.launchBlock(PROJECT_ID, task)
 

@@ -25,6 +25,8 @@ export interface HubBrief {
    * account the config names (`folderHere`), not on a folder of the same name. A folder left out goes by its name.
    */
   accounts?: Record<string, BriefAccount>
+  /** The salt of `accounts`' key fingerprints (`hubKeySalt`, EKR-159): the machine prints its own folders' keys on it. */
+  keySalt?: string
   /** Routes whose servers belong to the hub; never their targets or credentials. */
   hubServers?: string[]
   /** The providers whose checked CLI copy the hub downloaded with consent: the machine downloads its own by it (BTN-1516). */
@@ -155,6 +157,10 @@ export class BriefCopy {
   active(): { project: string; paused: boolean }[] { return this.brief.active ?? [] }
   /** Whose account the hub's folder is; `undefined` — the hub did not say. */
   accountOf(key: string): BriefAccount | undefined { return this.brief.accounts?.[key] }
+  /** Every hub folder the brief names, by its key. */
+  accounts(): Record<string, BriefAccount> { return this.brief.accounts ?? {} }
+  /** The salt of the hub's key fingerprints; `undefined` — a hub before EKR-159. */
+  keySalt(): string | undefined { return this.brief.keySalt }
   hubServers(): string[] { return this.brief.hubServers ?? [] }
   cliConsent(): string[] { return this.brief.cliConsent ?? [] }
   tracker(project: string) { return this.brief.trackers?.[project] }
