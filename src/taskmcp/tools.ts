@@ -13,18 +13,21 @@ const project = { type: 'string', description: 'project key; needed only without
 const projectByDefault = { type: 'string', description: "another project by its key; none — this server's project" }
 const estimate = { type: 'integer', minimum: 1, description: 'minutes of your own active work; only where the chain: line says estimate: yes' }
 const field = { type: ['string', 'null'] }
+// No `type` list with `array` or `object` (EKR-162): Gemini through the Copilot API refuses the whole request over one.
+// The handler still takes `null` for both; the schema names `[]` and every field `null` instead.
 const run = {
   type: 'object',
   properties: {
     provider: field,
     model: field,
     effort: field,
-    machines: { type: ['array', 'null'], items: { type: 'string' }, description: 'machines of the pool by name or id; only these take the task' },
+    machines: { type: 'array', items: { type: 'string' }, description: 'machines of the pool by name or id; only these take the task; [] clears them' },
   },
   additionalProperties: false,
   description:
     "what the task's sessions run on, kept by Even Keel: a provider, its model, an effort, the machines; only when the user named one. A model needs its provider; null clears a field",
 }
+const runChange = { ...run, description: `${run.description}, every field null — the whole run` }
 const tracker = (fallback: string) => ({ type: 'string', description: `one tracker of the project by its key prefix (GH of GH-12); none — ${fallback}` })
 
 const attach = { ...texts, description: 'files of your working folder to attach: paths relative to it or absolute' }
@@ -130,7 +133,7 @@ export function toolSpecs(withProject: boolean, fields: ToolFields = { component
           milestone: { type: ['string', 'null'] },
           parent: { type: ['string', 'null'] },
           estimate,
-          run: { ...run, type: ['object', 'null'] },
+          run: runChange,
           labels: change('label names'),
           blocks: change('tasks this one blocks'),
           blockedBy: change('tasks that block this one'),

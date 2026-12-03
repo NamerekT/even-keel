@@ -479,6 +479,12 @@ describe('the run of a task (BTN-983)', () => {
     expect(runs.of(ABC, 'ABC-1')).toBeUndefined()
   })
 
+  it('every field null clears the run, as the schema without a null run says (EKR-162)', async () => {
+    runs.set(ABC, 'ABC-1', { provider: 'claude', model: 'opus', effort: 'high' })
+    expect(await call('task_update', { key: 'ABC-1', run: { provider: null, model: null, effort: null, machines: [] } })).toBe('ABC-1: run → as the project says')
+    expect(runs.of(ABC, 'ABC-1')).toBeUndefined()
+  })
+
   it('refuses a model without a provider, an unknown field and a task that is not there, and keeps nothing', async () => {
     expect(await refusal(call('tasks_create', { tasks: [{ title: 'A', run: { model: 'opus' } }] }))).toMatch(/^task 1: .*opus/)
     expect(await refusal(call('task_update', { key: 'ABC-1', run: { model: 'opus' } }))).toMatch(/opus/)
