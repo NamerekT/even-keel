@@ -52,7 +52,7 @@ function allowanceOf(body: unknown, at: string): RateLimits | 'unlimited' | 'no-
       if (quota.has_quota === false) continue
       const left = quota.remaining === undefined && nonnegative(quota.entitlement) && nonnegative(quota.credits_used)
         ? Math.max(0, quota.entitlement - quota.credits_used) : quota.remaining
-      const window = spentDespiteFlag(quota) ? { usedPercentage: 100, resetsAt, left: 0 } : counted(quota.entitlement, left, resetsAt)
+      const window = spentDespiteFlag(quota) || overAllowance(quota) ? { usedPercentage: 100, resetsAt, left: 0 } : counted(quota.entitlement, left, resetsAt)
       if (window !== undefined) {
         const overage = copilotOverage(quota, at)
         return { ...monthOnly(window, at), ...(overage !== undefined && { overage }) }
@@ -143,6 +143,14 @@ function get(url: string, authorization: string, timeoutMs: number, fetchImpl: t
 function spentDespiteFlag(quota: Record<string, unknown>): boolean {
   return quota.unlimited === true && (quota.remaining === 0 || quota.entitlement === 0) &&
     nonnegative(quota.credits_used) && quota.credits_used > 0 && quota.overage_permitted === false
+}
+
+/** A chosen allowance gone over: a negative `remaining`, or more credits used than the entitlement. */
+function overAllowance(quota: Record<string, unknown>): boolean {
+  if (quota.unlimited === true) return false
+  if (typeof quota.remaining === 'number' && quota.remaining < 0) return true
+  return quota.remaining === undefined && nonnegative(quota.entitlement) && quota.entitlement > 0 &&
+    nonnegative(quota.credits_used) && quota.credits_used > quota.entitlement
 }
 
 function counted(total: unknown, left: unknown, resetsAt: string): LimitWindow | undefined {

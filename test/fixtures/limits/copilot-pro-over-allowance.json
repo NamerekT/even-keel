@@ -1,0 +1,15 @@
+{
+  "quota_reset_date": "2030-02-01",
+  "quota_snapshots": {
+    "premium_interactions": {
+      "entitlement": 1000,
+      "remaining": -6,
+      "quota_remaining": -5.9,
+      "percent_remaining": 0,
+      "unlimited": false,
+      "overage_permitted": true,
+      "overage_count": 6,
+      "credits_used": 1006
+    }
+  }
+}
