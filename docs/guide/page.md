@@ -115,7 +115,7 @@ An error on a card says what to do, and where a setting, an access profile or an
 
 The gear at the end of the header opens a menu:
 
-![The gear menu open: Settings, Status with a green dot and all good, Tools, Hotkeys, the theme switch, Report a problem, and the version with a newer release available](images/gear-menu.webp)
+![The gear menu open: Settings, Status with a green dot and all good, Tools, Hotkeys, the theme switch, the Unattended switch, Report a problem, and the version with a newer release available](images/gear-menu.webp)
 
 The gear has a dot when something is wrong, and the menu's **Status** row leads to `/status`, one screen:
 
