@@ -67,6 +67,20 @@ describe('machineAccountView', () => {
     expect([...view.hubFolders]).toEqual([['claude:folder', 'john']])
   })
 
+  it("takes the hub's folder the machine's chain runs in a folder there, a key's too, ahead of the e-mail (EKR-159)", () => {
+    const accounts = [
+      account('work', { agent: 'copilot', email: null, name: 'Copilot there', apiKey: true, hubKeys: ['copilot'] }),
+      account('folder', { email: 'john@example.com', hubKeys: ['jane'] }),
+      account('other', { agent: 'copilot', email: null, apiKey: true }),
+    ]
+    const hubCopilot = entry('copilot', { agent: 'copilot', name: 'Copilot work', apiKey: true, status: { loggedIn: true, authMethod: 'api_key', email: null, orgName: null, subscriptionType: null } })
+    const view = machineAccountView(hub([hubCopilot, entry('john'), entry('jane', { name: 'Jane' })]), card({ accounts }), signIn(accounts))
+    expect(view.view.accounts.slice(0, 3).map((each) => [each.key, each.name])).toEqual([['copilot:work', 'Copilot work'], ['claude:folder', 'Jane'], ['copilot:other', null]])
+    expect([...view.hubFolders]).toEqual([['copilot:work', 'copilot'], ['claude:folder', 'jane']])
+    expect(view.here.get('copilot')).toBe('copilot:work')
+    expect(machineLevels([{ account: 'copilot', source: 'project' }], view)).toEqual([{ account: 'copilot:work', source: 'project' }])
+  })
+
   it("carries a folder being removed there and the machine's VS Code by the view's keys (BTN-1584)", () => {
     const accounts = [account('folder', { removing: true }), account('other')]
     const apps = [{ app: 'vscode' as const, account: 'other', dir: '/home/example/.claude-other', error: null, sessions: [{ name: 'Chat', session: 's9', account: 'other', status: null }] }]

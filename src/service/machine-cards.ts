@@ -46,8 +46,11 @@ export async function machineCards(deps: MachineCardsDeps): Promise<MachineCard[
     const mirror = isOwn ? undefined : deps.mirror(record.id)
     const facts = mirror?.facts()
     const panel = isOwn ? deps.ownAccounts() : mirror?.page.panel()
+    const here = Object.entries(facts?.accountsHere ?? {})
+    const hubKeysOf = (folder: string) => here.flatMap(([hub, there]) => (there === folder ? [hub] : []))
     const accounts = (panel?.accounts ?? []).map((entry): MachineCardAccount => ({
       ...machineAccountOf(entry),
+      ...(hubKeysOf(entry.key).length > 0 && { hubKeys: hubKeysOf(entry.key) }),
       name: entry.name ?? null,
       limits: isOwn ? entry.limits : mirror!.page.limits(entry.key),
       ...(entry.sessions !== undefined && entry.sessions.length > 0 && { sessions: entry.sessions }),

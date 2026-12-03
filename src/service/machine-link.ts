@@ -21,7 +21,7 @@ import { busyChains } from '../updates/settle.js'
 import { installed } from '../updates/watcher.js'
 import { machinesPortOf } from '../link/address.js'
 import { DatabaseHubStore } from '../link/hub-store.js'
-import { hubIdentity } from '../link/identity.js'
+import { hubIdentity, hubKeySalt } from '../link/identity.js'
 import { JoinRequests } from '../link/join-requests.js'
 import { MachineNetwork } from './machine-network.js'
 import { sessionTranscripts } from './session-transcripts.js'
@@ -173,6 +173,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
   const hubStore = new DatabaseHubStore(ctx.db)
   const machineStore = new DatabaseMachineStore(machineDb)
   let own = ''
+  const keySalt = await hubKeySalt(ctx.db)
 
   const moves = await TaskMoves.open({ db: ctx.db, writes: ctx.writes })
   const assignments = await Assignments.open({
@@ -267,7 +268,8 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
         return server === undefined ? undefined : { server, required: !ctx.briefOn(project), ...(server !== TASKS_SERVER && servesTasks(adapter) ? { also: TASKS_SERVER } : {}) }
       },
       ...(elsewhere !== undefined ? { catalog: (projects: string[]) => ctx.packages.catalogFor(projects, routes), memory: () => memoryFolders.of(elsewhere), ownConfig: () => ownConfigs.has(elsewhere) } : {}),
-      accounts: () => briefAccounts(foldersHere(ctx, hubIdentities)),
+      accounts: () => briefAccounts(foldersHere(ctx, hubIdentities, keySalt)),
+      keySalt,
     })
   }
 

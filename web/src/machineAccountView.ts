@@ -60,8 +60,9 @@ const keyOf = (account: Pick<MachineCardAccount, 'agent' | 'key'>): string => `$
 
 /**
  * The view a machine elsewhere's header and accounts page show in the hub's blocks: an account of the machine takes
- * the name and plan of the hub's folder of the same e-mail (`hubFolderOf`), one name for the hub and every machine
- * (BTN-1584); one the hub lacks, a key among them, its own name there. The limits are the machine's own. Keys are the
+ * the name and plan of the hub's folder its chain runs there (`hubKeys`, the machine's `folderHere`, EKR-159), else,
+ * from a machine that told none, of the same e-mail (`hubFolderOf`), one name for the hub and every machine
+ * (BTN-1584); one the hub lacks its own name there. The limits are the machine's own. Keys are the
  * view's own, so no control of the hub's rows can reach a folder of the hub from it.
  */
 export function machineAccountView(hub: AccountView, card: MachineCard, signIn: MachineSignIn | undefined): MachineAccounts {
@@ -72,9 +73,11 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
   const tokens = new Map<string, MachineToken>()
   const ordered = [...card.accounts.filter((each) => each.signedIn), ...card.accounts.filter((each) => !each.signedIn)]
   const own = ordered.map((account): AccountEntry => {
-    const match = hubFolderOf(hub.accounts, account.agent, account.email)
+    const told = (account.hubKeys ?? []).flatMap((each) => hub.accounts.filter((entry) => entry.key === each))
+    const match = account.hubKeys === undefined ? hubFolderOf(hub.accounts, account.agent, account.email) : told[0]
     const key = keyOf(account)
     folders.set(key, account.key)
+    for (const each of told.slice(1)) if (!here.has(each.key)) here.set(each.key, key)
     if (account.longToken === true) {
       // The hub works the two marks out over the machine's sign-ins, not over its card.
       const told = signIn?.accounts.find((each) => keyOf(each) === key) ?? account

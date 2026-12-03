@@ -73,6 +73,11 @@ export interface MachineFacts {
   compactions?: Record<string, number>
   /** By account folder, the Claude folders signed in to claude.ai: whose account it is and whether it is polled (BTN-991). */
   identities?: Record<string, AccountTie>
+  /**
+   * By the hub's account folder its brief names, the machine's own folder of its account (`accountsHere`, EKR-159): the
+   * one its chain would run it on, for the hub's panel of the machine to match by the same rule; one with none is absent.
+   */
+  accountsHere?: Record<string, string>
   /** By project, what each task's working folder holds (`TaskWorks.view`): the page's task rows. */
   works?: Record<string, Record<string, TaskWork>>
   /** By project, the lines each task's branch changed (`TaskWorks.diffs`): the chat's foot. */
@@ -94,7 +99,7 @@ export interface MachineFacts {
 
 export const resetKey = (account: string, at: string, text?: string): string => `${account}\n${at}\n${text ?? ''}`
 
-const SECTIONS = ['tasks', 'projects', 'ledger', 'limits', 'resets', 'sessions', 'mailbox', 'usage', 'owners', 'compactions', 'identities', 'works', 'diffs', 'gitFound', 'checkouts'] as const
+const SECTIONS = ['tasks', 'projects', 'ledger', 'limits', 'resets', 'sessions', 'mailbox', 'usage', 'owners', 'compactions', 'identities', 'accountsHere', 'works', 'diffs', 'gitFound', 'checkouts'] as const
 type Section = (typeof SECTIONS)[number]
 
 /** The entries of one section that changed since the last post: `set` — new or changed, `gone` — no longer there. */

@@ -34,6 +34,8 @@ export interface BriefSources {
   catalog?: (projects: string[]) => CatalogBrief
   /** Whose account each of the hub's account folders is (BTN-1311), for the machine to find its own folder of it. */
   accounts?: () => Record<string, BriefAccount>
+  /** The salt `accounts` prints keys on (EKR-159). */
+  keySalt?: string
   /** The machine's folders bound to projects' memory beyond its pool (BTN-1648); a machine elsewhere only. */
   memory?: () => MemoryFolder[]
   /** The machine's "Own configuration" (BTN-1745); a machine elsewhere only, the own one reads the hub's store. */
@@ -56,6 +58,7 @@ export function hubBrief(sources: BriefSources): HubBrief {
   return {
     active: state.active.filter((chain) => projects.includes(chain.project)).map(({ project, paused }) => ({ project, paused })),
     ...(sources.accounts === undefined ? {} : { accounts: sources.accounts() }),
+    ...(sources.keySalt === undefined ? {} : { keySalt: sources.keySalt }),
     hubServers: sources.hubServers?.() ?? [],
     ...(sources.cliConsent === undefined ? {} : { cliConsent: sources.cliConsent() }),
     trackers: Object.fromEntries(projects.flatMap((project) => { const tracker = sources.tracker?.(project); return tracker === undefined ? [] : [[project, tracker]] })),

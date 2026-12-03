@@ -187,6 +187,11 @@ export interface MachineCardAccount extends MachineAccount {
    * `auth.json` and whether it holds a Zen key. Its view groups it by them, not by the hub's folder of the e-mail (BTN-1982).
    */
   openCode?: { authMethod: string | null; providers: string | null }
+  /**
+   * The hub's folders whose account the machine's chain runs in this folder (`MachineFacts.accountsHere`, EKR-159), in
+   * the hub's order; none — none, or a machine before it, matched by e-mail instead.
+   */
+  hubKeys?: string[]
 }
 
 /** A machine of a project's pool, as the section "Machines" of its settings shows it (BTN-1271). */
