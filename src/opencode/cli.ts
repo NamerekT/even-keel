@@ -296,6 +296,23 @@ function parse(line: string): Record<string, unknown> | undefined {
   }
 }
 
+interface StartedTurn {
+  session: string
+  pid: number
+  out: string
+  at: number
+}
+
+/**
+ * A turn whose process exited at once on "database is locked": another OpenCode process of the folder held
+ * `opencode.db` while it opened it (EKR-160). It wrote no event and left no session row, else the turn would have
+ * been taken, so starting it again once delivers the prompt once.
+ */
+class LockedStart extends NoticeError {}
+
+const DATABASE_LOCKED = /database is locked/i
+const LOCKED_RETRY_MS = 2_000
+
 export class OpenCodeCli {
   private readonly logs = new OpenCodeLog()
 
@@ -433,7 +450,17 @@ export class OpenCodeCli {
    * none yet is found in the account's database by its title. A resume takes its own id once the process outlives
    * `RESUME_GRACE_MS`.
    */
-  private async turn(home: AccountHome, start: SessionStart, args: string[], cwd: string, failure: Notice, window: SessionWindow | undefined): Promise<{ session: string; pid: number; out: string; at: number }> {
+  private async turn(home: AccountHome, start: SessionStart, args: string[], cwd: string, failure: Notice, window: SessionWindow | undefined): Promise<StartedTurn> {
+    try {
+      return await this.startTurn(home, start, args, cwd, failure, window)
+    } catch (error) {
+      if (!(error instanceof LockedStart)) throw error
+      await delay(LOCKED_RETRY_MS)
+      return this.startTurn(home, start, args, cwd, failure, window)
+    }
+  }
+
+  private async startTurn(home: AccountHome, start: SessionStart, args: string[], cwd: string, failure: Notice, window: SessionWindow | undefined): Promise<StartedTurn> {
     keepOwnInstructions(home.dir)
     clearDeadLocks(home.dir)
     const config = sessionConfig(start, projectServers(cwd), skillDirs(start, cwd), pluginFiles(start), window)
@@ -476,7 +503,7 @@ export class OpenCodeCli {
       if (exited || Date.now() > deadline) {
         if (!exited && child.pid !== undefined) await killTree(child.pid)
         const detail = text.trim().slice(-500) || silentTurnDetail({ exited, spawnError, waitedMs: Date.now() - at })
-        throw new NoticeError({ ...failure, detail })
+        throw exited && DATABASE_LOCKED.test(text) ? new LockedStart({ ...failure, detail }) : new NoticeError({ ...failure, detail })
       }
       await delay(POLL_MS)
     }

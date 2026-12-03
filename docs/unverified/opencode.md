@@ -72,6 +72,10 @@ A live turn that has changed no row of its session and written no event for 30 m
 
 Even Keel and Tally open `opencode.db` read-only while OpenCode writes it in WAL mode. A read during a checkpoint of the WAL may fail with "database is locked"; the feed then keeps its last state until the next poll, and a stats run logs the file as failed and reads it next time. Never seen in the checks.
 
+## A locked database at an OpenCode turn's start (EKR-160)
+
+A turn whose process exits with "database is locked" before any event starts once more 2 s later (`docs/sessions/opencode.md`, "A locked database at the start"). Only unit-tested with a stand-in process: the real failure (03.12.2026, OpenCode 1.19.5, Windows, the first turn of a folder signed in to Copilot five minutes before) was not reproduced in 19 tries on a fresh folder without a sign-in, so neither the holder of the lock nor whether 2 s outlast it is known. In those tries one of Even Keel's own read-only reads failed with "database is locked" during an OpenCode start, the reverse of this case. If wrong, the chain still pauses with `opencode: could not start … database is locked`. **Check:** a fresh OpenCode folder, signed in, gets a task with a model set; its first turn starts, and the service log has no second start, or one that went through. **Workaround:** press "Resume": the second start finds the database free.
+
 
 ## OpenCode Protection (BTN-486)
 
