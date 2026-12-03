@@ -22,22 +22,27 @@ function commit(marker: string, version = '1.0.0'): string {
   return git('rev-parse', 'HEAD')
 }
 
+/** The hook's code, fixed: the paths and the move come from `hook.json` beside it, never spliced into the source. */
+const HOOK = [
+  "const { execFileSync } = require('node:child_process')",
+  "const fs = require('node:fs')",
+  "const { join } = require('node:path')",
+  "const { armed, root, how } = require('./hook.json')",
+  'if (fs.existsSync(armed)) {',
+  '  fs.rmSync(armed)',
+  "  const git = (...args) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { cwd: root })",
+  "  if (how === 'away') git('reset', '-q', '--hard', 'HEAD~1')",
+  "  fs.writeFileSync(join(root, 'marker'), how)",
+  "  fs.writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.1.0', scripts: { build: 'node build.cjs' } }))",
+  "  git('add', 'marker', 'package.json')",
+  "  git('commit', '-qm', how)",
+  '}',
+].join('\n')
+
 /** The merge the hook plays once: `onward` — a new commit on the branch, `away` — the branch reset to another line. */
 function arm(how: 'onward' | 'away'): void {
-  const script = [
-    "const { execFileSync } = require('node:child_process')",
-    "const fs = require('node:fs')",
-    `if (fs.existsSync(${JSON.stringify(armed())})) {`,
-    `  fs.rmSync(${JSON.stringify(armed())})`,
-    `  const git = (...args) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { cwd: ${JSON.stringify(root)} })`,
-    ...(how === 'away' ? ["  git('reset', '-q', '--hard', 'HEAD~1')"] : []),
-    `  fs.writeFileSync(${JSON.stringify(join(root, 'marker'))}, ${JSON.stringify(how)})`,
-    `  fs.writeFileSync(${JSON.stringify(join(root, 'package.json'))}, ${JSON.stringify(JSON.stringify({ name: 'fixture', version: '1.1.0', scripts: { build: 'node build.cjs' } }))})`,
-    "  git('add', 'marker', 'package.json')",
-    `  git('commit', '-qm', ${JSON.stringify(how)})`,
-    '}',
-  ]
-  writeFileSync(join(base, 'hook.cjs'), script.join('\n'))
+  writeFileSync(join(base, 'hook.json'), JSON.stringify({ armed: armed(), root, how }))
+  writeFileSync(join(base, 'hook.cjs'), HOOK)
   writeFileSync(armed(), '')
 }
 

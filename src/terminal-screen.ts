@@ -1,7 +1,11 @@
-/** A whole escape: CSI (`ESC[…<final>`), OSC (`ESC]…BEL` or `ESC]…ESC\`) or a two-character one (`ESC7`, `ESC(B`). */
-const ESCAPE = /^\u001b(?:\[([0-?]*)[ -/]*([@-~])|\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[ -/]*[0-Z\\^-~])/
+/**
+ * A whole escape: CSI (`ESC[…<final>`), OSC (`ESC]…BEL` or `ESC]…ESC\`) or a two-character one (`ESC7`, `ESC(B`). The
+ * byte ranges are ECMA-48's: parameters 0x30–0x3F, intermediates 0x20–0x2F, a CSI's final 0x40–0x7E, a two-character
+ * escape's final 0x30–0x7E but `[` and `]`, which start a CSI and an OSC.
+ */
+const ESCAPE = /^\u001b(?:\[([\x30-\x3f]*)[\x20-\x2f]*([\x40-\x7e])|\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[\x20-\x2f]*[\x30-\x5a\x5c\x5e-\x7e])/
 /** The start of an escape the next chunk will finish. */
-const UNFINISHED = /^\u001b(?:\[[0-?]*[ -/]*|\][^\u0007\u001b]*\u001b?|[ -/]*)$/
+const UNFINISHED = /^\u001b(?:\[[\x30-\x3f]*[\x20-\x2f]*|\][^\u0007\u001b]*\u001b?|[\x20-\x2f]*)$/
 const TAB = 8
 const MAX_LINES = 1000
 
