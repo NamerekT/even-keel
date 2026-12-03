@@ -72,8 +72,11 @@ export function sideAnswer(side: Side, asked: Asked): string {
 
 /** The shell tool among the offered ones and its arguments for a command; `null` — none is offered. */
 export function shellCall(tools: string[], command: string): { name: string; args: Record<string, unknown> } | null {
-  const name = tools.find((tool) => Object.hasOwn(SHELLS, tool))
-  return name === undefined ? null : { name, args: SHELLS[name]!(command) }
+  for (const name of tools) {
+    const args = SHELLS.get(name)
+    if (args !== undefined) return { name, args: args(command) }
+  }
+  return null
 }
 
 /**
@@ -85,12 +88,12 @@ export function escalated(cmd: string, platform: NodeJS.Platform = process.platf
   return platform !== 'win32' && /^git\s/.test(cmd) ? { sandbox_permissions: 'require_escalated', justification: "git writes the main checkout's .git" } : {}
 }
 
-const SHELLS: Record<string, (command: string) => Record<string, unknown>> = {
-  bash: (command) => ({ command, description: 'Scripted step' }),
-  Bash: (command) => ({ command, description: 'Scripted step' }),
-  exec_command: (cmd) => ({ cmd, ...escalated(cmd) }),
-  shell_command: (command) => ({ command }),
-}
+const SHELLS = new Map<string, (command: string) => Record<string, unknown>>([
+  ['bash', (command) => ({ command, description: 'Scripted step' })],
+  ['Bash', (command) => ({ command, description: 'Scripted step' })],
+  ['exec_command', (cmd) => ({ cmd, ...escalated(cmd) })],
+  ['shell_command', (command) => ({ command })],
+])
 
 /** The input tokens an answer reports unless its reply says otherwise. */
 export const SMALL_USAGE = 1000

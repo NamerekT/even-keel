@@ -150,6 +150,15 @@ describe('attachments', { timeout: SLOW }, () => {
     expect(sniffedType(Buffer.from('<svg>'))).toBe('image/svg+xml')
     expect(sniffedType(Buffer.from('<?xml version="1.0"?><note/>'))).toBe('application/octet-stream')
   })
+
+  it('sees past comments and a doctype in linear time, never backtracking over them', () => {
+    const started = Date.now()
+    expect(sniffedType(Buffer.from(`${'<!---->'.repeat(500)}x`))).toBe('application/octet-stream')
+    expect(sniffedType(Buffer.from(`<!DOCTYPE svg [${']'.repeat(2000)}`))).toBe('application/octet-stream')
+    expect(sniffedType(Buffer.from(`<!DOCTYPE svg${' '.repeat(4000)}`))).toBe('application/octet-stream')
+    expect(Date.now() - started).toBeLessThan(500)
+    expect(sniffedType(Buffer.from('<!-- a --- b ---><!DOCTYPE svg [ <!ENTITY e "x"> ] ><svg/>'))).toBe('image/svg+xml')
+  })
 })
 
 describe('sweep', { timeout: SLOW }, () => {

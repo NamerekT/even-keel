@@ -161,8 +161,12 @@ export function sniffedType(first: Uint8Array): string {
   return 'application/octet-stream'
 }
 
-/** A byte order mark, then an XML declaration, comments and a doctype (an internal subset too) before `<svg`. */
-const SVG_ROOT = /^﻿?\s*(?:<\?xml[^>]*\?>\s*)?(?:(?:<!--[\s\S]*?-->|<!DOCTYPE\s[^[>]*(?:\[[\s\S]*?\])?\s*>)\s*)*<svg[\s>/]/i
+/**
+ * A byte order mark, then an XML declaration, comments and a doctype (an internal subset too) before `<svg`. Each piece
+ * matches one way only — a comment never runs past its `-->`, a subset past its `]` — so a file of many comments without
+ * `<svg` fails at once instead of backtracking exponentially.
+ */
+const SVG_ROOT = /^﻿?\s*(?:<\?xml[^>]*\?>\s*)?(?:(?:<!--(?:[^-]|-(?!->))*-->|<!DOCTYPE\s[^[>]*(?:\[[^\]]*\][^>]*)?>)\s*)*<svg[\s>/]/i
 
 /** Enough of a file for `sniffedType` to see past an SVG's declaration, comments and doctype. */
 const HEAD_BYTES = 4096
