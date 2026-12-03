@@ -13,6 +13,7 @@ Samples of the subscription limit answers of plans the author does not have (EKR
 | `claude-team-oauth-usage.json` | Claude Team/Enterprise seat, `/api/oauth/usage` | 2026-10-18 | [claude-swap#476](https://github.com/realiti4/claude-swap/issues/476) |
 | `codex-429-plus-premium.json` | ChatGPT Plus, the Codex backend's 429 with `premium` as the active limit: headers and body | 2026-10-30 | [openai/codex#58413](https://github.com/openai/codex/issues/58413) (codex 0.165.0) |
 | `copilot-business-spent.json` | Copilot Business seat with spent premium requests, `copilot_internal/user` | 2026-11-14 | [bobiverse#7371](https://github.com/SimonBarnett/bobiverse/issues/7371) (a summary of the answer, not the raw one) |
+| `copilot-pro-over-allowance.json` | Paid Copilot over its monthly allowance, `copilot_internal/user` | 2026-12-03 | [paseo#11005](https://github.com/getpaseo/paseo/issues/11005) (the shape of its negative `remaining`; values and dates made up) |
 
 ## What each sample holds
 

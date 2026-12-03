@@ -64,6 +64,20 @@ describe('Copilot AI credits', () => {
   })
 })
 
+describe('Copilot allowance gone over', () => {
+  const OVER = JSON.parse(readFileSync('test/fixtures/limits/copilot-pro-over-allowance.json', 'utf8'))
+  const over = OVER.quota_snapshots.premium_interactions
+
+  it('reads a negative remaining as a full month', () => {
+    expect(copilotLimits(OVER, AT)).toMatchObject({ month: { usedPercentage: 100, left: 0, resetsAt: RESET }, overage: { enabled: true } })
+  })
+
+  it('reads credits above the entitlement as a full month', () => {
+    const { remaining: _, ...rest } = over
+    expect(copilotLimits(quota(rest), AT)).toMatchObject({ month: { usedPercentage: 100, left: 0 } })
+  })
+})
+
 describe('Copilot unlimited flag contradicted by the quota (EKR-133)', () => {
   const SPENT: { quota_snapshots: { premium_interactions: Record<string, unknown> } } =
     JSON.parse(readFileSync('test/fixtures/limits/copilot-business-spent.json', 'utf8'))
