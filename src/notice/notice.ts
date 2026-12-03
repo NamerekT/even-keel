@@ -1,3 +1,4 @@
+import { stripAnsi } from '../ansi.js'
 import { en } from './en.js'
 import { ADVICE } from './en-advice.js'
 
@@ -23,7 +24,16 @@ export interface NoticeExtras {
 export type Notice = { [K in NoticeCode]: { code: K; params: NoticeParams<K>; detail?: string; cause?: Notice; items?: Notice[] } }[NoticeCode]
 
 export function notice<K extends NoticeCode>(code: K, params: NoticeParams<K>, extras: NoticeExtras = {}): Notice {
-  return { code, params, ...extras } as Notice
+  return withPlainDetail({ code, params, ...extras } as Notice)
+}
+
+/**
+ * A detail is often a CLI's output as it is: colour codes and `\r` would reach the page raw (EKR-161).
+ * Cleaned here and in `NoticeError`, where every adapter's detail passes, rather than in each adapter.
+ */
+function withPlainDetail(notice: Notice): Notice {
+  if (notice.detail === undefined) return notice
+  return { ...notice, detail: stripAnsi(notice.detail).replace(/\r\n?/g, '\n') }
 }
 
 export function textNotice(text: string): Notice {
@@ -31,11 +41,12 @@ export function textNotice(text: string): Notice {
 }
 
 export class NoticeError extends Error {
-  constructor(
-    readonly notice: Notice,
-    options?: ErrorOptions,
-  ) {
-    super(englishOf(notice), options)
+  readonly notice: Notice
+
+  constructor(notice: Notice, options?: ErrorOptions) {
+    const plain = withPlainDetail(notice)
+    super(englishOf(plain), options)
+    this.notice = plain
   }
 }
 

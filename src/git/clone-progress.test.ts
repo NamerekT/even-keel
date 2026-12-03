@@ -68,7 +68,7 @@ describe('remoteFailure', () => {
     expect(remoteFailure(out, 'git@example.com:owner/storefront.git')).toEqual({
       code: 'git.remoteHostKey',
       params: { remote: 'git@example.com:owner/storefront.git', host: 'example.com', command: 'ssh -T git@example.com' },
-      detail: out,
+      detail: `Host key verification failed.${SSH_TAIL}`,
     })
   })
 
