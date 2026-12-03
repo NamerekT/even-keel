@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { say, t } from '../i18n/index.js'
+import { keySources } from '../keySources.js'
+import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { useBackdropClose } from '../ui/backdrop.js'
@@ -7,6 +9,7 @@ import { FieldStrip } from '../ui/FieldStrip.js'
 import { CheckIcon, CloseIcon } from '../ui/icons.js'
 import { secretInput } from '../ui/secret.js'
 import { AgentIcon } from './accountParts.js'
+import { KeyFromElsewhere, placeLabel, type PickedKey } from './KeyFromElsewhere.js'
 import '../tools/addPackage.css'
 import './accountAdd.css'
 
@@ -36,9 +39,13 @@ interface Props {
 
 const gets = (agent: string): string => (t.machinePanel.view.keyGets as Record<string, string>)[agent] ?? ''
 
+/** A picked key as its field shows it: dots, then its tail with no space between, as a key looks. */
+const pickedValue = (tail: string): string => '•'.repeat(12) + tail
+
 /**
  * An API key for a machine elsewhere (BTN-1684): `machines/key` sends it to the machine, which checks it with the
- * provider and keeps it in its own folder; the refusal shows under the field.
+ * provider and keeps it in its own folder; the refusal shows under the field. A key taken from another place
+ * (EKR-155) goes by `machines/sharedKey`: the hub reads it there itself, the page never sees it.
  */
 export function MachineKeyForm({ head, provider, label, help, action, machine, agents, folder, busy, onAdded, back, extra }: Props) {
   const view = t.machinePanel.view
@@ -49,13 +56,35 @@ export function MachineKeyForm({ head, provider, label, help, action, machine, a
   const [agent, setAgent] = useState(agents[0] ?? 'claude')
   const [key, setKey] = useState('')
   const [name, setName] = useState('')
+  const [picked, setPicked] = useState<PickedKey | null>(null)
+  const keyField = useRef<HTMLInputElement>(null)
+  const { state } = useLive()
+  const places = state === null ? [] : keySources(state, machine.id, agent, provider)
   const working = busy || sending
-  const ready = !working && key.trim() !== ''
+  const token = agent === 'copilot'
+  const ready = !working && (picked !== null || key.trim() !== '')
+
+  const pickAgent = (next: string) => {
+    setAgent(next)
+    setPicked(null)
+  }
+  const pick = (next: PickedKey) => {
+    setPicked(next)
+    if (folder === undefined) setName(next.key.name)
+  }
+  const typeInstead = () => {
+    setPicked(null)
+    requestAnimationFrame(() => keyField.current?.focus())
+  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!ready) return
-    if (await send('machines/key', { machine: machine.id, agent, key, name, ...(folder !== undefined && { folder }), ...(provider !== undefined && { provider }) })) onAdded()
+    const rest = { name, ...(folder !== undefined && { folder }), ...(provider !== undefined && { provider }) }
+    const sent = picked === null
+      ? await send('machines/key', { machine: machine.id, agent, key, ...rest })
+      : await send('machines/sharedKey', { machine: machine.id, agent, from: picked.key.from, ...(picked.place.place !== 'hub' && { fromMachine: picked.place.place }), ...rest })
+    if (sent) onAdded()
   }
 
   return (
@@ -68,7 +97,7 @@ export function MachineKeyForm({ head, provider, label, help, action, machine, a
             <div className="account-add__ways">
               {agents.map((each) => (
                 <label key={each} className="account-add__way">
-                  <input type="radio" name={group} value={each} checked={each === agent} onChange={() => setAgent(each)} />
+                  <input type="radio" name={group} value={each} checked={each === agent} onChange={() => pickAgent(each)} />
                   <span className="account-add__way-icon"><AgentIcon agent={each} /></span>
                   <span className="account-add__way-title">{t.account.agents[each as keyof typeof t.account.agents]}</span>
                   <span className="account-add__way-check"><CheckIcon /></span>
@@ -82,17 +111,28 @@ export function MachineKeyForm({ head, provider, label, help, action, machine, a
           <span className="add-package__label-row">
             <label className="add-package__label" htmlFor={keyId}>{label ?? (agents.length > 1 ? t.addAccount.key.key : gets(agent) || t.addAccount.key.key)}</label>
             {help !== undefined && help !== '' && <HelpTip text={help} align="start" />}
+            {places.length > 0 && (
+              <span className="key-from__links">
+                {picked !== null && <button type="button" className="link-button" disabled={working} onClick={typeInstead}>{token ? view.keyFromTypeToken : view.keyFromType}</button>}
+                <KeyFromElsewhere places={places} token={token} kinds={agent === 'opencode' && provider === undefined} disabled={working} onPick={pick} />
+              </span>
+            )}
           </span>
-          <FieldStrip line={failure === null ? null : { tone: 'error', text: say(failure) }} fold wide>
-            <input
-              className="add-package__input add-package__input--mono"
-              {...secretInput()}
-              id={keyId}
-              value={key}
-              aria-invalid={failure !== null}
-              onChange={(event) => setKey(event.target.value)}
-              autoFocus={head === undefined}
-            />
+          <FieldStrip line={failure !== null ? { tone: 'error', text: say(failure) } : picked === null ? null : { tone: 'plain', text: view.keyFromPicked(token, picked.key.name, picked.place.place === 'hub' ? null : placeLabel(picked.place)) }} fold wide>
+            {picked === null ? (
+              <input
+                ref={keyField}
+                className="add-package__input add-package__input--mono"
+                {...secretInput()}
+                id={keyId}
+                value={key}
+                aria-invalid={failure !== null}
+                onChange={(event) => setKey(event.target.value)}
+                autoFocus={head === undefined}
+              />
+            ) : (
+              <input className="add-package__input add-package__input--mono" id={keyId} value={pickedValue(picked.key.tail)} readOnly aria-invalid={failure !== null} />
+            )}
           </FieldStrip>
         </div>
         {folder === undefined && (

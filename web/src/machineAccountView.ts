@@ -56,6 +56,9 @@ const BLANK = {
   configPending: false, apiKey: false, limits: null, usage: { state: 'ok', reason: null, since: null },
 } satisfies Partial<AccountEntry>
 
+/** A signed-out folder of the machine alone, no name or e-mail: its folder's name, never the view's `codex:…` key (EKR-155). */
+const rawName = (account: MachineCardAccount): string | null => (!account.signedIn && account.email === null ? account.key : null)
+
 const keyOf = (account: Pick<MachineCardAccount, 'agent' | 'key'>): string => `${account.agent}:${account.key}`
 
 /**
@@ -74,7 +77,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
   const ordered = [...card.accounts.filter((each) => each.signedIn), ...card.accounts.filter((each) => !each.signedIn)]
   const own = ordered.map((account): AccountEntry => {
     const told = (account.hubKeys ?? []).flatMap((each) => hub.accounts.filter((entry) => entry.key === each))
-    const match = account.hubKeys === undefined ? hubFolderOf(hub.accounts, account.agent, account.email) : told[0]
+    const match = account.hubKeys === undefined ? hubFolderOf(hub.accounts, account.agent, account.email, account.heldKey?.print) : told[0]
     const key = keyOf(account)
     folders.set(key, account.key)
     for (const each of told.slice(1)) if (!here.has(each.key)) here.set(each.key, key)
@@ -90,7 +93,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     return {
       ...BLANK,
       key,
-      name: match === undefined ? account.name : match.name,
+      name: match !== undefined ? match.name : account.name ?? rawName(account),
       agent: account.agent,
       status: {
         loggedIn: account.signedIn,

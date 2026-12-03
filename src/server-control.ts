@@ -110,6 +110,8 @@ export interface AccountControl {
   readAzure(): Done
   /** A new key in the folder of an API account, its name, roles and pools kept (BTN-418). */
   replaceApiKey(account: string, key: string): Promise<void>
+  /** The key the folder keeps itself, for another machine through the hub (EKR-155); no page route reads it. */
+  readApiKey(account: string): Promise<string>
   /** An OpenRouter account's management key for its balance, checked first; null removes it (BTN-868). */
   setManagementKey(account: string, key: string | null): Promise<void>
   renew(account: string): Done

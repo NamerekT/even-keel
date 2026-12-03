@@ -10,6 +10,8 @@ import {
   type AccountLogin,
   type AccountView,
   type AccountStatus,
+  type HeldKey,
+  type KeyKind,
   type LongToken,
   type PoolEntry,
   type SettingsEdit,
@@ -130,6 +132,14 @@ function inDays(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString()
 }
 
+const HELD_KINDS: Record<string, KeyKind> = { [CLAUDE]: 'anthropic', [CODEX]: 'openai', copilot: 'github', opencode: 'anthropic' }
+
+/** A fake key's kind, tail and print (EKR-155): the same folder and agent give the same print on the hub and a machine. */
+export function fakeHeldKey(agent: string, folder: string): HeldKey {
+  const tail = [...folder].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 65_536, 7).toString(16).padStart(4, '0')
+  return { kind: HELD_KINDS[agent] ?? 'anthropic', tail, print: `fake-${agent}-${folder}` }
+}
+
 /** An API account: the CLI reports no e-mail, so the folder key stands in for it (`withIdentity`). */
 function apiEntry(key: string, patch: Partial<AccountEntry> = {}): AccountEntry {
   return fakeEntry({
@@ -139,6 +149,7 @@ function apiEntry(key: string, patch: Partial<AccountEntry> = {}): AccountEntry 
     loginExpiresAt: null,
     apiKey: true,
     keyReplaceable: true,
+    ...(patch.cloud === undefined && { heldKey: fakeHeldKey(patch.agent ?? CLAUDE, key) }),
     ...patch,
   })
 }

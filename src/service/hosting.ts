@@ -727,9 +727,14 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       online: (machine) => network.connected(machine),
       control: (machine) => network.accountsOf(machine),
       panel: (machine) => network.remote(machine)?.page.panel(),
+      machines: () => network.mirrors().map(([machine]) => machine),
       name: (machine) => network.names()[machine] ?? machine,
       hubView: () => ctx.getState().account,
       hub: ctx.machineLink.services.account,
+      hubKey: (account) => {
+        const home = ctx.homes.find(account)
+        return home === undefined || home.global ? undefined : (ctx.homes.apiKeyOf(home) ?? undefined)
+      },
       log: (line) => console.log(line),
     }),
     machineRequests: ctx.machineLink.requests,

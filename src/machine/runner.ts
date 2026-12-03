@@ -33,6 +33,7 @@ export const FRESH_MS = 1_000
 const QUERIES = new Set([
   ...(['locate', 'head', 'tree', 'merged', 'carried', 'changes', 'history', 'modelBlock'] satisfies PortCommand[]).map((name) => `${COMMAND_PREFIX}${name}`),
   ...SERVICE_COMMANDS.transcript.map((name) => `transcript.${name}`),
+  'account.readApiKey',
 ])
 
 /** The machine's events of the chain: a command's result, the facts that changed, a handoff snapshot for the hub's database. */

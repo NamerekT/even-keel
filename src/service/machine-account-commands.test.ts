@@ -11,7 +11,7 @@ const view = (accounts: AccountEntry[], active = ''): AccountView => ({ accounts
 function setup(patch: Partial<MachineAccountDeps> = {}) {
   const machine = {
     remove: vi.fn(async () => {}), keep: vi.fn(), switchApp: vi.fn(async () => {}), rename: vi.fn(),
-    addApiKey: vi.fn(async () => {}), replaceApiKey: vi.fn(async () => {}),
+    addApiKey: vi.fn(async () => {}), replaceApiKey: vi.fn(async () => {}), readApiKey: vi.fn(async () => ''),
   }
   const hub = { rename: vi.fn(), switchTo: vi.fn() }
   const deps: MachineAccountDeps = {
@@ -21,6 +21,8 @@ function setup(patch: Partial<MachineAccountDeps> = {}) {
     name: () => 'Example laptop',
     hubView: () => view([entry('hub-token', 'john@example.com', { longToken: {} as never }), entry('hub-work', 'JOHN@example.com')], 'hub-token'),
     hub,
+    hubKey: () => undefined,
+    machines: () => ['laptop'],
     log: () => {},
     ...patch,
   }
@@ -160,6 +162,83 @@ describe('machineAccountCommands', () => {
       const { commands, machine } = setup({ online: () => false })
       expect(await codeOf(commands.key('laptop', { agent: 'claude', key: KEY, name: '' }))).toBe('machines.accountsOffline')
       expect(machine.addApiKey).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('a key from another place (EKR-155)', () => {
+    const KEY = 'sk-ant-api03-FAKE0000000000000000000000000000-example'
+    const held = (print: string) => ({ heldKey: { kind: 'anthropic' as const, tail: '0d9e', print } })
+
+    it("hands the hub's folder's key to the machine, the key never in the log", async () => {
+      const lines: string[] = []
+      const { commands, machine } = setup({ hubKey: (account) => (account === 'hub-key' ? KEY : undefined), log: (line) => void lines.push(line) })
+      await commands.sharedKey('laptop', { agent: 'claude', from: { account: 'hub-key' }, name: 'Team' })
+      expect(machine.addApiKey).toHaveBeenCalledWith('Team', KEY, 'claude')
+      expect(lines.join(' ')).toContain('hub-key')
+      expect(lines.join(' ')).not.toContain('sk-ant')
+    })
+
+    it("reads another machine's key through the link and names the new folder after its folder when the name is blank", async () => {
+      const laptop = { remove: vi.fn(), keep: vi.fn(), switchApp: vi.fn(), rename: vi.fn(), addApiKey: vi.fn(async () => {}), replaceApiKey: vi.fn(), readApiKey: vi.fn() }
+      const office = { ...laptop, addApiKey: vi.fn(), readApiKey: vi.fn(async () => KEY) }
+      const { commands } = setup({ control: async (machine) => (machine === 'office' ? office : laptop) })
+      await commands.sharedKey('laptop', { agent: 'claude', from: { machine: 'office', account: 'anthropic-api' }, name: ' ' })
+      expect(office.readApiKey).toHaveBeenCalledWith('anthropic-api')
+      expect(laptop.addApiKey).toHaveBeenCalledWith('anthropic-api', KEY, 'claude')
+    })
+
+    it('puts the key into a folder that keeps one of its own, as a typed key does', async () => {
+      const { commands, machine } = setup({ hubKey: () => KEY })
+      await commands.sharedKey('laptop', { agent: 'codex', from: { account: 'hub-key' }, name: '', folder: 'key-1' })
+      expect(machine.replaceApiKey).toHaveBeenCalledWith('key-1', KEY)
+    })
+
+    it('refuses a hub folder with no key of its own, and a source machine off the link, before the machine gets anything', async () => {
+      const { commands, machine } = setup({ hubKey: () => undefined, online: (id) => id !== 'office' })
+      expect(await codeOf(commands.sharedKey('laptop', { agent: 'claude', from: { account: 'hub-work' }, name: '' }))).toBe('account.unknown')
+      expect(await codeOf(commands.sharedKey('laptop', { agent: 'claude', from: { machine: 'office', account: 'x' }, name: '' }))).toBe('machines.accountsOffline')
+      expect(machine.addApiKey).not.toHaveBeenCalled()
+    })
+
+    it("renames a key folder tied by its print to the hub's folder there, on the hub", async () => {
+      const { commands, machine, hub } = setup({
+        panel: () => view([entry('anthropic-team', 'anthropic-team', held('p1'))]),
+        hubView: () => view([entry('team', 'team', held('p1'))]),
+      })
+      await commands.rename('laptop', 'anthropic-team', 'Team')
+      expect(hub.rename).toHaveBeenCalledWith('team', 'Team')
+      expect(machine.rename).not.toHaveBeenCalled()
+    })
+
+    it("does not tie a key folder to a hub folder of its name but another key", async () => {
+      const { commands, machine, hub } = setup({
+        panel: () => view([entry('api', 'api', held('p1'))]),
+        hubView: () => view([entry('api', 'api', held('p2'))]),
+      })
+      await commands.rename('laptop', 'api', 'Mine')
+      expect(machine.rename).toHaveBeenCalledWith('api', 'Mine')
+      expect(hub.rename).not.toHaveBeenCalled()
+    })
+
+    it('renames the copies of the same key on the other machines on the link when the hub has none', async () => {
+      const laptop = { remove: vi.fn(), keep: vi.fn(), switchApp: vi.fn(), rename: vi.fn(), addApiKey: vi.fn(), replaceApiKey: vi.fn(), readApiKey: vi.fn() }
+      const office = { ...laptop, rename: vi.fn() }
+      const panels: Record<string, AccountView> = {
+        laptop: view([entry('ci', 'ci', held('p1'))]),
+        office: view([entry('ci-key', 'ci-key', held('p1')), entry('other', 'other', held('p2')), entry('codex-ci', 'codex-ci', { ...held('p1'), agent: 'codex' })]),
+        away: view([entry('ci', 'ci', held('p1'))]),
+      }
+      const { commands, hub } = setup({
+        control: async (machine) => (machine === 'office' ? office : laptop),
+        panel: (machine) => panels[machine],
+        machines: () => ['laptop', 'office', 'away'],
+        online: (machine) => machine !== 'away',
+        hubView: () => view([]),
+      })
+      await commands.rename('laptop', 'ci', 'CI')
+      expect(laptop.rename).toHaveBeenCalledWith('ci', 'CI')
+      expect(office.rename.mock.calls).toEqual([['ci-key', 'CI']])
+      expect(hub.rename).not.toHaveBeenCalled()
     })
   })
 })

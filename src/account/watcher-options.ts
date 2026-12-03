@@ -14,7 +14,7 @@ import type { AwsProfiles, AzureCredentials, CloudSummary, GcloudCredentials } f
 import type { Whose } from './cloud-errors.js'
 import type { LongToken } from './longToken.js'
 import type { Transport } from './transport.js'
-import type { AccountStatus, LoginBlock, PoolEntry } from './model.js'
+import type { AccountStatus, HeldKey, LoginBlock, PoolEntry } from './model.js'
 
 export type AccountAgent = Pick<Agent, 'authStatus' | 'login' | 'logout' | 'terminalLogin'>
 
@@ -36,6 +36,8 @@ export interface AccountWatcherOptions {
   nameOf: (key: string) => string | null
   /** Optional. The e-mail the folder was last signed in as, and the account it is named after when another holds it (BTN-528). */
   signedInAs?: (key: string) => { last: string | null; former: string | null }
+  /** Optional. The hub's salt of key fingerprints (`hubKeySalt`, EKR-159) a held key is printed on; none yet — no print. */
+  keySalt?: () => string | undefined
   name: (key: string, name: string) => void
   /** How the account's new sessions run, by the agent, `execution` and whether it signs in with a key. */
   transportOf: (home: AccountHome, apiKey: boolean) => Transport | null
@@ -118,6 +120,8 @@ export interface Known {
   error: Notice | null
   /** The folder keeps its key itself, so the page may replace it (`AccountHomes.replacement`). */
   keyHeld: boolean
+  /** That key's kind, tail and print (EKR-155); null — the folder keeps none. */
+  heldKey: HeldKey | null
   /** The key it keeps is OpenRouter's, so a management key may read the account's balance (BTN-868). */
   openRouter: boolean
   /** The cloud the folder's `settings.json` connects to (BTN-822). */

@@ -6,6 +6,8 @@ import { fail, notice, NoticeError, noticeOf, sameNotice, type Notice } from '..
 import { appSwitchProblem, type AppId } from './apps.js'
 import { assertApiKey, keyProvider, type AccountHome } from './homes.js'
 import { consoleKey, readAuth } from '../opencode/home.js'
+import { OPENCODE } from '../opencode/name.js'
+import { heldKeyOf } from './key-print.js'
 import { checkGoKey } from '../opencode/go.js'
 import { CreditChecks } from './credit.js'
 import { PlanHolds } from './planHolds.js'
@@ -159,7 +161,7 @@ export class AccountWatcher {
 
   private build(): AccountView {
     const now = this.options.now()
-    const accounts = this.known.map(({ home, status, error, keyHeld, openRouter, cloud, longToken, remote }): AccountEntry => {
+    const accounts = this.known.map(({ home, status, error, keyHeld, heldKey, openRouter, cloud, longToken, remote }): AccountEntry => {
       const times = this.options.homes.times(home)
       const transport = this.options.transportOf(home, paysPerToken(status))
       const seen = this.options.signedInAs?.(home.key)
@@ -186,6 +188,7 @@ export class AccountWatcher {
         ...this.settingsOf(home),
         apiKey: isApiKey(status),
         keyReplaceable: (keyHeld && (isApiKey(status) || status?.authMethod === 'subscription_key')) || (longToken !== null && !home.global),
+        ...(heldKey !== null && { heldKey }),
         ...(longToken !== null && { longToken }),
         ...(cloud !== null && { cloud }),
         ...(remote === false && longToken === null && fullSignIn(home, status) && { remoteOff: true }),
@@ -509,6 +512,18 @@ export class AccountWatcher {
   }
 
   /**
+   * The key a folder keeps itself, for the hub to hand to another machine (EKR-155): only as the link's answer, never
+   * shown or logged. A folder of the agent's own, or one keeping no key, has none to give.
+   */
+  async readApiKey(key: string): Promise<string> {
+    const home = this.options.homes.find(key)
+    if (home === undefined) throw fail('account.unknown', { key })
+    const held = home.global ? null : this.options.homes.apiKeyOf(home)
+    if (held === null) throw fail('account.keyNotHeld', { agent: home.agent })
+    return held
+  }
+
+  /**
    * A new key in the folder of an API account (BTN-418): its name, roles and pools stay. Checked as a new account's key
    * is, and refused when the account's organization is known and the key's is another one. Running sessions go on with
    * the key they started with; new ones read the new one.
@@ -726,8 +741,10 @@ export class AccountWatcher {
     const apiKey = home.global ? null : this.options.homes.apiKeyOf(home)
     const keyHeld = apiKey !== null
     const openRouter = apiKey !== null && keyProvider(home.agent, apiKey) === 'openrouter'
+    const consoleKind = home.agent === OPENCODE ? (consoleKey(readAuth(home.dir))?.provider ?? null) : null
+    const heldKey = apiKey === null ? null : heldKeyOf(home.agent, apiKey, consoleKind, this.options.keySalt?.())
     const remote = home.agent === CLAUDE ? this.options.homes.remoteOn(home) : null
-    const facts = { home, keyHeld, openRouter, cloud: this.options.homes.cloudOf(home), longToken: this.options.homes.longTokenOf(home), remote }
+    const facts = { home, keyHeld, heldKey, openRouter, cloud: this.options.homes.cloudOf(home), longToken: this.options.homes.longTokenOf(home), remote }
     if (!(await this.options.online(home))) return { ...facts, status: before?.status ?? null, error: before?.error ?? null }
     try {
       return { ...facts, status: withIdentity(await this.options.agentOf(home).authStatus(home), home.key), error: null }

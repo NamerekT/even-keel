@@ -7,13 +7,17 @@ import { machineAccountOf } from './machine-page.js'
 export interface MachineAccountDeps {
   online(machine: string): boolean
   /** The machine's own `AccountControl` through the link; refuses a machine unknown or revoked. */
-  control(machine: string): Promise<Pick<AccountControl, 'remove' | 'keep' | 'switchApp' | 'rename' | 'addApiKey' | 'replaceApiKey'>>
+  control(machine: string): Promise<Pick<AccountControl, 'remove' | 'keep' | 'switchApp' | 'rename' | 'addApiKey' | 'replaceApiKey' | 'readApiKey'>>
   /** The machine's accounts panel as its last snapshot posted it; `undefined` — none since the hub started. */
   panel(machine: string): AccountView | undefined
+  /** The machines elsewhere the hub has, not revoked. */
+  machines(): string[]
   name(machine: string): string
   /** The hub's own accounts panel. */
   hubView(): AccountView
   hub: Pick<AccountControl, 'rename' | 'switchTo'>
+  /** The key the hub's folder keeps itself (EKR-155); `undefined` — no such folder, or it keeps none. */
+  hubKey(account: string): string | undefined
   log(line: string): void
 }
 
@@ -34,6 +38,17 @@ export interface MachineAccountCommands {
    * name, or of `agent` and `name`. The key goes only as the command's payload, never into the log.
    */
   key(machine: string, given: MachineKey): Promise<void>
+  /**
+   * The key another place's folder keeps — the hub's or another machine's (EKR-155) — given to the machine as a typed
+   * key is (`key`). The page names only the folder; the hub reads the key itself, a machine's through
+   * `account.readApiKey`, and it is never logged.
+   */
+  sharedKey(machine: string, given: SharedKey): Promise<void>
+}
+
+export interface SharedKey extends Omit<MachineKey, 'key'> {
+  /** The folder whose key it is: the hub's, or `machine`'s. */
+  from: { machine?: string; account: string }
 }
 
 export interface MachineKey {
@@ -55,7 +70,34 @@ export function machineAccountCommands(deps: MachineAccountDeps): MachineAccount
     const entry = deps.panel(machine)?.accounts.find((each) => each.key === account)
     if (entry === undefined) throw fail('account.unknown', { key: account })
     const { email } = machineAccountOf(entry)
-    return { email, hub: hubFolderOf(deps.hubView().accounts, entry.agent, email) }
+    return { email, entry, hub: hubFolderOf(deps.hubView().accounts, entry.agent, email, entry.heldKey?.print) }
+  }
+  const deliver = async (there: Awaited<ReturnType<typeof control>>, machine: string, { agent, key, name, folder, provider }: MachineKey) => {
+    const entry = folder === undefined ? undefined : deps.panel(machine)?.accounts.find((each) => each.key === folder)
+    if (folder !== undefined && entry === undefined) throw fail('account.unknown', { key: folder })
+    if (entry !== undefined && machineAccountOf(entry).keyReplaceable === true) {
+      deps.log(`machines: a new API key goes into the account folder ${entry.key} on machine ${machine}`)
+      await there.replaceApiKey(entry.key, key)
+      return
+    }
+    const of = entry?.agent ?? agent
+    deps.log(`machines: an API account of ${of} is added on machine ${machine}`)
+    const label = name.trim() === '' ? (folder ?? '') : name
+    await (provider === undefined ? there.addApiKey(label, key, of) : there.addApiKey(label, key, of, provider))
+  }
+  // The copies of one key on the other machines on the link take the name too: no hub folder holds it for them.
+  const renameCopies = async (machine: string, agent: string, print: string, name: string) => {
+    for (const other of deps.machines()) {
+      if (other === machine || !deps.online(other)) continue
+      for (const each of deps.panel(other)?.accounts ?? []) {
+        if (each.agent !== agent || each.heldKey?.print !== print) continue
+        try {
+          await (await deps.control(other)).rename(each.key, name)
+        } catch (error) {
+          deps.log(`machines: the account folder ${each.key} on machine ${other} keeps its name: ${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
+    }
   }
   return {
     async remove(machine, account) {
@@ -73,9 +115,10 @@ export function machineAccountCommands(deps: MachineAccountDeps): MachineAccount
     },
     async rename(machine, account, name) {
       const there = await control(machine)
-      const { hub } = folder(machine, account)
-      if (hub === undefined) await there.rename(account, name)
-      else await deps.hub.rename(hub.key, name)
+      const { hub, entry } = folder(machine, account)
+      if (hub !== undefined) return deps.hub.rename(hub.key, name)
+      await there.rename(account, name)
+      if (entry.heldKey?.print !== undefined) await renameCopies(machine, entry.agent, entry.heldKey.print, name)
     },
     async switchTo(machine, account) {
       await control(machine)
@@ -89,19 +132,17 @@ export function machineAccountCommands(deps: MachineAccountDeps): MachineAccount
         if (!(error instanceof NoticeError && error.notice.code === 'account.alreadyActive')) throw error
       }
     },
-    async key(machine, { agent, key, name, folder, provider }) {
+    async key(machine, given) {
+      await deliver(await control(machine), machine, given)
+    },
+    async sharedKey(machine, { from, ...given }) {
       const there = await control(machine)
-      const entry = folder === undefined ? undefined : deps.panel(machine)?.accounts.find((each) => each.key === folder)
-      if (folder !== undefined && entry === undefined) throw fail('account.unknown', { key: folder })
-      if (entry !== undefined && machineAccountOf(entry).keyReplaceable === true) {
-        deps.log(`machines: a new API key goes into the account folder ${entry.key} on machine ${machine}`)
-        await there.replaceApiKey(entry.key, key)
-        return
-      }
-      const of = entry?.agent ?? agent
-      deps.log(`machines: an API account of ${of} is added on machine ${machine}`)
-      const label = name.trim() === '' ? (folder ?? '') : name
-      await (provider === undefined ? there.addApiKey(label, key, of) : there.addApiKey(label, key, of, provider))
+      const key = from.machine === undefined ? deps.hubKey(from.account) : await (await control(from.machine)).readApiKey(from.account)
+      if (key === undefined) throw fail('account.unknown', { key: from.account })
+      const place = from.machine === undefined ? 'the hub' : `machine ${from.machine}`
+      deps.log(`machines: the API key of the account folder ${from.account} on ${place} goes to machine ${machine}`)
+      const name = given.name.trim() === '' && given.folder === undefined ? from.account : given.name
+      await deliver(there, machine, { ...given, key, name })
     },
   }
 }

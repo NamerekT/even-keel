@@ -45,7 +45,7 @@ export class FakeMachineAccounts {
     if (card === undefined || account === undefined) throw fail('machines.unknown', {})
     if (!card.online) throw fail('machines.accountsOffline', { name: card.name })
     const key = at(card.id, account.key)
-    const owner = account.email === null ? undefined : hubFolderOf(state.account.accounts, account.agent, account.email)
+    const owner = account.email === null && account.heldKey === undefined ? undefined : hubFolderOf(state.account.accounts, account.agent, account.email, account.heldKey?.print)
     const done = (next: EvenKeelState = state) => { this.changed(); return next }
     switch (name) {
       case 'machines/account/remove':

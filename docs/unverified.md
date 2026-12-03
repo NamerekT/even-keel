@@ -381,6 +381,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 398 | [Paid Copilot over its allowance](unverified/claude-limits.md#paid-copilot-over-its-allowance-btn-2018) | paid Copilot plans that went over their chosen monthly allowance | the card shows a full month when the allowance is not spent | — |
 | 399 | [A locked database at an OpenCode turn's start](unverified/opencode.md#a-locked-database-at-an-opencode-turns-start-ekr-160) | the first turn of a fresh OpenCode folder | the chain still pauses with "database is locked"; press "Resume" | — |
 | 400 | [A key folder found on a machine by its key's fingerprint](unverified/machines.md#a-key-folder-found-on-a-machine-by-its-keys-fingerprint-ekr-159) | projects run on an API key or a Copilot token on a machine elsewhere | the chain says the account is not signed in on the machine while its panel shows it; enter the key there in a folder of the hub folder's name | — |
+| 401 | [A key from another place](unverified/machines.md#a-key-from-another-place-ekr-155) | machines elsewhere with API keys or Copilot tokens | the window refuses or the copy shows under its own name; type the key on the machine | — |
 
 ### Waiting for the event / not checked by choice
 

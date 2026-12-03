@@ -29,6 +29,20 @@ export interface LongToken {
   refusedAt?: string
 }
 
+/** Whose a key is: a provider's, or OpenCode's console (`opencode-go`, Zen's `opencode`). */
+export type KeyKind = 'anthropic' | 'openai' | 'openrouter' | 'github' | 'opencode-go' | 'opencode'
+
+/**
+ * A key a folder keeps itself, as the page may know it (EKR-155, `docs/machines/machine-side.md`, "A key from another
+ * place"): its kind, its last four characters, and its print on the hub's salt (`keyPrint`, EKR-159) — the same for one
+ * key on the hub and every machine, so the copies of one key are one account; absent while no salt is known.
+ */
+export interface HeldKey {
+  kind: KeyKind
+  tail: string
+  print?: string
+}
+
 /** A claude.ai account as `oauthAccount` of a full sign-in names it (`ClaudeAccount` of `src/limits/identity.ts`). */
 export interface TokenAccountOf {
   account: string
@@ -109,6 +123,8 @@ export interface AccountEntry {
   apiKey: boolean
   /** An API account whose folder keeps the key itself, so the page can put a new one in its place (BTN-418). */
   keyReplaceable?: boolean
+  /** The key the folder keeps itself, by kind, tail and print (EKR-155): what a key window elsewhere offers to take. */
+  heldKey?: HeldKey
   /** The long token of `claude setup-token` a subscription folder runs on instead of a full sign-in (BTN-1005). */
   longToken?: LongToken
   /** A claude.ai sign-in whose folder does not start Remote Control with its sessions (EKR-148). */
