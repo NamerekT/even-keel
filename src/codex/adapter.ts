@@ -8,6 +8,7 @@ import { latestCopyOf } from '../agent/latest.js'
 import { npmLatest } from '../agent/npm.js'
 import { runWithInput } from '../agent/oneturn.js'
 import { PinnedCli } from '../agent/pinned.js'
+import { inContainer } from '../container.js'
 import { findBinary } from '../paths.js'
 import { warmCacheMs } from '../sessions/cache.js'
 import { appServer } from './appserver.js'
@@ -52,7 +53,7 @@ export const codex: AgentAdapter = {
     const bin = () => resolveCodexBinary(env(), ownCopyPath(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_CODEX_BIN))
     const system = () => resolveCodexBinary(env())
     const onMachine = () => findBinary(system(), env())
-    const cli = new CodexCli(bin, timeoutMs, envOf, new TurnRegistry(join(workDir, 'codex')), new CodexPlugins(bin, envOf, log))
+    const cli = new CodexCli(bin, timeoutMs, envOf, new TurnRegistry(join(workDir, 'codex')), new CodexPlugins(bin, envOf, log), inContainer)
     const usage = new CodexUsage({
       timeoutMs,
       sessions: (home) => cli.sessions(home),

@@ -39,6 +39,15 @@ const TRIPLES: Record<string, string> = { x64: 'x86_64-pc-windows-msvc', arm64: 
 export const SESSION_MODE = 'approve-for-me'
 /** The global `execution.codex` `bypass`: from the Windows service the sandbox does not start (BTN-171). */
 const BYPASS_MODE = 'dangerously-bypass-approvals-and-sandbox'
+/**
+ * `SESSION_MODE` in a container (EKR-165): Docker's default seccomp gives no user namespace, so bwrap fails every
+ * command. The container is the sandbox: the reviewer stays, Codex's own sandbox goes. `--approve-for-me` refuses
+ * `--sandbox` beside it, so its two settings are spelled out (codex-cli 0.173.0).
+ */
+const CONTAINER_MODE = ['--sandbox', 'danger-full-access', '-c', 'approval_policy="on-request"', '-c', 'approvals_reviewer="auto_review"']
+
+const modeArgs = (bypass: boolean | undefined, container: boolean): string[] =>
+  bypass === true ? [`--${BYPASS_MODE}`] : container ? CONTAINER_MODE : [`--${SESSION_MODE}`]
 
 /**
  * `EVEN_KEEL_CODEX_BIN`, else Even Keel's own copy of the checked version (`pinned`), else on Windows the native
@@ -74,19 +83,21 @@ export function promptImages(prompt: string, exists: (path: string) => boolean =
  * Every flag of `codex exec` goes before `resume`: the subcommand has none of its own. `plugins` — `CodexPlugins.args`.
  * A project with a `CLAUDE.md` and no `AGENTS.md` still gives the session its rules (BTN-340, checked on 0.164.0).
  * `images` — `promptImages`, one `--image=` each: `exec`'s spaced form takes several values (`<FILE>...`, 0.169.0).
+ * `container` — this process runs in one (`inContainer`): `CONTAINER_MODE`.
  */
 export function turnArgs(
   start: Pick<SessionStart, 'model' | 'effort' | 'bypassSandbox' | 'mcp' | 'noMemory' | 'contextWindow' | 'outsideRepo'>,
   resumeId?: string,
   plugins: string[] = [],
   images: string[] = [],
+  container = false,
 ): string[] {
   const { model, bypassSandbox, mcp = [] } = start
   return [
     'exec',
     '--json',
     ...repoCheckArgs(start.outsideRepo),
-    `--${bypassSandbox === true ? BYPASS_MODE : SESSION_MODE}`,
+    ...modeArgs(bypassSandbox, container),
     '-c',
     'project_doc_fallback_filenames=["CLAUDE.md"]',
     // The keys as `config/read` of 0.166.0 shows them (BTN-724).
@@ -237,13 +248,14 @@ export class CodexCli {
     private readonly envOf: (home: AccountHome) => NodeJS.ProcessEnv,
     private readonly registry: TurnRegistry,
     private readonly plugins: CodexPlugins,
+    private readonly container = false,
   ) {}
 
   async launch(home: AccountHome, start: SessionStart): Promise<string> {
     const { name, cwd } = start
     await this.protect(home, start, cwd)
     const plugins = await this.pluginArgs(home, start, cwd)
-    const turn = await this.turn(home, start, turnArgs(start, undefined, plugins, promptImages(start.prompt)), cwd, notice('codex.startFailed', { task: name, cwd }))
+    const turn = await this.turn(home, start, turnArgs(start, undefined, plugins, promptImages(start.prompt), this.container), cwd, notice('codex.startFailed', { task: name, cwd }))
     const window = start.contextWindow === undefined ? {} : { contextWindow: start.contextWindow }
     await this.saveTurn({ sessionId: turn.thread, name, cwd, account: home.key, startedAt: turn.at, pid: turn.pid, out: turn.out, ...window })
     return turn.thread
@@ -256,7 +268,7 @@ export class CodexCli {
     await this.protect(home, start, cwd)
     const plugins = await this.pluginArgs(home, start, cwd)
     const own = { ...start, contextWindow: session.contextWindow }
-    const turn = await this.turn(home, start, turnArgs(own, sessionId, plugins, promptImages(start.prompt)), cwd, notice('codex.resumeFailed', { task: name, cwd }))
+    const turn = await this.turn(home, start, turnArgs(own, sessionId, plugins, promptImages(start.prompt), this.container), cwd, notice('codex.resumeFailed', { task: name, cwd }))
     if (turn.thread !== sessionId) throw fail('codex.otherThread', { task: name, asked: sessionId, got: turn.thread })
     const { stopped: _, ...kept } = session
     await this.saveTurn({ ...kept, account: home.key, pid: turn.pid, out: turn.out })
