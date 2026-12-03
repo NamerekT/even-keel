@@ -372,8 +372,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   }, [landedNow.map(each => each.id).join()])
 
   const turning = turnSession(chat?.session, ownSession, handing.shown !== null)
-  const working = turning !== null
-  const ends = useMemo(() => turnEnds(entries ?? [], working), [entries, working])
+  const waitsInBackground = turning?.background != null
+  const ends = useMemo(() => turnEnds(entries ?? [], turning), [entries, turning === null, waitsInBackground])
   const turnLine = turning !== null && (
     <TurnLine
       facts={{
