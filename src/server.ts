@@ -165,6 +165,16 @@ const COMMANDS: Record<string, Command> = {
     ...(typeof body.folder === 'string' && body.folder !== '' && { folder: body.folder }),
     ...(typeof body.provider === 'string' && body.provider !== '' && { provider: body.provider }),
   }),
+  'machines/sharedKey': ({ machineAccounts }, body) => machineAccounts?.sharedKey(textOf(body.machine, 'machine'), {
+    agent: textOf(body.agent, 'agent'),
+    from: {
+      account: textOf(body.from, 'from'),
+      ...(typeof body.fromMachine === 'string' && body.fromMachine !== '' && { machine: body.fromMachine }),
+    },
+    name: typeof body.name === 'string' ? body.name : '',
+    ...(typeof body.folder === 'string' && body.folder !== '' && { folder: body.folder }),
+    ...(typeof body.provider === 'string' && body.provider !== '' && { provider: body.provider }),
+  }),
   // The page sends its language: on the first run none is chosen yet, and the demo speaks the one the person reads.
   'demo/start': async ({ demo }, body) => void (await demo?.start(isLanguage(body.language) ? body.language : undefined)),
   'demo/again': async ({ demo }, body) => void (await demo?.again(isLanguage(body.language) ? body.language : undefined)),

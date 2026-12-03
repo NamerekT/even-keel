@@ -7,7 +7,7 @@ export const machineChoices = (answer: ChatMachines | null): ChatMachine[] => (a
 
 /**
  * The accounts panel of the machine: the own one's is the page's live one, one elsewhere's comes with the answer, each
- * account named as the hub names the same e-mail (`hubFolderOf`), as the machine's accounts panel does (BTN-1670).
+ * account named as the hub names the same e-mail or key (`hubFolderOf`), as the machine's accounts panel does (BTN-1670).
  * `undefined` — not read yet. Without the answer or a machine named, the own one's.
  */
 export function machinePanel(answer: ChatMachines | null, machine: string | null, own: AccountView | undefined): AccountView | undefined {
@@ -19,7 +19,7 @@ export function machinePanel(answer: ChatMachines | null, machine: string | null
     ...picked.accounts,
     accounts: picked.accounts.accounts.map((entry) => {
       const email = entry.status?.email ?? entry.longToken?.account?.email ?? entry.lastEmail ?? null
-      const match = hubFolderOf(hub, entry.agent, email)
+      const match = hubFolderOf(hub, entry.agent, email, entry.heldKey?.print)
       return match === undefined ? entry : { ...entry, name: match.name }
     }),
   }

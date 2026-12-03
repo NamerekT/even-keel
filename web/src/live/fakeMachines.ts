@@ -2,6 +2,7 @@ import { fail, notice } from '../../../src/notice/notice.js'
 import { REQUEST_MS } from '../../../src/link/protocol.js'
 import { installCommand } from '../../../src/agent/install-command.js'
 import { FAKE_INSTALL_OUTPUT } from './fakeCliCopies.js'
+import { fakeHeldKey } from './fakeAccounts.js'
 import { FakeMachineAccounts } from './fakeMachineAccounts.js'
 import { MACHINE_PALETTE, machineColors } from '../../../src/link/colors.js'
 import { JOIN_KIND, type JoinRequest } from '../../../src/jobs/model.js'
@@ -616,6 +617,7 @@ export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, co
         ...(differ && { limitsDiffer: true as const }),
       })),
   }
+  if (mode === 'folders') desktop.accounts.push(...DESKTOP_KEYS)
   const active = state.account.accounts.find((entry) => entry.key === state.account.active)
   const activeEmail = active?.status?.email ?? null
   const laptop: MachineSignIn = {
@@ -631,6 +633,12 @@ export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, co
   const machines = [laptop, desktop]
   return mode === 'login' ? machines.map((machine) => (machine === laptop ? { ...machine, login: loginOf('claude', null) } : machine)) : machines
 }
+
+/** `folders`: the desktop's own key folders, which the laptop's key window offers to take (EKR-155). */
+const DESKTOP_KEYS: MachineSignIn['accounts'] = [
+  { key: 'build-openai', agent: 'codex', email: null, signedIn: true, paysPerToken: true, keyReplaceable: true, name: 'Build key', heldKey: fakeHeldKey('codex', 'build-openai') },
+  { key: 'anthropic-ci', agent: 'claude', email: null, signedIn: true, paysPerToken: true, keyReplaceable: true, heldKey: fakeHeldKey('claude', 'anthropic-ci') },
+]
 
 const FOLDERS: MachineSignIn['accounts'] = [
   { key: 'john.doe@example.com', agent: 'claude', email: 'john.doe@example.com', signedIn: false },
@@ -727,6 +735,19 @@ export function fakeMachineCommand(state: EvenKeelState, name: string, body: Rec
       const agent = each.accounts.find((entry) => entry.key === folder)?.agent ?? String(body.agent ?? 'claude')
       const key = `${String(body.name ?? '').trim() || folder || 'api'}-key`
       return { ...each, accounts: [...each.accounts, { key, agent, email: null, signedIn: true, paysPerToken: true, keyReplaceable: true }] }
+    })
+  }
+  if (name === 'machines/sharedKey') {
+    // The hub reads the key where it is: the page only names the folder and its place.
+    const place = typeof body.fromMachine === 'string' ? machines.find((each) => each.machine === body.fromMachine)?.accounts : state.account.accounts
+    const from = place?.find((entry) => entry.key === body.from)
+    if (from?.heldKey === undefined) throw fail('account.unknown', { key: String(body.from) })
+    const given = String(body.name ?? '').trim()
+    const folder = typeof body.folder === 'string' ? body.folder : undefined
+    return change(machine, (each) => {
+      const copy = { agent: String(body.agent), email: null, signedIn: true, paysPerToken: true as const, keyReplaceable: true as const, heldKey: from.heldKey, ...(given !== '' && { name: given }) }
+      if (folder !== undefined) return { ...each, accounts: each.accounts.map((entry) => (entry.key === folder ? { ...entry, ...copy, agent: entry.agent } : entry)) }
+      return { ...each, accounts: [...each.accounts, { key: `${given || String(body.from)}-key`, ...copy }] }
     })
   }
   if (name === 'machines/sharedToken') {

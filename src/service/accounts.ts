@@ -495,6 +495,7 @@ export function wireAccount(ctx: MachineContext): AccountWatcher {
     forget: (key) => ctx.saveAccounts(forgetAccount(ctx.ledger, key)),
     nameOf: (key) => ctx.ledger.accounts[key]?.name ?? null,
     signedInAs: (key) => ({ last: ctx.ledger.accounts[key]?.email ?? null, former: formerOwner(ctx.ledger, key) }),
+    keySalt: () => ctx.brief.keySalt(),
     name: (key, name) => ctx.saveAccounts(nameAccount(ctx.ledger, key, name)),
     transportOf: (home, apiKey) => transportOf(home.agent, ctx.configStore.current.execution[CLAUDE], apiKey),
     loginBlock: (): LoginBlock | null => loginBlock(ctx.brief.active(), ctx.agents, ctx.activeAccount(), chatName),

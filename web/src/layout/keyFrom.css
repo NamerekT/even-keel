@@ -1,0 +1,94 @@
+/* "Use a key from another place" of a machine's key window (EKR-155): a link at the right of the key's label. */
+.add-package__label-row:has(.key-from__links) {
+  display: flex;
+}
+
+.key-from__links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+}
+
+.key-from {
+  display: flex;
+}
+
+.key-from__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.key-from__open .icon {
+  width: 12px;
+  height: 12px;
+  transition: transform var(--motion-fast);
+}
+
+.key-from__open[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+.key-from__menu {
+  min-width: 320px;
+}
+
+.key-from__place {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 2px;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+.key-from__place:not(:first-child) {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.key-from__dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--fg-muted);
+}
+
+.key-from__away {
+  margin-left: auto;
+  color: var(--warn-fg);
+}
+
+.roles__offer.key-from__key {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.key-from__name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.key-from__kind {
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+.key-from__tail {
+  margin-left: auto;
+  color: var(--fg-muted);
+  font-family: var(--mono);
+  font-size: var(--text-12);
+}
+
+.key-from__key[aria-disabled='true'],
+.key-from__key[aria-disabled='true'] .key-from__tail {
+  color: var(--fg-muted);
+  cursor: not-allowed;
+}

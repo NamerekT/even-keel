@@ -11,6 +11,7 @@ import { AccountSettings } from './settingsLayer.js'
 import type { KeyVerdict } from './keycheck.js'
 import type { BalanceVerdict } from './management.js'
 import { AccountWatcher, type AccountWatcherOptions } from './watcher.js'
+import { keyPrint } from './key-print.js'
 
 const OLD = 'sk-ant-api03-FAKE0000000000000000000000000000-oldkey'
 const NEXT = 'sk-ant-api03-FAKE1111111111111111111111111111-newkey'
@@ -72,6 +73,17 @@ describe('AccountWatcher.replaceApiKey (BTN-418)', () => {
   }
 
   const refusal = (code: string) => expect.objectContaining({ notice: expect.objectContaining({ code }) })
+
+  it("names the folder's own key by kind, tail and print, and gives the key itself only to readApiKey (EKR-155)", async () => {
+    const { accounts, options } = await watcher(() => ({ state: 'ok' }))
+    expect(accounts.view.accounts[0]!.heldKey).toEqual({ kind: 'anthropic', tail: OLD.slice(-4) })
+    options.keySalt = () => 'salt-1'
+    await accounts.refresh()
+    expect(accounts.view.accounts[0]!.heldKey).toEqual({ kind: 'anthropic', tail: OLD.slice(-4), print: keyPrint('salt-1', OLD) })
+    expect(JSON.stringify(accounts.view)).not.toContain(OLD)
+    await expect(accounts.readApiKey('work')).resolves.toBe(OLD)
+    await expect(accounts.readApiKey('missing')).rejects.toThrow(refusal('account.unknown'))
+  })
 
   it('adds and replaces a Go subscription key only through Console, preserving its provider and folder', async () => {
     const { accounts, homes, options, checked } = await watcher(() => ({ state: 'ok' }))

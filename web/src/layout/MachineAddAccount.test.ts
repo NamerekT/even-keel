@@ -7,6 +7,9 @@ import { t } from '../i18n/index.js'
 import { MachineAgents } from './AddAccountPlace.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+// happy-dom has no popover API: the key menu only needs it not to throw.
+HTMLElement.prototype.showPopover ??= function () {}
+HTMLElement.prototype.hidePopover ??= function () {}
 
 const live = vi.hoisted(() => ({
   state: {} as unknown as EvenKeelState,
@@ -69,6 +72,25 @@ describe('"Add account" on a machine elsewhere: the hub\'s providers and ways (B
     await type(host.querySelector<HTMLInputElement>('input[type=password], .add-package__input--mono')!, 'sk-fake-go')
     await act(async () => button(t.addAccount.way.opencode.go.action)!.click())
     expect(live.command).toHaveBeenCalledWith('machines/key', { machine: 'machine-1', agent: 'opencode', key: 'sk-fake-go', name: '', provider: 'opencode-go' })
+  })
+
+  it('takes a key from the hub by its folder, never the key: the field shows its tail, the strip its account (EKR-155)', async () => {
+    const held = { kind: 'anthropic' as const, tail: '0d9e', print: 'p1' }
+    live.state = { account: { accounts: [{ key: 'team', name: 'Team key', agent: 'claude', heldKey: held }] }, ownMachine: 'hub', machineSignIns: [MACHINE] } as unknown as EvenKeelState
+    try {
+      const { host, button, card } = await open()
+      await act(async () => button(t.account.agents.claude)!.click())
+      await act(async () => card(t.addAccount.way.claude.apiKey.title)!.querySelector('input')!.click())
+      await act(async () => button(t.machinePanel.view.keyFrom)!.click())
+      await act(async () => button('Team key')!.click())
+      expect(host.querySelector<HTMLInputElement>('.add-package__input--mono')!.value).toBe('••••••••••••0d9e')
+      expect(host.querySelector('.field-strip')!.textContent).toContain(t.machinePanel.view.keyFromPicked(false, 'Team key', null))
+      expect(host.querySelector<HTMLInputElement>('input:not(.add-package__input--mono):not([type=radio])')!.value).toBe('Team key')
+      await act(async () => button(t.addAccount.way.claude.apiKey.action)!.click())
+      expect(live.command).toHaveBeenCalledWith('machines/sharedKey', { machine: 'machine-1', agent: 'claude', from: 'team', name: 'Team key' })
+    } finally {
+      live.state = {} as unknown as EvenKeelState
+    }
   })
 
   it("places OpenCode's free folder on the machine at once, as the hub does", async () => {

@@ -81,6 +81,19 @@ describe('machineAccountView', () => {
     expect(machineLevels([{ account: 'copilot', source: 'project' }], view)).toEqual([{ account: 'copilot:work', source: 'project' }])
   })
 
+  it("names a key folder the machine told no hub folder of by the hub's folder of the same print, a nameless signed-out one by its folder (EKR-155)", () => {
+    const held = (print: string) => ({ kind: 'openai' as const, tail: 'a1f3', print })
+    const accounts = [
+      account('copy', { agent: 'codex', email: null, name: 'Copied name', heldKey: held('p1') }),
+      account('other', { agent: 'codex', email: null, heldKey: held('p2') }),
+      account('codex-2', { agent: 'codex', email: null, signedIn: false }),
+    ]
+    const hubKey = entry('team', { agent: 'codex', name: 'Team key', apiKey: true, heldKey: held('p1'), status: { loggedIn: true, authMethod: 'apiKey', email: null, orgName: null, subscriptionType: null } })
+    const view = machineAccountView(hub([hubKey]), card({ accounts }), signIn(accounts))
+    expect(view.view.accounts.map((each) => [each.key, each.name])).toEqual([['codex:copy', 'Team key'], ['codex:other', null], ['codex:codex-2', 'codex-2']])
+    expect([...view.hubFolders]).toEqual([['codex:copy', 'team']])
+  })
+
   it("carries a folder being removed there and the machine's VS Code by the view's keys (BTN-1584)", () => {
     const accounts = [account('folder', { removing: true }), account('other')]
     const apps = [{ app: 'vscode' as const, account: 'other', dir: '/home/example/.claude-other', error: null, sessions: [{ name: 'Chat', session: 's9', account: 'other', status: null }] }]

@@ -289,6 +289,10 @@ export interface MachineAccount {
   paysPerToken?: true
   /** The folder keeps an API key of its own there: a key from the hub replaces it in place (BTN-1684). */
   keyReplaceable?: true
+  /** That key's kind, tail and print (EKR-155): never the key itself. */
+  heldKey?: import('../account/model.js').HeldKey
+  /** The name the person gave it on that machine; absent or null — none. */
+  name?: string | null
   /** A long token whose account no machine polls: its limits come only from its sessions (BTN-1266). */
   sessionsOnly?: true
   /** A long token whose sessions tell other limit windows than the poll of its account's full sign-in (BTN-1267). */
