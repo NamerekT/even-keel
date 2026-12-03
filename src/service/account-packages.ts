@@ -39,6 +39,7 @@ export function wireMemory(ctx: Pick<AccountsContext, 'db' | 'configStore' | 'ho
     dir: memoryDirOf(databaseDirOf(ctx.stateDir)),
     folders: () => Object.fromEntries(Object.entries(ctx.configStore.current.projects).map(([project, repo]) => [project, [sharedMemory(ctx.homes.global.dir, repo)]])),
     author: hostname(),
+    configAuthor: () => ctx.machineLink.own(),
     log: (line) => console.log(line),
     mirror: () => ctx.configStore.current.memoryMirror,
     globalDir: ctx.homes.global.dir,

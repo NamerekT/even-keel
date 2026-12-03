@@ -86,15 +86,18 @@ function Version({ label, line, text }: { label: string; line: string; text: str
   )
 }
 
-/** The first line where the two texts part, each cut to `SHOWN`: what tells the versions apart at a glance. */
+/**
+ * The first line where the two texts part, each cut to `SHOWN`: what tells the versions apart at a glance. A line of
+ * brackets alone (`{` against `{}`, EKR-166) tells nothing: each side shows its next line with a word in it, or none.
+ */
 export function differingLines(a: string, b: string): [string, string] {
   const one = a.split(/\r?\n/)
   const two = b.split(/\r?\n/)
   let at = 0
   while (at < Math.max(one.length, two.length) && one[at] === two[at]) at++
-  const cut = (line: string | undefined) => {
-    const text = (line ?? '').trim()
+  const shown = (lines: string[]) => {
+    const text = (lines.slice(at).find((line) => /[\p{L}\p{N}]/u.test(line)) ?? '').trim()
     return text.length > SHOWN ? `${text.slice(0, SHOWN - 1)}…` : text
   }
-  return [cut(one[at]), cut(two[at])]
+  return [shown(one), shown(two)]
 }

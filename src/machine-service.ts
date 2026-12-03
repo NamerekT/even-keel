@@ -116,6 +116,7 @@ const memory = new MachineMemory({
   send: async (project, request) => linked?.end.git(project, request),
   linked: () => linked?.end.status().state === 'online',
   author: hostname(),
+  configAuthor: token.machine,
   log,
 })
 let wasOnline = false

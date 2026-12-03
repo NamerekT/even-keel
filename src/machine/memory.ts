@@ -33,6 +33,8 @@ export interface MachineMemoryDeps {
   /** The link is up now: the copies' periodic fetch waits for it. */
   linked(): boolean
   author: string
+  /** Who the configuration copy's commits are by: the machine's id in the network, named by the hub (EKR-166); absent — `author`. */
+  configAuthor?: string
   log(line: string): void
   git?: MemorySyncDeps['git']
 }
@@ -71,7 +73,7 @@ export class MachineMemory {
     this.config = new ConfigCopy({
       globalDir: this.deps.globalDir,
       remote: this.relay.originOf(CONFIG_REPOSITORY),
-      author: this.deps.author,
+      author: this.deps.configAuthor ?? this.deps.author,
       log: this.deps.log,
       apart: () => this.apart(),
       ...(this.deps.git !== undefined && { git: this.deps.git }),
