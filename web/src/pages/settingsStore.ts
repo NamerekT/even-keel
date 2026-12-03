@@ -86,6 +86,14 @@ export const sourceScope = (reader: string) => `source:${reader}`
 /** The address hash of a project page that opens its settings panel; a task id never equals it. */
 export const SETTINGS_HASH = 'settings'
 
+/**
+ * The navigation state that opens the project's shared settings even with a machine picked in the header, whose view
+ * would show that machine's panel instead: a fix's tab is a shared one (EKR-156).
+ */
+export interface SharedSettingsState { sharedSettings: true }
+export const SHARED_SETTINGS: SharedSettingsState = { sharedSettings: true }
+export const asksSharedSettings = (state: unknown): boolean => (state as Partial<SharedSettingsState> | null)?.sharedSettings === true
+
 /** Opens a tab of a settings form before going there, e.g. from a link on another page. */
 export function openTab(scope: string, tab: string) {
   tabs.set(scope, tab)

@@ -54,12 +54,18 @@ export function machineSend(send: Send, machine: string, folders: ReadonlyMap<st
   }
 }
 
-/** Even Keel's account is the hub's: a machine's account the hub has no folder of can not take it (`docs/accounts.md`). */
+/**
+ * Even Keel's account is the hub's: a machine's account the hub has no folder of can not take it (`docs/accounts.md`).
+ * It can still be a project's (BTN-1986): the notice names a project of the machine's pool, one it takes tasks of first,
+ * whose settings its button opens (EKR-156).
+ */
 export function machineSwitchOff(accounts: MachineAccounts, card: MachineCard): (key: string) => Notice | undefined {
+  const project = (card.projects.find((each) => each.enabled) ?? card.projects[0])?.project
   return (key) => {
     if (accounts.hubFolders.has(key)) return undefined
     const entry = accounts.view.accounts.find((each) => each.key === key)
-    return notice('machines.accountNotOnHub', { name: card.name, account: entry?.status?.email ?? accounts.folders.get(key) ?? key })
+    const account = entry?.status?.email ?? accounts.folders.get(key) ?? key
+    return notice('machines.accountNotOnHub', project === undefined ? { name: card.name, account } : { name: card.name, account, project })
   }
 }
 

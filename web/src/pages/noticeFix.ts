@@ -112,7 +112,12 @@ export function noticeFixOf(notice: Notice | null | undefined): NoticeFix | null
   if (notice.code === 'machines.accountAbsent' || notice.code === 'machines.accountSignedOut') {
     return notice.params.machine === '' ? null : { to: 'addOn', machine: notice.params.machine }
   }
-  if (notice.code === 'profiles.disabled') return { to: 'enableProfile', profile: notice.params.id }
+  // A machine-only account can be a project's without the hub (BTN-1986): the button leads to that field, not to the hub's sign-in.
+  if (notice.code === 'machines.accountNotOnHub') {
+    const { project } = notice.params
+    return project === undefined ? null : { to: 'project', project, tab: 'sessions' }
+  }
+  if (notice.code === 'profiles.disabled')return { to: 'enableProfile', profile: notice.params.id }
   if (notice.code === 'profiles.chainsRunning') return { to: 'stopChains', projects: notice.params.projects.split(',').filter((each) => each !== '') }
   if (notice.code === 'account.renewChainsRunning') return { to: 'stopChains', projects: notice.params.projects }
   if (notice.code === 'statusMove.refused' || notice.code === 'statusMove.outside' || notice.code === 'statusMove.notDone') {

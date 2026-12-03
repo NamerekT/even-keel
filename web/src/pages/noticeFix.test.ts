@@ -50,6 +50,12 @@ describe('noticeFixOf', () => {
     expect(noticeFixOf(notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: '', name: '' }))).toBeNull()
   })
 
+  it('offers an account signed in only on a machine as the Account of a project its pool serves (EKR-156)', () => {
+    const only = notice('machines.accountNotOnHub', { name: 'Example desktop', account: 'john.doe@example.com', project: 'project-1' })
+    expect(noticeFixOf(only)).toEqual({ to: 'project', project: 'project-1', tab: 'sessions' })
+    expect(noticeFixOf(notice('machines.accountNotOnHub', { name: 'Example desktop', account: 'john.doe@example.com' }))).toBeNull()
+  })
+
   it('signs an account signed out on a machine elsewhere in again there (BTN-2013)', () => {
     const out = notice('machines.accountSignedOut', { account: 'john.doe@example.com', machine: 'machine-elsewhere', name: 'Example desktop' })
     expect(noticeFixOf(out)).toEqual({ to: 'addOn', machine: 'machine-elsewhere' })

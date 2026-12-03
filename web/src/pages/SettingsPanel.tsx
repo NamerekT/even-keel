@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import './projectSettingsTabs.css'
 import { useDraftKeys } from '../hotkeys/draftKeys.js'
+import { useLocation } from 'react-router'
 import { useMachineFilter } from '../layout/MachineFilter.js'
+import { asksSharedSettings } from './settingsStore.js'
 import { ProjectMachineSettings } from './ProjectMachineSettings.js'
 import { useRepoBranches } from './BranchField.js'
 import { GROUPS, keysOf, same, type GroupId } from './projectSettingsDraft.js'
@@ -65,8 +67,12 @@ export function SettingsPanel({
   const landing = useLanding(JSON.stringify(saved), SAVE_LANDING_MS)
   const draft = current!
   const machine = useMachineFilter().selected
+  const location = useLocation()
+  const asked = asksSharedSettings(location.state)
   /** The machine whose view asked for the shared tabs; another machine picked opens on its own settings again. */
-  const [sharedFor, setSharedFor] = useState<string | null>(null)
+  const [sharedFor, setSharedFor] = useState<string | null>(asked ? (machine?.id ?? null) : null)
+  // A fix leads to a shared tab (EKR-156): the panel opens there even when it was already open on the machine's own.
+  useEffect(() => { if (asked && machine !== null) setSharedFor(machine.id) }, [asked, location.key, machine?.id])
   const [picked, setOpen] = useTab<GroupId>(scopeOf(project), 'repo')
   const shownGroups = GROUPS.filter(({ id }) => id !== 'machines' || poolShown(state))
   // A tab hidden since it was opened (the hub's last machine elsewhere revoked) gives way to the first one.

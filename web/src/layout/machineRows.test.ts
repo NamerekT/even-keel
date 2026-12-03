@@ -38,7 +38,8 @@ describe('machineSwitchOff', () => {
     view: { accounts: [entry('view-john', 'john@example.com'), entry('view-key', null)] },
     away: new Map(), here: new Map(), folders: new Map([['view-john', 'john-folder'], ['view-key', 'key-folder']]), hubFolders,
   }) as unknown as MachineAccounts
-  const card = { id: 'pc', name: 'Office PC' } as MachineCard
+  const project = (id: string, enabled: boolean) => ({ project: id, enabled, packagesBlocked: false, packagesUnready: [], trackerMissing: null })
+  const card = { id: 'pc', name: 'Office PC', projects: [] as MachineCard['projects'] } as MachineCard
 
   it('lets Even Keel move to an account the hub has a folder of', () => {
     expect(machineSwitchOff(accounts(new Map([['view-john', 'hub-john']])), card)('view-john')).toBeUndefined()
@@ -48,5 +49,12 @@ describe('machineSwitchOff', () => {
     const off = machineSwitchOff(accounts(new Map()), card)
     expect(off('view-john')).toEqual({ code: 'machines.accountNotOnHub', params: { name: 'Office PC', account: 'john@example.com' } })
     expect(off('view-key')).toEqual({ code: 'machines.accountNotOnHub', params: { name: 'Office PC', account: 'key-folder' } })
+  })
+
+  it('offers the account to a project the machine takes tasks of, else to any of its pool (EKR-156)', () => {
+    const taking = { ...card, projects: [project('off', false), project('on', true)] }
+    expect(machineSwitchOff(accounts(new Map()), taking)('view-john')?.params).toEqual({ name: 'Office PC', account: 'john@example.com', project: 'on' })
+    const resting = { ...card, projects: [project('off', false)] }
+    expect(machineSwitchOff(accounts(new Map()), resting)('view-john')?.params).toEqual({ name: 'Office PC', account: 'john@example.com', project: 'off' })
   })
 })

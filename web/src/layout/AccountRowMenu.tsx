@@ -46,6 +46,9 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
   const problem = removeProblem(view, entry.key)
   const found = problem === undefined || entry.removing ? null : noticeFixOf(problem)
   const fix = found?.to === 'shared' ? found : null
+  // An account Even Keel can not move to may still serve a project: its settings, where the notice says to go (EKR-156).
+  const offered = switchOff === undefined || view.active === entry.key ? null : noticeFixOf(switchOff)
+  const elsewhere = offered?.to === 'project' && offered.project !== undefined ? { fix: offered, project: offered.project } : null
   const go = useFix()
   const pick = (action: () => void) => { setOpen(false); action() }
   const toggleMenu = (event: MouseEvent<HTMLElement>) => {
@@ -82,6 +85,8 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
             </li>
           ))}
           {held.length === 0 && <li role="none" className="roles__here">✓ {t.account.rolesNone}</li>}
+          {elsewhere !== null && <li role="none"><button type="button" role="menuitem" className="roles__offer"
+            onClick={() => pick(() => go(elsewhere.fix, elsewhere.project))}>{fixLabel(elsewhere.fix)}</button></li>}
           <li role="separator" className="account-row__separator" />
           <li role="none"><button type="button" role="menuitem" className="roles__offer" aria-disabled={blocked}
             onClick={() => { if (!blocked) pick(() => setRenaming(true)) }}>{t.account.renameAction}</button></li>
