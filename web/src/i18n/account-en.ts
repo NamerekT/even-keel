@@ -203,10 +203,9 @@ export const accountEn = {
     replaceTokenLead:
       'Issue a token with this command in a terminal, signed in with the same account, and paste it here. One short turn checks it; then it goes into the same folder: the name, the roles and the place in the pools stay.',
     newKey: { key: 'New API key', token: 'New token', longToken: 'New token' },
-    longToken: 'long token',
-    longTokenUntil: (day: string) => `long token until ${day}`,
-    longTokenTip: 'Runs on a long token: no Remote Control, and its limits are known only from its own sessions.',
-    longTokenSameTip: (account: string) => `Runs on a long token: no Remote Control. Its limits are those of ${account}, the same account with a full sign-in.`,
+    longToken: 'token',
+    longTokenTip: (day: string | null) => `Runs on a long token${day === null ? '' : ` until ${day}`}: no Remote Control, and its limits are known only from its own sessions.`,
+    longTokenSameTip: (account: string, day: string | null) => `Runs on a long token${day === null ? '' : ` until ${day}`}: no Remote Control. Its limits are those of ${account}, the same account with a full sign-in.`,
     tokenRefused: "The token isn't accepted: issue a new one",
     tokenOver: (day: string) => `The token ran out on ${day}: issue a new one`,
     tokenEnding: (day: string) => `The token ends on ${day}: issue a new one`,

@@ -14,7 +14,7 @@ import { CLI_MISSING, connectionOf, paysPerToken, type Provider } from '../accou
 import { formatMoment } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
-import { tokenProblem, tokenTag } from '../longToken.js'
+import { tokenProblem, tokenTip } from '../longToken.js'
 import { loginLeft, loginWindowTip } from '../state.js'
 import { loadedData, useStatsAnswer, type Loaded } from '../stats/common.js'
 import { formatUsd } from '../stats/format.js'
@@ -112,8 +112,7 @@ export function AccountMark({ entry, now, dot = false, folder }: { entry: Accoun
         <span>{t.account.expiry(left.text)}</span>
         <span className="tip__muted">{loginWindowTip(entry.loginExpiresAt, now)}</span>
       </>}
-      {entry.longToken !== undefined && <span>{tokenTag(entry.longToken)}</span>}
-      {entry.longToken !== undefined && <span>{same === undefined ? t.account.longTokenTip : t.account.longTokenSameTip(accountName(same, accounts))}</span>}
+      {entry.longToken !== undefined && <span>{tokenTip(entry.longToken, same === undefined ? undefined : accountName(same, accounts))}</span>}
       {entry.cloud !== undefined && <span>{t.account.cloudTip}</span>}
       {entry.cloud?.cloud === 'bedrock' && <span>{t.account.cloudBedrockTip}</span>}
       {entry.cloud?.project !== undefined && <span>{t.account.cloudProject(entry.cloud.project)}</span>}

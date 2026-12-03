@@ -56,7 +56,7 @@
 .account-row--unused .accounts__email { color: var(--fg-muted); }
 .account-who .account-mark { flex: none; min-width: 24px; min-height: 24px; }
 .account-access .account-mark__agent { display: none; }
-.account-plan { flex: none; }
+.account-plan { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-role-chips { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); min-width: 0; }
 .account-role {
   display: inline-flex; align-items: center; max-width: 100%; padding: var(--space-4) var(--space-8);

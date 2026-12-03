@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { t } from './i18n/index.js'
-import { tokenDay, tokenProblem, tokenState, tokenTag } from './longToken.js'
+import { tokenDay, tokenProblem, tokenState, tokenTag, tokenTip } from './longToken.js'
 
 const now = new Date('2026-11-15T12:00:00.000Z')
 
@@ -18,10 +18,12 @@ describe('a long token on the page (BTN-1005)', () => {
     expect(tokenState({ until: null, refusedAt: '2026-11-14T00:00:00.000Z' }, now)).toBe('refused')
   })
 
-  it('names its last day in the tag when it is known', () => {
+  it('keeps the tag to one word and names its last day in the tip when it is known', () => {
     expect(tokenDay({ until: null })).toBeNull()
-    expect(tokenTag({ until: null })).toBe('long token')
-    expect(tokenTag({ until: '2027-11-15T12:00:00.000Z' })).toBe('long token until 15 Nov 2027')
+    expect(tokenTag()).toBe('token')
+    expect(tokenTip({ until: null })).not.toContain(' until ')
+    expect(tokenTip({ until: '2027-11-15T12:00:00.000Z' })).toContain('Runs on a long token until 15 Nov 2027:')
+    expect(tokenTip({ until: '2027-11-15T12:00:00.000Z' }, 'Work')).toContain('until 15 Nov 2027')
   })
 
   it('says what is wrong only when something is', () => {

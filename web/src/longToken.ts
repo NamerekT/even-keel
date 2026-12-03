@@ -23,10 +23,15 @@ export function tokenDay(token: LongToken): string | null {
   return formatDay(`${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`)
 }
 
-/** The tag after the account's name: "long token", with its last day when known. */
-export function tokenTag(token: LongToken): string {
+/** The tag after the account's name: one word; the token's last day is in its tip (`tokenTip`). */
+export function tokenTag(): string {
+  return t.account.longToken
+}
+
+/** The tip of the tag: what a long token means, with its last day when known; `same` — the name of the account whose limits it shows. */
+export function tokenTip(token: LongToken, same?: string): string {
   const day = tokenDay(token)
-  return day === null ? t.account.longToken : t.account.longTokenUntil(day)
+  return same === undefined ? t.account.longTokenTip(day) : t.account.longTokenSameTip(same, day)
 }
 
 /** What is wrong with the token and what to do, for the band of problems under the account's row; null while it is fine. */

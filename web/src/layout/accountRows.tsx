@@ -2,11 +2,11 @@ import type { PackagesView } from '../../../src/state.js'
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import { limitSpans, type LimitSpan, type LimitWindow, type ModelWeek } from '../../../src/limits/model.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
-import { agentLabel } from '../accountName.js'
+import { accountName, agentLabel } from '../accountName.js'
 import { ACCESS_OWNER, accessGroups, accountGroups, PROVIDERS, tightestWindow, type Access, type Provider } from '../accounts.js'
 import { formatAgo, formatSpan, formatTokens } from '../format.js'
 import { overageTexts, say, t } from '../i18n/index.js'
-import { tokenTag } from '../longToken.js'
+import { tokenTip } from '../longToken.js'
 import { formatUsd } from '../stats/format.js'
 import { Band, Card } from '../ui/blocks.js'
 import { seriesStyle } from '../ui/series.js'
@@ -176,6 +176,12 @@ function MachineUses({ uses, none }: { uses: MachineUse[]; none: boolean }) {
   })
 }
 
+/** The name of the full-sign-in account a long token shares its limits with; undefined when there is none. */
+function sameName(entry: AccountEntry, accounts: AccountEntry[]): string | undefined {
+  const same = accounts.find((each) => each.key === entry.longToken?.sameAs && each.longToken === undefined)
+  return same === undefined ? undefined : accountName(same, accounts)
+}
+
 /** `named` — the head says only "Limits", so each value in the row names its window or period itself. */
 function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: AccountEntry; access: Access; named: boolean }) {
   const { view, now, send, sending, spend, tokens, page = false, fresh = [] } = props
@@ -199,7 +205,8 @@ function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: Acc
         <div className="account-who__name"><AccountMark entry={entry} now={now} dot /><AccountName entry={entry} accounts={view.accounts} whole={!page} />
           <OverageChip entry={entry} now={now} />
           {shared !== null && <Tipped className="account-shared" tip={shared} align="start" focusable inline>⇄</Tipped>}
-          {plan !== null && !entry.apiKey && entry.agent !== OPENCODE && <span className="tag account-plan">{entry.longToken === undefined ? plan : tokenTag(entry.longToken)}</span>}
+          {plan !== null && !entry.apiKey && entry.agent !== OPENCODE && (entry.longToken === undefined ? <span className="tag account-plan">{plan}</span>
+            : <Tipped className="tag account-plan" tip={tokenTip(entry.longToken, sameName(entry, view.accounts))} align="start" focusable inline>{plan}</Tipped>)}
         </div>
         {!page && roles}
         {entry.status?.loggedIn === null && <span className="account-row__error account-row__unknown">{t.account.authUnknown}</span>}

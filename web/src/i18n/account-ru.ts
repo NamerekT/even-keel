@@ -203,10 +203,9 @@ export const accountRu = {
     replaceTokenLead:
       'Выпустите токен этой командой в терминале, войдя тем же аккаунтом, и вставьте его сюда. Его проверит один короткий ход, после чего он ляжет в ту же папку: имя, роли и место в пулах останутся.',
     newKey: { key: 'Новый API-ключ', token: 'Новый токен', longToken: 'Новый токен' },
-    longToken: 'долгий токен',
-    longTokenUntil: (day: string) => `долгий токен до ${day}`,
-    longTokenTip: 'Работает на долгом токене: Remote Control нет, а лимиты известны только из его сессий.',
-    longTokenSameTip: (account: string) => `Работает на долгом токене: Remote Control нет. Лимиты — как у ${account}, того же аккаунта с полным входом.`,
+    longToken: 'токен',
+    longTokenTip: (day: string | null) => `Работает на долгом токене${day === null ? '' : ` до ${day}`}: Remote Control нет, а лимиты известны только из его сессий.`,
+    longTokenSameTip: (account: string, day: string | null) => `Работает на долгом токене${day === null ? '' : ` до ${day}`}: Remote Control нет. Лимиты — как у ${account}, того же аккаунта с полным входом.`,
     tokenRefused: 'Токен не принят: выпустите новый',
     tokenOver: (day: string) => `Срок токена вышел ${day}: выпустите новый`,
     tokenEnding: (day: string) => `Срок токена выходит ${day}: выпустите новый`,
