@@ -97,6 +97,11 @@ export class MemorySync {
   private origin = false
   /** `.git` was made by this sync and has no remote ref yet: the counts of `exchange` would fail, `show-ref` goes first. */
   private fresh = false
+  /**
+   * The copy has had the remote's branch: it has exchanged with the network. `false` while it joins (EKR-166): a file
+   * met with no common version keeps the network's, where `firstMeetingConflicts`. `null` — not checked yet.
+   */
+  private joined: boolean | null = null
 
   constructor(private readonly deps: MemorySyncDeps) {
     this.git = deps.git ?? runGit
@@ -256,6 +261,7 @@ export class MemorySync {
       await this.must('remote', 'add', 'origin', remote)
       this.origin = true
       this.fresh = true
+      this.joined = false
     }
     if (!this.origin) {
       const url = await this.run('remote', 'get-url', 'origin')
@@ -390,6 +396,9 @@ export class MemorySync {
   /** One round with the remote: fetch, take its history, tidy, push; `rejected` — someone pushed in between. */
   private async exchange(outcome: SyncOutcome): Promise<'pushed' | 'rejected' | 'failed'> {
     const { folder } = this.deps
+    const upstream = `refs/remotes/origin/${MEMORY_BRANCH}`
+    if (this.joined === null && this.flavor.firstMeetingConflicts) this.joined = (await this.run('rev-parse', '--verify', '-q', upstream)).code === 0
+    const joining = this.joined === false
     // `--prune`: a remote made anew drops the old `origin/main`, else HEAD would look pushed already (BTN-1674).
     const fetched = await this.run('fetch', '-q', '--prune', 'origin')
     if (fetched.code !== 0) {
@@ -397,7 +406,6 @@ export class MemorySync {
       this.deps.log(`${this.label}: ${folder} cannot reach its repository, the commits stay here: ${fetched.out.split('\n')[0]}`)
       return 'failed'
     }
-    const upstream = `refs/remotes/origin/${MEMORY_BRANCH}`
     // Every git process counts, on Windows most (BTN-1870): both refs and how far apart they are by one process, which
     // fails when either is missing; then `show-ref` lists the ones that exist, and fails when neither does.
     const counts = this.fresh ? null : await this.run('rev-list', '--left-right', '--count', `${upstream}...HEAD`)
@@ -422,17 +430,19 @@ export class MemorySync {
       }
       ahead = 0
     } else if (remote && behind > 0) {
-      if (!(await this.rebase(upstream, outcome))) return 'failed'
+      if (!(await this.rebase(upstream, outcome, joining))) return 'failed'
       // The replayed commits may have come out empty, or the settling added some.
       if (ahead > 0) ahead = Number(await this.must('rev-list', '--count', `${upstream}..HEAD`))
     }
     // Nothing here and nothing there: no root commit of `.gitattributes` alone, or a copy with history would have to
     // rebase all of it onto that (BTN-1674). The first copy with a file pushes its history as it is.
     if (!remote && !head) return 'pushed'
+    if (remote) this.joined = true
     const tidied = await this.tidy(outcome.withheld)
     if (remote && ahead === 0 && !tidied) return 'pushed'
     const pushed = await this.run('push', '-q', 'origin', `HEAD:refs/heads/${MEMORY_BRANCH}`)
     if (pushed.code === 0) {
+      this.joined = true
       this.deps.pushed?.()
       return 'pushed'
     }
@@ -446,7 +456,7 @@ export class MemorySync {
    * rest of the rebase, so that it stays in the history, and is settled once the rebase is done (`settleMet`); anything
    * else aborts it.
    */
-  private async rebase(upstream: string, outcome: SyncOutcome): Promise<boolean> {
+  private async rebase(upstream: string, outcome: SyncOutcome, joining: boolean): Promise<boolean> {
     const { folder } = this.deps
     const met = new Map<string, Met>()
     let step = await this.run('rebase', '-q', '--autostash', upstream)
@@ -469,7 +479,7 @@ export class MemorySync {
       }
       step = await this.run('rebase', '--continue')
     }
-    await this.settleMet(met, outcome)
+    await this.settleMet(met, outcome, joining)
     return true
   }
 
@@ -522,9 +532,11 @@ export class MemorySync {
   /**
    * The files the rebase met on both sides, each settled by `settleTexts` against the own version it ended with. A real
    * conflict gets two commits: the first puts the other version into the file, the second the newer one with the
-   * trailer (`conflictTrailer`), so the other is the second's parent wherever the history goes.
+   * trailer (`conflictTrailer`), so the other is the second's parent wherever the history goes. A copy `joining` the
+   * network keeps the network's version of a file met with no common one, never its own newer file (EKR-166): a new
+   * machine's `settings.json`, just written by the CLI's installer, would otherwise replace the user's everywhere.
    */
-  private async settleMet(met: ReadonlyMap<string, Met>, outcome: SyncOutcome): Promise<void> {
+  private async settleMet(met: ReadonlyMap<string, Met>, outcome: SyncOutcome, joining: boolean): Promise<void> {
     const { folder, author } = this.deps
     const finals = new Map<string, string>()
     const others = new Map<string, string>()
@@ -536,14 +548,16 @@ export class MemorySync {
       const human = this.flavor.human(path)
       const merge = human ? async () => null : (base: string, mine: string, theirs: string) => this.mergeTexts(base, mine, theirs)
       let settled: Settled = await settleTexts({ ...sides, own, ownCommitted }, merge)
-      if (settled.kind === 'newer' && this.flavor.firstMeetingConflicts) settled = { ...settled, kind: 'conflict' }
+      const first = settled.kind === 'newer' && this.flavor.firstMeetingConflicts
+      if (first) settled = joining ? { text: sides.remote, kind: 'conflict', newer: 'remote' } : { ...settled, kind: 'conflict' }
       if (settled.text !== own) finals.set(path, settled.text)
       if (settled.kind === 'conflict') {
         outcome.conflicts.push(path)
         finals.set(path, settled.text)
         if (settled.newer === 'own') others.set(path, sides.remote)
         const who = human ? 'a person settles the other, it is in the history' : 'sessions are asked to merge the other'
-        this.deps.log(`${this.label}: ${folder} ${path} was changed on two machines: the newer version is kept, ${who}`)
+        const kept = first && joining ? "this machine joins the network: the network's version is kept" : 'the newer version is kept'
+        this.deps.log(`${this.label}: ${folder} ${path} was changed on two machines: ${kept}, ${who}`)
       } else if (settled.kind !== 'same') {
         this.deps.log(`${this.label}: ${folder} ${path} was changed on two machines: ${settled.kind === 'merged' ? 'merged' : 'the newer version is kept, they had no common one'}`)
       }

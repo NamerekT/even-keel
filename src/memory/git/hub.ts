@@ -23,6 +23,11 @@ export interface MemoryHubDeps {
   folders(): Record<string, string[]>
   /** Who the hub's commits are by. */
   author: string
+  /**
+   * Who the configuration copy's commits are by: the own machine's id in the network, which the page turns into its
+   * name (EKR-166). Read when the copy starts; absent or empty — `author`.
+   */
+  configAuthor?(): string
   log(line: string): void
   /** The `memoryMirror` setting now (BTN-1649); absent or `null` — no mirror. */
   mirror?(): string | null
@@ -102,7 +107,7 @@ export class MemoryHub {
         this.config = new ConfigCopy({
           globalDir,
           remote: this.repositoryOf(CONFIG_REPOSITORY),
-          author: deps.author,
+          author: deps.configAuthor?.() || deps.author,
           log: deps.log,
           pushed: () => this.pushed(CONFIG_REPOSITORY),
           ...(deps.conflictsSaved !== undefined && { conflictsSaved: deps.conflictsSaved }),
@@ -135,8 +140,8 @@ export class MemoryHub {
    * The global configuration's conflicts a person settles (BTN-1692), met here or on any machine: a machine's sync
    * pushes its conflict into the repository, and the hub's copy syncs after each push.
    */
-  configConflicts(): ConfigConflictView[] {
-    return this.config?.conflicts() ?? []
+  configConflicts(nameOf?: (author: string) => string | undefined): ConfigConflictView[] {
+    return this.config?.conflicts(nameOf) ?? []
   }
 
   /** "Keep this" or "Take the other" of the banner: a commit of the hub's copy that ends the conflict everywhere. */

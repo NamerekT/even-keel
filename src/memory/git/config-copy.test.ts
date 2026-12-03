@@ -146,6 +146,50 @@ describe('"Own configuration" of a machine (BTN-1745)', { timeout: 120_000 }, ()
   })
 })
 
+describe("a new machine's first sync (EKR-166)", { timeout: 120_000 }, () => {
+  const NETWORK = { permissions: { allow: ['Bash(npm test)'] }, model: 'opus', enabledPlugins: { 'tasks@even-keel': true } }
+
+  it("keeps the network's settings.json and CLAUDE.md over the newer files of a new machine, its own as the other versions", async () => {
+    const hub = machine('hub')
+    setLive(hub, 'settings.json', json(NETWORK), 3_600_000)
+    setLive(hub, 'CLAUDE.md', '# Rules of the network\n', 3_600_000)
+    await hub.copy.start()
+
+    const fresh = machine('fresh')
+    setLive(fresh, 'settings.json', json({ autoUpdatesChannel: 'latest', env: { ONLY_HERE: '1' } }))
+    setLive(fresh, 'CLAUDE.md', '# Rules of the new machine\n')
+    await fresh.copy.start()
+
+    expect(JSON.parse(live(fresh, 'settings.json'))).toEqual({ ...NETWORK, env: { ONLY_HERE: '1' } })
+    expect(live(fresh, 'CLAUDE.md')).toBe('# Rules of the network\n')
+    await hub.copy.syncNow()
+    expect(JSON.parse(live(hub, 'settings.json'))).toEqual(NETWORK)
+    expect(live(hub, 'CLAUDE.md')).toBe('# Rules of the network\n')
+
+    const [conflict] = hub.copy.conflicts()
+    expect(conflict).toMatchObject({ file: 'settings.json', machine: 'fresh' })
+    expect(JSON.parse(conflict!.kept)).toEqual(NETWORK)
+    expect(JSON.parse(conflict!.other)).toEqual({ autoUpdatesChannel: 'latest' })
+    expect(pendingConflicts(fresh.copy.folder).find((each) => each.file === 'CLAUDE.md')?.otherText).toBe('# Rules of the new machine\n')
+    hub.copy.stop()
+    fresh.copy.stop()
+  })
+
+  it('names the machine of a conflict as the hub knows it', async () => {
+    const hub = machine('hub')
+    setLive(hub, 'settings.json', json(NETWORK), 3_600_000)
+    await hub.copy.start()
+    const fresh = machine('7730e82f-machine-id')
+    setLive(fresh, 'settings.json', json({ autoUpdatesChannel: 'latest' }))
+    await fresh.copy.start()
+    await hub.copy.syncNow()
+    const [conflict] = hub.copy.conflicts((id) => (id === '7730e82f-machine-id' ? 'sandbox-win' : undefined))
+    expect(conflict).toMatchObject({ machine: 'sandbox-win', notice: { code: 'memory.configConflict', params: { machine: 'sandbox-win' } } })
+    hub.copy.stop()
+    fresh.copy.stop()
+  })
+})
+
 describe('ConfigCopy links the skills for the other agents (BTN-1691)', { timeout: 120_000 }, () => {
   it("links a skill of the global folder at start, one synced from elsewhere after the sync, and drops one deleted", async () => {
     const a = machine('a')

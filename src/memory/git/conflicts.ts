@@ -163,7 +163,7 @@ export function conflictNote(conflict: Pick<MemoryConflict, 'file' | 'other' | '
   const show = `\`git -C "${folder}" show ${conflict.other}:${conflict.file}\``
   const head =
     flavor.kind === 'config'
-      ? `The global configuration file ${conflict.file} (in ${folder}, the user's skills, agents, commands and CLAUDE.md shared by every machine) is in a sync conflict: two machines changed the same lines of it between their syncs, or each had its own version. The file holds the newer version; the other one is below, and in the configuration repository's history (${show}). Read the file, merge into it what only the other version has, and save it: the conflict ends once any session saves the file.`
+      ? `The global configuration file ${conflict.file} (in ${folder}, the user's skills, agents, commands and CLAUDE.md shared by every machine) is in a sync conflict: two machines changed the same lines of it between their syncs, or each had its own version. The file holds the version every machine uses now; the other one is below, and in the configuration repository's history (${show}). Read the file, merge into it what only the other version has, and save it: the conflict ends once any session saves the file.`
       : how === 'file'
         ? `The project memory record ${conflict.file} (in ${folder}) is in a sync conflict: two machines changed the same lines of it between their syncs. The file holds the newer version; the other one is below, and in the memory repository's history (${show}). Read the file, merge into it what only the other version has, and save it: the conflict ends once any session saves the record.`
         : `The project memory record ${name} is in a sync conflict: two machines changed the same lines of it between their syncs. memory_read gives the newer version; the other one is below. Merge into the record what only the other version has and write it with memory_write and the version memory_read gave: the conflict ends once any session saves the record.`
@@ -172,5 +172,5 @@ export function conflictNote(conflict: Pick<MemoryConflict, 'file' | 'other' | '
 
 /** A conflict a person settles: where the other version is. */
 function humanNote(conflict: Pick<MemoryConflict, 'file' | 'other'>, folder: string): string {
-  return `${conflict.file} of the global configuration (${folder}) was changed on two machines: the newer version is kept, the other is \`git -C "${folder}" show ${conflict.other}:${conflict.file}\`. Choose the version on the page (the configuration conflict banner), or save the file again: either ends the conflict.`
+  return `${conflict.file} of the global configuration (${folder}) was changed on two machines: one version is kept, the other is \`git -C "${folder}" show ${conflict.other}:${conflict.file}\`. Choose the version on the page (the configuration conflict banner), or save the file again: either ends the conflict.`
 }
