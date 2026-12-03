@@ -31,7 +31,7 @@ The page translates its own chrome (`web/src/i18n/`, `ru.ts` is the source of th
 
 `noticeFixOf` maps a notice — or the first of its items, then its cause — to the place that fixes it:
 
-- a tab of the project's settings (`git.noBranch`, `chain.emptyLabels`, `prompt.empty`, `forward.foreign`, `chain.limitSpent`);
+- a tab of the project's settings (`git.noBranch`, `chain.emptyLabels`, `prompt.empty`, `forward.foreign`, `chain.limitSpent`; `machines.accountNotOnHub` of a machine-only account, with the project its notice carries, EKR-156). It goes there with the navigation state `SHARED_SETTINGS` (`settingsStore.ts`), so a machine picked in the header gets the project's shared tabs, not that machine's panel;
 - Settings → Trackers and CI (`ci.noToken`, `ci.denied`, `review.denied`, `profiles.paused`);
 - Settings → Interface (`builtin.fileTooLarge`);
 - Settings → Sign-in and devices, where the owner key is (`config.token`, `config.tokenShape`);
