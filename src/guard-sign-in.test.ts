@@ -65,8 +65,18 @@ describe('guard: signing in (BTN-1619)', () => {
     expect(guard(bound, hook({}))).toEqual({ kind: 'pass' })
     expect(guard(bound, hook({ method: 'POST', url: '/api/sessions/abc/permission', contentType: 'application/json' }))).toEqual({ kind: 'pass' })
     expect(guard(bound, hook({ remote: '100.64.0.7' }))).toMatchObject({ kind: 'refuse', status: 401 })
-    expect(guard(bound, hook({ url: '/api/tray' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(bound, hook({ url: '/api/launches' }))).toMatchObject({ kind: 'refuse', status: 401 })
     expect(guard(bound, hook({ host: 'hub.example.com' }))).toMatchObject({ kind: 'refuse', status: 401 })
+  })
+
+  it("lets the tray's GET /api/tray in by the address EVEN_KEEL_HOST names, from this machine only (EKR-177)", () => {
+    const bound: GuardSettings = { ...proxied, hosts: guardHosts('100.64.0.1', ['hub.example.com']), hookHost: hookHostOf('100.64.0.1') }
+    const tray = (fields: Partial<GuardRequest>) => request({ url: '/api/tray', host: '100.64.0.1:4747', remote: '100.64.0.1', local: '100.64.0.1', ...fields })
+    expect(guard(bound, tray({}))).toEqual({ kind: 'pass' })
+    expect(guard(bound, tray({ url: '/api/tray?x=1' }))).toEqual({ kind: 'pass' })
+    expect(guard(bound, tray({ method: 'POST', contentType: 'application/json' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(bound, tray({ remote: '100.64.0.7' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(bound, tray({ host: 'hub.example.com' }))).toMatchObject({ kind: 'refuse', status: 401 })
   })
 
   it("gives an update process's GET /api/state by the address EVEN_KEEL_HOST names only the probe (EKR-167)", () => {
