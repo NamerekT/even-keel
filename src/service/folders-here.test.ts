@@ -10,7 +10,7 @@ const TOKEN = 'github_pat_0000fake0example'
 /** `signedOut` — an OpenCode folder of no credential at all; `mark` — a Claude folder on a cloud. */
 type AccountHomeMock = AccountHome & { signedOut?: boolean; mark?: CloudMark }
 
-const contextOf = (homes: AccountHomeMock[], keys: Record<string, string> = {}): FoldersHereContext => ({
+const contextOf = (homes: AccountHomeMock[], keys: Record<string, string> = {}, accounts: Record<string, string> = {}): FoldersHereContext => ({
   homes: {
     list: () => homes,
     configFile: (home) => `${home.dir}/.claude.json`,
@@ -18,7 +18,7 @@ const contextOf = (homes: AccountHomeMock[], keys: Record<string, string> = {}):
     free: (home) => (home as AccountHomeMock).signedOut === true,
     cloudMarkOf: (home) => (home as AccountHomeMock).mark ?? null,
   },
-  account: { shownEmailOf: (key) => (key === 'cx' ? 'john@example.com' : null), longToken: () => undefined },
+  account: { shownEmailOf: (key) => (key === 'cx' ? 'john@example.com' : null), longToken: () => undefined, accountOf: (key) => accounts[key] },
 })
 
 describe('the account folders here (BTN-1311)', () => {
@@ -63,6 +63,22 @@ describe('the account folders here (BTN-1311)', () => {
     expect(foldersHere(contextOf(homes), new AccountIdentities({ read: () => '{}' }))).toEqual([
       { key: 'aws', agent: 'claude', email: null, cloud: 'bedrock', cloudAccount: 'bedrock:123456789012:us-east-1' },
       { key: 'gcp', agent: 'claude', email: null, cloud: 'vertex' },
+    ])
+  })
+
+  it("names a GitHub sign-in's folder by its user, not by its key's print (EKR-171)", () => {
+    const homes = [
+      { key: 'copilot', agent: 'copilot', dir: '/copilot' },
+      { key: 'machine', agent: 'copilot', dir: '/machine' },
+      { key: 'oc', agent: 'opencode', dir: '/oc' },
+      { key: 'main', agent: 'claude', dir: '/main' },
+    ] as AccountHome[]
+    const ctx = contextOf(homes, { copilot: TOKEN, main: 'sk-ant-api03-fake' }, { copilot: '101', machine: '101', oc: '101', main: '999' })
+    expect(foldersHere(ctx, new AccountIdentities({ read: () => undefined }), 'salt-1')).toEqual([
+      { key: 'copilot', agent: 'copilot', email: null, signed: '101' },
+      { key: 'machine', agent: 'copilot', email: null, signed: '101' },
+      { key: 'oc', agent: 'opencode', email: null, signed: '101' },
+      { key: 'main', agent: 'claude', email: null, keyPrint: keyPrint('salt-1', 'sk-ant-api03-fake') },
     ])
   })
 })

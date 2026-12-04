@@ -127,6 +127,11 @@ export class AccountWatcher {
     return known.status?.email ?? this.options.signedInAs?.(key)?.last ?? null
   }
 
+  /** The account its last status named (`AccountStatus.account`, EKR-171): a Copilot sign-in's GitHub user. */
+  accountOf(key: string): string | undefined {
+    return this.known.find((entry) => entry.home.key === key)?.status?.account
+  }
+
   /** A session found the folder's subscription refused to the CLI, its plan run out or unpaid (BTN-2013). */
   planRefused(key: string, at: string): void {
     const home = this.options.homes.find(key)

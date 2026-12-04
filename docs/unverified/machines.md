@@ -558,3 +558,11 @@ Assumed, by cloud:
 
 To check, on the benches, a cloud at a time: a hub folder and a machine folder of the same cloud account under different names, a task pinned to the machine on the hub folder; it runs on the machine's folder, and the hub's Machines column names the machine. Bedrock both with a long-term key and with a profile; then the machine's folder pointed at another AWS account — the task pauses on `machines.accountAbsent`. A row in `docs/verified/machines.md`.
 
+## A GitHub sign-in's folder found on a machine by its GitHub user (EKR-171)
+
+A Copilot folder and an OpenCode folder signed in to `github-copilot` are told to machines by their numeric GitHub user id ([`../machines/pool.md`](../machines/pool.md), "The GitHub user"): a token is asked `GET https://api.github.com/user`, the Copilot CLI's own sign-in the public `GET /users/<login>` by the login its `auth.getStatus` names. Covered by unit tests only: `github-user.test.ts`, `auth.test.ts`, `machine.test.ts`, `folders-here.test.ts`, `account-here.test.ts`. GitHub's documentation lets any OAuth or fine-grained token read `/user`, and OpenCode's device sign-in asks `read:user`; neither token was seen asked there.
+
+Assumed: `/user` answers OpenCode's `github-copilot` `refresh` token and a Copilot folder's fine-grained token with the user's `id`; `auth.getStatus` names the login of an own OAuth sign-in on GitHub.com (seen in the sandbox on 2026-10-31, [verified](../verified/copilot.md)). If not: the folder has no account, is told by its key's print as before EKR-171, and a machine's folder of another token of that user stays absent there until linked by hand.
+
+To check, on the benches: a hub Copilot folder of one token and a machine elsewhere with a Copilot folder of another token of the same GitHub user, and an OpenCode folder through Copilot on each; `/api/state` shows `status.account` on all four, the machine's `accountsHere` names its folders for the hub's, and a Copilot task pinned to the machine runs there. Then a Copilot folder on the CLI's own sign-in. A row in `docs/verified/machines.md`.
+
