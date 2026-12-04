@@ -15,6 +15,8 @@ export interface BriefAccount {
    * on every machine.
    */
   free?: true
+  /** A Claude folder on a cloud: the non-secret part of its connection (`CloudMark.account`, EKR-172), `<cloud>:…`. */
+  cloudAccount?: string
 }
 
 /** An account folder of this machine as the matching reads it. */
@@ -33,6 +35,10 @@ export interface FolderHere {
   keyPrint?: string
   /** No sign-in at all: OpenCode's free models (`BriefAccount.free`). */
   free?: true
+  /** The cloud a Claude folder connects to, its mark read or not. */
+  cloud?: string
+  /** The cloud folder's mark (`BriefAccount.cloudAccount`); none — not read. */
+  cloudAccount?: string
 }
 
 /** The hub's folders as the brief names their accounts: a folder whose account nothing tells is left out. */
@@ -40,13 +46,14 @@ export function briefAccounts(folders: readonly FolderHere[]): Record<string, Br
   const accounts: Record<string, BriefAccount> = {}
   for (const folder of folders) {
     const account = folder.signed ?? folder.token
-    if (account === undefined && folder.email === null && folder.keyPrint === undefined && folder.free !== true) continue
+    if (account === undefined && folder.email === null && folder.keyPrint === undefined && folder.free !== true && folder.cloudAccount === undefined) continue
     accounts[folder.key] = {
       agent: folder.agent,
       ...(account !== undefined && { account }),
       email: folder.email,
       ...(folder.keyPrint !== undefined && { keyPrint: folder.keyPrint }),
       ...(folder.free === true && { free: true as const }),
+      ...(folder.cloudAccount !== undefined && { cloudAccount: folder.cloudAccount }),
     }
   }
   return accounts
@@ -62,10 +69,18 @@ export function briefAccounts(folders: readonly FolderHere[]): Record<string, Br
  *
  * The hub's `link` for this machine (EKR-170) goes first: the folder the user linked the hub's folder to by hand, while
  * it is here and of the same agent. A free OpenCode folder is any free folder of the agent, the one of the same name first.
+ * A cloud folder (EKR-172) is a folder of the same cloud mark, the one of the same name first; else the one of the same
+ * name on the same cloud whose mark is not read here.
  */
 export function folderHere(wanted: BriefAccount | undefined, key: string, folders: readonly FolderHere[], link?: string): string | null {
   const linked = link === undefined ? undefined : folders.find((folder) => folder.key === link && (wanted === undefined || folder.agent === wanted.agent))
   if (linked !== undefined) return linked.key
+  if (wanted?.cloudAccount !== undefined) {
+    const cloud = wanted.cloudAccount.split(':')[0]
+    const own = folders.filter((folder) => folder.agent === wanted.agent && folder.cloud === cloud)
+    const same = own.filter((folder) => folder.cloudAccount === wanted.cloudAccount)
+    return (same.find((folder) => folder.key === key) ?? same[0] ?? own.find((folder) => folder.key === key && folder.cloudAccount === undefined))?.key ?? null
+  }
   if (wanted?.free === true) {
     const free = folders.filter((folder) => folder.agent === wanted.agent && folder.free === true)
     return (free.find((folder) => folder.key === key) ?? free[0])?.key ?? null

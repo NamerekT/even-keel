@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { AccountHome } from '../account/homes.js'
+import type { CloudMark } from '../account/cloud-account.js'
 import { keyPrint } from '../account/key-print.js'
 import { AccountIdentities } from '../limits/identity.js'
 import { foldersHere, type FoldersHereContext } from './folders-here.js'
 
 const TOKEN = 'github_pat_0000fake0example'
 
-/** `signedOut` — an OpenCode folder of no credential at all. */
-type AccountHomeMock = AccountHome & { signedOut?: boolean }
+/** `signedOut` — an OpenCode folder of no credential at all; `mark` — a Claude folder on a cloud. */
+type AccountHomeMock = AccountHome & { signedOut?: boolean; mark?: CloudMark }
 
 const contextOf = (homes: AccountHomeMock[], keys: Record<string, string> = {}, accounts: Record<string, string> = {}): FoldersHereContext => ({
   homes: {
@@ -15,6 +16,7 @@ const contextOf = (homes: AccountHomeMock[], keys: Record<string, string> = {}, 
     configFile: (home) => `${home.dir}/.claude.json`,
     apiKeyOf: (home) => keys[home.key] ?? null,
     free: (home) => (home as AccountHomeMock).signedOut === true,
+    cloudMarkOf: (home) => (home as AccountHomeMock).mark ?? null,
   },
   account: { shownEmailOf: (key) => (key === 'cx' ? 'john@example.com' : null), longToken: () => undefined, accountOf: (key) => accounts[key] },
 })
@@ -50,6 +52,17 @@ describe('the account folders here (BTN-1311)', () => {
     expect(foldersHere(contextOf(homes), new AccountIdentities())).toEqual([
       { key: 'zen', agent: 'opencode', email: null, free: true },
       { key: 'oauth', agent: 'opencode', email: null },
+    ])
+  })
+
+  it("tells a cloud folder's cloud and the mark of its account when it is read (EKR-172)", () => {
+    const homes = [
+      { key: 'aws', agent: 'claude', dir: '/aws', mark: { cloud: 'bedrock', account: 'bedrock:123456789012:us-east-1' } },
+      { key: 'gcp', agent: 'claude', dir: '/gcp', mark: { cloud: 'vertex' } },
+    ] as AccountHomeMock[]
+    expect(foldersHere(contextOf(homes), new AccountIdentities({ read: () => '{}' }))).toEqual([
+      { key: 'aws', agent: 'claude', email: null, cloud: 'bedrock', cloudAccount: 'bedrock:123456789012:us-east-1' },
+      { key: 'gcp', agent: 'claude', email: null, cloud: 'vertex' },
     ])
   })
 

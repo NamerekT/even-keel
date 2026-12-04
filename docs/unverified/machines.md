@@ -546,6 +546,18 @@ Assumed: after a link the machine's next brief carries it, its `accountsHere` na
 
 To check, on the benches: a hub with an OpenCode folder through Copilot and a machine elsewhere with its own; link them from the machine's view, start an OpenCode task pinned to the machine, unlink, remove the folder there. Then a hub with a free OpenCode folder and a machine without one: the machine's log says the free folder was made and the task runs. A row in `docs/verified/machines.md`.
 
+## A cloud folder found on a machine by its cloud account (EKR-172)
+
+A Claude folder on Bedrock, Vertex or Foundry is told in the brief by the non-secret part of its connection (`cloudAccount`, [`../machines/pool.md`](../machines/pool.md), "The project's account on a machine"): Bedrock — the AWS account id and the region, Vertex — the project and the region, Foundry — the resource name. The machine takes its folder of the same mark under any name. Covered by unit tests only: `cloud-account.test.ts`, `account-here.test.ts`, `folders-here.test.ts`.
+
+Assumed, by cloud:
+
+- **Bedrock.** A long-term API key (`ABSK…`) is the base64 of `BedrockAPIKey-…-at-<account id>:<secret>`, so the key tells its account; the profile, access keys and the service's environment get it from `aws sts get-caller-identity` of the AWS CLI on that host, run with the folder's AWS variables over the service's and the region in effect, within 20 seconds, in the background — the first briefs after a start go without it. A short-term key tells none. If not: the folder stays unmarked on that side (the AWS CLI missing, `aws` not on the service's `PATH`, STS denied, the key in another form) and the hub's folder matches only the machine's folder of the same name, or none — the project pauses with `machines.accountAbsent` until a link by hand.
+- **Vertex.** The project and the region read the same from the folder's `env` (the service's environment under it) on both sides. If not: one side falls back to `us-east5` while the CLI there runs in another region, and the folders do not match.
+- **Foundry.** The resource is the same whether one side holds the bare name and the other the full address. If not: the folders do not match.
+
+To check, on the benches, a cloud at a time: a hub folder and a machine folder of the same cloud account under different names, a task pinned to the machine on the hub folder; it runs on the machine's folder, and the hub's Machines column names the machine. Bedrock both with a long-term key and with a profile; then the machine's folder pointed at another AWS account — the task pauses on `machines.accountAbsent`. A row in `docs/verified/machines.md`.
+
 ## A GitHub sign-in's folder found on a machine by its GitHub user (EKR-171)
 
 A Copilot folder and an OpenCode folder signed in to `github-copilot` are told to machines by their numeric GitHub user id ([`../machines/pool.md`](../machines/pool.md), "The GitHub user"): a token is asked `GET https://api.github.com/user`, the Copilot CLI's own sign-in the public `GET /users/<login>` by the login its `auth.getStatus` names. Covered by unit tests only: `github-user.test.ts`, `auth.test.ts`, `machine.test.ts`, `folders-here.test.ts`, `account-here.test.ts`. GitHub's documentation lets any OAuth or fine-grained token read `/user`, and OpenCode's device sign-in asks `read:user`; neither token was seen asked there.

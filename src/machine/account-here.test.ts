@@ -199,3 +199,40 @@ describe('the free OpenCode folder (EKR-170)', () => {
     expect(freeMissing({ main: CLAUDE_ACCOUNT }, [])).toBe(false)
   })
 })
+
+describe('a cloud folder (EKR-172)', () => {
+  const BEDROCK = 'bedrock:123456789012:eu-west-1'
+  const WANTED = { agent: 'claude', email: null, cloudAccount: BEDROCK }
+
+  it('names a cloud folder by its mark in the brief, and leaves out one whose mark is not read', () => {
+    const folders: FolderHere[] = [
+      { key: 'bedrock', agent: 'claude', email: null, cloud: 'bedrock', cloudAccount: BEDROCK },
+      { key: 'vertex', agent: 'claude', email: null, cloud: 'vertex' },
+    ]
+    expect(briefAccounts(folders)).toEqual({ bedrock: WANTED })
+  })
+
+  it('takes the folder of the same mark, the one of the same name first, whatever their names', () => {
+    const folders: FolderHere[] = [
+      { key: 'aws', agent: 'claude', email: null, cloud: 'bedrock', cloudAccount: BEDROCK },
+      { key: 'bedrock', agent: 'claude', email: null, cloud: 'bedrock', cloudAccount: BEDROCK },
+    ]
+    expect(folderHere(WANTED, 'bedrock', folders)).toBe('bedrock')
+    expect(folderHere(WANTED, 'work', folders)).toBe('aws')
+  })
+
+  it('takes no folder of another mark, another cloud or no cloud, even of the same name', () => {
+    expect(folderHere(WANTED, 'bedrock', [{ key: 'bedrock', agent: 'claude', email: null, cloud: 'bedrock', cloudAccount: 'bedrock:210987654321:eu-west-1' }])).toBeNull()
+    expect(folderHere(WANTED, 'bedrock', [{ key: 'bedrock', agent: 'claude', email: null, cloud: 'vertex' }])).toBeNull()
+    expect(folderHere(WANTED, 'bedrock', [{ key: 'bedrock', agent: 'claude', email: null }])).toBeNull()
+  })
+
+  it('takes the folder of the same name and cloud whose mark is not read here', () => {
+    const folders: FolderHere[] = [
+      { key: 'aws', agent: 'claude', email: null, cloud: 'bedrock' },
+      { key: 'bedrock', agent: 'claude', email: null, cloud: 'bedrock' },
+    ]
+    expect(folderHere(WANTED, 'bedrock', folders)).toBe('bedrock')
+    expect(folderHere(WANTED, 'work', folders)).toBeNull()
+  })
+})
