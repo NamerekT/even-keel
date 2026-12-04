@@ -11,7 +11,8 @@ import { fileNote, keepHandoffNote, lastHandoffNote } from '../chain/handoff-not
 import { saveSnapshot } from '../chain/snapshots.js'
 import { AccountPolls } from '../limits/polls.js'
 import { AccountIdentities } from '../limits/identity.js'
-import { briefAccounts } from '../machine/account-here.js'
+import { briefAccounts, type BriefAccount } from '../machine/account-here.js'
+import { AccountLinks } from '../link/account-links.js'
 import { foldersHere } from './folders-here.js'
 import { listenOf, localUrlOf, projectLabel, readerIds, runSettings } from '../config.js'
 import { fitWidths } from './width-cap.js'
@@ -147,6 +148,10 @@ export interface LinkedMachine {
   memoryFolders: MemoryFolders
   /** The machines, this one too, with "Own configuration" on (BTN-1745); read at `start`. */
   ownConfigs: OwnConfigs
+  /** The links of machines' account folders to the hub's made by hand (EKR-170); read at `start`. */
+  accountLinks: AccountLinks
+  /** Whose account each of the hub's folders is, as the brief tells it (`briefAccounts`). */
+  hubAccounts: () => Record<string, BriefAccount>
   /** The machines asking at that door to join by the address (BTN-1620), waiting for the page. */
   requests: JoinRequests
   /**
@@ -170,6 +175,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
   const { machineDb } = ctx
   const memoryFolders = new MemoryFolders(ctx.db)
   const ownConfigs = new OwnConfigs(ctx.db)
+  const accountLinks = new AccountLinks(ctx.db)
   const hubStore = new DatabaseHubStore(ctx.db)
   const machineStore = new DatabaseMachineStore(machineDb)
   let own = ''
@@ -247,6 +253,18 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
    * elsewhere gets the hub's catalog of their packages too, the own one shares the hub's (BTN-1299).
    */
   const hubIdentities = new AccountIdentities()
+  const hubAccounts = () => briefAccounts(foldersHere(ctx, hubIdentities, keySalt))
+  // A folder gone from the machine's accounts takes its link along (EKR-170); until the machine has read them, none goes.
+  const linksOf = (machine: string): Record<string, string> => {
+    const facts = network.remote(machine)?.facts()
+    if (facts?.accountsRead === true && facts.panel !== undefined) {
+      void accountLinks.keep(machine, facts.panel.accounts.map((each) => each.key)).then(
+        (dropped) => { for (const folder of dropped) log(`machines: the account folder ${folder} on machine ${machine} is gone, and its link to the hub's folder with it`) },
+        (error: unknown) => log(`machines: the links of machine ${machine} were not written: ${messageOf(error)}`),
+      )
+    }
+    return accountLinks.of(machine)
+  }
   const briefOf = (folders: Record<string, string>, settings: Record<string, MachineProjectSettings> = {}, elsewhere?: string) => {
     const routes = ctx.packageHub.hubServers()
     return hubBrief({
@@ -268,7 +286,8 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
         return server === undefined ? undefined : { server, required: !ctx.briefOn(project), ...(server !== TASKS_SERVER && servesTasks(adapter) ? { also: TASKS_SERVER } : {}) }
       },
       ...(elsewhere !== undefined ? { catalog: (projects: string[]) => ctx.packages.catalogFor(projects, routes), memory: () => memoryFolders.of(elsewhere), ownConfig: () => ownConfigs.has(elsewhere) } : {}),
-      accounts: () => briefAccounts(foldersHere(ctx, hubIdentities, keySalt)),
+      accounts: hubAccounts,
+      ...(elsewhere !== undefined && { links: () => linksOf(elsewhere) }),
       keySalt,
     })
   }
@@ -692,6 +711,8 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     network,
     memoryFolders,
     ownConfigs,
+    accountLinks,
+    hubAccounts,
     requests,
     start: async () => {
       // Before the own machine's replayed records: the messages kept before rows knew their machine are its own.
@@ -700,6 +721,8 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       await memoryFolders.load()
       // Before the first brief and the hub's own configuration sync: either without it would carry the machine's files.
       await ownConfigs.load()
+      // Before the first brief of a machine elsewhere: one without its links would run a linked account on another folder.
+      await accountLinks.load()
       await network.apply()
       await end.start()
       let waited: ReturnType<typeof setTimeout> | undefined

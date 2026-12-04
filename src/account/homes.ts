@@ -6,7 +6,7 @@ import { CODEX } from '../codex/name.js'
 import { tokenOf, writeToken } from '../copilot/home.js'
 import { COPILOT } from '../copilot/name.js'
 import { fail } from '../notice/notice.js'
-import { consoleKey, readAuth, keyOf, keyVendor, replaceKey, writeKey } from '../opencode/home.js'
+import { consoleKey, readAuth, keyOf, keyVendor, parseAuth, replaceKey, writeKey } from '../opencode/home.js'
 import { OPENCODE } from '../opencode/name.js'
 import { samePath } from '../paths.js'
 import { REMOTE_AT_STARTUP } from '../sessions/remote.js'
@@ -315,6 +315,11 @@ export class AccountHomes {
     } catch {
       return null
     }
+  }
+
+  /** An OpenCode folder with no credential at all, on OpenCode's free models: one account on every machine (EKR-170). */
+  free(home: AccountHome): boolean {
+    return home.agent === OPENCODE && parseAuth(readAuth(home.dir)).authMethod === 'none'
   }
 
   private settings: AccountSettings | null = null

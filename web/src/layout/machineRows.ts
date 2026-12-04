@@ -41,6 +41,8 @@ const MACHINE_COMMANDS: Readonly<Record<string, string>> = {
   'account/app': 'machines/account/app',
   'account/name': 'machines/account/name',
   'account/switch': 'machines/account/switch',
+  'account/link': 'machines/account/link',
+  'account/unlink': 'machines/account/unlink',
 }
 
 /**

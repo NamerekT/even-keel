@@ -19,6 +19,7 @@ export class FakeMachineAccounts {
   private readonly removing = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly names = new Map<string, string | null>()
   private readonly vscode = new Map<string, string>()
+  private readonly links = new Map<string, string>()
 
   constructor(private readonly changed: () => void) {}
 
@@ -27,7 +28,8 @@ export class FakeMachineAccounts {
     const left = accounts.filter((each) => !this.removed.has(at(id, each.key))).map((each) => {
       const name = this.names.get(at(id, each.key))
       const waiting = this.removing.has(at(id, each.key))
-      return { ...each, ...(name !== undefined && { name }), ...(waiting && { removing: true as const, sessions: [RUNNING] }) }
+      const linked = this.links.get(at(id, each.key))
+      return { ...each, ...(name !== undefined && { name }), ...(linked !== undefined && { linked }), ...(waiting && { removing: true as const, sessions: [RUNNING] }) }
     })
     const picked = this.vscode.get(id)
     const vscode = left.find((each) => each.key === picked) ?? left.find((each) => each.agent === 'claude' && each.signedIn)
@@ -69,6 +71,16 @@ export class FakeMachineAccounts {
       case 'machines/account/switch':
         if (owner === undefined) throw fail('machines.accountNotOnHub', { name: card.name, account: account.email ?? account.key })
         return done(hub('account/switch', { account: owner.key }))
+      case 'machines/account/link': {
+        const target = state.account.accounts.find((each) => each.key === body.hub)
+        if (target === undefined) throw fail('machines.unknown', {})
+        if (target.agent !== account.agent) throw fail('machines.linkOtherAgent', { name: card.name, account: account.email ?? account.key, hub: target.name ?? target.key })
+        this.links.set(key, target.key)
+        return done()
+      }
+      case 'machines/account/unlink':
+        this.links.delete(key)
+        return done()
       default:
         return undefined
     }

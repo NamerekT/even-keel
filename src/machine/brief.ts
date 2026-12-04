@@ -25,6 +25,11 @@ export interface HubBrief {
    * account the config names (`folderHere`), not on a folder of the same name. A folder left out goes by its name.
    */
   accounts?: Record<string, BriefAccount>
+  /**
+   * By the hub's account folder, the machine's folder the user linked it to by hand (EKR-170, `AccountLinks`): it goes
+   * over `accounts`' matching while it is there. A machine elsewhere only; a hub before it sends none.
+   */
+  links?: Record<string, string>
   /** The salt of `accounts`' key fingerprints (`hubKeySalt`, EKR-159): the machine prints its own folders' keys on it. */
   keySalt?: string
   /** Routes whose servers belong to the hub; never their targets or credentials. */
@@ -159,6 +164,8 @@ export class BriefCopy {
   accountOf(key: string): BriefAccount | undefined { return this.brief.accounts?.[key] }
   /** Every hub folder the brief names, by its key. */
   accounts(): Record<string, BriefAccount> { return this.brief.accounts ?? {} }
+  /** By the hub's folder, this machine's folder linked to it by hand (EKR-170). */
+  links(): Record<string, string> { return this.brief.links ?? {} }
   /** The salt of the hub's key fingerprints; `undefined` — a hub before EKR-159. */
   keySalt(): string | undefined { return this.brief.keySalt }
   hubServers(): string[] { return this.brief.hubServers ?? [] }
