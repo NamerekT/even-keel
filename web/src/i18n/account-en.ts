@@ -15,6 +15,7 @@ export const accountEn = {
       hint: "This machine will run the chosen hub account in this folder, as if it had found it itself. For accounts nothing ties together: no e-mail, no claude.ai account, or other keys of one account.",
       none: 'The hub has no account of this agent',
       otherSignIn: 'Signed in to another account',
+      now: 'now',
       submit: 'Link',
     },
     accountCount: (count: number) => count === 1 ? '1 account' : `${count} accounts`,

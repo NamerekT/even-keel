@@ -158,7 +158,7 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
   if (away?.why === 'hub') return <div className={`account-row ${className}`}>{grid}</div>
   return <AccountRowMenu entry={entry} view={machine.view} send={machine.send} route={machine.route} sending={machine.busy} className={className}
     off={machine.online ? undefined : t.machinePanel.view.accountsOffline(machine.card.name)} switchOff={machine.switchOff(entry.key)}
-    link={{ linked: machine.hub.accounts.find((each) => each.key === machine.linked.get(entry.key)) ?? null, hub: machine.hub.accounts }}>
+    link={{ linked: machine.hub.accounts.find((each) => each.key === machine.linked.get(entry.key)) ?? null, now: machine.hubFolders.get(entry.key) ?? null, hub: machine.hub.accounts }}>
 
     {grid}
     {token !== undefined && <MachineTokenNote token={token} machine={machine} />}
