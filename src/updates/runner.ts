@@ -186,17 +186,20 @@ class Runner {
   /** The service's keep-warm pings ahead of the stop, then the stop; a machine is asked at its hooks' receiver. */
   private async stopService(): Promise<void> {
     const { machine, state } = this.plan
+    // The service's own address, a network one too, takes the owner key as its `/api/state` does (EKR-178); a machine's
+    // receiver is on loopback and asks for none.
     const warm = machine === undefined ? new URL('/api/updates/warm', state) : machine.warm
-    if (warm !== undefined) await this.warmAhead(warm)
+    if (warm !== undefined) await this.warmAhead(warm, machine === undefined ? process.env.EVEN_KEEL_TOKEN : undefined)
     return this.run(this.plan.service.stop)
   }
 
   /** A service that cannot be asked, an older one too, is stopped all the same: its caches may go cold under the stop. */
-  private async warmAhead(url: URL | string): Promise<void> {
+  private async warmAhead(url: URL | string, token: string | undefined): Promise<void> {
+    const key = token?.trim() ?? ''
     try {
       const response = await fetch(url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...(key !== '' && { authorization: `Bearer ${key}` }) },
         body: JSON.stringify({ ms: WARM_AHEAD_MS }),
         signal: AbortSignal.timeout(WARM_WAIT_MS),
       })
