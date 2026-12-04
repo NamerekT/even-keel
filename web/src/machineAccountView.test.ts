@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { AccountEntry, AccountView } from '../../src/account/model.js'
+import { removeProblem, type AccountEntry, type AccountView } from '../../src/account/model.js'
+import { notice } from '../../src/notice/notice.js'
 import type { RateLimits } from '../../src/limits/model.js'
 import type { MachineCard, MachineCardAccount, MachineSignIn } from '../../src/state.js'
 import { accessOf } from './accounts.js'
@@ -110,6 +111,24 @@ describe('machineAccountView', () => {
     const view = machineAccountView(hub([]), card({ accounts, apps }), signIn(accounts))
     expect(view.view.accounts.map((each) => [each.key, each.removing])).toEqual([['claude:folder', true], ['claude:other', false]])
     expect(view.view.apps).toEqual([{ ...apps[0], account: 'claude:other', sessions: [{ ...apps[0]!.sessions[0], account: 'claude:other' }] }])
+  })
+
+  it("takes the machine's pool and each folder's projects by the view's keys, so the menu refuses a removal the machine would (EKR-168)", () => {
+    const accounts = [account('opencode-2', { agent: 'opencode' }), account('work', { projects: ['p1'] }), account('spare'), account('gone')]
+    const pool = [
+      { project: null, provider: 'opencode', account: 'opencode-2' },
+      { project: null, provider: 'claude', account: 'spare', byDefault: true as const },
+      { project: 'p2', provider: 'claude', account: 'elsewhere' },
+    ]
+    const view = machineAccountView(hub([]), card({ accounts, pool }), signIn(accounts))
+    expect(view.view.pool).toEqual([
+      { project: null, provider: 'opencode', account: 'opencode:opencode-2' },
+      { project: null, provider: 'claude', account: 'claude:spare', byDefault: true },
+    ])
+    expect(view.view.accounts.find((each) => each.key === 'claude:work')?.projects).toEqual(['p1'])
+    expect(removeProblem(view.view, 'opencode:opencode-2')).toEqual(notice('account.sharedPool', { agent: 'opencode' }))
+    expect(removeProblem(view.view, 'claude:work')).toEqual(notice('account.projectPool', { agent: 'claude', projects: ['p1'] }))
+    expect(removeProblem(view.view, 'claude:spare')).toBeUndefined()
   })
 
   it("groups an OpenCode account by how the machine signed it in, ahead of the hub's folder (BTN-1982)", () => {

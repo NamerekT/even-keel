@@ -112,6 +112,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
       },
       limits: account.signedIn ? account.limits : null,
       sessions: account.sessions ?? [],
+      projects: account.projects ?? [],
       ...(account.transport !== undefined && { transport: account.transport }),
       ...(account.removing === true && { removing: true }),
       ...(account.apiKey === true && { apiKey: true }),
@@ -139,7 +140,11 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
         account: viewKeyOf(app.account),
         sessions: app.sessions.map((chat) => ({ ...chat, account: viewKeyOf(chat.account) ?? chat.account })),
       })),
-      pool: [],
+      // The machine's own pool, so `removeProblem` refuses here what the machine would (EKR-168).
+      pool: (card.pool ?? []).flatMap((entry) => {
+        const found = card.accounts.find((each) => each.key === entry.account && each.agent === entry.provider)
+        return found === undefined ? [] : [{ ...entry, account: keyOf(found) }]
+      }),
       missing: signIn?.missing ?? [],
     },
     away,

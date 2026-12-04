@@ -60,7 +60,8 @@ export async function machineCards(deps: MachineCardsDeps): Promise<MachineCard[
       ...(entry.transport !== undefined && { transport: entry.transport }),
       ...(entry.removing && { removing: true as const }),
       ...(entry.apiKey && { apiKey: true as const }),
-      ...(entry.agent === OPENCODE && { openCode: { authMethod: entry.status?.authMethod ?? null, providers: entry.status?.subscriptionType ?? null } }),
+      ...(!isOwn && entry.projects?.length > 0 && { projects: entry.projects }),
+      ...(entry.agent === OPENCODE &&{ openCode: { authMethod: entry.status?.authMethod ?? null, providers: entry.status?.subscriptionType ?? null } }),
     }))
     const online = isOwn || deps.online(record.id)
     const ownGit = isOwn ? deps.ownGit() : null
@@ -86,6 +87,7 @@ export async function machineCards(deps: MachineCardsDeps): Promise<MachineCard[
       accounts,
       active: panel?.active || null,
       ...(!isOwn && mirror?.page.panel()?.apps !== undefined && { apps: mirror.page.panel()!.apps }),
+      ...(!isOwn && mirror?.page.panel()?.pool !== undefined && { pool: mirror.page.panel()!.pool }),
       projects: (await deps.folders(record.id)).map((row) => {
         const project = facts?.projects[row.project]
         const pause = project?.packagesPause

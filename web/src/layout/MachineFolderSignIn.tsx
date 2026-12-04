@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { t } from '../i18n/index.js'
+import { say, t } from '../i18n/index.js'
+import { useCommand } from '../live/useCommand.js'
 import { loginAccess, type FolderWay } from '../machineSignIn.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { useBackdropClose } from '../ui/backdrop.js'
@@ -20,7 +21,7 @@ export interface FolderSignInProps {
   busy: boolean
   /** The agent's name when the machine has no CLI of it. */
   noCli: string | null
-  /** The hub's commands: `machines/login`, `machines/account/remove`. */
+  /** The hub's `machines/login`; the removal sends its own command. */
   send: Send
 }
 
@@ -33,11 +34,7 @@ export function FolderSignIn({ machine, agent, folder, way, busy, noCli, send }:
   const view = t.machinePanel.view
   const [asking, setAsking] = useState<'way' | 'key' | 'remove' | null>(null)
   const login = () => void send('machines/login', { machine: machine.id, agent, account: folder })
-  const removal = asking === 'remove' && (
-    <ConfirmDialog title={folder} question={way === 'token' ? t.account.removeNow : t.account.removeKeyNow} confirm={t.common.remove} cancel={t.account.keep}
-      busy={busy} onClose={() => setAsking(null)}
-      onConfirm={() => void send('machines/account/remove', { machine: machine.id, account: folder }).then((ok) => { if (ok) setAsking(null) })} />
-  )
+  const removal = asking === 'remove' && <RemoveFolder machine={machine.id} folder={folder} way={way} busy={busy} onClose={() => setAsking(null)} />
   // A folder of unknown way may still go instead, from the key's own window.
   const keying = asking === 'key' && (
     <MachineKeyDialog machine={machine} agent={agent} folder={folder} busy={busy} onClose={() => setAsking(null)}
@@ -61,6 +58,16 @@ export function FolderSignIn({ machine, agent, folder, way, busy, noCli, send }:
     {way === 'key' && (machine.online ? enter : <Tipped tip={view.accountsOffline(machine.name)} align="end">{enter}</Tipped>)}
     {keying}
   </span>
+}
+
+/** Its own command, so the machine's refusal shows in the window, not under the page's head behind it (EKR-168). */
+function RemoveFolder({ machine, folder, way, busy, onClose }: { machine: string; folder: string; way: FolderWay; busy: boolean; onClose: () => void }) {
+  const { send, sending, failure } = useCommand()
+  return (
+    <ConfirmDialog title={folder} question={way === 'token' ? t.account.removeNow : t.account.removeKeyNow} confirm={t.common.remove} cancel={t.account.keep}
+      busy={busy || sending} failure={failure === null ? undefined : say(failure)} onClose={onClose}
+      onConfirm={() => void send('machines/account/remove', { machine, account: folder }).then((ok) => { if (ok) onClose() })} />
+  )
 }
 
 interface WayProps {

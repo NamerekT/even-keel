@@ -4,7 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AccountEntry } from '../../../src/account/model.js'
 import type { EvenKeelState, MachineSignIn } from '../../../src/state.js'
-import { t } from '../i18n/index.js'
+import { notice, NoticeError } from '../../../src/notice/notice.js'
+import { say, t } from '../i18n/index.js'
 import type { FolderWay } from '../machineSignIn.js'
 import { FolderSignIn } from './MachineFolderSignIn.js'
 import { MachineLoginDialog } from './MachineSignIns.js'
@@ -64,6 +65,26 @@ describe("a machine's signed-out folder's sign-in (BTN-1585)", () => {
     await act(async () => button(t.machinePanel.view.keyRemove)!.click())
     expect(document.body.textContent).toContain(t.account.removeKeyNow)
     expect(send).not.toHaveBeenCalled()
+  })
+
+  it("shows the machine's refusal of the removal in its window, which stays open, and not in its next opening (EKR-168)", async () => {
+    const refusal = notice('account.sharedPool', { agent: 'opencode' })
+    live.command.mockRejectedValueOnce(new NoticeError(refusal))
+    const { button } = await row('unknown', 'spare')
+    const open = async () => {
+      await act(async () => button(t.account.login)!.click())
+      await act(async () => button(t.machinePanel.view.wayKey)!.click())
+      await act(async () => button(t.machinePanel.view.keyRemove)!.click())
+    }
+    await open()
+    const confirm = () => [...document.querySelectorAll<HTMLButtonElement>('dialog button.button--danger')].find((each) => each.textContent === t.common.remove)!
+    await act(async () => confirm().click())
+    expect(live.command).toHaveBeenCalledWith('machines/account/remove', { machine: 'machine-1', account: 'spare' })
+    expect(document.querySelector('dialog [role="alert"]')?.textContent).toBe(say(refusal))
+    await act(async () => button(t.account.keep)!.click())
+    await open()
+    expect(document.body.textContent).toContain(t.account.removeKeyNow)
+    expect(document.querySelector('dialog [role="alert"]')).toBeNull()
   })
 
   it("enters a key into a key's folder from its row (BTN-1684)", async () => {

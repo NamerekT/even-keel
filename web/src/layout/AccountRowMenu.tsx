@@ -3,6 +3,7 @@ import { removeProblem, type AccountEntry, type AccountView } from '../../../src
 import type { Notice } from '../../../src/notice/notice.js'
 import { accountName } from '../accountName.js'
 import { say, t } from '../i18n/index.js'
+import { useCommand } from '../live/useCommand.js'
 import { fixLabel, useFix } from '../pages/FixButtons.js'
 import { noticeFixOf } from '../pages/noticeFix.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
@@ -28,12 +29,19 @@ interface Props {
   off?: string
   /** Why Even Keel can not move to the account besides its own problems (`rolesOf`). */
   switchOff?: Notice
+  /**
+   * A machine's row (`MachineRows.route`): a window's command goes to the machine through it. A problem there is of the
+   * machine's settings, so no button opens the hub's (EKR-168).
+   */
+  route?: (send: Send) => Send
   /** A machine elsewhere's folder: its link to a hub account by hand (EKR-170). */
   link?: HubLink
 }
 
+const asIs = (send: Send): Send => send
+
 /** A real button covers the row; the independent details sit above it, never inside another button. */
-export function AccountRowMenu({ entry, view, sending, send, children, fresh = false, head, className = '', off, switchOff, link }: Props) {
+export function AccountRowMenu({ entry, view, sending, send, children, fresh = false, head, className = '', off, switchOff, route, link }: Props) {
   const clickX = useRef<number | undefined>(undefined)
   const { open, setOpen, root, button, menu, onKeyDown } = usePopoverMenu<HTMLUListElement>(
     (element, at) => placeRowMenu(element, at, clickX.current),
@@ -49,7 +57,7 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
   const blocked = off !== undefined
   const problem = removeProblem(view, entry.key)
   const found = problem === undefined || entry.removing ? null : noticeFixOf(problem)
-  const fix = found?.to === 'shared' ? found : null
+  const fix = found?.to === 'shared' && route === undefined ? found : null
   // An account Even Keel can not move to may still serve a project: its settings, where the notice says to go (EKR-156).
   const offered = switchOff === undefined || view.active === entry.key ? null : noticeFixOf(switchOff)
   const elsewhere = offered?.to === 'project' && offered.project !== undefined ? { fix: offered, project: offered.project } : null
@@ -121,16 +129,30 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
             onClick={() => pick(() => go(fix, null))}>{fixLabel(fix)}</button></li>}
         </>}
       </ul>
-      {renaming && <RenameAccount entry={entry} name={name} send={send} sending={sending} onClose={() => { setRenaming(false); button.current?.focus() }} />}
+      {renaming && <RenameAccount entry={entry} name={name} route={route ?? asIs} sending={sending} onClose={() => { setRenaming(false); button.current?.focus() }} />}
       {replacing && <ReplaceKeyDialog entry={entry} title={name} onClose={() => { setReplacing(false); button.current?.focus() }} />}
-      {linking && link !== undefined && <HubLinkDialog entry={entry} title={t.account.hubLink.action} link={link} send={send} sending={sending}
+      {linking && link !== undefined && <HubLinkDialog entry={entry} title={t.account.hubLink.action} link={link} route={route ?? asIs} sending={sending}
         onClose={() => { setLinking(false); button.current?.focus() }} />}
       {managing && <ManagementKeyDialog entry={entry} title={name} onClose={() => { setManaging(false); button.current?.focus() }} />}
-      {removing && <ConfirmDialog title={name} question={removeQuestion(entry)} confirm={t.common.remove} cancel={t.account.keep}
-        busy={sending} onClose={() => { setRemoving(false); button.current?.focus() }}
-        onConfirm={() => void send('account/remove', { account: entry.key }).then((ok) => { if (ok) setRemoving(false) })} />}
+      {removing && <RemoveAccount entry={entry} name={name} route={route ?? asIs} sending={sending} onClose={() => { setRemoving(false); button.current?.focus() }} />}
     </div>
   )
+}
+
+interface WindowProps {
+  entry: AccountEntry
+  name: string
+  route: (send: Send) => Send
+  sending: boolean
+  onClose: () => void
+}
+
+/** Its own command, so a refusal shows in the window, not under the page's head behind it, and is gone in its next opening (EKR-168). */
+function RemoveAccount({ entry, name, route, sending, onClose }: WindowProps) {
+  const { send, sending: own, failure } = useCommand()
+  return <ConfirmDialog title={name} question={removeQuestion(entry)} confirm={t.common.remove} cancel={t.account.keep}
+    busy={sending || own} failure={failure === null ? undefined : say(failure)} onClose={onClose}
+    onConfirm={() => void route(send)('account/remove', { account: entry.key }).then((ok) => { if (ok) onClose() })} />
 }
 
 function placeRowMenu(element: HTMLElement, at: DOMRect, clickX?: number) {
@@ -141,17 +163,19 @@ function placeRowMenu(element: HTMLElement, at: DOMRect, clickX?: number) {
   element.style.top = `${at.bottom + height + edge <= window.innerHeight ? at.bottom + 4 : Math.max(edge, at.top - height - 4)}px`
 }
 
-function RenameAccount({ entry, name, send, sending, onClose }: { entry: AccountEntry; name: string; send: Send; sending: boolean; onClose: () => void }) {
+function RenameAccount({ entry, name, route, sending, onClose }: WindowProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const [text, setText] = useState(entry.name ?? '')
+  const { send, sending: own, failure } = useCommand()
+  const busy = sending || own
   useEffect(() => { dialog.current?.showModal() }, [])
   return (
     <dialog ref={dialog} className="add-package add-package--narrow" aria-labelledby={heading}
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <form className="add-package__frame" onSubmit={(event) => {
         event.preventDefault()
-        void send('account/name', { account: entry.key, name: text.trim() }).then((ok) => { if (ok) onClose() })
+        void route(send)('account/name', { account: entry.key, name: text.trim() }).then((ok) => { if (ok) onClose() })
       }}>
         <header className="add-package__head"><h2 id={heading} className="add-package__title">{t.account.renameAction}</h2></header>
         <div className="add-package__body">
@@ -159,10 +183,11 @@ function RenameAccount({ entry, name, send, sending, onClose }: { entry: Account
             <input autoFocus className="account__input" autoComplete="off" maxLength={80} value={text} placeholder={name} onChange={(event) => setText(event.target.value)} />
           </label>
         </div>
+        {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
         <footer className="add-package__foot">
           <span className="add-package__spacer" />
-          <button type="button" className="button" onClick={onClose} disabled={sending}>{t.common.cancel}</button>
-          <button type="submit" className="button button--primary" disabled={sending}>{t.common.apply}</button>
+          <button type="button" className="button" onClick={onClose} disabled={busy}>{t.common.cancel}</button>
+          <button type="submit" className="button button--primary" disabled={busy}>{t.common.apply}</button>
         </footer>
       </form>
     </dialog>
