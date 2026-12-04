@@ -7,6 +7,8 @@
 
 <a href="https://github.com/NamerekT/even-keel/releases"><picture><source media="(prefers-color-scheme: light)" srcset="https://even-keel-badge.nykolai-tymchenko.workers.dev/even-keel.svg?theme=light"><img alt="Even Keel: what the chain is building now" src="https://even-keel-badge.nykolai-tymchenko.workers.dev/even-keel.svg?theme=dark"></picture></a>
 
+**Site and documentation:** [even-keel-site.boreray-balance.ts.net](https://even-keel-site.boreray-balance.ts.net/)
+
 <!-- The tagline, the intro below it and "Who it's for" / "Not for" are written by the maintainer on purpose, as a hook. A task does not rewrite, shorten or merge them; it only fixes a fact that stopped being true. Details go to "Inside". -->
 
 **You write the tickets. It takes the night shift.**
