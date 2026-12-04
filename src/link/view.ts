@@ -192,11 +192,6 @@ export interface MachineCardAccount extends MachineAccount {
    * `auth.json` and whether it holds a Zen key. Its view groups it by them, not by the hub's folder of the e-mail (BTN-1982).
    */
   openCode?: { authMethod: string | null; providers: string | null }
-  /**
-   * The hub's folders whose account the machine's chain runs in this folder (`MachineFacts.accountsHere`, EKR-159), in
-   * the hub's order; none — none, or a machine before it, matched by e-mail instead.
-   */
-  hubKeys?: string[]
   /** The projects whose sessions run on it there by their pool entry (`AccountEntry.projects`, EKR-168); none — none. */
   projects?: string[]
 }
@@ -304,6 +299,11 @@ export interface MachineAccount {
   sessionsOnly?: true
   /** A long token whose sessions tell other limit windows than the poll of its account's full sign-in (BTN-1267). */
   limitsDiffer?: true
+  /**
+   * The hub's folders whose account the machine's chain runs in this folder (`MachineFacts.accountsHere`, EKR-159), in
+   * the hub's order; none — none, or a machine before it, matched by e-mail instead.
+   */
+  hubKeys?: string[]
 }
 
 /** The machine's sign-in under way as its panel shows it (`AccountLogin`); the code the person types goes back through the hub. */
