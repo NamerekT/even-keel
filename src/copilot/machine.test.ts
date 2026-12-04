@@ -76,7 +76,7 @@ describe('Copilot machine sign-in', () => {
 
   it('asks the same CLI and folder whether it is signed in, by any source', async () => {
     run.mockResolvedValueOnce(reply({ isAuthenticated: true, authType: 'user' }))
-    expect(await machineSignedIn('/cli/copilot', env, '/accounts/copilot', 1000)).toBe(true)
+    expect(await machineSignedIn('/cli/copilot', env, '/accounts/copilot', 1000)).toEqual({ signedIn: true, login: null })
     expect(run.mock.calls[0]).toEqual([
       '/cli/copilot', ['--headless', '--stdio', '--no-auto-update'],
       expect.stringContaining('"method":"auth.getStatus"'),
@@ -84,19 +84,28 @@ describe('Copilot machine sign-in', () => {
     ])
   })
 
+  it('names the login of a sign-in on GitHub.com only (EKR-171)', async () => {
+    run.mockResolvedValueOnce(reply({ isAuthenticated: true, authType: 'user', host: 'https://github.com', login: 'johndoe' }))
+    expect(await machineSignedIn('copilot', env, '/accounts/copilot', 1000)).toEqual({ signedIn: true, login: 'johndoe' })
+    run.mockResolvedValueOnce(reply({ isAuthenticated: true, authType: 'user', host: 'https://github.example.com', login: 'johndoe' }))
+    expect(await machineSignedIn('copilot', env, '/accounts/copilot', 1000)).toEqual({ signedIn: true, login: null })
+    run.mockResolvedValueOnce(reply({ isAuthenticated: true, authType: 'user', host: 'github.com', login: '../user' }))
+    expect(await machineSignedIn('copilot', env, '/accounts/copilot', 1000)).toEqual({ signedIn: true, login: null })
+  })
+
   it('says signed out only when the CLI says so', async () => {
-    run.mockResolvedValueOnce(reply({ isAuthenticated: false }))
-    expect(await machineSignedIn('copilot', env, '/accounts/copilot', 1000)).toBe(false)
+    run.mockResolvedValueOnce(reply({ isAuthenticated: false, host: 'github.com', login: 'johndoe' }))
+    expect(await machineSignedIn('copilot', env, '/accounts/copilot', 1000)).toEqual({ signedIn: false, login: null })
   })
 
   it.each([reply(null), reply({}), reply({ isAuthenticated: 'false' }), reply({ authType: 'user' }), '', 'not RPC',
     'Content-Length: 1\r\n\r\n{', reply({ isAuthenticated: true }).slice(0, -1)])('does not know from an unreadable answer: %j', async (text) => {
     run.mockResolvedValueOnce(text)
-    expect(await machineSignedIn('copilot', env, '/accounts/copilot', 1000)).toBeNull()
+    expect((await machineSignedIn('copilot', env, '/accounts/copilot', 1000)).signedIn).toBeNull()
   })
 
   it('does not know when the CLI cannot be asked', async () => {
     run.mockRejectedValueOnce(new Error('CLI unavailable'))
-    expect(await machineSignedIn('copilot', env, '/accounts/copilot', 1000)).toBeNull()
+    expect(await machineSignedIn('copilot', env, '/accounts/copilot', 1000)).toEqual({ signedIn: null, login: null })
   })
 })

@@ -65,6 +65,11 @@ export interface AccountStatus {
   subscriptionType: string | null
   /** OpenCode keeps its provider list in `subscriptionType`; this is the plan of its ChatGPT OAuth sign-in. */
   chatgptPlan?: string | null
+  /**
+   * The account of the sign-in, one for every sign-in to it, where the agent's own status names none (EKR-171): the
+   * numeric GitHub user id of a Copilot folder and of an OpenCode folder signed in to `github-copilot` (`GithubUsers`).
+   */
+  account?: string
 }
 
 export interface CredentialTimes {

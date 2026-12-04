@@ -2,7 +2,7 @@ import { pollChatGpt } from '../limits/chatgpt.js'
 import { askCopilot } from '../limits/copilot.js'
 import type { UsageAnswer } from '../limits/usage.js'
 import { notice } from '../notice/notice.js'
-import { consoleKey, credentials } from './home.js'
+import { consoleKey, copilotTokenOf, credentials } from './home.js'
 import { goUsage } from './go.js'
 
 /**
@@ -33,9 +33,8 @@ function limitsSource(auth: string | undefined) {
     const signIn = { token: openai.access, accountId: isText(openai.accountId) ? openai.accountId : null, expiresAt: positive(openai.expires) }
     return { kind: 'chatgpt' as const, signIn }
   }
-  const copilot = held['github-copilot']
-  const token = copilot?.type === 'oauth' ? [copilot.refresh, copilot.access].find(isText) : undefined
-  if (token !== undefined) return { kind: 'copilot' as const, token }
+  const token = copilotTokenOf(auth)
+  if (token !== null) return { kind: 'copilot' as const, token }
   const go = consoleKey(auth)
   return go === null ? null : { kind: 'go' as const, key: go.key }
 }

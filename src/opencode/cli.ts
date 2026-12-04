@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
+import type { GithubUsers } from '../account/github-user.js'
 import type { AccountHome } from '../account/homes.js'
 import type { AccountStatus } from '../account/model.js'
 import { gatewayName, type OneTurn, type OneTurnAnswer, type SessionStart } from '../agent/contract.js'
@@ -21,7 +22,7 @@ import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import { samePath } from '../paths.js'
 import type { AgentEntry } from '../sessions/agents.js'
 import { sessionList, sessionRows, sessionStamp } from './db.js'
-import { keepOwnInstructions, parseAuth, readAuth } from './home.js'
+import { copilotTokenOf, keepOwnInstructions, parseAuth, readAuth } from './home.js'
 import { answerOnQuestion, COPILOT_QUESTION } from './login.js'
 import { OPENCODE } from './name.js'
 import { markedEnv } from '../sessions/orphans.js'
@@ -321,6 +322,8 @@ export class OpenCodeCli {
     private readonly timeoutMs: number,
     private readonly envOf: (home: AccountHome) => NodeJS.ProcessEnv,
     private readonly registry: TurnRegistry,
+    /** Who the GitHub user of a `github-copilot` sign-in is (EKR-171); none — the status names no account. */
+    private readonly github?: GithubUsers,
   ) {}
 
   async launch(home: AccountHome, start: SessionStart): Promise<string> {
@@ -413,8 +416,13 @@ export class OpenCodeCli {
     return (await run(binary, ['--version'], { env, timeout: this.timeoutMs, windowsHide: true })).stdout
   }
 
+  /** The account of a folder signed in to `github-copilot` is its GitHub user, whatever other providers it holds. */
   async authStatus(home: AccountHome): Promise<AccountStatus> {
-    return parseAuth(readAuth(home.dir))
+    const auth = readAuth(home.dir)
+    const token = copilotTokenOf(auth)
+    const account = token === null ? undefined : await this.github?.idOf({ token })
+    const status = parseAuth(auth)
+    return account === undefined ? status : { ...status, account }
   }
 
   /** A device sign-in (`LOGIN_METHODS`): the page shows the link and the code OpenCode prints. */
