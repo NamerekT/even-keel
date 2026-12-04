@@ -1,4 +1,5 @@
 import { CLAUDE } from '../claude/name.js'
+import type { CloudMark } from '../account/cloud-account.js'
 import type { AccountHome } from '../account/homes.js'
 import { keyPrint } from '../account/key-print.js'
 import type { LongToken } from '../account/model.js'
@@ -12,6 +13,8 @@ export interface FoldersHereContext {
     apiKeyOf(home: AccountHome): string | null
     /** An OpenCode folder of no credential at all (`AccountHomes.free`, EKR-170). */
     free(home: AccountHome): boolean
+    /** A Claude folder on a cloud and its account's mark (`AccountHomes.cloudMarkOf`, EKR-172). */
+    cloudMarkOf(home: AccountHome): CloudMark | null
   }
   account: { shownEmailOf(key: string): string | null; longToken(key: string): LongToken | undefined }
 }
@@ -29,6 +32,7 @@ export function foldersHere(ctx: FoldersHereContext, identities: AccountIdentiti
     if (home.agent !== CLAUDE) return { key: home.key, agent: home.agent, email, ...print, ...(ctx.homes.free(home) && { free: true as const }) }
     const token = ctx.account.longToken(home.key)
     const signed = token === undefined ? identities.of(ctx.homes.configFile(home)) : undefined
+    const mark = ctx.homes.cloudMarkOf(home)
     return {
       key: home.key,
       agent: home.agent,
@@ -36,6 +40,8 @@ export function foldersHere(ctx: FoldersHereContext, identities: AccountIdentiti
       ...(signed !== undefined && { signed: signed.account }),
       ...(token?.account !== undefined && { token: token.account.account }),
       ...print,
+      ...(mark !== null && { cloud: mark.cloud }),
+      ...(mark?.account !== undefined && { cloudAccount: mark.account }),
     }
   })
 }

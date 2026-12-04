@@ -10,9 +10,10 @@ import { consoleKey, readAuth, keyOf, keyVendor, parseAuth, replaceKey, writeKey
 import { OPENCODE } from '../opencode/name.js'
 import { samePath } from '../paths.js'
 import { REMOTE_AT_STARTUP } from '../sessions/remote.js'
-import { shortLivedProfile } from './aws.js'
+import { readAwsProfiles, shortLivedProfile } from './aws.js'
 import { userCredentials } from './gcloud.js'
 import { cloudEnv, cloudOf, type CloudConnection, type CloudSummary } from './cloud.js'
+import { BedrockAccounts, cloudMarkOf, type CloudMark } from './cloud-account.js'
 import { KeychainCredentials, keychainService } from './keychain.js'
 import { readLongToken, writeLongToken, type LongToken, type TokenTie } from './longToken.js'
 import { CODEX_ACCOUNT, folderName, GLOBAL_ACCOUNT, parseCredentialTimes, type CredentialTimes } from './model.js'
@@ -260,6 +261,21 @@ export class AccountHomes {
       (profile) => shortLivedProfile(this.env, profile),
       (keyFile) => userCredentials(this.env, keyFile),
     )
+  }
+
+  private bedrockAccounts: BedrockAccounts | null = null
+
+  /** Whose a cloud folder is across the hub and its machines (`cloudMarkOf`, EKR-172); null for any other folder. */
+  cloudMarkOf(home: AccountHome): CloudMark | null {
+    const summary = this.cloudOf(home)
+    if (summary === null) return null
+    const env = objectOf(readObject(join(home.dir, 'settings.json')).env)
+    const accounts = (this.bedrockAccounts ??= new BedrockAccounts(this.env))
+    return cloudMarkOf(summary, env, {
+      serviceEnv: this.env,
+      bedrockAccount: (own, region) => accounts.of(own, region),
+      profileRegion: (profile) => readAwsProfiles(this.env).profiles.find((each) => each.name === profile)?.region ?? null,
+    })
   }
 
   /**
