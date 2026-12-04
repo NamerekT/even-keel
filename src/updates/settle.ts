@@ -1,4 +1,32 @@
 import type { ActiveChain } from '../chain/model.js'
+import type { EvenKeelState } from '../state.js'
+
+/** A busy chain as every version's `busyChains` reads it: unpaused, between two tasks. */
+interface ProbeChain {
+  project: string
+  paused: false
+  current: null
+}
+
+/**
+ * The part of `/api/state` an update process reads (EKR-167), for one that sends no key — any version's: when the
+ * service started, its version and commit, and each busy chain only as one to wait for. A proxy that names the service
+ * by `EVEN_KEEL_HOST` gets this much and nothing else.
+ */
+export function updateProbeOf(state: EvenKeelState, now: Date): {
+  startedAt: string
+  hubCommit?: string
+  updates: { current: string }
+  chain: { active: ProbeChain[] }
+} {
+  const active = busyChains(state.chain.active, now).map((project): ProbeChain => ({ project, paused: false, current: null }))
+  return {
+    startedAt: state.startedAt,
+    ...(state.hubCommit === undefined ? {} : { hubCommit: state.hubCommit }),
+    updates: { current: state.updates.current },
+    chain: { active },
+  }
+}
 
 /**
  * The projects whose chain a restart would cut in a launch, a handover or a closing: a restart between a task's Done

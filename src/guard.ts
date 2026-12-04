@@ -115,6 +115,11 @@ export type GuardVerdict =
   /** Not signed in, with a book: only the page's files, to draw its sign-in screen, and the sign-in routes. */
   | { kind: 'visit' }
   | { kind: 'refuse'; status: 401 | 403 | 415; reason: string }
+  /**
+   * `GET /api/state` from this machine by the address `EVEN_KEEL_HOST` names, with no valid sign-in: an update process
+   * of an older version, which sends no key, waiting for the service (EKR-167). It gets `updateProbeOf`, nothing else.
+   */
+  | { kind: 'probe' }
   /** The blocked service's first visit with `?token=`: set the cookie and send the browser to the address without it. */
   | { kind: 'enter'; location: string; cookie: string }
   /** An old link with the owner key in `?token=`: sign the device in with the key and send it to the address without it. */
@@ -129,6 +134,8 @@ export interface Visitor {
   device: AccessToken | undefined
   /** Where the request came from: a proxy's on this machine is the first `X-Forwarded-For`. */
   address: string
+  /** The guard's `probe`: not signed in, answered with `updateProbeOf` alone. */
+  probe?: boolean
 }
 
 export const TOKEN_COOKIE = 'even-keel-token'
@@ -207,6 +214,8 @@ export function guard(settings: GuardSettings, request: GuardRequest): GuardVerd
   if (wait === 0 && (same(bearer, token) || same(keyCookie, token))) return admitted
   const device = book === undefined ? undefined : deviceOf(book, request)
   if (device !== undefined) return admitted.kind === 'pass' ? { kind: 'pass', device } : admitted
+  // Before the key's tries: an update process with a stale key must not lock this machine out.
+  if (fromThisMachine(request) && host === settings.hookHost && request.method === 'GET' && url.pathname === '/api/state') return { kind: 'probe' }
 
   if (isOAuthCallback(request) && validOAuthCookie(request.cookie, token)) return { kind: 'pass' }
   if (wait > 0) return { kind: 'slowed', waitMs: wait }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ActiveChain, CurrentTask } from '../chain/model.js'
-import { busyChains } from './settle.js'
+import { busyChains, updateProbeOf } from './settle.js'
 
 const task = (extra: Partial<CurrentTask> = {}) => ({ task: 'ABC-1', sessionId: 'session-1', ...extra }) as CurrentTask
 const chain = (project: string, extra: Partial<ActiveChain> = {}): ActiveChain => ({ project, current: task(), paused: false, error: null, ...extra })
@@ -68,5 +68,30 @@ describe('busyChains', () => {
       chain('SLO', { current: null, slotWait: { at: now.toISOString(), notice: { code: 'slot.waiting', params: { task: 'SLO-1' } } } }),
       chain('NXT', { current: null }),
     ], now)).toEqual(['POL', 'SLO', 'NXT'])
+  })
+})
+
+describe('updateProbeOf (EKR-167)', () => {
+  const state = {
+    startedAt: '2026-12-04T10:00:00.000Z',
+    hubCommit: 'c0decafe',
+    updates: { current: '0.4.1', latest: null, notes: [] },
+    chain: { active: [chain('ABC'), chain('LAU', { current: task({ starting: '2026-12-04T10:00:00Z' }) })], parallel: 2, queue: [] },
+    projects: ['ABC', 'LAU'],
+  }
+
+  it('keeps only what an update process reads: the start, the version, the commit and the chains to wait for', () => {
+    const probe = updateProbeOf(state as never, now)
+    expect(probe).toEqual({
+      startedAt: '2026-12-04T10:00:00.000Z',
+      hubCommit: 'c0decafe',
+      updates: { current: '0.4.1' },
+      chain: { active: [{ project: 'LAU', paused: false, current: null }] },
+    })
+    expect(busyChains(probe.chain.active as ActiveChain[], now)).toEqual(['LAU'])
+  })
+
+  it('leaves the commit out for an npm install', () => {
+    expect(updateProbeOf({ ...state, hubCommit: undefined } as never, now)).not.toHaveProperty('hubCommit')
   })
 })

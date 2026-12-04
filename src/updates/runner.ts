@@ -5,6 +5,7 @@ import { isAncestor, readCheckout } from './checkout.js'
 import type { ServiceControl } from './control.js'
 import { recordOf, type UpdateRecord, type UpdateStep, type UpdateTarget } from './model.js'
 import { busyChains } from './settle.js'
+import { readServiceState, recoveryOf, ServiceAnswerError } from './state-read.js'
 import { CheckoutMoved, runSteps, StepError, type StepPlan } from './steps.js'
 
 /**
@@ -268,10 +269,9 @@ class Runner {
     })
   }
 
+  /** The environment is the service's at the launch, its `.env` included. */
   private async state(): Promise<Record<string, unknown>> {
-    const response = await fetch(this.plan.state, { signal: AbortSignal.timeout(5_000) })
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    return (await response.json()) as Record<string, unknown>
+    return readServiceState(this.plan.state, process.env.EVEN_KEEL_TOKEN)
   }
 
   /** Until no unpaused chain is in a launch, a handover or a closing; an unreachable service is not waited for. */
@@ -339,6 +339,7 @@ class Runner {
     const deadline = Date.now() + plan.answerMs
     let last = 'no answer'
     let moved: string | null = null
+    let blocked = false
     while (Date.now() < deadline) {
       try {
         const state = await this.state()
@@ -359,13 +360,22 @@ class Runner {
           }
           last = 'it restarted right after its answer'
         }
+        blocked = false
       } catch (error) {
         last = error instanceof Error ? error.message : String(error)
+        blocked = error instanceof ServiceAnswerError && error.storageNewer
       }
       await sleep(POLL_MS)
     }
     if (moved !== null) throw new StepError(moved)
-    throw new StepError(`the service did not answer${version === null ? '' : ` with ${version}`} at ${plan.state} in ${plan.answerMs / 1000} s: ${last}`)
+    const failed = `the service did not answer${version === null ? '' : ` with ${version}`} at ${plan.state} in ${plan.answerMs / 1000} s: ${last}`
+    // The version updated to already ran its storage steps: the one brought back stays blocked on them (EKR-167).
+    if (back && blocked && this.target !== null) {
+      const recovery = recoveryOf(this.target, plan.from.version, plan.package !== undefined)
+      this.log(recovery)
+      throw new StepError(`${failed}\n\n${recovery}`)
+    }
+    throw new StepError(failed)
   }
 }
 

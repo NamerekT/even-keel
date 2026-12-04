@@ -84,7 +84,8 @@ export function guardedServer(settings: () => GuardSettings, handle: GuardedHand
       response.setHeader('set-cookie', oauthCallbackCookie(current.token))
       response.setHeader('cache-control', 'no-store')
     }
-    handle(request, response, { signedIn: verdict.kind === 'pass', device, address }).catch((error: unknown) => {
+    const probe = verdict.kind === 'probe' ? { probe: true } : {}
+    handle(request, response, { signedIn: verdict.kind === 'pass', device, address, ...probe }).catch((error: unknown) => {
       if (!response.headersSent) response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' })
       response.end(String(error))
     })

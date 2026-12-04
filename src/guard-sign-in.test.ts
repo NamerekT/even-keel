@@ -65,8 +65,27 @@ describe('guard: signing in (BTN-1619)', () => {
     expect(guard(bound, hook({}))).toEqual({ kind: 'pass' })
     expect(guard(bound, hook({ method: 'POST', url: '/api/sessions/abc/permission', contentType: 'application/json' }))).toEqual({ kind: 'pass' })
     expect(guard(bound, hook({ remote: '100.64.0.7' }))).toMatchObject({ kind: 'refuse', status: 401 })
-    expect(guard(bound, hook({ url: '/api/state' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(bound, hook({ url: '/api/tray' }))).toMatchObject({ kind: 'refuse', status: 401 })
     expect(guard(bound, hook({ host: 'hub.example.com' }))).toMatchObject({ kind: 'refuse', status: 401 })
+  })
+
+  it("gives an update process's GET /api/state by the address EVEN_KEEL_HOST names only the probe (EKR-167)", () => {
+    const bound: GuardSettings = { ...proxied, hosts: guardHosts('100.64.0.1', ['hub.example.com']), hookHost: hookHostOf('100.64.0.1') }
+    const probe = (fields: Partial<GuardRequest>) => request({ host: '100.64.0.1:4747', remote: '100.64.0.1', local: '100.64.0.1', ...fields })
+    expect(guard(bound, probe({}))).toEqual({ kind: 'probe' })
+    expect(guard(bound, probe({ url: '/api/state?x=1' }))).toEqual({ kind: 'probe' })
+    expect(guard(bound, probe({ authorization: `Bearer ${KEY}` }))).toEqual({ kind: 'pass' })
+    expect(guard(bound, probe({ method: 'POST', contentType: 'application/json' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(bound, probe({ remote: '100.64.0.7' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(bound, probe({ host: 'hub.example.com' }))).toMatchObject({ kind: 'refuse', status: 401 })
+  })
+
+  it('counts no wrong key of a probe: a stale EVEN_KEEL_TOKEN of the update process', () => {
+    const tries = new KeyTries()
+    const bound: GuardSettings = { ...proxied, hosts: guardHosts('100.64.0.1', []), hookHost: hookHostOf('100.64.0.1'), keyTries: tries }
+    const stale = request({ host: '100.64.0.1:4747', remote: '100.64.0.1', local: '100.64.0.1', authorization: 'Bearer stale-key-0123456789abcdef' })
+    for (let i = 0; i < 2 * HUB_KEY_TRIES; i++) expect(guard(bound, stale)).toEqual({ kind: 'probe' })
+    expect(tries.wait('100.64.0.1')).toBe(0)
   })
 
   it('takes no hook address from a wildcard EVEN_KEEL_HOST: the sessions ask 127.0.0.1 then', () => {

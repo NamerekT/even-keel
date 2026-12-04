@@ -33,7 +33,9 @@ The service cannot update itself: `git checkout`, `npm ci` and the build replace
 
 It survives the stop of the service, as the sessions do: the Windows host kills only its node child (`Process.Kill`), the systemd unit has `KillMode=process`, the launchd agent `AbandonProcessGroup`.
 
-**The answer** is the last step of every run: the process polls `GET /api/state` (loopback, no token; `stateUrlOf`) for 2 min (`ANSWER_MS`) until a start later than the one before the run answers with the target version, and the same start still answers 10 s on (`STEADY_MS`), so a service crashing in a loop does not pass.
+**The answer** is the last step of every run: the process polls `GET /api/state` (`stateUrlOf`: `EVEN_KEEL_HOST`, a wildcard through loopback) for 2 min (`ANSWER_MS`) until a start later than the one before the run answers with the target version, and the same start still answers 10 s on (`STEADY_MS`), so a service crashing in a loop does not pass.
+
+**Its key** (EKR-167). The process reads `/api/state` with `EVEN_KEEL_TOKEN` of its environment, the service's at the launch with `.env` in it, as a bearer (`readServiceState`, `state-read.ts`). Without a sign-in the guard lets in only loopback names, and with `EVEN_KEEL_HOST` set to a LAN or tailnet address the request comes by that address. An older version's process sends no key, so the guard gives its `GET /api/state` from this machine by that address the probe (`updateProbeOf`, `settle.ts`; `docs/web/sign-in.md`): what the settle and the answer read and nothing else. Before it, 0.3.x → 0.4.0 on such a host got 401 for 2 min and rolled back.
 
 **The steps** (`stepsOf`, `steps.ts`):
 
@@ -64,6 +66,8 @@ The rollback of the page's button and of `even-keel update` (`rollbackOf`, `runS
 - a package's: stop, install the version it started from (`restore`), start, answer.
 
 A failed stop in the rollback is ignored (the service may be down already); any other failed rollback step ends it, recorded as `rollback.failed`.
+
+The rollback puts back the code, not the stored state. A target that started has already run its storage steps, so the version brought back finds its files or database from a newer version and stays blocked: it answers `/api/state` with 503 and a `storage.newer*` notice. The answer of such a rollback fails with the command that brings the target back (`recoveryOf`): `even-keel update <target>` for a package, the checkout of the tag, `npm ci`, the build and a start for a checkout. It goes into `update.log` and the failure's output, which the update window's **Details** shows once the target runs again. Restoring the automatic copy the target made before its steps (`state/backups/even-keel-auto-…`) is not done: everything the target wrote meanwhile would be lost.
 
 ## The outcome
 
