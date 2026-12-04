@@ -49,6 +49,12 @@ Seen since ([verified](../verified/platforms.md), [updating](../verified/updatin
 
 If it is wrong: there is no icon or no start at sign-in — run `even-keel` in a terminal, or `EvenKeel.exe <root> <node.exe> [<data folder>] --start` from the data folder's `service` (the `Run` value in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` has the whole line); an update left Even Keel stopped — `EvenKeel.exe … --start` or **Restart** in the tray, and `logs/update.log` says which step failed; `install` or `uninstall` stops with "`EvenKeel.exe` is still in use" — quit Even Keel from its tray icon (or end `EvenKeel.exe` in Task Manager) and run the command again. The log of the host and node is `logs/even-keel.log`.
 
+## The tray's icon on a host with a network address (EKR-177)
+
+The tray polls `GET /api/tray` without a key by the address `EVEN_KEEL_HOST` names; since BTN-1619 the guard refused it with 401 when that address was a LAN or tailnet one, and the icon turned to "not answering" 2 minutes after the start. The guard now lets this one route in from this machine by that address, as the sessions' hooks (`docs/web/sign-in.md`); unit and HTTP tests cover the verdict and the answer. Not checked: in Windows Sandbox (`trials/install-trial`, the bare kit) with `EVEN_KEEL_HOST` set to the sandbox's address and a token, the icon staying green after an update from 0.4.0 to a build with the fix, with no `guard: refused GET /api/tray` in the log, and the same with `127.0.0.1` as the control.
+
+If it is wrong: the icon shows "not answering" while the page opens. Its menu still works; read the state on the page.
+
 ## The state database's vacuum in the running service (BTN-952)
 
 Measured on a copy of the live database (2026-11-10, [verified](../verified/platforms.md)): `VACUUM FULL` with `ANALYZE` about a second, a plain `VACUUM` of the compacted database 42 ms; the tests cover that a rewritten table reuses its dead rows after a vacuum and shrinks after the compaction. Assumed: at the service's own start the compaction takes the same second on the live folder, and the hourly `VACUUM` between the service's writes and Tally's reads through the port stays in tens of milliseconds and keeps `chain_lists` and `session_windows` from growing over weeks.

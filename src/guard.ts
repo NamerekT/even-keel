@@ -198,14 +198,16 @@ export function guard(settings: GuardSettings, request: GuardRequest): GuardVerd
   const asks = token !== null || book?.signInOn() === true
   // A proxy on this machine sends its own name (BTN-1619): only loopback names go without a sign-in, and the hooks by
   // the address the sessions are given; by a proxy's name a session's id alone would open its mail (BTN-1872).
-  const hook = host === settings.hookHost && hookRouteOf(request.method, request.url) !== undefined
+  // The Windows tray polls that address too, with no key, and an update does not rebuild its exe (EKR-177).
+  const url = new URL(request.url, 'http://localhost')
+  const tray = request.method === 'GET' && url.pathname === '/api/tray'
+  const hook = host === settings.hookHost && (tray || hookRouteOf(request.method, request.url) !== undefined)
   if (fromThisMachine(request) && (!asks || isLoopbackHost(host) || hook)) return admitted
   if (!asks) return { kind: 'refuse', status: 401, reason: `${request.remote} is not on this machine and no token is set` }
 
   // The owner key as a request offers it: a bearer, `?token=` or the blocked service's cookie, which holds the key itself.
   const bearer = bearerOf(request.authorization)
   const keyCookie = book === undefined ? cookieOf(request.cookie) || undefined : undefined
-  const url = new URL(request.url, 'http://localhost')
   const inUrl = request.method === 'GET' ? (url.searchParams.get('token') ?? undefined) : undefined
   const offersKey = token !== null && (bearer !== undefined || keyCookie !== undefined || inUrl !== undefined)
   // Past the limit of wrong keys the key is not even compared (BTN-1853); a device's token still lets it in.

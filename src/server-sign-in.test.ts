@@ -34,7 +34,7 @@ interface Answer {
 }
 
 /** A hub behind a proxy on this machine: every request comes from loopback by the proxy's name. */
-async function hubOf(key: string | null = KEY, extra: { getState?: () => unknown; hookHost?: string } = {}) {
+async function hubOf(key: string | null = KEY, extra: { getState?: () => unknown; getTray?: () => unknown; hookHost?: string } = {}) {
   const db = await memoryDatabase()
   const hub = new EventHub()
   const book = await AccessBook.load(db, { revoked: (ids) => hub.closeTagged(ids) })
@@ -45,6 +45,7 @@ async function hubOf(key: string | null = KEY, extra: { getState?: () => unknown
   const deps = {
     hub,
     getState: extra.getState ?? (() => ({ fake: true })),
+    getTray: extra.getTray,
     guard: () => ({ hosts: guardHosts('127.0.0.1', [HOST, OTHER_HOST]), token: key, book, origins, keyTries, hookHost: extra.hookHost }),
     access,
   }
@@ -400,7 +401,7 @@ describe("an older update process's /api/state by the address EVEN_KEEL_HOST nam
       updates: { current: '0.4.1' },
       chain: { active: [{ project: 'p1', paused: false, current: null }] },
     })
-    expect((await send('/api/tray', { host: OTHER_HOST })).status).toBe(401)
+    expect((await send('/api/launches', { host: OTHER_HOST })).status).toBe(401)
     expect((await send('/api/state')).status).toBe(401)
   })
 
@@ -409,6 +410,17 @@ describe("an older update process's /api/state by the address EVEN_KEEL_HOST nam
     const answer = await send('/api/state', { host: OTHER_HOST, authorization: `Bearer ${KEY}` })
     expect(answer.status).toBe(200)
     expect(JSON.parse(answer.body)).toEqual(state)
+  })
+})
+
+describe("the Windows tray's /api/tray by the address EVEN_KEEL_HOST names (EKR-177)", () => {
+  it('answers it without a sign-in; by the name of a proxy it still asks for one', async () => {
+    const tray = { language: 'en', asking: 1, paused: 0 }
+    const { send } = await hubOf(KEY, { hookHost: OTHER_HOST, getTray: () => tray })
+    const answer = await send('/api/tray', { host: `${OTHER_HOST}:4747` })
+    expect(answer.status).toBe(200)
+    expect(JSON.parse(answer.body)).toEqual(tray)
+    expect((await send('/api/tray')).status).toBe(401)
   })
 })
 
