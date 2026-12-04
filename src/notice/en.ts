@@ -535,7 +535,7 @@ export const en = {
       : `Chain ${list(p.projects)} is running: stop it, then sign in again`,
   'account.sessionsBusy': (p: { sessions: string[] }) =>
     `Sessions are in the middle of a turn (${list(p.sessions)}): sign in again once they finish`,
-  'account.homeGone': (p: { key: string }) => `claude: the account folder ${p.key} is gone`,
+  'account.homeGone': (p: { key: string }) => `the account folder ${p.key} is gone`,
   'account.activeGone': (p: { key: string }) => `claude: the active account folder ${p.key} is gone; switch to another account, then resume`,
   'account.signingIn': () => 'claude: sign-in is in progress; resume once it is done',
   'account.signedOut': (p: { account?: string }) =>
