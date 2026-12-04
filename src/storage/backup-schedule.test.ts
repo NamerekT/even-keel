@@ -64,7 +64,8 @@ async function setup(options: { keep?: number; fail?: BackupError } = {}) {
   }
 }
 
-describe('the automatic backup', () => {
+// Each test clones a PGlite database and reads every table: ~250 ms alone, past vitest's default 5 s under a full parallel run (EKR-175).
+describe('the automatic backup', { timeout: 30_000 }, () => {
   it('copies at the first look when there is no checked copy, at the schema of the database, and shows its time', async () => {
     const t = await setup()
     expect(t.backups.view()).toMatchObject({ at: null, running: false, failure: null, dir: t.dir })
@@ -126,7 +127,8 @@ describe('the automatic backup', () => {
     const t = await setup()
     const release = t.holdRuns()
     t.backups.copyNow()
-    await expect.poll(() => t.jobs.length).toBe(1)
+    // The job is pushed only after the copy reads the database, which a loaded run makes slower than the poll's default second.
+    await expect.poll(() => t.jobs.length, { timeout: 20_000 }).toBe(1)
     expect(t.backups.view().running).toBe(true)
     expect(() => t.backups.copyNow()).toThrow(NoticeError)
     expect(() => t.backups.copyNow()).toThrow(expect.objectContaining({ notice: { code: 'storage.backupRunning', params: {} } }))
