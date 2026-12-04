@@ -200,7 +200,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   mediaKeys.current = media.keys
   const view = useCallback((place: number) => setViewing(mediaKeys.current[place] ?? null), [])
   // An answered question shows as the card of its answer; the one the session waits on is a folded line, its form under the chat.
-  const pending = chat?.session.ask?.id
+  // A project chat passes its session as `session`, not `chat` (EKR-179).
+  const pending = (chat?.session ?? ownSession)?.ask?.id
   const entries = useMemo(
     () => (all == null ? null : feedEntries(all.filter((line) => line.ask === undefined || !answered.has(line.ask.id)))),
     [all, answered],
