@@ -5,7 +5,9 @@ import { accountTie, type AccountTie } from '../limits/polls.js'
 import { MachineEnd, type FolderMarks, type HubTransport } from '../link/machine.js'
 import type { MachineStore } from '../link/machine-store.js'
 import type { MachineAbout, VersionRefusal } from '../link/protocol.js'
-import { accountsHere } from '../machine/account-here.js'
+import { accountsHere, freeMissing } from '../machine/account-here.js'
+import { NO_SIGN_IN } from '../agent/providers.js'
+import { OPENCODE } from '../opencode/name.js'
 import { copiesMayStart } from '../machine/brief.js'
 import { foldersHere } from './folders-here.js'
 import { sameJson } from '../machine/facts.js'
@@ -134,6 +136,19 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     log,
   })
   const identities = new AccountIdentities()
+  /** The hub had a free OpenCode folder in the brief before this one: a folder removed here since is not made again. */
+  let hubFree = false
+  const makeFree = () => {
+    const had = hubFree
+    hubFree = Object.values(machine.brief.accounts()).some((wanted) => wanted.free === true)
+    if (had || !hubFree || !freeMissing(machine.brief.accounts(), foldersHere(machine, identities, machine.brief.keySalt()))) return
+    try {
+      machine.account.add(OPENCODE, NO_SIGN_IN)
+      log('accounts: a free OpenCode folder is made here, as the hub has one (EKR-170)')
+    } catch (error) {
+      log(`accounts: no free OpenCode folder is made here: ${messageOf(error)}`)
+    }
+  }
   const ownRun = (project: string, task: string): boolean => !sameJson(machine.choiceFor(project, task), machine.choiceFor(project))
   const services = wireMachineServices(machine, {
     steer: (task, session, prompt) => steer(machine, task, session, prompt),
@@ -220,7 +235,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
       }
       return ties
     },
-    accountsHere: () => accountsHere(machine.brief.accounts(), foldersHere(machine, identities, machine.brief.keySalt())),
+    accountsHere: () => accountsHere(machine.brief.accounts(), foldersHere(machine, identities, machine.brief.keySalt()), machine.brief.links()),
     limitsPlan: (plan) => machine.limits.plan(plan),
     brief: (brief) => {
       const first = !machine.brief.received
@@ -249,6 +264,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
       if (options.alone === true && changed) machine.writes.add('the hub brief', setMachineValue(machine.machineDb, 'brief.kept', brief))
       // The projects without git are known from the first brief on: what their folders have become is read then.
       if (first) void machine.gitFound.checkAll().catch((error: unknown) => log(`git: the projects without git were not read: ${messageOf(error)}`))
+      if (options.alone === true) makeFree()
       // A brief may name another folder or a project new to the machine: its branch is read with it.
       if (changed && options.alone === true) void checkouts.check()
       if (changed) options.briefed?.()

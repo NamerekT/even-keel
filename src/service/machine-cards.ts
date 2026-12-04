@@ -25,6 +25,8 @@ export interface MachineCardsDeps {
   ownAccounts: () => Pick<AccountView, 'accounts' | 'active'>
   /** Git's name and e-mail on the own machine, the hub's (`null` each — unset); `null` — not read yet. */
   ownGit: () => { name: string | null; email: string | null } | null
+  /** The hub's folder a machine elsewhere's folder is linked to by hand (`AccountLinks.hubOf`, EKR-170). */
+  linked?: (machine: string, folder: string) => string | undefined
   /** The hub's version of Even Keel. */
   version: string
   now: () => number
@@ -51,6 +53,7 @@ export async function machineCards(deps: MachineCardsDeps): Promise<MachineCard[
     const accounts = (panel?.accounts ?? []).map((entry): MachineCardAccount => ({
       ...machineAccountOf(entry),
       ...(hubKeysOf(entry.key).length > 0 && { hubKeys: hubKeysOf(entry.key) }),
+      ...(!isOwn && deps.linked?.(record.id, entry.key) !== undefined && { linked: deps.linked(record.id, entry.key)! }),
       name: entry.name ?? null,
       limits: isOwn ? entry.limits : mirror!.page.limits(entry.key),
       ...(entry.sessions !== undefined && entry.sessions.length > 0 && { sessions: entry.sessions }),

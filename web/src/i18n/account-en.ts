@@ -8,6 +8,15 @@ export const accountEn = {
     machinesLabel: 'Machines',
     manageProviders: 'Providers and models',
     renameAction: 'Rename',
+    hubLink: {
+      action: 'Link to a hub account',
+      pick: "The hub's account",
+      unlink: (name: string) => `Unlink from ${name}`,
+      hint: "This machine will run the chosen hub account in this folder, as if it had found it itself. For accounts nothing ties together: no e-mail, no claude.ai account, or other keys of one account.",
+      none: 'The hub has no account of this agent',
+      otherSignIn: 'Signed in to another account',
+      submit: 'Link',
+    },
     accountCount: (count: number) => count === 1 ? '1 account' : `${count} accounts`,
     transportShort: { sdk: 'Agent SDK', bg: 'CLI' },
     access: {

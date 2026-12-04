@@ -538,3 +538,11 @@ Assumed: the machine's folder of a Copilot token or a Zen/OpenRouter key shows i
 
 To check, on a hub and a machine elsewhere: a Copilot token folder copied to the machine through the key window; the hub's accounts page names the machine in its Machines column. A row in docs/verified/machines.md.
 
+## A machine's folder linked to a hub account by hand; the free OpenCode folder (EKR-170)
+
+A machine elsewhere's folder can be linked to a hub account of its agent from its row's menu ([`../machines/pool.md`](../machines/pool.md), "The project's account on a machine"); the hub keeps the link and sends it in the brief, and the machine takes that folder ahead of every automatic match. An OpenCode folder with no sign-in is one "free account" on every machine, and a machine with none makes one itself. Covered by unit tests only: `account-here.test.ts`, `account-links.test.ts`, `machine-account-commands.test.ts`, `folders-here.test.ts`, the view's and the dialog's tests, and `dev:fake`'s menu.
+
+Assumed: after a link the machine's next brief carries it, its `accountsHere` names the hub folder, and the chain, the machine's panel and the hub's Machines column all show the folder as that account; removing the folder there drops the link at the next facts; a machine that gets a brief with a free OpenCode hub folder makes its own free folder once and runs OpenCode tasks on it. If not: a linked account stays absent there and the project pauses with `machines.accountAbsent`, a stale link names a folder that is gone, or OpenCode tasks of a free hub folder never start on the machine.
+
+To check, on the benches: a hub with an OpenCode folder through Copilot and a machine elsewhere with its own; link them from the machine's view, start an OpenCode task pinned to the machine, unlink, remove the folder there. Then a hub with a free OpenCode folder and a machine without one: the machine's log says the free folder was made and the task runs. A row in `docs/verified/machines.md`.
+

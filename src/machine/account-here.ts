@@ -9,6 +9,11 @@ export interface BriefAccount {
   email: string | null
   /** The fingerprint of the folder's API key or token (`keyPrint` on the brief's `keySalt`): the key is its account. */
   keyPrint?: string
+  /**
+   * An OpenCode folder with no sign-in at all, on OpenCode's own free models (EKR-170): one and the same "free account"
+   * on every machine.
+   */
+  free?: true
 }
 
 /** An account folder of this machine as the matching reads it. */
@@ -22,6 +27,8 @@ export interface FolderHere {
   email: string | null
   /** The fingerprint of the key the folder holds, on the hub's salt; none — it holds none, or no salt is known. */
   keyPrint?: string
+  /** No sign-in at all: OpenCode's free models (`BriefAccount.free`). */
+  free?: true
 }
 
 /** The hub's folders as the brief names their accounts: a folder whose account nothing tells is left out. */
@@ -29,12 +36,13 @@ export function briefAccounts(folders: readonly FolderHere[]): Record<string, Br
   const accounts: Record<string, BriefAccount> = {}
   for (const folder of folders) {
     const account = folder.signed ?? folder.token
-    if (account === undefined && folder.email === null && folder.keyPrint === undefined) continue
+    if (account === undefined && folder.email === null && folder.keyPrint === undefined && folder.free !== true) continue
     accounts[folder.key] = {
       agent: folder.agent,
       ...(account !== undefined && { account }),
       email: folder.email,
       ...(folder.keyPrint !== undefined && { keyPrint: folder.keyPrint }),
+      ...(folder.free === true && { free: true as const }),
     }
   }
   return accounts
@@ -47,8 +55,17 @@ export function briefAccounts(folders: readonly FolderHere[]): Record<string, Br
  * (EKR-159): two keys of one person are two accounts. When the hub told nothing that names the account, the folder of
  * the same name (and agent, if told) or `null` (BTN-1512): a key with no folder here is the account absent from this
  * machine, not a folder to switch from.
+ *
+ * The hub's `link` for this machine (EKR-170) goes first: the folder the user linked the hub's folder to by hand, while
+ * it is here and of the same agent. A free OpenCode folder is any free folder of the agent, the one of the same name first.
  */
-export function folderHere(wanted: BriefAccount | undefined, key: string, folders: readonly FolderHere[]): string | null {
+export function folderHere(wanted: BriefAccount | undefined, key: string, folders: readonly FolderHere[], link?: string): string | null {
+  const linked = link === undefined ? undefined : folders.find((folder) => folder.key === link && (wanted === undefined || folder.agent === wanted.agent))
+  if (linked !== undefined) return linked.key
+  if (wanted?.free === true) {
+    const free = folders.filter((folder) => folder.agent === wanted.agent && folder.free === true)
+    return (free.find((folder) => folder.key === key) ?? free[0])?.key ?? null
+  }
   if (wanted?.keyPrint !== undefined) {
     const same = folders.filter((folder) => folder.agent === wanted.agent && folder.keyPrint === wanted.keyPrint)
     return (same.find((folder) => folder.key === key) ?? same[0])?.key ?? null
@@ -65,12 +82,26 @@ export function folderHere(wanted: BriefAccount | undefined, key: string, folder
   return (same ?? own.find(signedIn) ?? own.find(ofToken))?.key ?? null
 }
 
-/** By each hub folder the brief names, this machine's folder of its account (`folderHere`); one with none here is left out. */
-export function accountsHere(brief: Readonly<Record<string, BriefAccount>>, folders: readonly FolderHere[]): Record<string, string> {
+/**
+ * By each hub folder the brief names or `links` links, this machine's folder of its account (`folderHere`); one with
+ * none here is left out.
+ */
+export function accountsHere(
+  brief: Readonly<Record<string, BriefAccount>>,
+  folders: readonly FolderHere[],
+  links: Readonly<Record<string, string>> = {},
+): Record<string, string> {
   const here: Record<string, string> = {}
-  for (const [key, wanted] of Object.entries(brief)) {
-    const folder = folderHere(wanted, key, folders)
-    if (folder !== null) here[key] = folder
+  for (const key of new Set([...Object.keys(brief), ...Object.keys(links)])) {
+    const wanted = brief[key]
+    const folder = folderHere(wanted, key, folders, links[key])
+    // A hub folder the brief tells nothing of is here only by its link, never by a folder of its name.
+    if (folder !== null && (wanted !== undefined || folder === links[key])) here[key] = folder
   }
   return here
+}
+
+/** The hub has a free OpenCode folder and this machine none of that agent: one is made here, no sign-in needed (EKR-170). */
+export function freeMissing(brief: Readonly<Record<string, BriefAccount>>, folders: readonly FolderHere[]): boolean {
+  return Object.values(brief).some((wanted) => wanted.free === true && !folders.some((folder) => folder.agent === wanted.agent && folder.free === true))
 }

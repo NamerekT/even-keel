@@ -10,6 +10,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { usePopoverMenu } from '../ui/usePopoverMenu.js'
 import { rolesOf } from './AccountRoles.js'
 import { removeQuestion, type Send } from './accountParts.js'
+import { HubLinkDialog, type HubLink } from './HubLinkDialog.js'
 import { ManagementKeyDialog } from './ManagementKeyDialog.js'
 import { keyWord, ReplaceKeyDialog } from './ReplaceKeyDialog.js'
 
@@ -33,12 +34,14 @@ interface Props {
    * machine's settings, so no button opens the hub's (EKR-168).
    */
   route?: (send: Send) => Send
+  /** A machine elsewhere's folder: its link to a hub account by hand (EKR-170). */
+  link?: HubLink
 }
 
 const asIs = (send: Send): Send => send
 
 /** A real button covers the row; the independent details sit above it, never inside another button. */
-export function AccountRowMenu({ entry, view, sending, send, children, fresh = false, head, className = '', off, switchOff, route }: Props) {
+export function AccountRowMenu({ entry, view, sending, send, children, fresh = false, head, className = '', off, switchOff, route, link }: Props) {
   const clickX = useRef<number | undefined>(undefined)
   const { open, setOpen, root, button, menu, onKeyDown } = usePopoverMenu<HTMLUListElement>(
     (element, at) => placeRowMenu(element, at, clickX.current),
@@ -47,6 +50,7 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
   const [removing, setRemoving] = useState(false)
   const [managing, setManaging] = useState(false)
   const [replacing, setReplacing] = useState(false)
+  const [linking, setLinking] = useState(false)
   const name = accountName(entry, view.accounts)
   const roles = rolesOf(entry, view, send, switchOff)
   const held = roles.filter((role) => role.held)
@@ -59,6 +63,14 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
   const elsewhere = offered?.to === 'project' && offered.project !== undefined ? { fix: offered, project: offered.project } : null
   const go = useFix()
   const pick = (action: () => void) => { setOpen(false); action() }
+  // Beside the advice to add the account on the hub first, when Even Keel can not move to it (EKR-170); else after "Rename".
+  const linkBeside = link !== undefined && link.linked === null && switchOff?.code === 'machines.accountNotOnHub'
+  const linkItem = link === undefined ? null : <li role="none"><button type="button" role="menuitem" className="roles__offer" aria-disabled={sending}
+    onClick={() => {
+      if (sending) return
+      if (link.linked === null) pick(() => setLinking(true))
+      else pick(() => void send('account/unlink', { account: entry.key }))
+    }}>{link.linked === null ? t.account.hubLink.action : t.account.hubLink.unlink(accountName(link.linked, link.hub))}</button></li>
   const toggleMenu = (event: MouseEvent<HTMLElement>) => {
     clickX.current = event.detail === 0 ? undefined : event.clientX
     setOpen(!open)
@@ -95,9 +107,11 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
           {held.length === 0 && <li role="none" className="roles__here">✓ {t.account.rolesNone}</li>}
           {elsewhere !== null && <li role="none"><button type="button" role="menuitem" className="roles__offer"
             onClick={() => pick(() => go(elsewhere.fix, elsewhere.project))}>{fixLabel(elsewhere.fix)}</button></li>}
+          {linkBeside && linkItem}
           <li role="separator" className="account-row__separator" />
           <li role="none"><button type="button" role="menuitem" className="roles__offer" aria-disabled={blocked}
             onClick={() => { if (!blocked) pick(() => setRenaming(true)) }}>{t.account.renameAction}</button></li>
+          {!linkBeside && linkItem}
           {entry.keyReplaceable === true && !entry.removing && <li role="none"><button type="button" role="menuitem" className="roles__offer"
             onClick={() => pick(() => setReplacing(true))}>{t.account.replaceKey[keyWord(entry)]}</button></li>}
           {entry.remoteOff === true && !entry.removing && <li role="none"><button type="button" role="menuitem" className="roles__offer" title={t.account.enableRemoteNote}
@@ -117,6 +131,8 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
       </ul>
       {renaming && <RenameAccount entry={entry} name={name} route={route ?? asIs} sending={sending} onClose={() => { setRenaming(false); button.current?.focus() }} />}
       {replacing && <ReplaceKeyDialog entry={entry} title={name} onClose={() => { setReplacing(false); button.current?.focus() }} />}
+      {linking && link !== undefined && <HubLinkDialog entry={entry} title={t.account.hubLink.action} link={link} route={route ?? asIs} sending={sending}
+        onClose={() => { setLinking(false); button.current?.focus() }} />}
       {managing && <ManagementKeyDialog entry={entry} title={name} onClose={() => { setManaging(false); button.current?.focus() }} />}
       {removing && <RemoveAccount entry={entry} name={name} route={route ?? asIs} sending={sending} onClose={() => { setRemoving(false); button.current?.focus() }} />}
     </div>

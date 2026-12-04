@@ -9,6 +9,15 @@ export const accountRu = {
     manageProviders: 'Провайдеры и модели',
     transportShort: { sdk: 'Agent SDK', bg: 'CLI' },
     renameAction: 'Переименовать',
+    hubLink: {
+      action: 'Связать с аккаунтом хаба',
+      pick: 'Аккаунт хаба',
+      unlink: (name: string) => `Снять связь с ${name}`,
+      hint: 'Машина будет запускать выбранный аккаунт хаба в этой папке, как если бы нашла его сама. Для аккаунтов, которые ничто не связывает: нет почты, нет аккаунта claude.ai или у одного аккаунта разные ключи.',
+      none: 'На хабе нет аккаунта этого агента',
+      otherSignIn: 'Вход в другой аккаунт',
+      submit: 'Связать',
+    },
     accountCount: (count: number) => `Аккаунтов: ${count}`,
     access: {
       claudeSubscription: 'Подписка Claude',

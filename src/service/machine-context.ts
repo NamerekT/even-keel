@@ -185,7 +185,7 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
     configStore,
     runOfTask: own.runOfTask,
     demo: { owns: (project: string | undefined) => brief.demoOwns(project) },
-    folderOf: (key: string) => folderHere(brief.accountOf(key), key, foldersHere(host, identities, brief.keySalt())),
+    folderOf: (key: string) => folderHere(brief.accountOf(key), key, foldersHere(host, identities, brief.keySalt()), brief.links()[key]),
   }
   // Made at their first read: the host's homes and packages are opened after this context is.
   lazy(own, 'choiceFor', () => wireChoiceFor(choosing))
