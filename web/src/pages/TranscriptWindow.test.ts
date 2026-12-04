@@ -154,6 +154,22 @@ it('the question the session waits on stays in the feed as one folded "Asking" l
   expect(feed.querySelector('.ask-card--open')).not.toBeNull()
 })
 
+it("a project chat's waiting question unfolds into the open card too: its session comes as `session`, not `chat` (EKR-179)", async () => {
+  const ask = {
+    id: 'call-ask',
+    questions: [
+      { question: 'Where to keep the order?', header: 'Order', multiSelect: false, options: [{ label: 'Tracker', description: 'Links.' }, { label: 'Here', description: 'A file.' }] },
+    ],
+  }
+  transcript.mockResolvedValue({ lines: [...lines, { kind: 'tool', at, text: 'AskUserQuestion Where to keep the order?', tool: 'call-ask', ask }], turn: null })
+  tick(50)
+  await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, session: session({ task: undefined, lamp: 'waiting', asking: true, ask }), onClose: () => {} }))
+  const feed = host.querySelector('.transcript__scroll')!
+  const line = [...feed.querySelectorAll('.tools__text')].find((each) => each.textContent === 'Asking: Order')
+  await act(async () => line!.closest('button')!.click())
+  expect(feed.querySelector('.ask-card--open')).not.toBeNull()
+})
+
 it('marks the feed as gone under the head only while it is scrolled off its top, for the head to cast its shadow (BTN-1956)', async () => {
   tick(50)
   await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, onClose: () => {} }))
