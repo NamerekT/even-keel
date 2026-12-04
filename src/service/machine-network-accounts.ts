@@ -19,7 +19,10 @@ export function signIns(host: NetworkHost): MachineSignIn[] {
       machine,
       name: peer.name,
       online: host.hub.connected(machine),
-      accounts: panel.accounts.map((entry) => machineAccountOf(entry, polls)),
+      accounts: panel.accounts.map((entry) => {
+        const hubKeys = Object.entries(peer.remote.facts()?.accountsHere ?? {}).flatMap(([hub, there]) => (there === entry.key ? [hub] : []))
+        return { ...machineAccountOf(entry, polls), ...(hubKeys.length > 0 && { hubKeys }) }
+      }),
       ...(panel.active !== '' && { active: panel.active }),
       login: login === null ? null : {
         agent: login.agent,

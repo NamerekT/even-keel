@@ -113,6 +113,13 @@ describe("the machines column of a hub account (BTN-1309)", () => {
     expect(machineMarks(signedOut, [signedOut], machines).map((mark) => [mark.kind, mark.sessionsOnly])).toEqual([['token', true]])
   })
 
+  it('names a machine for a key folder by the machine\'s hubKeys, as the chain does (EKR-169)', () => {
+    const key = hub({ key: 'copilot', agent: 'copilot', apiKey: true, status: null })
+    const machines = [machine({ accounts: [signed({ key: 'there', agent: 'copilot', email: null, hubKeys: ['copilot'] })] })]
+    expect(machineMarks(key, [key], machines).map((mark) => [mark.machine, mark.kind])).toEqual([['machine-1', 'in']])
+    expect(machineMarks(hub({ key: 'other', agent: 'copilot', apiKey: true }), [], machines)).toEqual([])
+  })
+
   it('marks nothing for a key, a cloud or an unknown e-mail, nor under a hub long token beside its full sign-in', () => {
     const machines = [machine({ accounts: [signed()] })]
     expect(machineMarks(hub({ apiKey: true }), [], machines)).toEqual([])

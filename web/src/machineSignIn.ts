@@ -126,10 +126,22 @@ export interface MachineMark {
  */
 export function machineMarks(entry: AccountEntry, accounts: AccountEntry[], machines: MachineSignIn[] | undefined): MachineMark[] {
   const email = entry.status?.email ?? entry.lastEmail ?? null
-  if (email === null || paysPerToken(entry)) return []
+  const byKey = (machine: MachineSignIn): MachineMark[] => {
+    const own = machine.accounts.filter((each) => each.agent === entry.agent && each.hubKeys?.includes(entry.key) === true)
+    if (own.length === 0) return []
+    const base = { machine: machine.machine, name: machine.name, online: machine.online }
+    const signed = own.filter((each) => each.signedIn)
+    if (signed.length === 0) return [{ ...base, kind: 'out', account: own[0]!.key, sessionsOnly: false }]
+    const token = signed.every((each) => each.longToken === true)
+    return [{ ...base, kind: token ? 'token' : 'in', sessionsOnly: token && signed.every((each) => each.sessionsOnly === true) }]
+  }
+  const told = (machine: MachineSignIn) => machine.accounts.some((each) => each.hubKeys !== undefined)
+  if (email === null || paysPerToken(entry)) return (machines ?? []).flatMap(byKey)
   if (entry.longToken !== undefined && accounts.some((each) => each !== entry && each.agent === entry.agent && each.longToken === undefined &&
     sameEmail(each.status?.email ?? each.lastEmail ?? null, email))) return []
   return (machines ?? []).flatMap((machine): MachineMark[] => {
+    const keyed = byKey(machine)
+    if (keyed.length > 0 || told(machine)) return keyed
     const own = machine.accounts.filter((each) => each.agent === entry.agent &&
       (sameEmail(each.email, email) || (each.email === null && !each.signedIn && each.key === entry.key)))
     if (own.length === 0) return []
