@@ -13,8 +13,21 @@ import './accountAdd.css'
 export interface HubLink {
   /** The hub's account the folder is linked to by hand; `null` — none. */
   linked: AccountEntry | null
+  /** The key of the hub's account the folder runs now, linked or found by the machine (`MachineAccounts.hubFolders`); `null` — none. */
+  now: string | null
   /** The hub's accounts. */
   hub: AccountEntry[]
+}
+
+/**
+ * The option the window opens on (EKR-176): the hub account the folder runs now, else the one of its agent named as
+ * the folder is, else none — never simply the first, which would read as the account the folder runs.
+ */
+export function hubLinkPick(entry: AccountEntry, options: ReadonlyArray<{ entry: AccountEntry; other: boolean }>, now: string | null): string | null {
+  const open = options.filter((each) => !each.other).map((each) => each.entry)
+  const running = open.find((each) => each.key === now)
+  if (running !== undefined) return running.key
+  return entry.name === null ? null : open.find((each) => each.name === entry.name)?.key ?? null
 }
 
 /** The hub accounts a machine's folder may link to: of its agent, each with why not when both e-mails are known and differ. */
@@ -40,7 +53,7 @@ export function HubLinkDialog({ entry, title, link, route, sending, onClose }: {
   const heading = useId()
   const group = useId()
   const options = hubLinkOptions(entry, link.hub)
-  const [picked, setPicked] = useState(options.find((each) => !each.other)?.entry.key ?? null)
+  const [picked, setPicked] = useState(() => hubLinkPick(entry, options, link.now))
   const { send, sending: own, failure } = useCommand()
   const busy = sending || own
   useEffect(() => { dialog.current?.showModal() }, [])
@@ -63,7 +76,8 @@ export function HubLinkDialog({ entry, title, link, route, sending, onClose }: {
                     <input type="radio" name={group} value={each.key} checked={picked === each.key} disabled={other}
                       onChange={() => setPicked(each.key)} />
                     <span className="account-add__way-icon"><AgentIcon agent={each.agent} /></span>
-                    <span className="account-add__way-title">{accountName(each, link.hub)}</span>
+                    <span className="account-add__way-title">{accountName(each, link.hub)}
+                      {each.key === link.now && <span className="tag">{t.account.hubLink.now}</span>}</span>
                     <span className="account-add__way-check"><CheckIcon /></span>
                     <span className="account-add__way-gets">{other ? t.account.hubLink.otherSignIn : (each.status?.email ?? each.key)}</span>
                   </label>
