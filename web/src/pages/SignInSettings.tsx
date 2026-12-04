@@ -290,7 +290,7 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
           <>
             <p className="sign-ins__empty">{t.signIn.signInOn}</p>
             <div className="sign-ins__actions">
-              <button type="button" className="button" disabled={busy} onClick={() => setTurningOff(true)}>
+              <button type="button" className="button" disabled={busy} onClick={() => { setFailure(null); setTurningOff(true) }}>
                 {t.signIn.signInOff}
               </button>
             </div>
@@ -305,6 +305,8 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
           confirm={t.signIn.signInOffYes}
           cancel={t.signIn.signInOffNo}
           busy={busy}
+          // The page's note is behind the window: the refusal shows in it too (EKR-168).
+          failure={failure === null ? undefined : say(failure)}
           onConfirm={() => void act(() => post('auth/sign-in/off', {}), () => location.reload())}
           onClose={() => setTurningOff(false)}
         />

@@ -80,6 +80,7 @@ export function useMachineRows(card: MachineCard, project?: string): MachineRows
     addOff: busy || !online || hub.login != null,
     failure,
     send: machineSend(send, card.id, accounts.folders),
+    route: (own) => machineSend(own, card.id, accounts.folders),
     switchOff: machineSwitchOff(accounts, card),
     signIn: (away) => {
       if (away.global === undefined && away.why === 'out' && away.account !== undefined) {

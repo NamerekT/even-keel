@@ -167,6 +167,11 @@ export interface MachineCard {
   active: string | null
   /** The apps on its accounts there (VS Code), for its view's row menu (BTN-1584); none — not told yet. */
   apps?: import('../account/apps.js').AppAccount[]
+  /**
+   * Its pool entries naming its folders, as its panel has them: what keeps a folder there from removal, so its view's
+   * row menu refuses the removal the machine would (`removeProblem`, EKR-168); none — not told yet.
+   */
+  pool?: import('../account/model.js').PoolEntry[]
 }
 
 /** An account of a machine's card: no token and no credentials. */
@@ -192,6 +197,8 @@ export interface MachineCardAccount extends MachineAccount {
    * the hub's order; none — none, or a machine before it, matched by e-mail instead.
    */
   hubKeys?: string[]
+  /** The projects whose sessions run on it there by their pool entry (`AccountEntry.projects`, EKR-168); none — none. */
+  projects?: string[]
 }
 
 /** A machine of a project's pool, as the section "Machines" of its settings shows it (BTN-1271). */
