@@ -384,6 +384,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 401 | [A key from another place](unverified/machines.md#a-key-from-another-place-ekr-155) | machines elsewhere with API keys or Copilot tokens | the window refuses or the copy shows under its own name; type the key on the machine | — |
 | 402 | [Gemini through Copilot with the tasks server](unverified/opencode.md#gemini-through-copilot-with-the-tasks-server-ekr-162) | OpenCode sessions on a Copilot Gemini model | every turn ends on `invalid request body` and the chain pauses; run the task on another model | EKR-163 |
 | 403 | [Codex in a container runs commands without its own sandbox](unverified/codex.md#codex-in-a-container-runs-commands-without-its-own-sandbox-ekr-165) | Codex sessions and chats in the Docker image, hub or machine | every shell command still fails on `bwrap`; set Execution of Codex to Without the sandbox | — |
+| 404 | [The page's update on a host with a network address](unverified/updating.md#the-pages-update-on-a-host-with-a-network-address-ekr-167) | host installs with `EVEN_KEEL_HOST` set to a LAN or tailnet address, updating from the page | the update waits 2 minutes and rolls back into a service blocked on the newer state; run `even-keel update <version>` from a terminal | — |
 
 ### Waiting for the event / not checked by choice
 

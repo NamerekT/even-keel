@@ -34,7 +34,7 @@ interface Answer {
 }
 
 /** A hub behind a proxy on this machine: every request comes from loopback by the proxy's name. */
-async function hubOf(key: string | null = KEY) {
+async function hubOf(key: string | null = KEY, extra: { getState?: () => unknown; hookHost?: string } = {}) {
   const db = await memoryDatabase()
   const hub = new EventHub()
   const book = await AccessBook.load(db, { revoked: (ids) => hub.closeTagged(ids) })
@@ -44,18 +44,19 @@ async function hubOf(key: string | null = KEY) {
   const access = { book, passkeys: new PasskeyDesk(db, book.person), invites, openRate: new RateLimit(OPEN_CALLS, 60_000), keyTries, origins, key: () => key }
   const deps = {
     hub,
-    getState: () => ({ fake: true }),
-    guard: () => ({ hosts: guardHosts('127.0.0.1', [HOST, OTHER_HOST]), token: key, book, origins, keyTries }),
+    getState: extra.getState ?? (() => ({ fake: true })),
+    guard: () => ({ hosts: guardHosts('127.0.0.1', [HOST, OTHER_HOST]), token: key, book, origins, keyTries, hookHost: extra.hookHost }),
     access,
   }
   const server = createEvenKeelServer(deps as unknown as ServerDeps)
   servers.push(server)
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const port = (server.address() as AddressInfo).port
-  const send = (path: string, options: { method?: string; cookie?: string; body?: unknown; host?: string; from?: string; agent?: string; origin?: string; proto?: string } = {}) =>
+  const send = (path: string, options: { method?: string; cookie?: string; body?: unknown; host?: string; from?: string; agent?: string; origin?: string; proto?: string; authorization?: string } = {}) =>
     new Promise<Answer>((resolve, reject) => {
       const headers: Record<string, string> = { host: options.host ?? HOST, 'user-agent': options.agent ?? AGENT, 'x-forwarded-for': options.from ?? '100.64.0.9' }
       if (options.cookie !== undefined) headers.cookie = options.cookie
+      if (options.authorization !== undefined) headers.authorization = options.authorization
       if (options.proto !== undefined) headers['x-forwarded-proto'] = options.proto
       if (options.body !== undefined) Object.assign(headers, { 'content-type': 'application/json', origin: options.origin ?? (options.host === undefined ? ORIGIN : `https://${options.host}`) })
       const req = request({ port, host: '127.0.0.1', path, method: options.method ?? (options.body === undefined ? 'GET' : 'POST'), agent: false, headers }, (res) => {
@@ -378,6 +379,36 @@ describe('a hub without the owner key: the first device let in turns the sign-in
     const off = await send('/api/auth/sign-in/off', { cookie: owner, body: {} })
     expect(off.status).toBe(400)
     expect(JSON.parse(off.body).notice.code).toBe('auth.signInKeepsKey')
+  })
+})
+
+describe("an older update process's /api/state by the address EVEN_KEEL_HOST names (EKR-167)", () => {
+  const state = {
+    startedAt: '2026-12-04T10:00:00.000Z',
+    updates: { current: '0.4.1', latest: null },
+    chain: { active: [{ project: 'p1', current: null, paused: false, error: null }] },
+    projects: ['p1'],
+    config: { secret: 'never-in-the-probe' },
+  }
+
+  it('gets the probe alone; the rest of the API and the name of a proxy still ask for a sign-in', async () => {
+    const { send } = await hubOf(KEY, { getState: () => state, hookHost: OTHER_HOST })
+    const probe = await send('/api/state', { host: `${OTHER_HOST}:4747` })
+    expect(probe.status).toBe(200)
+    expect(JSON.parse(probe.body)).toEqual({
+      startedAt: '2026-12-04T10:00:00.000Z',
+      updates: { current: '0.4.1' },
+      chain: { active: [{ project: 'p1', paused: false, current: null }] },
+    })
+    expect((await send('/api/tray', { host: OTHER_HOST })).status).toBe(401)
+    expect((await send('/api/state')).status).toBe(401)
+  })
+
+  it('gets the whole state with the owner key, as the update process of this version sends it', async () => {
+    const { send } = await hubOf(KEY, { getState: () => state, hookHost: OTHER_HOST })
+    const answer = await send('/api/state', { host: OTHER_HOST, authorization: `Bearer ${KEY}` })
+    expect(answer.status).toBe(200)
+    expect(JSON.parse(answer.body)).toEqual(state)
   })
 })
 

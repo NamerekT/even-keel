@@ -18,6 +18,8 @@ The update:
 
 If any step fails, including no answer, it puts back the version it started from and starts the service: you are back on the version you had. Either way the page reloads by itself and says how it went; **Details** shows the failed step and its output, and the whole log is `logs/update.log` (the outcome itself is in `logs/update.json`). Running sessions are not touched.
 
+One case does not end on the old version: the new one started, moved the stored state to its format and still failed to answer. The old version cannot read that state, so the page shows only a storage error. The last lines of `logs/update.log` then give the command that brings the new version back, `even-keel update <version>` for an npm install.
+
 The button is there only when Even Keel runs as a service and its folder is:
 
 - a global npm install, or

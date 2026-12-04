@@ -23,11 +23,12 @@ import type { ApprovalDecision } from './sessions/approvals.js'
 import { HOOK_EVENTS, type MailEvent } from './sessions/mail.js'
 import type { HookMail } from './sessions/mailRelay.js'
 import { restartConfirmation } from './sessions/silence.js'
-import type { ProjectCheck } from './state.js'
+import type { EvenKeelState, ProjectCheck } from './state.js'
 import { isTaskId, parsePeriodQuery, parseStatsFilter, type StatsAnswer } from './stats/model.js'
 import { parseChangeIds, parseCompareQuery, parseRulesQuery } from './stats/rules.js'
 import { taskRunOf } from './sessions/runs.js'
 import type { TaskCard } from './tracker/card.js'
+import { updateProbeOf } from './updates/settle.js'
 import type { TaskFile, TrackerVocabulary } from './tracker/source.js'
 export type { ProfilesControl } from './profiles/routes.js'
 export type { AccountControl, AnswerRequest, ChainControl, PackagesControl, SecretsControl, ServerDeps, SessionControl, SettingsControl, StatsSource, TallyControl, TaskControl } from './server-control.js'
@@ -339,6 +340,10 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
   const path = url.pathname
 
   if (await accessRoute(deps.access, request, response, visitor)) return
+  if (visitor.probe === true && request.method === 'GET' && path === '/api/state') {
+    sendJson(response, 200, updateProbeOf(deps.getState() as EvenKeelState, new Date()))
+    return
+  }
   // A visitor not signed in gets the page's files only: the guard lets nothing else through, this holds it twice.
   if (!visitor.signedIn && (request.method !== 'GET' || path.startsWith('/api/'))) {
     response.writeHead(401, { 'cache-control': 'no-store' }).end()
