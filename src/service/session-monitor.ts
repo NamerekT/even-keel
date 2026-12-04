@@ -58,7 +58,11 @@ export function wireMonitor(ctx: MachineContext, sessionWindows: [string, number
     keyLimits: (key) => ctx.account.apiKey(key) && !ctx.spendsByKey(key),
     projectKeys: () => sessionPrefixes(ctx.configStore.current),
     chatOf: (sessionId) => ctx.chatSessions.chatOf(sessionId),
-    contextWindow: (key, model, task, settings) => (ctx.agentOf(ctx.homeOf(key)).contextWindow === undefined ? null : ctx.contextWindows.peek(key, model, task, settings)),
+    contextWindow: (key, model, task, settings) => {
+      // A followed session outlives its removed account folder: its window is unknown, not an error of every tick (EKR-174).
+      const home = ctx.homes.find(key)
+      return home === undefined || ctx.agentOf(home).contextWindow === undefined ? null : ctx.contextWindows.peek(key, model, task, settings)
+    },
     sessionWindows,
     onSessionWindows: (windows) => ctx.writes.add(`the context windows of ${windows.length} sessions`, ctx.tell.record(WINDOWS_EVENT, { windows, at: Date.now() })),
     approval: (sessionId) => ctx.approvals.ask(sessionId),
