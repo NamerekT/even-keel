@@ -82,6 +82,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
   rmSync(base, { recursive: true, force: true })
 })
 
@@ -122,6 +123,25 @@ describe('a rebuild whose checkout a chain moves', () => {
     expect(record).toMatchObject({ failed: null, rollback: null, to: { tag: green } })
     expect(asked).toEqual(['http://localhost/api/updates/warm {"ms":240000}'])
     expect(readFileSync(join(base, 'update.log'), 'utf8')).toContain('keep-warm did not ping ahead of the stop: HTTP 404')
+  }, scaled(60_000))
+
+  it('asks keep-warm with the owner key, as it reads the state, so a service on a network address lets it in (EKR-178)', async () => {
+    vi.stubEnv('EVEN_KEEL_TOKEN', 'owner-key-0123456789abcdef')
+    const running = commit('running')
+    const green = commit('green')
+    const keys: (string | null)[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const key = new Headers(init?.headers).get('authorization')
+      if (init?.method === 'POST') {
+        keys.push(key)
+        return key === 'Bearer owner-key-0123456789abcdef' ? Response.json({ ok: true }) : new Response('', { status: 401 })
+      }
+      return Response.json({ startedAt: readFileSync(join(root, 'built'), 'utf8'), updates: { current: '1.0.0' }, hubCommit: git('rev-parse', 'HEAD') })
+    })
+    const record = await runPlan(planOf(green, null, running))
+    expect(record).toMatchObject({ failed: null, rollback: null, to: { tag: green } })
+    expect(keys).toEqual(['Bearer owner-key-0123456789abcdef'])
+    expect(readFileSync(join(base, 'update.log'), 'utf8')).toContain('keep-warm pinged')
   }, scaled(60_000))
 
   it('builds again when the checkout moved on during the build with the service down', async () => {
