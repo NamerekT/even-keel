@@ -28,6 +28,8 @@ export interface MachineRows extends MachineAccounts {
   failure: Notice | null
   /** The row menu's commands, each sent as the machine's (`machineSend`, BTN-1584). */
   send: Send
+  /** The same as `send` over another command's `send`: a row menu's window sends through its own, to show the refusal in it (EKR-168). */
+  route: (send: Send) => Send
   /** Why Even Keel can not move to a row: the hub has no folder of its account. */
   switchOff: (key: string) => Notice | undefined
 }

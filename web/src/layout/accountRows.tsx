@@ -156,7 +156,7 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
     </div>
   // A subscription of the hub with no folder there has nothing to change on the machine: only "Sign in".
   if (away?.why === 'hub') return <div className={`account-row ${className}`}>{grid}</div>
-  return <AccountRowMenu entry={entry} view={machine.view} send={machine.send} sending={machine.busy} className={className}
+  return <AccountRowMenu entry={entry} view={machine.view} send={machine.send} route={machine.route} sending={machine.busy} className={className}
     off={machine.online ? undefined : t.machinePanel.view.accountsOffline(machine.card.name)} switchOff={machine.switchOff(entry.key)}>
     {grid}
     {token !== undefined && <MachineTokenNote token={token} machine={machine} />}

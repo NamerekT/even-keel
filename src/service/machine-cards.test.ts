@@ -145,6 +145,17 @@ describe('machineCards', () => {
     expect(cards[1]!.apps).toEqual(apps)
   })
 
+  it("carries the machine's pool and the projects on each folder there, so its view's menu knows what the machine refuses to remove (EKR-168)", async () => {
+    const accounts = [{ ...entry('x', 'opencode', null), projects: ['p1'] } as AccountEntry, { ...entry('y', 'claude', null), projects: [] } as AccountEntry]
+    const page = mirror(accounts)
+    const pool = [{ project: null, provider: 'opencode', account: 'x' }, { project: null, provider: 'claude', account: 'y', byDefault: true as const }]
+    ;(page.facts().panel as unknown as Record<string, unknown>).pool = pool
+    const cards = await machineCards(deps({ mirror: (machine) => (machine === 'laptop' ? page : undefined) }))
+    expect(cards[1]!.pool).toEqual(pool)
+    expect(cards[1]!.accounts.map(({ key, projects }) => ({ key, projects }))).toEqual([{ key: 'x', projects: ['p1'] }, { key: 'y', projects: undefined }])
+    expect(cards[0]!.pool).toBeUndefined()
+  })
+
   it("carries how an OpenCode folder there is signed in, and nothing of it for another agent (BTN-1982)", async () => {
     const gpt = entry('x', 'opencode', null) as AccountEntry
     gpt.status = { ...gpt.status!, authMethod: 'oauth', subscriptionType: 'openai, github-copilot' }
