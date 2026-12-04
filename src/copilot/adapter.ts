@@ -1,5 +1,6 @@
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { GithubUsers } from '../account/github-user.js'
 import type { AccountHome } from '../account/homes.js'
 import type { AgentAdapter } from '../agent/contract.js'
 import { cliCopy, ownCopyPath, ownCopyVersion } from '../agent/copy.js'
@@ -57,7 +58,7 @@ export const copilot: AgentAdapter = {
     const system = () => resolveCopilotBinary(env())
     const onMachine = () => findBinary(system(), env())
     const registry = new TurnRegistry(join(workDir, COPILOT))
-    const cli = new CopilotCli(bin, timeoutMs, envOf, registry)
+    const cli = new CopilotCli(bin, timeoutMs, envOf, registry, new GithubUsers({ timeoutMs }))
     return {
       cli: cliCopy(copy, { checkedCli, latestCli }, version, onMachine, () => !!env().EVEN_KEEL_COPILOT_BIN, 155 * 1_000_000, undefined, latest),
       mode: SESSION_MODE,

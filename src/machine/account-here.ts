@@ -5,6 +5,7 @@
  */
 export interface BriefAccount {
   agent: string
+  /** The claude.ai account; of Copilot and OpenCode's `github-copilot`, the numeric GitHub user id (EKR-171). */
   account?: string
   email: string | null
   /** The fingerprint of the folder's API key or token (`keyPrint` on the brief's `keySalt`): the key is its account. */
@@ -20,7 +21,10 @@ export interface BriefAccount {
 export interface FolderHere {
   key: string
   agent: string
-  /** The claude.ai account of the folder's full sign-in. */
+  /**
+   * The claude.ai account of the folder's full sign-in; of another agent, the account its status names, a GitHub user
+   * id (EKR-171). Folders are compared only within one agent.
+   */
   signed?: string
   /** The claude.ai account the folder's long token was said to be of (`LongToken.account`). */
   token?: string

@@ -5,6 +5,7 @@ import { rm, stat } from 'node:fs/promises'
 import { dirname, join, win32 } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import type { GithubUsers } from '../account/github-user.js'
 import type { AccountHome } from '../account/homes.js'
 import type { AccountStatus } from '../account/model.js'
 import { gatewayName, type SessionStart } from '../agent/contract.js'
@@ -177,6 +178,8 @@ export class CopilotCli {
     private readonly timeoutMs: number,
     private readonly envOf: (home: AccountHome) => NodeJS.ProcessEnv,
     private readonly registry: TurnRegistry,
+    /** Who the folder's GitHub user is (EKR-171); none — the status names no account. */
+    private readonly github?: GithubUsers,
   ) {}
 
   async launch(home: AccountHome, start: SessionStart): Promise<string> {
@@ -227,9 +230,14 @@ export class CopilotCli {
     return (await run(binary, ['--version'], { env, timeout: this.timeoutMs, windowsHide: true })).stdout
   }
 
+  /** The folder's token, else the CLI's own sign-in; its account is the GitHub user of the token or the sign-in's login. */
   async authStatus(home: AccountHome): Promise<AccountStatus> {
     const token = tokenOf(home.dir)
-    return parseAuth(token, token === null ? await machineSignedIn(this.bin(), this.envOf(home), home.dir, this.timeoutMs) : null)
+    const machine = token === null ? await machineSignedIn(this.bin(), this.envOf(home), home.dir, this.timeoutMs) : null
+    const status = parseAuth(token, machine?.signedIn ?? null)
+    const signIn = token !== null ? { token } : machine?.login == null ? null : { login: machine.login }
+    const account = signIn === null ? undefined : await this.github?.idOf(signIn)
+    return account === undefined ? status : { ...status, account }
   }
 
   terminalLogin(home: AccountHome): string | undefined {

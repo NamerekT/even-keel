@@ -110,6 +110,31 @@ describe('folderHere', () => {
   })
 })
 
+describe('by the GitHub user (EKR-171)', () => {
+  const hub: FolderHere[] = [
+    { key: 'copilot', agent: 'copilot', signed: '101', email: 'copilot' },
+    { key: 'oc', agent: 'opencode', signed: '101', email: null },
+  ]
+
+  it('tells the GitHub user id of a Copilot or OpenCode folder as its account', () => {
+    expect(briefAccounts(hub)).toEqual({
+      copilot: { agent: 'copilot', account: '101', email: 'copilot' },
+      oc: { agent: 'opencode', account: '101', email: null },
+    })
+  })
+
+  it('takes a folder of the same GitHub user under another token, name and sign-in, of the same agent only', () => {
+    const brief = briefAccounts(hub)
+    const here: FolderHere[] = [
+      { key: 'other', agent: 'copilot', signed: '202', email: 'other' },
+      { key: 'oc-here', agent: 'opencode', signed: '101', email: null },
+      { key: 'machine', agent: 'copilot', signed: '101', email: 'machine' },
+    ]
+    expect(accountsHere(brief, here)).toEqual({ copilot: 'machine', oc: 'oc-here' })
+    expect(folderHere(brief.copilot, 'copilot', [{ key: 'copilot', agent: 'copilot', signed: '202', email: 'copilot' }])).toBeNull()
+  })
+})
+
 describe('accountsHere', () => {
   it("answers each hub folder of the brief with the machine's folder of its account, leaving out one with none", () => {
     const brief = { copilot: { agent: 'copilot', email: null, keyPrint: 'print-1' }, main: CLAUDE_ACCOUNT }

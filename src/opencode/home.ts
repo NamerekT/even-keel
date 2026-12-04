@@ -104,6 +104,13 @@ export function keyOf(dir: string): string | null {
   return null
 }
 
+/** The GitHub token of the `github-copilot` sign-in: its `refresh`, else its `access`; `null` — none. */
+export function copilotTokenOf(auth: string | undefined): string | null {
+  const copilot = credentials(auth)['github-copilot']
+  if (copilot?.type !== 'oauth') return null
+  return [copilot.refresh, copilot.access].find((token): token is string => typeof token === 'string' && token !== '') ?? null
+}
+
 /**
  * The account as `auth.json` has it. A folder with no credential still runs OpenCode's free models, so it counts as
  * signed in, with the method `none`. The providers stay in `subscriptionType`; ChatGPT's profile is read separately.

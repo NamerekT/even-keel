@@ -13,20 +13,31 @@ export interface FoldersHereContext {
     /** An OpenCode folder of no credential at all (`AccountHomes.free`, EKR-170). */
     free(home: AccountHome): boolean
   }
-  account: { shownEmailOf(key: string): string | null; longToken(key: string): LongToken | undefined }
+  account: {
+    shownEmailOf(key: string): string | null
+    longToken(key: string): LongToken | undefined
+    /** The account the folder's status names (`AccountStatus.account`): a GitHub sign-in's user. */
+    accountOf(key: string): string | undefined
+  }
 }
 
 /**
  * The account folders of this installation with whose account each is (BTN-1311): a Claude folder's full sign-in and the
  * account its long token was said to be of, any folder's e-mail as its sign-in last showed it, and with the hub's `salt`
  * the fingerprint of the key a folder other than the CLI's own holds (EKR-159); an OpenCode folder of no sign-in is free (EKR-170).
+ * A folder of another agent whose status names its account (a GitHub user, EKR-171) is of that account, not of its key:
+ * two tokens of one GitHub user have two prints.
  */
 export function foldersHere(ctx: FoldersHereContext, identities: AccountIdentities, salt?: string): FolderHere[] {
   return ctx.homes.list().map((home) => {
     const email = ctx.account.shownEmailOf(home.key)
     const key = salt === undefined || home.global ? null : ctx.homes.apiKeyOf(home)
     const print = key === null ? {} : { keyPrint: keyPrint(salt!, key) }
-    if (home.agent !== CLAUDE) return { key: home.key, agent: home.agent, email, ...print, ...(ctx.homes.free(home) && { free: true as const }) }
+    if (home.agent !== CLAUDE) {
+      const account = ctx.account.accountOf(home.key)
+      const whose = account === undefined ? print : { signed: account }
+      return { key: home.key, agent: home.agent, email, ...whose, ...(ctx.homes.free(home) && { free: true as const }) }
+    }
     const token = ctx.account.longToken(home.key)
     const signed = token === undefined ? identities.of(ctx.homes.configFile(home)) : undefined
     return {

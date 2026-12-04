@@ -9,14 +9,14 @@ const TOKEN = 'github_pat_0000fake0example'
 /** `signedOut` — an OpenCode folder of no credential at all. */
 type AccountHomeMock = AccountHome & { signedOut?: boolean }
 
-const contextOf = (homes: AccountHomeMock[], keys: Record<string, string> = {}): FoldersHereContext => ({
+const contextOf = (homes: AccountHomeMock[], keys: Record<string, string> = {}, accounts: Record<string, string> = {}): FoldersHereContext => ({
   homes: {
     list: () => homes,
     configFile: (home) => `${home.dir}/.claude.json`,
     apiKeyOf: (home) => keys[home.key] ?? null,
     free: (home) => (home as AccountHomeMock).signedOut === true,
   },
-  account: { shownEmailOf: (key) => (key === 'cx' ? 'john@example.com' : null), longToken: () => undefined },
+  account: { shownEmailOf: (key) => (key === 'cx' ? 'john@example.com' : null), longToken: () => undefined, accountOf: (key) => accounts[key] },
 })
 
 describe('the account folders here (BTN-1311)', () => {
@@ -50,6 +50,22 @@ describe('the account folders here (BTN-1311)', () => {
     expect(foldersHere(contextOf(homes), new AccountIdentities())).toEqual([
       { key: 'zen', agent: 'opencode', email: null, free: true },
       { key: 'oauth', agent: 'opencode', email: null },
+    ])
+  })
+
+  it("names a GitHub sign-in's folder by its user, not by its key's print (EKR-171)", () => {
+    const homes = [
+      { key: 'copilot', agent: 'copilot', dir: '/copilot' },
+      { key: 'machine', agent: 'copilot', dir: '/machine' },
+      { key: 'oc', agent: 'opencode', dir: '/oc' },
+      { key: 'main', agent: 'claude', dir: '/main' },
+    ] as AccountHome[]
+    const ctx = contextOf(homes, { copilot: TOKEN, main: 'sk-ant-api03-fake' }, { copilot: '101', machine: '101', oc: '101', main: '999' })
+    expect(foldersHere(ctx, new AccountIdentities({ read: () => undefined }), 'salt-1')).toEqual([
+      { key: 'copilot', agent: 'copilot', email: null, signed: '101' },
+      { key: 'machine', agent: 'copilot', email: null, signed: '101' },
+      { key: 'oc', agent: 'opencode', email: null, signed: '101' },
+      { key: 'main', agent: 'claude', email: null, keyPrint: keyPrint('salt-1', 'sk-ant-api03-fake') },
     ])
   })
 })

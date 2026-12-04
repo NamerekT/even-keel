@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { GithubUsers } from '../account/github-user.js'
 import type { AccountHome } from '../account/homes.js'
 import type { AgentAdapter } from '../agent/contract.js'
 import { cliCopy, ownCopyPath, ownCopyVersion } from '../agent/copy.js'
@@ -56,7 +57,7 @@ export const opencode: AgentAdapter = {
     const bin = () => resolveOpenCodeBinary(env(), ownCopyPath(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_OPENCODE_BIN))
     const system = () => resolveOpenCodeBinary(env())
     const onMachine = () => findBinary(system(), env())
-    const cli = new OpenCodeCli(bin, timeoutMs, envOf, new TurnRegistry(join(workDir, OPENCODE)))
+    const cli = new OpenCodeCli(bin, timeoutMs, envOf, new TurnRegistry(join(workDir, OPENCODE)), new GithubUsers({ timeoutMs }))
     return {
       cli: cliCopy(copy, { checkedCli, latestCli }, version, onMachine, () => !!env().EVEN_KEEL_OPENCODE_BIN, 80 * 1_000_000, undefined, latest),
       mode: SESSION_MODE,
