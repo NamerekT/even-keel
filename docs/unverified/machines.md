@@ -529,3 +529,12 @@ To check, on the benches: a hub and a machine elsewhere with the same Copilot to
 Assumed: the machine's `account.readApiKey` answer carries the key over the link and the target machine adds it as a key typed in by hand; both prints, on the hub's salt, match, so the copy shows under the source's name; a rename lands on the hub's folder for a tied copy and in the other online machines' copies of an untied one. If not, the window answers with an error or the copy shows under its own name; typing the key on the machine still adds it.
 
 To check, on the benches: a hub with a Claude API key folder and two machines elsewhere, one holding an OpenAI key. On the first machine "Add account" → Claude Code → API key → "Use a key from another place": the hub's key is offered, taken, and the new folder shows the hub folder's name; then Codex takes the second machine's key, and a rename of that copy shows on the second machine too. A row in `docs/verified/machines.md`.
+
+## The Machines column of a key or token folder (EKR-169)
+
+The hub's accounts page names a machine for a folder by the machine's hubKeys (ccountsHere, EKR-159), the same answer the chain and the machine's panel use; a machine that sends none is matched by e-mail as before. web/src/machineSignIn.test.ts covers machineMarks.
+
+Assumed: the machine's folder of a Copilot token or a Zen/OpenRouter key shows in the column against the hub's folder after the machine's next settle. If not, the column stays empty for that folder while the chain still runs it there.
+
+To check, on a hub and a machine elsewhere: a Copilot token folder copied to the machine through the key window; the hub's accounts page names the machine in its Machines column. A row in docs/verified/machines.md.
+
