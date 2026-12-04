@@ -81,6 +81,16 @@ describe('machineAccountView', () => {
     expect(machineLevels([{ account: 'copilot', source: 'project' }], view)).toEqual([{ account: 'copilot:work', source: 'project' }])
   })
 
+  it("takes the hub's folder a folder there is linked to by hand ahead of what the machine told (EKR-170)", () => {
+    const accounts = [account('free', { agent: 'opencode', email: null, linked: 'team', hubKeys: ['solo'] }), account('folder')]
+    const opencode = (key: string, name: string) => entry(key, { agent: 'opencode', name, status: { loggedIn: true, authMethod: 'none', email: null, orgName: null, subscriptionType: null } })
+    const view = machineAccountView(hub([opencode('team', 'Team'), opencode('solo', 'Solo'), entry('folder')]), card({ accounts }), signIn(accounts))
+    expect(view.view.accounts.slice(0, 2).map((each) => [each.key, each.name])).toEqual([['opencode:free', 'Team'], ['claude:folder', null]])
+    expect([...view.hubFolders]).toEqual([['opencode:free', 'team'], ['claude:folder', 'folder']])
+    expect([...view.linked]).toEqual([['opencode:free', 'team']])
+    expect(view.here.get('solo')).toBe('opencode:free')
+  })
+
   it("names a key folder the machine told no hub folder of by the hub's folder of the same print, a nameless signed-out one by its folder (EKR-155)", () => {
     const held = (print: string) => ({ kind: 'openai' as const, tail: 'a1f3', print })
     const accounts = [

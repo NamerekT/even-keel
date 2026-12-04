@@ -15,7 +15,8 @@ import type { Queryable } from './database.js'
  * `machines.keySalt` — the salt of the hub's fingerprints of account keys (`string`, EKR-159, `hubKeySalt`);
  * `memory.transferred` — the projects whose `memory_records` went into their memory folder on the hub (`string[]`, BTN-1646);
  * `memory.folders` — by machine, its folders outside the projects' pools bound to their memory (`MemoryFolder[]`, BTN-1648);
- * `config.own` — the machines whose `settings.json` and `CLAUDE.md` stay out of the configuration's sync (`string[]`, BTN-1745).
+ * `config.own` — the machines whose `settings.json` and `CLAUDE.md` stay out of the configuration's sync (`string[]`, BTN-1745);
+ * `machines.accountLinks` — by machine, the hub's account folder → the machine's linked to it by hand (`AccountLinks`, EKR-170).
  */
 export type StateName =
   | 'updates.dismissed'
@@ -33,6 +34,7 @@ export type StateName =
   | 'memory.transferred'
   | 'memory.folders'
   | 'config.own'
+  | 'machines.accountLinks'
 
 /** `undefined` — never written. */
 export async function stateValue(db: Queryable, name: StateName): Promise<unknown> {

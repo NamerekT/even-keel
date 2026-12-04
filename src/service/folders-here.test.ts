@@ -6,8 +6,16 @@ import { foldersHere, type FoldersHereContext } from './folders-here.js'
 
 const TOKEN = 'github_pat_0000fake0example'
 
-const contextOf = (homes: AccountHome[], keys: Record<string, string> = {}): FoldersHereContext => ({
-  homes: { list: () => homes, configFile: (home) => `${home.dir}/.claude.json`, apiKeyOf: (home) => keys[home.key] ?? null },
+/** `signedOut` — an OpenCode folder of no credential at all. */
+type AccountHomeMock = AccountHome & { signedOut?: boolean }
+
+const contextOf = (homes: AccountHomeMock[], keys: Record<string, string> = {}): FoldersHereContext => ({
+  homes: {
+    list: () => homes,
+    configFile: (home) => `${home.dir}/.claude.json`,
+    apiKeyOf: (home) => keys[home.key] ?? null,
+    free: (home) => (home as AccountHomeMock).signedOut === true,
+  },
   account: { shownEmailOf: (key) => (key === 'cx' ? 'john@example.com' : null), longToken: () => undefined },
 })
 
@@ -32,5 +40,16 @@ describe('the account folders here (BTN-1311)', () => {
       { key: 'global', agent: 'copilot', email: null },
     ])
     expect(foldersHere(ctx, new AccountIdentities())[0]).not.toHaveProperty('keyPrint')
+  })
+
+  it('marks an OpenCode folder of no credential at all as free (EKR-170)', () => {
+    const homes = [
+      { key: 'zen', agent: 'opencode', dir: '/zen', signedOut: true },
+      { key: 'oauth', agent: 'opencode', dir: '/oauth' },
+    ] as AccountHomeMock[]
+    expect(foldersHere(contextOf(homes), new AccountIdentities())).toEqual([
+      { key: 'zen', agent: 'opencode', email: null, free: true },
+      { key: 'oauth', agent: 'opencode', email: null },
+    ])
   })
 })

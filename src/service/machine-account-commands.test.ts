@@ -23,10 +23,28 @@ function setup(patch: Partial<MachineAccountDeps> = {}) {
     hub,
     hubKey: () => undefined,
     machines: () => ['laptop'],
+    links: memoryLinks(),
+    hubAccounts: () => ({ 'hub-work': { agent: 'claude', account: 'u-1', email: 'john@example.com' } }),
+    identity: () => undefined,
+    linked: () => {},
     log: () => {},
     ...patch,
   }
-  return { commands: machineAccountCommands(deps), machine, hub }
+  return { commands: machineAccountCommands(deps), machine, hub, links: deps.links }
+}
+
+function memoryLinks(): MachineAccountDeps['links'] {
+  const links: Record<string, Record<string, string>> = {}
+  return {
+    of: (machine) => ({ ...links[machine] }),
+    hubOf: (machine, folder) => Object.entries(links[machine] ?? {}).find(([, there]) => there === folder)?.[0],
+    link: async (machine, key, folder) => {
+      links[machine] = { ...Object.fromEntries(Object.entries(links[machine] ?? {}).filter(([hub, there]) => hub !== key && there !== folder)), [key]: folder }
+    },
+    unlink: async (machine, folder) => {
+      links[machine] = Object.fromEntries(Object.entries(links[machine] ?? {}).filter(([, there]) => there !== folder))
+    },
+  }
 }
 
 const codeOf = async (run: Promise<unknown>) => {
@@ -239,6 +257,40 @@ describe('machineAccountCommands', () => {
       expect(laptop.rename).toHaveBeenCalledWith('ci', 'CI')
       expect(office.rename.mock.calls).toEqual([['ci-key', 'CI']])
       expect(hub.rename).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('a link by hand to a hub folder (EKR-170)', () => {
+    it('links a folder of no account known, then the name and Even Keel move by the link, and unlinks it', async () => {
+      const linked = vi.fn()
+      const { commands, hub, links } = setup({ linked, panel: () => view([entry('bedrock', null)]) })
+      await commands.link('laptop', 'bedrock', 'hub-work')
+      expect(links.of('laptop')).toEqual({ 'hub-work': 'bedrock' })
+      expect(linked).toHaveBeenCalledWith('laptop')
+      await commands.rename('laptop', 'bedrock', 'Work')
+      expect(hub.rename).toHaveBeenCalledWith('hub-work', 'Work')
+      await commands.switchTo('laptop', 'bedrock')
+      expect(hub.switchTo).toHaveBeenCalledWith('hub-work')
+      await commands.unlink('laptop', 'bedrock')
+      expect(links.of('laptop')).toEqual({})
+      expect(linked).toHaveBeenCalledTimes(2)
+    })
+
+    it('links while the machine is off the link: its next brief takes it', async () => {
+      const { commands, links } = setup({ online: () => false, panel: () => view([entry('bedrock', null)]) })
+      await commands.link('laptop', 'bedrock', 'hub-work')
+      expect(links.of('laptop')).toEqual({ 'hub-work': 'bedrock' })
+    })
+
+    it('refuses a hub folder of another agent, another e-mail or another claude.ai account, and one unknown', async () => {
+      const { commands, links } = setup({ identity: (_machine, folder) => (folder === 'other-uuid' ? 'u-2' : undefined),
+        panel: () => view([entry('cx', null, { agent: 'codex' }), entry('only-here', 'jane@example.com'), entry('other-uuid', null)]) })
+      expect(await codeOf(commands.link('laptop', 'cx', 'hub-work'))).toBe('machines.linkOtherAgent')
+      expect(await codeOf(commands.link('laptop', 'only-here', 'hub-work'))).toBe('machines.linkOtherAccount')
+      expect(await codeOf(commands.link('laptop', 'other-uuid', 'hub-work'))).toBe('machines.linkOtherAccount')
+      expect(await codeOf(commands.link('laptop', 'cx', 'nowhere'))).toBe('account.unknown')
+      expect(await codeOf(commands.link('laptop', 'nowhere', 'hub-work'))).toBe('account.unknown')
+      expect(links.of('laptop')).toEqual({})
     })
   })
 })

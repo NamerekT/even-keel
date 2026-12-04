@@ -159,6 +159,8 @@ const COMMANDS: Record<string, Command> = {
   'machines/account/name': ({ machineAccounts }, body) =>
     machineAccounts?.rename(textOf(body.machine, 'machine'), accountOf(body), typeof body.name === 'string' ? body.name : ''),
   'machines/account/switch': ({ machineAccounts }, body) => machineAccounts?.switchTo(textOf(body.machine, 'machine'), accountOf(body)),
+  'machines/account/link': ({ machineAccounts }, body) => machineAccounts?.link(textOf(body.machine, 'machine'), accountOf(body), textOf(body.hub, 'hub')),
+  'machines/account/unlink': ({ machineAccounts }, body) => machineAccounts?.unlink(textOf(body.machine, 'machine'), accountOf(body)),
   'machines/key': ({ machineAccounts }, body) => machineAccounts?.key(textOf(body.machine, 'machine'), {
     agent: body.agent === undefined ? CLAUDE : textOf(body.agent, 'agent'),
     key: textOf(body.key, 'key'),

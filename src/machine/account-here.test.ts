@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountsHere, briefAccounts, folderHere, type FolderHere } from './account-here.js'
+import { accountsHere, briefAccounts, folderHere, freeMissing, type FolderHere } from './account-here.js'
 
 const CLAUDE_ACCOUNT = { agent: 'claude', account: 'account-1', email: 'john.doe@example.com' }
 
@@ -115,5 +115,62 @@ describe('accountsHere', () => {
     const brief = { copilot: { agent: 'copilot', email: null, keyPrint: 'print-1' }, main: CLAUDE_ACCOUNT }
     const folders: FolderHere[] = [{ key: 'work', agent: 'copilot', email: null, keyPrint: 'print-1' }]
     expect(accountsHere(brief, folders)).toEqual({ copilot: 'work' })
+  })
+
+  it("puts the hub's links over the matching, a hub folder the brief tells nothing of too, and drops a link to a folder not here (EKR-170)", () => {
+    const brief = { main: CLAUDE_ACCOUNT }
+    const folders: FolderHere[] = [
+      { key: 'main', agent: 'claude', signed: 'account-1', email: 'john.doe@example.com' },
+      { key: 'bedrock', agent: 'claude', email: null },
+      { key: 'copilot-oauth', agent: 'opencode', email: null },
+    ]
+    const links = { main: 'bedrock', zen: 'copilot-oauth', gone: 'removed' }
+    expect(accountsHere(brief, folders, links)).toEqual({ main: 'bedrock', zen: 'copilot-oauth' })
+  })
+})
+
+describe('the link of a hub folder (EKR-170)', () => {
+  const folders: FolderHere[] = [
+    { key: 'main', agent: 'claude', signed: 'account-1', email: 'john.doe@example.com' },
+    { key: 'vertex', agent: 'claude', email: null },
+  ]
+
+  it('takes the linked folder over the one the account matches', () => {
+    expect(folderHere(CLAUDE_ACCOUNT, 'main', folders, 'vertex')).toBe('vertex')
+  })
+
+  it('takes the linked folder of a hub folder the brief tells nothing of', () => {
+    expect(folderHere(undefined, 'cloud', folders, 'vertex')).toBe('vertex')
+  })
+
+  it('goes by the matching when the linked folder is not here or is of another agent', () => {
+    expect(folderHere(CLAUDE_ACCOUNT, 'main', folders, 'removed')).toBe('main')
+    expect(folderHere({ agent: 'codex', email: null }, 'cx', folders, 'vertex')).toBeNull()
+  })
+})
+
+describe('the free OpenCode folder (EKR-170)', () => {
+  const FREE = { agent: 'opencode', email: null, free: true as const }
+
+  it('names a folder of no sign-in at all as free in the brief', () => {
+    expect(briefAccounts([{ key: 'zen', agent: 'opencode', email: null, free: true }])).toEqual({ zen: FREE })
+  })
+
+  it('takes the free folder of the same name first, else any free folder of the agent, never one signed in', () => {
+    const folders: FolderHere[] = [
+      { key: 'oauth', agent: 'opencode', email: null },
+      { key: 'opencode', agent: 'opencode', email: null, free: true },
+      { key: 'zen', agent: 'opencode', email: null, free: true },
+    ]
+    expect(folderHere(FREE, 'zen', folders)).toBe('zen')
+    expect(folderHere(FREE, 'free', folders)).toBe('opencode')
+    expect(folderHere(FREE, 'oauth', [folders[0]!])).toBeNull()
+  })
+
+  it('wants a free folder made here only while the hub has one and this machine none', () => {
+    const brief = { zen: FREE, main: CLAUDE_ACCOUNT }
+    expect(freeMissing(brief, [{ key: 'oauth', agent: 'opencode', email: null }])).toBe(true)
+    expect(freeMissing(brief, [{ key: 'opencode', agent: 'opencode', email: null, free: true }])).toBe(false)
+    expect(freeMissing({ main: CLAUDE_ACCOUNT }, [])).toBe(false)
   })
 })

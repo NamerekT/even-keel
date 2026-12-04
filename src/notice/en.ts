@@ -187,7 +187,11 @@ export const en = {
     `Machine ${p.name} cannot send its state to the hub: it is over the link's limit of 8 MB, and till it goes the hub waits for no answer from it; the machine's log names the largest parts`,
   'machines.accountsOffline': (p: { name: string }) => `Machine ${p.name} is not connected to the hub now: change its accounts once it is back`,
   'machines.accountNotOnHub': (p: { name: string; account: string; project?: string }) =>
-    `${p.account} is signed in only on machine ${p.name}: make it the Account of a project in the project's settings. Even Keel's own account is the hub's: for that, add it on the hub first`,
+    `${p.account} is signed in only on machine ${p.name}: make it the Account of a project in the project's settings. Even Keel's own account is the hub's: for that, add it on the hub first or link it to a hub account`,
+  'machines.linkOtherAgent': (p: { name: string; account: string; hub: string }) =>
+    `${p.account} on machine ${p.name} cannot be linked to ${p.hub}: a link joins accounts of one agent only`,
+  'machines.linkOtherAccount': (p: { name: string; account: string; hub: string }) =>
+    `${p.account} on machine ${p.name} cannot be linked to ${p.hub}: they are signed in to different accounts, and one's limits would show under the other. Pick the hub's account of the same sign-in`,
   'machines.updateFailed': (p: { name: string; to: string }) =>
     `Machine ${p.name} did not update to the hub's ${p.to}: the update failed and the machine runs its build as before. Its log is logs/update.log on the machine; "Update" on its page tries again`,
   'machines.updateDirty': (p: { name: string; to: string }) =>

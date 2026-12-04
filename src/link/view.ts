@@ -297,6 +297,8 @@ export interface MachineAccount {
    * the hub's order; none — none, or a machine before it, matched by e-mail instead.
    */
   hubKeys?: string[]
+  /** The hub's folder the user linked this folder to by hand (EKR-170, `AccountLinks`); absent — none. */
+  linked?: string
 }
 
 /** The machine's sign-in under way as its panel shows it (`AccountLogin`); the code the person types goes back through the hub. */

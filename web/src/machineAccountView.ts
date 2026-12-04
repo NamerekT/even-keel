@@ -33,6 +33,8 @@ export interface MachineAccounts {
   hubFolders: Map<string, string>
   /** By key of `view`: its folder there on a long token, with what the hub's snapshot of the machine says of its limits. */
   tokens: Map<string, MachineToken>
+  /** By key of `view`: the hub's folder the user linked its folder there to by hand (EKR-170). */
+  linked: Map<string, string>
 }
 
 /** A folder of a machine elsewhere on a long token (BTN-1002); the two marks only while it is signed in. */
@@ -74,11 +76,15 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
   const folders = new Map<string, string>()
   const hubFolders = new Map<string, string>()
   const tokens = new Map<string, MachineToken>()
+  const linked = new Map<string, string>()
   const ordered = [...card.accounts.filter((each) => each.signedIn), ...card.accounts.filter((each) => !each.signedIn)]
   const own = ordered.map((account): AccountEntry => {
-    const told = (account.hubKeys ?? []).flatMap((each) => hub.accounts.filter((entry) => entry.key === each))
-    const match = account.hubKeys === undefined ? hubFolderOf(hub.accounts, account.agent, account.email, account.heldKey?.print) : told[0]
+    // The link by hand goes first (EKR-170): the machine runs that hub folder's account here once its brief has it.
+    const keys = [...new Set([...(account.linked === undefined ? [] : [account.linked]), ...(account.hubKeys ?? [])])]
+    const told = keys.flatMap((each) => hub.accounts.filter((entry) => entry.key === each))
+    const match = keys.length === 0 ? hubFolderOf(hub.accounts, account.agent, account.email, account.heldKey?.print) : told[0]
     const key = keyOf(account)
+    if (account.linked !== undefined) linked.set(key, account.linked)
     folders.set(key, account.key)
     for (const each of told.slice(1)) if (!here.has(each.key)) here.set(each.key, key)
     if (account.longToken === true) {
@@ -141,6 +147,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     folders,
     hubFolders,
     tokens,
+    linked,
   }
 }
 

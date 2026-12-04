@@ -1,5 +1,7 @@
 import type { AccountView } from '../account/model.js'
 import { hubFolderOf } from '../account/same-account.js'
+import { linkRefusal, type AccountLinks } from '../link/account-links.js'
+import type { BriefAccount } from '../machine/account-here.js'
 import { fail, NoticeError } from '../notice/notice.js'
 import type { AccountControl } from '../server-control.js'
 import { machineAccountOf } from './machine-page.js'
@@ -18,6 +20,14 @@ export interface MachineAccountDeps {
   hub: Pick<AccountControl, 'rename' | 'switchTo'>
   /** The key the hub's folder keeps itself (EKR-155); `undefined` — no such folder, or it keeps none. */
   hubKey(account: string): string | undefined
+  /** The links of machines' folders to the hub's made by hand (EKR-170). */
+  links: Pick<AccountLinks, 'of' | 'hubOf' | 'link' | 'unlink'>
+  /** Whose account each of the hub's folders is, as the brief tells it (`briefAccounts`). */
+  hubAccounts(): Record<string, BriefAccount>
+  /** The claude.ai account of the machine's folder as its facts tell it (`MachineFacts.identities`); `undefined` — none. */
+  identity(machine: string, folder: string): string | undefined
+  /** A link of the machine changed: its brief goes now, and the page reads the machines anew. */
+  linked(machine: string): void
   log(line: string): void
 }
 
@@ -44,6 +54,14 @@ export interface MachineAccountCommands {
    * `account.readApiKey`, and it is never logged.
    */
   sharedKey(machine: string, given: SharedKey): Promise<void>
+  /**
+   * Links the machine's folder to the hub's folder `hub` by hand (EKR-170, `docs/machines/pool.md`, "A link by hand"):
+   * the machine runs the hub folder's account on it, over what the matching finds. Refused for another agent, or when
+   * both sides know an e-mail or a claude.ai account and they differ. Kept on the hub: a machine off the link takes it
+   * with its next brief.
+   */
+  link(machine: string, account: string, hub: string): Promise<void>
+  unlink(machine: string, account: string): Promise<void>
 }
 
 export interface SharedKey extends Omit<MachineKey, 'key'> {
@@ -70,7 +88,10 @@ export function machineAccountCommands(deps: MachineAccountDeps): MachineAccount
     const entry = deps.panel(machine)?.accounts.find((each) => each.key === account)
     if (entry === undefined) throw fail('account.unknown', { key: account })
     const { email } = machineAccountOf(entry)
-    return { email, entry, hub: hubFolderOf(deps.hubView().accounts, entry.agent, email, entry.heldKey?.print) }
+    const linked = deps.links.hubOf(machine, account)
+    const hub = (linked === undefined ? undefined : deps.hubView().accounts.find((each) => each.key === linked))
+      ?? hubFolderOf(deps.hubView().accounts, entry.agent, email, entry.heldKey?.print)
+    return { email, entry, hub }
   }
   const deliver = async (there: Awaited<ReturnType<typeof control>>, machine: string, { agent, key, name, folder, provider }: MachineKey) => {
     const entry = folder === undefined ? undefined : deps.panel(machine)?.accounts.find((each) => each.key === folder)
@@ -143,6 +164,28 @@ export function machineAccountCommands(deps: MachineAccountDeps): MachineAccount
       deps.log(`machines: the API key of the account folder ${from.account} on ${place} goes to machine ${machine}`)
       const name = given.name.trim() === '' && given.folder === undefined ? from.account : given.name
       await deliver(there, machine, { ...given, key, name })
+    },
+    async link(machine, account, hub) {
+      const { email, entry } = folder(machine, account)
+      const target = deps.hubView().accounts.find((each) => each.key === hub)
+      if (target === undefined) throw fail('account.unknown', { key: hub })
+      const told = deps.hubAccounts()[hub]
+      const there = deps.identity(machine, account)
+      const refusal = linkRefusal(
+        { agent: target.agent, ...(told?.account !== undefined && { account: told.account }), email: told?.email ?? target.status?.email ?? null },
+        { agent: entry.agent, ...(there !== undefined && { account: there }), email },
+      )
+      if (refusal !== null) throw fail(refusal, { name: deps.name(machine), account: email ?? account, hub: target.name ?? target.status?.email ?? hub })
+      await deps.links.link(machine, hub, account)
+      deps.log(`machines: the account folder ${account} on machine ${machine} is linked to the hub's folder ${hub} by hand`)
+      deps.linked(machine)
+    },
+    async unlink(machine, account) {
+      const hub = deps.links.hubOf(machine, account)
+      if (hub === undefined) return
+      await deps.links.unlink(machine, account)
+      deps.log(`machines: the account folder ${account} on machine ${machine} is no longer linked to the hub's folder ${hub}`)
+      deps.linked(machine)
     },
   }
 }

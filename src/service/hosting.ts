@@ -347,6 +347,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       const git = ctx.getState().git
       return git === undefined ? null : { name: git.name, email: git.email }
     },
+    linked: (machine, folder) => ctx.machineLink.accountLinks.hubOf(machine, folder),
     version: installed(root).version,
     now: () => Date.now(),
   })
@@ -734,6 +735,13 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       hubKey: (account) => {
         const home = ctx.homes.find(account)
         return home === undefined || home.global ? undefined : (ctx.homes.apiKeyOf(home) ?? undefined)
+      },
+      links: ctx.machineLink.accountLinks,
+      hubAccounts: ctx.machineLink.hubAccounts,
+      identity: (machine, folder) => network.remote(machine)?.facts()?.identities?.[folder]?.account,
+      linked: () => {
+        void network.catchUp()
+        ctx.hub.broadcast('machines', { changedAt: Date.now() })
       },
       log: (line) => console.log(line),
     }),
