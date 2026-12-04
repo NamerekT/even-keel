@@ -4,6 +4,38 @@ All notable changes to Even Keel are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-04
+
+A patch of 0.4: the page's update on a network address, one account across the hub and its machines, and Codex commands in the Docker image.
+
+### Added
+
+- **A key from another place.** Adding an API key or a token on a machine, the key window offers the key of an account already on the hub or on another machine, with its name, instead of typing it again; the account keeps one name across the hub and its machines.
+- **Link a machine's account to a hub account by hand**, from the machine row's menu on the Accounts page, for a folder Even Keel cannot match by itself; **Unlink** undoes it. A link across agents or between two different e-mails is refused.
+
+### Changed
+
+- **A machine finds the folder of the same account without an e-mail:** a key or token folder by its key's fingerprint, Copilot and OpenCode through Copilot by the GitHub user, Claude on Bedrock, Vertex or Foundry by its cloud account. The chain, the machine's panel and the hub's **Machines** column agree on it, and the link window opens on the hub account the folder runs now. A free OpenCode folder is one account on every machine.
+- **An account only on a machine** offers to make it the project's account, with **Open the project's settings** in its row menu; a sign-in on the hub is needed only for Even Keel's own account.
+- **Codex in the Docker image runs its commands.** Docker gives no user namespace, so Codex's own sandbox failed every shell command; in a container Codex runs without it, and its calls still go through its approval reviewer.
+- OpenCode starts a turn once more when it failed on a locked database, as on a fresh account folder.
+
+### Security
+
+- Checking an SVG attachment no longer backtracks exponentially on a crafted file.
+
+### Fixed
+
+- **Updating from the page no longer rolls back on a host whose `EVEN_KEEL_HOST` is a network address**: the page's sign-in guard refused the update process. The update to this version from 0.4.0 goes through too. If an update rolls back after the storage was already migrated, the update window says how to recover.
+- **The tray icon** on such a host no longer shows "not answering", and the keep-warm ping before an update's stop gets in.
+- **A removed account folder no longer hides a machine's sessions.** A session of a removed folder failed every poll: the log got "the account folder … is gone" every few seconds, and a machine stopped reporting new sessions, so a task ran with no session on the page and just turned Done.
+- A new machine's first configuration sync keeps the network's `settings.json` instead of raising a conflict named by an unknown machine id.
+- The tasks server's tool schemas no longer have a nullable array or object, so Gemini through Copilot takes them.
+- The **Machines** column on the hub's Accounts page names the machines a key or token folder runs on.
+- A confirm dialog shows a refused command inside it, not under the page's head, and a machine's row menu greys out **Remove** with the reason when its pool refuses it.
+- In a chat, a turn that ended while its background command runs gets its copy button and time under the last message, and a project chat's waiting question unfolds in the feed into the open card, as in a task chat.
+- A start failure's notice no longer shows the CLI's raw colour codes.
+
 ## [0.4.0] - 2026-12-03
 
 **0.4 is the hub and its machines, and chats — and everything still on one page.** Machines take Even Keel beyond one computer: the hub hands a project's tasks to several computers at once, you run all of them from the hub's page, and you decide which task goes to which machine. Chats start an agent without a task, on the account and the machine you pick, from your desk or from your phone. Even Keel now comes as a Docker image with Compose files. A host install still needs Node.js, but the setup is shorter: it finds the installed agents, their sign-ins and git by itself, so a new installation gets to its first project in fewer steps. Also new: passkeys and device invitations instead of a token in the address, moving a project's whole history from Huly, GitHub or Linear onto the built-in tracker, a chat rebuilt for the phone, and the Unattended switch in the gear menu.
