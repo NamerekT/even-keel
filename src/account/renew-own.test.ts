@@ -15,7 +15,7 @@ const JOHN = 'john@example.com'
 const JANE = 'jane@example.com'
 
 /** A Claude folder of John's whose sign-in ended, its account known only from `.claude.json` and the ledger. */
-function setup(ledgerEmail: string | null = JOHN) {
+function setup(ledgerEmail: string | null = JOHN, onChange: () => void = () => {}) {
   root = mkdtempSync(join(tmpdir(), 'even-keel-renew-own-'))
   const homes = new AccountHomes({ CLAUDE_CONFIG_DIR: join(root, 'none'), CODEX_HOME: join(root, 'no-codex') }, join(root, 'claude'), join(root, 'codex'), join(root, 'opencode'), join(root, 'copilot'))
   const home = homes.place(homes.pending(new Date(), 'claude'), JOHN)
@@ -36,7 +36,7 @@ function setup(ledgerEmail: string | null = JOHN) {
     const { oauthAccount: _gone, ...rest } = JSON.parse(readFileSync(config, 'utf8')) as Record<string, unknown>
     writeFileSync(config, JSON.stringify(rest))
   })
-  const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough() })
+  const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(), kill: vi.fn() })
   const options = {
     homes, agentOf: () => ({ authStatus, logout, login: () => child }), active: () => 'other',
     apps: { list: () => [] }, transportOf: () => null, nameOf: () => null, loginBlock: () => null,
@@ -44,7 +44,7 @@ function setup(ledgerEmail: string | null = JOHN) {
     sessionsIn: () => [], projectsOn: () => [], pool: () => [], makeShared: vi.fn(), missing: () => [],
     online: async () => true, sessionsKnown: () => true, removing: () => false, configPending: () => false,
     limits: () => null, usage: () => ({ state: 'ok' }), loginTimeoutMs: 60_000, log: vi.fn(),
-    now: () => new Date(), onChange: () => {}, onError: (error: unknown) => { throw error },
+    now: () => new Date(), onChange, onError: (error: unknown) => { throw error },
     forget: vi.fn(), organizations: { forget: vi.fn() }, managementKeys: { forget: vi.fn() },
   } as unknown as AccountWatcherOptions
   return { accounts: new AccountWatcher(options), home, credentials, config, signIn, logout, child }
@@ -76,6 +76,32 @@ it('lets the folder own account sign in again', async () => {
   await vi.waitFor(() => expect(accounts.view.login).toBeNull())
   expect(logout).not.toHaveBeenCalled()
   await vi.waitFor(() => expect(accounts.view.accounts.find((entry) => entry.key === home.key)?.status?.email).toBe(JOHN))
+})
+
+it('closes the sign-in window only with the folder already re-read (EKR-180)', async () => {
+  const seen: { open: boolean; email: string | null | undefined }[] = []
+  const watch = () => seen.push({ open: accounts.view.login !== null, email: accounts.view.accounts.find((entry) => entry.key === home.key)?.status?.email })
+  const { accounts, home, signIn, child } = setup(JOHN, () => watch())
+  await accounts.refresh()
+  accounts.renew(home.key)
+  signIn(JOHN)
+  seen.length = 0
+  child.emit('close', 0)
+  await vi.waitFor(() => expect(accounts.view.login).toBeNull())
+  expect(seen.find((view) => !view.open)).toEqual({ open: false, email: JOHN })
+  expect(seen.filter((view) => !view.open)).toHaveLength(1)
+})
+
+it('keeps a cancel made while the folder is re-read after a sign-in (EKR-180)', async () => {
+  const { accounts, home, signIn, child } = setup()
+  await accounts.refresh()
+  accounts.renew(home.key)
+  signIn(JOHN)
+  child.emit('close', 0)
+  accounts.cancel()
+  expect(accounts.view.login).toBeNull()
+  await vi.waitFor(() => expect(accounts.view.accounts.find((entry) => entry.key === home.key)?.status?.email).toBe(JOHN))
+  expect(accounts.view.login).toBeNull()
 })
 
 it('lets any account in where the folder has no known one', async () => {
