@@ -140,6 +140,27 @@ describe('observeMessages (BTN-1846)', () => {
     expect(observeMessages([...observed, retry], [earlier, letter(1201, 'Look', pictures)], []).find((each) => each.id === 2)?.mailId).toBeUndefined()
   })
 
+  it("lands a letter a hook gave the session on its transcript line stamped by a machine clock behind the hub's (EKR-181)", () => {
+    const letter = { id: 6, task: 'chat-1', sessionId: 's', text: 'Mind X', files: [], postedAt: at(30), fate: 'delivered' as const,
+      event: 'PostToolUse' as const, reason: null, settledAt: at(31) }
+    const observed = observeMessages([], [letter], [])
+    const landed: FeedLine = { ...prompt(at(28), 'Mind X'), midTurn: true }
+    const feed = sentFeed([prompt(at(0), 'Start'), text(at(20), 'Checking'), landed, text(at(29), 'Going on')], observed)
+    expect(feed.unread).toEqual([])
+    expect(feed.all.filter((line) => line.text === 'Mind X')).toEqual([landed])
+    expect(feed.marks.get(landed)).toEqual({ key: 'sent-mail-6', delivery: 'delivered' })
+  })
+
+  it('never lands a waiting letter on an earlier line of the same words: the session has not read it yet (EKR-181)', () => {
+    const letter = { id: 6, task: 'chat-1', sessionId: 's', text: 'Mind X', files: [], postedAt: at(30), fate: 'waiting' as const,
+      event: null, reason: null, settledAt: null }
+    const earlier = prompt(at(10), 'Mind X')
+    const waiting = observeMessages([], [letter], [])
+    const feed = sentFeed([prompt(at(0), 'Start'), earlier], waiting)
+    expect(feed.marks.get(earlier)).toEqual({ key: null, delivery: 'delivered' })
+    expect(feed.marks.get(waiting[0]!.line)).toEqual({ key: 'sent-mail-6', delivery: 'delivering' })
+  })
+
   it('leaves a send long before the queue line alone: the queued message is someone else\'s', () => {
     const old = sent(1, prompt(new Date(Date.parse(at(12)) - 30 * 60_000).toISOString(), '?'), 0)
     const observed = observeMessages([old], [], [prompt(at(12), '?')])
