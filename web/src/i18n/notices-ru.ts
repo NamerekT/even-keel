@@ -1,4 +1,4 @@
-import { AGENT_NAMES, FORGES, megabytes, MODELS_NAMED, PROVIDER_NAMES, sizeShown, whose, type BuiltinField, type ContinuedWhy, type GitStep, type HandoffWhy, type LoggedPackageProblem } from '../../../src/notice/en.js'
+import { AGENT_NAMES, FORGES, megabytes, MODELS_NAMED, npmTrouble, PROVIDER_NAMES, sizeShown, whose, type BuiltinField, type ContinuedWhy, type GitStep, type HandoffWhy, type LoggedPackageProblem } from '../../../src/notice/en.js'
 import type { NoticeTexts } from '../../../src/notice/notice.js'
 import type { UpdateBlock } from '../../../src/updates/model.js'
 import { plural } from './plural.js'
@@ -696,7 +696,7 @@ export const noticesRu: NoticeTexts = {
   'packages.lost': (p) => `файлов ${p.name} ${p.version} на этом хосте нет; нажмите «Установить» у пакета в каталоге`,
   'packages.lostMarketplace': (p) =>
     `файлов ${p.name} ${p.version} на этом хосте нет, а Claude Code здесь не знает его маркетплейса ${p.marketplace}; добавьте его и нажмите «Установить» у пакета в каталоге`,
-  'packages.npmFailed': (p) => `npm не смог установить ${p.spec}`,
+  'packages.npmFailed': (p) => `npm не смог установить ${p.spec}${p.code === undefined ? '' : ` (${NPM_TROUBLE[npmTrouble(p.code)](p.code)})`}`,
   'huly.clientInstalling': () => 'клиент Huly устанавливается, минуту-две; проекты на Huly ждут его',
   'huly.clientFailed': () => 'npm не смог установить клиент Huly; проекты на Huly ждут, пока установку не повторят',
   'packages.marketplaceUpdate': (p) => `claude plugin marketplace update ${p.marketplace} не удался`,
@@ -1049,6 +1049,12 @@ const PACKAGE_PROBLEMS: Record<LoggedPackageProblem, (detail: string) => string>
   noKey: (keys) => `не задан: ${keys}`,
   noResponse: (servers) => `${servers} не отвечает`,
   noTrackerMcp: (server) => `нет MCP трекера ${server}`,
+}
+
+const NPM_TROUBLE: Record<ReturnType<typeof npmTrouble>, (code: string) => string> = {
+  offline: () => 'npm registry недоступен',
+  notFound: () => 'нет такого пакета или версии',
+  other: (code) => `ошибка npm ${code}`,
 }
 
 const CONTINUED: Record<ContinuedWhy, string> = {

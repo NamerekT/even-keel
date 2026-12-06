@@ -2,7 +2,7 @@ import { isCarryName, isFixName } from '../chain/fix.js'
 import { isLaunch } from '../chain/launches.js'
 import type { LaunchEntry } from '../chain/model.js'
 import type { ContinuedWhy, LoggedPackageProblem } from '../notice/en.js'
-import { notice, type Notice } from '../notice/notice.js'
+import { notice, withoutDetails, type Notice } from '../notice/notice.js'
 import type { EvenKeelState, FeedView, PackageProblem, ProjectPackages } from '../state.js'
 import type { TrackerView } from '../tracker/health.js'
 import type { EventDraft, EventLevel } from './model.js'
@@ -138,7 +138,8 @@ function packageDrafts(project: string, found: ProjectPackages): [string, EventD
     if (UNLOGGED.has(problem.kind) || problem.kind === 'noResponse') return []
     const detail = problem.kind === 'noKey' ? problem.variables.join(', ') : problem.kind === 'noTrackerMcp' ? problem.server : problem.kind === 'lost' ? (problem.marketplace ?? '') : ''
     const params = { project, ...(name !== null && { package: name }), problem: problem.kind as LoggedPackageProblem, detail }
-    const cause = problem.kind === 'installFailed' ? { cause: problem.notice } : {}
+    // A failed install's detail is npm's whole output: the service log has it, the row only what failed (EKR-187).
+    const cause = problem.kind === 'installFailed' ? { cause: withoutDetails(problem.notice) } : {}
     return [[`packages|${project}|${name ?? ''}|${JSON.stringify(problem)}`, { level, notice: notice('eventLog.packages', params, cause), place: { view: 'packages', project } }]]
   })
 }
