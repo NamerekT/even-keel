@@ -67,6 +67,10 @@ describe('the labels of a task', { timeout: scaled(60_000) }, () => {
     await run.pass(60_000)
     expect(chain()).toMatchObject({ paused: true, error: { code: 'chain.unknownModel', params: expect.objectContaining({ task: 'ABC-1', model: 'sonet' }) } })
     expect(launches()).toEqual([])
+    // EKR-182: the paused chain asks on every step, the list is read at most once a minute.
+    const reads = run.agent.modelReads
+    await run.pass(120_000)
+    expect(run.agent.modelReads - reads).toBeLessThanOrEqual(3)
 
     const form = run.service.configStore.view().projects[PROJECT_ID]!
     run.service.configStore.saveProject(PROJECT_ID, { ...form, models: { claude: 'sonnet' } }, form)

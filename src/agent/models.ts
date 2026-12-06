@@ -49,13 +49,15 @@ export class ModelCatalog {
 
   /**
    * Why a session of `task` cannot start on `model` in the account; `undefined` — it can, or nothing says it cannot. A
-   * kept list without the model is read anew first: the account may have signed in to another provider since.
+   * kept list without the model is read anew first when it is over a minute old: the account may have signed in to
+   * another provider since, and a chain paused on the model asks on every step (EKR-182).
    */
   async refusal(home: AccountHome, task: string, model: string | null): Promise<Notice | undefined> {
     if (model === null) return undefined
-    const had = this.kept.has(home.key)
+    const had = this.kept.get(home.key)
     let list = await this.of(home)
-    if (had && lacks(list, model)) list = await this.read(home)
+    const old = had !== undefined && this.kept.get(home.key) === had && this.deps.now() - had.at >= RETRY_MS
+    if (old && lacks(list, model)) list = await this.read(home)
     if (list === null || !lacks(list, model)) return undefined
     return notice('chain.unknownModel', { task, model, agent: this.deps.title(home), account: this.deps.name(home), known: nearest(list.models, model) })
   }
