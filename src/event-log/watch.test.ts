@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { LaunchEntry } from '../chain/model.js'
-import { notice } from '../notice/notice.js'
+import { NOTICE_LIMITS } from '../../web/src/i18n/noticeLength.js'
+import { noticesRu } from '../../web/src/i18n/notices-ru.js'
+import { en } from '../notice/en.js'
+import { notice, renderNotice } from '../notice/notice.js'
 import { relativeUnder } from '../paths.js'
 import type { EventsInput } from './page-events.js'
 import { BLINK_MS, GRACE_MS, launchDraft, observe, settingsDrafts, stopDraft, watchedOf, type WatchInput } from './watch.js'
@@ -193,6 +196,13 @@ describe('observe', () => {
     expect(step(none, packages(true, { kb: cell([{ kind: 'installFailed', notice: failed }]) }))[0]!.notice).toEqual(
       notice('eventLog.packages', { project: 'p1', package: 'kb', problem: 'installFailed', detail: '' }, { cause: failed }),
     )
+    // npm's whole output stays in the service log; the row says what failed and why in a line (EKR-187).
+    const output = ['Command failed: node npm-cli.js view @scope/server@latest version --json', 'npm error code ECONNREFUSED', ...Array(20).fill('npm error at ClientRequest.<anonymous> (minipass-fetch/lib/index.js:130:14)')].join('\n')
+    const npm = notice('packages.npmFailed', { spec: '@scope/server@latest', code: 'ECONNREFUSED' }, { detail: output })
+    const row = step(none, packages(true, { kb: cell([{ kind: 'installFailed', notice: npm }]) }))[0]!.notice
+    expect(row).toEqual(notice('eventLog.packages', { project: 'p1', package: 'kb', problem: 'installFailed', detail: '' }, { cause: { ...npm, detail: undefined } }))
+    expect(renderNotice(row, noticesRu)).toBe('пакет kb — установка не удалась: npm не смог установить @scope/server@latest (npm registry недоступен)')
+    expect(renderNotice(row, en).length).toBeLessThan(NOTICE_LIMITS.en)
     const passing = { a: cell([{ kind: 'installing' }]), b: cell([{ kind: 'probing' }]), c: cell([{ kind: 'unsupported', agent: 'codex' }]), d: cell([{ kind: 'notInstalled' }], false) }
     expect(step(none, packages(true, passing))).toEqual([])
   })

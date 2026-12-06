@@ -54,6 +54,18 @@ export function pinnedEntry(entry: ServerEntry, bin: string, args: string[]): Se
   return { ...entry, command: 'node', args: [bin, ...args] }
 }
 
+/** npm's own error code in its output (`npm error code ECONNREFUSED`, `npm ERR! code E404`), for a page line without the output. */
+export function npmCodeOf(output: string): string | undefined {
+  return /^npm (?:error|ERR!) code ([A-Z0-9_]{1,24})$/m.exec(output)?.[1]
+}
+
+/** npm failed on `target`: its code for the page, its whole output only as the detail the log and a tip show (EKR-187). */
+function npmFailed(target: string, error: unknown) {
+  const output = (error as Error).message
+  const code = npmCodeOf(output)
+  return fail('packages.npmFailed', { spec: target, ...(code !== undefined && { code }) }, { detail: output }, { cause: error })
+}
+
 /** The version `npm view` gives the spec's range now. */
 export async function resolveVersion(spec: NpxSpec): Promise<string> {
   const target = `${spec.name}@${spec.range}`
@@ -63,7 +75,7 @@ export async function resolveVersion(spec: NpxSpec): Promise<string> {
     if (version === null) throw new Error(`no version in: ${stdout.slice(0, 200)}`)
     return version
   } catch (error) {
-    throw fail('packages.npmFailed', { spec: target }, { detail: (error as Error).message }, { cause: error })
+    throw npmFailed(target, error)
   }
 }
 
@@ -125,7 +137,7 @@ export async function installPinned(entry: ServerEntry, spec: NpxSpec, version: 
     mkdirSync(prefix, { recursive: true })
     await npm(installArgs(prefix, target, scripts), prefix)
   } catch (error) {
-    throw fail('packages.npmFailed', { spec: target }, { detail: (error as Error).message }, { cause: error })
+    throw npmFailed(target, error)
   }
   return pinnedServer(entry, spec, version, prefix)
 }

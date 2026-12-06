@@ -36,6 +36,12 @@ function withPlainDetail(notice: Notice): Notice {
   return { ...notice, detail: stripAnsi(notice.detail).replace(/\r\n?/g, '\n') }
 }
 
+/** The notice and its causes without their details: a line that says what happened, a CLI's output left to the log. */
+export function withoutDetails(notice: Notice): Notice {
+  const { detail: _, cause, ...rest } = notice
+  return { ...rest, ...(cause !== undefined && { cause: withoutDetails(cause) }) } as Notice
+}
+
 export function textNotice(text: string): Notice {
   return { code: 'text', params: { text } }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { binOf, dependencyChanges, installArgs, latestOf, lockedVersions, parseNpx, pinnedEntry } from './npm.js'
+import { binOf, dependencyChanges, installArgs, latestOf, lockedVersions, npmCodeOf, parseNpx, pinnedEntry } from './npm.js'
 
 describe('parseNpx', () => {
   it('reads the package, its range and the arguments after it', () => {
@@ -72,5 +72,17 @@ describe('dependencyChanges', () => {
 describe('pinnedEntry', () => {
   it('runs the installed bin with node and keeps the rest of the entry', () => {
     expect(pinnedEntry({ command: 'npx', args: ['-y', 'x@latest'], env: { A: '1' } }, 'C:\\cache\\x.js', ['--flag'])).toEqual({ command: 'node', args: ['C:\\cache\\x.js', '--flag'], env: { A: '1' } })
+  })
+})
+
+describe('npmCodeOf', () => {
+  it("takes npm's own error code from its output, old and new style (EKR-187)", () => {
+    expect(npmCodeOf('Command failed: node npm-cli.js view x\nnpm error code ECONNREFUSED\nnpm error errno ECONNREFUSED')).toBe('ECONNREFUSED')
+    expect(npmCodeOf('npm ERR! code E404\nnpm ERR! 404 Not Found')).toBe('E404')
+  })
+
+  it('gives nothing for output without a code or with something that is no code', () => {
+    expect(npmCodeOf('spawn node ENOENT')).toBeUndefined()
+    expect(npmCodeOf(`npm error code ${'x'.repeat(40)}`)).toBeUndefined()
   })
 })

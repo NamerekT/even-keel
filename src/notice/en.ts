@@ -3,9 +3,9 @@ import type { SpentWindow } from '../changelog/limit.js'
 import type { CiKind } from '../ci/model.js'
 import type { UpdateBlock } from '../updates/model.js'
 import { STARTUP_NOTICES } from './en-startup.js'
-import { AGENT_NAMES, BUILTIN_FIELDS, FORGES, GIT_STEPS, MODELS_NAMED, MOVE_LABELS, PROVIDER_NAMES, SPENT_WINDOWS, UPDATE_BLOCKS, list, megabytes, sizeShown, whose, type BuiltinField, type ClaudeRecovery, type GitStep, type MoveLevel, type MoveWhen, type ShownPath } from './en-values.js'
+import { AGENT_NAMES, BUILTIN_FIELDS, FORGES, GIT_STEPS, MODELS_NAMED, MOVE_LABELS, PROVIDER_NAMES, SPENT_WINDOWS, UPDATE_BLOCKS, list, megabytes, npmTrouble, sizeShown, whose, type BuiltinField, type ClaudeRecovery, type GitStep, type MoveLevel, type MoveWhen, type ShownPath } from './en-values.js'
 
-export { AGENT_NAMES, FORGES, MODELS_NAMED, PROVIDER_NAMES, megabytes, sizeShown, whose, type BuiltinField, type GitStep, type MoveLevel } from './en-values.js'
+export { AGENT_NAMES, FORGES, MODELS_NAMED, PROVIDER_NAMES, megabytes, npmTrouble, sizeShown, whose, type BuiltinField, type GitStep, type MoveLevel } from './en-values.js'
 
 // The English texts of the server's messages: the log and the English page both read them.
 import { REVIEW_NOTICES } from './en-review.js'
@@ -685,7 +685,7 @@ export const en = {
     `packages: the files of ${p.name} ${p.version} are gone on this host; press Install at the package in the catalog`,
   'packages.lostMarketplace': (p: { name: string; version: string; marketplace: string }) =>
     `packages: the files of ${p.name} ${p.version} are gone on this host, and Claude Code here lacks its marketplace ${p.marketplace}; add it, then press Install at the package in the catalog`,
-  'packages.npmFailed': (p: { spec: string }) => `packages: npm could not install ${p.spec}`,
+  'packages.npmFailed': (p: { spec: string; code?: string }) => `packages: npm could not install ${p.spec}${p.code === undefined ? '' : ` (${NPM_TROUBLE[npmTrouble(p.code)](p.code)})`}`,
   'huly.clientInstalling': () => 'huly: the Huly client is being installed, a minute or two; Huly projects wait for it',
   'huly.clientFailed': () => 'huly: npm could not install the Huly client; Huly projects wait until it is retried',
   'packages.marketplaceUpdate': (p: { marketplace: string }) => `packages: claude plugin marketplace update ${p.marketplace} failed`,
@@ -1103,6 +1103,12 @@ const PACKAGE_PROBLEMS: Record<LoggedPackageProblem, (detail: string) => string>
   noKey: (keys) => `not set: ${keys}`,
   noResponse: (servers) => `${servers} does not answer`,
   noTrackerMcp: (server) => `no tracker MCP ${server}`,
+}
+
+const NPM_TROUBLE: Record<ReturnType<typeof npmTrouble>, (code: string) => string> = {
+  offline: () => 'the npm registry is unreachable',
+  notFound: () => 'no such package or version',
+  other: (code) => `npm error ${code}`,
 }
 
 /** What moved a session that goes on (`launchDraft`): the reason of its launch log entry, and for a resume its cause. */

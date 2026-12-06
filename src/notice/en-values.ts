@@ -16,6 +16,11 @@ export const SPENT_WINDOWS: Record<SpentWindow, string> = { fiveHour: '5-hour', 
 
 export type GitStep ='excludeFile' | 'addWorktree' | 'listRemotes' | 'listWorktrees' | 'listBranches' | 'readStatus' | 'countCommits' | 'addSlot' | 'clean' | 'switch' | 'commit'
 
+const NPM_OFFLINE = new Set(['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH'])
+const NPM_NOT_FOUND = new Set(['E404', 'ETARGET'])
+/** What an npm error code means for a person: the registry not reached, no such package or version, or something else. */
+export const npmTrouble = (code: string): 'offline' | 'notFound' | 'other' => (NPM_OFFLINE.has(code) ? 'offline' : NPM_NOT_FOUND.has(code) ? 'notFound' : 'other')
+
 export const list = (items: string[]) => items.join(', ')
 /** The service's user and home in brackets, when known (`cloudErrorNotice`). */
 export const whose = (p: { user: string; home: string }) => (p.user === '' ? '' : ` (${p.user}, ${p.home})`)
