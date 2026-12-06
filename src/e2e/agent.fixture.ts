@@ -27,6 +27,8 @@ export class ScriptedAgent extends ScriptCore {
   refuse = 0
   /** The models every account lists, the list complete; `null` — the agent has no list, as Claude's. */
   modelList: string[] | null = null
+  /** How many times an account's model list was read. */
+  modelReads = 0
   /**
    * The account's windows at the bench's time `at`, as `usage` answers them (`source: 'usage'`); `missing` — the
    * provider tells of no windows at all, as Copilot or OpenCode Zen; `null` — an answer without readable limits. Unset,
@@ -80,7 +82,10 @@ export class ScriptedAgent extends ScriptCore {
   /** Set by `modelList`: an agent without a list leaves the method out. */
   get models(): ((home: AccountHome) => Promise<ModelList>) | undefined {
     const models = this.modelList
-    return models === null ? undefined : async () => ({ models: [...models], complete: true })
+    return models === null ? undefined : async () => {
+      this.modelReads += 1
+      return { models: [...models], complete: true }
+    }
   }
 
   /** A one-off turn, as the check of a new cloud account runs; `null` — the agent runs none. */
