@@ -60,11 +60,19 @@ const UNCHECKED = {
   github: 'account.copilotTokenUnchecked',
 } as const
 
+/**
+ * A CLI that answered a check and then failed to spawn (ENOENT) is likely mid self-update, its link recreated seconds
+ * later: the card keeps what it showed and the folder is checked again after this long; a second miss shows (EKR-186).
+ */
+export const CLI_GONE_RETRY_MS = 5_000
+
 export type { AccountAgent, AccountWatcherOptions, AppControl, KeyOrganizations, ManagementKeys } from './watcher-options.js'
 
 export class AccountWatcher {
   private known: Known[] = []
   private read = false
+  /** Folders whose CLI failed to spawn right after a good check, waiting for `CLI_GONE_RETRY_MS`'s check. */
+  private readonly cliGone = new Set<string>()
   private absent: string[] = []
   /** The CLI versions as of the last refresh, for it to tell the page when one changed (BTN-1502). */
   private clis = 'null'
@@ -761,8 +769,18 @@ export class AccountWatcher {
     const facts = { home, keyHeld, heldKey, openRouter, cloud: this.options.homes.cloudOf(home), longToken: this.options.homes.longTokenOf(home), remote }
     if (!(await this.options.online(home))) return { ...facts, status: before?.status ?? null, error: before?.error ?? null }
     try {
-      return { ...facts, status: withIdentity(await this.options.agentOf(home).authStatus(home), home.key), error: null }
+      const status = withIdentity(await this.options.agentOf(home).authStatus(home), home.key)
+      this.cliGone.delete(home.key)
+      return { ...facts, status, error: null }
     } catch (reason) {
+      const ranBefore = before !== undefined && before.status !== null && before.error === null
+      if (ranBefore && spawnMissing(reason) && !this.cliGone.has(home.key)) {
+        this.cliGone.add(home.key)
+        this.options.onError(reason)
+        setTimeout(() => void this.refresh().catch((error: unknown) => this.options.onError(error)), CLI_GONE_RETRY_MS).unref?.()
+        return { ...facts, status: before.status, error: null }
+      }
+      this.cliGone.delete(home.key)
       const error = noticeOf(reason)
       if (!sameNotice(error, before?.error ?? null)) this.options.onError(reason)
       return { ...facts, status: before?.status ?? null, error }
@@ -917,4 +935,13 @@ export class AccountWatcher {
 /** A claude.ai sign-in, the only one Remote Control runs on: no key, no cloud, no long-lived token (EKR-148). */
 function fullSignIn(home: AccountHome, status: AccountStatus | null): boolean {
   return home.agent === CLAUDE && status?.loggedIn === true && status.authMethod === 'claude.ai'
+}
+
+/** The CLI's binary was not there to spawn: `spawn <bin> ENOENT`, under any wrapping of the failure. */
+function spawnMissing(error: unknown): boolean {
+  for (let at = error; at instanceof Object; at = (at as { cause?: unknown }).cause) {
+    const { code, syscall } = at as { code?: unknown; syscall?: unknown }
+    if (code === 'ENOENT' && typeof syscall === 'string' && syscall.startsWith('spawn')) return true
+  }
+  return false
 }
