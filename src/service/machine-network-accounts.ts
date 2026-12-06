@@ -27,6 +27,7 @@ export function signIns(host: NetworkHost): MachineSignIn[] {
       login: login === null ? null : {
         agent: login.agent,
         ...(login.method !== undefined && { method: login.method }),
+        ...(login.as !== undefined && { as: login.as }),
         target: login.target,
         startedAt: login.startedAt,
         urls: login.urls,

@@ -584,6 +584,7 @@ export function LoginSteps({ login, device, sending, send }: StepsProps) {
         </li>
         <li {...at('signIn')}>
           <span className="login-rows__label">{t.addAccount.rows.signIn}</span>
+          {login.as !== undefined && <span className="login-rows__wait">{t.account.loginAs(login.as)}</span>}
         </li>
         <li {...at('code')}>
           <span className="login-rows__label">{device ? t.addAccount.rows.deviceCode : t.addAccount.rows.code}</span>

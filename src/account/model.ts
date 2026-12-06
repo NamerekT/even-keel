@@ -166,6 +166,8 @@ export interface AccountLogin {
   agent: string
   /** The way of `SIGN_INS` it signs in by, so "Try again" starts the same one; absent for an agent with one way. */
   method?: string
+  /** The e-mail a sign-in again must be of: the folder lets in only its own account (EKR-183). */
+  as?: string
   target: string | null
   startedAt: string
   urls: string[]

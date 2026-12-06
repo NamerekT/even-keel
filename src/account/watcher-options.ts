@@ -15,6 +15,7 @@ import type { Whose } from './cloud-errors.js'
 import type { LongToken } from './longToken.js'
 import type { Transport } from './transport.js'
 import type { AccountStatus, HeldKey, LoginBlock, PoolEntry } from './model.js'
+import type { SignInCopy, SignInIdentity } from './sign-in-check.js'
 
 export type AccountAgent = Pick<Agent, 'authStatus' | 'login' | 'logout' | 'terminalLogin'>
 
@@ -136,4 +137,6 @@ export interface Running {
   child: ChildProcessWithoutNullStreams
   home: AccountHome
   adding: boolean
+  /** A sign-in again of a folder whose account is known: only that account is let in, the copy brings back any other (EKR-183). */
+  own?: { identity: SignInIdentity; copy: SignInCopy }
 }

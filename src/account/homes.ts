@@ -6,7 +6,7 @@ import { CODEX } from '../codex/name.js'
 import { tokenOf, writeToken } from '../copilot/home.js'
 import { COPILOT } from '../copilot/name.js'
 import { fail } from '../notice/notice.js'
-import { consoleKey, readAuth, keyOf, keyVendor, parseAuth, replaceKey, writeKey } from '../opencode/home.js'
+import { authFile as openCodeAuthFile, consoleKey, readAuth, keyOf, keyVendor, parseAuth, replaceKey, writeKey } from '../opencode/home.js'
 import { OPENCODE } from '../opencode/name.js'
 import { samePath } from '../paths.js'
 import { REMOTE_AT_STARTUP } from '../sessions/remote.js'
@@ -19,6 +19,7 @@ import { readLongToken, writeLongToken, type LongToken, type TokenTie } from './
 import { CODEX_ACCOUNT, folderName, GLOBAL_ACCOUNT, parseCredentialTimes, type CredentialTimes } from './model.js'
 import type { AccountSettings } from './settingsLayer.js'
 import { API_KEY_VARIABLE, shareConfig } from './share.js'
+import { copySignIn, putBackSignIn, type SignInCopy } from './sign-in-check.js'
 
 const PENDING_PREFIX = '.pending-'
 const LOCK_SUFFIX = '.lock'
@@ -380,6 +381,23 @@ export class AccountHomes {
   configFile(home: AccountHome): string {
     if (!home.global) return join(home.dir, '.claude.json')
     return this.env.CLAUDE_CONFIG_DIR === undefined ? join(homedir(), '.claude.json') : join(this.global.dir, '.claude.json')
+  }
+
+  /**
+   * What the agent's CLI writes when it signs the folder in, as it is now (EKR-183): Claude's `.credentials.json` and
+   * the `oauthAccount` of its `.claude.json`, Codex's and OpenCode's `auth.json`. Copilot keeps its sign-in in the
+   * system's credential store: nothing to copy. Neither is the macOS Keychain item of a Claude sign-in.
+   */
+  copySignIn(home: AccountHome): SignInCopy {
+    if (home.agent === CLAUDE) return copySignIn([join(home.dir, '.credentials.json')], [{ file: this.configFile(home), key: 'oauthAccount' }])
+    if (home.agent === CODEX) return copySignIn([join(home.dir, CODEX_AUTH)], [])
+    if (home.agent === OPENCODE) return copySignIn([openCodeAuthFile(home.dir)], [])
+    return copySignIn([], [])
+  }
+
+  putBackSignIn(copy: SignInCopy): void {
+    putBackSignIn(copy)
+    this.forget()
   }
 
   async remove(home: AccountHome): Promise<void> {
