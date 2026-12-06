@@ -387,6 +387,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 408 | [A cloud folder found on a machine by its cloud account](unverified/machines.md#a-cloud-folder-found-on-a-machine-by-its-cloud-account-ekr-172) | Claude on Bedrock, Vertex or Foundry on a hub and a machine elsewhere, folders named apart | the machine's folder is not found and the project pauses on `machines.accountAbsent`; link the folders by hand | — |
 | 409 | [A chain paused on an unknown model reads the model list once a minute](unverified/sessions.md#a-chain-paused-on-an-unknown-model-reads-the-model-list-once-a-minute-ekr-182) | chains paused on `chain.unknownModel` with a Copilot, OpenCode or Codex folder | the agent's probe starts on every step and fills the folder with logs; stop the chain until the model is fixed | — |
 | 410 | [A sign-in again as another account](unverified/accounts.md#a-sign-in-again-as-another-account-ekr-183) | subscription accounts signed in again from a browser holding another account, on the hub or a machine | the other account stays in the folder, or the folder loses its own one; sign in again in a private window | — |
+| 411 | [The sign-in dialog closes with the account listed](unverified/accounts.md#the-sign-in-dialog-closes-with-the-account-listed-ekr-180) | every sign-in from the page, on the hub or a machine | the dialog closes seconds before the card shows, or stays on its last screen while slow folders are read | — |
 
 ### Waiting for the event / not checked by choice
 

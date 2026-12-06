@@ -352,6 +352,11 @@ export class AccountWatcher {
   }
 
   async refresh(): Promise<void> {
+    if (await this.reread()) this.options.onChange()
+  }
+
+  /** Re-reads every folder; true — the view changed and nobody has been told yet. */
+  private async reread(): Promise<boolean> {
     await this.removeFinished()
     const homes = this.options.homes.list()
     const known = await Promise.all(homes.map((home) => this.check(home)))
@@ -362,11 +367,11 @@ export class AccountWatcher {
     const clis = JSON.stringify(this.options.clis?.() ?? null)
     const first = !this.read
     this.read = true
-    if (!first && !keysChanged && !globalsChanged && JSON.stringify(known) === JSON.stringify(this.known) && absent.join() === this.absent.join() && clis === this.clis) return
+    if (!first && !keysChanged && !globalsChanged && JSON.stringify(known) === JSON.stringify(this.known) && absent.join() === this.absent.join() && clis === this.clis) return false
     this.known = known
     this.absent = absent
     this.clis = clis
-    this.options.onChange()
+    return true
   }
 
   /**
@@ -727,7 +732,7 @@ export class AccountWatcher {
   }
 
   code(code: string): void {
-    if (this.running === undefined || this.current === null) throw fail('login.none', {})
+    if (this.running === undefined || this.running.finishing === true || this.current === null) throw fail('login.none', {})
     this.running.child.stdin.write(`${code}\n`)
     this.current = { ...this.current, codeSent: true }
     this.options.onChange()
@@ -735,7 +740,7 @@ export class AccountWatcher {
 
   cancel(): void {
     const running = this.running
-    if (running !== undefined && this.current !== null) this.logEnd('cancelled')
+    if (running !== undefined && running.finishing !== true && this.current !== null) this.logEnd('cancelled')
     this.running = undefined
     this.current = null
     if (running !== undefined) stopLogin(running.child)
@@ -746,7 +751,7 @@ export class AccountWatcher {
   private async check(home: AccountHome): Promise<Known> {
     const before = this.known.find((known) => known.home.key === home.key)
     // Read mid-sign-in, another account's e-mail would reach the ledger before `finish` refuses it (EKR-183).
-    if (before !== undefined && this.running?.own !== undefined && this.running.home.key === home.key) return before
+    if (before !== undefined && this.running?.own !== undefined && this.running.finishing !== true && this.running.home.key === home.key) return before
     const apiKey = home.global ? null : this.options.homes.apiKeyOf(home)
     const keyHeld = apiKey !== null
     const openRouter = apiKey !== null && keyProvider(home.agent, apiKey) === 'openrouter'
@@ -852,11 +857,20 @@ export class AccountWatcher {
       this.fail(running, notice('login.setupFailed', { dir: running.home.dir }, { cause: noticeOf(error) }))
       return
     }
-    if (this.running !== running) return
-    this.running = undefined
-    this.current = null
-    this.options.onChange()
-    await this.refresh()
+    // The window closes in the same change that brings the account, not seconds before it (EKR-180).
+    const open = this.running === running
+    if (open) {
+      running.finishing = true
+      running.adding = false
+    }
+    const changed = await this.reread()
+    if (open && this.running === running) {
+      this.running = undefined
+      this.current = null
+      this.options.onChange()
+    } else if (changed) {
+      this.options.onChange()
+    }
   }
 
   /**

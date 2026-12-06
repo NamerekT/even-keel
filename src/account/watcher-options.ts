@@ -139,4 +139,6 @@ export interface Running {
   adding: boolean
   /** A sign-in again of a folder whose account is known: only that account is let in, the copy brings back any other (EKR-183). */
   own?: { identity: SignInIdentity; copy: SignInCopy }
+  /** The CLI ended and the sign-in was taken: the window stays open until the folders are re-read (EKR-180). */
+  finishing?: true
 }
