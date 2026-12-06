@@ -15,7 +15,7 @@ import { polledProcessStartedAt, processBelongsToTurn, processStartedAt, turnSta
 import { lastEvent, listedEntry, outputTail, type CodexSession, type TurnRegistry } from '../codex/turns.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import type { AgentEntry } from '../sessions/agents.js'
-import { eventsFile, loginCommand, parseAuth, tokenFile, tokenOf, trustFolder } from './home.js'
+import { eventsFile, LOGIN_ARGS, loginCommand, parseAuth, tokenFile, tokenOf, trustFolder } from './home.js'
 import { machineSignedIn } from './machine.js'
 import { COPILOT } from './name.js'
 import { pathFolders } from '../paths.js'
@@ -249,7 +249,7 @@ export class CopilotCli {
    * gives a signed-out folder `terminalLogin`; this piped login is only for the CLI's contract.
    */
   login(home: AccountHome): ChildProcessWithoutNullStreams {
-    return spawn(this.bin(), ['login'], { env: this.envOf(home), windowsHide: true, stdio: 'pipe' })
+    return spawn(this.bin(), [...LOGIN_ARGS], { env: this.envOf(home), windowsHide: true, stdio: 'pipe' })
   }
 
   async logout(home: AccountHome): Promise<void> {

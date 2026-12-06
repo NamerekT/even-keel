@@ -69,15 +69,20 @@ export function parseAuth(token: string | null, machine: boolean | null): Accoun
  * The CLI's own sign-in into the folder, to run in a terminal of this machine: without a keyring (Linux) the CLI keeps
  * the token as plaintext in `COPILOT_HOME`'s `config.json` and asks about it only in a terminal, so the page cannot run
  * it (EKR-73). `bin` is the binary the sessions run on; a child cmd or sh subshell removes inherited tokens and keeps
- * the original terminal's environment intact even when login fails.
+ * the original terminal's environment intact even when login fails. `--device-code` because the CLI's default on a
+ * machine it does not know as remote (a Docker container, a plain SSH host) is a browser loopback callback the user's
+ * browser cannot reach (EKR-184).
  */
 export function loginCommand(bin: string, dir: string, platform: NodeJS.Platform = process.platform): string {
   if (platform === 'win32') {
-    return `cmd /d /v:off /c ${TOKEN_KEYS.map((key) => `set "${key}="`).join(' ^& ')} ^& set "COPILOT_HOME=${dir}" ^& "${bin}" login`
+    return `cmd /d /v:off /c ${TOKEN_KEYS.map((key) => `set "${key}="`).join(' ^& ')} ^& set "COPILOT_HOME=${dir}" ^& "${bin}" ${LOGIN_ARGS.join(' ')}`
   }
   const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`
-  return `(unset ${TOKEN_KEYS.join(' ')}; COPILOT_HOME=${quote(dir)} ${quote(bin)} login)`
+  return `(unset ${TOKEN_KEYS.join(' ')}; COPILOT_HOME=${quote(dir)} ${quote(bin)} ${LOGIN_ARGS.join(' ')})`
 }
+
+/** The CLI's device sign-in, never its browser loopback flow: see `loginCommand`. */
+export const LOGIN_ARGS = ['login', '--device-code'] as const
 
 /**
  * Adds `folder` to `trustedFolders` of the account folder's `config.json`, the rest of the file kept (BTN-645).
