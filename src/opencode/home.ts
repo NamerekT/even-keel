@@ -42,7 +42,7 @@ export function databaseFile(dir: string): string {
   return join(dir, 'data', 'opencode', 'opencode.db')
 }
 
-function authFile(dir: string): string {
+export function authFile(dir: string): string {
   return join(dir, 'data', 'opencode', 'auth.json')
 }
 

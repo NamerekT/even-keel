@@ -177,6 +177,7 @@ export const accountEn = {
     thisComputerTip: 'Signs in with no code, but only in a browser of the computer Even Keel runs on.',
     otherDevice: 'From another device',
     localHint: 'On this computer the sign-in ends by itself; the code is only for a sign-in from another device.',
+    loginAs: (email: string) => `As ${email}, this folder's account; another one is refused. Signed in to the site as someone else — use a private window.`,
     waitingLink: 'Waiting for the sign-in link…',
     code: 'Code from the sign-in page',
     send: 'Send',

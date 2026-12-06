@@ -18,6 +18,7 @@ import { CLAUDE } from '../claude/name.js'
 import type { AwsProfiles, AzureCredentials, CloudConnection, GcloudCredentials } from './cloud.js'
 import { cloudErrorNotice } from './cloud-errors.js'
 import { loginLogLine, stopLogin } from './login-run.js'
+import { identityOf, otherSignIn } from './sign-in-check.js'
 import { noteTokenRefused, tokenOver, type LongToken } from './longToken.js'
 import { addTokenAccount, replaceToken, type TokenAccounts } from './tokenAccount.js'
 import {
@@ -584,7 +585,8 @@ export class AccountWatcher {
     const target = { key, needsLogin: this.needsLogin(key), status }
     const blocked = key === this.options.active() ? renewBlock({ active: key, accounts: [target], loginBlock: this.options.loginBlock() }, key) : null
     if (blocked !== null) throw new NoticeError(loginBlockNotice(blocked))
-    this.begin(home, false)
+    const identity = identityOf(status, this.options.signedInAs?.(key)?.last ?? null)
+    this.begin(home, false, undefined, identity === undefined ? undefined : { identity, copy: this.options.homes.copySignIn(home) })
   }
 
   switchTo(key: string): void {
@@ -743,6 +745,8 @@ export class AccountWatcher {
 
   private async check(home: AccountHome): Promise<Known> {
     const before = this.known.find((known) => known.home.key === home.key)
+    // Read mid-sign-in, another account's e-mail would reach the ledger before `finish` refuses it (EKR-183).
+    if (before !== undefined && this.running?.own !== undefined && this.running.home.key === home.key) return before
     const apiKey = home.global ? null : this.options.homes.apiKeyOf(home)
     const keyHeld = apiKey !== null
     const openRouter = apiKey !== null && keyProvider(home.agent, apiKey) === 'openrouter'
@@ -764,20 +768,22 @@ export class AccountWatcher {
     if (this.running !== undefined) throw fail('login.running', {})
   }
 
-  private begin(home: AccountHome, adding: boolean, method?: string): void {
+  private begin(home: AccountHome, adding: boolean, method?: string, own?: Running['own']): void {
     const onLocalLink = (localUrl: string) => {
       if (this.running !== running || this.current === null) return
       this.current = { ...this.current, localUrl }
       this.options.onChange()
     }
     const child = this.options.agentOf(home).login(home, method, onLocalLink)
-    const running = { child, home, adding }
+    const running: Running = { child, home, adding, ...(own !== undefined && { own }) }
     this.running = running
     this.output = ''
     this.screen = new TerminalScreen()
+    const as = own?.identity.email ?? null
     this.current = {
       agent: home.agent,
       ...(method !== undefined && { method }),
+      ...(as !== null && { as }),
       target: adding ? null : home.key,
       startedAt: this.options.now().toISOString(),
       urls: [],
@@ -838,6 +844,8 @@ export class AccountWatcher {
         if (fullSignIn(home, status)) this.options.homes.enableRemote(home)
         else this.options.homes.share(home)
         this.claimShared(home)
+      } else if (running.own !== undefined && (await this.refusedOther(running, running.own))) {
+        return
       }
     } catch (error) {
       running.adding = false
@@ -849,6 +857,22 @@ export class AccountWatcher {
     this.current = null
     this.options.onChange()
     await this.refresh()
+  }
+
+  /**
+   * Another account signed in to the folder (EKR-183): signed out, which also clears a Keychain item, and the folder's
+   * own sign-in files put back as they were.
+   */
+  private async refusedOther(running: Running, own: NonNullable<Running['own']>): Promise<boolean> {
+    const agent = this.options.agentOf(running.home)
+    const refused = otherSignIn(own.identity, await agent.authStatus(running.home))
+    if (refused === undefined) return false
+    await agent.logout(running.home).catch((error: unknown) => this.options.onError(error))
+    this.options.homes.putBackSignIn(own.copy)
+    if (this.running === running) this.logEnd('refused: another account signed in, the folder put back')
+    this.fail(running, refused)
+    void this.refresh()
+    return true
   }
 
   private logEnd(ending: string): void {

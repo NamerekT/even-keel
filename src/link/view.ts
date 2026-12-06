@@ -309,7 +309,7 @@ export interface MachineAccount {
 }
 
 /** The machine's sign-in under way as its panel shows it (`AccountLogin`); the code the person types goes back through the hub. */
-export type MachineLogin = Pick<AccountLogin, 'agent' | 'method' | 'target' | 'startedAt' | 'urls' | 'deviceCode' | 'output' | 'error' | 'codeSent'>
+export type MachineLogin = Pick<AccountLogin, 'agent' | 'method' | 'as' | 'target' | 'startedAt' | 'urls' | 'deviceCode' | 'output' | 'error' | 'codeSent'>
 
 /** The page of one machine, the own one or one elsewhere (BTN-1272, `docs/machines/page.md`, "The machine's page"). */
 export interface MachinePage {
