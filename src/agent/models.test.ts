@@ -104,10 +104,34 @@ describe('ModelCatalog', () => {
     expect(asked).toHaveLength(2)
   })
 
-  it('reads the list anew before refusing on a kept one: the account may have signed in to another provider since', async () => {
-    const { models, asked } = catalog([FREE, { models: [...FREE.models, 'deepseek/deepseek-v4.1'], complete: true }])
+  it('reads a list over a minute old anew before refusing on it: the account may have signed in to another provider since', async () => {
+    const { models, asked, now } = catalog([FREE, { models: [...FREE.models, 'deepseek/deepseek-v4.1'], complete: true }])
     await models.of(home)
+    now.at = 60_000
     expect(await models.refusal(home, 'NAM-65', 'deepseek/deepseek-v4.1')).toBeUndefined()
+    expect(asked).toHaveLength(2)
+  })
+
+  it('reads a list without the model at most once a minute while a paused chain asks on every step (EKR-182)', async () => {
+    const { models, asked, now } = catalog([FREE, FREE, FREE])
+    for (let at = 0; at < 60_000; at += 7_000) {
+      now.at = at
+      expect(await models.refusal(home, 'NAM-65', 'deepseek-v4.1')).toMatchObject({ code: 'chain.unknownModel' })
+    }
+    expect(asked).toHaveLength(1)
+    now.at = 63_000
+    await models.refusal(home, 'NAM-65', 'deepseek-v4.1')
+    expect(asked).toHaveLength(2)
+    now.at = 70_000
+    await models.refusal(home, 'NAM-65', 'deepseek-v4.1')
+    expect(asked).toHaveLength(2)
+  })
+
+  it('reads a stale list once, not twice, before refusing on it', async () => {
+    const { models, asked, now } = catalog([FREE, FREE])
+    await models.of(home)
+    now.at = 11 * 60_000
+    await models.refusal(home, 'NAM-65', 'deepseek-v4.1')
     expect(asked).toHaveLength(2)
   })
 
