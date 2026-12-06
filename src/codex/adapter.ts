@@ -53,7 +53,8 @@ export const codex: AgentAdapter = {
     const bin = () => resolveCodexBinary(env(), ownCopyPath(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_CODEX_BIN))
     const system = () => resolveCodexBinary(env())
     const onMachine = () => findBinary(system(), env())
-    const cli = new CodexCli(bin, timeoutMs, envOf, new TurnRegistry(join(workDir, 'codex')), new CodexPlugins(bin, envOf, log), inContainer)
+    const registry = new TurnRegistry(join(workDir, 'codex'))
+    const cli = new CodexCli(bin, timeoutMs, envOf, registry, new CodexPlugins(bin, envOf, log), inContainer)
     const usage = new CodexUsage({
       timeoutMs,
       sessions: (home) => cli.sessions(home),
@@ -69,6 +70,7 @@ export const codex: AgentAdapter = {
       launch: (home, start) => usage.session(home, () => cli.launch(home, start)),
       resume: (home, { sessionId }, start) => usage.session(home, () => cli.resume(home, sessionId, start)),
       stop: (_home, { sessionId }) => cli.stop(sessionId),
+      unstop: (_home, { sessionId }) => registry.unstop(sessionId),
       sessions: (home) => cli.sessions(home),
       tail: (home, agent) =>
         new RolloutTail(home.dir, agent, onLimits && ((limits) => void tellLimits(home, limits, onLimits).catch((error: unknown) => log(`codex: the limits of a session of ${home.key} were not told: ${String(error)}`)))),
