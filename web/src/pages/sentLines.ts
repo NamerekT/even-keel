@@ -20,6 +20,11 @@ export interface SentLine {
    */
   seenMail?: number[]
   mailId?: number
+  /**
+   * Its letter reached the session (`fate` delivered): the line lands on its transcript line whatever the stamps say,
+   * since the hub's `postedAt` and a machine's transcript come from two clocks (EKR-181).
+   */
+  delivered?: boolean
   queueKey?: string
   hidden?: boolean
   release?: () => void
@@ -58,8 +63,9 @@ export function observeMessages(sent: SentLine[], mail: Mail[], queued: FeedLine
       !each.seenMail.includes(letter.id) && mayLand(each) && matchesUpload(each.line, line))
     const entry = next[index] ?? { id: 'mail-' + letter.id, line, midTurn: true, after: 0 }
     const returned = letter.fate === 'returned' ? (letter.reason ?? 'asked') : undefined
-    if (entry.mailId === letter.id && entry.returned === returned) continue
-    const updated = { ...entry, mailId: letter.id, line: { ...entry.line, files: letter.files }, returned, failed: returned !== undefined }
+    const delivered = letter.fate === 'delivered' ? true : undefined
+    if (entry.mailId === letter.id && entry.returned === returned && entry.delivered === delivered) continue
+    const updated = { ...entry, mailId: letter.id, line: { ...entry.line, files: letter.files }, returned, delivered, failed: returned !== undefined }
     if (index < 0) next.push(updated)
     else next[index] = updated
   }
@@ -111,7 +117,7 @@ export function sentFeed(lines: FeedLine[], sent: SentLine[]) {
     if (each.hidden) continue
     const after = afterOf(each)
     const landed = mayLand(each) && shown.find((line, index) => index >= after && marks.get(line)?.key === null &&
-      (typeof each.id === 'number' || line.at >= each.line.at) &&
+      (typeof each.id === 'number' || each.delivered === true || line.at >= each.line.at) &&
       (each.first ? (shown === lines || index === shown.findIndex(isReply) + 1) :
         matchesUpload(each.line, line) || (each.line.answers?.ask !== undefined && each.line.answers.ask === line.answers?.ask)))
     if (landed) marks.set(landed, { key: 'sent-' + each.id, delivery: 'delivered' })
