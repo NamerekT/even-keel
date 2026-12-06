@@ -66,6 +66,14 @@ export class TurnRegistry {
     this.sessions.forget(`${session.sessionId}.json`)
   }
 
+  /** Drops the stop mark: the session rests between turns again, as its record was before the stop. */
+  async unstop(sessionId: string): Promise<void> {
+    const session = await this.get(sessionId)
+    if (session?.stopped !== true) return
+    const { stopped: _, ...kept } = session
+    this.save(kept)
+  }
+
   /** A new file for a turn's output. */
   turnFile(name: string, at: number): string {
     mkdirSync(this.turnsDir, { recursive: true })

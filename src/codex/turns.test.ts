@@ -137,6 +137,16 @@ describe('TurnRegistry', () => {
     expect(await registry.get('missing')).toBeUndefined()
     expect(registry.turnFile('ABC-1', 5)).toBe(join(dir, 'turns', 'ABC-1-5.jsonl'))
   })
+
+  it('takes back a stop: the session rests again, unknown ones stay unknown (EKR-188)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'even-keel-codex-'))
+    const registry = new TurnRegistry(dir)
+    registry.save({ ...session, stopped: true })
+    await registry.unstop(THREAD)
+    expect(await registry.get(THREAD)).toEqual(session)
+    await registry.unstop('missing')
+    expect(await registry.get('missing')).toBeUndefined()
+  })
 })
 
 describe('turnsOf', () => {

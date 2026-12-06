@@ -419,11 +419,26 @@ export function resumeWith(ctx: MachineContext, task: string, session: HandoffSe
     const started = Date.now()
     if (!session.stopped) await ctx.stopIn(home, session)
     const stopped = Date.now()
-    await ctx.daemons.prepare(home)
-    const sessionId = await ctx.resumeIn(home, session, start)
+    let sessionId: string
+    try {
+      await ctx.daemons.prepare(home)
+      sessionId = await ctx.resumeIn(home, session, start)
+    } catch (error) {
+      if (!session.stopped) await unstopAfter(ctx, home, task, session)
+      throw error
+    }
     console.log(`sessions: ${task} resumed in ${Date.now() - started} ms (stop ${stopped - started} ms)`)
     return sessionId
   }, ctx.liveView(task)?.ask?.id ?? null)
+}
+
+/** A refused resume leaves the session as the stop before it found it (EKR-188): a reply from the page may try again. */
+async function unstopAfter(ctx: MachineContext, home: AccountHome, task: string, session: HandoffSession): Promise<void> {
+  try {
+    await ctx.agentOf(home).unstop?.(home, session)
+  } catch (error) {
+    console.warn(`sessions: ${task} stays stopped after a refused resume: ${String(error)}`)
+  }
 }
 
 /**

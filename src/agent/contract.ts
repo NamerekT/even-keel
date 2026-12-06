@@ -236,6 +236,12 @@ export interface Agent {
   typeIn?(home: AccountHome, session: SessionHandle, prompt: string): Promise<boolean>
   /** Stops a session, mid-turn too, and waits until it is gone; a session already gone is left alone. */
   stop(home: AccountHome, session: SessionHandle): Promise<void>
+  /**
+   * Optional. Takes back the chain's own `stop` before a `resume` that then failed (EKR-188): the session shows as it was
+   * before the stop and takes the next reply. Only an agent whose stopped session is just a mark in its record (Codex,
+   * OpenCode, Copilot): the session rests again, cut off when the stop ended its turn.
+   */
+  unstop?(home: AccountHome, session: SessionHandle): Promise<void>
   /** The account's sessions the agent knows, live and finished, each with `account` set to the folder's key. */
   sessions(home: AccountHome): Promise<AgentEntry[]>
   /** Follows a session's transcript in the account's folder. */

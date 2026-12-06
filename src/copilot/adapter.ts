@@ -66,6 +66,7 @@ export const copilot: AgentAdapter = {
       launch: (home, start) => cli.launch(home, start),
       resume: (home, { sessionId }, start) => cli.resume(home, sessionId, start),
       stop: (_home, { sessionId }) => cli.stop(sessionId),
+      unstop: (_home, { sessionId }) => registry.unstop(sessionId),
       sessions: (home) => cli.sessions(home),
       tail: (home, agent) => new CopilotTail(home.dir, agent, (id) => cli.error(home, id)),
       record: async (home, sessionId) => {
