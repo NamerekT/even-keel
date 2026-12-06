@@ -53,9 +53,10 @@ Sign in once with `copilot login`, or add accounts with tokens on the accounts p
 On Linux without a keyring, Copilot's own sign-in needs a terminal and the managed account's folder:
 
 1. When the CLI confirms that folder is signed out, the accounts page shows "Sign-in needed" and a command to copy, with the account's folder and the same CLI binary as sessions.
-2. Run it on the machine running Even Keel, as the same OS user: in cmd on Windows, standard sh on Linux and macOS. The command sets the account's `COPILOT_HOME` and leaves out `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` for itself; your terminal's environment stays as it was.
-3. The CLI asks whether to save the token as plain text in that folder's `config.json`, since there is no keyring: answer yes.
-4. The card updates after the next account check, without restarting Even Keel.
+2. Run it on the machine running Even Keel, as the same OS user: in cmd on Windows, standard sh on Linux and macOS. The command sets the account's `COPILOT_HOME` and leaves out `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` for itself; your terminal's environment stays as it was. In Docker, run it inside the container (`docker exec -it <container> sh`).
+3. The CLI prints a link and a one-time code: open the link in any browser, on any device, and enter the code. The command asks for this device sign-in on purpose, so it works in a container or over SSH too.
+4. The CLI asks whether to save the token as plain text in that folder's `config.json`, since there is no keyring: answer yes.
+5. The card updates after the next account check, without restarting Even Keel.
 
 Things to know:
 
