@@ -45,7 +45,7 @@ The gateway answers such a call with a tool result `isError: true` saying the us
 
 ### Errors and the log
 
-- A request the gateway fails with an error (no token, a refused grant, a server gone) logs `<package>/<server>: <error>` once until the error changes, and `<package>/<server> works again` once a request of that project goes through (BTN-589).
+- A request the gateway fails with an error (no token, a refused grant, a server gone) logs `<package>/<server>: <error>` once until the error changes, and `<package>/<server> works again` once the server itself answers a request of that project (BTN-589). A process that cannot start logs its spawn error (`spawn uv ENOENT`) as that error, not a separate line each time; the gateway's own answers to a dead session (a 404 to its `DELETE` or `GET`, a 202) are no answer of the server and never log "works again" (EKR-198).
 - Error diagnostics share OAuth's credential redaction (`src/error-reason.ts`): placeholder values (including arguments and URLs), the target environment, literal environment values and headers, and generated HTTP-mode variables are removed, along with common OAuth fields and Bearer/Basic credentials. Errors are normalized and limited to 500 characters before logging or deduplication; a recovery still logs once. Stderr keeps the last nonempty line, including an unterminated one, and joins chunks before redaction; a line over 2000 characters becomes `[stderr line truncated]` instead of exposing a partial credential. Each launch uses its resolved settings and keys, so changes and restarts need no saved redaction state.
 
 ### A bridge through a restart
