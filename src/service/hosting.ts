@@ -31,6 +31,7 @@ import { gitSwitchBlock, turnGitOn, uncommittedChanges } from '../projects/git-m
 import { removalBlock } from '../projects/removal.js'
 import { remotesIn, repositoryRemotes, sameRepository } from '../projects/remotes.js'
 import { onMachines, poolControl } from './machine-pool.js'
+import { trackerServer } from './hub-brief.js'
 import { machinePageControl } from './machine-page.js'
 import { machineCards } from './machine-cards.js'
 import { machineAccountCommands } from './machine-account-commands.js'
@@ -94,6 +95,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'approvals'
   | 'archive'
   | 'branchOf'
+  | 'briefOn'
   | 'branches'
   | 'backups'
   | 'chainControl'
@@ -445,7 +447,12 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
               return (each.provider ?? run.provider) === CLAUDE ? ctx.claudeConfigs() : []
             },
             trust: (file, folder) => trustFolder(file, folder),
-            packages: ctx.packages,
+            packages: {
+              // The own machine's brief names the new project only after the next send: the hub's config does now (EKR-195).
+              turnOnTasks: (project) => ctx.packages.turnOnTasks(project, trackerServer(ctx.configStore.current, ctx.briefOn, project)),
+              installingOf: (project) => ctx.packages.installingOf(project),
+              unready: (project) => ctx.packages.unready(project),
+            },
           },
           // The wizard's one field read into the source the steps take (BTN-1093).
           await sourcedDraft(runGit, draft, ctx.configStore.raw()),

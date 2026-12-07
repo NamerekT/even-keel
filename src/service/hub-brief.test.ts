@@ -3,7 +3,7 @@ import { CheckReports } from '../chain/checkreports.js'
 import { emptyChainState, type ChainState } from '../chain/model.js'
 import { parseConfig } from '../config.js'
 import { BriefCopy } from '../machine/brief.js'
-import { BriefSender, hubBrief, type BriefSources } from './hub-brief.js'
+import { BriefSender, hubBrief, trackerServer, type BriefSources } from './hub-brief.js'
 
 const TREE = 'a'.repeat(40)
 
@@ -142,5 +142,27 @@ describe('the hub brief', () => {
     await expect(sender.send()).rejects.toThrow('offline')
     await sender.send()
     expect(tell).toHaveBeenCalledTimes(5)
+  })
+})
+
+describe("a project's tracker server from the hub's config (EKR-195)", () => {
+  const config = parseConfig({ projects: [
+    { id: 'project-1', key: 'ABC', repo: '/hub/one', tracker: 'builtin' },
+    { id: 'project-2', key: 'DEF', repo: '/hub/two', tracker: 'huly' },
+    { id: 'project-3', key: 'GHI', repo: '/hub/three', tracker: 'github', github: 'octo-org/example' },
+  ] })
+
+  it("names the built-in tracker's own tasks server, required while the project has no brief", () => {
+    expect(trackerServer(config, () => false, 'project-1')).toEqual({ server: 'tasks', required: true })
+    expect(trackerServer(config, () => true, 'project-1')).toEqual({ server: 'tasks', required: false })
+  })
+
+  it("names the tasks server besides a tracker's own one where it serves the tracker", () => {
+    expect(trackerServer(config, () => false, 'project-2')).toEqual({ server: 'huly', required: true, also: 'tasks' })
+    expect(trackerServer(config, () => false, 'project-3')).toEqual({ server: 'github', required: true, also: 'tasks' })
+  })
+
+  it('names none for a project the config does not hold', () => {
+    expect(trackerServer(config, () => false, 'project-9')).toBeUndefined()
   })
 })
