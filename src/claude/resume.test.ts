@@ -20,7 +20,11 @@ afterEach(async () => { vi.restoreAllMocks(); await rm(home.dir, { recursive: tr
 const plugin = { package: 'tasks@even-keel', dir: '/packages/tasks', name: 'tasks' }
 const extras = { settings: '{}', mcp: [{ name: 'tasks', plugin: 'tasks', url: 'http://127.0.0.1:1/mcp/tasks' }], plugins: [plugin] }
 
-async function resumedWith(job: Record<string, unknown> | null, given: SessionExtras = extras): Promise<{ args: string[]; log: string[] }> {
+async function resumedWith(
+  job: Record<string, unknown> | null,
+  given: SessionExtras = extras,
+  listed?: AgentEntry[],
+): Promise<{ args: string[]; log: string[]; found: AgentEntry }> {
   const calls: string[][] = []
   vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
     calls.push(args[1] as string[])
@@ -30,24 +34,28 @@ async function resumedWith(job: Record<string, unknown> | null, given: SessionEx
   })
   const log: string[] = []
   const cli = new ClaudeCli(() => process.execPath, 1000, () => ({}), undefined, (line) => log.push(line))
-  const found: AgentEntry = { id: 'job-1', sessionId: 'session-1', name: 'ABC-1', cwd: home.dir, kind: 'bg', startedAt: Date.now() }
-  vi.spyOn(cli, 'agents').mockResolvedValue([found])
+  const own: AgentEntry = { id: 'job-1', sessionId: 'session-1', name: 'ABC-1', cwd: home.dir, kind: 'bg', startedAt: Date.now() }
+  vi.spyOn(cli, 'agents').mockResolvedValue(listed ?? [own])
   if (job !== null) {
     await mkdir(join(home.dir, 'jobs', 'job-1'), { recursive: true })
     await writeFile(join(home.dir, 'jobs', 'job-1', 'state.json'), JSON.stringify(job))
   }
-  await cli.resume(home, 'job-1', 'session-1', 'ABC-1', home.dir, 'continue', 'haiku', given)
-  return { args: calls.at(-1)!, log }
+  const found = await cli.resume(home, 'job-1', 'session-1', 'ABC-1', home.dir, 'continue', 'haiku', given)
+  return { args: calls.at(-1)!, log, found }
 }
 
 describe('ClaudeCli.resume', () => {
   const flags = sessionArgs('ABC-1', 'haiku', extras)
   const hinted = withToolHint('continue')
 
-  it('passes the session\'s flags for a job a dead daemon left working, which it resumes as a copy', async () => {
-    const { args, log } = await resumedWith({ state: 'working', tempo: 'active', respawnFlags: flags.slice(1) })
+  // EKR-196: the job of a killed daemon stays listed `blocked` under its own id, with no process, next to the copy.
+  it('passes the session\'s flags for a job a dead daemon left working, and takes the copy it resumes as', async () => {
+    const dead: AgentEntry = { id: 'job-1', sessionId: 'session-1', name: 'ABC-1', cwd: home.dir, kind: 'bg', startedAt: Date.now() - 3_600_000, state: 'blocked' }
+    const copy: AgentEntry = { ...dead, id: 'job-2', sessionId: 'session-2', startedAt: Date.now(), state: 'working', pid: 42, processStartedAt: Date.now() }
+    const { args, log, found } = await resumedWith({ state: 'working', tempo: 'active', respawnFlags: flags.slice(1) }, extras, [dead, copy])
     expect(args).toEqual([...flags, '--resume', 'session-1', hinted])
     expect(log).toContain("claude: ABC-1: resumes job-1 with the session's flags, its saved job is unsettled")
+    expect(found.sessionId).toBe('session-2')
   })
 
   it('passes the session\'s flags for a settled job saved with another set', async () => {

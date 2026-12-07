@@ -224,7 +224,7 @@ export class ClaudeCli {
     // A kept job's saved options are put on its line by the daemon itself.
     const saved = kept ? flags : []
     const printed = await this.start(home, args, saved, cwd, notice('claude.resumeFailed', { task, cwd }))
-    const found = await this.appear(home, resumedAs(agentId, sessionId, task, cwd, resumedAt, jobOf(extras, printed)), notice('claude.resumedNotShown', { task }))
+    const found = await this.appear(home, resumedAs(agentId, sessionId, task, cwd, resumedAt, jobOf(extras, printed), fit === 'unsettled'),notice('claude.resumedNotShown', { task }))
     if (found.sessionId !== sessionId) rareEvents.copy(sessionId, { ...found, task }, resumedAt,
       await new TranscriptTail(join(home.dir, 'projects'), found).exists())
     return found
@@ -541,10 +541,22 @@ function launchedAs(task: string, cwd: string, since: number, job?: string | nul
  * A `--bg --resume` session may come up as a copy under a new session id and job (CLI 2.1.296), so a new job is also
  * recognised the way a launch is. The resumed job itself is taken only under its own session id: its respawned
  * process first shows a fresh id for under a second, until it loads the session (CLI 2.1.302).
+ * `unsettled` — the job is one the daemon did not settle (`keptResume`): it stays listed unfinished with no process
+ * while the daemon resumes it as a copy, so under its own id it counts only with a process started since (EKR-196).
  */
-export function resumedAs(agentId: string, sessionId: string, task: string, cwd: string, since: number, job?: string | null): (agent: AgentEntry) => boolean {
+export function resumedAs(
+  agentId: string,
+  sessionId: string,
+  task: string,
+  cwd: string,
+  since: number,
+  job?: string | null,
+  unsettled = false,
+): (agent: AgentEntry) => boolean {
   const launched = launchedAs(task, cwd, since, job)
-  return (agent) => !isOver(agent) && (agent.sessionId === sessionId || (agent.id !== agentId && launched(agent)))
+  const own = (agent: AgentEntry) =>
+    agent.sessionId === sessionId && (!unsettled || (agent.pid !== undefined && (agent.processStartedAt ?? 0) >= since - CLOCK_SKEW_MS))
+  return (agent) => !isOver(agent) && (own(agent) || (agent.id !== agentId && launched(agent)))
 }
 
 function isOver(agent: AgentEntry): boolean {
