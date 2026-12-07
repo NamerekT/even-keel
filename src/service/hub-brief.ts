@@ -9,6 +9,8 @@ import type { MemoryFolder } from '../memory/git/folders.js'
 import { sameJson } from '../machine/facts.js'
 import { warmTasks } from '../sessions/keepwarm.js'
 import type { TaskRun } from '../sessions/runs.js'
+import { servesTasks, TASKS_SERVER } from '../taskmcp/server.js'
+import { ADAPTERS } from '../tracker/adapters.js'
 import { settingsOnMachine } from './machine-settings.js'
 
 export interface BriefSources {
@@ -29,7 +31,7 @@ export interface BriefSources {
   hubServers?: () => string[]
   /** The providers the hub consented to a checked CLI copy of (BTN-1516). */
   cliConsent?: () => string[]
-  tracker?: (project: string) => { server: string; required: boolean; also?: string } | undefined
+  tracker?: (project: string) => TrackerServer | undefined
   /** The hub's catalog of these projects' packages, for a machine elsewhere (BTN-1299); the own machine shares the hub's file. */
   catalog?: (projects: string[]) => CatalogBrief
   /** Whose account each of the hub's account folders is (BTN-1311), for the machine to find its own folder of it. */
@@ -42,6 +44,19 @@ export interface BriefSources {
   memory?: () => MemoryFolder[]
   /** The machine's "Own configuration" (BTN-1745); a machine elsewhere only, the own one reads the hub's store. */
   ownConfig?: () => boolean
+}
+
+export type TrackerServer = { server: string; required: boolean; also?: string }
+
+/**
+ * The tracker MCP server the project's sessions need, read from the hub's config: the brief's `trackers`, and a new
+ * project's tasks package before any brief names it (EKR-195). `undefined` — a project unknown or its tracker without one.
+ */
+export function trackerServer(config: EvenKeelConfig, briefOn: (project: string) => boolean, project: string): TrackerServer | undefined {
+  const adapter = ADAPTERS[config.trackers[project] ?? '']
+  const server = adapter?.mcpServer
+  if (server === undefined) return undefined
+  return { server, required: !briefOn(project), ...(server !== TASKS_SERVER && servesTasks(adapter) ? { also: TASKS_SERVER } : {}) }
 }
 
 /** What the machine's assembly reads of the hub now (`docs/machines/seam.md`, "The brief"). */

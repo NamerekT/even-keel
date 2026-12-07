@@ -60,8 +60,6 @@ import type { AssignedTask } from '../tracker/source.js'
 import { LAUNCH_EVENT, MACHINE_JOURNAL_DAYS, machineJournal, type MachineRecords, saveMachineRecord } from '../machine/records.js'
 import { SELECTION_EVENT, type MachineSelection } from '../machine/config.js'
 import { settleMail } from '../sessions/mailRelay.js'
-import { ADAPTERS } from '../tracker/adapters.js'
-import { servesTasks, TASKS_SERVER } from '../taskmcp/server.js'
 import { samePath } from '../paths.js'
 import { chatMachineOf, loadChatSessions } from '../chats/store.js'
 import { loadMail } from '../sessions/mailbox.js'
@@ -70,7 +68,7 @@ import { readWarmPings } from '../sessions/warm-pings.js'
 import { adoptMail } from '../sessions/mailbox-store.js'
 import type { MachineChat, MachineServices, TranscriptReads } from '../machine/services.js'
 import { elsewhereChat } from '../sessions/chat.js'
-import { BriefSender, hubBrief } from './hub-brief.js'
+import { BriefSender, hubBrief, trackerServer } from './hub-brief.js'
 import type { MachineContext } from './machine-context.js'
 import { loadSessionWindows } from '../storage/context-windows.js'
 import type { ChainContext } from './chain.js'
@@ -280,11 +278,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       reports: ctx.checkReports,
       hubServers: () => routes,
       cliConsent: () => ctx.cliCopies.consented(),
-      tracker: (project) => {
-        const adapter = ADAPTERS[ctx.configStore.current.trackers[project]!]!
-        const server = adapter?.mcpServer
-        return server === undefined ? undefined : { server, required: !ctx.briefOn(project), ...(server !== TASKS_SERVER && servesTasks(adapter) ? { also: TASKS_SERVER } : {}) }
-      },
+      tracker: (project) => trackerServer(ctx.configStore.current, ctx.briefOn, project),
       ...(elsewhere !== undefined ? { catalog: (projects: string[]) => ctx.packages.catalogFor(projects, routes), memory: () => memoryFolders.of(elsewhere), ownConfig: () => ownConfigs.has(elsewhere) } : {}),
       accounts: hubAccounts,
       ...(elsewhere !== undefined && { links: () => linksOf(elsewhere) }),

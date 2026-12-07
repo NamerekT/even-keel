@@ -513,6 +513,19 @@ describe('a new project gets the tasks package on (BTN-1028)', () => {
     expect(loadPackages(file)!.projects.project?.on).toEqual([TASKS])
   })
 
+  it("takes the tracker the hub names over a brief that has no new project yet (EKR-195)", () => {
+    const { packages, file } = withTasks(true, () => {}, null)
+    packages.turnOnTasks('project', { server: 'tasks', required: true })
+    expect(loadPackages(file)!.projects.project?.on).toEqual([TASKS])
+  })
+
+  it('leaves a project whose tracker is unknown as it is, with a log line (EKR-195)', () => {
+    const { packages, file, lines } = withTasks(true, () => {}, null)
+    packages.turnOnTasks('project')
+    expect(loadPackages(file)!.projects.project).toBeUndefined()
+    expect(lines.some((line) => line.includes('project') && line.includes('tracker'))).toBe(true)
+  })
+
   it.each([null, { server: 'other', required: true }])('leaves a project whose tracker it does not serve as it is: %o', (tracker) => {
     const { packages, file } = withTasks(true, () => {}, tracker)
     packages.turnOnTasks('project')

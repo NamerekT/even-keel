@@ -300,11 +300,15 @@ export class Packages {
   /**
    * A new project whose tracker Even Keel's tasks server serves gets it on (BTN-1028): the catalog's package of the
    * `tasks` plugin, else another one that brings the server, else the plugin added from the checkout's marketplace and
-   * installed in the background. An ordinary package: the user turns it off or removes it like any other.
+   * installed in the background. An ordinary package: the user turns it off or removes it like any other. `tracker` —
+   * the hub's own word on it: the hub's brief names the new project only later (EKR-195).
    */
-  turnOnTasks(project: string): void {
-    const tracker = this.deps.tracker(project)
-    if (tracker?.server !== TASKS_SERVER && tracker?.also !== TASKS_SERVER) return
+  turnOnTasks(project: string, tracker = this.deps.tracker(project)): void {
+    if (tracker === undefined) {
+      this.deps.log(`packages: no tracker MCP server known for the new project ${project}; it gets no ${TASKS_SERVER} server`)
+      return
+    }
+    if (tracker.server !== TASKS_SERVER && tracker.also !== TASKS_SERVER) return
     if (this.bringsServer(project, TASKS_SERVER)) return
     const plugin = ownPackage(this.deps.ownDir, TASKS_PLUGIN)
     const live = Object.entries(this.file.packages).filter(([, record]) => record.removed !== true)
