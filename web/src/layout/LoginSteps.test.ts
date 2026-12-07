@@ -65,6 +65,15 @@ describe('LoginSteps', () => {
     expect(marked(host)).toBe(0)
   })
 
+  it('starts at the first step when a new sign-in comes after the link was opened', async () => {
+    const send = vi.fn(async () => true)
+    const host = await render(send, true)
+    expect(marked(host)).toBe(1)
+    const next = login({ startedAt: '2026-10-24T10:05:00.000Z' })
+    await act(async () => root.render(createElement(LoginSteps, { login: next, device: false, sending: false, send })))
+    expect(marked(host)).toBe(0)
+  })
+
   it('falls back to the earlier step when the code was not taken', async () => {
     const host = await render(vi.fn(async () => false), true)
     await sendCode(host)

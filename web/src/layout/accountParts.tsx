@@ -489,15 +489,18 @@ interface StepsProps {
  * The sign-in through an agent's CLI as numbered rows — open the link, sign in, the code — the current one marked; a
  * failed one gives its error and "Try again" instead. The way out is the dialog's own.
  */
-export function LoginSteps({ login, device, sending, send }: StepsProps) {
+export function LoginSteps(props: StepsProps) {
+  // "Try again" brings a new sign-in into the same rows: its steps start afresh (EKR-190).
+  return <SignInRows key={props.login.startedAt} {...props} />
+}
+
+function SignInRows({ login, device, sending, send }: StepsProps) {
   const { state } = useLive()
   const [code, setCode] = useState('')
   const [opened, setOpened] = useState(false)
   const [copied, setCopied] = useState(false)
   // A sent code empties the field before the state says `codeSent`: without it the step falls back meanwhile (BTN-1831).
-  // Kept per sign-in: "Try again" brings a new one into the same rows.
-  const [sentFor, setSentFor] = useState<string | null>(null)
-  const sent = sentFor === login.startedAt
+  const [sent, setSent] = useState(false)
   const link = useRef<HTMLAnchorElement>(null)
   // The CLI's own link: no code, but a browser of the service's computer only (BTN-1292).
   const local = device ? undefined : login.localUrl
@@ -513,7 +516,7 @@ export function LoginSteps({ login, device, sending, send }: StepsProps) {
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!(await send('account/code', { code }))) return
-    setSentFor(login.startedAt)
+    setSent(true)
     setCode('')
   }
 
