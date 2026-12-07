@@ -193,6 +193,34 @@ describe('McpGateway', () => {
     expect(lines.join('\n')).not.toContain('fake-secret')
   })
 
+  it('logs a stdio server that cannot start once, and works again only when it answers (EKR-198)', async () => {
+    const lines: string[] = []
+    let target: GatewayTarget = { entry: { command: 'missing-fake-command.exe' }, npm: null, env: {} }
+    gateway = new McpGateway({ resolve: () => target, baseEnv: () => ({ PATH: process.env.PATH, ...TEMP }), log: (line) => lines.push(line) })
+    await gateway.listen(0)
+    const url = `${gateway.origin}${routeOf('p-1', 'echo', 'i1', 'echo')}`
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const failed = await post(url, { jsonrpc: '2.0', id: 1, method: 'initialize' })
+      expect(failed.status).toBe(502)
+      const session = failed.headers.get('mcp-session-id')
+      await fetch(url, { method: 'DELETE', headers: session === null ? {} : { 'mcp-session-id': session } })
+      await fetch(url, session === null ? {} : { headers: { 'mcp-session-id': session } })
+    }
+    expect(lines).toEqual(['mcp gateway: echo/echo: spawn missing-fake-command.exe ENOENT'])
+    target = { entry: { command: 'node', args: ['-e', ECHO] }, npm: null, env: {} }
+    expect((await post(url, { jsonrpc: '2.0', id: 1, method: 'initialize' })).status).toBe(200)
+    expect(lines).toEqual(['mcp gateway: echo/echo: spawn missing-fake-command.exe ENOENT', 'mcp gateway: echo/echo works again'])
+  })
+
+  it('logs a shared HTTP-mode server that cannot start once, with the spawn error (EKR-198)', async () => {
+    const lines: string[] = []
+    gateway = new McpGateway({ resolve: () => ({ entry: { command: 'missing-fake-command.exe' }, npm: '@firfi/huly-mcp', env: {} }), baseEnv: () => ({ ...TEMP }), log: (line) => lines.push(line) })
+    await gateway.listen(0)
+    const url = `${gateway.origin}${routeOf('p-1', 'echo', 'i1', 'echo')}`
+    for (let attempt = 0; attempt < 2; attempt++) expect((await post(url, { jsonrpc: '2.0', id: 1, method: 'initialize' })).status).toBe(502)
+    expect(lines).toEqual(['mcp gateway: echo/echo: spawn missing-fake-command.exe ENOENT'])
+  })
+
   it('logs a safe fallback when a request throws a non-error value', async () => {
     const lines: string[] = []
     gateway = new McpGateway({ resolve: () => ({ entry: { url: 'https://example.com/mcp' }, npm: null, env: {}, oauth: { token: async () => { throw null }, refused: vi.fn() } }), baseEnv: () => ({ ...TEMP }), log: (line) => lines.push(line) })

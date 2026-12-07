@@ -254,6 +254,8 @@ export class McpGateway {
     const started = Date.now()
     let body: Buffer | undefined
     let local = false
+    // Only an answer of the server itself clears a failure: the gateway's own 4xx for a dead session is no sign of life (EKR-198).
+    let answered = true
     try {
       if (req.method === 'POST') body = await readBody(req)
       const refused = target.refuseDeletes === undefined ? null : refusedDeletes(body, target.refuseDeletes)
@@ -270,9 +272,9 @@ export class McpGateway {
         if (mode !== undefined) {
           const shared = await this.sharedFor(`${route.name}@${route.install}/${route.server}`, target, mode, label)
           await proxy(req, res, `http://127.0.0.1:${shared.port}${mode.path}`, { authorization: `Bearer ${shared.token}` }, body)
-        } else await this.bridge(req, res, target, label, body)
+        } else answered = await this.bridge(req, res, target, label, body)
       }
-      if (this.failing.delete(key)) this.deps.log(`mcp gateway: ${label} works again`)
+      if (answered && this.failing.delete(key)) this.deps.log(`mcp gateway: ${label} works again`)
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
         // The client gave up waiting, the process is still there: a cold `npx` start can take a minute.
@@ -399,7 +401,6 @@ export class McpGateway {
         }
       }
     })
-    child.on('error', (error) => this.deps.log(`mcp gateway: ${label}: ${errorReason(error, secrets)}`))
     child.on('exit', (code, signal) => {
       const reason = overflow ? '[stderr line truncated]' : tail.trim() === '' ? last : errorReason(tail, secrets)
       if (signal === null) this.deps.log(`mcp gateway: ${label} exited with ${code}${reason === '' ? '' : `: ${reason}`}`)
@@ -407,36 +408,50 @@ export class McpGateway {
     return child
   }
 
-  private async bridge(req: IncomingMessage, res: ServerResponse, target: GatewayTarget, label: string, raw: Buffer | undefined): Promise<void> {
+  /** Resolves to whether the server's process answered: the gateway's own answers (404, 405, 202) are not its. */
+  private async bridge(req: IncomingMessage, res: ServerResponse, target: GatewayTarget, label: string, raw: Buffer | undefined): Promise<boolean> {
     const id = req.headers['mcp-session-id']
     const known = typeof id === 'string' ? this.bridges.get(id) : undefined
     if (req.method === 'DELETE') {
       void known?.close()
-      return void res.writeHead(known === undefined ? 404 : 200).end()
+      res.writeHead(known === undefined ? 404 : 200).end()
+      return false
     }
     if (req.method === 'GET') {
-      if (known === undefined) return void res.writeHead(typeof id === 'string' ? 404 : 405).end()
-      return known.stream(res)
+      if (known === undefined) res.writeHead(typeof id === 'string' ? 404 : 405).end()
+      else known.stream(res)
+      return false
     }
-    if (req.method !== 'POST') return void res.writeHead(405).end()
+    if (req.method !== 'POST') {
+      res.writeHead(405).end()
+      return false
+    }
     let body: unknown
     try {
       body = JSON.parse((raw ?? Buffer.alloc(0)).toString('utf8'))
     } catch {
-      return void res.writeHead(400).end()
+      res.writeHead(400).end()
+      return false
     }
     const messages = (Array.isArray(body) ? body : [body]) as Record<string, unknown>[]
     let bridge = known
     if (bridge === undefined) {
-      if (typeof id === 'string' || !messages.some((each) => each?.method === 'initialize')) return void res.writeHead(typeof id === 'string' ? 404 : 400).end()
+      if (typeof id === 'string' || !messages.some((each) => each?.method === 'initialize')) {
+        res.writeHead(typeof id === 'string' ? 404 : 400).end()
+        return false
+      }
       const session = randomUUID()
       bridge = new Bridge(this.spawn(target, {}, label), () => this.bridges.delete(session), this.deps.bridgeTiming ?? { pingMs: STREAM_PING_MS, idleMs: IDLE_MS })
       this.bridges.set(session, bridge)
       res.setHeader('mcp-session-id', session)
     }
     const replies = await bridge.send(messages)
-    if (replies.length === 0) return void res.writeHead(202).end()
+    if (replies.length === 0) {
+      res.writeHead(202).end()
+      return false
+    }
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(Array.isArray(body) ? replies : replies[0]))
+    return true
   }
 }
 
@@ -473,18 +488,22 @@ class SharedServer {
     gone: () => void,
   ) {
     let exited = false
+    let failure: Error | undefined
     const end = () => {
       exited = true
       clearTimeout(this.timer)
       gone()
     }
     child.on('exit', end)
-    child.on('error', end)
+    child.on('error', (error) => {
+      failure ??= error
+      end()
+    })
     this.ready = waitForAnswer(port, path, () => exited).then(
       () => this,
       (error: unknown) => {
         child.kill()
-        throw error
+        throw failure ?? error
       },
     )
     this.touch()
@@ -504,6 +523,8 @@ class Bridge {
   private disarm: (() => void) | undefined
   private ping: NodeJS.Timeout | undefined
   private exited: Promise<void> | undefined
+  /** Why the process failed, such as a spawn ENOENT: the request gets it instead of a bare "the server exited". */
+  private failure: Error | undefined
 
   constructor(
     private readonly child: ChildProcess,
@@ -512,13 +533,16 @@ class Bridge {
   ) {
     child.stdout?.on('data', (chunk: Buffer) => this.read(chunk.toString('utf8')))
     child.on('exit', () => this.close())
-    child.on('error', () => this.close())
+    child.on('error', (error) => {
+      this.failure ??= error
+      void this.close()
+    })
     child.stdin?.on('error', () => this.close())
     this.touch()
   }
 
   async send(messages: Record<string, unknown>[]): Promise<unknown[]> {
-    if (this.exited !== undefined) throw new Error('the server exited')
+    if (this.exited !== undefined) throw this.failure ?? new Error('the server exited')
     this.touch()
     const replies = messages
       .filter((each) => typeof each?.method === 'string' && each.id !== undefined && each.id !== null)
@@ -528,7 +552,7 @@ class Bridge {
             const timer = setTimeout(() => reject(new Error(`no reply to ${String(each.method)}`)), REQUEST_TIMEOUT_MS)
             this.waiting.set(JSON.stringify(each.id), (reply) => {
               clearTimeout(timer)
-              if (reply === undefined) reject(new Error('the server exited'))
+              if (reply === undefined) reject(this.failure ?? new Error('the server exited'))
               else resolve(reply)
             })
           }),
