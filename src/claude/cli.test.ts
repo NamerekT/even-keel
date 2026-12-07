@@ -364,6 +364,23 @@ describe('resumedAs', () => {
     expect(match(agent({ sessionId: 'new', cwd: '/repo' }))).toBe(false)
   })
 
+  // EKR-196: a job a killed daemon left `blocked` stays listed under its own id while the daemon resumes it as a copy.
+  describe('of a job the daemon did not settle', () => {
+    const unsettled = resumedAs('job-old', 'old', 'ABC-1', '/repo/.claude/worktrees/ABC-1', since, undefined, true)
+    const dead = agent({ state: 'blocked', startedAt: since - 3_600_000 })
+
+    it('passes over the dead record of the resumed session and takes the copy', () => {
+      const listed = [dead, agent({ id: 'job-new', sessionId: 'new', state: 'working', pid: 42, processStartedAt: since + 1_000 })]
+      expect(unsettled(dead)).toBe(false)
+      expect(listed.find(unsettled)?.sessionId).toBe('new')
+    })
+
+    it('still takes the session under its own id once a process started since the resume runs it', () => {
+      expect(unsettled({ ...dead, state: 'working', pid: 42, processStartedAt: since + 1_000 })).toBe(true)
+      expect(unsettled({ ...dead, pid: 41, processStartedAt: since - 3_600_000 })).toBe(false)
+    })
+  })
+
   // BTN-1772: a chat's session has no name of ours, and the one the CLI lists floats (the prompt, then its title).
   describe('of a session started without a name', () => {
     const chat = (fields: Partial<AgentEntry>) => agent({ cwd: '/repo', name: 'explain cherry-pick', ...fields })
