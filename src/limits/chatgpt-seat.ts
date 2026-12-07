@@ -1,4 +1,4 @@
-import type { LimitWindow } from './model.js'
+import { nextMonthStart as nextMonth, type LimitWindow } from './model.js'
 
 /** Plans a person buys for themselves: a workspace seat (Team, Business, Edu, Enterprise) is any other. */
 const PERSONAL_PLANS = new Set(['free', 'go', 'plus', 'pro'])
@@ -73,11 +73,6 @@ function amountOf(value: unknown): number | undefined {
 /** A reached cap with no count read: the month is spent until it turns. */
 export function spentSeatMonth(at: string): LimitWindow {
   return { usedPercentage: 100, resetsAt: nextMonth(at) }
-}
-
-function nextMonth(at: string): string {
-  const now = new Date(at)
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString()
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -314,7 +314,7 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
         </div>
       )}
       {(held?.code === 'account.extraFree' || held?.code === 'account.planLapsed') && <p className="accounts__problem">{say(held)}</p>}
-      {entry.usage.reason?.code === 'usage.chatGptSpendCap' && <p className="accounts__problem">{say(entry.usage.reason)}</p>}
+      {(entry.usage.reason?.code === 'usage.chatGptSpendCap' || entry.usage.reason?.code === 'usage.claudeSpendLimit') && <p className="accounts__problem">{say(entry.usage.reason)}</p>}
       {entry.spendingLimit != null && (
         <Tipped className="accounts__problem" tip={t.session.spendWait(spendAt)} align="start" focusable>
           {t.session.spendUntil(spendAt)}

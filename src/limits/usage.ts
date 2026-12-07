@@ -1,4 +1,5 @@
 import { notice, type Notice } from '../notice/notice.js'
+import { claudeSpendMonth } from './claude-spend.js'
 import type { LimitWindow, ModelWeek, RateLimits } from './model.js'
 import { resetTimeOf } from './reset.js'
 
@@ -31,11 +32,12 @@ export function parseUsage(stdout: string, at: string): UsageAnswer {
   if (messages === undefined) return { kind: 'unknown', reason: notice('usage.notJson', {}) }
   const body = messages.findLast((message) => isRecord(message) && message.type === 'result') ?? (messages.length === 1 ? messages[0] : undefined)
   if (!isRecord(body)) return { kind: 'unknown', reason: notice('usage.notObject', {}) }
-  const rows = usageRows(messages)
-  const answer = spentOrFailed(body) ?? planWindowsOf(rows, at) ?? parseResult(body, at)
+  const report = rateLimitsOf(messages)
+  const rows = report?.limits
+  const answer = spentOrFailed(body) ?? planWindowsOf(rows, at) ?? spendMonthOf(report, at) ?? parseResult(body, at)
   if (answer.kind !== 'limits') return answer
   const weeks = modelWeeksOf(rows)
-  return weeks === undefined ? answer : { kind: 'limits', limits: { ...answer.limits, models: { weeks, updatedAt: at } } }
+  return weeks === undefined ? answer : { ...answer, limits: { ...answer.limits, models: { weeks, updatedAt: at } } }
 }
 
 /**
@@ -97,14 +99,27 @@ function messagesOf(stdout: string): unknown[] | undefined {
   }
 }
 
-/** The rows of the newest message with a `usage_report` whose CLI could fetch them. */
-function usageRows(messages: unknown[]): unknown {
+/** `usage_report.rate_limits` of the newest message with a `usage_report`; `undefined` — the CLI could not fetch them. */
+function rateLimitsOf(messages: unknown[]): Record<string, unknown> | undefined {
   for (const message of messages.toReversed()) {
     if (!isRecord(message) || !isRecord(message.usage_report)) continue
     const { rate_limits: limits } = message.usage_report
-    return isRecord(limits) ? limits.limits : undefined
+    return isRecord(limits) ? limits : undefined
   }
   return undefined
+}
+
+/**
+ * A seat with no plan window row but a monthly spend limit (`claudeSpendMonth`, EKR-193): the month alone, both plan
+ * windows absent. A plan window row there, readable or not, leaves the answer to the rows and the text.
+ */
+function spendMonthOf(report: Record<string, unknown> | undefined, at: string): UsageAnswer | undefined {
+  const rows = report?.limits
+  if (!Array.isArray(rows) || rows.some((row) => isRecord(row) && (row.kind === 'session' || row.kind === 'weekly_all'))) return undefined
+  const spend = claudeSpendMonth(report?.extra_usage, at)
+  if (spend === undefined) return undefined
+  const limits: RateLimits = { fiveHour: null, sevenDay: null, month: spend.month, absent: ['fiveHour', 'sevenDay'], updatedAt: at, source: 'usage' }
+  return { kind: 'limits', limits, ...(spend.spent && { reason: notice('usage.claudeSpendLimit', {}) }) }
 }
 
 /** An answer that took a model turn, cost money or failed; `undefined` — a clean local answer. */
