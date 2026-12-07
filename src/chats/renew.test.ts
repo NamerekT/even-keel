@@ -3,7 +3,7 @@ import { USER_MESSAGE_HEAD } from '../chain/user-message.js'
 import { ABC } from '../storage/database.fixture.js'
 import { TRANSCRIPT_PART_BYTES } from '../machine/services.js'
 import { ProjectChats, TRANSCRIPT_COPY_BYTES } from './chats.js'
-import { FAR, FAR_FOLDER, OWN, setup } from './chats.fixture.js'
+import { FAR, FAR_FOLDER, OWN, setup, view } from './chats.fixture.js'
 
 const at = '2026-11-18T10:00:30.000Z'
 
@@ -257,6 +257,24 @@ describe('a project chat going on in a new session (BTN-1232)', { timeout: 120_0
       await new ProjectChats(fixture.deps).sweep()
       expect(fixture.calls).toEqual([])
       expect(fixture.store.get(id)).toMatchObject({ sessionId: 'session-before-restart', pending: null })
+    } finally {
+      await fixture.close()
+    }
+  })
+
+  it('shows a taken session whose first turn the restart broke off as waiting with the mark, and keeps it (EKR-192)', async () => {
+    const fixture = await setup()
+    try {
+      const { id } = await fixture.chats.create(ABC, { account: 'global', model: null, effort: null })
+      fixture.store.put({ ...fixture.store.get(id)!, pending: 'the pending prompt\n' })
+      fixture.pasts.set(id, { sessionId: 'session-before-restart', transcript: null, recent: [] })
+      const restarted = new ProjectChats(fixture.deps)
+      await restarted.sweep()
+      fixture.sessions.push(view(id, 'session-before-restart', { agent: 'codex', cutOff: true, lastActivityAt: null, cache: null }))
+      fixture.tick(60 * 60_000)
+      await restarted.sweep()
+      expect(fixture.calls.filter(([name]) => name === 'stop')).toEqual([])
+      expect(restarted.list(ABC)).toEqual([expect.objectContaining({ id, state: 'waiting', cutOff: true, sessionId: 'session-before-restart' })])
     } finally {
       await fixture.close()
     }

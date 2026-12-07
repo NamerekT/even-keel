@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { Gate, type Turn } from './agent.fixture.js'
+import { Gate, parked, type Turn } from './agent.fixture.js'
 import { ACCOUNT, Harness, PROJECT_ID } from './service.fixture.js'
 import type { ChatCard } from '../chats/model.js'
+import { CHAT_CUT_OFF_REPLY } from '../sessions/cutoff.js'
 import { scaled } from '../../test/slow-runner.js'
 
 const HOUR = 60 * 60 * 1000
@@ -95,5 +96,24 @@ describe('idle project chats end to end', { timeout: scaled(60_000) }, () => {
     expect(callsOf(newer, 'stop')).toEqual([])
     expect((await list()).map((chat) => chat.id).sort()).toEqual([working, oldest, newer, fourth].sort())
     gate.open()
+  })
+
+  it('shows a chat whose turn the restart killed as waiting with the mark, never stops it as cold, and Continue answers in it (EKR-192)', async () => {
+    await run.start()
+    const id = await chatted('Run the build.', parked(new Gate(), answered('Lost.')), answered('The build is green.'))
+    const sessionId = callsOf(id, 'launch')[0]!.sessionId
+    await run.until(() => run.service.sessions.some((view) => view.sessionId === sessionId && view.lamp === 'working'), 'the chat at work')
+
+    await run.restart(() => run.agent.dies(sessionId))
+    await run.until(() => run.service.sessions.some((view) => view.sessionId === sessionId && view.cutOff === true), 'the broken-off turn seen after the restart')
+    expect((await list()).find((chat) => chat.id === id)).toEqual(expect.objectContaining({ state: 'waiting', cutOff: true }))
+    await run.pass(HOUR, 60_000)
+    expect(callsOf(id, 'stop')).toEqual([])
+    expect((await list()).find((chat) => chat.id === id)).toEqual(expect.objectContaining({ state: 'waiting', cutOff: true }))
+
+    await send(id, CHAT_CUT_OFF_REPLY)
+    await run.until(() => callsOf(id, 'resume').length === 1, 'the chat session resumed')
+    expect(callsOf(id, 'resume')[0]).toEqual(expect.objectContaining({ sessionId, prompt: expect.stringContaining(CHAT_CUT_OFF_REPLY) }))
+    expect(callsOf(id, 'launch')).toHaveLength(1)
   })
 })

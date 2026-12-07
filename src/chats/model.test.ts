@@ -120,6 +120,16 @@ describe('the state of a chat', () => {
     expect(stateOf(chat(), view({ apiErrorKind: 'auth' }), false, NOW)).toBe('error')
     expect(stateOf(chat({ archivedAt: '2026-11-18T11:00:00.000Z' }), view({ lamp: 'working' }), false, NOW)).toBe('archived')
   })
+
+  it('waits for the user, never answered nor cold, when a restart broke its turn off (EKR-192)', () => {
+    const cut = view({ lamp: 'waiting', cutOff: true, lastActivityAt: '2026-11-18T11:58:00.000Z' })
+    expect(stateOf(chat(), cut, false, NOW)).toBe('waiting')
+    expect(stateOf(chat(), cut, false, new Date(NOW.getTime() + 60 * 60_000))).toBe('waiting')
+    expect(stateOf(chat(), { ...cut, cache: { ttl: '5m', until: '2026-11-18T11:59:00.000Z' } }, false, NOW)).toBe('waiting')
+    expect(cardOf(chat(), cut, false, NOW)).toMatchObject({ state: 'waiting', cutOff: true })
+    expect(cardOf(chat(), view(), false, NOW).cutOff).toBeUndefined()
+    expect(cardOf(chat({ archivedAt: '2026-11-18T11:59:00.000Z' }), cut, false, NOW).cutOff).toBeUndefined()
+  })
 })
 
 describe('the last message', () => {

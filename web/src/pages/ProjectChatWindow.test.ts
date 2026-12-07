@@ -11,6 +11,7 @@ import { say, t } from '../i18n/index.js'
 import type { Draft } from './chatDraft.js'
 import { permissionAsk } from '../../../src/sessions/permission.js'
 import type { Ask } from '../../../src/sessions/ask.js'
+import { CHAT_CUT_OFF_REPLY } from '../../../src/sessions/cutoff.js'
 import { ProjectChatWindow } from './ProjectChatWindow.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -679,6 +680,25 @@ it('brings the field back with its words once the question is skipped, and they 
   command.mockResolvedValueOnce(undefined)
   await act(async () => host.querySelector<HTMLButtonElement>('.chat__send')!.click())
   await vi.waitFor(() => expect(command).toHaveBeenCalledWith('chats/send', expect.objectContaining({ text: 'half a thought', answers: { 'Which runner?': '' } })))
+})
+
+it('offers Continue on a turn a restart broke off and sends it into the same session, the draft kept (EKR-192)', async () => {
+  const session = { sessionId: 'first-session', ask: null, asking: false, lamp: 'waiting', waitingFor: null, feed: [], cache: null, cutOff: true }
+  live = { config: { projects: {} }, branchDrift: {}, sessions: [session], account: { accounts: [] }, mailbox: {} }
+  transcript.mockResolvedValue({ lines: [{ kind: 'prompt', at: card.lastAt, text: 'Run the build' }], turn: null })
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  await render({ ...card, sessionId: 'first-session', state: 'waiting', cutOff: true })
+  await vi.waitFor(() => expect(host.querySelector('.bubble')?.textContent).toBe('Run the build'))
+  expect(host.querySelector('.chat-banner')?.textContent).toContain(t.session.cutOffTitle)
+  await type(host.querySelector<HTMLTextAreaElement>('.chat__box textarea')!, 'half a thought')
+  command.mockResolvedValueOnce(undefined)
+  const go = [...host.querySelectorAll<HTMLButtonElement>('.chat-banner button')].find((each) => each.textContent === t.session.cutOffContinue)!
+  await act(async () => go.click())
+  await vi.waitFor(() => expect(command).toHaveBeenCalledWith('chats/send', expect.objectContaining({ id: card.id, text: CHAT_CUT_OFF_REPLY, files: [] })))
+  expect(query).not.toHaveBeenCalledWith('chats/renew', expect.anything())
+  expect(host.querySelector<HTMLTextAreaElement>('.chat__box textarea')?.value).toBe('half a thought')
+  expect(host.querySelector('.chat-banner')).toBeNull()
 })
 
 it('denies the call by its button', async () => {
