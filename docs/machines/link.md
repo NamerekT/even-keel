@@ -76,7 +76,7 @@ BTN-1260. A session's hooks (`plugins/agent-bridge/hooks/evenkeel.mjs`, the trac
 - **The receiver.** `HookReceiver` (`src/machine/hook-receiver.ts`) listens on 127.0.0.1 at the page's port (`EVEN_KEEL_PORT`), or on a free port when another process holds it (the log says which); `assembleMachineHost` gets its address as `listen`, so the sessions are given it. It:
   - turns away a request with an `Origin` or a `Host` that is not loopback (403);
   - answers `GET /api/state` itself with the machine's own accounts panel (the settings guard of its account folders reads it);
-  - keeps `POST /api/sessions/<id>/inbox` on the machine (`MachineHost.inboxes`, BTN-1322): the inbox socket's token never goes over the link, and the hub's page takes the route from loopback only (`docs/sessions/chat.md`);
+  - keeps `POST /api/sessions/<id>/inbox` on the machine (`MachineHost.inboxes`, BTN-1322): the inbox socket's token never goes over the link, and the hub's page takes the route from this machine only (`docs/sessions/chat.md`);
   - sets the mail hook's `inbox` flag on the hub's answer by the machine's own `Inboxes` (BTN-1506);
   - answers `POST /api/sessions/<id>/permission` by the machine's own `Approvals` (BTN-1769): its monitor puts the call to the user as the session's ask, so a call held on the hub would never show; 400 for a bad body, 404 for a session or call the machine does not serve;
   - answers `POST /api/updates/warm` {ms} for the machine's own update process ahead of its stop (BTN-1888, `docs/service/updates.md`, "Keep-warm ahead of the stop"): 204 once the pings are answered and their records flushed to the hub, 400 for a bad body;

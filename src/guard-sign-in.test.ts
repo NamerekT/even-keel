@@ -69,6 +69,16 @@ describe('guard: signing in (BTN-1619)', () => {
     expect(guard(bound, hook({ host: 'hub.example.com' }))).toMatchObject({ kind: 'refuse', status: 401 })
   })
 
+  it("lets a hook's POST /inbox in by the address EVEN_KEEL_HOST names, from this machine only (EKR-197)", () => {
+    const bound: GuardSettings = { ...proxied, hosts: guardHosts('100.64.0.1', ['hub.example.com']), hookHost: hookHostOf('100.64.0.1') }
+    const inbox = (fields: Partial<GuardRequest>) =>
+      request({ method: 'POST', url: '/api/sessions/abc/inbox', contentType: 'application/json', host: '100.64.0.1:4747', remote: '100.64.0.1', local: '100.64.0.1', ...fields })
+    expect(guard(bound, inbox({}))).toEqual({ kind: 'pass' })
+    expect(guard(bound, inbox({ remote: '100.64.0.7' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(bound, inbox({ host: 'hub.example.com' }))).toMatchObject({ kind: 'refuse', status: 401 })
+    expect(guard(bound, inbox({ method: 'GET', contentType: undefined }))).toMatchObject({ kind: 'refuse', status: 401 })
+  })
+
   it("lets the tray's GET /api/tray in by the address EVEN_KEEL_HOST names, from this machine only (EKR-177)", () => {
     const bound: GuardSettings = { ...proxied, hosts: guardHosts('100.64.0.1', ['hub.example.com']), hookHost: hookHostOf('100.64.0.1') }
     const tray = (fields: Partial<GuardRequest>) => request({ url: '/api/tray', host: '100.64.0.1:4747', remote: '100.64.0.1', local: '100.64.0.1', ...fields })
