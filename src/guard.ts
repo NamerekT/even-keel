@@ -141,6 +141,7 @@ export interface Visitor {
 export const TOKEN_COOKIE = 'even-keel-token'
 export const OAUTH_CALLBACK_PATH = '/api/profiles/oauth/callback'
 const ATTACH_PATH = '/api/builtin/attach'
+const INBOX_PATH = /^\/api\/sessions\/[^/]+\/inbox$/
 export const AUTH_PREFIX = '/api/auth/'
 const OAUTH_COOKIE = 'even-keel-oauth'
 const OAUTH_SECONDS = 600
@@ -201,7 +202,9 @@ export function guard(settings: GuardSettings, request: GuardRequest): GuardVerd
   // The Windows tray polls that address too, with no key, and an update does not rebuild its exe (EKR-177).
   const url = new URL(request.url, 'http://localhost')
   const tray = request.method === 'GET' && url.pathname === '/api/tray'
-  const hook = host === settings.hookHost && (tray || hookRouteOf(request.method, request.url) !== undefined)
+  // The inbox socket's key is no route of the link (BTN-1322), yet a hook on this machine asks it by that address (EKR-197).
+  const inbox = request.method === 'POST' && INBOX_PATH.test(url.pathname)
+  const hook = host === settings.hookHost && (tray || inbox || hookRouteOf(request.method, request.url) !== undefined)
   if (fromThisMachine(request) && (!asks || isLoopbackHost(host) || hook)) return admitted
   if (!asks) return { kind: 'refuse', status: 401, reason: `${request.remote} is not on this machine and no token is set` }
 
@@ -351,7 +354,8 @@ function typeVerdict({ method, url, contentType }: GuardRequest): GuardVerdict {
   return { kind: 'refuse', status: 415, reason: `POST ${path} came as ${contentType ?? '(no type)'}; the API takes application/json` }
 }
 
-function fromThisMachine({ remote, local }: Pick<GuardRequest, 'remote' | 'local'>): boolean {
+/** Loopback, or a connection to this machine's own address from that same address. */
+export function fromThisMachine({ remote, local }: Pick<GuardRequest, 'remote' | 'local'>): boolean {
   if (remote === undefined) return false
   const address = unmapped(remote)
   return address === '::1' || /^127\./.test(address) || (local !== undefined && address === unmapped(local))

@@ -1,5 +1,6 @@
 import { request, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { networkInterfaces } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
 import { FakeAuthenticator } from './access/authenticator.fixture.js'
 import { AccessBook } from './access/book.js'
@@ -34,7 +35,11 @@ interface Answer {
 }
 
 /** A hub behind a proxy on this machine: every request comes from loopback by the proxy's name. */
-async function hubOf(key: string | null = KEY, extra: { getState?: () => unknown; getTray?: () => unknown; hookHost?: string } = {}) {
+async function hubOf(
+  key: string | null = KEY,
+  extra: { getState?: () => unknown; getTray?: () => unknown; hookHost?: string; listen?: string; inbox?: ServerDeps['inbox'] } = {},
+) {
+  const listen = extra.listen ?? '127.0.0.1'
   const db = await memoryDatabase()
   const hub = new EventHub()
   const book = await AccessBook.load(db, { revoked: (ids) => hub.closeTagged(ids) })
@@ -46,12 +51,13 @@ async function hubOf(key: string | null = KEY, extra: { getState?: () => unknown
     hub,
     getState: extra.getState ?? (() => ({ fake: true })),
     getTray: extra.getTray,
-    guard: () => ({ hosts: guardHosts('127.0.0.1', [HOST, OTHER_HOST]), token: key, book, origins, keyTries, hookHost: extra.hookHost }),
+    inbox: extra.inbox,
+    guard: () => ({ hosts: guardHosts(listen, [HOST, OTHER_HOST]), token: key, book, origins, keyTries, hookHost: extra.hookHost }),
     access,
   }
   const server = createEvenKeelServer(deps as unknown as ServerDeps)
   servers.push(server)
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await new Promise<void>((resolve) => server.listen(0, listen, resolve))
   const port = (server.address() as AddressInfo).port
   const send = (path: string, options: { method?: string; cookie?: string; body?: unknown; host?: string; from?: string; agent?: string; origin?: string; proto?: string; authorization?: string } = {}) =>
     new Promise<Answer>((resolve, reject) => {
@@ -60,7 +66,7 @@ async function hubOf(key: string | null = KEY, extra: { getState?: () => unknown
       if (options.authorization !== undefined) headers.authorization = options.authorization
       if (options.proto !== undefined) headers['x-forwarded-proto'] = options.proto
       if (options.body !== undefined) Object.assign(headers, { 'content-type': 'application/json', origin: options.origin ?? (options.host === undefined ? ORIGIN : `https://${options.host}`) })
-      const req = request({ port, host: '127.0.0.1', path, method: options.method ?? (options.body === undefined ? 'GET' : 'POST'), agent: false, headers }, (res) => {
+      const req = request({ port, host: listen, path, method: options.method ?? (options.body === undefined ? 'GET' : 'POST'), agent: false, headers }, (res) => {
         let body = ''
         res.setEncoding('utf8').on('data', (chunk) => (body += chunk)).on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body }))
       })
@@ -421,6 +427,22 @@ describe("the Windows tray's /api/tray by the address EVEN_KEEL_HOST names (EKR-
     expect(answer.status).toBe(200)
     expect(JSON.parse(answer.body)).toEqual(tray)
     expect((await send('/api/tray')).status).toBe(401)
+  })
+})
+
+/** An address of this machine beyond loopback, as a hub with EVEN_KEEL_HOST on a tailnet or LAN address listens on. */
+const outside = Object.values(networkInterfaces())
+  .flat()
+  .find((each) => each !== undefined && !each.internal && each.family === 'IPv4')?.address
+
+describe('the inbox socket on a hub listening on a non-loopback address (EKR-197)', () => {
+  it.skipIf(outside === undefined)("takes a hook's POST /inbox by that address from this machine", async () => {
+    const registered: string[] = []
+    const inbox = (session: string, socket: string, token: string) => (registered.push(`${session} ${socket} ${token}`), true)
+    const { send } = await hubOf(KEY, { listen: outside, hookHost: outside, inbox })
+    const answer = await send('/api/sessions/abc/inbox', { host: `${outside}:4747`, body: { socket: 'pipe-1', token: 'secret-1' } })
+    expect(answer.status).toBe(204)
+    expect(registered).toEqual(['abc pipe-1 secret-1'])
   })
 })
 

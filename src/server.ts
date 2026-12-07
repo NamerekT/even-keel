@@ -10,7 +10,7 @@ import { CLAUDE } from './claude/name.js'
 import { DEFAULT_BRANCH, RULE_KEYS } from './config.js'
 import { DICTATION_BODY_BYTES } from './dictation/transcribe.js'
 import { formatEvent } from './events.js'
-import type { GuardSettings, Visitor } from './guard.js'
+import { fromThisMachine, type GuardSettings, type Visitor } from './guard.js'
 import { accessRoute } from './access/routes.js'
 import { isLanguage } from './language.js'
 import { englishOf, fail, type Notice } from './notice/notice.js'
@@ -306,7 +306,6 @@ const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, 
 }
 
 const MAX_BODY_BYTES = 64 * 1024
-const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 /** An answer carries its files in base64. */
 const MAX_ANSWER_BYTES = 64 * 1024 * 1024
 const BODY_LIMITS: Record<string, number> = {
@@ -646,10 +645,12 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     return
   }
 
-  // The session's own key comes only from a hook on this machine, never over the network (BTN-1322).
+  // The session's own key comes only from a hook on this machine, never over the network (BTN-1322); by EVEN_KEEL_HOST's
+  // own address it comes from that address, not loopback (EKR-197).
   const inbox = /^\/api\/sessions\/([^/]+)\/inbox$/.exec(path)
   if (request.method === 'POST' && inbox !== null) {
-    if (deps.inbox === undefined || !LOOPBACK.has(request.socket.remoteAddress ?? '')) {
+    const local = fromThisMachine({ remote: request.socket.remoteAddress, local: request.socket.localAddress })
+    if (deps.inbox === undefined || !local) {
       response.writeHead(404).end()
       return
     }
