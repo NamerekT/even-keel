@@ -224,7 +224,7 @@ function modelTagTip(chat: ChatCard): string | null {
 
 function ChatCardButton({ chat, machine, now, narrow, onOpen }: { chat: ChatCard; machine: TaskMachine | null; now: Date; narrow: boolean; onOpen: () => void }) {
   const tone = chatTone(chat.state)
-  const chip = chatChip(chat.state)
+  const chip = chatChip(chat.state, chat.cutOff)
   const percent = contextPercent(chat.context)
   return (
     <button type="button" className="chat-card" onClick={onOpen}>

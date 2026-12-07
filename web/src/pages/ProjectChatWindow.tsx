@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { ChatCard, ChatChoice } from '../../../src/chats/model.js'
-import { noticeOf, type Notice } from '../../../src/notice/notice.js'
+import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
+import { CHAT_CUT_OFF_REPLY } from '../../../src/sessions/cutoff.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
 import type { SessionView } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
@@ -192,6 +193,19 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
     }
   }
 
+  // A turn a restart broke off (EKR-192) goes on in the same session, never through the renewal window: a new session
+  // would not know what the turn left done. The draft stays in the field.
+  const [cutOffClosed, setCutOffClosed] = useState<string | null>(null)
+  const cutOff = (session === undefined ? chat.cutOff === true : session.cutOff === true) && cutOffClosed !== chat.sessionId
+  const goOn = async () => {
+    const retract = parts.onSent(sentLine(null, {}, CHAT_CUT_OFF_REPLY, []), [], false)
+    const ok = await send((_message, sendId) => deliver('chats/send', { id: chat.id, text: CHAT_CUT_OFF_REPLY, answers: {}, files: [], sendId }), false, true)
+    if (ok) {
+      setCutOffClosed(chat.sessionId)
+      onChanged()
+    } else retract(landing())
+  }
+
   const renew = async (picked: ChatChoice) => {
     const answers = ask === null ? {} : askAnswers(ask, picks)
     const ok = await send(async (message) => {
@@ -256,6 +270,23 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
         {failure && (
           <ComposerBanner tone="error" onClose={dismissFailure}>
             {say(failure)}
+          </ComposerBanner>
+        )}
+      </FoldPresence>
+      <FoldPresence className="chat__banner">
+        {cutOff && locked === null && (
+          <ComposerBanner
+            tone="warn"
+            tip={say(notice('session.cutOff', {}))}
+            actions={
+              <button type="button" className="button button--small" disabled={sending} onClick={() => void goOn()}>
+                {t.session.cutOffContinue}
+              </button>
+            }
+            closeTip={t.session.cutOffClose}
+            onClose={() => setCutOffClosed(chat.sessionId)}
+          >
+            {t.session.cutOffTitle}
           </ComposerBanner>
         )}
       </FoldPresence>

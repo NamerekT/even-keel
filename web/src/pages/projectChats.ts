@@ -35,11 +35,11 @@ export function chatsBadge(cards: readonly ChatCard[]): { count: number; tone: '
   return unread > 0 ? { count: unread, tone: 'unread' } : null
 }
 
-export type ChatChip = 'question' | 'working' | 'cold'
+export type ChatChip = 'question' | 'cutOff' | 'working' | 'cold'
 
-/** The chip at the right of a chat's title; `null` — the colour of its icon says enough. */
-export function chatChip(state: ChatState): ChatChip | null {
-  if (state === 'waiting') return 'question'
+/** The chip at the right of a chat's title; `null` — the colour of its icon says enough. `cutOff` — `ChatCard.cutOff`. */
+export function chatChip(state: ChatState, cutOff?: true): ChatChip | null {
+  if (state === 'waiting') return cutOff === true ? 'cutOff' : 'question'
   if (state === 'working' || state === 'starting') return 'working'
   return state === 'cold' ? 'cold' : null
 }

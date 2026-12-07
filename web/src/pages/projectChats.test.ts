@@ -80,6 +80,11 @@ describe('the chip of a chat', () => {
     expect(chatChip('answered')).toBeNull()
     expect(chatChip('error')).toBeNull()
   })
+
+  it('names a turn a restart broke off instead of a question (EKR-192)', () => {
+    expect(chatChip('waiting', true)).toBe('cutOff')
+    expect(chatChip('waiting', undefined)).toBe('question')
+  })
 })
 
 describe('the model tag', () => {
