@@ -1,10 +1,10 @@
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runGit } from '../../git/run.js'
 import { agentSkillsDir } from '../../account/agent-skills.js'
-import { ConfigCopy } from './config-copy.js'
+import { ConfigCopy, watchGlobal } from './config-copy.js'
 import { pendingConflicts } from './conflicts.js'
 import { quietGit } from './quiet-git.fixture.js'
 import { MEMORY_BRANCH } from './sync.js'
@@ -230,5 +230,44 @@ describe('ConfigCopy links the skills for the other agents (BTN-1691)', { timeou
     for (const dir of [join(a.globalDir, 'skills'), a.agents]) expect(() => lstatSync(join(dir, 'review'))).toThrow()
     a.copy.stop()
     b.copy.stop()
+  })
+
+  it('watches ~/.claude/skills a sync laid after the start, and again once it is made anew (EKR-194)', async () => {
+    const globalDir = join(root, 'late', '.claude')
+    mkdirSync(globalDir, { recursive: true })
+    let touches = 0
+    const copy = new ConfigCopy({
+      globalDir,
+      remote: bare,
+      author: 'late',
+      log: () => {},
+      schedule: () => () => {},
+      watch: (folder, changed) => (folder === globalDir ? watchGlobal(folder, () => (touches++, changed())) : () => {}),
+    })
+    const skills = join(globalDir, 'skills')
+    const lay = (name: string) => {
+      mkdirSync(join(copy.folder, 'skills', name), { recursive: true })
+      writeFileSync(join(copy.folder, 'skills', name, 'SKILL.md'), `# ${name}\n`)
+    }
+    await copy.start()
+    expect(existsSync(skills)).toBe(false)
+
+    lay('probe')
+    lay('other')
+    await copy.syncNow()
+    expect(lstatSync(join(skills, 'probe')).isSymbolicLink()).toBe(true)
+    touches = 0
+    rmSync(join(skills, 'probe'))
+    await vi.waitFor(() => expect(touches).toBeGreaterThan(0), { timeout: 10_000, interval: 50 })
+    await copy.syncNow()
+    expect(existsSync(join(copy.folder, 'skills', 'probe'))).toBe(false)
+
+    rmSync(skills, { recursive: true })
+    await copy.syncNow()
+    expect(lstatSync(join(skills, 'other')).isSymbolicLink()).toBe(true)
+    touches = 0
+    rmSync(join(skills, 'other'))
+    await vi.waitFor(() => expect(touches).toBeGreaterThan(0), { timeout: 10_000, interval: 50 })
+    copy.stop()
   })
 })
