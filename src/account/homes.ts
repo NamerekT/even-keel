@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { CLAUDE } from '../claude/name.js'
@@ -10,6 +10,7 @@ import { authFile as openCodeAuthFile, consoleKey, readAuth, keyOf, keyVendor, p
 import { OPENCODE } from '../opencode/name.js'
 import { samePath } from '../paths.js'
 import { REMOTE_AT_STARTUP } from '../sessions/remote.js'
+import { writeAtomic } from '../storage/atomic.js'
 import { readAwsProfiles, shortLivedProfile } from './aws.js'
 import { userCredentials } from './gcloud.js'
 import { cloudEnv, cloudOf, type CloudConnection, type CloudSummary } from './cloud.js'
@@ -27,6 +28,7 @@ const APPROVED_SUFFIX = 20
 const API_KEY_PATTERN = new RegExp(`^\\S{${APPROVED_SUFFIX + 1},}$`)
 const RESERVED = [GLOBAL_ACCOUNT, CODEX_ACCOUNT]
 const CODEX_AUTH = 'auth.json'
+const CODEX_CONFIG = 'config.toml'
 const CODEX_KEY_FIELD = 'OPENAI_API_KEY'
 
 export interface AccountHome {
@@ -397,6 +399,24 @@ export class AccountHomes {
 
   putBackSignIn(copy: SignInCopy): void {
     putBackSignIn(copy)
+    this.forget()
+  }
+
+  /**
+   * Where the folder signs in again, when not in itself (EKR-191): `codex login` signs its folder out first, revoking
+   * its tokens, so Codex signs in in a `.pending-*` folder with the folder's `config.toml`, and `takeSignIn` carries
+   * the sign-in over once it is the folder's own account.
+   */
+  renewal(home: AccountHome, now: Date): AccountHome | undefined {
+    if (home.agent !== CODEX) return undefined
+    const scratch = this.pending(now, CODEX)
+    const config = join(home.dir, CODEX_CONFIG)
+    if (existsSync(config)) copyFileSync(config, join(scratch.dir, CODEX_CONFIG))
+    return scratch
+  }
+
+  takeSignIn(renewal: AccountHome, home: AccountHome): void {
+    writeAtomic(join(home.dir, CODEX_AUTH), readFileSync(join(renewal.dir, CODEX_AUTH), 'utf8'), 0o600)
     this.forget()
   }
 

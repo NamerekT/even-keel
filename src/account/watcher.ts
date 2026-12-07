@@ -599,7 +599,8 @@ export class AccountWatcher {
     const blocked = key === this.options.active() ? renewBlock({ active: key, accounts: [target], loginBlock: this.options.loginBlock() }, key) : null
     if (blocked !== null) throw new NoticeError(loginBlockNotice(blocked))
     const identity = identityOf(status, this.options.signedInAs?.(key)?.last ?? null)
-    this.begin(home, false, undefined, identity === undefined ? undefined : { identity, copy: this.options.homes.copySignIn(home) })
+    const own = identity === undefined ? undefined : { identity, copy: this.options.homes.copySignIn(home) }
+    this.begin(home, false, undefined, own, this.options.homes.renewal(home, this.options.now()))
   }
 
   switchTo(key: string): void {
@@ -753,6 +754,7 @@ export class AccountWatcher {
     this.current = null
     if (running !== undefined) stopLogin(running.child)
     if (running?.adding) this.discard(running.home)
+    if (running?.renewal !== undefined && running.exited !== true) this.discard(running.renewal)
     this.options.onChange()
   }
 
@@ -791,14 +793,20 @@ export class AccountWatcher {
     if (this.running !== undefined) throw fail('login.running', {})
   }
 
-  private begin(home: AccountHome, adding: boolean, method?: string, own?: Running['own']): void {
+  private begin(home: AccountHome, adding: boolean, method?: string, own?: Running['own'], renewal?: AccountHome): void {
     const onLocalLink = (localUrl: string) => {
       if (this.running !== running || this.current === null) return
       this.current = { ...this.current, localUrl }
       this.options.onChange()
     }
-    const child = this.options.agentOf(home).login(home, method, onLocalLink)
-    const running: Running = { child, home, adding, ...(own !== undefined && { own }) }
+    let child: Running['child']
+    try {
+      child = this.options.agentOf(home).login(renewal ?? home, method, onLocalLink)
+    } catch (error) {
+      if (renewal !== undefined) this.discard(renewal)
+      throw error
+    }
+    const running: Running = { child, home, adding, ...(own !== undefined && { own }), ...(renewal !== undefined && { renewal }) }
     this.running = running
     this.output = ''
     this.screen = new TerminalScreen()
@@ -842,6 +850,7 @@ export class AccountWatcher {
     child.on('close', (code) => {
       clearTimeout(timeout)
       if (code === 0 && this.running === running) {
+        running.exited = true
         void this.finish(running)
         return
       }
@@ -867,13 +876,16 @@ export class AccountWatcher {
         if (fullSignIn(home, status)) this.options.homes.enableRemote(home)
         else this.options.homes.share(home)
         this.claimShared(home)
-      } else if (running.own !== undefined && (await this.refusedOther(running, running.own))) {
-        return
+      } else {
+        if (running.own !== undefined && (await this.refusedOther(running, running.own))) return
+        if (running.renewal !== undefined) this.options.homes.takeSignIn(running.renewal, running.home)
       }
     } catch (error) {
       running.adding = false
       this.fail(running, notice('login.setupFailed', { dir: running.home.dir }, { cause: noticeOf(error) }))
       return
+    } finally {
+      if (running.renewal !== undefined) this.discard(running.renewal)
     }
     // The window closes in the same change that brings the account, not seconds before it (EKR-180).
     const open = this.running === running
@@ -893,15 +905,16 @@ export class AccountWatcher {
 
   /**
    * Another account signed in to the folder (EKR-183): signed out, which also clears a Keychain item, and the folder's
-   * own sign-in files put back as they were.
+   * own sign-in files put back as they were. Signed in in a `renewal` folder, the folder itself was never touched.
    */
   private async refusedOther(running: Running, own: NonNullable<Running['own']>): Promise<boolean> {
     const agent = this.options.agentOf(running.home)
-    const refused = otherSignIn(own.identity, await agent.authStatus(running.home))
+    const at = running.renewal ?? running.home
+    const refused = otherSignIn(own.identity, await agent.authStatus(at))
     if (refused === undefined) return false
-    await agent.logout(running.home).catch((error: unknown) => this.options.onError(error))
-    this.options.homes.putBackSignIn(own.copy)
-    if (this.running === running) this.logEnd('refused: another account signed in, the folder put back')
+    await agent.logout(at).catch((error: unknown) => this.options.onError(error))
+    if (running.renewal === undefined) this.options.homes.putBackSignIn(own.copy)
+    if (this.running === running) this.logEnd(`refused: another account signed in, the folder ${running.renewal === undefined ? 'put back' : 'kept'}`)
     this.fail(running, refused)
     void this.refresh()
     return true
@@ -916,6 +929,7 @@ export class AccountWatcher {
     this.running = undefined
     this.current = { ...this.current, error }
     if (running.adding) this.discard(running.home)
+    if (running.renewal !== undefined) this.discard(running.renewal)
     this.options.onChange()
   }
 

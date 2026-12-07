@@ -139,6 +139,10 @@ export interface Running {
   adding: boolean
   /** A sign-in again of a folder whose account is known: only that account is let in, the copy brings back any other (EKR-183). */
   own?: { identity: SignInIdentity; copy: SignInCopy }
+  /** The folder the CLI signs in in instead of `home` (`AccountHomes.renewal`, EKR-191); always removed afterwards. */
+  renewal?: AccountHome
+  /** The CLI ended with 0: `finish` owns `renewal` from here, a cancel no longer removes it. */
+  exited?: true
   /** The CLI ended and the sign-in was taken: the window stays open until the folders are re-read (EKR-180). */
   finishing?: true
 }
