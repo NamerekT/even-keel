@@ -166,6 +166,7 @@ The windows of every subscription account are read every 5 minutes:
 
 - Claude Code's 5-hour and weekly windows, with its own `/usage` command (no quota spent); a plan with only one of them shows the one it has. Between reads, a Claude session through the Agent SDK keeps them fresh with what the CLI reports at each response.
 - A Claude plan's weekly limit of its own for one model (Max, Ultra and Team have one for Fable) — one more meter in the row, named by the model. While that week is used up, a task on that model waits for it, and a task on another model goes on.
+- A Claude seat billed by usage (some Enterprise seats) has neither window, only a monthly spend limit its admin set: the row shows the month as money spent of the limit ("$12.50 of $400.00"). Once the limit is reached, the account waits for the next month and its card says so, until the admin raises the limit.
 - Codex's and OpenCode's ChatGPT windows, from ChatGPT; Copilot's monthly allowance, from GitHub.
 
 Even Keel stays inside them: while a window is used up, the next task waits for its reset. A usage warning names each account it touches, those of other providers included; an account that needs a sign-in says so on its card instead. What happens to a session that hits a limit is in [Handoffs](sessions.md#on-a-usage-limit).

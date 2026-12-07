@@ -9,6 +9,17 @@ export interface LimitWindow {
   used?: number
   /** The size of the allowance `used` counts against (a ChatGPT seat's monthly credits, EKR-132): the page shows both. */
   limit?: number
+  /**
+   * The ISO 4217 currency `used` and `limit` are money of, in its major units (a Claude seat's monthly spend limit,
+   * EKR-193); absent — a count, not money.
+   */
+  currency?: string
+}
+
+/** The first moment of the calendar month after `at`, in UTC: the reset of a monthly cap whose answer names none. */
+export function nextMonthStart(at: string): string {
+  const now = new Date(at)
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString()
 }
 
 export interface RateLimits {

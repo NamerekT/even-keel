@@ -1,6 +1,6 @@
 import { limitSpans, type LimitSpan, type LimitWindow, type RateLimits } from '../../../src/limits/model.js'
 import { formatSpan } from '../format.js'
-import { t } from '../i18n/index.js'
+import { language, t } from '../i18n/index.js'
 
 export const WARM_PERCENT = 80
 export const FULL_PERCENT = 100
@@ -21,18 +21,31 @@ export function usualSpans(limits: RateLimits | null | undefined): boolean {
  * A window's number: what is left of a counted allowance, what was spent of one of a known size (a ChatGPT seat's credits)
  * or of unknown size, else the share used. A narrow column gets what is left as the bare number, the share of a known size.
  */
-export function windowValue(window: Pick<LimitWindow, 'left' | 'used' | 'limit'>, percent: number, short = false): string {
+export function windowValue(window: Counted, percent: number, short = false): string {
   if (window.left !== undefined) return short ? String(window.left) : t.limits.left(window.left)
-  if (window.used !== undefined && window.limit !== undefined) return short ? `${percent}%` : t.limits.usedOf(Math.round(window.used), Math.round(window.limit))
-  if (window.used !== undefined) return short ? t.limits.usedShort(window.used) : t.limits.used(window.used)
+  if (window.used !== undefined && window.limit !== undefined) return short ? `${percent}%` : t.limits.usedOf(amount(window, window.used), amount(window, window.limit))
+  if (window.used !== undefined) return short ? t.limits.usedShort(amount(window, window.used, false)) : t.limits.used(amount(window, window.used, false))
   return `${percent}%`
 }
 
 /** A window's count as a tip's caption and value ("Left 166", "Used 1250 of 5000"); `null` — a window of a share alone. */
-export function windowFact(window: Pick<LimitWindow, 'left' | 'used' | 'limit'>): readonly [string, string] | null {
+export function windowFact(window: Counted): readonly [string, string] | null {
   if (window.left !== undefined) return [t.limits.facts.left, String(window.left)]
-  if (window.used !== undefined && window.limit !== undefined) return [t.limits.facts.used, t.limits.usedOf(Math.round(window.used), Math.round(window.limit))]
-  return window.used === undefined ? null : [t.limits.facts.used, String(window.used)]
+  if (window.used !== undefined && window.limit !== undefined) return [t.limits.facts.used, t.limits.usedOf(amount(window, window.used), amount(window, window.limit))]
+  return window.used === undefined ? null : [t.limits.facts.used, amount(window, window.used, false)]
+}
+
+type Counted = Pick<LimitWindow, 'left' | 'used' | 'limit' | 'currency'>
+
+/** Money in its currency with its minor units ("$12.50", EKR-193), a count as it is or `round`ed to a whole number. */
+function amount(window: Counted, value: number, round = true): string {
+  const count = String(round ? Math.round(value) : value)
+  if (window.currency === undefined) return count
+  try {
+    return new Intl.NumberFormat(language, { style: 'currency', currency: window.currency }).format(value)
+  } catch {
+    return count
+  }
 }
 
 /** A native `title` of facts: the first line as it is, every other a caption and its value a line. */

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n/index.js'
-import { windowValue } from './Limits.js'
+import { windowFact, windowValue } from './Limits.js'
 
 const window = { usedPercentage: 4, resetsAt: '2026-12-01T00:00:00.000Z' }
 
@@ -26,5 +26,16 @@ describe('windowValue', () => {
     expect(windowValue({ ...window, used: 1250.4, limit: 5000 }, 25, true)).toBe('25%')
     setLanguage('en')
     expect(windowValue({ ...window, used: 1250, limit: 5000 }, 25)).toBe('1250 of 5000')
+  })
+
+  it('gives money in its currency, cents kept, in the page language (EKR-193)', () => {
+    const seat = { ...window, used: 12.5, limit: 400, currency: 'USD' }
+    expect(windowValue(seat, 3)).toBe('$12.50 of $400.00')
+    expect(windowValue(seat, 3, true)).toBe('3%')
+    expect(windowFact(seat)).toEqual(['Used', '$12.50 of $400.00'])
+    expect(windowValue({ ...window, used: 12.5, currency: 'USD' }, 0)).toBe('$12.50 used')
+    expect(windowFact({ ...window, used: 12.5, currency: 'USD' })).toEqual(['Used', '$12.50'])
+    setLanguage('ru')
+    expect(windowValue(seat, 3).replace(/\s/g, ' ')).toBe('12,50 $ из 400,00 $')
   })
 })
