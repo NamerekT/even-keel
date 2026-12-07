@@ -101,6 +101,8 @@ export interface ChatCard {
   previous: string | null
   /** The machine it runs on (BTN-1614); absent — an older service. */
   machine?: string
+  /** Its state is `waiting` because a restart broke its last turn off (`SessionView.cutOff`, EKR-192). */
+  cutOff?: true
 }
 
 /** The last choice of a new chat in a project, offered first in the window of a new session. */
@@ -196,8 +198,12 @@ export function archiveDue(lastAt: string, now: Date): boolean {
   return now.getTime() - Date.parse(lastAt) >= ARCHIVE_AFTER_MS
 }
 
-type StateView = Pick<SessionView, 'lamp' | 'asking' | 'ask' | 'waitingFor' | 'startupDialog' | 'apiErrorKind' | 'cache' | 'lastActivityAt'>
+type StateView = Pick<SessionView, 'lamp' | 'asking' | 'ask' | 'waitingFor' | 'startupDialog' | 'apiErrorKind' | 'cache' | 'lastActivityAt' | 'cutOff'>
 
+/**
+ * A turn a restart broke off (`SessionView.cutOff`, EKR-192) waits for the user whatever its cache: the chat is never
+ * answered without an answer, nor stopped as cold, which would drop the mark and its Continue.
+ */
 export function stateOf(chat: Pick<ChatRecord, 'sessionId' | 'archivedAt' | 'last'>, view: StateView | undefined, starting: boolean, now: Date): ChatState {
   if (chat.archivedAt !== null) return 'archived'
   if (starting) return 'starting'
@@ -206,7 +212,7 @@ export function stateOf(chat: Pick<ChatRecord, 'sessionId' | 'archivedAt' | 'las
     // The launch can finish before the machine publishes its first session view.
     return chat.last?.from === 'user' && now.getTime() - Date.parse(chat.last.at) < BOOT_WAIT_MS ? 'starting' : 'cold'
   }
-  if (view.asking || view.ask !== null || view.waitingFor !== null || view.startupDialog !== null) return 'waiting'
+  if (view.asking || view.ask !== null || view.waitingFor !== null || view.startupDialog !== null || view.cutOff === true) return 'waiting'
   if (view.lamp === 'working') return 'working'
   if (view.lamp === 'limit' || view.lamp === 'error') return 'error'
   if (view.apiErrorKind !== null && view.apiErrorKind !== 'transient') return 'error'
@@ -259,6 +265,7 @@ export function keptTitleOf(chat: ChatRecord): string | null {
 
 export function cardOf(chat: ChatRecord, view: SessionView | undefined, starting: boolean, now: Date): ChatCard {
   const last = (chat.archivedAt === null ? lastMessageOf(view) : null) ?? chat.last
+  const state = stateOf(chat, view, starting || (chat.pending !== null && chat.sessionId === null), now)
   return {
     id: chat.id,
     project: chat.project,
@@ -268,7 +275,7 @@ export function cardOf(chat: ChatRecord, view: SessionView | undefined, starting
     model: chat.model,
     ...(view?.modelTitle !== undefined && view.model === chat.model ? { modelTitle: view.modelTitle } : {}),
     effort: chat.effort,
-    state: stateOf(chat, view, starting || (chat.pending !== null && chat.sessionId === null), now),
+    state,
     context: view === undefined ? null : { tokens: view.contextTokens, window: view.contextWindow },
     last,
     lastAt: lastAtOf(chat, view),
@@ -278,5 +285,6 @@ export function cardOf(chat: ChatRecord, view: SessionView | undefined, starting
     successor: chat.successor,
     previous: chat.previous,
     ...(chat.machine !== null && { machine: chat.machine }),
+    ...(state === 'waiting' && view?.cutOff === true && { cutOff: true as const }),
   }
 }

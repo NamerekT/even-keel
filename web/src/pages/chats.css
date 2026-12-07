@@ -210,7 +210,8 @@
   white-space: nowrap;
 }
 
-.chip.chat-card__chip--question {
+.chip.chat-card__chip--question,
+.chip.chat-card__chip--cutOff {
   background: var(--warn-bg);
   color: var(--warn-fg);
 }

@@ -90,6 +90,21 @@ describe('ProjectChats: idle sessions (BTN-1653)', { timeout: 120_000 }, () => {
     }
   })
 
+  it('leaves a chat whose turn a restart broke off, however cold its cache: its Continue needs the session (EKR-192)', async () => {
+    const { chats, calls, sessions, close, tick } = await setup()
+    try {
+      const { id } = await chats.create(ABC, { account: 'global', model: null, effort: null })
+      await chats.send(id, { text: 'Run the build', files: [] })
+      sessions.push(view(id, `session-${id}`, { agent: 'codex', cutOff: true, lastActivityAt: at(0) }))
+      tick(60 * 60_000)
+      await chats.sweep()
+      expect(stops(calls)).toEqual([])
+      expect(chats.list(ABC)).toEqual([expect.objectContaining({ id, state: 'waiting', cutOff: true })])
+    } finally {
+      await close()
+    }
+  })
+
   it("stops the machine's longest idle chat for a new one over the ceiling, never one that works", async () => {
     const { chats, calls, sessions, logged, close, tick } = await setup()
     try {

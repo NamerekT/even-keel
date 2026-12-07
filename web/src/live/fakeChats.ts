@@ -198,7 +198,7 @@ function fakeMail(card: ChatCard): Mail[] {
 /**
  * The project chats of `dev:fake` (BTN-1231): `?chats=none` — none, `?chats=many` — a dozen active ones, `?chats=long`
  * an OpenCode one with a long model name first, `?chats=packages` a last choice with packages of its own, `?chats=empty`
- * an untitled chat with no session too; by default four active (waiting, answered unread, working, cold on
+ * an untitled chat with no session too, `?chats=cutOff` the Codex one's turn broken off by a restart; by default four active (waiting, answered unread, working, cold on
  * Codex) and 25 archived. Kept per page load, so a new chat, a message and a read stay until a reload.
  */
 export function fakeChats(mode: string | null) {
@@ -211,6 +211,11 @@ export function fakeChats(mode: string | null) {
       const cards = mode === 'none' ? [] : mode === 'long' ? [longModelChat(state, project), ...active(state, project)] : active(state, project)
       // `?chats=empty`: an untitled chat with no session yet, its menu offers Delete (BTN-1775).
       if (mode === 'empty') cards.unshift(card(state, project, { id: `${project}-empty`, title: null, state: 'new', context: null, last: null, sessionId: null, lastAt: ago(2) }))
+      // `?chats=cutOff`: a restart broke the Codex chat's turn off, its message unanswered (EKR-192).
+      if (mode === 'cutOff') {
+        const at = cards.findIndex((each) => each.agent === 'codex')
+        if (at >= 0) cards[at] = { ...cards[at]!, state: 'waiting', cutOff: true, last: { from: 'user', text: 'Run the export on the sample project and show me the file.', at: ago(3) }, lastAt: ago(3) }
+      }
       const extra =
         mode === 'many'
           ? Array.from({ length: 8 }, (_, index) =>
@@ -283,6 +288,7 @@ export function fakeChats(mode: string | null) {
         if (card.sessionId === null) return []
         const own = { sessionId: card.sessionId, agent: card.agent, account: card.account, model: card.model, effort: card.effort, branch: null }
         if (card.state === 'working') return [{ ...session(card.id, card.context?.tokens ?? 0, 'working'), ...own }]
+        if (card.cutOff === true) return [{ ...session(card.id, card.context?.tokens ?? 0, 'waiting'), ...own, cutOff: true }]
         // `?chats=permission`: the first chat's session waits on a tool call to approve (BTN-1769).
         if (mode === 'permission' && card.state === 'waiting' && card.id.endsWith('-chat-1')) {
           return [{ ...session(card.id, card.context?.tokens ?? 0, 'waiting'), ...own, waitingFor: 'permission prompt', asking: true, ask: FAKE_PERMISSION }]

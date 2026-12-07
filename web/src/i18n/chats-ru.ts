@@ -8,8 +8,8 @@ export const chatsRu = {
   active: 'Активные',
   archive: 'Архив',
   sections: 'Чаты проекта',
-  chips: { question: 'Вопрос', working: 'работает', cold: 'кэш остыл' },
-  chipsShort: { question: '?', working: '…', cold: 'кэш остыл' },
+  chips: { question: 'Вопрос', cutOff: 'оборван', working: 'работает', cold: 'кэш остыл' },
+  chipsShort: { question: '?', cutOff: 'оборван', working: '…', cold: 'кэш остыл' },
   tones: {
     working: 'Работает',
     waiting: 'Ждёт вас',

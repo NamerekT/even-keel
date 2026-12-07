@@ -9,8 +9,8 @@ export const chatsEn: typeof chatsRu = {
   active: 'Active',
   archive: 'Archive',
   sections: 'Project chats',
-  chips: { question: 'Question', working: 'working', cold: 'cache cold' },
-  chipsShort: { question: '?', working: '…', cold: 'cache cold' },
+  chips: { question: 'Question', cutOff: 'broke off', working: 'working', cold: 'cache cold' },
+  chipsShort: { question: '?', cutOff: 'broke off', working: '…', cold: 'cache cold' },
   tones: {
     working: 'Working',
     waiting: 'Waits for you',
