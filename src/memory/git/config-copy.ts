@@ -1,4 +1,4 @@
-import { type FSWatcher, readFileSync, statSync } from 'node:fs'
+import { type FSWatcher, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { linkAgentSkills } from '../../account/agent-skills.js'
 import { configStore, settleStores } from '../../account/share.js'
@@ -147,22 +147,19 @@ function cut(text: string): string {
  * The global folder's own files and its `skills` (a skill deleted there, BTN-1736): everything else in it is the CLI's.
  * `skills` absent at the start, or removed and made anew, is watched once an event of the global folder names it: the
  * sync that lays it comes after the start (EKR-194). A watcher of a removed folder does not always close by itself
- * (Linux), so the folder is told from its successor by its `ino`.
+ * (Linux), and ext4 hands the folder made anew the removed one's `ino`, so every such event opens a new watcher.
  */
 export function watchGlobal(folder: string, changed: () => void): () => void {
   const names = new Set<string>(CONFIG_FILES)
   const path = join(folder, 'skills')
-  let skills: { watcher: FSWatcher; ino: number } | undefined
+  let skills: FSWatcher | undefined
   let closed = false
   const watchSkills = () => {
     if (closed) return
-    const ino = inoOf(path)
-    if (skills !== undefined && skills.ino === ino) return
-    skills?.watcher.close()
+    skills?.close()
     skills = undefined
-    if (ino === undefined) return
     try {
-      skills = { watcher: watchWhileThere(path, {}, () => changed()), ino }
+      skills = watchWhileThere(path, {}, () => changed())
     } catch {
       // gone again: an event of the global folder names it once a sync lays it
     }
@@ -175,14 +172,6 @@ export function watchGlobal(folder: string, changed: () => void): () => void {
   return () => {
     closed = true
     watcher.close()
-    skills?.watcher.close()
-  }
-}
-
-function inoOf(path: string): number | undefined {
-  try {
-    return statSync(path).ino
-  } catch {
-    return undefined
+    skills?.close()
   }
 }
