@@ -14,16 +14,6 @@ Not checked: a revert release (`### Reverted` in its notes) shown on the page, s
 
 If it is wrong: the page stays on "updating…" and the service does not come back. Start it by hand (`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.even-keel.plist`), see `logs/update.log`, and if the checkout is on the new tag but the build failed, finish by hand: `npm ci`, `npm run build`, start.
 
-## Installing and updating with npm (BTN-265)
-
-Checked live on Windows (2026-10-22), before the first publish: `npm pack` of the package (about 1 MB, `dist/src`, `dist/tally`, `dist/web`, the service scripts), its global install into a separate prefix, `even-keel --help` with the data folder, Even Keel run in the foreground from `dist` with its state in the data folder (the page's API answered, the Tally worker from `dist/tally/src` collected), and `even-keel update` to a missing version: npm failed and the service of a clone stayed untouched.
-
-The Windows Sandbox run against a local registry (2026-10-23: `npx`, the service in session 0, the update button with its rollback and Revert, `even-keel update` and `uninstall`), the Linux systemd user unit (2026-11-02) and the Mac's launchd agent with the first rc publishes and updates (BTN-312, 2026-11-03) are in [verified](../verified/updating.md). npm 11 warns that two dependencies' install scripts (`msgpackr-extract`, `core-js`) are not allowed and skips them; Even Keel runs without them.
-
-Not checked: the update button of an npm install on Linux, and `even-keel update` under systemd.
-
-If it is wrong: `npx even-keel` fails or the service does not start. Install from a clone (the README's quick start, the second way), or install the package by hand — `npm install --global even-keel@<version>`, then `even-keel` in a terminal; a failed update is put back by `npm install --global even-keel@<old version>`. The service's log is in `logs/` of the data folder (`even-keel --help` names it) on Windows and macOS, in `journalctl --user -u even-keel` on Linux.
-
 ## The page's address after install and update (EKR-111)
 
 `even-keel install` (and the first install from `npx`) and `even-keel update` print the page's address from `EVEN_KEEL_HOST`/`EVEN_KEEL_PORT` of the environment and the data folder's `.env`, once the page answers or after 30 s with the log's place; the first install from `npx` then opens the browser (`cmd /c start`, `open`, `xdg-open` only with a display and not by SSH). Checked from real installs on Windows and Linux, over SSH and without systemd ([verified](../verified/updating.md)); on Linux the opener was a stub that logs its argument. Not checked: anything on macOS (`open`, an SSH session to a Mac), a real browser opened by `xdg-open` on a Linux desktop, and the 30 s wait running out.
