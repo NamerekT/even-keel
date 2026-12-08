@@ -695,10 +695,25 @@ it('offers Continue on a turn a restart broke off and sends it into the same ses
   command.mockResolvedValueOnce(undefined)
   const go = [...host.querySelectorAll<HTMLButtonElement>('.chat-banner button')].find((each) => each.textContent === t.session.cutOffContinue)!
   await act(async () => go.click())
-  await vi.waitFor(() => expect(command).toHaveBeenCalledWith('chats/send', expect.objectContaining({ id: card.id, text: CHAT_CUT_OFF_REPLY, files: [] })))
+  await vi.waitFor(() => expect(command).toHaveBeenCalledWith('chats/send', expect.objectContaining({ id: card.id, text: CHAT_CUT_OFF_REPLY, files: [], goOn: true })))
   expect(query).not.toHaveBeenCalledWith('chats/renew', expect.anything())
   expect(host.querySelector<HTMLTextAreaElement>('.chat__box textarea')?.value).toBe('half a thought')
   expect(host.querySelector('.chat-banner')).toBeNull()
+})
+
+it('shows the first message going again on Continue of a turn cut off before the session got it (EKR-200)', async () => {
+  const session = { sessionId: 'first-session', ask: null, asking: false, lamp: 'waiting', waitingFor: null, feed: [], cache: null, cutOff: true }
+  live = { config: { projects: {} }, branchDrift: {}, sessions: [session], account: { accounts: [] }, mailbox: {} }
+  transcript.mockResolvedValue({ lines: [], turn: null })
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  await render({ ...card, sessionId: 'first-session', state: 'waiting', cutOff: true, unsent: true, last: { from: 'user', text: 'Fix the header', at: card.lastAt } })
+  command.mockResolvedValueOnce(undefined)
+  const go = await vi.waitFor(() => [...host.querySelectorAll<HTMLButtonElement>('.chat-banner button')].find((each) => each.textContent === t.session.cutOffContinue)!)
+  await act(async () => go.click())
+  await vi.waitFor(() => expect(command).toHaveBeenCalledWith('chats/send', expect.objectContaining({ id: card.id, goOn: true })))
+  await vi.waitFor(() => expect(bubbles(host)).toContain('Fix the header'))
+  expect(bubbles(host)).not.toContain(CHAT_CUT_OFF_REPLY)
 })
 
 it('denies the call by its button', async () => {
