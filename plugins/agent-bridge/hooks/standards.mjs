@@ -174,7 +174,7 @@ export function missingAnswers(questions, answers) {
     .filter(({ at, length }) => {
       if (at < 0) return true;
       const next = found.map((other) => other.at).filter((other) => other > at).sort((a, b) => a - b)[0] ?? text.length;
-      return !/\w/.test(text.slice(at + length, next));
+      return !/[\p{L}\p{N}]/u.test(text.slice(at + length, next));
     })
     .map(({ question }) => question);
 }

@@ -161,6 +161,12 @@ describe("checkQuestions and missingAnswers", () => {
     expect(missingAnswers(questions, "")).toEqual(questions);
   });
 
+  it("counts an answer written in Cyrillic only", () => {
+    const questions = checkQuestions(DOC);
+    const cyrillic = "- Is any part of the screen empty?\n  Нет, всё занято.\n- Is there a `code` in the text a person reads?\n  Нет — «Проверить» ⋯";
+    expect(missingAnswers(questions, cyrillic)).toEqual([]);
+  });
+
   it("names the answers file after the document", () => {
     expect(answersFile(design)).toBe(".temp/design-check.md");
     expect(answersFile({ doc: "STYLE" })).toBe(".temp/STYLE-check.md");
