@@ -58,15 +58,18 @@ describe('sessionRows', () => {
     expect(await agent.image!(home, 'ses_a', 'c1', 0.5)).toBeUndefined()
   })
 
-  it("leaves a tool's output and metadata out, but the chat's message the plugin kept in it", async () => {
+  it("leaves a tool's output and metadata out, but the chat's message the plugin kept in it and a shell call's end", async () => {
     const tool = (metadata: Record<string, unknown>) => ({ type: 'tool', tool: 'bash', state: { status: 'completed', input: { command: 'ls' }, output: 'a\nb', metadata } })
+    const read = { type: 'tool', tool: 'read', state: { status: 'completed', input: { filePath: 'a.ts' }, output: 'text', metadata: { lines: 1 } } }
     const posted = { type: 'text', text: 'Mind the docs.', metadata: { evenKeel: { mail: 'Mind the docs.' } } }
-    const dir = account([tool({ exit: 0 }), tool({ exit: 0, evenKeel: { mail: 'Mind the docs.' } }), { type: 'text', text: 'Done.' }, posted])
+    const dir = account([tool({ exit: 0 }), tool({ exit: 2, evenKeel: { mail: 'Mind the docs.' } }), { type: 'text', text: 'Done.' }, posted, read])
     const parts = (await sessionRows(dir, 'ses_a'))!.parts.map((part) => JSON.parse(part.data))
-    expect(parts[0].state).toEqual({ status: 'completed', input: { command: 'ls' } })
-    expect(parts[1].state).toEqual({ status: 'completed', input: { command: 'ls' }, metadata: { evenKeel: { mail: 'Mind the docs.' } } })
+    // A shell call keeps its output's end and its exit code for the panel of checks (BTN-1304).
+    expect(parts[0].state).toEqual({ status: 'completed', input: { command: 'ls' }, outputTail: 'a\nb', exitCode: 0 })
+    expect(parts[1].state).toEqual({ status: 'completed', input: { command: 'ls' }, outputTail: 'a\nb', exitCode: 2, metadata: { evenKeel: { mail: 'Mind the docs.' } } })
     expect(parts[2]).toEqual({ type: 'text', text: 'Done.' })
     expect(parts[3]).toEqual(posted)
+    expect(parts[4].state).toEqual({ status: 'completed', input: { filePath: 'a.ts' } })
   })
 
   it("reads the calls' outputs and the subagents' sessions for the logbook only when asked (BTN-1879)", async () => {

@@ -3,6 +3,7 @@ import type { BadgeStatus } from '../badge/status.js'
 import type { Notice } from '../notice/notice.js'
 import type { UnansweredMail } from '../state.js'
 import type { Ask, AskAnswers } from './ask.js'
+import type { CallEnd } from './checks.js'
 import type { Share } from './share.js'
 
 export type Stage = 'task' | 'recon' | 'edit' | 'test' | 'commit' | 'merge'
@@ -67,6 +68,11 @@ export interface FeedLine {
   result?: string
   /** How long a tool line's call ran, in ms, only in a whole transcript; absent — it runs yet, or the agent does not tell (BTN-1303). */
   took?: number
+  /**
+   * How a shell call of a tool line ended, only in a whole transcript: failed by the agent's word, and the end of its
+   * output where the command may be a check (BTN-1304, `src/sessions/checks.ts`); absent — it runs yet, or not a shell call.
+   */
+  ended?: CallEnd
 }
 
 /** What a read of a whole transcript for the logbook adds to its lines (BTN-1879); the page never asks for either. */
@@ -129,6 +135,8 @@ export interface Feed {
    * (`lateTook`), by call id: a reader that reads from a line on adds them to the lines it has. Absent — none.
    */
   took?: Record<string, number>
+  /** `ended` of the same calls (`lateTook`), by call id. Absent — none. */
+  ended?: Record<string, CallEnd>
 }
 
 export interface TranscriptSummary {

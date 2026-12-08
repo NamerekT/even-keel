@@ -27,6 +27,7 @@ import { SHARE_TOOL, shareOf, type Share } from './share.js'
 import { SIGN_IN_CONTINUE } from './signins.js'
 import { withoutToolHint } from './tool-hint.js'
 import { tookOf } from './took.js'
+import { callEnd } from './checks.js'
 
 /** The CLI's refusal of a sign-in that ran out, "Login expired · Please run /login" (BTN-2024), whatever `error` it names. */
 const SIGN_IN_ASKED = /\bplease run \/login\b/i
@@ -343,6 +344,7 @@ export class TranscriptFold {
         this.callLines.delete(block.tool_use_id)
         const took = tookOf(call.at, entry.timestamp ?? '')
         if (took !== undefined) call.took = took
+        if (call.detail !== undefined) call.ended = callEnd(call.detail, block.is_error === true, resultText(block.content))
         if (this.extras.results === true) call.result = resultText(block.content)
       }
       this.runningTools.delete(block.tool_use_id)

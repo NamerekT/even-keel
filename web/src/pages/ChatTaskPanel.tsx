@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { TaskCard as Card } from '../../../src/tracker/card.js'
 import { say, t } from '../i18n/index.js'
@@ -6,6 +6,8 @@ import { useLive } from '../live/context.js'
 import { Loader } from '../ui/Loader.js'
 import { stillMotion } from '../ui/landing.js'
 import { useLoader } from '../ui/loaderPhase.js'
+import { Segmented } from '../stats/common.js'
+import { PrevIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { Attachments } from './Attachments.js'
 import { recallCard, rememberCard } from './cardMemory.js'
@@ -15,6 +17,7 @@ import './card.css'
 import './cardMain.css'
 import './cardSide.css'
 import './chatTask.css'
+import '../stats/overview.css'
 
 const OPEN_KEY = 'even-keel.chat.taskPanel'
 
@@ -51,10 +54,21 @@ export function useTaskPanelOpen(): TaskPanelOpen {
   return { open, leaving, moved, choose, left: () => setLeaving(false) }
 }
 
+/** What the panel shows: the task's card or the session's checks (BTN-1304). */
+export type PanelTab = 'task' | 'checks'
+
 interface Props {
   /** The task's project GUID: the card is remembered by it, as the full card's. */
   project: string
-  task: string
+  /** `null` — a chat with no card (a fix of main): the panel holds only the checks. */
+  task: string | null
+  tab: PanelTab
+  onTab: (tab: PanelTab) => void
+  /** The checks tab's content, and whether its last run of some kind failed: the tab's red mark. */
+  checks: ReactNode
+  failed: boolean
+  /** On a phone the panel is a screen over the chat: its head names the chat and leads back to it. */
+  screen?: { title: ReactNode; onBack: () => void }
   /** Changes when the session's turn moves on: a session that wrote to its task is read anew. */
   beat: string
   /** Closes the chat and opens the full card of `task`, or of a task the text links to. */
@@ -70,16 +84,19 @@ interface Props {
  * The chat window's task panel (BTN-891): the card's title, status, description, attachments and comments, read only —
  * the task is edited and commented on in its full card, the button at the bottom.
  */
-export function ChatTaskPanel({ project, task, beat, onCard, slide, leaving, onLeft }: Props) {
+export function ChatTaskPanel({ project, task, tab, onTab, checks, failed, screen, beat, onCard, slide, leaving, onLeft }: Props) {
   const { card: load, state } = useLive()
-  const [card, setCard] = useState<Card | null | undefined>(() => recallCard(project, task))
+  const [card, setCard] = useState<Card | null | undefined>(() => (task === null ? null : recallCard(project, task)))
   const [error, setError] = useState<Notice | null>(null)
   // Read anew as the full card is: when the poll brings the task changed, and when the session's turn moves on.
   const row = JSON.stringify(state?.tasks.find((each) => each.project === project && each.id === task) ?? null)
-  const phase = useLoader(card === undefined && error === null)
+  const phase = useLoader(task !== null && card === undefined && error === null)
   const markdown = useCardMarkdown(state, onCard, card?.attachments ?? [])
+  const shown: PanelTab = task === null ? 'checks' : tab
+  const text = t.session.chat.checks
 
   useEffect(() => {
+    if (task === null) return
     let live = true
     load(task).then(
       (answer) => {
@@ -97,15 +114,38 @@ export function ChatTaskPanel({ project, task, beat, onCard, slide, leaving, onL
 
   return (
     <aside
-      className={`chat-task${slide ? ' chat-task--slide' : ''}${leaving ? ' chat-task--leaving' : ''}`}
-      aria-label={t.session.chat.task.panel(task)}
+      className={`chat-task${slide ? ' chat-task--slide' : ''}${leaving ? ' chat-task--leaving' : ''}${screen === undefined ? '' : ' chat-task--screen'}`}
+      aria-label={task === null ? text.panel : t.session.chat.task.panel(task)}
       inert={leaving}
       onTransitionEnd={(event) => {
         if (leaving && event.target === event.currentTarget && event.propertyName === 'width') onLeft()
       }}
     >
+      {screen !== undefined && (
+        <header className="chat-task__screen-head">
+          <button type="button" className="panel__close chat-task__back" aria-label={text.back} onClick={screen.onBack}>
+            <PrevIcon />
+          </button>
+          <span className="chat-task__screen-title">{screen.title}</span>
+        </header>
+      )}
+      {task !== null && (
+        <div className="chat-task__tabs">
+          <Segmented
+            label={text.tabs}
+            value={shown}
+            onChange={onTab}
+            options={[
+              ['task', text.task],
+              ['checks', <>{text.tab}{failed && <span className="chat-checks__mark" aria-hidden="true" />}</>, failed ? `${text.tab}: ${text.failedMark}` : text.tab],
+            ]}
+          />
+        </div>
+      )}
       <div className="chat-task__scroll">
-        {phase !== 'done' ? (
+        {shown === 'checks' ? (
+          checks
+        ) : phase !== 'done' ? (
           <Loader phase={phase} label={t.card.loading} fit="fill" />
         ) : (
           <>
@@ -128,13 +168,15 @@ export function ChatTaskPanel({ project, task, beat, onCard, slide, leaving, onL
           </>
         )}
       </div>
-      <footer className="chat-task__foot">
-        <Tipped tip={t.session.chat.task.openCardTip} align="start">
-          <button type="button" className="button" onClick={() => onCard(task)}>
-            {t.session.chat.task.openCard}
-          </button>
-        </Tipped>
-      </footer>
+      {task !== null && shown === 'task' && (
+        <footer className="chat-task__foot">
+          <Tipped tip={t.session.chat.task.openCardTip} align="start">
+            <button type="button" className="button" onClick={() => onCard(task)}>
+              {t.session.chat.task.openCard}
+            </button>
+          </Tipped>
+        </footer>
+      )}
     </aside>
   )
 }

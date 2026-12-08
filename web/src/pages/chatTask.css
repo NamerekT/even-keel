@@ -99,6 +99,57 @@
   margin-bottom: var(--space-8);
 }
 
+/* The switch between the task and the checks (BTN-1304), across the panel's top. */
+.chat-task__tabs {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-12) var(--space-16) 0;
+}
+
+.chat-task__tabs .segmented {
+  display: flex;
+  width: 100%;
+}
+
+.chat-task__tabs .segmented__item {
+  flex: 1;
+}
+
+/* On a phone the checks are a screen over the chat: a head with the way back, the panel the whole window. */
+.chat-task.chat-task--screen {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  align-items: stretch;
+  width: auto;
+  max-width: none;
+  border: 0;
+  border-radius: var(--radius-inner);
+  box-shadow: none;
+}
+
+.chat-task.chat-task--screen > * {
+  width: auto;
+}
+
+.chat-task__screen-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--chat-head);
+  padding: 0 var(--space-12) 0 var(--space-6);
+  border-bottom: 1px solid var(--border);
+}
+
+.chat-task__screen-title {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-14);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .chat-task__foot {
   display: flex;
   padding: var(--space-12) var(--space-16);

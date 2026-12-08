@@ -35,3 +35,17 @@ describe("the usual time of a feed's commands (BTN-1303)", () => {
     expect(await (await post({ project: 'p-1', session: 's-1', commands: ['npm test'] })).json()).toEqual({})
   })
 })
+
+describe("the checks of a feed's commands (BTN-1304)", () => {
+  it("answers what the project's reading of the commands found, the commands' texts only", async () => {
+    const check = { kinds: ['test' as const], runners: ['vitest'] }
+    const checks = vi.fn(async () => ({ 'npm test': check }))
+    const server = createEvenKeelServer({ checks, hub: new EventHub(), getState: () => ({}), guard: () => ({ hosts: new Set(['127.0.0.1']), token: null }) } as unknown as ServerDeps)
+    servers.push(server)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/project/checks`
+    const answer = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: 'p-1', commands: ['npm test', 3] }) })
+    expect(await answer.json()).toEqual({ 'npm test': check })
+    expect(checks).toHaveBeenCalledWith('p-1', ['npm test'])
+  })
+})

@@ -2,6 +2,7 @@ import { ttlWithin } from '../sessions/cache.js'
 import { describeTool, diffSize, flatten, lineCount, type EditSize } from '../sessions/entry.js'
 import { mailIn, type DeliveredMail } from '../sessions/mail.js'
 import { tookOf } from '../sessions/took.js'
+import { callEnd } from '../sessions/checks.js'
 import { isTransientError } from '../sessions/transient.js'
 import {
   callFacts,
@@ -357,6 +358,10 @@ export class CopilotFold {
       this.callLines.delete(id!)
       const took = tookOf(this.runStarts.get(id!) ?? call.at, at)
       if (took !== undefined) call.took = took
+      if (call.detail !== undefined) {
+        const exit = record(data.shellExecution)?.exitCode
+        call.ended = callEnd(call.detail, data.success === false || (typeof exit === 'number' && exit !== 0), resultOf(data))
+      }
       if (this.extras.results === true) call.result = resultOf(data).trim()
     }
     if (id !== undefined) this.runStarts.delete(id)

@@ -78,6 +78,7 @@ import { connectImportSource } from '../tracker/import-source.js'
 import { attachmentsDirOf } from '../builtin/files.js'
 import { BUILTIN } from '../builtin/model.js'
 import { servedSession } from '../sessions/served.js'
+import { commandChecks } from '../sessions/check-scripts.js'
 import { runOf } from './demo.js'
 import { checkWidth } from './width-cap.js'
 
@@ -794,6 +795,11 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       if (key === undefined || commands.length === 0) return {}
       const answer = await ctx.stats.usual(key, session, commands)
       return answer.state === 'ok' ? answer.data : {}
+    },
+    checks: async (project, commands) => {
+      const settings = ctx.configStore.view().projects[project]
+      if (settings === undefined || commands.length === 0) return {}
+      return commandChecks(ctx.configStore.current.projects[project], settings.check, commands)
     },
     notify: ctx.notify.control,
     leaks: {

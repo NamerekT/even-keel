@@ -303,6 +303,8 @@ const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, 
   },
   'project/usual': async ({ usual }, body) =>
     (await usual?.(projectOf(body), textOf(body.session, 'session'), Array.isArray(body.commands) ? body.commands.filter((each) => typeof each === 'string') : [])) ?? {},
+  'project/checks': async ({ checks }, body) =>
+    (await checks?.(projectOf(body), Array.isArray(body.commands) ? body.commands.filter((each) => typeof each === 'string') : [])) ?? {},
   'project/branches': ({ settings }, body) => settings.branches(projectOf(body)),
   'project/git/changes': ({ settings }, body) => settings.gitChanges(projectOf(body)),
   'project/badge/check': ({ settings }, body) => settings.checkBadge(projectOf(body), textOf(body.url, 'url'), textOf(body.slug, 'slug')),

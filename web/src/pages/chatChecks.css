@@ -1,0 +1,273 @@
+/* The session's checks (BTN-1304): a card a kind in the chat's side panel, and the chip of the last one under the field. */
+
+.chat-checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.chat-checks__empty {
+  margin: 0;
+  font-size: var(--text-13);
+}
+
+.chat-check {
+  --check-tone: var(--lamp-idle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--text-13);
+}
+
+.chat-check--passed {
+  --check-tone: var(--lamp-done);
+}
+
+.chat-check--failed {
+  --check-tone: var(--lamp-error);
+  border-color: color-mix(in srgb, var(--lamp-error) 55%, var(--border));
+}
+
+.chat-check--running {
+  --check-tone: var(--lamp-working);
+}
+
+.chat-check__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.chat-check__kind {
+  font-size: var(--text-14);
+  font-weight: 600;
+}
+
+.chat-check__outcome {
+  color: var(--check-tone);
+  font-size: var(--text-12);
+}
+
+.chat-check--unknown .chat-check__outcome {
+  color: var(--fg-muted);
+}
+
+.chat-check__when {
+  margin-left: auto;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chat-check__command {
+  font: 600 var(--text-13)/1.4 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.chat-check__meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.chat-check__track {
+  position: relative;
+  flex: 1;
+  min-width: 48px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+}
+
+.chat-check__fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--check-tone);
+}
+
+.chat-check__meter--slow .chat-check__fill {
+  background: var(--lamp-waiting);
+}
+
+/* The usual time: a 1 px tick across the bar. */
+.chat-check__mark {
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  height: 12px;
+  background: var(--fg-muted);
+  transform: translate(-50%, -50%);
+}
+
+.chat-check__time {
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chat-check__meter--slow .chat-check__time {
+  color: var(--lamp-waiting);
+}
+
+.chat-check__before {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+/* The gap above the output lives inside the fold, so a shut one leaves none. */
+.chat-check__output-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-check__output-toggle {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+/* The output's or the runs' line, the jump to the last call at its right, centred on it. */
+.chat-check__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 28px;
+}
+
+.chat-check__to-call {
+  flex: none;
+  margin-left: auto;
+}
+
+.chat-check__output {
+  max-height: 320px;
+  margin: var(--space-6) 0 0;
+  padding: var(--space-8) var(--space-12);
+  overflow: auto;
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  color: var(--fg);
+  font: var(--text-12)/1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-check--failed .chat-check__output {
+  color: var(--error-fg);
+}
+
+.chat-check__runs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.chat-check__runs-label {
+  margin-right: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+.chat-check__dot-tip {
+  display: inline-flex;
+}
+
+/* A 10 px dot in a 16 px target; the ring of the one under the pointer or the focus. */
+.chat-check__dot {
+  --check-tone: var(--lamp-idle);
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--check-tone) 4.5px, transparent 5px);
+  cursor: pointer;
+}
+
+.chat-check__dot:hover,
+.chat-check__dot:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--check-tone);
+  outline: none;
+}
+
+.chat-check__dot--passed {
+  --check-tone: var(--lamp-done);
+}
+
+.chat-check__dot--failed {
+  --check-tone: var(--lamp-error);
+}
+
+.chat-check__dot--running {
+  --check-tone: var(--lamp-working);
+}
+
+.chat-check__tip-command {
+  font: 600 var(--text-12) var(--mono);
+}
+
+/* The tab's mark of a failed check: a dot centred on the word's letters. */
+.chat-checks__mark {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: var(--space-6);
+  border-radius: 50%;
+  background: var(--lamp-error);
+  vertical-align: 0.15em;
+}
+
+/* `block-glow` comes from chain.css: the call a jump from the checks brought into view. */
+.tools.tools--focus {
+  border-radius: var(--radius-control);
+  animation: block-glow var(--motion-mark) ease-out;
+}
+
+.chat-check-chip__tip {
+  display: inline-flex;
+}
+
+.chat-check-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 22px;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--fg);
+  font-size: var(--text-12);
+  cursor: pointer;
+}
+
+.chat-check-chip:hover {
+  background: var(--surface-muted);
+}
+
+.chat-check-chip--failed {
+  border-color: color-mix(in srgb, var(--lamp-error) 55%, var(--border));
+}
+
+.chat-check-chip .lamp {
+  width: 8px;
+  height: 8px;
+}
+
+.chat-check-chip .lamp::after {
+  display: none;
+}
+
+.chat-check-chip__time {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}

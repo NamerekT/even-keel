@@ -13,9 +13,19 @@ export function tookOf(from: string, to: string): number | undefined {
 }
 
 /** The lines of a whole feed from `after` on, with the times of earlier calls the reader may have got still running. */
-export function feedFrom(lines: FeedLine[], after: number): Pick<Feed, 'lines' | 'took'> {
+export function feedFrom(lines: FeedLine[], after: number): Pick<Feed, 'lines' | 'took' | 'ended'> {
   const took = lateTook(lines, after)
-  return { lines: lines.slice(after), ...(took === undefined ? {} : { took }) }
+  const ended = took === undefined ? undefined : lateEnded(lines, after, took)
+  return { lines: lines.slice(after), ...(took === undefined ? {} : { took }), ...(ended === undefined ? {} : { ended }) }
+}
+
+/** `ended` of the late calls `took` names (BTN-1304): a call's end comes with its time. */
+function lateEnded(lines: readonly FeedLine[], after: number, took: Record<string, number>): Feed['ended'] {
+  const ended: NonNullable<Feed['ended']> = {}
+  for (const line of lines.slice(0, Math.max(0, after))) {
+    if (line.tool !== undefined && line.ended !== undefined && took[line.tool] !== undefined) ended[line.tool] = line.ended
+  }
+  return Object.keys(ended).length === 0 ? undefined : ended
 }
 
 /**

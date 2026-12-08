@@ -7,4 +7,5 @@ The area is split by subtopic, a file each in `docs/web/session-panel/`: read th
 | [`panel.md`](session-panel/panel.md) | A starting session, the session's facts and account pills, the chat with the current session (the feed, the open question, the reply's lock, the draft, one window per task), the chat's task panel, the window's frame and head |
 | [`composer.md`](session-panel/composer.md) | The composer: the status line and the context ring, the box, dictation, files, the field on a phone, banners over the field, commands and the menu's items |
 | [`media.md`](session-panel/media.md) | Calls in the chat, the compaction divider, pictures in the transcript and the viewer, videos the user sent, files a session sends |
+| [`checks.md`](session-panel/checks.md) | The session's checks: how a shell call is told a check and its outcome, the panel's "Checks" tab, the chip under the field, the phone's screen, `/api/project/checks` |
 | [`turn.md`](session-panel/turn.md) | The turn line and its delivery phase, the delivery mark, mail to a working session, the message menu, following the feed's end, the live transcript window, `/api/session/answer` |

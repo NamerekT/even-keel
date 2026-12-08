@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import type { ContextScale, SessionRecord, SessionView } from '../../../src/state.js'
 import { accountOf } from '../accountName.js'
@@ -87,14 +87,16 @@ interface Props {
   starting: boolean
   /** The account's look told by a project chat's card (`chatTone`), which outranks `session`; absent — none. */
   quiet?: boolean
+  /** The chip of the session's last check (`CheckChip`, BTN-1304), after the branch; absent — it ran none. */
+  check?: ReactNode
 }
 
 /**
- * The line under the chat's field, what the session is at now: its branch and the lines changed (`chatEdits`) at the
- * left; its account, quiet while the cache is cold (`accountQuiet`), the model and effort of its last answer and the
+ * The line under the chat's field, what the session is at now: its branch, the lines changed (`chatEdits`) and its
+ * last check at the left; its account, quiet while the cache is cold (`accountQuiet`), the model and effort of its last answer and the
  * ring of its context at the right.
  */
-export function ChatStatus({ facts, scale, edits, session, starting, quiet: told }: Props) {
+export function ChatStatus({ facts, scale, edits, session, starting, quiet: told, check }: Props) {
   const { state } = useLive()
   const now = useSharedNow()
   // Red while the session's folder is signed out and it has not gone on yet (BTN-2024).
@@ -116,6 +118,7 @@ export function ChatStatus({ facts, scale, edits, session, starting, quiet: told
           {edits !== null && <EditSize added={edits.added} removed={edits.removed} />}
         </Tipped>
       )}
+      {check}
       <span className="chat-status__session">
         <AccountTag account={facts.account} agent={facts.agent} muted={quiet} out={out} />
         {facts.model !== null && (

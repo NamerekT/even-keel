@@ -156,6 +156,19 @@ describe('foldEvents', () => {
     expect(took(false)).toEqual([undefined, undefined, undefined])
   })
 
+  it("keeps a shell call's end: failed by its exit code, the tail for a possible check (BTN-1304)", () => {
+    const text = [
+      start,
+      prompt,
+      call(2, 'call_1', 'powershell', { command: 'npm test', description: 'Run tests' }),
+      event(9, 'tool.execution_complete', { toolCallId: 'call_1', success: true, shellExecution: { exitCode: 1 }, result: { content: 'Tests  1 failed' } }),
+      call(10, 'call_2', 'powershell', { command: 'git status', description: 'Status' }),
+      event(11, 'tool.execution_complete', { toolCallId: 'call_2', success: true, result: { content: 'clean' } }),
+    ].join('\n')
+    const ended = foldEvents(text, Infinity, true).feed.filter((line) => line.kind === 'tool').map((line) => line.ended)
+    expect(ended).toEqual([{ failed: true, tail: 'Exit code 1\nTests  1 failed' }, { failed: false }])
+  })
+
   it('skips broken lines and events without a time', () => {
     const summary = foldEvents(['{oops', JSON.stringify({ type: 'user.message', data: { content: 'x' } }), start, prompt].join('\n'))
     expect(summary.feed).toHaveLength(1)
