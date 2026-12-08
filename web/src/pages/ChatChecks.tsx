@@ -4,6 +4,7 @@ import { formatAgoLong, formatClock, formatLineTime, formatTook } from '../forma
 import { t } from '../i18n/index.js'
 import { useNow } from '../layout/useNow.js'
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
+import { NextIcon } from '../ui/icons.js'
 import { TipFacts } from '../ui/TipFacts.js'
 import { Tipped } from '../ui/Tipped.js'
 import type { CheckBlock, CheckRun } from './checkRuns.js'
@@ -145,22 +146,43 @@ function RunDot({ run, usual, now, onCall }: { run: CheckRun; usual: number | un
   )
 }
 
-/**
- * The last check under the field (BTN-1304): its lamp, kind and time; a press opens the panel on the checks. `compact` —
- * in a phone's head, by the title: the lamp and the kind alone.
- */
-export function CheckChip({ run, onOpen, compact = false }: { run: CheckRun; onOpen: () => void; compact?: boolean }) {
-  const text = t.session.chat.checks
+/** How long the chip's run went, ticking while it runs. */
+function useRunLength(run: CheckRun): string {
   const now = useNow(run.outcome === 'running' ? 1000 : 60_000)
   const length = lengthOf(run, now)
+  return run.outcome === 'running' ? formatClock(length) : lengthText(length)
+}
+
+/** The last check under the field (BTN-1304): its lamp, kind and time; a press opens the panel on the checks. */
+export function CheckChip({ run, onOpen }: { run: CheckRun; onOpen: () => void }) {
+  const text = t.session.chat.checks
+  const length = useRunLength(run)
   const label = text.chip(text.kinds[run.kind], text.outcome[run.outcome])
   return (
     <Tipped inline align="start" tip={label} className="chat-check-chip__tip">
       <button type="button" className={`chat-check-chip chat-check-chip--${run.outcome}`} aria-label={label} onClick={onOpen}>
         <span className={LAMP[run.outcome]} aria-hidden="true" />
         <span className="chat-check-chip__kind">{text.kinds[run.kind]}</span>
-        {!compact && <span className="chat-check-chip__time">{run.outcome === 'running' ? formatClock(length) : lengthText(length)}</span>}
+        <span className="chat-check-chip__time">{length}</span>
       </button>
     </Tipped>
+  )
+}
+
+/**
+ * The last check in a phone's usage sheet, which stands in for the line under the field: its lamp, kind, outcome and
+ * time across the sheet; a press opens the checks' screen.
+ */
+export function CheckSheetRow({ run, onOpen }: { run: CheckRun; onOpen: () => void }) {
+  const text = t.session.chat.checks
+  const length = useRunLength(run)
+  return (
+    <button type="button" className={`chat-check-row chat-check-row--${run.outcome}`} aria-label={text.chip(text.kinds[run.kind], text.outcome[run.outcome])} onClick={onOpen}>
+      <span className={LAMP[run.outcome]} aria-hidden="true" />
+      <span className="chat-check-row__kind">{text.kinds[run.kind]}</span>
+      <span className="chat-check-row__outcome">{text.outcome[run.outcome]}</span>
+      <span className="chat-check-row__time">{length}</span>
+      <NextIcon />
+    </button>
   )
 }

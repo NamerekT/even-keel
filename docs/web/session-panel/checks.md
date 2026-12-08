@@ -51,4 +51,4 @@ On the page (`checkRuns` in `web/src/pages/checkRuns.ts`) a call with no end is 
 
 A chat with no card (an own-named block such as `ABC-FIX`, a project chat) has the panel's switch on a desktop too, named "Show the checks": its panel has no tabs, only the checks.
 
-On a phone there is no line under the field (BTN-1948): the chip, lamp and kind only, stands in the head by the context ring, and a press opens the checks as a screen over the chat (`chat-task--screen`), whose back arrow returns to the chat with the draft in place.
+On a phone there is no line under the field (BTN-1948), and the head has no room for a chip (the user turned one down there, 2026-12-08): the last check is a "Checks" row of the ring's Usage sheet (`CheckSheetRow`, `ChatUsageButton`'s `check`), after the context — its lamp, kind, outcome and time. A press closes the sheet and opens the checks as a screen over the chat (`chat-task--screen`), whose back arrow returns to the chat with the draft in place. A session that ran no check has no such row.

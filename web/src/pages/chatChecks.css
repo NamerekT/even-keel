@@ -271,3 +271,51 @@
   color: var(--fg-muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* The phone's row in the usage sheet: a framed card as the sheet's context card is, the whole of it pressable. */
+.chat-check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: var(--text-13);
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-check-row--failed {
+  border-color: color-mix(in srgb, var(--lamp-error) 55%, var(--border));
+}
+
+.chat-check-row .lamp::after {
+  display: none;
+}
+
+.chat-check-row__kind {
+  font-weight: 600;
+}
+
+.chat-check-row__outcome {
+  color: var(--fg-muted);
+}
+
+.chat-check-row--failed .chat-check-row__outcome {
+  color: var(--lamp-error);
+}
+
+.chat-check-row__time {
+  margin-left: auto;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-check-row svg {
+  flex: none;
+  color: var(--fg-muted);
+}

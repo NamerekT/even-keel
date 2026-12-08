@@ -221,9 +221,10 @@ export function ModelPart({ facts }: { facts: StatusFacts }) {
 
 /**
  * The phone chat's head button (BTN-1948): the ring of the session's context, and on a press a sheet from the bottom
- * with the context, the account and its limits, and the model. It stands in for the status line, which a phone has not.
+ * with the context, the session's last check (BTN-1304), the account and its limits, and the model. It stands in for
+ * the status line, which a phone has not. `check` draws the check's row, given how to close the sheet; absent — no check.
  */
-export function ChatUsageButton({ facts, scale }: { facts: StatusFacts; scale: ContextScale | null }) {
+export function ChatUsageButton({ facts, scale, check }: { facts: StatusFacts; scale: ContextScale | null; check?: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false)
   const { ring, threshold } = useRing(facts, scale, open)
   const head = t.session.chat.head
@@ -246,6 +247,12 @@ export function ChatUsageButton({ facts, scale }: { facts: StatusFacts; scale: C
               <div className="usage-sheet__card">
                 <ContextFill ring={ring} threshold={threshold} />
               </div>
+            </section>
+          )}
+          {check !== undefined && (
+            <section className="usage-sheet__part">
+              <SectionLabel>{t.session.chat.checks.tab}</SectionLabel>
+              {check(() => setOpen(false))}
             </section>
           )}
           <AccountPart facts={facts} className="usage-sheet__part" />

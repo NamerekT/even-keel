@@ -46,7 +46,7 @@ import { SelectionReply } from './SelectionReply.js'
 import { ChatTaskRefs } from './ChatTaskRefs.js'
 import { runningCommand, UsualContext, useUsualTimes, withTook } from './usualTimes.js'
 import { checkBlocks, checkRuns, useFeedChecks, withEnded } from './checkRuns.js'
-import { CheckChip, ChecksList } from './ChatChecks.js'
+import { CheckChip, CheckSheetRow, ChecksList } from './ChatChecks.js'
 import { CallFocus } from './ToolCalls.js'
 import type { PanelTab } from './ChatTaskPanel.js'
 import './transcript.css'
@@ -282,8 +282,21 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     else if (!taskPanel.open) taskPanel.choose(true)
   }
   const lastRun = runs.at(-1)
-  const chip = canCheck && lastRun !== undefined ? <CheckChip run={lastRun} onOpen={openChecks} compact={narrow} /> : undefined
-  // A phone has no status line: the ring in the head opens its facts in a sheet (BTN-1948), the check chip stands by it.
+  const chip = canCheck && lastRun !== undefined ? <CheckChip run={lastRun} onOpen={openChecks} /> : undefined
+  // On a phone the last check is a row of the ring's sheet; a press closes the sheet and opens the checks' screen.
+  const sheetCheck =
+    canCheck && lastRun !== undefined
+      ? (close: () => void) => (
+          <CheckSheetRow
+            run={lastRun}
+            onOpen={() => {
+              close()
+              openChecks()
+            }}
+          />
+        )
+      : undefined
+  // A phone has no status line: the ring in the head opens its facts in a sheet (BTN-1948).
   const status = narrow ? null : <ChatStatus facts={facts} scale={scale} edits={edits} session={listedSession} starting={starting} check={chip} {...(accountQuiet === undefined ? {} : { quiet: accountQuiet })} />
   const checksList = <ChecksList blocks={blocks} usual={usual} onCall={jump} />
   const leaveForCard = (key: string) => {
@@ -538,8 +551,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 <OpenOutIcon />
               </a>
             )}
-            {narrow && chip}
-            {narrow && <ChatUsageButton facts={facts} scale={scale} />}
+            {narrow && <ChatUsageButton facts={facts} scale={scale} {...(sheetCheck === undefined ? {} : { check: sheetCheck })} />}
             {headMenu}
             <button ref={closeRef} type="button" className="panel__close" aria-label={t.session.closeTranscript} onClick={() => dialogRef.current?.close()}>
               <CloseIcon />
