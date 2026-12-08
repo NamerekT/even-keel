@@ -1,0 +1,27 @@
+/* A known task key in a chat's feed (BTN-2027): the look of a key in a card's description. */
+.task-ref {
+  display: inline;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 0.9em;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.task-ref:hover {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+/* An inline code that is a whole key keeps the button's look, not a code chip inside it: over the feed's own code rule. */
+.task-ref code,
+.transcript__lines .markdown .task-ref code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 1em;
+}

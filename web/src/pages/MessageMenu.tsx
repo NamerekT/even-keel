@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
+import { fromLayerAbove } from '../ui/layers.js'
 import '../ui/moreMenu.css'
 
 const EDGE = 8
@@ -37,7 +38,7 @@ export function MessageMenu({ text, onAccept, children }: { text: string; onAcce
     element.style.top = `${top}px`
     element.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
     const away = (event: Event) => {
-      if (!(event.target instanceof Node && element.contains(event.target))) setAt(null)
+      if (!(event.target instanceof Node && element.contains(event.target)) && !fromLayerAbove(element, event.target)) setAt(null)
     }
     const shut = () => setAt(null)
     document.addEventListener('pointerdown', away)

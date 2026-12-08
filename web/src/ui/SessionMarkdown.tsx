@@ -1,26 +1,40 @@
+import { useContext } from 'react'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { remarkTaskRefs } from '../pages/cardTaskRefs.js'
 import { CodeBlock } from './CodeBlock.js'
+import { SessionLink, TaskRefsContext, useTaskRefs } from './taskRefs.js'
 import './markdown.css'
 
 const PARTS: Components = {
-  a: ({ href, children }) =>
-    href !== undefined && /^(https?|mailto):/i.test(href) ? (
-      <a href={href} target="_blank" rel="noreferrer">
-        {children}
-      </a>
-    ) : (
-      <span>{children}</span>
-    ),
+  a: SessionLink,
   img: ({ alt }) => (alt ? <span className="markdown__image">[{alt}]</span> : null),
   pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
 }
 
-/** Markdown a session wrote: only web and mail links open, pictures stay their alt text. */
+/**
+ * Markdown a session wrote: only web and mail links open, pictures stay their alt text. In a chat's feed the keys of
+ * tasks Even Keel knows open their cards (`TaskRefsContext`, BTN-2027).
+ */
 export function SessionMarkdown({ text }: { text: string }) {
+  return useContext(TaskRefsContext) === null ? <Plain text={text} /> : <WithRefs text={text} />
+}
+
+function Plain({ text }: { text: string }) {
   return (
     <div className="markdown">
       <Markdown remarkPlugins={[remarkGfm]} components={PARTS}>
+        {text}
+      </Markdown>
+    </div>
+  )
+}
+
+function WithRefs({ text }: { text: string }) {
+  const refs = useTaskRefs(text)!
+  return (
+    <div className="markdown">
+      <Markdown remarkPlugins={[remarkGfm, [remarkTaskRefs, refs.prefixes, { code: true }]]} components={PARTS}>
         {text}
       </Markdown>
     </div>

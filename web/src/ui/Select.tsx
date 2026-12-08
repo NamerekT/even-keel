@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n/index.js'
 import { CheckIcon, ChevronIcon } from './icons.js'
 import { listLoaderOf, listLookOf, useListGlide } from './listReading.js'
+import { fromLayerAbove } from './layers.js'
 import { Loader } from './Loader.js'
 import { useLoader } from './loaderPhase.js'
 import { filterOf, matchOf, stepOf } from './selectKeys.js'
@@ -87,7 +88,7 @@ export function Select({ value, options, onChange, id, className = '', label, in
       input.setSelectionRange(input.value.length, input.value.length)
     }
     const away = (event: Event) => {
-      if (!(event.target instanceof Node && (owner.contains(event.target) || element.contains(event.target)))) setOpen(false)
+      if (!(event.target instanceof Node && (owner.contains(event.target) || element.contains(event.target))) && !fromLayerAbove(owner, event.target)) setOpen(false)
     }
     const shut = () => setOpen(false)
     document.addEventListener('pointerdown', away)

@@ -22,7 +22,7 @@ export function StatusPill({ status }: { status: TaskStatus }) {
 
 type PrefixSource = Pick<EvenKeelState, 'taskPrefixes'> & { config: Pick<ConfigView, 'feeds'> }
 
-function prefixesOf(state: PrefixSource | null): string[] {
+export function prefixesOf(state: PrefixSource | null): string[] {
   const prefixes = new Set(Object.values(state?.taskPrefixes ?? {}))
   for (const feeds of Object.values(state?.config.feeds ?? {})) {
     for (const feed of feeds) prefixes.add(feed.prefix ?? feed.key)

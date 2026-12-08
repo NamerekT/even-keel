@@ -45,6 +45,8 @@ export function fakeTranscript(open: Ask | null, shots: string | null): FeedLine
   return [
     { at: at(40), kind: 'prompt', text: 'ABC-5\n\nWorking folder: C:\\repos\\example-project\\.claude\\worktrees\\abc-5' },
     { at: at(39), kind: 'text', text: 'Читаю описание задачи и вложения.' },
+    // Keys of known tasks become buttons; a foreign prefix and a task that does not exist stay text (BTN-2027).
+    { at: at(39), kind: 'text', text: 'Задача связана с ABC-7, `ABC-9` и XYZ-2 другого проекта, см. [ABC-3](https://example.com/ABC-3). QQQ-12 и ABC-99999 — не задачи.' },
     { at: at(38), kind: 'tool', text: 'Bash Run the chain tests', detail: 'npx vitest run src/chain\nnpx tsc --noEmit', name: 'Bash', subject: 'Run the chain tests' },
     ...fakePastAsk(at),
     {

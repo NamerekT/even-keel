@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
+import { fromLayerAbove } from '../ui/layers.js'
 
 export function usePopover() {
   const [open, setOpen] = useState(false)
@@ -9,11 +10,12 @@ export function usePopover() {
   useEffect(() => setOpen(false), [pathname])
   useEffect(() => {
     if (!open) return
+    // A dialog opened over the popover closes alone, by its own backdrop or Escape (BTN-2027).
     const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+      if (!rootRef.current?.contains(event.target as Node) && !fromLayerAbove(rootRef.current, event.target)) setOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape' && !fromLayerAbove(rootRef.current, event.target)) setOpen(false)
     }
     document.addEventListener('pointerdown', onPointer)
     document.addEventListener('keydown', onKey)

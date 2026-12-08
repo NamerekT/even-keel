@@ -50,6 +50,7 @@ import type { ChainStatus } from '../state.js'
 import { BACKLOG_HASH, BacklogChip, BacklogPanel } from './BacklogPanel.js'
 import { ChainList, type Adding } from './ChainList.js'
 import { CHATS_HASH, ChatsChip, ChatsPanel } from './ChatsPanel.js'
+import { CardOverContext } from './ChatTaskRefs.js'
 import { useProjectChats } from './useProjectChats.js'
 import { FeedSwitch } from './FeedSwitch.js'
 import { chainCalls, feedView, parentBlocks, parentsTo } from '../parents.js'
@@ -159,6 +160,8 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const chats = useProjectChats(key)
   // The card's edits, counted for the "Outside the chain" view: it is read apart from the state (BTN-1673).
   const [edits, setEdits] = useState(0)
+  // Each card opened over a chat (BTN-2027) counts here: an open card under the chat is raised to the top.
+  const [lift, setLift] = useState(0)
   if (!state.projects.includes(key)) return <NotFound what={t.notFound.project(key)} />
   const adding: Adding | null = !builtin
     ? null
@@ -220,6 +223,11 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
     search.set(CARD_PARAM, task)
     navigate({ search: search.toString(), hash: location.hash }, { state: { card: true }, replace: opened !== null })
   }
+  // A key in a chat's feed: the card over the chat, which stays open under it.
+  const openCardOver = (task: string) => {
+    openCard(task)
+    setLift((count) => count + 1)
+  }
   const closeCard = () => {
     if ((location.state as { card?: boolean } | null)?.card === true) return void navigate(-1)
     const search = new URLSearchParams(location.search)
@@ -236,7 +244,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
     navigate({ search: next.toString(), hash: location.hash }, { replace: true })
   }
 
-  return (
+  const page = (
     <section className={side ? 'project project--panel' : 'project'}>
       <div className="page">
         <header className="project__head">
@@ -413,6 +421,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
             refused={state.chain.projects[taskProject(state, opened)]?.refused?.[opened] ?? null}
             work={shownWork(state, taskProject(state, opened), opened)}
             live={hasLiveSession(state, opened)}
+            lift={lift}
             onOpen={openCard}
             onClose={closeCard}
             onChanged={() => setEdits((count) => count + 1)}
@@ -421,6 +430,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
       )}
     </section>
   )
+  return <CardOverContext.Provider value={openCardOver}>{page}</CardOverContext.Provider>
 }
 
 /**

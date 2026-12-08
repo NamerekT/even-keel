@@ -20,6 +20,7 @@ import { checkpointMark, ringFacts, type RingFacts } from './contextRing.js'
 import { EditSize } from './ToolCalls.js'
 import type { ChatEdits } from './chatEdits.js'
 import { accountQuiet } from './projectChats.js'
+import { fromLayerAbove } from '../ui/layers.js'
 import './chatStatus.css'
 
 /** What the status line knows of a session: all of it for one the state lists, its record's facts for a past one. */
@@ -257,14 +258,15 @@ function ContextRing({ facts, scale }: { facts: StatusFacts; scale: ContextScale
   const popId = useId()
   const { ring, threshold } = useRing(facts, scale, open)
 
-  // A press outside closes it; Escape closes only it, not the chat window around it.
+  // A press outside closes it; Escape closes only it, not the chat window around it. A dialog over the chat — a task's
+  // card, a sheet — takes its own press and Escape, and this stays as it was under it (BTN-2027).
   useEffect(() => {
     if (!open) return
     const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+      if (!rootRef.current?.contains(event.target as Node) && !fromLayerAbove(rootRef.current, event.target)) setOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || fromLayerAbove(rootRef.current, event.target)) return
       event.preventDefault()
       event.stopPropagation()
       setOpen(false)

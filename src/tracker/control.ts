@@ -2,6 +2,7 @@ import { changedAfterEntry, missingLabel, requiredOn, type ChainRules } from '..
 import { englishOf, fail, NoticeError, noticeOf, type Notice } from '../notice/notice.js'
 import type { TaskControl } from '../server.js'
 import { cardOf } from './card.js'
+import { KNOWN_LIMIT, knownTasks } from './known.js'
 import type { LabelChange } from './labels.js'
 import type { TrackerLink } from './link.js'
 import type { Tracker } from './source.js'
@@ -161,6 +162,7 @@ export function taskControl(deps: TaskControlDeps): TaskControl {
       if (!moved) throw fail('task.cannotMoveMilestone', { task })
       await refreshers.get(readerFor(project!, task))?.()
     },
+    known: (tasks) => knownTasks(deps, tasks.slice(0, KNOWN_LIMIT)),
     refresh: async (project) => {
       // The page's refresh asks the forges too: otherwise a pull request is seen only by the minute's poll.
       const [read] = await Promise.all([deps.refreshProject(project), deps.pollReviews(project)])

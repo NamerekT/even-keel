@@ -921,6 +921,12 @@ export function createFakeSource(search: string): LiveSource {
       if (name.startsWith('auth/')) return fakeAuthQuery(name, body, current.state.secrets.variables.some((each) => each.name === PAGE_TOKEN && each.set)) as T
       if (name === 'models/list') return fakeModels(current.state.account, String(body.account), params.get('models')) as T
       if (name === 'project/branches') return fakeRepoBranches(current.state, String(body.project)) as T
+      // A fake tracker has every task of a project's prefix up to number 9999: a longer number names none.
+      if (name === 'tasks/known') {
+        const prefixes = new Set(Object.values(current.state.taskPrefixes))
+        const asked = Array.isArray(body.tasks) ? body.tasks.filter((task): task is string => typeof task === 'string') : []
+        return { tasks: asked.filter((task) => /^([A-Z][A-Z0-9_]*)-(\d{1,4})$/.test(task) && prefixes.has(task.replace(/-\d+$/, ''))) } as T
+      }
       if (name === 'project/git/changes') return fakeGitChanges(params.get('gitChanges')) as T
       if (name === 'project/badge/check') return fakeBadgeCheck(body, params.get('badgeCheck')) as T
       if (name === 'dictation/transcribe') return (await fakeDictation(params.get('dictation'))) as T

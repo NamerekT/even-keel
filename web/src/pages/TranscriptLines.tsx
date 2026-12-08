@@ -6,6 +6,7 @@ import { formatFullTime, formatLineTime, formatSavedTokens } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { CompactIcon } from '../ui/icons.js'
 import { SessionMarkdown } from '../ui/SessionMarkdown.js'
+import { RefText } from '../ui/taskRefs.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AnswerCard, AskLine } from './AskPanel.js'
 import { DeliveryMark } from './DeliveryMark.js'
@@ -218,17 +219,19 @@ export function UserBubble({ text, files, media, onOpen }: BubbleProps) {
       {parts.map((part, index) =>
         part.quote ? (
           <blockquote key={index} className="bubble__quote">
-            {part.text}
+            <RefText text={part.text} />
           </blockquote>
         ) : (
           <p key={index} className="bubble__words">
-            {part.text}
+            <RefText text={part.text} />
           </p>
         ),
       )}
     </div>
   ) : (
-    <span className="transcript__plain bubble__text">{text}</span>
+    <span className="transcript__plain bubble__text">
+      <RefText text={text} />
+    </span>
   )
   return (
     <div className={`bubble${text !== '' && files.length > 0 ? ' bubble--split' : ''}`}>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { TaskCard as Card } from '../../../src/tracker/card.js'
 import { t } from '../i18n/index.js'
 import { Fact, FactList } from '../ui/blocks.js'
+import { fromLayerAbove } from '../ui/layers.js'
 import { CheckIcon, PencilIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { cardTimeOf, estimateMinutes } from './cardTime.js'
@@ -50,7 +51,7 @@ function EstimateFact({ card, editor, shown }: { card: Card; editor: CardEditor;
   useEffect(() => {
     if (text === null) return
     const away = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) close()
+      if (!box.current?.contains(event.target as Node) && !fromLayerAbove(box.current, event.target)) close()
     }
     document.addEventListener('pointerdown', away)
     return () => document.removeEventListener('pointerdown', away)

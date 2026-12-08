@@ -54,13 +54,18 @@ interface Props {
   work: TaskWork | null
   /** A session of the task is live: no "To the backlog" (invariant 1). */
   live: boolean
+  /**
+   * Counts the cards opened over a chat (BTN-2027): a change while this card is open brings it over the chat that was
+   * opened above it, instead of leaving its new task hidden under the chat.
+   */
+  lift?: number
   onOpen: (task: string) => void
   onClose: () => void
   /** An edit of the card landed: a view read apart from the state reads anew (BTN-1673). */
   onChanged?: () => void
 }
 
-export function TaskCard({ task, project, link, tracker, refused, work, live, onOpen, onClose, onChanged }: Props) {
+export function TaskCard({ task, project, link, tracker, refused, work, live, lift = 0, onOpen, onClose, onChanged }: Props) {
   const { card: load, state } = useLive()
   const [card, setCard] = useState<Card | null | undefined>(() => recallCard(project, task))
   const [error, setError] = useState<Notice | null>(null)
@@ -98,6 +103,18 @@ export function TaskCard({ task, project, link, tracker, refused, work, live, on
     if (dialog.current?.open === false) dialog.current.showModal()
     frame.current?.focus()
   }, [])
+
+  // The key was pressed in a chat, so the chat is the top layer: shown again, the card goes to the top of it.
+  const lifted = useRef(lift)
+  useEffect(() => {
+    if (lifted.current === lift) return
+    lifted.current = lift
+    const shown = dialog.current
+    if (shown?.open !== true) return
+    shown.close()
+    shown.showModal()
+    frame.current?.focus()
+  }, [lift])
 
   const shown = useRef({ project, task })
   useEffect(() => {

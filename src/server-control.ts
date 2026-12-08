@@ -154,6 +154,8 @@ export interface TaskControl {
   setRun(task: string, run: TaskRun | null): Promise<void>
   /** `milestone` is an id from the card's `milestones`; `null` — out of any. */
   moveMilestone(task: string, milestone: string | null): Promise<void>
+  /** The keys among these that name a task of some project's tracker, open or closed: a chat's keys that open a card. */
+  known(tasks: string[]): Promise<string[]>
   /** Reads the project's tasks from its tracker now, out of turn. */
   refresh(project: string): Promise<void>
 }

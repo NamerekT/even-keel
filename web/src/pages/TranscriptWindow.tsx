@@ -41,6 +41,7 @@ import { turnPhase, turnSession, type TurnFacts } from './turnPhase.js'
 import { useFileDrop } from './useFileDrop.js'
 import { NoticeFixButton } from './FixButtons.js'
 import { SelectionReply } from './SelectionReply.js'
+import { ChatTaskRefs } from './ChatTaskRefs.js'
 import './transcript.css'
 
 const POLL_MS = 5_000
@@ -469,18 +470,20 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
           {listed ? (
             <div ref={listRef} className="transcript__scroll" {...pinHandlers}>
               {feedTop}
-              <TranscriptLines
-                entries={entries}
-                marks={marks}
-                lastText={lastText}
-                ends={ends}
-                pending={pending}
-                asks={asks}
-                media={media}
-                onOpen={view}
-                sharedUrl={shared}
-                onAccept={accepts ? accept : undefined}
-              />
+              <ChatTaskRefs>
+                <TranscriptLines
+                  entries={entries}
+                  marks={marks}
+                  lastText={lastText}
+                  ends={ends}
+                  pending={pending}
+                  asks={asks}
+                  media={media}
+                  onOpen={view}
+                  sharedUrl={shared}
+                  onAccept={accepts ? accept : undefined}
+                />
+              </ChatTaskRefs>
             </div>
           ) : null}
           {listed && <SelectionReply root={listRef} target={() => composerRef.current?.quote} />}

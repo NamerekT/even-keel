@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { fromLayerAbove } from './layers.js'
 
 /**
  * A menu in a popover under its button: it opens placed by `place`, focuses its first live item (a button or a link), closes on a pointer
@@ -18,7 +19,7 @@ export function usePopoverMenu<Menu extends HTMLElement>(place: (menu: HTMLEleme
     place(element, owner.getBoundingClientRect())
     element.querySelector<HTMLElement>('button:not([aria-disabled="true"]), a[href]')?.focus({ preventScroll: true })
     const away = (event: Event) => {
-      if (!(event.target instanceof Node && root.current?.contains(event.target))) setOpen(false)
+      if (!(event.target instanceof Node && root.current?.contains(event.target)) && !fromLayerAbove(root.current, event.target)) setOpen(false)
     }
     // Only a scroll that moves the button: a box beside it, such as a working chat's feed under its head, keeps it open.
     const moved = (event: Event) => {

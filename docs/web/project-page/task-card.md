@@ -16,7 +16,7 @@ The card of a task: opening and layout, the properties panel, task numbers in te
 
 - Markdown links leading inside the tracker are text, and those with a task number open its card.
 - HTML inside Markdown is rendered through `rehype-raw` and cleaned by `rehype-sanitize`: Huly writes its tables as HTML.
-- Bare task numbers in card descriptions, comments and journal entries open the referenced card through the same action as a relation. The Markdown plugin in `web/src/pages/cardTaskRefs.ts` recognizes whole task numbers using the live project prefixes and each feed's effective prefix. The chat's task panel shares the renderer. Code, existing links and addresses retain their Markdown behavior.
+- Bare task numbers in card descriptions, comments and journal entries open the referenced card through the same action as a relation. The Markdown plugin in `web/src/pages/cardTaskRefs.ts` recognizes whole task numbers using the live project prefixes and each feed's effective prefix. The chat's task panel shares the renderer. Code, existing links and addresses retain their Markdown behavior. A chat's feed uses the same plugin for keys of tasks Even Keel knows and opens their cards over the chat ([Task keys in the feed](../session-panel/turn.md#task-keys-in-the-feed), BTN-2027).
 
 ## The panel
 

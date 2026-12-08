@@ -74,6 +74,14 @@ BTN-2028, `SelectionReply` in `web/src/pages/SelectionReply.tsx`, the quote rule
 - **Undo.** The insert is the smallest changed piece through `execCommand('insertText')`, so Ctrl+Z takes the whole quote back and the draft is saved as with typing; a browser without it gets the value set.
 - **In the feed** the user's message draws each run of `>` lines as a quote block (`quoteParts`, `bubble__quote` in `ask.css`).
 
+## Task keys in the feed
+
+BTN-2027: `ChatTaskRefs` (`web/src/pages/ChatTaskRefs.tsx`) around `TranscriptLines` in `TranscriptWindow`, the context and renderers in `web/src/ui/taskRefs.tsx`.
+
+- **What becomes a button.** A whole task key of any project's prefix (`prefixesOf`: the trackers' prefixes and each feed's) in the session's text, in inline code that is only the key (`remarkTaskRefs(prefixes, { code: true })`) and in the user's own messages (`RefText`) — once Even Keel knows the task, open or closed. A foreign prefix, a task that does not exist, code blocks and keys inside a link's own text stay as written. A link whose whole text is a known key (`[BTN-12](any address)`) opens the card too; Ctrl, Shift, Meta and the middle button keep the address. A link with more text than the key is the author's link.
+- **Knowing a task.** The poll's tasks are known at once. The rest of the feed's candidate keys go out in one batch (`knownTasks` in `web/src/pages/knownTasks.ts`: collected until the next tick, one `POST /api/read/tasks/known` `{tasks}` → `{tasks}` of the existing ones); a miss is asked again after 5 minutes, never per key. The server (`knownTasks` in `src/tracker/known.ts`, `TaskControl.known`) takes at most 500 keys, answers those of its own state without a call and asks each tracker once for the rest (`tasks(ids)`); a tracker that is off or fails knows none of its keys.
+- **The card over the chat.** The project page gives `CardOverContext`: a key opens that task's card — of whatever project — on top of the chat, which stays open with its scroll and draft. A card already open under the chat is raised (`lift`: the dialog closed and shown modal again), not left changed underneath. A page without the context (no card to open) leaves the keys as text.
+
 ## Following the feed's end
 
 The chat and the Activity feed follow their end through `useFeedPin` (BTN-1372). A resize observer keeps a pinned chat at its end through new messages, composer changes and image loads; typing in a field of the same window puts it back at once, since a delete that leaves an empty last line makes Chrome clamp the feed a line up for a frame (BTN-1967). A wheel, touch, scrollbar or keyboard scroll lets the reader move away. A folded message that was never opened does not scroll its toggle into view as it mounts.
