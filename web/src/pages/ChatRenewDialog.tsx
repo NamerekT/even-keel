@@ -12,8 +12,9 @@ import { ButtonWithTip } from '../ui/ButtonWithTip.js'
 import { CloseIcon, InfoIcon } from '../ui/icons.js'
 import { TipFacts } from '../ui/TipFacts.js'
 import { Tipped } from '../ui/Tipped.js'
-import { sameAsChat, type ChatRenewal } from './chatRenewal.js'
+import type { ChatRenewal } from './chatRenewal.js'
 import { ChatChoiceForm, useChatChoice } from './ChatChoiceForm.js'
+import { pickedChoice } from './chatPackages.js'
 import './chats.css'
 
 interface Props {
@@ -69,14 +70,13 @@ export function RenewWhy({ renewal, now }: { renewal: ChatRenewal; now: Date }) 
  * A message to a project chat whose cache went cold or whose account is at a limit (BTN-1232): one line of why and the
  * message quoted, then the form of "New session" (`ChatChoiceForm`, BTN-1711) — the machine, the accounts by agent
  * with their limits, the model and the effort; the rest in the main button's "?". Without a renewal it is the early
- * continue of the ⋯ menu (BTN-1776): the form alone, its button quiet while the pick is what the chat runs on.
+ * continue of the ⋯ menu (BTN-1776): the form alone, enabled on the chat's own pick too — a clean context (BTN-2045).
  */
 export function ChatRenewDialog({ chat, accounts, renewal, message = '', choice, busy, failure, onReply, onRenew, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const primary = useRef<HTMLButtonElement>(null)
   const backdrop = useBackdropClose(dialog, onClose)
   const heading = useId()
-  const reason = useId()
   const form = useChatChoice(chat.project, choice, accounts.find((each) => each.key === choice.account)?.agent)
   const { pick } = form
   const [quote] = useState(message)
@@ -88,16 +88,10 @@ export function ChatRenewDialog({ chat, accounts, renewal, message = '', choice,
     primary.current?.focus()
   }, [])
 
-  const same = renewal === undefined && sameAsChat(chat, { ...pick, account: pick.account?.key }, form.efforts)
-
   const renew = async () => {
-    if (pick.account === undefined || busy || same) return
-    await onRenew({
-      account: pick.account.key,
-      model: pick.model === '' ? null : pick.model,
-      effort: pick.effort === '' ? null : pick.effort,
-      ...(pick.machine !== null && { machine: pick.machine }),
-    })
+    const picked = pickedChoice(pick, {})
+    if (picked === undefined || busy) return
+    await onRenew(picked)
   }
 
   const text = t.chats.renew
@@ -146,11 +140,6 @@ export function ChatRenewDialog({ chat, accounts, renewal, message = '', choice,
         />
         {failure && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
         <footer className="add-package__foot add-package__foot--wrap">
-          {same && (
-            <span id={reason} className="renew-chat__reason">
-              {form.machines.length > 0 ? text.same : text.sameHere}
-            </span>
-          )}
           <button type="button" className="button renew-chat__cancel" onClick={onClose}>
             {t.common.cancel}
           </button>
@@ -160,7 +149,7 @@ export function ChatRenewDialog({ chat, accounts, renewal, message = '', choice,
             </button>
           )}
           <ButtonWithTip
-            className={`renew-chat__go${same ? ' renew-chat__go--quiet' : ''}`}
+            className="renew-chat__go"
             label={text.goHelp}
             tip={renewal === undefined ? text.earlyTip : text.goTip}
             action={
@@ -169,8 +158,6 @@ export function ChatRenewDialog({ chat, accounts, renewal, message = '', choice,
                 ref={primary}
                 className="button button--primary"
                 disabled={pick.account === undefined || busy}
-                aria-disabled={same || undefined}
-                aria-describedby={same ? reason : undefined}
                 aria-busy={busy ? true : undefined}
               >
                 {renewal === undefined ? text.earlyGo : text.go}

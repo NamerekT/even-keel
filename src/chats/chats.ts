@@ -137,6 +137,16 @@ export class ProjectChats {
     return this.cardOf(chat)
   }
 
+  /**
+   * A pick of the "New session" window kept as the project's offer for the next chat at once, no chat made (BTN-2045):
+   * the machine and the account are checked as `create` checks them.
+   */
+  async remember(project: string, choice: ChatChoice, named?: string): Promise<void> {
+    const { machine } = await this.deps.placeOf(project, named)
+    if (this.deps.accounts(machine)?.some((each) => each.key === choice.account) !== true) throw fail('chats.noAccount', { account: choice.account })
+    this.deps.store.setChoice(project, { ...choice, machine })
+  }
+
   /** The machines the "New session" window offers, with their accounts. */
   machines(project: string): Promise<ChatMachines> {
     return this.deps.machines(project)

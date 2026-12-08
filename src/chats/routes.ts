@@ -18,6 +18,10 @@ export const CHATS_QUERIES: Record<string, Query> = {
   'chats/chat': (deps, body) => chats(deps).card(idOf(body)),
   'chats/machines': (deps, body) => chats(deps).machines(projectOf(body)),
   'chats/create': (deps, body) => chats(deps).create(projectOf(body), choiceOf(body), optionalText(body.machine, 'machine') ?? undefined),
+  'chats/remember': async (deps, body) => {
+    await chats(deps).remember(projectOf(body), choiceOf(body), optionalText(body.machine, 'machine') ?? undefined)
+    return {}
+  },
   'chats/send': (deps, body) => chats(deps).send(idOf(body), messageOf(body)),
   'chats/renew': (deps, body) => chats(deps).renew(idOf(body), messageOf(body), choiceOf(body), optionalText(body.machine, 'machine') ?? undefined),
   'chats/continue': (deps, body) => chats(deps).continueEarly(idOf(body), choiceOf(body), optionalText(body.machine, 'machine') ?? undefined),

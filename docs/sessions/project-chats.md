@@ -4,7 +4,7 @@ A project chat (BTN-1229, the server side BTN-1230) is a session without a task 
 
 ## A chat and its session
 
-- **The record.** `ProjectChats.create` (`src/chats/chats.ts`) makes a chat of a project with the user's choice: the account folder, the model and the effort. They never change: another choice is another chat, so its prompt cache stays the same. The choice becomes the project's offer for the next chat (`chat_choices`). A chat's id is `chat-<12 hex>`, and the views carry it as `task`.
+- **The record.** `ProjectChats.create` (`src/chats/chats.ts`) makes a chat of a project with the user's choice: the account folder, the model and the effort. They never change: another choice is another chat, so its prompt cache stays the same. The choice becomes the project's offer for the next chat (`chat_choices`). The "New session" window keeps it there sooner, at each change the user makes in it or in its "More", packages included (`ProjectChats.remember`, `chats/remember`, BTN-2045); what the window offers by itself is not written, and its Close only closes it. A chat's id is `chat-<12 hex>`, and the views carry it as `task`.
 - **Its session's name.** A Claude `--bg` chat starts without a name (`SessionStart.autoTitle`, BTN-1772), for under `-n` the CLI generates no title. `claude agents` lists such a session under floating names (the whole prompt, then a kebab form of the title), so:
   - the launch finds the session by the job `claude --bg` printed (`launchedJob`; a new job of the folder when none was printed), a resume's copy too;
   - the session monitor finds it by the machine's binding of sessions to chats first (`ChatSessions`, `src/sessions/chat-sessions.ts`, the `chatOf` of `sessionsByTask`): the machine binds the session of each launch and resume (`MachineChats`), and the hub hands back its active chats' sessions at each connection (`records.restore`, `docs/machines/seam.md`);
@@ -82,7 +82,8 @@ A chat may have packages of its own over the project's set (BTN-1696), a third l
 - `archive`: a page of 20, newest first, `words` searched in the user's name, the title, the first and last message and what the user wrote; `more` says an older page follows, no total;
 - `chat`: one chat, an archived one too;
 - `machines`: the window's machines and `picked`, the one a chat without a machine goes to; each with its account panel — a machine elsewhere's from its mirror with the hub's limits, `null` for the own one, whose the page has live;
-- `create` (an optional `machine`), `send` (text, answers and files in base64, up to 64 MB);
+- `create` (an optional `machine`); `remember`: the same choice kept as the next offer, no chat made, `{}`;
+- `send` (text, answers and files in base64, up to 64 MB);
 - `renew`: the same with the new chat's account, model and effort, and an optional `machine`; `continue`: the same choice without a message (below);
 - `rename` (`name`; empty — back to the automatic title), `read`, `hide`, `delete` (an empty chat only, below).
 
@@ -114,9 +115,9 @@ A message to a chat whose cache went cold or whose account is at its limit may g
 
 A restart between 5 and 6 loses nothing: the sweep finds an active chat with `pending` and no session and launches it with the same prompt, unless the machine already knows a session of the chat (`past`), which it then takes. A taken session whose first turn the restart broke off is a chat with a broken-off turn (above, EKR-192): it waits with its Continue, not silently cold, and the session keeps `pending`, so a Continue of a turn killed before its prompt landed sends it again (EKR-200). An offline machine keeps it pending until the machine is back. A chat with `pending` and no session is `starting` for the page.
 
-**Early, from the ⋯ menu** (BTN-1776). "Continue in new session…" of a chat with a session — on its card and in its window's head — moves it to another machine, account, model or effort before any cold cache or limit: `ProjectChats.continueEarly` (`chats/continue`: `id`, `account`, `model`, `effort`, an optional `machine`).
+**Early, from the ⋯ menu** (BTN-1776). "Continue in new session…" of a chat with a session — on its card and in its window's head — moves it to another machine, account, model or effort, or the same ones for a clean context, before any cold cache or limit: `ProjectChats.continueEarly` (`chats/continue`: `id`, `account`, `model`, `effort`, an optional `machine`).
 
-- **The window** is the renewal one without the why, the quoted message and "Reply here" (`ChatContinueDialog` over `ChatRenewDialog`). It offers first what the chat runs on, and its button stays greyed with why (`aria-disabled`) while the pick is that (`sameAsChat`: the hub's pick of a machine counts as the chat's own; a chat with no effort of its own counts as the effort the form shows).
+- **The window** is the renewal one without the why, the quoted message and "Reply here" (`ChatContinueDialog` over `ChatRenewDialog`). It offers first what the chat runs on, and Continue takes that pick too, for a clean context (BTN-2045; before, it was greyed until something differed). It keeps nothing for the next time: a draft left there would misstate the chat on the next opening; its Cancel stays.
 - **At once** steps 2–4 of `renew` run — the old session is stopped mid-turn too, a transcript is carried while the old machine is on the link — and the old chat goes to the archive with the new one as its successor; the old card slides out as on Archive and an open window switches to the new chat.
 - **The new chat launches nothing:** it keeps the hand-over (`ChatRecord.handover`, `chats.handover`, step 90; `handoverOf` — the lead, the last turns, the transcript's path, without a message) and stays `new` until the user's first message, which `send` sends under it (`withHandover`). Once the session is launched the hand-over is cleared; a failed launch keeps it for the next message.
 - A chat without a session has no such item (`chats.noSession`); one starting or already moving is refused (`chats.starting`).

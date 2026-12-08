@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PackageCell, PackagesView, PackageView } from '../../../src/state.js'
-import { chatPackageGroups, goneChoices, ownCount, withChoice } from './chatPackages.js'
+import { chatPackageGroups, goneChoices, ownCount, pickedChoice, withChoice } from './chatPackages.js'
 
 const pkg = (name: string, over: Partial<PackageView> = {}): PackageView => ({
   name,
@@ -90,5 +90,27 @@ describe('ownCount', () => {
   it('counts the chat’s own values', () => {
     expect(ownCount({})).toBe(0)
     expect(ownCount({ db: true, lint: false })).toBe(2)
+  })
+})
+
+describe('pickedChoice', () => {
+  const pick = { machine: null, account: { key: 'work' }, model: '', effort: '' }
+
+  it('is none while no account is picked', () => {
+    expect(pickedChoice({ ...pick, account: undefined }, {})).toBeUndefined()
+  })
+
+  it('sends the CLI’s model and effort as null and leaves out the hub’s machine and no packages of its own', () => {
+    expect(pickedChoice(pick, {})).toEqual({ account: 'work', model: null, effort: null })
+  })
+
+  it('carries the machine, the model, the effort and the chat’s own packages picked', () => {
+    expect(pickedChoice({ machine: 'pc', account: { key: 'work' }, model: 'opus', effort: 'high' }, { db: true })).toEqual({
+      account: 'work',
+      model: 'opus',
+      effort: 'high',
+      machine: 'pc',
+      packages: { db: true },
+    })
   })
 })

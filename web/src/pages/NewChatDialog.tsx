@@ -8,7 +8,7 @@ import { useBackdropClose } from '../ui/backdrop.js'
 import { CloseIcon } from '../ui/icons.js'
 import { ChatChoiceForm, useChatChoice } from './ChatChoiceForm.js'
 import { ChatExtrasDialog } from './ChatExtrasDialog.js'
-import { ownCount, type OwnPackages } from './chatPackages.js'
+import { ownCount, pickedChoice, type OwnPackages } from './chatPackages.js'
 import './chats.css'
 
 interface Props {
@@ -22,38 +22,50 @@ interface Props {
 
 /**
  * The window of a new project chat (BTN-1231): the machine, the accounts by agent with their limits, then the model and
- * the effort, which stay for the whole chat (`ChatChoiceForm`). "Start chat" makes the chat; its session starts with the
- * first message.
+ * the effort, which stay for the whole chat (`ChatChoiceForm`), and the packages of "More". A change of any is the
+ * project's offer for the next chat at once (BTN-2045), so the window has nothing to cancel. "Start chat" makes the chat;
+ * its session starts with the first message.
  */
 export function NewChatDialog({ project, choice, onClose, onStarted }: Props) {
   const { query } = useLive()
   const dialog = useRef<HTMLDialogElement>(null)
   const backdrop = useBackdropClose(dialog, onClose)
   const heading = useId()
-  const form = useChatChoice(project, choice)
-  const { pick } = form
+  const chosen = useChatChoice(project, choice)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<Notice | null>(null)
   const [packages, setPackages] = useState<OwnPackages>(choice?.packages ?? {})
   const [extras, setExtras] = useState(false)
+  // The pick is kept at once, once the user changed anything (BTN-2045): what the window offers by itself is not.
+  const [touched, setTouched] = useState(false)
+  const kept = useRef('')
+  const touch = <T,>(set: (value: T) => void) => (value: T) => {
+    setTouched(true)
+    set(value)
+  }
+  const form = { ...chosen, setMachine: touch(chosen.setMachine), setAccount: touch(chosen.setAccount), setModel: touch(chosen.setModel), setEffort: touch(chosen.setEffort) }
+  const picked = pickedChoice(form.pick, packages)
+  const pickedKey = picked === undefined ? '' : JSON.stringify(picked)
 
   useEffect(() => {
     if (dialog.current?.open === false) dialog.current.showModal()
   }, [])
 
+  useEffect(() => {
+    if (!touched || picked === undefined || pickedKey === kept.current) return
+    kept.current = pickedKey
+    query('chats/remember', { project, ...picked }).then(
+      () => setFailure(null),
+      (reason: unknown) => setFailure(noticeOf(reason)),
+    )
+  }, [touched, pickedKey])
+
   const start = async () => {
-    if (pick.account === undefined) return
+    if (picked === undefined) return
     setBusy(true)
     setFailure(null)
     try {
-      const chat = await query<ChatCard>('chats/create', {
-        project,
-        account: pick.account.key,
-        model: pick.model === '' ? null : pick.model,
-        effort: pick.effort === '' ? null : pick.effort,
-        ...(pick.machine !== null && { machine: pick.machine }),
-        ...(ownCount(packages) > 0 && { packages }),
-      })
+      const chat = await query<ChatCard>('chats/create', { project, ...picked })
       onStarted(chat)
     } catch (reason) {
       setFailure(noticeOf(reason))
@@ -85,7 +97,7 @@ export function NewChatDialog({ project, choice, onClose, onStarted }: Props) {
           <h2 id={heading} className="add-package__title">
             {t.chats.dialog.title}
           </h2>
-          <button type="button" className="panel__close" aria-label={t.chats.dialog.cancel} onClick={onClose}>
+          <button type="button" className="panel__close" aria-label={t.common.close} onClick={onClose}>
             <CloseIcon />
           </button>
         </header>
@@ -102,14 +114,14 @@ export function NewChatDialog({ project, choice, onClose, onStarted }: Props) {
           </button>
           <span className="add-package__spacer" />
           <button type="button" className="button" onClick={onClose}>
-            {t.chats.dialog.cancel}
+            {t.common.close}
           </button>
-          <button type="submit" className="button button--primary" disabled={pick.account === undefined || busy} aria-busy={busy ? true : undefined}>
+          <button type="submit" className="button button--primary" disabled={picked === undefined || busy} aria-busy={busy ? true : undefined}>
             {t.chats.dialog.start}
           </button>
         </footer>
       </form>
-      {extras && <ChatExtrasDialog project={project} own={packages} onChange={setPackages} onClose={() => setExtras(false)} />}
+      {extras && <ChatExtrasDialog project={project} own={packages} onChange={touch(setPackages)} onClose={() => setExtras(false)} />}
     </dialog>
   )
 }

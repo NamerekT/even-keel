@@ -64,7 +64,6 @@ export const chatsEn: typeof chatsRu = {
     effort: 'Effort',
     effortTip: 'Model and effort stay for the whole chat: a change would write the cache anew. The choice is remembered for this project.',
     start: 'Start chat',
-    cancel: 'Cancel',
     none: 'No account is ready: sign in to one or wait for a limit to reset.',
     machine: 'Machine',
     offline: 'Not connected',
@@ -106,8 +105,5 @@ export const chatsEn: typeof chatsRu = {
     previous: 'an earlier chat',
     earlyTitle: 'Continue in new session',
     earlyGo: 'Continue',
-    earlyTip: 'This chat goes to the archive at once and its session stops. The new session starts with your first message and gets the last turns of this chat and a link to its transcript.',
-    same: 'Pick another machine, account, model or effort',
-    sameHere: 'Pick another account, model or effort',
-  },
+    earlyTip: 'This chat goes to the archive at once and its session stops. The new session starts with your first message and gets the last turns of this chat and a link to its transcript.',  },
 }

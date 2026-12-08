@@ -133,7 +133,10 @@ export function ChatsPanel({ project, chats, onClose }: Props) {
           <NewChatDialog
             project={project}
             choice={chats.choice}
-            onClose={() => setCreating(false)}
+            onClose={() => {
+              setCreating(false)
+              chats.refresh()
+            }}
             onStarted={(chat) => {
               startTransition(() => {
                 setCreating(false)

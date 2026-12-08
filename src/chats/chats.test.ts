@@ -18,6 +18,23 @@ describe('ProjectChats', { timeout: 120_000 }, () => {
     }
   })
 
+  it('keeps a choice of the window as the next offer without making a chat (BTN-2045)', async () => {
+    const { chats, calls, close } = await setup()
+    try {
+      const packages = { 'lint@example': true }
+      await chats.remember(ABC, { account: 'codex-work', model: 'gpt-5.5', effort: 'high', packages }, FAR)
+      expect(chats.choice(ABC)).toEqual({ account: 'codex-work', model: 'gpt-5.5', effort: 'high', packages, machine: FAR })
+      await chats.remember(ABC, { account: 'global', model: null, effort: null })
+      expect(chats.choice(ABC)).toEqual({ account: 'global', model: null, effort: null, machine: OWN })
+      expect(chats.list(ABC)).toEqual([])
+      expect(calls).toEqual([])
+      await expect(chats.remember(ABC, { account: 'nobody', model: null, effort: null })).rejects.toMatchObject({ notice: { code: 'chats.noAccount' } })
+      expect(chats.choice(ABC)?.account).toBe('global')
+    } finally {
+      await close()
+    }
+  })
+
   it('starts the session with the first message and sends the next into it', async () => {
     const { chats, calls, close } = await setup()
     try {

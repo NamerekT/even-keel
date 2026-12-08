@@ -314,6 +314,13 @@ export function fakeChats(mode: string | null) {
         return { chats: matching.slice(page * PAGE, (page + 1) * PAGE), more: matching.length > (page + 1) * PAGE } satisfies ChatPage
       }
       if (name === 'chats/machines') return machinesOf(state, project)
+      if (name === 'chats/remember') {
+        // The window keeps its pick at once, no chat made (BTN-2045).
+        const machine = typeof body.machine === 'string' ? body.machine : (state.ownMachine ?? 'pc')
+        const packages = typeof body.packages === 'object' && body.packages !== null ? { packages: body.packages as Record<string, boolean> } : {}
+        listOf(state, project).choice = { account: String(body.account), model: (body.model as string | null) ?? null, effort: (body.effort as string | null) ?? null, machine, ...packages }
+        return {}
+      }
       if (name === 'chats/create') {
         const list = listOf(state, project)
         const choice: ChatChoice = { account: String(body.account), model: (body.model as string | null) ?? null, effort: (body.effort as string | null) ?? null }
