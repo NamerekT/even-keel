@@ -147,6 +147,10 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     configConflicts: ctx.memory.configConflicts((id) => ctx.machineLink.network.names()[id]),
     noticesDismissed: ctx.dismissedNotices,
     hotkeys: ctx.browserHotkeys,
+    leakChoices: Object.fromEntries(Object.keys(ctx.configStore.current.projects).flatMap((project) => {
+      const choices = ctx.leakChoices.of(project)
+      return choices.length === 0 ? [] : [[project, choices]]
+    })),
     cliVersions: [...ctx.cliVersions.view(), ...ctx.daemons.outdated().map((daemon) => outdatedDaemonView(daemon, AGENTS[daemon.agent]!.title))],
     cliCopies: Object.fromEntries(Object.entries(ctx.cliCopies.view()).map(([name, copy]) => [name, { ...copy, installed: ctx.cliVersions.installedOf(name) }])),
     cliChecks: ctx.cliChecks.view(),

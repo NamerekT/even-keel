@@ -265,6 +265,10 @@ it('leaves out what is kept and what is postponed for a week, and lists them apa
   })
   expect(cutsOf(chosen, now)).toEqual([])
   expect(cutsOf(chosen, Date.parse('2026-11-12T10:00:00Z'))).toEqual([{ kind: 'mcp', name: 'docs', since: '2026-11-05T10:00:00.000Z' }])
+  // An item turned off counts from the next day at once, and is neither postponed nor kept.
+  const off = [{ kind: 'mcp' as const, name: 'browser', choice: 'off' as const, at: '2026-11-06T10:00:00.000Z' }]
+  expect(cutsOf(off, now)).toEqual([{ kind: 'mcp', name: 'browser', since: '2026-11-06T10:00:00.000Z' }])
+  expect(mapUnused([], DEFAULT_LEAK_NORMS, off, now)).toMatchObject({ postponed: [], kept: [] })
 })
 
 it('counts a postponement run out again only by the sessions from the day after it was postponed', async () => {

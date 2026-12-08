@@ -275,3 +275,112 @@
 .leaks-advice__effort {
   margin-left: var(--space-4);
 }
+
+/* "Connected but barely used" (BTN-2032): a row's choice at its right, so the window is wider than the advice. */
+
+.add-package.leaks-unused {
+  width: min(760px, calc(100vw - 32px));
+}
+
+.leaks-unused__table td {
+  vertical-align: middle;
+}
+
+.leaks-unused__name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.leaks-unused__number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.leaks-advice__table th.leaks-unused__number {
+  text-align: right;
+}
+
+.leaks-unused__size {
+  color: var(--lamp-waiting);
+  font-variant-numeric: tabular-nums;
+}
+
+.leaks-unused__of {
+  color: var(--fg-muted);
+}
+
+.leaks-unused__never {
+  color: var(--lamp-error);
+}
+
+.leaks-unused__pick {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.leaks-unused__nothing {
+  color: var(--fg-muted);
+}
+
+@media (max-width: 760px) {
+  .leaks-unused__table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .leaks-unused__table thead th:last-child {
+    display: none;
+  }
+
+  .leaks-unused__table .leaks-unused__pick {
+    grid-column: 1 / -1;
+    width: auto;
+    border-top: 0;
+    text-align: left;
+  }
+}
+
+/* The postponed and kept items in the project's settings */
+
+.leak-choices {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leak-choices__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-6) 0;
+  font-size: var(--text-14);
+}
+
+.leak-choices__row + .leak-choices__row {
+  border-top: 1px solid var(--border);
+}
+
+.leak-choices__name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.leak-choices__state {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+/* The postponed items under the page's findings */
+
+.leaks-postponed__kind {
+  margin-left: var(--space-6);
+}

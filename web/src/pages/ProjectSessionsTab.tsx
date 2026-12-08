@@ -3,6 +3,7 @@ import type { EvenKeelState, ProjectForm, SharedForm } from '../../../src/state.
 import { LANGUAGES } from '../../../src/language.js'
 import { folderLabel } from '../accountName.js'
 import { t } from '../i18n/index.js'
+import { LeakChoices } from '../leaks/LeakChoices.js'
 import { Select } from '../ui/Select.js'
 import { SuggestField } from '../ui/SuggestField.js'
 import { TokensInput } from '../ui/TokensInput.js'
@@ -231,6 +232,11 @@ export function ProjectSessionsTab({
           standards={standardRows(text('standards')).map((row) => row.doc).filter((doc) => doc !== '')}
         />
       </Section>
+      {(state?.leakChoices?.[project] ?? []).some((choice) => choice.choice !== 'off') && (
+        <Section title={t.leaks.choices.title} hint={t.leaks.choices.hint}>
+          <LeakChoices project={project} choices={state!.leakChoices![project]!} />
+        </Section>
+      )}
       <ProtectionSettings value={text('protection')} shared={shared.protection ?? DEFAULT_PROTECTION} onChange={value => editInherited('protection', value, protectionText(shared.protection ?? DEFAULT_PROTECTION))} error={errorOf('protection')} mark={marks.note('protection')} />
       <Section title={t.settings.sections.context}>
         {inheritedSwitch('contextHandoffs', t.shared.contextHandoffs, t.shared.contextHandoffsHint, shared.contextHandoffs)}

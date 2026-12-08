@@ -7,7 +7,9 @@ import {
   type LeakId,
   type LeakNormKey,
   type LeaksInventory,
+  type LoadKind,
   type OnlyOn,
+  type StartBreakdown,
   type StatsLeaks,
 } from '../../../src/stats/leaks.js'
 import { formatTokens } from '../format.js'
@@ -42,12 +44,13 @@ export const NORM_OF: Record<LeakId, LeakNormKey> = {
   heavy: 'heavyTokens',
   instructions: 'instructionBytes',
   bigFiles: 'fileLines',
+  unused: 'unusedShare',
 }
 
 export function normText(key: LeakNormKey, value: number): string {
   if (isTokenNorm(key)) return formatTokens(value)
   if (key === 'instructionBytes') return t.leaks.kb(value)
-  if (key === 'rereadShare') return t.units.percent(String(value))
+  if (key === 'rereadShare' || key === 'unusedShare') return t.units.percent(String(value))
   if (key === 'overEstimate') return `×${value}`
   if (key === 'smallTaskMinutes') return formatDuration(value * 60)
   return String(value)
@@ -60,6 +63,15 @@ export const minutes = (value: number): string => formatDuration(value * 60)
 
 /** Tokens Tally estimated from characters. */
 export const approx = (tokens: number): string => `≈${formatTokens(tokens)}`
+
+/**
+ * What an MCP server or a skill takes at the start of the newest session (the start breakdown, BTN-2031): `null` — it
+ * was not there, or the machines told no breakdown.
+ */
+export function loadTokens(start: StartBreakdown | null, kind: LoadKind, name: string): number | null {
+  const part = start?.parts.find((each) => each.kind === (kind === 'mcp' ? 'mcp' : 'skills'))
+  return part?.items.find((item) => item.name === name)?.tokens ?? null
+}
 
 /** The machines a hook fired on, by the names the page knows them by. */
 export const machinesText = (machines: readonly string[], names: Readonly<Record<string, string>>): string =>
@@ -111,9 +123,21 @@ function inventoryFindingOf(id: LeakId, inventory: LeaksInventory, names: Names)
   }
 }
 
-function findingOf(id: LeakId, leaks: StatsLeaks, names: Names): FindingRow | null {
+function findingOf(id: LeakId, leaks: StatsLeaks, inventory: LeaksInventory | null, names: Names): FindingRow | null {
   const norm = (key: LeakNormKey) => normText(key, leaks.norms[key])
   switch (id) {
+    case 'unused': {
+      const { over, sessions, count, rows } = leaks.unused
+      const start = inventory?.start ?? null
+      const sizes = rows.map((row) => loadTokens(start, row.kind, row.name))
+      const known = sizes.some((size) => size !== null)
+      const worst = rows[0]
+      return {
+        id, over, noData: sessions === 0, value: String(count),
+        caption: known ? t.leaks.unused.caption(approx(sizes.reduce<number>((sum, size) => sum + (size ?? 0), 0))) : t.leaks.unused.captionNorm(norm('unusedShare')),
+        line: worst === undefined ? [t.leaks.unused.about] : [{ code: worst.name }, ` ${t.leaks.unused.line(worst.called, worst.sessions)}`],
+      }
+    }
     case 'start': {
       const { over, sessions, median } = leaks.start
       return { id, over, noData: median === null, value: median === null ? '—' : formatTokens(median), caption: t.leaks.start.caption(norm('startTokens')), line: [t.leaks.start.line(sessions)] }
@@ -185,7 +209,7 @@ function findingOf(id: LeakId, leaks: StatsLeaks, names: Names): FindingRow | nu
 export function findingRows(leaks: StatsLeaks | null, inventory: LeaksInventory | null, names: Names = {}): FindingRow[] {
   return LEAK_SECTIONS.flatMap((section) =>
     section.leaks.flatMap((id) => {
-      const row = isInventoryLeak(id) || leaks === null ? (inventory === null ? null : inventoryFindingOf(id, inventory, names)) : findingOf(id, leaks, names)
+      const row = isInventoryLeak(id) || leaks === null ? (inventory === null ? null : inventoryFindingOf(id, inventory, names)) : findingOf(id, leaks, inventory, names)
       return row === null ? [] : [row]
     }),
   )

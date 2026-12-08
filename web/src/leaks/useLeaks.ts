@@ -47,12 +47,12 @@ export function testProjects(state: EvenKeelState): Set<string> {
 const reads = new Map<string, { at: number; answer: Promise<StatsAnswer<StatsLeaks>> }>()
 
 /**
- * The key of a read: the query and the norms the project ends up with, so that a save of the Norms reads again — the
- * service judges by them, the query does not carry them.
+ * The key of a read: the query, the norms the project ends up with and its Leaks choices, so that a save of the Norms
+ * or an "Apply" reads again — the service judges by them, the query does not carry them.
  */
 export function leaksKey(state: EvenKeelState, query: LeaksQuery): string {
   const norms = state.config.projects[query.project]?.leaks ?? state.config.shared.stats.leaks ?? DEFAULT_LEAK_NORMS
-  return JSON.stringify([query, norms])
+  return JSON.stringify([query, norms, state.leakChoices?.[query.project] ?? []])
 }
 
 function shared<T>(kept: Map<string, { at: number; answer: Promise<StatsAnswer<T>> }>, load: (query: LeaksQuery) => Promise<StatsAnswer<T>>, query: LeaksQuery, key: string): Promise<StatsAnswer<T>> {

@@ -12,7 +12,7 @@ import { openTab, SHARED_SCOPE } from '../pages/settingsStore.js'
 import { stepPath } from '../pages/setupSteps.js'
 import { projectLabel } from '../state.js'
 import { AnswerNotice, isStale, loadedData, useStatsAnswer } from '../stats/common.js'
-import { localDay, resolvePeriod } from '../stats/period.js'
+import { formatRange, localDay, resolvePeriod } from '../stats/period.js'
 import { PeriodPicker } from '../stats/PeriodPicker.js'
 import { parseView, testsShown, viewSearch, type StatsView } from '../stats/search.js'
 import { Band, Card, EmptyState, PageHead } from '../ui/blocks.js'
@@ -21,6 +21,8 @@ import { AdviceModal } from './AdviceModal.js'
 import { findingRows, machinesText, NORM_OF, pickProject } from './findings.js'
 import { LeakRow } from './LeakRow.js'
 import { NormsModal } from './NormsModal.js'
+import { PostponedCard } from './PostponedCard.js'
+import { UnusedModal } from './UnusedModal.js'
 import { leaksKey, leaksQuery, sharedInventory, sharedLeaks, storeProject, testProjects, useStoredProject } from './useLeaks.js'
 import './leaks.css'
 
@@ -170,6 +172,7 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
                     <p className="leaks-page__clear">{t.leaks.allClear}</p>
                   </Card>
                 )}
+                {leaks !== null && <PostponedCard postponed={leaks.unused.postponed} />}
                 {fine.length > 0 && (
                   <Card className="leaks-page__section">
                     <div className="leaks-row leaks-row--summary">
@@ -194,7 +197,18 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
         </>
       )}
 
-      {adviceRow !== undefined && project !== null && (
+      {adviceRow?.id === 'unused' && leaks !== null && project !== null && (
+        <UnusedModal
+          rows={leaks.unused.rows}
+          inventory={inventory}
+          project={project}
+          label={projectLabel(state, project)}
+          period={formatRange(range)}
+          trim={state.trimTools}
+          onClose={() => setAdvice(null)}
+        />
+      )}
+      {adviceRow !== undefined && adviceRow.id !== 'unused' && project !== null && (
         <AdviceModal
           row={adviceRow}
           leaks={leaks}

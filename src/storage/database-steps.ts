@@ -472,14 +472,14 @@ export const STEPS: readonly string[] = [
   alter table access_tokens add column revoke_reason text;
   `,
   // A project's choice of the Leaks page's "Connected but barely used" (BTN-2032, `docs/stats/leaks.md`): an MCP server
-  // or a skill postponed for a week from `at` or kept for good. "Off" leaves no row: it changes the project's packages
-  // or the hidden skills instead.
+  // or a skill postponed for a week from `at`, kept for good, or turned off on `at` (the project's packages or the
+  // hidden skills changed; the finding counts it only by the sessions after that day).
   `
   create table leak_choices (
     project_id text not null,
     kind       text not null check (kind in ('mcp', 'skill')),
     name       text not null,
-    choice     text not null check (choice in ('postpone', 'keep')),
+    choice     text not null check (choice in ('postpone', 'keep', 'off')),
     at         text not null,
     primary key (project_id, kind, name)
   );

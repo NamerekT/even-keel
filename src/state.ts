@@ -476,6 +476,8 @@ export interface EvenKeelState {
    * not here has the defaults. Every tab gets them all and picks its own.
    */
   hotkeys?: Record<string, import('./hotkeys.js').HotkeyBindings>
+  /** The Leaks page's postponed and kept items by project (BTN-2032), for the project's settings; a project without any is left out. */
+  leakChoices?: Record<string, import('./stats/leaks.js').LeakChoice[]>
   /** The installed CLIs whose version is not the one Even Keel was last checked against (BTN-249): a banner each until closed. */
   cliVersions: CliVersionView[]
   cliCopies?: Record<string, import('./agent/cli-state.js').CliCopyView>

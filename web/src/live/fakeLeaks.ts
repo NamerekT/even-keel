@@ -5,6 +5,12 @@ import {
   LEAK_NORM_LIMITS,
   type HookConfigRow,
   type InstructionRow,
+  type LeakApplyItem,
+  type LeakChoice,
+  type LoadKind,
+  type UnusedLeak,
+  type UnusedRow,
+  POSTPONE_DAYS,
   type LeakNormKey,
   type LeakNorms,
   type LeaksInventory,
@@ -69,6 +75,7 @@ export function fakeLeaks(mode: string | null, query: LeaksQuery, key: string, n
     { name: 'Read', what: 'Read src/cart/legacy.ts', calls: count(6), avgTokens: 21_200, maxTokens: 21_200, tokens: count(6) * 21_200 },
   ].filter((row) => row.maxTokens > norms.heavyTokens)
   const heavyCount = heavyRows.reduce((sum, row) => sum + row.calls, 0)
+  const unused = fakeUnused(query.project, quiet, count(165), norms)
   return {
     state: 'ok',
     data: {
@@ -93,8 +100,44 @@ export function fakeLeaks(mode: string | null, query: LeaksQuery, key: string, n
       bigModel: { over: bigRows.length > 0, count: bigRows.length, cost, limit: bigRows.length === 0 ? null : limit, rows: bigRows },
       hooks: { over: hookRows[0]!.tokens > norms.hookTokens, tokens: hookRows[0]!.tokens, rows: hookRows },
       heavy: { over: heavyRows.length > 0, calls: count(4_830), count: heavyCount, tokens: heavyRows.reduce((sum, row) => sum + row.tokens, 0), rows: heavyRows },
+      unused,
     },
   }
+}
+
+/** The fake's postponed and kept items by project: `leaks/apply` writes them, `leaks/return` drops them. */
+const fakeChoices = new Map<string, LeakChoice[]>()
+
+export const fakeLeakChoices = (): Record<string, LeakChoice[]> => Object.fromEntries([...fakeChoices].filter(([, list]) => list.length > 0))
+
+/** Two MCP servers and a skill hardly called; a chosen one leaves the rows, a postponed one goes to `postponed`. */
+function fakeUnused(project: string, quiet: boolean, sessions: number, norms: LeakNorms): UnusedLeak {
+  const choices = fakeChoices.get(project) ?? []
+  const chosen = (kind: LoadKind, name: string) => choices.some((choice) => choice.kind === kind && choice.name === name)
+  const rows: UnusedRow[] = quiet ? [] : ([
+    { kind: 'skill', name: 'video-planner', sessions, called: 0, recountFrom: null },
+    { kind: 'mcp', name: 'docs-search', sessions, called: Math.min(1, sessions), recountFrom: null },
+    { kind: 'mcp', name: 'browser', sessions: Math.round(sessions * 2.5), called: Math.round(sessions / 18), recountFrom: null },
+  ] satisfies UnusedRow[]).filter((row) => !chosen(row.kind, row.name) && (row.called * 100) / row.sessions < norms.unusedShare)
+  const postponed = choices.filter((choice) => choice.choice === 'postpone').map((choice) => ({ kind: choice.kind, name: choice.name, at: choice.at, until: new Date(Date.parse(choice.at) + POSTPONE_DAYS * 86_400_000).toISOString() }))
+  const kept = choices.filter((choice) => choice.choice === 'keep').map(({ kind, name, at }) => ({ kind, name, at }))
+  return { over: rows.length > 0, sessions, count: rows.length, rows, postponed, kept }
+}
+
+/** `leaks/apply` and `leaks/return` in the fake: the choices kept here, the state's `leakChoices` from them. */
+function fakeChoiceCommand(state: EvenKeelState, name: string, body: Record<string, unknown>): EvenKeelState | null {
+  const project = String(body.project)
+  const list = (fakeChoices.get(project) ?? []).slice()
+  const drop = (kind: LoadKind, item: string) => list.splice(0, list.length, ...list.filter((choice) => choice.kind !== kind || choice.name !== item))
+  if (name === 'leaks/apply') {
+    for (const item of body.items as LeakApplyItem[]) {
+      drop(item.kind, item.name)
+      list.push({ kind: item.kind, name: item.name, choice: item.action, at: new Date().toISOString() })
+    }
+  } else if (name === 'leaks/return') drop(body.kind as LoadKind, String(body.name))
+  else return null
+  fakeChoices.set(project, list)
+  return { ...state, leakChoices: fakeLeakChoices() }
 }
 
 /**
@@ -130,11 +173,11 @@ export function fakeLeaksInventory(mode: string | null, key: string, norms: Leak
   const startTokens = quiet ? 21_000 : 52_300
   const part = (kind: StartPart['kind'], items: [string, number][]): StartPart => ({ kind, tokens: items.reduce((sum, [, tokens]) => sum + tokens, 0), items: items.map(([name, tokens]) => ({ name, tokens })) })
   const parts = [
-    part('mcp', [['playwright', 9_800], ['tasks', 6_200], ['logbook', 2_400]]),
+    part('mcp', [['docs-search', 6_200], ['tasks', 6_200], ['browser', 5_800], ['logbook', 2_400]]),
     part('tools', [['Bash', 3_900], ['Edit', 1_400], ['Read', 1_200], ['Grep', 900]]),
     part('instructions', [['CLAUDE.md', 4_700], ['MEMORY.md', 3_500], ['~/.claude/CLAUDE.md', 1_200]]),
     { kind: 'system', tokens: 6_100, items: [] },
-    part('skills', [['tasks:task', 900], ['coding', 600], ['release', 400]]),
+    part('skills', [['video-planner', 1_100], ['tasks:task', 900], ['coding', 600], ['release', 400]]),
   ] as StartPart[]
   const known = parts.reduce((sum, each) => sum + each.tokens, 0)
   const biggest = instructions[0]!.bytes
@@ -155,13 +198,14 @@ export function fakeLeaksInventory(mode: string | null, key: string, norms: Leak
         parts: quiet ? [{ kind: 'other', tokens: startTokens, items: [] }] : [...parts.sort((a, b) => b.tokens - a.tokens), { kind: 'other', tokens: Math.max(0, startTokens - known), items: [] }],
       },
       bigFiles: { over: rows.length > 0, count: rows.length, rows, tally },
+      servers: { 'docs-search': { pkg: 'docs-search', tracker: false }, browser: { pkg: 'playwright', tracker: false }, tasks: { pkg: 'tasks', tracker: true } },
     },
   }
 }
 
 /** `leaks/norms`: the project's own norms, `null` — back to the shared one. */
 export function fakeLeaksCommand(state: EvenKeelState, name: string, body: Record<string, unknown>): EvenKeelState | null {
-  if (name !== 'leaks/norms') return null
+  if (name !== 'leaks/norms') return fakeChoiceCommand(state, name, body)
   const project = String(body.project)
   const form = state.config.projects[project]
   if (form === undefined) return state

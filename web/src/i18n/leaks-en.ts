@@ -1,4 +1,4 @@
-import type { leaksRu } from './leaks-ru.js'
+import type { Around, leaksRu } from './leaks-ru.js'
 import { plural } from './plural.js'
 
 const forms = (one: string, other: string) => (count: number) => plural('en', count, { one, other })
@@ -60,6 +60,7 @@ export const leaksEn: typeof leaksRu = {
     heavyTokens: 'Heavy tool answer, tokens',
     instructionBytes: 'CLAUDE.md and memory, bytes',
     fileLines: 'Big file, lines',
+    unusedShare: 'Barely used, % of sessions with a call',
   },
   normHints: {
     startTokens: "A finding when half the sessions' first request holds more context than this.",
@@ -72,6 +73,7 @@ export const leaksEn: typeof leaksRu = {
     heavyTokens: 'A finding is each tool call whose answer is bigger than this.',
     instructionBytes: "A finding when a CLAUDE.md or the project's memory on any machine is bigger than this.",
     fileLines: 'A finding is each code file longer than this; with stats on, only those sessions read.',
+    unusedShare: 'A finding is each MCP server and skill sessions load but call in fewer than this share of them.',
   },
   kb: (bytes: number) => `${Math.round(bytes / 100) / 10} KB`,
   missing: (names: string) => `No answer from ${names}: their files are not counted here.`,
@@ -93,6 +95,50 @@ export const leaksEn: typeof leaksRu = {
     breakdownOf: (machine: string) => `the newest session, machine ${machine}`,
     parts: { system: 'System prompt', tools: 'Built-in tools', mcp: 'MCP servers', skills: 'Skill list', instructions: 'CLAUDE.md and memory', other: 'Other' },
     table: { part: 'Part', tokens: 'Tokens', items: 'Biggest' },
+  },
+  unused: {
+    title: 'Connected but barely used',
+    about: 'MCP servers and skills every session loads and hardly calls.',
+    caption: (tokens: string) => `take ${tokens}`,
+    captionNorm: (norm: string) => `called in under ${norm} of sessions`,
+    line: (called: number, count: number) =>
+      called === 0 ? `is in ${count} ${sessions(count)} and was never called.` : `is in ${count} ${sessions(count)} and was called in ${called} of them.`,
+    subtitle: (project: string, period: string) => `${project}, ${period}`,
+    each: 'What to do with each',
+    table: { what: 'What', size: 'Takes', called: 'Called' },
+    kinds: { mcp: 'MCP', skill: 'skill' },
+    of: (count: number) => `of ${count}`,
+    never: 'never',
+    recountTip: (day: string) => `Counted over the sessions since ${day}: it was postponed.`,
+    sizeTip: 'How much it takes at the start of the newest session; "—" — it was not there.',
+    actions: { off: 'Turn off', hide: 'Hide', postpone: 'Postpone', keep: 'Keep' },
+    choose: (name: string) => `What to do with ${name}`,
+    offTracker: "The project's tracker server: without it sessions cannot work with tasks.",
+    offUnknown: 'This server does not come from an Even Keel package: it can be turned off only where it is set up.',
+    plan: 'What Even Keel will do',
+    nothing: 'Nothing yet: no row has a choice.',
+    off: (project: string): Around => ['Takes ', ` out of the packages of ${project}.`],
+    offPackage: (project: string, server: string): Around => ['Takes the package ', ` out of the packages of ${project}, and MCP ${server} with it.`],
+    hide: (name: string): Around => ['Hides the skill ', `: it stays at hand as /${name} — in every project.`],
+    hideTrimOff: 'Hidden skills work while "Trim the tools" is on, and it is off now.',
+    postpone: (until: string): Around => ['Postpones ', ` for a week, until ${until}. Then counts it again, but only over the sessions after today — to show whether the change helped.`],
+    keep: ['Never shows ', ' as a leak again.'] as Around,
+    note: '"Keep" — never show it as a leak again. Only the settings of Even Keel change, the project\'s files are not touched. Everything comes back in the project\'s settings.',
+    cancel: 'Cancel',
+    apply: 'Apply',
+  },
+  postponed: {
+    title: 'Postponed',
+    caption: (until: string) => `until ${until}`,
+    line: (count: number) => (count === 1 ? ' — waiting to see whether it gets called.' : ' — waiting to see whether they get called.'),
+    row: (at: string) => `postponed ${at}`,
+  },
+  choices: {
+    title: 'Leaks: postponed and kept',
+    hint: 'What the "Connected but barely used" window of the Leaks page postponed or kept for this project. "Return" — count it as usual again.',
+    postponed: (until: string) => `postponed until ${until}`,
+    kept: (at: string) => `kept ${at}`,
+    back: 'Return',
   },
   instructions: {
     title: 'CLAUDE.md and memory',

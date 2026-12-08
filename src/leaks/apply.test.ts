@@ -30,7 +30,7 @@ const setup = async () => {
   }
 }
 
-it("turns an MCP server off through its package, hides a skill, and keeps the other choices", async () => {
+it('turns an MCP server off through its package, hides a skill, and keeps each choice, an item turned off to count from that day', async () => {
   await setup()
   await deps.choices.choose('p1', 'mcp', 'docs', 'postpone', '2026-11-01T10:00:00.000Z')
   await applyLeaks(deps, 'p1', [
@@ -42,9 +42,13 @@ it("turns an MCP server off through its package, hides a skill, and keeps the ot
   ])
   expect(deps.off).toEqual(['p1:docs-pkg'])
   expect(deps.hidden).toEqual(['loop', 'video'])
+  const at = '2026-12-08T10:00:00.000Z'
   expect(deps.choices.of('p1')).toEqual([
-    { kind: 'mcp', name: 'browser', choice: 'postpone', at: '2026-12-08T10:00:00.000Z' },
-    { kind: 'skill', name: 'notes', choice: 'keep', at: '2026-12-08T10:00:00.000Z' },
+    { kind: 'mcp', name: 'browser', choice: 'postpone', at },
+    { kind: 'mcp', name: 'docs', choice: 'off', at },
+    { kind: 'skill', name: 'loop', choice: 'off', at },
+    { kind: 'skill', name: 'notes', choice: 'keep', at },
+    { kind: 'skill', name: 'video', choice: 'off', at },
   ])
 })
 

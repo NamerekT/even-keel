@@ -1,5 +1,5 @@
--- Frozen sample at schema version 92 (BTN-2032): the sample of 91 with `leak_choices`, an MCP server postponed and a
--- skill kept in ABC.
+-- Frozen sample at schema version 92 (BTN-2032): the sample of 91 with `leak_choices`, an MCP server postponed, one
+-- turned off and a skill kept in ABC.
 -- Frozen sample; never edit a merged sample.
 create table schema_version (
   only_row    boolean primary key default true check (only_row),
@@ -886,10 +886,11 @@ create table leak_choices (
   project_id text not null,
   kind       text not null check (kind in ('mcp', 'skill')),
   name       text not null,
-  choice     text not null check (choice in ('postpone', 'keep')),
+  choice     text not null check (choice in ('postpone', 'keep', 'off')),
   at         text not null,
   primary key (project_id, kind, name)
 );
 insert into leak_choices (project_id, kind, name, choice, at) values
   ('11111111-1111-4111-8111-111111111111', 'mcp', 'docs-search', 'postpone', '2026-12-07T10:00:00.000Z'),
+  ('11111111-1111-4111-8111-111111111111', 'mcp', 'browser', 'off', '2026-12-07T11:00:00.000Z'),
   ('11111111-1111-4111-8111-111111111111', 'skill', 'video-planner', 'keep', '2026-12-06T09:00:00.000Z');

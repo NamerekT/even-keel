@@ -16,6 +16,7 @@ it("step 92 keeps a project's postponed and kept leaks, none before it (BTN-2032
     expect(await schemaOf(made)).toEqual(await schemaOf(frozen))
     await readsWhole(frozen, 92, 92)
     expect((await LeakChoices.load(frozen)).of(ABC)).toEqual([
+      { kind: 'mcp', name: 'browser', choice: 'off', at: '2026-12-07T11:00:00.000Z' },
       { kind: 'mcp', name: 'docs-search', choice: 'postpone', at: '2026-12-07T10:00:00.000Z' },
       { kind: 'skill', name: 'video-planner', choice: 'keep', at: '2026-12-06T09:00:00.000Z' },
     ])

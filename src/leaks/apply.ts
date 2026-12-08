@@ -23,8 +23,8 @@ export function leakServers(deps: Pick<LeakApplyDeps, 'owners' | 'trackerServers
 
 /**
  * The "Connected but barely used" window's "Apply" (BTN-2032): an MCP server off — its package off in the project's
- * set; a skill off — into the hidden skills; postpone and keep — the project's choice. A person's files stay as they
- * are. Every item is checked before anything changes.
+ * set; a skill off — into the hidden skills; each item's choice is kept, `off` too, so that the finding counts it only
+ * by the sessions after today. A person's files stay as they are. Every item is checked before anything changes.
  */
 export async function applyLeaks(deps: LeakApplyDeps, project: string, items: readonly LeakApplyItem[]): Promise<void> {
   const servers = leakServers(deps, project)
@@ -41,10 +41,7 @@ export async function applyLeaks(deps: LeakApplyDeps, project: string, items: re
   const hidden = deps.hiddenSkills()
   const more = skills.filter((name) => !hidden.includes(name))
   if (more.length > 0) deps.hideSkills([...hidden, ...more])
-  for (const item of items) {
-    if (item.action === 'off') await deps.choices.drop(project, item.kind, item.name)
-    else await deps.choices.choose(project, item.kind, item.name, item.action, at)
-  }
+  for (const item of items) await deps.choices.choose(project, item.kind, item.name, item.action, at)
 }
 
 const KINDS: readonly LoadKind[] = ['mcp', 'skill']

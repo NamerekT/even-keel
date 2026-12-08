@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { DEFAULT_LEAK_NORMS, type LeaksInventory, type StatsLeaks } from '../../../src/stats/leaks.js'
 import { setLanguage } from '../i18n/index.js'
-import { findingRows, normText, pickProject } from './findings.js'
+import { findingRows, loadTokens, normText, pickProject } from './findings.js'
 
 const leaks = (change: Partial<StatsLeaks> = {}): StatsLeaks => ({
   at: '2026-12-08T10:00:00Z',
@@ -15,6 +15,7 @@ const leaks = (change: Partial<StatsLeaks> = {}): StatsLeaks => ({
   bigModel: { over: false, count: 0, cost: 0, limit: null, rows: [] },
   hooks: { over: true, tokens: 640, rows: [{ event: 'PostToolUse', text: '<ide_diagnostics>', firings: 1420, sessions: 88, tokens: 640, machines: ['pc'] }] },
   heavy: { over: true, calls: 4830, count: 51, tokens: 1_600_000, rows: [{ name: 'Bash', what: 'npm test', calls: 42, avgTokens: 34_100, maxTokens: 61_800, tokens: 1_432_200 }] },
+  unused: { over: false, sessions: 165, count: 0, rows: [], postponed: [], kept: [] },
   ...change,
 })
 
@@ -36,6 +37,7 @@ const inventory = (change: Partial<LeaksInventory> = {}): LeaksInventory => ({
   ],
   start: { machine: 'hub', sessionId: 's9', at: '2026-12-08T09:00:00Z', tokens: 52_300, parts: [] },
   bigFiles: { over: true, count: 2, tally: false, rows: [{ path: 'src/cart/Cart.tsx', lines: 1_420, reads: null, tokens: null }] },
+  servers: {},
   ...change,
 })
 
@@ -60,7 +62,7 @@ describe('findingRows with what the machines tell', () => {
   it("adds its own findings to Tally's in the page's order, and the reads of a big file with Tally", () => {
     const read = inventory({ bigFiles: { over: true, count: 1, tally: true, rows: [{ path: 'src/a.ts', lines: 900, reads: 6, tokens: 21_000 }] } })
     const rows = findingRows(leaks(), read)
-    expect(rows.map((row) => row.id)).toEqual(['start', 'instructions', 'hooks', 'reread', 'ramp', 'loops', 'heavy', 'bigFiles', 'overEstimate', 'bigModel'])
+    expect(rows.map((row) => row.id)).toEqual(['start', 'unused', 'instructions', 'hooks', 'reread', 'ramp', 'loops', 'heavy', 'bigFiles', 'overEstimate', 'bigModel'])
     expect(rows.find((row) => row.id === 'start')!.value).toBe('58k')
     expect(rows.find((row) => row.id === 'bigFiles')!.line).toEqual([{ code: 'src/a.ts' }, ' — 900 lines, read 6 times, ≈21k.'])
   })
@@ -76,6 +78,7 @@ describe('findingRows', () => {
     const rows = rowsOf(leaks())
     expect(rows.map((row) => [row.id, row.over])).toEqual([
       ['start', true],
+      ['unused', false],
       ['hooks', true],
       ['reread', true],
       ['ramp', false],
@@ -125,6 +128,40 @@ describe('findingRows', () => {
   })
 })
 
+describe('the "Connected but barely used" finding', () => {
+  const unused: StatsLeaks['unused'] = {
+    over: true,
+    sessions: 165,
+    count: 2,
+    rows: [
+      { kind: 'skill', name: 'video-planner', sessions: 165, called: 0, recountFrom: null },
+      { kind: 'mcp', name: 'docs-search', sessions: 165, called: 1, recountFrom: null },
+    ],
+    postponed: [],
+    kept: [],
+  }
+  const parts: NonNullable<LeaksInventory['start']>['parts'] = [
+    { kind: 'mcp', tokens: 12_000, items: [{ name: 'docs-search', tokens: 6_200 }, { name: 'tasks', tokens: 5_800 }] },
+    { kind: 'skills', tokens: 1_500, items: [{ name: 'video-planner', tokens: 1_100 }, { name: 'docs-search', tokens: 400 }] },
+  ]
+
+  it('counts the rows and gives what they take at the start, a skill and a server by their own parts', () => {
+    const start = { machine: 'hub', sessionId: 's9', at: '2026-12-08T09:00:00Z', tokens: 52_300, parts }
+    const row = findingRows(leaks({ unused }), inventory({ start })).find((each) => each.id === 'unused')!
+    expect([row.over, row.value, row.caption]).toEqual([true, '2', 'take ≈7k'])
+    expect(row.line).toEqual([{ code: 'video-planner' }, ' is in 165 sessions and was never called.'])
+    expect(loadTokens(start, 'mcp', 'docs-search')).toBe(6_200)
+    expect(loadTokens(start, 'skill', 'tasks')).toBeNull()
+  })
+
+  it('names the norm when the start breakdown is unknown, and has no data without sessions', () => {
+    const row = findingRows(leaks({ unused }), null).find((each) => each.id === 'unused')!
+    expect(row.caption).toBe('called in under 5% of sessions')
+    const none = findingRows(leaks({ unused: { ...unused, over: false, sessions: 0, count: 0, rows: [] } }), null).find((each) => each.id === 'unused')!
+    expect(none.noData).toBe(true)
+  })
+})
+
 describe('normText', () => {
   it('writes a norm in its unit', () => {
     expect(normText('startTokens', 40_000)).toBe('40k')
@@ -136,6 +173,7 @@ describe('normText', () => {
     expect(normText('heavyTokens', 20_000)).toBe('20k')
     expect(normText('instructionBytes', 13_000)).toBe('13 KB')
     expect(normText('fileLines', 800)).toBe('800')
+    expect(normText('unusedShare', 5)).toBe('5%')
   })
 })
 

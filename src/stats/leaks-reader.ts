@@ -359,9 +359,11 @@ const untilOf = (choice: LeakChoice): string => new Date(Date.parse(choice.at) +
 const sameItem = (choice: LeakChoice, kind: unknown, name: unknown) => choice.kind === kind && choice.name === name
 const isoOf = (value: unknown): string | null => (value === null || value === undefined ? null : new Date(value instanceof Date ? value : String(value)).toISOString())
 
-/** The postponements run out by `now`: the reader counts them again only by the sessions after their day. */
+/** The postponements run out by `now` and the items turned off: the reader counts them only by the sessions after their day. */
 export function cutsOf(choices: readonly LeakChoice[], now: number): Array<{ kind: LoadKind; name: string; since: string }> {
-  return choices.filter((each) => each.choice === 'postpone' && Date.parse(untilOf(each)) <= now).map((each) => ({ kind: each.kind, name: each.name, since: each.at }))
+  return choices
+    .filter((each) => each.choice === 'off' || (each.choice === 'postpone' && Date.parse(untilOf(each)) <= now))
+    .map((each) => ({ kind: each.kind, name: each.name, since: each.at }))
 }
 
 export function mapUnused(rows: Row[], norms: LeakNorms, choices: readonly LeakChoice[], now: number): UnusedLeak {

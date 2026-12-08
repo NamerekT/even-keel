@@ -13,6 +13,10 @@ const callsOf = forms('вызова', 'вызовов', 'вызовов')
 const firingsOf = forms('срабатывания', 'срабатываний', 'срабатываний')
 const files = forms('файл', 'файла', 'файлов')
 const hooks = forms('хук', 'хука', 'хуков')
+const sessionsIn = forms('сессии', 'сессиях', 'сессиях')
+
+/** The text before and after a name the page writes in bold. */
+export type Around = [string, string]
 
 export const leaksRu = {
   nav: 'Утечки',
@@ -62,6 +66,7 @@ export const leaksRu = {
     heavyTokens: 'Тяжёлый ответ инструмента, токенов',
     instructionBytes: 'CLAUDE.md и память, байт',
     fileLines: 'Большой файл, строк',
+    unusedShare: 'Почти не нужны, % сессий с вызовом',
   },
   normHints: {
     startTokens: 'Находка, когда у половины сессий контекст первого запроса больше этого.',
@@ -74,6 +79,7 @@ export const leaksRu = {
     heavyTokens: 'Находка — каждый вызов инструмента, чей ответ больше этого.',
     instructionBytes: 'Находка, когда файл CLAUDE.md или память проекта на какой-то машине больше этого.',
     fileLines: 'Находка — каждый файл кода длиннее этого; с включённой статистикой — только те, что сессии читали.',
+    unusedShare: 'Находка — каждый MCP-сервер и навык, который грузится в сессии, а вызывали его меньше чем в этой доле из них.',
   },
   kb: (bytes: number) => `${String(Math.round(bytes / 100) / 10).replace('.', ',')} КБ`,
   missing: (names: string) => `Не ответили: ${names} — их файлы здесь не учтены.`,
@@ -95,6 +101,50 @@ export const leaksRu = {
     breakdownOf: (machine: string) => `самая новая сессия, машина ${machine}`,
     parts: { system: 'Системный промпт', tools: 'Встроенные инструменты', mcp: 'MCP-серверы', skills: 'Список навыков', instructions: 'CLAUDE.md и память', other: 'Прочее' },
     table: { part: 'Часть', tokens: 'Токенов', items: 'Самое большое' },
+  },
+  unused: {
+    title: 'Подключены, но почти не нужны',
+    about: 'MCP-серверы и навыки, которые грузятся в каждую сессию, а вызываются редко.',
+    caption: (tokens: string) => `занимают ${tokens}`,
+    captionNorm: (norm: string) => `с вызовом реже ${norm} сессий`,
+    line: (called: number, count: number) =>
+      called === 0 ? `есть в ${count} ${sessionsIn(count)}, а не вызван ни разу.` : `есть в ${count} ${sessionsIn(count)}, а вызван в ${called} из них.`,
+    subtitle: (project: string, period: string) => `${project}, ${period}`,
+    each: 'Что сделать с каждым',
+    table: { what: 'Что', size: 'Занимает', called: 'Вызывали' },
+    kinds: { mcp: 'MCP', skill: 'навык' },
+    of: (count: number) => `из ${count}`,
+    never: 'ни разу',
+    recountTip: (day: string) => `Считается по сессиям с ${day}: его откладывали.`,
+    sizeTip: 'Сколько занимает на старте самой новой сессии; «—» — в ней его не было.',
+    actions: { off: 'Отключить', hide: 'Скрыть', postpone: 'Отложить', keep: 'Оставить' },
+    choose: (name: string) => `Что сделать с ${name}`,
+    offTracker: 'Сервер трекера проекта: без него сессии не работают с задачами.',
+    offUnknown: 'Этот сервер подключён не пакетом Even Keel: отключить его можно только там, где он настроен.',
+    plan: 'Что сделает Even Keel',
+    nothing: 'Пока ничего: ни в одной строке не выбрано, что сделать.',
+    off: (project: string): Around => ['Уберёт ', ` из пакетов проекта ${project}.`],
+    offPackage: (project: string, server: string): Around => ['Уберёт пакет ', ` из пакетов проекта ${project}, а с ним MCP ${server}.`],
+    hide: (name: string): Around => ['Скроет навык ', `: он останется доступен по /${name} — в каждом проекте.`],
+    hideTrimOff: 'Скрытые навыки действуют, пока включено «Убрать лишние инструменты», а сейчас оно выключено.',
+    postpone: (until: string): Around => ['Отложит ', ` на неделю, до ${until}. Потом посчитает заново, но только по сессиям после сегодняшнего дня — чтобы было видно, помогла ли правка.`],
+    keep: ['Больше не покажет ', ' как утечку.'] as Around,
+    note: '«Оставить» — больше не показывать как утечку. Меняются только настройки Even Keel, файлы проекта не трогаются. Всё возвращается в настройках проекта.',
+    cancel: 'Отмена',
+    apply: 'Применить',
+  },
+  postponed: {
+    title: 'Отложено',
+    caption: (until: string) => `до ${until}`,
+    line: (count: number): string => (count === 1 ? ' — ждём, начнут ли его вызывать.' : ' — ждём, начнут ли их вызывать.'),
+    row: (at: string) => `отложено ${at}`,
+  },
+  choices: {
+    title: 'Утечки: отложено и оставлено',
+    hint: 'Что окно «Подключены, но почти не нужны» на странице «Утечки» отложило или оставило для этого проекта. «Вернуть» — снова считать как обычно.',
+    postponed: (until: string) => `отложено до ${until}`,
+    kept: (at: string) => `оставлено ${at}`,
+    back: 'Вернуть',
   },
   instructions: {
     title: 'CLAUDE.md и память',

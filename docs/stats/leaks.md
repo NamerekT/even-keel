@@ -16,7 +16,8 @@ the frame, layout and texts of the whole feature are in BTN-2026, whose subtasks
   Norms.
 - **Sections.** "Session start", "While working" and "Tasks" (`LEAK_SECTIONS` in `src/stats/leaks.ts`), each a card of
   the findings over their norms (`LeakRow.tsx`); a section with none says everything is within the norm. The "Within
-  the norm" card at the bottom lists the rest behind Show/Hide. "Postponed" is not drawn yet: BTN-2032 fills it.
+  the norm" card at the bottom lists the rest behind Show/Hide. "Postponed" (`PostponedCard.tsx`), above it, lists
+  the postponed items of [Connected but barely used](#connected-but-barely-used-btn-2032) with their day of recount.
 - **Advice.** A row's button opens `AdviceModal.tsx`, one modal for every finding: what was found, what to do, the
   worst rows, and a small "Change the norm" link that opens the Norms on that finding's line.
 - **Without Tally.** Stats off or unchosen, the answer's `state: 'off'` gives one note with a button: Tally never
@@ -46,6 +47,7 @@ A finding shows only above its norm. The norms are settings `stats.leaks.<name>`
 | `heavyTokens` | 20,000 | 1,000–1,000,000 | heavy tool answers (BTN-2030) |
 | `instructionBytes` | 13,000 | 1,000–1,000,000 | CLAUDE.md and memory (BTN-2031) |
 | `fileLines` | 800 | 100–100,000 | big files (BTN-2031) |
+| `unusedShare` | 5 (%) | 1–100 | connected but barely used (BTN-2032) |
 
 All are whole numbers but `overEstimate` (`isLeakNorm`, `LEAK_NORM_LIMITS`). The Norms modal (`NormsModal.tsx`,
 `norms.ts`) shows the chosen project's norms, each with the "shared / own" chip: a changed line saves the project's
@@ -126,6 +128,36 @@ says "only Workstation".
   not as a finding of their own. With Tally the `start` figure stays Tally's median and the advice adds this
   breakdown; without it the figure is this session's start.
 
+## Connected but barely used (BTN-2032)
+
+`unused` ("Session start", `mapUnused`) — MCP servers and skills loaded into the project's sessions but called in a
+share of them below the norm `unusedShare`.
+
+- **Loaded.** Tally's `session_loads` (step 27, [schema](../tally/schema.md)): per session, the MCP servers whose tools
+  the CLI listed (`mcp__<server>__*` of `prompt_snapshot.tools` and `deferred_tools_delta.addedLines`) and the skills
+  of `skill_listing.names`. "Hidden skills" keep a skill out of the listing only with "Trim the tools" on; off, the
+  CLI lists every skill, and a hidden one goes on showing as loaded.
+- **Called.** A tool call `mcp__<server>__*` counts for its server, a `Skill` call for the skill its `brief` names. A
+  skill run as a slash command is no tool call and does not count; subagents leave no trace of their loading in the
+  transcript and are left out.
+- **The figure** is the number of items under the norm; the rows, worst share first, give sessions loaded and called.
+  Sizes are not Tally's: the page takes each item's tokens from the start breakdown above (`loadTokens`,
+  `web/src/leaks/findings.ts`), so an item missing from the newest transcript has none, and the caption sums the known.
+- **The window** (`UnusedModal.tsx`, not `AdviceModal`) — a table of what, size and called, and a choice per row:
+  "Turn off" (a skill: "Hide"), "Postpone", "Keep". "Turn off" is blocked for an MCP server of no package or of the
+  project's tracker (`leakServers`). Below it "What Even Keel will do" is rebuilt from the choices; "Apply" sends
+  `leaks/apply`.
+- **Apply** (`applyLeaks`, `src/leaks/apply.ts`) changes only Even Keel's settings: a server off turns its package off
+  in the project's set, a skill off goes into "Hidden skills" (shared by every project). A person's files stay. Every
+  item's choice, `off` too, is written to the state table `leak_choices` (step 92, [steps](../storage/steps.md)) with
+  its moment (`LeakChoices`, `src/leaks/choices.ts`) and comes to the page in `state.leakChoices`.
+- **Counting after a choice** (`cutsOf`). A kept item never shows. A postponed one is hidden for `POSTPONE_DAYS` (7)
+  and listed in "Postponed"; then it is counted again only by sessions started from the local day after it was
+  postponed. A turned-off item is counted that way at once, so it leaves the finding and comes back only if new
+  sessions load it again.
+- **Return.** Project settings → Sessions lists the postponed and kept items (`LeakChoices.tsx`); "Return" sends
+  `leaks/return` and drops the choice. A turned-off item comes back by turning the package on or unhiding the skill.
+
 ## Server
 
 - `GET /api/stats/leaks?from=&to=&project=&tz=&machine=&includeTests=` (`parseLeaksQuery`) — `from`/`to` are local
@@ -136,6 +168,8 @@ says "only Workstation".
   findings' answer (`sharedInventory`).
 - Command `leaks/norms` `{ project, values: { <key>: number | null } }` — writes the project's own norms, `null`
   drops one back to the shared value (`SettingsControl.leakNorms`). No settings form writes them.
+- Command `leaks/apply` `{ project, items: [{ kind: 'mcp' | 'skill', name, action: 'off' | 'postpone' | 'keep' }] }`
+  and `leaks/return` `{ project, kind, name }` ([above](#connected-but-barely-used-btn-2032)).
 
 Not checked on a live Tally database: [unverified](../unverified/sessions.md#leaks-findings-on-a-live-tally-database-btn-2029),
 for the two findings of BTN-2030 and their backfill [this entry](../unverified/sessions.md#answer-sizes-and-hook-texts-on-a-live-tally-database-btn-2030).

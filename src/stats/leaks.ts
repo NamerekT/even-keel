@@ -206,8 +206,12 @@ export interface HookLeak {
 export type LoadKind = 'mcp' | 'skill'
 export const LOAD_KINDS: readonly LoadKind[] = ['mcp', 'skill']
 
-/** `postpone` — judged again a week later, by the sessions after its day; `keep` — never shown as a leak again. */
-export type LeakChoiceKind = 'postpone' | 'keep'
+/**
+ * `postpone` — judged again a week later, by the sessions after its day; `keep` — never shown as a leak again; `off` —
+ * turned off from the page, judged at once only by the sessions after its day, so it leaves the finding and comes back
+ * only if sessions load it again.
+ */
+export type LeakChoiceKind = 'postpone' | 'keep' | 'off'
 
 /** A project's choice of the "Connected but barely used" window (BTN-2032), kept in the state database. */
 export interface LeakChoice {
@@ -221,7 +225,7 @@ export interface LeakChoice {
 export const POSTPONE_DAYS = 7
 
 /** A row's choice in the window: `off` turns an MCP server's package off or hides a skill. */
-export type LeakAction = 'off' | LeakChoiceKind
+export type LeakAction = LeakChoiceKind
 
 /** Command `leaks/apply`'s item. */
 export interface LeakApplyItem {
