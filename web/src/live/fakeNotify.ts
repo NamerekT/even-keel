@@ -1,4 +1,4 @@
-import { DEFAULT_CHANNEL_EVENTS, NOTIFY_EVENT_KINDS, type NotifyEventKind, type NotifySettings, type NotifyView, type PushChannelView, type PushDeviceView, type QuietHours } from '../../../src/notify/model.js'
+import { DEFAULT_CHANNEL_EVENTS, NOTIFY_EVENT_KINDS, type NotifyEventKind, type NotifySettings, type NotifyView, type PushChannelView, type PushDeviceView, type QuietHours, type TelegramPendingView } from '../../../src/notify/model.js'
 import { notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { setPushBrowser, type PushSupport } from '../pages/webPush.js'
@@ -44,15 +44,29 @@ function fakeBrowser(param: string | null): void {
   })
 }
 
+const TELEGRAM_STARTED: TelegramPendingView = { bot: 'example_keel_bot', link: 'https://t.me/example_keel_bot?start=K7Q2abcd', chat: null, pressed: false }
+
+/**
+ * A Telegram bot being connected as `?telegram=` says (BTN-2034): `start` — the token taken, "Start" not pressed yet;
+ * `linked` — the chat known; `pressed` — the test button came back too.
+ */
+function fakeTelegram(param: string | null): TelegramPendingView | null {
+  if (param === 'start') return TELEGRAM_STARTED
+  if (param === 'linked') return { ...TELEGRAM_STARTED, chat: 'John Doe' }
+  if (param === 'pressed') return { ...TELEGRAM_STARTED, chat: 'John Doe', pressed: true }
+  return null
+}
+
 /** `?notify=empty` — no channels, the block's empty state. */
-export function fakeNotify(param: string | null, push: string | null = null): { settings: NotifySettings; view: NotifyView } {
+export function fakeNotify(param: string | null, push: string | null = null, telegram: string | null = null): { settings: NotifySettings; view: NotifyView } {
   fakeBrowser(push)
   const empty = param === 'empty'
   const settings = empty ? { ...FAKE_NOTIFICATIONS, channels: [] } : FAKE_NOTIFICATIONS
   return {
     settings,
     view: {
-      kinds: ['webpush'],
+      kinds: ['webpush', 'telegram'],
+      telegram: fakeTelegram(telegram),
       health: {
         [PUSH_CHANNEL]: { state: 'ok', error: null, at: '2026-12-08T08:00:00.000Z' },
         'c0ffee00-0000-4000-8000-000000000003': { state: 'failing', error: notice('notify.unknownKind', { kind: 'ntfy' }), at: '2026-12-08T08:00:00.000Z' },
@@ -62,9 +76,9 @@ export function fakeNotify(param: string | null, push: string | null = null): { 
   }
 }
 
-const withView = (state: EvenKeelState, push: Record<string, PushChannelView>): EvenKeelState => ({
+const withView = (state: EvenKeelState, change: Partial<NotifyView>): EvenKeelState => ({
   ...state,
-  notify: { kinds: state.notify?.kinds ?? [], health: state.notify?.health ?? {}, push },
+  notify: { kinds: state.notify?.kinds ?? [], health: state.notify?.health ?? {}, push: state.notify?.push ?? {}, telegram: state.notify?.telegram ?? null, ...change },
 })
 
 /** `notify/push/key` in `dev:fake`: the channel, made on the first call as the service does. */
@@ -75,7 +89,7 @@ export function fakeNotifyQuery(state: EvenKeelState, name: string): { state: Ev
   const channels = made ? settings.channels : [{ id: PUSH_CHANNEL, kind: 'webpush', name: 'Браузер и телефон', address: '', events: [...DEFAULT_CHANNEL_EVENTS] }, ...settings.channels]
   const next = { ...state, config: { ...state.config, shared: { ...state.config.shared, notifications: { ...settings, channels } } } }
   const push = state.notify?.push[PUSH_CHANNEL] ?? { key: PUSH_KEY, devices: [] }
-  return { state: withView(next, { ...state.notify?.push, [PUSH_CHANNEL]: push }), result: { channel: PUSH_CHANNEL, key: push.key } }
+  return { state: withView(next, { push: { ...state.notify?.push, [PUSH_CHANNEL]: push } }), result: { channel: PUSH_CHANNEL, key: push.key } }
 }
 
 /** The "Notifications" group's commands in `dev:fake`; `null` — not one of them. */
@@ -89,7 +103,15 @@ export function fakeNotifyCommand(state: EvenKeelState, name: string, body: Reco
     withSettings({ ...settings, channels: settings.channels.flatMap((each) => (each.id === channel ? [change(each)].filter((one) => one !== null) : [each])) })
   const devices = (change: (list: PushDeviceView[]) => PushDeviceView[]) => {
     const push = state.notify?.push[PUSH_CHANNEL] ?? { key: PUSH_KEY, devices: [] }
-    return withView(state, { ...state.notify?.push, [PUSH_CHANNEL]: { ...push, devices: change(push.devices) } })
+    return withView(state, { push: { ...state.notify?.push, [PUSH_CHANNEL]: { ...push, devices: change(push.devices) } } })
+  }
+  // The fake bot's chat presses "Start" and the test button at once.
+  if (name === 'notify/telegram/start') return withView(state, { telegram: { ...TELEGRAM_STARTED, chat: 'John Doe', pressed: true } })
+  if (name === 'notify/telegram/cancel') return withView(state, { telegram: null })
+  if (name === 'notify/telegram/connect') {
+    const id = `c0ffee00-0000-4000-8000-${String(settings.channels.length + 10).padStart(12, '0')}`
+    const made = { id, kind: 'telegram', name: 'Telegram', address: '@example_keel_bot', events: [...DEFAULT_CHANNEL_EVENTS] }
+    return withView(withSettings({ ...settings, channels: [...settings.channels, made] }), { telegram: null })
   }
   if (name === 'notify/events') return channels((each) => ({ ...each, events: body.events as NotifyEventKind[] }))
   if (name === 'notify/channel/rename') return channels((each) => ({ ...each, name: String(body.name) }))
@@ -103,8 +125,7 @@ export function fakeNotifyCommand(state: EvenKeelState, name: string, body: Reco
     return { ...state, config: { ...config, projects: { ...config.projects, [project]: { ...config.projects[project]!, notify: body.on as boolean } } } }
   }
   if (name === 'notify/channel/test') {
-    const health = { ...state.notify?.health, [channel]: { state: 'ok' as const, error: null, at: new Date().toISOString() } }
-    return { ...state, notify: { kinds: state.notify?.kinds ?? [], health, push: state.notify?.push ?? {} } }
+    return withView(state, { health: { ...state.notify?.health, [channel]: { state: 'ok', error: null, at: new Date().toISOString() } } })
   }
   return state
 }

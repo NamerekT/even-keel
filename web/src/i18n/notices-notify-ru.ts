@@ -19,4 +19,9 @@ export const NOTIFY_NOTICES_RU = {
   'notify.zone': (p) => `Сервер не знает часовой пояс ${p.zone}`,
   'notify.pushNoDevices': () => 'Уведомления не получает ни один браузер: откройте страницу на устройстве и включите их там',
   'notify.pushFailed': (p) => `Сервис пушей не принял уведомление (${p.reason})`,
+  'notify.telegramToken': () => 'Telegram не знает такого токена бота: скопируйте его у @BotFather ещё раз',
+  'notify.telegramTaken': () => 'Канал Telegram с этим ботом уже есть',
+  'notify.telegramNoChat': () => 'В боте ещё никто не нажал «Start»: откройте ссылку и нажмите',
+  'notify.telegramNotLinked': () => 'У канала Telegram нет бота или чата: уберите его и подключите заново',
+  'notify.telegramFailed': (p) => `Telegram не принял сообщение (${p.reason})`,
 } satisfies { [K in keyof typeof NOTIFY_NOTICES]: NoticeTexts[K] }

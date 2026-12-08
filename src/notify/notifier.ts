@@ -1,6 +1,6 @@
 import type { EventEntry } from '../event-log/model.js'
 import type { Language } from '../language.js'
-import { fail, noticeOf } from '../notice/notice.js'
+import { fail, noticeOf, type NoticeError } from '../notice/notice.js'
 import type { NotifyActions } from './actions.js'
 import { classify, type ClassifyInput, type NotifyEvent } from './classify.js'
 import type { ChannelKinds } from './kinds.js'
@@ -59,8 +59,15 @@ export class Notifier {
     return this.deps.now?.() ?? new Date()
   }
 
-  view(): Omit<NotifyView, 'push'> {
+  view(): Omit<NotifyView, 'push' | 'telegram'> {
     return { kinds: Object.keys(this.kinds), health: { ...this.health } }
+  }
+
+  /** A channel reports its own health between messages (a bot whose poll fails, `null` — works again). */
+  mark(id: string, error: NoticeError | null): void {
+    const at = this.now().toISOString()
+    this.health[id] = error === null ? { state: 'ok', error: null, at } : { state: 'failing', error: noticeOf(error), at }
+    this.deps.changed()
   }
 
   /** An entry of the event log: `EventLog.listen`. */

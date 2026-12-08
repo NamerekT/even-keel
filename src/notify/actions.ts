@@ -10,6 +10,18 @@ import type { NotifyChoice } from './texts.js'
 export const ACTIONS_KEPT = 200
 export const ACTION_TTL_MS = 24 * 3600_000
 
+type AnswerAction = Extract<NotifyAction, { kind: 'answer' }>
+
+/** The log names a text answer by its start. */
+const oneLine = (text: string) => {
+  const line = text.replace(/\s+/g, ' ').trim()
+  return line.length <= 120 ? line : `${line.slice(0, 119)}…`
+}
+
+/** The question is still asked: its session waits on that very `AskUserQuestion`. */
+export const askOpen = (action: AnswerAction, sessions: ClassifyInput['sessions']): boolean =>
+  sessions.some((session) => session.sessionId === action.sessionId && session.asking && session.ask?.id === action.ask)
+
 export interface IssuedAction {
   id: string
   at: string
@@ -42,38 +54,70 @@ export class NotifyActions {
   }
 
   /** The id and the choices of the action: the options of the question, or the one switch. */
-  issue(action: NotifyAction, switchLabel: (name: string) => string): { id: string; choices: NotifyChoice[] } {
+  /**
+   * The id and the choices of the action: the options of the question, or the one switch; `text` — a question, which
+   * may be answered in words too.
+   */
+  issue(action: NotifyAction, switchLabel: (name: string) => string): { id: string; choices: NotifyChoice[]; text: boolean } {
     const id = randomBytes(9).toString('base64url')
     this.list.push({ id, at: this.now().toISOString(), action })
     this.prune()
     this.deps.save(this.list)
     const choices = action.kind === 'answer' ? action.options.map((label, index) => ({ id: String(index), label })) : [{ id: 'switch', label: switchLabel(action.name) }]
-    return { id, choices }
+    return { id, choices, text: action.kind === 'answer' }
+  }
+
+  /** The action of an id not done yet; `undefined` — done, forgotten or never issued. */
+  issued(id: string): NotifyAction | undefined {
+    this.prune()
+    return this.list.find((each) => each.id === id)?.action
   }
 
   /** Does the action by the choice; `via` — the channel's name, for the log. */
   async perform(id: string, choice: string, via: string): Promise<ActionOutcome> {
-    this.prune()
-    const issued = this.list.find((each) => each.id === id)
+    const issued = this.find(id)
     if (issued === undefined) return 'unknown'
     const { action } = issued
     const label = action.kind === 'answer' ? action.options[Number(choice)] : choice === 'switch' ? action.name : undefined
     if (label === undefined) return 'unknown'
+    this.done(issued)
+    if (action.kind === 'answer') return this.answer(action, { [action.question]: label }, '', label, via)
+    return this.switch(action, label, via)
+  }
+
+  /** Answers the question in words, as they are, instead of an option (Telegram's "Answer in text", BTN-2034). */
+  async answerText(id: string, text: string, via: string): Promise<ActionOutcome> {
+    const issued = this.find(id)
+    if (issued?.action.kind !== 'answer' || text.trim() === '') return 'unknown'
+    this.done(issued)
+    return this.answer(issued.action, {}, text, oneLine(text), via)
+  }
+
+  private find(id: string): IssuedAction | undefined {
+    this.prune()
+    return this.list.find((each) => each.id === id)
+  }
+
+  /** Each action is done once, whatever comes of it. */
+  private done(issued: IssuedAction): void {
     this.list = this.list.filter((each) => each !== issued)
     this.deps.save(this.list)
-    const input = this.deps.input()
-    if (action.kind === 'answer') {
-      const place = { view: 'task' as const, project: action.project, task: action.task }
-      const open = input.sessions.some((session) => session.sessionId === action.sessionId && session.asking && session.ask?.id === action.ask)
-      const params = { what: 'answer' as const, via, choice: label, task: action.task }
-      if (!open) {
-        this.deps.event({ level: 'info', notice: notice('eventLog.notifyAction', { ...params, closed: true }), place })
-        return 'closed'
-      }
-      await this.deps.answer({ project: action.project, task: action.task, sessionId: action.sessionId, ask: action.ask, answers: { [action.question]: label }, text: '', files: [], renew: false })
-      this.deps.event({ level: 'info', notice: notice('eventLog.notifyAction', params), place })
-      return 'done'
+  }
+
+  private async answer(action: AnswerAction, answers: Record<string, string>, text: string, label: string, via: string): Promise<ActionOutcome> {
+    const place = { view: 'task' as const, project: action.project, task: action.task }
+    const params = { what: 'answer' as const, via, choice: label, task: action.task }
+    if (!askOpen(action, this.deps.input().sessions)) {
+      this.deps.event({ level: 'info', notice: notice('eventLog.notifyAction', { ...params, closed: true }), place })
+      return 'closed'
     }
+    await this.deps.answer({ project: action.project, task: action.task, sessionId: action.sessionId, ask: action.ask, answers, text, files: [], renew: false })
+    this.deps.event({ level: 'info', notice: notice('eventLog.notifyAction', params), place })
+    return 'done'
+  }
+
+  private async switch(action: Extract<NotifyAction, { kind: 'switch' }>, label: string, via: string): Promise<ActionOutcome> {
+    const input = this.deps.input()
     const params = { what: 'switch' as const, via, choice: label, key: action.account }
     if (switchProblem(input.account, action.account) !== undefined) {
       this.deps.event({ level: 'info', notice: notice('eventLog.notifyAction', { ...params, closed: true }), place: { view: 'accounts' } })

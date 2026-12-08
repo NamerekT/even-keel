@@ -24,4 +24,10 @@ export const NOTIFY_NOTICES = {
   'notify.pushNoDevices': () => 'no browser gets these notifications: open the page on a device and turn them on there',
   // `reason` — the push service's HTTP status or the network error, the same for every browser that failed.
   'notify.pushFailed': (p: { reason: string }) => `the push service did not take the notification (${p.reason})`,
+  // The Telegram channel (BTN-2034); `reason` — the Bot API's description or the network error, never the token.
+  'notify.telegramToken': () => 'Telegram does not know this bot token: copy it from @BotFather again',
+  'notify.telegramTaken': () => 'a Telegram channel with this bot is already there',
+  'notify.telegramNoChat': () => 'no chat pressed "Start" in the bot yet: open the link and press it',
+  'notify.telegramNotLinked': () => 'the Telegram channel has no bot or chat: remove it and connect it again',
+  'notify.telegramFailed': (p: { reason: string }) => `Telegram did not take the message (${p.reason})`,
 }

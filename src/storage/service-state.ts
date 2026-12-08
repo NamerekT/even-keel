@@ -19,7 +19,8 @@ import type { Queryable } from './database.js'
  * `machines.accountLinks` — by machine, the hub's account folder → the machine's linked to it by hand (`AccountLinks`, EKR-170);
  * `notify.secrets` — a notification channel's id to its secrets: a bot's token, a webhook's address (BTN-123);
  * `notify.held` — the notifications held over the quiet hours for the digest (`HeldEvent[]`, BTN-123);
- * `notify.actions` — the actions notifications offered and not done yet (`IssuedAction[]`, BTN-123).
+ * `notify.actions` — the actions notifications offered and not done yet (`IssuedAction[]`, BTN-123);
+ * `notify.telegram` — the Telegram bots' next update by channel and their messages with buttons (`TelegramStore`, BTN-2034).
  */
 export type StateName =
   | 'updates.dismissed'
@@ -41,6 +42,7 @@ export type StateName =
   | 'notify.secrets'
   | 'notify.held'
   | 'notify.actions'
+  | 'notify.telegram'
 
 /** `undefined` — never written. */
 export async function stateValue(db: Queryable, name: StateName): Promise<unknown> {

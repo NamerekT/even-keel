@@ -16,7 +16,17 @@ The **Browser and phone** channel (Settings → **Notifications**) sends a syste
 
 - The page must be open over HTTPS or by `localhost`: over plain `http://` the card says HTTPS is needed. A proxy such as a Tailscale Service gives the page HTTPS ([below](#reaching-the-page-from-another-machine)).
 - On an iPhone or iPad notifications come only to the Home Screen app: in Safari, **Share** → **Add to Home Screen**, open the page from there and turn it on.
-- A tap opens the page where the event is, such as the task's chat with the question. A question of two choices also gets a button for each on a PC or Android, and one of more choices gets **Open the chat**; an iPhone shows no buttons. There is no typed answer from a notification.
+- A tap opens the page where the event is, such as the task's chat with the question. A question of two choices also gets a button for each on a PC or Android, and one of more choices gets **Open the chat**; an iPhone shows no buttons. There is no typed answer from a browser notification; Telegram has one (below).
+
+### Telegram
+
+A **Telegram** channel is a bot of your own that sends the notifications to your chat and takes answers back. The hub needs no outside address for it: Even Keel asks Telegram for the presses itself.
+
+1. In Telegram, make a bot with @BotFather and copy its token.
+2. Settings → **Notifications** → **+ Channel** → **Telegram**, paste the token and press **Next**.
+3. Open the link the dialog shows on your phone and press **Start** in the bot's chat: the dialog shows your chat. The bot sends a test message; press its button to check that buttons work, then **Connect**.
+
+The bot talks only to that chat and does not answer anyone else. A session's question comes with its options numbered and their numbers on the buttons; **Answer in text** asks for a reply, and the next message you send goes to the session as written. A question answered on the page or elsewhere turns into "Answered on the page" and its buttons go. When a limit runs out and another account is ready, the message has **Switch to** that account. Telegram keeps presses for a day: ones made while the hub was down longer are lost, and their messages are closed.
 
 ## Reaching the page from another machine
 

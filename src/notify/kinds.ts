@@ -18,9 +18,12 @@ export interface ChannelKindDeps {
   language: () => Language
   /** The push service said these browsers unsubscribed: they leave the channel's secret. */
   dropDevices: (channel: string, devices: string[]) => void
+  /** Telegram's kind comes made: its bots also poll, so it lives in `TelegramChannels`. */
+  telegram: ChannelKind
 }
 
 /** The kinds this version sends through. */
 export const channelKinds = (deps: ChannelKindDeps): ChannelKinds => ({
   webpush: webPushKind(deps),
+  telegram: deps.telegram,
 })

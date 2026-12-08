@@ -28,7 +28,7 @@ function setup(settings: Partial<NotifySettings>, options: { off?: string[]; fai
     label: (project) => project.toUpperCase(),
     projectOn: (project) => !(options.off ?? []).includes(project),
     input: () => ({ sessions: [], fixes: {}, account: { accounts: [] } as unknown as AccountView }),
-    actions: { issue: () => ({ id: 'a1', choices: [] }) },
+    actions: { issue: () => ({ id: 'a1', choices: [], text: false }) },
     secret: () => undefined,
     hold: (list) => held.push(list),
     changed: () => {},
@@ -91,6 +91,14 @@ describe('Notifier', () => {
     expect(notifier.view().health.c2).toMatchObject({ state: 'failing', error: { code: 'notify.unknownKind' } })
     await expect(notifier.test('c1')).rejects.toThrow()
     await expect(notifier.test('gone')).rejects.toThrow()
+  })
+
+  it('lights a lamp a channel reports itself, as a bot whose poll fails', () => {
+    const { notifier } = setup({ channels: [channel('c1', ['chainHeld'])] })
+    notifier.mark('c1', fail('notify.telegramFailed', { reason: 'Unauthorized' }))
+    expect(notifier.view().health.c1).toMatchObject({ state: 'failing', error: { code: 'notify.telegramFailed' } })
+    notifier.mark('c1', null)
+    expect(notifier.view().health.c1).toMatchObject({ state: 'ok', error: null })
   })
 
   it('hides everything but that Even Keel waits when nothing may show', async () => {

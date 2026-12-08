@@ -385,6 +385,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 418 | [Connected but barely used and its choices](unverified/sessions.md#connected-but-barely-used-and-its-choices-btn-2032) | installations with stats on, the Leaks page; projects with packages | the finding lists called items or stays empty, Apply turns off the wrong package, a choice does not come back; other findings are not affected | — |
 | 419 | [Notifications from a live event log](unverified/notify.md#notifications-from-a-live-event-log-btn-123) | everyone with a notification channel | an event never reaches its channel, the digest is late or lost, or an answer from a notification goes nowhere | — |
 | 420 | [Browser and phone pushes on real devices](unverified/notify.md#browser-and-phone-pushes-on-real-devices-btn-2033) | the "Browser and phone" channel: Chrome on Android, Chrome or Edge on a PC, the iPhone Home Screen app | a push never comes or comes undecryptable, a button does nothing or opens the wrong page, a device is not offered "Turn on here" | — |
+| 421 | [Telegram on a live bot](unverified/notify.md#telegram-on-a-live-bot-btn-2034) | Telegram channels | a question never comes or comes without buttons, a press or a text answer goes nowhere, a message answered on the page keeps its live buttons, presses are lost over a hub restart | — |
 
 ### Waiting for the event / not checked by choice
 

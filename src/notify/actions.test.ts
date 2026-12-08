@@ -58,6 +58,29 @@ describe('NotifyActions', () => {
     expect(gone.switches).toEqual([])
   })
 
+  it('answers a question in words as they are, once, and the log names the text (BTN-2034)', async () => {
+    const { actions, answers, events } = setup({ sessions: asking('tool-1') } as Partial<ClassifyInput>)
+    const issued = actions.issue(answer, (name) => name)
+    expect(issued.text).toBe(true)
+    expect(actions.issued(issued.id)).toEqual(answer)
+    expect(await actions.answerText(issued.id, 'Left, but check twice', 'Telegram')).toBe('done')
+    expect(answers).toEqual([{ project: 'p1', task: 'ABC-1', sessionId: 's1', ask: 'tool-1', answers: {}, text: 'Left, but check twice', files: [], renew: false }])
+    expect(events.map((draft) => draft.notice.params)).toEqual([{ what: 'answer', via: 'Telegram', choice: 'Left, but check twice', task: 'ABC-1' }])
+    expect(actions.issued(issued.id)).toBeUndefined()
+    expect(await actions.answerText(issued.id, 'again', 'Telegram')).toBe('unknown')
+  })
+
+  it('takes no text for a switch nor an empty one, and says a question answered elsewhere is closed', async () => {
+    const { actions, answers } = setup({ sessions: asking('tool-2') } as Partial<ClassifyInput>)
+    const switching = actions.issue({ kind: 'switch', account: 'b', name: 'Spare' }, (name) => name)
+    expect(switching.text).toBe(false)
+    expect(await actions.answerText(switching.id, 'yes', 'Telegram')).toBe('unknown')
+    const { id } = actions.issue(answer, (name) => name)
+    expect(await actions.answerText(id, '  ', 'Telegram')).toBe('unknown')
+    expect(await actions.answerText(id, 'Left', 'Telegram')).toBe('closed')
+    expect(answers).toEqual([])
+  })
+
   it('forgets an action older than a day and a choice it does not offer', async () => {
     const { actions, later } = setup({ sessions: asking('tool-1') } as Partial<ClassifyInput>)
     const { id } = actions.issue(answer, (name) => name)

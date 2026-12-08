@@ -2,6 +2,7 @@ import { fail } from '../notice/notice.js'
 import type { ActionOutcome } from './actions.js'
 import { isNotifyEventKind, NOTIFY_PREVIEWS, type NotifyEventKind, type NotifyPreview, type NotifySettings, type QuietHours } from './model.js'
 import { isTimeZone } from './settings.js'
+import type { TelegramChannels } from './telegram/channels.js'
 import type { PushDevices, PushSubscriptionJson } from './webpush/devices.js'
 
 /** What the page's "Notifications" group does (BTN-123): every change is written at once, no form and no save bar. */
@@ -25,6 +26,10 @@ export interface NotifyControl {
   pushAdd(subscription: PushSubscriptionJson, userAgent: string | undefined): void
   /** "Turn off here" or "Remove" of a browser. */
   pushRemove(device: string): void
+  /** Connecting a Telegram bot (BTN-2034): the token, "Connect" once its chat pressed "Start", or the dialog closed. */
+  telegramStart(token: string): Promise<void>
+  telegramConnect(): void
+  telegramCancel(): void
 }
 
 export interface NotifyControlDeps {
@@ -36,6 +41,7 @@ export interface NotifyControlDeps {
   /** The channel removed: its secrets and lamp go too. */
   forget: (channel: string) => void
   push: Pick<PushDevices, 'key' | 'add' | 'remove'>
+  telegram: Pick<TelegramChannels, 'start' | 'connect' | 'cancel'>
   log: (line: string) => void
 }
 
@@ -91,5 +97,14 @@ export function notifyControl(deps: NotifyControlDeps): NotifyControl {
       deps.push.remove(device)
       deps.log(`page: the browser ${device} gets no more Web Push notifications`)
     },
+    async telegramStart(token) {
+      await deps.telegram.start(token)
+      deps.log('page: a Telegram bot is being connected')
+    },
+    telegramConnect() {
+      deps.telegram.connect()
+      deps.log('page: a Telegram channel is connected')
+    },
+    telegramCancel: () => deps.telegram.cancel(),
   }
 }

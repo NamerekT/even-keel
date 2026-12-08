@@ -55,7 +55,10 @@ export interface NotifyChoice {
   label: string
 }
 
-/** One message to one channel. `action` — the id `NotifyActions.perform` knows it by, and its choices. */
+/**
+ * One message to one channel. `action` — the id `NotifyActions.perform` knows it by, its choices, and `text` — a
+ * question a channel may also answer in words (`NotifyActions.answerText`).
+ */
 export interface NotifyMessage {
   title: string
   body: string
@@ -64,7 +67,7 @@ export interface NotifyMessage {
    * page's own address, a channel outside the browser puts the page's address in front.
    */
   path: string
-  action: { id: string; choices: NotifyChoice[] } | null
+  action: { id: string; choices: NotifyChoice[]; text: boolean } | null
   /** "You are needed": a channel that can may make it louder. */
   urgent: boolean
 }

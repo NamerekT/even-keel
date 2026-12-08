@@ -4,13 +4,15 @@ import type { ClassifyInput } from '../notify/classify.js'
 import { notifyControl } from '../notify/control.js'
 import { channelKinds } from '../notify/kinds.js'
 import type { NotifyView } from '../notify/model.js'
+import { telegramApi } from '../notify/telegram/api.js'
+import { EMPTY_TELEGRAM_STORE, TelegramChannels, type TelegramStore } from '../notify/telegram/channels.js'
 import { PushDevices } from '../notify/webpush/devices.js'
 import { Notifier, type HeldEvent } from '../notify/notifier.js'
 import type { ServiceContext } from '../service.js'
 import type { EvenKeelState } from '../state.js'
 import { setStateValue, stateValue } from '../storage/service-state.js'
 
-type NotifyContext = Pick<ServiceContext, 'db' | 'writes' | 'eventLog' | 'configStore' | 'answerSession' | 'machineLink' | 'stateChanged'>
+type NotifyContext = Pick<ServiceContext, 'db' | 'writes' | 'eventLog' | 'configStore' | 'answerSession' | 'machineLink' | 'stateChanged' | 'access'>
 
 /** The held events are checked against the quiet hours this often: their digest goes within a minute of their end. */
 const TICK_MS = 60_000
@@ -47,8 +49,27 @@ export async function wireNotify(ctx: NotifyContext) {
     },
     language,
   })
+  const telegram = new TelegramChannels({
+    settings: () => ctx.configStore.current.notifications,
+    save: (settings) => ctx.configStore.saveNotifications(settings),
+    secret: (channel) => secrets[channel],
+    setSecret: (channel, secret) => {
+      secrets[channel] = secret
+      saveSecrets()
+    },
+    actions,
+    sessions: () => input().sessions,
+    language,
+    origin: () => pageOrigin(ctx),
+    api: (token) => telegramApi(token),
+    store: ((await stateValue(ctx.db, 'notify.telegram')) as TelegramStore | undefined) ?? EMPTY_TELEGRAM_STORE,
+    persist: (store) => ctx.writes.add('the Telegram channels', setStateValue(ctx.db, 'notify.telegram', store)),
+    health: (channel, error) => notifier.mark(channel, error),
+    changed: () => ctx.stateChanged(),
+    log: (line) => console.log(line),
+  })
   const notifier = new Notifier(held, {
-    kinds: channelKinds({ language, dropDevices: (channel, devices) => push.drop(channel, devices) }),
+    kinds: channelKinds({ language, dropDevices: (channel, devices) => push.drop(channel, devices), telegram: telegram.kind() }),
     settings: () => ctx.configStore.current.notifications,
     language,
     label: (project) => projectLabel(ctx.configStore.current, project),
@@ -62,6 +83,7 @@ export async function wireNotify(ctx: NotifyContext) {
   })
   ctx.eventLog.listen((entry) => notifier.entry(entry))
   setInterval(() => notifier.tick(), TICK_MS).unref()
+  telegram.sync()
   const control = notifyControl({
     settings: () => ctx.configStore.current.notifications,
     save: (settings) => ctx.configStore.saveNotifications(settings),
@@ -70,21 +92,41 @@ export async function wireNotify(ctx: NotifyContext) {
     perform: (id, choice, via) => actions.perform(id, choice, via),
     forget: (channel) => {
       notifier.forget(channel)
-      if (!Object.hasOwn(secrets, channel)) return
-      delete secrets[channel]
-      saveSecrets()
+      if (Object.hasOwn(secrets, channel)) {
+        delete secrets[channel]
+        saveSecrets()
+      }
+      telegram.forget(channel)
     },
     push,
+    telegram,
     log: (line) => console.log(line),
   })
   return {
     notifier,
     control,
     /** What the page's state carries of the notifications. */
-    view: (): NotifyView => ({ ...notifier.view(), push: push.view() }),
+    view: (): NotifyView => ({ ...notifier.view(), push: push.view(), telegram: telegram.view() }),
     /** The hub built the state anew: called before the event log looks at it. */
     seen: (state: EvenKeelState) => {
       seen = state
+      telegram.review()
+      // A channel added or removed by `config-import` gets or loses its bot's poll here.
+      telegram.sync()
     },
   }
+}
+
+/**
+ * The page's outside address for a message's links: an HTTPS one first. `null` — none seen yet, or the access desk is
+ * not built yet (it comes after the notifications, and an entry may go out in between).
+ */
+function pageOrigin(ctx: NotifyContext): string | null {
+  let origins: string[]
+  try {
+    origins = ctx.access.origins.list().map((each) => each.origin)
+  } catch {
+    return null
+  }
+  return origins.find((origin) => origin.startsWith('https://')) ?? origins[0] ?? null
 }

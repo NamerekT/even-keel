@@ -105,10 +105,23 @@ export interface PushChannelView {
   devices: PushDeviceView[]
 }
 
+/**
+ * A Telegram channel being connected (BTN-2034): the bot the token named, the link whose "Start" binds a chat, the
+ * chat bound (`null` — "Start" not pressed yet) and whether the test message's button came back.
+ */
+export interface TelegramPendingView {
+  bot: string
+  link: string
+  chat: string | null
+  pressed: boolean
+}
+
 /** What the page gets of the notifications: the kinds this version sends through, and each channel's health. */
 export interface NotifyView {
   kinds: string[]
   health: Record<string, ChannelHealth>
   /** The Web Push channels by id. */
   push: Record<string, PushChannelView>
+  /** The Telegram channel being connected; `null` — none. */
+  telegram: TelegramPendingView | null
 }

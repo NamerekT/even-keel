@@ -19,10 +19,16 @@ function setup(outcome: ActionOutcome = 'done') {
       add: (subscription) => pushed.push(subscription.endpoint),
       remove: (device) => pushed.push(`-${device}`),
     },
+    telegram: {
+      start: async (token) => void telegram.push(`start ${token}`),
+      connect: () => void telegram.push('connect'),
+      cancel: () => void telegram.push('cancel'),
+    },
     log: () => {},
   })
   const pushed: string[] = []
-  return { control, settings: () => settings, forgot, projects, pushed }
+  const telegram: string[] = []
+  return { control, settings: () => settings, forgot, projects, pushed, telegram }
 }
 
 describe('notifyControl', () => {
@@ -66,6 +72,14 @@ describe('notifyControl', () => {
     control.pushAdd({ endpoint: 'https://push.example.com/a', keys: { p256dh: 'p', auth: 'a' } }, undefined)
     control.pushRemove('d1')
     expect(pushed).toEqual(['https://push.example.com/a', '-d1'])
+  })
+
+  it('hands the three steps of connecting a Telegram bot to its channels', async () => {
+    const { control, telegram } = setup()
+    await control.telegramStart('123:abc')
+    control.telegramConnect()
+    control.telegramCancel()
+    expect(telegram).toEqual(['start 123:abc', 'connect', 'cancel'])
   })
 
   it('writes a project\'s "Send"', () => {

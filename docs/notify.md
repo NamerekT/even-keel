@@ -64,7 +64,10 @@ A notification may offer an action: answer a question by an option, switch the a
 on behalf of the person and without the page, after a check that it still holds. Each one, done or too late, is an
 `eventLog.notifyAction` entry. A question answered elsewhere answers `notify.actionClosed` ("the question is already
 closed"); an id not known (or older than a day — the newest 200 are kept) is `notify.actionUnknown`. Each channel draws
-the buttons its own way (Web Push: [below](#browser-and-phone-web-push)).
+the buttons its own way (Web Push: [below](#browser-and-phone-web-push), Telegram: [below](#telegram)). An answer
+goes to the session the way the page chat's does (`answerSession`, `from: 'page'`), so it is not a new way to touch a
+session (`docs/chain/exceptions.md`). `issue` gives the channel `{ id, choices, text }` — `text` when the answer may be
+words of its own (`answerText`: the text as it is, no option; the log keeps its first line, cut to 120).
 
 A message carries the page's `path` a tap opens, not an address: a question opens `/p/<project>#<task>` (its chat), a
 task `/p/<project>?task=<task>`, a project `/p/<project>`, a limit or a sign-in `/accounts`, the rest `/`
@@ -76,7 +79,9 @@ task `/p/<project>?task=<task>`, a project `/p/<project>`, a limit or a sign-in 
 - `service_state` (`docs/storage/database.md`): `notify.secrets` (a channel's id to its secrets in its kind's shape: a
   bot's token, a webhook's address — in the clear, as the tracker profiles' are), `notify.held`, `notify.actions`. The
   Web Push channel's secrets are `{ vapid: { publicKey, privateKey }, devices: [{ id, subscription, browser, system, at }] }`
-  (`PushSecret`, `src/notify/webpush/devices.ts`).
+  (`PushSecret`, `src/notify/webpush/devices.ts`); a Telegram channel's are `{ token, bot, chat }` (`TelegramSecret`);
+- `service_state`'s `notify.telegram` (`TelegramStore`): the next update's id per channel, the bot's messages with
+  buttons (the newest 100) and the "Answer in text" prompts waiting (the newest 20).
 
 No schema step was needed.
 
@@ -87,9 +92,11 @@ No schema step was needed.
 `notify/channel/test` (`channel`: a test message, the card's lamp from its answer), `notify/act` (`id`, `choice`,
 `via`), `notify/project` (`project`, `on`), `notify/push/add` (`subscription` — the browser's
 `PushSubscription.toJSON()`, `agent` — its user agent), `notify/push/remove` (`device`). The query `notify/push/key`
-answers `{ channel, key }` and makes the Web Push channel on its first call.
+answers `{ channel, key }` and makes the Web Push channel on its first call. `notify/telegram/start` (`token`),
+`notify/telegram/connect`, `notify/telegram/cancel` — the steps of connecting a bot ([Telegram](#telegram)).
 
-There is no general command that adds a channel: each kind adds its own (Web Push through `notify/push/key`).
+There is no general command that adds a channel: each kind adds its own (Web Push through `notify/push/key`, Telegram
+through `notify/telegram/connect`).
 
 ## Kinds of channel
 
@@ -129,6 +136,39 @@ from its own page; the channel sends to every device it holds.
   the Home Screen app without buttons), then this browser's line: "on here" with the green lamp, "off here" with "Turn
   on here", or the reason it cannot with the way out in a tip. The health word shows only when it is not "working".
   `dev:fake` puts its own browser in (`setPushBrowser`): `?push=off|insecure|iosBrowser|blocked|unsupported`.
+
+## Telegram
+
+BTN-2034. Channels of kind `telegram` (`src/notify/telegram/`, `TelegramChannels`): a bot of the person's own each,
+talking to one chat. The hub needs no outside address: each bot is long-polled (`getUpdates`, a 50 s timeout,
+`poller.ts`; a failure waits 2 s, doubling to 5 min, and turns the card's lamp red through `Notifier.mark` until a poll
+answers again). The next update's id is kept per channel, so an update is handled once over a restart.
+
+- **Connecting** (the dialog's three steps, `NotifyTelegram.tsx`): `notify/telegram/start` checks the token's shape and
+  `getMe` (`notify.telegramToken`; a bot already connected — `notify.telegramTaken`) and polls the bot for
+  `/start <code>`, the link `t.me/<bot>?start=<code>` the page shows (`state.notify.telegram`, `TelegramPendingView`).
+  The chat that sends it is the channel's chat; the bot answers it with a test button, and its press shows "the button
+  works". `notify/telegram/connect` makes the channel (`notify.telegramNoChat` before "Start"); `notify/telegram/cancel`
+  or the dialog closed drops the bot being connected. Nothing of it outlives a restart.
+- **Only its chat**: a message or a press from any other chat is left unanswered, and `/start` again does nothing.
+- **A message** (`format.ts`, `postOf`): the title in bold, the text cut to fit 4096 characters with the link "in full
+  on the page", a question's options numbered in the text and only their numbers on the buttons (five in a row); a
+  single choice (the account switch) has its own button. A question gets "Answer in text"; a message with a path gets
+  the page's button ("Open the chat on the page" for a question). The page's address is the first `https://` origin
+  of the access settings, or the first one; none — no link and no button; a `400` on the message (an address Telegram
+  does not take as a link) sends it again without them.
+- **Buttons** carry only short ids, `callback_data` being 64 bytes at most: `a:<action>:<choice>`, `t:<action>`, `k`
+  (the test). A press does the action through `NotifyActions.perform`, shows the outcome in a toast and edits the
+  message: its text, the outcome in italics, no buttons. A press of a closed question — "the question is already
+  closed".
+- **Answer in text**: the bot sends a prompt with `ForceReply` (the field's placeholder — the task, cut to 64); the next
+  text message — a reply to the prompt or to the question, or no reply at all — goes to the session as it is
+  (`answerText`), and the bot answers "Sent to <task>".
+- **Answered elsewhere**: each time the state is built anew, and once at the start, `review()` edits the messages of
+  questions no longer open to "Answered on the page" and those whose action is gone to "closed". Telegram keeps
+  updates for 24 hours: presses made while the hub was down longer are lost, and their messages are closed so.
+- `dev:fake`: `?telegram=start|linked|pressed` opens the dialog's steps at "waiting for Start", the chat known, the
+  button pressed.
 
 ## The page
 

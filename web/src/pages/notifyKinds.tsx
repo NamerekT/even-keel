@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from 'react'
 import type { NotifyChannel, PushChannelView } from '../../../src/notify/model.js'
 import { BellIcon } from '../ui/icons.js'
 import { WEB_PUSH_VIEW } from './NotifyPush.js'
+import { TELEGRAM_VIEW } from './NotifyTelegram.js'
 
 /**
  * What the page knows of a kind of notification channel (BTN-123): its tile in "New channel" and the form that creates
@@ -21,7 +22,7 @@ export interface ChannelKindView {
   Card?: ComponentType<{ channel: NotifyChannel; push: PushChannelView | undefined }>
 }
 
-export const CHANNEL_VIEWS: readonly ChannelKindView[] = [WEB_PUSH_VIEW]
+export const CHANNEL_VIEWS: readonly ChannelKindView[] = [WEB_PUSH_VIEW, TELEGRAM_VIEW]
 
 export const channelView = (kind: string): ChannelKindView | undefined => CHANNEL_VIEWS.find((each) => each.kind === kind)
 

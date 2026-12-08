@@ -199,7 +199,7 @@ export function createFakeSource(search: string): LiveSource {
   if (current.state !== null) current.state.updates = fakeUpdates(params)
   if (current.state !== null) current.state.backup = fakeBackup(params.get('backup'))
   if (current.state !== null) {
-    const notify = fakeNotify(params.get('notify'), params.get('push'))
+    const notify = fakeNotify(params.get('notify'), params.get('push'), params.get('telegram'))
     current.state.notify = notify.view
     current.state.config.shared.notifications = notify.settings
   }

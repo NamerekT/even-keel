@@ -129,6 +129,9 @@ const COMMANDS: Record<string, Command> = {
   'notify/push/add': ({ notify }, body) =>
     notify?.pushAdd(body.subscription as PushSubscriptionJson, typeof body.agent === 'string' ? body.agent : undefined),
   'notify/push/remove': ({ notify }, body) => notify?.pushRemove(textOf(body.device, 'device')),
+  'notify/telegram/start': ({ notify }, body) => notify?.telegramStart(textOf(body.token, 'token')),
+  'notify/telegram/connect': ({ notify }) => notify?.telegramConnect(),
+  'notify/telegram/cancel': ({ notify }) => notify?.telegramCancel(),
   'updates/install': ({ settings }) => settings.installUpdate(),
   'updates/revert': ({ settings }) => settings.revertUpdate(),
   'updates/seen': ({ settings }) => settings.closeUpdateResult(),
