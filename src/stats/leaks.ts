@@ -4,7 +4,7 @@ import { parseStatsFilter, type StatsFilter } from './model.js'
  * The norms of the Leaks page (BTN-2029): a finding shows only above its norm. Each is a setting `stats.leaks.<name>`
  * of Even Keel and of a project; the subtasks of BTN-2026 add their own names here.
  */
-export const LEAK_NORM_KEYS = ['startTokens', 'rampTokens', 'rereadShare', 'loopRepeats', 'overEstimate', 'smallTaskMinutes'] as const
+export const LEAK_NORM_KEYS = ['startTokens', 'rampTokens', 'rereadShare', 'loopRepeats', 'overEstimate', 'smallTaskMinutes', 'hookTokens', 'heavyTokens'] as const
 export type LeakNormKey = (typeof LEAK_NORM_KEYS)[number]
 export type LeakNorms = Record<LeakNormKey, number>
 
@@ -15,6 +15,8 @@ export const DEFAULT_LEAK_NORMS: LeakNorms = {
   loopRepeats: 3,
   overEstimate: 3,
   smallTaskMinutes: 10,
+  hookTokens: 500,
+  heavyTokens: 20_000,
 }
 
 /** The range a norm is checked against, both ends included. */
@@ -25,6 +27,8 @@ export const LEAK_NORM_LIMITS: Record<LeakNormKey, { min: number; max: number }>
   loopRepeats: { min: 2, max: 100 },
   overEstimate: { min: 1.5, max: 100 },
   smallTaskMinutes: { min: 1, max: 600 },
+  hookTokens: { min: 10, max: 100_000 },
+  heavyTokens: { min: 1_000, max: 1_000_000 },
 }
 
 export const isLeakNorm = (key: string, value: unknown): boolean =>
@@ -140,6 +144,56 @@ export interface BigModelLeak {
   rows: BigModelRow[]
 }
 
+/**
+ * Tokens Tally estimates from characters (BTN-2030): the transcripts keep the text a tool or a hook gave, not its token
+ * count, so these findings are approximate.
+ */
+export const CHARS_PER_TOKEN = 4
+
+export interface HeavyRow {
+  /** The tool. */
+  name: string
+  /** The command's first line without a leading `cd <dir> &&`, or the call as the transcript names it. */
+  what: string
+  /** Heavy calls of it. */
+  calls: number
+  avgTokens: number
+  maxTokens: number
+  tokens: number
+}
+
+/** Tool calls whose answer came to more than the norm's tokens, grouped by command. */
+export interface HeavyLeak {
+  over: boolean
+  /** Calls of the period with a known answer size. */
+  calls: number
+  /** Of them, over the norm; `rows` names the heaviest commands. */
+  count: number
+  tokens: number
+  rows: HeavyRow[]
+}
+
+export interface HookRow {
+  /** `PreToolUse`, `PostToolUse`, `UserPromptSubmit`… */
+  event: string
+  /** The text of one firing, cut short. */
+  text: string
+  firings: number
+  sessions: number
+  /** Tokens one firing adds, on average. */
+  tokens: number
+  /** The machines it fired on, when they are fewer than the period's: `''` never, the hub is named by its id. */
+  machines: string[] | null
+}
+
+/** The text a hook adds to a message, by its text with the numbers masked; over when one adds more than the norm. */
+export interface HookLeak {
+  over: boolean
+  /** The worst group's tokens per firing; `null` — no hook added text. */
+  tokens: number | null
+  rows: HookRow[]
+}
+
 export interface StatsLeaks {
   at: string
   /** The project's key, as Tally knows it. */
@@ -151,6 +205,8 @@ export interface StatsLeaks {
   ramp: RampLeak
   overEstimate: OverEstimateLeak
   bigModel: BigModelLeak
+  hooks: HookLeak
+  heavy: HeavyLeak
 }
 
 export type LeakId = Exclude<keyof StatsLeaks, 'at' | 'key' | 'norms'>
@@ -158,8 +214,8 @@ export type LeakSection = 'start' | 'work' | 'tasks'
 
 /** The page's order: sections, and the findings within each. */
 export const LEAK_SECTIONS: ReadonlyArray<{ id: LeakSection; leaks: LeakId[] }> = [
-  { id: 'start', leaks: ['start'] },
-  { id: 'work', leaks: ['reread', 'ramp', 'loops'] },
+  { id: 'start', leaks: ['start', 'hooks'] },
+  { id: 'work', leaks: ['reread', 'ramp', 'loops', 'heavy'] },
   { id: 'tasks', leaks: ['overEstimate', 'bigModel'] },
 ]
 

@@ -6,9 +6,9 @@ import { parseConfig } from '../config.js'
 import { DEFAULT_LEAK_NORMS, overCount, type LeakNorms, type StatsLeaks } from './leaks.js'
 import type { StatsAnswer } from './model.js'
 import { StatsReader } from './reader.js'
-import { mapBigModel, mapOverEstimate } from './leaks-reader.js'
+import { mapBigModel, mapHooks, mapOverEstimate } from './leaks-reader.js'
 
-// The Leaks page's findings from what Tally already keeps (BTN-2029).
+// The Leaks page's findings from what Tally keeps (BTN-2029, BTN-2030).
 
 const proxy = vi.hoisted(() => ({ query: null as null | ((sql: string, params?: unknown[]) => Promise<unknown>) }))
 vi.mock('pg', () => ({ default: { Client: class {}, Pool: class {
@@ -96,9 +96,20 @@ beforeAll(async () => {
     ('s2', 'u2', 'prompt', '2026-11-02T11:00:00Z', '2026-11-02T11:20:00Z', 1, 0, false),
     ('s4', 'u4', 'prompt', '2026-11-02T13:00:00Z', '2026-11-02T13:05:00Z', 1, 0, false)`)
   await db.exec(SESSION_FOLDERS)
+  // BTN-2030: the answer sizes and commands, and the texts hooks added.
+  await db.exec(`update sessions set machine = 'pc' where session_id = 's2'`)
+  await db.exec(`update tool_calls set result_chars = 400 where tool_use_id = 'r1'`)
+  await db.exec(`update tool_calls set result_chars = 100000, command = 'cd "C:/abc" && npm run build' where tool_use_id in ('b1', 'b2', 'b3')`)
+  await db.exec(`update tool_calls set result_chars = 90000, command = 'npm run build' where tool_use_id = 'b4'`)
+  await db.exec(`insert into hook_texts (uuid, session_id, at, event, hook, chars, text) values
+    ('h1', 's1', '2026-11-02T10:00:30Z', 'PostToolUse', 'PostToolUse:Bash', 2400, 'Context is now ~151k tokens'),
+    ('h2', 's2', '2026-11-02T11:00:30Z', 'PostToolUse', 'PostToolUse:Bash', 2800, 'Context is now ~98k tokens'),
+    ('h3', 's2', '2026-11-02T11:00:40Z', 'PreToolUse', 'PreToolUse:Bash', 400, 'Short note'),
+    ('h4', 'chat', '2026-11-02T14:00:30Z', 'PreToolUse', 'PreToolUse:Bash', 90000, 'A chat'),
+    ('h5', 's1', '2026-11-10T10:00:30Z', 'PreToolUse', 'PreToolUse:Bash', 90000, 'Later')`)
   reader = new StatsReader({ host: 'localhost', port: 1, database: 'tally', user: 'reader', password: 'fake' },
     () => ({ ABC: 'C:/abc', XYZ: 'C:/xyz' }), () => parseConfig({ projects: [] }).stats,
-    undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, () => 'hub',
     (project) => (project === 'id-abc' ? { key: 'ABC', norms } : null))
   leaks = data(await reader.leaks(query))
 }, 30_000)
@@ -151,13 +162,40 @@ it("counts a small task's main thread on the top model with high effort, not a l
   expect(leaks.bigModel.rows.map((row) => row.task)).toEqual(['ABC-1'])
   expect(leaks.bigModel.cost).toBeCloseTo(0.15)
   expect(leaks.bigModel.rows[0]).toMatchObject({ estimateMin: 6, model: 'claude-opus-5-5', effort: 'high' })
-  expect(overCount(leaks)).toBe(6)
+  expect(overCount(leaks)).toBe(8)
+})
+
+it('groups heavy answers by command, a leading cd dropped, and counts every call with a known size', () => {
+  expect(leaks.heavy).toEqual({
+    over: true,
+    calls: 5,
+    count: 4,
+    tokens: 97_500,
+    rows: [{ name: 'Bash', what: 'npm run build', calls: 4, avgTokens: 24_375, maxTokens: 25_000, tokens: 97_500 }],
+  })
+})
+
+it('groups the texts a hook adds by their words, and names its machines only when they are fewer than the period ran on', () => {
+  expect(leaks.hooks).toEqual({
+    over: true,
+    tokens: 650,
+    rows: [
+      { event: 'PostToolUse', text: 'Context is now ~151k tokens', firings: 2, sessions: 2, tokens: 650, machines: null },
+      { event: 'PreToolUse', text: 'Short note', firings: 1, sessions: 1, tokens: 100, machines: ['pc'] },
+    ],
+  })
+})
+
+it('names the hub by its id when a hook fired only there', () => {
+  const rows = [{ event: 'Stop', text: 'x', firings: 1, sessions: 1, avg_chars: 40, machines: [''], all_machines: ['', 'pc'] }]
+  expect(mapHooks(rows, DEFAULT_LEAK_NORMS, 'hub').rows[0]!.machines).toEqual(['hub'])
+  expect(mapHooks([], DEFAULT_LEAK_NORMS, 'hub')).toEqual({ over: false, tokens: null, rows: [] })
 })
 
 it("reads with the project's own norms", async () => {
-  norms = { ...DEFAULT_LEAK_NORMS, startTokens: 50_000, rampTokens: 120_000, rereadShare: 30, loopRepeats: 4, overEstimate: 6, smallTaskMinutes: 5 }
+  norms = { ...DEFAULT_LEAK_NORMS, startTokens: 50_000, rampTokens: 120_000, rereadShare: 30, loopRepeats: 4, overEstimate: 6, smallTaskMinutes: 5, hookTokens: 1_000, heavyTokens: 30_000 }
   const own = data(await reader.leaks({ ...query, to: '2026-11-08' }))
-  expect([own.start, own.reread, own.loops, own.ramp, own.overEstimate, own.bigModel].map((each) => each.over)).toEqual([false, false, false, false, false, false])
+  expect([own.start, own.reread, own.loops, own.ramp, own.overEstimate, own.bigModel, own.hooks, own.heavy].map((each) => each.over)).toEqual([false, false, false, false, false, false, false, false])
   expect(own.norms).toEqual(norms)
   norms = DEFAULT_LEAK_NORMS
 })

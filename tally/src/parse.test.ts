@@ -141,6 +141,7 @@ describe('BatchBuilder tool calls', () => {
       isError: true,
       errorKind: 'error',
       errorText: 'Exit code 1\nboom',
+      resultChars: 16,
     })
     expect(batch.lines.get('u2')!.raw).not.toHaveProperty('toolUseResult')
   })

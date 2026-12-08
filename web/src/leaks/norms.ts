@@ -7,7 +7,8 @@ export interface NormLine {
   text: string
 }
 
-export const isTokenNorm = (key: LeakNormKey): boolean => key === 'startTokens' || key === 'rampTokens'
+export const isTokenNorm = (key: LeakNormKey): boolean =>
+  key === 'startTokens' || key === 'rampTokens' || key === 'hookTokens' || key === 'heavyTokens'
 
 /** A typed norm as a number: tokens take `40k`, the rest a decimal comma too; `undefined` — not a number. */
 export function normOf(key: LeakNormKey, text: string): number | undefined {

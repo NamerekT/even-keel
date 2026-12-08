@@ -46,6 +46,16 @@ export function fakeLeaks(mode: string | null, query: LeaksQuery, key: string, n
   const cost = bigRows.reduce((sum, row) => sum + row.cost, 0)
   const limit = bigRows.reduce((sum, row) => sum + (row.limit ?? 0), 0)
   const reads = count(1_240)
+  const hookRows = [
+    { event: 'PostToolUse', text: '<ide_diagnostics>src/cart/Cart.tsx: 3 problems — Type "string" is not assignable to type "number" (214:7); unused import (3:1); missing return type (88:3)</ide_diagnostics>', firings: count(1_420), sessions: count(88), tokens: quiet ? 120 : 640, machines: quiet ? null : ['pc'] },
+    { event: 'UserPromptSubmit', text: 'Context is now ~151k tokens: make a checkpoint before the next loop of checks.', firings: count(310), sessions: count(97), tokens: 220, machines: null },
+  ]
+  const heavyRows = quiet ? [] : [
+    { name: 'Bash', what: 'npm test', calls: count(42), avgTokens: 34_100, maxTokens: 61_800, tokens: count(42) * 34_100 },
+    { name: 'Bash', what: 'npm run build', calls: count(9), avgTokens: 23_400, maxTokens: 28_000, tokens: count(9) * 23_400 },
+    { name: 'Read', what: 'Read src/cart/legacy.ts', calls: count(6), avgTokens: 21_200, maxTokens: 21_200, tokens: count(6) * 21_200 },
+  ].filter((row) => row.maxTokens > norms.heavyTokens)
+  const heavyCount = heavyRows.reduce((sum, row) => sum + row.calls, 0)
   return {
     state: 'ok',
     data: {
@@ -68,6 +78,8 @@ export function fakeLeaks(mode: string | null, query: LeaksQuery, key: string, n
       ramp: { over: ramps.length > 0, sessions: count(96), count: ramps.length, median: quiet ? 32_000 : 54_700, rows: ramps },
       overEstimate: { over: overRows.length > 0, closed: count(96), count: overRows.length, rows: overRows },
       bigModel: { over: bigRows.length > 0, count: bigRows.length, cost, limit: bigRows.length === 0 ? null : limit, rows: bigRows },
+      hooks: { over: hookRows[0]!.tokens > norms.hookTokens, tokens: hookRows[0]!.tokens, rows: hookRows },
+      heavy: { over: heavyRows.length > 0, calls: count(4_830), count: heavyCount, tokens: heavyRows.reduce((sum, row) => sum + row.tokens, 0), rows: heavyRows },
     },
   }
 }

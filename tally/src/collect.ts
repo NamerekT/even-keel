@@ -79,6 +79,8 @@ export async function collect(settings: DbSettings, root: string, home: string, 
     const migrated = migratedLine(migration)
     if (migrated !== null) log(migrated)
     await db.backfillActivity()
+    const leakInputs = await db.backfillLeakInputs()
+    if (leakInputs !== null) log(leakInputs === 'done' ? 'tally: old rows have their answer sizes and hook texts' : 'tally: filling answer sizes and hook texts of old rows, resumes next run')
     await db.syncPrices(config.prices)
     await db.writeLlmCosts(translations ?? [])
 

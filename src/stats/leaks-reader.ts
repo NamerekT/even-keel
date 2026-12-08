@@ -1,14 +1,17 @@
 import { BASE, familyOf } from './base-sql.js'
-import type {
-  BigModelLeak,
-  LeakNorms,
-  LeaksQuery,
-  LoopsLeak,
-  OverEstimateLeak,
-  RampLeak,
-  RereadLeak,
-  StartLeak,
-  StatsLeaks,
+import {
+  CHARS_PER_TOKEN,
+  type BigModelLeak,
+  type HeavyLeak,
+  type HookLeak,
+  type LeakNorms,
+  type LeaksQuery,
+  type LoopsLeak,
+  type OverEstimateLeak,
+  type RampLeak,
+  type RereadLeak,
+  type StartLeak,
+  type StatsLeaks,
 } from './leaks.js'
 import type { StatsFilter } from './model.js'
 
@@ -151,7 +154,48 @@ where b.agent_id = '' and t.estimate_h > 0 and t.estimate_h * 60 <= $11::numeric
 group by b.task, t.title, t.estimate_h
 order by cost desc nulls last, b.task`
 
+// A call of the period whose answer is over $11 tokens. The same command run from another folder is one command.
+const HEAVY = `${SCOPED}, calls as (
+  select tc.name, coalesce(regexp_replace(tc.command, '^cd\\s+("[^"]*"|''[^'']*''|\\S+)\\s*(&&|;)\\s*', ''), tc.brief) as what,
+    tc.result_chars as chars
+  from tool_calls tc join scoped b on b.message_id = tc.message_id
+  where tc.result_chars is not null
+), heavy as (
+  select * from calls where chars > $11::numeric * ${CHARS_PER_TOKEN}
+), totals as (
+  select (select count(*) from calls) as known, count(*) as count, coalesce(sum(chars), 0) as chars from heavy
+)
+select t.known, t.count, t.chars as all_chars, r.*
+from totals t left join lateral (
+  select name, what, count(*) as calls, avg(chars) as avg_chars, max(chars) as max_chars, sum(chars) as chars
+  from heavy group by name, what order by sum(chars) desc, what limit ${TOP_ROWS}
+) r on true
+order by r.chars desc nulls last, r.what`
+
+// A hook's texts are one group when they differ only by numbers ("Context is now ~151k tokens"). Its machines are
+// named only when the period's sessions ran on more: a hook lives in one machine's settings.
+const HOOKS = `${SCOPED}, mine as (
+  select distinct session_id from scoped
+), fired as (
+  select h.event, h.session_id, h.chars, h.text, coalesce(s.machine, '') as machine,
+    left(regexp_replace(h.text, '\\d+(\\.\\d+)?', '#', 'g'), 40) as signature
+  from hook_texts h join mine on mine.session_id = h.session_id
+  left join sessions s on s.session_id = h.session_id
+  cross join bounds
+  where h.at >= bounds.lo and h.at < bounds.hi
+), everywhere as (
+  select array_agg(distinct coalesce(s.machine, '')) as machines from mine left join sessions s on s.session_id = mine.session_id
+)
+select f.event, left(min(f.text), 200) as text, count(*) as firings, count(distinct f.session_id) as sessions,
+  avg(f.chars) as avg_chars, array_agg(distinct f.machine) as machines, (select machines from everywhere) as all_machines
+from fired f
+group by f.event, f.signature
+order by avg(f.chars) desc, f.event, f.signature
+limit ${TOP_ROWS}`
+
 const num = (value: unknown): number => Number(value ?? 0)
+const tokensOf = (chars: unknown): number => Math.round(num(chars) / CHARS_PER_TOKEN)
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : [])
 const maybe = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value))
 const text = (value: unknown): string | null => (value === null || value === undefined ? null : String(value))
 
@@ -229,15 +273,54 @@ export function mapBigModel(rows: Row[]): BigModelLeak {
   }
 }
 
-export async function readLeaks(db: LeaksDb, query: LeaksQuery, key: string, norms: LeakNorms): Promise<StatsLeaks> {
+export function mapHeavy(rows: Row[]): HeavyLeak {
+  const count = num(rows[0]?.count)
+  return {
+    over: count > 0,
+    calls: num(rows[0]?.known),
+    count,
+    tokens: tokensOf(rows[0]?.all_chars),
+    rows: rows.filter((row) => row.name !== null && row.name !== undefined).map((row) => ({
+      name: String(row.name),
+      what: String(row.what ?? ''),
+      calls: num(row.calls),
+      avgTokens: tokensOf(row.avg_chars),
+      maxTokens: tokensOf(row.max_chars),
+      tokens: tokensOf(row.chars),
+    })),
+  }
+}
+
+/** `ownMachine` is the hub's id: its sessions carry no machine. */
+export function mapHooks(rows: Row[], norms: LeakNorms, ownMachine: string): HookLeak {
+  const named = (machine: string) => (machine === '' ? ownMachine : machine)
+  const found = rows.map((row) => {
+    const machines = strings(row.machines)
+    const everywhere = strings(row.all_machines)
+    return {
+      event: String(row.event ?? ''),
+      text: String(row.text ?? ''),
+      firings: num(row.firings),
+      sessions: num(row.sessions),
+      tokens: tokensOf(row.avg_chars),
+      machines: machines.length < everywhere.length ? machines.map(named).sort() : null,
+    }
+  })
+  const worst = found[0]?.tokens ?? null
+  return { over: worst !== null && worst > norms.hookTokens, tokens: worst, rows: found }
+}
+
+export async function readLeaks(db: LeaksDb, query: LeaksQuery, key: string, norms: LeakNorms, ownMachine = ''): Promise<StatsLeaks> {
   const extra = (norm?: number) => [query.from, query.to, key, ...(norm === undefined ? [] : [norm])]
-  const [start, reread, loops, ramp, overEstimate, bigModel] = await Promise.all([
+  const [start, reread, loops, ramp, overEstimate, bigModel, hooks, heavy] = await Promise.all([
     db.base(START, query, extra()),
     db.base(REREAD, query, extra()),
     db.base(LOOPS, query, extra(norms.loopRepeats)),
     db.base(RAMP, query, extra(norms.rampTokens)),
     db.base(OVER_ESTIMATE, query, extra(norms.overEstimate)),
     db.base(BIG_MODEL, query, extra(norms.smallTaskMinutes)),
+    db.base(HOOKS, query, extra()),
+    db.base(HEAVY, query, extra(norms.heavyTokens)),
   ])
   return {
     at: new Date().toISOString(),
@@ -249,5 +332,7 @@ export async function readLeaks(db: LeaksDb, query: LeaksQuery, key: string, nor
     ramp: mapRamp(ramp!),
     overEstimate: mapOverEstimate(overEstimate!, norms),
     bigModel: mapBigModel(bigModel!),
+    hooks: mapHooks(hooks!, norms, ownMachine),
+    heavy: mapHeavy(heavy!),
   }
 }

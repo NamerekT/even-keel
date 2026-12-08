@@ -5,6 +5,7 @@ import type { StoredWarmPing } from '../../src/sessions/warm-pings.js'
 import { tallyVersion } from '../../src/stats/tally-schema.js'
 import type { TaskSource } from '../../src/chain/launches.js'
 import { backfillActivity, writeActivity } from './db-activity.js'
+import { backfillLeakInputs } from './db-leak-inputs.js'
 import { CLOSED_TASK_STATES, MESSAGE_EFFORTS, SESSION_FOLDERS, SESSION_PROMPTS } from './db-backfills.js'
 import type { CatalogueModel } from './catalogue.js'
 import type { ClosedState } from './closed-tasks.js'
@@ -30,6 +31,8 @@ import { TASK_MOVES, type TaskMove } from './task-moves.js'
 import { CHAT_SESSIONS, type ChatSession } from './chat-sessions.js'
 import { pendingSpans, writeLlmCosts, writeReason, type PendingSpan, type SpanReason } from './db-classify.js'
 export type { PendingSpan, SpanReason } from './db-classify.js'
+
+const LEAK_INPUTS_BUDGET_MS = 60_000
 
 export interface SignState {
   sessionId: string
@@ -169,23 +172,25 @@ export class TallyDb implements Store {
       batch.messages,
     )
     await this.upsert(
-      `insert into tool_calls (tool_use_id, session_id, message_id, task, name, input_hash, brief, at)
+      `insert into tool_calls (tool_use_id, session_id, message_id, task, name, input_hash, brief, command, at)
        select * from jsonb_to_recordset($1::jsonb) as x(
-         tool_use_id text, session_id text, message_id text, task text, name text, input_hash text, brief text, at timestamptz)
+         tool_use_id text, session_id text, message_id text, task text, name text, input_hash text, brief text, command text, at timestamptz)
        on conflict (tool_use_id) do update set
          session_id = coalesce(tool_calls.session_id, excluded.session_id),
          message_id = coalesce(tool_calls.message_id, excluded.message_id),
          task = coalesce(tool_calls.task, excluded.task),
          name = excluded.name, input_hash = excluded.input_hash, brief = excluded.brief,
+         command = coalesce(excluded.command, tool_calls.command),
          at = least(tool_calls.at, excluded.at)`,
       batch.calls,
     )
     await this.upsert(
-      `insert into tool_calls (tool_use_id, result_at, is_error, error_kind, error_text)
+      `insert into tool_calls (tool_use_id, result_at, result_chars, is_error, error_kind, error_text)
        select * from jsonb_to_recordset($1::jsonb) as x(
-         tool_use_id text, result_at timestamptz, is_error boolean, error_kind text, error_text text)
+         tool_use_id text, result_at timestamptz, result_chars integer, is_error boolean, error_kind text, error_text text)
        on conflict (tool_use_id) do update set
          result_at = excluded.result_at, is_error = excluded.is_error,
+         result_chars = coalesce(excluded.result_chars, tool_calls.result_chars),
          error_kind = excluded.error_kind, error_text = excluded.error_text`,
       batch.results,
     )
@@ -444,6 +449,27 @@ export class TallyDb implements Store {
       await backfillActivity(this.client)
       await this.setMeta('session_activity', new Date().toISOString())
     })
+  }
+
+  /**
+   * Fills the rows loaded before step 26 for up to `budgetMs`, then resumes at the next run (`leak_inputs_cursor`):
+   * 'done' when this run finished it, 'more' when it ran out of time, null when it was over before.
+   */
+  async backfillLeakInputs(budgetMs = LEAK_INPUTS_BUDGET_MS): Promise<'done' | 'more' | null> {
+    if (await this.meta('leak_inputs') !== null) return null
+    const deadline = Date.now() + budgetMs
+    let cursor = await this.meta('leak_inputs_cursor') ?? ''
+    for (;;) {
+      const batch = { next: null as string | null }
+      await this.transaction(async () => {
+        batch.next = await backfillLeakInputs(this.client, cursor)
+        if (batch.next === null) await this.setMeta('leak_inputs', new Date().toISOString())
+        else await this.setMeta('leak_inputs_cursor', batch.next)
+      })
+      if (batch.next === null) return 'done'
+      cursor = batch.next
+      if (Date.now() >= deadline) return 'more'
+    }
   }
 
   async fillSessionFolders(): Promise<number> {

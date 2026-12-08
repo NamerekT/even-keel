@@ -215,6 +215,23 @@
   font-size: var(--text-12);
   font-weight: 600;
   text-align: left;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+@media (max-width: 760px) {
+  .leaks-advice__table th {
+    white-space: normal;
+  }
+}
+
+.leaks-advice__nowrap {
+  white-space: nowrap;
+}
+
+.leaks-advice__event {
+  display: block;
+  color: var(--fg-muted);
 }
 
 .leaks-advice__table th,

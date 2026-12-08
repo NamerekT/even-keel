@@ -5,7 +5,7 @@ import { t } from '../i18n/index.js'
 import { formatRatio, formatShare, formatUsd, modelLabel } from '../stats/format.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { EffortBars } from '../ui/RunLabelTag.js'
-import { callText, minutes, normText, NORM_OF, type FindingRow } from './findings.js'
+import { approx, callText, machinesText, minutes, normText, NORM_OF, type FindingRow } from './findings.js'
 import '../tools/addPackage.css'
 
 interface Advice {
@@ -18,7 +18,7 @@ interface Advice {
 
 const ERROR_CHARS = 140
 
-function adviceOf(id: LeakId, leaks: StatsLeaks, row: FindingRow): Advice {
+function adviceOf(id: LeakId, leaks: StatsLeaks, row: FindingRow, names: Readonly<Record<string, string>>): Advice {
   const norm = normText(NORM_OF[id], leaks.norms[NORM_OF[id]])
   const plain = `${row.value} ${row.caption}`
   switch (id) {
@@ -103,15 +103,53 @@ function adviceOf(id: LeakId, leaks: StatsLeaks, row: FindingRow): Advice {
         },
       }
     }
+    case 'hooks': {
+      const { tokens, rows } = leaks.hooks
+      const { table } = t.leaks.hooks
+      const somewhere = rows.some((each) => each.machines !== null)
+      return {
+        subtitle: t.leaks.advice.normed(row.value, norm),
+        why: t.leaks.hooks.why(formatTokens(tokens ?? 0), rows[0]?.firings ?? 0, norm),
+        do: t.leaks.hooks.do,
+        table: {
+          head: somewhere ? [table.text, table.firings, table.tokens, table.machine] : [table.text, table.firings, table.tokens],
+          rows: rows.map((each) => {
+            const cells: ReactNode[] = [
+              <>
+                <code className="leaks-advice__event">{each.event}</code>
+                <span title={each.text}>{each.text.length > ERROR_CHARS ? `${each.text.slice(0, ERROR_CHARS)}…` : each.text}</span>
+              </>,
+              <span className="leaks-advice__nowrap">{each.firings}</span>,
+              <span className="leaks-advice__nowrap">{approx(each.tokens)}</span>,
+            ]
+            return somewhere ? [...cells, each.machines === null ? '' : <span className="leaks-advice__nowrap">{machinesText(each.machines, names)}</span>] : cells
+          }),
+        },
+      }
+    }
+    case 'heavy': {
+      const { count, calls, tokens, rows } = leaks.heavy
+      const { table } = t.leaks.heavy
+      return {
+        subtitle: plain,
+        why: t.leaks.heavy.why(count, calls, formatTokens(tokens), norm),
+        do: t.leaks.heavy.do,
+        table: {
+          head: [table.call, table.calls, table.avg, table.max],
+          rows: rows.map((each) => [<code title={each.what}>{callText(each.what)}</code>, each.calls, approx(each.avgTokens), approx(each.maxTokens)]),
+        },
+      }
+    }
   }
 }
 
 /** "How to fix" of a finding Even Keel can only advise on: the files are the person's. */
-export function AdviceModal({ row, leaks, project, onNorm, onClose }: { row: FindingRow; leaks: StatsLeaks; project: string; onNorm: () => void; onClose: () => void }) {
+/** `names` — the machines' names by id. */
+export function AdviceModal({ row, leaks, project, names, onNorm, onClose }: { row: FindingRow; leaks: StatsLeaks; project: string; names: Readonly<Record<string, string>>; onNorm: () => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const backdrop = useBackdropClose(dialog, onClose)
   const heading = useId()
-  const advice = adviceOf(row.id, leaks, row)
+  const advice = adviceOf(row.id, leaks, row, names)
 
   useEffect(() => {
     if (dialog.current?.open === false) dialog.current.showModal()

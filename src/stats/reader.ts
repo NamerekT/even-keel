@@ -578,7 +578,7 @@ export class StatsReader {
     const target = this.leakTarget(query.project)
     return this.cached(`leaks|${JSON.stringify(query)}|${JSON.stringify(target)}`, (pool) => {
       if (target === null) throw new Error(`no project ${query.project}`)
-      return readLeaks(this.db(pool), query, target.key, target.norms)
+      return readLeaks(this.db(pool), query, target.key, target.norms, this.ownMachine())
     })
   }
 

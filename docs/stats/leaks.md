@@ -38,6 +38,8 @@ A finding shows only above its norm. The norms are settings `stats.leaks.<name>`
 | `loopRepeats` | 3 | 2–100 | loops |
 | `overEstimate` | 3 (times) | 1.5–100 | far over the estimate |
 | `smallTaskMinutes` | 10 | 1–600 | a big model on a small task |
+| `hookTokens` | 500 | 10–100,000 | hook on every message (BTN-2030) |
+| `heavyTokens` | 20,000 | 1,000–1,000,000 | heavy tool answers (BTN-2030) |
 
 All are whole numbers but `overEstimate` (`isLeakNorm`, `LEAK_NORM_LIMITS`). The Norms modal (`NormsModal.tsx`,
 `norms.ts`) shows the chosen project's norms, each with the "shared / own" chip: a changed line saves the project's
@@ -66,6 +68,20 @@ messages of the project (`SCOPED`) and a `map*` function that judges it against 
   thread ran on the provider's top family (`fable`, `opus`, `sol`) with effort `high` or above. "Small" is by the
   estimate, never by the time spent. The figure is the money, API credits included; the share of the weekly limit is
   in the hint.
+- **Hook on every message** (`mapHooks`, "Session start") — the period's rows of `hook_texts` in the project's
+  sessions, grouped by event and the text's first 40 characters with digits masked, so "Context is now ~151k tokens"
+  and "~152k" are one hook. The figure is the heaviest group's average per firing; it is over when that is above the
+  norm. A group's machines are named only when the period's sessions ran on more machines than the hook fired on
+  ("only Workstation"): a hook lives in one machine's settings. The hub's own sessions carry no machine and are named
+  by the service's machine (`ownMachine`, `StatsReader`); the page shows a machine's name, as the filter does.
+- **Heavy tool answers** (`mapHeavy`, "While working") — calls whose `result_chars` is above the norm, grouped by
+  tool and `command` (a leading `cd <folder> &&` or `;` dropped, so one command from two folders is one row) or, for a
+  tool without a command, its `brief`. The figure is how many calls of those with a known size went over, with their
+  tokens in all; the rows are the heaviest groups.
+
+Both count tokens from characters at four a token (`CHARS_PER_TOKEN`): Tally keeps no tokenizer, and the page writes
+those numbers with "≈". Only Claude transcripts have `tool_calls` and `hook_texts`, so Codex, OpenCode and Copilot
+sessions add nothing to these two.
 
 `readLeaks` runs them for one project's key over the period and returns `StatsLeaks`; `overCount` is the header's
 number.
@@ -78,4 +94,5 @@ number.
 - Command `leaks/norms` `{ project, values: { <key>: number | null } }` — writes the project's own norms, `null`
   drops one back to the shared value (`SettingsControl.leakNorms`). No settings form writes them.
 
-Not checked on a live Tally database: [unverified](../unverified/sessions.md#leaks-findings-on-a-live-tally-database-btn-2029).
+Not checked on a live Tally database: [unverified](../unverified/sessions.md#leaks-findings-on-a-live-tally-database-btn-2029),
+for the two findings of BTN-2030 and their backfill [this entry](../unverified/sessions.md#answer-sizes-and-hook-texts-on-a-live-tally-database-btn-2030).

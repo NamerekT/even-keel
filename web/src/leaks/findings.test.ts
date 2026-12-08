@@ -13,6 +13,8 @@ const leaks = (change: Partial<StatsLeaks> = {}): StatsLeaks => ({
   ramp: { over: false, sessions: 96, count: 0, median: 54_700, rows: [] },
   overEstimate: { over: true, closed: 96, count: 6, rows: [{ task: 'ABC-205', title: null, estimateMin: 20, activeMin: 74, ratio: 3.7, splitOffered: true }] },
   bigModel: { over: false, count: 0, cost: 0, limit: null, rows: [] },
+  hooks: { over: true, tokens: 640, rows: [{ event: 'PostToolUse', text: '<ide_diagnostics>', firings: 1420, sessions: 88, tokens: 640, machines: ['pc'] }] },
+  heavy: { over: true, calls: 4830, count: 51, tokens: 1_600_000, rows: [{ name: 'Bash', what: 'npm test', calls: 42, avgTokens: 34_100, maxTokens: 61_800, tokens: 1_432_200 }] },
   ...change,
 })
 
@@ -24,12 +26,32 @@ describe('findingRows', () => {
     const rows = findingRows(leaks())
     expect(rows.map((row) => [row.id, row.over])).toEqual([
       ['start', true],
+      ['hooks', true],
       ['reread', true],
       ['ramp', false],
       ['loops', true],
+      ['heavy', true],
       ['overEstimate', true],
       ['bigModel', false],
     ])
+  })
+
+  it('gives tokens estimated from characters as approximate, and names the machine a hook is only on', () => {
+    const byId = Object.fromEntries(findingRows(leaks(), { pc: 'Workstation' }).map((row) => [row.id, row]))
+    expect([byId.hooks!.value, byId.hooks!.caption]).toEqual(['≈640', 'per message'])
+    expect(byId.hooks!.line).toEqual([{ code: 'PostToolUse' }, ' hook added this text 1420 times in the period.', ' ', { accent: 'only Workstation', tip: expect.any(String) }])
+    expect([byId.heavy!.value, byId.heavy!.caption]).toEqual(['51', 'calls over 20k'])
+    expect(byId.heavy!.line).toEqual([{ code: 'npm test' }, ' returns ≈34k on average.'])
+  })
+
+  it('says a hook finding has no data when no hook added text, and names no machine for a hook on every one', () => {
+    const rows = findingRows(leaks({
+      hooks: { over: false, tokens: null, rows: [] },
+      heavy: { over: false, calls: 0, count: 0, tokens: 0, rows: [] },
+    }))
+    expect(rows.filter((row) => row.noData).map((row) => row.id)).toEqual(['hooks', 'heavy'])
+    const everywhere = findingRows(leaks({ hooks: { over: true, tokens: 640, rows: [{ event: 'Stop', text: 'x', firings: 2, sessions: 1, tokens: 640, machines: null }] } }))
+    expect(everywhere.find((row) => row.id === 'hooks')!.line).toEqual([{ code: 'Stop' }, ' hook added this text 2 times in the period.'])
   })
 
   it('shows the figure each finding is judged by, against its norm', () => {
@@ -60,6 +82,8 @@ describe('normText', () => {
     expect(normText('overEstimate', 2.5)).toBe('×2.5')
     expect(normText('smallTaskMinutes', 10)).toBe('10 min')
     expect(normText('loopRepeats', 3)).toBe('3')
+    expect(normText('hookTokens', 500)).toBe('500')
+    expect(normText('heavyTokens', 20_000)).toBe('20k')
   })
 })
 

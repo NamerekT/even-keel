@@ -55,12 +55,16 @@ export interface CallRow {
   name: string
   inputHash: string
   brief: string
+  /** The first line of a shell command, as `command_line` in step 26 keeps it; null for other tools. */
+  command: string | null
   at: string | null
 }
 
 export interface ResultRow {
   toolUseId: string
   resultAt: string | null
+  /** The characters of text the answer gave the model, as `tool_result_chars` in step 26 counts them. */
+  resultChars: number
   isError: boolean
   errorKind: ErrorKind | null
   errorText: string | null
@@ -168,6 +172,7 @@ export class BatchBuilder {
         name: block.name,
         inputHash: createHash('sha1').update(JSON.stringify(input)).digest('hex'),
         brief: cleanText(describeTool(block.name, input, entry.cwd)),
+        command: commandLine(input.command),
         at: str(entry.timestamp),
       })
     }
@@ -210,6 +215,7 @@ export class BatchBuilder {
       this.batch.results.set(block.tool_use_id, {
         toolUseId: block.tool_use_id,
         resultAt: str(entry.timestamp),
+        resultChars: resultChars(block),
         isError,
         errorKind: text === null ? null : errorKindOf(text),
         errorText: text === null ? null : cleanText(text.slice(0, ERROR_TEXT_LIMIT)),
@@ -262,6 +268,20 @@ export function resultText(block: ContentBlock): string {
     .map((item) => (typeof item.text === 'string' ? item.text : ''))
     .filter((item) => item !== '')
     .join('\n')
+}
+
+/** The text a `tool_result` gives the model: a string, or the text blocks of a list; images do not count. */
+export function resultChars(block: ContentBlock): number {
+  if (typeof block.content === 'string') return block.content.length
+  return blocksOf(block.content).reduce((sum, item) => sum + (item.type === 'text' && typeof item.text === 'string' ? item.text.length : 0), 0)
+}
+
+const COMMAND_LIMIT = 300
+
+export function commandLine(command: unknown): string | null {
+  if (typeof command !== 'string') return null
+  const line = cleanText(command.split('\n', 1)[0]!.replace(/^[ \t\r]+|[ \t\r]+$/g, '').slice(0, COMMAND_LIMIT))
+  return line === '' ? null : line
 }
 
 function mergeMessages(known: MessageRow, next: MessageRow): MessageRow {

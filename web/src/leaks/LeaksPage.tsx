@@ -110,7 +110,7 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
     return navigate('/settings')
   }
 
-  const rows = leaks === null ? [] : findingRows(leaks)
+  const rows = leaks === null ? [] : findingRows(leaks, machineNames)
   const fine = rows.filter((row) => !row.over)
   const adviceRow = rows.find((row) => row.id === advice)
 
@@ -190,6 +190,7 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
           row={adviceRow}
           leaks={leaks}
           project={projectLabel(state, project)}
+          names={machineNames}
           onClose={() => setAdvice(null)}
           onNorm={() => {
             setAdvice(null)

@@ -7,6 +7,8 @@ const tasks = forms('task', 'tasks')
 const times = forms('time', 'times')
 const series = forms('series', 'series')
 const checks = forms('check', 'checks')
+const calls = forms('call', 'calls')
+const firingsOf = forms('firing', 'firings')
 
 export const leaksEn: typeof leaksRu = {
   nav: 'Leaks',
@@ -26,7 +28,7 @@ export const leaksEn: typeof leaksRu = {
   noData: 'no data',
   noProjects: "No projects yet: leaks are counted over a project's sessions.",
   addProject: 'Add a project',
-  off: 'Without stats Even Keel cannot see how sessions work: rereads, loops, ramp-up, estimates and models.',
+  off: 'Without stats Even Keel cannot see how sessions work: rereads, loops, ramp-up, estimates, models, heavy answers and hooks.',
   offButton: 'Turn on stats',
   advice: {
     why: 'Why it costs',
@@ -52,6 +54,8 @@ export const leaksEn: typeof leaksRu = {
     loopRepeats: 'Loop, the same error in a row',
     overEstimate: 'Far over the estimate, times',
     smallTaskMinutes: 'Small task, estimate up to, minutes',
+    hookTokens: 'Hook on every message, tokens',
+    heavyTokens: 'Heavy tool answer, tokens',
   },
   normHints: {
     startTokens: "A finding when half the sessions' first request holds more context than this.",
@@ -60,6 +64,8 @@ export const leaksEn: typeof leaksRu = {
     loopRepeats: 'A finding is a run of the same call failing with the same error this many times in a row or more.',
     overEstimate: 'A finding is a closed task that took this many times its own estimate or more.',
     smallTaskMinutes: 'A task estimated at up to this many minutes is small: the top model with high effort on it is a finding.',
+    hookTokens: 'A finding when a hook adds more than this, on average, to each message it fires on.',
+    heavyTokens: 'A finding is each tool call whose answer is bigger than this.',
   },
   start: {
     title: 'Session start',
@@ -88,6 +94,23 @@ export const leaksEn: typeof leaksRu = {
     ],
     table: { file: 'File', repeats: 'Again' },
   },
+  hooks: {
+    title: 'Hook on every message',
+    about: 'The text hooks add to the messages of a session.',
+    caption: 'per message',
+    line: (count: number) => `hook added this text ${count} ${times(count)} in the period.`,
+    only: (names: string) => `only ${names}`,
+    onlyTip: "The hook fired only in this machine's sessions: it is set up in its settings.",
+    why: (tokens: string, firings: number, norm: string) =>
+      `A hook's text is added to the message it fires on and stays in the context to the end of the session: every request after pays for each firing. The heaviest adds ≈${tokens} at each of ${firings} ${firingsOf(firings)}, against a norm of ${norm}. The size is counted from characters, about four to a token.`,
+    do: [
+      'Let the hook print only when it has something to say: an empty output adds nothing.',
+      'Cut its text down to the facts the agent acts on.',
+      'Narrow its matcher to the tools it is about, not every call.',
+      "The hook lives in the settings.json of the machine it fires on — the project's (.claude/settings.json) or the account folder's; a plugin's hooks are in its hooks.json.",
+    ],
+    table: { text: 'Hook text', firings: 'Times', tokens: 'Per message', machine: 'Machine' },
+  },
   ramp: {
     title: 'Long ramp-up',
     about: 'How much context a session gathers before it changes anything.',
@@ -115,6 +138,20 @@ export const leaksEn: typeof leaksRu = {
       'If the error comes from the environment — missing dependencies, a busy port — describe in CLAUDE.md how to bring it up, or check it with a hook before the run.',
     ],
     table: { call: 'Call', error: 'Error', times: 'In a row' },
+  },
+  heavy: {
+    title: 'Heavy tool answers',
+    about: 'Tool calls whose answer is bigger than the norm.',
+    caption: (count: number, norm: string) => `${calls(count)} over ${norm}`,
+    line: (avg: string) => `returns ${avg} on average.`,
+    why: (count: number, total: number, tokens: string, norm: string) =>
+      `What a tool returns goes into the context whole and into every request after it. ${count} of ${total} ${calls(total)} returned more than ${norm}, ≈${tokens} in all. The size is counted from characters, about four to a token.`,
+    do: [
+      'Filter long output: run one test file, not the whole suite; give the tests a quiet reporter; cut the output with tail or grep to the lines that matter.',
+      'Read a long file in parts: find the line with a search first, then the piece around it.',
+      'Name in CLAUDE.md the commands that print a lot and how to run them quietly.',
+    ],
+    table: { call: 'Call', calls: 'Times', avg: 'Average', max: 'Largest' },
   },
   overEstimate: {
     title: 'Far over the estimate',

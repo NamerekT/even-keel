@@ -41,7 +41,7 @@ The reasons go into `rule-history.jsonl` in the state folder.
 
 ### Leaks
 
-**Leaks**, next to **Statistics** in the header, shows where one project's sessions spend more than they need: a big context at a session's start, files read again unchanged, the same failing command repeated, a long way to the first edit, tasks that took several times their estimate, and a top model with high effort on a small task. Every session of the project counts, yours and the chain's; project chats do not. The header's number is how many findings are over their norms in the last 30 days, for the project you last opened there.
+**Leaks**, next to **Statistics** in the header, shows where one project's sessions spend more than they need: a big context at a session's start, files read again unchanged, the same failing command repeated, a long way to the first edit, tasks that took several times their estimate, a top model with high effort on a small task, tool answers so big they fill the context (a whole test suite's output), and hooks that add a long text to every message — marked with the machine they are set up on when the other machines have none. Every session of the project counts, yours and the chain's; project chats do not. The header's number is how many findings are over their norms in the last 30 days, for the project you last opened there.
 
 Each finding is compared with a norm and shows only above it; the rest wait under **Within the norm**. Open a finding for what was found and what to change. The gear next to the filters opens **Norms**: every line is either shared by all projects or the project's own, and **Change the norm** in a finding opens its line. Without Tally the page shows one line with **Turn on stats**.
 
