@@ -17,7 +17,7 @@ import { fakeUpdates } from './fakeUpdates.js'
 import { fakeBackup } from './fakeBackup.js'
 import { fakeConfigConflictCommand, fakeConfigConflicts } from './fakeConfigConflicts.js'
 import { FAKE_PROJECTS, FAKE_PULL_READINESS, FAKE_VOCABULARY, fakeHandEdit } from './fakeConfig.js'
-import { fakeNotify } from './fakeNotify.js'
+import { fakeNotify, fakeNotifyQuery } from './fakeNotify.js'
 import { withCarry } from './fakeCarry.js'
 import { withCompletionFailure, withMoveFailure } from './fakeCompletion.js'
 import { withProtection } from './fakeProtection.js'
@@ -199,7 +199,7 @@ export function createFakeSource(search: string): LiveSource {
   if (current.state !== null) current.state.updates = fakeUpdates(params)
   if (current.state !== null) current.state.backup = fakeBackup(params.get('backup'))
   if (current.state !== null) {
-    const notify = fakeNotify(params.get('notify'))
+    const notify = fakeNotify(params.get('notify'), params.get('push'))
     current.state.notify = notify.view
     current.state.config.shared.notifications = notify.settings
   }
@@ -959,6 +959,7 @@ export function createFakeSource(search: string): LiveSource {
       const builtin =
         fakeExportQuery(current.state, name, body, params.get('export')) ??
         fakeImportQuery(current.state, name, body, params.get('import'), addFakeReport) ??
+        fakeNotifyQuery(current.state, name) ??
         fakeBuiltinQuery(current.state, name, body, params.get('card'), params.get('journal'))
       if (builtin !== null) {
         current = { ...current, state: builtin.state }

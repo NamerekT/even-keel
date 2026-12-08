@@ -1,11 +1,17 @@
-import { DEFAULT_CHANNEL_EVENTS, NOTIFY_EVENT_KINDS, type NotifyEventKind, type NotifySettings, type NotifyView, type QuietHours } from '../../../src/notify/model.js'
+import { DEFAULT_CHANNEL_EVENTS, NOTIFY_EVENT_KINDS, type NotifyEventKind, type NotifySettings, type NotifyView, type PushChannelView, type PushDeviceView, type QuietHours } from '../../../src/notify/model.js'
 import { notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
+import { setPushBrowser, type PushSupport } from '../pages/webPush.js'
+
+const PUSH_CHANNEL = 'c0ffee00-0000-4000-8000-000000000001'
+const PUSH_KEY = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U'
+/** This browser's device in `dev:fake`. */
+const THIS_DEVICE = 'fakeThisBrowserDevice0'
 
 /** Three channels of every state a card shows (BTN-123): a working one, an unchecked one, one that does not answer. */
 export const FAKE_NOTIFICATIONS: NotifySettings = {
   channels: [
-    { id: 'c0ffee00-0000-4000-8000-000000000001', kind: 'webpush', name: 'Браузер и телефон', address: '', events: [...NOTIFY_EVENT_KINDS] },
+    { id: PUSH_CHANNEL, kind: 'webpush', name: 'Браузер и телефон', address: '', events: [...NOTIFY_EVENT_KINDS] },
     { id: 'c0ffee00-0000-4000-8000-000000000002', kind: 'telegram', name: 'Telegram', address: '@example_keel_bot', events: NOTIFY_EVENT_KINDS.filter((kind) => kind !== 'limitSwitch' && kind !== 'queueEmpty') },
     { id: 'c0ffee00-0000-4000-8000-000000000003', kind: 'ntfy', name: 'ntfy', address: 'ntfy.example.com/ek-test', events: [...DEFAULT_CHANNEL_EVENTS] },
   ],
@@ -13,19 +19,63 @@ export const FAKE_NOTIFICATIONS: NotifySettings = {
   preview: 'full',
 }
 
+const FAKE_DEVICES: PushDeviceView[] = [
+  { id: THIS_DEVICE, browser: 'Chrome', system: 'Windows', at: '2026-12-08T08:00:00.000Z' },
+  { id: 'fakeAndroidPhoneDevice', browser: 'Chrome', system: 'Android', at: '2026-12-07T19:30:00.000Z' },
+  { id: 'fakeIphoneHomeScreenDv', browser: 'Safari', system: 'iPhone', at: '2026-12-06T21:10:00.000Z' },
+]
+
+/**
+ * This browser as `?push=` says (BTN-2033): `off` — not turned on here; `insecure`, `iosBrowser`, `blocked`,
+ * `unsupported` — cannot be; without it this browser is one of the channel's devices.
+ */
+function fakeBrowser(param: string | null): void {
+  let device: string | null = param === null ? THIS_DEVICE : null
+  const support: PushSupport = param === 'insecure' || param === 'iosBrowser' || param === 'blocked' || param === 'unsupported' ? param : 'ok'
+  setPushBrowser({
+    support: () => support,
+    current: async () => device,
+    permit: async () => 'granted',
+    subscribe: async () => {
+      device = THIS_DEVICE
+      return { device, json: { endpoint: 'https://push.example.com/fake', keys: { p256dh: 'fake', auth: 'fake' } } }
+    },
+    unsubscribe: async () => void (device = null),
+  })
+}
+
 /** `?notify=empty` — no channels, the block's empty state. */
-export function fakeNotify(param: string | null): { settings: NotifySettings; view: NotifyView } {
-  const settings = param === 'empty' ? { ...FAKE_NOTIFICATIONS, channels: [] } : FAKE_NOTIFICATIONS
+export function fakeNotify(param: string | null, push: string | null = null): { settings: NotifySettings; view: NotifyView } {
+  fakeBrowser(push)
+  const empty = param === 'empty'
+  const settings = empty ? { ...FAKE_NOTIFICATIONS, channels: [] } : FAKE_NOTIFICATIONS
   return {
     settings,
     view: {
-      kinds: [],
+      kinds: ['webpush'],
       health: {
-        'c0ffee00-0000-4000-8000-000000000001': { state: 'ok', error: null, at: '2026-12-08T08:00:00.000Z' },
+        [PUSH_CHANNEL]: { state: 'ok', error: null, at: '2026-12-08T08:00:00.000Z' },
         'c0ffee00-0000-4000-8000-000000000003': { state: 'failing', error: notice('notify.unknownKind', { kind: 'ntfy' }), at: '2026-12-08T08:00:00.000Z' },
       },
+      push: empty ? {} : { [PUSH_CHANNEL]: { key: PUSH_KEY, devices: push === null ? FAKE_DEVICES : FAKE_DEVICES.slice(1) } },
     },
   }
+}
+
+const withView = (state: EvenKeelState, push: Record<string, PushChannelView>): EvenKeelState => ({
+  ...state,
+  notify: { kinds: state.notify?.kinds ?? [], health: state.notify?.health ?? {}, push },
+})
+
+/** `notify/push/key` in `dev:fake`: the channel, made on the first call as the service does. */
+export function fakeNotifyQuery(state: EvenKeelState, name: string): { state: EvenKeelState; result: unknown; refusal?: undefined } | null {
+  if (name !== 'notify/push/key') return null
+  const settings = state.config.shared.notifications ?? FAKE_NOTIFICATIONS
+  const made = settings.channels.some((each) => each.kind === 'webpush')
+  const channels = made ? settings.channels : [{ id: PUSH_CHANNEL, kind: 'webpush', name: 'Браузер и телефон', address: '', events: [...DEFAULT_CHANNEL_EVENTS] }, ...settings.channels]
+  const next = { ...state, config: { ...state.config, shared: { ...state.config.shared, notifications: { ...settings, channels } } } }
+  const push = state.notify?.push[PUSH_CHANNEL] ?? { key: PUSH_KEY, devices: [] }
+  return { state: withView(next, { ...state.notify?.push, [PUSH_CHANNEL]: push }), result: { channel: PUSH_CHANNEL, key: push.key } }
 }
 
 /** The "Notifications" group's commands in `dev:fake`; `null` — not one of them. */
@@ -37,18 +87,24 @@ export function fakeNotifyCommand(state: EvenKeelState, name: string, body: Reco
   const channel = String(body.channel)
   const channels = (change: (each: NotifySettings['channels'][number]) => NotifySettings['channels'][number] | null) =>
     withSettings({ ...settings, channels: settings.channels.flatMap((each) => (each.id === channel ? [change(each)].filter((one) => one !== null) : [each])) })
+  const devices = (change: (list: PushDeviceView[]) => PushDeviceView[]) => {
+    const push = state.notify?.push[PUSH_CHANNEL] ?? { key: PUSH_KEY, devices: [] }
+    return withView(state, { ...state.notify?.push, [PUSH_CHANNEL]: { ...push, devices: change(push.devices) } })
+  }
   if (name === 'notify/events') return channels((each) => ({ ...each, events: body.events as NotifyEventKind[] }))
   if (name === 'notify/channel/rename') return channels((each) => ({ ...each, name: String(body.name) }))
   if (name === 'notify/channel/remove') return channels(() => null)
   if (name === 'notify/quiet') return withSettings({ ...settings, quiet: body.quiet as QuietHours })
   if (name === 'notify/preview') return withSettings({ ...settings, preview: body.preview as NotifySettings['preview'] })
+  if (name === 'notify/push/add') return devices((list) => [FAKE_DEVICES[0]!, ...list.filter((each) => each.id !== THIS_DEVICE)])
+  if (name === 'notify/push/remove') return devices((list) => list.filter((each) => each.id !== body.device))
   if (name === 'notify/project') {
     const project = String(body.project)
     return { ...state, config: { ...config, projects: { ...config.projects, [project]: { ...config.projects[project]!, notify: body.on as boolean } } } }
   }
   if (name === 'notify/channel/test') {
     const health = { ...state.notify?.health, [channel]: { state: 'ok' as const, error: null, at: new Date().toISOString() } }
-    return { ...state, notify: { kinds: state.notify?.kinds ?? [], health } }
+    return { ...state, notify: { kinds: state.notify?.kinds ?? [], health, push: state.notify?.push ?? {} } }
   }
   return state
 }

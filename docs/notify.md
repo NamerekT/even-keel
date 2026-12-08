@@ -63,14 +63,20 @@ A notification may offer an action: answer a question by an option, switch the a
 (`src/notify/actions.ts`) issues each a short id the channel sends back with the choice (`notify/act`); it is done once,
 on behalf of the person and without the page, after a check that it still holds. Each one, done or too late, is an
 `eventLog.notifyAction` entry. A question answered elsewhere answers `notify.actionClosed` ("the question is already
-closed"); an id not known (or older than a day — the newest 200 are kept) is `notify.actionUnknown`. The buttons in the
-channels themselves come with the channels' tasks.
+closed"); an id not known (or older than a day — the newest 200 are kept) is `notify.actionUnknown`. Each channel draws
+the buttons its own way (Web Push: [below](#browser-and-phone-web-push)).
+
+A message carries the page's `path` a tap opens, not an address: a question opens `/p/<project>#<task>` (its chat), a
+task `/p/<project>?task=<task>`, a project `/p/<project>`, a limit or a sign-in `/accounts`, the rest `/`
+(`eventPath`, `src/notify/texts.ts`). A channel outside the browser would join it to the page's address.
 
 ## Where it is kept
 
 - the settings — the config (`notifications`, the projects' `notify`);
 - `service_state` (`docs/storage/database.md`): `notify.secrets` (a channel's id to its secrets in its kind's shape: a
-  bot's token, a webhook's address — in the clear, as the tracker profiles' are), `notify.held`, `notify.actions`.
+  bot's token, a webhook's address — in the clear, as the tracker profiles' are), `notify.held`, `notify.actions`. The
+  Web Push channel's secrets are `{ vapid: { publicKey, privateKey }, devices: [{ id, subscription, browser, system, at }] }`
+  (`PushSecret`, `src/notify/webpush/devices.ts`).
 
 No schema step was needed.
 
@@ -79,20 +85,50 @@ No schema step was needed.
 `notify/events` (`channel`, `events`), `notify/quiet` (`quiet`), `notify/preview` (`preview`),
 `notify/channel/rename` (`channel`, `name`), `notify/channel/remove` (`channel`; its secrets and lamp go too),
 `notify/channel/test` (`channel`: a test message, the card's lamp from its answer), `notify/act` (`id`, `choice`,
-`via`), `notify/project` (`project`, `on`).
+`via`), `notify/project` (`project`, `on`), `notify/push/add` (`subscription` — the browser's
+`PushSubscription.toJSON()`, `agent` — its user agent), `notify/push/remove` (`device`). The query `notify/push/key`
+answers `{ channel, key }` and makes the Web Push channel on its first call.
 
-There is no command that adds a channel: adding needs a kind, and the kinds come with the channels' tasks.
+There is no general command that adds a channel: each kind adds its own (Web Push through `notify/push/key`).
 
 ## Kinds of channel
 
-Two registries, both empty until a channel's task fills them:
+Two registries, a kind in each per channel's task:
 
-- the server's `CHANNEL_KINDS` (`src/notify/kinds.ts`): a `ChannelKind` sends one message and throws a `NoticeError`
-  that says why it was not delivered. A channel of a kind this version does not know is kept, sends nothing and its
-  lamp says so (`notify.unknownKind`). The page gets the known kinds in `state.notify.kinds`.
+- the server's `channelKinds` (`src/notify/kinds.ts`, built with the language and the hook that drops gone devices):
+  a `ChannelKind` sends one message and throws a `NoticeError` that says why it was not delivered. A channel of a kind
+  this version does not know is kept, sends nothing and its lamp says so (`notify.unknownKind`). The page gets the known
+  kinds in `state.notify.kinds`.
 - the page's `CHANNEL_VIEWS` (`web/src/pages/notifyKinds.tsx`): the kind's tile in the "New channel" dialog, its icon
-  (`channelIcon`, a bell by default) and its own form. The dialog shows the tiles of the kinds the server knows; with
-  none it says which kinds are coming.
+  (`channelIcon`, a bell by default), its own form, its own part of the card (`Card`, in place of the address) and
+  `single` — one channel of the kind at most, its tile gone once it is there. The dialog shows the tiles of the kinds
+  the server knows; with none it says which kinds are coming.
+
+## Browser and phone (Web Push)
+
+BTN-2033. One channel of kind `webpush` (`src/notify/webpush/`), made by the first `notify/push/key`: the service
+makes its VAPID key pair then (P-256, `crypto.ts`) and keeps it in the channel's secrets. Each browser turns itself on
+from its own page; the channel sends to every device it holds.
+
+- **Sending** (`kind.ts`): a payload `{ title, body, path, urgent, buttons, act }`, encrypted as RFC 8291 `aes128gcm`
+  and signed with a VAPID JWT (`sub` — the repository's address), TTL a day, `Urgency: high` for "You are needed". A
+  device the push service answers 404 or 410 is dropped. None reached — `notify.pushNoDevices` or `notify.pushFailed`.
+- **Buttons**: Chrome shows two at most, so an action of two choices gets their buttons (the `action` is the choice's
+  id, `act` its id and channel), one of three and more a single "Open the chat" (`open`, no `act`). iOS shows none —
+  a tap only. There is no text answer from a push.
+- **The service worker** `web/public/sw.js` (served at `/sw.js`, scope `/`, `no-cache`): `push` shows the notification
+  (`requireInteraction` when urgent); a choice's button posts `/api/notify/act` with the page's cookie and opens the
+  page only when refused; a tap or "Open the chat" focuses a window of the page and navigates it to `path`, or opens one.
+- **The page** (`web/src/pages/webPush.ts`, `NotifyPush.tsx`): `pushSupportOf` says whether this browser can —
+  `insecure` (not HTTPS and not localhost), `iosBrowser` (an iPhone or iPad tab: only the Home Screen app gets pushes),
+  `unsupported`, `blocked` (refused in the browser). "Turn on here" asks the permission first (Safari grants it only
+  straight from the press), subscribes with the channel's key (a subscription of another key is replaced) and sends
+  `notify/push/add`. This browser is known by its device id — `base64url(sha256(endpoint))` cut to 22, computed alike
+  on both sides (`deviceIdOf`, `browserDeviceId`).
+- **The card**: "N devices" opens "Devices" (this browser with "Turn off here", the rest with "Remove", an iPhone as
+  the Home Screen app without buttons), then this browser's line: "on here" with the green lamp, "off here" with "Turn
+  on here", or the reason it cannot with the way out in a tip. The health word shows only when it is not "working".
+  `dev:fake` puts its own browser in (`setPushBrowser`): `?push=off|insecure|iosBrowser|blocked|unsupported`.
 
 ## The page
 
@@ -104,4 +140,5 @@ an event with an action, explained in the legend) and "Quiet" (quiet hours with 
 page banners' kinds.
 
 The former Settings → Notices group is **Page banners** (`docs/web/config.md`). `dev:fake` shows three channels, one
-of each lamp state; `?notify=empty` shows none (`docs/web/fake-states.md`).
+of each lamp state, the first of them "Browser and phone" with three devices; `?notify=empty` shows none
+(`docs/web/fake-states.md`).

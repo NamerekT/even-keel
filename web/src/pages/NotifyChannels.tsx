@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { ChannelHealth, NotifyChannel } from '../../../src/notify/model.js'
+import type { ChannelHealth, NotifyChannel, PushChannelView } from '../../../src/notify/model.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { notifyTexts } from '../i18n/notify-texts.js'
@@ -9,7 +9,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { CloseIcon, PlusIcon } from '../ui/icons.js'
 import { MoreMenu } from '../ui/MoreMenu.js'
 import { Tipped } from '../ui/Tipped.js'
-import { CHANNEL_VIEWS, channelIcon, type ChannelKindView } from './notifyKinds.js'
+import { CHANNEL_VIEWS, channelIcon, channelView, type ChannelKindView } from './notifyKinds.js'
 import { Section } from './settingsParts.js'
 
 const UNCHECKED: ChannelHealth = { state: 'unchecked', error: null, at: null }
@@ -34,17 +34,22 @@ export function NotifyChannels({ state, channels }: { state: EvenKeelState; chan
       ) : (
         <div className="notify-cards">
           {channels.map((channel) => (
-            <ChannelCard key={channel.id} channel={channel} health={state.notify?.health[channel.id] ?? UNCHECKED} />
+            <ChannelCard key={channel.id} channel={channel} health={state.notify?.health[channel.id] ?? UNCHECKED} push={state.notify?.push[channel.id]} />
           ))}
         </div>
       )}
-      {adding && <NewChannel kinds={CHANNEL_VIEWS.filter((each) => state.notify?.kinds.includes(each.kind) ?? false)} onClose={() => setAdding(false)} />}
+      {adding && <NewChannel kinds={CHANNEL_VIEWS.filter((each) => offered(each, state, channels))} onClose={() => setAdding(false)} />}
     </Section>
   )
 }
 
-function ChannelCard({ channel, health }: { channel: NotifyChannel; health: ChannelHealth }) {
+/** A kind the service sends through, unless it is single and its channel is there. */
+const offered = (kind: ChannelKindView, state: EvenKeelState, channels: readonly NotifyChannel[]): boolean =>
+  (state.notify?.kinds.includes(kind.kind) ?? false) && !(kind.single === true && channels.some((each) => each.kind === kind.kind))
+
+function ChannelCard({ channel, health, push }: { channel: NotifyChannel; health: ChannelHealth; push: PushChannelView | undefined }) {
   const text = notifyTexts()
+  const Own = channelView(channel.kind)?.Card
   const { send, sending } = useCommand()
   const remove = useCommand()
   const [renaming, setRenaming] = useState(false)
@@ -57,8 +62,9 @@ function ChannelCard({ channel, health }: { channel: NotifyChannel; health: Chan
         <span className="notify-card__icon">{channelIcon(channel.kind)}</span>
       </header>
       <div className="notify-card__body">
-        {channel.address !== '' && <span className="notify-card__address">{channel.address}</span>}
-        {health.error === null ? word : <Tipped tip={say(health.error)} inline focusable>{word}</Tipped>}
+        {Own !== undefined ? <Own channel={channel} push={push} /> : channel.address !== '' && <span className="notify-card__address">{channel.address}</span>}
+        {/* A kind's own part says "on here" with the green lamp; its health shows only when it is not that. */}
+        {(Own === undefined || health.state !== 'ok') && (health.error === null ? word : <Tipped tip={say(health.error)} inline focusable>{word}</Tipped>)}
       </div>
       <footer className="notify-card__foot">
         <button type="button" className="button button--small" disabled={sending} onClick={() => void send('notify/channel/test', { channel: channel.id })}>

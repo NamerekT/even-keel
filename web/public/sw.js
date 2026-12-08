@@ -1,0 +1,55 @@
+// The page's service worker (BTN-2033): it shows the "Browser and phone" channel's pushes and answers their buttons.
+// The payload is `PushPayload` of src/notify/webpush/kind.ts.
+
+self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+
+self.addEventListener('push', (event) => {
+  const payload = readPayload(event)
+  if (payload === null) return
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      data: { path: payload.path, act: payload.act },
+      actions: payload.buttons,
+      requireInteraction: payload.urgent === true,
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const { path = '/', act = null } = event.notification.data ?? {}
+  const choice = event.action
+  event.waitUntil(choice !== '' && choice !== 'open' && act !== null ? answer(act, choice, path) : openPage(path))
+})
+
+function readPayload(event) {
+  try {
+    return event.data?.json() ?? null
+  } catch {
+    return null
+  }
+}
+
+/** A choice's button answers without opening the page; an answer the service refuses (asked again, signed out) opens it. */
+async function answer(act, choice, path) {
+  const response = await fetch('/api/notify/act', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id: act.id, choice, via: act.via }),
+  }).catch(() => null)
+  if (response === null || !response.ok) await openPage(path)
+}
+
+async function openPage(path) {
+  const url = new URL(path, self.location.origin).href
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  const open = windows.find((each) => new URL(each.url).origin === self.location.origin)
+  if (open === undefined) return self.clients.openWindow(url)
+  await open.focus()
+  return open.navigate(url).catch(() => self.clients.openWindow(url))
+}

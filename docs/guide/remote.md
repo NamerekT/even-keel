@@ -10,6 +10,14 @@ To answer them in Claude's own app as well, use Remote Control: a Claude account
 
 Codex sessions have no remote control: the Codex app and ChatGPT on the phone do not list them, so they are answered only from the page's chat or the tracker.
 
+## Notifications on the phone and the PC
+
+The **Browser and phone** channel (Settings → **Notifications**) sends a system notification to a browser even when no page is open. It is one channel for all your devices, and each device is turned on from its own page: open Even Keel on it and press **Turn on here** on the channel's card. The card says whether this browser is on; "N devices" lists the rest, with **Remove** for a device you no longer use.
+
+- The page must be open over HTTPS or by `localhost`: over plain `http://` the card says HTTPS is needed. A proxy such as a Tailscale Service gives the page HTTPS ([below](#reaching-the-page-from-another-machine)).
+- On an iPhone or iPad notifications come only to the Home Screen app: in Safari, **Share** → **Add to Home Screen**, open the page from there and turn it on.
+- A tap opens the page where the event is, such as the task's chat with the question. A question of two choices also gets a button for each on a PC or Android, and one of more choices gets **Open the chat**; an iPhone shows no buttons. There is no typed answer from a notification.
+
 ## Reaching the page from another machine
 
 By default the page listens on `127.0.0.1` only, and nothing else on the network sees it. That is on purpose: the page starts sessions with automatic permissions, writes answers into waiting sessions and signs Claude accounts in and out, so whoever reaches it drives your machine.

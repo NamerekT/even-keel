@@ -114,6 +114,73 @@
   color: var(--fg-muted);
 }
 
+/* "Browser and phone" (BTN-2033): its card's devices link and this browser's line, then the "Devices" dialog. */
+.notify-push__here {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.notify-push__off,
+.notify-push__reason {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.notify-push__reason {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.notify-push__failure {
+  margin: 0;
+  color: var(--error-fg);
+  font-size: var(--text-13);
+}
+
+.notify-push__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notify-push__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-12) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.notify-push__row:first-child {
+  padding-top: 0;
+}
+
+.notify-push__who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.notify-push__name {
+  font-size: var(--text-14);
+}
+
+.notify-push__line {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.notify-push__foot {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
 /* Narrow, the channels' names wrap so every column fits; a table wider still scrolls sideways rather than cut. */
 .notify-table__scroll {
   overflow-x: auto;
