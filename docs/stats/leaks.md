@@ -92,7 +92,25 @@ those numbers with "≈". Only Claude transcripts have `tool_calls` and `hook_te
 sessions add nothing to these two.
 
 `readLeaks` runs them for one project's key over the period and returns `StatsLeaks`; `overCount` is the header's
-number.
+number. The nine queries go at once, and one that fails does not blank the page (BTN-2037): its finding reads as
+empty and `StatsLeaks.failed[id]` holds the notice `leaks.unread` (`timeout: true` for Postgres's `57014`, the
+reader's `statement_timeout`; otherwise the error's text in `detail`). The page shows such a finding as "no data" with
+the notice's text for its line. Only when every query fails is the whole answer an error, as any read.
+
+**Query shapes.** The project filter over `BASE`'s attribution is estimated at one row while it holds tens of
+thousands (as in BTN-1357), so the planner loops over anything joined to `scoped` by a computed value. The queries
+therefore join the period's messages only by a key and do the rest with windows and grouping:
+
+- Rereads: the stretch is `sum(cut)` over one stream of reads and compactions per session and agent; the last edit is
+  a running `max` over one stream of reads and edits per session and path; a repeat is `lag` over session, agent,
+  stretch and `input_hash`. A compaction or an edit in the same second as a read sorts after it. Only the previous
+  read needs a look: an edit between an earlier read and this one lies between the previous and this one too.
+- A big model: the picked main-thread messages (materialized) each look up their own 7-day shares through the
+  `limit_shares_stored_key` index, are summed by task, and only then joined to `tasks`.
+
+`src/stats/leaks-equal.test.ts` holds the bodies before BTN-2037 and checks both shapes return the same rows on one
+fixture. On the live BTN month (about 30 days) all nine took under 9 s together on four cores, against 197 s for
+the big model alone before ([verified](../verified/sessions.md)).
 
 ## Findings without Tally (BTN-2031)
 

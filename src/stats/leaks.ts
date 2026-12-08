@@ -1,3 +1,4 @@
+import type { Notice } from '../notice/notice.js'
 import { parseStatsFilter, type StatsFilter } from './model.js'
 
 /**
@@ -282,6 +283,8 @@ export interface StatsLeaks {
   /** The project's key, as Tally knows it. */
   key: string
   norms: LeakNorms
+  /** The findings whose query failed, each read as empty (BTN-2037). */
+  failed: Partial<Record<TallyLeakId, Notice>>
   start: StartLeak
   reread: RereadLeak
   loops: LoopsLeak
@@ -294,7 +297,7 @@ export interface StatsLeaks {
 }
 
 /** A finding Tally tells. */
-export type TallyLeakId = Exclude<keyof StatsLeaks, 'at' | 'key' | 'norms'>
+export type TallyLeakId = Exclude<keyof StatsLeaks, 'at' | 'key' | 'norms' | 'failed'>
 /** A finding Even Keel counts from the machines' files itself, Tally or not (BTN-2031, `LeaksInventory`). */
 export type InventoryLeakId = 'instructions' | 'bigFiles'
 export type LeakId = TallyLeakId | InventoryLeakId

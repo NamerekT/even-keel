@@ -964,6 +964,7 @@ export const noticesRu: NoticeTexts = {
   'config.leakNormKey': (p) => `${p.where}.${p.key} — не норма страницы «Утечки», есть: ${list(p.known)}`,
   'leaks.notOff': (p) => `MCP-сервер ${p.name} не отключить отсюда: его даёт не пакет проекта или пакет трекера. Выберите «Отложить» или «Оставить»`,
   'leaks.badItem': () => 'У каждой строки нужны вид (MCP или навык), имя и действие: отключить, отложить или оставить',
+  'leaks.unread': (p) => p.timeout ? 'Tally не успела это посчитать. Выберите период короче' : 'Tally не смогла это посчитать',
   'wizard.notRepo': (p) => `${p.path} — не папка git-репозитория`,
   'wizard.repoTaken': (p) => `этот репозиторий уже подключён как проект ${p.project}`,
   'wizard.folderTaken': (p) => `эта папка уже подключена как проект ${p.project}`,

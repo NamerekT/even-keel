@@ -7,6 +7,7 @@ const leaks = (change: Partial<StatsLeaks> = {}): StatsLeaks => ({
   at: '2026-12-08T10:00:00Z',
   key: 'ABC',
   norms: DEFAULT_LEAK_NORMS,
+  failed: {},
   start: { over: true, sessions: 165, median: 58_400 },
   reread: { over: true, reads: 1_240, repeats: 174, share: 14.03, files: [{ path: 'src/cart/Cart.tsx', repeats: 61 }] },
   loops: { over: true, count: 2, rows: [{ sessionId: 's1', task: 'ABC-205', brief: 'Bash npm run build', error: 'TS2322', times: 9 }] },

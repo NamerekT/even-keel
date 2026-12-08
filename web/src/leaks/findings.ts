@@ -13,7 +13,7 @@ import {
   type StatsLeaks,
 } from '../../../src/stats/leaks.js'
 import { formatTokens } from '../format.js'
-import { t } from '../i18n/index.js'
+import { say, t } from '../i18n/index.js'
 import { formatDuration, formatShare, formatUsd } from '../stats/format.js'
 import { isTokenNorm } from './norms.js'
 
@@ -23,7 +23,7 @@ export type Part = string | { code: string } | { accent: string; tip: string }
 export interface FindingRow {
   id: LeakId
   over: boolean
-  /** Nothing to judge by in the period: no sessions, no reads. */
+  /** Nothing to judge by in the period: no sessions, no reads, or Tally did not count it (`line` says why). */
   noData: boolean
   value: string
   caption: string
@@ -125,6 +125,8 @@ function inventoryFindingOf(id: LeakId, inventory: LeaksInventory, names: Names)
 
 function findingOf(id: LeakId, leaks: StatsLeaks, inventory: LeaksInventory | null, names: Names): FindingRow | null {
   const norm = (key: LeakNormKey) => normText(key, leaks.norms[key])
+  const failed = isInventoryLeak(id) ? undefined : leaks.failed?.[id]
+  if (failed !== undefined) return { id, over: false, noData: true, value: '—', caption: t.leaks.noData, line: [say(failed)] }
   switch (id) {
     case 'unused': {
       const { over, sessions, count, rows } = leaks.unused

@@ -16,8 +16,10 @@ import {
   type RereadLeak,
   type StartLeak,
   type StatsLeaks,
+  type TallyLeakId,
 } from './leaks.js'
 import type { StatsFilter } from './model.js'
+import { notice, type Notice } from '../notice/notice.js'
 
 type Row = Record<string, unknown>
 
@@ -33,7 +35,7 @@ const HIGH_EFFORTS = `('high', 'xhigh', 'max')`
 
 // $8 first day, $9 last day, both local and inclusive; $10 the project's key; $11 the finding's norm, where it has one.
 // `own` is every message of the project but its chats, `scoped` — those of the period.
-const SCOPED = `${BASE}, bounds as (
+export const SCOPED = `${BASE}, bounds as (
   select ($8::date)::timestamp at time zone $3::text as lo,
     ($9::date + 1)::timestamp at time zone $3::text as hi
 ), own as (
@@ -56,29 +58,43 @@ select count(*) as sessions, percentile_cont(0.5) within group (order by f.ctx) 
 from firsts f cross join bounds
 where f.at >= bounds.lo and f.at < bounds.hi`
 
-// A stretch is one agent of one session between its compactions; an edit of the file between two reads makes the
-// second one new. The compactions are read once: per read the view would be built again.
-const REREAD = `${SCOPED}, reads as (
+// A stretch is one agent of one session between its compactions; an edit of the file, by any agent of the session,
+// between two reads makes the second one new. Each is a window over one stream, never a lookup per read: the planner
+// takes the project's messages for one row and loops (BTN-2037). Only the read just before needs a look: an edit
+// between an earlier one and this lies between that one and this too. A compaction or an edit at the very moment of
+// a read sorts after it: neither counts for it.
+export const REREAD = `${SCOPED}, reads as (
   select tc.tool_use_id, tc.session_id, b.agent_id, tc.at, tc.input_hash, substr(tc.brief, 6) as path
   from tool_calls tc join scoped b on b.message_id = tc.message_id
   where tc.name = 'Read'
-), cuts as materialized (
+), cuts as (
   select c.session_id, coalesce(c.agent_id, '') as agent_id, c.at
   from compactions c where c.session_id in (select session_id from reads)
-), edits as materialized (
+), edits as (
   select tc.session_id, tc.at, substr(tc.brief, strpos(tc.brief, ' ') + 1) as path
   from tool_calls tc where tc.name in ${EDITS} and tc.session_id in (select session_id from reads)
 ), staged as (
-  select r.*, (select count(*) from cuts c where c.session_id = r.session_id and c.agent_id = r.agent_id and c.at < r.at) as stretch
-  from reads r
+  select s.*, sum(s.cut) over (partition by s.session_id, s.agent_id order by s.at, s.cut, s.tool_use_id rows unbounded preceding) as stretch
+  from (
+    select tool_use_id, session_id, agent_id, at, input_hash, path, 0 as cut from reads
+    union all
+    select null, session_id, agent_id, at, null, null, 1 from cuts
+  ) s
+), edited as (
+  select e.*, max(e.edit_at) over (partition by e.session_id, e.path order by e.at, e.edit rows unbounded preceding) as last_edit
+  from (
+    select tool_use_id, session_id, agent_id, at, input_hash, path, stretch, 0 as edit, null::timestamptz as edit_at from staged where cut = 0
+    union all
+    select null, session_id, null, at, null, path, null, 1, at from edits where path is not null
+  ) e
+), ordered as (
+  select d.path, d.input_hash, d.at, d.last_edit, lag(d.at) over w as prev_at
+  from edited d where d.edit = 0
+  window w as (partition by d.session_id, d.agent_id, d.stretch, d.input_hash order by d.at, d.tool_use_id)
 ), marked as (
-  select s.path, exists (
-    select 1 from staged p
-    where p.session_id = s.session_id and p.agent_id = s.agent_id and p.stretch = s.stretch and p.input_hash = s.input_hash
-      and (p.at, p.tool_use_id) < (s.at, s.tool_use_id)
-      and not exists (select 1 from edits e where e.session_id = s.session_id and e.path = s.path and e.at > p.at and e.at < s.at)
-  ) as again
-  from staged s
+  select o.path, o.input_hash is not null and o.prev_at is not null and o.at is not null
+    and (o.last_edit is null or o.last_edit <= o.prev_at) as again
+  from ordered o
 ), files as (
   select path, count(*) as reads, count(*) filter (where again) as repeats from marked group by path
 )
@@ -145,18 +161,26 @@ select c.*, count(*) over () as closed,
 from closed c
 order by c.fact_ratio >= $11::numeric desc, c.fact_ratio desc, c.task`
 
-// "Small" goes by the task's own estimate, never by its time: an underestimated task is no small one.
-const BIG_MODEL = `${SCOPED}
-select b.task, t.title, t.estimate_h, sum(b.cost) as cost, sum(sv.share) as limit_share,
-  mode() within group (order by b.model) as model, mode() within group (order by m.effort) as effort
-from scoped b
-join messages m on m.message_id = b.message_id
-join tasks t on t.task = b.task
-left join seven sv on sv.message_id = b.message_id
-where b.agent_id = '' and t.estimate_h > 0 and t.estimate_h * 60 <= $11::numeric
-  and m.effort in ${HIGH_EFFORTS} and ${familyOf('b.model')} in ${TOP_FAMILIES}
-group by b.task, t.title, t.estimate_h
-order by cost desc nulls last, b.task`
+// "Small" goes by the task's own estimate, never by its time: an underestimated task is no small one. The planner
+// takes the project's messages for one row (BTN-2037), so nothing is joined to them but by a key: each message
+// looks its own shares up in the index, the messages are summed by task, and only then the tasks are joined.
+// A shares join of its own, grouped by message, ran once per message over all of them — minutes.
+export const BIG_MODEL = `${SCOPED}, picked as materialized (
+  select b.task, b.cost, b.model, m.effort,
+    (select sum(l.share) from limit_shares_stored l where l.message_id = b.message_id and l.span = '7d') as share
+  from scoped b join messages m on m.message_id = b.message_id
+  where b.agent_id = '' and b.task is not null
+    and m.effort in ${HIGH_EFFORTS} and ${familyOf('b.model')} in ${TOP_FAMILIES}
+), by_task as (
+  select p.task, sum(p.cost) as cost, sum(p.share) as limit_share,
+    mode() within group (order by p.model) as model, mode() within group (order by p.effort) as effort
+  from picked p
+  group by p.task
+)
+select bt.task, t.title, t.estimate_h, bt.cost, bt.limit_share, bt.model, bt.effort
+from by_task bt join tasks t on t.task = bt.task
+where t.estimate_h > 0 and t.estimate_h * 60 <= $11::numeric
+order by bt.cost desc nulls last, bt.task`
 
 // A call of the period whose answer is over $11 tokens. The same command run from another folder is one command.
 const HEAVY = `${SCOPED}, calls as (
@@ -397,31 +421,53 @@ export async function readFileReads(db: LeaksDb, query: LeaksQuery, key: string,
   return rows.map((row) => ({ path: String(row.path), reads: num(row.reads), chars: num(row.chars) }))
 }
 
+/** Postgres's `query_canceled`: the reader pool's `statement_timeout` ran out. */
+const isTimeout = (error: unknown): boolean => (error as { code?: unknown })?.code === '57014' || /statement timeout/.test(String((error as Error)?.message ?? error))
+
+/**
+ * Every finding of the period. A finding whose query failed reads as an empty one and is named in `failed`: one slow
+ * query must not blank the page (BTN-2037). Nothing read at all — the first error, as any read.
+ */
 export async function readLeaks(db: LeaksDb, query: LeaksQuery, key: string, norms: LeakNorms, ownMachine = '', choices: readonly LeakChoice[] = [], now = Date.now()): Promise<StatsLeaks> {
   const extra = (norm?: number) => [query.from, query.to, key, ...(norm === undefined ? [] : [norm])]
-  const [start, reread, loops, ramp, overEstimate, bigModel, hooks, heavy, unused] = await Promise.all([
-    db.base(START, query, extra()),
-    db.base(REREAD, query, extra()),
-    db.base(LOOPS, query, extra(norms.loopRepeats)),
-    db.base(RAMP, query, extra(norms.rampTokens)),
-    db.base(OVER_ESTIMATE, query, extra(norms.overEstimate)),
-    db.base(BIG_MODEL, query, extra(norms.smallTaskMinutes)),
-    db.base(HOOKS, query, extra()),
-    db.base(HEAVY, query, extra(norms.heavyTokens)),
-    db.base(UNUSED, query, [query.from, query.to, key, JSON.stringify(cutsOf(choices, now))]),
-  ])
+  const reads: Record<TallyLeakId, Promise<Row[]>> = {
+    start: db.base(START, query, extra()),
+    reread: db.base(REREAD, query, extra()),
+    loops: db.base(LOOPS, query, extra(norms.loopRepeats)),
+    ramp: db.base(RAMP, query, extra(norms.rampTokens)),
+    overEstimate: db.base(OVER_ESTIMATE, query, extra(norms.overEstimate)),
+    bigModel: db.base(BIG_MODEL, query, extra(norms.smallTaskMinutes)),
+    hooks: db.base(HOOKS, query, extra()),
+    heavy: db.base(HEAVY, query, extra(norms.heavyTokens)),
+    unused: db.base(UNUSED, query, [query.from, query.to, key, JSON.stringify(cutsOf(choices, now))]),
+  }
+  const ids = Object.keys(reads) as TallyLeakId[]
+  const settled = await Promise.allSettled(ids.map((id) => reads[id]))
+  const rejected = settled.filter((each) => each.status === 'rejected')
+  if (rejected.length === settled.length) throw rejected[0]!.reason
+  const rows = {} as Record<TallyLeakId, Row[]>
+  const failed: Partial<Record<TallyLeakId, Notice>> = {}
+  settled.forEach((each, index) => {
+    const id = ids[index]!
+    rows[id] = each.status === 'fulfilled' ? each.value : []
+    if (each.status === 'rejected') {
+      failed[id] = isTimeout(each.reason) ? notice('leaks.unread', { timeout: true }) : notice('leaks.unread', {}, { detail: String((each.reason as Error)?.message ?? each.reason) })
+    }
+  })
+  const { start, reread, loops, ramp, overEstimate, bigModel, hooks, heavy, unused } = rows
   return {
     at: new Date().toISOString(),
     key,
     norms,
-    start: mapStart(start!, norms),
-    reread: mapReread(reread!, norms),
-    loops: mapLoops(loops!),
-    ramp: mapRamp(ramp!),
-    overEstimate: mapOverEstimate(overEstimate!, norms),
-    bigModel: mapBigModel(bigModel!),
-    hooks: mapHooks(hooks!, norms, ownMachine),
-    heavy: mapHeavy(heavy!),
-    unused: mapUnused(unused!, norms, choices, now),
+    failed,
+    start: mapStart(start, norms),
+    reread: mapReread(reread, norms),
+    loops: mapLoops(loops),
+    ramp: mapRamp(ramp),
+    overEstimate: mapOverEstimate(overEstimate, norms),
+    bigModel: mapBigModel(bigModel),
+    hooks: mapHooks(hooks, norms, ownMachine),
+    heavy: mapHeavy(heavy),
+    unused: mapUnused(unused, norms, choices, now),
   }
 }

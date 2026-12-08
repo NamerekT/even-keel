@@ -990,6 +990,8 @@ export const en = {
   'config.leakNormKey': (p: { where: string; key: string; known: string[] }) => `config: ${p.where}.${p.key} is not a norm of the Leaks page, known: ${list(p.known)}`,
   'leaks.notOff': (p: { name: string }) => `leaks: the MCP server ${p.name} comes from no package of the project, or from the tracker's: postpone or keep it instead`,
   'leaks.badItem': () => 'leaks: each item needs kind mcp or skill, a name and an action off, postpone or keep',
+  // One finding of the Leaks page Tally did not count (BTN-2037); the others show.
+  'leaks.unread': (p: { timeout?: boolean }) => p.timeout ? 'Tally did not count this in time. Pick a shorter period' : 'Tally could not count this',
   'wizard.notRepo': (p: { path: string }) => `${p.path} is not in a git repository`,
   'wizard.repoTaken': (p: { project: string }) => `this repository is already the project ${p.project}`,
   'wizard.folderTaken': (p: { project: string }) => `this folder is already the project ${p.project}`,

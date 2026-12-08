@@ -82,6 +82,7 @@ export function fakeLeaks(mode: string | null, query: LeaksQuery, key: string, n
       at: new Date().toISOString(),
       key,
       norms,
+      failed: {},
       start: { over: startMedian > norms.startTokens, sessions: count(165), median: startMedian },
       reread: {
         over: share > norms.rereadShare,
