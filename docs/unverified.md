@@ -23,6 +23,7 @@ The entries are kept in one file per area. [What has been verified](verified.md)
 - [Trackers](unverified/trackers.md) — tracker profiles, statuses, OAuth, task feeds
 - [CI](unverified/ci.md) — CI runs, commands after a green main, conflicts
 - [Machines](unverified/machines.md) — the link between a hub and its machines
+- [Notifications](unverified/notify.md) — notifications to outside channels, quiet hours, actions from a notification
 
 A new entry goes into the file of its area, under a `##` heading that names the behaviour (and its task, in brackets), and gets a row in one of the tables of "What to check first" below that links to it (`unverified/<area>.md#<heading>`). An entry that fits no area goes into the closest one; a new area is a new file here and in `verified/`, and a line in both lists.
 
@@ -420,3 +421,4 @@ The rows below it wait for a natural occurrence (no run to make) or are not chec
 | 252 | [A rebuild catching up with a chain's merge](unverified/updating.md#a-rebuild-catching-up-with-a-chains-merge-btn-1426) | checkouts rebuilt after a green push (`commands.afterGreen`) while a chain session merges into them | a failed rebuild window or a warning after Done, as before; restart the service once the next green push has rebuilt | — |
 | 267 | [Update all on a stalled service](unverified/packages.md#update-all-on-a-stalled-service-btn-1480) | Update all pressed while the service's event loop stalls | the button stays on a row while its request hangs, or a row keeps its Update with no band; press the row's own Update | — |
 | 405 | [The Machines column of a key or token folder](unverified/machines.md#the-machines-column-of-a-key-or-token-folder-ekr-169) | hub accounts page with a key or token folder run on a machine | the column stays empty while the chain runs it there | — |
+| 419 | [Notifications from a live event log](unverified/notify.md#notifications-from-a-live-event-log-btn-123) | everyone with a notification channel, once a channel kind exists | an event never reaches its channel, the digest is late or lost, or an answer from a notification goes nowhere | — |

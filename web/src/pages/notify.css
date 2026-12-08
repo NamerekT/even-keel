@@ -1,0 +1,251 @@
+/* Settings → Notifications (BTN-123): the channels' cards, the table of events by channel, the quiet hours. */
+
+.notify__empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.notify__empty-text {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-14);
+}
+
+/*
+ * The channels as the home page's project cards (BTN-1022): three rows of the grid shared by the cards of a row, so the
+ * names, the bodies and the buttons stand level however long a name is.
+ */
+.notify-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-12);
+}
+
+.notify-card {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-8);
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.notify-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+}
+
+.notify-card__name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-16);
+  font-weight: 600;
+  line-height: 24px;
+  overflow-wrap: break-word;
+}
+
+.notify-card__icon {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  color: var(--fg-muted);
+}
+
+.notify-card__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.notify-card__address {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-family: var(--mono);
+  font-size: var(--text-13);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notify-card__foot {
+  display: flex;
+  align-self: end;
+  justify-content: flex-end;
+  gap: var(--space-8);
+  margin-top: var(--space-4);
+}
+
+/* A lamp and a word: the channel's last answer. */
+.notify-health {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  font-size: var(--text-13);
+}
+
+.notify-health::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lamp-idle);
+}
+
+.notify-health--ok::before {
+  background: var(--lamp-done);
+}
+
+.notify-health--failing::before {
+  background: var(--lamp-error);
+}
+
+.notify-health--unchecked {
+  color: var(--fg-muted);
+}
+
+/* Narrow, the channels' names wrap so every column fits; a table wider still scrolls sideways rather than cut. */
+.notify-table__scroll {
+  overflow-x: auto;
+}
+
+.notify-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-14);
+}
+
+.notify-table th,
+.notify-table td {
+  padding: var(--space-8) var(--space-6);
+  text-align: left;
+  font-weight: 400;
+}
+
+.notify-table thead th {
+  vertical-align: bottom;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+.notify-table__event {
+  width: 100%;
+  min-width: 160px;
+}
+
+.notify-table__action {
+  width: 20px;
+  color: var(--accent);
+  text-align: center;
+}
+
+.notify-table__channel {
+  white-space: nowrap;
+}
+
+.notify-table thead .notify-table__channel {
+  text-align: center;
+}
+
+.notify-table__channel-icon {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--space-4);
+}
+
+.notify-table__cell {
+  text-align: center;
+}
+
+.notify-table__cell input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.notify-table__all > * {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+
+.notify-table__all > :first-child {
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+}
+
+.notify-table__all > :last-child {
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+
+.notify-table__all-name {
+  display: block;
+  font-weight: 600;
+}
+
+.notify-table__all-sub {
+  display: block;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+.notify-table__all .switch {
+  vertical-align: middle;
+}
+
+.notify-table__group th {
+  padding-top: var(--space-16);
+  color: var(--fg-muted);
+  font-size: var(--text-11);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.notify-table__row > * {
+  border-top: 1px solid var(--border);
+}
+
+.notify-table__tipped {
+  text-decoration: underline dotted var(--fg-muted);
+  text-underline-offset: 3px;
+}
+
+.notify-table__legend {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.notify-table__legend .icon {
+  flex: none;
+  margin-top: var(--space-2);
+  color: var(--accent);
+}
+
+/* Last, so it outranks the base table rules above. */
+@media (max-width: 760px) {
+  .notify-table__event {
+    min-width: 0;
+  }
+
+  .notify-table thead .notify-table__channel {
+    min-width: 48px;
+    max-width: 80px;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .notify-table th,
+  .notify-table td {
+    padding-inline: var(--space-4);
+  }
+}

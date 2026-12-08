@@ -22,7 +22,8 @@ export const GROUPS = [
   { id: 'signIn', keys: ['allowedHosts'] },
   { id: 'machines', keys: ['machinesAddress'] },
   { id: 'backup', keys: ['backupDir', 'backupKeep', 'memoryMirror'] },
-  // Each switch applies at once, as "Don't show again" on a banner does (BTN-759): no draft.
+  // Notifications to outside channels (BTN-123) and the page's banners (BTN-759): each change applies at once, no draft.
+  { id: 'notify', keys: [] },
   { id: 'notices', keys: [] },
   { id: 'stats', keys: ['minTasks', 'minSessions', 'days', 'otherBelow', 'moves'] },
 ] as const

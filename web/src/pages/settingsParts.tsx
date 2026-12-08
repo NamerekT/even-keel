@@ -244,10 +244,10 @@ export function Field({
   )
 }
 
-/** On or off: a switch, never a pick of two. */
-export function Switch({ id, checked, disabled = false, label, onChange }: { id?: string; checked: boolean; disabled?: boolean; label?: string; onChange: (checked: boolean) => void }) {
+/** On or off: a switch, never a pick of two. `mixed` — it covers several things, some on: a press turns them all on. */
+export function Switch({ id, checked, disabled = false, label, onChange }: { id?: string; checked: boolean | 'mixed'; disabled?: boolean; label?: string; onChange: (checked: boolean) => void }) {
   return (
-    <button id={id} type="button" role="switch" className="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}>
+    <button id={id} type="button" role="switch" className="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(checked !== true)}>
       <span className="switch__knob" />
     </button>
   )

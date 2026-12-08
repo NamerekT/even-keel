@@ -220,6 +220,16 @@ export function ChatIcon() {
   )
 }
 
+/** A notification channel whose kind has no icon of its own: a bell. */
+export function BellIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11Z" />
+      <path d="M6.5 14h3" />
+    </svg>
+  )
+}
+
 /** Settings: two sliders. */
 export function SlidersIcon() {
   return (

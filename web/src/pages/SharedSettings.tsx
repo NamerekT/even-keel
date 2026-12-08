@@ -74,6 +74,8 @@ import { BackupStatus } from './BackupStatus.js'
 import { PackageCatalog } from '../tools/PackageCatalog.js'
 import { PACKAGE_PARAM } from '../tools/packageGroups.js'
 import { noticeTexts } from '../i18n/notice-choices.js'
+import { notifyTexts } from '../i18n/notify-texts.js'
+import { NotifySettings } from './NotifySettings.js'
 import { useVocabularies, VocabularyReading } from './useVocabularies.js'
 import { amountOf, formOf, promptsOf, same, valuesOf } from './sharedSettingsForm.js'
 import { useOpenAddMachine } from '../layout/AddMachineDialog.js'
@@ -128,7 +130,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
   const modeLabel = (mode: string) => (mode === 'sandbox' && state.updates.blocked === 'container' ? t.shared.sandboxContainer : (t.shared.modes[mode] ?? mode))
   const models = useModelCatalog(offered.map((provider) => text(`accounts.${provider}`)))
   const titleOf = (id: GroupId) => t.shared[id]
-  const hintOf: Partial<Record<GroupId, string>> = { ci: t.shared.ciNote, notices: noticeTexts().hint }
+  const hintOf: Partial<Record<GroupId, string>> = { ci: t.shared.ciNote, notices: noticeTexts().hint, notify: notifyTexts().hint }
   const groupTitle = (id: GroupId) => (
     <h2 id="settings-group" className="settings-page__group">
       {titleOf(id)}
@@ -710,6 +712,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
     ),
     trackers: () => <SettingsProfiles state={state} onRules={(id) => setOpen(profileGroup(id))} />,
     notices: () => <NoticeSettings />,
+    notify: () => <NotifySettings state={state} />,
     packages: () => <PackageCatalog state={state} />,
   }
 
@@ -757,8 +760,8 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             {ruled.length > 0 && <RuleScopes ruled={ruled} value={ruledOpen === undefined ? 'rules' : tab} dirty={dirty('rules')} onOpen={setOpen} />}
             {ruledOpen !== undefined ? <ProfileRules key={ruledOpen.id} state={state} profile={ruledOpen} /> : draftForm(false)}
           </section>
-        ) : open === 'trackers' || open === 'notices' || open === 'packages' || open === 'signIn' || open === 'stats' ? (
-          // Every profile, notice switch and package change is applied on its own, so the tab is not a form; Tally's place and its classifier, a passkey or a device are applied on their own, beside the draft.
+        ) : open === 'trackers' || open === 'notify' || open === 'notices' || open === 'packages' || open === 'signIn' || open === 'stats' ? (
+          // Every profile, notification, notice switch and package change is applied on its own, so the tab is not a form; Tally's place and its classifier, a passkey or a device are applied on their own, beside the draft.
           <section key={open} className="settings__form settings-page__form" aria-labelledby="settings-group">
             {groupTitle(open)}
             {open === 'stats' ? (

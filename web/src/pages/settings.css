@@ -520,6 +520,16 @@ textarea.settings__text[rows='5'] {
   transform: translateX(16px);
 }
 
+/* Part of what the switch covers is on (BTN-123: a channel's column of events): the knob halfway, the edge in the accent. */
+.switch[aria-checked='mixed'] {
+  border-color: var(--accent);
+}
+
+.switch[aria-checked='mixed'] .switch__knob {
+  background: var(--accent);
+  transform: translateX(8px);
+}
+
 .switch:disabled {
   opacity: 0.5;
   cursor: default;

@@ -22,6 +22,7 @@ import { fakeProjectCommand } from './fakeProjects.js'
 import { fakeBadgeCommand } from './fakeBadge.js'
 import { fakeLeaksCommand } from './fakeLeaks.js'
 import { fakeNoticesCommand } from './fakeNotices.js'
+import { fakeNotifyCommand } from './fakeNotify.js'
 import { fakeBackupCommand } from './fakeBackup.js'
 import { ago, minutes, session, task } from './fakeSessions.js'
 
@@ -345,6 +346,7 @@ export function fakeCommand(state: EvenKeelState, name: string, body: Record<str
     fakeSecretsCommand(state, name, body) ??
     fakeProfilesCommand(state, name, body) ??
     fakeNoticesCommand(state, name, body) ??
+    fakeNotifyCommand(state, name, body) ??
     fakeBackupCommand(state, name)
   if (settings !== null) return name === 'settings' ? syncFakeCliSources(settings) : settings
   if (name.startsWith('account/')) return withAccount(state, accountCommand(state.account, name, body))

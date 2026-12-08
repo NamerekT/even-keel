@@ -27,7 +27,7 @@ import { useModelReset } from './modelReset.js'
 import { formOf, profileOf, valuesOf } from './projectForm.js'
 import { projectScope as scopeOf, sourceScope, useDraft, useTab } from './settingsStore.js'
 import { invalidPending, TableDraft, validateTables } from './settingsTableDraft.js'
-import { NoticeSettings } from './NoticeSettings.js'
+import { ProjectNotify } from './NotifySettings.js'
 import { panelFields } from './projectSettingsFields.js'
 import { ProjectRepoTab } from './ProjectRepoTab.js'
 import { ProjectTrackerTab } from './ProjectTrackerTab.js'
@@ -163,7 +163,7 @@ export function SettingsPanel({
     sessions: () => <ProjectSessionsTab fields={fields} project={project} form={form} state={state} shared={shared} offered={offered} rowAccount={rowAccount} models={models} />,
     ci: () => <ProjectCiTab fields={fields} project={project} state={state} shared={shared} plain={!form.git} />,
     machines: () => <ProjectMachinesTab fields={fields} project={project} slot={form.slot} state={state} />,
-    notices: () => <NoticeSettings project={project} />,
+    notices: () => <ProjectNotify project={project} />,
   }
 
   // A machine's view opens on the machine in the project; the shared tabs are a press away (BTN-1279).

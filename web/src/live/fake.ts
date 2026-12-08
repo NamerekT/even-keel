@@ -17,6 +17,7 @@ import { fakeUpdates } from './fakeUpdates.js'
 import { fakeBackup } from './fakeBackup.js'
 import { fakeConfigConflictCommand, fakeConfigConflicts } from './fakeConfigConflicts.js'
 import { FAKE_PROJECTS, FAKE_PULL_READINESS, FAKE_VOCABULARY, fakeHandEdit } from './fakeConfig.js'
+import { fakeNotify } from './fakeNotify.js'
 import { withCarry } from './fakeCarry.js'
 import { withCompletionFailure, withMoveFailure } from './fakeCompletion.js'
 import { withProtection } from './fakeProtection.js'
@@ -197,6 +198,11 @@ export function createFakeSource(search: string): LiveSource {
   }
   if (current.state !== null) current.state.updates = fakeUpdates(params)
   if (current.state !== null) current.state.backup = fakeBackup(params.get('backup'))
+  if (current.state !== null) {
+    const notify = fakeNotify(params.get('notify'))
+    current.state.notify = notify.view
+    current.state.config.shared.notifications = notify.settings
+  }
   if (current.state !== null) current.state.configConflicts = fakeConfigConflicts(params.get('configConflict'))
   if (params.get('memoryMirror') === 'on' && current.state !== null) {
     const address = 'ssh://git@git.example.com/john-doe/even-keel-memory.git'
