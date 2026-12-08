@@ -33,11 +33,13 @@ const nowrap = (text: ReactNode) => <span className="leaks-advice__nowrap">{text
 
 /** A file's or a hook's name with whose it is and, when not on every machine, where it is under it: a phone fits it. */
 function namedCell(name: string, whose: string, machines: OnlyOn, names: Names): ReactNode {
-  const where = machines === null ? whose : `${whose} · ${t.leaks.hooks.only(machinesText(machines, names))}`
   return (
     <>
       <code className="leaks-advice__nowrap">{name}</code>
-      <span className="leaks-advice__event">{where}</span>
+      <span className="leaks-advice__event">{whose}</span>
+      {machines !== null && (
+        <span className="leaks-advice__event">{t.leaks.hooks.only(machinesText(machines, names))}</span>
+      )}
     </>
   )
 }
