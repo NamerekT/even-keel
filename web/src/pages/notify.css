@@ -334,6 +334,12 @@
   min-width: 0;
 }
 
+/* A one-way channel's test message on its way (BTN-2035), at the left of the dialog's buttons. */
+.notify-oneway__state {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
 /* Last, so it outranks the base table rules above. */
 @media (max-width: 760px) {
   .notify-table__event {

@@ -8,7 +8,7 @@ import { pushPayload, webPushKind } from './kind.js'
 import { TestReceiver } from './receiver.fixture.js'
 
 const channel: NotifyChannel = { id: 'c1', kind: 'webpush', name: 'Браузер и телефон', address: '', events: ['ask'] }
-const message = (fields: Partial<NotifyMessage> = {}): NotifyMessage => ({ title: 'shop-app · SHOP-142', body: 'Ждёт ответа', path: '/p/x#SHOP-142', action: null, urgent: true, ...fields })
+const message = (fields: Partial<NotifyMessage> = {}): NotifyMessage => ({ title: 'shop-app · SHOP-142', body: 'Ждёт ответа', path: '/p/x#SHOP-142', action: null, urgent: true, source: { event: 'ask', project: { id: 'x', name: 'shop-app' }, task: 'SHOP-142' }, ...fields })
 
 function device(id: string, receiver: TestReceiver): PushDevice {
   return { id, browser: 'Chrome', system: 'Android', at: '2026-12-08T10:00:00.000Z', endpoint: `https://push.example.com/${id}`, ...receiver.keys() }

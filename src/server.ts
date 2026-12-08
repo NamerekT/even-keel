@@ -132,6 +132,10 @@ const COMMANDS: Record<string, Command> = {
   'notify/telegram/start': ({ notify }, body) => notify?.telegramStart(textOf(body.token, 'token')),
   'notify/telegram/connect': ({ notify }) => notify?.telegramConnect(),
   'notify/telegram/cancel': ({ notify }) => notify?.telegramCancel(),
+  'notify/oneway/add': ({ notify }, body) => {
+    const field = (name: 'server' | 'topic' | 'token' | 'url') => (typeof body[name] === 'string' ? (body[name] as string) : undefined)
+    return notify?.onewayAdd(textOf(body.kind, 'kind'), { server: field('server'), topic: field('topic'), token: field('token'), url: field('url') })
+  },
   'updates/install': ({ settings }) => settings.installUpdate(),
   'updates/revert': ({ settings }) => settings.revertUpdate(),
   'updates/seen': ({ settings }) => settings.closeUpdateResult(),

@@ -1,7 +1,7 @@
 # Notifications
 
 Even Keel's events are seen only on its page. Notifications carry the ones that need a person to outside channels:
-the browser and the phone (Web Push), Telegram, ntfy, Discord, a webhook. BTN-123 built the layer they all share — the
+the browser and the phone (Web Push), Telegram, ntfy, Discord, Slack, a webhook. BTN-123 built the layer they all share — the
 events, the settings, quiet hours and the actions a notification may offer; each kind of channel comes with a task of
 its own and adds itself to the registries below.
 
@@ -80,6 +80,8 @@ task `/p/<project>?task=<task>`, a project `/p/<project>`, a limit or a sign-in 
   bot's token, a webhook's address — in the clear, as the tracker profiles' are), `notify.held`, `notify.actions`. The
   Web Push channel's secrets are `{ vapid: { publicKey, privateKey }, devices: [{ id, subscription, browser, system, at }] }`
   (`PushSecret`, `src/notify/webpush/devices.ts`); a Telegram channel's are `{ token, bot, chat }` (`TelegramSecret`);
+  an ntfy channel's `{ server, topic, token }` (`token` `''` — none), a Discord, Slack or webhook channel's `{ url }`
+  (`src/notify/oneway/fields.ts`);
 - `service_state`'s `notify.telegram` (`TelegramStore`): the next update's id per channel, the bot's messages with
   buttons (the newest 100) and the "Answer in text" prompts waiting (the newest 20).
 
@@ -94,9 +96,12 @@ No schema step was needed.
 `PushSubscription.toJSON()`, `agent` — its user agent), `notify/push/remove` (`device`). The query `notify/push/key`
 answers `{ channel, key }` and makes the Web Push channel on its first call. `notify/telegram/start` (`token`),
 `notify/telegram/connect`, `notify/telegram/cancel` — the steps of connecting a bot ([Telegram](#telegram)).
+`notify/oneway/add` (`kind` — `ntfy`, `discord`, `slack` or `webhook`; `server`, `topic`, `token` for ntfy, `url` for
+the rest) sends a test message and makes the channel only once it went through
+([ntfy, Discord, Slack and the webhook](#ntfy-discord-slack-and-the-webhook)).
 
 There is no general command that adds a channel: each kind adds its own (Web Push through `notify/push/key`, Telegram
-through `notify/telegram/connect`).
+through `notify/telegram/connect`, the one-way kinds through `notify/oneway/add`).
 
 ## Kinds of channel
 
@@ -169,6 +174,53 @@ answers again). The next update's id is kept per channel, so an update is handle
   updates for 24 hours: presses made while the hub was down longer are lost, and their messages are closed so.
 - `dev:fake`: `?telegram=start|linked|pressed` opens the dialog's steps at "waiting for Start", the chat known, the
   button pressed.
+
+## ntfy, Discord, Slack and the webhook
+
+BTN-2035. Four kinds that only send (`src/notify/oneway/`): one POST per message, no buttons, no answers. A message
+comes with a link to its place on the page ("Open on the page", "Open the chat on the page" for a question); the page's
+address is the same as Telegram's (`pageOrigin`), none known — no link. Each POST has 15 s; a refusal is
+`notify.hookFailed` with the HTTP status and the channel's own words (ntfy's `error`, Discord's `message`, Slack's plain
+text, an HTML page dropped), or the network error's code — never the address, which holds the secret. The card's
+"Check" and its lamp are the shared ones ([Settings](#settings)).
+
+- **Adding** (`addOneway`, `kind.ts`; the dialog is `web/src/pages/NotifyOneway.tsx`): the fields are checked, a test
+  message is sent, and only then are the channel and its secret kept; a refusal stays in the dialog and makes nothing.
+  The new card's lamp is green from that test. Names: "ntfy", "Discord", "Slack", "Webhook" ("Вебхук").
+- **ntfy**: the server (`https://ntfy.sh` when empty; a path under it is kept for a server behind a prefix), the topic
+  (ntfy's rule: 1–64 of `A-Z a-z 0-9 - _`; the form offers a random `even-keel-…`) and an optional access token, sent
+  as `Bearer`. The JSON goes to the server's root: `{ topic, title, message, priority, click }`, priority 4 for "You are
+  needed", 3 otherwise, `click` the page's link. The card shows `host/path/topic`. Works with a page without HTTPS.
+- **Discord**: a channel webhook's address (`https://discord.com/api/webhooks/…`, also `discordapp.com`, `canary.`,
+  `ptb.`). Sent with `?wait=true`, so the answer is the message, and its author — the webhook's name — is the card's
+  address. One embed: the title, the text with the link as `[label](url)`, red for "You are needed";
+  `allowed_mentions: { parse: [] }`, so an `@everyone` in a session's text pings nobody.
+- **Slack**: an Incoming Webhook's address (`https://hooks.slack.com/…` or `hooks.slack-gov.com`), works on the free
+  plan. `{ text }` in mrkdwn: the title in bold, the text (`&`, `<`, `>` escaped), the link as `<url|label>`; unfurls
+  off. The card shows no address: the whole of it is the secret. A Slack app with buttons is left to the community.
+- **The webhook**: any `http://` or `https://` address; a Slack or Discord address is refused (`notify.hookIsKind`):
+  they take only their own shape and would refuse ours. The card shows the host. The body (`WebhookPayload`,
+  `format.ts`):
+
+  ```json
+  {
+    "event": "ask",
+    "group": "need",
+    "project": { "id": "6b1f…", "name": "Demo" },
+    "task": "DEMO-12",
+    "title": "Demo · DEMO-12",
+    "text": "A session waits for your answer: Which database should the cache use?",
+    "url": "https://even-keel.example.com/p/6b1f…#DEMO-12",
+    "path": "/p/6b1f…#DEMO-12",
+    "urgent": true,
+    "at": "2026-12-08T09:30:00.000Z"
+  }
+  ```
+
+  `event` is a kind of [the events](#the-events), `digest` (what quiet hours held) or `test`; `group` is `need`,
+  `important`, `info`, or `null` for `digest` and `test`; `project` and `task` are `null` when the event has none;
+  `url` is `null` without a page address. The preview setting governs `title` and `text` only: the other fields are
+  always sent, so an automation can tell the events apart with the preview at its shortest.
 
 ## The page
 

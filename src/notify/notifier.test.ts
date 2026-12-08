@@ -45,7 +45,7 @@ describe('Notifier', () => {
     const { notifier, sent, flush } = setup({ channels: [channel('c1', ['chainHeld']), channel('c2', ['red'])] })
     notifier.entry(entry(chainHeld()))
     await flush()
-    expect(sent).toEqual([{ channel: 'c1', message: { title: 'P1', body: 'The chain stopped', path: '/p/p1', action: null, urgent: true } }])
+    expect(sent).toEqual([{ channel: 'c1', message: { title: 'P1', body: 'The chain stopped', path: '/p/p1', action: null, urgent: true, source: { event: 'chainHeld', project: { id: 'p1', name: 'P1' }, task: null } } }])
     expect(notifier.view().health.c1?.state).toBe('ok')
   })
 
@@ -75,6 +75,7 @@ describe('Notifier', () => {
     await flush()
     expect(sent.map((each) => each.message.title)).toEqual(['While it was quiet: 2 events'])
     expect(sent[0]!.message.body).toBe('P1: The chain stopped\nEven Keel: A new version of Even Keel')
+    expect(sent[0]!.message.source.event).toBe('digest')
 
     const urgent = setup({ channels: [channel('c1', ['chainHeld'])], quiet: { ...quiet, urgent: true } })
     urgent.at('2026-12-08T23:00:00Z')

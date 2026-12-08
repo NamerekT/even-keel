@@ -15,6 +15,7 @@ const message = (id: string): NotifyMessage => ({
   path: '/p/p1#SHOP-142',
   urgent: true,
   action: { id, choices: ['Left', 'Right', 'Wait'].map((label, index) => ({ id: String(index), label })), text: true },
+  source: { event: 'ask', project: { id: 'p1', name: 'shop-app' }, task: 'SHOP-142' },
 })
 
 const live: TelegramChannels[] = []

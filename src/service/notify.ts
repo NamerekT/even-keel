@@ -4,6 +4,7 @@ import type { ClassifyInput } from '../notify/classify.js'
 import { notifyControl } from '../notify/control.js'
 import { channelKinds } from '../notify/kinds.js'
 import type { NotifyView } from '../notify/model.js'
+import { addOneway } from '../notify/oneway/kind.js'
 import { telegramApi } from '../notify/telegram/api.js'
 import { EMPTY_TELEGRAM_STORE, TelegramChannels, type TelegramStore } from '../notify/telegram/channels.js'
 import { PushDevices } from '../notify/webpush/devices.js'
@@ -69,7 +70,7 @@ export async function wireNotify(ctx: NotifyContext) {
     log: (line) => console.log(line),
   })
   const notifier = new Notifier(held, {
-    kinds: channelKinds({ language, dropDevices: (channel, devices) => push.drop(channel, devices), telegram: telegram.kind() }),
+    kinds: channelKinds({ language, dropDevices: (channel, devices) => push.drop(channel, devices), telegram: telegram.kind(), origin: () => pageOrigin(ctx) }),
     settings: () => ctx.configStore.current.notifications,
     language,
     label: (project) => projectLabel(ctx.configStore.current, project),
@@ -100,6 +101,22 @@ export async function wireNotify(ctx: NotifyContext) {
     },
     push,
     telegram,
+    oneway: (kind, fields) =>
+      addOneway(
+        {
+          language,
+          origin: () => pageOrigin(ctx),
+          settings: () => ctx.configStore.current.notifications,
+          save: (settings) => ctx.configStore.saveNotifications(settings),
+          setSecret: (channel, secret) => {
+            secrets[channel] = secret
+            saveSecrets()
+          },
+          delivered: (channel) => notifier.mark(channel, null),
+        },
+        kind,
+        fields,
+      ),
     log: (line) => console.log(line),
   })
   return {

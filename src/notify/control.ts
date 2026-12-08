@@ -1,6 +1,7 @@
 import { fail } from '../notice/notice.js'
 import type { ActionOutcome } from './actions.js'
 import { isNotifyEventKind, NOTIFY_PREVIEWS, type NotifyEventKind, type NotifyPreview, type NotifySettings, type QuietHours } from './model.js'
+import type { OnewayInput } from './oneway/fields.js'
 import { isTimeZone } from './settings.js'
 import type { TelegramChannels } from './telegram/channels.js'
 import type { PushDevices, PushSubscriptionJson } from './webpush/devices.js'
@@ -30,6 +31,8 @@ export interface NotifyControl {
   telegramStart(token: string): Promise<void>
   telegramConnect(): void
   telegramCancel(): void
+  /** "New channel" of ntfy, Discord, Slack or a webhook (BTN-2035): made only once its test message went through. */
+  onewayAdd(kind: string, input: OnewayInput): Promise<void>
 }
 
 export interface NotifyControlDeps {
@@ -42,6 +45,7 @@ export interface NotifyControlDeps {
   forget: (channel: string) => void
   push: Pick<PushDevices, 'key' | 'add' | 'remove'>
   telegram: Pick<TelegramChannels, 'start' | 'connect' | 'cancel'>
+  oneway: (kind: string, input: OnewayInput) => Promise<string>
   log: (line: string) => void
 }
 
@@ -106,5 +110,9 @@ export function notifyControl(deps: NotifyControlDeps): NotifyControl {
       deps.log('page: a Telegram channel is connected')
     },
     telegramCancel: () => deps.telegram.cancel(),
+    async onewayAdd(kind, input) {
+      const id = await deps.oneway(kind, input)
+      deps.log(`page: a notification channel ${id} of the kind ${kind} is added`)
+    },
   }
 }

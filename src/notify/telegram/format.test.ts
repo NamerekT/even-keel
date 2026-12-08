@@ -11,6 +11,7 @@ const question = (body: string, options: string[]): NotifyMessage => ({
   path: '/p/p1#SHOP-142',
   urgent: true,
   action: { id: 'AbCdEfGhIjKl', choices: options.map((label, index) => ({ id: String(index), label })), text: true },
+  source: { event: 'ask', project: { id: 'p1', name: 'shop-app' }, task: 'SHOP-142' },
 })
 
 describe('postOf', () => {
@@ -38,7 +39,7 @@ describe('postOf', () => {
   })
 
   it('puts a single choice on its own button: the account switch', () => {
-    const message: NotifyMessage = { title: 'Even Keel', body: 'Лимит исчерпан', path: '/accounts', urgent: true, action: { id: 'id1', choices: [{ id: 'switch', label: 'Переключить на Spare' }], text: false } }
+    const message: NotifyMessage = { title: 'Even Keel', body: 'Лимит исчерпан', path: '/accounts', urgent: true, action: { id: 'id1', choices: [{ id: 'switch', label: 'Переключить на Spare' }], text: false }, source: { event: 'limitSwitch', project: null, task: null } }
     expect(postOf(message, ORIGIN, texts)).toEqual({
       html: '<b>Even Keel</b>\n\nЛимит исчерпан',
       keyboard: [[{ text: 'Переключить на Spare', callback_data: 'a:id1:switch' }], [{ text: 'Открыть на странице', url: 'https://keel.example.com/accounts' }]],

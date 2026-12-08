@@ -28,6 +28,34 @@ A **Telegram** channel is a bot of your own that sends the notifications to your
 
 The bot talks only to that chat and does not answer anyone else. A session's question comes with its options numbered and their numbers on the buttons; **Answer in text** asks for a reply, and the next message you send goes to the session as written. A question answered on the page or elsewhere turns into "Answered on the page" and its buttons go. When a limit runs out and another account is ready, the message has **Switch to** that account. Telegram keeps presses for a day: ones made while the hub was down longer are lost, and their messages are closed.
 
+### ntfy, Discord, Slack and a webhook
+
+These four only send: a notification has no buttons and comes with a link to its place on the page, where you answer a question. Add one with Settings → **Notifications** → **+ Channel**. **Add** sends a test message first, and the channel is made only once it arrives; otherwise the dialog says why.
+
+- **ntfy** — subscribe to a topic in the ntfy app. Leave the server empty for ntfy.sh or give your own; the dialog offers a random topic name, since anyone who knows a topic on ntfy.sh can read it. An access token is needed only on a server that asks for one. ntfy works with a page without HTTPS.
+- **Discord** — in the Discord channel's settings, **Integrations** → **Webhooks** → **New Webhook**, copy its URL. The card shows the webhook's name.
+- **Slack** — add the Incoming WebHooks app to your workspace, pick the channel and copy the webhook URL (the free plan has it too).
+- **Webhook** — any address of your own, such as a Home Assistant automation or a desk lamp. Even Keel POSTs the event as JSON:
+
+  ```json
+  {
+    "event": "ask",
+    "group": "need",
+    "project": { "id": "6b1f…", "name": "Demo" },
+    "task": "DEMO-12",
+    "title": "Demo · DEMO-12",
+    "text": "A session waits for your answer: Which database should the cache use?",
+    "url": "https://even-keel.example.com/p/6b1f…#DEMO-12",
+    "path": "/p/6b1f…#DEMO-12",
+    "urgent": true,
+    "at": "2026-12-08T09:30:00.000Z"
+  }
+  ```
+
+  `event` is the kind of event (`ask`, `chainHeld`, `limitSwitch`, `limitWait`, `red`, `fixRed`, `signInEnds`, `queueEmpty`, `update`), `digest` for what quiet hours held, or `test`; `group` is `need` ("You are needed"), `important`, `info`, or `null`. `project`, `task` and `url` are `null` when there are none. **What the notification itself shows** changes only `title` and `text`. A Slack or Discord address is refused here: add it as its own channel.
+
+A link uses an address the page was already opened at from another device, an HTTPS one first ([below](#reaching-the-page-from-another-machine)); until then a message comes without a link. When a channel stops taking messages, its card says "not answering" and the reason is in its tip; **Check** sends a test message again.
+
 ## Reaching the page from another machine
 
 By default the page listens on `127.0.0.1` only, and nothing else on the network sees it. That is on purpose: the page starts sessions with automatic permissions, writes answers into waiting sessions and signs Claude accounts in and out, so whoever reaches it drives your machine.

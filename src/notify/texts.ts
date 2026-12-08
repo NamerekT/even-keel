@@ -27,6 +27,10 @@ const TEXTS = {
     openChat: 'Open the chat',
     /** The name a Web Push channel gets. */
     push: 'Browser and phone',
+    /** The link of a one-way channel's message (ntfy, Discord, Slack). */
+    onPage: 'Open on the page',
+    chatOnPage: 'Open the chat on the page',
+    webhook: 'Webhook',
   },
   ru: {
     events: {
@@ -46,6 +50,9 @@ const TEXTS = {
     switchTo: (name: string) => `Переключить на ${name}`,
     openChat: 'Открыть чат',
     push: 'Браузер и телефон',
+    onPage: 'Открыть на странице',
+    chatOnPage: 'Открыть чат на странице',
+    webhook: 'Вебхук',
   },
 } satisfies Record<Language, { events: Record<NotifyEventKind, string>; [key: string]: unknown }>
 
@@ -70,7 +77,29 @@ export interface NotifyMessage {
   action: { id: string; choices: NotifyChoice[]; text: boolean } | null
   /** "You are needed": a channel that can may make it louder. */
   urgent: boolean
+  /** What the message is about, for a channel that sends data rather than text (the webhook). */
+  source: MessageSource
 }
+
+/**
+ * The event a message tells of, or `digest` (the events held over the quiet hours) and `test` ("Check"). `project` —
+ * its id and the name a person reads; `null` — not a project's event.
+ */
+export interface MessageSource {
+  event: NotifyEventKind | 'digest' | 'test'
+  project: { id: string; name: string } | null
+  task: string | null
+}
+
+export const TEST_SOURCE: MessageSource = Object.freeze({ event: 'test', project: null, task: null })
+export const DIGEST_SOURCE: MessageSource = Object.freeze({ event: 'digest', project: null, task: null })
+
+/** The source of an event's message. */
+export const sourceOf = (event: NotifyEvent, label: (project: string) => string): MessageSource => ({
+  event: event.kind,
+  project: event.project === null ? null : { id: event.project, name: label(event.project) },
+  task: event.task,
+})
 
 export const textsOf = (language: Language) => TEXTS[language]
 

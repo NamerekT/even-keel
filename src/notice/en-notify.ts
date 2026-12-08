@@ -5,6 +5,9 @@ const day = (at: string) => at.slice(0, 10)
 /** What an action from a notification did: an answer by its option, a switch to an account. */
 export type NotifyActionWhat = 'answer' | 'switch'
 
+/** A one-way channel's kind as `notify.hookFailed` names it. */
+const HOOK_NAMES: Record<string, string> = { ntfy: 'ntfy', discord: 'Discord', slack: 'Slack', webhook: 'the webhook' }
+
 export const NOTIFY_NOTICES = {
   // Entries of the event log the notifications need that no other entry tells.
   'eventLog.chainEnded': (_: { project: string }) => 'the chain ran out of tasks',
@@ -30,4 +33,14 @@ export const NOTIFY_NOTICES = {
   'notify.telegramNoChat': () => 'no chat pressed "Start" in the bot yet: open the link and press it',
   'notify.telegramNotLinked': () => 'the Telegram channel has no bot or chat: remove it and connect it again',
   'notify.telegramFailed': (p: { reason: string }) => `Telegram did not take the message (${p.reason})`,
+  // ntfy, Discord, Slack and the webhook (BTN-2035); `reason` — the HTTP status with the channel's words or the
+  // network error, never the address.
+  'notify.ntfyServer': () => 'the ntfy server must be an http:// or https:// address, such as https://ntfy.sh',
+  'notify.ntfyTopic': () => 'a topic is 1 to 64 Latin letters, digits, "-" or "_"',
+  'notify.discordAddress': () => 'this is not a Discord webhook address: copy it in the Discord channel\'s settings → Integrations → Webhooks',
+  'notify.slackAddress': () => 'this is not a Slack Incoming Webhook address: it starts with https://hooks.slack.com/',
+  'notify.hookAddress': () => 'the webhook needs an http:// or https:// address',
+  'notify.hookIsKind': (p: { kind: string }) => `this is a ${p.kind} address: add it as a ${p.kind} channel`,
+  'notify.hookNotSet': () => 'the channel has no address kept: remove it and add it again',
+  'notify.hookFailed': (p: { kind: string; reason: string }) => `${HOOK_NAMES[p.kind] ?? p.kind} did not take the message (${p.reason})`,
 }

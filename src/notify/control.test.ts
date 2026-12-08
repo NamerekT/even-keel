@@ -24,6 +24,7 @@ function setup(outcome: ActionOutcome = 'done') {
       connect: () => void telegram.push('connect'),
       cancel: () => void telegram.push('cancel'),
     },
+    oneway: async (kind) => `new-${kind}`,
     log: () => {},
   })
   const pushed: string[] = []

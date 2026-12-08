@@ -2,6 +2,7 @@ import type { NOTIFY_NOTICES } from '../../../src/notice/en-notify.js'
 import type { NoticeTexts } from '../../../src/notice/notice.js'
 
 const day = (at: string) => at.slice(0, 10)
+const HOOK_NAMES: Record<string, string> = { ntfy: 'ntfy', discord: 'Discord', slack: 'Slack', webhook: 'Вебхук' }
 
 export const NOTIFY_NOTICES_RU = {
   'eventLog.chainEnded': () => 'у цепочки кончились задачи',
@@ -24,4 +25,12 @@ export const NOTIFY_NOTICES_RU = {
   'notify.telegramNoChat': () => 'В боте ещё никто не нажал «Start»: откройте ссылку и нажмите',
   'notify.telegramNotLinked': () => 'У канала Telegram нет бота или чата: уберите его и подключите заново',
   'notify.telegramFailed': (p) => `Telegram не принял сообщение (${p.reason})`,
+  'notify.ntfyServer': () => 'Сервер ntfy — адрес http:// или https://, например https://ntfy.sh',
+  'notify.ntfyTopic': () => 'Тема — от 1 до 64 латинских букв, цифр, «-» или «_»',
+  'notify.discordAddress': () => 'Это не адрес вебхука Discord: скопируйте его в настройках канала Discord → Интеграция → Вебхуки',
+  'notify.slackAddress': () => 'Это не адрес входящего вебхука Slack: он начинается с https://hooks.slack.com/',
+  'notify.hookAddress': () => 'Вебхуку нужен адрес http:// или https://',
+  'notify.hookIsKind': (p) => `Это адрес ${p.kind}: добавьте его как канал ${p.kind}`,
+  'notify.hookNotSet': () => 'У канала не сохранён адрес: уберите его и добавьте заново',
+  'notify.hookFailed': (p) => `${HOOK_NAMES[p.kind] ?? p.kind} не принял сообщение (${p.reason})`,
 } satisfies { [K in keyof typeof NOTIFY_NOTICES]: NoticeTexts[K] }

@@ -386,6 +386,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 419 | [Notifications from a live event log](unverified/notify.md#notifications-from-a-live-event-log-btn-123) | everyone with a notification channel | an event never reaches its channel, the digest is late or lost, or an answer from a notification goes nowhere | — |
 | 420 | [Browser and phone pushes on real devices](unverified/notify.md#browser-and-phone-pushes-on-real-devices-btn-2033) | the "Browser and phone" channel: Chrome on Android, Chrome or Edge on a PC, the iPhone Home Screen app | a push never comes or comes undecryptable, a button does nothing or opens the wrong page, a device is not offered "Turn on here" | — |
 | 421 | [Telegram on a live bot](unverified/notify.md#telegram-on-a-live-bot-btn-2034) | Telegram channels | a question never comes or comes without buttons, a press or a text answer goes nowhere, a message answered on the page keeps its live buttons, presses are lost over a hub restart | — |
+| 422 | [ntfy, Discord, Slack and a webhook on live services](unverified/notify.md#ntfy-discord-slack-and-a-webhook-on-live-services-btn-2035) | the one-way channels: ntfy.sh or an own ntfy server, a Discord channel webhook, a Slack Incoming Webhook, a Home Assistant webhook | adding refuses a working address, a message comes without its link or the link opens the wrong place, the card shows the wrong address, a refusal's tip names no reason | — |
 
 ### Waiting for the event / not checked by choice
 

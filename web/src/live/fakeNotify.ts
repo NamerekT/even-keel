@@ -1,5 +1,5 @@
 import { DEFAULT_CHANNEL_EVENTS, NOTIFY_EVENT_KINDS, type NotifyEventKind, type NotifySettings, type NotifyView, type PushChannelView, type PushDeviceView, type QuietHours, type TelegramPendingView } from '../../../src/notify/model.js'
-import { notice } from '../../../src/notice/notice.js'
+import { fail, notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { setPushBrowser, type PushSupport } from '../pages/webPush.js'
 
@@ -65,11 +65,11 @@ export function fakeNotify(param: string | null, push: string | null = null, tel
   return {
     settings,
     view: {
-      kinds: ['webpush', 'telegram'],
+      kinds: ['webpush', 'telegram', 'ntfy', 'discord', 'slack', 'webhook'],
       telegram: fakeTelegram(telegram),
       health: {
         [PUSH_CHANNEL]: { state: 'ok', error: null, at: '2026-12-08T08:00:00.000Z' },
-        'c0ffee00-0000-4000-8000-000000000003': { state: 'failing', error: notice('notify.unknownKind', { kind: 'ntfy' }), at: '2026-12-08T08:00:00.000Z' },
+        'c0ffee00-0000-4000-8000-000000000003': { state: 'failing', error: notice('notify.hookFailed', { kind: 'ntfy', reason: 'HTTP 401: unauthorized' }), at: '2026-12-08T08:00:00.000Z' },
       },
       push: empty ? {} : { [PUSH_CHANNEL]: { key: PUSH_KEY, devices: push === null ? FAKE_DEVICES : FAKE_DEVICES.slice(1) } },
     },
@@ -112,6 +112,15 @@ export function fakeNotifyCommand(state: EvenKeelState, name: string, body: Reco
     const id = `c0ffee00-0000-4000-8000-${String(settings.channels.length + 10).padStart(12, '0')}`
     const made = { id, kind: 'telegram', name: 'Telegram', address: '@example_keel_bot', events: [...DEFAULT_CHANNEL_EVENTS] }
     return withView(withSettings({ ...settings, channels: [...settings.channels, made] }), { telegram: null })
+  }
+  // A one-way channel: its test message always goes through, except to a webhook at example.com, which refuses it.
+  if (name === 'notify/oneway/add') {
+    const kind = String(body.kind)
+    if (kind === 'webhook' && String(body.url).includes('example.com')) throw fail('notify.hookFailed', { kind, reason: 'HTTP 404: Not Found' })
+    const id = `c0ffee00-0000-4000-8000-${String(settings.channels.length + 10).padStart(12, '0')}`
+    const address = kind === 'ntfy' ? `ntfy.sh/${String(body.topic)}` : kind === 'webhook' ? new URL(String(body.url)).host : ''
+    const made = { id, kind, name: kind === 'webhook' ? 'Вебхук' : kind === 'ntfy' ? 'ntfy' : kind[0]!.toUpperCase() + kind.slice(1), address, events: [...DEFAULT_CHANNEL_EVENTS] }
+    return withView(withSettings({ ...settings, channels: [...settings.channels, made] }), { health: { ...state.notify?.health, [id]: { state: 'ok', error: null, at: new Date().toISOString() } } })
   }
   if (name === 'notify/events') return channels((each) => ({ ...each, events: body.events as NotifyEventKind[] }))
   if (name === 'notify/channel/rename') return channels((each) => ({ ...each, name: String(body.name) }))
