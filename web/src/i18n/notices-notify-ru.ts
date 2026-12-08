@@ -17,4 +17,6 @@ export const NOTIFY_NOTICES_RU = {
   'notify.actionUnknown': () => 'Действие этого уведомления уже не известно: откройте страницу Even Keel',
   'notify.actionClosed': () => 'Вопрос уже закрыт',
   'notify.zone': (p) => `Сервер не знает часовой пояс ${p.zone}`,
+  'notify.pushNoDevices': () => 'Уведомления не получает ни один браузер: откройте страницу на устройстве и включите их там',
+  'notify.pushFailed': (p) => `Сервис пушей не принял уведомление (${p.reason})`,
 } satisfies { [K in keyof typeof NOTIFY_NOTICES]: NoticeTexts[K] }

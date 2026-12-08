@@ -85,8 +85,30 @@ export interface ChannelHealth {
   at: string | null
 }
 
+/**
+ * A browser a Web Push channel sends to (BTN-2033). `id` — the first 22 characters of the base64url SHA-256 of its
+ * subscription's endpoint: the page finds "this browser" by it, the endpoint itself never leaves the server.
+ */
+export interface PushDeviceView {
+  id: string
+  /** `Chrome`, `Edge`, `Safari`…; `Browser` — not known. */
+  browser: string
+  /** `Windows`, `Android`, `iPhone`…; `''` — not known. */
+  system: string
+  /** When it was turned on. */
+  at: string
+}
+
+/** A Web Push channel as the page sees it: the key a browser subscribes with and the browsers it sends to. */
+export interface PushChannelView {
+  key: string
+  devices: PushDeviceView[]
+}
+
 /** What the page gets of the notifications: the kinds this version sends through, and each channel's health. */
 export interface NotifyView {
   kinds: string[]
   health: Record<string, ChannelHealth>
+  /** The Web Push channels by id. */
+  push: Record<string, PushChannelView>
 }

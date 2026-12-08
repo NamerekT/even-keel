@@ -16,6 +16,7 @@ import { isLanguage } from './language.js'
 import { englishOf, fail, type Notice } from './notice/notice.js'
 import { isNotifyEventKind, type NotifyEventKind } from './notify/model.js'
 import { notifySettingsOf } from './notify/settings.js'
+import type { PushSubscriptionJson } from './notify/webpush/devices.js'
 import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
 import { guardedServer } from './server-guard.js'
 import { cleanMachineSettings } from './service/machine-settings.js'
@@ -125,6 +126,9 @@ const COMMANDS: Record<string, Command> = {
   'notify/channel/test': ({ notify }, body) => notify?.test(textOf(body.channel, 'channel')),
   'notify/act': ({ notify }, body) => notify?.act(textOf(body.id, 'id'), textOf(body.choice, 'choice'), textOf(body.via, 'via')),
   'notify/project': ({ notify }, body) => notify?.project(projectOf(body), switchOf(body.on, 'on')),
+  'notify/push/add': ({ notify }, body) =>
+    notify?.pushAdd(body.subscription as PushSubscriptionJson, typeof body.agent === 'string' ? body.agent : undefined),
+  'notify/push/remove': ({ notify }, body) => notify?.pushRemove(textOf(body.device, 'device')),
   'updates/install': ({ settings }) => settings.installUpdate(),
   'updates/revert': ({ settings }) => settings.revertUpdate(),
   'updates/seen': ({ settings }) => settings.closeUpdateResult(),
@@ -283,6 +287,10 @@ const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, 
     changelog(projectOf(body), textOf(body.milestone, 'milestone'), { op: 'edit', instruction: textOf(body.instruction, 'instruction') }),
   'changelog/write': ({ changelog }, body) => changelog(projectOf(body), textOf(body.milestone, 'milestone'), { op: 'write' }),
   'models/list': ({ models }, body) => models(textOf(body.account, 'account')),
+  'notify/push/key': async ({ notify }) => {
+    if (notify === undefined) throw fail('notify.unknownChannel', { id: 'webpush' })
+    return notify.pushKey()
+  },
   'project/branches': ({ settings }, body) => settings.branches(projectOf(body)),
   'project/git/changes': ({ settings }, body) => settings.gitChanges(projectOf(body)),
   'project/badge/check': ({ settings }, body) => settings.checkBadge(projectOf(body), textOf(body.url, 'url'), textOf(body.slug, 'slug')),

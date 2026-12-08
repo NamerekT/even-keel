@@ -23,6 +23,10 @@ const TEXTS = {
     digest: (count: number) => `While it was quiet: ${count} ${count === 1 ? 'event' : 'events'}`,
     test: 'A test message: this channel works',
     switchTo: (name: string) => `Switch to ${name}`,
+    /** The one button of a question with more options than a notification has buttons. */
+    openChat: 'Open the chat',
+    /** The name a Web Push channel gets. */
+    push: 'Browser and phone',
   },
   ru: {
     events: {
@@ -40,6 +44,8 @@ const TEXTS = {
     digest: (count: number) => `За тихие часы: событий — ${count}`,
     test: 'Пробное сообщение: канал работает',
     switchTo: (name: string) => `Переключить на ${name}`,
+    openChat: 'Открыть чат',
+    push: 'Браузер и телефон',
   },
 } satisfies Record<Language, { events: Record<NotifyEventKind, string>; [key: string]: unknown }>
 
@@ -53,14 +59,26 @@ export interface NotifyChoice {
 export interface NotifyMessage {
   title: string
   body: string
-  /** The page's place of the event, where Even Keel's address is known; `null` — none. */
-  url: string | null
+  /**
+   * The page's place of the event as a path of the page (`/p/<id>#SHOP-142`), `/` for none: a push opens it on the
+   * page's own address, a channel outside the browser puts the page's address in front.
+   */
+  path: string
   action: { id: string; choices: NotifyChoice[] } | null
   /** "You are needed": a channel that can may make it louder. */
   urgent: boolean
 }
 
 export const textsOf = (language: Language) => TEXTS[language]
+
+/** Where the page shows the event, as `placePath` of the page reads an event log entry's place. */
+export function eventPath(event: NotifyEvent): string {
+  if (event.kind === 'limitSwitch' || event.kind === 'limitWait' || event.kind === 'signInEnds') return '/accounts'
+  if (event.project === null) return '/'
+  const project = `/p/${encodeURIComponent(event.project)}`
+  if (event.task === null) return project
+  return event.kind === 'ask' ? `${project}#${event.task}` : `${project}?task=${encodeURIComponent(event.task)}`
+}
 
 /** What the event comes with for "full": the question, the commit, the version, the account to switch to. */
 function detailOf(event: NotifyEvent): string {

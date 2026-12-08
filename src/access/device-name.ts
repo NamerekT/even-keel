@@ -19,8 +19,14 @@ const SYSTEMS: [RegExp, string][] = [
 
 /** The name a sign-in gets in the devices list, from the browser's `User-Agent`: "Chrome on Windows". */
 export function deviceNameOf(userAgent: string | undefined): string {
+  const { browser, system } = deviceOf(userAgent)
+  return system === '' ? 'Browser' : `${browser} on ${system}`
+}
+
+/** The browser and the system apart: `Browser` — not known; `''` — no system known. */
+export function deviceOf(userAgent: string | undefined): { browser: string; system: string } {
   const agent = userAgent ?? ''
   const browser = BROWSERS.find(([mark]) => mark.test(agent))?.[1] ?? 'Browser'
-  const system = SYSTEMS.find(([mark]) => mark.test(agent))?.[1]
-  return system === undefined ? 'Browser' : `${browser} on ${system}`
+  const system = SYSTEMS.find(([mark]) => mark.test(agent))?.[1] ?? ''
+  return { browser, system }
 }

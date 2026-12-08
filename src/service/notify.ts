@@ -2,6 +2,9 @@ import { DEFAULT_LANGUAGE, projectLabel } from '../config.js'
 import { NotifyActions, type IssuedAction } from '../notify/actions.js'
 import type { ClassifyInput } from '../notify/classify.js'
 import { notifyControl } from '../notify/control.js'
+import { channelKinds } from '../notify/kinds.js'
+import type { NotifyView } from '../notify/model.js'
+import { PushDevices } from '../notify/webpush/devices.js'
 import { Notifier, type HeldEvent } from '../notify/notifier.js'
 import type { ServiceContext } from '../service.js'
 import type { EvenKeelState } from '../state.js'
@@ -31,9 +34,23 @@ export async function wireNotify(ctx: NotifyContext) {
     event: (draft) => ctx.eventLog.add(draft),
     save: (list) => ctx.writes.add('the notification actions', setStateValue(ctx.db, 'notify.actions', list)),
   })
-  const notifier = new Notifier(held, {
+  const saveSecrets = () => ctx.writes.add('the notification secrets', setStateValue(ctx.db, 'notify.secrets', secrets))
+  const language = () => ctx.configStore.current.language ?? DEFAULT_LANGUAGE
+  const push = new PushDevices({
     settings: () => ctx.configStore.current.notifications,
-    language: () => ctx.configStore.current.language ?? DEFAULT_LANGUAGE,
+    save: (settings) => ctx.configStore.saveNotifications(settings),
+    secret: (channel) => secrets[channel],
+    setSecret: (channel, secret) => {
+      secrets[channel] = secret
+      saveSecrets()
+      ctx.stateChanged()
+    },
+    language,
+  })
+  const notifier = new Notifier(held, {
+    kinds: channelKinds({ language, dropDevices: (channel, devices) => push.drop(channel, devices) }),
+    settings: () => ctx.configStore.current.notifications,
+    language,
     label: (project) => projectLabel(ctx.configStore.current, project),
     projectOn: (project) => ctx.configStore.current.settings[project]?.notify !== false,
     input,
@@ -55,13 +72,16 @@ export async function wireNotify(ctx: NotifyContext) {
       notifier.forget(channel)
       if (!Object.hasOwn(secrets, channel)) return
       delete secrets[channel]
-      ctx.writes.add('the notification secrets', setStateValue(ctx.db, 'notify.secrets', secrets))
+      saveSecrets()
     },
+    push,
     log: (line) => console.log(line),
   })
   return {
     notifier,
     control,
+    /** What the page's state carries of the notifications. */
+    view: (): NotifyView => ({ ...notifier.view(), push: push.view() }),
     /** The hub built the state anew: called before the event log looks at it. */
     seen: (state: EvenKeelState) => {
       seen = state

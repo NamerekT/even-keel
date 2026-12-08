@@ -1,8 +1,10 @@
+import type { Language } from '../language.js'
 import type { NotifyChannel } from './model.js'
 import type { NotifyMessage } from './texts.js'
+import { webPushKind } from './webpush/kind.js'
 
 /**
- * A kind of channel (Telegram, Web Push, ntfy…): each comes with its own task and adds itself to `CHANNEL_KINDS`. Its
+ * A kind of channel (Telegram, Web Push, ntfy…): each comes with its own task and adds itself to `channelKinds`. Its
  * secret is what `notify.secrets` keeps for the channel, in the kind's own shape.
  */
 export interface ChannelKind {
@@ -12,5 +14,13 @@ export interface ChannelKind {
 
 export type ChannelKinds = Readonly<Record<string, ChannelKind>>
 
-/** The kinds this version sends through: none yet, the channels' tasks add them. */
-export const CHANNEL_KINDS: ChannelKinds = {}
+export interface ChannelKindDeps {
+  language: () => Language
+  /** The push service said these browsers unsubscribed: they leave the channel's secret. */
+  dropDevices: (channel: string, devices: string[]) => void
+}
+
+/** The kinds this version sends through. */
+export const channelKinds = (deps: ChannelKindDeps): ChannelKinds => ({
+  webpush: webPushKind(deps),
+})

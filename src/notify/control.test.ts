@@ -14,9 +14,15 @@ function setup(outcome: ActionOutcome = 'done') {
     test: async () => {},
     perform: async () => outcome,
     forget: (channel) => forgot.push(channel),
+    push: {
+      key: () => ({ channel: 'c2', key: 'k' }),
+      add: (subscription) => pushed.push(subscription.endpoint),
+      remove: (device) => pushed.push(`-${device}`),
+    },
     log: () => {},
   })
-  return { control, settings: () => settings, forgot, projects }
+  const pushed: string[] = []
+  return { control, settings: () => settings, forgot, projects, pushed }
 }
 
 describe('notifyControl', () => {
@@ -52,6 +58,14 @@ describe('notifyControl', () => {
     await expect(setup('closed').control.act('a1', '0', 'Phone')).rejects.toThrow('the question is already closed')
     await expect(setup('unknown').control.act('a1', '0', 'Phone')).rejects.toThrow('no longer known')
     await expect(setup('done').control.act('a1', '0', 'Phone')).resolves.toBeUndefined()
+  })
+
+  it('hands the browsers of Web Push to its device list', () => {
+    const { control, pushed } = setup()
+    expect(control.pushKey()).toEqual({ channel: 'c2', key: 'k' })
+    control.pushAdd({ endpoint: 'https://push.example.com/a', keys: { p256dh: 'p', auth: 'a' } }, undefined)
+    control.pushRemove('d1')
+    expect(pushed).toEqual(['https://push.example.com/a', '-d1'])
   })
 
   it('writes a project\'s "Send"', () => {

@@ -2,6 +2,7 @@ import { fail } from '../notice/notice.js'
 import type { ActionOutcome } from './actions.js'
 import { isNotifyEventKind, NOTIFY_PREVIEWS, type NotifyEventKind, type NotifyPreview, type NotifySettings, type QuietHours } from './model.js'
 import { isTimeZone } from './settings.js'
+import type { PushDevices, PushSubscriptionJson } from './webpush/devices.js'
 
 /** What the page's "Notifications" group does (BTN-123): every change is written at once, no form and no save bar. */
 export interface NotifyControl {
@@ -18,6 +19,12 @@ export interface NotifyControl {
   act(id: string, choice: string, via: string): Promise<void>
   /** The project's "Send". */
   project(project: string, on: boolean): void
+  /** The key a browser subscribes with; the first call makes the Web Push channel and its keys (BTN-2033). */
+  pushKey(): { channel: string; key: string }
+  /** A browser turned Web Push on from its own page. */
+  pushAdd(subscription: PushSubscriptionJson, userAgent: string | undefined): void
+  /** "Turn off here" or "Remove" of a browser. */
+  pushRemove(device: string): void
 }
 
 export interface NotifyControlDeps {
@@ -28,6 +35,7 @@ export interface NotifyControlDeps {
   perform: (id: string, choice: string, via: string) => Promise<ActionOutcome>
   /** The channel removed: its secrets and lamp go too. */
   forget: (channel: string) => void
+  push: Pick<PushDevices, 'key' | 'add' | 'remove'>
   log: (line: string) => void
 }
 
@@ -73,6 +81,15 @@ export function notifyControl(deps: NotifyControlDeps): NotifyControl {
     project(project, on) {
       deps.saveProject(project, on)
       deps.log(`page: notifications of ${project} are ${on ? 'on' : 'off'}`)
+    },
+    pushKey: () => deps.push.key(),
+    pushAdd(subscription, userAgent) {
+      deps.push.add(subscription, userAgent)
+      deps.log('page: a browser turned Web Push notifications on')
+    },
+    pushRemove(device) {
+      deps.push.remove(device)
+      deps.log(`page: the browser ${device} gets no more Web Push notifications`)
     },
   }
 }

@@ -21,4 +21,7 @@ export const NOTIFY_NOTICES = {
   'notify.actionUnknown': () => 'this notification\'s action is no longer known: open Even Keel\'s page',
   'notify.actionClosed': () => 'the question is already closed',
   'notify.zone': (p: { zone: string }) => `${p.zone} is not a time zone this server knows`,
+  'notify.pushNoDevices': () => 'no browser gets these notifications: open the page on a device and turn them on there',
+  // `reason` — the push service's HTTP status or the network error, the same for every browser that failed.
+  'notify.pushFailed': (p: { reason: string }) => `the push service did not take the notification (${p.reason})`,
 }

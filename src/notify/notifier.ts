@@ -3,10 +3,10 @@ import type { Language } from '../language.js'
 import { fail, noticeOf } from '../notice/notice.js'
 import type { NotifyActions } from './actions.js'
 import { classify, type ClassifyInput, type NotifyEvent } from './classify.js'
-import { CHANNEL_KINDS, type ChannelKinds } from './kinds.js'
+import type { ChannelKinds } from './kinds.js'
 import { NOTIFY_EVENTS, type ChannelHealth, type NotifyChannel, type NotifySettings, type NotifyView } from './model.js'
 import { isQuiet } from './quiet.js'
-import { digestText, messageText, textsOf, type NotifyMessage } from './texts.js'
+import { digestText, eventPath, messageText, textsOf, type NotifyMessage } from './texts.js'
 
 /** The same event again within this is the same news: one message for it. */
 export const GLUE_MS = 30 * 60_000
@@ -33,7 +33,7 @@ export interface NotifierDeps {
   /** A channel's health changed: the page's state is stale. */
   changed: () => void
   log: (line: string) => void
-  kinds?: ChannelKinds
+  kinds: ChannelKinds
   now?: () => Date
 }
 
@@ -52,14 +52,14 @@ export class Notifier {
   }
 
   private get kinds(): ChannelKinds {
-    return this.deps.kinds ?? CHANNEL_KINDS
+    return this.deps.kinds
   }
 
   private now(): Date {
     return this.deps.now?.() ?? new Date()
   }
 
-  view(): NotifyView {
+  view(): Omit<NotifyView, 'push'> {
     return { kinds: Object.keys(this.kinds), health: { ...this.health } }
   }
 
@@ -97,7 +97,7 @@ export class Notifier {
       const events = held.filter((each) => each.channels.includes(channel.id)).map((each) => each.event)
       if (events.length === 0) continue
       const text = digestText(events, settings.preview, this.deps.language(), this.deps.label)
-      void this.deliver(channel, { ...text, url: null, action: null, urgent: false })
+      void this.deliver(channel, { ...text, path: '/', action: null, urgent: false })
     }
   }
 
@@ -105,7 +105,7 @@ export class Notifier {
   async test(id: string): Promise<void> {
     const channel = this.deps.settings().channels.find((each) => each.id === id)
     if (channel === undefined) throw fail('notify.unknownChannel', { id })
-    const message: NotifyMessage = { title: 'Even Keel', body: textsOf(this.deps.language()).test, url: null, action: null, urgent: false }
+    const message: NotifyMessage = { title: 'Even Keel', body: textsOf(this.deps.language()).test, path: '/', action: null, urgent: false }
     const error = await this.deliver(channel, message)
     if (error !== null) throw error
   }
@@ -123,7 +123,7 @@ export class Notifier {
     // An answer to a question one cannot read is no answer: only "full" offers it; a switch says what it does by itself.
     const offered = event.action !== null && (event.action.kind === 'answer' ? settings.preview === 'full' : settings.preview !== 'none')
     const action = offered ? this.deps.actions.issue(event.action!, textsOf(language).switchTo) : null
-    return { ...text, url: null, action, urgent }
+    return { ...text, path: eventPath(event), action, urgent }
   }
 
   /** Sends and lights the channel's lamp; the error, or `null` — delivered. */
