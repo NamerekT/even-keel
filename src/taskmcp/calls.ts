@@ -1,16 +1,15 @@
-import { englishOf, NoticeError } from '../notice/notice.js'
 import type { Queryable } from '../storage/database.js'
-import { CreatedThenRefused, EditRefused, restoreFields, type TaskDraft, type TaskEditor, type TaskField, type TaskFiles, type TaskLink, type TaskUpload } from '../tracker/editor.js'
+import { CreatedThenRefused, EditRefused, restoreFields, type TaskEditor, type TaskField, type TaskLink, type TaskUpload } from '../tracker/editor.js'
 import { parseTaskId, type TextEdit, type TrackerTask } from '../tracker/model.js'
 import type { Tracker } from '../tracker/source.js'
 import { didNotAnswer } from '../tracker/link.js'
 import type { TaskComment, TrackerCard } from '../tracker/card.js'
-import { changedAfterEntry, entryLabels, requiredOn, sameName, type ChainRules } from '../chain/rules.js'
+import { changedAfterEntry, entryLabels, requiredOn, type ChainRules } from '../chain/rules.js'
 import { patchedRun, sameRun, type RunPatch, type TaskRun } from '../sessions/runs.js'
 import { missingModelLine, pinnedPatch, runLine, type PoolMachine } from './run-machines.js'
 import { Args, checkToolArgs } from './args.js'
 import { TaskRetries, unsavedRetry, type Retry } from './retries.js'
-import { rolesLine, termsOf, vocabularyFor, type TrackerTerms } from './vocabulary.js'
+import { rolesLine, termsOf, type TrackerTerms } from './vocabulary.js'
 import type { SessionFiles } from './files.js'
 import { attachmentLines } from './downloads.js'
 import { HANDOFF_TOOL, type ToolFields } from './tools.js'
@@ -19,6 +18,9 @@ import type { NoteWriter } from './carried.js'
 import { handoffWrite } from './handoff.js'
 import { historyText } from './history.js'
 import { outsideWriting, writingAs } from '../tracker/author.js'
+import { BLOCKING, componentName, crossesTrackers, crossRefusal, estimateArg, estimateOf, filesOf, labelName, LINKS, milestoneName, NO_BLOCKING, plannedTask, refusalText, statusName } from './fields.js'
+
+export { refusalText }
 
 /** Where a call came from: the project of the server's address and, for a chain session, its task. */
 export interface TasksScope {
@@ -104,7 +106,6 @@ const LIST_LIMIT = 200
  * past this the write answers and the read goes on behind it, so a session never takes a write that went for a timeout.
  */
 export const REFRESH_WAIT_MS = 5_000
-const LINKS: readonly TaskLink[] = ['blocks', 'blockedBy', 'relates']
 const LINK_WORDS: Record<TaskLink, string> = { blocks: 'blocks', blockedBy: 'blocked by', relates: 'relates' }
 
 /**
@@ -637,141 +638,9 @@ function keysArg(args: Args): string[] {
   return unique
 }
 
-/** A key of another tracker than the one of `prefix`: links and parents never cross trackers. */
-function crossesTrackers(key: string, prefix: string): boolean {
-  const parsed = parseTaskId(key)
-  return parsed !== null && parsed.project !== prefix
-}
-
-const crossRefusal = (key: string) => `${key} is in another tracker; links don't cross trackers; name the key in the description`
-
-interface PlannedTask {
-  draft: TaskDraft
-  links: Record<TaskLink, string[]>
-  /** The paths of the files to attach once the task is created. */
-  attach: string[]
-  /** The run the task gets once it is created; `null` — none. */
-  run: TaskRun | null
-}
-
-/** Checks every name and reference of a batch's task before anything is created. */
-function plannedTask(item: Args, index: number, count: number, terms: TrackerTerms, prefix: string, pinned: (run: RunPatch) => RunPatch): PlannedTask {
-  const ref = (value: string, earlier: boolean): string => {
-    const trimmed = value.trim()
-    if (!trimmed.startsWith('#')) {
-      if (parseTaskId(trimmed.toUpperCase()) === null) throw new EditRefused(`task ${index + 1}: "${trimmed}" is neither a task key nor #N`)
-      if (crossesTrackers(trimmed.toUpperCase(), prefix)) throw new EditRefused(`task ${index + 1}: ${crossRefusal(trimmed.toUpperCase())}`)
-      return trimmed
-    }
-    const number = Number(trimmed.slice(1))
-    if (!Number.isSafeInteger(number) || number < 1 || number > count) throw new EditRefused(`task ${index + 1}: ${trimmed} is not a task of this call (1…${count})`)
-    if (number === index + 1) throw new EditRefused(`task ${index + 1}: ${trimmed} is the task itself`)
-    if (earlier && number > index) throw new EditRefused(`task ${index + 1}: the parent ${trimmed} must come earlier in the call`)
-    return trimmed
-  }
-  const status = item.text('status')
-  const milestone = item.text('milestone')
-  const parent = item.text('parent')
-  const estimate = estimateArg(item)
-  if (estimate !== null && !terms.estimate) throw new EditRefused(`task ${index + 1}: ${NO_ESTIMATE}`)
-  if (!terms.blocking && BLOCKING.some((link) => item.texts(link).length > 0)) throw new EditRefused(`task ${index + 1}: ${NO_BLOCKING}`)
-  const component = item.text('component')?.trim()
-  const attach = item.texts('attach')
-  const task = (refuse: () => unknown) => {
-    try {
-      return refuse()
-    } catch (error) {
-      throw new EditRefused(`task ${index + 1}: ${refusalText(error)}`)
-    }
-  }
-  if (attach.length > 0) task(() => filesCheck(terms, prefix))
-  const run = item.run('run')
-  return {
-    attach,
-    run: run == null ? null : (task(() => patchedRun(undefined, pinned(run))) as TaskRun | null),
-    draft: {
-      title: item.required('title').trim(),
-      description: item.text('description') ?? '',
-      status: status === undefined ? null : statusName(status, terms),
-      priority: item.priority('priority') ?? null,
-      milestone: milestone === undefined || milestone.trim() === '' ? null : milestoneName(milestone, terms),
-      labels: item.texts('labels').map((each) => labelName(each, terms)),
-      parent: parent === undefined || parent.trim() === '' ? null : ref(parent, true),
-      estimate,
-      ...(component === undefined || component === '' ? {} : { component: task(() => componentName(component, terms, prefix)) as string }),
-    },
-    links: Object.fromEntries(LINKS.map((link) => [link, item.texts(link).map((each) => ref(each, false))])) as Record<TaskLink, string[]>,
-  }
-}
-
 function editorOf(tracker: Tracker): TaskEditor {
   if (tracker.editor === undefined) throw new EditRefused("these tools do not serve this project's tracker; use the tracker's own MCP server")
   return tracker.editor
-}
-
-const NO_ESTIMATE = 'this tracker keeps no estimate; send the task without one'
-// A "relates" link in their place is never made silently: the chain does not read it as an order (BTN-927).
-const NO_BLOCKING = 'this tracker keeps no blocking links; name the order in the description, or link the tasks as "relates", which the chain does not read as an order'
-const BLOCKING: readonly TaskLink[] = ['blocks', 'blockedBy']
-
-/** Minutes of the agent's active work: a whole positive number; `null` — none given. */
-function estimateArg(args: Args): number | null {
-  const minutes = args.integer('estimate')
-  if (minutes === undefined) return null
-  if (minutes < 1) throw new EditRefused('"estimate" is minutes of your active work, a whole number from 1')
-  return minutes
-}
-
-function estimateOf(editor: TaskEditor, terms: TrackerTerms): (id: string, minutes: number) => Promise<boolean> {
-  const set = editor.estimate
-  if (set === undefined || !terms.estimate) throw new EditRefused(NO_ESTIMATE)
-  return (id, minutes) => set.call(editor, id, minutes)
-}
-
-/** A refused name: what was wrong with the tracker's list, then its roles line, so the retry picks by role. */
-const nameRefusal = (text: string, terms: TrackerTerms) => new EditRefused(`${text}\n${rolesLine(terms)}`)
-
-function statusName(name: string, terms: TrackerTerms): string {
-  const known = vocabularyFor(terms)
-  const found = known.statuses.find((each) => each.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase())
-  if (found === undefined) throw nameRefusal(`there is no status "${name}"; the statuses are ${known.statuses.map((each) => each.name).join(', ')}`, terms)
-  return found.name
-}
-
-function milestoneName(name: string, terms: TrackerTerms): string {
-  const list = vocabularyFor(terms).milestones ?? []
-  const found = list.find((each) => each.toLocaleLowerCase() === name.trim().toLocaleLowerCase())
-  if (found === undefined) {
-    throw nameRefusal(`there is no milestone "${name}"; ${list.length === 0 ? 'the project has none' : `the milestones are ${list.join(', ')}`}. Only the user makes a new one`, terms)
-  }
-  return found
-}
-
-function labelName(name: string, terms: TrackerTerms): string {
-  const known = vocabularyFor(terms)
-  const found = known.labels.find((each) => each.toLocaleLowerCase() === name.trim().toLocaleLowerCase())
-  if (found !== undefined) return found
-  throw nameRefusal(`there is no label "${name}"; the labels are ${known.labels.join(', ')}. Only the user makes a new one`, terms)
-}
-
-function componentName(name: string, terms: TrackerTerms, prefix: string): string {
-  const list = terms.components
-  if (list === null) throw new EditRefused(`${prefix} has no components; send the task without one, or name the area with a label`)
-  const found = list.find((each) => sameName(each, name))
-  if (found === undefined) {
-    throw nameRefusal(`there is no component "${name.trim()}"; ${list.length === 0 ? 'the project has none' : `the components are ${list.join(', ')}`}. Only the user makes a new one`, terms)
-  }
-  return found
-}
-
-function filesCheck(terms: TrackerTerms, prefix: string): void {
-  if (!terms.attachments) throw new EditRefused(`${prefix} takes no attachments through these tools; name the file in the text instead`)
-}
-
-/** The editor's files, refused for a tracker that takes none. */
-function filesOf(editor: TaskEditor, terms: TrackerTerms, prefix: string): TaskFiles {
-  filesCheck(terms, prefix)
-  return editor.files!
 }
 
 function fieldLine(field: TaskField): string {
@@ -848,11 +717,4 @@ export function cardText(
     parts.push(list.length === 0 ? '## Comments\n\nnone' : `## Comments\n\n${list.join('\n\n')}`)
   }
   return parts.join('\n\n')
-}
-
-/** The reason of a failed write in a line for the agent. */
-export function refusalText(error: unknown): string {
-  if (error instanceof EditRefused) return error.message
-  if (error instanceof NoticeError) return englishOf(error.notice)
-  return error instanceof Error ? error.message : String(error)
 }
