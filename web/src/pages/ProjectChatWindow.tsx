@@ -197,9 +197,11 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   // would not know what the turn left done. The draft stays in the field.
   const [cutOffClosed, setCutOffClosed] = useState<string | null>(null)
   const cutOff = (session === undefined ? chat.cutOff === true : session.cutOff === true) && cutOffClosed !== chat.sessionId
+  // A first message the session never got goes again in place of the reply, which the server decides (EKR-200).
   const goOn = async () => {
-    const retract = parts.onSent(sentLine(null, {}, CHAT_CUT_OFF_REPLY, []), [], false)
-    const ok = await send((_message, sendId) => deliver('chats/send', { id: chat.id, text: CHAT_CUT_OFF_REPLY, answers: {}, files: [], sendId }), false, true)
+    const shown = chat.unsent === true && chat.last?.from === 'user' ? chat.last.text : CHAT_CUT_OFF_REPLY
+    const retract = parts.onSent(sentLine(null, {}, shown, []), [], false)
+    const ok = await send((_message, sendId) => deliver('chats/send', { id: chat.id, text: CHAT_CUT_OFF_REPLY, answers: {}, files: [], sendId, goOn: true }), false, true)
     if (ok) {
       setCutOffClosed(chat.sessionId)
       onChanged()

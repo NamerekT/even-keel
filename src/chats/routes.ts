@@ -81,5 +81,6 @@ function messageOf(body: Record<string, unknown>): ChatMessageIn {
     answers: Object.fromEntries(answered) as Record<string, string>,
     files: sent.map((file: { name: string; data: string }) => ({ name: file.name, data: Buffer.from(file.data, 'base64') })),
     ...(sendId !== null && { sendId }),
+    ...(body.goOn === true && { goOn: true as const }),
   }
 }

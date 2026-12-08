@@ -17,6 +17,7 @@ import {
   roomFor,
   sortActive,
   stateOf,
+  unsentOf,
   withSaid,
   type ChatCard,
   type ChatChoice,
@@ -75,6 +76,8 @@ export interface ChatMessageIn {
   files: InboxFile[]
   /** The page's id of the send, the same on its repeat: one whose answer was lost is not delivered twice (BTN-1847). */
   sendId?: string
+  /** Continue of a broken-off turn (EKR-192): a first prompt the session never got goes in its place (`unsentOf`, EKR-200). */
+  goOn?: true
 }
 
 /** How long a send's id is kept for a repeat of it. */
@@ -216,9 +219,10 @@ export class ProjectChats {
     const folder = view?.cwd ?? (await this.deps.placeOf(chat.project, machine)).folder
     const files = await this.saveFiles(services, chat.project, folder, message.files)
     const language = this.deps.language(chat.project)
+    const unsent = message.goOn === true ? unsentOf(chat, view) : null
     const said = replyPrompt({ from: 'page', answers: message.answers ?? {}, text: message.text, files }, view?.ask ?? null, language)
     // A chat continued early sends the old one's hand-over with its first message (BTN-1776).
-    const prompt = chat.sessionId === null && chat.handover !== null ? withHandover(chat.handover, said, language) : said
+    const prompt = unsent ?? (chat.sessionId === null && chat.handover !== null ? withHandover(chat.handover, said, language) : said)
     if (!this.running(chat)) await this.makeRoom(chat, machine)
     this.idled.delete(id)
     let sessionId: string
@@ -233,18 +237,22 @@ export class ProjectChats {
       this.deps.log(`chats: ${id} of ${chat.project} started the session ${sessionId}`)
     } else {
       sessionId = await this.sendTo(services, machine, chat, prompt)
-      this.deps.log(`chats: ${id}: the user's message went to the session ${sessionId}${files.length > 0 ? ` with ${files.length} file(s)` : ''}`)
+      if (unsent !== null) this.deps.log(`chats: ${id}: its first message, which a restart cut off before the session ${sessionId} got it, went again`)
+      else this.deps.log(`chats: ${id}: the user's message went to the session ${sessionId}${files.length > 0 ? ` with ${files.length} file(s)` : ''}`)
     }
     const at = this.deps.now().toISOString()
     const text = message.text.trim() === '' ? files.join('\n') : message.text
+    const kept = this.deps.store.get(id) ?? chat
+    // The words of a message sent again are in the record already.
+    const words = unsent !== null ? {} : { first: chat.first ?? cut(text), said: withSaid(chat.said, text), last: { from: 'user' as const, text: cut(text), at } }
     const next: ChatRecord = {
-      ...(this.deps.store.get(id) ?? chat),
+      ...kept,
       sessionId,
       machine,
       handover: null,
-      first: chat.first ?? cut(text),
-      said: withSaid(chat.said, text),
-      last: { from: 'user', text: cut(text), at },
+      // The first prompt waits until the session's transcript holds it (EKR-200).
+      pending: chat.sessionId === null ? prompt : kept.pending,
+      ...words,
       lastAt: at,
       readAt: at,
     }
@@ -463,8 +471,9 @@ export class ProjectChats {
       if (!this.moving.has(chat.id) && this.linked(chat) && this.running(chat) && stateOf(chat, view, false, now) === 'cold') await this.stopIdle(chat, 'its cache went cold')
       const title = await this.titleOf(chat)
       const last = lastMessageOf(view) ?? chat.last
-      if (title === chat.title && lastAt === chat.lastAt && JSON.stringify(last) === JSON.stringify(chat.last)) continue
-      this.deps.store.put({ ...(this.deps.store.get(chat.id) ?? chat), title, last, lastAt })
+      const pending = view !== undefined && view.feed.length > 0 ? null : chat.pending
+      if (title === chat.title && lastAt === chat.lastAt && pending === chat.pending && JSON.stringify(last) === JSON.stringify(chat.last)) continue
+      this.deps.store.put({ ...(this.deps.store.get(chat.id) ?? chat), title, last, lastAt, pending })
       this.deps.changed()
     }
   }
@@ -618,7 +627,10 @@ export class ProjectChats {
     }
   }
 
-  /** Launches the chat's pending prompt; a failed launch drops it, so the user writes again in the chat. */
+  /**
+   * Launches the chat's pending prompt, which stays until the session's transcript holds it (EKR-200); a failed launch
+   * drops it, so the user writes again in the chat.
+   */
   private async launchPending(chat: ChatRecord, services: Pick<MachineServices, 'chats'>, folder: string): Promise<ChatCard> {
     const prompt = chat.pending
     if (prompt === null) return this.cardOf(chat)
@@ -635,7 +647,7 @@ export class ProjectChats {
       this.starting.delete(chat.id)
       this.deps.changed()
     }
-    const next: ChatRecord = { ...(this.deps.store.get(chat.id) ?? chat), sessionId, machine: chat.machine, pending: null }
+    const next: ChatRecord = { ...(this.deps.store.get(chat.id) ?? chat), sessionId, machine: chat.machine }
     this.deps.store.put(next)
     this.deps.log(`chats: ${chat.id} of ${chat.project} started the session ${sessionId}`)
     return this.cardOf(next)
@@ -651,7 +663,7 @@ export class ProjectChats {
     if (services === undefined) return
     const known = await services.chats.past(chat.id)
     if (known !== null) {
-      this.deps.store.put({ ...chat, sessionId: known.sessionId, pending: null })
+      this.deps.store.put({ ...chat, sessionId: known.sessionId })
       this.deps.log(`chats: ${chat.id}: its pending session ${known.sessionId} had started before the restart`)
       this.deps.changed()
       return

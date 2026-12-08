@@ -44,8 +44,10 @@ export interface ChatRecord {
   /** The chat this one goes on from (BTN-1232). */
   previous: string | null
   /**
-   * The first prompt of a chat that goes on from another (BTN-1232), kept until its session is launched: a restart of
-   * the service in between launches it again with the same message. `null` — nothing waits.
+   * The chat's first prompt. One that goes on from another (BTN-1232) keeps it before its session is launched: a restart
+   * of the service in between launches it again with the same message. Every chat keeps it after the launch too, until
+   * the session's transcript holds anything (EKR-200): Continue of a first turn broken off before that sends it again
+   * (`unsentOf`). `null` — nothing waits.
    */
   pending: string | null
   /**
@@ -103,6 +105,8 @@ export interface ChatCard {
   machine?: string
   /** Its state is `waiting` because a restart broke its last turn off (`SessionView.cutOff`, EKR-192). */
   cutOff?: true
+  /** The broken-off turn is its first, and its message never reached the session: Continue sends it again (`unsentOf`). */
+  unsent?: true
 }
 
 /** The last choice of a new chat in a project, offered first in the window of a new session. */
@@ -285,6 +289,15 @@ export function cardOf(chat: ChatRecord, view: SessionView | undefined, starting
     successor: chat.successor,
     previous: chat.previous,
     ...(chat.machine !== null && { machine: chat.machine }),
-    ...(state === 'waiting' && view?.cutOff === true && { cutOff: true as const }),
+    ...(state === 'waiting' && view?.cutOff === true && { cutOff: true as const, ...(unsentOf(chat, view) !== null && { unsent: true as const }) }),
   }
+}
+
+/**
+ * The chat's first prompt when a restart broke its first turn off before the session's transcript held anything
+ * (EKR-200): the model never saw the message, so Continue sends it again in place of `CHAT_CUT_OFF_REPLY`, which would
+ * only ask it to finish an answer to a message it does not know. `null` — the transcript holds the turn, or none is kept.
+ */
+export function unsentOf(chat: Pick<ChatRecord, 'sessionId' | 'pending'>, view: Pick<SessionView, 'cutOff' | 'feed'> | undefined): string | null {
+  return chat.sessionId !== null && chat.pending !== null && view?.cutOff === true && view.feed.length === 0 ? chat.pending : null
 }

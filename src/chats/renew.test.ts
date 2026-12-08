@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { USER_MESSAGE_HEAD } from '../chain/user-message.js'
 import { ABC } from '../storage/database.fixture.js'
 import { TRANSCRIPT_PART_BYTES } from '../machine/services.js'
+import { CHAT_CUT_OFF_REPLY } from '../sessions/cutoff.js'
 import { ProjectChats, TRANSCRIPT_COPY_BYTES } from './chats.js'
 import { FAR, FAR_FOLDER, OWN, setup, view } from './chats.fixture.js'
 
@@ -40,7 +41,8 @@ describe('a project chat going on in a new session (BTN-1232)', { timeout: 120_0
       expect(next.previous).toBe(old)
       expect(await fixture.chats.card(old)).toMatchObject({ state: 'archived', successor: next.id })
       expect(fixture.chats.choice(ABC)).toEqual({ account: 'codex-work', model: 'gpt-5.5', effort: 'medium', machine: OWN })
-      expect(fixture.store.get(next.id)?.pending).toBeNull()
+      // Kept until the session's transcript holds it (EKR-200).
+      expect(fixture.store.get(next.id)?.pending).toBe(prompt)
     } finally {
       await fixture.close()
     }
@@ -242,7 +244,10 @@ describe('a project chat going on in a new session (BTN-1232)', { timeout: 120_0
       fixture.switches.offline = false
       await restarted.sweep()
       expect(fixture.calls).toEqual([['launch', ABC, 'C:\\repos\\example-project', id, { account: 'global', model: 'opus', effort: null, prompt: 'the pending prompt\n' }]])
-      expect(fixture.store.get(id)).toMatchObject({ sessionId: `session-${id}`, pending: null, machine: OWN })
+      // Kept until the session's transcript holds it (EKR-200), never launched again.
+      expect(fixture.store.get(id)).toMatchObject({ sessionId: `session-${id}`, pending: 'the pending prompt\n', machine: OWN })
+      await restarted.sweep()
+      expect(fixture.calls.filter(([name]) => name === 'launch')).toHaveLength(1)
     } finally {
       await fixture.close()
     }
@@ -256,7 +261,7 @@ describe('a project chat going on in a new session (BTN-1232)', { timeout: 120_0
       fixture.pasts.set(id, { sessionId: 'session-before-restart', transcript: null, recent: [] })
       await new ProjectChats(fixture.deps).sweep()
       expect(fixture.calls).toEqual([])
-      expect(fixture.store.get(id)).toMatchObject({ sessionId: 'session-before-restart', pending: null })
+      expect(fixture.store.get(id)).toMatchObject({ sessionId: 'session-before-restart', pending: 'the pending prompt\n' })
     } finally {
       await fixture.close()
     }
@@ -275,6 +280,67 @@ describe('a project chat going on in a new session (BTN-1232)', { timeout: 120_0
       await restarted.sweep()
       expect(fixture.calls.filter(([name]) => name === 'stop')).toEqual([])
       expect(restarted.list(ABC)).toEqual([expect.objectContaining({ id, state: 'waiting', cutOff: true, sessionId: 'session-before-restart' })])
+    } finally {
+      await fixture.close()
+    }
+  })
+})
+
+describe('Continue of a first turn broken off before its message reached the session (EKR-200)', { timeout: 120_000 }, () => {
+  const goOn = { text: CHAT_CUT_OFF_REPLY, files: [], goOn: true as const }
+  const sentPrompts = (fixture: Awaited<ReturnType<typeof setup>>) => fixture.calls.filter(([name]) => name === 'send').map(([, , , start]) => (start as { prompt: string }).prompt)
+
+  it('sends a renewed chat\'s first prompt, with the old one\'s turns, again into its session', async () => {
+    const fixture = await setup()
+    try {
+      const old = await started(fixture)
+      const next = await fixture.chats.renew(old, { text: 'Fix the header', files: [] }, { account: 'codex-work', model: 'gpt-5.5', effort: 'medium' })
+      const first = (fixture.calls.find(([name]) => name === 'launch')![4] as { prompt: string }).prompt
+      fixture.sessions.push(view(next.id, next.sessionId!, { agent: 'codex', cutOff: true, lastActivityAt: null }))
+      await fixture.chats.sweep()
+      expect(fixture.chats.list(ABC)).toEqual([expect.objectContaining({ id: next.id, state: 'waiting', cutOff: true, unsent: true })])
+      fixture.calls.length = 0
+      await fixture.chats.send(next.id, goOn)
+      expect(sentPrompts(fixture)).toEqual([first])
+      expect(fixture.store.get(next.id)).toMatchObject({ said: 'Fix the header', first: 'Fix the header' })
+    } finally {
+      await fixture.close()
+    }
+  })
+
+  it('sends an ordinary chat\'s first message again, and the reply once the transcript holds the turn', async () => {
+    const fixture = await setup()
+    try {
+      const { id } = await fixture.chats.create(ABC, { account: 'global', model: 'opus', effort: 'high' })
+      const card = await fixture.chats.send(id, { text: 'Why is the build slow?', files: [] })
+      const cut = view(id, card.sessionId!, { cutOff: true, lastActivityAt: null })
+      fixture.sessions.push(cut)
+      await fixture.chats.send(id, goOn)
+      expect(sentPrompts(fixture)).toEqual([expect.stringContaining('Why is the build slow?')])
+      expect(sentPrompts(fixture)[0]).not.toContain(CHAT_CUT_OFF_REPLY)
+      cut.feed = [{ at, kind: 'prompt', text: 'Why is the build slow?' }]
+      await fixture.chats.sweep()
+      expect(fixture.store.get(id)?.pending).toBeNull()
+      expect(fixture.chats.list(ABC)[0]?.unsent).toBeUndefined()
+      fixture.calls.length = 0
+      await fixture.chats.send(id, goOn)
+      expect(sentPrompts(fixture)).toEqual([expect.stringContaining(CHAT_CUT_OFF_REPLY)])
+    } finally {
+      await fixture.close()
+    }
+  })
+
+  it('keeps the pending prompt of a session taken after a restart, and sends it on Continue', async () => {
+    const fixture = await setup()
+    try {
+      const { id } = await fixture.chats.create(ABC, { account: 'global', model: null, effort: null })
+      fixture.store.put({ ...fixture.store.get(id)!, pending: 'the pending prompt\n' })
+      fixture.pasts.set(id, { sessionId: 'session-before-restart', transcript: null, recent: [] })
+      const restarted = new ProjectChats(fixture.deps)
+      await restarted.sweep()
+      fixture.sessions.push(view(id, 'session-before-restart', { agent: 'codex', cutOff: true, lastActivityAt: null }))
+      await restarted.send(id, goOn)
+      expect(sentPrompts(fixture)).toEqual(['the pending prompt\n'])
     } finally {
       await fixture.close()
     }
