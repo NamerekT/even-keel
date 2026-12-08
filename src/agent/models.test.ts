@@ -78,6 +78,36 @@ describe('ModelCatalog', () => {
     expect(nearest(['b/x', 'a/y', 'z'], 'gpt')).toEqual(['b/x', 'a/y', 'z'])
   })
 
+  it("finds Copilot's dotted name by Anthropic's dashed one, the closest first (BTN-2042)", () => {
+    const listed = ['gpt-6.1-sol', 'claude-opus-5.5', 'claude-haiku-5.5', 'claude-sonnet-5.5', 'claude-sonnet-5']
+    expect(nearest(listed, 'claude-sonnet-5-5').slice(0, 3)).toEqual(['claude-sonnet-5.5', 'claude-sonnet-5', 'claude-opus-5.5'])
+  })
+
+  it('takes dots, dashes and underscores alike after the provider too', () => {
+    expect(nearest(['openai/gpt-5.5', 'openai/gpt_6_1_sol', 'deepseek/v4'], 'openai/gpt-6.1-sol')).toEqual(['openai/gpt_6_1_sol', 'openai/gpt-5.5', 'deepseek/v4'])
+  })
+
+  it('tells a model missing from a kept list by that list alone, never reading one (BTN-2042)', async () => {
+    const { models, asked, now } = catalog([FREE])
+    expect(models.missing(home, 'opencode/big-pickle')).toBeNull()
+    expect(asked).toHaveLength(0)
+    await models.of(home)
+    now.at = 30 * 60_000
+    expect(models.missing(home, 'opencode/big-pickle')).toBeNull()
+    expect(models.missing(home, 'opencode/big-pickel')).toEqual(['opencode/big-pickle', 'opencode/deepseek-v4.1-flash-free'])
+    expect(asked).toHaveLength(1)
+  })
+
+  it('tells nothing missing from an incomplete list or by its unlisted models', async () => {
+    const { models } = catalog([{ models: ['opus'], complete: false }, { models: ['gpt-6-luna'], unlisted: ['gpt-reserve'], complete: true }])
+    const codex = { key: 'codex', agent: 'codex', dir: 'D:/accounts/codex' } as AccountHome
+    await models.of(home)
+    await models.of(codex)
+    expect(models.missing(home, 'sonnet')).toBeNull()
+    expect(models.missing(codex, 'gpt-reserve')).toBeNull()
+    expect(models.missing(codex, 'gpt-6.2-astra')).toEqual(['gpt-6-luna'])
+  })
+
   it('lets a listed model, the default and anything of an incomplete list through', async () => {
     const { models } = catalog([FREE, { models: ['opus', 'sonnet'], complete: false }])
     expect(await models.refusal(home, 'NAM-65', 'opencode/big-pickle')).toBeUndefined()

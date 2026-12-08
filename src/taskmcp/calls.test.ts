@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { nearest } from '../agent/models.js'
 import { BuiltinFiles } from '../builtin/files.js'
 import { builtinSource } from '../builtin/source.js'
 import { BuiltinStore } from '../builtin/store.js'
@@ -492,6 +493,36 @@ describe('the run of a task (BTN-983)', () => {
     expect(await refusal(call('task_update', { key: 'ABC-9', run: { provider: 'codex' } }))).toMatch(/there is no task ABC-9/)
     expect(await store.get({ project: ABC, number: 2 })).toBeUndefined()
     expect(runs.ofProject(ABC)).toEqual({})
+  })
+})
+
+describe('a run model the accounts do not have (BTN-2042)', () => {
+  const COPILOT = ['gpt-6.1-sol', 'claude-opus-5.5', 'claude-sonnet-5.5', 'claude-sonnet-5']
+  const missing = (_project: string, _task: string, run: TaskRun) =>
+    run.provider !== 'copilot' || run.model === null || COPILOT.includes(run.model) ? null : nearest(COPILOT, run.model)
+  beforeEach(() => {
+    tools = new TasksTools({ ...deps(), missingModel: missing })
+  })
+
+  it('a created task keeps its run and the answer names the nearest models and the fix', async () => {
+    const answer = await call('tasks_create', { tasks: [{ title: 'Fix', run: { provider: 'copilot', model: 'claude-sonnet-5-5' } }, { title: 'Fine', run: { provider: 'copilot', model: 'claude-opus-5.5' } }] })
+    expect(answer).toBe(
+      'ABC-2 Fix (run Copilot | claude-sonnet-5-5; warning: the Copilot account of the project has no model claude-sonnet-5-5, nearest: claude-sonnet-5.5, claude-sonnet-5, claude-opus-5.5, gpt-6.1-sol; fix: task_update("ABC-2", run: {model: "claude-sonnet-5.5"}))\n' +
+        'ABC-3 Fine (run Copilot | claude-opus-5.5)',
+    )
+    expect(runs.of(ABC, 'ABC-2')).toEqual({ provider: 'copilot', model: 'claude-sonnet-5-5', effort: null })
+  })
+
+  it('an update applies every field, keeps the model and warns the same', async () => {
+    const answer = await call('task_update', { key: 'ABC-1', priority: 'high', run: { provider: 'copilot', model: 'claude-sonnet-5-5' } })
+    expect(answer).toMatch(/^ABC-1: run → Copilot \| claude-sonnet-5-5; warning: .* nearest: claude-sonnet-5\.5, .*; fix: task_update\("ABC-1", run: \{model: "claude-sonnet-5\.5"\}\); priority → high$/)
+    expect(runs.of(ABC, 'ABC-1')?.model).toBe('claude-sonnet-5-5')
+    expect(await call('task_update', { key: 'ABC-1', run: { model: 'claude-sonnet-5.5' } })).toBe('ABC-1: run → Copilot | claude-sonnet-5.5')
+  })
+
+  it('says nothing where no list is known', async () => {
+    tools = new TasksTools(deps())
+    expect(await call('tasks_create', { tasks: [{ title: 'Fix', run: { provider: 'copilot', model: 'claude-sonnet-5-5' } }] })).toBe('ABC-2 Fix (run Copilot | claude-sonnet-5-5)')
   })
 })
 

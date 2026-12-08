@@ -25,6 +25,8 @@ import type { HostingContext } from './hosting.js'
 import { inContainer } from '../locations.js'
 import { kindOf } from '../link/kinds.js'
 import { recentHistory } from './page-history.js'
+import { missingModels } from './missing-models.js'
+import type { TaskRun } from '../sessions/runs.js'
 
 /** The hub's own machine as its icon shows it (BTN-1595): the hub's process knows its system and container itself. */
 const OWN_KIND = kindOf({ os: process.platform, container: inContainer })
@@ -62,10 +64,8 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     },
     tasks: Object.keys(ctx.configStore.current.projects).flatMap((project) => shownTasks(ctx, project).map((task) => ({ ...task, project }))),
     archiveMore: archiveMore(ctx),
-    runs: Object.fromEntries(Object.keys(ctx.configStore.current.projects).flatMap((project) => {
-      const runs = ctx.runsOfProject(project)
-      return Object.keys(runs).length === 0 ? [] : [[project, runs]]
-    })),
+    runs: projectRuns(ctx),
+    missingModels: missingModels(ctx, projectRuns(ctx)),
     parents: Object.fromEntries(Object.keys(ctx.configStore.current.projects).flatMap((project) => {
       const parents = ctx.parentsByProject.get(project)
       return parents === undefined ? [] : [[project, parents]]
@@ -203,6 +203,14 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
  * — neither among the tasks nor among the parents, where a closed task that got subtasks has its row (BTN-1917). A closed
  * one its tracker does not date takes the chain's close (`withClosedAt`, BTN-1973).
  */
+/** The runs of the projects' tasks (`state.runs`); a project without any has no key. */
+function projectRuns(ctx: HostingContext): Record<string, Record<string, TaskRun>> {
+  return Object.fromEntries(Object.keys(ctx.configStore.current.projects).flatMap((project) => {
+    const runs = ctx.runsOfProject(project)
+    return Object.keys(runs).length === 0 ? [] : [[project, runs]]
+  }))
+}
+
 function shownTasks(ctx: HostingContext, project: string): Task[] {
   const listed = ctx.tasksByProject.get(project) ?? []
   const given = [...listed, ...(ctx.parentsByProject.get(project) ?? [])]

@@ -27,6 +27,20 @@ describe('runView', () => {
     [{ provider: 'codex', model: null, effort: null }, { provider: 'Codex', model: null, effort: null }],
     [{ provider: null, model: null, effort: 'low' }, { provider: null, model: null, effort: 'low' }],
   ])('shows %j', (run, expected) => {
-    expect(runView(run)).toEqual(expected)
+    expect(runView(run)).toEqual({ ...expected, missing: false })
+  })
+})
+
+describe('runView of a model the account lacks (BTN-2042)', () => {
+  const MISSING = { copilot: ['claude-sonnet-5-5'] }
+
+  it('shows the model as written and marks it', () => {
+    expect(runView({ provider: 'copilot', model: 'claude-sonnet-5-5', effort: null }, MISSING)).toEqual({ provider: 'Copilot', model: 'claude-sonnet-5-5', effort: null, missing: true })
+  })
+
+  it('dresses a model the list has, or one of another provider, as before', () => {
+    expect(runView({ provider: 'copilot', model: 'claude-sonnet-5.5', effort: null }, MISSING)).toEqual({ provider: 'Copilot', model: 'Sonnet 5.5', effort: null, missing: false })
+    expect(runView({ provider: 'claude', model: 'claude-sonnet-5-5', effort: null }, MISSING)).toMatchObject({ model: 'Sonnet 5.5', missing: false })
+    expect(runView({ provider: 'copilot', model: 'claude-sonnet-5-5', effort: null }, undefined)).toMatchObject({ model: 'Sonnet 5.5', missing: false })
   })
 })

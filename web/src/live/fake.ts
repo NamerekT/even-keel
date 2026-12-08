@@ -129,6 +129,14 @@ export function createFakeSource(search: string): LiveSource {
   if (params.has('fillMilestone') && current.state !== null) current.state = withMilestonePreview(current.state, params.get('fillMilestone')!)
   if (params.has('landing') && current.state !== null) current.state = withFakeLanding(current.state, params.get('landing')!)
   if (params.get('models') === 'many' && current.state !== null) current.state.config.shared.modelPrompts = MANY_MODEL_PROMPTS
+  if (params.get('models') === 'missing' && current.state !== null) {
+    // Anthropic's spelling the Copilot account lacks next to Copilot's own (BTN-2042).
+    Object.assign((current.state.runs.ABC ??= {}), {
+      'ABC-8': { provider: 'copilot', model: 'claude-sonnet-5.5', effort: 'high' },
+      'ABC-9': { provider: 'copilot', model: 'claude-sonnet-5-5', effort: 'high' },
+    })
+    current.state.missingModels = { copilot: ['claude-sonnet-5-5'] }
+  }
   if (params.get('unattended') === 'on' && current.state !== null) current.state.unattended = true
   const builtinTracker = params.get('tracker') === 'builtin'
   if (builtinTracker && current.state !== null) current.state = withBuiltinTracker(current.state)

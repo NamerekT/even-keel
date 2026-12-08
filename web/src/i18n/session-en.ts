@@ -161,6 +161,7 @@ export const sessionEn = {
   modelOf: 'model',
   modelFree: 'free',
   modelFreeTip: "The provider's free tier of the model",
+  modelMissing: "The provider's account has no such model: the session will not start on it",
   effortOf: 'effort',
   modelFrom: "By the session's last answer in its transcript",
   modelYet: 'The session has not answered yet: the model shows from its first answer',

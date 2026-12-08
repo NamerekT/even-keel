@@ -12,6 +12,27 @@
   white-space: pre;
 }
 
+/* A model the provider's account lacks (BTN-2042): an amber mark before it, the tag's edge mixed toward it. */
+.tag.run-label--missing {
+  border-color: color-mix(in srgb, var(--lamp-waiting) 60%, var(--border));
+}
+
+/* No height of its own: the icon is taller than the tag's cap-trimmed text and would make the row's tag taller. */
+.run-label__mark {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  height: 0;
+  color: var(--lamp-waiting);
+}
+
+.run-label__mark .icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2;
+}
+
 @supports (text-box: trim-both cap alphabetic) {
   .run-label > span {
     text-box: trim-both cap alphabetic;

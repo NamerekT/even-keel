@@ -31,6 +31,7 @@ import { runLabelText } from '../tracker/model.js'
 import { installed } from '../updates/watcher.js'
 import type { AccountsContext } from './accounts.js'
 import { pinnable } from '../machine/pins.js'
+import { missingModelOf } from './missing-models.js'
 
 /** The hub's memory repositories and its folders as their working copies (BTN-1646): one folder a project for now. */
 export function wireMemory(ctx: Pick<AccountsContext, 'db' | 'configStore' | 'homes' | 'stateDir' | 'hub' | 'getState' | 'machineLink'>): MemoryHub {
@@ -173,6 +174,7 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
         modelOf: (_project, task) => taskRunLabel(ctx.machineLink.sessions.sessions(), task),
         runOf: (project, task) => ctx.runOfTask(project, task),
         setRun: (project, task, run) => ctx.setTaskRun(project, task, run),
+        missingModel: (project, task, run) => missingModelOf(ctx, project, task, run),
         poolMachines: (project) => {
           const network = ctx.machineLink.network
           const names = network.names()

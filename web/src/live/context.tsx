@@ -17,3 +17,14 @@ export function useLive(): LiveSnapshot & LiveActions {
   const snapshot = useSyncExternalStore(subscribe, () => source.snapshot())
   return { ...snapshot, ...liveActions(source, activity) }
 }
+
+/**
+ * The models of the runs their accounts lack (`state.missingModels`, BTN-2042); `undefined` — none known, or no live
+ * source above (a run label outside the app's page).
+ */
+export function useMissingModels(): Record<string, string[]> | undefined {
+  const source = useContext(LiveContext)
+  const subscribe = useCallback((listener: () => void) => source?.subscribe(listener) ?? (() => {}), [source])
+  const read = () => source?.snapshot().state?.missingModels
+  return useSyncExternalStore(subscribe, read, read)
+}

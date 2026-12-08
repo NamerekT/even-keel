@@ -390,6 +390,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 423 | [Reply to a selection on a phone](unverified/page.md#reply-to-a-selection-on-a-phone-btn-2028) | anyone quoting the agent's text in a chat on an iPhone or Android (desktop Chromium seen) | no "Reply" after a finger's selection, it hides under the system's callout, or a tap on it does nothing; copy the text and type `> ` before it | BTN-1327 |
 | 424 | [A sign-in from the chat's card](unverified/sessions.md#a-sign-in-from-the-chats-card-btn-2024) | chats whose Claude account was signed out, on the hub or a machine | the card stays waiting after the sign-in or ends "did not go on"; send the message again or pick another account | — |
 | 425 | [Call durations of Codex, Copilot and OpenCode](unverified/sessions.md#call-durations-of-codex-copilot-and-opencode-btn-1303) | the session chats of Codex, Copilot and OpenCode sessions | calls show no time, a wrong one, or one that stays missing for a call that was running when its line came; the feed itself is not affected | BTN-1305 |
+| 426 | [A run model the account lacks, before the launch](unverified/sessions.md#a-run-model-the-account-lacks-before-the-launch-btn-2042) | tasks given a run model their provider's account does not list, mostly Copilot | no warning in the tasks tools' answer or no mark on the run label; the launch's own check still pauses the chain with the account's models | — |
 
 ### Waiting for the event / not checked by choice
 

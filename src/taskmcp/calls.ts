@@ -7,7 +7,7 @@ import { didNotAnswer } from '../tracker/link.js'
 import type { TaskComment, TrackerCard } from '../tracker/card.js'
 import { changedAfterEntry, entryLabels, requiredOn, sameName, type ChainRules } from '../chain/rules.js'
 import { patchedRun, sameRun, type RunPatch, type TaskRun } from '../sessions/runs.js'
-import { pinnedPatch, runLine, type PoolMachine } from './run-machines.js'
+import { missingModelLine, pinnedPatch, runLine, type PoolMachine } from './run-machines.js'
 import { Args, checkToolArgs } from './args.js'
 import { TaskRetries, unsavedRetry, type Retry } from './retries.js'
 import { rolesLine, termsOf, vocabularyFor, type TrackerTerms } from './vocabulary.js'
@@ -68,6 +68,11 @@ export interface TasksDeps {
   /** The run of the project's task (`TaskRuns`), and its change; `null` — as the project says again. */
   runOf(project: string, task: string): TaskRun | undefined
   setRun(project: string, task: string, run: TaskRun | null): void
+  /**
+   * The models nearest the run's model when the project's account of its provider does not have it, by the list Even
+   * Keel already keeps (`ModelCatalog.missing`, BTN-2042); `null` — it has, or no list is kept. Absent — never told.
+   */
+  missingModel?(project: string, task: string, run: TaskRun): string[] | null
   /**
    * The machines of the project's pool a run may be pinned to (BTN-1623): the pool's machines turned on and not revoked,
    * the own one of a project with none; absent — none, and a pin is refused.
@@ -269,7 +274,7 @@ export class TasksTools {
               if (each.run !== null) {
                 this.deps.setRun(reader.project, retry.ids[index]!, each.run)
                 await editor.noteRun?.(retry.ids[index]!, null, each.run)
-                notes[index]!.push(`run ${this.runText(each.run)}`)
+                notes[index]!.push(`run ${this.runText(each.run)}`, ...this.modelWarning(reader.project, retry.ids[index]!, each.run))
               }
             } catch (error) {
               // The tracker took the task and refused only the rest of it: it is created, and a repeat must skip it (BTN-1166).
@@ -406,7 +411,7 @@ export class TasksTools {
           if ((await tracker.tasks([key])).length === 0) throw new EditRefused(`there is no task ${key}`)
           this.deps.setRun(project, key, next)
           await editor.noteRun?.(key, current ?? null, next)
-          said.push(`run → ${next === null ? 'as the project says' : this.runText(next)}`)
+          said.push(`run → ${next === null ? 'as the project says' : this.runText(next)}`, ...this.modelWarning(project, key, next))
         }
       }
       if (whole !== undefined && (await editor.describe(key, whole, rev!, notes))) said.push('description replaced', ...notes)
@@ -526,6 +531,13 @@ export class TasksTools {
   private runText(run: TaskRun): string {
     const names = this.deps.machineNames?.() ?? {}
     return runLine(run, (id) => names[id] ?? id)
+  }
+
+  /** The warning, as the answer's one note, when the run's model is not the project's account's; none — nothing known. */
+  private modelWarning(project: string, key: string, run: TaskRun | null): string[] {
+    if (run === null || run.provider === null || run.model === null) return []
+    const nearest = this.deps.missingModel?.(project, key, run) ?? null
+    return nearest === null ? [] : [missingModelLine(key, run, nearest)]
   }
 
   /** The files `paths` names, read from the session's working folder. */

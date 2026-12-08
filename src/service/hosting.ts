@@ -104,6 +104,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'chainControl'
   | 'changelogs'
   | 'checkMergeTarget'
+  | 'choiceFor'
   | 'checkReports'
   | 'ciWatches'
   | 'claudeAccount'

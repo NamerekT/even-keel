@@ -394,6 +394,11 @@ export interface EvenKeelState {
   archiveMore?: Record<string, number>
   /** What the tasks' sessions run on where the card set it (BTN-983), by project and task; a task that runs as its project says has no key. */
   runs: Record<string, Record<string, TaskRun>>
+  /**
+   * By provider, the models of `runs` the account their task would start on does not have, by the list Even Keel last
+   * read (BTN-2042): `RunLabelTag` shows them as written, marked. Absent or no key — nothing known to be missing.
+   */
+  missingModels?: Record<string, string[]>
   /** The tasks with subtasks of each project, open and closed, for the "Parents" view (BTN-1041); a project without any has no key. */
   parents?: Record<string, ParentTask[]>
   /** The live sessions, those of open tasks and those that moved lately (BTN-1256); a task's older ones come by `history/task`. */
