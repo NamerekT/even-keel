@@ -5,7 +5,7 @@ import type { StoredWarmPing } from '../../src/sessions/warm-pings.js'
 import { tallyVersion } from '../../src/stats/tally-schema.js'
 import type { TaskSource } from '../../src/chain/launches.js'
 import { backfillActivity, writeActivity } from './db-activity.js'
-import { backfillLeakInputs } from './db-leak-inputs.js'
+import { backfillLeakInputs, backfillSessionLoads, type SessionBackfill } from './db-leak-inputs.js'
 import { CLOSED_TASK_STATES, MESSAGE_EFFORTS, SESSION_FOLDERS, SESSION_PROMPTS } from './db-backfills.js'
 import type { CatalogueModel } from './catalogue.js'
 import type { ClosedState } from './closed-tasks.js'
@@ -456,15 +456,24 @@ export class TallyDb implements Store {
    * 'done' when this run finished it, 'more' when it ran out of time, null when it was over before.
    */
   async backfillLeakInputs(budgetMs = LEAK_INPUTS_BUDGET_MS): Promise<'done' | 'more' | null> {
-    if (await this.meta('leak_inputs') !== null) return null
+    return this.backfillSessions('leak_inputs', backfillLeakInputs, budgetMs)
+  }
+
+  /** The same for step 27's `session_loads` (BTN-2032), with its own marks `session_loads` and `session_loads_cursor`. */
+  async backfillSessionLoads(budgetMs = LEAK_INPUTS_BUDGET_MS): Promise<'done' | 'more' | null> {
+    return this.backfillSessions('session_loads', backfillSessionLoads, budgetMs)
+  }
+
+  private async backfillSessions(mark: string, step: SessionBackfill, budgetMs: number): Promise<'done' | 'more' | null> {
+    if (await this.meta(mark) !== null) return null
     const deadline = Date.now() + budgetMs
-    let cursor = await this.meta('leak_inputs_cursor') ?? ''
+    let cursor = await this.meta(`${mark}_cursor`) ?? ''
     for (;;) {
       const batch = { next: null as string | null }
       await this.transaction(async () => {
-        batch.next = await backfillLeakInputs(this.client, cursor)
-        if (batch.next === null) await this.setMeta('leak_inputs', new Date().toISOString())
-        else await this.setMeta('leak_inputs_cursor', batch.next)
+        batch.next = await step(this.client, cursor)
+        if (batch.next === null) await this.setMeta(mark, new Date().toISOString())
+        else await this.setMeta(`${mark}_cursor`, batch.next)
       })
       if (batch.next === null) return 'done'
       cursor = batch.next

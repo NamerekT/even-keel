@@ -22,6 +22,7 @@ type StatsContext = Pick<ServiceContext,
   | 'getState'
   | 'homes'
   | 'hub'
+  | 'leakChoices'
   | 'limits'
   | 'listen'
   | 'machineLink'
@@ -70,7 +71,7 @@ export function wireStats(ctx: StatsContext): StatsReader {
     (id) => {
       const config = ctx.configStore.current
       const key = config.keys[id]
-      return key === undefined ? null : { key, norms: config.settings[id]?.leaks ?? config.stats.leaks }
+      return key === undefined ? null : { key, norms: config.settings[id]?.leaks ?? config.stats.leaks, choices: ctx.leakChoices.of(id) }
     },
   )
 }

@@ -27,6 +27,7 @@ import type { EvenKeelState, ProjectCheck } from './state.js'
 import { isTaskId, parsePeriodQuery, parseStatsFilter, type StatsAnswer } from './stats/model.js'
 import { parseChangeIds, parseCompareQuery, parseRulesQuery } from './stats/rules.js'
 import { parseLeaksQuery } from './stats/leaks.js'
+import { leakItemsOf } from './leaks/apply.js'
 import { taskRunOf } from './sessions/runs.js'
 import type { TaskCard } from './tracker/card.js'
 import { updateProbeOf } from './updates/settle.js'
@@ -93,6 +94,11 @@ const COMMANDS: Record<string, Command> = {
   'project/milestone-order': ({ settings }, body) => settings.milestoneOrder(projectOf(body), listOf(body, 'request.milestoneList')),
   'project/badge': ({ settings }, body) => settings.badge(projectOf(body), body.badge === null ? null : (body.badge as BadgeSettings)),
   'leaks/norms': ({ settings }, body) => settings.leakNorms(projectOf(body), leakNormValuesOf(body.values)),
+  'leaks/apply': ({ settings }, body) => settings.applyLeaks(projectOf(body), leakItemsOf(body.items)),
+  'leaks/return': ({ settings }, body) => {
+    const [item] = leakItemsOf([{ kind: body.kind, name: body.name, action: 'keep' }])
+    return settings.returnLeak(projectOf(body), item!.kind, item!.name)
+  },
   settings:({ settings }, body) => settings.saveShared(sharedFormOf(body), sharedFormOf(baseOf(body))),
   'updates/dismiss': ({ settings }, body) => settings.dismissUpdate(textOf(body.version, 'version')),
   'updates/mute': ({ settings }) => settings.muteUpdates(),

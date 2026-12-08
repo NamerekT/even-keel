@@ -128,6 +128,19 @@ export function sessionReach(file: PackagesFile, project: string): SessionReach 
 }
 
 /**
+ * The package each MCP server of the project's sessions comes from, by the name a session's tools carry
+ * (`mcp__<name>__…`): the Leaks page turns a server off through its package (BTN-2032).
+ */
+export function serverOwners(file: PackagesFile, project: string): Record<string, { pkg: string; server: string }> {
+  const owners: Record<string, { pkg: string; server: string }> = {}
+  for (const name of enabledPackages(file, project)) {
+    const record = file.packages[name]!
+    for (const server of Object.keys(current(record)?.servers ?? {})) owners[gatewayName({ name: server, plugin: record.plugin?.name ?? null, url: '' })] = { pkg: name, server }
+  }
+  return owners
+}
+
+/**
  * `enabledPlugins` for `--settings`: every plugin the settings files enable and the set does not bring is turned off,
  * so its skills and hooks stay out of the session as its servers do.
  */

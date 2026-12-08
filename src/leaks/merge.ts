@@ -60,6 +60,8 @@ export function mergeInventory({ at, norms, answers, missing, reads }: Inventory
     hooks,
     start,
     bigFiles: bigFilesOf(answers, reads),
+    // The hub's own word, not the machines': `leaksInventory` fills it.
+    servers: {},
   }
 }
 

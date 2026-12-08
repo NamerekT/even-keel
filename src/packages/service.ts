@@ -10,7 +10,7 @@ import { PassMemo } from '../pass-memo.js'
 import { bringsServer, NEEDS_USER, Probes, projectPackages } from './check.js'
 import { hubOwned, McpGateway, withoutAuthorization, type GatewayHub, type GatewayOAuth, type GatewayTarget, type LocalMcp } from './gateway.js'
 import { applySettings, keysOf, substitute, upsertEnv, type KeyRules } from './keys.js'
-import { ensureMarketplace, otherPlugins, pluginDir, routeOf, sessionPackages, sessionReach } from './launch.js'
+import { ensureMarketplace, otherPlugins, pluginDir, routeOf, serverOwners, sessionPackages, sessionReach } from './launch.js'
 import { catalogFor, followCatalog, type CatalogBrief } from './follow.js'
 import { Installs } from './installs.js'
 import { current, defaultsOf, installsFor, keepBuiltIn, OWN_SKILLS_PACKAGE, packageSettings, pluginKey, retireCheckpoint, retireOwnSkills, unpinned, type OwnPackages, type PackagesFile, type ServerEntry, type SessionReach } from './model.js'
@@ -460,6 +460,10 @@ export class Packages {
   /** The plugins and servers the project's sessions get from its set now. */
   reach(project: string): SessionReach {
     return sessionReach(this.file, project)
+  }
+
+  serverOwners(project: string): Record<string, { pkg: string; server: string }> {
+    return serverOwners(this.file, project)
   }
 
   /** By task, the installs the project's tasks are pinned to here: a machine elsewhere tells its hub (BTN-1992). */

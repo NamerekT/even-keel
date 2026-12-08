@@ -3,12 +3,12 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { SESSION_FOLDERS } from '../../tally/src/db.js'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
 import { parseConfig } from '../config.js'
-import { DEFAULT_LEAK_NORMS, overCount, type LeakNorms, type StatsLeaks } from './leaks.js'
+import { DEFAULT_LEAK_NORMS, overCount, type LeakChoice, type LeakNorms, type StatsLeaks } from './leaks.js'
 import type { StatsAnswer } from './model.js'
 import { StatsReader } from './reader.js'
-import { mapBigModel, mapHooks, mapOverEstimate } from './leaks-reader.js'
+import { cutsOf, mapBigModel, mapHooks, mapOverEstimate, mapUnused } from './leaks-reader.js'
 
-// The Leaks page's findings from what Tally keeps (BTN-2029, BTN-2030).
+// The Leaks page's findings from what Tally keeps (BTN-2029, BTN-2030, BTN-2032).
 
 const proxy = vi.hoisted(() => ({ query: null as null | ((sql: string, params?: unknown[]) => Promise<unknown>) }))
 vi.mock('pg', () => ({ default: { Client: class {}, Pool: class {
@@ -19,6 +19,7 @@ vi.mock('pg', () => ({ default: { Client: class {}, Pool: class {
 
 let db: PGlite
 let norms: LeakNorms = DEFAULT_LEAK_NORMS
+let choices: LeakChoice[] = []
 let reader: StatsReader
 let leaks: StatsLeaks
 const query = { scope: 'all' as const, account: null, tz: 'UTC', from: '2026-11-01', to: '2026-11-07', project: 'id-abc' }
@@ -107,10 +108,20 @@ beforeAll(async () => {
     ('h3', 's2', '2026-11-02T11:00:40Z', 'PreToolUse', 'PreToolUse:Bash', 400, 'Short note'),
     ('h4', 'chat', '2026-11-02T14:00:30Z', 'PreToolUse', 'PreToolUse:Bash', 90000, 'A chat'),
     ('h5', 's1', '2026-11-10T10:00:30Z', 'PreToolUse', 'PreToolUse:Bash', 90000, 'Later')`)
+  // BTN-2032: what the sessions loaded, and the MCP calls; the skill tasks:split is called in s1 above.
+  const loads = ['s1', 's2', 's3', 's4', 'chat'].flatMap((session) =>
+    [['mcp', 'docs'], ['mcp', 'plugin_tasks_tasks'], ['skill', 'tasks:split'], ['skill', 'video']].map(([kind, name]) => `('${session}', '${kind}', '${name}')`))
+  await db.exec(`insert into session_loads (session_id, kind, name) values ${loads.join(', ')}`)
+  await db.exec(`insert into tool_calls (tool_use_id, session_id, message_id, name, input_hash, brief, at, is_error, error_kind, error_text) values
+    ${[
+      call('mc3', 's3', 'm3a', '12:00:01', 'mcp__plugin_tasks_tasks__task_read', 'hm', 'mcp__plugin_tasks_tasks__task_read'),
+      call('mc4', 's4', 'm4a', '13:00:01', 'mcp__plugin_tasks_tasks__task_read', 'hm', 'mcp__plugin_tasks_tasks__task_read'),
+      call('mcc', 'chat', 'mc', '14:00:01', 'mcp__docs__search', 'hd', 'mcp__docs__search'),
+    ].join(',\n')}`)
   reader = new StatsReader({ host: 'localhost', port: 1, database: 'tally', user: 'reader', password: 'fake' },
     () => ({ ABC: 'C:/abc', XYZ: 'C:/xyz' }), () => parseConfig({ projects: [] }).stats,
     undefined, undefined, undefined, () => 'hub',
-    (project) => (project === 'id-abc' ? { key: 'ABC', norms } : null))
+    (project) => (project === 'id-abc' ? { key: 'ABC', norms, choices } : null))
   leaks = data(await reader.leaks(query))
 }, 30_000)
 
@@ -162,7 +173,7 @@ it("counts a small task's main thread on the top model with high effort, not a l
   expect(leaks.bigModel.rows.map((row) => row.task)).toEqual(['ABC-1'])
   expect(leaks.bigModel.cost).toBeCloseTo(0.15)
   expect(leaks.bigModel.rows[0]).toMatchObject({ estimateMin: 6, model: 'claude-opus-5-5', effort: 'high' })
-  expect(overCount(leaks, null)).toBe(8)
+  expect(overCount(leaks, null)).toBe(9)
 })
 
 it("counts the period's reads of the files asked, with their answers' size, and skips a file nobody read", async () => {
@@ -208,4 +219,58 @@ it("reads with the project's own norms", async () => {
 
 it('answers an error for a project it does not know', async () => {
   expect((await reader.leaks({ ...query, project: 'id-none' })).state).toBe('error')
+})
+
+it('names what every session loads and few call, by sessions with a call, without chats', () => {
+  expect(leaks.unused).toEqual({
+    over: true,
+    sessions: 4,
+    count: 2,
+    rows: [
+      { kind: 'mcp', name: 'docs', sessions: 4, called: 0, recountFrom: null },
+      { kind: 'skill', name: 'video', sessions: 4, called: 0, recountFrom: null },
+    ],
+    postponed: [],
+    kept: [],
+  })
+})
+
+it('judges against the project norm: a share called under it is a finding', () => {
+  const rows = [
+    { kind: 'mcp', name: 'a', sessions: 100, called: 4, recount_from: null, all_sessions: 100 },
+    { kind: 'skill', name: 'b', sessions: 100, called: 5, recount_from: null, all_sessions: 100 },
+  ]
+  expect(mapUnused(rows, DEFAULT_LEAK_NORMS, [], Date.parse('2026-11-08T00:00:00Z')).rows.map((row) => row.name)).toEqual(['a'])
+  expect(mapUnused(rows, { ...DEFAULT_LEAK_NORMS, unusedShare: 10 }, [], 0)).toMatchObject({ over: true, count: 2, sessions: 100 })
+  expect(mapUnused([], DEFAULT_LEAK_NORMS, [], 0)).toEqual({ over: false, sessions: 0, count: 0, rows: [], postponed: [], kept: [] })
+})
+
+it('leaves out what is kept and what is postponed for a week, and lists them apart', () => {
+  const now = Date.parse('2026-11-08T12:00:00Z')
+  const rows = [
+    { kind: 'mcp', name: 'docs', sessions: 4, called: 0, recount_from: null, all_sessions: 4 },
+    { kind: 'skill', name: 'video', sessions: 4, called: 0, recount_from: null, all_sessions: 4 },
+  ]
+  const chosen: LeakChoice[] = [
+    { kind: 'mcp', name: 'docs', choice: 'postpone', at: '2026-11-05T10:00:00.000Z' },
+    { kind: 'skill', name: 'video', choice: 'keep', at: '2026-11-01T10:00:00.000Z' },
+  ]
+  expect(mapUnused(rows, DEFAULT_LEAK_NORMS, chosen, now)).toEqual({
+    over: false,
+    sessions: 4,
+    count: 0,
+    rows: [],
+    postponed: [{ kind: 'mcp', name: 'docs', at: '2026-11-05T10:00:00.000Z', until: '2026-11-12T10:00:00.000Z' }],
+    kept: [{ kind: 'skill', name: 'video', at: '2026-11-01T10:00:00.000Z' }],
+  })
+  expect(cutsOf(chosen, now)).toEqual([])
+  expect(cutsOf(chosen, Date.parse('2026-11-12T10:00:00Z'))).toEqual([{ kind: 'mcp', name: 'docs', since: '2026-11-05T10:00:00.000Z' }])
+})
+
+it('counts a postponement run out again only by the sessions from the day after it was postponed', async () => {
+  choices = [{ kind: 'mcp', name: 'docs', choice: 'postpone', at: '2026-11-01T09:00:00.000Z' }, { kind: 'skill', name: 'video', choice: 'postpone', at: '2026-11-02T09:00:00.000Z' }]
+  const again = data(await reader.leaks({ ...query, to: '2026-11-09' }))
+  // video was postponed on the day of every session: none is left to judge it by.
+  expect(again.unused.rows).toEqual([{ kind: 'mcp', name: 'docs', sessions: 4, called: 0, recountFrom: '2026-11-02T00:00:00.000Z' }])
+  choices = []
 })

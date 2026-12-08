@@ -187,6 +187,12 @@ export class ConfigStore {
     this.saveShared({ ...form, machinesAddress: address }, form)
   }
 
+  /** "Hidden skills" alone, whole: the Leaks page hides a skill few sessions call (BTN-2032). */
+  saveHiddenSkills(names: string[]): void {
+    const form = this.view().shared
+    this.saveShared({ ...form, hiddenSkills: names }, form)
+  }
+
   /** `parallel` alone: the own machine's capacity, set on its page (BTN-1272). */
   saveParallel(parallel: number): void {
     const form = this.view().shared

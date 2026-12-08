@@ -5,7 +5,7 @@ import { parseStatsFilter, type StatsFilter } from './model.js'
  * of Even Keel and of a project; the subtasks of BTN-2026 add their own names here.
  */
 export const LEAK_NORM_KEYS = [
-  'startTokens', 'rampTokens', 'rereadShare', 'loopRepeats', 'overEstimate', 'smallTaskMinutes', 'hookTokens', 'heavyTokens', 'instructionBytes', 'fileLines',
+  'startTokens', 'rampTokens', 'rereadShare', 'loopRepeats', 'overEstimate', 'smallTaskMinutes', 'hookTokens', 'heavyTokens', 'instructionBytes', 'fileLines', 'unusedShare',
 ] as const
 export type LeakNormKey = (typeof LEAK_NORM_KEYS)[number]
 export type LeakNorms = Record<LeakNormKey, number>
@@ -21,6 +21,7 @@ export const DEFAULT_LEAK_NORMS: LeakNorms = {
   heavyTokens: 20_000,
   instructionBytes: 13_000,
   fileLines: 800,
+  unusedShare: 5,
 }
 
 /** The range a norm is checked against, both ends included. */
@@ -35,6 +36,7 @@ export const LEAK_NORM_LIMITS: Record<LeakNormKey, { min: number; max: number }>
   heavyTokens: { min: 1_000, max: 1_000_000 },
   instructionBytes: { min: 1_000, max: 1_000_000 },
   fileLines: { min: 100, max: 100_000 },
+  unusedShare: { min: 1, max: 100 },
 }
 
 export const isLeakNorm = (key: string, value: unknown): boolean =>
@@ -200,6 +202,77 @@ export interface HookLeak {
   rows: HookRow[]
 }
 
+/** What a session loads at its start and may never use: an MCP server or a skill of the skill listing. */
+export type LoadKind = 'mcp' | 'skill'
+export const LOAD_KINDS: readonly LoadKind[] = ['mcp', 'skill']
+
+/** `postpone` — judged again a week later, by the sessions after its day; `keep` — never shown as a leak again. */
+export type LeakChoiceKind = 'postpone' | 'keep'
+
+/** A project's choice of the "Connected but barely used" window (BTN-2032), kept in the state database. */
+export interface LeakChoice {
+  kind: LoadKind
+  name: string
+  choice: LeakChoiceKind
+  /** When it was chosen, ISO. */
+  at: string
+}
+
+export const POSTPONE_DAYS = 7
+
+/** A row's choice in the window: `off` turns an MCP server's package off or hides a skill. */
+export type LeakAction = 'off' | LeakChoiceKind
+
+/** Command `leaks/apply`'s item. */
+export interface LeakApplyItem {
+  kind: LoadKind
+  name: string
+  action: LeakAction
+}
+
+/** An MCP server the page may turn off: the package it comes from; `tracker` — it is the tracker's, never turned off. */
+export interface LeakServer {
+  pkg: string
+  tracker: boolean
+}
+
+export interface UnusedRow {
+  kind: LoadKind
+  name: string
+  /** The period's sessions that loaded it. */
+  sessions: number
+  /** Of them, the sessions that called it. */
+  called: number
+  /** A postponement ran out: only sessions from this day on count, ISO; `null` — every session of the period. */
+  recountFrom: string | null
+}
+
+export interface PostponedRow {
+  kind: LoadKind
+  name: string
+  at: string
+  /** When it is judged again, ISO. */
+  until: string
+}
+
+export interface KeptRow {
+  kind: LoadKind
+  name: string
+  at: string
+}
+
+/** MCP servers and skills every session loads, called in fewer sessions than the norm's percent of them. */
+export interface UnusedLeak {
+  over: boolean
+  /** The period's sessions. */
+  sessions: number
+  /** Under the norm; `rows` names them all, the least called first. */
+  count: number
+  rows: UnusedRow[]
+  postponed: PostponedRow[]
+  kept: KeptRow[]
+}
+
 export interface StatsLeaks {
   at: string
   /** The project's key, as Tally knows it. */
@@ -213,6 +286,7 @@ export interface StatsLeaks {
   bigModel: BigModelLeak
   hooks: HookLeak
   heavy: HeavyLeak
+  unused: UnusedLeak
 }
 
 /** A finding Tally tells. */
@@ -226,7 +300,7 @@ export const INVENTORY_LEAKS: readonly InventoryLeakId[] = ['instructions', 'big
 
 /** The page's order: sections, and the findings within each. */
 export const LEAK_SECTIONS: ReadonlyArray<{ id: LeakSection; leaks: LeakId[] }> = [
-  { id: 'start', leaks: ['start', 'instructions', 'hooks'] },
+  { id: 'start', leaks: ['start', 'unused', 'instructions', 'hooks'] },
   { id: 'work', leaks: ['reread', 'ramp', 'loops', 'heavy', 'bigFiles'] },
   { id: 'tasks', leaks: ['overEstimate', 'bigModel'] },
 ]
@@ -379,6 +453,8 @@ export interface LeaksInventory {
   /** The newest session's start among the machines; `null` — none read. */
   start: StartBreakdown | null
   bigFiles: BigFilesLeak
+  /** By the name a session's tools carry, the project's MCP servers a package brings (BTN-2032). */
+  servers: Record<string, LeakServer>
 }
 
 export function parseLeaksQuery(params: URLSearchParams): LeaksQuery {

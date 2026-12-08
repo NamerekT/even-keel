@@ -9,7 +9,7 @@ import type { ArchivedRow } from '../logbook/archive.js'
 import { readCompare, readRuleDiff, readRules, type RulesDb } from './rules-reader.js'
 import { readSteps, readTaskActive, readTaskSteps } from './steps-reader.js'
 import { readFileReads, readLeaks, type FileReads } from './leaks-reader.js'
-import type { LeakNorms, LeaksQuery, StatsLeaks } from './leaks.js'
+import type { LeakChoice, LeakNorms, LeaksQuery, StatsLeaks } from './leaks.js'
 import { builtTallyVersion, TALLY_SCHEMA_VERSION, tallyVersion } from './tally-schema.js'
 import type { StatsSteps } from './steps.js'
 export { mapHistory, mapPeriod, mapTask, type PeriodRows } from './reader-maps.js'
@@ -416,8 +416,11 @@ export class StatsReader {
     private readonly built: () => number = builtTallyVersion,
     /** The hub's own machine: its rows carry no machine (BTN-1280). Asked only for a filter by machine. */
     private readonly ownMachine: () => string = () => '',
-    /** The Leaks page's project by its id: its key and the norms it ends up with; `null` — no such project. */
-    private readonly leakTarget: (project: string) => { key: string; norms: LeakNorms } | null = () => null,
+    /**
+     * The Leaks page's project by its id: its key, the norms it ends up with and its choices of postponed and kept
+     * items (BTN-2032); `null` — no such project.
+     */
+    private readonly leakTarget: (project: string) => { key: string; norms: LeakNorms; choices?: LeakChoice[] } | null = () => null,
   ) {
     this.setReader(settings)
   }
@@ -578,7 +581,7 @@ export class StatsReader {
     const target = this.leakTarget(query.project)
     return this.cached(`leaks|${JSON.stringify(query)}|${JSON.stringify(target)}`, (pool) => {
       if (target === null) throw new Error(`no project ${query.project}`)
-      return readLeaks(this.db(pool), query, target.key, target.norms, this.ownMachine())
+      return readLeaks(this.db(pool), query, target.key, target.norms, this.ownMachine(), target.choices)
     })
   }
 

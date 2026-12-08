@@ -81,6 +81,8 @@ export async function collect(settings: DbSettings, root: string, home: string, 
     await db.backfillActivity()
     const leakInputs = await db.backfillLeakInputs()
     if (leakInputs !== null) log(leakInputs === 'done' ? 'tally: old rows have their answer sizes and hook texts' : 'tally: filling answer sizes and hook texts of old rows, resumes next run')
+    const sessionLoads = leakInputs === 'more' ? null : await db.backfillSessionLoads()
+    if (sessionLoads !== null) log(sessionLoads === 'done' ?'tally: old sessions have their loaded MCP servers and skills' : 'tally: filling loaded MCP servers and skills of old sessions, resumes next run')
     await db.syncPrices(config.prices)
     await db.writeLlmCosts(translations ?? [])
 

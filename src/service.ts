@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { AccessBook } from './access/book.js'
 import { InviteDesk } from './access/invites.js'
 import { PageOrigins } from './access/origins.js'
+import { LeakChoices } from './leaks/choices.js'
 import { PasskeyDesk } from './access/passkeys.js'
 import { KeyTries } from './access/key-tries.js'
 import { RateLimit } from './access/rate.js'
@@ -225,6 +226,7 @@ const context = {
   get mcpPort() { return mcpPort },
   get memory() { return memory },
   get mergeMarks() { return mergeMarks },
+  get leakChoices() { return leakChoices },
   get pendingCloses() { return pendingCloses },
   set mcpPort(value: typeof mcpPort) { mcpPort = value },
   get models() { return models },
@@ -368,6 +370,8 @@ const machineDb = await openMachineDatabase(join(stateDirOf(), MACHINE_DIR))
 if (await importMachineStores(machineDb, db, new Date())) console.log('machine: the account limits, account settings and CLI copies moved into the machine database')
 /** The tasks the merge closer closed and the commits main had of their branches then (BTN-689). */
 const mergeMarks = new MergeMarks(await loadMergeMarks(db), (mark) => writes.add(`the close of ${mark.task}`, saveMergeMark(db, mark)))
+/** The projects' postponed and kept items of the Leaks page (BTN-2032). */
+const leakChoices = await LeakChoices.load(db)
 /** The merged pull requests' tasks whose close the tracker refused, retried by the merge closers (BTN-1163). */
 const pendingCloses = new PendingCloses()
 /** What each task's sessions run on, set on its card (BTN-983), and the projects whose run labels are still to be moved. */

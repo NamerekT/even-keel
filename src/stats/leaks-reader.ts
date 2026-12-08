@@ -4,7 +4,11 @@ import {
   type BigModelLeak,
   type HeavyLeak,
   type HookLeak,
+  POSTPONE_DAYS,
+  type LeakChoice,
   type LeakNorms,
+  type LoadKind,
+  type UnusedLeak,
   type LeaksQuery,
   type LoopsLeak,
   type OverEstimateLeak,
@@ -204,6 +208,35 @@ group by f.event, f.signature
 order by avg(f.chars) desc, f.event, f.signature
 limit ${TOP_ROWS}`
 
+// What the period's sessions loaded (BTN-2032) and in how many each was called: an MCP server by its tools' prefix, a
+// skill by the `Skill` call's brief `Skill <name>`, a subagent's call included. $11 is the postponements run out,
+// `[{kind, name, since}]`: such an item counts only by the sessions that started from the local day after `since`.
+const UNUSED = `${SCOPED}, mine as (
+  select o.session_id, min(o.at) as at from own o where o.session_id in (select session_id from scoped) group by o.session_id
+), cuts as (
+  select c->>'kind' as kind, c->>'name' as name,
+    (date_trunc('day', (c->>'since')::timestamptz at time zone $3::text) + interval '1 day') at time zone $3::text as lo
+  from jsonb_array_elements($11::jsonb) c
+), loaded as (
+  select sl.kind, sl.name, sl.session_id, cuts.lo
+  from session_loads sl join mine on mine.session_id = sl.session_id
+  left join cuts on cuts.kind = sl.kind and cuts.name = sl.name
+  where cuts.lo is null or mine.at >= cuts.lo
+), called as (
+  select tc.session_id, 'mcp' as kind, substring(tc.name from '^mcp__(.+?)__') as name
+  from tool_calls tc join mine on mine.session_id = tc.session_id
+  where tc.name like 'mcp%'
+  union
+  select tc.session_id, 'skill', split_part(tc.brief, ' ', 2)
+  from tool_calls tc join mine on mine.session_id = tc.session_id
+  where tc.name = 'Skill'
+)
+select l.kind, l.name, count(*) as sessions, count(c.session_id) as called, min(l.lo) as recount_from,
+  (select count(*) from mine) as all_sessions
+from loaded l left join called c on c.session_id = l.session_id and c.kind = l.kind and c.name = l.name
+group by l.kind, l.name
+order by l.kind, l.name`
+
 const num = (value: unknown): number => Number(value ?? 0)
 const tokensOf = (chars: unknown): number => Math.round(num(chars) / CHARS_PER_TOKEN)
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : [])
@@ -321,6 +354,34 @@ export function mapHooks(rows: Row[], norms: LeakNorms, ownMachine: string): Hoo
   return { over: worst !== null && worst > norms.hookTokens, tokens: worst, rows: found }
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+const untilOf = (choice: LeakChoice): string => new Date(Date.parse(choice.at) + POSTPONE_DAYS * DAY_MS).toISOString()
+const sameItem = (choice: LeakChoice, kind: unknown, name: unknown) => choice.kind === kind && choice.name === name
+const isoOf = (value: unknown): string | null => (value === null || value === undefined ? null : new Date(value instanceof Date ? value : String(value)).toISOString())
+
+/** The postponements run out by `now`: the reader counts them again only by the sessions after their day. */
+export function cutsOf(choices: readonly LeakChoice[], now: number): Array<{ kind: LoadKind; name: string; since: string }> {
+  return choices.filter((each) => each.choice === 'postpone' && Date.parse(untilOf(each)) <= now).map((each) => ({ kind: each.kind, name: each.name, since: each.at }))
+}
+
+export function mapUnused(rows: Row[], norms: LeakNorms, choices: readonly LeakChoice[], now: number): UnusedLeak {
+  const waiting = choices.filter((each) => each.choice === 'postpone' && Date.parse(untilOf(each)) > now)
+  const kept = choices.filter((each) => each.choice === 'keep')
+  const found = rows
+    .filter((row) => ![...waiting, ...kept].some((each) => sameItem(each, row.kind, row.name)))
+    .filter((row) => num(row.sessions) > 0 && (num(row.called) * 100) / num(row.sessions) < norms.unusedShare)
+    .map((row) => ({ kind: row.kind as LoadKind, name: String(row.name), sessions: num(row.sessions), called: num(row.called), recountFrom: isoOf(row.recount_from) }))
+    .sort((a, b) => a.called / a.sessions - b.called / b.sessions || b.sessions - a.sessions || a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name))
+  return {
+    over: found.length > 0,
+    sessions: num(rows[0]?.all_sessions),
+    count: found.length,
+    rows: found,
+    postponed: waiting.map((each) => ({ kind: each.kind, name: each.name, at: each.at, until: untilOf(each) })),
+    kept: kept.map((each) => ({ kind: each.kind, name: each.name, at: each.at })),
+  }
+}
+
 export interface FileReads {
   path: string
   reads: number
@@ -334,9 +395,9 @@ export async function readFileReads(db: LeaksDb, query: LeaksQuery, key: string,
   return rows.map((row) => ({ path: String(row.path), reads: num(row.reads), chars: num(row.chars) }))
 }
 
-export async function readLeaks(db: LeaksDb, query: LeaksQuery, key: string, norms: LeakNorms, ownMachine = ''): Promise<StatsLeaks> {
+export async function readLeaks(db: LeaksDb, query: LeaksQuery, key: string, norms: LeakNorms, ownMachine = '', choices: readonly LeakChoice[] = [], now = Date.now()): Promise<StatsLeaks> {
   const extra = (norm?: number) => [query.from, query.to, key, ...(norm === undefined ? [] : [norm])]
-  const [start, reread, loops, ramp, overEstimate, bigModel, hooks, heavy] = await Promise.all([
+  const [start, reread, loops, ramp, overEstimate, bigModel, hooks, heavy, unused] = await Promise.all([
     db.base(START, query, extra()),
     db.base(REREAD, query, extra()),
     db.base(LOOPS, query, extra(norms.loopRepeats)),
@@ -345,6 +406,7 @@ export async function readLeaks(db: LeaksDb, query: LeaksQuery, key: string, nor
     db.base(BIG_MODEL, query, extra(norms.smallTaskMinutes)),
     db.base(HOOKS, query, extra()),
     db.base(HEAVY, query, extra(norms.heavyTokens)),
+    db.base(UNUSED, query, [query.from, query.to, key, JSON.stringify(cutsOf(choices, now))]),
   ])
   return {
     at: new Date().toISOString(),
@@ -358,5 +420,6 @@ export async function readLeaks(db: LeaksDb, query: LeaksQuery, key: string, nor
     bigModel: mapBigModel(bigModel!),
     hooks: mapHooks(hooks!, norms, ownMachine),
     heavy: mapHeavy(heavy!),
+    unused: mapUnused(unused!, norms, choices, now),
   }
 }

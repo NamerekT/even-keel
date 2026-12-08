@@ -34,7 +34,7 @@ import type { TallyMode } from './stats/mode.js'
 import type { AccountSpend, AccountTokens, PeriodQuery, StatsAnswer, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail } from './stats/model.js'
 import type { CompareQuery, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from './stats/rules.js'
 import type { StatsSteps } from './stats/steps.js'
-import type { LeakNormKey, LeaksInventory, LeaksQuery, StatsLeaks } from './stats/leaks.js'
+import type { LeakApplyItem, LeakNormKey, LeaksInventory, LeaksQuery, LoadKind, StatsLeaks } from './stats/leaks.js'
 import type { TaskCard } from './tracker/card.js'
 import type { LabelChange } from './tracker/labels.js'
 import type { TaskRun } from './sessions/runs.js'
@@ -231,6 +231,10 @@ export interface SettingsControl {
   badge(project: string, badge: BadgeSettings | null): void
   /** The project's own Leaks norms (BTN-2029) from the page's "Norms" modal; a norm left out stays, `null` — back to Even Keel's. */
   leakNorms(project: string, values: Partial<Record<LeakNormKey, number | null>>): void
+  /** The "Connected but barely used" window's "Apply" (BTN-2032): checked whole before anything changes. */
+  applyLeaks(project: string, items: LeakApplyItem[]): Promise<void>
+  /** Project settings' "Return" of a postponed or kept item: it is judged again at once. */
+  returnLeak(project: string, kind: LoadKind, name: string): Promise<void>
   /** The badge dialog's "Check" of a Worker's address and name with the push secret: a push, then a read of the picture. */
   checkBadge(project: string, url: string, slug: string): Promise<BadgeCheck>
   /** The toast's "Close": no toast for this version, a later one shows it again. */

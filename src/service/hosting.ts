@@ -28,6 +28,7 @@ import { projectGitCredentials } from './git-credentials.js'
 import { stepJobs } from '../jobs/runner.js'
 import { trustFolder } from '../claude/trust.js'
 import { leaksInventory } from './leaks-inventory.js'
+import { applyProjectLeaks, projectLeakServers, returnProjectLeak } from './leak-choices.js'
 import { gitSwitchBlock, turnGitOn, uncommittedChanges } from '../projects/git-mode.js'
 import { removalBlock } from '../projects/removal.js'
 import { remotesIn, repositoryRemotes, sameRepository } from '../projects/remotes.js'
@@ -131,6 +132,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'intake'
   | 'keepWarm'
   | 'launches'
+  | 'leakChoices'
   | 'linkFor'
   | 'linkOf'
   | 'listen'
@@ -556,6 +558,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         ctx.configStore.saveLeakNorms(project, values)
         console.log(`page: the Leaks norms of ${projectLabel(ctx.configStore.current, project)} are written to the config`)
       },
+      applyLeaks: (project, items) => applyProjectLeaks(ctx, project, items),
+      returnLeak: (project, kind, name) => returnProjectLeak(ctx, project, kind, name),
       checkBadge: (project, url, slug) => ctx.badges.check(project, url, slug),
       dismissUpdate: (version) => {
         ctx.dismissedUpdate = version
@@ -795,6 +799,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
               return answer.state === 'ok' ? answer.data : null
             },
             log: (line) => console.log(line),
+            servers: (project) => projectLeakServers(ctx, project),
           },
           query,
         ),

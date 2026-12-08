@@ -1,7 +1,7 @@
 import { mergeInventory, type MachineAnswer } from '../leaks/merge.js'
 import type { MachineLeaks } from '../machine/services.js'
 import type { FileReads } from '../stats/leaks-reader.js'
-import type { LeakNorms, LeaksInventory, LeaksQuery } from '../stats/leaks.js'
+import type { LeakNorms, LeakServer, LeaksInventory, LeaksQuery } from '../stats/leaks.js'
 import { HISTORY_ASK_MS, within } from './task-history.js'
 
 /** A machine of the project's pool; `leaks` `undefined` — off the link. */
@@ -18,6 +18,8 @@ export interface LeaksInventoryDeps {
   /** The period's reads of the files in Tally; `null` — Tally off or failing. */
   reads: (query: LeaksQuery, paths: string[]) => Promise<FileReads[] | null>
   log: (line: string) => void
+  /** The project's MCP servers a package brings (BTN-2032); none by default. */
+  servers?: (project: string) => Record<string, LeakServer>
   /** `HISTORY_ASK_MS` by default (tests). */
   waitMs?: number
   now?: () => Date
@@ -49,5 +51,6 @@ export async function leaksInventory(deps: LeaksInventoryDeps, query: LeaksQuery
   const missing = pool.filter((_, at) => asked[at] === 'missing').map((each) => each.machine)
   const paths = [...new Set(answers.flatMap((answer) => answer.here.bigFiles.map((file) => file.path)))]
   const reads = await deps.reads(query, paths)
-  return mergeInventory({ at: (deps.now ?? (() => new Date()))().toISOString(), norms, answers, missing, reads })
+  const merged = mergeInventory({ at: (deps.now ?? (() => new Date()))().toISOString(), norms, answers, missing, reads })
+  return { ...merged, servers: deps.servers?.(query.project) ?? {} }
 }
