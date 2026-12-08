@@ -496,6 +496,18 @@ button.tools__toggle:hover {
   color: var(--lamp-error);
 }
 
+/* How long a call ran: after its text and marks, on their baseline (BTN-1303). */
+.tools__took {
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tools__took--long {
+  color: var(--lamp-waiting);
+}
+
 .tools__chevron {
   display: inline-block;
   transition: transform var(--motion-fast);
@@ -587,6 +599,13 @@ button.tools__toggle:hover {
 .transcript__turn-text {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The running command's clock and its usual time: never cut, the action after it is (BTN-1303). */
+.transcript__turn-usual {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 

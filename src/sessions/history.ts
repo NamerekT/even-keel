@@ -5,6 +5,7 @@ import { blocksOf, imagesOf, parseEntry, type TranscriptImage } from './entry.js
 import { transcriptFolds as folds } from './fold-cache.js'
 import { firstOfLines } from './lines.js'
 import { expandPromptFile } from './prompt-file.js'
+import { feedFrom } from './took.js'
 import { TranscriptFold, type Feed, type FeedExtras, type SubagentFeed, type TranscriptSummary } from './transcript.js'
 
 const SESSION_ID = /^[0-9a-f][0-9a-f-]{7,63}$/i
@@ -43,7 +44,7 @@ export async function readTranscript(projectsDir: string, sessionId: string, aft
   if (file === undefined) return undefined
   const summary = await folds.summary(file, results ? 'feed+results' : 'feed', () => new TranscriptFold(Infinity, true, expandPromptFile, { results }))
   if (summary === undefined) return undefined
-  const feed: Feed = { lines: summary.feed.slice(after), turn: summary.turn }
+  const feed: Feed = { ...feedFrom(summary.feed, after), turn: summary.turn }
   if (extras.subagents === true) feed.subagents = await readSubagents(join(dirname(file), basename(file, '.jsonl'), 'subagents'), results)
   return feed
 }

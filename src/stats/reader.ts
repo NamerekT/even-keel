@@ -12,6 +12,7 @@ import { readFileReads, readLeaks, type FileReads } from './leaks-reader.js'
 import type { LeakChoice, LeakNorms, LeaksQuery, StatsLeaks } from './leaks.js'
 import { builtTallyVersion, TALLY_SCHEMA_VERSION, tallyVersion } from './tally-schema.js'
 import type { StatsSteps } from './steps.js'
+import { readUsual, usualOf } from './usual-reader.js'
 export { mapHistory, mapPeriod, mapTask, type PeriodRows } from './reader-maps.js'
 import type { StatsConfig } from '../state.js'
 import type { CompareQuery, CompareSettings, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from './rules.js'
@@ -577,6 +578,15 @@ export class StatsReader {
   steps(query: PeriodQuery): Promise<StatsAnswer<StatsSteps>> {
     const key = `steps|${JSON.stringify(query)}`
     return this.cached(key, (pool) => readSteps(this.db(pool), query))
+  }
+
+  /**
+   * The usual seconds of each of `commands` in project `project` (its key), the session's own runs left out (BTN-1303).
+   * One read a session serves every command its feed shows, so a new command asks the cache, not Tally.
+   */
+  async usual(project: string, sessionId: string, commands: string[]): Promise<StatsAnswer<Record<string, number>>> {
+    const answer = await this.cached(`usual|${project}|${sessionId}`, (pool) => readUsual(this.db(pool), project, sessionId))
+    return answer.state === 'ok' ? { state: 'ok', data: usualOf(answer.data, commands) } : answer
   }
 
   /** The norms are part of the key: a norm changed on the page reads again at once. */

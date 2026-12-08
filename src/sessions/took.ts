@@ -1,0 +1,40 @@
+import type { Feed, FeedLine } from './feed.js'
+
+/**
+ * How far a call's line may stand before the moment its run began: Copilot's line is the model's request, the run is
+ * its own later event. A call that ended so much before the reader's last line was over before the reader got it.
+ */
+const LATE_SLACK_MS = 5 * 60_000
+
+/** The ms between two moments of a transcript; `undefined` when either is not a time or the end comes first. */
+export function tookOf(from: string, to: string): number | undefined {
+  const took = Date.parse(to) - Date.parse(from)
+  return Number.isFinite(took) && took >= 0 ? took : undefined
+}
+
+/** The lines of a whole feed from `after` on, with the times of earlier calls the reader may have got still running. */
+export function feedFrom(lines: FeedLine[], after: number): Pick<Feed, 'lines' | 'took'> {
+  const took = lateTook(lines, after)
+  return { lines: lines.slice(after), ...(took === undefined ? {} : { took }) }
+}
+
+/**
+ * `took` of the calls before line `after` that ended no earlier than the latest of those lines, less a slack: a reader
+ * holding the lines up to `after` read them while such a call could still run, and its line came without a time. A call
+ * ended long before had its time when the reader got its line. `undefined` — no such call.
+ */
+export function lateTook(lines: readonly FeedLine[], after: number): Record<string, number> | undefined {
+  const before = lines.slice(0, Math.max(0, after))
+  const latest = before.reduce<number | null>((most, line) => {
+    const at = Date.parse(line.at)
+    return Number.isFinite(at) && (most === null || at > most) ? at : most
+  }, null)
+  const late: Record<string, number> = {}
+  for (const line of before) {
+    if (line.kind !== 'tool' || line.took === undefined || line.tool === undefined) continue
+    const start = Date.parse(line.at)
+    if (latest !== null && Number.isFinite(start) && start + line.took < latest - LATE_SLACK_MS) continue
+    late[line.tool] = line.took
+  }
+  return Object.keys(late).length === 0 ? undefined : late
+}

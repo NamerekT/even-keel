@@ -65,6 +65,8 @@ export interface FeedLine {
   entry?: number
   /** The output of a tool line's call, uncut, only in a read for the logbook that asks for results (`FeedExtras.results`). */
   result?: string
+  /** How long a tool line's call ran, in ms, only in a whole transcript; absent — it runs yet, or the agent does not tell (BTN-1303). */
+  took?: number
 }
 
 /** What a read of a whole transcript for the logbook adds to its lines (BTN-1879); the page never asks for either. */
@@ -122,6 +124,11 @@ export interface Feed {
    * the agent keeps no subagents' transcripts (Codex).
    */
   subagents?: SubagentFeed[]
+  /**
+   * `took` of calls whose lines come before the read's first one and may have ended after the reader got them
+   * (`lateTook`), by call id: a reader that reads from a line on adds them to the lines it has. Absent — none.
+   */
+  took?: Record<string, number>
 }
 
 export interface TranscriptSummary {

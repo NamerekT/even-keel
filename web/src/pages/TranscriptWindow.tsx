@@ -5,7 +5,7 @@ import type { SessionMail } from '../../../src/sessions/mail.js'
 import type { FeedLine, Turn } from '../../../src/sessions/transcript.js'
 import { isOwnName } from '../../../src/chain/fix.js'
 import type { ContextScale, SessionView } from '../../../src/state.js'
-import { formatElapsed, formatLineTime } from '../format.js'
+import { formatClock, formatElapsed, formatLineTime } from '../format.js'
 import { formatCombo } from '../hotkeys/combo.js'
 import { useDialogHotkey, useHotkeyLayout } from '../hotkeys/useHotkeys.js'
 import { localized, say, t } from '../i18n/index.js'
@@ -43,6 +43,7 @@ import { useFileDrop } from './useFileDrop.js'
 import { NoticeFixButton } from './FixButtons.js'
 import { SelectionReply } from './SelectionReply.js'
 import { ChatTaskRefs } from './ChatTaskRefs.js'
+import { runningCommand, UsualContext, useUsualTimes, withTook } from './usualTimes.js'
 import './transcript.css'
 
 const POLL_MS = 5_000
@@ -180,6 +181,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // Everything the feed is built of is kept between renders: a live state event that leaves the feed alone must not
   // rebuild it, its cost grows with the chat (BTN-1919).
   const feed = useMemo(() => (lines == null ? null : sentFeed(lines, sent)), [lines, sent])
+  const usual = useUsualTimes(task?.project ?? chat?.project, sessionId, lines)
   const all = feed?.all ?? null
   const marks = useMemo(() => feed?.marks ?? new Map<FeedLine, FeedMark>(), [feed])
   const delivered = useMemo(() => sent.filter((each) => each.failed !== true), [sent])
@@ -317,9 +319,9 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         if (queued?.length) setSent(now => observeMessages(now, [], queued))
         if (found === null) {
           if (from === 0) setLines(null)
-        } else if (from === 0 || found.lines.length > 0) {
+        } else if (from === 0 || found.lines.length > 0 || found.took !== undefined) {
           count.current = from + found.lines.length
-          setLines((current) => (from === 0 || current == null ? found.lines : [...current, ...found.lines]))
+          setLines((current) => (from === 0 || current == null ? found.lines : [...withTook(current, found.took), ...found.lines]))
         }
         setReadFor(sessionId)
       } catch (reason) {
@@ -381,8 +383,10 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const turning = turnSession(chat?.session, ownSession, handing.shown !== null)
   const waitsInBackground = turning?.background != null
   const ends = useMemo(() => turnEnds(entries ?? [], turning), [entries, turning === null, waitsInBackground])
+  const command = runningCommand(lines, turn?.tool, usual)
   const turnLine = turning !== null && (
     <TurnLine
+      command={command}
       facts={{
         working: true,
         turn,
@@ -475,6 +479,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             <div ref={listRef} className="transcript__scroll" {...pinHandlers}>
               {feedTop}
               <ChatTaskRefs>
+                <UsualContext.Provider value={usual}>
                 <TranscriptLines
                   entries={entries}
                   marks={marks}
@@ -488,6 +493,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                   onAccept={accepts ? accept : undefined}
                   signIn={signIn}
                 />
+                </UsualContext.Provider>
               </ChatTaskRefs>
             </div>
           ) : null}
@@ -566,7 +572,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
 /**
  * The current action and its ticking clock. During delivery the mark under the message takes their place (BTN-1362).
  */
-function TurnLine({ facts }: { facts: TurnFacts }) {
+function TurnLine({ facts, command }: { facts: TurnFacts; command: { since: string; usual: number } | null }) {
   const now = useNow(TICK_MS)
   const phase = turnPhase(facts, now.getTime())
   if (phase === null || phase.kind === 'delivering') return null
@@ -577,14 +583,18 @@ function TurnLine({ facts }: { facts: TurnFacts }) {
       : phase.kind === 'thinking'
         ? t.session.chat.thinking
         : t.session.chat.running(phase.tool)
-  return <TurnRow doing={doing} elapsed={elapsed} since={phase.since} />
+  // The running command's own clock against its usual time (BTN-1303), a fact of its own before the action.
+  const usual = phase.kind === 'running' && command !== null
+    ? t.session.chat.tools.runningUsual(formatClock(now.getTime() - Date.parse(command.since)), formatClock(command.usual * 1000))
+    : undefined
+  return <TurnRow doing={doing} elapsed={elapsed} since={phase.since} usual={usual} />
 }
 
 /**
  * The lamp, the turn's clock as a grey pill of a fixed width, then what the session does: the action's text always starts
  * at one place, and a long one is cut, never the pill (BTN-1427). The pill's tip tells when the turn began.
  */
-export function TurnRow({ doing, elapsed, since }: { doing: string; elapsed: string | null; since: string | null }) {
+export function TurnRow({ doing, elapsed, since, usual }: { doing: string; elapsed: string | null; since: string | null; usual?: string }) {
   const pill = elapsed === null ? null : <span className="count-badge transcript__turn-time">{elapsed}</span>
   return (
     <span className="transcript__turn">
@@ -596,6 +606,7 @@ export function TurnRow({ doing, elapsed, since }: { doing: string; elapsed: str
       ) : (
         pill
       )}
+      {usual !== undefined && <span className="transcript__turn-usual">{usual}</span>}
       <span className="transcript__turn-text">{doing}</span>
     </span>
   )

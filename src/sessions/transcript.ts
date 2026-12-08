@@ -26,6 +26,7 @@ import { remoteUrlOf } from './remote.js'
 import { SHARE_TOOL, shareOf, type Share } from './share.js'
 import { SIGN_IN_CONTINUE } from './signins.js'
 import { withoutToolHint } from './tool-hint.js'
+import { tookOf } from './took.js'
 
 /** The CLI's refusal of a sign-in that ran out, "Login expired · Please run /login" (BTN-2024), whatever `error` it names. */
 const SIGN_IN_ASKED = /\bplease run \/login\b/i
@@ -121,7 +122,7 @@ export class TranscriptFold {
   private summed: TranscriptSummary | undefined
   /** The entries with a `uuid` pushed so far: the number of a whole transcript's lines (`FeedLine.entry`). */
   private entries = 0
-  /** The tool lines waiting for their call's output, by call id: only with `results`. */
+  /** The tool lines of a whole transcript waiting for their call's result, by call id: its time, and its output with `results`. */
   private readonly callLines = new Map<string, FeedLine>()
 
   /**
@@ -310,7 +311,7 @@ export class TranscriptFold {
         if (this.whole) Object.assign(line, callFacts(block.name, input, editSize(block.name, input)))
         if (this.whole && typeof block.id === 'string') {
           line.tool = block.id
-          if (this.extras.results === true) this.callLines.set(block.id, line)
+          this.callLines.set(block.id, line)
           if (block.name === 'Read' && typeof input.file_path === 'string') this.readFiles.set(block.id, input.file_path.split(/[\\/]/).pop()!)
         }
         if (this.whole && block.name === SHARE_TOOL) line.share = shareOf(input, entry.cwd ?? '')
@@ -340,7 +341,9 @@ export class TranscriptFold {
       const call = this.callLines.get(block.tool_use_id)
       if (call !== undefined) {
         this.callLines.delete(block.tool_use_id)
-        call.result = resultText(block.content)
+        const took = tookOf(call.at, entry.timestamp ?? '')
+        if (took !== undefined) call.took = took
+        if (this.extras.results === true) call.result = resultText(block.content)
       }
       this.runningTools.delete(block.tool_use_id)
       const name = this.callTools.get(block.tool_use_id)

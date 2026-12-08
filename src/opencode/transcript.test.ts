@@ -82,6 +82,15 @@ describe('foldSession', () => {
     expect(summary.turn?.tool).toBe(summary.action?.text)
   })
 
+  it("takes a call's time from its state's start and end, only in a whole transcript and only when both are there (BTN-1303)", () => {
+    const tool = (id: string, time: Record<string, unknown> | undefined) =>
+      part(id, 'msg_02', 2, { type: 'tool', tool: 'bash', callID: id, state: { status: 'completed', input: { command: 'npm test' }, ...(time === undefined ? {} : { time }) } })
+    const parts = [promptText, tool('c1', { start: T0 + 2000, end: T0 + 97_000 }), tool('c2', { start: T0 + 3000 }), tool('c3', undefined)]
+    const took = (whole: boolean) => foldSession([prompt, message('msg_02', 2, step({ input: 10 }))], parts, Infinity, whole).feed.filter((line) => line.kind === 'tool').map((line) => line.took)
+    expect(took(true)).toEqual([95_000, undefined, undefined])
+    expect(took(false)).toEqual([undefined, undefined, undefined])
+  })
+
   it('reads the checkpoint, the pull request and NO CHANGES from the last text', () => {
     const summary = foldSession(
       [prompt, message('msg_02', 2, step({ input: 10 }, { finish: 'stop' }))],

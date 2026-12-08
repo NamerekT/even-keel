@@ -11,6 +11,7 @@ import { PinnedCli } from '../agent/pinned.js'
 import { inContainer } from '../container.js'
 import { findBinary } from '../paths.js'
 import { warmCacheMs } from '../sessions/cache.js'
+import { feedFrom } from '../sessions/took.js'
 import { appServer } from './appserver.js'
 import { CodexCli, modelListOf, parseWriteAnswer, resolveCodexBinary, SESSION_MODE, writeArgs } from './cli.js'
 import { CODEX } from './name.js'
@@ -97,7 +98,7 @@ export const codex: AgentAdapter = {
       feed: async (home, sessionId, after, _mail, extras) => {
         const summary = await foldRollout(home.dir, sessionId, extras?.results === true ? 'feed+results' : 'feed')
         // Codex writes no subagents into a session's rollout: `subagents` stays absent, which the logbook says.
-        return summary === undefined ? undefined : { lines: summary.feed.slice(after), turn: summary.turn }
+        return summary === undefined ? undefined : { ...feedFrom(summary.feed, after), turn: summary.turn }
       },
       feedFile: (home, sessionId) => rolloutFile(home.dir, sessionId),
       image: (home, sessionId, tool, index) => readRolloutImage(home.dir, sessionId, tool, index),

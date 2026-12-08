@@ -281,6 +281,8 @@ export const sessionRu = {
       interrupted: 'прервана с концом хода',
       expired: 'разрешение истекло, не выполнена',
       size: (added: number, removed: number) => `Добавлено строк: ${added}, удалено: ${removed}`,
+      usual: (usual: string) => `обычно ${usual}`,
+      runningUsual: (running: string, usual: string) => `${running} / обычно ${usual}`,
     },
     head: {
       session: (id: string) => `Сессия ${id}`,

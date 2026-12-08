@@ -7,6 +7,8 @@ import { fileName } from './feedLine.js'
 import { Thumbs, ThumbStack } from './Thumbs.js'
 import { summarize, toolKind, type Call, type EditTotal } from './toolGroups.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
+import { isSlow, usualOf, usualText, useUsual } from './usualTimes.js'
+import { formatTook } from '../format.js'
 
 interface Props {
   calls: Call[]
@@ -43,6 +45,7 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
           <span className="tools__text">{t.session.chat.tools.summary(summary.counts)}</span>
           {summary.size !== null && <EditSize {...summary.size} />}
           {summary.failed > 0 && <span className="tools__failed">{t.session.chat.tools.failed(summary.failed)}</span>}
+          <Took ms={summary.took} />
         </FoldToggle>
         {!open && <ThumbStack places={[...new Set(calls.flatMap((call) => media.byTool.get(call.line.tool ?? '') ?? []))]} items={media.items} onOpen={onOpen} />}
       </div>
@@ -69,6 +72,7 @@ interface CallProps {
 function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
   const id = useId()
   const { line, failure, interrupted, expired } = call
+  const usual = useUsual()
   const more = line.detail !== undefined || failure !== null
   const mark = expired ? t.session.chat.tools.expired : interrupted ? t.session.chat.tools.interrupted : t.session.chat.tools.failure
   const head: ReactNode = (
@@ -76,6 +80,7 @@ function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
       <CallText line={line} />
       {(line.added !== undefined || line.removed !== undefined) && <EditSize added={line.added ?? 0} removed={line.removed ?? 0} />}
       {failure !== null && <span className="tools__failed">{mark}</span>}
+      {line.took !== undefined && <Took ms={line.took} usual={usualOf(usual, line)} />}
     </>
   )
   return (
@@ -116,6 +121,21 @@ function CallText({ line }: { line: FeedLine }) {
         </Tipped>
       )}
     </span>
+  )
+}
+
+/**
+ * How long a call or a group ran, "1:35"; nothing under a second. Over twice the command's usual time it is yellow, the
+ * usual one in its tip.
+ */
+function Took({ ms, usual }: { ms: number; usual?: number }) {
+  const text = formatTook(ms)
+  if (text === null) return null
+  if (!isSlow(ms, usual)) return <span className="tools__took">{text}</span>
+  return (
+    <Tipped inline align="start" className="tools__took tools__took--long" tip={t.session.chat.tools.usual(usualText(usual!, ms))}>
+      {text}
+    </Tipped>
   )
 }
 

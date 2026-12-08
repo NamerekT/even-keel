@@ -283,6 +283,8 @@ export const sessionEn = {
       interrupted: 'cut off by the end of the turn',
       expired: 'approval expired, not run',
       size: (added: number, removed: number) => `${added} ${forms('line', 'lines')(added)} added, ${removed} removed`,
+      usual: (usual: string) => `usually ${usual}`,
+      runningUsual: (running: string, usual: string) => `${running} / usually ${usual}`,
     },
     head: {
       session: (id: string) => `Session ${id}`,

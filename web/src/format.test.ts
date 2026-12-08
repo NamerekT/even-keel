@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { formatAgo, formatAgoLong, formatAgoShort,formatClock, formatElapsed, formatFullTime, formatLineTime, formatMoment, formatSpan, formatSavedTokens, formatStamp, formatTokens, minuteMarks } from './format.js'
+import { formatAgo, formatAgoLong, formatAgoShort,formatClock, formatElapsed, formatFullTime, formatLineTime, formatMoment, formatSpan, formatSavedTokens, formatStamp, formatTokens, formatTook, minuteMarks } from './format.js'
 import { setLanguage } from './i18n/index.js'
 
 setLanguage('ru')
@@ -137,6 +137,16 @@ describe('formatClock', () => {
 
   it('never goes below zero when the clocks disagree', () => {
     expect(formatClock(-3_000)).toBe('0:00')
+  })
+})
+
+describe('formatTook', () => {
+  it('writes seconds under a minute, then a clock, and nothing under a second (BTN-1303)', () => {
+    expect(formatTook(999)).toBeNull()
+    expect(formatTook(4_700)).toBe('4 с')
+    expect(formatTook(59_999)).toBe('59 с')
+    expect(formatTook(MIN + 35_000)).toBe('1:35')
+    expect(formatTook(HOUR + 2 * MIN + 5_000)).toBe('1:02:05')
   })
 })
 

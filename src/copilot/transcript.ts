@@ -1,6 +1,7 @@
 import { ttlWithin } from '../sessions/cache.js'
 import { describeTool, diffSize, flatten, lineCount, type EditSize } from '../sessions/entry.js'
 import { mailIn, type DeliveredMail } from '../sessions/mail.js'
+import { tookOf } from '../sessions/took.js'
 import { isTransientError } from '../sessions/transient.js'
 import {
   callFacts,
@@ -157,8 +158,10 @@ export class CopilotFold {
   private readonly mailSeen = new Set<number>()
   /** The delivered messages not fed yet, oldest first. */
   private readonly mail: DeliveredMail[]
-  /** The tool lines waiting for their call's output, by call id: only with `extras.results`. */
+  /** The tool lines of a whole feed waiting for their call's completion, by call id: its time, and its output with `extras.results`. */
   private readonly callLines = new Map<string, FeedLine>()
+  /** When the runs of a whole feed's calls began, by call id: a line's own time is the model's request. */
+  private readonly runStarts = new Map<string, string>()
 
   constructor(
     private readonly feedSize = FEED_SIZE,
@@ -192,6 +195,9 @@ export class CopilotFold {
       case 'assistant.message':
         this.touch(at)
         this.pushMessage(at, data)
+        return
+      case 'tool.execution_start':
+        if (this.whole && typeof data.toolCallId === 'string') this.runStarts.set(data.toolCallId, at)
         return
       case 'tool.execution_complete':
         this.touch(at)
@@ -338,8 +344,8 @@ export class CopilotFold {
       if (this.whole) Object.assign(line, callFacts(name, input, size ?? sizeOf(tool, record(call.arguments) ?? {})), id === undefined ? {} : { tool: id })
       this.addAction(line)
       if (id !== undefined) this.running.set(id, line.text)
-      // An `apply_patch` call is a line a file: its output goes on the first.
-      if (this.whole && this.extras.results === true && id !== undefined && !this.callLines.has(id)) this.callLines.set(id, line)
+      // An `apply_patch` call is a line a file: its time and output go on the first.
+      if (this.whole && id !== undefined && !this.callLines.has(id)) this.callLines.set(id, line)
     }
   }
 
@@ -349,8 +355,11 @@ export class CopilotFold {
     const call = id === undefined ? undefined : this.callLines.get(id)
     if (call !== undefined) {
       this.callLines.delete(id!)
-      call.result = resultOf(data).trim()
+      const took = tookOf(this.runStarts.get(id!) ?? call.at, at)
+      if (took !== undefined) call.took = took
+      if (this.extras.results === true) call.result = resultOf(data).trim()
     }
+    if (id !== undefined) this.runStarts.delete(id)
     if (!this.whole || data.success !== false) return
     this.addFeed({ at, kind: 'failed', text: failureText(resultOf(data)), ...(id === undefined ? {} : { tool: id }) })
   }

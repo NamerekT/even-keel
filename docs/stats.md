@@ -173,6 +173,15 @@ The `/stats` page, its server and rule changes. The collector and the database t
 - The task card's "Time" (BTN-1097): `GET /api/tasks/<ID>` adds `activeS`, the task's `task_times.active_s`
   (`readTaskActive`, the query of the task table's "Time"; `StatsReader.activeTime`, cached like the rest). The page
   never asks Tally for it; stats off, a failed read or one over 1.5 s give `null` and the card goes without the time.
+- The usual time of a command (BTN-1303): `POST /api/project/usual` with `{project: <id>, session, commands}` gives
+  `{<command>: <seconds>}` for the session chat's calls ([how long a call ran](web/session-panel/media.md#how-long-a-call-ran-btn-1303)).
+  It is the median `seconds` of `step_runs_x` by the command's first 300 characters (as Tally keeps it), only
+  `foreground` runs, none `killed`, the asking session's own left out, the project by the same attribution as `/stats`
+  (`BASE`, the project's key, test projects included), at least 3 runs (`src/stats/usual-reader.ts`). One read per
+  session serves every command (`StatsReader.usual`, cached by project and session); stats off, an unknown project or a
+  failed read give `{}`. Only Claude's transcripts write `step_runs`, so the usual time comes from Claude sessions and
+  is shown for any agent. A query of the service like the project's others (`QUERIES`), not a
+  `/api/projects/<id>/…` route.
 - **Stuck spend** (period totals and before/after comparisons) and task span counts leave out the spans whose reason
   (`span_reasons.reason`) is `normal` at the time of the read. Missing reasons and `other` count. Span lists and weekly
   breakdowns keep all reasons; a reclassified span moves once the cached answer expires.

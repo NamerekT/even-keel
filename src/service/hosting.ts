@@ -789,6 +789,12 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     carry: (project) => ctx.forwards.carry(project),
     resolveCarry: (project) => ctx.forwards.resolve(project),
     stats: ctx.stats,
+    usual: async (project, session, commands) => {
+      const key = ctx.configStore.current.keys[project]
+      if (key === undefined || commands.length === 0) return {}
+      const answer = await ctx.stats.usual(key, session, commands)
+      return answer.state === 'ok' ? answer.data : {}
+    },
     notify: ctx.notify.control,
     leaks: {
       inventory: (query) =>

@@ -168,6 +168,15 @@ describe('RolloutFold', () => {
     expect(read(false)).toEqual([undefined, undefined, undefined, undefined, undefined])
   })
 
+  it("takes a call's time from its duration in a whole transcript; a patch has none (BTN-1303)", () => {
+    const command = item({ id: 'exec-1', type: 'CommandExecution', command: ['pwsh', '-Command', 'npm test'], status: 'completed', duration: { secs: 95, nanos: 400_000_000 } })
+    const mcp = item({ id: 'mcp-1', type: 'McpToolCall', server: 'tasks', tool: 'task_read', arguments: {}, status: 'completed', duration: { secs: 0, nanos: 250_000_000 } })
+    const edit = patch('C:\\repos\\example\\a.ts')
+    const took = (whole: boolean) => fold([command, mcp, edit], whole).summary().feed.map((line) => line.took)
+    expect(took(true)).toEqual([95_400, 250, undefined])
+    expect(took(false)).toEqual([undefined, undefined, undefined])
+  })
+
   it('names the exit code of a failed command whose output is ordinary, and of one the sandbox did not start', () => {
     const quiet = item({ id: 'exec-3', type: 'CommandExecution', command: ['pwsh', '-Command', 'git status; rg --files -g AGENTS.md'], status: 'failed', exit_code: 1, aggregated_output: 'On branch main\nnothing to commit\n' })
     const unstarted = item({ id: 'exec-4', type: 'CommandExecution', command: ['pwsh', '-Command', 'git status'], status: 'failed', exit_code: -1, aggregated_output: 'Failed to create unified exec process: helper_unknown_error: setup refresh had errors' })

@@ -47,6 +47,8 @@ export interface GroupSummary {
   failed: number
   /** `null` when no call of the group edits. */
   size: EditTotal | null
+  /** The ms the calls with a known time ran, summed; 0 — none known. */
+  took: number
 }
 
 /**
@@ -105,7 +107,12 @@ export function summarize(calls: Call[]): GroupSummary {
     }
     counts[kind] += 1
   }
-  return { counts, failed: calls.filter((call) => call.failure !== null && !call.interrupted).length, size: editTotals(calls.map((call) => call.line)) }
+  return {
+    counts,
+    failed: calls.filter((call) => call.failure !== null && !call.interrupted).length,
+    size: editTotals(calls.map((call) => call.line)),
+    took: calls.reduce((sum, { line }) => sum + (line.took ?? 0), 0),
+  }
 }
 
 /** The lines the edits of `lines` add and remove; `null` when none edits. */

@@ -497,6 +497,11 @@ export interface ServerDeps {
   /** "Resolve with the agent": a session resolves the release project's held conflict (BTN-369). */
   resolveCarry: (project: string) => Promise<void>
   stats: StatsSource
+  /**
+   * The usual seconds of a session feed's commands, by command, `/api/project/usual` (BTN-1303): the median of each in
+   * the project's other sessions. Stats off, failing or no such project — none.
+   */
+  usual?: (project: string, session: string, commands: string[]) => Promise<Record<string, number>>
   /** The Leaks page's findings Even Keel counts itself, `/api/leaks/inventory` (BTN-2031); absent — 404. `null` — no such project. */
   leaks?: { inventory(query: LeaksQuery): Promise<LeaksInventory | null> }
   /** The page's "Notifications" group and the actions channels send back (BTN-123); absent — its commands do nothing. */

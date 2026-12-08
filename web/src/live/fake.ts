@@ -36,7 +36,7 @@ import { builtinVocabulary, fakeAttach, fakeBuiltinCard, fakeBuiltinQuery, isBui
 import { addFakeReport, fakeExportQuery, withMovedRefs } from './fakeExport.js'
 import { fakeImportQuery } from './fakeImport.js'
 import { fakeBadgeCheck, fakeBadgeUrl, withFakeBadge } from './fakeBadge.js'
-import { fakeDeliverMail, fakeImageUrl, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, FAKE_UNSAVED_ASK } from './fakeChat.js'
+import { fakeDeliverMail, fakeImageUrl, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, fakeRunningCall, FAKE_UNSAVED_ASK, FAKE_USUAL } from './fakeChat.js'
 import { fakeTools } from './fakeTools.js'
 import { fakePackages } from './fakePackages.js'
 import { fakeSecrets } from './fakeSecrets.js'
@@ -871,7 +871,9 @@ export function createFakeSource(search: string): LiveSource {
       // A permission prompt is never written to the transcript: only the question of `AskUserQuestion` is.
       const written = view?.ask?.permission === undefined ? (view?.ask ?? null) : null
       if (after === 0 && params.get('feed') === 'long') return { lines: fakeLongTranscript(), turn }
-      if (after === 0) return { lines: handed ?? content(fakeTranscript(written, params.get('shots'))), turn }
+      const running = params.get('took') === 'running'
+      if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...(running ? fakeRunningCall(ago) : [])]), turn }
+      if (running) return { lines: [], turn }
       if (params.get('grow') === 'calls') return { lines: fakeGrowingCalls(growPolls++), turn }
       return { lines: [{ at: ago(0), kind: 'tool', text: `Read src/example-${Date.now() % 1000}.ts` }], turn }
     },
@@ -923,6 +925,7 @@ export function createFakeSource(search: string): LiveSource {
       if (name.startsWith('auth/')) return fakeAuthQuery(name, body, current.state.secrets.variables.some((each) => each.name === PAGE_TOKEN && each.set)) as T
       if (name === 'models/list') return fakeModels(current.state.account, String(body.account), params.get('models')) as T
       if (name === 'project/branches') return fakeRepoBranches(current.state, String(body.project)) as T
+      if (name === 'project/usual') return FAKE_USUAL as T
       // A fake tracker has every task of a project's prefix up to number 9999: a longer number names none.
       if (name === 'tasks/known') {
         const prefixes = new Set(Object.values(current.state.taskPrefixes))

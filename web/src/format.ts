@@ -79,6 +79,12 @@ export function formatClock(ms: number): string {
   return `${minutes}:${tail}`
 }
 
+/** How long a call ran, as the session feed writes it: "4 с" under a minute, then "1:35", "1:02:05"; `null` under a second. */
+export function formatTook(ms: number): string | null {
+  if (!(ms >= 1000)) return null
+  return ms < 60_000 ? `${Math.floor(ms / 1000)} ${t.units.second}` : formatClock(ms)
+}
+
 /** A running span short, as the Claude app counts a turn: "23с", "1м 05с", "2ч 03м". */
 export function formatElapsed(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000))

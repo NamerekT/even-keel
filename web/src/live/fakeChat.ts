@@ -138,17 +138,26 @@ export function fakeCalls(at: (minutes: number) => string): FeedLine[] {
   return [
     { at: at(13), kind: 'text', text: 'Ловлю цикл в `chainOrder` до сортировки: тест, правка, прогон.' },
     call('toolu_fake_c1', 'Read', 'Read src/chain/order.ts', { subject: `${ROOT}\\src\\chain\\order.ts` }),
-    call('toolu_fake_c2', 'Grep', 'Grep blockedBy', { subject: 'blockedBy' }),
-    call('toolu_fake_c3', 'Edit', 'Edit src/chain/order.test.ts', { subject: `${ROOT}\\src\\chain\\order.test.ts`, added: 21, removed: 0 }),
-    call('toolu_fake_c4', 'Bash', 'Bash Run the chain tests', { subject: 'Run the chain tests', detail: 'npx vitest run src/chain' }),
+    call('toolu_fake_c2', 'Grep', 'Grep blockedBy', { subject: 'blockedBy', took: 1_200 }),
+    call('toolu_fake_c3', 'Edit', 'Edit src/chain/order.test.ts', { subject: `${ROOT}\\src\\chain\\order.test.ts`, added: 21, removed: 0, took: 300 }),
+    call('toolu_fake_c4', 'Bash', 'Bash Run the chain tests', { subject: 'Run the chain tests', detail: 'npx vitest run src/chain', took: 4_000 }),
     { at: at(12), kind: 'failed', text: 'Exit code 1\n FAIL  src/chain/order.test.ts > chainOrder > stops on a cycle\nAssertionError: expected [Function] to throw', tool: 'toolu_fake_c4' },
     call('toolu_fake_c5', 'Edit', 'Edit src/chain/order.ts', { subject: `${ROOT}\\src\\chain\\order.ts`, added: 8, removed: 3 }),
     call('toolu_fake_c6', 'Edit', 'Edit src/chain/order.ts', { subject: `${ROOT}\\src\\chain\\order.ts`, added: 2, removed: 1 }),
-    call('toolu_fake_c7', 'Bash', 'Bash npx vitest run src/chain && npx tsc --noEmit', { detail: 'npx vitest run src/chain && npx tsc --noEmit' }),
+    // Over twice its usual 40 s (`FAKE_USUAL`): its time is yellow (BTN-1303).
+    call('toolu_fake_c7', 'Bash', 'Bash npx vitest run src/chain && npx tsc --noEmit', { detail: 'npx vitest run src/chain && npx tsc --noEmit', took: 95_000 }),
     { at: at(12), kind: 'failed', text: 'Exit code -1\nnpx vitest run src/chain', tool: 'toolu_fake_c7', interrupted: true },
     { at: at(11), kind: 'text', text: 'Тесты зелёные. Цикл теперь — ошибка над цепочкой с задачами цикла.' },
     call('toolu_fake_c8', 'Read', 'Read docs/chain.md', { subject: `${ROOT}\\docs\\chain.md` }),
   ]
+}
+
+/** The usual seconds of the fake feed's commands, `/api/project/usual` (BTN-1303). */
+export const FAKE_USUAL: Record<string, number> = { 'npx vitest run src/chain': 40, 'npx vitest run src/chain && npx tsc --noEmit': 40 }
+
+/** `?took=running`: the turn's command still running at the feed's end, as the turn line names it; begun inside the turn (`turnStartedAt`). */
+export function fakeRunningCall(at: (minutes: number) => string): FeedLine[] {
+  return [{ at: at(0.2), kind: 'tool', text: 'Bash npx vitest run src/chain', tool: 'toolu_fake_running', name: 'Bash', subject: 'Run the chain tests', detail: 'npx vitest run src/chain' }]
 }
 
 /** The calls of `fakeManyShots` whose screenshot left with a cleaned-up worktree. */

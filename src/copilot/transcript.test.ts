@@ -140,6 +140,22 @@ describe('foldEvents', () => {
     expect(agent!.lines.map((line) => [line.kind, line.result])).toEqual([['prompt', undefined], ['tool', 'src/port.ts:4748']])
   })
 
+  it("takes a call's time from its run's start to its completion, or from its request without a start (BTN-1303)", () => {
+    const text = [
+      start,
+      prompt,
+      call(2, 'call_1', 'powershell', { command: 'npm test', description: 'Run tests' }),
+      event(4, 'tool.execution_start', { toolCallId: 'call_1', toolName: 'powershell' }),
+      event(99, 'tool.execution_complete', { toolCallId: 'call_1', success: true, result: { content: 'ok' } }),
+      call(100, 'call_2', 'grep', { pattern: 'port' }),
+      event(103, 'tool.execution_complete', { toolCallId: 'call_2', success: true, result: { content: 'x' } }),
+      call(104, 'call_3', 'grep', { pattern: 'host' }),
+    ].join('\n')
+    const took = (whole: boolean) => foldEvents(text, Infinity, whole).feed.filter((line) => line.kind === 'tool').map((line) => line.took)
+    expect(took(true)).toEqual([95_000, 3_000, undefined])
+    expect(took(false)).toEqual([undefined, undefined, undefined])
+  })
+
   it('skips broken lines and events without a time', () => {
     const summary = foldEvents(['{oops', JSON.stringify({ type: 'user.message', data: { content: 'x' } }), start, prompt].join('\n'))
     expect(summary.feed).toHaveLength(1)

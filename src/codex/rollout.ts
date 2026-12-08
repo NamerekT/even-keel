@@ -305,7 +305,8 @@ export class RolloutFold {
   /** The facts of a whole transcript's tool line; the rollout writes a call once it has finished, so it knows its outcome. */
   private callOf(item: Record<string, unknown>, name: string, input: Record<string, unknown>, size?: EditSize): Partial<FeedLine> {
     const result = this.results ? outputOf(item) : undefined
-    return { ...callFacts(name, input, size), ...(typeof item.id === 'string' ? { tool: item.id } : {}), ...(result === undefined ? {} : { result }) }
+    const took = durationOf(item.duration)
+    return { ...callFacts(name, input, size), ...(typeof item.id === 'string' ? { tool: item.id } : {}), ...(result === undefined ? {} : { result }), ...(took === undefined ? {} : { took }) }
   }
 
   private touch(at: string): void {
@@ -446,6 +447,14 @@ function changeSize(change: Record<string, unknown> | undefined): EditSize | und
 function failureOf(item: Record<string, unknown>): string {
   const output = [item.stderr, item.aggregated_output, item.stdout].find((value): value is string => typeof value === 'string' && value.trim() !== '') ?? ''
   return typeof item.exit_code === 'number' ? `Exit code ${item.exit_code}\n${output}` : output
+}
+
+/** The ms of a call's `duration` (`{secs, nanos}`, a command's and an MCP call's); `undefined` — none (a file change). */
+function durationOf(value: unknown): number | undefined {
+  const duration = record(value)
+  if (duration === undefined || typeof duration.secs !== 'number' || !Number.isFinite(duration.secs)) return undefined
+  const nanos = typeof duration.nanos === 'number' && Number.isFinite(duration.nanos) ? duration.nanos : 0
+  return Math.round(duration.secs * 1000 + nanos / 1e6)
 }
 
 /** A finished call's output, whole: a command's, an MCP call's text, a failure's; `undefined` — none (a file change done). */

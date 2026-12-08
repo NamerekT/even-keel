@@ -269,6 +269,8 @@ class SessionFold {
     } else if (EDITS.has(part.tool)) this.advanceStage('edit')
     else if (part.tool.endsWith('get_issue')) this.advanceStage('task')
     if (this.whole) Object.assign(line, callFacts(name, input, sizeOf(part.tool, record(state.input) ?? {})), typeof part.callID === 'string' ? { tool: part.callID } : {})
+    const time = record(state.time)
+    if (this.whole && typeof time?.start === 'number' && typeof time.end === 'number' && time.end >= time.start) line.took = time.end - time.start
     if (this.whole && this.results) {
       const output = typeof state.output === 'string' ? state.output : typeof state.error === 'string' ? state.error : undefined
       if (output !== undefined) line.result = output.trim()
