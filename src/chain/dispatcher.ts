@@ -419,6 +419,11 @@ export class Dispatcher {
     return this.talks.answer(project, task, sessionId, ask, prompt)
   }
 
+  /** Invariant 1, exception 16 (BTN-2024): the continue after a sign-in from the chat's card; `restart` — in a new process. */
+  signedIn(project: string, task: string, sessionId: string, prompt: string, restart: boolean): Promise<boolean> {
+    return this.talks.signedIn(project, task, sessionId, prompt, restart)
+  }
+
   /**
    * Invariant 1, exceptions 2 and 6 (BTN-757): the user's answer to a waiting session whose cache went cold starts a new
    * session with the handoff and the answer instead of resuming the old one. Only for the current task of a running chain.

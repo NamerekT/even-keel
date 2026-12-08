@@ -88,6 +88,7 @@ export function ProjectChatWindow({ chat, choice, onClose, onContinue, onChanged
         { kind: 'prompt', at: chat.last.at, text: chat.last.text } : undefined}
       rename={rename}
       accountQuiet={chatTone(chat.state) === 'idle'}
+      onOtherAccount={() => onAct(chat, 'continue')}
       headMenu={<ChatMenu chat={chat} className="transcript__more" onAct={onAct} remote={archived ? null : (session?.remoteUrl ?? null)} />}
       lead={renameFailure !== null && <p className="notice notice--error">{say(renameFailure)}</p>}
       feedTop={chat.previous !== null && <Continued previous={chat.previous} onOpen={onOpen} />}

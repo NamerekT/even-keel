@@ -25,7 +25,11 @@ import {
 } from './entry.js'
 import { remoteUrlOf } from './remote.js'
 import { SHARE_TOOL, shareOf, type Share } from './share.js'
+import { SIGN_IN_CONTINUE } from './signins.js'
 import { withoutToolHint } from './tool-hint.js'
+
+/** The CLI's refusal of a sign-in that ran out, "Login expired · Please run /login" (BTN-2024), whatever `error` it names. */
+const SIGN_IN_ASKED = /\bplease run \/login\b/i
 
 export type Stage = 'task' | 'recon' | 'edit' | 'test' | 'commit' | 'merge'
 /**
@@ -435,7 +439,7 @@ export class TranscriptFold {
       const text = flatten(blocks.map((block) => block.text ?? '').join(' '), TEXT_LIMIT) || String(entry.error)
       // A cloud's refusal, its throttling too, is an error with its own message: a cloud has no reset to wait out (BTN-822).
       const cloud = cloudErrorNotice(text)
-      const kind = cloud !== undefined ? 'error' : isSpendingLimit(text) ? 'spend' : isStreamCut(entry) ? 'transient' : API_ERROR_KINDS.get(entry.error) ?? (isTransientError(text) ? 'transient' : 'error')
+      const kind = cloud !== undefined ? 'error' : isSpendingLimit(text) ? 'spend' : isStreamCut(entry) ? 'transient' : API_ERROR_KINDS.get(entry.error) ?? (isTransientError(text) ? 'transient' : SIGN_IN_ASKED.test(text) ? 'auth' : 'error')
       this.apiError = { kind, text, at, ...(cloud !== undefined && { notice: cloud }) }
       this.addAction({ at, kind: 'error', text, ...(cloud !== undefined && { notice: cloud }) })
       return
@@ -695,7 +699,7 @@ function savedOf(metadata: Entry['compactMetadata']): number | undefined {
  * prompt; `null` for a prompt with nothing of the user's in it.
  */
 export function userLine(at: string, prompt: string, answered: Ask | null, textOf: (text: string) => string): FeedLine | null {
-  if (prompt.trim() === '') return null
+  if (prompt.trim() === '' || withoutToolHint(prompt).trim() === SIGN_IN_CONTINUE) return null
   const reply = replyParts(prompt, answered)
   const text = textOf(typedText(reply.text))
   const files = reply.files.length > 0 ? { files: reply.files } : {}

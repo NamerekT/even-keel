@@ -82,6 +82,17 @@ BTN-2027: `ChatTaskRefs` (`web/src/pages/ChatTaskRefs.tsx`) around `TranscriptLi
 - **Knowing a task.** The poll's tasks are known at once. The rest of the feed's candidate keys go out in one batch (`knownTasks` in `web/src/pages/knownTasks.ts`: collected until the next tick, one `POST /api/read/tasks/known` `{tasks}` → `{tasks}` of the existing ones); a miss is asked again after 5 minutes, never per key. The server (`knownTasks` in `src/tracker/known.ts`, `TaskControl.known`) takes at most 500 keys, answers those of its own state without a call and asks each tracker once for the rest (`tasks(ids)`); a tracker that is off or fails knows none of its keys.
 - **The card over the chat.** The project page gives `CardOverContext`: a key opens that task's card — of whatever project — on top of the chat, which stays open with its scroll and draft. A card already open under the chat is raised (`lift`: the dialog closed and shown modal again), not left changed underneath. A page without the context (no card to open) leaves the keys as text.
 
+## A refused sign-in
+
+BTN-2024: `SignInCard` and `useSignInEntry` in `web/src/pages/SignInCard.tsx` (`signInCard.css`), from the state's `signIns` (`SignInCard` of `src/sessions/signins.ts`), in the task's chat and the project chat alike. The wait behind it is invariant 1's exception 16 ([`exceptions.md`](../../chain/exceptions.md)).
+
+- **Where.** A session whose last request was refused for its sign-in (`apiErrorKind` `auth`, the transcript's `SIGN_IN_ASKED` lines) gets the card in place of its newest refusal line (`SignInCard.at`, the refusal's time); older refusals stay plain error lines. A card whose line the feed does not hold yet stands at the feed's end, while it is out or waiting. The footer's account chip turns red (`AccountTag`'s `out`) while the card is out or waiting.
+- **Phases.** `out` — red, the account (and the machine elsewhere) as plaques, **Sign in** (primary) and **Another account…**; `waiting` — blue, **Don't continue**, and **Sign in** again while no sign-in window runs; `continued` — green, no buttons; `restarted` — amber, the session went on in a new process; `failed` — red, **Another account…** only.
+- **Sign in** sends `session/signin` (`SessionControl.signIn`): the server arms the wait and starts the sign-in into the session's folder on its machine, so the accounts page's own sign-in dialog opens for it. **Don't continue** sends `session/signin/cancel`.
+- **Another account…** opens a project chat's "Continue in new session…"; a task's chat closes and goes to the accounts page, where the project's account is switched.
+- **The hidden continue.** `SIGN_IN_CONTINUE` is never a bubble: the transcript's reader leaves out a user line of exactly that text (`userLine`).
+- **dev:fake**: `?signin=out|waiting|continued|restarted|failed` puts ABC-5's chat in that phase (`web/src/live/fakeSignIn.ts`), its two commands answered in the fake.
+
 ## Following the feed's end
 
 The chat and the Activity feed follow their end through `useFeedPin` (BTN-1372). A resize observer keeps a pinned chat at its end through new messages, composer changes and image loads; typing in a field of the same window puts it back at once, since a delete that leaves an empty last line makes Chrome clamp the feed a line up for a frame (BTN-1967). A wheel, touch, scrollbar or keyboard scroll lets the reader move away. A folded message that was never opened does not scroll its toggle into view as it mounts.

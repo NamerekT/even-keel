@@ -170,6 +170,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'server'
   | 'sessionAccount'
   | 'sessions'
+  | 'signIns'
   | 'startedAt'
   | 'stats'
   | 'steering'
@@ -382,6 +383,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         await ctx.machineLink.services.chat.dismiss(sessionId)
         ctx.hub.broadcastSoon('state', ctx.getState)
       },
+      signIn: (sessionId) => ctx.signIns.arm(sessionId),
+      cancelSignIn: (sessionId) => ctx.signIns.cancel(sessionId),
     },
     settings: {
       save: async (project, form, base) => {

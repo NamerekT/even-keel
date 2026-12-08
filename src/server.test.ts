@@ -294,6 +294,14 @@ describe('Even Keel HTTP server', () => {
     expect(calls).toContainEqual(['dismissMail', '0a1b2c3d'])
   })
 
+  it('arms and cancels the sign-in of a chat card', async () => {
+    const post = (path: string) => fetch(base + `/api/session/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: '0a1b2c3d' }) })
+    expect((await post('signin')).status).toBe(200)
+    expect((await post('signin/cancel')).status).toBe(200)
+    expect(calls).toContainEqual(['signIn', '0a1b2c3d'])
+    expect(calls).toContainEqual(['cancelSignIn', '0a1b2c3d'])
+  })
+
   it('serves the state as JSON', async () => {
     const response = await fetch(base + '/api/state')
     expect(response.status).toBe(200)

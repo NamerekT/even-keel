@@ -68,6 +68,8 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
         calls.push(['answer', { ...request, files: request.files.map((file) => ({ name: file.name, text: Buffer.from(file.data).toString('utf8') })) }])
       },
       dismissMail: record('dismissMail'),
+      signIn: record('signIn'),
+      cancelSignIn: record('cancelSignIn'),
     },
     settings: {
       save: record('settings'),

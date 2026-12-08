@@ -85,6 +85,18 @@ export class Talks {
 
   /** Invariant 1, exception 6: queues the user's answer and resolves to whether it reached the session. */
   answer(project: string, task: string, sessionId: string, ask: string | null, prompt: string): Promise<boolean> {
+    return this.reply(project, task, sessionId, ask, prompt, true)
+  }
+
+  /**
+   * Invariant 1, exception 16 (BTN-2024): the continue after a sign-in the user started from the chat's card goes the way
+   * of their answer — typed in by its daemon, else a resume; `restart` — a resume in a new process, never typed in.
+   */
+  signedIn(project: string, task: string, sessionId: string, prompt: string, restart: boolean): Promise<boolean> {
+    return this.reply(project, task, sessionId, null, prompt, restart ? false : 'typed')
+  }
+
+  private reply(project: string, task: string, sessionId: string, ask: string | null, prompt: string, user: boolean | 'typed'): Promise<boolean> {
     const { chain, current, session } = this.answerable(project, task, sessionId, ask)
     const delivery = this.host.work().then(async () => {
       // The step it waited behind may have closed the task, whose cleanup takes the folder the session resumes in (BTN-1331).
@@ -92,10 +104,10 @@ export class Talks {
         this.deps.log(`chain: ${task}: the answer did not reach the session ${sessionId}: the task is over for the chain`)
         return false
       }
-      if (chain === null || current === null) return this.handovers.deliverLoose(project, task, session, prompt, true)
+      if (chain === null || current === null) return this.handovers.deliverLoose(project, task, session, prompt, user)
       answeredLanding(this.state, project, task)
       this.unhold(chain)
-      return this.handovers.deliver(chain, current, session, prompt, ask, 'answer', true)
+      return this.handovers.deliver(chain, current, session, prompt, ask, 'answer', user)
     })
     this.host.setWork(delivery.then(() => {}))
     return delivery

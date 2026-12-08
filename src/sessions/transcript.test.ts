@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { statusRequest } from '../badge/status.js'
 import { mailMessage } from './mail.js'
 import { shareOf } from './share.js'
+import { SIGN_IN_CONTINUE } from './signins.js'
 import { withToolHint } from './tool-hint.js'
 import { noChangesOf, TranscriptFold, withoutMark } from './transcript.js'
 
@@ -310,6 +311,16 @@ describe('TranscriptFold', () => {
     expect(fold([line]).summary().feed.map(({ text }) => text)).toEqual(['Go on.'])
   })
 
+  it('leaves out of the feed the continue Even Keel sends after a sign-in from the chat (BTN-2024)', () => {
+    const prompt = (content: string) => JSON.stringify({ type: 'user', timestamp: at(), message: { role: 'user', content } })
+    const lines = [prompt('Fix the tests.'), apiError('authentication_failed', 'Login expired · Please run /login'), prompt(SIGN_IN_CONTINUE), prompt(withToolHint(SIGN_IN_CONTINUE)), assistant('m1', [text('On it.')])]
+    expect(fold(lines).summary().feed.map(({ kind, text }) => ({ kind, text }))).toEqual([
+      { kind: 'prompt', text: 'Fix the tests.' },
+      { kind: 'error', text: 'Login expired · Please run /login' },
+      { kind: 'text', text: 'On it.' },
+    ])
+  })
+
   it('follows the turn from the last prompt and the call still running', () => {
     const prompt = (content: string) => JSON.stringify({ type: 'user', timestamp: at(), message: { role: 'user', content } })
     const lines = [prompt('ABC-7'), assistant('m1', [text('first')])]
@@ -543,6 +554,12 @@ describe('TranscriptFold', () => {
     expect(empty.apiError).toMatchObject({ kind: 'credit', text: 'Credit balance is too low' })
     expect(fold([apiError('rate_limit', 'Request rejected (429)')]).summary().apiError).toMatchObject({ kind: 'limit' })
     expect(fold([apiError('authentication_failed', 'Invalid API key')]).summary().apiError).toMatchObject({ kind: 'auth' })
+  })
+
+  it('tells a sign-in that ran out by the CLI asking for /login, whatever error it names (BTN-2024)', () => {
+    const refused = fold([apiError('unknown', 'Login expired · Please run /login')]).summary().apiError
+    expect(refused).toMatchObject({ kind: 'auth', text: 'Login expired · Please run /login' })
+    expect(refused?.at).toMatch(/^2026-/)
   })
 
   it('tells a subscription the CLI may not use, its plan lapsed or unpaid, from a sign-in refused (BTN-2013)', () => {

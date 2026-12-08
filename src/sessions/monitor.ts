@@ -104,7 +104,10 @@ export class SessionMonitor {
       const remote = { enabled, apiKey: this.options.apiKey(account), longToken: this.options.longToken?.(account) === true }
       const windowOf = (model: string) => this.options.contextWindow?.(account, model, task, tracked.agent.settings) ?? null
       const approval = tracked.present && tracked.agent.status === 'waiting' ? (this.options.approval?.(tracked.agent.sessionId) ?? null) : null
-      const view = toView(task, tracked, remote, this.options.emailOf(account), now, windowOf, approval)
+      const told = toView(task, tracked, remote, this.options.emailOf(account), now, windowOf, approval)
+      const refused = tracked.transcript.summary().apiError
+      // The chat's sign-in card starts a sign-in into this folder and tells a later refusal by its time (BTN-2024).
+      const view = refused?.kind === 'auth' ? { ...told, folder: account, apiErrorAt: refused.at } : told
       return view.lamp === 'finished' && this.holds.held(view.sessionId) ? { ...view, lamp: 'working' as const } : view
     })
   }

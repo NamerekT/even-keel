@@ -95,7 +95,10 @@ interface Props {
  * ring of its context at the right.
  */
 export function ChatStatus({ facts, scale, edits, session, starting, quiet: told }: Props) {
+  const { state } = useLive()
   const now = useSharedNow()
+  // Red while the session's folder is signed out and it has not gone on yet (BTN-2024).
+  const out = state?.signIns?.some((card) => card.sessionId === facts.sessionId && (card.phase === 'out' || card.phase === 'waiting')) === true
   const quiet = told === undefined ? accountQuiet(session, starting, now) : told && !starting
   const head = t.session.chat.head
   const changed = edits === null ? null : (edits.of === 'branch' ? head.branchEdits : head.checkoutEdits)(edits.added, edits.removed)
@@ -114,7 +117,7 @@ export function ChatStatus({ facts, scale, edits, session, starting, quiet: told
         </Tipped>
       )}
       <span className="chat-status__session">
-        <AccountTag account={facts.account} agent={facts.agent} muted={quiet} />
+        <AccountTag account={facts.account} agent={facts.agent} muted={quiet} out={out} />
         {facts.model !== null && (
           <Tipped
             inline

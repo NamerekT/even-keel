@@ -123,6 +123,24 @@ describe('ProjectChats', { timeout: 120_000 }, () => {
     }
   })
 
+  it("continues a chat's session after a sign-in from its card, with nothing of it kept in the chat (BTN-2024)", async () => {
+    const { chats, calls, switches, store, close } = await setup()
+    try {
+      const { id } = await chats.create(ABC, { account: 'global', model: 'opus', effort: null }, FAR)
+      await chats.send(id, { text: 'Why is the build slow?', files: [] })
+      const said = store.get(id)
+      switches.toHub = true
+      await expect(chats.signedIn(id, `session-${id}`, 'Go on', false)).resolves.toBe(true)
+      expect(calls.at(-1)).toEqual(['send', ABC, id, { model: 'opus', effort: null, prompt: 'Go on', signIn: 'typed' }])
+      await expect(chats.signedIn(id, `session-${id}`, 'Go on', true)).resolves.toBe(true)
+      expect(calls.at(-1)).toEqual(['send', ABC, id, { model: 'opus', effort: null, prompt: 'Go on', signIn: 'restart' }])
+      expect(store.get(id)).toEqual(said)
+      await expect(chats.signedIn(id, 'session-other', 'Go on', false)).resolves.toBe(false)
+    } finally {
+      await close()
+    }
+  })
+
   it("puts a message mid-turn of a chat elsewhere into the hub's mailbox, where its hooks ask (BTN-1930)", async () => {
     const { chats, calls, switches, hubMail, close } = await setup()
     try {

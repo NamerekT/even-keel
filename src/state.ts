@@ -118,6 +118,8 @@ export interface SessionView {
   apiError: string | null
   apiErrorKind: ApiErrorKind | null
   apiErrorNotice?: Notice
+  /** When the transcript wrote a refused sign-in (`apiErrorKind` `auth`), for the chat's sign-in card (BTN-2024); absent otherwise. */
+  apiErrorAt?: string
   startedAt: string
   lastActivityAt: string | null
   contextTokens: number
@@ -138,6 +140,8 @@ export interface SessionView {
   feed: FeedLine[]
   /** The session's own status line for the README badge (`TranscriptSummary.badgeStatus`); absent — its agent writes none. */
   badgeStatus?: BadgeStatus | null
+  /** The key of its account folder on its machine (`account` is the e-mail), only with a refused sign-in (BTN-2024). */
+  folder?: string
   remoteUrl: string | null
   remoteOff: RemoteOff | null
   account: string | null
@@ -489,6 +493,8 @@ export interface EvenKeelState {
   gitFound?: Record<string, FoundRepository>
   /** The accounts of each machine elsewhere that posted its facts, and its sign-in under way (BTN-1245); absent — an older service. */
   machineSignIns?: import('./link/view.js').MachineSignIn[]
+  /** The chats' sign-in cards (BTN-2024): a session on a refused sign-in, or a wait for its sign-in; absent — an older service. */
+  signIns?: import('./sessions/signins.js').SignInCard[]
   /** The machines asking to join by the address (BTN-1620): a window in every tab; absent — an older service. */
   machineRequests?: import('./link/view.js').MachineRequest[]
   /**

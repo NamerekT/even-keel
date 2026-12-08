@@ -74,6 +74,7 @@ export const en = {
   'session.transientRetry': (p: { at: string }) => `The model is temporarily unavailable. The dispatcher will retry this same session at ${p.at}. You can continue it now from the chat or start a new session.`,
   'session.cutOff': () => 'The turn broke off midway: its process ended, as a restart of Even Keel ends it. The session waits until it gets a message: press Continue or write in the chat.',
   'session.cutOffShort': () => 'turn broke off by a restart',
+  'signIn.notOut': () => 'The session is no longer refused for its sign-in, so there is nothing to sign in to. Write to it in the chat.',
   'chain.noSession': (p: { task: string }) => `chain: no session of ${p.task} is known`,
   'chain.noAccountFor': (p: { task: string; label: string; provider: string }) =>
     `chain: the run of ${p.task} is set to ${p.label}, but no account of that provider is in the pool; it runs on ${p.provider}, as its project does`,

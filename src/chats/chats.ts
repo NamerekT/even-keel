@@ -268,10 +268,29 @@ export class ProjectChats {
     return true
   }
 
+  /**
+   * Invariant 1, exception 16 (BTN-2024): the continue after a sign-in from the chat's card, Even Keel's words the chat
+   * keeps none of; `restart` — in a new process. `false` as `resume`.
+   */
+  async signedIn(id: string, sessionId: string, prompt: string, restart: boolean): Promise<boolean> {
+    const chat = this.deps.store.get(id)
+    if (chat === undefined || chat.sessionId !== sessionId || chat.machine === null) return false
+    const services = this.deps.services(chat.machine)
+    if (services === undefined) return false
+    const went = await this.sendTo(services, chat.machine, chat, prompt, restart ? 'restart' : 'typed')
+    const now = this.deps.store.get(id)
+    if (went !== sessionId && now?.sessionId === sessionId) {
+      this.deps.store.put({ ...now, sessionId: went })
+      this.deps.changed()
+    }
+    this.deps.log(`chats: ${id}: the session ${sessionId} went on after a sign-in${restart ? ' in a new process' : ''}`)
+    return true
+  }
+
   /** The chat's next message to its session on `machine`; one the machine leaves to the hub's mailbox goes there. */
-  private async sendTo(services: Pick<MachineServices, 'chats'>, machine: string, chat: ChatRecord, prompt: string): Promise<string> {
-    const hub = this.deps.hubMail?.elsewhere(machine) === true ? this.deps.hubMail : undefined
-    const sent = await services.chats.send(chat.project, chat.id, { ...startOf(chat, prompt), ...(hub !== undefined && { hubMail: true as const }) })
+  private async sendTo(services: Pick<MachineServices, 'chats'>, machine: string, chat: ChatRecord, prompt: string, signIn?: 'typed' | 'restart'): Promise<string> {
+    const hub = signIn === undefined && this.deps.hubMail?.elsewhere(machine) === true ? this.deps.hubMail : undefined
+    const sent = await services.chats.send(chat.project, chat.id, { ...startOf(chat, prompt), ...(hub !== undefined && { hubMail: true as const }), ...(signIn !== undefined && { signIn }) })
     if (typeof sent === 'string') return sent
     if (hub === undefined) throw new Error(`the machine ${machine} left a message of ${chat.id} to a mailbox the hub does not keep for it`)
     hub.post(chat.id, sent.mailbox, prompt)

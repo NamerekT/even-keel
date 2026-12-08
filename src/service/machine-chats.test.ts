@@ -249,6 +249,44 @@ describe('a message to an existing project chat', () => {
   })
 })
 
+// BTN-2024: Even Keel's continue after a sign-in from the chat's card.
+describe("the continue after a sign-in from a project chat's card", () => {
+  const signIn = (chats: ReturnType<typeof setup>['chats'], how: 'typed' | 'restart') => chats.send('project', chat, { ...start, prompt: 'Go on', signIn: how })
+
+  it('is typed in between turns, else resumed, and never goes to the inbox, the mailbox or an approval', async () => {
+    const typed = setup('idle')
+    typed.typedIn.mockResolvedValue(true)
+    await expect(signIn(typed.chats, 'typed')).resolves.toBe(session.sessionId)
+    expect(typed.typedIn).toHaveBeenCalledWith(chat, session, 'Go on')
+    expect(typed.stopIn).not.toHaveBeenCalled()
+    const resumed = setup('idle')
+    resumed.approved.mockReturnValue(true)
+    await expect(signIn(resumed.chats, 'typed')).resolves.toBe(session.sessionId)
+    expect(resumed.approved).not.toHaveBeenCalled()
+    expect(resumed.toldInbox).not.toHaveBeenCalled()
+    expect(resumed.resumeIn).toHaveBeenCalledWith(home, session, expect.objectContaining({ prompt: 'Go on' }))
+  })
+
+  it('is refused mid-turn rather than left to the inbox or the mailbox', async () => {
+    const { chats, toldInbox, mailbox, stopIn } = setup('busy')
+    mailbox.listen(session.sessionId)
+    await expect(signIn(chats, 'typed')).rejects.toMatchObject({ notice: { code: 'chats.busy' } })
+    expect(toldInbox).not.toHaveBeenCalled()
+    expect(mailbox.post).not.toHaveBeenCalled()
+    expect(stopIn).not.toHaveBeenCalled()
+  })
+
+  it('with a restart goes into a new process, with neither the agent nor the daemon tried', async () => {
+    const { chats, reply, typedIn, stopIn, resumeIn } = setup('idle')
+    typedIn.mockResolvedValue(true)
+    await expect(signIn(chats, 'restart')).resolves.toBe(session.sessionId)
+    expect(reply).not.toHaveBeenCalled()
+    expect(typedIn).not.toHaveBeenCalled()
+    expect(stopIn).toHaveBeenCalledWith(home, session)
+    expect(resumeIn).toHaveBeenCalledWith(home, session, expect.objectContaining({ prompt: 'Go on' }))
+  })
+})
+
 describe('a part of a chat transcript carried to another machine (BTN-1711)', () => {
   it('reads the bytes asked for, never past the end, with the file name and whole size', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ek-transcript-'))

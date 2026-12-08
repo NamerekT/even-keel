@@ -88,9 +88,11 @@ export interface ChatStart {
 
 /**
  * A chat's next message. `hubMail` — the hub, not this machine, keeps the mailbox the session's hooks ask: they ask the
- * hub's page from a machine elsewhere (BTN-1633, BTN-1930). A machine of an older build ignores it.
+ * hub's page from a machine elsewhere (BTN-1633, BTN-1930). A machine of an older build ignores it. `signIn` — the
+ * continue after a sign-in from the chat's card (BTN-2024): `typed` goes only as the user's message is typed in, never
+ * to the inbox or the mailbox; `restart` stops the session and resumes it in a new process.
  */
-export type ChatSend = Omit<ChatStart, 'account'> & { hubMail?: true }
+export type ChatSend = Omit<ChatStart, 'account'> & { hubMail?: true; signIn?: 'typed' | 'restart' }
 
 /** A message `send` left to the hub's mailbox: the session whose hooks take it at their next call (BTN-1930). */
 export interface ChatMail {

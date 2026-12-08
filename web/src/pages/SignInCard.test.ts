@@ -1,0 +1,106 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { SignInCard as Card } from '../../../src/sessions/signins.js'
+import { t } from '../i18n/index.js'
+import { SignInCard, useSignInEntry } from './SignInCard.js'
+import type { FeedEntry } from './toolGroups.js'
+
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+
+const command = vi.fn(async () => {})
+let live: unknown = null
+vi.mock('../live/context.js', () => ({ useLive: () => ({ state: live, command }) }))
+
+const first = '2026-12-08T10:00:00.000Z'
+const second = '2026-12-08T10:05:00.000Z'
+const refusal = (at: string): FeedEntry => ({ kind: 'line', line: { kind: 'error', at, text: 'Login expired · Please run /login' } })
+const feed: FeedEntry[] = [
+  { kind: 'line', line: { kind: 'prompt', at: first, text: 'Run the tests' } },
+  refusal(first),
+  refusal(second),
+]
+
+function card(over: Partial<Card> = {}): Card {
+  return { sessionId: 'session-1', phase: 'out', at: second, account: 'folder-1', agent: 'claude', ...over }
+}
+
+interface ChatProps {
+  entries: FeedEntry[]
+  own?: () => void
+  leave?: () => void
+}
+
+/** A chat's feed as `TranscriptLines` draws it: the card at its entry, or a mark when there is none. */
+function Chat({ entries, own, leave = () => {} }: ChatProps) {
+  const entry = useSignInEntry('session-1', entries, own, leave)
+  if (entry === undefined) return createElement('p', { className: 'no-card' })
+  return createElement('div', { className: 'entry', 'data-at': String(entry.at) }, createElement(SignInCard, { card: entry.card, onOther: entry.onOther, otherTip: entry.otherTip }))
+}
+
+let root: Root
+let host: HTMLElement
+beforeEach(() => {
+  command.mockClear()
+  host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  document.body.innerHTML = ''
+})
+
+async function draw(signIns: Card[], props: ChatProps) {
+  live = { signIns }
+  const routes = createElement(Routes, null,
+    createElement(Route, { path: '/accounts', element: createElement('p', { className: 'accounts-page' }) }),
+    createElement(Route, { path: '*', element: createElement(Chat, props) }))
+  await act(async () => root.render(createElement(MemoryRouter, { initialEntries: ['/p/project-1'] }, routes)))
+}
+
+const buttons = () => [...host.querySelectorAll('button')].map((button) => button.textContent)
+const press = (text: string) => act(async () => [...host.querySelectorAll('button')].find((button) => button.textContent === text)?.click())
+
+it('stands on the newest refusal of its time and arms the wait by "Sign in"', async () => {
+  await draw([card()], { entries: feed })
+  expect(host.querySelector('.entry')?.getAttribute('data-at')).toBe('2')
+  expect(buttons()).toEqual([t.session.signIn.other, t.session.signIn.signIn])
+  expect(host.querySelectorAll('.button--primary')).toHaveLength(1)
+  await press(t.session.signIn.signIn)
+  expect(command).toHaveBeenCalledWith('session/signin', { sessionId: 'session-1' })
+})
+
+it('stands at the feed\'s end while it asks for the sign-in, and is gone once it went on', async () => {
+  await draw([card({ at: '2026-12-08T11:00:00.000Z' })], { entries: feed })
+  expect(host.querySelector('.entry')?.getAttribute('data-at')).toBe('-1')
+  await draw([card({ phase: 'continued', at: '2026-12-08T11:00:00.000Z' })], { entries: feed })
+  expect(host.querySelector('.no-card')).not.toBeNull()
+})
+
+it('waits with "Don\'t continue" alone while a sign-in window runs', async () => {
+  await draw([card({ phase: 'waiting', signingIn: true })], { entries: feed })
+  expect(buttons()).toEqual([t.session.signIn.stop])
+  await press(t.session.signIn.stop)
+  expect(command).toHaveBeenCalledWith('session/signin/cancel', { sessionId: 'session-1' })
+})
+
+it('"Another account…" of a task\'s chat closes the window and opens the accounts page', async () => {
+  const leave = vi.fn()
+  await draw([card({ phase: 'failed' })], { entries: feed, leave })
+  expect(buttons()).toEqual([t.session.signIn.other])
+  await press(t.session.signIn.other)
+  expect(leave).toHaveBeenCalledOnce()
+  expect(host.querySelector('.accounts-page')).not.toBeNull()
+})
+
+it('"Another account…" of a project chat opens its own dialog and stays', async () => {
+  const own = vi.fn()
+  const leave = vi.fn()
+  await draw([card()], { entries: feed, own, leave })
+  await press(t.session.signIn.other)
+  expect(own).toHaveBeenCalledOnce()
+  expect(leave).not.toHaveBeenCalled()
+  expect(host.querySelector('.accounts-page')).toBeNull()
+})

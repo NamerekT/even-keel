@@ -81,13 +81,27 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
     send: async (project, chat, start) => {
       const session = sessionOf(chat)
       // A call the session waits to have approved takes the reply as its decision; the turn goes on (BTN-1769).
-      if (ctx.approved(chat, session, start.prompt)) return session.sessionId
+      if (start.signIn === undefined && ctx.approved(chat, session, start.prompt)) return session.sessionId
       const home = ctx.homeOf(session.account)
       const next = startOf(project, chat, session.cwd, start, home.agent)
+      const resumed = () =>
+        ctx.monitor.holds.during(session.sessionId, async () => {
+          await ctx.stopIn(home, session)
+          await ctx.daemons.prepare(home)
+          return bound(chat, await ctx.resumeIn(home, session, next))
+        }, ctx.liveView(chat)?.ask?.id ?? null)
+      // The continue after a sign-in that the session refused again: its process holds the old one (BTN-2024).
+      if (start.signIn === 'restart') return resumed()
       const hung = ctx.liveView(chat)?.hungSince != null
       const went = hung ? undefined : await ctx.agentOf(home).reply?.(home, session, next)
       if (went != null) return went
       const busy = ctx.agentStatus(chat) === 'busy'
+      if (start.signIn === 'typed') {
+        // Never the inbox or the mailbox: they frame Even Keel's continue as mail the user would see (BTN-2024).
+        if (!hung && !busy && (await ctx.typedIn(chat, session, start.prompt))) return session.sessionId
+        if (busy) throw fail('chats.busy', {})
+        return resumed()
+      }
       // A turn at work whose hooks ask for mail takes it from them at its next call, as its user's words: the CLI hands
       // an inbox message over as another session's (BTN-1923). A turn on a background command is no turn at work.
       const hooks = busy && agentOfSession(ctx.agents, session.sessionId)?.status !== 'shell' && ctx.mailbox.listens(session.sessionId)
@@ -109,11 +123,7 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
         console.log(`chats: ${chat}: refused the message because session ${session.sessionId} is busy (chats.busy)`)
         throw fail('chats.busy', {})
       }
-      return ctx.monitor.holds.during(session.sessionId, async () => {
-        await ctx.stopIn(home, session)
-        await ctx.daemons.prepare(home)
-        return bound(chat, await ctx.resumeIn(home, session, next))
-      }, ctx.liveView(chat)?.ask?.id ?? null)
+      return resumed()
     },
     stop: async (chat) => {
       const session = ctx.monitor.handoff(chat)

@@ -142,7 +142,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
     sessionsRead: () => ctx.agentsRead,
     resume: (task, session) => ctx.resumeWith(task, session, resumePrompt(ctx.promptLanguage(ctx.projectOf(task)))),
     reply: async (task, session, prompt, user) =>
-      user === true && ((await typedIn(ctx, task, session, prompt)) || (await toldInbox(ctx, task, session, prompt))) ? session.sessionId : ctx.resumeWith(task, session, prompt),
+      (user === true || user === 'typed') && ((await typedIn(ctx, task, session, prompt)) || (user === true && (await toldInbox(ctx, task, session, prompt)))) ? session.sessionId : ctx.resumeWith(task, session, prompt),
     relay: async (task, session, handoff, reason, brief) => {
       // Before the stop: without a brief the handoff pauses, and the session it was to replace is left as it is.
       // The user's message goes last, after the brief and every setting's text: the agent and the page look for it there.

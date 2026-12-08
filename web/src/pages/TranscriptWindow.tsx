@@ -36,6 +36,7 @@ import { isReply, observeMessages, sentFeed, shownLines, type FeedMark, type Sen
 import { feedEntries } from './toolGroups.js'
 import { transcriptMedia } from './transcriptMedia.js'
 import { TranscriptLines, UserBubble } from './TranscriptLines.js'
+import { useSignInEntry } from './SignInCard.js'
 import { isAgentText, turnEnds } from './turnEnds.js'
 import { turnPhase, turnSession, type TurnFacts } from './turnPhase.js'
 import { useFileDrop } from './useFileDrop.js'
@@ -140,10 +141,12 @@ interface Props {
   rename?: (name: string) => Promise<string | null>
   /** A project chat's account in the status line is quiet, as on its card (BTN-1952); absent — the session's state tells. */
   accountQuiet?: boolean
+  /** The sign-in card's "Another account…" (BTN-2024): a project chat's continue in a new session; absent — the accounts page. */
+  onOtherAccount?: () => void
 }
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
-export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet }: Props) {
+export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet, onOtherAccount }: Props) {
   const actions = useLive()
   const { transcript, onTranscript, state } = actions
   // The live hook gives new functions on every state event; the feed's addresses must not change with them.
@@ -214,6 +217,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   )
   const accepts = chat?.accepts === true
   const accept = useCallback(() => composerRef.current?.accept?.(), [])
+  const signIn = useSignInEntry(sessionId, entries, onOtherAccount, () => dialogRef.current?.close())
   const edits = chatEdits(state?.diffs, task)
   // Files dropped anywhere on the chat window join the composer's list, not only on its small field.
   const drop = useFileDrop(chat !== undefined || foot !== undefined, (files) => composerRef.current?.attach(files))
@@ -482,6 +486,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                   onOpen={view}
                   sharedUrl={shared}
                   onAccept={accepts ? accept : undefined}
+                  signIn={signIn}
                 />
               </ChatTaskRefs>
             </div>

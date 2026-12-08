@@ -58,6 +58,7 @@ import { ago, FEED_STEPS, minutes, session, task, turnStartedAt } from './fakeSe
 import { closeCurrent, failedRenew, fakeCommand, finishCurrent, setPaused, startChain, startStages, takeNext } from './fakeCommands.js'
 import { fakeCheckpoint, fakeGrowingCalls, fakeHandedTranscript, fakeLongTranscript, fakeRecord, fakeTranscript } from './fakeTranscript.js'
 import { withTrustPause } from './fakeTrust.js'
+import { fakeSignInCommand, signInFeed, withSignIn } from './fakeSignIn.js'
 
 /** How many live reads `?grow=calls` has answered: what the next one adds. */
 let growPolls = 0
@@ -274,6 +275,7 @@ export function createFakeSource(search: string): LiveSource {
   }
   if (current.state !== null && params.has('protection')) current.state = withProtection(current.state, params.get('protection')!)
   if (current.state !== null) current.state = withCliCopies(current.state, params)
+  if (current.state !== null) current.state = withSignIn(current.state, params.get('signin'))
   const active = current.state?.chain.active[0]
   if (['apiError', 'apiRetry', 'transient', 'streamError', 'modelError'].includes(params.get('chain') ?? '') && current.state !== null && active) {
     const agent = params.get('agent') ?? 'codex'
@@ -799,7 +801,7 @@ export function createFakeSource(search: string): LiveSource {
       const machine = fakeMachineCommand(state, name, body)
       // A machine's accounts changed: its cards are read again, as its next snapshot makes the hub tell the page.
       if (machine !== null) setTimeout(() => network.changed(), 0)
-      const next = fakeBranchCommand(state, name, body, params.get('branch')) ?? machine ?? fakeConfigConflictCommand(state, name, body, params.get('configConflict')) ?? fakeCommand(state, name, body, launches)
+      const next = fakeBranchCommand(state, name, body, params.get('branch')) ?? machine ?? fakeConfigConflictCommand(state, name, body, params.get('configConflict')) ?? fakeSignInCommand(state, name, body) ?? fakeCommand(state, name, body, launches)
       if (name === 'cli/download') setTimeout(() => {
         if (current.state === null) return
         current = { ...current, state: finishFakeCli(current.state, String(body.agent)) }
@@ -856,7 +858,7 @@ export function createFakeSource(search: string): LiveSource {
       if (sessionId.endsWith('999')) return null
       const view = current.state?.sessions.find((each) => each.sessionId === sessionId)
       const turn = view?.lamp === 'working' ? { startedAt: turnStartedAt, tool: view.task === 'ABC-5' ? 'Bash npx vitest run src/chain' : null } : null
-      if (after === 0 && view?.task === 'ABC-5' && ['apiError', 'apiRetry', 'transient', 'streamError', 'modelError'].includes(params.get('chain') ?? '')) return { lines: view.feed, turn }
+      if (after === 0 && view?.task === 'ABC-5' && (['apiError', 'apiRetry', 'transient', 'streamError', 'modelError'].includes(params.get('chain') ?? '') || signInFeed(params.get('signin')))) return { lines: view.feed, turn }
       if (params.get('chain') === 'mail' && view?.task === 'ABC-5') {
         const mail = current.state?.mailbox[sessionId]?.mail ?? []
         const delivered: FeedLine[] = mail.filter(each => each.fate === 'delivered').map(each =>

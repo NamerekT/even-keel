@@ -13,6 +13,7 @@ import { DeliveryMark } from './DeliveryMark.js'
 import { AgoTime, CopyMessage, MessageFoot } from './MessageFoot.js'
 import { MessageMenu } from './MessageMenu.js'
 import { ShareCard } from './ShareCard.js'
+import { SignInCard, type SignInEntry } from './SignInCard.js'
 import { SentFiles, Thumbs } from './Thumbs.js'
 import { isReply, type FeedMark } from './sentLines.js'
 import { ToolGroup } from './ToolCalls.js'
@@ -42,6 +43,8 @@ interface ListProps {
   onOpen: (place: number) => void
   sharedUrl: (tool: string, index: number) => string
   onAccept: (() => void) | undefined
+  /** The session's sign-in card (BTN-2024): it takes the place of entry `at`, its refusal; at the feed's end without one. */
+  signIn?: SignInEntry | undefined
 }
 
 /**
@@ -49,13 +52,15 @@ interface ListProps {
  * line draws again only when what it shows changed (BTN-1919): a long chat would otherwise lay out hundreds of lines
  * several times a second while sessions work.
  */
-export const TranscriptLines = memo(function TranscriptLines({ entries, marks, lastText, ends, pending, asks, media, onOpen, sharedUrl, onAccept }: ListProps) {
+export const TranscriptLines = memo(function TranscriptLines({ entries, marks, lastText, ends, pending, asks, media, onOpen, sharedUrl, onAccept, signIn }: ListProps) {
   const sized = useSized(entries.length)
   const far = entries.length - LAID_OUT
+  const card = signIn === undefined ? null : <SignInCard card={signIn.card} onOther={signIn.onOther} otherTip={signIn.otherTip} />
   return (
     <ol className="transcript__lines">
       {entries.map((entry, index) => {
         const skip = index < far ? (index < sized ? ' transcript__entry--far transcript__entry--skip' : ' transcript__entry--far') : ''
+        if (index === signIn?.at) return <li key={index} className={`transcript__entry transcript__entry--sign-in${skip}`}>{card}</li>
         if (entry.kind === 'gap') {
           return (
             <li key={index} className="transcript__gap">
@@ -96,6 +101,7 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
           </li>
         )
       })}
+      {signIn !== undefined && signIn.at === -1 && <li className="transcript__entry transcript__entry--sign-in">{card}</li>}
     </ol>
   )
 })

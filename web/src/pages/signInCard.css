@@ -1,0 +1,85 @@
+/* The chat's sign-in card on a refused sign-in (BTN-2024): a card tinted by its state, its icon in a round frame. */
+.sign-in-card {
+  --sign-in-tone: var(--lamp-error);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  border: 1px solid color-mix(in srgb, var(--sign-in-tone) 40%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--sign-in-tone) 8%, var(--surface));
+  color: var(--fg);
+}
+
+.sign-in-card--working {
+  --sign-in-tone: var(--lamp-working);
+}
+
+.sign-in-card--done {
+  --sign-in-tone: var(--lamp-done);
+}
+
+.sign-in-card--warn {
+  --sign-in-tone: var(--lamp-waiting);
+}
+
+.sign-in-card__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sign-in-tone) 20%, transparent);
+  color: var(--sign-in-tone);
+}
+
+.sign-in-card__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sign-in-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.sign-in-card__title {
+  margin: 0;
+  font-size: var(--text-16);
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.sign-in-card__text {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.sign-in-card__plaques,
+.sign-in-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.sign-in-card__plaque {
+  color: var(--fg);
+}
+
+.sign-in-card__caption {
+  margin-right: var(--space-6);
+  color: var(--fg-muted);
+}
+
+.sign-in-card__actions {
+  margin-top: var(--space-4);
+}
+
+.sign-in-card .notice {
+  margin: 0;
+}

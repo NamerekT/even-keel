@@ -255,7 +255,8 @@ export class Handovers {
 
   /**
    * The user's answer, or with `review` the feedback on the task's pull request, resumes the waiting session. `user` —
-   * the prompt is the user's own words (`MachinePort.reply`): a live session may take it through its inbox (BTN-1322).
+   * the prompt is the user's own words (`MachinePort.reply`): a live session may take it through its inbox (BTN-1322);
+   * `typed` — only typed in by its daemon (BTN-2024).
    */
   async deliver(
     chain: ActiveChain,
@@ -264,7 +265,7 @@ export class Handovers {
     prompt: string,
     ask: string | null,
     move: 'answer' | 'review' = 'answer',
-    user = false,
+    user: boolean | 'typed' = false,
   ): Promise<boolean> {
     if (!this.state.active.includes(chain)) {
       return move === 'answer' ? this.deliverLoose(chain.project, current.task, session, prompt, user) : false
@@ -293,7 +294,7 @@ export class Handovers {
   }
 
   /** The answer to a session that lives on after its chain stopped: no chain to follow it or to pause on a failure. */
-  async deliverLoose(project: string, task: string, session: HandoffSession, prompt: string, user = false): Promise<boolean> {
+  async deliverLoose(project: string, task: string, session: HandoffSession, prompt: string, user: boolean | 'typed' = false): Promise<boolean> {
     if (this.deps.machine.handoff(task)?.sessionId !== session.sessionId) return this.undelivered(task, session, 'the session changed before delivery')
     if (this.state.active.some((chain) => chain.project === project)) return this.undelivered(task, session, 'a chain started before delivery')
     const at = this.deps.now().toISOString()

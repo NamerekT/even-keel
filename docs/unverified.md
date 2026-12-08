@@ -388,6 +388,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 421 | [Telegram on a live bot](unverified/notify.md#telegram-on-a-live-bot-btn-2034) | Telegram channels | a question never comes or comes without buttons, a press or a text answer goes nowhere, a message answered on the page keeps its live buttons, presses are lost over a hub restart | — |
 | 422 | [ntfy, Discord, Slack and a webhook on live services](unverified/notify.md#ntfy-discord-slack-and-a-webhook-on-live-services-btn-2035) | the one-way channels: ntfy.sh or an own ntfy server, a Discord channel webhook, a Slack Incoming Webhook, a Home Assistant webhook | adding refuses a working address, a message comes without its link or the link opens the wrong place, the card shows the wrong address, a refusal's tip names no reason | — |
 | 423 | [Reply to a selection on a phone](unverified/page.md#reply-to-a-selection-on-a-phone-btn-2028) | anyone quoting the agent's text in a chat on an iPhone or Android (desktop Chromium seen) | no "Reply" after a finger's selection, it hides under the system's callout, or a tap on it does nothing; copy the text and type `> ` before it | BTN-1327 |
+| 424 | [A sign-in from the chat's card](unverified/sessions.md#a-sign-in-from-the-chats-card-btn-2024) | chats whose Claude account was signed out, on the hub or a machine | the card stays waiting after the sign-in or ends "did not go on"; send the message again or pick another account | — |
 
 ### Waiting for the event / not checked by choice
 

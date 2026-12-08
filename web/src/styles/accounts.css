@@ -184,6 +184,12 @@
   color: var(--fg-muted);
 }
 
+/* Its folder is signed out under a session that waits for it (BTN-2024): red in place of the account's colour, set
+   here, not inline. */
+.account-tag--out {
+  --series: var(--lamp-error);
+}
+
 .account-tag__name {
   min-width: 0;
   overflow: hidden;
