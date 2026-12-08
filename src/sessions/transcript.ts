@@ -1,12 +1,11 @@
 import { cloudErrorNotice } from '../account/cloud-errors.js'
 import { badgeActionOf } from '../badge/action.js'
-import type { BadgeAction } from '../badge/model.js'
 import { statusAsked, statusLineIn, statusTextOf, withoutStatusLine, type BadgeStatus } from '../badge/status.js'
 import { isSpendingLimit } from '../limits/spending.js'
-import { notice, type Notice } from '../notice/notice.js'
-import type { UnansweredMail } from '../state.js'
+import { notice } from '../notice/notice.js'
 import { isTransientError } from './transient.js'
-import { questionsOf, replyParts, toolAnswers, type Ask, type AskAnswers } from './ask.js'
+import { questionsOf, replyParts, toolAnswers, type Ask } from './ask.js'
+import type { ApiErrorKind, CacheTtl, CacheWindow, Feed, FeedExtras, FeedLine, Stage, SubagentFeed, TokenTotals, TranscriptSummary, Turn } from './feed.js'
 import { cliPrompt, isLocalOutput, typedCommand } from './cliCommand.js'
 import { typedText } from './commandPrompt.js'
 import { mailIn } from './mail.js'
@@ -31,12 +30,7 @@ import { withoutToolHint } from './tool-hint.js'
 /** The CLI's refusal of a sign-in that ran out, "Login expired · Please run /login" (BTN-2024), whatever `error` it names. */
 const SIGN_IN_ASKED = /\bplease run \/login\b/i
 
-export type Stage = 'task' | 'recon' | 'edit' | 'test' | 'commit' | 'merge'
-/**
- * `credit` — spent API credit; `spend` — a specified API spending cap, even when the CLI reports `unknown`; `plan` — a
- * subscription the CLI may not use, its plan run out or unpaid (BTN-2013).
- */
-export type ApiErrorKind = 'limit' | 'credit' | 'spend' | 'transient' | 'model' | 'auth' | 'plan' | 'error'
+export type { ApiErrorKind, CacheTtl, CacheWindow, Feed, FeedExtras, FeedLine, Stage, SubagentFeed, TokenTotals, TranscriptSummary, Turn } from './feed.js'
 
 const API_ERROR_KINDS = new Map<unknown, ApiErrorKind>([
   ['rate_limit', 'limit'],
@@ -51,173 +45,6 @@ const API_ERROR_KINDS = new Map<unknown, ApiErrorKind>([
 
 /** A stream the CLI lost mid-response: its own fields, whatever `error` says (BTN-1998). */
 const isStreamCut = (entry: Entry): boolean => entry.apiError === 'connection_failed' || typeof entry.streamCutCause === 'string'
-
-export interface FeedLine {
-  at: string
-  /** A service diagnostic translated by the page. */
-  notice?: Notice
-  /**
-   * `image` and `failed` only in a whole transcript: the result of call `tool` holds pictures, or is an error.
-   * `compact` — the context was compacted here, drawn as a divider; its summary stays out of the feed (BTN-1703).
-   */
-  kind: 'text' | 'tool' | 'error' | 'prompt' | 'answer' | 'image' | 'failed' | 'compact'
-  /** A compact line: the tokens the compaction took off the context, when the transcript tells them. */
-  saved?: number
-  /**
-   * For a prompt or an answer, only the user's own words: Even Keel's lines around a reply, its answers and files are
-   * left out. For an image line, the name of the file the call read, empty for other tools. For a failed line, the error.
-   */
-  text: string
-  /** The whole shell command of a tool line, only in a whole transcript. */
-  detail?: string
-  /** A failed line of a command that the end of its turn killed, not one that failed on its own. */
-  interrupted?: true
-  /** A failed line of a call the CLI held for approval and refused itself once it stopped waiting (EKR-140). */
-  expired?: true
-  /** The id of the call of a tool line, an image line or a failed line, only in a whole transcript. */
-  tool?: string
-  /** The tool a tool line calls, only in a whole transcript. */
-  name?: string
-  /** What the call is about (`subjectOf`), only in a whole transcript. */
-  subject?: string
-  /** The lines an edit of a tool line adds and removes, only in a whole transcript. */
-  added?: number
-  removed?: number
-  /** How many pictures an image line has; the page fetches them by the call's id, the data stays in the transcript. */
-  images?: number
-  /** The questions of an `AskUserQuestion` tool line, only in a whole transcript. */
-  ask?: Ask
-  /** An answer line: the question it answers (unknown for a question the transcript lost) and its answers, by question text. */
-  answers?: { ask?: string; answers: AskAnswers }
-  /** The paths of the files the user sent along with a prompt or an answer. */
-  files?: string[]
-  /** A prompt or an answer the chat's mail or the CLI's queue gave a running turn: it begins no turn of its own (BTN-1718). */
-  midTurn?: true
-  /** The files a `SendUserFile` tool line sent the user, only in a whole transcript; the page fetches them by the call's id. */
-  share?: Share
-  /** A tool line as the README badge may publish it (`badgeActionOf`, BTN-915); absent on lines of agents that do not set it. */
-  badge?: BadgeAction
-  /**
-   * Of a whole transcript whose entries carry a `uuid` (Claude's): the line's entry is the N-th such one of the file, so
-   * a reader of the same entries elsewhere (Tally keeps only those) numbers it alike (BTN-1781). Absent — the agent's
-   * entries have no ids.
-   */
-  entry?: number
-  /** The output of a tool line's call, uncut, only in a read for the logbook that asks for results (`FeedExtras.results`). */
-  result?: string
-}
-
-/** What a read of a whole transcript for the logbook adds to its lines (BTN-1879); the page never asks for either. */
-export interface FeedExtras {
-  /** Tool lines carry their call's output (`FeedLine.result`). */
-  results?: boolean
-  /** The feed carries its subagents' own feeds (`Feed.subagents`). */
-  subagents?: boolean
-}
-
-/** A subagent's own feed, numbered on its own: the main feed's numbers stay the same with it and without. */
-export interface SubagentFeed {
-  /** The agent's id of the subagent, as its transcript names it. */
-  id: string
-  /** Its kind and what it was asked to do, as the call that started it says; absent — unknown. */
-  type?: string
-  description?: string
-  /** The id of the main feed's call that started it (`FeedLine.tool`); absent — unknown. */
-  call?: string
-  lines: FeedLine[]
-}
-
-export interface TokenTotals {
-  input: number
-  output: number
-  cacheRead: number
-  cacheWrite: number
-}
-
-/** A prompt cache's lifetime: Claude's five minutes or hour, Copilot's half hour (`docs/sessions/cache.md`, "Every agent's cache"). */
-export type CacheTtl = '5m' | '30m' | '1h'
-
-export interface CacheWindow {
-  ttl: CacheTtl
-  until: string
-}
-
-/** The last turn of a session, begun by the last prompt; whether it still runs is the lamp's call. */
-export interface Turn {
-  startedAt: string
-  /** The tool line of a call that has no result yet; `null` while the model writes or thinks. */
-  tool: string | null
-  /** Claude wrote the turn's `turn_duration` line: it has ended, though a background job may still run (BTN-1507). */
-  ended?: true
-  /** The user's messages the CLI queued mid-turn and the session has not taken yet (Claude's `queue-operation`); absent — none. */
-  queued?: FeedLine[]
-}
-
-/** The lines of a whole transcript from some line on, and its last turn for the chat's turn line. */
-export interface Feed {
-  lines: FeedLine[]
-  turn: Turn | null
-  /**
-   * Only in a read that asks for them (`FeedExtras.subagents`): empty — the session started none; absent in such a read —
-   * the agent keeps no subagents' transcripts (Codex).
-   */
-  subagents?: SubagentFeed[]
-}
-
-export interface TranscriptSummary {
-  contextTokens: number
-  /** The model's context window as the transcript gives it (Codex); `null` — it does not, the agent is asked (`docs/sessions/models.md`). */
-  contextWindow: number | null
-  /** How many times the session's context was compacted: Claude's `compact_boundary`, Codex's `compacted` line. */
-  compactions: number
-  cache: CacheWindow | null
-  tokens: TokenTotals
-  turn: Turn | null
-  action: FeedLine | null
-  stage: Stage | null
-  feed: FeedLine[]
-  remoteUrl: string | null
-  remoteLost: boolean
-  apiError: { kind: ApiErrorKind; text: string; at: string; notice?: Notice } | null
-  lastMessage: string | null
-  checkpoint: string | null
-  /** The path of the last response's `PULL REQUEST: <path>` line: PR mode's mark of a task done (BTN-205). */
-  pullRequest: string | null
-  /** The reason of the last response's `NO CHANGES: <why>` line: a task done with nothing to merge (EKR-10); `''` — none given. */
-  noChanges: string | null
-  /** An `AskUserQuestion` is waiting for the user's choice. */
-  asking: boolean
-  /** The `AskUserQuestion` waiting for the user's choice. */
-  ask: Ask | null
-  firstActivityAt: string | null
-  lastActivityAt: string | null
-  lastReplyAt: string | null
-  gitBranch: string | null
-  workdir: string | null
-  /** The model of the last answer (Claude) or turn (Codex), as the agent names it; `null` — none yet. */
-  model: string | null
-  /** The model's name in the agent's own catalogue (OpenCode's models.dev copy); absent — the agent keeps none, or it names no such model. */
-  modelTitle?: string
-  /** The reasoning effort of the last answer (Claude) or turn (Codex); `null` — none written yet; absent — the agent writes none. */
-  effort?: string | null
-  /**
-   * The last `status: …` line the session wrote on a hook's request, for the README badge (BTN-932); `null` — none, or
-   * the last one cannot be drawn; absent — the agent's transcript is not read for it, so it is never asked.
-   */
-  badgeStatus?: BadgeStatus | null
-  /**
-   * The command of the last call started in the background (a shell's `run_in_background`, a `Monitor`), flattened;
-   * `null` — none; absent — the agent's transcript is not read for it (only Claude's `shell` status waits on one).
-   */
-  backgroundCommand?: string | null
-  /** The ids of the last calls whose approval the CLI stopped waiting for (EKR-140); absent — the agent's transcript is not read for them. */
-  expiredApprovals?: string[]
-  /**
-   * The chat's message OpenCode's plugin posted as the user's line mid-turn (BTN-1323), when that line is the session's
-   * last row with no answer after it: the turn ended before the model took it. `null` — none; absent — the agent posts none.
-   */
-  unansweredMail?: UnansweredMail | null
-}
 
 /** How many recent lines a live session's summary keeps (`TranscriptSummary.feed`). */
 export const FEED_SIZE = 30
