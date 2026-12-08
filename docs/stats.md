@@ -211,8 +211,12 @@ The `/stats` page, its server and rule changes. The collector and the database t
 - **What already ate time:** the server's JIT (the planner re-estimates `limit_shares` 60 times and compiles the query
   — 2.4 s of 3.3; the reader runs with `jit=off`), `limit_shares` itself in every query of a read (since BTN-1658 the
   reads take the stored rows, `limit_shares_stored`, refreshed by the writers, `docs/tally/migrations.md`, step 24) and
-  parsing the folder for every message (`places` in `base-sql.ts` parses each folder once). Indexes do not help: the
-  queries read almost the whole table, a full pass over `messages` is ~7 ms.
+  parsing the folder for every message (`places` in `base-sql.ts` parses each folder once). Each step of `places` is
+  a materialized CTE holding the normalized folder as a column: inlined, Postgres parsed the folder again for every
+  `sessions` row of the temp-folder lookup and every folder group it was compared with, ~1.4 s of every read query
+  on ~300k messages (BTN-2038; the attribution of the whole project with it is ~0.6 s, the floor of a read). The
+  folder groups' query (`FOLDERS` in `reader.ts`) sums per raw folder before normalizing it, 2 s → 0.9 s. Indexes do
+  not help: the queries read almost the whole table, a full pass over `messages` is ~7 ms.
 
 ### How sessions are laid out by project
 

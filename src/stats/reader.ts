@@ -97,11 +97,11 @@ where span = '7d' and ($2::text is null or account = $2::text)
   and resets_at > ($3::date)::timestamp at time zone $1::text
 order by account, resets_at`
 
+// Summed per raw folder first: normalizing every message's folder cost ~1.3 s (BTN-2038).
 const FOLDERS = `
 select lower(regexp_replace(replace(project_dir, '\\', '/'), '^[a-zA-Z]:', '')) as dir, min(project_dir) as raw,
   coalesce(sum(cost), 0) as cost
-from message_costs
-where project_dir is not null
+from (select project_dir, sum(cost) as cost from message_costs where project_dir is not null group by 1) f
 group by 1`
 
 // $8 first day, $9 last day, both local and inclusive; $10 project labels or null for all.
