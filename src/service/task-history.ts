@@ -57,7 +57,8 @@ function withHere(facts: () => MachineFacts | undefined, here: TaskSessionsHere)
   })
 }
 
-async function within<T>(promise: Promise<T>, ms: number): Promise<T> {
+/** The promise's value, or an error once `ms` pass without one. */
+export async function within<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error(`no answer in ${ms} ms`)), ms)))
   try {

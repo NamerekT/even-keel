@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { DEFAULT_LEAK_NORMS, overCount, type LeaksQuery, type StatsLeaks } from '../../../src/stats/leaks.js'
+import { DEFAULT_LEAK_NORMS, overCount, type LeaksInventory, type LeaksQuery, type StatsLeaks } from '../../../src/stats/leaks.js'
 import type { StatsAnswer } from '../../../src/stats/model.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { useLive } from '../live/context.js'
@@ -55,15 +55,24 @@ export function leaksKey(state: EvenKeelState, query: LeaksQuery): string {
   return JSON.stringify([query, norms])
 }
 
-export function sharedLeaks(load: (query: LeaksQuery) => Promise<StatsAnswer<StatsLeaks>>, query: LeaksQuery, key: string): Promise<StatsAnswer<StatsLeaks>> {
+function shared<T>(kept: Map<string, { at: number; answer: Promise<StatsAnswer<T>> }>, load: (query: LeaksQuery) => Promise<StatsAnswer<T>>, query: LeaksQuery, key: string): Promise<StatsAnswer<T>> {
   const now = Date.now()
-  const kept = reads.get(key)
-  if (kept !== undefined && now - kept.at < SHARED_MS) return kept.answer
+  const found = kept.get(key)
+  if (found !== undefined && now - found.at < SHARED_MS) return found.answer
   const answer = load(query)
-  reads.set(key, { at: now, answer })
-  answer.catch(() => reads.delete(key))
+  kept.set(key, { at: now, answer })
+  answer.catch(() => kept.delete(key))
   return answer
 }
+
+export const sharedLeaks = (load: (query: LeaksQuery) => Promise<StatsAnswer<StatsLeaks>>, query: LeaksQuery, key: string): Promise<StatsAnswer<StatsLeaks>> =>
+  shared(reads, load, query, key)
+
+const inventories = new Map<string, { at: number; answer: Promise<StatsAnswer<LeaksInventory>> }>()
+
+/** What the machines tell (BTN-2031): asked of every machine, so the page and the header share one read too. */
+export const sharedInventory = (load: (query: LeaksQuery) => Promise<StatsAnswer<LeaksInventory>>, query: LeaksQuery, key: string): Promise<StatsAnswer<LeaksInventory>> =>
+  shared(inventories, load, query, key)
 
 /** One shape for the page and the header, so that their keys agree and one read serves both. */
 export function leaksQuery(project: string, range: DayRange, includeTests: boolean, machine?: string): LeaksQuery {
@@ -73,7 +82,7 @@ export function leaksQuery(project: string, range: DayRange, includeTests: boole
 
 /** The header's count: findings over the norm of the project the page last showed, over its default period. */
 export function useLeaksCount(state: EvenKeelState | null): number | null {
-  const { statsLeaks } = useLive()
+  const { statsLeaks, leaksInventory } = useLive()
   const stored = useStoredProject()
   const includeTests = state?.showTests.stats ?? false
   const project = state === null ? null : pickProject(state.projects, testProjects(state), includeTests, stored)
@@ -82,5 +91,6 @@ export function useLeaksCount(state: EvenKeelState | null): number | null {
   const key = state === null || query === null ? null : leaksKey(state, query)
   const loaded = useStatsAnswer(key, () => sharedLeaks(statsLeaks, query!, key!))
   const leaks = loadedData(loaded)
-  return query === null || leaks === null ? null : overCount(leaks)
+  const inventory = loadedData(useStatsAnswer(key === null ? null : `inventory|${key}`, () => sharedInventory(leaksInventory, query!, key!)))
+  return query === null || (leaks === null && inventory === null) ? null : overCount(leaks, inventory)
 }

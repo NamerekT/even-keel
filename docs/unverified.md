@@ -380,6 +380,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 414 | [A usage-billed Claude seat's monthly spend limit](unverified/claude-limits.md#a-usage-billed-claude-seats-monthly-spend-limit-ekr-193) | Claude Enterprise seats billed by usage | the card shows a wrong reset of the month, or holds the account when its limit is not spent | — |
 | 415 | [Leaks findings on a live Tally database](unverified/sessions.md#leaks-findings-on-a-live-tally-database-btn-2029) | installations with stats on, the Leaks page | a finding counts wrong or stays empty; read the numbers on `/stats` or in Tally | — |
 | 416 | [Answer sizes and hook texts on a live Tally database](unverified/sessions.md#answer-sizes-and-hook-texts-on-a-live-tally-database-btn-2030) | installations with stats on, after Tally's step 26 | "Heavy tool answers" or "Hook on every message" stays empty or counts wrong, or collector runs grow long while old rows are filled; the other findings are not affected | — |
+| 417 | [Leaks findings from the machines' files](unverified/sessions.md#leaks-findings-from-the-machines-files-btn-2031) | the Leaks page, with or without stats; machines on the link | CLAUDE.md, big files, hooks or the start breakdown missing, on the wrong machine or marked "only" wrongly; the Tally findings are not affected | — |
 
 ### Waiting for the event / not checked by choice
 

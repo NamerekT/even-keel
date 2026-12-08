@@ -27,6 +27,7 @@ import { JoinRequests } from '../link/join-requests.js'
 import { MachineNetwork } from './machine-network.js'
 import { sessionTranscripts } from './session-transcripts.js'
 import { historyReads } from './task-history.js'
+import type { InventoryMachine } from './leaks-inventory.js'
 import { folderGitCredentials, hubGitCredentials } from './git-credentials.js'
 import { MemoryFolders } from '../memory/git/folders.js'
 import { OwnConfigs } from '../memory/git/own-config.js'
@@ -116,6 +117,8 @@ export interface LinkedMachine {
    * and of `sessionIds` (its runs) that its facts no longer tell (`historyReads`).
    */
   history(task: string, sessionIds: string[]): Promise<SessionReads>
+  /** The project's pool for the Leaks page's own findings (BTN-2031), the own machine first: each tells its files. */
+  leaksMachines(project: string): InventoryMachine[]
   /**
    * The chat's commands for a session (BTN-1633): one elsewhere on the link steers, takes the inbox and the files on its
    * machine, its mailbox is the hub's (`elsewhereChat`); any other the own machine's.
@@ -683,6 +686,12 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
         task,
         sessionIds,
       ),
+    leaksMachines: (project) => [
+      { machine: own, leaks: services.leaks },
+      ...network.poolOf(project)
+        .filter((machine) => machine !== own)
+        .map((machine) => ({ machine, leaks: network.connected(machine) ? network.remote(machine)?.services().leaks : undefined })),
+    ],
     chatOf: (sessionId) => {
       const machine = sessionMachine(sessionId)
       const there = machine === undefined || machine === own || !network.connected(machine) ? undefined : network.remote(machine)?.services().chat

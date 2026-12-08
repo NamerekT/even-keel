@@ -20,7 +20,11 @@ the frame, layout and texts of the whole feature are in BTN-2026, whose subtasks
 - **Advice.** A row's button opens `AdviceModal.tsx`, one modal for every finding: what was found, what to do, the
   worst rows, and a small "Change the norm" link that opens the Norms on that finding's line.
 - **Without Tally.** Stats off or unchosen, the answer's `state: 'off'` gives one note with a button: Tally never
-  chosen — the setup step `stats`; else Settings → Even Keel → Statistics.
+  chosen — the setup step `stats`; else Settings → Even Keel → Statistics. Below it the page still shows the
+  findings Even Keel counts itself ([below](#findings-without-tally-btn-2031)) in the same sections, and the
+  header's count is theirs alone.
+- **Machines that did not answer.** A machine of the project's pool off the link, failing or late is named in a band
+  above the sections ("No answer from …"): its files are not counted.
 - **One read for two.** The page and the header's count ask the same query and share one answer for 60 s
   (`sharedLeaks`, `leaksKey` in `useLeaks.ts`). The key holds the norms the project ends up with, so a saved norm
   reads again at once; the server's stats cache is keyed by them too (`StatsReader.leaks`).
@@ -40,6 +44,8 @@ A finding shows only above its norm. The norms are settings `stats.leaks.<name>`
 | `smallTaskMinutes` | 10 | 1–600 | a big model on a small task |
 | `hookTokens` | 500 | 10–100,000 | hook on every message (BTN-2030) |
 | `heavyTokens` | 20,000 | 1,000–1,000,000 | heavy tool answers (BTN-2030) |
+| `instructionBytes` | 13,000 | 1,000–1,000,000 | CLAUDE.md and memory (BTN-2031) |
+| `fileLines` | 800 | 100–100,000 | big files (BTN-2031) |
 
 All are whole numbers but `overEstimate` (`isLeakNorm`, `LEAK_NORM_LIMITS`). The Norms modal (`NormsModal.tsx`,
 `norms.ts`) shows the chosen project's norms, each with the "shared / own" chip: a changed line saves the project's
@@ -86,11 +92,48 @@ sessions add nothing to these two.
 `readLeaks` runs them for one project's key over the period and returns `StatsLeaks`; `overCount` is the header's
 number.
 
+## Findings without Tally (BTN-2031)
+
+Some findings need no transcripts: Even Keel reads them from each machine's disk, so an edit shows at once and the page
+has them with stats off too. Every machine of the project's pool, the hub's own and those on the link, answers the
+service command `leaks.here(project, fileLines)` (`readLeaksHere`, `src/leaks/here.ts`) with its `LeaksHere`; the hub
+asks them all at once and waits `HISTORY_ASK_MS` (5 s), as `history.task` does (`leaksInventory`,
+`src/service/leaks-inventory.ts`). One off the link, failing or late goes into `missing` and the page's band; one
+without the project's folder is left out. `mergeInventory` (`src/leaks/merge.ts`) joins the answers into
+`LeaksInventory`; a row found on only some of the machines that answered carries their ids (`OnlyOn`), and the page
+says "only Workstation".
+
+- **CLAUDE.md and memory** (`instructions`, "Session start") — the user's `<globalDir>/CLAUDE.md` (account folders
+  get a copy of it, [share](../accounts/share.md)), the project's instruction files Claude reads, taken from its branch
+  (`git show`, `instructionsFor`), and `MEMORY.md` of `sharedMemory`. Sizes are UTF-8 bytes, each file with its
+  sections by `#`/`##` headings (`sectionsOf`). The figure is the biggest file; the advice lists the files with their
+  biggest sections and the machine to edit a file found only there.
+- **Big files** (`bigFiles`, "While working") — `git grep -I -z -c '' <branch>` gives each file's lines (a project
+  without git: its folder's files). Only code files count, by extension (`isCodeFile`, `src/leaks/files.ts`), outside
+  library and build folders and without `.min.*` and `.d.ts`; a file marked `linguist-generated`,
+  `linguist-vendored` or `linguist-documentation` in `.gitattributes` is the project's own exception. With Tally only
+  the files the period's sessions read count, with their reads and ≈ tokens (`StatsReader.fileReads`, `Read` calls by
+  `brief` and `result_chars`); without it every such file. The advice names the ten heaviest.
+- **Hooks** — the `hooks` of `<globalDir>/settings.json` (after `stripSettingsGuard`, level "user") and of the
+  branch's `.claude/settings.json` (level "project"): event, matcher, command. The `hooks` advice gets their table with
+  the level and the machines. Without Tally the hooks row counts those on every message or tool call
+  (`EVERY_MESSAGE_EVENTS`) and is never over its norm: how much they add needs `hook_texts`.
+- **What the start is made of** — the head of the project's newest transcript on each machine (of the eight last
+  touched, `projectTranscripts`); the hub takes the newest of all. Its tokens are the first assistant answer's
+  `usage`; its parts are `prompt_snapshot.systemPrompt`, the snapshot's built-in tools, MCP (the `mcp__*` schemas and
+  `deferred_tools_delta.addedLines`) by server, `skill_listing.content` by skill and `instructions.files` by file, at
+  four characters a token; "other" is the rest. The project's packages show here, as MCP servers and plugin skills,
+  not as a finding of their own. With Tally the `start` figure stays Tally's median and the advice adds this
+  breakdown; without it the figure is this session's start.
+
 ## Server
 
 - `GET /api/stats/leaks?from=&to=&project=&tz=&machine=&includeTests=` (`parseLeaksQuery`) — `from`/`to` are local
   days, `project` the project's id; the service finds its key and norms (`wireStats`). Answers like the other stats
   routes: `StatsAnswer` with `state: 'off'` while stats are off.
+- `GET /api/leaks/inventory` with the same query → `LeaksInventory` ([above](#findings-without-tally-btn-2031));
+  answers with stats off too, an unknown project is `chain.unknownProject`. The page and the header share it as the
+  findings' answer (`sharedInventory`).
 - Command `leaks/norms` `{ project, values: { <key>: number | null } }` — writes the project's own norms, `null`
   drops one back to the shared value (`SettingsControl.leakNorms`). No settings form writes them.
 

@@ -1,5 +1,18 @@
 import type { EvenKeelState } from '../../../src/state.js'
-import { DEFAULT_LEAK_NORMS, isLeakNorm, LEAK_NORM_LIMITS, type LeakNormKey, type LeakNorms, type LeaksQuery, type StatsLeaks } from '../../../src/stats/leaks.js'
+import {
+  DEFAULT_LEAK_NORMS,
+  isLeakNorm,
+  LEAK_NORM_LIMITS,
+  type HookConfigRow,
+  type InstructionRow,
+  type LeakNormKey,
+  type LeakNorms,
+  type LeaksInventory,
+  type LeaksQuery,
+  type OnlyOn,
+  type StartPart,
+  type StatsLeaks,
+} from '../../../src/stats/leaks.js'
 import type { StatsAnswer } from '../../../src/stats/model.js'
 import { fail } from '../../../src/notice/notice.js'
 import { dayCount } from '../stats/period.js'
@@ -80,6 +93,68 @@ export function fakeLeaks(mode: string | null, query: LeaksQuery, key: string, n
       bigModel: { over: bigRows.length > 0, count: bigRows.length, cost, limit: bigRows.length === 0 ? null : limit, rows: bigRows },
       hooks: { over: hookRows[0]!.tokens > norms.hookTokens, tokens: hookRows[0]!.tokens, rows: hookRows },
       heavy: { over: heavyRows.length > 0, calls: count(4_830), count: heavyCount, tokens: heavyRows.reduce((sum, row) => sum + row.tokens, 0), rows: heavyRows },
+    },
+  }
+}
+
+/**
+ * What the machines tell (BTN-2031): two of them when the fake has machines, the second without a memory file and with
+ * a hook of its own; Tally off — every big file, not only those read. A quiet project stays under the norms.
+ */
+export function fakeLeaksInventory(mode: string | null, key: string, norms: LeakNorms, machineIds: string[]): StatsAnswer<LeaksInventory> {
+  const tally = failure(mode) === null
+  const quiet = mode === 'empty' || key === 'OPS'
+  const machines = machineIds.length === 0 ? ['own'] : machineIds.slice(0, 2)
+  const only = (machine: string): OnlyOn => (machines.length > 1 ? [machine] : null)
+  const sections = (pairs: [string, number][]) => pairs.map(([title, bytes]) => ({ title, bytes }))
+  const instructions: InstructionRow[] = [
+    { kind: 'project', name: 'CLAUDE.md', bytes: quiet ? 6_400 : 18_900, machines: null, sections: sections([['Traps', quiet ? 2_100 : 7_400], ['Stack', 3_200], ['Tests', 2_600], ['Tasks', 1_900]]) },
+    { kind: 'memory', name: 'MEMORY.md', bytes: quiet ? 3_100 : 14_200, machines: only(machines[0]!), sections: sections([['', quiet ? 3_100 : 14_200]]) },
+    { kind: 'user', name: 'CLAUDE.md', bytes: 4_800, machines: null, sections: sections([['Rules', 3_000], ['Subagents', 1_100], ['Tracker', 700]]) },
+  ].sort((a, b) => b.bytes - a.bytes) as InstructionRow[]
+  const hooks: HookConfigRow[] = [
+    { level: 'project', event: 'PostToolUse', matcher: 'Edit|Write', command: 'node scripts/lint-changed.mjs', machines: null },
+    { level: 'user', event: 'UserPromptSubmit', matcher: null, command: 'node ~/.claude/hooks/context-note.mjs', machines: null },
+    { level: 'user', event: 'PreToolUse', matcher: 'Bash', command: 'node ~/.claude/hooks/guard.mjs', machines: only(machines[machines.length - 1]!) },
+    { level: 'project', event: 'Stop', matcher: null, command: 'node scripts/notify.mjs', machines: null },
+  ]
+  const files = quiet ? [] : [
+    { path: 'src/cart/Cart.tsx', lines: 1_420, reads: 61, tokens: 412_000 },
+    { path: 'src/api/client.ts', lines: 980, reads: 38, tokens: 141_000 },
+    { path: 'src/cart/legacy.ts', lines: 2_310, reads: 6, tokens: 127_000 },
+    { path: 'scripts/seed.ts', lines: 1_050, reads: 0, tokens: 0 },
+  ].filter((file) => file.lines > norms.fileLines)
+  const rows = tally
+    ? files.filter((file) => file.reads > 0)
+    : files.map((file) => ({ ...file, reads: null, tokens: null })).sort((a, b) => b.lines - a.lines)
+  const startTokens = quiet ? 21_000 : 52_300
+  const part = (kind: StartPart['kind'], items: [string, number][]): StartPart => ({ kind, tokens: items.reduce((sum, [, tokens]) => sum + tokens, 0), items: items.map(([name, tokens]) => ({ name, tokens })) })
+  const parts = [
+    part('mcp', [['playwright', 9_800], ['tasks', 6_200], ['logbook', 2_400]]),
+    part('tools', [['Bash', 3_900], ['Edit', 1_400], ['Read', 1_200], ['Grep', 900]]),
+    part('instructions', [['CLAUDE.md', 4_700], ['MEMORY.md', 3_500], ['~/.claude/CLAUDE.md', 1_200]]),
+    { kind: 'system', tokens: 6_100, items: [] },
+    part('skills', [['tasks:task', 900], ['coding', 600], ['release', 400]]),
+  ] as StartPart[]
+  const known = parts.reduce((sum, each) => sum + each.tokens, 0)
+  const biggest = instructions[0]!.bytes
+  return {
+    state: 'ok',
+    data: {
+      at: new Date().toISOString(),
+      norms,
+      machines,
+      missing: [],
+      instructions: { over: biggest > norms.instructionBytes, bytes: biggest, rows: instructions },
+      hooks,
+      start: {
+        machine: machines[0]!,
+        sessionId: 'f1a2b3c4-0009',
+        at: new Date(Date.now() - 40 * 60_000).toISOString(),
+        tokens: startTokens,
+        parts: quiet ? [{ kind: 'other', tokens: startTokens, items: [] }] : [...parts.sort((a, b) => b.tokens - a.tokens), { kind: 'other', tokens: Math.max(0, startTokens - known), items: [] }],
+      },
+      bigFiles: { over: rows.length > 0, count: rows.length, rows, tally },
     },
   }
 }

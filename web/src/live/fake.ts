@@ -28,7 +28,7 @@ import { isGroupFamilies, withFamilies, withGroupFamilies } from './fakeFamilies
 import { withBacklogLinks, withChangedText, withLongBacklog, withLongChain } from './fakeBacklog.js'
 import { fakeCompare, fakeRuleDiff, fakeRules } from './fakeRules.js'
 import { fakeSteps } from './fakeSteps.js'
-import { fakeLeakNorms, fakeLeaks } from './fakeLeaks.js'
+import { fakeLeakNorms, fakeLeaks, fakeLeaksInventory } from './fakeLeaks.js'
 import { fakeCheckpoints, fakeHistory, fakePeriod, fakeSpend, fakeTask, fakeTokens } from './fakeStats.js'
 import { fakeCard } from './fakeCards.js'
 import { builtinVocabulary, fakeAttach, fakeBuiltinCard, fakeBuiltinQuery, isBuiltinCard, withBuiltinTracker } from './fakeBuiltin.js'
@@ -988,6 +988,11 @@ export function createFakeSource(search: string): LiveSource {
     statsLeaks: async (query) => {
       await answer()
       return fakeLeaks(statsMode(), query, current.state?.projectKeys[query.project] ?? query.project, fakeLeakNorms(current.state, query.project))
+    },
+    leaksInventory: async (query) => {
+      await answer()
+      const key = current.state?.projectKeys[query.project] ?? query.project
+      return fakeLeaksInventory(statsMode(), key, fakeLeakNorms(current.state, query.project), Object.keys(current.state?.machineNames ?? {}))
     },
     statsCheckpoints: async () => {
       await answer()

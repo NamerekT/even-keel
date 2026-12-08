@@ -172,6 +172,17 @@ from totals t left join lateral (
 ) r on true
 order by r.chars desc nulls last, r.what`
 
+// The period's reads of the big files a machine named (BTN-2031): $11 the paths from the repository's root, as a
+// `Read`'s brief gives them from the session's folder.
+const FILE_READS = `${SCOPED}, reads as (
+  select replace(substr(tc.brief, 6), '\\', '/') as path, tc.result_chars
+  from tool_calls tc join scoped b on b.message_id = tc.message_id
+  where tc.name = 'Read'
+)
+select path, count(*) as reads, coalesce(sum(result_chars), 0) as chars
+from reads where path = any($11::text[])
+group by path order by path`
+
 // A hook's texts are one group when they differ only by numbers ("Context is now ~151k tokens"). Its machines are
 // named only when the period's sessions ran on more: a hook lives in one machine's settings.
 const HOOKS = `${SCOPED}, mine as (
@@ -308,6 +319,19 @@ export function mapHooks(rows: Row[], norms: LeakNorms, ownMachine: string): Hoo
   })
   const worst = found[0]?.tokens ?? null
   return { over: worst !== null && worst > norms.hookTokens, tokens: worst, rows: found }
+}
+
+export interface FileReads {
+  path: string
+  reads: number
+  chars: number
+}
+
+/** How often the period's sessions read each of `paths` and how big the answers were; a file never read is left out. */
+export async function readFileReads(db: LeaksDb, query: LeaksQuery, key: string, paths: string[]): Promise<FileReads[]> {
+  if (paths.length === 0) return []
+  const rows = await db.base(FILE_READS, query, [query.from, query.to, key, paths])
+  return rows.map((row) => ({ path: String(row.path), reads: num(row.reads), chars: num(row.chars) }))
 }
 
 export async function readLeaks(db: LeaksDb, query: LeaksQuery, key: string, norms: LeakNorms, ownMachine = ''): Promise<StatsLeaks> {

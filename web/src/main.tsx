@@ -8,6 +8,7 @@ import type { Feed } from '../../src/sessions/transcript.js'
 import type { ProjectCheck, ProjectDraft, SessionRecord } from '../../src/state.js'
 import type { SessionCheckpoint } from '../../src/stats/checkpoint.js'
 import type { StatsAnswer } from '../../src/stats/model.js'
+import type { LeaksInventory } from '../../src/stats/leaks.js'
 import type { ToolsView } from '../../src/tools/model.js'
 import type { TaskCard } from '../../src/tracker/card.js'
 import type { TrackerVocabulary } from '../../src/tracker/source.js'
@@ -106,6 +107,13 @@ async function fetchStats<T>(path: string, search: URLSearchParams): Promise<Sta
   return answer!
 }
 
+async function fetchLeaksInventory(search: URLSearchParams): Promise<LeaksInventory> {
+  const response = await fetch(`/api/leaks/inventory?${search}`, { cache: 'no-store' })
+  const answer = (await response.json().catch(() => null)) as (LeaksInventory & { error?: string }) | null
+  if (!response.ok || answer === null) throw new Error(answer?.error ?? `/api/leaks/inventory answered ${response.status}`)
+  return answer
+}
+
 async function createSource(): Promise<LiveSource> {
   if (import.meta.env.MODE === 'fake') return (await import('./live/fake.js')).createFakeSource(location.search)
 
@@ -125,6 +133,7 @@ async function createSource(): Promise<LiveSource> {
     sendQuery,
     sendFile,
     fetchStats,
+    fetchLeaksInventory,
   })
   const buildSeen = watchBuild({
     loaded: document.documentElement.outerHTML,

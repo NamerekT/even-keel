@@ -6,7 +6,7 @@ import type { AccountSpend, AccountTokens, PeriodQuery, StatsAnswer, StatsFilter
 import type { CompareQuery, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from '../../../src/stats/rules.js'
 import type { CheckpointThreshold, SessionCheckpoint } from '../../../src/stats/checkpoint.js'
 import type { StatsSteps } from '../../../src/stats/steps.js'
-import type { LeaksQuery, StatsLeaks } from '../../../src/stats/leaks.js'
+import type { LeaksInventory, LeaksQuery, StatsLeaks } from '../../../src/stats/leaks.js'
 import type { ToolsView } from '../../../src/tools/model.js'
 import type { TaskCard } from '../../../src/tracker/card.js'
 import type { TrackerVocabulary } from '../../../src/tracker/source.js'
@@ -77,6 +77,7 @@ export interface LiveSource {
   statsPeriod(query: PeriodQuery): Promise<StatsAnswer<StatsPeriod>>
   statsSteps(query: PeriodQuery): Promise<StatsAnswer<StatsSteps>>
   statsLeaks(query: LeaksQuery): Promise<StatsAnswer<StatsLeaks>>
+  leaksInventory(query: LeaksQuery): Promise<StatsAnswer<LeaksInventory>>
   statsCheckpoints(): Promise<StatsAnswer<CheckpointThreshold[]>>
   statsSpend(tz: string): Promise<StatsAnswer<Record<string, AccountSpend>>>
   statsTokens(tz: string): Promise<StatsAnswer<Record<string, AccountTokens>>>
@@ -111,6 +112,16 @@ export interface LiveDeps {
   sendQuery: (name: string, body: Record<string, unknown>, options?: QueryOptions) => Promise<unknown>
   sendFile: (task: string, file: File) => Promise<AttachedFile>
   fetchStats: <T>(path: string, search: URLSearchParams) => Promise<StatsAnswer<T>>
+  /** `/api/leaks/inventory` (BTN-2031). */
+  fetchLeaksInventory: (search: URLSearchParams) => Promise<LeaksInventory>
+}
+
+function leaksSearch(query: LeaksQuery): URLSearchParams {
+  const search = filterSearch(query)
+  search.set('from', query.from)
+  search.set('to', query.to)
+  search.set('project', query.project)
+  return search
 }
 
 const CLOSED = 2
@@ -259,11 +270,12 @@ export class LiveConnection implements LiveSource {
   }
 
   statsLeaks(query: LeaksQuery): Promise<StatsAnswer<StatsLeaks>> {
-    const search = filterSearch(query)
-    search.set('from', query.from)
-    search.set('to', query.to)
-    search.set('project', query.project)
-    return this.deps.fetchStats('leaks', search)
+    return this.deps.fetchStats('leaks', leaksSearch(query))
+  }
+
+  /** Even Keel's own findings answer with Tally off too: an answer that came is always `ok`. */
+  async leaksInventory(query: LeaksQuery): Promise<StatsAnswer<LeaksInventory>> {
+    return { state: 'ok', data: await this.deps.fetchLeaksInventory(leaksSearch(query)) }
   }
 
   statsCheckpoints(): Promise<StatsAnswer<CheckpointThreshold[]>> {

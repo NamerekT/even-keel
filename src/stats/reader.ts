@@ -8,7 +8,7 @@ import { iso, mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } fr
 import type { ArchivedRow } from '../logbook/archive.js'
 import { readCompare, readRuleDiff, readRules, type RulesDb } from './rules-reader.js'
 import { readSteps, readTaskActive, readTaskSteps } from './steps-reader.js'
-import { readLeaks } from './leaks-reader.js'
+import { readFileReads, readLeaks, type FileReads } from './leaks-reader.js'
 import type { LeakNorms, LeaksQuery, StatsLeaks } from './leaks.js'
 import { builtTallyVersion, TALLY_SCHEMA_VERSION, tallyVersion } from './tally-schema.js'
 import type { StatsSteps } from './steps.js'
@@ -579,6 +579,15 @@ export class StatsReader {
     return this.cached(`leaks|${JSON.stringify(query)}|${JSON.stringify(target)}`, (pool) => {
       if (target === null) throw new Error(`no project ${query.project}`)
       return readLeaks(this.db(pool), query, target.key, target.norms, this.ownMachine())
+    })
+  }
+
+  /** The period's reads of the big files the machines named (BTN-2031). */
+  fileReads(query: LeaksQuery, paths: string[]): Promise<StatsAnswer<FileReads[]>> {
+    const target = this.leakTarget(query.project)
+    return this.cached(`fileReads|${JSON.stringify(query)}|${target?.key}|${paths.join('\n')}`, (pool) => {
+      if (target === null) throw new Error(`no project ${query.project}`)
+      return readFileReads(this.db(pool), query, target.key, paths)
     })
   }
 

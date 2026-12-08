@@ -94,7 +94,7 @@ The machine's own database is `state/machine/` (`MACHINE_STEPS`, the tables of t
 
 ### The services
 
-BTN-1241: every member of `MachineServices` is the command `<group>.<member>` — `account.*` (the page's `AccountControl`), `transcript.*`, `chat.*`, `records.restore`, `records.launched` (BTN-1803), `git.identity` (BTN-1503, the machine page's commit author), `history.task` (BTN-1561, "What a machine elsewhere tells", `elsewhere.md`) — with `{args}` and its value in `command.done`, as for `port.*`. A member left out of `SERVICE_COMMANDS` fails the build.
+BTN-1241: every member of `MachineServices` is the command `<group>.<member>` — `account.*` (the page's `AccountControl`), `transcript.*`, `chat.*`, `records.restore`, `records.launched` (BTN-1803), `git.identity` (BTN-1503, the machine page's commit author), `history.task` (BTN-1561, "What a machine elsewhere tells", `elsewhere.md`), `leaks.here` (BTN-2031, the Leaks page's findings without Tally, `docs/stats/leaks.md`) — with `{args}` and its value in `command.done`, as for `port.*`. A member left out of `SERVICE_COMMANDS` fails the build.
 
 - `chat.steer` carries the session's project and folder, `chat.saveInbox` the project and the working folder: the machine refuses them outside its consents.
 - A file goes whole as base64 inside the JSON (`CarriedFile`), both ways: a picture or a file of the transcript to the page, a reply's files into the session's `.temp/inbox/`.

@@ -27,6 +27,7 @@ import { cloner, remoteReader, restorer, runRemoteGit } from '../git/remote-run.
 import { projectGitCredentials } from './git-credentials.js'
 import { stepJobs } from '../jobs/runner.js'
 import { trustFolder } from '../claude/trust.js'
+import { leaksInventory } from './leaks-inventory.js'
 import { gitSwitchBlock, turnGitOn, uncommittedChanges } from '../projects/git-mode.js'
 import { removalBlock } from '../projects/removal.js'
 import { remotesIn, repositoryRemotes, sameRepository } from '../projects/remotes.js'
@@ -780,6 +781,24 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     carry: (project) => ctx.forwards.carry(project),
     resolveCarry: (project) => ctx.forwards.resolve(project),
     stats: ctx.stats,
+    leaks: {
+      inventory: (query) =>
+        leaksInventory(
+          {
+            machines: (project) => ctx.machineLink.leaksMachines(project),
+            norms: (id) => {
+              const config = ctx.configStore.current
+              return config.keys[id] === undefined ? null : config.settings[id]?.leaks ?? config.stats.leaks
+            },
+            reads: async (query, paths) => {
+              const answer = await ctx.stats.fileReads(query, paths)
+              return answer.state === 'ok' ? answer.data : null
+            },
+            log: (line) => console.log(line),
+          },
+          query,
+        ),
+    },
     badge: (project, theme, still) => ctx.badges.svg(project, theme, still),
     access: ctx.access,
     guard: () => ({ hosts: guardHosts(ctx.listen.host, ctx.configStore.current.allowedHosts), token: ctx.token, language: ctx.configStore.current.language ?? ctx.promptLanguage(), book: ctx.access.book, origins: ctx.access.origins, keyTries: ctx.access.keyTries, hookHost: hookHostOf(ctx.listen.host) }),

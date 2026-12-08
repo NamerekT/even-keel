@@ -12,6 +12,8 @@ import { isPlain } from '../config.js'
 import { branchHere } from '../machine/branch-here.js'
 import { addRemotes, checkFolderStep, cloneTarget, completeRemotes, probeFolder } from '../machine/folder-check.js'
 import { taskSessionsHere } from '../machine/scope.js'
+import { readLeaksHere } from '../leaks/here.js'
+import { CLAUDE } from '../claude/name.js'
 import { answerOf, extrasOf } from '../logbook/feed.js'
 import { fail } from '../notice/notice.js'
 import { readJson } from '../packages/plugins.js'
@@ -26,6 +28,7 @@ import { sharedFile } from '../sessions/shareFile.js'
 export type MachineServicesContext = Pick<MachineContext,
   | 'account'
   | 'agentOf'
+  | 'branchOf'
   | 'claudeConfigs'
   | 'configStore'
   | 'emailAt'
@@ -195,6 +198,22 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
     history: {
       task: async (task, sessionIds) =>
         taskSessionsHere({ views: ctx.sessions, owners: (sessionId) => ctx.owners.of(sessionId), compactions: ctx.monitor.compactionCounts() }, task, sessionIds),
+    },
+    leaks: {
+      here: async (project, fileLines) => {
+        const config = ctx.configStore.current
+        const repo = config.projects[project]
+        if (repo === undefined) return null
+        return readLeaksHere({
+          repo,
+          branch: ctx.branchOf(project),
+          git: deps.git ?? runGit,
+          globalDir: ctx.homes.global.dir,
+          homes: ctx.homes.list().filter((home) => home.agent === CLAUDE).map((home) => home.dir),
+          plain: isPlain(config, project),
+          fileLines,
+        })
+      },
     },
   }
 }

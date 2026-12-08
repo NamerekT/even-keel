@@ -9,6 +9,8 @@ const series = forms('series', 'series')
 const checks = forms('check', 'checks')
 const calls = forms('call', 'calls')
 const firingsOf = forms('firing', 'firings')
+const files = forms('file', 'files')
+const hooks = forms('hook', 'hooks')
 
 export const leaksEn: typeof leaksRu = {
   nav: 'Leaks',
@@ -28,7 +30,7 @@ export const leaksEn: typeof leaksRu = {
   noData: 'no data',
   noProjects: "No projects yet: leaks are counted over a project's sessions.",
   addProject: 'Add a project',
-  off: 'Without stats Even Keel cannot see how sessions work: rereads, loops, ramp-up, estimates, models, heavy answers and hooks.',
+  off: "Without stats Even Keel cannot see how sessions work: rereads, loops, ramp-up, estimates, models, heavy answers and how much hooks add. Below is what Even Keel finds in the machines' files itself.",
   offButton: 'Turn on stats',
   advice: {
     why: 'Why it costs',
@@ -56,6 +58,8 @@ export const leaksEn: typeof leaksRu = {
     smallTaskMinutes: 'Small task, estimate up to, minutes',
     hookTokens: 'Hook on every message, tokens',
     heavyTokens: 'Heavy tool answer, tokens',
+    instructionBytes: 'CLAUDE.md and memory, bytes',
+    fileLines: 'Big file, lines',
   },
   normHints: {
     startTokens: "A finding when half the sessions' first request holds more context than this.",
@@ -66,7 +70,11 @@ export const leaksEn: typeof leaksRu = {
     smallTaskMinutes: 'A task estimated at up to this many minutes is small: the top model with high effort on it is a finding.',
     hookTokens: 'A finding when a hook adds more than this, on average, to each message it fires on.',
     heavyTokens: 'A finding is each tool call whose answer is bigger than this.',
+    instructionBytes: "A finding when a CLAUDE.md or the project's memory on any machine is bigger than this.",
+    fileLines: 'A finding is each code file longer than this; with stats on, only those sessions read.',
   },
+  kb: (bytes: number) => `${Math.round(bytes / 100) / 10} KB`,
+  missing: (names: string) => `No answer from ${names}: their files are not counted here.`,
   start: {
     title: 'Session start',
     caption: (norm: string) => `norm ${norm}`,
@@ -78,6 +86,47 @@ export const leaksEn: typeof leaksRu = {
       'Turn off the MCP servers and skills the project hardly calls: their descriptions load into every session.',
       "Do not keep in the project's memory what one task needs: memory is read at the start too.",
     ],
+    newest: 'The newest session: this much context is in the first request already.',
+    whyNewest: (tokens: string, norm: string) =>
+      `Everything a session gets at its start — the system prompt, CLAUDE.md, memory, the descriptions of MCP tools and skills — stays in its context to the end and goes into every request. The project's newest session started with ${tokens}, against a norm of ${norm}. With stats this is the median of the period.`,
+    breakdown: 'What the start is made of',
+    breakdownOf: (machine: string) => `the newest session, machine ${machine}`,
+    parts: { system: 'System prompt', tools: 'Built-in tools', mcp: 'MCP servers', skills: 'Skill list', instructions: 'CLAUDE.md and memory', other: 'Other' },
+    table: { part: 'Part', tokens: 'Tokens', items: 'Biggest' },
+  },
+  instructions: {
+    title: 'CLAUDE.md and memory',
+    about: 'The instruction files a session reads at its start.',
+    caption: (norm: string) => `norm ${norm}`,
+    kinds: { user: "the user's", project: "the project's", memory: 'memory' },
+    line: (kind: string, section: string | null) => (section === null ? `— ${kind}, the biggest file.` : `— ${kind}; section "${section}" takes the most room.`),
+    intro: 'the text before the first heading',
+    onlyTip: 'A file of this size only on this machine: edit it there.',
+    why: (bytes: string, norm: string) =>
+      `Instruction files are read whole at the start of every session and stay in its context to the end: every request pays for each of their bytes. The biggest is ${bytes}, against a norm of ${norm}.`,
+    do: [
+      'Keep in the file only the rules without which a session goes wrong in any task; how the parts of the project work goes into docs/, linked from it.',
+      'Start from the biggest sections in the table: they are the easiest to move out or cut.',
+      'Clear the memory of what one task needs or the repository already records.',
+    ],
+    table: { file: 'File', size: 'Size', sections: 'Biggest sections' },
+  },
+  bigFiles: {
+    title: 'Big files',
+    about: 'Code files longer than the norm, without libraries, builds and exceptions.',
+    caption: (count: number, norm: string) => `${files(count)} over ${norm} lines`,
+    line: (lines: number) => `— ${lines} lines.`,
+    lineRead: (lines: number, reads: number, tokens: string) => `— ${lines} lines, read ${reads} ${times(reads)}, ${tokens}.`,
+    why: (count: number, norm: string) =>
+      `A session that needs a piece of a long file often reads it whole, and all it read stays in its context to the end. ${count} code ${files(count)} are longer than ${norm} lines.`,
+    whyRead: (count: number, norm: string) =>
+      `A session that needs a piece of a long file often reads it whole, and all it read stays in its context to the end. Sessions of the period read ${count} ${files(count)} longer than ${norm} lines.`,
+    do: [
+      'Split such files by meaning into smaller modules, so a session takes only the part it needs.',
+      'Add a rule to CLAUDE.md: find the line with a search first, then read the piece around it, not the whole file.',
+      'Mark generated or third-party code in .gitattributes (linguist-generated, linguist-vendored): it stops counting.',
+    ],
+    table: { file: 'File', lines: 'Lines', reads: 'Read', tokens: 'Tokens' },
   },
   reread: {
     title: 'Rereads',
@@ -110,6 +159,14 @@ export const leaksEn: typeof leaksRu = {
       "The hook lives in the settings.json of the machine it fires on — the project's (.claude/settings.json) or the account folder's; a plugin's hooks are in its hooks.json.",
     ],
     table: { text: 'Hook text', firings: 'Times', tokens: 'Per message', machine: 'Machine' },
+    configured: (count: number) => `${count} ${hooks(count)} fire on every message or tool call.`,
+    configuredCaption: 'on every message',
+    whyConfigured:
+      'A hook on every message or call adds its text to each such step, and the text stays in the context to the end of the session. How much it adds shows only with stats; here are the hooks set up.',
+    configuredTable: 'Hooks set up',
+    levels: { user: "user's settings", project: "project's settings" },
+    config: { event: 'Event', matcher: 'Matcher', command: 'Command' },
+    everyTool: 'all',
   },
   ramp: {
     title: 'Long ramp-up',

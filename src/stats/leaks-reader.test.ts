@@ -162,7 +162,13 @@ it("counts a small task's main thread on the top model with high effort, not a l
   expect(leaks.bigModel.rows.map((row) => row.task)).toEqual(['ABC-1'])
   expect(leaks.bigModel.cost).toBeCloseTo(0.15)
   expect(leaks.bigModel.rows[0]).toMatchObject({ estimateMin: 6, model: 'claude-opus-5-5', effort: 'high' })
-  expect(overCount(leaks)).toBe(8)
+  expect(overCount(leaks, null)).toBe(8)
+})
+
+it("counts the period's reads of the files asked, with their answers' size, and skips a file nobody read", async () => {
+  const reads = data(await reader.fileReads(query, ['src/a.ts', 'src/c.ts']))
+  expect(reads).toEqual([{ path: 'src/a.ts', reads: 5, chars: 400 }])
+  expect(data(await reader.fileReads(query, []))).toEqual([])
 })
 
 it('groups heavy answers by command, a leading cd dropped, and counts every call with a known size', () => {

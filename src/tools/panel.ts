@@ -145,7 +145,7 @@ const SKIPPED_FOLDERS = new Set(['node_modules', '.git', '.temp'])
 const FOLDER_FILES_LIMIT = 5000
 
 /** The files of a project without git, `/`-separated and relative to it, as `ls-tree` would list a branch's. */
-function folderFiles(root: string): string[] {
+export function folderFiles(root: string): string[] {
   const found: string[] = []
   const walk = (dir: string, prefix: string): void => {
     let entries: Dirent[]
@@ -201,6 +201,18 @@ function isOwnRulesFile(file: string): boolean {
 
 /** The project's session that started last among the last touched transcripts, worktree ones first: chain sessions run there. */
 async function readNewest(homes: string[], repo: string) {
+  const found = projectTranscripts(homes, repo)
+  found.sort((a, b) => Number(b.worktree) - Number(a.worktree) || b.at - a.at)
+  const received: ReceivedTools[] = []
+  for (const { file } of found.slice(0, RECENT)) {
+    const session = readReceived(await headLines(file, HEAD_LINES))
+    if (session !== undefined) received.push(session)
+  }
+  return latestStarted(received)
+}
+
+/** Every Claude transcript of the repository and its task worktrees in the config folders `homes`, with its mtime. */
+export function projectTranscripts(homes: string[], repo: string): { file: string; worktree: boolean; at: number }[] {
   const base = projectDirName(repo).toLowerCase()
   const found: { file: string; worktree: boolean; at: number }[] = []
   for (const home of homes) {
@@ -215,16 +227,10 @@ async function readNewest(homes: string[], repo: string) {
       }
     }
   }
-  found.sort((a, b) => Number(b.worktree) - Number(a.worktree) || b.at - a.at)
-  const received: ReceivedTools[] = []
-  for (const { file } of found.slice(0, RECENT)) {
-    const session = readReceived(await headLines(file, HEAD_LINES))
-    if (session !== undefined) received.push(session)
-  }
-  return latestStarted(received)
+  return found
 }
 
-async function headLines(file: string, count: number): Promise<string[]> {
+export async function headLines(file: string, count: number = HEAD_LINES): Promise<string[]> {
   const lines: string[] = []
   const stream = createReadStream(file, { encoding: 'utf8' })
   const reader = createInterface({ input: stream, crlfDelay: Infinity })

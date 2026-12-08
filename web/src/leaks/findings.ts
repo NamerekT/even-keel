@@ -1,4 +1,15 @@
-import { LEAK_SECTIONS, type LeakId, type LeakNormKey, type StatsLeaks } from '../../../src/stats/leaks.js'
+import {
+  EVERY_MESSAGE_EVENTS,
+  isInventoryLeak,
+  LEAK_SECTIONS,
+  startOver,
+  type HookConfigRow,
+  type LeakId,
+  type LeakNormKey,
+  type LeaksInventory,
+  type OnlyOn,
+  type StatsLeaks,
+} from '../../../src/stats/leaks.js'
 import { formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
 import { formatDuration, formatShare, formatUsd } from '../stats/format.js'
@@ -29,10 +40,13 @@ export const NORM_OF: Record<LeakId, LeakNormKey> = {
   bigModel: 'smallTaskMinutes',
   hooks: 'hookTokens',
   heavy: 'heavyTokens',
+  instructions: 'instructionBytes',
+  bigFiles: 'fileLines',
 }
 
 export function normText(key: LeakNormKey, value: number): string {
   if (isTokenNorm(key)) return formatTokens(value)
+  if (key === 'instructionBytes') return t.leaks.kb(value)
   if (key === 'rereadShare') return t.units.percent(String(value))
   if (key === 'overEstimate') return `×${value}`
   if (key === 'smallTaskMinutes') return formatDuration(value * 60)
@@ -51,7 +65,53 @@ export const approx = (tokens: number): string => `≈${formatTokens(tokens)}`
 export const machinesText = (machines: readonly string[], names: Readonly<Record<string, string>>): string =>
   machines.map((id) => names[id] ?? id).join(', ')
 
-function findingOf(id: LeakId, leaks: StatsLeaks, names: Readonly<Record<string, string>>): FindingRow {
+type Names = Readonly<Record<string, string>>
+
+const onlyMark = (machines: OnlyOn, names: Names, tip: string): Part[] => (machines === null ? [] : [' ', { accent: t.leaks.hooks.only(machinesText(machines, names)), tip }])
+
+/** The hooks that fire at every prompt or tool call, as the machines' settings have them. */
+export const everyMessageHooks = (inventory: LeaksInventory): HookConfigRow[] => inventory.hooks.filter((hook) => EVERY_MESSAGE_EVENTS.includes(hook.event))
+
+/** A finding Even Keel counts from the machines' files, Tally or not; the start and hooks when Tally is off. */
+function inventoryFindingOf(id: LeakId, inventory: LeaksInventory, names: Names): FindingRow | null {
+  const norm = (key: LeakNormKey) => normText(key, inventory.norms[key])
+  switch (id) {
+    case 'start': {
+      const { start } = inventory
+      return {
+        id, over: startOver(inventory), noData: start === null, value: start === null ? '—' : formatTokens(start.tokens),
+        caption: t.leaks.start.caption(norm('startTokens')), line: [t.leaks.start.newest],
+      }
+    }
+    case 'hooks': {
+      const count = everyMessageHooks(inventory).length
+      return { id, over: false, noData: false, value: String(count), caption: t.leaks.hooks.configuredCaption, line: [t.leaks.hooks.configured(count)] }
+    }
+    case 'instructions': {
+      const { over, bytes, rows } = inventory.instructions
+      const biggest = rows[0]
+      if (biggest === undefined) return { id, over, noData: true, value: '—', caption: t.leaks.instructions.caption(norm('instructionBytes')), line: [t.leaks.instructions.about] }
+      const section = biggest.sections[0]
+      const sectionName = section === undefined || biggest.sections.length < 2 ? null : section.title === '' ? t.leaks.instructions.intro : section.title
+      return {
+        id, over, noData: false, value: t.leaks.kb(bytes ?? 0), caption: t.leaks.instructions.caption(norm('instructionBytes')),
+        line: [{ code: biggest.name }, ` ${t.leaks.instructions.line(t.leaks.instructions.kinds[biggest.kind], sectionName)}`, ...onlyMark(biggest.machines, names, t.leaks.instructions.onlyTip)],
+      }
+    }
+    case 'bigFiles': {
+      const { over, count, rows } = inventory.bigFiles
+      const worst = rows[0]
+      const line: Part[] = worst === undefined
+        ? [t.leaks.bigFiles.about]
+        : [{ code: worst.path }, ` ${worst.reads === null ? t.leaks.bigFiles.line(worst.lines) : t.leaks.bigFiles.lineRead(worst.lines, worst.reads, approx(worst.tokens ?? 0))}`]
+      return { id, over, noData: false, value: String(count), caption: t.leaks.bigFiles.caption(count, norm('fileLines')), line }
+    }
+    default:
+      return null
+  }
+}
+
+function findingOf(id: LeakId, leaks: StatsLeaks, names: Names): FindingRow | null {
   const norm = (key: LeakNormKey) => normText(key, leaks.norms[key])
   switch (id) {
     case 'start': {
@@ -112,12 +172,23 @@ function findingOf(id: LeakId, leaks: StatsLeaks, names: Readonly<Record<string,
         line: worst === undefined ? [t.leaks.heavy.about] : [{ code: worst.what }, ` ${t.leaks.heavy.line(approx(worst.avgTokens))}`],
       }
     }
+    default:
+      return null
   }
 }
 
-/** Every finding in the page's order, its section's and its own; `names` — the machines' names by id. */
-export function findingRows(leaks: StatsLeaks, names: Readonly<Record<string, string>> = {}): FindingRow[] {
-  return LEAK_SECTIONS.flatMap((section) => section.leaks.map((id) => findingOf(id, leaks, names)))
+/**
+ * Every finding in the page's order, its section's and its own: Tally's while it answers, Even Keel's own from the
+ * machines' files (`inventory`) — those alone, the start and the hooks among them, when it does not. `names` — the
+ * machines' names by id.
+ */
+export function findingRows(leaks: StatsLeaks | null, inventory: LeaksInventory | null, names: Names = {}): FindingRow[] {
+  return LEAK_SECTIONS.flatMap((section) =>
+    section.leaks.flatMap((id) => {
+      const row = isInventoryLeak(id) || leaks === null ? (inventory === null ? null : inventoryFindingOf(id, inventory, names)) : findingOf(id, leaks, names)
+      return row === null ? [] : [row]
+    }),
+  )
 }
 
 /** The project the page and the header's count look at: the one last picked, while it is there and shown; else the first shown. */

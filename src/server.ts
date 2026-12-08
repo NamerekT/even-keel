@@ -606,7 +606,19 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     return
   }
 
-  const mail = /^\/api\/sessions\/([^/]+)\/mail$/.exec(path)
+  if (request.method === 'GET' && path === '/api/leaks/inventory' && deps.leaks !== undefined) {
+    try {
+      const query = parseLeaksQuery(url.searchParams)
+      const inventory = await deps.leaks.inventory(query)
+      if (inventory === null) throw fail('chain.unknownProject', { project: query.project })
+      sendJson(response, 200, inventory)
+    } catch (error) {
+      sendFailure(response, error)
+    }
+    return
+  }
+
+  const mail =/^\/api\/sessions\/([^/]+)\/mail$/.exec(path)
   if (request.method === 'POST' && mail !== null) {
     let delivery: HookMail | null | undefined
     let context: string | null = null

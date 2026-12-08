@@ -4,7 +4,9 @@ import { parseStatsFilter, type StatsFilter } from './model.js'
  * The norms of the Leaks page (BTN-2029): a finding shows only above its norm. Each is a setting `stats.leaks.<name>`
  * of Even Keel and of a project; the subtasks of BTN-2026 add their own names here.
  */
-export const LEAK_NORM_KEYS = ['startTokens', 'rampTokens', 'rereadShare', 'loopRepeats', 'overEstimate', 'smallTaskMinutes', 'hookTokens', 'heavyTokens'] as const
+export const LEAK_NORM_KEYS = [
+  'startTokens', 'rampTokens', 'rereadShare', 'loopRepeats', 'overEstimate', 'smallTaskMinutes', 'hookTokens', 'heavyTokens', 'instructionBytes', 'fileLines',
+] as const
 export type LeakNormKey = (typeof LEAK_NORM_KEYS)[number]
 export type LeakNorms = Record<LeakNormKey, number>
 
@@ -17,6 +19,8 @@ export const DEFAULT_LEAK_NORMS: LeakNorms = {
   smallTaskMinutes: 10,
   hookTokens: 500,
   heavyTokens: 20_000,
+  instructionBytes: 13_000,
+  fileLines: 800,
 }
 
 /** The range a norm is checked against, both ends included. */
@@ -29,6 +33,8 @@ export const LEAK_NORM_LIMITS: Record<LeakNormKey, { min: number; max: number }>
   smallTaskMinutes: { min: 1, max: 600 },
   hookTokens: { min: 10, max: 100_000 },
   heavyTokens: { min: 1_000, max: 1_000_000 },
+  instructionBytes: { min: 1_000, max: 1_000_000 },
+  fileLines: { min: 100, max: 100_000 },
 }
 
 export const isLeakNorm = (key: string, value: unknown): boolean =>
@@ -209,19 +215,170 @@ export interface StatsLeaks {
   heavy: HeavyLeak
 }
 
-export type LeakId = Exclude<keyof StatsLeaks, 'at' | 'key' | 'norms'>
+/** A finding Tally tells. */
+export type TallyLeakId = Exclude<keyof StatsLeaks, 'at' | 'key' | 'norms'>
+/** A finding Even Keel counts from the machines' files itself, Tally or not (BTN-2031, `LeaksInventory`). */
+export type InventoryLeakId = 'instructions' | 'bigFiles'
+export type LeakId = TallyLeakId | InventoryLeakId
 export type LeakSection = 'start' | 'work' | 'tasks'
+
+export const INVENTORY_LEAKS: readonly InventoryLeakId[] = ['instructions', 'bigFiles']
 
 /** The page's order: sections, and the findings within each. */
 export const LEAK_SECTIONS: ReadonlyArray<{ id: LeakSection; leaks: LeakId[] }> = [
-  { id: 'start', leaks: ['start', 'hooks'] },
-  { id: 'work', leaks: ['reread', 'ramp', 'loops', 'heavy'] },
+  { id: 'start', leaks: ['start', 'instructions', 'hooks'] },
+  { id: 'work', leaks: ['reread', 'ramp', 'loops', 'heavy', 'bigFiles'] },
   { id: 'tasks', leaks: ['overEstimate', 'bigModel'] },
 ]
 
-/** The findings above their norms: the Leaks page's count in the header. */
-export function overCount(leaks: StatsLeaks): number {
-  return LEAK_SECTIONS.flatMap((section) => section.leaks).filter((id) => leaks[id].over).length
+export const isInventoryLeak = (id: LeakId): id is InventoryLeakId => (INVENTORY_LEAKS as readonly string[]).includes(id)
+
+/**
+ * The findings above their norms: the Leaks page's count in the header. Without Tally only the inventory's count, and
+ * the start of the newest session judged against its norm (`startOver`).
+ */
+export function overCount(leaks: StatsLeaks | null, inventory: LeaksInventory | null): number {
+  const tally = leaks === null ? 0 : LEAK_SECTIONS.flatMap((section) => section.leaks).filter((id) => !isInventoryLeak(id) && leaks[id].over).length
+  if (inventory === null) return tally
+  const own = INVENTORY_LEAKS.filter((id) => inventory[id].over).length
+  return tally + own + (leaks === null && startOver(inventory) ? 1 : 0)
+}
+
+/** Without Tally the start is the newest session's, judged against the same norm as the median. */
+export const startOver = (inventory: LeaksInventory): boolean => inventory.start !== null && inventory.start.tokens > inventory.norms.startTokens
+
+// ---- What Even Keel knows without Tally (BTN-2031): each machine tells its own files, the hub merges them. ----
+
+/** `user` — the account's CLAUDE.md, `project` — one of the branch's, `memory` — the project's MEMORY.md. */
+export type InstructionKind = 'user' | 'project' | 'memory'
+
+export interface InstructionSection {
+  /** The heading, `#` or `##`, without its marks; `''` — the text before the first one. */
+  title: string
+  bytes: number
+}
+
+/** An instruction file a session reads at its start, as one machine has it. */
+export interface InstructionHere {
+  kind: InstructionKind
+  /** `CLAUDE.md`, `AGENTS.md`, `MEMORY.md`: the same file on every machine, wherever its folder is. */
+  name: string
+  /** UTF-8 bytes. */
+  bytes: number
+  /** The biggest first. */
+  sections: InstructionSection[]
+}
+
+/** `user` — the account's `settings.json`, `project` — the branch's `.claude/settings.json`. */
+export type HookLevel = 'user' | 'project'
+
+export interface HookHere {
+  level: HookLevel
+  event: string
+  /** `null` — every tool or prompt of the event. */
+  matcher: string | null
+  command: string
+}
+
+export type StartPartKind = 'system' | 'tools' | 'mcp' | 'skills' | 'instructions' | 'other'
+
+export interface StartItem {
+  name: string
+  tokens: number
+}
+
+/** Tokens estimated from characters (`CHARS_PER_TOKEN`); `other` is the rest of the first request's real tokens. */
+export interface StartPart {
+  kind: StartPartKind
+  tokens: number
+  /** The biggest first; none for `other`. */
+  items: StartItem[]
+}
+
+/** What the first request of the project's newest session held, from the start of its transcript. */
+export interface StartHere {
+  sessionId: string | null
+  at: string
+  /** The first answer's input, cache included: real tokens. */
+  tokens: number
+  parts: StartPart[]
+}
+
+export interface BigFileHere {
+  /** From the repository's root, `/`-separated. */
+  path: string
+  lines: number
+}
+
+/** What one machine tells of a project for the Leaks page: command `leaks.here`. */
+export interface LeaksHere {
+  instructions: InstructionHere[]
+  hooks: HookHere[]
+  start: StartHere | null
+  /** Code files of the branch longer than the norm asked for. */
+  bigFiles: BigFileHere[]
+}
+
+/**
+ * The machines a row is true of, when it is not true of every machine that answered: `null` — all of them. The hub's
+ * own machine is named by its id too.
+ */
+export type OnlyOn = string[] | null
+
+export interface InstructionRow extends InstructionHere {
+  machines: OnlyOn
+}
+
+/** CLAUDE.md and memory over the norm: the figure is the biggest file. */
+export interface InstructionsLeak {
+  over: boolean
+  /** The biggest file's bytes; `null` — no file. */
+  bytes: number | null
+  /** One per file and size: a file of different sizes on two machines is two rows. The biggest first. */
+  rows: InstructionRow[]
+}
+
+export interface HookConfigRow extends HookHere {
+  machines: OnlyOn
+}
+
+export interface StartBreakdown extends StartHere {
+  machine: string
+}
+
+export interface BigFileRow {
+  path: string
+  lines: number
+  /** With Tally: the period's `Read` calls of it and their tokens; `null` — Tally off. */
+  reads: number | null
+  tokens: number | null
+}
+
+/** Code files longer than the norm; with Tally only those the period's sessions read. */
+export interface BigFilesLeak {
+  over: boolean
+  count: number
+  /** The most read first with Tally, else the longest; at most a few. */
+  rows: BigFileRow[]
+  tally: boolean
+}
+
+/** Hooks that fire at every prompt or tool call: the hooks finding's line without Tally. */
+export const EVERY_MESSAGE_EVENTS: readonly string[] = ['UserPromptSubmit', 'PreToolUse', 'PostToolUse']
+
+/** What the machines of a project tell for the Leaks page, merged on the hub: `GET /api/leaks/inventory`. */
+export interface LeaksInventory {
+  at: string
+  norms: LeakNorms
+  /** The machines that answered, the hub's own first. */
+  machines: string[]
+  /** The project's machines that did not: off the link, too old or too slow. */
+  missing: string[]
+  instructions: InstructionsLeak
+  hooks: HookConfigRow[]
+  /** The newest session's start among the machines; `null` — none read. */
+  start: StartBreakdown | null
+  bigFiles: BigFilesLeak
 }
 
 export function parseLeaksQuery(params: URLSearchParams): LeaksQuery {

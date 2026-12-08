@@ -34,7 +34,7 @@ import type { TallyMode } from './stats/mode.js'
 import type { AccountSpend, AccountTokens, PeriodQuery, StatsAnswer, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail } from './stats/model.js'
 import type { CompareQuery, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from './stats/rules.js'
 import type { StatsSteps } from './stats/steps.js'
-import type { LeakNormKey, LeaksQuery, StatsLeaks } from './stats/leaks.js'
+import type { LeakNormKey, LeaksInventory, LeaksQuery, StatsLeaks } from './stats/leaks.js'
 import type { TaskCard } from './tracker/card.js'
 import type { LabelChange } from './tracker/labels.js'
 import type { TaskRun } from './sessions/runs.js'
@@ -486,6 +486,8 @@ export interface ServerDeps {
   /** "Resolve with the agent": a session resolves the release project's held conflict (BTN-369). */
   resolveCarry: (project: string) => Promise<void>
   stats: StatsSource
+  /** The Leaks page's findings Even Keel counts itself, `/api/leaks/inventory` (BTN-2031); absent — 404. `null` — no such project. */
+  leaks?: { inventory(query: LeaksQuery): Promise<LeaksInventory | null> }
   /** The project's README badge as SVG, for the page's preview (BTN-915), `still` for its PNG (BTN-920); `undefined` — no such project. */
   badge?: (project: string, theme: 'dark' | 'light', still: boolean) => string | undefined
   /** Read per request: `allowedHosts` is live. */

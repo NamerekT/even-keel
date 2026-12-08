@@ -6,6 +6,7 @@ import type { CloneProgress } from '../git/clone-progress.js'
 import type { AccountControl } from '../server-control.js'
 import type { HubBuild, MachineFollow } from '../link/view.js'
 import type { LogbookQuery } from '../logbook/feed.js'
+import type { LeaksHere } from '../stats/leaks.js'
 import type { Notice } from '../notice/notice.js'
 import type { BranchShift } from '../projects/branch.js'
 import type { Mail, MailReason } from '../sessions/mail.js'
@@ -241,6 +242,12 @@ export interface MachineHistory {
   task(task: string, sessionIds: string[]): Promise<TaskSessionsHere>
 }
 
+/** What the hub's Leaks page asks of each machine (BTN-2031): its instruction files, hooks, newest start and big files. */
+export interface MachineLeaks {
+  /** `null` — the project has no folder on this machine. */
+  here(project: string, fileLines: number): Promise<LeaksHere | null>
+}
+
 /** The machine's own installation (BTN-1609): it comes to the hub's build through its update process. */
 export interface MachineUpdate {
   /**
@@ -265,6 +272,7 @@ export interface MachineServices {
   branch: MachineBranch
   update: MachineUpdate
   history: MachineHistory
+  leaks: MachineLeaks
 }
 
 export const SERVICE_COMMANDS = {
@@ -282,6 +290,7 @@ export const SERVICE_COMMANDS = {
   branch: ['move', 'back'],
   update: ['follow'],
   history: ['task'],
+  leaks: ['here'],
 } as const satisfies { [G in keyof MachineServices]: ReadonlyArray<keyof MachineServices[G]> }
 
 type Group = keyof MachineServices

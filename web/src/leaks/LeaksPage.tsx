@@ -18,10 +18,10 @@ import { parseView, testsShown, viewSearch, type StatsView } from '../stats/sear
 import { Band, Card, EmptyState, PageHead } from '../ui/blocks.js'
 import { Select } from '../ui/Select.js'
 import { AdviceModal } from './AdviceModal.js'
-import { findingRows, NORM_OF, pickProject } from './findings.js'
+import { findingRows, machinesText, NORM_OF, pickProject } from './findings.js'
 import { LeakRow } from './LeakRow.js'
 import { NormsModal } from './NormsModal.js'
-import { leaksKey, leaksQuery, sharedLeaks, storeProject, testProjects, useStoredProject } from './useLeaks.js'
+import { leaksKey, leaksQuery, sharedInventory, sharedLeaks, storeProject, testProjects, useStoredProject } from './useLeaks.js'
 import './leaks.css'
 
 /** "All time" without a history to start from: Tally keeps nothing older. */
@@ -32,7 +32,7 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const view = parseView(params)
-  const { statsLeaks } = useLive()
+  const { statsLeaks, leaksInventory } = useLive()
   const today = localDay(new Date())
 
   const testsCommand = useCommand()
@@ -50,6 +50,7 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
   const key = query === null ? null : leaksKey(state, query)
   const loaded = useStatsAnswer(key, () => sharedLeaks(statsLeaks, query!, key!))
   const leaks = loadedData(loaded)
+  const inventory = loadedData(useStatsAnswer(key === null ? null : `inventory|${key}`, () => sharedInventory(leaksInventory, query!, key!)))
 
   const [advice, setAdvice] = useState<LeakId | null>(null)
   const [norms, setNorms] = useState<{ focus?: LeakNormKey } | null>(null)
@@ -110,7 +111,7 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
     return navigate('/settings')
   }
 
-  const rows = leaks === null ? [] : findingRows(leaks, machineNames)
+  const rows = findingRows(leaks, inventory, machineNames)
   const fine = rows.filter((row) => !row.over)
   const adviceRow = rows.find((row) => row.id === advice)
 
@@ -132,63 +133,72 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
         >
           {t.leaks.noProjects}
         </EmptyState>
-      ) : off !== null ? (
-        <Band
-          tone="note"
-          action={
-            <button type="button" className="button button--primary" onClick={() => void turnOn()}>
-              {t.leaks.offButton}
-            </button>
-          }
-        >
-          {t.leaks.off}
-        </Band>
-      ) : leaks === null ? (
-        <AnswerNotice loaded={loaded} shape="lines" />
       ) : (
-        <div className="leaks-page__body" aria-busy={isStale(loaded, key)}>
-          {LEAK_SECTIONS.map((section) => {
-            const over = rows.filter((row) => row.over && section.leaks.includes(row.id))
-            return (
-              over.length > 0 && (
-                <Card key={section.id} className="leaks-page__section" title={t.leaks.sections[section.id]}>
-                  {over.map((row) => (
-                    <LeakRow key={row.id} row={row} section={t.leaks.sections[section.id]} onFix={() => setAdvice(row.id)} />
-                  ))}
-                </Card>
-              )
-            )
-          })}
-          {fine.length === rows.length && (
-            <Card className="leaks-page__section">
-              <p className="leaks-page__clear">{t.leaks.allClear}</p>
-            </Card>
-          )}
-          {fine.length > 0 && (
-            <Card className="leaks-page__section">
-              <div className="leaks-row leaks-row--summary">
-                <div className="leaks-row__figure">
-                  <span className="leaks-row__value leaks-row__value--fine">{fine.length}</span>
-                  <span className="leaks-row__caption">{t.leaks.inNormCaption(fine.length)}</span>
-                </div>
-                <div className="leaks-row__text">
-                  <span className="leaks-row__title">{t.leaks.inNorm}</span>
-                  <span className="leaks-row__line">{fine.map((row) => t.leaks[row.id].title).join(', ')}</span>
-                </div>
-                <button type="button" className="button leaks-row__fix" aria-expanded={inNormOpen} onClick={() => setInNormOpen(!inNormOpen)}>
-                  {inNormOpen ? t.leaks.hide : t.leaks.show}
+        <>
+          {off !== null && (
+            <Band
+              tone="note"
+              action={
+                <button type="button" className="button button--primary" onClick={() => void turnOn()}>
+                  {t.leaks.offButton}
                 </button>
-              </div>
-              {inNormOpen && fine.map((row) => <LeakRow key={row.id} row={row} />)}
-            </Card>
+              }
+            >
+              {t.leaks.off}
+            </Band>
           )}
-        </div>
+          {off === null && leaks === null ? (
+            <AnswerNotice loaded={loaded} shape="lines" />
+          ) : (
+            rows.length > 0 && (
+              <div className="leaks-page__body" aria-busy={isStale(loaded, key)}>
+                {inventory !== null && inventory.missing.length > 0 && <Band tone="note">{t.leaks.missing(machinesText(inventory.missing, machineNames))}</Band>}
+                {LEAK_SECTIONS.map((section) => {
+                  const over = rows.filter((row) => row.over && section.leaks.includes(row.id))
+                  return (
+                    over.length > 0 && (
+                      <Card key={section.id} className="leaks-page__section" title={t.leaks.sections[section.id]}>
+                        {over.map((row) => (
+                          <LeakRow key={row.id} row={row} section={t.leaks.sections[section.id]} onFix={() => setAdvice(row.id)} />
+                        ))}
+                      </Card>
+                    )
+                  )
+                })}
+                {fine.length === rows.length && (
+                  <Card className="leaks-page__section">
+                    <p className="leaks-page__clear">{t.leaks.allClear}</p>
+                  </Card>
+                )}
+                {fine.length > 0 && (
+                  <Card className="leaks-page__section">
+                    <div className="leaks-row leaks-row--summary">
+                      <div className="leaks-row__figure">
+                        <span className="leaks-row__value leaks-row__value--fine">{fine.length}</span>
+                        <span className="leaks-row__caption">{t.leaks.inNormCaption(fine.length)}</span>
+                      </div>
+                      <div className="leaks-row__text">
+                        <span className="leaks-row__title">{t.leaks.inNorm}</span>
+                        <span className="leaks-row__line">{fine.map((row) => t.leaks[row.id].title).join(', ')}</span>
+                      </div>
+                      <button type="button" className="button leaks-row__fix" aria-expanded={inNormOpen} onClick={() => setInNormOpen(!inNormOpen)}>
+                        {inNormOpen ? t.leaks.hide : t.leaks.show}
+                      </button>
+                    </div>
+                    {inNormOpen && fine.map((row) => <LeakRow key={row.id} row={row} />)}
+                  </Card>
+                )}
+              </div>
+            )
+          )}
+        </>
       )}
 
-      {leaks !== null && adviceRow !== undefined && project !== null && (
+      {adviceRow !== undefined && project !== null && (
         <AdviceModal
           row={adviceRow}
           leaks={leaks}
+          inventory={inventory}
           project={projectLabel(state, project)}
           names={machineNames}
           onClose={() => setAdvice(null)}

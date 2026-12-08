@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { DEFAULT_LEAK_NORMS, type StatsLeaks } from '../../../src/stats/leaks.js'
+import { DEFAULT_LEAK_NORMS, type LeaksInventory, type StatsLeaks } from '../../../src/stats/leaks.js'
 import { setLanguage } from '../i18n/index.js'
 import { findingRows, normText, pickProject } from './findings.js'
 
@@ -18,12 +18,62 @@ const leaks = (change: Partial<StatsLeaks> = {}): StatsLeaks => ({
   ...change,
 })
 
+const rowsOf = (value: StatsLeaks, names: Record<string, string> = {}) => findingRows(value, null, names)
+
+const inventory = (change: Partial<LeaksInventory> = {}): LeaksInventory => ({
+  at: '2026-12-08T10:00:00Z',
+  norms: DEFAULT_LEAK_NORMS,
+  machines: ['hub', 'pc'],
+  missing: [],
+  instructions: {
+    over: true,
+    bytes: 18_900,
+    rows: [{ kind: 'memory', name: 'MEMORY.md', bytes: 18_900, machines: ['pc'], sections: [{ title: 'Rules', bytes: 9_000 }, { title: '', bytes: 400 }] }],
+  },
+  hooks: [
+    { level: 'user', event: 'PreToolUse', matcher: 'Bash', command: 'guard', machines: null },
+    { level: 'project', event: 'Stop', matcher: null, command: 'notify', machines: ['pc'] },
+  ],
+  start: { machine: 'hub', sessionId: 's9', at: '2026-12-08T09:00:00Z', tokens: 52_300, parts: [] },
+  bigFiles: { over: true, count: 2, tally: false, rows: [{ path: 'src/cart/Cart.tsx', lines: 1_420, reads: null, tokens: null }] },
+  ...change,
+})
+
 beforeAll(() => setLanguage('en'))
 afterAll(() => setLanguage('en'))
 
+describe('findingRows with what the machines tell', () => {
+  it('shows only its own findings without Tally, the newest start and the hooks set up among them', () => {
+    const rows = findingRows(null, inventory(), { pc: 'Workstation' })
+    expect(rows.map((row) => [row.id, row.over])).toEqual([
+      ['start', true],
+      ['instructions', true],
+      ['hooks', false],
+      ['bigFiles', true],
+    ])
+    const byId = Object.fromEntries(rows.map((row) => [row.id, row]))
+    expect([byId.start!.value, byId.hooks!.value, byId.instructions!.value]).toEqual(['52k', '1', '18.9 KB'])
+    expect(byId.instructions!.line).toEqual([{ code: 'MEMORY.md' }, ' — memory; section "Rules" takes the most room.', ' ', { accent: 'only Workstation', tip: expect.any(String) }])
+    expect(byId.bigFiles!.line).toEqual([{ code: 'src/cart/Cart.tsx' }, ' — 1420 lines.'])
+  })
+
+  it("adds its own findings to Tally's in the page's order, and the reads of a big file with Tally", () => {
+    const read = inventory({ bigFiles: { over: true, count: 1, tally: true, rows: [{ path: 'src/a.ts', lines: 900, reads: 6, tokens: 21_000 }] } })
+    const rows = findingRows(leaks(), read)
+    expect(rows.map((row) => row.id)).toEqual(['start', 'instructions', 'hooks', 'reread', 'ramp', 'loops', 'heavy', 'bigFiles', 'overEstimate', 'bigModel'])
+    expect(rows.find((row) => row.id === 'start')!.value).toBe('58k')
+    expect(rows.find((row) => row.id === 'bigFiles')!.line).toEqual([{ code: 'src/a.ts' }, ' — 900 lines, read 6 times, ≈21k.'])
+  })
+
+  it('says CLAUDE.md has no data when no machine has one', () => {
+    const rows = findingRows(null, inventory({ instructions: { over: false, bytes: null, rows: [] }, start: null }))
+    expect(rows.filter((row) => row.noData).map((row) => row.id)).toEqual(['start', 'instructions'])
+  })
+})
+
 describe('findingRows', () => {
   it('keeps the page order and marks each finding over its norm or not', () => {
-    const rows = findingRows(leaks())
+    const rows = rowsOf(leaks())
     expect(rows.map((row) => [row.id, row.over])).toEqual([
       ['start', true],
       ['hooks', true],
@@ -37,7 +87,7 @@ describe('findingRows', () => {
   })
 
   it('gives tokens estimated from characters as approximate, and names the machine a hook is only on', () => {
-    const byId = Object.fromEntries(findingRows(leaks(), { pc: 'Workstation' }).map((row) => [row.id, row]))
+    const byId = Object.fromEntries(rowsOf(leaks(), { pc: 'Workstation' }).map((row) => [row.id, row]))
     expect([byId.hooks!.value, byId.hooks!.caption]).toEqual(['≈640', 'per message'])
     expect(byId.hooks!.line).toEqual([{ code: 'PostToolUse' }, ' hook added this text 1420 times in the period.', ' ', { accent: 'only Workstation', tip: expect.any(String) }])
     expect([byId.heavy!.value, byId.heavy!.caption]).toEqual(['51', 'calls over 20k'])
@@ -45,17 +95,17 @@ describe('findingRows', () => {
   })
 
   it('says a hook finding has no data when no hook added text, and names no machine for a hook on every one', () => {
-    const rows = findingRows(leaks({
+    const rows = rowsOf(leaks({
       hooks: { over: false, tokens: null, rows: [] },
       heavy: { over: false, calls: 0, count: 0, tokens: 0, rows: [] },
     }))
     expect(rows.filter((row) => row.noData).map((row) => row.id)).toEqual(['hooks', 'heavy'])
-    const everywhere = findingRows(leaks({ hooks: { over: true, tokens: 640, rows: [{ event: 'Stop', text: 'x', firings: 2, sessions: 1, tokens: 640, machines: null }] } }))
+    const everywhere = rowsOf(leaks({ hooks: { over: true, tokens: 640, rows: [{ event: 'Stop', text: 'x', firings: 2, sessions: 1, tokens: 640, machines: null }] } }))
     expect(everywhere.find((row) => row.id === 'hooks')!.line).toEqual([{ code: 'Stop' }, ' hook added this text 2 times in the period.'])
   })
 
   it('shows the figure each finding is judged by, against its norm', () => {
-    const byId = Object.fromEntries(findingRows(leaks()).map((row) => [row.id, row]))
+    const byId = Object.fromEntries(rowsOf(leaks()).map((row) => [row.id, row]))
     expect([byId.start!.value, byId.start!.caption]).toEqual(['58k', 'norm 40k'])
     expect([byId.reread!.value, byId.reread!.caption]).toEqual(['14%', '174 of 1240'])
     expect([byId.loops!.value, byId.loops!.caption]).toEqual(['2', 'series 3 times in a row or more'])
@@ -63,14 +113,14 @@ describe('findingRows', () => {
   })
 
   it('names the worst case in the line, a command as code without its tool', () => {
-    const byId = Object.fromEntries(findingRows(leaks()).map((row) => [row.id, row]))
+    const byId = Object.fromEntries(rowsOf(leaks()).map((row) => [row.id, row]))
     expect(byId.loops!.line).toEqual([{ code: 'npm run build' }, ' failed 9 times in a row with the same error.'])
     expect(byId.reread!.line[0]).toEqual({ code: 'src/cart/Cart.tsx' })
     expect(byId.overEstimate!.line).toEqual(['ABC-205: estimated 20 min, took 1 h 14 min.', ' ', { accent: 'A split was offered.', tip: expect.any(String) }])
   })
 
   it('says a finding has no data rather than calling it within the norm', () => {
-    const rows = findingRows(leaks({ start: { over: false, sessions: 0, median: null }, reread: { over: false, reads: 0, repeats: 0, share: null, files: [] } }))
+    const rows = rowsOf(leaks({ start: { over: false, sessions: 0, median: null }, reread: { over: false, reads: 0, repeats: 0, share: null, files: [] } }))
     expect(rows.filter((row) => row.noData).map((row) => row.id)).toEqual(['start', 'reread'])
   })
 })
@@ -84,6 +134,8 @@ describe('normText', () => {
     expect(normText('loopRepeats', 3)).toBe('3')
     expect(normText('hookTokens', 500)).toBe('500')
     expect(normText('heavyTokens', 20_000)).toBe('20k')
+    expect(normText('instructionBytes', 13_000)).toBe('13 KB')
+    expect(normText('fileLines', 800)).toBe('800')
   })
 })
 

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import type { LeakId, StatsLeaks } from '../../../src/stats/leaks.js'
+import type { InstructionRow, LeakId, LeaksInventory, OnlyOn, StartBreakdown, StatsLeaks } from '../../../src/stats/leaks.js'
 import { formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
 import { formatRatio, formatShare, formatUsd, modelLabel } from '../stats/format.js'
@@ -8,25 +8,153 @@ import { EffortBars } from '../ui/RunLabelTag.js'
 import { approx, callText, machinesText, minutes, normText, NORM_OF, type FindingRow } from './findings.js'
 import '../tools/addPackage.css'
 
+interface Table {
+  head: string[]
+  rows: ReactNode[][]
+}
+
 interface Advice {
   subtitle: string
   why: string
   do: readonly string[]
   /** The concrete cases behind the figure: its columns, then its rows. */
-  table?: { head: string[]; rows: ReactNode[][] }
+  table?: Table
+  /** What the machines tell besides: the start's parts, the hooks set up. */
+  more?: Table & { title: string }
 }
 
 const ERROR_CHARS = 140
+const COMMAND_CHARS = 80
+const TOP_ITEMS = 3
 
-function adviceOf(id: LeakId, leaks: StatsLeaks, row: FindingRow, names: Readonly<Record<string, string>>): Advice {
-  const norm = normText(NORM_OF[id], leaks.norms[NORM_OF[id]])
+type Names = Readonly<Record<string, string>>
+
+const nowrap = (text: ReactNode) => <span className="leaks-advice__nowrap">{text}</span>
+
+/** A file's or a hook's name with whose it is and, when not on every machine, where it is under it: a phone fits it. */
+function namedCell(name: string, whose: string, machines: OnlyOn, names: Names): ReactNode {
+  const where = machines === null ? whose : `${whose} · ${t.leaks.hooks.only(machinesText(machines, names))}`
+  return (
+    <>
+      <code className="leaks-advice__nowrap">{name}</code>
+      <span className="leaks-advice__event">{where}</span>
+    </>
+  )
+}
+
+function startTable(start: StartBreakdown | null, names: Names): Advice['more'] {
+  if (start === null) return undefined
+  const { table, parts } = t.leaks.start
+  return {
+    title: `${t.leaks.start.breakdown} — ${t.leaks.start.breakdownOf(names[start.machine] ?? start.machine)}`,
+    head: [table.part, table.tokens, table.items],
+    rows: start.parts.map((part) => [
+      parts[part.kind],
+      nowrap(approx(part.tokens)),
+      part.items.slice(0, TOP_ITEMS).map((item) => `${item.name} ${approx(item.tokens)}`).join(', '),
+    ]),
+  }
+}
+
+function hooksTable(inventory: LeaksInventory, names: Names): Table {
+  const { config, levels } = t.leaks.hooks
+  return {
+    head: [config.event, config.matcher, config.command],
+    rows: inventory.hooks.map((hook) => [
+      namedCell(hook.event, levels[hook.level], hook.machines, names),
+      hook.matcher === null ? t.leaks.hooks.everyTool : <code className="leaks-advice__nowrap">{hook.matcher}</code>,
+      <code title={hook.command}>{hook.command.length > COMMAND_CHARS ? `${hook.command.slice(0, COMMAND_CHARS)}…` : hook.command}</code>,
+    ]),
+  }
+}
+
+function sectionsText(row: InstructionRow): string {
+  return row.sections
+    .slice(0, TOP_ITEMS)
+    .map((section) => `${section.title === '' ? t.leaks.instructions.intro : section.title} ${t.leaks.kb(section.bytes)}`)
+    .join(', ')
+}
+
+function adviceOf(id: LeakId, leaks: StatsLeaks | null, inventory: LeaksInventory | null, row: FindingRow, names: Names): Advice {
+  const norms = leaks?.norms ?? inventory!.norms
+  const norm = normText(NORM_OF[id], norms[NORM_OF[id]])
   const plain = `${row.value} ${row.caption}`
+  const breakdown = inventory === null ? undefined : startTable(inventory.start, names)
   switch (id) {
     case 'start': {
+      if (leaks === null) return { subtitle: t.leaks.advice.normed(row.value, norm), why: t.leaks.start.whyNewest(row.value, norm), do: t.leaks.start.do, more: breakdown }
       const { median, sessions } = leaks.start
       const extra = formatTokens(Math.max(0, (median ?? 0) - leaks.norms.startTokens))
-      return { subtitle: t.leaks.advice.normed(row.value, norm), why: t.leaks.start.why(row.value, extra, sessions), do: t.leaks.start.do }
+      return { subtitle: t.leaks.advice.normed(row.value, norm), why: t.leaks.start.why(row.value, extra, sessions), do: t.leaks.start.do, more: breakdown }
     }
+    case 'instructions': {
+      const { rows } = inventory!.instructions
+      const { table } = t.leaks.instructions
+      return {
+        subtitle: t.leaks.advice.normed(row.value, norm),
+        why: t.leaks.instructions.why(row.value, norm),
+        do: t.leaks.instructions.do,
+        table: {
+          head: [table.file, table.size, table.sections],
+          rows: rows.map((each) => [namedCell(each.name, t.leaks.instructions.kinds[each.kind], each.machines, names), nowrap(t.leaks.kb(each.bytes)), sectionsText(each)]),
+        },
+      }
+    }
+    case 'bigFiles': {
+      const { count, rows, tally } = inventory!.bigFiles
+      const { table } = t.leaks.bigFiles
+      const lines = String(norms.fileLines)
+      return {
+        subtitle: plain,
+        why: tally ? t.leaks.bigFiles.whyRead(count, lines) : t.leaks.bigFiles.why(count, lines),
+        do: t.leaks.bigFiles.do,
+        table: {
+          head: tally ? [table.file, table.lines, table.reads, table.tokens] : [table.file, table.lines],
+          rows: rows.map((each) => {
+            const cells: ReactNode[] = [<code>{each.path}</code>, each.lines]
+            return tally ? [...cells, each.reads ?? 0, nowrap(approx(each.tokens ?? 0))] : cells
+          }),
+        },
+      }
+    }
+    case 'hooks':
+      if (leaks === null) {
+        return { subtitle: plain, why: t.leaks.hooks.whyConfigured, do: t.leaks.hooks.do, table: inventory === null ? undefined : hooksTable(inventory, names) }
+      }
+      return hooksAdvice(leaks, inventory, row, norm, names)
+  }
+  return tallyAdvice(id, leaks!, plain, norm)
+}
+
+function hooksAdvice(leaks: StatsLeaks, inventory: LeaksInventory | null, row: FindingRow, norm: string, names: Names): Advice {
+  const { tokens, rows } = leaks.hooks
+  const { table } = t.leaks.hooks
+  const somewhere = rows.some((each) => each.machines !== null)
+  return {
+    subtitle: t.leaks.advice.normed(row.value, norm),
+    why: t.leaks.hooks.why(formatTokens(tokens ?? 0), rows[0]?.firings ?? 0, norm),
+    do: t.leaks.hooks.do,
+    table: {
+      head: somewhere ? [table.text, table.firings, table.tokens, table.machine] : [table.text, table.firings, table.tokens],
+      rows: rows.map((each) => {
+        const cells: ReactNode[] = [
+          <>
+            <code className="leaks-advice__event">{each.event}</code>
+            <span title={each.text}>{each.text.length > ERROR_CHARS ? `${each.text.slice(0, ERROR_CHARS)}…` : each.text}</span>
+          </>,
+          nowrap(each.firings),
+          nowrap(approx(each.tokens)),
+        ]
+        return somewhere ? [...cells, each.machines === null ? '' : nowrap(machinesText(each.machines, names))] : cells
+      }),
+    },
+    more: inventory === null || inventory.hooks.length === 0 ? undefined : { title: t.leaks.hooks.configuredTable, ...hooksTable(inventory, names) },
+  }
+}
+
+/** The findings only Tally tells. */
+function tallyAdvice(id: LeakId, leaks: StatsLeaks, plain: string, norm: string): Advice {
+  switch (id) {
     case 'reread': {
       const { repeats, reads, share, files } = leaks.reread
       const { table } = t.leaks.reread
@@ -103,30 +231,6 @@ function adviceOf(id: LeakId, leaks: StatsLeaks, row: FindingRow, names: Readonl
         },
       }
     }
-    case 'hooks': {
-      const { tokens, rows } = leaks.hooks
-      const { table } = t.leaks.hooks
-      const somewhere = rows.some((each) => each.machines !== null)
-      return {
-        subtitle: t.leaks.advice.normed(row.value, norm),
-        why: t.leaks.hooks.why(formatTokens(tokens ?? 0), rows[0]?.firings ?? 0, norm),
-        do: t.leaks.hooks.do,
-        table: {
-          head: somewhere ? [table.text, table.firings, table.tokens, table.machine] : [table.text, table.firings, table.tokens],
-          rows: rows.map((each) => {
-            const cells: ReactNode[] = [
-              <>
-                <code className="leaks-advice__event">{each.event}</code>
-                <span title={each.text}>{each.text.length > ERROR_CHARS ? `${each.text.slice(0, ERROR_CHARS)}…` : each.text}</span>
-              </>,
-              <span className="leaks-advice__nowrap">{each.firings}</span>,
-              <span className="leaks-advice__nowrap">{approx(each.tokens)}</span>,
-            ]
-            return somewhere ? [...cells, each.machines === null ? '' : <span className="leaks-advice__nowrap">{machinesText(each.machines, names)}</span>] : cells
-          }),
-        },
-      }
-    }
     case 'heavy': {
       const { count, calls, tokens, rows } = leaks.heavy
       const { table } = t.leaks.heavy
@@ -140,16 +244,62 @@ function adviceOf(id: LeakId, leaks: StatsLeaks, row: FindingRow, names: Readonl
         },
       }
     }
+    default:
+      throw new Error(`no advice for ${id}`)
   }
 }
 
-/** "How to fix" of a finding Even Keel can only advise on: the files are the person's. */
-/** `names` — the machines' names by id. */
-export function AdviceModal({ row, leaks, project, names, onNorm, onClose }: { row: FindingRow; leaks: StatsLeaks; project: string; names: Readonly<Record<string, string>>; onNorm: () => void; onClose: () => void }) {
+function AdviceTable({ table, label }: { table: Table; label: string }) {
+  return (
+    <section className="leaks-advice__part">
+      <h3 className="leaks-advice__label">{label}</h3>
+      <table className="leaks-advice__table">
+        <thead>
+          <tr>
+            {table.head.map((cell) => (
+              <th key={cell}>{cell}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((cells, index) => (
+            <tr key={index}>
+              {cells.map((cell, at) => (
+                <td key={at}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+/**
+ * "How to fix" of a finding Even Keel can only advise on: the files are the person's. `leaks` — Tally's findings,
+ * `null` while it is off; `inventory` — what the machines tell; `names` — the machines' names by id.
+ */
+export function AdviceModal({
+  row,
+  leaks,
+  inventory,
+  project,
+  names,
+  onNorm,
+  onClose,
+}: {
+  row: FindingRow
+  leaks: StatsLeaks | null
+  inventory: LeaksInventory | null
+  project: string
+  names: Names
+  onNorm: () => void
+  onClose: () => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const backdrop = useBackdropClose(dialog, onClose)
   const heading = useId()
-  const advice = adviceOf(row.id, leaks, row, names)
+  const advice = adviceOf(row.id, leaks, inventory, row, names)
 
   useEffect(() => {
     if (dialog.current?.open === false) dialog.current.showModal()
@@ -186,29 +336,8 @@ export function AdviceModal({ row, leaks, project, names, onNorm, onClose }: { r
               ))}
             </ul>
           </section>
-          {advice.table !== undefined && advice.table.rows.length > 0 && (
-            <section className="leaks-advice__part">
-              <h3 className="leaks-advice__label">{t.leaks.advice.details}</h3>
-              <table className="leaks-advice__table">
-                <thead>
-                  <tr>
-                    {advice.table.head.map((cell) => (
-                      <th key={cell}>{cell}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {advice.table.rows.map((cells, index) => (
-                    <tr key={index}>
-                      {cells.map((cell, at) => (
-                        <td key={at}>{cell}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-          )}
+          {advice.table !== undefined && advice.table.rows.length > 0 && <AdviceTable table={advice.table} label={t.leaks.advice.details} />}
+          {advice.more !== undefined && advice.more.rows.length > 0 && <AdviceTable table={advice.more} label={advice.more.title} />}
           <p className="leaks-advice__own">{t.leaks.advice.ownFiles}</p>
         </div>
         <footer className="add-package__foot">
