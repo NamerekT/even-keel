@@ -452,9 +452,9 @@ describe('a new project gets the tasks package on (BTN-1028)', () => {
   const TASKS = 'tasks@example'
 
   /** The fixture's marketplace with the tasks plugin next to `tools` when `offered`, and the catalog as `catalog` leaves it. */
-  function withTasks(offered: boolean, catalog: (file: ReturnType<typeof loadPackages> & object) => void = () => {}, tracker: ReturnType<PackagesDeps['tracker']> | null = { server: 'huly', required: true, also: 'tasks' }) {
+  function withTasks(offered: boolean, catalog: (file: ReturnType<typeof loadPackages> & object) => void = () => {}, tracker: ReturnType<PackagesDeps['tracker']> | null = { server: 'huly', required: true, also: 'tasks' }, repos?: Record<string, string>) {
     const { deps: base, file, lines } = fixture()
-    const deps = { ...base, tracker: () => tracker ?? undefined }
+    const deps = { ...base, tracker: () => tracker ?? undefined, ...(repos === undefined ? {} : { repos }) }
     const home = dirname(deps.ownDir)
     const put = (path: string, value: unknown) => {
       mkdirSync(dirname(join(home, path)), { recursive: true })
@@ -517,6 +517,15 @@ describe('a new project gets the tasks package on (BTN-1028)', () => {
     const { packages, file } = withTasks(true, () => {}, null)
     packages.turnOnTasks('project', { server: 'tasks', required: true })
     expect(loadPackages(file)!.projects.project?.on).toEqual([TASKS])
+  })
+
+  it.each([false, true])("turns it on while the own machine's config copy has no new project yet, the plugin in the catalog: %s (EKR-199)", (inCatalog) => {
+    const { packages, file, lines } = withTasks(true, (saved) => {
+      if (inCatalog) saved.packages[TASKS] = { kind: 'plugin', plugin: { name: 'tasks', marketplace: 'example' }, default: false, settings: {}, installs: [tasksInstall] }
+    }, null, {})
+    packages.turnOnTasks('project', { server: 'tasks', required: true })
+    expect(loadPackages(file)!.projects.project?.on).toEqual([TASKS])
+    expect(lines.filter((line) => line.includes('not turned on'))).toEqual([])
   })
 
   it('leaves a project whose tracker is unknown as it is, with a log line (EKR-195)', () => {

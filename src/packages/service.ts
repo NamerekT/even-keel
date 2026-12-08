@@ -301,7 +301,9 @@ export class Packages {
    * A new project whose tracker Even Keel's tasks server serves gets it on (BTN-1028): the catalog's package of the
    * `tasks` plugin, else another one that brings the server, else the plugin added from the checkout's marketplace and
    * installed in the background. An ordinary package: the user turns it off or removes it like any other. `tracker` —
-   * the hub's own word on it: the hub's brief names the new project only later (EKR-195).
+   * the hub's own word on it: the hub's brief names the new project only later (EKR-195). A tracker known vouches for
+   * the project, so the set is written without the repositories' check: on the hub's own machine they are the brief's
+   * copy of the config, which has no new project yet either (EKR-199).
    */
   turnOnTasks(project: string, tracker = this.deps.tracker(project)): void {
     if (tracker === undefined) {
@@ -314,8 +316,8 @@ export class Packages {
     const live = Object.entries(this.file.packages).filter(([, record]) => record.removed !== true)
     const known = live.find(([name]) => name === plugin)?.[0] ?? live.find(([, record]) => current(record)?.servers[TASKS_SERVER] !== undefined)?.[0]
     try {
-      if (known !== undefined) this.choose(project, known, 'on')
-      else if (plugin !== undefined) this.addPlugin(TASKS_PLUGIN, ownMarketplace(this.deps.ownDir)!, project)
+      if (known !== undefined) this.setChoice(project, known, 'on')
+      else if (plugin !== undefined) this.addPluginTo(TASKS_PLUGIN, ownMarketplace(this.deps.ownDir)!, project)
       else this.deps.log(`packages: no ${TASKS_PLUGIN} plugin in ${this.deps.ownDir}; the new project ${project} gets no ${TASKS_SERVER} server`)
     } catch (error) {
       // The project is written already: it stays, and the page's tracker buttons offer the package as for any project.
@@ -609,6 +611,10 @@ export class Packages {
   /** On in every project, or only in `project`. */
   addPlugin(plugin: string, marketplace: string, project?: string): void {
     this.projectKnown(project)
+    this.addPluginTo(plugin, marketplace, project)
+  }
+
+  private addPluginTo(plugin: string, marketplace: string, project?: string): void {
     const name = pluginKey(plugin, marketplace)
     const known = this.file.packages[name]
     if (known !== undefined && known.removed !== true) throw fail('packages.exists', { name })
@@ -630,7 +636,7 @@ export class Packages {
   /** The install starts before the page is told: a new package shows as installing, not as not installed for a moment. */
   private installAdded(name: string, project?: string): void {
     void this.install(name).catch(() => {})
-    if (project !== undefined) this.choose(project, name, 'on')
+    if (project !== undefined) this.setChoice(project, name, 'on')
     else this.save()
   }
 
@@ -647,6 +653,10 @@ export class Packages {
 
   choose(project: string, name: string, choice: 'on' | 'off' | null): void {
     this.projectKnown(project)
+    this.setChoice(project, name, choice)
+  }
+
+  private setChoice(project: string, name: string, choice: 'on' | 'off' | null): void {
     this.recordOf(name)
     this.notBuiltIn(name)
     const set = (this.file.projects[project] ??= { on: [], off: [], settings: {} })
