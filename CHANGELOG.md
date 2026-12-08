@@ -14,7 +14,7 @@ A patch of 0.4: sessions and chats that a restart broke off go on where they sto
 - **Signing in again** to an account, on the hub or on a machine, takes only that account: if the browser is signed in to claude.ai or ChatGPT as someone else, that sign-in is refused and the account is left as it was. Codex signs in again in a folder of its own, so a cancel, a failure or a refusal leaves the old sign-in working.
 - Copilot's sign-in command asks for a device code, so it works in a container or over SSH.
 - A failed package install's row in the event log says what failed and why in a line, not npm's whole output.
-- Checked against codex-cli 0.174.0 and Copilot CLI 1.0.122.
+- Checked against Claude Code 2.1.339, codex-cli 0.174.0 and Copilot CLI 1.0.122.
 
 ### Security
 
