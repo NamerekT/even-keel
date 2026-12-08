@@ -4,6 +4,36 @@ All notable changes to Even Keel are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-12-08
+
+A patch of 0.4: sessions and chats that a restart broke off go on where they stopped, sign-ins take only the account they are for, and a new project gets its tasks server.
+
+### Changed
+
+- **A Claude seat billed by usage** (some Enterprise seats) has no plan windows, only a monthly spend limit its admin set: its row shows the month as money spent of the limit instead of "no data", and once the limit is reached the account waits for the next month.
+- **Signing in again** to an account, on the hub or on a machine, takes only that account: if the browser is signed in to claude.ai or ChatGPT as someone else, that sign-in is refused and the account is left as it was. Codex signs in again in a folder of its own, so a cancel, a failure or a refusal leaves the old sign-in working.
+- Copilot's sign-in command asks for a device code, so it works in a container or over SSH.
+- A failed package install's row in the event log says what failed and why in a line, not npm's whole output.
+- Checked against codex-cli 0.174.0 and Copilot CLI 1.0.122.
+
+### Security
+
+- react-router and ws are raised past their security advisories.
+
+### Fixed
+
+- **A chain task a restart broke off mid-turn goes on in its session.** When Claude came back from such a restart with a copy of the session, the chain kept the old one and refused every answer to the task; it now follows the copy, on Windows, Linux and in Docker alike.
+- **A project chat whose turn a restart broke off** waits with a mark and **Continue** instead of showing as answered. In a renewed chat whose first turn died before the agent got the message, Continue sends the message again.
+- **A refused Codex resume** no longer leaves the session marked stopped: it waits and takes the next reply, and the page lets the returned answer be sent again.
+- **A new project gets its tasks server** at once, on the hub's own machine too.
+- **A hub on a network `EVEN_KEEL_HOST`** delivers messages to its sessions mid-turn: their hooks were refused by the sign-in guard.
+- A chat no longer shows a mid-turn message twice, delivered and still on its way, when a machine's clock is behind the hub's.
+- The sign-in dialog closes only once the new account is listed, and after **Try again** its steps start over.
+- A Claude CLI missing for a moment while it updates itself no longer shows as an account error.
+- A chain paused on an unknown model reads the model list at most once a minute, not on every step.
+- A skill deleted from `~/.claude/skills` leaves the list even when that folder appeared after the service started.
+- The MCP gateway logs a server that cannot start once, and "works again" only when the server answers.
+
 ## [0.4.1] - 2026-12-04
 
 A patch of 0.4: the page's update on a network address, one account across the hub and its machines, and Codex commands in the Docker image.
