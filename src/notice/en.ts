@@ -983,6 +983,8 @@ export const en = {
     `config: ${p.where}.${p.key} is not a checkpoint share, known: ${list(p.known)}`,
   'config.checkpointShareOrder': (p: { where: string; first: number; late: number; hard: number }) =>
     `config: ${p.where} must go first < late < hard, got ${p.first}, ${p.late}, ${p.hard}`,
+  'config.leakNorm': (p: { where: string; value: string; min: number; max: number }) => `config: ${p.where} must be a number from ${p.min} to ${p.max}, got ${p.value}`,
+  'config.leakNormKey': (p: { where: string; key: string; known: string[] }) => `config: ${p.where}.${p.key} is not a norm of the Leaks page, known: ${list(p.known)}`,
   'wizard.notRepo': (p: { path: string }) => `${p.path} is not in a git repository`,
   'wizard.repoTaken': (p: { project: string }) => `this repository is already the project ${p.project}`,
   'wizard.folderTaken': (p: { project: string }) => `this folder is already the project ${p.project}`,

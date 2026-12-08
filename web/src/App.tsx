@@ -38,6 +38,7 @@ import { SETUP } from './pages/setupSteps.js'
 import { SharedSettings } from './pages/SharedSettings.js'
 import { StatusPage } from './pages/StatusPage.js'
 import { StatsPage } from './stats/StatsPage.js'
+import { LeaksPage } from './leaks/LeaksPage.js'
 import { ToolsPage } from './tools/ToolsPage.js'
 
 export function App() {
@@ -84,6 +85,7 @@ export function App() {
                 <Route path="/p/:id" element={<ProjectRoute state={state} />} />
                 <Route path="/projects/add" element={<ProjectAddPage state={state} />} />
                 <Route path="/stats" element={<StatsPage state={state} />} />
+                <Route path="/leaks" element={<LeaksPage state={state} />} />
                 <Route path={LOG_PATH} element={<EventLogPage state={state} />} />
                 <Route path={SETUP} element={<SetupPage state={state} />} />
                 <Route path="/tools" element={<ToolsPage state={state} />} />

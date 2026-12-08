@@ -10,6 +10,7 @@ import { sessionEn } from './session-en.js'
 import { ciEn, ciKindsEn } from './ci-en.js'
 import { chatsEn } from './chats-en.js'
 import { badgeEn } from './badge-en.js'
+import { leaksEn } from './leaks-en.js'
 import { profilesEn } from './profiles-en.js'
 import { demoEn } from './demo-en.js'
 import { creationEn } from './creation-en.js'
@@ -382,6 +383,7 @@ export const en: Messages = {
   ci: ciEn,
   chats: chatsEn,
   badge: badgeEn,
+  leaks: leaksEn,
   cache: {
     ttl: { '5m': '5 min', '30m': '30 min', '1h': '1 h' },
     cold: (at: string) => `The prompt cache went cold at ${at}: the next turn rereads the whole context at the write price`,

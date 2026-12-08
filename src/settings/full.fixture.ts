@@ -36,7 +36,7 @@ export const FULL = {
   setupPassed: ['tracker', 'tracker', 'updates'],
   cliCheck: true,
   context: { danger: 90 },
-  stats: { compare: { days: 14 }, moves: { 'C:\\old': 'C:\\new' }, otherBelow: 2, checkpointTokens: 150_000, checkpointShares: { first: 70, hard: 90 } },
+  stats: { compare: { days: 14 }, moves: { 'C:\\old': 'C:\\new' }, otherBelow: 2, checkpointTokens: 150_000, checkpointShares: { first: 70, hard: 90 }, leaks: { startTokens: 30_000, loopRepeats: 4 } },
   updates: { notify: false },
   backup: { dir: ' D:\\backups ', keep: 30 },
   projects: [
@@ -69,7 +69,7 @@ export const FULL = {
       codexAutoCompactWindow: null,
       openCodeAutoCompactWindow: 150_000,
       contextHandoffs: true,
-      stats: { checkpointShares: { late: 80 } },
+      stats: { checkpointShares: { late: 80 }, leaks: { overEstimate: 2.5 } },
     },
     { id: '22222222-2222-4222-8222-222222222222', key: 'XYZ', repo: 'C:\\repos\\xyz', tracker: 'github', github: 'octo-org/xyz', slot: 3 },
     { id: '33333333-3333-4333-8333-333333333333', key: 'LIN', repo: 'C:\\repos\\lin', tracker: 'linear', slot: false, chain: { terminal: null } },

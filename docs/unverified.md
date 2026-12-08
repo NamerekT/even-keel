@@ -378,6 +378,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 410 | [A sign-in again as another account](unverified/accounts.md#a-sign-in-again-as-another-account-ekr-183) | a signed-in Claude folder on macOS signed in again as another account (Linux checked, Claude and Codex, on the hub and a machine) | the folder loses its own sign-in; sign in again in a private window | — |
 | 412 | [A project chat's turn a restart broke off](unverified/sessions.md#a-project-chats-turn-a-restart-broke-off-ekr-192) | project chats on Codex, OpenCode or Copilot on a hub or machine that restarts mid-turn, Docker installs on every update | the chat stands answered or cold with the message unanswered; write it again in the chat | — |
 | 414 | [A usage-billed Claude seat's monthly spend limit](unverified/claude-limits.md#a-usage-billed-claude-seats-monthly-spend-limit-ekr-193) | Claude Enterprise seats billed by usage | the card shows a wrong reset of the month, or holds the account when its limit is not spent | — |
+| 415 | [Leaks findings on a live Tally database](unverified/sessions.md#leaks-findings-on-a-live-tally-database-btn-2029) | installations with stats on, the Leaks page | a finding counts wrong or stays empty; read the numbers on `/stats` or in Tally | — |
 
 ### Waiting for the event / not checked by choice
 

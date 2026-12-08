@@ -19,7 +19,7 @@ describe('Even Keel settings HTTP routes', () => {
   })
 
   // These fields have dedicated routes or are set by hand only, and are not forwarded by project/settings.
-  const { protection, notices, milestoneOrder, badge, slotCleanup, ...defaults } = projectFormDefaults()
+  const { protection, notices, milestoneOrder, badge, slotCleanup, leaks, ownLeaks, ...defaults } = projectFormDefaults()
   const chain = { ...defaults.chain, terminal: ['Done'], excludedLabels: ['Manual'] }
   const form = { ...defaults, width: 2, name: 'Web shop', branch: 'master', tracker: 'github', trackerProject: 'octo-org/abc', slot: 2, color: 3, brief: false, chain, provider: 'codex', models: { codex: 'gpt-6.1-sol' },remoteProfiles: { forgejo: 'own' } }
 
@@ -126,7 +126,8 @@ describe('Even Keel settings HTTP routes', () => {
       defaultGit: false,
       setupPassed: ['tracker'],
       cliCheck: true,
-      stats: { ...sharedFormDefaults().stats, checkpointShares: { ...sharedFormDefaults().stats.checkpointShares, first: 70 } },
+      // The Leaks norms have their own route, `leaks/norms`.
+      stats: { ...sharedFormDefaults().stats, checkpointShares: { ...sharedFormDefaults().stats.checkpointShares, first: 70 }, leaks: undefined },
       updates: { check: true, notify: false },
       ci: { guard: true, kinds: ['github'], waitMinutes: 15, recheckMain: false, fixTask: true, rerunFailed: false },
       fillMilestone: true,

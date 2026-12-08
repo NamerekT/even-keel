@@ -6,6 +6,7 @@ import { projectOfPath } from '../state.js'
 import { ProjectLabel } from '../ui/ProjectLabel.js'
 import { AccountBlock } from './AccountBlock.js'
 import { Limits } from './Limits.js'
+import { LeaksLink } from '../leaks/LeaksLink.js'
 import { LogLink } from './LogLink.js'
 import { machineHeader } from '../machineView.js'
 import { MachineAccountsBlock } from './MachineAccounts.js'
@@ -69,6 +70,7 @@ export function Header() {
               <NavLink to="/stats" className="header__link">
                 {t.header.stats}
               </NavLink>
+              <LeaksLink className="header__link" />
               <LogLink className="header__link" />
             </>
           )}

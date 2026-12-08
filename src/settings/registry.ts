@@ -22,6 +22,7 @@ import { placeholderIn } from '../sessions/prompt.js'
 import { PASSABLE_STEPS } from '../setup.js'
 import type { CheckpointShares, OwnKey } from '../state.js'
 import { DEFAULT_SHARES } from '../stats/checkpoint.js'
+import { DEFAULT_LEAK_NORMS, isLeakNorm, LEAK_NORM_KEYS, LEAK_NORM_LIMITS, type LeakNormKey } from '../stats/leaks.js'
 import { isTallyMode } from '../stats/mode.js'
 import { DEFAULT_HIDDEN_SKILLS } from '../tools/settings.js'
 import { DEFAULT_TRACKER } from '../tracker/adapters.js'
@@ -137,6 +138,19 @@ const checkpointShare = (key: keyof CheckpointShares): SettingDefinition => ({
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 100) {
       throw fail('config.checkpointShare', { where: at(place, `stats.checkpointShares.${key}`), value: json(value) })
     }
+    return value
+  },
+})
+
+/** A norm of the Leaks page (BTN-2029): set on the page's "Norms" modal, by Even Keel and by a project. */
+const leakNorm = (key: LeakNormKey): SettingDefinition => ({
+  key: `stats.leaks.${key}`,
+  kind: key === 'overEstimate' ? 'number' : 'integer',
+  scopes: ['global', 'project'],
+  lands: ['stats', 'settings'],
+  default: DEFAULT_LEAK_NORMS[key],
+  check: (value, place) => {
+    if (!isLeakNorm(key, value)) throw fail('config.leakNorm', { where: at(place, `stats.leaks.${key}`), value: json(value), ...LEAK_NORM_LIMITS[key] })
     return value
   },
 })
@@ -398,6 +412,7 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
   checkpointShare('first'),
   checkpointShare('late'),
   checkpointShare('hard'),
+  ...LEAK_NORM_KEYS.map(leakNorm),
   // `null` — not chosen yet: Tally collects nothing and creates nothing until the page's setup or the settings choose (BTN-247).
   { key: 'tally', kind: 'enum', scopes: ['global'], lands: ['tally'], default: null, check: (value) => {
     if (value !== null && !isTallyMode(value)) throw fail('tally.mode', { value: json(value) })
@@ -509,6 +524,7 @@ export const OBJECTS: Readonly<Record<string, ObjectDefinition>> = {
   stats: {},
   'stats.compare': { unknown: (_, key) => fail('config.compareKey', { key }) },
   'stats.checkpointShares': { unknown: (where, key, known) => fail('config.checkpointShareKey', { where, key, known }) },
+  'stats.leaks': { unknown: (where, key, known) => fail('config.leakNormKey', { where, key, known }) },
   updates: { unknown: (_, key, known) => fail('config.updatesKey', { key, known }) },
   backup: {},
   commands: { unknown: (where, key, known) => fail('config.commandKey', { where, key, known }) },

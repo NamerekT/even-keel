@@ -629,6 +629,7 @@ describe('parseConfig', () => {
       otherBelow: 0,
       checkpointTokens: null,
       checkpointShares: SHARES,
+      leaks: { startTokens: 40_000, rampTokens: 80_000, rereadShare: 10, loopRepeats: 3, overEstimate: 3, smallTaskMinutes: 10 },
     })
   })
 

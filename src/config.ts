@@ -18,6 +18,7 @@ import { DEFAULT_ACCOUNTS, DEFAULT_BRANCH, DEFAULT_LANGUAGE } from './settings/d
 import type { Protection } from './sessions/protection.js'
 import type { PassableStep } from './setup.js'
 import type { TallyMode } from './stats/mode.js'
+import { LEAK_NORM_KEYS, type LeakNorms } from './stats/leaks.js'
 import { fileRows, isPlainObject, PROJECT_KEY, writeRows } from './settings/file.js'
 import { at, OWN_KEYS } from './settings/registry.js'
 import { checkRows, inherit, resolve, type ProjectRecord, type Resolved, type Values } from './settings/resolve.js'
@@ -358,6 +359,7 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
       otherBelow: shared['stats.otherBelow'],
       checkpointTokens: shared['stats.checkpointTokens'],
       checkpointShares: sharesOf(shared, null),
+      leaks: leaksOf(shared),
     } as StatsConfig,
     language,
     promptLanguage: promptLanguage(shared),
@@ -417,6 +419,8 @@ function sharesOf(values: Values, project: string | null): CheckpointShares {
   return shares
 }
 
+const leaksOf = (values: Values): LeakNorms => Object.fromEntries(LEAK_NORM_KEYS.map((key) => [key, values[`stats.leaks.${key}`]])) as LeakNorms
+
 /** A project without git (BTN-883) has no PR mode, no release carry and no guard of main, whatever its entry says. */
 function settingsOf(record: ProjectRecord, values: Values, own: Values): Omit<ProjectSettings, 'promptLanguage'> {
   const git = values.git as boolean
@@ -456,6 +460,8 @@ function settingsOf(record: ProjectRecord, values: Values, own: Values): Omit<Pr
     protection: values.protection as Protection,
     checkpointTokens: values['stats.checkpointTokens'] as number | null,
     checkpointShares: sharesOf(values, record.key),
+    leaks: leaksOf(values),
+    ownLeaks: Object.fromEntries(LEAK_NORM_KEYS.flatMap((key) => (own[`stats.leaks.${key}`] === undefined ? [] : [[key, own[`stats.leaks.${key}`]]]))),
     notices: (own.notices as Record<string, boolean> | undefined) ?? {},
     own:Object.fromEntries(OWN_KEYS.flatMap((key) => (own[key] === undefined ? [] : [[key, own[key]]]))) as OwnValues,
   }

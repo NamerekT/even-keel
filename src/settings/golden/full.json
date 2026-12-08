@@ -196,6 +196,9 @@
     "/settings/11111111-1111-4111-8111-111111111111/fillMilestone": true,
     "/settings/11111111-1111-4111-8111-111111111111/intakeLabel": "accepted",
     "/settings/11111111-1111-4111-8111-111111111111/landingHold": false,
+    "/settings/11111111-1111-4111-8111-111111111111/leaks/loopRepeats": 4,
+    "/settings/11111111-1111-4111-8111-111111111111/leaks/overEstimate": 2.5,
+    "/settings/11111111-1111-4111-8111-111111111111/leaks/startTokens": 30000,
     "/settings/11111111-1111-4111-8111-111111111111/models/claude": "haiku",
     "/settings/11111111-1111-4111-8111-111111111111/openCodeAutoCompactWindow": 150000,
     "/settings/11111111-1111-4111-8111-111111111111/own/ci.fixTask": true,
@@ -213,6 +216,7 @@
     "/settings/11111111-1111-4111-8111-111111111111/own/landingHold": false,
     "/settings/11111111-1111-4111-8111-111111111111/own/openCodeAutoCompactWindow": 150000,
     "/settings/11111111-1111-4111-8111-111111111111/own/stats.checkpointShares.late": 80,
+    "/settings/11111111-1111-4111-8111-111111111111/ownLeaks/overEstimate": 2.5,
     "/settings/11111111-1111-4111-8111-111111111111/prompt": "Mind the Library.",
     "/settings/11111111-1111-4111-8111-111111111111/protection/claude": [
       "Write(.env)"
@@ -257,6 +261,8 @@
     "/settings/22222222-2222-4222-8222-222222222222/checkpointTokens": 150000,
     "/settings/22222222-2222-4222-8222-222222222222/codexAutoCompactWindow": 250000,
     "/settings/22222222-2222-4222-8222-222222222222/contextHandoffs": false,
+    "/settings/22222222-2222-4222-8222-222222222222/leaks/loopRepeats": 4,
+    "/settings/22222222-2222-4222-8222-222222222222/leaks/startTokens": 30000,
     "/settings/22222222-2222-4222-8222-222222222222/openCodeAutoCompactWindow": 200000,
     "/settings/22222222-2222-4222-8222-222222222222/protection/claude": [
       "Write(.env)"
@@ -284,6 +290,8 @@
     "/settings/33333333-3333-4333-8333-333333333333/checkpointTokens": 150000,
     "/settings/33333333-3333-4333-8333-333333333333/codexAutoCompactWindow": 250000,
     "/settings/33333333-3333-4333-8333-333333333333/contextHandoffs": false,
+    "/settings/33333333-3333-4333-8333-333333333333/leaks/loopRepeats": 4,
+    "/settings/33333333-3333-4333-8333-333333333333/leaks/startTokens": 30000,
     "/settings/33333333-3333-4333-8333-333333333333/openCodeAutoCompactWindow": 200000,
     "/settings/33333333-3333-4333-8333-333333333333/protection/claude": [
       "Write(.env)"
@@ -313,6 +321,8 @@
     "/settings/44444444-4444-4444-8444-444444444444/checkpointTokens": 150000,
     "/settings/44444444-4444-4444-8444-444444444444/codexAutoCompactWindow": 250000,
     "/settings/44444444-4444-4444-8444-444444444444/contextHandoffs": false,
+    "/settings/44444444-4444-4444-8444-444444444444/leaks/loopRepeats": 4,
+    "/settings/44444444-4444-4444-8444-444444444444/leaks/startTokens": 30000,
     "/settings/44444444-4444-4444-8444-444444444444/mergeInto": "11111111-1111-4111-8111-111111111111",
     "/settings/44444444-4444-4444-8444-444444444444/openCodeAutoCompactWindow": 200000,
     "/settings/44444444-4444-4444-8444-444444444444/protection/claude": [
@@ -343,6 +353,8 @@
     "/settings/55555555-5555-4555-8555-555555555555/codexAutoCompactWindow": 250000,
     "/settings/55555555-5555-4555-8555-555555555555/contextHandoffs": false,
     "/settings/55555555-5555-4555-8555-555555555555/git": false,
+    "/settings/55555555-5555-4555-8555-555555555555/leaks/loopRepeats": 4,
+    "/settings/55555555-5555-4555-8555-555555555555/leaks/startTokens": 30000,
     "/settings/55555555-5555-4555-8555-555555555555/openCodeAutoCompactWindow": 200000,
     "/settings/55555555-5555-4555-8555-555555555555/protection/claude": [
       "Write(.env)"
@@ -373,6 +385,8 @@
     "/stats/checkpointShares/hard": 90,
     "/stats/checkpointTokens": 150000,
     "/stats/compare/days": 14,
+    "/stats/leaks/loopRepeats": 4,
+    "/stats/leaks/startTokens": 30000,
     "/stats/moves/C:\\old": "C:\\new",
     "/stats/otherBelow": 2,
     "/statsShowTests": true,

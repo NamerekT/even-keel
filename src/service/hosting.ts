@@ -551,6 +551,10 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         console.log(`page: the README badge of ${projectLabel(ctx.configStore.current, project)} is written to the config`)
         void ctx.badges.tick()
       },
+      leakNorms: (project, values) => {
+        ctx.configStore.saveLeakNorms(project, values)
+        console.log(`page: the Leaks norms of ${projectLabel(ctx.configStore.current, project)} are written to the config`)
+      },
       checkBadge: (project, url, slug) => ctx.badges.check(project, url, slug),
       dismissUpdate: (version) => {
         ctx.dismissedUpdate = version

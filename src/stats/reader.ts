@@ -8,6 +8,8 @@ import { iso, mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } fr
 import type { ArchivedRow } from '../logbook/archive.js'
 import { readCompare, readRuleDiff, readRules, type RulesDb } from './rules-reader.js'
 import { readSteps, readTaskActive, readTaskSteps } from './steps-reader.js'
+import { readLeaks } from './leaks-reader.js'
+import type { LeakNorms, LeaksQuery, StatsLeaks } from './leaks.js'
 import { builtTallyVersion, TALLY_SCHEMA_VERSION, tallyVersion } from './tally-schema.js'
 import type { StatsSteps } from './steps.js'
 export { mapHistory, mapPeriod, mapTask, type PeriodRows } from './reader-maps.js'
@@ -414,6 +416,8 @@ export class StatsReader {
     private readonly built: () => number = builtTallyVersion,
     /** The hub's own machine: its rows carry no machine (BTN-1280). Asked only for a filter by machine. */
     private readonly ownMachine: () => string = () => '',
+    /** The Leaks page's project by its id: its key and the norms it ends up with; `null` — no such project. */
+    private readonly leakTarget: (project: string) => { key: string; norms: LeakNorms } | null = () => null,
   ) {
     this.setReader(settings)
   }
@@ -567,6 +571,15 @@ export class StatsReader {
   steps(query: PeriodQuery): Promise<StatsAnswer<StatsSteps>> {
     const key = `steps|${JSON.stringify(query)}`
     return this.cached(key, (pool) => readSteps(this.db(pool), query))
+  }
+
+  /** The norms are part of the key: a norm changed on the page reads again at once. */
+  leaks(query: LeaksQuery): Promise<StatsAnswer<StatsLeaks>> {
+    const target = this.leakTarget(query.project)
+    return this.cached(`leaks|${JSON.stringify(query)}|${JSON.stringify(target)}`, (pool) => {
+      if (target === null) throw new Error(`no project ${query.project}`)
+      return readLeaks(this.db(pool), query, target.key, target.norms)
+    })
   }
 
   rules(query: RulesQuery): Promise<StatsAnswer<StatsRules>> {

@@ -1,0 +1,167 @@
+import { PGlite } from '@electric-sql/pglite'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { SESSION_FOLDERS } from '../../tally/src/db.js'
+import { migrate, pgliteDb } from '../../tally/src/migrations.js'
+import { parseConfig } from '../config.js'
+import { DEFAULT_LEAK_NORMS, overCount, type LeakNorms, type StatsLeaks } from './leaks.js'
+import type { StatsAnswer } from './model.js'
+import { StatsReader } from './reader.js'
+import { mapBigModel, mapOverEstimate } from './leaks-reader.js'
+
+// The Leaks page's findings from what Tally already keeps (BTN-2029).
+
+const proxy = vi.hoisted(() => ({ query: null as null | ((sql: string, params?: unknown[]) => Promise<unknown>) }))
+vi.mock('pg', () => ({ default: { Client: class {}, Pool: class {
+  on() {}
+  end() { return Promise.resolve() }
+  query(sql: string, params?: unknown[]) { return proxy.query!(sql, params) }
+} } }))
+
+let db: PGlite
+let norms: LeakNorms = DEFAULT_LEAK_NORMS
+let reader: StatsReader
+let leaks: StatsLeaks
+const query = { scope: 'all' as const, account: null, tz: 'UTC', from: '2026-11-01', to: '2026-11-07', project: 'id-abc' }
+const data = <T,>(answer: StatsAnswer<T>): T => {
+  if (answer.state !== 'ok') throw new Error(JSON.stringify(answer))
+  return answer.data
+}
+
+const message = (id: string, session: string, task: string, at: string, input: number, extra: { agent?: string; model?: string; effort?: string; dir?: string } = {}) =>
+  `('${id}', '${session}', ${extra.agent === undefined ? 'null' : `'${extra.agent}'`}, 'a', '${extra.dir ?? 'C:/abc'}', '${task}', '2026-11-02T${at}Z', '${extra.model ?? 'claude-opus-5-5'}', ${extra.effort === undefined ? 'null' : `'${extra.effort}'`}, ${input}, 0, 0, 0, 0)`
+
+const call = (id: string, session: string, messageId: string, at: string, name: string, hash: string, brief: string, error: 'error' | 'denied' | null = null, text = '') =>
+  `('${id}', '${session}', '${messageId}', '${name}', '${hash}', '${brief}', '2026-11-02T${at}Z', ${error !== null}, ${error === null ? 'null' : `'${error}'`}, ${error === null ? 'null' : `'${text}'`})`
+
+beforeAll(async () => {
+  db = await PGlite.create()
+  await migrate(pgliteDb(db))
+  proxy.query = (sql, params) => db.query(sql, params)
+  await db.exec(`insert into model_prices (model, input, output, cache_read, cache_write_5m, cache_write_1h) values
+    ('claude-opus-5-5', 1, 1, 0.1, 1, 2), ('claude-sonnet-5-5', 1, 1, 0.1, 1, 2)`)
+  await db.exec(`insert into sessions (session_id, account, launch_task, launch_reason) values
+    ('s1', 'a', 'ABC-1', 'launch'), ('s2', 'a', 'ABC-2', 'launch'), ('s3', 'a', 'ABC-3', 'launch'), ('s4', 'a', 'ABC-4', 'launch'),
+    ('chat', 'a', null, null), ('xyz', 'a', 'XYZ-1', 'launch')`)
+  await db.exec(`insert into chat_sessions (session_id, chat) values ('chat', 'c1')`)
+  await db.exec(`insert into messages (message_id, session_id, agent_id, account, project_dir, task, at, model, effort, input, cache_write_5m, cache_write_1h, cache_read, output) values
+    ${[
+      message('m1a', 's1', 'ABC-1', '10:00:00', 50_000, { effort: 'high' }),
+      message('m1b', 's1', 'ABC-1', '10:01:00', 100_000, { effort: 'high' }),
+      message('m1x', 's1', 'ABC-1', '10:10:00', 10_000, { agent: 'x', effort: 'high' }),
+      message('m2a', 's2', 'ABC-2', '11:00:00', 30_000, { effort: 'high' }),
+      message('m2b', 's2', 'ABC-2', '11:01:00', 40_000, { effort: 'high' }),
+      message('m3a', 's3', 'ABC-3', '12:00:00', 60_000, { model: 'claude-sonnet-5-5', effort: 'high' }),
+      message('m4a', 's4', 'ABC-4', '13:00:00', 45_000, { effort: 'medium' }),
+      message('mc', 'chat', 'ABC-9', '14:00:00', 200_000),
+      message('mx', 'xyz', 'XYZ-1', '15:00:00', 300_000, { dir: 'C:/xyz' }),
+    ].join(',\n')}`)
+  await db.exec(`insert into tool_calls (tool_use_id, session_id, message_id, name, input_hash, brief, at, is_error, error_kind, error_text) values
+    ${[
+      call('r1', 's1', 'm1b', '10:01:01', 'Read', 'h1', 'Read src/a.ts'),
+      call('r2', 's1', 'm1b', '10:01:02', 'Read', 'h1', 'Read src/a.ts'),
+      // A part of the same file: another input.
+      call('r3', 's1', 'm1b', '10:01:03', 'Read', 'h2', 'Read src/a.ts'),
+      call('e1', 's1', 'm1b', '10:01:04', 'Edit', 'he', 'Edit src/a.ts'),
+      call('r4', 's1', 'm1b', '10:01:05', 'Read', 'h1', 'Read src/a.ts'),
+      call('r5', 's1', 'm1b', '10:01:07', 'Read', 'h1', 'Read src/a.ts'),
+      call('r6', 's1', 'm1b', '10:01:08', 'Read', 'h3', 'Read src/b.ts'),
+      call('r7', 's1', 'm1b', '10:01:09', 'Read', 'h3', 'Read src/b.ts'),
+      call('sk', 's1', 'm1b', '10:01:10', 'Skill', 'hs', 'Skill tasks:split'),
+      // A subagent's read of the file is its own context.
+      call('r8', 's1', 'm1x', '10:10:01', 'Read', 'h3', 'Read src/b.ts'),
+      // A loop of three, then a success.
+      call('b1', 's2', 'm2b', '11:01:01', 'Bash', 'hb', 'Bash build', 'error', 'boom'),
+      call('b2', 's2', 'm2b', '11:01:02', 'Bash', 'hb', 'Bash build', 'error', 'boom'),
+      call('b3', 's2', 'm2b', '11:01:03', 'Bash', 'hb', 'Bash build', 'error', 'boom'),
+      call('b4', 's2', 'm2b', '11:01:04', 'Bash', 'hb', 'Bash build'),
+      // Two failures, a success between, two more: no loop.
+      call('t1', 's2', 'm2b', '11:01:05', 'Bash', 'ht', 'Bash test', 'error', 'red'),
+      call('t2', 's2', 'm2b', '11:01:06', 'Bash', 'ht', 'Bash test', 'error', 'red'),
+      call('t3', 's2', 'm2b', '11:01:07', 'Bash', 'ht', 'Bash test'),
+      call('t4', 's2', 'm2b', '11:01:08', 'Bash', 'ht', 'Bash test', 'error', 'red'),
+      call('t5', 's2', 'm2b', '11:01:09', 'Bash', 'ht', 'Bash test', 'error', 'red'),
+      // Refused by the user three times: no loop of the agent's.
+      call('d1', 's2', 'm2b', '11:01:10', 'Bash', 'hd', 'Bash push', 'denied', 'no'),
+      call('d2', 's2', 'm2b', '11:01:11', 'Bash', 'hd', 'Bash push', 'denied', 'no'),
+      call('d3', 's2', 'm2b', '11:01:12', 'Bash', 'hd', 'Bash push', 'denied', 'no'),
+      call('e2', 's2', 'm2b', '11:01:13', 'Write', 'hw', 'Write src/c.ts'),
+    ].join(',\n')}`)
+  await db.exec(`insert into compaction_nodes (uuid, kind, parent, session_id, agent_id, at, meta) values
+    ('cp1', 'system', null, 's1', null, '2026-11-02T10:01:06Z', '{}')`)
+  await db.exec(`insert into tasks (task, title, status, estimate_h, done) values
+    ('ABC-1', 'Small one', 'Done', 0.1, true), ('ABC-2', 'Big one', 'Done', 1, true),
+    ('ABC-3', 'Open one', 'In Progress', 0.05, false), ('ABC-4', 'Calm one', 'Done', 0.1, true)`)
+  await db.exec(`insert into turns (session_id, start_uuid, start, started_at, ended_at, replies, ask_s, limited) values
+    ('s1', 'u1', 'prompt', '2026-11-02T10:00:00Z', '2026-11-02T10:30:00Z', 1, 0, false),
+    ('s2', 'u2', 'prompt', '2026-11-02T11:00:00Z', '2026-11-02T11:20:00Z', 1, 0, false),
+    ('s4', 'u4', 'prompt', '2026-11-02T13:00:00Z', '2026-11-02T13:05:00Z', 1, 0, false)`)
+  await db.exec(SESSION_FOLDERS)
+  reader = new StatsReader({ host: 'localhost', port: 1, database: 'tally', user: 'reader', password: 'fake' },
+    () => ({ ABC: 'C:/abc', XYZ: 'C:/xyz' }), () => parseConfig({ projects: [] }).stats,
+    undefined, undefined, undefined, undefined,
+    (project) => (project === 'id-abc' ? { key: 'ABC', norms } : null))
+  leaks = data(await reader.leaks(query))
+}, 30_000)
+
+afterAll(async () => { await db?.close() })
+
+it("takes the median context of the sessions' first requests, without chats and other projects", () => {
+  expect(leaks.key).toBe('ABC')
+  expect(leaks.start).toEqual({ over: true, sessions: 4, median: 47_500 })
+})
+
+it('counts a read again only of the same input in the same stretch, not after an edit or a compaction', () => {
+  expect(leaks.reread).toMatchObject({ over: true, reads: 8, repeats: 2, share: 25 })
+  expect(leaks.reread.files).toEqual([
+    { path: 'src/a.ts', repeats: 1 },
+    { path: 'src/b.ts', repeats: 1 },
+  ])
+})
+
+it('finds a loop of the same failing call, broken by a success and not made of refusals', () => {
+  expect(leaks.loops).toEqual({ over: true, count: 1, rows: [{ sessionId: 's2', task: 'ABC-2', brief: 'Bash build', error: 'boom', times: 3 }] })
+})
+
+it("measures the context before the main thread's first edit, sessions without one left out", () => {
+  expect(leaks.ramp).toEqual({
+    over: true,
+    sessions: 2,
+    count: 1,
+    median: 70_000,
+    rows: [{ sessionId: 's1', task: 'ABC-1', tokens: 100_000 }],
+  })
+})
+
+it('names closed tasks far over their own estimate and whether a split was offered', () => {
+  expect(leaks.overEstimate.closed).toBe(3)
+  expect(leaks.overEstimate.rows).toEqual([{ task: 'ABC-1', title: 'Small one', estimateMin: 6, activeMin: 30, ratio: 5, splitOffered: true }])
+  expect(leaks.overEstimate.over).toBe(true)
+  expect(leaks.overEstimate.count).toBe(1)
+})
+
+it('counts every finding of a list, not only the rows it names', () => {
+  const many = Array.from({ length: 7 }, (_, index) => ({ task: `ABC-${index}`, title: null, estimate_h: 0.1, active_min: 60, fact_ratio: 10, closed: 9, split: false, cost: 1, model: 'claude-opus-5-5', effort: 'high', limit_share: null }))
+  expect(mapOverEstimate(many, DEFAULT_LEAK_NORMS)).toMatchObject({ count: 7, closed: 9 })
+  expect(mapOverEstimate(many, DEFAULT_LEAK_NORMS).rows).toHaveLength(5)
+  expect(mapBigModel(many)).toMatchObject({ count: 7, cost: 7 })
+  expect(mapBigModel(many).rows).toHaveLength(5)
+})
+
+it("counts a small task's main thread on the top model with high effort, not a lower model or effort", () => {
+  expect(leaks.bigModel.rows.map((row) => row.task)).toEqual(['ABC-1'])
+  expect(leaks.bigModel.cost).toBeCloseTo(0.15)
+  expect(leaks.bigModel.rows[0]).toMatchObject({ estimateMin: 6, model: 'claude-opus-5-5', effort: 'high' })
+  expect(overCount(leaks)).toBe(6)
+})
+
+it("reads with the project's own norms", async () => {
+  norms = { ...DEFAULT_LEAK_NORMS, startTokens: 50_000, rampTokens: 120_000, rereadShare: 30, loopRepeats: 4, overEstimate: 6, smallTaskMinutes: 5 }
+  const own = data(await reader.leaks({ ...query, to: '2026-11-08' }))
+  expect([own.start, own.reread, own.loops, own.ramp, own.overEstimate, own.bigModel].map((each) => each.over)).toEqual([false, false, false, false, false, false])
+  expect(own.norms).toEqual(norms)
+  norms = DEFAULT_LEAK_NORMS
+})
+
+it('answers an error for a project it does not know', async () => {
+  expect((await reader.leaks({ ...query, project: 'id-none' })).state).toBe('error')
+})

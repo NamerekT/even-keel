@@ -4,6 +4,7 @@ import type { CiKind, RemoteProfiles } from '../ci/model.js'
 import type { Language } from '../language.js'
 import type { Protection } from '../sessions/protection.js'
 import type { PassableStep } from '../setup.js'
+import type { LeakNorms } from '../stats/leaks.js'
 import type { CompareSettings } from '../stats/rules.js'
 import type { BackupConfig } from '../storage/backup-model.js'
 import type { UpdateSettings } from '../updates/release.js'
@@ -104,6 +105,12 @@ export interface ProjectSettings {
   checkpointTokens: number | null
   /** The shares of the session's window the checkpoint thresholds come at, at most; each the shared one unless the project has its own. */
   checkpointShares: CheckpointShares
+  /**
+   * The Leaks page's norms the project ends up with, the shared ones filled in, and its own of them (BTN-2029). Read
+   * only, out of `own` so that the settings panel's save leaves them: `leaks/norms` writes them; a form may leave them out.
+   */
+  leaks?: LeakNorms
+  ownLeaks?: Partial<LeakNorms>
   /** The project's own `notices` entries (BTN-759) over Even Keel's, read only: `notices/mute` writes them; none — as shared. */
   notices?: Record<string, boolean>
   /** The project's own rows of the keys Even Keel sets too (`ci.*` and the five above); a key left out — as shared. */
@@ -174,6 +181,8 @@ export interface StatsConfig {
   checkpointTokens: number | null
   /** The shares of the session's window the checkpoint thresholds come at, for every project without its own. */
   checkpointShares: CheckpointShares
+  /** The Leaks page's norms for every project without its own (BTN-2029). */
+  leaks: LeakNorms
 }
 
 /**
@@ -259,7 +268,8 @@ export interface SharedForm {
   /** The remote repository the project memory is mirrored to (BTN-1649); `null` — no mirror. */
   memoryMirror: string | null
   context: ContextScale
-  stats: StatsConfig
+  /** The Leaks norms are read only here (BTN-2029): no form writes them, a page's form may leave them out. */
+  stats: Omit<StatsConfig, 'leaks'> & Partial<Pick<StatsConfig, 'leaks'>>
   /** The switches of `updates`; the closed version is written by the toast, not the form. */
   updates: Pick<UpdateSettings, 'check' | 'notify'>
   /** The automatic copies of the state database (BTN-1083). */

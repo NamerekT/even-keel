@@ -10,6 +10,7 @@ import { sessionRu } from './session-ru.js'
 import { ciRu, ciKindsRu } from './ci-ru.js'
 import { chatsRu } from './chats-ru.js'
 import { badgeRu } from './badge-ru.js'
+import { leaksRu } from './leaks-ru.js'
 import { profilesRu } from './profiles-ru.js'
 import { demoRu } from './demo-ru.js'
 import { creationRu } from './creation-ru.js'
@@ -388,6 +389,7 @@ export const ru = {
   ci: ciRu,
   chats: chatsRu,
   badge: badgeRu,
+  leaks: leaksRu,
   cache: {
     ttl: { '5m': '5 мин', '30m': '30 мин', '1h': '1 ч' },
     cold: (at: string) => `Кэш промпта остыл в ${at}: следующий ход перечитает весь контекст по цене записи`,

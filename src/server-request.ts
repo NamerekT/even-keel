@@ -13,6 +13,7 @@ import type { ChainRules } from './chain/rules.js'
 import { CI_KINDS, type CiKind } from './ci/model.js'
 import { DEFAULT_SHARES } from './stats/checkpoint.js'
 import type { CompareSettings } from './stats/rules.js'
+import { LEAK_NORM_KEYS, type LeakNormKey } from './stats/leaks.js'
 import type { TallyServerDraft } from './stats/connect.js'
 import { isTallyMode, type TallyMode } from './stats/mode.js'
 import { PROFILE_RULE_KEYS } from './profiles/model.js'
@@ -290,7 +291,8 @@ export function updatesOf(raw: unknown): SharedForm['updates'] {
   return { check: switchOf(check, 'updates'), notify: switchOf(notify, 'updates') }
 }
 
-export function statsOf(raw: unknown): StatsConfig {
+/** The Leaks norms are left out: no form writes them, `leaks/norms` does. */
+export function statsOf(raw: unknown): SharedForm['stats'] {
   const { compare, moves, otherBelow, checkpointTokens, checkpointShares } = mapOf(raw, 'stats', () => true)
   if (checkpointTokens !== null && typeof checkpointTokens !== 'number') throw fail('request.required', { field: 'stats' })
   return {
@@ -300,6 +302,13 @@ export function statsOf(raw: unknown): StatsConfig {
     checkpointTokens,
     checkpointShares: sharesOf(checkpointShares),
   }
+}
+
+/** The "Norms" modal's values (BTN-2029): a known norm's number, or `null` — back to Even Keel's; checked again by the config. */
+export function leakNormValuesOf(raw: unknown): Partial<Record<LeakNormKey, number | null>> {
+  const values = mapOf<number | null>(raw, 'values', (value) => value === null || typeof value === 'number')
+  if (Object.keys(values).some((key) => !(LEAK_NORM_KEYS as readonly string[]).includes(key))) throw fail('request.required', { field: 'values' })
+  return values
 }
 
 /** A page from before the shares sends none: form and base then agree and nothing is written. */

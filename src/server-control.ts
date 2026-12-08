@@ -34,6 +34,7 @@ import type { TallyMode } from './stats/mode.js'
 import type { AccountSpend, AccountTokens, PeriodQuery, StatsAnswer, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail } from './stats/model.js'
 import type { CompareQuery, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from './stats/rules.js'
 import type { StatsSteps } from './stats/steps.js'
+import type { LeakNormKey, LeaksQuery, StatsLeaks } from './stats/leaks.js'
 import type { TaskCard } from './tracker/card.js'
 import type { LabelChange } from './tracker/labels.js'
 import type { TaskRun } from './sessions/runs.js'
@@ -44,6 +45,7 @@ export interface StatsSource {
   history(filter: StatsFilter): Promise<StatsAnswer<StatsHistory>>
   period(query: PeriodQuery): Promise<StatsAnswer<StatsPeriod>>
   steps(query: PeriodQuery): Promise<StatsAnswer<StatsSteps>>
+  leaks(query: LeaksQuery): Promise<StatsAnswer<StatsLeaks>>
   task(task: string): Promise<StatsAnswer<StatsTaskDetail>>
   calibration(project: string, task: string | null): Promise<StatsAnswer<Calibration>>
   /** The agent's active seconds on the task over all its turns, as the Time column of `/stats`; `null` — no session yet. */
@@ -227,6 +229,8 @@ export interface SettingsControl {
   milestoneOrder(project: string, labels: string[]): void
   /** The project's README badge (BTN-917), all of it at once; `null` — none. Refuses a bad address or name. */
   badge(project: string, badge: BadgeSettings | null): void
+  /** The project's own Leaks norms (BTN-2029) from the page's "Norms" modal; a norm left out stays, `null` — back to Even Keel's. */
+  leakNorms(project: string, values: Partial<Record<LeakNormKey, number | null>>): void
   /** The badge dialog's "Check" of a Worker's address and name with the push secret: a push, then a read of the picture. */
   checkBadge(project: string, url: string, slug: string): Promise<BadgeCheck>
   /** The toast's "Close": no toast for this version, a later one shows it again. */

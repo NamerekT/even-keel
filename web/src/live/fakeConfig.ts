@@ -3,6 +3,7 @@ import { fail, notice } from '../../../src/notice/notice.js'
 import { DEFAULT_EXCEPT, INTERFACE_FILES } from '../../../src/projects/standards.js'
 import type { ConfigView, EvenKeelState, ProjectForm, SharedForm } from '../../../src/state.js'
 import { DEFAULT_SHARES } from '../../../src/stats/checkpoint.js'
+import { DEFAULT_LEAK_NORMS } from '../../../src/stats/leaks.js'
 import type { TrackerVocabulary } from '../../../src/tracker/source.js'
 import { GITHUB_PROFILE } from './fakeProfiles.js'
 
@@ -90,7 +91,7 @@ export const FAKE_SHARED: SharedForm = {
   machinesAddress: null,
   memoryMirror: null,
   context: { warn: 50, danger: 80 },
-  stats: { compare: { minTasks: 5, minSessions: 10, days: 7 }, moves: {}, otherBelow: 0, checkpointTokens: null, checkpointShares: DEFAULT_SHARES },
+  stats: { compare: { minTasks: 5, minSessions: 10, days: 7 }, moves: {}, otherBelow: 0, checkpointTokens: null, checkpointShares: DEFAULT_SHARES, leaks: DEFAULT_LEAK_NORMS },
   updates: { check: true, notify: true },
   ci: CI_ALL,
   fillMilestone: false,

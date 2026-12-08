@@ -720,6 +720,18 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
           </div>
           <FieldNote error={errorOf('stats')} />
         </Section>
+        <Section title={t.leaks.title}>
+          <Field
+            className="settings__field"
+            label={t.leaks.settingsRow}
+            width="fit"
+            control={
+              <Link className="button" to="/leaks">
+                {t.leaks.settingsButton}
+              </Link>
+            }
+          />
+        </Section>
       </>
     ),
     trackers: () => <SettingsProfiles state={state} onRules={(id) => setOpen(profileGroup(id))} />,

@@ -4,7 +4,7 @@ import { needsCheckedCli } from './agent/providers.js'
 import type { BadgeSettings } from './badge/model.js'
 import type { StatusMoves } from './chain/moves.js'
 import type { ChainRules } from './chain/rules.js'
-import { formsOf, trackerChoices, withSwitches, withExecution, withFeed, withFeedRules, withNewProject, withSourceMoves, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSavedMilestoneOrder, withRenamedMilestone, withBadge, withSharedAccount, withSharedForm, withNotice, withTally, withTrackerMove, withUpdates, type Switches, type TrackerMove } from './config-form.js'
+import { formsOf, trackerChoices, withSwitches, withExecution, withFeed, withFeedRules, withNewProject, withSourceMoves, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSavedMilestoneOrder, withRenamedMilestone, withBadge, withLeakNorms, withSharedAccount, withSharedForm, withNotice, withTally, withTrackerMove, withUpdates, type Switches, type TrackerMove } from './config-form.js'
 import type { NoticeKind } from './notice/kinds.js'
 import { idPrefixOf, parseConfig, readersOf, trackerKeysOf, type EvenKeelConfig } from './config.js'
 import { englishOf, fail, noticeOf, type Notice } from './notice/notice.js'
@@ -13,6 +13,7 @@ import { readSettings, saveSettings, settingsText, sortedRows } from './settings
 import type { Queryable, Writes } from './storage/database.js'
 import type { ConfigView, FeedDraft, ProjectDraft, ProjectForm, SharedForm } from './state.js'
 import type { TallyMode } from './stats/mode.js'
+import type { LeakNormKey } from './stats/leaks.js'
 import { ADAPTERS } from './tracker/adapters.js'
 import type { UpdateSettings } from './updates/release.js'
 
@@ -138,6 +139,11 @@ export class ConfigStore {
   /** The project's README badge (BTN-917), as the badge dialog writes it; `null` — none. */
   saveBadge(project: string, badge: BadgeSettings | null): void {
     this.write(withBadge(this.raw(), this.idOf(project), badge))
+  }
+
+  /** The project's own Leaks norms (BTN-2029), as the "Norms" modal writes them; `null` — back to Even Keel's. */
+  saveLeakNorms(project: string, values: Partial<Record<LeakNormKey, number | null>>): void {
+    this.write(withLeakNorms(this.raw(), this.idOf(project), values))
   }
 
   /** Drops the project's feed, by the same rule as `saveProject`. */

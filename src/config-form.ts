@@ -14,6 +14,7 @@ import { defaultOf } from './settings/registry.js'
 import { checkRows, resolve, type Values } from './settings/resolve.js'
 import type { ConfigView, FeedView, OwnKey, ProjectDraft, ProjectForm, SharedForm, TrackerChoice } from './state.js'
 import type { TallyMode } from './stats/mode.js'
+import { isLeakNorm, LEAK_NORM_KEYS, LEAK_NORM_LIMITS, type LeakNormKey } from './stats/leaks.js'
 import { ADAPTERS } from './tracker/adapters.js'
 import type { TrackerAdapter } from './tracker/source.js'
 import type { UpdateSettings } from './updates/release.js'
@@ -437,6 +438,24 @@ function rowValue(entry: Record<string, unknown>, key: string): unknown {
 export function withBadge(raw: unknown, project: string, badge: BadgeSettings | null): Record<string, unknown> {
   const clean = badge === null ? null : badgeSettingsOf(badge, 'badge')
   return withRows(raw, [clean === null ? { op: 'unset', key: 'badge', project, qualifier: '' } : { op: 'set', key: 'badge', project, qualifier: '', value: clean }])
+}
+
+/**
+ * The raw config with the project's own Leaks norms (BTN-2029): what the page's "Norms" modal writes. A norm left out
+ * stays as it is, `null` drops the project's row — back to Even Keel's.
+ */
+export function withLeakNorms(raw: unknown, project: string, values: Partial<Record<LeakNormKey, number | null>>): Record<string, unknown> {
+  const config = isPlainObject(raw) ? raw : {}
+  const entry = Array.isArray(config.projects) ? config.projects.find((each: unknown) => isPlainObject(each) && each.id === project) : undefined
+  if (!isPlainObject(entry)) throw fail('config.unknownProject', { key: project })
+  const rows = LEAK_NORM_KEYS.flatMap((norm) => {
+    const given = values[norm]
+    if (given === undefined) return []
+    const key = `stats.leaks.${norm}`
+    if (given !== null && !isLeakNorm(norm, given)) throw fail('config.leakNorm', { where: `${String(entry.key)}.${key}`, value: JSON.stringify(given), ...LEAK_NORM_LIMITS[norm] })
+    return [given === null ? { op: 'unset' as const, key, project, qualifier: '' } : { op: 'set' as const, key, project, qualifier: '', value: given }]
+  })
+  return withRows(raw, rows)
 }
 
 /** The raw config with Tally's place set: what the page's stats setup and settings write. */

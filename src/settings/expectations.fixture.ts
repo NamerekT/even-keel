@@ -18,7 +18,8 @@ const common = {
 } satisfies Partial<ProjectSettings>
 
 const shares = { first: 72, late: 85, hard: 95 }
-const checkpoint = { checkpointTokens: null, checkpointShares: shares }
+const leaks = { startTokens: 40_000, rampTokens: 80_000, rereadShare: 10, loopRepeats: 3, overEstimate: 3, smallTaskMinutes: 10 }
+const checkpoint = { checkpointTokens: null, checkpointShares: shares, leaks }
 const chain = { active: null, terminal: null, requiredLabels: [], excludedLabels: [], requiredMilestones: [], excludedMilestones: [] }
 const project: ProjectSettings = {
   ...common,
@@ -45,6 +46,7 @@ const project: ProjectSettings = {
   models: {},
   accounts: {},
   ...checkpoint,
+  ownLeaks: {},
   own: {},
 }
 

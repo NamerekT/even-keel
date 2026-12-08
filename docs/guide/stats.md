@@ -39,6 +39,12 @@ A comparison is easier to judge when you know why a rule changed. Add the hook `
 
 The reasons go into `rule-history.jsonl` in the state folder.
 
+### Leaks
+
+**Leaks**, next to **Statistics** in the header, shows where one project's sessions spend more than they need: a big context at a session's start, files read again unchanged, the same failing command repeated, a long way to the first edit, tasks that took several times their estimate, and a top model with high effort on a small task. Every session of the project counts, yours and the chain's; project chats do not. The header's number is how many findings are over their norms in the last 30 days, for the project you last opened there.
+
+Each finding is compared with a norm and shows only above it; the rest wait under **Within the norm**. Open a finding for what was found and what to change. The gear next to the filters opens **Norms**: every line is either shared by all projects or the project's own, and **Change the norm** in a finding opens its line. Without Tally the page shows one line with **Turn on stats**.
+
 ### Time reports in the tracker
 
 An hour after a done task's last turn, its active agent time goes into the tracker's own time tracking, once, in whole minutes: a time report in Huly, spent time in GitLab, a worklog in Jira. The report carries a fixed signature, in Russian: "Tally: активное время агента по ходам транскриптов".

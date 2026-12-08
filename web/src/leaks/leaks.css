@@ -1,0 +1,260 @@
+/* `/leaks` (BTN-2029): one centred column — the filters, a card per section of findings over the norm, the card of
+   those within it. */
+.leaks-page {
+  width: 100%;
+  max-width: 1040px;
+  margin-inline: auto;
+}
+
+.leaks-page__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+  margin-left: auto;
+}
+
+.leaks-page__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.leaks-page__filter .select {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.leaks-page__filter .leaks-page__project {
+  width: 200px;
+}
+
+/* An icon alone: a square as tall as the period's picker beside it; over `.button`'s padding, whichever sheet loads last. */
+.button.leaks-page__norms {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.leaks-page__lead {
+  margin: calc(var(--space-4) - var(--space-16)) 0 0;
+  color: var(--fg-muted);
+  font-size: var(--text-14);
+}
+
+.leaks-page__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.leaks-page__body[aria-busy='true'] {
+  opacity: 0.6;
+  transition: opacity var(--motion-fast);
+}
+
+.leaks-page__clear {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-14);
+}
+
+/* A finding: the figure, the text, the button */
+
+.leaks-row {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-16);
+}
+
+.leaks-row + .leaks-row {
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--border);
+}
+
+.leaks-row__figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.leaks-row__value {
+  font-size: var(--text-24);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.leaks-row__value--over {
+  color: var(--lamp-waiting);
+}
+
+.leaks-row__value--fine {
+  color: var(--lamp-done);
+}
+
+.leaks-row__value--none {
+  color: var(--fg-muted);
+}
+
+.leaks-row__caption {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.leaks-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.leaks-row__title {
+  font-size: var(--text-14);
+  font-weight: 600;
+}
+
+.leaks-row__line {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.leaks-row__code {
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-small);
+  background: var(--surface-muted);
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: var(--text-12);
+}
+
+.leaks-row__accent {
+  color: var(--accent);
+  cursor: help;
+}
+
+@media (max-width: 760px) {
+  .leaks-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-8) var(--space-12);
+  }
+
+  .leaks-row__text {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .leaks-page__filters {
+    margin-left: 0;
+  }
+}
+
+/* The advice and the norms windows */
+
+.leaks-advice__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 14px 14px 10px 20px;
+}
+
+.leaks-advice__subtitle {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.leaks-advice__part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.leaks-advice__label {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  font-weight: 600;
+}
+
+.leaks-advice__text {
+  margin: 0;
+  font-size: var(--text-14);
+}
+
+.leaks-advice__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin: 0;
+  padding-left: var(--space-16);
+  font-size: var(--text-14);
+}
+
+.leaks-advice__table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: var(--text-13);
+}
+
+.leaks-advice__table th {
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  font-weight: 600;
+  text-align: left;
+}
+
+.leaks-advice__table th,
+.leaks-advice__table td {
+  padding: var(--space-6) var(--space-8);
+  vertical-align: top;
+}
+
+.leaks-advice__table tbody td {
+  border-top: 1px solid var(--border);
+}
+
+.leaks-advice__table code {
+  font-family: var(--mono);
+  font-size: var(--text-12);
+}
+
+.leaks-advice__own {
+  margin: 0;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.leaks-advice__norm {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-13);
+  cursor: pointer;
+}
+
+.leaks-advice__norm:hover {
+  text-decoration: underline;
+}
+
+.leaks-advice__effort {
+  margin-left: var(--space-4);
+}

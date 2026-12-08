@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withSavedMilestoneOrder, withRenamedMilestone, withBadge, withTally, yieldedMilestones } from './config-form.js'
+import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withSavedMilestoneOrder, withRenamedMilestone, withBadge, withLeakNorms, withTally, yieldedMilestones } from './config-form.js'
 import { parseConfig } from './config.js'
 import type { ProjectDraft, ProjectForm, SharedForm } from './state.js'
 
@@ -304,6 +304,35 @@ describe('withBadge', () => {
 
   it('refuses a badge the config would not read', () => {
     expect(() => withBadge({ projects: [abc()] }, 'id-abc', { on: true, url: 'badge.example.com', slug: 'abc', fields: [] })).toThrow()
+  })
+})
+
+describe('withLeakNorms', () => {
+  it('writes the project\'s own norms over Even Keel\'s, null goes back to Even Keel\'s, and a norm left out stays (BTN-2029)', () => {
+    const raw = { stats: { leaks: { startTokens: 50_000 } }, projects: [abc(), xyz()] }
+    const own = withLeakNorms(raw, 'id-abc', { startTokens: 30_000, overEstimate: 2.5 })
+    const config = parseConfig(own)
+    expect(config.stats.leaks).toMatchObject({ startTokens: 50_000, overEstimate: 3 })
+    expect(config.settings['id-abc']!.leaks).toMatchObject({ startTokens: 30_000, overEstimate: 2.5, rampTokens: 80_000 })
+    expect(config.settings['id-abc']!.ownLeaks).toEqual({ startTokens: 30_000, overEstimate: 2.5 })
+    expect(config.settings['id-xyz']!.leaks).toMatchObject({ startTokens: 50_000 })
+    expect(config.settings['id-xyz']!.ownLeaks).toEqual({})
+    const back = parseConfig(withLeakNorms(own, 'id-abc', { startTokens: null }))
+    expect(back.settings['id-abc']!.ownLeaks).toEqual({ overEstimate: 2.5 })
+    expect(back.settings['id-abc']!.leaks!.startTokens).toBe(50_000)
+  })
+
+  it('refuses a norm out of its range, a fractional count and an unknown norm', () => {
+    expect(() => withLeakNorms({ projects: [abc()] }, 'id-abc', { startTokens: 10 })).toThrow('ABC.stats.leaks.startTokens must be a number from 1000 to 1000000')
+    expect(() => withLeakNorms({ projects: [abc()] }, 'id-abc', { loopRepeats: 2.5 })).toThrow('stats.leaks.loopRepeats')
+    expect(() => parseConfig({ stats: { leaks: { files: 800 } }, projects: [] })).toThrow('stats.leaks.files is not a norm of the Leaks page')
+  })
+
+  it('survives a save of the project\'s settings panel, which knows nothing of the norms', () => {
+    const own = withLeakNorms({ projects: [abc()] }, 'id-abc', { rampTokens: 60_000 })
+    const form = formOf(own, 'id-abc')
+    const saved = parseConfig(withProjectForm(own, 'id-abc', { ...form, leaks: undefined, ownLeaks: undefined, slot: 2 }, form))
+    expect(saved.settings['id-abc']!.ownLeaks).toEqual({ rampTokens: 60_000 })
   })
 })
 

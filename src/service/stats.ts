@@ -67,6 +67,11 @@ export function wireStats(ctx: StatsContext): StatsReader {
     undefined,
     // Asked only by a filter by machine, from the page: the link is wired by then.
     () => ctx.machineLink.machines.own(),
+    (id) => {
+      const config = ctx.configStore.current
+      const key = config.keys[id]
+      return key === undefined ? null : { key, norms: config.settings[id]?.leaks ?? config.stats.leaks }
+    },
   )
 }
 

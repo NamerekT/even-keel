@@ -158,6 +158,8 @@ The `/stats` page, its server and rule changes. The collector and the database t
   column, the calendar heat map and the chart.
 - `GET /api/stats/period?from=&to=&projects=&scope=&account=&tz=` — tiles, sources, tasks, stuck spans.
 - `GET /api/stats/steps?from=&to=&projects=&scope=&account=&tz=` — the "Steps" section.
+- `GET /api/stats/leaks?from=&to=&project=&tz=&machine=&includeTests=` — one project's findings on the Leaks page and
+  the header's count ([leaks](stats/leaks.md)).
 - `GET /api/stats/task/<ID>` — the task's sessions, stuck spans and steps.
 - The task card's "Time" (BTN-1097): `GET /api/tasks/<ID>` adds `activeS`, the task's `task_times.active_s`
   (`readTaskActive`, the query of the task table's "Time"; `StatsReader.activeTime`, cached like the rest). The page
