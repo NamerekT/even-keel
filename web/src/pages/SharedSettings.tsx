@@ -17,7 +17,6 @@ import { offeredProviders } from '../accounts.js'
 import { examplePaths } from '../examplePaths.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand, useLanding } from '../live/useCommand.js'
-import { useToolsViews } from '../tools/useToolsViews.js'
 import { Select } from '../ui/Select.js'
 import { changed, edited, reverted, sent, type Value } from './settingsDraft.js'
 import {
@@ -30,7 +29,6 @@ import {
   marksOf,
   minutesOf,
   ModelStrip,
-  RULE_KEYS,
   rulesOf,
   SAVE_LANDING_MS,
   SaveBar,
@@ -40,20 +38,21 @@ import {
   shown,
   SwitchField,
   unplaced,
-  UnsavedDot,
   useFieldErrors,
   wholeOf,
   type RuleKey,
 } from './settingsParts.js'
 import { SectionLabel } from '../ui/blocks.js'
-import { TrackerIcon } from '../ui/icons.js'
 import { ThemeSwitch } from '../ui/ThemeSwitch.js'
 import { TokensInput } from '../ui/TokensInput.js'
 import { countFrom, tokensShown } from '../ui/tokens.js'
 import { knownStatuses, originsAt } from './ruleRows.js'
 import { MilestoneFields, RuleForm, ruleText } from './RuleForm.js'
 import { lineOf, linesText, pairOf, ruleChoicesOf, rowsOf } from './settingsRows.js'
-import { accountOptions, accountVendorName, modelKey, namedProviders, providerKeys, providerName, WINDOW_KEYS } from './settingsRun.js'
+import { accountOptions, accountVendorName, modelKey, namedProviders, providerName, WINDOW_KEYS } from './settingsRun.js'
+import { GROUPS, keysOf, type GroupId } from './sharedGroups.js'
+import { HiddenSkills } from './HiddenSkills.js'
+import { RuleScopes } from './RuleScopes.js'
 import { ProviderChoices } from './ProviderChoices.js'
 import { SuggestField } from '../ui/SuggestField.js'
 import { HubAddressField } from './HubAddressField.js'
@@ -76,38 +75,13 @@ import { PackageCatalog } from '../tools/PackageCatalog.js'
 import { PACKAGE_PARAM } from '../tools/packageGroups.js'
 import { noticeTexts } from '../i18n/notice-choices.js'
 import { useVocabularies, VocabularyReading } from './useVocabularies.js'
-import { amountOf, EXECUTED, formOf, promptsOf, same, valuesOf } from './sharedSettingsForm.js'
+import { amountOf, formOf, promptsOf, same, valuesOf } from './sharedSettingsForm.js'
 import { useOpenAddMachine } from '../layout/AddMachineDialog.js'
 import { poolShown } from './ProjectMachinesTab.js'
 import './settings.css'
 
 const SCOPE = SHARED_SCOPE
 
-const GROUPS = [
-  { id: 'chain', keys: ['parallel', 'switchOnLimit', 'brief', 'fillMilestone', 'defaultGit'] },
-  // The connections before the rules over them (BTN-355); a profile is applied on its own and never kept in a draft.
-  { id: 'trackers', keys: [] },
-  // The shared rules, together with a switch to the rules of each tracker profile, which are saved apart (BTN-66).
-  { id: 'rules', keys: [...RULE_KEYS] },
-  {
-    id: 'models',
-    keys: ['provider', ...providerKeys('models'), ...providerKeys('accounts'), ...providerKeys('execution', EXECUTED), ...providerKeys('cli'), ...Object.values(WINDOW_KEYS), 'cliCheck', 'prompt', 'modelPrompts', 'promptLanguage'],
-  },
-  { id: 'sessions', keys: ['protection', 'hiddenSkills', 'warn', 'danger', 'contextHandoffs', 'checkpointTokens', ...SHARE_KEYS, 'cacheTtl', 'keepWarm', 'chatSessions'] },
-  { id: 'ci', keys: ['guard', 'kinds', 'wait', 'recheck', 'fixTask', 'rerun', 'landingHold'] },
-  // The catalog of packages (BTN-802): each change is sent at once, no draft.
-  { id: 'packages', keys: [] },
-  { id: 'page', keys: ['language', 'attachmentLimit', 'updatesCheck', 'updatesNotify'] },
-  // The page's names go through the draft; passkeys, devices and the owner key (BTN-1619) are each sent at once.
-  { id: 'signIn', keys: ['allowedHosts'] },
-  { id: 'machines', keys: ['machinesAddress'] },
-  { id: 'backup', keys: ['backupDir', 'backupKeep', 'memoryMirror'] },
-  // Each switch applies at once, as "Don't show again" on a banner does (BTN-759): no draft.
-  { id: 'notices', keys: [] },
-  { id: 'stats', keys: ['minTasks', 'minSessions', 'days', 'otherBelow', 'moves'] },
-] as const
-type GroupId = (typeof GROUPS)[number]['id']
-const keysOf = (id: GroupId): readonly string[] => GROUPS.find((group) => group.id === id)!.keys
 export function SharedSettings({ state }: { state: EvenKeelState }) {
   const { config, configError } = state
   const { send, sending, failure } = useCommand()
@@ -780,32 +754,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
           // The shared rules and each tracker profile's, under one switcher; a profile's rules are a form of their own.
           <section key={open} className="settings__form settings-page__form" aria-labelledby="settings-group">
             {groupTitle(open)}
-            {ruled.length > 0 && (
-              // A list, not tabs: a workspace with a dozen tracker profiles does not fit a strip.
-              <Field
-                className="settings__field"
-                label={t.shared.ruleScopes}
-                htmlFor="rule-scope"
-                width="select"
-                control={
-                  <Select
-                    id="rule-scope"
-                    className="settings__text"
-                    value={ruledOpen === undefined ? 'rules' : tab}
-                    options={[
-                      { value: 'rules', label: t.shared.allTrackers, aside: dirty('rules') ? <UnsavedDot /> : undefined },
-                      ...ruled.map((profile) => ({
-                        value: profileGroup(profile.id),
-                        label: profile.name,
-                        icon: <TrackerIcon kind={profile.kind} />,
-                        aside: Object.keys(profile.rules).length + Object.keys(profile.moves).length > 0 ? <span className="select__aside">{t.shared.ownRules}</span> : undefined,
-                      })),
-                    ]}
-                    onChange={setOpen}
-                  />
-                }
-              />
-            )}
+            {ruled.length > 0 && <RuleScopes ruled={ruled} value={ruledOpen === undefined ? 'rules' : tab} dirty={dirty('rules')} onOpen={setOpen} />}
             {ruledOpen !== undefined ? <ProfileRules key={ruledOpen.id} state={state} profile={ruledOpen} /> : draftForm(false)}
           </section>
         ) : open === 'trackers' || open === 'notices' || open === 'packages' || open === 'signIn' || open === 'stats' ? (
@@ -830,20 +779,4 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
       </div>
     </div>
   )
-}
-
-/** Offers the skills recent sessions of every project had, besides those already hidden. */
-function HiddenSkills({ state, value, onChange }: { state: EvenKeelState; value: string; onChange: (value: string) => void }) {
-  const loaded = useToolsViews(state.projects, state.trimTools)
-  const known = [...loaded.values()].flatMap((each) =>
-    each.state !== 'ready' || each.view === null
-      ? []
-      : [
-          ...(each.view.received?.skills.filter((skill) => skill.source !== 'claudeai').map((skill) => skill.name) ?? []),
-          ...each.view.settings.filter((row) => row.kind === 'skill').map((row) => row.name),
-        ],
-  )
-  const suggest = [...new Set(known)].sort((a, b) => a.localeCompare(b))
-  const reading = state.projects.some((project) => (loaded.get(project)?.state ?? 'loading') === 'loading')
-  return <ListTable field="hiddenSkills" label={t.shared.hiddenSkills} value={value} add={t.shared.hiddenSkillsAdd} empty={t.shared.none} suggest={suggest} reading={reading} mono onChange={onChange} />
 }
