@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { LaunchEntry } from '../../src/chain/dispatcher.js'
-import { isLaunch } from '../../src/chain/launches.js'
+import { fixEpisodes, isLaunch } from '../../src/chain/launches.js'
 import { blocksOf, describeTool, parseEntry, type ContentBlock, type Entry, type Usage } from '../../src/sessions/entry.js'
 import { cleanText, compact } from './compact.js'
 import { emptyRuleRows, RuleCollector, type RuleContext, type RuleRows } from './rule-parse.js'
@@ -102,11 +102,13 @@ export interface ParseContext {
   rulesOnly?: boolean
 }
 
+/** A fix or carry session is named by its episode (`ABC-FIX.3`), the row the chain shows it in (BTN-1955). */
 export function launchMap(entries: LaunchEntry[]): Map<string, Launch> {
   const map = new Map<string, Launch>()
+  const episodes = fixEpisodes(entries).of
   for (const entry of entries) {
     if (!isLaunch(entry) || map.has(entry.sessionId)) continue
-    map.set(entry.sessionId, { task: entry.task, reason: entry.reason ?? 'launch' })
+    map.set(entry.sessionId, { task: episodes.get(entry) ?? entry.task, reason: entry.reason ?? 'launch' })
   }
   return map
 }

@@ -534,6 +534,11 @@
   padding: 0 12px;
 }
 
+/* The facts of a fix or a carry (BTN-1955) above its timeline, in the timeline's side padding. */
+.tasks__own {
+  margin: 0 var(--space-12) var(--space-12);
+}
+
 .timeline__axis {
   display: flex;
   justify-content: space-between;
@@ -830,6 +835,16 @@
 
 .strip__key:hover {
   text-decoration: underline;
+}
+
+/* A fix's or a carry's key opens no card (BTN-1955): plain text with its facts in the tip. */
+.strip__key--own {
+  color: var(--fg);
+  cursor: default;
+}
+
+.strip__key--own:hover {
+  text-decoration: none;
 }
 
 @media (max-width: 760px) {

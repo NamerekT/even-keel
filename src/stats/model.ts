@@ -50,6 +50,10 @@ export interface StatsTotals {
   unpriced: number
   limit: number | null
   stuckCost: number
+  /** Spent by the chain's own sessions: fixes of a red main branch and carries (`-FIX`/`-CARRY`, BTN-1955). */
+  ownCost: number
+  fixes: number
+  carries: number
 }
 
 export interface StatsShare {

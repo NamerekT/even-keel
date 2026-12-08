@@ -196,6 +196,25 @@ describe('BatchBuilder sessions', () => {
     })
   })
 
+  it('names a fix or carry session by its episode, as the chain numbers them', () => {
+    const entry = (at: string, task: string, sessionId: string, extra: Record<string, unknown> = {}) => ({ at, project: 'p1', task, sessionId, ...extra })
+    const launches = launchMap([
+      entry('2026-10-03T10:00:00.000Z', 'BTN-FIX', 'f1', { commit: 'aaa' }),
+      entry('2026-10-03T10:10:00.000Z', 'BTN-FIX', 'f1', { reason: 'landed', commit: 'bbb' }),
+      entry('2026-10-03T11:00:00.000Z', 'BTN-FIX', 'f2', { commit: 'ccc' }),
+      entry('2026-10-03T11:20:00.000Z', 'BTN-FIX', 'f3', { commit: 'ccc', reason: 'relay' }),
+      entry('2026-10-03T12:00:00.000Z', 'EKR-CARRY', 'c1', { commit: 'ddd' }),
+      entry('2026-10-03T12:30:00.000Z', 'BTN-46', 's1'),
+    ] as never)
+    expect([...launches].map(([session, launch]) => [session, launch.task, launch.reason])).toEqual([
+      ['f1', 'BTN-FIX.1', 'launch'],
+      ['f2', 'BTN-FIX.2', 'launch'],
+      ['f3', 'BTN-FIX.2', 'relay'],
+      ['c1', 'EKR-CARRY.1', 'launch'],
+      ['s1', 'BTN-46', 'launch'],
+    ])
+  })
+
   it('ignores broken lines', () => {
     const batch = build(['{"type":"assistant"', '', '[1,2]'])
     expect(batch.lines.size + batch.messages.size + batch.sessions.size).toBe(0)

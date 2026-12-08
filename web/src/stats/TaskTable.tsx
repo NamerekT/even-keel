@@ -6,12 +6,14 @@ import { formatMoment, formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { AccountTag } from '../ui/AccountTag.js'
+import { Fact, FactList } from '../ui/blocks.js'
 import { seriesStyle } from '../ui/series.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { Tipped } from '../ui/Tipped.js'
 import { ChatSpend } from './ChatSpend.js'
 import { AnswerNotice, Section, TaskKey, loadedData, useStatsAnswer, type FoldControl } from './common.js'
 import { formatDuration, formatRatio, formatSeconds, formatShare, formatUsd, kindLabel, launchLabel, modelLabel, reasonLabel } from './format.js'
+import { ownRow } from './ownRows.js'
 import { tasksRemark, type TasksRemark } from './remarks.js'
 import { compacts, compare, handoffs, shownColumns, type Column } from './taskColumns.js'
 
@@ -47,6 +49,7 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
   const [sort, setSort] = useState<{ column: Column; down: boolean }>({ column: 'cost', down: true })
   const [open, setOpen] = useState<string | null>(null)
   const [all, setAll] = useState(false)
+  const { state } = useLive()
   const columns = shownColumns(tasks)
   const rows = [...tasks].sort((a, b) => (sort.down ? -1 : 1) * compare(a, b, sort.column) || a.task.localeCompare(b.task))
   const shown = all ? rows : rows.slice(0, FIRST_ROWS)
@@ -56,15 +59,19 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
     setSort(sort.column === column ? { column, down: !sort.down } : { column, down: numeric })
 
   const cell = (row: StatsTaskRow, column: Column): ReactNode => {
+    const own = ownRow(state, row.task)
+    const title = own?.title ?? row.title
+    const status = own === null ? row.status : own.status
+    const done = own === null ? row.done === true : own.done
     switch (column) {
       case 'task':
         return (
           <td key={column} className="tasks__wide">
             <span className="tasks__task">
               <TaskKey id={row.task} trackerUrls={trackerUrls} url={row.url} />
-              {row.title !== null && row.title !== '' && (
-                <span className="tasks__title" title={row.title}>
-                  {row.title}
+              {title !== null && title !== '' && (
+                <span className="tasks__title" title={title}>
+                  {title}
                 </span>
               )}
             </span>
@@ -77,7 +84,7 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
           </td>
         )
       case 'status':
-        return <td key={column}>{row.status !== null && <span className={row.done === true ? 'chip tasks__status tasks__status--done' : 'chip tasks__status'}>{row.status}</span>}</td>
+        return <td key={column}>{status !== null && <span className={done ? 'chip tasks__status tasks__status--done' : 'chip tasks__status'}>{status}</span>}</td>
       case 'cost':
         return (
           <td key={column} className="tasks__num tasks__cost" style={{ '--share': top > 0 ? row.cost / top : 0 } as CSSProperties}>
@@ -232,11 +239,24 @@ function handoffTitle(row: StatsTaskRow): string {
 const tokens = (count: number | null) => (count === null ? '?' : formatTokens(count))
 
 function TaskDetail({ task }: { task: string }) {
-  const { statsTask } = useLive()
+  const { statsTask, state } = useLive()
   const loaded = useStatsAnswer(`task:${task}`, () => statsTask(task), false)
   const detail = loadedData(loaded)
-  if (detail === null) return <AnswerNotice loaded={loaded} />
-  return <Timeline detail={detail} />
+  const facts = ownRow(state, task)?.facts ?? []
+  return (
+    <>
+      {facts.length > 0 && (
+        <FactList className="tasks__own">
+          {facts.map((fact) => (
+            <Fact key={fact.label} label={fact.label}>
+              <dd>{fact.value}</dd>
+            </Fact>
+          ))}
+        </FactList>
+      )}
+      {detail === null ? <AnswerNotice loaded={loaded} /> : <Timeline detail={detail} />}
+    </>
+  )
 }
 
 function Timeline({ detail }: { detail: StatsTaskDetail }) {

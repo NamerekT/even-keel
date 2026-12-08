@@ -1,3 +1,18 @@
+// $1 — `{session_id, task, name}[]` of fix and carry sessions: rows written under the bare name `name` (`ABC-FIX`)
+// before fixes were numbered move onto the session's episode `task` (BTN-1955). Keep-warm pings join a task by name.
+export const FIX_EPISODE_ROWS = `
+with x as (select * from jsonb_to_recordset($1::jsonb) as x(session_id text, task text, name text)),
+messages_moved as (
+  update messages m set task = x.task from x where m.session_id = x.session_id and m.task = x.name returning 1
+),
+calls_moved as (
+  update tool_calls c set task = x.task from x where c.session_id = x.session_id and c.task = x.name returning 1
+),
+handoffs_moved as (
+  update handoffs h set task = x.task from x where h.session_id = x.session_id and h.task = x.name returning 1
+)
+update warm_pings w set task = x.task from x where w.session_id = x.session_id and w.task = x.name`
+
 // $1 — `ClosedState[]`: a done task keeps its status when the archive has none, an open one drops it (BTN-330).
 export const CLOSED_TASK_STATES = `
 insert into tasks (task, status, done, fetched_at)

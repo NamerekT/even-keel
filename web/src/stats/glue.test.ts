@@ -40,6 +40,15 @@ describe('/stats glues no facts with a dot (BTN-1384)', () => {
     expect(html).toContain(`${formatUsd(data.current.stuckCost)}<span class="stats-tile__share">${share}</span>`)
   })
 
+  it('the fixes-and-carries tile shows its money and share, and counts both in its note (BTN-1955)', () => {
+    const data = period()
+    const html = renderToStaticMarkup(createElement(Tiles, { period: data, range }))
+    const share = formatShare((data.current.ownCost / data.current.cost) * 100)
+    expect(text(html)).toContain(t.stats.summary.own)
+    expect(html).toContain(`${formatUsd(data.current.ownCost)}<span class="stats-tile__share">${share}</span>`)
+    expect(text(html)).toContain(t.stats.summary.ownNote(data.current.fixes, data.current.carries))
+  })
+
   it('the legend of the sources puts the name, the sum and the share into columns of their own', () => {
     const data = period()
     const html = renderToStaticMarkup(createElement(Sources, { period: data }))

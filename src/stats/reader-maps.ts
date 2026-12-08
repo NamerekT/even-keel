@@ -46,6 +46,9 @@ function totals(row: Row | undefined): StatsTotals {
     unpriced: number(row?.unpriced),
     limit: maybe(row?.limit_share),
     stuckCost: number(row?.stuck_cost),
+    ownCost: number(row?.own_cost),
+    fixes: number(row?.fixes),
+    carries: number(row?.carries),
   }
 }
 

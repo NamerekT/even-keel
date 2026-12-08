@@ -49,6 +49,14 @@ The `/stats` page, its server and rule changes. The collector and the database t
 - **What is on it.** A link in the header, across all Tally projects: a project column (filter and legend), a period,
   tiles, the spend chart, "Where the spend goes", the task table (a row expands into sessions on a time axis and
   stuck spans) and stuck spans.
+- **Fixes and carries** (BTN-1955). Each fix of a red main branch and each carry is a row of its own, by its episode
+  (`ABC-FIX.2`, `REL-CARRY.1`, Tally's launch task). The row has no tracker task: its title ("Fix of red `<branch>` at
+  `<red>`", "Carry of `<release>` into `<branch>` at `<head>`", the branch the project's `branch` key), its status
+  (fixed, nothing to fix, dropped, carried, running) and the facts its expanded row shows above the timeline (the red
+  commit, the fix commit or the commits carried; the outcome is the status) come from the live `state.fixes`
+  (`web/src/stats/ownRows.ts`); an old bare `ABC-FIX` or an episode the state no longer holds keeps a plain title. Their
+  sum is the tile "Fixes and carries" beside "Spent stuck" — its share of the period, the count of each in the note
+  (`ownCost`, `fixes`, `carries` of the period totals).
 - **Tiles.** The cost tile has "unpriced" on a line of its own under its change. The "Within ×1.5" tile lists
   captioned rows under its number — within ×2, compared, skipped (the count; no estimate and not closed apart in its
   tip) — and the baseline tile its within ×2 the same way.
@@ -119,6 +127,7 @@ The `/stats` page, its server and rule changes. The collector and the database t
 - **A project page's strip** (`web/src/pages/StatsStrip.tsx`): three figures over 30 days, a small chart, the median
   finished task (its cost and active time, each a median of its own), the three costliest tasks, each key opening the
   task card (BTN-615, `stripTasks` in `web/src/pages/stripTasks.ts`), and "More →" to `/stats?projects=<key>&tests=1`.
+  A fix or a carry stays in the three when it is that costly; its key opens no card, the tip gives its title and facts.
   - The tasks come from `period` with the same test-inclusive query as that link, so the two share one cached answer.
   - Moving to another project, the strip counts tasks only from the current project's answer (`keptTasks`); a project
     opened again shows its last tasks and history at once while they are read anew.

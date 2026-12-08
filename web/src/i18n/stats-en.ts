@@ -99,6 +99,9 @@ export const statsEN: Messages['stats'] = {
       answers: forms('answer', 'answers'),
       stuck: 'Spent stuck',
       stuckNote: 'answers inside stuck spans',
+      own: 'Fixes and carries',
+      ownNote: (fixes: number, carries: number) =>
+        `${fixes} ${forms('fix', 'fixes')(fixes)} of a red branch, ${carries} ${forms('carry', 'carries')(carries)}`,
       noLimit: 'no data: no limit snapshots in the period',
       from: (day: string) => `from ${day}`,
       to: (day: string) => `to ${day}`,
@@ -167,6 +170,19 @@ export const statsEN: Messages['stats'] = {
       marks: ' Notches at the axis are rule changes: click one to compare before and after.',
     },
     tasks: {
+      own: {
+        fix: (branch: string, red: string | null) => `Fix of red ${branch}${red === null ? '' : ` at ${red}`}`,
+        carry: (release: string, branch: string, head: string | null) => `Carry of ${release} into ${branch}${head === null ? '' : ` at ${head}`}`,
+        anyFix: 'Fix of a red main branch',
+        anyCarry: (release: string) => `Carry of ${release}`,
+        status: { fixed: 'fixed', unneeded: 'nothing to fix', dropped: 'dropped', carried: 'carried', running: 'running' },
+        red: 'Red commit',
+        head: 'Release head',
+        outcome: 'Outcome',
+        fixCommit: 'Fix commit',
+        greenAt: 'Green at',
+        commits: 'Commits carried',
+      },
       columns: {
         task: ['Task'],
         project: ['Project'],

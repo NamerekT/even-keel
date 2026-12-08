@@ -30,7 +30,7 @@ export function Tiles({ period, range }: { period: StatsPeriod; range: DayRange 
   const change = costChange(current.cost, previous.cost)
   const days = dayCount(range)
   const limit = weeklyLimit(current.limit, range, period.limits)
-  const stuckShare = current.cost > 0 ? (current.stuckCost / current.cost) * 100 : null
+  const share = (part: number) => (current.cost > 0 ? (part / current.cost) * 100 : null)
   const stamp = stampOf(current, previous)
 
   return (
@@ -62,8 +62,13 @@ export function Tiles({ period, range }: { period: StatsPeriod; range: DayRange 
       />
       <Tile
         label={t.stats.summary.stuck}
-        value={<>{formatUsd(current.stuckCost)}<span className="stats-tile__share">{formatShare(stuckShare)}</span></>}
+        value={<>{formatUsd(current.stuckCost)}<span className="stats-tile__share">{formatShare(share(current.stuckCost))}</span></>}
         note={t.stats.summary.stuckNote}
+      />
+      <Tile
+        label={t.stats.summary.own}
+        value={<>{formatUsd(current.ownCost)}<span className="stats-tile__share">{formatShare(share(current.ownCost))}</span></>}
+        note={t.stats.summary.ownNote(current.fixes, current.carries)}
       />
     </TileGrid>
   )

@@ -98,6 +98,9 @@ export const statsRU = {
       answers: forms('ответ', 'ответа', 'ответов'),
       stuck: 'Ушло на буксование',
       stuckNote: 'ответы внутри отрезков застревания',
+      own: 'Починки и переносы',
+      ownNote: (fixes: number, carries: number) =>
+        `${fixes} ${forms('починка', 'починки', 'починок')(fixes)} красной ветки, ${carries} ${forms('перенос', 'переноса', 'переносов')(carries)}`,
       noLimit: 'нет данных: снимков лимита за период нет',
       from: (day: string) => `с ${day}`,
       to: (day: string) => `по ${day}`,
@@ -166,6 +169,19 @@ export const statsRU = {
       marks: ' Засечки у оси — правки правил: клик по засечке сравнивает до и после.',
     },
     tasks: {
+      own: {
+        fix: (branch: string, red: string | null) => `Починка красной ${branch}${red === null ? '' : ` на ${red}`}`,
+        carry: (release: string, branch: string, head: string | null) => `Перенос ${release} в ${branch}${head === null ? '' : ` на ${head}`}`,
+        anyFix: 'Починка красной основной ветки',
+        anyCarry: (release: string) => `Перенос ${release}`,
+        status: { fixed: 'починил', unneeded: 'чинить нечего', dropped: 'бросил', carried: 'перенёс', running: 'идёт' },
+        red: 'Красный коммит',
+        head: 'Голова релиза',
+        outcome: 'Чем кончилось',
+        fixCommit: 'Коммит починки',
+        greenAt: 'Зелёная на',
+        commits: 'Перенесено коммитов',
+      },
       columns: {
         task: ['Задача'],
         project: ['Проект'],

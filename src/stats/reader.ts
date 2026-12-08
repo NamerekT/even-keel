@@ -140,7 +140,10 @@ select r.cur, coalesce(sum(r.cost), 0) as cost, count(*) as messages, count(dist
     left join span_reasons sr on sr.span_id = sp.id
     where sp.session_id = r.session_id and sp.agent_id = r.agent_id and r.at between sp.from_at and sp.to_at
       and sr.reason is distinct from 'normal'
-  )), 0) as stuck_cost
+  )), 0) as stuck_cost,
+  coalesce(sum(r.cost) filter (where r.task ~ '-(FIX|CARRY)(\\.[0-9]+)?$'), 0) as own_cost,
+  count(distinct r.task) filter (where r.task ~ '-FIX(\\.[0-9]+)?$') as fixes,
+  count(distinct r.task) filter (where r.task ~ '-CARRY(\\.[0-9]+)?$') as carries
 from ranged r
 left join seven sv on sv.message_id = r.message_id
 group by r.cur`

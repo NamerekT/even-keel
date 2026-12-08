@@ -39,10 +39,14 @@ describe('mapPeriod', () => {
   const empty = { totals: [], coverage: [], windows: [], models: [], entrypoints: [], tasks: [], weeks: [], stuck: [] }
 
   it('splits the totals into this period and the previous one and zeroes a missing side', () => {
-    const totals = [{ cur: true, cost: '12.5', messages: '40', sessions: '3', tasks: '2', unpriced: '0', limit_share: 2.25, stuck_cost: '1.5' }]
+    const totals = [{ cur: true, cost: '12.5', messages: '40', sessions: '3', tasks: '2', unpriced: '0', limit_share: 2.25, stuck_cost: '1.5', own_cost: '2.5', fixes: '3', carries: '1' }]
     const period = mapPeriod(QUERY, { ...empty, totals }, AT)
-    expect(period.current).toEqual({ cost: 12.5, messages: 40, sessions: 3, tasks: 2, unpriced: 0, limit: 2.25, stuckCost: 1.5 })
-    expect(period.previous).toEqual({ cost: 0, messages: 0, sessions: 0, tasks: 0, unpriced: 0, limit: null, stuckCost: 0 })
+    expect(period.current).toEqual({
+      cost: 12.5, messages: 40, sessions: 3, tasks: 2, unpriced: 0, limit: 2.25, stuckCost: 1.5, ownCost: 2.5, fixes: 3, carries: 1,
+    })
+    expect(period.previous).toEqual({
+      cost: 0, messages: 0, sessions: 0, tasks: 0, unpriced: 0, limit: null, stuckCost: 0, ownCost: 0, fixes: 0, carries: 0,
+    })
     expect(period.limits).toBeNull()
     expect(period.windows).toEqual([])
   })

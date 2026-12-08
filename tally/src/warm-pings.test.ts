@@ -2,7 +2,18 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fixture } from '../../src/storage/database.fixture.js'
 import { migrate, pgliteDb } from './migrations.js'
-import { warmPings } from './warm-pings.js'
+import { pingsOnEpisodes, warmPings } from './warm-pings.js'
+import type { StoredWarmPing } from '../../src/sessions/warm-pings.js'
+
+it('puts a fix session’s ping under its episode and leaves any other as it is', () => {
+  const ping = (sessionId: string, task: string) => ({ sessionId, task }) as StoredWarmPing
+  const launches = new Map([
+    ['f1', { task: 'BTN-FIX.2', reason: 'launch' }],
+    ['s1', { task: 'BTN-46', reason: 'launch' }],
+  ])
+  const moved = pingsOnEpisodes([ping('f1', 'BTN-FIX'), ping('s1', 'BTN-46'), ping('x1', 'BTN-FIX')], launches)
+  expect(moved.map((each) => each.task)).toEqual(['BTN-FIX.2', 'BTN-46', 'BTN-FIX'])
+})
 
 // The keep-warm pings in Tally (BTN-1413): what the collector takes from Even Keel's state database, and the views
 // that price them, give them their part of a limit's growth and add them to their task.

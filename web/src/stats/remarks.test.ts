@@ -11,6 +11,9 @@ const totals = (extra: Partial<StatsTotals> = {}): StatsTotals => ({
   unpriced: 0,
   limit: null,
   stuckCost: 10,
+  ownCost: 0,
+  fixes: 0,
+  carries: 0,
   ...extra,
 })
 const row = (task: string, extra: Partial<StatsTaskRow> = {}): StatsTaskRow => ({ task, cost: 10, sessions: 1, ...extra }) as StatsTaskRow

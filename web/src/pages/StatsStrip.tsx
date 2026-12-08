@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { Fragment, useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { PeriodQuery, StatsFilter, StatsHistory } from '../../../src/stats/model.js'
 import { t } from '../i18n/index.js'
@@ -6,6 +6,7 @@ import { useLive } from '../live/context.js'
 import { AnswerNotice, loadedData, useStatsAnswer, type Loaded } from '../stats/common.js'
 import { formatDuration, formatShare, formatUsd, weeklyLimit } from '../stats/format.js'
 import { chartData } from '../stats/history.js'
+import { ownRow, type OwnRow } from '../stats/ownRows.js'
 import { formatDay, formatRange, localDay, resolvePeriod } from '../stats/period.js'
 import { ClockIcon } from '../ui/icons.js'
 import { seriesStyle } from '../ui/series.js'
@@ -97,6 +98,7 @@ export function StatsStrip({ project, strip: { loaded, summary, range, tasks }, 
 
 /** The middle finished task and the costliest ones; a narrow screen hides them, the strip keeps its spend. */
 function TaskFacts({ tasks: { median, top }, onCard }: { tasks: StripTasks; onCard: (task: string) => void }) {
+  const { state } = useLive()
   if (median === null && top.length === 0) return null
   return (
     <dl className="strip__facts strip__tasks">
@@ -120,20 +122,49 @@ function TaskFacts({ tasks: { median, top }, onCard }: { tasks: StripTasks; onCa
         <div>
           <dt>{t.strip.top}</dt>
           <dd className="strip__top">
-            {top.map((row) => (
-              <span key={row.task} className="strip__task">
-                <Tipped tip={row.title ?? row.task} inline>
-                  <button type="button" className="strip__key" onClick={() => onCard(row.task)}>
-                    {row.task}
-                  </button>
-                </Tipped>
+            {top.map((row) => {
+              // A fix or a carry has no task card (BTN-1955): its key is plain, its facts are in the tip.
+              const own = ownRow(state, row.task)
+              return <span key={row.task} className="strip__task">
+                {own === null ? (
+                  <Tipped tip={row.title ?? row.task} inline>
+                    <button type="button" className="strip__key" onClick={() => onCard(row.task)}>
+                      {row.task}
+                    </button>
+                  </Tipped>
+                ) : (
+                  <Tipped tip={ownTip(own)} inline focusable>
+                    <span className="strip__key strip__key--own">{row.task}</span>
+                  </Tipped>
+                )}
                 <span className="strip__since">{formatUsd(row.cost)}</span>
               </span>
-            ))}
+            })}
           </dd>
         </div>
       )}
     </dl>
+  )
+}
+
+function ownTip(own: OwnRow): ReactNode {
+  return (
+    <>
+      {own.title}
+      {own.status !== null && (
+        <>
+          <br />
+          {t.stats.tasks.own.outcome}: {own.status}
+        </>
+      )}
+      {/* The title names the red commit already. */}
+      {own.facts.filter((fact) => !own.title.includes(fact.value)).map((fact) => (
+        <Fragment key={fact.label}>
+          <br />
+          {fact.label}: {fact.value}
+        </Fragment>
+      ))}
+    </>
   )
 }
 

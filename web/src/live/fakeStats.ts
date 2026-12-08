@@ -201,6 +201,9 @@ function totals(list: ReturnType<typeof rows>, range: DayRange): StatsTotals {
     unpriced: 0,
     limit: within.length === 0 ? null : limit,
     stuckCost: cost * 0.13,
+    ownCost: cost * 0.02,
+    fixes: cost === 0 ? 0 : 4,
+    carries: cost === 0 ? 0 : 1,
   }
 }
 
@@ -279,6 +282,15 @@ export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer
         model: ['opus', 'sonnet', 'sol', 'luna', 'astra', 'terra', 'gpt'][Math.floor(next() * 7)]!,
       })
     }
+  }
+  // A fix of the red main that cost as much as a task (BTN-1955), the episode of the fake state; no draw, the sequence stays.
+  const abc = byProject.get('ABC')
+  if (abc !== undefined) {
+    tasks.push({
+      task: 'ABC-FIX.2', project: 'ABC', title: null, status: null, url: null, cost: abc * 0.2, priceEstimate: null, warmCost: null, warmPings: 0,
+      agentMisses: 0, agentMissCost: null, limit: abc * 0.01, sessions: 2, relays: 0, checkpoints: 1, restarts: 0, compactsAuto: 0, compactsManual: 0,
+      spans: 0, rework: false, estimateH: null, activeS: 1_500, waitS: 0, totalS: 1_800, done: null, component: null, model: 'opus',
+    })
   }
   tasks.sort((a, b) => b.cost - a.cost)
   // Project chats (BTN-1233) draw from their own sequence, so the tasks and the spans after them stay as they were.

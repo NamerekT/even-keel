@@ -214,7 +214,7 @@ function carryProject(state: ProjectSource, task: string): string | undefined {
 }
 
 /** The release project a carry is of, as the page names it. */
-function carryLabel(state: Pick<EvenKeelState, 'projectKeys' | 'projectLabels'>, task: string): string {
+export function carryLabel(state: Pick<EvenKeelState, 'projectKeys' | 'projectLabels'>, task: string): string {
   const from = releaseOfCarry(state.projectKeys, task)
   return from === undefined ? taskPrefix(fixTaskOf(task)) : projectLabel(state, from)
 }

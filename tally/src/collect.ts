@@ -24,7 +24,7 @@ import { refreshHandoffs } from './handoffs.js'
 import { refreshShares } from './limit-shares-stored.js'
 import { taskMoves, type TaskMove } from './task-moves.js'
 import { chatSessions, type ChatSession } from './chat-sessions.js'
-import { warmPings } from './warm-pings.js'
+import { pingsOnEpisodes, warmPings } from './warm-pings.js'
 import type { StoredWarmPing } from '../../src/sessions/warm-pings.js'
 import type { HulyProfiles, TimeTracker } from '../../src/stats/tally.js'
 import { taskHomes } from './task-homes.js'
@@ -129,7 +129,7 @@ export async function collect(settings: DbSettings, root: string, home: string, 
     const relabeled = await db.syncLaunches(launches)
     await db.syncTaskSources(tasked.sources)
     if (keySpends !== undefined) await db.syncKeySpends(keySpends)
-    const pinged = pings === undefined ? 0 : await db.syncWarmPings(pings)
+    const pinged = pings === undefined ? 0 : await db.syncWarmPings(pingsOnEpisodes(pings, launches))
     // A built-in task read whole is not given the archive's older state on top.
     const readWhole = new Set(builtin.map((task) => task.task))
     await db.syncClosedTasks(closedStates(closed.filter((each) => !readWhole.has(each.task)), journal))
