@@ -101,7 +101,8 @@ The draft's text and files are kept per task in the browser's IndexedDB (EKR-24,
 
 BTN-891, `ChatTaskPanel` in `web/src/pages/ChatTaskPanel.tsx`, styles in `chatTask.css`: the task's description, attachments and comments beside the session, so that a reply does not need the card closed and reopened.
 
-- **The switch.** A chat of a session with a task (not an own-named block such as `ABC-FIX`) has a sidebar switch at the left of its head (`TaskToggle`, `SidebarIcon`), pressed while the panel is open; the task key after it is a link-styled button doing the same, the title is not. On a desktop the switch's tip shows its shortcut on a second line.
+- **The switch.** A chat of a session with a task (not an own-named block such as `ABC-FIX`) has a sidebar switch at the left of its head (`TaskToggle`, `SidebarIcon`), pressed while the panel is open; the task key after it is a link-styled button doing the same, the title is not. On a desktop the switch's tip shows its shortcut on a second line. A chat with no card (an own-named block, a project chat) has the same switch on a desktop, named "Show the checks": its panel holds only the checks.
+- **Its tabs** (BTN-1304): "Task" and "Checks" across the panel's top (`Segmented`), the checks' tab with a red dot while the last run of some kind failed; the checks are [`checks.md`](checks.md). The tab is not remembered: a chat opens on the task, the check chip under the field opens it on the checks.
 - **The hotkey** is `chatTask` (`Mod+B`, `docs/web/hotkeys.md`), handled on the chat dialog's `onKeyDown` so it works in the reply field too.
 - **Remembered.** Whether the panel is open is kept in `localStorage` (`even-keel.chat.taskPanel`), and the chat opens as it was last left.
 - **Its place.** A column at the left of the feed (`--chat-task-width`), the window wider by it; below 1180 px of screen it lies over the feed under the head instead of squeezing it.

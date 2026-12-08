@@ -1,6 +1,7 @@
 import { fail } from '../../../src/notice/notice.js'
 import type { Ask } from '../../../src/sessions/ask.js'
 import type { Mail, SessionMail } from '../../../src/sessions/mail.js'
+import { checkOf, type Check } from '../../../src/sessions/checks.js'
 import { permissionAsk } from '../../../src/sessions/permission.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { EvenKeelState } from '../../../src/state.js'
@@ -153,7 +154,35 @@ export function fakeCalls(at: (minutes: number) => string): FeedLine[] {
 }
 
 /** The usual seconds of the fake feed's commands, `/api/project/usual` (BTN-1303). */
-export const FAKE_USUAL: Record<string, number> = { 'npx vitest run src/chain': 40, 'npx vitest run src/chain && npx tsc --noEmit': 40 }
+export const FAKE_USUAL: Record<string, number> = { 'npx vitest run src/chain': 40, 'npx vitest run src/chain && npx tsc --noEmit': 40, 'npx tsc --noEmit': 20, 'npm run build': 30 }
+
+/** The fake project's `package.json` scripts the checks of its feed are told by (BTN-1304). */
+const FAKE_SCRIPTS: Record<string, string> = { lint: 'eslint .', build: 'tsc -p . && vite build', test: 'vitest run' }
+
+/** `/api/project/checks`: the fake feed's commands told by the real rules; `?checks=none` — none is a check. */
+export function fakeChecks(body: Record<string, unknown>, mode: string | null): Record<string, Check> {
+  if (mode === 'none') return {}
+  const commands = Array.isArray(body.commands) ? body.commands.filter((each): each is string => typeof each === 'string') : []
+  return Object.fromEntries(commands.flatMap((command) => {
+    const check = checkOf(command, { checks: [], scripts: FAKE_SCRIPTS })
+    return check === null ? [] : [[command, check]]
+  }))
+}
+
+/** `?checks=mixed`: at the feed's end, a lint, the types and a build that passed, then the tests failing again. */
+export function fakeCheckCalls(at: (minutes: number) => string): FeedLine[] {
+  const call = (id: string, minutes: number, detail: string, took: number, failed: boolean, tail: string): FeedLine =>
+    ({ at: at(minutes), kind: 'tool', text: `Bash ${detail}`, tool: id, name: 'Bash', detail, took, ended: { failed, tail } })
+  return [
+    { at: at(2.6), kind: 'text', text: 'Прогоняю линт, типы и сборку перед слиянием.' },
+    call('toolu_fake_k1', 2.5, 'npm run lint', 6_200, false, '> lint\n> eslint .\n'),
+    call('toolu_fake_k2', 2.4, 'npx tsc --noEmit', 17_800, false, ''),
+    call('toolu_fake_k3', 2.1, 'npm run build', 41_000, false, '> build\n> tsc -p . && vite build\n\nvite v7.1.0 building for production...\n✓ 412 modules transformed.\ndist/index.html   0.61 kB\n✓ built in 38.20s'),
+    call('toolu_fake_k4', 1.3, 'npx vitest run src/chain', 33_400, true,
+      ' FAIL  src/chain/order.test.ts > chainOrder > keeps the order of a task blocked twice\nAssertionError: expected [ \'ABC-7\', \'ABC-5\' ] to deeply equal [ \'ABC-5\', \'ABC-7\' ]\n ❯ src/chain/order.test.ts:58:22\n\n Test Files  1 failed | 11 passed (12)\n      Tests  1 failed | 96 passed (97)\n   Duration  33.10s'),
+    { at: at(0.7), kind: 'failed', text: 'Exit code 1', tool: 'toolu_fake_k4' },
+  ]
+}
 
 /** `?took=running`: the turn's command still running at the feed's end, as the turn line names it; begun inside the turn (`turnStartedAt`). */
 export function fakeRunningCall(at: (minutes: number) => string): FeedLine[] {

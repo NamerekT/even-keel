@@ -40,4 +40,13 @@ describe('feedFrom', () => {
     expect(feedFrom(lines, 1)).toEqual({ lines: [text(1)], took: { test: 60_000 } })
     expect(feedFrom(lines, 0)).toEqual({ lines })
   })
+
+  it('adds the late ends of the same calls (BTN-1304)', () => {
+    const test = { ...call('test', 0, 60_000), ended: { failed: true, tail: 'Tests  1 failed' } }
+    expect(feedFrom([test, call('read', 0, 1_000), text(1)], 2)).toEqual({
+      lines: [text(1)],
+      took: { test: 60_000, read: 1_000 },
+      ended: { test: { failed: true, tail: 'Tests  1 failed' } },
+    })
+  })
 })

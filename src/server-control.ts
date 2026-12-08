@@ -24,6 +24,7 @@ import type { NoticeKind } from './notice/kinds.js'
 import type { ProfilesControl } from './profiles/routes.js'
 import type { RepoBranches } from './projects/branch.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
+import type { Check } from './sessions/checks.js'
 import type { MailEvent } from './sessions/mail.js'
 import type { HookMail } from './sessions/mailRelay.js'
 import type { ChangelogOp, ChangelogView, FeedDraft, ProjectCheck, ProjectDraft, ProjectForm, ProjectTrust, SharedForm, Standard } from './state.js'
@@ -502,6 +503,8 @@ export interface ServerDeps {
    * the project's other sessions. Stats off, failing or no such project — none.
    */
   usual?: (project: string, session: string, commands: string[]) => Promise<Record<string, number>>
+  /** What each of a session feed's commands checks, `/api/project/checks` (BTN-1304); a command of no check is left out. */
+  checks?: (project: string, commands: string[]) => Promise<Record<string, Check>>
   /** The Leaks page's findings Even Keel counts itself, `/api/leaks/inventory` (BTN-2031); absent — 404. `null` — no such project. */
   leaks?: { inventory(query: LeaksQuery): Promise<LeaksInventory | null> }
   /** The page's "Notifications" group and the actions channels send back (BTN-123); absent — its commands do nothing. */

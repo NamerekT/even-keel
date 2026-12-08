@@ -1,5 +1,6 @@
 import { describeTool, diffSize, flatten, lineCount, type EditSize } from '../sessions/entry.js'
 import { mailIn } from '../sessions/mail.js'
+import { callEnd } from '../sessions/checks.js'
 import { isTransientError } from '../sessions/transient.js'
 import { isSpendingLimit } from '../limits/spending.js'
 import { englishOf, notice } from '../notice/notice.js'
@@ -271,6 +272,11 @@ class SessionFold {
     if (this.whole) Object.assign(line, callFacts(name, input, sizeOf(part.tool, record(state.input) ?? {})), typeof part.callID === 'string' ? { tool: part.callID } : {})
     const time = record(state.time)
     if (this.whole && typeof time?.start === 'number' && typeof time.end === 'number' && time.end >= time.start) line.took = time.end - time.start
+    if (line.detail !== undefined && (state.status === 'completed' || state.status === 'error')) {
+      const output = [state.outputTail, state.output, state.error].find((value): value is string => typeof value === 'string') ?? ''
+      const exit = state.exitCode ?? record(state.metadata)?.exit
+      line.ended = callEnd(line.detail, state.status === 'error' || (typeof exit === 'number' && exit !== 0), output)
+    }
     if (this.whole && this.results) {
       const output = typeof state.output === 'string' ? state.output : typeof state.error === 'string' ? state.error : undefined
       if (output !== undefined) line.result = output.trim()

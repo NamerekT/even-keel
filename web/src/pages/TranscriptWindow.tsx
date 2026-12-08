@@ -14,6 +14,7 @@ import { useNow } from '../layout/useNow.js'
 import { useLive } from '../live/context.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { Loader } from '../ui/Loader.js'
+import { stillMotion } from '../ui/landing.js'
 import { useLoader, type LoaderPhase } from '../ui/loaderPhase.js'
 import type { ChatHandover } from '../sessionStart.js'
 import { useHandover } from './useHandover.js'
@@ -44,10 +45,16 @@ import { NoticeFixButton } from './FixButtons.js'
 import { SelectionReply } from './SelectionReply.js'
 import { ChatTaskRefs } from './ChatTaskRefs.js'
 import { runningCommand, UsualContext, useUsualTimes, withTook } from './usualTimes.js'
+import { checkBlocks, checkRuns, useFeedChecks, withEnded } from './checkRuns.js'
+import { CheckChip, CheckSheetRow, ChecksList } from './ChatChecks.js'
+import { CallFocus } from './ToolCalls.js'
+import type { PanelTab } from './ChatTaskPanel.js'
 import './transcript.css'
 
 const POLL_MS = 5_000
 const TICK_MS = 1_000
+/** `--motion-fold` with a frame to spare: a jump to a call scrolls once the group's fold has opened. */
+const FOLD_MS = 160
 
 /** The current session of a chain task: the window becomes a chat that answers it. */
 export interface ChatTarget {
@@ -242,20 +249,56 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   }
   const narrow = useNarrow()
   const scale = chat?.scale ?? state?.context ?? null
-  // A phone has no status line: the ring in the head opens its facts in a sheet (BTN-1948).
-  const status = narrow ? null : <ChatStatus facts={facts} scale={scale} edits={edits} session={listedSession} starting={starting} {...(accountQuiet === undefined ? {} : { quiet: accountQuiet })} />
-  // The task panel at the left of the feed; a fix of main has no card, and on a phone the button opens the full card
-  // over the chat, which shows again when it closes.
+  // The checks the session ran (BTN-1304), in the side panel's tab and as a chip of the last one under the field.
+  const canCheck = chat !== undefined || foot !== undefined
+  const feedChecks = useFeedChecks(canCheck ? (task?.project ?? chat?.project) : undefined, lines)
+  const runs = useMemo(() => (lines == null ? [] : checkRuns(lines, feedChecks, turn?.tool ?? null)), [lines, feedChecks, turn?.tool])
+  const blocks = useMemo(() => checkBlocks(runs), [runs])
+  const checkFailed = blocks.some((block) => block.last.outcome === 'failed')
+  const [panelTab, setPanelTab] = useState<PanelTab>('task')
+  const [checksScreen, setChecksScreen] = useState(false)
+  const [focus, setFocus] = useState<{ tool: string; seq: number } | null>(null)
+  const jump = useCallback((tool: string) => {
+    setChecksScreen(false)
+    setFocus((now) => ({ tool, seq: (now?.seq ?? 0) + 1 }))
+  }, [])
+  // The task panel at the left of the feed; a fix of main has no card, so its panel holds only the checks. On a phone
+  // the button opens the full card over the chat, which shows again when it closes, and the chip opens the checks.
   useChatViewport(dialogRef, narrow)
   const taskPanel = useTaskPanelOpen()
   const cardTask = chat !== undefined && onCard !== undefined && task !== undefined && !isOwnName(task.key) ? task.key : null
-  const panel = cardTask !== null && taskPanel.open && !narrow
-  const panelShown = panel || (cardTask !== null && taskPanel.leaving && !narrow)
+  const hasPanel = cardTask !== null || canCheck
+  const panel = hasPanel && taskPanel.open && !narrow
+  const panelShown = panel || (hasPanel && taskPanel.leaving && !narrow)
   const toggleTask = () => {
-    if (cardTask === null) return
-    if (narrow) onCard?.(cardTask)
+    if (!hasPanel) return
+    if (narrow && cardTask !== null) onCard?.(cardTask)
+    else if (narrow) setChecksScreen(!checksScreen)
     else taskPanel.choose(!taskPanel.open)
   }
+  const openChecks = () => {
+    setPanelTab('checks')
+    if (narrow) setChecksScreen(true)
+    else if (!taskPanel.open) taskPanel.choose(true)
+  }
+  const lastRun = runs.at(-1)
+  const chip = canCheck && lastRun !== undefined ? <CheckChip run={lastRun} onOpen={openChecks} /> : undefined
+  // On a phone the last check is a row of the ring's sheet; a press closes the sheet and opens the checks' screen.
+  const sheetCheck =
+    canCheck && lastRun !== undefined
+      ? (close: () => void) => (
+          <CheckSheetRow
+            run={lastRun}
+            onOpen={() => {
+              close()
+              openChecks()
+            }}
+          />
+        )
+      : undefined
+  // A phone has no status line: the ring in the head opens its facts in a sheet (BTN-1948).
+  const status = narrow ? null : <ChatStatus facts={facts} scale={scale} edits={edits} session={listedSession} starting={starting} check={chip} {...(accountQuiet === undefined ? {} : { quiet: accountQuiet })} />
+  const checksList = <ChecksList blocks={blocks} usual={usual} onCall={jump} />
   const leaveForCard = (key: string) => {
     dialogRef.current?.close()
     onCard?.(key)
@@ -319,9 +362,9 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         if (queued?.length) setSent(now => observeMessages(now, [], queued))
         if (found === null) {
           if (from === 0) setLines(null)
-        } else if (from === 0 || found.lines.length > 0 || found.took !== undefined) {
+        } else if (from === 0 || found.lines.length > 0 || found.took !== undefined || found.ended !== undefined) {
           count.current = from + found.lines.length
-          setLines((current) => (from === 0 || current == null ? found.lines : [...withTook(current, found.took), ...found.lines]))
+          setLines((current) => (from === 0 || current == null ? found.lines : [...withEnded(withTook(current, found.took), found.ended), ...found.lines]))
         }
         setReadFor(sessionId)
       } catch (reason) {
@@ -344,6 +387,23 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   }, [sessionId, live])
 
   useLayoutEffect(pin, [lines, sent, listed])
+
+  // A jump from the checks: the call's group opens (`CallFocus`); once its fold has grown, the feed lets go of its end
+  // and brings the call to the middle, marked for a moment.
+  useEffect(() => {
+    if (focus === null) return
+    pinned.current = false
+    const timer = setTimeout(() => {
+      const row = listRef.current?.querySelector(`[data-call="${CSS.escape(focus.tool)}"]`)
+      if (!(row instanceof HTMLElement)) return
+      pinned.current = false
+      row.scrollIntoView({ block: 'center', behavior: stillMotion() ? 'auto' : 'smooth' })
+      row.classList.remove('tools--focus')
+      void row.offsetWidth
+      row.classList.add('tools--focus')
+    }, stillMotion() ? 0 : FOLD_MS)
+    return () => clearTimeout(timer)
+  }, [focus])
 
   // The feed also changes size without new lines — a message joins the mail list, the composer grows, images and late layout
   // stretch the content after the first scroll: keep a pinned feed at its end.
@@ -415,8 +475,44 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       {...backdrop}
     >
       <div className="transcript__frame">
-        {panelShown && chat !== undefined && cardTask !== null && (
-          <ChatTaskPanel project={chat.project} task={cardTask} beat={chat.session.lamp} onCard={leaveForCard} slide={taskPanel.moved} leaving={!panel} onLeft={taskPanel.left} />
+        {panelShown && (
+          <ChatTaskPanel
+            project={chat?.project ?? task?.project ?? ''}
+            task={cardTask}
+            tab={panelTab}
+            onTab={setPanelTab}
+            checks={checksList}
+            failed={checkFailed}
+            beat={chat?.session.lamp ?? ''}
+            onCard={leaveForCard}
+            slide={taskPanel.moved}
+            leaving={!panel}
+            onLeft={taskPanel.left}
+          />
+        )}
+        {narrow && checksScreen && canCheck && (
+          <ChatTaskPanel
+            project={chat?.project ?? task?.project ?? ''}
+            task={null}
+            tab="checks"
+            onTab={setPanelTab}
+            checks={checksList}
+            failed={checkFailed}
+            screen={{
+              title: (
+                <>
+                  {task?.key !== undefined && <span className="panel__key">{task.key}</span>}
+                  <span>{t.session.chat.checks.tab}</span>
+                </>
+              ),
+              onBack: () => setChecksScreen(false),
+            }}
+            beat=""
+            onCard={leaveForCard}
+            slide={false}
+            leaving={false}
+            onLeft={() => {}}
+          />
         )}
         <div className="session-window__body" data-feed-raised={raised || undefined} data-feed-under={under || undefined} {...drop.handlers}>
           {drop.over && (
@@ -425,7 +521,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             </div>
           )}
           <header className="panel__head">
-            {cardTask !== null && <TaskToggle open={panel} narrow={narrow} onToggle={toggleTask} />}
+            {(cardTask !== null || (canCheck && !narrow)) && <TaskToggle open={panel} narrow={narrow} checks={cardTask === null} onToggle={toggleTask} />}
             <h2 className="panel__task">
               {cardTask !== null ? (
                 <button type="button" className="panel__key chat__task-key" aria-expanded={narrow ? undefined : panel} onClick={toggleTask}>
@@ -455,7 +551,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 <OpenOutIcon />
               </a>
             )}
-            {narrow && <ChatUsageButton facts={facts} scale={scale} />}
+            {narrow && <ChatUsageButton facts={facts} scale={scale} {...(sheetCheck === undefined ? {} : { check: sheetCheck })} />}
             {headMenu}
             <button ref={closeRef} type="button" className="panel__close" aria-label={t.session.closeTranscript} onClick={() => dialogRef.current?.close()}>
               <CloseIcon />
@@ -480,6 +576,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
               {feedTop}
               <ChatTaskRefs>
                 <UsualContext.Provider value={usual}>
+                <CallFocus.Provider value={focus}>
                 <TranscriptLines
                   entries={entries}
                   marks={marks}
@@ -493,6 +590,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                   onAccept={accepts ? accept : undefined}
                   signIn={signIn}
                 />
+                </CallFocus.Provider>
                 </UsualContext.Provider>
               </ChatTaskRefs>
             </div>
@@ -624,9 +722,10 @@ export function toggleTip(label: string, keys: string) {
 }
 
 /** The head's switch of the task panel, at the side the panel opens on; on a phone it opens the full card. */
-function TaskToggle({ open, narrow, onToggle }: { open: boolean; narrow: boolean; onToggle: () => void }) {
+function TaskToggle({ open, narrow, checks, onToggle }: { open: boolean; narrow: boolean; checks: boolean; onToggle: () => void }) {
   const { current, mac } = useHotkeyLayout()
-  const label = narrow ? t.session.chat.task.card : open ? t.session.chat.task.hide : t.session.chat.task.show
+  const words = checks ? t.session.chat.checks : t.session.chat.task
+  const label = narrow && !checks ? t.session.chat.task.card : open ? words.hide : words.show
   return (
     <Tipped inline align="start" tip={narrow ? label : toggleTip(label, formatCombo(current.chatTask, mac))}>
       <button

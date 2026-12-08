@@ -12,7 +12,7 @@ What the session is at goes into the status line under the field (`ChatStatus` i
 
 ### Usage on a phone
 
-Up to 760 px (`useNarrow`) the window draws no status line (BTN-1948): the branch and the lines changed are not shown, and the head has the context ring left of the ⋯ (`ChatUsageButton`, the quiet ⋯'s look; dashed while the context is unknown, as before a project chat's first message). A press opens **Usage**, a `BottomSheet` with the context's figures and bar in a framed card (the checkpoint's mark and threshold as in the popover), the account's card with its windows and resets (`AccountCard`, from the state the service already holds: the sheet reads no `/usage` of its own), and the model with its effort's bars as quiet muted text, the effort's word in its `title`. A part with nothing known is left out.
+Up to 760 px (`useNarrow`) the window draws no status line (BTN-1948): the branch and the lines changed are not shown, and the head has the context ring left of the ⋯ (`ChatUsageButton`, the quiet ⋯'s look; dashed while the context is unknown, as before a project chat's first message). A press opens **Usage**, a `BottomSheet` with the context's figures and bar in a framed card (the checkpoint's mark and threshold as in the popover), the session's last check ([`checks.md`](checks.md#the-chip)), the account's card with its windows and resets (`AccountCard`, from the state the service already holds: the sheet reads no `/usage` of its own), and the model with its effort's bars as quiet muted text, the effort's word in its `title`. A part with nothing known is left out.
 
 ## The box
 

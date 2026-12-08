@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { createContext, useContext, useId, useLayoutEffect, useState, type ReactNode } from 'react'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
 import { t } from '../i18n/index.js'
@@ -25,6 +25,13 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set())
   const id = useId()
   const keyOf = (call: Call, index: number) => call.line.tool ?? String(index)
+  const focus = useContext(CallFocus)
+  // A jump to one of its calls from the checks (BTN-1304) opens the group and the call's command.
+  useLayoutEffect(() => {
+    if (focus === null || !calls.some((call) => call.line.tool === focus.tool)) return
+    setOpen(true)
+    setOpened((now) => (now.has(focus.tool) ? now : new Set([...now, focus.tool])))
+  }, [focus])
   const row = (call: Call, index: number) => {
     const key = keyOf(call, index)
     const toggle = () => {
@@ -60,6 +67,9 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
   )
 }
 
+/** The call to jump to: its tool id, and a count that grows with each jump, so a second press on one call still goes. */
+export const CallFocus = createContext<{ tool: string; seq: number } | null>(null)
+
 interface CallProps {
   call: Call
   media: TranscriptMedia
@@ -84,7 +94,7 @@ function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
     </>
   )
   return (
-    <div className="tools">
+    <div className="tools" data-call={line.tool}>
       <div className="tools__head">
         {more ? (
           <FoldToggle className="tools__toggle" aria-controls={id} aria-expanded={open} onClick={onToggle}>

@@ -60,7 +60,7 @@ The microphone beside the send button types what you say into the reply box.
 
 The line under the reply box says what the session is at: its branch and edits on the left; its account, the model of its last answer and a ring of how full its context is on the right. Press the ring for the token counts, the mark where the session will hand over to a fresh one, and the account's limits. A finished session's transcript keeps the same line at its bottom.
 
-On a phone there is no such line: the ring stands in the chat's head, next to ⋯. Press it for **Usage**, a sheet from the bottom with how full the context is, the session's account with its 5-hour and weekly limits and when they reset, and the model with its effort. The branch and edits are not shown on a phone.
+On a phone there is no such line: the ring stands in the chat's head, next to ⋯. Press it for **Usage**, a sheet from the bottom with how full the context is, the session's last check, the session's account with its 5-hour and weekly limits and when they reset, and the model with its effort. The branch and edits are not shown on a phone.
 
 Anything else the chat has to tell you — a message it could not send, a question the session has not saved yet, an answer to accept — comes as a banner over the reply box, with its button and a ✕ that closes it.
 
@@ -69,6 +69,14 @@ Anything else the chat has to tell you — a message it could not send, a questi
 The sidebar button at the left of the head, the task key beside it, or Ctrl+B (Cmd+B on a Mac) opens the task beside the chat: its status, description, attachments and comments, read only, kept up to date as the task changes. **Open the card** at its bottom closes the chat and opens the full card, where you edit the task and comment.
 
 The chat remembers whether the panel was open. On a narrow window the panel lies over the feed; on a phone the button opens the full card instead, and closing it brings the same chat back, your unsent reply still in the box.
+
+### Checks
+
+The panel's **Checks** tab lists the checks the session ran — tests, types, lint, build, e2e — a block each: whether the last run passed, failed, is running or is unknown, its command, how long it took against the usual time of that command in the project (the bar turns yellow past it), the end of its output under **Output**, and a dot for every run of that kind; a dot's tip says when it ran, how long and how it ended. **To the call** and a dot scroll the feed to that call. A failed check comes first with its output open, and the tab gets a red dot.
+
+A command counts as a check when it is one of the project's **Check commands** in its settings, a known test, type, lint or build tool, or a script, make target or just recipe named like one (`npm run test`, `make lint`); an npm, pnpm, yarn or bun script is read through to the tools it runs. Anything else is not shown. A piped run such as `npm test | tail` is judged by its summary line, since the exit code is the pipe's; with no such line it stays unknown.
+
+The last check also shows in the line under the box: press it to open the panel on **Checks**. A chat without a task card has the same sidebar button with the checks alone. On a phone the last check is a row of the **Usage** sheet behind the ring; press it for the checks on a screen of their own, and the back arrow returns to the chat with your reply still in the box.
 
 ## Answering a question
 

@@ -147,7 +147,7 @@ describe('RolloutFold', () => {
   it('adds a failed line after a call that failed, in a whole transcript only', () => {
     const failed = item({ id: 'exec-2', type: 'CommandExecution', command: ['pwsh', '-Command', 'npm test'], status: 'failed', exit_code: 1, aggregated_output: 'FAIL a.test.ts\n' })
     expect(fold([failed], true).summary().feed.map(({ at: _, ...value }) => value)).toEqual([
-      { kind: 'tool', text: 'Shell npm test', detail: 'npm test', name: 'Shell', tool: 'exec-2' },
+      { kind: 'tool', text: 'Shell npm test', detail: 'npm test', name: 'Shell', tool: 'exec-2', ended: { failed: true, tail: 'Exit code 1\nFAIL a.test.ts' } },
       { kind: 'failed', text: 'Exit code 1\nFAIL a.test.ts', tool: 'exec-2' },
     ])
     expect(fold([failed]).summary().feed.map((value) => value.kind)).toEqual(['tool'])
@@ -175,6 +175,14 @@ describe('RolloutFold', () => {
     const took = (whole: boolean) => fold([command, mcp, edit], whole).summary().feed.map((line) => line.took)
     expect(took(true)).toEqual([95_400, 250, undefined])
     expect(took(false)).toEqual([undefined, undefined, undefined])
+  })
+
+  it("keeps a finished command's end, the output's tail only for a possible check (BTN-1304)", () => {
+    const test = item({ id: 'exec-1', type: 'CommandExecution', command: ['pwsh', '-Command', 'npm test'], status: 'failed', exit_code: 1, aggregated_output: 'Tests  1 failed\n' })
+    const status = item({ id: 'exec-2', type: 'CommandExecution', command: ['pwsh', '-Command', 'git status'], status: 'completed', exit_code: 0, aggregated_output: 'clean\n' })
+    const ended = (whole: boolean) => fold([test, status], whole).summary().feed.filter((line) => line.kind === 'tool').map((line) => line.ended)
+    expect(ended(true)).toEqual([{ failed: true, tail: 'Exit code 1\nTests  1 failed' }, { failed: false }])
+    expect(ended(false)).toEqual([undefined, undefined])
   })
 
   it('names the exit code of a failed command whose output is ordinary, and of one the sandbox did not start', () => {

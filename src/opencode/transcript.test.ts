@@ -91,6 +91,19 @@ describe('foldSession', () => {
     expect(took(false)).toEqual([undefined, undefined, undefined])
   })
 
+  it("keeps a finished shell call's end from its output's tail and exit code (BTN-1304)", () => {
+    const tool = (id: string, command: string, state: Record<string, unknown>) =>
+      part(id, 'msg_02', 2, { type: 'tool', tool: 'bash', callID: id, state: { input: { command }, ...state } })
+    const parts = [
+      promptText,
+      tool('c1', 'npm test', { status: 'completed', outputTail: 'Tests  1 failed', exitCode: 1 }),
+      tool('c2', 'git status', { status: 'completed', outputTail: 'clean', exitCode: 0 }),
+      tool('c3', 'npm test', { status: 'running' }),
+    ]
+    const ended = foldSession([prompt, message('msg_02', 2, step({ input: 10 }))], parts, Infinity, true).feed.filter((line) => line.kind === 'tool').map((line) => line.ended)
+    expect(ended).toEqual([{ failed: true, tail: 'Tests  1 failed' }, { failed: false }, undefined])
+  })
+
   it('reads the checkpoint, the pull request and NO CHANGES from the last text', () => {
     const summary = foldSession(
       [prompt, message('msg_02', 2, step({ input: 10 }, { finish: 'stop' }))],

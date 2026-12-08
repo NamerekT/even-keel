@@ -477,6 +477,22 @@ describe('TranscriptFold', () => {
     expect(fold(lines).summary().feed.map((line) => line.kind)).toEqual(['tool'])
   })
 
+  it("puts a shell call's end on its line, the output's tail only for a possible check (BTN-1304)", () => {
+    const result = (id: string, content: string, error: boolean) =>
+      JSON.stringify({ type: 'user', timestamp: at(), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, is_error: error, content }] } })
+    const lines = [
+      assistant('m1', [{ type: 'tool_use', id: 'toolu_test', name: 'Bash', input: { command: 'npm test 2>&1 | tail -5' } }]),
+      result('toolu_test', ' Tests  1 failed | 3 passed (4)', false),
+      assistant('m2', [{ type: 'tool_use', id: 'toolu_git', name: 'Bash', input: { command: 'git status' } }]),
+      result('toolu_git', 'clean', false),
+    ]
+    const whole = new TranscriptFold(Infinity, true)
+    for (const line of lines) whole.push(line)
+    const ended = whole.summary().feed.filter((line) => line.kind === 'tool').map((line) => line.ended)
+    expect(ended).toEqual([{ failed: false, tail: 'Tests  1 failed | 3 passed (4)' }, { failed: false }])
+    expect(fold(lines).summary().feed.map((line) => line.ended)).toEqual([undefined, undefined])
+  })
+
   it('closes a call whose approval the CLI stopped waiting for with a line of its own, and names the call', () => {
     const refusal =
       'Permission for this command was denied by a built-in Claude Code safety check, not by the user. Only a person may approve such a removal, and no person did (the permission prompt timed out, or none was shown). The command was NOT run.'

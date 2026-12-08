@@ -3,6 +3,7 @@ import type { LimitWindow, RateLimits, SessionLimits } from '../limits/model.js'
 import { chatGptCredits } from '../limits/overage.js'
 import { describeTool, flatten, lineCount, type EditSize, type TranscriptImage } from '../sessions/entry.js'
 import { englishOf, notice } from '../notice/notice.js'
+import { callEnd } from '../sessions/checks.js'
 import { mailIn } from '../sessions/mail.js'
 import { isTransientError } from '../sessions/transient.js'
 import {
@@ -263,7 +264,7 @@ export class RolloutFold {
       const command = commandOf(item.command)
       const startedAt = typeof item.started_at_ms === 'number' && Number.isFinite(item.started_at_ms) ? new Date(item.started_at_ms).toISOString() : at
       const line: FeedLine = { at: startedAt, kind: 'tool', text: describeTool(SHELL, { command }, undefined) }
-      if (this.whole) Object.assign(line, { detail: command, ...this.callOf(item, SHELL, {}) })
+      if (this.whole) Object.assign(line, { detail: command, ...this.callOf(item, SHELL, {}) }, this.endOf(item, command))
       this.action = line
       this.addFeedByTime(line)
       this.advanceStage(stageOfCommand(command))
@@ -307,6 +308,13 @@ export class RolloutFold {
     const result = this.results ? outputOf(item) : undefined
     const took = durationOf(item.duration)
     return { ...callFacts(name, input, size), ...(typeof item.id === 'string' ? { tool: item.id } : {}), ...(result === undefined ? {} : { result }), ...(took === undefined ? {} : { took }) }
+  }
+
+  /** A finished command's end (BTN-1304): failed by its status or exit code, the tail of its output for a possible check. */
+  private endOf(item: Record<string, unknown>, command: string): Pick<FeedLine, 'ended'> {
+    if (typeof item.exit_code !== 'number' && item.status !== 'failed' && item.status !== 'completed') return {}
+    const failed = item.status === 'failed' || (typeof item.exit_code === 'number' && item.exit_code !== 0)
+    return { ended: callEnd(command, failed, outputOf(item) ?? '') }
   }
 
   private touch(at: string): void {
