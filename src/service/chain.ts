@@ -176,6 +176,7 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
   return new Dispatcher(await loadChainState(ctx.db), {
     machine,
     archiveClosed: ctx.archiveClosed,
+    event: (draft) => ctx.eventLog.add(draft),
     projects: () => Object.keys(ctx.configStore.current.projects),
     parallel: () => ctx.configStore.current.parallel,
     machines: ctx.machineLink.machines,

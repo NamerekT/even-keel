@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import type { AccountView } from '../account/model.js'
+import type { EventEntry, EventPlace } from '../event-log/model.js'
+import { notice, type Notice } from '../notice/notice.js'
+import { classify, type ClassifyInput } from './classify.js'
+
+const entry = (note: Notice, place: EventPlace | null = null): EventEntry => ({ id: '1', at: '2026-12-08T10:00:00.000Z', level: 'warning', notice: note, place })
+const spent = { fiveHour: { usedPercentage: 100, resetsAt: '2026-12-08T12:00:00Z' }, sevenDay: null }
+const account = (key: string, fields: object = {}) => ({ key, name: null, agent: 'claude', needsLogin: false, status: { loggedIn: true }, limits: null, ...fields })
+const accounts = (list: object[], active = 'a') => ({ active, accounts: list, pool: [], apps: [], login: null }) as unknown as AccountView
+const ask = (questions: object[], fields: object = {}) => ({ id: 'tool-1', questions, ...fields })
+const question = (multiSelect = false) => ({ question: 'Which way?', header: 'Way', multiSelect, options: [{ label: 'Left', description: '' }, { label: 'Right', description: '' }] })
+const none: ClassifyInput = { sessions: [], fixes: {}, account: accounts([]) }
+const kindOf = (note: Notice, input: ClassifyInput = none, place: EventPlace | null = null) => classify(entry(note, place), input)?.kind ?? null
+
+describe('classify', () => {
+  it('offers an answer by option to a single plain question, and none to several or a permission', () => {
+    const place = { view: 'ask', project: 'p1', task: 'ABC-1' } as const
+    const input = (shown: object) => ({ ...none, sessions: [{ task: 'ABC-1', sessionId: 's1', asking: true, ask: shown }] }) as unknown as ClassifyInput
+    const answered = classify(entry(notice('eventLog.ask', { task: 'ABC-1' }), place), input(ask([question()])))
+    expect(answered).toMatchObject({ kind: 'ask', key: 'ask|p1|ABC-1|tool-1', task: 'ABC-1', question: 'Which way?' })
+    expect(answered?.action).toEqual({ kind: 'answer', project: 'p1', task: 'ABC-1', sessionId: 's1', ask: 'tool-1', question: 'Which way?', options: ['Left', 'Right'] })
+    for (const shown of [ask([question(), question()]), ask([question(true)]), ask([question()], { permission: { tool: 'Bash', several: false } })]) {
+      expect(classify(entry(notice('eventLog.ask', { task: 'ABC-1' }), place), input(shown))?.action).toBeNull()
+    }
+  })
+
+  it('tells a limit with an account to switch to from one with none', () => {
+    const limit = notice('eventLog.limit', { project: 'p1' })
+    const other = accounts([account('a', { limits: spent }), account('b', { name: 'Spare' })])
+    expect(classify(entry(limit), { ...none, account: other })).toMatchObject({ kind: 'limitSwitch', action: { kind: 'switch', account: 'b', name: 'Spare' } })
+    const without = [
+      accounts([account('a', { limits: spent }), account('b', { limits: spent })]),
+      accounts([account('a', { limits: spent }), account('b', { needsLogin: true })]),
+      accounts([account('a', { limits: spent }), account('b', { agent: 'codex' })]),
+    ]
+    for (const view of without) expect(classify(entry(limit), { ...none, account: view })).toMatchObject({ kind: 'limitWait', action: null })
+  })
+
+  it('tells a red main of the commit a fix landed as the fix red too', () => {
+    const red = notice('eventLog.red', { project: 'p1', commit: 'abc1234', cis: [] })
+    const fix = (commit: string, how = 'landed') => ({ id: 'P-FIX.1', red: 'fff0000', at: '', end: { at: '', how, commit } })
+    const place = { view: 'ci', project: 'p1' } as const
+    expect(kindOf(red, none, place)).toBe('red')
+    expect(kindOf(red, { ...none, fixes: { p1: [fix('abc1234def')] } } as unknown as ClassifyInput, place)).toBe('fixRed')
+    expect(kindOf(red, { ...none, fixes: { p1: [fix('abc1234def', 'unneeded')] } } as unknown as ClassifyInput, place)).toBe('red')
+    expect(kindOf(red, { ...none, fixes: { p1: [fix('0001234')] } } as unknown as ClassifyInput, place)).toBe('red')
+  })
+
+  it('maps the other entries and leaves the rest out', () => {
+    expect(kindOf(notice('eventLog.chainHeld', { project: 'p1' }))).toBe('chainHeld')
+    expect(kindOf(notice('eventLog.signInEnds', { key: 'a', at: '2026-12-10T00:00:00Z' }))).toBe('signInEnds')
+    expect(kindOf(notice('eventLog.chainEnded', { project: 'p1' }))).toBe('queueEmpty')
+    expect(kindOf(notice('eventLog.update', { version: '0.6.0' }))).toBe('update')
+    expect(kindOf(notice('eventLog.chainStarted', { project: 'p1' }))).toBeNull()
+  })
+})

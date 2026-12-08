@@ -11,6 +11,8 @@ import { isLanguage, LANGUAGES } from '../language.js'
 import { hubUrlOf, MACHINES_PORT } from '../link/address.js'
 import { NOTICE_KINDS, PROJECT_KINDS, RETIRED_NOTICE_KINDS } from '../notice/kinds.js'
 import { fail } from '../notice/notice.js'
+import { DEFAULT_NOTIFY } from '../notify/model.js'
+import { notifySettingsOf } from '../notify/settings.js'
 import { isColor } from '../projects/colors.js'
 import { standardsOf } from '../projects/standards.js'
 import { ATTACHMENT_LIMIT_MB, MAX_ATTACHMENT_LIMIT_MB } from '../builtin/model.js'
@@ -311,6 +313,10 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
     if (!known.includes(place.qualifier)) throw fail('config.noticeKind', { where: at(place, 'notices'), key: place.qualifier, known })
     return boolean(`notices.${place.qualifier}`)(value, place)
   } },
+  // Notifications to outside channels (BTN-123): the channels without their secrets, quiet hours, how much a message says.
+  { key: 'notifications', kind: 'json', scopes: ['global'], lands: ['notifications'], default: DEFAULT_NOTIFY, check: (value) => notifySettingsOf(value) },
+  // A project that sends no notification at all, as a test one (BTN-123); what and where stay shared.
+  { key: 'notify', kind: 'boolean', scopes: ['project'], lands: ['settings'], default: true, check: boolean('notify') },
   // A project's own only (BTN-345): a shared default silently moved every project that named none.
   { key: 'tracker', kind: 'enum', scopes: ['project'], lands: ['trackers'], default: DEFAULT_TRACKER, check: (value, place, { trackers }) => {
     const where = at(place, 'tracker')

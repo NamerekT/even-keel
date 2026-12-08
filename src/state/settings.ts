@@ -111,6 +111,8 @@ export interface ProjectSettings {
    */
   leaks?: LeakNorms
   ownLeaks?: Partial<LeakNorms>
+  /** Notifications of the project go out (BTN-123), read only: `notify/project` writes it; absent — they do. */
+  notify?: boolean
   /** The project's own `notices` entries (BTN-759) over Even Keel's, read only: `notices/mute` writes them; none — as shared. */
   notices?: Record<string, boolean>
   /** The project's own rows of the keys Even Keel sets too (`ci.*` and the five above); a key left out — as shared. */
@@ -276,4 +278,6 @@ export interface SharedForm {
   backup: BackupConfig
   /** Even Keel's `notices` entries (BTN-759), read only: `notices/mute` writes them, not the form. */
   notices?: Record<string, boolean>
+  /** Notifications to outside channels (BTN-123), read only: the `notify/*` commands write them. */
+  notifications?: import('../notify/model.js').NotifySettings
 }

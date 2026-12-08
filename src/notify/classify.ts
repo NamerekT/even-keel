@@ -1,0 +1,97 @@
+import { switchProblem, type AccountView } from '../account/model.js'
+import type { FixEpisode } from '../chain/launches.js'
+import type { EventEntry } from '../event-log/model.js'
+import { exhaustedReset } from '../limits/model.js'
+import type { Notice } from '../notice/notice.js'
+import type { SessionView } from '../state.js'
+import type { NotifyEventKind } from './model.js'
+
+/** What a channel may offer to do right from the notification: answer by an option, switch the account. */
+export type NotifyAction =
+  | { kind: 'answer'; project: string; task: string; sessionId: string; ask: string; question: string; options: string[] }
+  | { kind: 'switch'; account: string; name: string }
+
+/** An entry of the event log a notification tells about. */
+export interface NotifyEvent {
+  kind: NotifyEventKind
+  /** The same event again has the same key: one message for it (`GLUE_MS`). */
+  key: string
+  project: string | null
+  task: string | null
+  /** The entry's text and its params: the commit, the cause, the version. */
+  notice: Notice
+  /** For an `ask`, the question asked; `null` — none known. */
+  question: string | null
+  action: NotifyAction | null
+  at: string
+}
+
+/** What of the state the entries are read against: the question asked, the fixes of main, the accounts. */
+export interface ClassifyInput {
+  sessions: Pick<SessionView, 'task' | 'sessionId' | 'asking' | 'ask'>[]
+  fixes: Record<string, FixEpisode[]>
+  account: AccountView
+}
+
+const sameCommit = (a: string, b: string) => a !== '' && b !== '' && (a.startsWith(b) || b.startsWith(a))
+
+/** The notification of an entry; `null` — the entry is none of the events a channel gets. */
+export function classify(entry: EventEntry, input: ClassifyInput): NotifyEvent | null {
+  const params = entry.notice.params as Record<string, unknown>
+  const project = entry.place !== null && 'project' in entry.place ? entry.place.project : typeof params.project === 'string' ? params.project : null
+  const event = (kind: NotifyEventKind, subject: string, fields: Partial<NotifyEvent> = {}): NotifyEvent => ({
+    kind,
+    key: `${kind}|${project ?? ''}|${subject}`,
+    project,
+    task: null,
+    notice: entry.notice,
+    question: null,
+    action: null,
+    at: entry.at,
+    ...fields,
+  })
+  switch (entry.notice.code) {
+    case 'eventLog.ask': {
+      const task = String(params.task)
+      const session = input.sessions.find((each) => each.task === task && each.asking && each.ask !== null)
+      const ask = session?.ask ?? null
+      const first = ask?.questions[0]
+      const single = ask !== null && ask.permission === undefined && ask.questions.length === 1 && first?.multiSelect === false
+      const action: NotifyAction | null =
+        single && project !== null
+          ? { kind: 'answer', project, task, sessionId: session!.sessionId, ask: ask.id, question: first.question, options: first.options.map((option) => option.label) }
+          : null
+      return event('ask', `${task}|${ask?.id ?? ''}`, { task, question: first?.question ?? null, action })
+    }
+    case 'eventLog.chainHeld':
+      return event('chainHeld', String(params.project))
+    case 'eventLog.limit': {
+      const other = switchable(input.account)
+      return event(other === null ? 'limitWait' : 'limitSwitch', String(params.project), { action: other })
+    }
+    case 'eventLog.red': {
+      const commit = String(params.commit)
+      const landed = (project === null ? [] : (input.fixes[project] ?? [])).filter((fix) => fix.end?.how === 'landed').at(-1)
+      const kind = landed?.end?.commit != null && sameCommit(landed.end.commit, commit) ? 'fixRed' : 'red'
+      return event(kind, commit)
+    }
+    case 'eventLog.signInEnds':
+      return event('signInEnds', `${String(params.key)}|${String(params.at)}`)
+    case 'eventLog.chainEnded':
+      return event('queueEmpty', String(params.project))
+    case 'eventLog.update':
+      return event('update', String(params.version))
+    default:
+      return null
+  }
+}
+
+/**
+ * An account the chain could go on with after a limit: of an agent whose account has spent its limit, not active,
+ * signed in, its own limits not spent, and one `switchProblem` lets through; `null` — none.
+ */
+export function switchable(view: AccountView): NotifyAction | null {
+  const spent = new Set(view.accounts.filter((entry) => exhaustedReset(entry.limits) !== null).map((entry) => entry.agent))
+  const other = view.accounts.find((entry) => spent.has(entry.agent) && exhaustedReset(entry.limits) === null && switchProblem(view, entry.key) === undefined)
+  return other === undefined ? null : { kind: 'switch', account: other.key, name: other.name ?? other.key }
+}

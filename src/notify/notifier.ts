@@ -1,0 +1,146 @@
+import type { EventEntry } from '../event-log/model.js'
+import type { Language } from '../language.js'
+import { fail, noticeOf } from '../notice/notice.js'
+import type { NotifyActions } from './actions.js'
+import { classify, type ClassifyInput, type NotifyEvent } from './classify.js'
+import { CHANNEL_KINDS, type ChannelKinds } from './kinds.js'
+import { NOTIFY_EVENTS, type ChannelHealth, type NotifyChannel, type NotifySettings, type NotifyView } from './model.js'
+import { isQuiet } from './quiet.js'
+import { digestText, messageText, textsOf, type NotifyMessage } from './texts.js'
+
+/** The same event again within this is the same news: one message for it. */
+export const GLUE_MS = 30 * 60_000
+
+/** An event held over the quiet hours, with the channels it was for: they get it in the digest at their end. */
+export interface HeldEvent {
+  event: NotifyEvent
+  channels: string[]
+}
+
+export interface NotifierDeps {
+  settings: () => NotifySettings
+  language: () => Language
+  /** A project as a text a person reads names it (`projectLabel`). */
+  label: (project: string) => string
+  /** The project's "Send" (`notify`): off — none of its events goes out. */
+  projectOn: (project: string) => boolean
+  input: () => ClassifyInput
+  actions: Pick<NotifyActions, 'issue'>
+  /** The channel's secret (`notify.secrets`); `undefined` — none kept. */
+  secret: (channel: string) => unknown
+  /** Keeps the held events over a restart (`notify.held`). */
+  hold: (held: HeldEvent[]) => void
+  /** A channel's health changed: the page's state is stale. */
+  changed: () => void
+  log: (line: string) => void
+  kinds?: ChannelKinds
+  now?: () => Date
+}
+
+/**
+ * Notifications to outside channels (BTN-123, `docs/notify.md`): each entry of the event log a channel gets goes to the
+ * channels whose column has it, once within `GLUE_MS`; in the quiet hours it is held and comes in one digest at their
+ * end, "You are needed" at once if the settings say so.
+ */
+export class Notifier {
+  private held: HeldEvent[]
+  private readonly sent = new Map<string, number>()
+  private readonly health: Record<string, ChannelHealth> = {}
+
+  constructor(held: HeldEvent[], private readonly deps: NotifierDeps) {
+    this.held = [...held]
+  }
+
+  private get kinds(): ChannelKinds {
+    return this.deps.kinds ?? CHANNEL_KINDS
+  }
+
+  private now(): Date {
+    return this.deps.now?.() ?? new Date()
+  }
+
+  view(): NotifyView {
+    return { kinds: Object.keys(this.kinds), health: { ...this.health } }
+  }
+
+  /** An entry of the event log: `EventLog.listen`. */
+  entry(entry: EventEntry): void {
+    const event = classify(entry, this.deps.input())
+    if (event === null || (event.project !== null && !this.deps.projectOn(event.project))) return
+    const settings = this.deps.settings()
+    const channels = settings.channels.filter((channel) => channel.events.includes(event.kind))
+    if (channels.length === 0) return
+    const time = this.now().getTime()
+    const last = this.sent.get(event.key)
+    if (last !== undefined && time - last < GLUE_MS) return
+    this.sent.set(event.key, time)
+    for (const [key, at] of this.sent) if (time - at >= GLUE_MS) this.sent.delete(key)
+    const urgent = NOTIFY_EVENTS[event.kind].group === 'need'
+    if (isQuiet(settings.quiet, this.now()) && !(urgent && settings.quiet.urgent)) {
+      if (!this.held.some((each) => each.event.key === event.key)) this.held.push({ event, channels: channels.map((channel) => channel.id) })
+      this.deps.hold(this.held)
+      return
+    }
+    const message = this.messageOf(event, settings, urgent)
+    for (const channel of channels) void this.deliver(channel, message)
+  }
+
+  /** Each minute: the quiet hours over, the events held go out in one digest a channel. */
+  tick(): void {
+    if (this.held.length === 0) return
+    const settings = this.deps.settings()
+    if (isQuiet(settings.quiet, this.now())) return
+    const held = this.held
+    this.held = []
+    this.deps.hold(this.held)
+    for (const channel of settings.channels) {
+      const events = held.filter((each) => each.channels.includes(channel.id)).map((each) => each.event)
+      if (events.length === 0) continue
+      const text = digestText(events, settings.preview, this.deps.language(), this.deps.label)
+      void this.deliver(channel, { ...text, url: null, action: null, urgent: false })
+    }
+  }
+
+  /** "Check" of a channel's card: a test message; throws why it was not delivered. */
+  async test(id: string): Promise<void> {
+    const channel = this.deps.settings().channels.find((each) => each.id === id)
+    if (channel === undefined) throw fail('notify.unknownChannel', { id })
+    const message: NotifyMessage = { title: 'Even Keel', body: textsOf(this.deps.language()).test, url: null, action: null, urgent: false }
+    const error = await this.deliver(channel, message)
+    if (error !== null) throw error
+  }
+
+  /** A channel removed: its lamp goes with it. */
+  forget(id: string): void {
+    delete this.health[id]
+    this.held = this.held.map((each) => ({ ...each, channels: each.channels.filter((channel) => channel !== id) })).filter((each) => each.channels.length > 0)
+    this.deps.hold(this.held)
+  }
+
+  private messageOf(event: NotifyEvent, settings: NotifySettings, urgent: boolean): NotifyMessage {
+    const language = this.deps.language()
+    const text = messageText(event, settings.preview, language, this.deps.label)
+    // An answer to a question one cannot read is no answer: only "full" offers it; a switch says what it does by itself.
+    const offered = event.action !== null && (event.action.kind === 'answer' ? settings.preview === 'full' : settings.preview !== 'none')
+    const action = offered ? this.deps.actions.issue(event.action!, textsOf(language).switchTo) : null
+    return { ...text, url: null, action, urgent }
+  }
+
+  /** Sends and lights the channel's lamp; the error, or `null` — delivered. */
+  private async deliver(channel: NotifyChannel, message: NotifyMessage): Promise<Error | null> {
+    const at = this.now().toISOString()
+    const kind = this.kinds[channel.kind]
+    try {
+      if (kind === undefined) throw fail('notify.unknownKind', { kind: channel.kind })
+      await kind.send(channel, this.deps.secret(channel.id), message)
+      this.health[channel.id] = { state: 'ok', error: null, at }
+      this.deps.changed()
+      return null
+    } catch (error) {
+      this.deps.log(`notify: ${channel.kind} channel ${channel.id} failed: ${error instanceof Error ? error.message : String(error)}`)
+      this.health[channel.id] = { state: 'failing', error: noticeOf(error), at }
+      this.deps.changed()
+      return error instanceof Error ? error : new Error(String(error))
+    }
+  }
+}

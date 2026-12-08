@@ -142,6 +142,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'mailbox'
   | 'memory'
   | 'mergeMarks'
+  | 'notify'
   | 'models'
   | 'monitor'
   | 'noAccountFor'
@@ -785,6 +786,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     carry: (project) => ctx.forwards.carry(project),
     resolveCarry: (project) => ctx.forwards.resolve(project),
     stats: ctx.stats,
+    notify: ctx.notify.control,
     leaks: {
       inventory: (query) =>
         leaksInventory(

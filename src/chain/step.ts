@@ -346,6 +346,7 @@ function endLane(host: StepHost, chain: ActiveChain, tasks: Task[]): void {
     state.queue.unshift(chain.project)
   } else {
     deps.log(`chain: ${chain.project} ended, no task left to run`)
+    deps.event?.({ level: 'info', notice: notice('eventLog.chainEnded', { project: chain.project }), place: { view: 'project', project: chain.project } })
     host.reviews.ended(chain.project)
   }
   deps.save(state)

@@ -457,6 +457,8 @@ export interface EvenKeelState {
   /** The Huly client's install into the data folder (BTN-666) while it runs or after it failed; `null` — none. */
   hulyClient?: Notice | null
   updates: UpdatesView
+  /** The channel kinds this version sends through and each notification channel's lamp (BTN-123); absent — a fake state. */
+  notify?: import('./notify/model.js').NotifyView
   /** The automatic copies of the state database (BTN-1083). */
   backup?: BackupView
   /** The warning that the memory mirror must be private, while one is set (BTN-1649); `null` or absent — no mirror. */

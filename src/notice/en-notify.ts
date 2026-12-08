@@ -1,0 +1,24 @@
+// The server's messages of notifications to outside channels (BTN-123, `docs/notify.md`), spread into `en`.
+
+const day = (at: string) => at.slice(0, 10)
+
+/** What an action from a notification did: an answer by its option, a switch to an account. */
+export type NotifyActionWhat = 'answer' | 'switch'
+
+export const NOTIFY_NOTICES = {
+  // Entries of the event log the notifications need that no other entry tells.
+  'eventLog.chainEnded': (_: { project: string }) => 'the chain ran out of tasks',
+  'eventLog.signInEnds': (p: { key: string; at: string }) => `the sign-in ends on ${day(p.at)}: sign in again before then`,
+  'eventLog.update': (p: { version: string }) => `Even Keel ${p.version} is out`,
+  // `via` — the channel's name; `closed` — the question was answered elsewhere or the account cannot be switched to now.
+  'eventLog.notifyAction': (p: { what: NotifyActionWhat; via: string; choice: string; task?: string; key?: string; closed?: true }) =>
+    p.what === 'answer'
+      ? p.closed ? `“${p.choice}” from ${p.via} came after the question was closed` : `answered “${p.choice}” from ${p.via}`
+      : p.closed ? `the switch to ${p.choice} from ${p.via} was not done: that account cannot be switched to now` : `switched to ${p.choice} from ${p.via}`,
+  'notify.unknownChannel': (p: { id: string }) => 'no notification channel ' + p.id + ': reload the page',
+  'notify.unknownKind': (p: { kind: string }) => `this version of Even Keel cannot send to a channel of the kind ${p.kind}: update Even Keel or remove the channel`,
+  'notify.sendFailed': (p: { channel: string }) => `the message to ${p.channel} was not delivered`,
+  'notify.actionUnknown': () => 'this notification\'s action is no longer known: open Even Keel\'s page',
+  'notify.actionClosed': () => 'the question is already closed',
+  'notify.zone': (p: { zone: string }) => `${p.zone} is not a time zone this server knows`,
+}

@@ -7,6 +7,7 @@ import { statusMovesOf, type StatusMoves } from './chain/moves.js'
 import { sameName, splitsMilestones, type ChainRules } from './chain/rules.js'
 import type { Language } from './language.js'
 import { fail } from './notice/notice.js'
+import type { NotifySettings } from './notify/model.js'
 import { colorsOf } from './projects/colors.js'
 import type { PoolEntry } from './account/model.js'
 import type { RunSettings } from './sessions/launch.js'
@@ -142,6 +143,8 @@ export interface EvenKeelConfig {
   backup: BackupConfig
   /** Even Keel's own `notices` entries (BTN-759), `false` — that kind is not shown; a project's own are in `settings`. */
   notices: Record<string, boolean>
+  /** Notifications to outside channels (BTN-123); the page writes them at once, never the form. */
+  notifications: NotifySettings
 }
 
 /**
@@ -390,6 +393,7 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
     updates: { check: shared['updates.check'] as boolean, notify: shared['updates.notify'] as boolean },
     backup: { dir: shared['backup.dir'] as string | null, keep: shared['backup.keep'] as number },
     notices: shared.notices as Record<string, boolean>,
+    notifications: shared.notifications as NotifySettings,
   }
 }
 
@@ -444,6 +448,7 @@ function settingsOf(record: ProjectRecord, values: Values, own: Values): Omit<Pr
     milestoneOrder: values.milestoneOrder as string[],
     width: values.width as number,
     componentLanes: values.componentLanes as boolean,
+    notify: values.notify as boolean,
     continueCutOff: values.continueCutOff as boolean,
     slotCleanup: { clean: values['slotCleanup.clean'] as string[], keep: values['slotCleanup.keep'] as string[] },
     badge: values.badge as BadgeSettings | null,

@@ -228,6 +228,17 @@ describe('observe', () => {
     expect(step(none, silent(['p1', 'p2'], ['huly', 'kb']))).toEqual([entry('huly', ['p1', 'p2']), entry('kb', ['p1', 'p2'])])
   })
 
+  it('writes a sign-in that ends within three days once, and a release newer than the installed one (BTN-123)', () => {
+    const account = (key: string, loginExpiresAt: string | null, fields: object = {}) => ({ key, name: null, needsLogin: false, loginExpiresAt, usage: { state: 'ok' }, ...fields })
+    const accounts = [account('a', '2026-11-07T12:00:00Z'), account('b', '2026-11-10T12:00:00Z'), account('c', '2026-11-05T11:00:00Z'), account('d', '2026-11-06T00:00:00Z', { needsLogin: true }), account('e', null)]
+    const state = { ...none, account: { accounts, pool: [] }, updates: { available: { version: '0.6.0', tag: 'v0.6.0', url: '' } } } as unknown as WatchInput
+    const keys = [...watchedOf(state, () => null, at(0)).conditions].map(([key, draft]) => [key, draft.notice.code])
+    expect(keys).toEqual([
+      ['signIn|a|2026-11-07T12:00:00Z', 'eventLog.signInEnds'],
+      ['update|0.6.0', 'eventLog.update'],
+    ])
+  })
+
   it('writes the accounts of a pool whose limits are not read, as the usage banner tones them', () => {
     const entry = (key: string, state: string, fields: object = {}) => ({ key, needsLogin: false, usage: { state, reason: null, since: '2026-11-05T11:00:00Z' }, ...fields })
     const accounts = (list: object[], pool = ['a', 'b', 'c', 'd', 'e']) => ({ ...none, account: { accounts: list, pool: pool.map((account) => ({ account })) } }) as unknown as WatchInput

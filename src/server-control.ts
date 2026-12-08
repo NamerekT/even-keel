@@ -34,6 +34,7 @@ import type { TallyMode } from './stats/mode.js'
 import type { AccountSpend, AccountTokens, PeriodQuery, StatsAnswer, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail } from './stats/model.js'
 import type { CompareQuery, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from './stats/rules.js'
 import type { StatsSteps } from './stats/steps.js'
+import type { NotifyControl } from './notify/control.js'
 import type { LeakApplyItem, LeakNormKey, LeaksInventory, LeaksQuery, LoadKind, StatsLeaks } from './stats/leaks.js'
 import type { TaskCard } from './tracker/card.js'
 import type { LabelChange } from './tracker/labels.js'
@@ -492,6 +493,8 @@ export interface ServerDeps {
   stats: StatsSource
   /** The Leaks page's findings Even Keel counts itself, `/api/leaks/inventory` (BTN-2031); absent — 404. `null` — no such project. */
   leaks?: { inventory(query: LeaksQuery): Promise<LeaksInventory | null> }
+  /** The page's "Notifications" group and the actions channels send back (BTN-123); absent — its commands do nothing. */
+  notify?: NotifyControl
   /** The project's README badge as SVG, for the page's preview (BTN-915), `still` for its PNG (BTN-920); `undefined` — no such project. */
   badge?: (project: string, theme: 'dark' | 'light', still: boolean) => string | undefined
   /** Read per request: `allowedHosts` is live. */

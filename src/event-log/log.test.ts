@@ -89,6 +89,19 @@ describe('EventLog', () => {
     expect(log.entries.map((entry) => entry.notice.code)).toEqual(['eventLog.conflict'])
   })
 
+  it('tells each entry to its listeners, and leaves out the stop of a chain that ran out of tasks (BTN-123)', () => {
+    const log = new EventLog({ entries: [], memory: null }, store().calls)
+    const heard: string[] = []
+    log.listen((entry) => heard.push(entry.notice.code))
+    log.observe(quiet)
+    log.observe(running)
+    log.add({ level: 'info', notice: notice('eventLog.chainEnded', { project: 'p1' }), place: { view: 'project', project: 'p1' } })
+    log.observe(quiet)
+    log.observe(running)
+    log.observe(quiet)
+    expect(heard).toEqual(['eventLog.chainStarted', 'eventLog.chainEnded', 'eventLog.chainStarted', 'eventLog.chainStopped'])
+  })
+
   it('writes a change of the settings against the last ones seen, none for the first', () => {
     const log = new EventLog({ entries: [], memory: null }, store().calls)
     log.settingsSeen({ version: 28, projects: [] })

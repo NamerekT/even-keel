@@ -14,6 +14,8 @@ import { fromThisMachine, type GuardSettings, type Visitor } from './guard.js'
 import { accessRoute } from './access/routes.js'
 import { isLanguage } from './language.js'
 import { englishOf, fail, type Notice } from './notice/notice.js'
+import { isNotifyEventKind, type NotifyEventKind } from './notify/model.js'
+import { notifySettingsOf } from './notify/settings.js'
 import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
 import { guardedServer } from './server-guard.js'
 import { cleanMachineSettings } from './service/machine-settings.js'
@@ -39,6 +41,11 @@ export { answerOf } from './server-request.js'
 import type { ServerDeps } from './server-control.js'
 
 type Command = (deps: ServerDeps, body: Record<string, unknown>) => void | Promise<void>
+
+function eventsOf(raw: unknown): NotifyEventKind[] {
+  if (!Array.isArray(raw) || !raw.every(isNotifyEventKind)) throw fail('request.required', { field: 'events' })
+  return raw
+}
 
 function takeOf(raw: unknown): 'kept' | 'other' {
   if (raw !== 'kept' && raw !== 'other') throw fail('request.required', { field: 'take' })
@@ -110,6 +117,14 @@ const COMMANDS: Record<string, Command> = {
   'hotkeys/save': ({ settings }, body) => settings.saveHotkeys(browserOf(body), hotkeysOf(body)),
   'notices/mute': ({ settings }, body) =>
     settings.muteNotice(optionalProjectOf(body) ?? null, noticeKindOf(body.kind), body.shown === null ? null : switchOf(body.shown, 'shown')),
+  'notify/events': ({ notify }, body) => notify?.events(textOf(body.channel, 'channel'), eventsOf(body.events)),
+  'notify/quiet': ({ notify }, body) => notify?.quiet(notifySettingsOf({ quiet: body.quiet }).quiet),
+  'notify/preview': ({ notify }, body) => notify?.preview(notifySettingsOf({ preview: body.preview }).preview),
+  'notify/channel/rename': ({ notify }, body) => notify?.rename(textOf(body.channel, 'channel'), textOf(body.name, 'name')),
+  'notify/channel/remove': ({ notify }, body) => notify?.remove(textOf(body.channel, 'channel')),
+  'notify/channel/test': ({ notify }, body) => notify?.test(textOf(body.channel, 'channel')),
+  'notify/act': ({ notify }, body) => notify?.act(textOf(body.id, 'id'), textOf(body.choice, 'choice'), textOf(body.via, 'via')),
+  'notify/project': ({ notify }, body) => notify?.project(projectOf(body), switchOf(body.on, 'on')),
   'updates/install': ({ settings }) => settings.installUpdate(),
   'updates/revert': ({ settings }) => settings.revertUpdate(),
   'updates/seen': ({ settings }) => settings.closeUpdateResult(),

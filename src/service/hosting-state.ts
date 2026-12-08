@@ -186,6 +186,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     changelogs: ctx.changelogs.writtenTasks(),
     forwards: ctx.forwards.view(),
     eventLog: [...ctx.eventLog.entries],
+    notify: ctx.notify.notifier.view(),
   })
   return () => {
     const state = view(ctx.dispatcher.orders(), panel())

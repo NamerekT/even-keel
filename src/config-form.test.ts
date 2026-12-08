@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withSavedMilestoneOrder, withRenamedMilestone, withBadge, withLeakNorms, withTally, yieldedMilestones } from './config-form.js'
+import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withNotifications, withNotifyProject, withSavedMilestoneOrder, withRenamedMilestone, withBadge, withLeakNorms, withTally, yieldedMilestones } from './config-form.js'
 import { parseConfig } from './config.js'
 import type { ProjectDraft, ProjectForm, SharedForm } from './state.js'
 
@@ -290,6 +290,31 @@ describe('withNotice', () => {
   it('refuses a kind a project cannot turn off, and a kind that is none', () => {
     expect(() => parseConfig({ projects: [abc({ notices: { 'cli.versions': false } })] })).toThrow('ABC.notices.cli.versions is no notice that can be turned off here')
     expect(() => parseConfig({ projects: [], notices: { 'chain.paused': false } })).toThrow('notices.chain.paused is no notice')
+  })
+})
+
+describe('withNotifications', () => {
+  const channel = { id: 'ch-1', kind: 'ntfy', name: 'Phone', address: 'ntfy.example.com/topic', events: ['ask', 'red'] }
+
+  it('writes the whole key, and the defaults leave no row (BTN-123)', () => {
+    const settings = { ...parseConfig({ projects: [] }).notifications, channels: [channel] }
+    const raw = withNotifications({ projects: [] }, settings)
+    expect(parseConfig(raw).notifications.channels).toEqual([channel])
+    expect(withNotifications(raw, parseConfig({ projects: [] }).notifications)).toEqual({ projects: [] })
+  })
+
+  it('refuses settings the key does not take', () => {
+    const settings = { ...parseConfig({ projects: [] }).notifications, preview: 'loud' as never }
+    expect(() => withNotifications({ projects: [] }, settings)).toThrow()
+  })
+})
+
+describe('withNotifyProject', () => {
+  it('turns a project\'s notifications off and back on, on leaving no row (BTN-123)', () => {
+    const off = withNotifyProject({ projects: [abc()] }, 'id-abc', false)
+    expect(off.projects).toEqual([abc({ notify: false })])
+    expect(parseConfig(off).settings['id-abc']!.notify).toBe(false)
+    expect(withNotifyProject(off, 'id-abc', true).projects).toEqual([abc()])
   })
 })
 

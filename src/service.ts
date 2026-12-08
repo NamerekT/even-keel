@@ -47,6 +47,7 @@ import { ACCOUNT_POLL_MS,AGENT_TIMEOUT_MS,CHANGELOG_TIMEOUT_MS,CI_TARGETS_MS,CI_
 import * as demoService from './service/demo.js'
 import * as hostingService from './service/hosting.js'
 import * as hubBootstrap from './service/hub-bootstrap.js'
+import * as notifyService from './service/notify.js'
 import * as lifecycleService from './service/lifecycle.js'
 import { startTicks } from './service/ticks.js'
 import { wireLinkedMachine, type LinkedMachine } from './service/machine-link.js'
@@ -171,6 +172,7 @@ const context = {
   get dispatcher() { return dispatcher },
   get emailAt() { return emailAt },
   get eventLog() { return eventLog },
+  get notify() { return notify },
   get envChanged() { return envChanged },
   get envFile() { return envFile },
   get envOf() { return envOf },
@@ -348,6 +350,8 @@ const writes = new Writes((line) => console.warn(line))
 const eventLog = await hubBootstrap.assembleEventLog(context)
 const configStore = await hostingService.wireConfigStore(context)
 eventLog.settingsSeen(configStore.raw())
+/** Notifications to outside channels (BTN-123): what of the event log goes to the person's channels. */
+const notify = await notifyService.wireNotify(context)
 const backups = hubBootstrap.assembleBackups(context)
 const backupAtStart = takeStartFailure()
 if (backupAtStart !== null) backups.failedAtStart(backupAtStart)
@@ -462,7 +466,10 @@ const access: AccessControl = {
   key: () => token,
 }
 // The event log looks at the state also while no page listens, at most every two seconds (BTN-350).
-hub.watch('state', (state) => eventLog.observe(state as EvenKeelState), 2_000)
+hub.watch('state', (state) => {
+  notify.seen(state as EvenKeelState)
+  eventLog.observe(state as EvenKeelState)
+}, 2_000)
 /**
  * Sends the page the new state soon. Handlers wired above `getState`'s declaration may fire while this module still
  * starts — the Huly client's install does at once (EKR-52) — so a change before it waits for `ready` below (BTN-1285).

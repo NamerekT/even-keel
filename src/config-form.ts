@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import type { BadgeSettings } from './badge/model.js'
 import { badgeSettingsOf } from './badge/settings.js'
 import { statusMovesOf, type StatusMoves } from './chain/moves.js'
@@ -7,6 +8,8 @@ import { DEFAULT_BRANCH, DEFAULT_LANGUAGE, isPlainObject, parseConfig, readKeyOf
 import { pageHostOf } from './guard.js'
 import type { NoticeKind } from './notice/kinds.js'
 import { fail } from './notice/notice.js'
+import type { NotifySettings } from './notify/model.js'
+import { notifySettingsOf } from './notify/settings.js'
 import { cleanRules } from './profiles/rules.js'
 import { changesOf, type FormValue, type RowChange } from './settings/changes.js'
 import { sharedRows, withRows, writeRows } from './settings/file.js'
@@ -59,6 +62,7 @@ export function formsOf(config: EvenKeelConfig, adapters: Adapters = ADAPTERS): 
     ...{ parallel, brief, chain, provider, models, accounts, execution, cli, modelPrompts, prompt },
     ...{ language, promptLanguage, hiddenSkills, cacheTtl, autoCompactWindow, codexAutoCompactWindow, openCodeAutoCompactWindow, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
     notices: config.notices,
+    notifications: config.notifications,
   }
   return { projects, shared }
 }
@@ -393,6 +397,21 @@ export function withSwitches(raw: unknown, patch: Partial<Switches>): Record<str
 export function withNotice(raw: unknown, project: string | null, kind: NoticeKind, shown: boolean | null): Record<string, unknown> {
   const unset = shown === null || (project === null && shown)
   return withRows(raw, [unset ? { op: 'unset', key: 'notices', project, qualifier: kind } : { op: 'set', key: 'notices', project, qualifier: kind, value: shown }])
+}
+
+/**
+ * The raw config with the `notifications` key written whole (BTN-123): every change of the "Notifications" group goes
+ * at once, no form. Settings equal to the defaults drop the row; settings the key refuses throw before anything is written.
+ */
+export function withNotifications(raw: unknown, settings: NotifySettings): Record<string, unknown> {
+  const value = notifySettingsOf(settings)
+  const unset = isDeepStrictEqual(value, notifySettingsOf(undefined))
+  return withRows(raw, [unset ? { op: 'unset', key: 'notifications', project: null, qualifier: '' } : { op: 'set', key: 'notifications', project: null, qualifier: '', value }])
+}
+
+/** The raw config with the project's "Send" of notifications (BTN-123): on is the default and leaves no row. */
+export function withNotifyProject(raw: unknown, project: string, on: boolean): Record<string, unknown> {
+  return withRows(raw, [on ? { op: 'unset', key: 'notify', project, qualifier: '' } : { op: 'set', key: 'notify', project, qualifier: '', value: false }])
 }
 
 /**

@@ -1,0 +1,99 @@
+import type { Language } from '../language.js'
+import type { NotifyEvent } from './classify.js'
+import type { NotifyEventKind, NotifyPreview } from './model.js'
+
+/**
+ * The texts of the messages a channel sends, in the language of the settings. The server cannot load the page's Russian
+ * texts, so the few a message needs are here.
+ */
+const TEXTS = {
+  en: {
+    events: {
+      ask: 'A session waits for your answer',
+      chainHeld: 'The chain stopped',
+      limitSwitch: 'The limit is spent, another account is free',
+      limitWait: 'The limit is spent, no other account is free',
+      red: 'main is red',
+      fixRed: 'The fix of main is red too',
+      signInEnds: 'A sign-in ends soon',
+      queueEmpty: 'The queue is empty',
+      update: 'A new version of Even Keel',
+    },
+    waiting: 'Even Keel waits for you',
+    digest: (count: number) => `While it was quiet: ${count} ${count === 1 ? 'event' : 'events'}`,
+    test: 'A test message: this channel works',
+    switchTo: (name: string) => `Switch to ${name}`,
+  },
+  ru: {
+    events: {
+      ask: 'Сессия ждёт ответа',
+      chainHeld: 'Цепочка встала',
+      limitSwitch: 'Лимит исчерпан, есть другой аккаунт',
+      limitWait: 'Лимит исчерпан, других аккаунтов нет',
+      red: 'Красный main',
+      fixRed: 'Починка main тоже красная',
+      signInEnds: 'Вход в аккаунт скоро истечёт',
+      queueEmpty: 'Очередь пуста',
+      update: 'Новая версия Even Keel',
+    },
+    waiting: 'Even Keel ждёт тебя',
+    digest: (count: number) => `За тихие часы: событий — ${count}`,
+    test: 'Пробное сообщение: канал работает',
+    switchTo: (name: string) => `Переключить на ${name}`,
+  },
+} satisfies Record<Language, { events: Record<NotifyEventKind, string>; [key: string]: unknown }>
+
+/** A choice a channel shows as a button; its `id` goes back to `NotifyActions.perform`. */
+export interface NotifyChoice {
+  id: string
+  label: string
+}
+
+/** One message to one channel. `action` — the id `NotifyActions.perform` knows it by, and its choices. */
+export interface NotifyMessage {
+  title: string
+  body: string
+  /** The page's place of the event, where Even Keel's address is known; `null` — none. */
+  url: string | null
+  action: { id: string; choices: NotifyChoice[] } | null
+  /** "You are needed": a channel that can may make it louder. */
+  urgent: boolean
+}
+
+export const textsOf = (language: Language) => TEXTS[language]
+
+/** What the event comes with for "full": the question, the commit, the version, the account to switch to. */
+function detailOf(event: NotifyEvent): string {
+  const params = event.notice.params as Record<string, unknown>
+  if (event.kind === 'ask') return event.question ?? ''
+  if (event.kind === 'red' || event.kind === 'fixRed') return String(params.commit ?? '')
+  if (event.kind === 'update') return String(params.version ?? '')
+  if (event.kind === 'signInEnds') return `${String(params.key ?? '')} · ${String(params.at ?? '').slice(0, 10)}`
+  if (event.kind === 'limitSwitch' && event.action?.kind === 'switch') return event.action.name
+  return ''
+}
+
+/**
+ * The title and the text of an event's message by how much a notification says: everything, the project and the
+ * event, or only that Even Keel waits — the last is what a lock screen shows of anything.
+ */
+export function messageText(event: NotifyEvent, preview: NotifyPreview, language: Language, label: (project: string) => string): Pick<NotifyMessage, 'title' | 'body'> {
+  const texts = textsOf(language)
+  if (preview === 'none') return { title: 'Even Keel', body: texts.waiting }
+  const project = event.project === null ? 'Even Keel' : label(event.project)
+  const name = texts.events[event.kind]
+  if (preview === 'event') return { title: project, body: name }
+  const detail = detailOf(event)
+  return { title: event.task === null ? project : `${project} · ${event.task}`, body: detail === '' ? name : `${name}: ${detail}` }
+}
+
+/** The message that sums up the events held over the quiet hours: one line each, as `preview` lets. */
+export function digestText(events: NotifyEvent[], preview: NotifyPreview, language: Language, label: (project: string) => string): Pick<NotifyMessage, 'title' | 'body'> {
+  const texts = textsOf(language)
+  if (preview === 'none') return { title: 'Even Keel', body: texts.waiting }
+  const lines = events.map((event) => {
+    const { title, body } = messageText(event, preview, language, label)
+    return `${title}: ${body}`
+  })
+  return { title: texts.digest(events.length), body: lines.join('\n') }
+}

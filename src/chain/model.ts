@@ -396,6 +396,8 @@ export interface DispatcherDeps {
   machine: MachinePort
   /** Hub: keep the task in the archive before its machine cleanup. */
   archiveClosed?: (project: string, task: string) => void
+  /** Writes an entry of the event log: the chain that ran out of tasks (BTN-123); absent — none written. */
+  event?: (draft: EventDraft) => void
   /** The projects of the config as it is now. */
   projects: () => string[]
   /** How many chains run at once; the rest wait in the queue. With `machines` — the own machine's capacity. */

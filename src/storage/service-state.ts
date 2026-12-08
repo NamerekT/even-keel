@@ -16,7 +16,10 @@ import type { Queryable } from './database.js'
  * `memory.transferred` — the projects whose `memory_records` went into their memory folder on the hub (`string[]`, BTN-1646);
  * `memory.folders` — by machine, its folders outside the projects' pools bound to their memory (`MemoryFolder[]`, BTN-1648);
  * `config.own` — the machines whose `settings.json` and `CLAUDE.md` stay out of the configuration's sync (`string[]`, BTN-1745);
- * `machines.accountLinks` — by machine, the hub's account folder → the machine's linked to it by hand (`AccountLinks`, EKR-170).
+ * `machines.accountLinks` — by machine, the hub's account folder → the machine's linked to it by hand (`AccountLinks`, EKR-170);
+ * `notify.secrets` — a notification channel's id to its secrets: a bot's token, a webhook's address (BTN-123);
+ * `notify.held` — the notifications held over the quiet hours for the digest (`HeldEvent[]`, BTN-123);
+ * `notify.actions` — the actions notifications offered and not done yet (`IssuedAction[]`, BTN-123).
  */
 export type StateName =
   | 'updates.dismissed'
@@ -35,6 +38,9 @@ export type StateName =
   | 'memory.folders'
   | 'config.own'
   | 'machines.accountLinks'
+  | 'notify.secrets'
+  | 'notify.held'
+  | 'notify.actions'
 
 /** `undefined` — never written. */
 export async function stateValue(db: Queryable, name: StateName): Promise<unknown> {

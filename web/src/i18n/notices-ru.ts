@@ -49,9 +49,11 @@ const UPDATE_BLOCKS: Record<UpdateBlock | 'storage', string> = {
 // The server's messages in Russian; the keys and values come from src/notice/en.ts.
 import { REVIEW_NOTICES_RU } from './notices-review-ru.js'
 import { TRANSFER_NOTICES_RU } from './notices-transfer-ru.js'
+import { NOTIFY_NOTICES_RU } from './notices-notify-ru.js'
 
 export const noticesRu: NoticeTexts = {
   ...REVIEW_NOTICES_RU,
+  ...NOTIFY_NOTICES_RU,
   ...TRANSFER_NOTICES_RU,
   'account.overageRisk': () => 'Расход сверх лимита возможен до его обнаружения Even Keel.',
   'account.overagePolicy': () => 'Even Keel останавливает сессию при платном расходе, а у Claude — и при исчерпанном запасе подписки, и ждёт его сброса. Сигнал может отставать на пять минут: задайте жёсткий денежный лимит у провайдера.',
@@ -903,6 +905,7 @@ export const noticesRu: NoticeTexts = {
   'config.backupDir': (p) => `backup.dir должен быть абсолютным путём к папке или пустым, а не ${p.value}`,
   'config.machinesAddress': (p) => `Адрес хаба для машин должен быть именем хоста или IP-адресом, при нужде с портом через двоеточие, или пустым, а не ${p.value}`,
   'config.memoryMirror': (p) => `Зеркало памяти должно быть адресом, куда git может сделать push, без пробелов и без дефиса в начале, или пустым, а не ${p.value}`,
+  'config.notifications': (p) => `В настройках уведомлений неверно поле ${p.field}: исправьте его в разделе «Уведомления» настроек или удалите ключ`,
   'config.memoryMirrorPassword': () => 'В адресе зеркала памяти есть пароль: укажите адрес без него, а войти git пусть сможет по SSH-ключу или через свой credential helper',
   'memory.mirrorPrivate': (p) => `Память проектов копируется в ${p.address}. Even Keel не может проверить, приватный ли этот репозиторий: убедитесь, что никто другой его не читает, — в памяти бывают личные заметки и подробности ваших проектов.`,
   'memory.configConflict': (p) =>

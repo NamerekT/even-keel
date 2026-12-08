@@ -4,6 +4,11 @@ export const FULL = {
   allowedHosts: [' Box.Example.com '],
   machinesAddress: ' Hub.Example.com:8443 ',
   memoryMirror: ' git@example.com:backup/memory.git ',
+  notifications: {
+    channels: [{ id: 'c1', kind: 'telegram', name: ' Phone ', address: '@example_bot', events: ['ask', 'red', 'gone'] }],
+    quiet: { on: true, from: '23:00', to: '07:30', zone: 'Europe/Berlin', urgent: true },
+    preview: 'event',
+  },
   parallel: 2,
   unattended: true,
   trimTools: false,
@@ -82,6 +87,7 @@ export const FULL = {
       huly: 'ABC',
       mergeInto: ' ABC ',
       carryAgent: true,
+      notify: false,
       chain: { requiredMilestones: ['v1.0.1'], excludedMilestones: [] },
     },
     // Without git: its slots, PR mode and guard of main are read as off.

@@ -14,7 +14,12 @@ export type WatchInput = EventsInput &
     account: Pick<EvenKeelState['account'], 'accounts' | 'pool'>
     trackers: Pick<TrackerView, 'title' | 'missingStatuses'>[]
     config: { feeds: Record<string, Pick<FeedView, 'id' | 'key'>[]> }
+    /** The release newer than the installed one (BTN-123); absent — a caller with no update check. */
+    updates?: Pick<EvenKeelState['updates'], 'available'>
   }
+
+/** How long before its end a sign-in is news (BTN-123): enough to sign in again on a weekday. */
+export const SIGN_IN_NOTICE_MS = 3 * 24 * 3600_000
 
 /** A chain as the log tells its changes: its pause, and the error it is held on unless another entry says it. */
 interface ChainMark {
@@ -66,7 +71,7 @@ const toldElsewhere = (error: Notice) => error.code === 'chain.limitSpent' || (/
 /** A path relative to a folder, `null` outside it; the server passes `relativeUnder`, which the page's bundle cannot load. */
 export type RelativeOf = (path: string, folder: string) => string | null
 
-export function watchedOf(state: WatchInput, relative: RelativeOf = () => null): Watched {
+export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, now: Date = new Date()): Watched {
   const conditions = new Map<string, EventDraft>()
   const quiet: string[] = []
   for (const event of pageEvents(state)) {
@@ -110,6 +115,17 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null):
       place: { view: 'accounts' },
     })
   }
+  for (const entry of state.account.accounts) {
+    const left = entry.loginExpiresAt === null ? NaN : Date.parse(entry.loginExpiresAt) - now.getTime()
+    if (entry.needsLogin || !(left > 0 && left <= SIGN_IN_NOTICE_MS)) continue
+    conditions.set(`signIn|${entry.key}|${entry.loginExpiresAt}`, {
+      level: 'warning',
+      notice: notice('eventLog.signInEnds', { key: entry.name ?? entry.key, at: entry.loginExpiresAt! }),
+      place: { view: 'accounts' },
+    })
+  }
+  const release = state.updates?.available
+  if (release != null) conditions.set(`update|${release.version}`, { level: 'info', notice: notice('eventLog.update', { version: release.version }), place: { view: 'settings', project: null } })
   for (const [key, draft] of missingStatusDrafts(state)) conditions.set(key, draft)
   const gateway = state.packages.gateway
   if (gateway !== null) conditions.set(`gateway|${JSON.stringify(gateway)}`, { level: 'error', notice: gateway, place: null })

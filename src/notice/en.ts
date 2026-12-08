@@ -10,10 +10,12 @@ export { AGENT_NAMES, FORGES, MODELS_NAMED, PROVIDER_NAMES, megabytes, npmTroubl
 // The English texts of the server's messages: the log and the English page both read them.
 import { REVIEW_NOTICES } from './en-review.js'
 import { TRANSFER_NOTICES } from './en-transfer.js'
+import { NOTIFY_NOTICES } from './en-notify.js'
 
 export const en = {
   ...REVIEW_NOTICES,
   ...TRANSFER_NOTICES,
+  ...NOTIFY_NOTICES,
   'account.overageRisk': () => 'Paid usage may start before Even Keel detects it.',
   'account.overagePolicy': () => 'Even Keel stops on paid usage or, for Claude, a spent included allowance, and waits for its reset. Detection may lag five minutes: set a hard spending cap with the provider.',
   'account.overageAdvice': (p: { provider: 'claude' | 'chatgpt' | 'github' }) => p.provider === 'chatgpt'
@@ -924,6 +926,7 @@ export const en = {
   'config.backupDir': (p: { value: string }) => `config: backup.dir must be an absolute folder path or empty, got ${p.value}`,
   'config.machinesAddress': (p: { value: string }) => `config: machinesAddress must be a host name or an IP address, a port after a colon if needed, or empty, got ${p.value}`,
   'config.memoryMirror': (p: { value: string }) => `config: memoryMirror must be an address git can push to, with no spaces and no leading dash, or empty, got ${p.value}`,
+  'config.notifications': (p: { field: string }) => `config: notifications.${p.field} is not valid: fix it on the Notifications page of the settings or remove the key`,
   'config.memoryMirrorPassword': () => 'config: memoryMirror holds a password: give the address without it and let git sign in by an SSH key or its credential helper',
   'memory.mirrorPrivate': (p: { address: string }) => `The project memory is copied to ${p.address}. Even Keel cannot tell whether that repository is private: make sure nobody else can read it, since the memory may hold personal notes and details of your projects.`,
   'memory.configConflict': (p: { file: string; machine: string }) =>

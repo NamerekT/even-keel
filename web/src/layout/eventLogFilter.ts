@@ -22,7 +22,12 @@ const categories = {
   'eventLog.chainResumed': 'chain',
   'eventLog.chainHeld': 'chain',
   'eventLog.conflict': 'chain',
+  'eventLog.chainEnded': 'chain',
   'eventLog.ask': 'questions',
+  // An answer or a switch done from a notification (BTN-123): what was done, by the question or account it touched.
+  'eventLog.notifyAction': 'questions',
+  'eventLog.signInEnds': 'limits',
+  'eventLog.update': 'system',
   'eventLog.red': 'main',
   'eventLog.ciRed': 'main',
   'eventLog.ciRerun': 'main',

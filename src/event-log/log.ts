@@ -9,6 +9,9 @@ import { GRACE_MS, launchDraft, observe, settingsDrafts, stopDraft, watchedOf, t
 /** The entries the log keeps, the newest; a new one over it pushes out the oldest, from the database too. */
 export const EVENT_LOG_LIMIT = 3000
 
+/** A chain gone from the active ones within this after it ran out of tasks left by that end, not a stop. */
+const ENDED_MS = 60_000
+
 /** Where the log's writes go: behind, in the service (`Writes`). */
 export interface EventStore {
   save: (entry: EventEntry) => void
@@ -26,6 +29,9 @@ export class EventLog {
   private memory: EventMemory | null
   private readonly restored: Restored | undefined
   private settings: Record<string, unknown> | null = null
+  private readonly listeners: ((entry: EventEntry) => void)[] = []
+  /** The projects whose chain ran out of tasks, by when (ms): their next "stopped" entry is that end. */
+  private readonly ended = new Map<string, number>()
 
   constructor(
     loaded: { entries: EventEntry[]; memory: EventMemory | null },
@@ -51,18 +57,38 @@ export class EventLog {
     const entry: EventEntry = { id: String(last === undefined ? 1 : Number(last.id) + 1), at: this.now().toISOString(), ...draft }
     this.list.push(entry)
     this.store.save(entry)
+    if (draft.notice.code === 'eventLog.chainEnded') this.ended.set((draft.notice.params as { project: string }).project, Date.parse(entry.at))
     if (this.list.length > EVENT_LOG_LIMIT) {
       this.list.splice(0, this.list.length - EVENT_LOG_LIMIT)
       this.store.prune(this.list[0]!.id)
     }
     this.changed()
+    for (const listener of this.listeners) listener(entry)
   }
 
   observe(state: WatchInput): void {
-    const step = observe(this.memory, watchedOf(state, relativeUnder), this.now(), this.restored)
+    const now = this.now()
+    const step = observe(this.memory, watchedOf(state, relativeUnder, now), now, this.restored)
     this.memory = step.memory
     if (step.changed) this.store.remember(step.memory)
-    for (const draft of step.drafts) this.add(draft)
+    for (const draft of step.drafts) {
+      if (this.endedBefore(draft, now)) continue
+      this.add(draft)
+    }
+  }
+
+  /** Each entry after it is added: the notifications (BTN-123). */
+  listen(listener: (entry: EventEntry) => void): void {
+    this.listeners.push(listener)
+  }
+
+  /** The chain ran out of tasks (BTN-123): its entry says so, the "stopped" one its leaving the active chains brings is dropped. */
+  private endedBefore(draft: EventDraft, now: Date): boolean {
+    if (draft.notice.code !== 'eventLog.chainStopped') return false
+    const project = (draft.notice.params as { project: string }).project
+    const at = this.ended.get(project)
+    this.ended.delete(project)
+    return at !== undefined && now.getTime() - at < ENDED_MS
   }
 
   /** The settings in the shape of the config file (`ConfigStore.raw`); the first ones are only remembered. */

@@ -19,7 +19,7 @@ describe('Even Keel settings HTTP routes', () => {
   })
 
   // These fields have dedicated routes or are set by hand only, and are not forwarded by project/settings.
-  const { protection, notices, milestoneOrder, badge, slotCleanup, leaks, ownLeaks, ...defaults } = projectFormDefaults()
+  const { protection, notices, notify, milestoneOrder, badge, slotCleanup, leaks, ownLeaks, ...defaults } = projectFormDefaults()
   const chain = { ...defaults.chain, terminal: ['Done'], excludedLabels: ['Manual'] }
   const form = { ...defaults, width: 2, name: 'Web shop', branch: 'master', tracker: 'github', trackerProject: 'octo-org/abc', slot: 2, color: 3, brief: false, chain, provider: 'codex', models: { codex: 'gpt-6.1-sol' },remoteProfiles: { forgejo: 'own' } }
 
@@ -132,8 +132,9 @@ describe('Even Keel settings HTTP routes', () => {
       ci: { guard: true, kinds: ['github'], waitMinutes: 15, recheckMain: false, fixTask: true, rerunFailed: false },
       fillMilestone: true,
     }
-    // Notices are written through their own route.
+    // Notices and notifications are written through their own routes.
     delete shared.notices
+    delete shared.notifications
     const started = { ...shared, parallel: 1 }
     const response = await fetch(base + '/api/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...shared, base: started }) })
     expect(response.status).toBe(200)
