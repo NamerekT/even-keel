@@ -167,6 +167,21 @@ describe('the moves of a task session over the link', () => {
     expect(made.journal).toEqual([{ at: NOW, project: PROJECT, task: 'ABC-1', sessionId: 'session-1', reason: 'answer', previous: 'session-1' }])
   })
 
+  it('carries "Reconnect" to the machine and journals it as a resume for packages (BTN-2041)', async () => {
+    const made = await started()
+    const from: unknown[] = []
+    Object.assign(made.local, {
+      handoff: () => session,
+      reply: async (_task: string, _session: HandoffSession, _prompt: string, user: unknown) => {
+        from.push(user)
+        return 'session-2'
+      },
+    })
+    expect(await made.moves.deliver(made.chain, made.current, session, 'Reconnected.', null, 'answer', 'reconnect')).toBe(true)
+    expect(from).toEqual(['reconnect'])
+    expect(made.journal).toEqual([{ at: NOW, project: PROJECT, task: 'ABC-1', sessionId: 'session-2', reason: 'resume', cause: 'packages', previous: 'session-1' }])
+  })
+
   /** The hub's chain after its restart: the task as the hub kept it mid-move, before the move's end reached it. */
   const restarted = (current: CurrentTask): { chain: ActiveChain; current: CurrentTask } => {
     const kept = structuredClone(current)

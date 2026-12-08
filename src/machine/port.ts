@@ -10,6 +10,9 @@ import type { PackagesHeld } from '../state.js'
 import type { MovesPort } from './move-call.js'
 import type { TaskBrief } from '../tracker/source.js'
 
+/** Whose words a reply carries and how they may reach the session (`MachinePort.reply`). */
+export type ReplyFrom = boolean | 'typed' | 'reconnect'
+
 /** Prepared on the hub; applied and retained on the machine without a tracker read. */
 export interface LaunchBrief {
   prompt: string
@@ -60,8 +63,9 @@ export interface MachinePort {
    * `user` — the prompt is the user's own answer or chat message: a live session not waiting on a question takes it
    * through its inbox socket instead, with no stop (BTN-1322). `typed` — Even Keel's own words on the user's behalf, the
    * continue after a sign-in (BTN-2024): typed in by the daemon, never the inbox, whose frame shows them as mail.
+   * `reconnect` — the chat's "Reconnect" (BTN-2041): always a stop and a resume with the project's current packages.
    */
-  reply: (task: string, session: HandoffSession, prompt: string, user?: boolean | 'typed') => Promise<string>
+  reply: (task: string, session: HandoffSession, prompt: string, user?: ReplyFrom) => Promise<string>
   /** Command. Stops the session and starts a new one of the task in the same folder with the handoff prompt; returns its id. */
   relay: (task: string, session: HandoffSession, prompt: string, reason: HandoffReason, brief?: LaunchBrief) => Promise<string>
   /** Command. Stops a session, mid-turn too: a red main or detected subscription overage (invariant 1). */

@@ -383,6 +383,11 @@ export class Dispatcher {
     return this.carries.of(from)
   }
 
+  /** Invariant 1, exception 17 (BTN-2041): throws unless the session may be reconnected now; the resume runs in turn. */
+  reconnect(project: string, task: string, sessionId: string): void {
+    void this.talks.reconnect(project, task, sessionId)
+  }
+
   restart(project: string, task: string, confirmed?: SilentRestart): void {
     this.talks.restart(project, task, confirmed)
   }

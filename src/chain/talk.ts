@@ -2,6 +2,8 @@ import { englishOf, fail, noticeOf } from '../notice/notice.js'
 import type { SilentRestart } from '../sessions/silence.js'
 import { acceptable, answerable } from './answers.js'
 import type { TaskMoves as Handovers } from '../machine/tasks.js'
+import type { ReplyFrom } from '../machine/port.js'
+import { PROMPTS } from './prompts.js'
 import { answeredLanding } from './landings.js'
 import { requireLimit } from './limitNotice.js'
 import type { ActiveChain, ChainState, CurrentTask, DispatcherDeps } from './model.js'
@@ -96,8 +98,19 @@ export class Talks {
     return this.reply(project, task, sessionId, null, prompt, restart ? false : 'typed')
   }
 
-  private reply(project: string, task: string, sessionId: string, ask: string | null, prompt: string, user: boolean | 'typed'): Promise<boolean> {
-    const { chain, current, session } = this.answerable(project, task, sessionId, ask)
+  /**
+   * Invariant 1, exception 17 (BTN-2041): the chat's "Reconnect" stops the session and resumes it with the project's
+   * current packages. Never mid-turn; a turn that ended on its own background command counts as ended.
+   */
+  reconnect(project: string, task: string, sessionId: string): Promise<boolean> {
+    if (this.deps.machine.asked(task) !== null) throw fail('reconnect.asking', { task })
+    const { midTurn } = this.answerable(project, task, sessionId, null, true)
+    if (midTurn && !this.deps.machine.shell(task)) throw fail('chain.midTurn', { task })
+    return this.reply(project, task, sessionId, null, PROMPTS[this.deps.promptLanguage(task)].reconnect, 'reconnect', midTurn)
+  }
+
+  private reply(project: string, task: string, sessionId: string, ask: string | null, prompt: string, user: ReplyFrom, shell = false): Promise<boolean> {
+    const { chain, current, session } = this.answerable(project, task, sessionId, ask, shell)
     const delivery = this.host.work().then(async () => {
       // The step it waited behind may have closed the task, whose cleanup takes the folder the session resumes in (BTN-1331).
       if (await this.host.closed(project, task)) {

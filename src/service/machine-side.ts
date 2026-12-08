@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { CLAUDE } from '../claude/name.js'
+import { handoffsOf } from '../chain/launches.js'
+import { changedPackages, type ChangedDeps } from '../packages/started.js'
 import { AccountIdentities } from '../limits/identity.js'
 import { accountTie, type AccountTie } from '../limits/polls.js'
 import { MachineEnd, type FolderMarks, type HubTransport } from '../link/machine.js'
@@ -150,6 +152,12 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     }
   }
   const ownRun = (project: string, task: string): boolean => !sameJson(machine.choiceFor(project, task), machine.choiceFor(project))
+  const changes: ChangedDeps = {
+    started: machine.startedPackages,
+    runOf: (sessionId) => handoffsOf(machine.journal, sessionId),
+    current: (project, task) => machine.packages.namesFor(project, task),
+    pinned: (project, task) => machine.packages.pinnedNames(project, task),
+  }
   const services = wireMachineServices(machine, {
     steer: (task, session, prompt) => steer(machine, task, session, prompt),
     tell: (task, session, prompt) => toldWaiting(machine, task, session, prompt),
@@ -197,7 +205,10 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
       return machine.sessions.map((view) => {
         const warm = machine.keepWarm.kept(view.sessionId, view.cache)
         const byIt = byTrial(view, trial)
-        return warm === null && !byIt ? view : { ...view, ...(warm !== null && { warm }), ...(byIt && { cacheTrial: true }) }
+        const packagesChanged = view.agent === CLAUDE ? changedPackages(changes, view.sessionId) : undefined
+        return warm === null && !byIt && packagesChanged === undefined
+          ? view
+          : { ...view, ...(warm !== null && { warm }), ...(byIt && { cacheTrial: true }), ...(packagesChanged !== undefined && { packagesChanged }) }
       })
     },
     mailbox: () => Object.fromEntries(machine.sessions.flatMap((view): [string, SessionMail][] => {

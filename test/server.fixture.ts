@@ -31,6 +31,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
     skip: record('skip'),
     unskip: record('unskip'),
     restart: record('restart'),
+    reconnect: record('reconnect'),
     dismiss: record('dismiss'),
     setUnattended: record('setUnattended'),
     setTrimTools: record('setTrimTools'),

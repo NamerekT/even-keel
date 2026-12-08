@@ -325,7 +325,9 @@ export function fakeCommand(state: EvenKeelState, name: string, body: Record<str
   if (name === 'view/tests') return { ...state, showTests: { ...state.showTests, [body.page === 'stats' ? 'stats' : 'home']: body.on === true } }
   if (name === 'stats/tally') return fakeTally(state, body)
   if (name === 'session/answer') return body.renew === true ? renew(state, body) : fakeAnswer(state, body)
-  if (name === 'session/mail/dismiss') return fakeDismissMail(state, String(body.sessionId))
+  // The session resumes with the current packages: the banner goes (BTN-2041).
+  if (name === 'session/reconnect') return { ...state, sessions: state.sessions.map(({ packagesChanged: _, ...each }) => each) }
+  if (name === 'session/mail/dismiss')return fakeDismissMail(state, String(body.sessionId))
   if (name === 'task/ready') return fakeReady(state, String(body.task))
   if (name === 'task/unready') return fakeUnready(state, String(body.task))
   if (name === 'task/labels') return fakeRelabel(state, String(body.task), { add: body.add as string[], remove: body.remove as string[] })

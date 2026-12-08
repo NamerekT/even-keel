@@ -86,6 +86,8 @@ export interface PlainTexts {
 /** `main` in the texts is the project's main branch, whatever it is called. */
 export interface PromptTexts {
   resume: string
+  /** The chat's "Reconnect" (BTN-2041): the session is resumed with the project's current packages, nothing else to do. */
+  reconnect: string
   /** Out of PR mode: the session merges its branch itself, or marks a task with nothing to merge. */
   cleanup: (main: string) => string
   unchanged: UnchangedTexts
@@ -188,6 +190,8 @@ const MEMORY_RU =
 export const PROMPTS: Record<Language, PromptTexts> = {
   ru: {
     resume: 'Лимит сброшен — продолжай с того же места.',
+    reconnect:
+      'Пакеты проекта изменились, и Even Keel возобновил сессию с текущим набором: инструменты включённых пакетов теперь есть, выключенных — больше нет. Больше ничего делать не нужно: ответь одной строкой и жди следующего сообщения.',
     cleanup: (main) =>
       [
         fill`- Когда задача готова и проверки проходят, закоммить работу и сам влей ветку в ${main} основного чекаута (git merge --no-edit в основной рабочей копии): слияние закрывает задачу. Worktree и ветку после этого не трогай и ${main} не пушь — уборку сделает Even Keel.`,
@@ -381,6 +385,8 @@ export const PROMPTS: Record<Language, PromptTexts> = {
   },
   en: {
     resume: 'The usage limit has reset — carry on from where you stopped.',
+    reconnect:
+      "The project's packages changed, and Even Keel resumed this session with the current set: the tools of the packages switched on are here now, those switched off are gone. Nothing else to do: answer in one line and wait for the next message.",
     cleanup: (main) =>
       [
         fill`- When the task is done and the checks pass, commit it and merge the branch into ${main} of the main checkout yourself (git merge --no-edit in the main working copy): the merge closes the task. After that leave the worktree and the branch alone and do not push ${main} — Even Keel cleans up.`,

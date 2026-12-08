@@ -11,6 +11,7 @@ import type { SlotUse } from '../git/slot.js'
 import { AccountIdentities } from '../limits/identity.js'
 import { folderHere } from '../machine/account-here.js'
 import { BriefCopy } from '../machine/brief.js'
+import { StartedPackages } from '../packages/started.js'
 import { MachineConfig, SELECTION_EVENT, type CliChoices } from '../machine/config.js'
 import { setMachineValue } from '../machine/state.js'
 import type { Notice } from '../notice/notice.js'
@@ -86,7 +87,10 @@ export interface MachineOwn {
   stopTaskSessions: (project: string, repo: string, task: string, count: number, shared?: boolean) => ReturnType<typeof stopTaskSessions>
   taskRun: (task: string, cwd: string, account: string) => SetupRun
   syncProject: (project: string) => Promise<Notice | null>
-  resumeWith: (task: string, session: HandoffSession, prompt: string) => Promise<string>
+  /** `reconnect` — always a stop and a resume with the current packages, never into the live session (BTN-2041). */
+  resumeWith: (task: string, session: HandoffSession, prompt: string, reconnect?: boolean) => Promise<string>
+  /** The packages each task session started with (BTN-2041). */
+  startedPackages: StartedPackages
   approved: (task: string, session: HandoffSession, prompt: string) => boolean
   /** The user's message into the session's inbox socket (`chain.toldInbox`, BTN-1322); `false` — it goes another way. */
   toldInbox: (task: string, session: HandoffSession, prompt: string) => Promise<boolean>
@@ -171,7 +175,8 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
     stopTaskSessions: (project, repo, task, count, shared = false) => stopTaskSessions(ctx, project, repo, task, count, shared),
     taskRun: (task, cwd, account) => chain.taskRun(ctx, task, cwd, account),
     syncProject: (project) => chain.syncProject(ctx, project),
-    resumeWith: (task, session, prompt) => chain.resumeWith(ctx, task, session, prompt),
+    resumeWith: (task, session, prompt, reconnect = false) => chain.resumeWith(ctx, task, session, prompt, reconnect),
+    startedPackages: new StartedPackages(),
     approved: (task, session, prompt) => chain.approved(ctx, task, session, prompt),
     toldInbox: (task, session, prompt) => chain.toldInbox(ctx, task, session, prompt),
     typedIn: (task, session, prompt) => chain.typedIn(ctx, task, session, prompt),

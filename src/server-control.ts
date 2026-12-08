@@ -72,6 +72,8 @@ export interface ChainControl {
   skip(project: string, task: string): void
   unskip(project: string, task: string): void
   restart(project: string, task: string, confirmed?: import('./sessions/silence.js').SilentRestart): void
+  /** The chat's "Reconnect" (BTN-2041): the task's session resumes with the project's current packages. */
+  reconnect(project: string, task: string, sessionId: string): void
   dismiss(project: string, task: string): void
   /** "Accept as answer" (BTN-885): the last message of the task's session `sessionId` goes on it as a comment, the task to Done. */
   accept(project: string, task: string, sessionId: string): Promise<void>

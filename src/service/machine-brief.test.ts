@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { splitUserMessage } from '../chain/user-message.js'
+import { StartedPackages } from '../packages/started.js'
 import { launchBriefs, wireBriefed } from './chain-prompts.js'
 import type { ChainContext } from './chain.js'
 import { wireMachine } from './machine-chain.js'
@@ -177,6 +178,8 @@ describe('the project memory in a launch on the machine (BTN-1647)', () => {
       planFor: (_task: string, prompt: string) => ({ prompt, model: 'example', provider: agent, fallback: null }),
       agentExtras: () => ({}),
       settingsFor: async () => undefined,
+      packages: { namesFor: () => [] },
+      startedPackages: new StartedPackages(),
       launchIn,
     } as unknown as MachineContext
     await wireMachine(ctx, async () => {}).launch('p1', 'ABC-1', undefined, { prompt: '\nTask brief\n', memory: '\nMemory tools\n' })

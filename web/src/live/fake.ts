@@ -594,6 +594,13 @@ export function createFakeSource(search: string): LiveSource {
     current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? cut : each))
     current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: cut.sessionId, since: ago(42) } }]
   }
+  // The project's packages changed since the session started: the chat's "Reconnect" banner (BTN-2041).
+  if ((params.get('chain') === 'packages' || params.get('chain') === 'packagesBusy') && current.state !== null && active) {
+    const base = session('ABC-5', contextTokens, params.get('chain') === 'packages' ? 'waiting' : 'working')
+    const changed: SessionView = { ...base, waitingFor: null, asking: false, ask: null, packagesChanged: { added: ['gmail-drafts'], removed: ['figma'] } }
+    current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? changed : each))
+    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: changed.sessionId, since: ago(42) } }]
+  }
   if ((params.get('chain') === 'mail' || params.get('chain') === 'steer') && current.state !== null && active) {
     const working = session('ABC-5', contextTokens)
     current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? working : each))

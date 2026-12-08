@@ -418,6 +418,16 @@ export class Packages {
     }
   }
 
+  /** The names of the packages a start of the task would get now (BTN-2041); only reads, the pin stays. */
+  namesFor(project: string, task: string): string[] {
+    return Object.keys(installsFor(this.file, project, task, this.builtIn))
+  }
+
+  /** The names of the packages the task's pin holds: the set its last start got. */
+  pinnedNames(project: string, task: string): string[] {
+    return Object.keys(this.file.pins[project]?.[task] ?? {})
+  }
+
   /** Whether a session's `plugins` bring the built-in one, whose hooks ask for the chat's mail mid-turn. */
   bringsMail(plugins: SessionPlugin[] | undefined): boolean {
     return this.builtIn !== undefined && plugins?.some((each) => each.package === this.builtIn) === true

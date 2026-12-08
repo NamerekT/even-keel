@@ -89,6 +89,7 @@ export const en = {
   'account.opencodeCopilot': () => 'OpenCode does not run on Copilot Free: it needs a paid Copilot plan',
   'answer.moved': (p: { task: string }) => `answer: the session of ${p.task} has moved on since the question; the answer was not sent`,
   'answer.busy': (p: { task: string }) => `answer: the session of ${p.task} is working; answer once it waits`,
+  'reconnect.asking': (p: { task: string }) => `reconnect: the session of ${p.task} waits on its question; answer it, then reconnect`,
   'answer.closed': (p: { task: string }) => `${p.task} is already closed, so the message was not sent. Put what it asks into a new task.`,
   'answer.empty': () => 'answer: the reply is empty',
   'answer.file': (p: { name: string }) => `answer: the file ${p.name} could not be saved`,
@@ -1124,7 +1125,7 @@ const NPM_TROUBLE: Record<ReturnType<typeof npmTrouble>, (code: string) => strin
 }
 
 /** What moved a session that goes on (`launchDraft`): the reason of its launch log entry, and for a resume its cause. */
-export type ContinuedWhy = 'answer' | 'resume' | 'review' | 'landing' | 'limit' | 'credit' | 'mainFixed' | 'transient' | 'cutOff'
+export type ContinuedWhy = 'answer' | 'resume' | 'review' | 'landing' | 'limit' | 'credit' | 'mainFixed' | 'transient' | 'cutOff' | 'packages'
 /** What made a new session in place of the previous one: the entry's cause, or a restart or a checkpoint without one. */
 export type HandoffWhy = RelayCause | 'restart' | 'checkpoint'
 
@@ -1138,6 +1139,7 @@ const CONTINUED: Record<ContinuedWhy, string> = {
   mainFixed: 'the session was resumed after main was fixed',
   transient: 'the session was resumed after a temporary model error',
   cutOff: 'the session was told to go on after a restart broke its turn off',
+  packages: 'the session was reconnected with the project\'s current packages',
 }
 
 const HANDOFFS: Record<HandoffWhy, string> = {
@@ -1151,6 +1153,7 @@ const HANDOFFS: Record<HandoffWhy, string> = {
   landing: 'after a merge that did not land',
   transient: 'after a temporary model error',
   cutOff: 'after a restart broke a turn off',
+  packages: 'reconnected with the current packages',
   returned: 'after the task came back',
   unblocked: 'after the blockers closed',
   unskipped: 'after Skip was undone',

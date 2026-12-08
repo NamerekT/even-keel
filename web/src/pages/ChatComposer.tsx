@@ -17,6 +17,8 @@ import { holdKey, sendAhead, shownAsk } from './composerHold.js'
 import { lockReason } from './composerLock.js'
 import { useAcceptClosed } from './acceptClosed.js'
 import { ComposerBanner } from './ComposerBanner.js'
+import { PackagesBanner } from './PackagesBanner.js'
+import { usePackagesClosed } from './packagesClosed.js'
 import { ComposerBox } from './ComposerBox.js'
 import { useChatDraft, type DraftOwner } from './useChatDraft.js'
 import { encoded } from './fileCopy.js'
@@ -90,6 +92,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
   const [acceptClosed, closeAccept] = useAcceptClosed(session)
   const [unsavedClosed, setUnsavedClosed] = useState<string | null>(null)
   const [cutOffClosed, setCutOffClosed] = useState<string | null>(null)
+  const [packagesClosed, closePackages] = usePackagesClosed(session.sessionId)
   // The question being answered leaves at once; a refusal brings it back with its picks, which follow the session's
   // question rather than the shown one.
   const [pending, setPending] = useState<string | null>(null)
@@ -263,6 +266,11 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
           >
             {t.session.cutOffTitle}
           </ComposerBanner>
+        )}
+      </FoldPresence>
+      <FoldPresence className="chat__banner">
+        {session.packagesChanged !== undefined && !closed && !handing && !packagesClosed && (
+          <PackagesBanner project={project} task={task} session={session} change={session.packagesChanged} onClose={closePackages} />
         )}
       </FoldPresence>
       {!asking && (

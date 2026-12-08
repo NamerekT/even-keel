@@ -5,7 +5,7 @@ import { handoverMemory, Handovers, type HandoverMemory } from './handover.js'
 import type { MoveDeps } from './host.js'
 import { applyFields, fieldsOf, followDue, guardDue, MOVE_STATE_EVENT, type MoveCall, type MoveDone, type MoveFields, type MoveName, type MoveSaved } from './move-call.js'
 import { OverageStops } from './overage.js'
-import type { MachinePort } from './port.js'
+import type { MachinePort, ReplyFrom } from './port.js'
 
 export * from './move-call.js'
 
@@ -197,13 +197,13 @@ export class MachineMoves {
         value = await new OverageStops(deps, (_, notice) => (halt = { notice, keep: false })).guard(chain)
         break
       case 'deliver': {
-        const [session, prompt, ask, move, user] = args as [HandoffSession, string, string | undefined, 'answer' | 'review' | undefined, boolean | undefined]
-        value = await handovers.deliver(chain, task(), session, prompt, ask ?? null, move, user === true)
+        const [session, prompt, ask, move, user] = args as [HandoffSession, string, string | undefined, 'answer' | 'review' | undefined, unknown]
+        value = await handovers.deliver(chain, task(), session, prompt, ask ?? null, move, replyFrom(user))
         break
       }
       case 'deliverLoose': {
-        const [loose, session, prompt, user] = args as [string, HandoffSession, string, boolean | undefined]
-        value = await handovers.deliverLoose(project, loose, session, prompt, user === true)
+        const [loose, session, prompt, user] = args as [string, HandoffSession, string, unknown]
+        value = await handovers.deliverLoose(project, loose, session, prompt, replyFrom(user))
         break
       }
       case 'replace': {
@@ -234,4 +234,9 @@ export class MachineMoves {
       ...(halt === undefined ? {} : { halt }),
     }
   }
+}
+
+/** A reply's `user` as the hub's call carries it; anything else is Even Keel's own words. */
+function replyFrom(user: unknown): ReplyFrom {
+  return user === true || user === 'typed' || user === 'reconnect' ? user : false
 }

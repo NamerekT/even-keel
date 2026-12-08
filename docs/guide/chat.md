@@ -64,6 +64,8 @@ On a phone there is no such line: the ring stands in the chat's head, next to �
 
 Anything else the chat has to tell you — a message it could not send, a question the session has not saved yet, an answer to accept — comes as a banner over the reply box, with its button and a ✕ that closes it.
 
+A session keeps the packages it started with. When a package of the project is turned on or off while a Claude session of a task runs, its chat shows **Project packages changed**; hover the line to see which packages came and went. **Reconnect** stops the session and resumes it with the current packages: the conversation stays, and the session goes on from where it was. The button waits while the session works or asks you something. ✕ hides the banner for that session in this browser; the session then keeps the old packages until it is reconnected or replaced.
+
 ### The task beside the chat
 
 The sidebar button at the left of the head, the task key beside it, or Ctrl+B (Cmd+B on a Mac) opens the task beside the chat: its status, description, attachments and comments, read only, kept up to date as the task changes. **Open the card** at its bottom closes the chat and opens the full card, where you edit the task and comment.

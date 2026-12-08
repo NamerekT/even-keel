@@ -21,6 +21,7 @@ import { isSpendingLimit } from '../limits/spending.js'
 import { englishOf, noticeOf, type Notice } from '../notice/notice.js'
 import { CUT_OFF_REPLY } from '../sessions/cutoff.js'
 import type { MoveDeps } from './host.js'
+import type { ReplyFrom } from './port.js'
 
 /** What the moves of a machine remember between them, in memory only: kept by the machine, shared by every move. */
 export interface HandoverMemory {
@@ -256,7 +257,8 @@ export class Handovers {
   /**
    * The user's answer, or with `review` the feedback on the task's pull request, resumes the waiting session. `user` —
    * the prompt is the user's own words (`MachinePort.reply`): a live session may take it through its inbox (BTN-1322);
-   * `typed` — only typed in by its daemon (BTN-2024).
+   * `typed` — only typed in by its daemon (BTN-2024); `reconnect` — the chat's "Reconnect" (BTN-2041), a resume with
+   * the current packages, logged as a resume with the cause `packages`.
    */
   async deliver(
     chain: ActiveChain,
@@ -265,7 +267,7 @@ export class Handovers {
     prompt: string,
     ask: string | null,
     move: 'answer' | 'review' = 'answer',
-    user: boolean | 'typed' = false,
+    user: ReplyFrom = false,
   ): Promise<boolean> {
     if (!this.state.active.includes(chain)) {
       return move === 'answer' ? this.deliverLoose(chain.project, current.task, session, prompt, user) : false
@@ -282,7 +284,8 @@ export class Handovers {
     this.deps.save()
     try {
       const sessionId = await this.deps.machine.reply(current.task, session, prompt, user)
-      this.moved(chain, current, move, sessionId, session.sessionId)
+      if (user === 'reconnect') this.moved(chain, current, 'resume', sessionId, session.sessionId, current.starting, 'packages')
+      else this.moved(chain, current, move, sessionId, session.sessionId)
       return true
     } catch (error) {
       if (move === 'answer') {
@@ -294,13 +297,14 @@ export class Handovers {
   }
 
   /** The answer to a session that lives on after its chain stopped: no chain to follow it or to pause on a failure. */
-  async deliverLoose(project: string, task: string, session: HandoffSession, prompt: string, user: boolean | 'typed' = false): Promise<boolean> {
+  async deliverLoose(project: string, task: string, session: HandoffSession, prompt: string, user: ReplyFrom = false): Promise<boolean> {
     if (this.deps.machine.handoff(task)?.sessionId !== session.sessionId) return this.undelivered(task, session, 'the session changed before delivery')
     if (this.state.active.some((chain) => chain.project === project)) return this.undelivered(task, session, 'a chain started before delivery')
     const at = this.deps.now().toISOString()
     try {
       const sessionId = await this.deps.machine.reply(task, session, prompt, user)
-      this.deps.journal({ at, project, task, sessionId, reason: 'answer', previous: session.sessionId })
+      const how = user === 'reconnect' ? { reason: 'resume' as const, cause: 'packages' as const } : { reason: 'answer' as const }
+      this.deps.journal({ at, project, task, sessionId, ...how, previous: session.sessionId })
       return true
     } catch (error) {
       return this.undelivered(task, session, englishOf(noticeOf(error)))

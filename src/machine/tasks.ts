@@ -3,6 +3,7 @@ import type { HandoffReason, HandoffSession } from '../chain/relay.js'
 import { noticeOf, type Notice } from '../notice/notice.js'
 import { Handovers } from './handover.js'
 import type { MoveDeps } from './host.js'
+import type { ReplyFrom } from './port.js'
 import { applyFields, fieldsOf, followDue, guardDue, type MoveCall, type MoveName, type MoveSaved, type MovesPort } from './move-call.js'
 import { OverageStops } from './overage.js'
 
@@ -18,10 +19,10 @@ export interface TaskMoves {
   follow(chain: ActiveChain, current: CurrentTask): Promise<void>
   /**
    * `user` — the prompt is the user's own words: a live session may take it through its inbox (BTN-1322); `typed` — only
-   * typed in by its daemon (BTN-2024).
+   * typed in by its daemon (BTN-2024); `reconnect` — a stop and a resume with the current packages (BTN-2041).
    */
-  deliver(chain: ActiveChain, current: CurrentTask, session: HandoffSession, prompt: string, ask: string | null, move?: 'answer' | 'review', user?: boolean | 'typed'): Promise<boolean>
-  deliverLoose(project: string, task: string, session: HandoffSession, prompt: string, user?: boolean | 'typed'): Promise<boolean>
+  deliver(chain: ActiveChain, current: CurrentTask, session: HandoffSession, prompt: string, ask: string | null, move?: 'answer' | 'review', user?: ReplyFrom): Promise<boolean>
+  deliverLoose(project: string, task: string, session: HandoffSession, prompt: string, user?: ReplyFrom): Promise<boolean>
   replace(chain: ActiveChain, current: CurrentTask, replaced: string, session: HandoffSession): Promise<void>
   renew(chain: ActiveChain, current: CurrentTask, session: HandoffSession, prompt: string): Promise<void>
   handOverCurrent(chain: ActiveChain, current: CurrentTask, session: HandoffSession, reason: Reason, extra?: string): Promise<void>
@@ -91,17 +92,17 @@ class HubMoves implements TaskMoves {
     await this.chained(chain, () => this.run('follow', chain.project, chain, current, []))
   }
 
-  async deliver(chain: ActiveChain, current: CurrentTask, session: HandoffSession, prompt: string, ask: string | null, move?: 'answer' | 'review', user?: boolean | 'typed'): Promise<boolean> {
+  async deliver(chain: ActiveChain, current: CurrentTask, session: HandoffSession, prompt: string, ask: string | null, move?: 'answer' | 'review', user?: ReplyFrom): Promise<boolean> {
     try {
-      return (await this.run('deliver', chain.project, chain, current, user === true || user === 'typed' ? [session, prompt, ask, move, user] : [session, prompt, ask, move])) as boolean
+      return (await this.run('deliver', chain.project, chain, current, user === undefined || user === false ? [session, prompt, ask, move] : [session, prompt, ask, move, user])) as boolean
     } catch (error) {
       return this.undelivered(current.task, session, error)
     }
   }
 
-  async deliverLoose(project: string, task: string, session: HandoffSession, prompt: string, user?: boolean | 'typed'): Promise<boolean> {
+  async deliverLoose(project: string, task: string, session: HandoffSession, prompt: string, user?: ReplyFrom): Promise<boolean> {
     try {
-      return (await this.run('deliverLoose', project, undefined, undefined, user === true || user === 'typed' ? [task, session, prompt, user] : [task, session, prompt], task)) as boolean
+      return (await this.run('deliverLoose', project, undefined, undefined, user === undefined || user === false ? [task, session, prompt] : [task, session, prompt, user], task)) as boolean
     } catch (error) {
       return this.undelivered(task, session, error)
     }

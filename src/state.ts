@@ -74,6 +74,12 @@ export interface UnansweredMail {
   at: string
 }
 
+/** The package names a project turned on and off since a session started. */
+export interface PackagesChange {
+  added: string[]
+  removed: string[]
+}
+
 export interface SessionView {
   task: string
   sessionId: string
@@ -96,6 +102,11 @@ export interface SessionView {
    * BTN-1966): the session waits, and only a message makes it go on. Absent — the turn ended, or the lamp is not `waiting`.
    */
   cutOff?: true
+  /**
+   * The project's packages differ from those the session started with (BTN-2041): the chat offers "Reconnect". Absent —
+   * they do not, or the session is not a Claude Code session of a task.
+   */
+  packagesChanged?: PackagesChange
   /** The last line of the session's last response is `CHECKPOINT: <path>`: it waits to be handed over, not for an answer. */
   checkpoint: boolean
   waitingFor: string | null
