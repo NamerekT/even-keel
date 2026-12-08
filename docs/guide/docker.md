@@ -204,7 +204,7 @@ For an image of your own, run `docker compose build --pull && docker compose up 
 The data folder of an installation on the host cannot be copied into the volume as is: its database stores the host's paths — project checkouts, account folders, task worktrees, the folders of running sessions; on Windows, Windows paths. Only the settings and projects move. Everything else starts afresh in the container:
 
 - tracker profiles and their credentials, the OpenRouter management keys and the agents' sign-ins;
-- tasks of a project on the built-in tracker (keep such a project on the host for now);
+- tasks of a project on the built-in tracker (keep such a project on the host);
 - the chain's state, the launch log, the statistics and the database copies.
 
 1. Let the chains finish their tasks, then stop Even Keel on the host.
@@ -226,4 +226,4 @@ The data folder of an installation on the host cannot be copied into the volume 
 
 5. On the page, add the tracker profiles in **Settings** → **Trackers and CI** and choose each project's profile again. Sign in to the agents' accounts, then check each project's account.
 
-A full move with the database is not available yet.
+A full move with the database is not planned.
