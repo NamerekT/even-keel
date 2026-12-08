@@ -40,6 +40,7 @@ import { isAgentText, turnEnds } from './turnEnds.js'
 import { turnPhase, turnSession, type TurnFacts } from './turnPhase.js'
 import { useFileDrop } from './useFileDrop.js'
 import { NoticeFixButton } from './FixButtons.js'
+import { SelectionReply } from './SelectionReply.js'
 import './transcript.css'
 
 const POLL_MS = 5_000
@@ -482,6 +483,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
               />
             </div>
           ) : null}
+          {listed && <SelectionReply root={listRef} target={() => composerRef.current?.quote} />}
           {blank !== undefined && entries?.length === 0 && loader === 'done' && <p className="placeholder transcript__blank">{blank}</p>}
           {foot !== undefined ? (
             <div className="transcript__foot">

@@ -2,6 +2,7 @@ import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useStat
 import { language, t } from '../i18n/index.js'
 import { isNarrow } from '../layout/useNarrow.js'
 import { ghostOf, matchingItems, menuQuery, snappedSelection, tokenCut, typedItem, withCommand, type MenuItem } from './chatCommands.js'
+import { withQuote } from './chatQuote.js'
 import type { ChatMenu } from './useChatMenu.js'
 import './chatCommands.css'
 
@@ -25,6 +26,8 @@ export interface CommandTextHandle {
   startCommand: () => void
   /** A message went out: on a phone the field lets the focus go, so the keyboard folds and the feed shows whole (BTN-1701). */
   sent: () => void
+  /** "Reply" on text of the feed (BTN-2028): its Markdown quote goes in at the field's last caret, the end before any. */
+  quote: (block: string) => void
 }
 
 /** Where a popover over the field stands, in the field's own coordinates. */
@@ -45,6 +48,7 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
   const tip = useRef<HTMLDivElement>(null)
   const token = useRef<HTMLSpanElement>(null)
   const caret = useRef<number | null>(null)
+  const caretPlaced = useRef(false)
   const menuId = useId()
   const [focused, setFocused] = useState(false)
   const [dismissed, setDismissed] = useState<string | null>(null)
@@ -86,6 +90,18 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
     },
     sent: () => {
       if (isNarrow()) area.current?.blur()
+    },
+    quote: (block) => {
+      const box = area.current
+      // A textarea keeps its caret after a blur: the selection in the feed took the focus, not the caret.
+      const at = box !== null && caretPlaced.current ? Math.min(box.selectionEnd, value.length) : value.length
+      const next = withQuote(value, at, block)
+      if (box === null || disabled || !typedIn(box, value, next.text)) {
+        change(next.text, next.caret)
+        if (!disabled) box?.focus()
+        return
+      }
+      box.setSelectionRange(next.caret, next.caret)
     },
   }))
   // On a phone the tap that focuses a folded draft puts the caret at its end, not where the finger met the one visible
@@ -199,7 +215,10 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
         onChange={(event) => change(event.target.value)}
         onPaste={onPaste}
         onKeyDown={keyDown}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          caretPlaced.current = true
+          setFocused(true)
+        }}
         onPointerDown={(event) => {
           tapFocus.current = isNarrow() && document.activeElement !== event.currentTarget
         }}
@@ -266,4 +285,19 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
       )}
     </div>
   )
+}
+
+/**
+ * Types the change from `now` to `next` into the field as the browser's own edit, so one Ctrl+Z takes it back whole;
+ * `false` — the browser took none of it.
+ */
+function typedIn(box: HTMLTextAreaElement, now: string, next: string): boolean {
+  let start = 0
+  while (start < now.length && now[start] === next[start]) start += 1
+  let end = 0
+  while (end < now.length - start && end < next.length - start && now[now.length - 1 - end] === next[next.length - 1 - end]) end += 1
+  box.focus()
+  box.setSelectionRange(start, now.length - end)
+  const typed = typeof document.execCommand === 'function' && document.execCommand('insertText', false, next.slice(start, next.length - end))
+  return typed && box.value === next
 }

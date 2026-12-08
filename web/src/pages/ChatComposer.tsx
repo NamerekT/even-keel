@@ -33,6 +33,8 @@ export interface ComposerHandle {
   attach: (files: File[]) => void
   /** "Accept as answer" from the menu of the last message: sent as from the banner, its refusal shown over the field. */
   accept?: () => void
+  /** A Markdown quote of text selected in the feed goes into the field (BTN-2028); absent while the field is not shown. */
+  quote?: (block: string) => void
 }
 
 interface Props {
@@ -118,7 +120,6 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
   const attach = (more: File[]) => {
     if (!accept.sending) void draft.attach(more)
   }
-  useImperativeHandle(handle, () => ({ attach, accept: acceptNow }))
   const sent = useHold(holdKey(session), SENT_HOLD_MS)
   // A closed task takes nothing more: what a message asks would land in the worktree of a merged task (BTN-558).
   const midTurn = !closed && session.lamp === 'working' && mail?.listens === true
@@ -129,6 +130,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
   // The question's card stands in for the field until it is answered or skipped; the draft waits unsent (BTN-1949).
   const [skipped, setSkipped] = useState<string | null>(null)
   const asking = ask !== null && ask.permission === undefined && skipped !== ask.id
+  useImperativeHandle(handle, () => ({ attach, accept: acceptNow, ...(asking ? {} : { quote: (block: string) => command.current?.quote(block) }) }))
   const left = ask === null ? 0 : ask.questions.filter((question, index) => pickAnswer(question, picks[index] ?? NO_PICK) === '').length
   // A question may be skipped: any answer, words or file is a reply.
   const ready = (!asking && (text.trim() !== '' || files.length > 0)) || (ask !== null && left < ask.questions.length)

@@ -52,6 +52,7 @@ The microphone beside the send button types what you say into the reply box.
 - **Files the session sends you** (Claude Code's `SendUserFile`) stand in a block of their own: a markdown file rendered in place, a picture as a thumbnail, anything else to download — wherever the file lies, as long as it is still on disk.
 - **Your messages** show at once, with a delivery icon left of the time ([Writing while the session works](#writing-while-the-session-works)); point at the icon for its words and the time of delivery.
 - **Under a finished answer and under your message** a line shows how long ago it was ("25 minutes ago"; point at it for the exact time) and a copy button; on a computer it appears when you point at the message, on a phone it is always there. Under the session's last message it also has **Accept as answer** where the task can be closed with it; a right click on that message gives the same as a menu. A long press on a phone selects text, as anywhere.
+- **To answer a particular phrase**, select it in the feed and press **Reply** in the small menu beside the selection: the text goes into the box as a quote at the place you were typing, with an empty line under it for your answer. Select and reply again for the next point — one message can answer several. Ctrl+Z takes a quote back out; in the feed your message shows the quotes as quote blocks.
 
 ### The line under the box
 

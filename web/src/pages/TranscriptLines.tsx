@@ -16,6 +16,7 @@ import { SentFiles, Thumbs } from './Thumbs.js'
 import { isReply, type FeedMark } from './sentLines.js'
 import { ToolGroup } from './ToolCalls.js'
 import type { FeedEntry } from './toolGroups.js'
+import { quoteParts } from './chatQuote.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
 
 /** A user's message longer than this is folded, like the task prompt a session starts with. */
@@ -210,7 +211,25 @@ export function UserBubble({ text, files, media, onOpen }: BubbleProps) {
   const [open, setOpen] = useState(false)
   const bodyId = useId()
   const long = text.split('\n').length > FOLD_LINES || text.length > FOLD_CHARS
-  const words = <span className="transcript__plain bubble__text">{text}</span>
+  const parts = quoteParts(text)
+  // A quote of the feed (BTN-2028) is drawn as a quote, not as lines of `>`.
+  const words = parts.some((part) => part.quote) ? (
+    <div className="transcript__plain bubble__text bubble__text--quoted">
+      {parts.map((part, index) =>
+        part.quote ? (
+          <blockquote key={index} className="bubble__quote">
+            {part.text}
+          </blockquote>
+        ) : (
+          <p key={index} className="bubble__words">
+            {part.text}
+          </p>
+        ),
+      )}
+    </div>
+  ) : (
+    <span className="transcript__plain bubble__text">{text}</span>
+  )
   return (
     <div className={`bubble${text !== '' && files.length > 0 ? ' bubble--split' : ''}`}>
       {/* A short message has no fold: one that mounts open grows from nothing, and a far entry would remember that

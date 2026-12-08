@@ -165,7 +165,6 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
     setAsked(session?.ask?.id ?? null)
     setPicks(session?.ask?.questions.map(() => NO_PICK) ?? [])
   }
-  useImperativeHandle(parts.handle, () => ({ attach: (more: File[]) => void attach(more) }))
   // The server takes no message while the chat's session starts (BTN-1230). Mid-turn it takes one from a session that
   // steers or whose inbox or hooks listen, as the task chat does, and the turn goes on (BTN-1345).
   const starting = chat.state === 'starting' || (parts.awaitingFirstPrompt && chat.state !== 'error' && chat.state !== 'cold')
@@ -176,6 +175,10 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   // The question's card stands in for the field until it is answered or skipped; the draft waits unsent (BTN-1949).
   const [skipped, setSkipped] = useState<string | null>(null)
   const asking = ask !== null && ask.permission === undefined && skipped !== ask.id
+  useImperativeHandle(parts.handle, () => ({
+    attach: (more: File[]) => void attach(more),
+    ...(asking ? {} : { quote: (block: string) => command.current?.quote(block) }),
+  }))
   const left = ask === null ? 0 : ask.questions.filter((question, index) => pickAnswer(question, picks[index] ?? NO_PICK) === '').length
   const ready = (!asking && (text.trim() !== '' || files.length > 0)) || (ask !== null && left < ask.questions.length)
   const off = locked !== null || sending || !ready

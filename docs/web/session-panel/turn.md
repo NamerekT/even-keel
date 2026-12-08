@@ -64,6 +64,16 @@ BTN-1363, `MessageMenu` in `web/src/pages/MessageMenu.tsx`, the look of `MoreMen
 - **Items**: "Accept as answer" while `ChatTarget.accepts` (it goes through the composer's handle, so a refusal is the same banner) and "Copy text" where the page has a clipboard.
 - **Closing**: Escape, Tab, a press elsewhere, a scroll and a resize. Text selected in the message keeps the browser's menu, and so does a message with no item.
 
+## Reply to a selection
+
+BTN-2028, `SelectionReply` in `web/src/pages/SelectionReply.tsx`, the quote rules in `web/src/pages/chatQuote.ts`, the insert in `CommandText`'s handle (`quote`).
+
+- **Opening.** Text selected inside the feed — both ends in it, more than blanks — gets a small popover with "Reply" (the look of `MoreMenu`'s list). A mouse shows it on release; a finger's selection, which moves its handles with no pointer events, after it stands still for 250 ms. It stands under the selection's end (6 px; 28 px on `pointer: coarse`, past the handles, since the system's own callout is above), over its start when the window has no room below, and hides while the feed scrolls the selection away. A selection in the message field, and a window whose field is not shown (a question's panel in its place), get no menu. Not the right click and not a long press: those stay the browser's and the system's (BTN-1363, BTN-1896).
+- **The quote** is plain Markdown, the selected text verbatim with `> ` on each line and `>` on a blank one, so any agent finds it in its own message. The feed's chrome — times, "Used N tools", the message's foot, the compaction line, "Show more" — is `user-select: none` (`transcript.css`), so a selection across messages quotes only their text.
+- **Where it goes.** At the field's last caret (the end while the field never had one): the line is cut at the caret, the text before stays above, then the quote, a blank line and an empty line for the answer with the caret on it, then the text after. One blank line separates the quote from the text above and from the answer, never two in a row, none at the very start. The focus goes back to the field, so the next quote lands under the answer typed so far.
+- **Undo.** The insert is the smallest changed piece through `execCommand('insertText')`, so Ctrl+Z takes the whole quote back and the draft is saved as with typing; a browser without it gets the value set.
+- **In the feed** the user's message draws each run of `>` lines as a quote block (`quoteParts`, `bubble__quote` in `ask.css`).
+
 ## Following the feed's end
 
 The chat and the Activity feed follow their end through `useFeedPin` (BTN-1372). A resize observer keeps a pinned chat at its end through new messages, composer changes and image loads; typing in a field of the same window puts it back at once, since a delete that leaves an empty last line makes Chrome clamp the feed a line up for a frame (BTN-1967). A wheel, touch, scrollbar or keyboard scroll lets the reader move away. A folded message that was never opened does not scroll its toggle into view as it mounts.

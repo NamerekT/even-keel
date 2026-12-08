@@ -221,6 +221,11 @@ button.transcript__chat-key:focus-visible {
   display: block;
 }
 
+/* The menu at a selection of the feed holds one short item: no list's width (BTN-2028). */
+.more-menu__list.selection-reply {
+  min-width: 0;
+}
+
 /* The scroll box runs to the window's edges, so the hover times have room on the left and the scrollbar sits at the edge. */
 .transcript__scroll {
   flex: 1;
@@ -358,6 +363,17 @@ button.transcript__chat-key:focus-visible {
   font-size: var(--text-12);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* The feed's own chrome stays out of a selection, so "Reply" quotes only what the agent wrote (BTN-2028). */
+.transcript__time,
+.transcript__turn-time,
+.transcript__compact,
+.tools__head,
+.bubble__more,
+.message-foot {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .transcript__time--hover {
