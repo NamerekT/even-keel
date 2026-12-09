@@ -18,6 +18,8 @@ export interface NotifyEvent {
   key: string
   project: string | null
   task: string | null
+  /** The project chat that asks (BTN-2056), its id and its title; `null` — not a chat's event. */
+  chat: { id: string; name: string | null } | null
   /** The entry's text and its params: the commit, the cause, the version. */
   notice: Notice
   /** For an `ask`, the question asked; `null` — none known. */
@@ -44,6 +46,7 @@ export function classify(entry: EventEntry, input: ClassifyInput): NotifyEvent |
     key: `${kind}|${project ?? ''}|${subject}`,
     project,
     task: null,
+    chat: null,
     notice: entry.notice,
     question: null,
     action: null,
@@ -64,8 +67,20 @@ export function classify(entry: EventEntry, input: ClassifyInput): NotifyEvent |
       return event('ask', `${task}|${ask?.id ?? ''}`, { task, question: first?.question ?? null, action })
     }
     case 'eventLog.push': {
+      const text = String(params.text)
+      if (typeof params.chat === 'string') {
+        const chat = { id: params.chat, name: typeof params.name === 'string' ? params.name : null }
+        return event('push', `${chat.id}|${text}`, { chat })
+      }
       const task = String(params.task)
-      return event('push', `${task}|${String(params.text)}`, { task })
+      return event('push', `${task}|${text}`, { task })
+    }
+    // A chat answers through its own window, not the chain's answer: the notification only opens it.
+    case 'eventLog.chatAsk': {
+      const id = String(params.chat)
+      const ask = input.sessions.find((each) => each.task === id && each.asking && each.ask !== null)?.ask ?? null
+      const chat = { id, name: typeof params.name === 'string' ? params.name : null }
+      return event('ask', `${id}|${ask?.id ?? ''}`, { chat, question: ask?.questions[0]?.question ?? null })
     }
     case 'eventLog.chainHeld':
       return event('chainHeld', String(params.project))

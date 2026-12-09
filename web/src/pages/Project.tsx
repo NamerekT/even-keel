@@ -12,6 +12,7 @@ import { isNarrow, useNarrow } from '../layout/useNarrow.js'
 import { useWide } from '../layout/useWide.js'
 import { useCommand } from '../live/useCommand.js'
 import { shownWork } from '../../../src/shown-work.js'
+import { isChatName } from '../../../src/chats/model.js'
 import {
   activeChain,
   backlogTasks,
@@ -100,6 +101,8 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const navigate = useNavigate()
   const hash = decodeURIComponent(location.hash.slice(1))
   const close = useCallback(() => navigate({ search: location.search, hash: '' }), [navigate, location.search])
+  // Once the linked chat is open the address says only "chats": its window closes back to the list, a new link opens again.
+  const chatLinked = useCallback(() => navigate({ search: location.search, hash: CHATS_HASH }, { replace: true }), [navigate, location.search])
   const blocks = useMemo(() => chainBlocks(state, key), [state, key])
   const machines = useMachineFilter()
   const machine = machines.selected?.id
@@ -186,7 +189,9 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const ciAt = ciFocus(focus)
   const ciOpen = ciAt.open && ci !== undefined
   const helpOpen = focus === HELP_HASH
-  const chatsOpen = focus === CHATS_HASH
+  // A chat's id in the address — a notification's link (BTN-2056) — opens the chats with its window over them.
+  const linkedChat = isChatName(focus) ? focus : null
+  const chatsOpen = focus === CHATS_HASH || linkedChat !== null
   const side = selected !== undefined || backlogOpen || chatsOpen || settingsOpen || ciOpen || helpOpen
   const column = side || wide
   // Over the side column the CI badge, Backlog, Settings and the help are tabs on its card; with no column they end the
@@ -360,7 +365,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
               changed={state.chain.projects[key]?.changed}
             />
           )}
-          {chatsOpen && <ChatsPanel key={`chats-${key}`} project={key} chats={chats} onClose={close} />}
+          {chatsOpen && <ChatsPanel key={`chats-${key}`} project={key} chats={chats} linked={linkedChat} onLinked={chatLinked} onClose={close} />}
           {settingsOpen && <SettingsPanel key={`settings-${key}`} project={key} form={settings} config={state.config} configError={state.configError} tasks={projectTasks(state, key)} onClose={close} />}
           {ciOpen && (
             <CiPanel

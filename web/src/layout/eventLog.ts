@@ -28,6 +28,7 @@ export function placePath(place: EventPlace | null, state: Pick<EvenKeelState, '
   if (place.view === 'packages') return { pathname, search: `?${PACKAGES_PARAM}=1` }
   if (place.view === 'settings' || place.view === 'tracker') return { pathname, hash: SETTINGS_HASH }
   if (place.view === 'ask') return { pathname, hash: place.task }
+  if (place.view === 'chat') return { pathname, hash: place.chat }
   if (place.view === 'backlog') return { pathname, hash: BACKLOG_HASH }
   if (place.view === 'task') return { pathname, search: `?task=${encodeURIComponent(place.task)}` }
   if (place.view === 'ci' && state.ci[place.project] !== undefined) return { pathname, hash: CI_HASH }

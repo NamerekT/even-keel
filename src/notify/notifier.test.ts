@@ -45,7 +45,7 @@ describe('Notifier', () => {
     const { notifier, sent, flush } = setup({ channels: [channel('c1', ['chainHeld']), channel('c2', ['red'])] })
     notifier.entry(entry(chainHeld()))
     await flush()
-    expect(sent).toEqual([{ channel: 'c1', message: { title: 'P1', body: 'The chain stopped', path: '/p/p1', action: null, urgent: true, source: { event: 'chainHeld', project: { id: 'p1', name: 'P1' }, task: null } } }])
+    expect(sent).toEqual([{ channel: 'c1', message: { title: 'P1', body: 'The chain stopped', path: '/p/p1', action: null, urgent: true, source: { event: 'chainHeld', project: { id: 'p1', name: 'P1' }, task: null, chat: null } } }])
     expect(notifier.view().health.c1?.state).toBe('ok')
   })
 

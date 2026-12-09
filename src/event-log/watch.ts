@@ -136,12 +136,15 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
   for (const session of state.sessions) {
     const push = session.push
     if (push === undefined || !(now.getTime() - Date.parse(push.at) < PUSH_FRESH_MS)) continue
+    const key = `push|${session.sessionId}|${push.id}`
+    const chat = state.chats?.find((each) => each.id === session.task)
+    if (chat !== undefined) {
+      const params = { project: chat.project, chat: chat.id, ...(chat.name !== null && { name: chat.name }), text: push.text }
+      conditions.set(key, { level: 'warning', notice: notice('eventLog.push', params), place: { view: 'chat', project: chat.project, chat: chat.id } })
+      continue
+    }
     const project = state.tasks.find((task) => task.id === session.task)?.project ?? null
-    conditions.set(`push|${session.sessionId}|${push.id}`, {
-      level: 'warning',
-      notice: notice('eventLog.push', { task: session.task, text: push.text }),
-      place: { view: 'ask', project, task: session.task },
-    })
+    conditions.set(key, { level: 'warning', notice: notice('eventLog.push', { task: session.task, text: push.text }), place: { view: 'ask', project, task: session.task } })
   }
   const gateway = state.packages.gateway
   if (gateway !== null) conditions.set(`gateway|${JSON.stringify(gateway)}`, { level: 'error', notice: gateway, place: null })
@@ -209,6 +212,10 @@ function draftOf(event: PageEvent, relative: RelativeOf, repo?: string): EventDr
       : { level: 'warning', notice: notice('eventLog.ciRed', params), place: { view: 'ci', project: event.project } }
   }
   if (event.kind === 'ask') return { level: 'warning', notice: notice('eventLog.ask', { task: event.task }), place: { view: 'ask', project: event.project, task: event.task } }
+  if (event.kind === 'chatAsk') {
+    const params = { project: event.project, chat: event.chat, ...(event.name !== null && { name: event.name }) }
+    return { level: 'warning', notice: notice('eventLog.chatAsk', params), place: { view: 'chat', project: event.project, chat: event.chat } }
+  }
   if (event.kind === 'conflict') {
     return { level: 'error', notice: notice('eventLog.conflict', { project: event.project, into: event.into }), place: { view: 'project', project: event.project } }
   }

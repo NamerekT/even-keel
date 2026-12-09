@@ -10,6 +10,8 @@ export type EventPlace =
   | { view: 'backlog'; project: string }
   | { view: 'task'; project: string; task: string }
   | { view: 'ask'; project: string | null; task: string }
+  /** A project chat's window over its project (BTN-2056): `chat` is its id. */
+  | { view: 'chat'; project: string; chat: string }
   | { view: 'settings'; project: string | null }
   /** The Tracker tab of the project's settings, where the copy to another tracker is (BTN-1193). */
   /** `transfer` — a transfer's report to open there (BTN-1291). */

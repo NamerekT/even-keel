@@ -28,7 +28,23 @@ describe('classify', () => {
   it("takes a session's push to its task, one key per text (BTN-2053)", () => {
     const place = { view: 'ask', project: 'p1', task: 'ABC-1' } as const
     const pushed = classify(entry(notice('eventLog.push', { task: 'ABC-1', text: 'Tests are green' }), place), none)
-    expect(pushed).toMatchObject({ kind: 'push', key: 'push|p1|ABC-1|Tests are green', project: 'p1', task: 'ABC-1', action: null })
+    expect(pushed).toMatchObject({ kind: 'push', key: 'push|p1|ABC-1|Tests are green', project: 'p1', task: 'ABC-1', chat: null, action: null })
+  })
+
+  it("takes a project chat's push to the chat", () => {
+    const chat = 'chat-1b425b210792'
+    const place = { view: 'chat', project: 'p1', chat } as const
+    const pushed = classify(entry(notice('eventLog.push', { project: 'p1', chat, name: 'Review', text: 'Done' }), place), none)
+    expect(pushed).toMatchObject({ kind: 'push', key: `push|p1|${chat}|Done`, project: 'p1', task: null, chat: { id: chat, name: 'Review' } })
+  })
+
+  it('tells a project chat that asks by the chat, not as a task, and offers only to open it', () => {
+    const chat = 'chat-1b425b210792'
+    const place = { view: 'chat', project: 'p1', chat } as const
+    const input = { ...none, sessions: [{ task: chat, sessionId: 's1', asking: true, ask: ask([question()]) }] } as unknown as ClassifyInput
+    const asked = classify(entry(notice('eventLog.chatAsk', { project: 'p1', chat, name: 'Review the log' }), place), input)
+    expect(asked).toMatchObject({ kind: 'ask', key: `ask|p1|${chat}|tool-1`, project: 'p1', task: null, chat: { id: chat, name: 'Review the log' }, question: 'Which way?', action: null })
+    expect(classify(entry(notice('eventLog.chatAsk', { project: 'p1', chat }), place), input)?.chat).toEqual({ id: chat, name: null })
   })
 
   it('tells a limit with an account to switch to from one with none', () => {

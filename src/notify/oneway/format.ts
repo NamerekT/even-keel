@@ -18,13 +18,14 @@ export interface OnewayContext {
 
 /**
  * The webhook's JSON (`docs/notify.md`): the event's kind and group (`digest` and `test` have none), the project, the
- * task, the texts as the preview setting lets, the page's link and its path.
+ * task or the project chat, the texts as the preview setting lets, the page's link and its path.
  */
 export interface WebhookPayload {
   event: MessageSource['event']
   group: NotifyGroup | null
   project: MessageSource['project']
   task: string | null
+  chat: MessageSource['chat']
   title: string
   text: string
   url: string | null
@@ -67,12 +68,13 @@ function slackRequest(secret: HookSecret, message: NotifyMessage, context: Onewa
 }
 
 export function webhookPayload(message: NotifyMessage, context: OnewayContext): WebhookPayload {
-  const { event, project, task } = message.source
+  const { event, project, task, chat } = message.source
   return {
     event,
     group: event === 'digest' || event === 'test' ? null : NOTIFY_EVENTS[event].group,
     project,
     task,
+    chat,
     title: message.title,
     text: message.body,
     url: context.link,

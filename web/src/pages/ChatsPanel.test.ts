@@ -22,6 +22,11 @@ vi.mock('./ChatContinueDialog.js', () => ({
     createElement('dialog', { open: true, className: 'continue-stub' }, createElement('button', { type: 'button', onClick: () => onContinued({ ...chat, id: `${chat.id}-next`, sessionId: null, state: 'new', previous: chat.id }) }, 'go')),
 }))
 
+// The chat window as a stub that names its chat (BTN-2056).
+vi.mock('./ProjectChatWindow.js', () => ({
+  ProjectChatWindow: ({ chat }: { chat: ChatCard }) => createElement('dialog', { open: true, className: 'window-stub' }, chat.id),
+}))
+
 const chat = (id: string, patch: Partial<ChatCard> = {}): ChatCard => ({
   id, project: 'project', title: id, agent: 'claude', account: 'global', model: null, effort: null, state: 'answered', context: null,
   last: null, lastAt: new Date().toISOString(), unread: false, sessionId: `${id}-session`, archivedAt: null, successor: null, previous: null,
@@ -64,6 +69,23 @@ it("archives a chat from its card's ⋯ without opening it: the card leaves, the
   expect(item.classList.contains('chats__item--leaving')).toBe(true)
   expect(document.querySelector('dialog')).toBeNull()
   expect(refresh).toHaveBeenCalledOnce()
+})
+
+it("opens the chat the address names once the list holds it, then hands the address back; an unknown one leaves the list (BTN-2056)", async () => {
+  const linked = vi.fn()
+  const show = (chats: ChatCard[] | null, id: string) =>
+    act(async () => root.render(createElement(ChatsPanel, { project: 'project', chats: { chats, choice: null, failed: false, refresh }, linked: id, onLinked: linked, onClose: () => {} })))
+  await show(null, 'second')
+  expect(linked).not.toHaveBeenCalled()
+  await show([chat('first'), chat('second')], 'second')
+  await vi.waitFor(() => expect(document.querySelector('.window-stub')?.textContent).toBe('second'))
+  expect(linked).toHaveBeenCalledOnce()
+  await act(async () => root.unmount())
+  root = createRoot(host)
+  linked.mockReset()
+  await show([chat('first')], 'gone')
+  expect(document.querySelector('.window-stub')).toBeNull()
+  expect(linked).toHaveBeenCalledOnce()
 })
 
 it("continues a chat from its card's ⋯ in a window first; once continued the card leaves and the list is read again (BTN-1776)", async () => {

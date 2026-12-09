@@ -70,6 +70,15 @@ describe('observe', () => {
       const first = observe(null, look(none, 0), at(0))
       expect(observe(first.memory, look(pushing('t1', 1), 12), at(12)).drafts).toEqual([])
     })
+
+    it("puts a project chat's push under its project and opens the chat", () => {
+      const chat = 'chat-1b425b210792'
+      const input = { ...pushing('t1', 1), sessions: [{ task: chat, sessionId: 's2', push: { id: 't1', at: at(1).toISOString(), text: 'Done' } }], chats: [{ id: chat, project: 'p1', name: 'Review' }] } as unknown as WatchInput
+      const first = observe(null, look(none, 0), at(0))
+      expect(observe(first.memory, look(input, 1), at(1)).drafts).toEqual([
+        { level: 'warning', notice: notice('eventLog.push', { project: 'p1', chat, name: 'Review', text: 'Done' }), place: { view: 'chat', project: 'p1', chat } },
+      ])
+    })
   })
 
   it('gives each kind of event its level and place', () => {
@@ -85,6 +94,13 @@ describe('observe', () => {
     expect(step(none, { ...none, forwards: { p1: { into: 'p2', behind: 2, hold, held: true } } } as WatchInput)).toEqual([
       { level: 'error', notice: notice('eventLog.conflict', { project: 'p1', into: 'p2' }), place: { view: 'project', project: 'p1' } },
     ])
+    const chat = 'chat-1b425b210792'
+    const chatting = (name: string | null) =>
+      ({ ...none, sessions: [{ task: chat, sessionId: 's1', asking: true, ask: { id: 'q1' } }], chats: [{ id: chat, project: 'p1', name }] }) as unknown as WatchInput
+    expect(step(none, chatting('Review the log'))).toEqual([
+      { level: 'warning', notice: notice('eventLog.chatAsk', { project: 'p1', chat, name: 'Review the log' }), place: { view: 'chat', project: 'p1', chat } },
+    ])
+    expect(step(none, chatting(null))).toEqual([{ level: 'warning', notice: notice('eventLog.chatAsk', { project: 'p1', chat }), place: { view: 'chat', project: 'p1', chat } }])
   })
 
   it('names the folder of left work relative to the project, whole when it lies outside', () => {
