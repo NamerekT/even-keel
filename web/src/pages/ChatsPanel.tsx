@@ -1,7 +1,6 @@
 import { lazy, startTransition, Suspense, useEffect, useRef, useState } from 'react'
 import type { ChatCard, ChatPage } from '../../../src/chats/model.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
-import { agentLabel } from '../accountName.js'
 import { formatAgoShort, formatFullTime, formatStamp } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { AgentIcon } from '../layout/accountParts.js'
@@ -9,17 +8,16 @@ import { useNarrow } from '../layout/useNarrow.js'
 import { useNow } from '../layout/useNow.js'
 import { useLive } from '../live/context.js'
 import type { TaskMachine } from '../lanes.js'
-import { AccountTag } from '../ui/AccountTag.js'
+import { useAccountLabel } from '../ui/AccountTag.js'
 import { EmptyState } from '../ui/blocks.js'
-import { ChatIcon, CloseIcon, PlusIcon, SearchIcon } from '../ui/icons.js'
-import { MachineTag } from '../ui/MachineTag.js'
+import { ChatIcon, CloseIcon, PlusIcon, SearchIcon, SentIcon, ServerIcon } from '../ui/icons.js'
 import { EffortBars } from '../ui/RunLabelTag.js'
 import { SEG_CLASS, type ChipLook } from './chipLook.js'
 import { NewChatDialog } from './NewChatDialog.js'
 import { modelTip, shortModel } from '../ui/modelLabel.js'
 import { ChatContinueDialog } from './ChatContinueDialog.js'
 import { ChatMenu } from './ChatMenu.js'
-import { chatChip, chatsBadge, chatTone, contextPercent, modelText, type ChatAction } from './projectChats.js'
+import { chatChip, chatsBadge, chatTone, contextPercent, contextWarns, lastLook, modelText, type ChatAction } from './projectChats.js'
 import { GroupTabs } from './settingsParts.js'
 import type { ProjectChatsView } from './useProjectChats.js'
 import './chats.css'
@@ -219,10 +217,10 @@ function ActiveList({ project, chats, leaving, onOpen, onAct }: ActiveProps) {
   if (chats.chats === null) return chats.failed ? <p className="notice notice--error">{t.chats.failed}</p> : null
   if (chats.chats.length === 0) return <EmptyState className="chats__empty">{t.chats.empty}</EmptyState>
   return (
-    <ul className="chats__list">
+    <ul className="chats__list chats__list--cards">
       {chats.chats.map((chat) => (
         // The ⋯ stands beside the card's button, over its corner: a button holds no other button.
-        <li key={chat.id} className={leaving.has(chat.id) ? 'chats__item chats__item--leaving' : 'chats__item'} inert={leaving.has(chat.id) || undefined}>
+        <li key={chat.id} className={itemClass(chat, leaving.has(chat.id))} inert={leaving.has(chat.id) || undefined}>
           <ChatCardButton chat={chat} machine={machineOf(chat)} now={now} narrow={narrow} onOpen={() => onOpen(chat)} />
           <ChatMenu chat={chat} className="chat-card__more" onAct={onAct} />
         </li>
@@ -231,17 +229,34 @@ function ActiveList({ project, chats, leaving, onOpen, onAct }: ActiveProps) {
   )
 }
 
-/** The model tag's tip: the model's full name and id, its effort; `null` — the default model with no effort. */
+/** A card's item: a cold one fades whole with its ⋯ (BTN-2069), a leaving one slides out. */
+function itemClass(chat: ChatCard, leaving: boolean): string {
+  return ['chats__item', chat.state === 'cold' ? 'chats__item--cold' : null, leaving ? 'chats__item--leaving' : null].filter((part) => part !== null).join(' ')
+}
+
+/** The model's tip: the model's full name and id, its effort; `null` — the default model with no effort. */
 function modelTagTip(chat: ChatCard): string | null {
   const lines = [chat.model === null ? null : modelTip(chat.model, chat.modelTitle), chat.effort === null ? null : `${t.chats.dialog.effort}: ${chat.effort}`]
   const told = lines.filter((line) => line !== null)
   return told.length === 0 ? null : told.join('\n')
 }
 
+/**
+ * A chat's card (BTN-2069): the title row, a quiet strip of who runs the session — machine, account, model — in the
+ * list's shared columns (`.chats__list--cards`), the context ring under the time, and the last word on one line.
+ */
 function ChatCardButton({ chat, machine, now, narrow, onOpen }: { chat: ChatCard; machine: TaskMachine | null; now: Date; narrow: boolean; onOpen: () => void }) {
   const tone = chatTone(chat.state)
   const chip = chatChip(chat.state, chat.cutOff)
   const percent = contextPercent(chat.context)
+  const account = useAccountLabel(chat.account, chat.agent)
+  // Narrow, the account has no column: its tip joins the machine's, or the model's without a machine.
+  const accountTip = narrow && account !== null ? account.tip : null
+  const withAccount = (tip: string | null) => [tip, accountTip].filter((line) => line !== null).join('\n') || undefined
+  const segs = [machine === null ? null : 'machine', narrow || account === null ? null : 'account', 'model'].filter((seg) => seg !== null)
+  const segClass = (seg: string) => `chat-card__seg chat-card__seg--${seg}${segs[0] === seg ? ' chat-card__seg--lead' : ''}`
+  const time = chat.state === 'cold' ? `${t.chats.tones.idle}\n${formatFullTime(chat.lastAt)}` : formatFullTime(chat.lastAt)
+  const look = lastLook(chat.last)
   return (
     <button type="button" className="chat-card" onClick={onOpen}>
       <span className={`chat-card__icon chats-tone--${tone}`} role="img" aria-label={t.chats.tones[tone]} title={t.chats.tones[tone]}>
@@ -250,29 +265,59 @@ function ChatCardButton({ chat, machine, now, narrow, onOpen }: { chat: ChatCard
       <span className="chat-card__title">
         <span className="chat-card__text">{chat.title ?? t.chats.untitled}</span>
         {chat.unread && <span className="chat-card__unread" role="img" aria-label={t.chats.unread} title={t.chats.unread} />}
+        {/* In the title's cell, not the time's: the right column stays as narrow as a time, and the facts keep the room. */}
+        {chip !== null && <span className={`chip chat-card__chip chat-card__chip--${chip}`}>{(narrow ? t.chats.chipsShort : t.chats.chips)[chip]}</span>}
       </span>
       <span className="chat-card__when">
-        {chip !== null && <span className={`chip chat-card__chip chat-card__chip--${chip}`}>{(narrow ? t.chats.chipsShort : t.chats.chips)[chip]}</span>}
-        <time dateTime={chat.lastAt} title={formatFullTime(chat.lastAt)}>{formatAgoShort(chat.lastAt, now)}</time>
+        <time dateTime={chat.lastAt} title={time}>{formatAgoShort(chat.lastAt, now)}</time>
       </span>
-      <span className="chat-card__meta">
-        {machine !== null && <MachineTag machines={[machine]} title={t.chats.machineTip(machine.name)} />}
-        <AccountTag account={chat.account} agent={chat.agent} muted={tone === 'idle'} />
-        <span className="tag" title={modelTagTip(chat) ?? undefined}>
-          {modelText(chat.model, t.chats.defaultModel, chat.modelTitle)}
-          <EffortBars effort={chat.effort} spaced className="chat-card__effort" />
-        </span>
-        {chat.model !== null && shortModel(chat.model).free && <span className="tag" title={t.session.modelFreeTip}>{t.session.modelFree}</span>}
-        {percent !== null && <span title={t.chats.contextTip}>{t.chats.context(percent)}</span>}
-      </span>
-      {chat.last !== null && (
-        <span className="chat-card__last">
-          <span className="chat-card__said">
-            <b>{chat.last.from === 'user' ? t.chats.you : chat.last.from === 'ask' ? t.chats.asks : agentLabel(chat.agent)}:</b> {chat.last.text}
+      <span className="chat-card__strip">
+        {machine !== null && (
+          <span className={segClass('machine')} title={withAccount(t.chats.machineTip(machine.name))}>
+            <ServerIcon />
+            <span className="chat-card__seg-text">{machine.name}</span>
           </span>
+        )}
+        {segs.includes('account') && account !== null && (
+          <span className={segClass('account')} title={account.tip}>
+            <span className="chat-card__seg-text">{account.name}</span>
+          </span>
+        )}
+        <span className={segClass('model')} title={machine === null ? withAccount(modelTagTip(chat)) : (modelTagTip(chat) ?? undefined)}>
+          <span className="chat-card__seg-text">{modelText(chat.model, t.chats.defaultModel, chat.modelTitle)}</span>
+          <EffortBars effort={chat.effort} spaced={false} className="chat-card__effort" />
+          {chat.model !== null && shortModel(chat.model).free && <span className="tag" title={t.session.modelFreeTip}>{t.session.modelFree}</span>}
         </span>
-      )}
+        {percent !== null && (
+          <span className="chat-card__context" title={t.chats.contextTip}>
+            <ContextDial percent={percent} />
+            {percent}%
+          </span>
+        )}
+      </span>
+      <span className={`chat-card__last chat-card__last--${look}`}>
+        {look === 'mine' && (
+          <span className="chat-card__sent" role="img" aria-label={t.chats.mine} title={t.chats.mine}>
+            <SentIcon />
+          </span>
+        )}
+        <span className="chat-card__said">{chat.last === null ? t.chats.noMessages : chat.last.text}</span>
+      </span>
     </button>
+  )
+}
+
+const DIAL_RADIUS = 5.5
+const DIAL_LENGTH = 2 * Math.PI * DIAL_RADIUS
+
+/** The card's 14 px context ring: `--accent`, the warning colour from `contextWarns`. */
+function ContextDial({ percent }: { percent: number }) {
+  const filled = (DIAL_LENGTH * Math.min(100, percent)) / 100
+  return (
+    <svg className={contextWarns(percent) ? 'chat-card__ring chat-card__ring--warn' : 'chat-card__ring'} viewBox="0 0 14 14" aria-hidden="true">
+      <circle className="chat-card__ring-track" cx="7" cy="7" r={DIAL_RADIUS} />
+      <circle className="chat-card__ring-fill" cx="7" cy="7" r={DIAL_RADIUS} strokeDasharray={`${filled} ${DIAL_LENGTH}`} />
+    </svg>
   )
 }
 

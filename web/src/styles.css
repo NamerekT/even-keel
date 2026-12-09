@@ -172,6 +172,9 @@
   /* The night sky of unattended mode coming and going in the header (BTN-1883). */
   --motion-night: 0.8s;
 
+  /* Something gone quiet as a whole, still there to open: a chat card whose cache went cold (BTN-2069). */
+  --opacity-faded: 0.5;
+
   /* A pane's scrollbar (base.css). A pane whose content changes keeps its gutter (`scrollbar-gutter: stable`) and takes
      this off its right padding, so the content keeps its width whether the bar shows or not, its edges even. */
   --pane-scrollbar: 8px;

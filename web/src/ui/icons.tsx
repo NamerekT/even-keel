@@ -775,3 +775,12 @@ export function MoonIcon() {
     </svg>
   )
 }
+
+/** "Sent": the arrow before the user's own last message on a chat card, not answered yet (BTN-2069). */
+export function SentIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M9.5 4 13.5 8l-4 4M13.5 8H6.5a4 4 0 0 0-4 4v.5" />
+    </svg>
+  )
+}

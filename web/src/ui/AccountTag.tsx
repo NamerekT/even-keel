@@ -12,6 +12,17 @@ import { seriesStyle } from './series.js'
  * for it (BTN-2024).
  */
 export function AccountTag({ account, agent, muted = false, out = false }: { account: string | null | undefined; agent?: string; muted?: boolean; out?: boolean }) {
+  const label = useAccountLabel(account, agent)
+  if (label === null) return null
+  return (
+    <span className={out ? 'account-tag account-tag--out' : muted ? 'account-tag account-tag--muted' : 'account-tag'} style={out ? undefined : seriesStyle(label.slot)} title={label.tip}>
+      <span className="account-tag__name">{label.name}</span>
+    </span>
+  )
+}
+
+/** What `AccountTag` shows, for a place that names the account as plain text (a chat card's strip, BTN-2069). */
+export function useAccountLabel(account: string | null | undefined, agent?: string): { name: string; tip: string; slot: number | null } | null {
   const { state } = useLive()
   if (account == null) return null
   const view = state?.account
@@ -21,9 +32,5 @@ export function AccountTag({ account, agent, muted = false, out = false }: { acc
   const email = entry?.status?.email
   const tip = entry === undefined ? t.session.account(account) : [t.session.account(entry.key), ...(email == null || email === entry.key ? [] : [t.session.accountEmail(email)]),
     ...(entry.longToken === undefined ? [] : [tokenTip(entry.longToken)])].join('\n')
-  return (
-    <span className={out ? 'account-tag account-tag--out' : muted ? 'account-tag account-tag--muted' : 'account-tag'} style={out ? undefined : seriesStyle(entry === undefined ? null : entrySlot(view!, entry))} title={tip}>
-      <span className="account-tag__name">{name}</span>
-    </span>
-  )
+  return { name, tip, slot: entry === undefined ? null : entrySlot(view!, entry) }
 }

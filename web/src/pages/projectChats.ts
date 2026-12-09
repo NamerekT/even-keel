@@ -35,13 +35,27 @@ export function chatsBadge(cards: readonly ChatCard[]): { count: number; tone: '
   return unread > 0 ? { count: unread, tone: 'unread' } : null
 }
 
-export type ChatChip = 'question' | 'cutOff' | 'working' | 'cold'
+export type ChatChip = 'question' | 'cutOff' | 'working'
 
-/** The chip at the right of a chat's title; `null` — the colour of its icon says enough. `cutOff` — `ChatCard.cutOff`. */
+/**
+ * The chip at the right of a chat's title; `null` — the colour of its icon says enough, and a cold card fades whole
+ * (BTN-2069). `cutOff` — `ChatCard.cutOff`.
+ */
 export function chatChip(state: ChatState, cutOff?: true): ChatChip | null {
   if (state === 'waiting') return cutOff === true ? 'cutOff' : 'question'
-  if (state === 'working' || state === 'starting') return 'working'
-  return state === 'cold' ? 'cold' : null
+  return state === 'working' || state === 'starting' ? 'working' : null
+}
+
+/** The share of the context from which a chat card's ring takes the warning colour (BTN-2069). */
+const CONTEXT_WARN_PERCENT = 70
+
+export function contextWarns(percent: number): boolean {
+  return percent >= CONTEXT_WARN_PERCENT
+}
+
+/** How a chat card's last word reads (BTN-2069): the user's own after the sent arrow, the agent's plain, none a quiet line. */
+export function lastLook(last: ChatCard['last']): 'mine' | 'theirs' | 'none' {
+  return last === null ? 'none' : last.from === 'user' ? 'mine' : 'theirs'
 }
 
 /** "Sonnet 5.5": the model's short name (`shortModel`), its effort a bar scale after it on the tag; `fallback` names the agent's default model. */
