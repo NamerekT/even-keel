@@ -3,13 +3,16 @@ import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { useLive } from './context.js'
 
 // The button of the click being handled: `send` marks it busy, so every command button shows that the press was taken.
+// Not a switch: it answers with its own value, and `useOptimistic` keeps its `aria-busy`, which this mark's removal at
+// the answer would wipe while the value is still on its way (BTN-2063).
 let pressed: HTMLButtonElement | null = null
 
 if (typeof document !== 'undefined') {
   document.addEventListener(
     'click',
     (event) => {
-      pressed = event.target instanceof Element ? event.target.closest('button') : null
+      const button = event.target instanceof Element ? event.target.closest('button') : null
+      pressed = button?.getAttribute('role') === 'switch' ? null : button
       setTimeout(() => (pressed = null))
     },
     true,

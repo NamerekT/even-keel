@@ -11,14 +11,10 @@ import { describe, expect, it } from 'vitest'
 const BASELINE: Record<string, number> = {
   'layout/AddMachineDialog.tsx': 1,
   'layout/MachineJoined.tsx': 1,
-  'layout/UnattendedRow.tsx': 1,
   'pages/BadgeDialog.tsx': 1,
   'pages/MachinePage.tsx': 1,
-  'pages/NotifySettings.tsx': 2,
   'pages/ProjectMachineSettings.tsx': 1,
   'pages/ProjectMachinesTab.tsx': 1,
-  'pages/SettingsProfiles.tsx': 1,
-  'pages/SharedSettings.tsx': 2,
   'tools/PackageCatalog.tsx': 2,
   'tools/ProjectPackages.tsx': 1,
 }

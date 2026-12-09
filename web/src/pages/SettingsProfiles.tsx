@@ -5,6 +5,7 @@ import { BUILTIN } from '../../../src/builtin/model.js'
 import type { EvenKeelState, ProfileView } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
+import { useOptimistic } from '../live/useOptimistic.js'
 import { Band } from '../ui/blocks.js'
 import { PlusIcon, TrackerIcon } from '../ui/icons.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
@@ -131,7 +132,9 @@ function ProfileRow({ profile, tracker, onEdit, onRules }: { profile: ProfileVie
     </>
   )
 
-  const off = profile.disabled
+  // The switch shows the press at once (`useOptimistic`), and the row dims or lights up with it.
+  const enabled = useOptimistic<boolean>({ [profile.id]: !profile.disabled }, (id, on) => send('profiles/disable', { id, disabled: !on }))
+  const off = !enabled.shown(profile.id, !profile.disabled)
   return (
     <li className={off ? 'profile-row profile-row--off' : 'profile-row'}>
       <div className="profile-row__head">
@@ -211,7 +214,7 @@ function ProfileRow({ profile, tracker, onEdit, onRules }: { profile: ProfileVie
           {t.profiles.remove}
         </button>
         <Tipped className="profile-row__switch" tip={t.profiles.switchTip} inline>
-          <Switch checked={!off} disabled={sending} label={t.profiles.switchLabel(profile.name)} onChange={(on) => void send('profiles/disable', { id: profile.id, disabled: !on })} />
+          <Switch checked={!off} busy={enabled.busy(profile.id)} label={t.profiles.switchLabel(profile.name)} onChange={(on) => enabled.set(profile.id, on)} />
         </Tipped>
       </div>
       {!off && error !== null && state !== 'ok' && <p className="notice notice--error profiles__error">{say(error)}</p>}

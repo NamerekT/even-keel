@@ -17,6 +17,7 @@ import { offeredProviders } from '../accounts.js'
 import { examplePaths } from '../examplePaths.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand, useLanding } from '../live/useCommand.js'
+import { useOptimistic } from '../live/useOptimistic.js'
 import { Select } from '../ui/Select.js'
 import { changed, edited, reverted, sent, type Value } from './settingsDraft.js'
 import {
@@ -89,6 +90,13 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
   const { config, configError } = state
   const { send, sending, failure } = useCommand()
   const modes = useCommand()
+  // The two switches that write at once, keyed by their command.
+  const toggles = useOptimistic<boolean>({ 'chain/unattended': state.unattended, 'chain/trim': state.trimTools }, (command, on) => modes.send(command, { on }))
+  const modeSwitch = (command: 'chain/unattended' | 'chain/trim', saved: boolean) => ({
+    checked: toggles.shown(command, saved),
+    busy: toggles.busy(command),
+    onChange: (on: boolean) => toggles.set(command, on),
+  })
   // "Go on where a limit is left" turns on only through the warning on provider terms (BTN-996).
   const [warning, setWarning] = useState(false)
   const saved = valuesOf(config.shared)
@@ -279,9 +287,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             className="settings__field"
             label={t.status.unattended}
             hint={t.status.unattendedHint}
-            checked={state.unattended}
-            disabled={modes.sending}
-            onChange={(on) => void modes.send('chain/unattended', { on })}
+            {...modeSwitch('chain/unattended', state.unattended)}
           />
           {modesFailure}
           {/* With machines elsewhere `parallel` is this machine's capacity, set on its page (BTN-1272). */}
@@ -489,9 +495,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             className="settings__field"
             label={t.status.trim}
             hint={t.status.trimHint}
-            checked={state.trimTools}
-            disabled={modes.sending}
-            onChange={(on) => void modes.send('chain/trim', { on })}
+            {...modeSwitch('chain/trim', state.trimTools)}
           />
           {modesFailure}
           <div className={marks.box('hiddenSkills')}>
