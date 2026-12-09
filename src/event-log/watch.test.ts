@@ -59,6 +59,13 @@ describe('observe', () => {
     expect(step(none, { ...none, forwards: { p1: { into: 'p2', behind: 2, hold, held: true } } } as WatchInput)).toEqual([
       { level: 'error', notice: notice('eventLog.conflict', { project: 'p1', into: 'p2' }), place: { view: 'project', project: 'p1' } },
     ])
+    const chat = 'chat-1b425b210792'
+    const chatting = (name: string | null) =>
+      ({ ...none, sessions: [{ task: chat, sessionId: 's1', asking: true, ask: { id: 'q1' } }], chats: [{ id: chat, project: 'p1', name }] }) as unknown as WatchInput
+    expect(step(none, chatting('Review the log'))).toEqual([
+      { level: 'warning', notice: notice('eventLog.chatAsk', { project: 'p1', chat, name: 'Review the log' }), place: { view: 'chat', project: 'p1', chat } },
+    ])
+    expect(step(none, chatting(null))).toEqual([{ level: 'warning', notice: notice('eventLog.chatAsk', { project: 'p1', chat }), place: { view: 'chat', project: 'p1', chat } }])
   })
 
   it('names the folder of left work relative to the project, whole when it lies outside', () => {

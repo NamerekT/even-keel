@@ -2,6 +2,7 @@ import type { EvenKeelState } from '../state.js'
 import { pushStatus, type CiKind } from '../ci/model.js'
 import { isCarryName } from '../chain/fix.js'
 import { shownWork, type WorkInput } from '../shown-work.js'
+import type { ChatRef } from '../chats/model.js'
 
 export type EventsInput = Pick<EvenKeelState, 'ci' | 'mainCi' | 'fixes' | 'forwards'> &
   WorkInput & {
@@ -10,6 +11,8 @@ export type EventsInput = Pick<EvenKeelState, 'ci' | 'mainCi' | 'fixes' | 'forwa
       shared: { ci: { guard: boolean; kinds: readonly CiKind[] } }
       projects: Record<string, { ci: { guard: boolean; kinds: readonly CiKind[] }; repo?: string }>
     }
+    /** The project chats the service keeps (BTN-2056): a chat's question goes under its project; absent — none known. */
+    chats?: readonly ChatRef[]
   }
 
 /**
@@ -22,6 +25,7 @@ export type PageEvent =
   | { key: string; kind: 'red'; project: string; cis: CiKind[]; commit: string }
   | { key: string; kind: 'ciRed'; project: string; cis: CiKind[]; commit: string }
   | { key: string; kind: 'ask'; project: string | null; task: string }
+  | { key: string; kind: 'chatAsk'; project: string; chat: string; name: string | null }
   | { key: string; kind: 'conflict'; project: string; into: string }
   | { key: string; kind: 'work'; project: string; task: string; path: string; files: number; ahead: number; backlog: boolean }
 
@@ -62,10 +66,15 @@ export function pageEvents(state: EventsInput): PageEvent[] {
   }
   for (const session of state.sessions) {
     if (!session.asking) continue
-    const project = state.tasks.find((task) => task.id === session.task)?.project ?? null
     // A second question of the same session is an entry of its own.
-    const ask = session.ask?.id === undefined ? '' : `|${session.ask.id}`
-    events.push({ key: `ask|${session.sessionId}${ask}`, kind: 'ask', project, task: session.task })
+    const key = `ask|${session.sessionId}${session.ask?.id === undefined ? '' : `|${session.ask.id}`}`
+    const chat = state.chats?.find((each) => each.id === session.task)
+    if (chat !== undefined) {
+      events.push({ key, kind: 'chatAsk', project: chat.project, chat: chat.id, name: chat.name })
+      continue
+    }
+    const project = state.tasks.find((task) => task.id === session.task)?.project ?? null
+    events.push({ key, kind: 'ask', project, task: session.task })
   }
   for (const [project, forward] of Object.entries(state.forwards)) {
     if (forward.hold?.code === 'forward.conflict' && !forward.agent) events.push({ key: `conflict|${project}|${forward.into}`, kind: 'conflict', project, into: forward.into })

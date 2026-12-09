@@ -88,6 +88,14 @@ describe('pageEvents', () => {
     expect(pageEvents(asked).map((each) => each.key)).toEqual(['ask|s1|q2'])
   })
 
+  it('sees a project chat that asks, under its project and by its name', () => {
+    const chat = 'chat-1b425b210792'
+    const input = { ...none, sessions: [{ task: chat, sessionId: 's1', asking: true, ask: { id: 'q1' } }], chats: [{ id: chat, project: 'p1', name: 'Review the log' }] } as unknown as EventsInput
+    expect(pageEvents(input)).toEqual([{ key: 'ask|s1|q1', kind: 'chatAsk', project: 'p1', chat, name: 'Review the log' }])
+    // A chat the service no longer keeps has no project to show it in: the question stays the session's.
+    expect(pageEvents({ ...input, chats: [] })).toEqual([{ key: 'ask|s1|q1', kind: 'ask', project: null, task: chat }])
+  })
+
   it('sees a carry held by a conflict', () => {
     const hold = notice('forward.conflict', { from: 'p1', into: 'p2', files: ['a.ts'] })
     const input = { ...none, forwards: { p1: { into: 'p2', behind: 2, hold, held: true } } }

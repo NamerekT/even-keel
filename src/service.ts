@@ -43,6 +43,7 @@ import { type ChainControl } from './server.js'
 import * as accountsService from './service/accounts.js'
 import * as chainService from './service/chain.js'
 import { CHATS_SWEEP_MS, wireProjectChats } from './service/chats.js'
+import type { ChatRef } from './chats/model.js'
 import { wireSignIns } from './service/signins.js'
 import { ACCOUNT_POLL_MS,AGENT_TIMEOUT_MS,CHANGELOG_TIMEOUT_MS,CI_TARGETS_MS,CI_TICK_MS,CI_TIMEOUT_MS,CLI_VERSION_POLL_MS,CONFIG_POLL_MS,FALLBACK_TOAST_MS,FORWARD_TICK_MS,INTAKE_TICK_MS,LAUNCH_CHART_DAYS,LIMIT_CHECK_MS,LIMITS_POLL_MS,NETWORK_PROBE_MS,OFFLINE_RETRY_MS,OWNERS_RESCAN_MS,PLUGIN_UPDATE_TIMEOUT_MS,SESSION_POLL_MS,SHUTDOWN_MS,TALLY_FIRST_DELAY_MS,TALLY_INTERVAL_MS,TRACKER_CHECK_MS,UPDATE_POLL_MS,USAGE_POLL_MS,WINDOW_RECHECK_MS,WORK_TICK_MS,WORK_TTL_MS } from './service/defaults.js'
 import * as demoService from './service/demo.js'
@@ -467,10 +468,12 @@ const access: AccessControl = {
   origins: await PageOrigins.load(db),
   key: () => token,
 }
+/** The project chats once they are wired below: a chat's question goes under its project and by its name (BTN-2056). */
+let chatRefs: () => ChatRef[] = () => []
 // The event log looks at the state also while no page listens, at most every two seconds (BTN-350).
 hub.watch('state', (state) => {
   notify.seen(state as EvenKeelState)
-  eventLog.observe(state as EvenKeelState)
+  eventLog.observe({ ...(state as EvenKeelState), chats: chatRefs() })
 }, 2_000)
 /**
  * Sends the page the new state soon. Handlers wired above `getState`'s declaration may fire while this module still
@@ -637,6 +640,7 @@ const dispatcher = await chainService.wireDispatcher(context, machineLink.port)
 await machineLink.start()
 // The project chats (BTN-1230): their sessions are found again by name after a restart, like the chain's.
 const projectChats = await wireProjectChats(context)
+chatRefs = () => projectChats.refs()
 setInterval(() => void projectChats.sweep().catch((error: unknown) => console.warn(`chats: the sweep failed: ${(error as Error).message}`)), CHATS_SWEEP_MS).unref()
 const signIns = wireSignIns(context)
 

@@ -16,7 +16,7 @@ The **Browser and phone** channel (Settings → **Notifications**) sends a syste
 
 - The page must be open over HTTPS or by `localhost`: over plain `http://` the card says HTTPS is needed. A proxy such as a Tailscale Service gives the page HTTPS ([below](#reaching-the-page-from-another-machine)).
 - On an iPhone or iPad notifications come only to the Home Screen app: in Safari, **Share** → **Add to Home Screen**, open the page from there and turn it on.
-- A tap opens the page where the event is, such as the task's chat with the question. A question of two choices also gets a button for each on a PC or Android, and one of more choices gets **Open the chat**; an iPhone shows no buttons. There is no typed answer from a browser notification; Telegram has one (below).
+- A tap opens the page where the event is, such as the task's chat with the question; a project chat's question opens that chat's window on the project page. A task session's question of two choices also gets a button for each on a PC or Android, and one of more choices gets **Open the chat**; an iPhone shows no buttons, nor does a project chat's question. There is no typed answer from a browser notification; Telegram has one (below).
 
 ### Telegram
 
@@ -43,6 +43,7 @@ These four only send: a notification has no buttons and comes with a link to its
     "group": "need",
     "project": { "id": "6b1f…", "name": "Demo" },
     "task": "DEMO-12",
+    "chat": null,
     "title": "Demo · DEMO-12",
     "text": "A session waits for your answer: Which database should the cache use?",
     "url": "https://even-keel.example.com/p/6b1f…#DEMO-12",
@@ -52,7 +53,7 @@ These four only send: a notification has no buttons and comes with a link to its
   }
   ```
 
-  `event` is the kind of event (`ask`, `chainHeld`, `limitSwitch`, `limitWait`, `red`, `fixRed`, `signInEnds`, `queueEmpty`, `update`), `digest` for what quiet hours held, or `test`; `group` is `need` ("You are needed"), `important`, `info`, or `null`. `project`, `task` and `url` are `null` when there are none. **What the notification itself shows** changes only `title` and `text`. A Slack or Discord address is refused here: add it as its own channel.
+  `event` is the kind of event (`ask`, `chainHeld`, `limitSwitch`, `limitWait`, `red`, `fixRed`, `signInEnds`, `queueEmpty`, `update`), `digest` for what quiet hours held, or `test`; `group` is `need` ("You are needed"), `important`, `info`, or `null`. `project`, `task` and `url` are `null` when there are none. A project chat's question has `task` `null` and `chat` with the chat's `id` and `name` (`null` until it has a title); otherwise `chat` is `null`. **What the notification itself shows** changes only `title` and `text`. A Slack or Discord address is refused here: add it as its own channel.
 
 A link uses an address the page was already opened at from another device, an HTTPS one first ([below](#reaching-the-page-from-another-machine)); until then a message comes without a link. When a channel stops taking messages, its card says "not answering" and the reason is in its tip; **Check** sends a test message again.
 

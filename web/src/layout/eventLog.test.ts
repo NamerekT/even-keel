@@ -17,6 +17,7 @@ describe('placePath', () => {
   it('opens the place of each view', () => {
     expect(placePath({ view: 'ask', project: 'p-1', task: 'ABC-4' }, state)).toEqual({ pathname: '/p/p-1', hash: 'ABC-4' })
     expect(placePath({ view: 'ask', project: null, task: 'ABC-4' }, state)).toEqual({ pathname: '/' })
+    expect(placePath({ view: 'chat', project: 'p-1', chat: 'chat-1b425b210792' }, state)).toEqual({ pathname: '/p/p-1', hash: 'chat-1b425b210792' })
     expect(placePath({ view: 'backlog', project: 'p-1' }, state)).toEqual({ pathname: '/p/p-1', hash: 'backlog' })
     expect(placePath({ view: 'task', project: 'p-1', task: 'ABC 5' }, state)).toEqual({ pathname: '/p/p-1', search: '?task=ABC%205' })
     expect(placePath({ view: 'settings', project: 'p-1' }, state)).toEqual({ pathname: '/p/p-1', hash: 'settings' })

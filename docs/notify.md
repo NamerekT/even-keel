@@ -73,6 +73,13 @@ A message carries the page's `path` a tap opens, not an address: a question open
 task `/p/<project>?task=<task>`, a project `/p/<project>`, a limit or a sign-in `/accounts`, the rest `/`
 (`eventPath`, `src/notify/texts.ts`). A channel outside the browser would join it to the page's address.
 
+A project chat's question (BTN-2056) is its own event log entry, `eventLog.chatAsk`: the service gives the event log
+the active chats (`ProjectChats.refs`), and an asking session whose task is a known chat is that chat's question, not
+a task's. It opens `/p/<project>#<chat id>`: the project page opens the Chats panel with that chat's window and
+replaces the hash with `#chats`; a chat no longer in the list leaves the list open. The title names the chat by its
+title (`chatTitleOf`) or "Chat", never by its `chat-…` id. It has no action (`action: null`), so no answer buttons — a tap
+opens it, Telegram gives "Open the page": a chat is answered through `chats/send`, not `answerSession`.
+
 ## Where it is kept
 
 - the settings — the config (`notifications`, the projects' `notify`);
@@ -208,6 +215,7 @@ text, an HTML page dropped), or the network error's code — never the address, 
     "group": "need",
     "project": { "id": "6b1f…", "name": "Demo" },
     "task": "DEMO-12",
+    "chat": null,
     "title": "Demo · DEMO-12",
     "text": "A session waits for your answer: Which database should the cache use?",
     "url": "https://even-keel.example.com/p/6b1f…#DEMO-12",
@@ -219,7 +227,9 @@ text, an HTML page dropped), or the network error's code — never the address, 
 
   `event` is a kind of [the events](#the-events), `digest` (what quiet hours held) or `test`; `group` is `need`,
   `important`, `info`, or `null` for `digest` and `test`; `project` and `task` are `null` when the event has none;
-  `url` is `null` without a page address. The preview setting governs `title` and `text` only: the other fields are
+  `url` is `null` without a page address. A project chat's question has `task` `null` and `chat`
+  `{ "id": "chat-…", "name": "…" }` (`name` `null` while the chat has no title); `chat` is `null` otherwise. The
+  preview setting governs `title` and `text` only: the other fields are
   always sent, so an automation can tell the events apart with the preview at its shortest.
 
 ## The page

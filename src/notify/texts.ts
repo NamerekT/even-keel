@@ -31,6 +31,8 @@ const TEXTS = {
     onPage: 'Open on the page',
     chatOnPage: 'Open the chat on the page',
     webhook: 'Webhook',
+    /** A project chat with no title yet. */
+    chat: 'Chat',
   },
   ru: {
     events: {
@@ -53,6 +55,7 @@ const TEXTS = {
     onPage: 'Открыть на странице',
     chatOnPage: 'Открыть чат на странице',
     webhook: 'Вебхук',
+    chat: 'Чат',
   },
 } satisfies Record<Language, { events: Record<NotifyEventKind, string>; [key: string]: unknown }>
 
@@ -83,22 +86,25 @@ export interface NotifyMessage {
 
 /**
  * The event a message tells of, or `digest` (the events held over the quiet hours) and `test` ("Check"). `project` —
- * its id and the name a person reads; `null` — not a project's event.
+ * its id and the name a person reads; `null` — not a project's event. `chat` — the project chat that asks, with
+ * `task` `null` (BTN-2056).
  */
 export interface MessageSource {
   event: NotifyEventKind | 'digest' | 'test'
   project: { id: string; name: string } | null
   task: string | null
+  chat: { id: string; name: string | null } | null
 }
 
-export const TEST_SOURCE: MessageSource = Object.freeze({ event: 'test', project: null, task: null })
-export const DIGEST_SOURCE: MessageSource = Object.freeze({ event: 'digest', project: null, task: null })
+export const TEST_SOURCE: MessageSource = Object.freeze({ event: 'test', project: null, task: null, chat: null })
+export const DIGEST_SOURCE: MessageSource = Object.freeze({ event: 'digest', project: null, task: null, chat: null })
 
 /** The source of an event's message. */
 export const sourceOf = (event: NotifyEvent, label: (project: string) => string): MessageSource => ({
   event: event.kind,
   project: event.project === null ? null : { id: event.project, name: label(event.project) },
   task: event.task,
+  chat: event.chat,
 })
 
 export const textsOf = (language: Language) => TEXTS[language]
@@ -108,6 +114,8 @@ export function eventPath(event: NotifyEvent): string {
   if (event.kind === 'limitSwitch' || event.kind === 'limitWait' || event.kind === 'signInEnds') return '/accounts'
   if (event.project === null) return '/'
   const project = `/p/${encodeURIComponent(event.project)}`
+  // The hash of a chat's id opens its window over the project (BTN-2056).
+  if (event.chat !== null) return `${project}#${encodeURIComponent(event.chat.id)}`
   if (event.task === null) return project
   return event.kind === 'ask' ? `${project}#${event.task}` : `${project}?task=${encodeURIComponent(event.task)}`
 }
@@ -134,7 +142,8 @@ export function messageText(event: NotifyEvent, preview: NotifyPreview, language
   const name = texts.events[event.kind]
   if (preview === 'event') return { title: project, body: name }
   const detail = detailOf(event)
-  return { title: event.task === null ? project : `${project} · ${event.task}`, body: detail === '' ? name : `${name}: ${detail}` }
+  const subject = event.chat !== null ? (event.chat.name ?? texts.chat) : event.task
+  return { title: subject === null ? project : `${project} · ${subject}`, body: detail === '' ? name : `${name}: ${detail}` }
 }
 
 /** The message that sums up the events held over the quiet hours: one line each, as `preview` lets. */
