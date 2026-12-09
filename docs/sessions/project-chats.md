@@ -55,7 +55,8 @@ What differs from a task chat:
 A chat may have packages of its own over the project's set (BTN-1696), a third level after Even Keel's default and the project's choice: `ChatRecord.packages`, a name and `true` or `false`; a name not there is as the level above has it.
 
 - **The window.** The "More" window of "New session" (`ChatExtrasDialog`, logic in `web/src/pages/chatPackages.ts`) picks them per package — "As above", on, off — with what the chat gets and from which level. The built-in package has no switch. A chat's value of a package the project no longer has (out of the catalog, removed) is a row "removed from the catalog" with a reset, and the session never gets it.
-- **Kept** like the account: chosen at creation, in `chats.packages` and in `chat_choices.packages` for the next window; `renew` and `continueEarly` keep the old chat's for the new chat and leave `chat_choices` alone.
+- **Kept** like the account: chosen at creation, in `chats.packages` and in `chat_choices.packages` for the next window; `renew` and `continueEarly` leave `chat_choices` alone.
+- **Going on in a new session** (BTN-2051). The renewal window (`ChatRenewDialog`, both the cold or limit one and "Continue in new session…") has the same "More": it starts from the chat's own packages (`ChatCard.packages`), not the project's last choice, and sends its pick always, `{}` included (`renewedChoice`), so an empty pick is a new chat with none of its own. A `chats/renew` or `chats/continue` without `packages` keeps the old chat's.
 - **Sent** with each `launch` and `send` (`ChatStart.packages`, absent when there are none). The machine builds the set with them on top (`enabledIn` with `own`, `Packages.chatStartOf`, `createChatSettings`), never turning the built-in package off. A change at the level above reaches a chat at its next restart; the chat's own value stays. A package's MCP parameters come by the gateway's route as for the chain (`docs/packages/gateway.md`).
 
 ## Its state for the page
@@ -66,7 +67,8 @@ A chat may have packages of its own over the project's set (BTN-1696), a third l
 - the agent, account, model and effort;
 - the state, the context fill;
 - the last message and whose it is (`user`, `agent`, `ask`), the time of the last event, whether the user has read it;
-- archived, its successor.
+- archived, its successor;
+- its own packages, absent when it has none.
 
 **The title** is the user's name of the chat (`ChatRecord.name`, below), else the one the CLI wrote into the transcript (`custom-title`, `ai-title`, read by `MachineChats.title`; Claude only), until then the first message. A Claude chat, started without a name (`--bg`) or a title (the SDK), gets its `ai-title` from the CLI a few seconds after its first answer, and a rename in the CLI (`custom-title`) outranks it (BTN-1772, BTN-1777). Under a launch name the CLI writes that name, the chat id, as the `custom-title` and generates no `ai-title`: for a chat launched so (one from before BTN-1772, an SDK one from before BTN-1777) a `custom-title` equal to its id is passed over, so only a rename replaces the first message (BTN-1339; a kept title equal to the id is dropped by `keptTitleOf`).
 

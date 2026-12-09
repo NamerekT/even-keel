@@ -85,3 +85,12 @@ export function pickedChoice(
     ...(ownCount(own) > 0 && { packages: own }),
   }
 }
+
+/**
+ * What "Continue in new session" sends (BTN-2051): the packages always, `{}` too — the new chat with none of its own,
+ * where none sent would keep the old chat's.
+ */
+export function renewedChoice(pick: Parameters<typeof pickedChoice>[0], own: OwnPackages): ChatChoice | undefined {
+  const picked = pickedChoice(pick, own)
+  return picked === undefined ? undefined : { ...picked, packages: own }
+}

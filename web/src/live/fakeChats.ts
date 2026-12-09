@@ -195,9 +195,15 @@ function fakeMail(card: ChatCard): Mail[] {
   return []
 }
 
+/** A renewed chat's own packages, as the server keeps them: the window's, `{}` for none, else the old chat's (BTN-2051). */
+function ownPackagesAfter(body: Record<string, unknown>, old: ChatCard): Pick<ChatCard, 'packages'> {
+  const sent = typeof body.packages === 'object' && body.packages !== null ? (body.packages as Record<string, boolean>) : old.packages
+  return sent !== undefined && Object.keys(sent).length > 0 ? { packages: sent } : {}
+}
+
 /**
  * The project chats of `dev:fake` (BTN-1231): `?chats=none` — none, `?chats=many` — a dozen active ones, `?chats=long`
- * an OpenCode one with a long model name first, `?chats=packages` a last choice with packages of its own, `?chats=empty`
+ * an OpenCode one with a long model name first, `?chats=packages` a last choice and the first chat with packages of their own, `?chats=empty`
  * an untitled chat with no session too, `?chats=cutOff` the Codex one's turn broken off by a restart; by default four active (waiting, answered unread, working, cold on
  * Codex) and 25 archived. Kept per page load, so a new chat, a message and a read stay until a reload.
  */
@@ -216,6 +222,8 @@ export function fakeChats(mode: string | null) {
         const at = cards.findIndex((each) => each.agent === 'codex')
         if (at >= 0) cards[at] = { ...cards[at]!, state: 'waiting', cutOff: true, last: { from: 'user', text: 'Run the export on the sample project and show me the file.', at: ago(3) }, lastAt: ago(3) }
       }
+      // `?chats=packages`: the first chat has packages of its own too, which "Continue in new session" offers (BTN-2051).
+      if (mode === 'packages' && cards[0] !== undefined) cards[0] = { ...cards[0], packages: { 'github@even-keel': true, forgejo: false } }
       const extra =
         mode === 'many'
           ? Array.from({ length: 8 }, (_, index) =>
@@ -359,6 +367,7 @@ export function fakeChats(mode: string | null) {
           last: { from: 'user', text, at },
           lastAt: at,
           previous: hit.found.id,
+          ...ownPackagesAfter(body, hit.found),
         })
         hit.list.active = [next, ...hit.list.active.filter((each) => each.id !== hit.found.id)]
         hit.list.archived = [{ ...hit.found, state: 'archived', archivedAt: at, successor: next.id, unread: false }, ...hit.list.archived]
@@ -388,6 +397,7 @@ export function fakeChats(mode: string | null) {
           last: null,
           lastAt: at,
           previous: hit.found.id,
+          ...ownPackagesAfter(body, hit.found),
         })
         hit.list.active = [next, ...hit.list.active.filter((each) => each.id !== hit.found.id)]
         hit.list.archived = [{ ...hit.found, state: 'archived', archivedAt: at, successor: next.id, unread: false }, ...hit.list.archived]

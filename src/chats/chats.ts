@@ -380,7 +380,7 @@ export class ProjectChats {
    */
   async renew(id: string, message: ChatMessageIn, asked: ChatChoice, named?: string): Promise<ChatCard> {
     const old = await this.active(id)
-    // The renewal window picks no packages: the new chat keeps the old one's own choice (BTN-1696).
+    // The window sends its packages, `{}` for none of its own (BTN-2051); a caller that sends none keeps the old chat's (BTN-1696).
     const choice: ChatChoice = asked.packages !== undefined || Object.keys(old.packages).length === 0 ? asked : { ...asked, packages: old.packages }
     if (this.starting.has(id) || this.moving.has(id)) throw fail('chats.starting', {})
     this.moving.add(id)

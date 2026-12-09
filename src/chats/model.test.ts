@@ -58,6 +58,7 @@ const chat = (fields: Partial<ChatRecord> = {}): ChatRecord => ({
   previous: null,
   pending: null,
   handover: null,
+  packages: {},
   ...fields,
 })
 
@@ -129,6 +130,11 @@ describe('the state of a chat', () => {
     expect(cardOf(chat(), cut, false, NOW)).toMatchObject({ state: 'waiting', cutOff: true })
     expect(cardOf(chat(), view(), false, NOW).cutOff).toBeUndefined()
     expect(cardOf(chat({ archivedAt: '2026-11-18T11:59:00.000Z' }), cut, false, NOW).cutOff).toBeUndefined()
+  })
+
+  it("carries the chat's own packages, for the window that continues it (BTN-2051)", () => {
+    expect(cardOf(chat({ packages: { 'lint@example': false } }), view(), false, NOW).packages).toEqual({ 'lint@example': false })
+    expect(cardOf(chat({ packages: {} }), view(), false, NOW).packages).toBeUndefined()
   })
 })
 

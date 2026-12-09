@@ -14,7 +14,8 @@ import { TipFacts } from '../ui/TipFacts.js'
 import { Tipped } from '../ui/Tipped.js'
 import type { ChatRenewal } from './chatRenewal.js'
 import { ChatChoiceForm, useChatChoice } from './ChatChoiceForm.js'
-import { pickedChoice } from './chatPackages.js'
+import { ChatExtrasButton, ChatExtrasDialog } from './ChatExtrasDialog.js'
+import { renewedChoice, type OwnPackages } from './chatPackages.js'
 import './chats.css'
 
 interface Props {
@@ -69,8 +70,10 @@ export function RenewWhy({ renewal, now }: { renewal: ChatRenewal; now: Date }) 
 /**
  * A message to a project chat whose cache went cold or whose account is at a limit (BTN-1232): one line of why and the
  * message quoted, then the form of "New session" (`ChatChoiceForm`, BTN-1711) — the machine, the accounts by agent
- * with their limits, the model and the effort; the rest in the main button's "?". Without a renewal it is the early
- * continue of the ⋯ menu (BTN-1776): the form alone, enabled on the chat's own pick too — a clean context (BTN-2045).
+ * with their limits, the model and the effort; the rest in the main button's "?". "More" picks the new chat's packages,
+ * starting from the chat's own (BTN-2051); like the rest, the pick is the new chat's alone, never the project's next.
+ * Without a renewal it is the early continue of the ⋯ menu (BTN-1776): the form alone, enabled on the chat's own pick
+ * too — a clean context (BTN-2045).
  */
 export function ChatRenewDialog({ chat, accounts, renewal, message = '', choice, busy, failure, onReply, onRenew, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -80,6 +83,8 @@ export function ChatRenewDialog({ chat, accounts, renewal, message = '', choice,
   const form = useChatChoice(chat.project, choice, accounts.find((each) => each.key === choice.account)?.agent)
   const { pick } = form
   const [quote] = useState(message)
+  const [packages, setPackages] = useState<OwnPackages>(chat.packages ?? {})
+  const [extras, setExtras] = useState(false)
   const chatEntry = accounts.find((each) => each.key === chat.account)
   const chatName = chatEntry === undefined ? chat.account : accountName(chatEntry, accounts)
 
@@ -89,7 +94,7 @@ export function ChatRenewDialog({ chat, accounts, renewal, message = '', choice,
   }, [])
 
   const renew = async () => {
-    const picked = pickedChoice(pick, {})
+    const picked = renewedChoice(pick, packages)
     if (picked === undefined || busy) return
     await onRenew(picked)
   }
@@ -140,6 +145,8 @@ export function ChatRenewDialog({ chat, accounts, renewal, message = '', choice,
         />
         {failure && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
         <footer className="add-package__foot add-package__foot--wrap">
+          <ChatExtrasButton own={packages} onOpen={() => setExtras(true)} />
+          <span className="add-package__spacer" />
           <button type="button" className="button renew-chat__cancel" onClick={onClose}>
             {t.common.cancel}
           </button>
@@ -166,6 +173,7 @@ export function ChatRenewDialog({ chat, accounts, renewal, message = '', choice,
           />
         </footer>
       </form>
+      {extras && <ChatExtrasDialog project={chat.project} own={packages} onChange={setPackages} onClose={() => setExtras(false)} />}
     </dialog>
   )
 }

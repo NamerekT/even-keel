@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PackageCell, PackagesView, PackageView } from '../../../src/state.js'
-import { chatPackageGroups, goneChoices, ownCount, pickedChoice, withChoice } from './chatPackages.js'
+import { chatPackageGroups, goneChoices, ownCount, pickedChoice, renewedChoice, withChoice } from './chatPackages.js'
 
 const pkg = (name: string, over: Partial<PackageView> = {}): PackageView => ({
   name,
@@ -112,5 +112,21 @@ describe('pickedChoice', () => {
       machine: 'pc',
       packages: { db: true },
     })
+  })
+})
+
+describe('renewedChoice (BTN-2051)', () => {
+  const pick = { machine: null, account: { key: 'work' }, model: 'opus', effort: '' }
+
+  it('is none while no account is picked', () => {
+    expect(renewedChoice({ ...pick, account: undefined }, { db: true })).toBeUndefined()
+  })
+
+  it('sends the packages picked for the new chat', () => {
+    expect(renewedChoice(pick, { db: false })).toEqual({ account: 'work', model: 'opus', effort: null, packages: { db: false } })
+  })
+
+  it('sends no own packages as an empty choice, so the server does not keep the old chat’s', () => {
+    expect(renewedChoice(pick, {})).toEqual({ account: 'work', model: 'opus', effort: null, packages: {} })
   })
 })

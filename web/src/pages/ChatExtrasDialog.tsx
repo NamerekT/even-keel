@@ -7,8 +7,23 @@ import { SectionLabel } from '../ui/blocks.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { CloseIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
-import { chatPackageGroups, goneChoices, withChoice, type ChatPackageRow, type OwnChoice, type OwnPackages } from './chatPackages.js'
+import { chatPackageGroups, goneChoices, ownCount, withChoice, type ChatPackageRow, type OwnChoice, type OwnPackages } from './chatPackages.js'
 import './chatExtras.css'
+
+/** The "More" button of a window that starts a chat, with the count of the chat's own values. */
+export function ChatExtrasButton({ own, onOpen }: { own: OwnPackages; onOpen: () => void }) {
+  const count = ownCount(own)
+  return (
+    <button type="button" className="button" aria-haspopup="dialog" onClick={onOpen}>
+      {t.chats.dialog.more}
+      {count > 0 && (
+        <span className="new-chat__more-count" title={t.chats.dialog.moreOwn(count)}>
+          {count}
+        </span>
+      )}
+    </button>
+  )
+}
 
 interface Props {
   project: string
@@ -18,8 +33,9 @@ interface Props {
 }
 
 /**
- * The "More" window over a new chat's (BTN-1696): the project's packages, each as the level above has it or on or off
- * for this chat alone, with what the chat gets and where that comes from. A change applies to the new chat's window at once.
+ * The "More" window over a new chat's (BTN-1696) or over "Continue in new session" (BTN-2051): the project's packages,
+ * each as the level above has it or on or off for this chat alone, with what the chat gets and where that comes from.
+ * A change applies to the window under it at once.
  */
 export function ChatExtrasDialog({ project, own, onChange, onClose }: Props) {
   const { state } = useLive()

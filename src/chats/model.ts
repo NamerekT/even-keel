@@ -101,6 +101,8 @@ export interface ChatCard {
   successor: string | null
   /** The chat this one goes on from: its window links it as "Continued from …" (BTN-1232). */
   previous: string | null
+  /** Its own choice of packages (`ChatRecord.packages`), where "Continue in new session" starts (BTN-2051); absent — none. */
+  packages?: Record<string, boolean>
   /** The machine it runs on (BTN-1614); absent — an older service. */
   machine?: string
   /** Its state is `waiting` because a restart broke its last turn off (`SessionView.cutOff`, EKR-192). */
@@ -288,6 +290,7 @@ export function cardOf(chat: ChatRecord, view: SessionView | undefined, starting
     archivedAt: chat.archivedAt,
     successor: chat.successor,
     previous: chat.previous,
+    ...(Object.keys(chat.packages).length > 0 && { packages: chat.packages }),
     ...(chat.machine !== null && { machine: chat.machine }),
     ...(state === 'waiting' && view?.cutOff === true && { cutOff: true as const, ...(unsentOf(chat, view) !== null && { unsent: true as const }) }),
   }

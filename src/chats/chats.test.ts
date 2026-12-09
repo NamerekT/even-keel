@@ -105,6 +105,24 @@ describe('ProjectChats', { timeout: 120_000 }, () => {
     }
   })
 
+  it('goes on in a new session with the packages the window picked, an empty pick as none of its own (BTN-2051)', async () => {
+    const { chats, store, close } = await setup()
+    try {
+      const packages = { 'lint@example': true }
+      const { id } = await chats.create(ABC, { account: 'global', model: 'opus', effort: null, packages })
+      await chats.send(id, { text: 'Hello', files: [] })
+      const changed = await chats.renew(id, { text: 'Go on', files: [] }, { account: 'global', model: 'opus', effort: null, packages: { 'lint@example': false } })
+      expect(store.get(changed.id)?.packages).toEqual({ 'lint@example': false })
+      const bare = await chats.renew(changed.id, { text: 'Again', files: [] }, { account: 'global', model: 'opus', effort: null, packages: {} })
+      expect(store.get(bare.id)?.packages).toEqual({})
+      const early = await chats.continueEarly(bare.id, { account: 'global', model: 'opus', effort: null, packages })
+      expect(store.get(early.id)?.packages).toEqual(packages)
+      expect(chats.choice(ABC)?.packages).toEqual(packages)
+    } finally {
+      await close()
+    }
+  })
+
   it('starts a chat on the machine of the pool the window named, in its folder there, and keeps it there (BTN-1614)', async () => {
     const { chats, store, calls, close } = await setup()
     try {

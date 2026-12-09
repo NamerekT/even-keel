@@ -459,6 +459,10 @@
     order: 1;
   }
 
+  .renew-chat .add-package__foot > .add-package__spacer {
+    display: none;
+  }
+
   /* The new session's three buttons broke their words in one row (BTN-1849): one under another as above, Start chat first. */
   .new-chat__foot {
     flex-wrap: wrap;

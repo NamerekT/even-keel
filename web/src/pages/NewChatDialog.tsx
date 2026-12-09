@@ -7,8 +7,8 @@ import '../tools/addPackage.css'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { CloseIcon } from '../ui/icons.js'
 import { ChatChoiceForm, useChatChoice } from './ChatChoiceForm.js'
-import { ChatExtrasDialog } from './ChatExtrasDialog.js'
-import { ownCount, pickedChoice, type OwnPackages } from './chatPackages.js'
+import { ChatExtrasButton, ChatExtrasDialog } from './ChatExtrasDialog.js'
+import { pickedChoice, type OwnPackages } from './chatPackages.js'
 import './chats.css'
 
 interface Props {
@@ -104,14 +104,7 @@ export function NewChatDialog({ project, choice, onClose, onStarted }: Props) {
         <ChatChoiceForm project={project} state={form} />
         {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
         <footer className="add-package__foot new-chat__foot">
-          <button type="button" className="button" aria-haspopup="dialog" onClick={() => setExtras(true)}>
-            {t.chats.dialog.more}
-            {ownCount(packages) > 0 && (
-              <span className="new-chat__more-count" title={t.chats.dialog.moreOwn(ownCount(packages))}>
-                {ownCount(packages)}
-              </span>
-            )}
-          </button>
+          <ChatExtrasButton own={packages} onOpen={() => setExtras(true)} />
           <span className="add-package__spacer" />
           <button type="button" className="button" onClick={onClose}>
             {t.common.close}
