@@ -37,6 +37,7 @@ One file per area, each with its own table. The first thirteen are the areas of 
 - [Trackers](verified/trackers.md) — tracker profiles, statuses, OAuth, task feeds
 - [CI](verified/ci.md) — CI runs, commands after a green main, pull requests and conflicts
 - [Machines](verified/machines.md) — the link between a hub and its machines
+- [Notifications](verified/notify.md) — notifications to outside channels, quiet hours, actions from a notification
 - [Rule history hooks](verified/rule-history-hooks.md) — Tally's history of rule files and the size hook
 - [Seen in daily work](verified/seen-in-daily-work.md) — counts from the service log of what runs every day
 - [Unclear](verified/unclear.md) — commits that claim a live check without saying which entry it lifted
