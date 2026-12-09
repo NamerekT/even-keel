@@ -6,6 +6,7 @@ import { DEFAULT_NOTIFY, type NotifyChannel, type NotifySettings } from './model
 import { GLUE_MS, Notifier, type HeldEvent } from './notifier.js'
 import type { ClassifyInput } from './classify.js'
 import type { ClosedMessage, PushedRecord } from './closing.js'
+import { NO_HOLDS, type Holds } from './holds.js'
 import { ACTION_TTL_MS, NotifyActions } from './actions.js'
 import type { NotifyMessage } from './texts.js'
 
@@ -21,6 +22,7 @@ interface Options {
   sessions?: Sessions
   account?: AccountView
   pushed?: PushedRecord[]
+  fixes?: ClassifyInput['fixes']
 }
 
 function setup(settings: Partial<NotifySettings>, options: Options = {}) {
@@ -29,8 +31,8 @@ function setup(settings: Partial<NotifySettings>, options: Options = {}) {
   const closed: { channel: string; closed: ClosedMessage }[] = []
   const held: HeldEvent[][] = []
   const kept: PushedRecord[][] = []
-  const state = { sessions: options.sessions ?? [], account: options.account ?? ({ active: '', accounts: [] } as unknown as AccountView) }
-  const input = () => ({ sessions: state.sessions, fixes: {}, account: state.account })
+  const state = { sessions: options.sessions ?? [], account: options.account ?? ({ active: '', accounts: [] } as unknown as AccountView), holds: NO_HOLDS as Holds }
+  const input = () => ({ sessions: state.sessions, fixes: options.fixes ?? {}, account: state.account })
   const actions = new NotifyActions([], {
     input,
     answer: async () => {},
@@ -53,6 +55,7 @@ function setup(settings: Partial<NotifySettings>, options: Options = {}) {
     label: (project) => project.toUpperCase(),
     projectOn: (project) => !(options.off ?? []).includes(project),
     input,
+    holds: () => ({ ...state.holds, account: state.account }),
     actions,
     secret: () => undefined,
     hold: (list) => held.push(list),
@@ -280,5 +283,100 @@ describe('Notifier: a closed switch', () => {
     await flush()
     expect(closed.map((each) => each.closed.body)).toEqual(['No longer current'])
     expect(kept.at(-1)).toEqual([])
+  })
+})
+
+describe('Notifier: a closed state', () => {
+  const at = '2026-12-08T10:00:00.000Z'
+  const place = { view: 'project' as const, project: 'p1' }
+  const said = (note: Notice, where: EventEntry['place'] = place): EventEntry => ({ id: '5', at, level: 'warning', notice: note, place: where })
+  const signIn = { key: 'one', at: '2026-12-10T00:00:00.000Z' }
+  const accounts = (expires: string | null = signIn.at, active = 'one'): AccountView =>
+    ({ active, accounts: [{ key: 'one', agent: 'claude', name: null, status: { loggedIn: true, email: 'one@example.com' }, needsLogin: false, loginExpiresAt: expires }] }) as unknown as AccountView
+  const lanes = (chain: Holds['chains'][string]): Holds => ({ ...NO_HOLDS, projects: new Set(['p1']), branches: { p1: 'dev' }, chains: { p1: chain } })
+  const red = (main: Holds['main'][string]): Holds => ({ ...NO_HOLDS, projects: new Set(['p1']), branches: { p1: 'dev' }, main: { p1: main } })
+
+  interface Moves {
+    before: Holds
+    after: Holds
+    later?: AccountView
+    fixes?: ClassifyInput['fixes']
+  }
+
+  /** Sends the entry while `before` holds, reviews once, then once with `after`: the words its notification closed with. */
+  async function closing(event: NotifyChannel['events'][number], entry: EventEntry, { before, after, later, fixes }: Moves) {
+    const { notifier, closed, kept, sent, state, flush } = setup({ channels: [channel('c1', [event], 'phone')] }, { account: accounts(), fixes })
+    state.holds = before
+    notifier.review()
+    notifier.entry(entry)
+    await flush()
+    expect(sent).toHaveLength(1)
+    const record = kept.at(-1)?.[0]
+    notifier.review()
+    await flush()
+    expect(closed).toEqual([])
+    state.holds = after
+    if (later !== undefined) state.account = later
+    notifier.review()
+    await flush()
+    return { record, bodies: closed.map((each) => each.closed.body), kept: kept.at(-1) }
+  }
+
+  it('says "Chain resumed" once the held chain goes again', async () => {
+    const { record, bodies, kept } = await closing('chainHeld', said(chainHeld(), place), { before: lanes({ held: true, limit: false, going: false }), after: lanes({ held: false, limit: false, going: true }) })
+    expect(record?.hold).toEqual({ kind: 'chain', project: 'p1' })
+    expect(bodies).toEqual(['Chain resumed'])
+    expect(kept).toEqual([])
+  })
+
+  it('says "Limit reset" once the chain is off the limit with no other account', async () => {
+    const limit = said(notice('eventLog.limit', { project: 'p1' }))
+    const moves = { before: lanes({ held: true, limit: true, going: false }), after: lanes({ held: false, limit: false, going: true }) }
+    const { record, bodies } = await closing('limitWait', limit, moves)
+    expect(record?.hold).toEqual({ kind: 'limit', project: 'p1', account: 'one' })
+    expect(bodies).toEqual(['Limit reset'])
+  })
+
+  it("says the project's branch is green again after a red main and after a red fix", async () => {
+    const entry = said(notice('eventLog.red', { project: 'p1', commit: 'abc1234', cis: [] }), { view: 'ci', project: 'p1' })
+    const { record, bodies } = await closing('red', entry, { before: red('red'), after: red('green') })
+    expect(record?.hold).toEqual({ kind: 'red', project: 'p1' })
+    expect(bodies).toEqual(['dev is green again'])
+    const fixes = { p1: [{ id: 'P1-FIX.1', red: 'fff0000', at, end: { at, how: 'landed' as const, commit: 'abc1234' } }] }
+    expect((await closing('fixRed', entry, { before: red('red'), after: red('green'), fixes })).bodies).toEqual(['dev is green again'])
+  })
+
+  it('says "Signed in again" once the sign-in ends later than it told', async () => {
+    const entry = said(notice('eventLog.signInEnds', signIn), { view: 'accounts' })
+    const { record, bodies } = await closing('signInEnds', entry, { before: NO_HOLDS, after: NO_HOLDS, later: accounts('2027-01-09T00:00:00.000Z') })
+    expect(record?.hold).toEqual({ kind: 'signIn', account: 'one', at: signIn.at })
+    expect(bodies).toEqual(['Signed in again'])
+  })
+
+  it('keeps a state past a day, until it ends', async () => {
+    const pushed: PushedRecord[] = [{ channel: 'c1', key: 'signInEnds||one|x', title: 'T', path: '/accounts', at: '2026-12-05T10:00:00.000Z', ask: null, action: null, hold: { kind: 'signIn', account: 'one', at: signIn.at } }]
+    const { notifier, closed, state, flush } = setup({ channels: [channel('c1', ['signInEnds'], 'phone')] }, { pushed, account: accounts() })
+    notifier.review()
+    await flush()
+    expect(closed).toEqual([])
+    state.account = accounts('2027-01-09T00:00:00.000Z')
+    notifier.review()
+    await flush()
+    expect(closed.map((each) => each.closed.body)).toEqual(['Signed in again'])
+  })
+
+  it("keeps no record of news that does not end: a session's push, the queue empty, a new version", async () => {
+    const entries: [NotifyChannel['events'][number], EventEntry][] = [
+      ['push', said(notice('eventLog.push', { task: 'ABC-1', text: 'Done' }), { view: 'ask', project: 'p1', task: 'ABC-1' })],
+      ['queueEmpty', said(notice('eventLog.chainEnded', { project: 'p1' }))],
+      ['update', said(notice('eventLog.update', { version: '0.6.0' }), null)],
+    ]
+    for (const [event, entry] of entries) {
+      const { notifier, kept, sent, flush } = setup({ channels: [channel('c1', [event], 'phone')] })
+      notifier.entry(entry)
+      await flush()
+      expect(sent).toHaveLength(1)
+      expect(kept).toEqual([])
+    }
   })
 })

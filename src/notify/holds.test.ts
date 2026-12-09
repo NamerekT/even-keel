@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest'
+import type { AccountEntry, AccountView } from '../account/model.js'
+import type { CiView } from '../ci/model.js'
+import { notice } from '../notice/notice.js'
+import { holdClosing, holdsOf, NO_HOLDS, type Hold, type Holds, type HoldsInput } from './holds.js'
+
+const lane = (fields: object = {}) => ({ project: 'p1', current: null, paused: false, error: null, ...fields })
+const view = (status: 'failure' | 'success' | 'running', commit = 'abc1234'): CiView =>
+  ({ kind: 'forgejo', remote: 'origin', current: { commit, title: '', manual: false, tasks: [], runs: [{ run: { id: 7, commit, status }, jobs: [] }] } }) as unknown as CiView
+const account = (key: string, fields: Partial<AccountEntry> = {}): AccountEntry =>
+  ({ key, agent: 'claude', name: null, status: { loggedIn: true, email: `${key}@example.com` }, needsLogin: false, loginExpiresAt: '2026-12-10T00:00:00.000Z', ...fields }) as AccountEntry
+const accounts = (active: string, list: AccountEntry[]): AccountView => ({ active, accounts: list }) as AccountView
+
+function input(fields: Partial<Omit<HoldsInput, 'chain'>> & { lanes?: object[] } = {}): HoldsInput {
+  const { lanes = [], ...rest } = fields
+  return {
+    config: { shared: { ci: { guard: true, kinds: ['forgejo'] } }, projects: { p1: { ci: { guard: true, kinds: ['forgejo'] }, branch: 'dev' } } },
+    chain: { active: lanes, projects: {}, leftovers: {}, skipped: {} },
+    ci: {},
+    mainCi: {},
+    fixes: {},
+    sessions: [],
+    tasks: [],
+    forwards: {},
+    works: {},
+    account: accounts('', []),
+    ...rest,
+  } as unknown as HoldsInput
+}
+
+const holds = (fields: Partial<Holds> = {}): Holds => ({ ...NO_HOLDS, projects: new Set(['p1']), branches: { p1: 'dev' }, ...fields })
+const none = new Set<string>()
+const p1 = new Set(['p1'])
+
+describe('holdsOf', () => {
+  it("tells a project's lanes held on an error, on the limit, going", () => {
+    const held = lane({ paused: true, error: notice('chain.launchFailed', {}) })
+    expect(holdsOf(input({ lanes: [held, lane()] })).chains.p1).toEqual({ held: true, limit: false, going: true })
+    expect(holdsOf(input({ lanes: [lane({ paused: true, error: notice('chain.limitSpent', {}) })] })).chains.p1).toEqual({ held: true, limit: true, going: false })
+    expect(holdsOf(input({ lanes: [lane({ limitUntil: '2026-12-09T15:00:00.000Z' })] })).chains.p1).toEqual({ held: false, limit: true, going: true })
+    expect(holdsOf(input()).chains).toEqual({})
+  })
+
+  it("tells a project's main red, green on its counted CI, pending while judged, clear with no counted CI", () => {
+    expect(holdsOf(input({ ci: { p1: [view('failure')] } })).main.p1).toBe('red')
+    expect(holdsOf(input({ ci: { p1: [view('success')] } })).main.p1).toBe('green')
+    expect(holdsOf(input({ ci: { p1: [view('running')] } })).main.p1).toBe('pending')
+    expect(holdsOf(input({ ci: { p1: [view('failure')] }, mainCi: { p1: { pushes: {}, judging: 'abc1234' } } })).main.p1).toBe('pending')
+    expect(holdsOf(input({ ci: { p1: [{ ...view('success'), kind: 'github' } as CiView] } })).main.p1).toBe('clear')
+    const paused = lane({ paused: true, error: notice('ci.failed', { commit: 'abc1234' }) })
+    expect(holdsOf(input({ lanes: [paused], ci: { p1: [view('success', 'def5678')] } })).main.p1).toBe('red')
+    expect(holdsOf(input()).branches).toEqual({ p1: 'dev' })
+  })
+})
+
+describe('holdClosing: the chain held', () => {
+  const hold: Hold = { kind: 'chain', project: 'p1' }
+
+  it('says resumed once no lane is held and one goes, not while it is held or paused by hand', () => {
+    expect(holdClosing(hold, holds({ chains: { p1: { held: false, limit: false, going: true } } }), p1)).toEqual({ how: 'resumed' })
+    expect(holdClosing(hold, holds({ chains: { p1: { held: true, limit: false, going: true } } }), p1)).toBeNull()
+    expect(holdClosing(hold, holds({ chains: { p1: { held: false, limit: false, going: false } } }), p1)).toBeNull()
+  })
+
+  it('says no longer current once a chain seen since the start stopped or its project was removed', () => {
+    expect(holdClosing(hold, holds(), p1)).toEqual({ how: 'stale' })
+    expect(holdClosing(hold, holds(), none)).toBeNull()
+    expect(holdClosing(hold, holds({ projects: new Set(['p2']) }), none)).toEqual({ how: 'stale' })
+  })
+})
+
+describe('holdClosing: the limit with no other account', () => {
+  const hold: Hold = { kind: 'limit', project: 'p1', account: 'one' }
+  const going = { p1: { held: false, limit: false, going: true } }
+
+  it('says the limit reset once the chain is off it on the same account, switched once another is active', () => {
+    expect(holdClosing(hold, holds({ chains: { p1: { held: false, limit: true, going: false } }, account: accounts('one', [account('one')]) }), p1)).toBeNull()
+    expect(holdClosing(hold, holds({ chains: going, account: accounts('one', [account('one')]) }), p1)).toEqual({ how: 'reset' })
+    expect(holdClosing(hold, holds({ chains: going, account: accounts('two', [account('one'), account('two', { name: 'Work' })]) }), p1)).toEqual({ how: 'switched', name: 'Work' })
+  })
+
+  it('waits for the accounts to be read', () => {
+    expect(holdClosing(hold, holds({ chains: going }), p1)).toBeNull()
+  })
+})
+
+describe('holdClosing: a red main', () => {
+  const hold: Hold = { kind: 'red', project: 'p1' }
+
+  it("says the project's own branch is green again on its CI, and nothing while red or judged", () => {
+    expect(holdClosing(hold, holds({ main: { p1: 'green' } }), none)).toEqual({ how: 'green', branch: 'dev' })
+    expect(holdClosing(hold, holds({ main: { p1: 'red' } }), p1)).toBeNull()
+    expect(holdClosing(hold, holds({ main: { p1: 'pending' } }), p1)).toBeNull()
+  })
+
+  it('takes a project with no counted CI as green once it is not red, but only with its chain seen since the start', () => {
+    expect(holdClosing(hold, holds({ main: { p1: 'clear' } }), p1)).toEqual({ how: 'green', branch: 'dev' })
+    expect(holdClosing(hold, holds({ main: { p1: 'clear' } }), none)).toBeNull()
+  })
+})
+
+describe('holdClosing: a sign-in ending', () => {
+  const hold: Hold = { kind: 'signIn', account: 'one', at: '2026-12-10T00:00:00.000Z' }
+
+  it('says signed in again once the sign-in ends later, not while it is the same or the account must sign in', () => {
+    expect(holdClosing(hold, holds({ account: accounts('one', [account('one', { loginExpiresAt: '2027-01-09T00:00:00.000Z' })]) }), none)).toEqual({ how: 'signedIn' })
+    expect(holdClosing(hold, holds({ account: accounts('one', [account('one')]) }), none)).toBeNull()
+    expect(holdClosing(hold, holds({ account: accounts('one', [account('one', { needsLogin: true, loginExpiresAt: null })]) }), none)).toBeNull()
+  })
+
+  it('says no longer current once the account is gone, nothing before the accounts are read', () => {
+    expect(holdClosing(hold, holds({ account: accounts('two', [account('two')]) }), none)).toEqual({ how: 'stale' })
+    expect(holdClosing(hold, holds(), none)).toBeNull()
+  })
+})

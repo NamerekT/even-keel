@@ -4,6 +4,7 @@ import { NotifyActions, type IssuedAction } from '../notify/actions.js'
 import type { ClassifyInput } from '../notify/classify.js'
 import type { Closing, PushedRecord } from '../notify/closing.js'
 import { notifyControl } from '../notify/control.js'
+import { holdsOf, NO_HOLDS } from '../notify/holds.js'
 import { channelKinds } from '../notify/kinds.js'
 import type { NotifyView } from '../notify/model.js'
 import { addOneway } from '../notify/oneway/kind.js'
@@ -79,6 +80,7 @@ export async function wireNotify(ctx: NotifyContext) {
     label: (project) => projectLabel(ctx.configStore.current, project),
     projectOn: (project) => ctx.configStore.current.settings[project]?.notify !== false,
     input,
+    holds: () => (seen === undefined ? NO_HOLDS : holdsOf(seen)),
     actions,
     secret: (channel) => secrets[channel],
     hold: (list) => ctx.writes.add('the held notifications', setStateValue(ctx.db, 'notify.held', list)),

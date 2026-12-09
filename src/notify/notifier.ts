@@ -5,6 +5,7 @@ import { ACTION_TTL_MS, type NotifyActions } from './actions.js'
 import { classify, type ClassifyInput, type NotifyEvent } from './classify.js'
 import type { ChatRef } from '../chats/model.js'
 import { askClosing, closingOf, PUSHED_KEPT, type ClosedMessage, type Closing, type PushedRecord } from './closing.js'
+import type { Hold, Holds } from './holds.js'
 import type { ChannelKinds } from './kinds.js'
 import { NOTIFY_EVENTS, type ChannelHealth, type NotifyChannel, type NotifySettings, type NotifyView } from './model.js'
 import { isQuiet } from './quiet.js'
@@ -27,6 +28,8 @@ export interface NotifierDeps {
   /** The project's "Send" (`notify`): off — none of its events goes out. */
   projectOn: (project: string) => boolean
   input: () => ClassifyInput
+  /** What the state last built says of the events with no question (`holdsOf`, BTN-2074). */
+  holds: () => Holds
   actions: Pick<NotifyActions, 'issue' | 'ending' | 'settle'>
   /** The channel's secret (`notify.secrets`); `undefined` — none kept. */
   secret: (channel: string) => unknown
@@ -52,8 +55,8 @@ export class Notifier {
   private readonly sent = new Map<string, number>()
   private readonly health: Record<string, ChannelHealth> = {}
   private pushed: PushedRecord[]
-  /** The tasks and chats whose sessions the state has shown since the start, and the active chats seen (`askClosing`). */
-  private readonly seen = { sessions: new Set<string>(), chats: new Set<string>() }
+  /** The tasks and chats whose sessions the state has shown since the start, the active chats and the chains seen. */
+  private readonly seen = { sessions: new Set<string>(), chats: new Set<string>(), projects: new Set<string>() }
   private chats: readonly ChatRef[] = []
 
   constructor(held: HeldEvent[], private readonly deps: NotifierDeps) {
@@ -107,8 +110,8 @@ export class Notifier {
     }
   }
 
-  /** What closes the event's notification: its question answered, its switch gone; `null` — nothing does. */
-  private closesOf(event: NotifyEvent, message: NotifyMessage): Pick<PushedRecord, 'ask' | 'action'> | null {
+  /** What closes the event's notification: its question answered, its switch gone, its state over; `null` — nothing does. */
+  private closesOf(event: NotifyEvent, message: NotifyMessage): Pick<PushedRecord, 'ask' | 'action' | 'hold'> | null {
     if (event.kind === 'ask') {
       const subject = event.task ?? event.chat?.id
       if (subject === undefined) return null
@@ -116,6 +119,24 @@ export class Notifier {
       return { ask: { subject, ask }, action: null }
     }
     if (event.action?.kind === 'switch' && message.action !== null) return { ask: null, action: message.action.id }
+    const hold = this.holdOf(event)
+    return hold === null ? null : { ask: null, action: null, hold }
+  }
+
+  /** The state an event with no question told of (BTN-2074); `null` — news that does not end, or not known enough. */
+  private holdOf(event: NotifyEvent): Hold | null {
+    const project = event.project
+    if (event.kind === 'signInEnds') {
+      const params = event.notice.params as { key?: unknown; at?: unknown }
+      const accounts = this.deps.input().account.accounts
+      const entry = accounts.find((each) => (each.name ?? each.key) === params.key && each.loginExpiresAt === params.at)
+      return entry === undefined ? null : { kind: 'signIn', account: entry.key, at: entry.loginExpiresAt! }
+    }
+    if (project === null) return null
+    if (event.kind === 'chainHeld') return { kind: 'chain', project }
+    if (event.kind === 'red' || event.kind === 'fixRed') return { kind: 'red', project }
+    const active = this.deps.input().account.active
+    if (event.kind === 'limitWait' && active !== '') return { kind: 'limit', project, account: active }
     return null
   }
 
@@ -125,22 +146,28 @@ export class Notifier {
     this.deps.keep(this.pushed)
   }
 
-  /** A question's record goes after a day; a switch's stays until `review` closes it — its action goes after a day too. */
+  /**
+   * A question's record goes after a day; a switch's stays until `review` closes it — its action goes after a day too;
+   * a state's stays until it ends, a project removed or an account gone ending it too.
+   */
   private prune(): void {
     const oldest = this.now().getTime() - ACTION_TTL_MS
     const channels = new Set(this.deps.settings().channels.map((channel) => channel.id))
-    this.pushed = this.pushed.filter((each) => channels.has(each.channel) && (each.action !== null || Date.parse(each.at) >= oldest)).slice(-PUSHED_KEPT)
+    const kept = (each: PushedRecord) => each.action !== null || each.hold !== undefined || Date.parse(each.at) >= oldest
+    this.pushed = this.pushed.filter((each) => channels.has(each.channel) && kept(each)).slice(-PUSHED_KEPT)
   }
 
   /**
    * The state was built anew (BTN-2060), with the active chats: the switches it made moot are withdrawn first, then a
    * notification whose event closed is replaced or cleared, once, on the channels it went to, with why (BTN-2073). A
-   * session the state has not shown since the start says nothing of its question.
+   * session the state has not shown since the start says nothing of its question, a chain not shown nothing of its end.
    */
   review(chats: readonly ChatRef[] = []): void {
     const sessions = this.deps.input().sessions
+    const holds = this.deps.holds()
     for (const session of sessions) this.seen.sessions.add(session.task)
     for (const chat of chats) this.seen.chats.add(chat.id)
+    for (const project of Object.keys(holds.chains)) this.seen.projects.add(project)
     this.chats = chats
     this.deps.actions.settle()
     if (this.pushed.length === 0) return
@@ -148,7 +175,7 @@ export class Notifier {
     this.prune()
     const closed: { record: PushedRecord; closing: Closing }[] = []
     this.pushed = this.pushed.filter((record) => {
-      const closing = closingOf(record, sessions, chats, this.seen, (id) => this.deps.actions.ending(id))
+      const closing = closingOf(record, sessions, chats, this.seen, (id) => this.deps.actions.ending(id), holds)
       if (closing !== null) closed.push({ record, closing })
       return closing === null
     })

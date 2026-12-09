@@ -4,6 +4,7 @@ import { accountNameOf } from '../account/name.js'
 import type { ChatRef } from '../chats/model.js'
 import { exhaustedReset } from '../limits/model.js'
 import type { ClassifyInput, SwitchAction } from './classify.js'
+import { holdClosing, type Hold, type Holds } from './holds.js'
 
 /**
  * An event's notification hanging on a phone (BTN-2060, `docs/notify.md`): its tag lets a repeat replace it, and once
@@ -27,7 +28,8 @@ export interface ClosedMessage {
 /**
  * An event's notification sent to a channel that can close it, kept over a restart (`notify.pushed`). `ask` — the
  * session's task or project chat it asks in and the ask's id (`null` — not known when it was sent); `action` — the
- * id of the switch it offered.
+ * id of the switch it offered; `hold` — the state an event with no question told of (BTN-2074), absent on a record of
+ * an older version.
  */
 export interface PushedRecord {
   channel: string
@@ -37,6 +39,7 @@ export interface PushedRecord {
   at: string
   ask: { subject: string; ask: string | null } | null
   action: string | null
+  hold?: Hold
 }
 
 export const PUSHED_KEPT = 200
@@ -45,6 +48,7 @@ export const PUSHED_KEPT = 200
  * Why an event's notification closed (BTN-2073), each with its own words (`closingText`): its question answered; its
  * session gone without an answer — the chat archived, continued in a new chat, or just ended; its switch done (here or
  * another way) to `name`; the spent limit reset; its action gone stale (a day old, or what made it moot is not known).
+ * BTN-2074: the held chain going again, the project's main branch green again, the account signed in again.
  */
 export type Closing =
   | { how: 'answered' }
@@ -53,17 +57,21 @@ export type Closing =
   | { how: 'continued' }
   | { how: 'switched'; name: string }
   | { how: 'reset' }
+  | { how: 'resumed' }
+  | { how: 'green'; branch: string }
+  | { how: 'signedIn' }
   | { how: 'stale' }
 
 export const STALE: Closing = Object.freeze({ how: 'stale' })
 
 /**
- * What the state has shown since the hub started: the tasks and chats with a session, and the active chats. One not
- * seen yet says nothing of its question — the hub just started.
+ * What the state has shown since the hub started: the tasks and chats with a session, the active chats, the projects
+ * with a chain. One not seen yet says nothing of its question or its chain gone — the hub just started.
  */
 export interface Seen {
   sessions: ReadonlySet<string>
   chats: ReadonlySet<string>
+  projects: ReadonlySet<string>
 }
 
 /** How the question `ask` of `subject` (a task or a chat) closed; `null` — still open, or it cannot be told yet. */
@@ -94,10 +102,18 @@ export function switchClosing(action: SwitchAction, view: AccountView): Closing 
 
 /**
  * How the record's event closed; `null` — it still holds or it cannot be told yet. `ending` — why an action is no
- * more, `null` while it is still issued.
+ * more, `null` while it is still issued; `holds` — what the state says of the event's own state (`holdsOf`).
  */
-export function closingOf(record: PushedRecord, sessions: ClassifyInput['sessions'], chats: readonly ChatRef[], seen: Seen, ending: (action: string) => Closing | null): Closing | null {
+export function closingOf(
+  record: PushedRecord,
+  sessions: ClassifyInput['sessions'],
+  chats: readonly ChatRef[],
+  seen: Seen,
+  ending: (action: string) => Closing | null,
+  holds: Holds,
+): Closing | null {
   if (record.ask !== null) return askClosing(record.ask.subject, record.ask.ask, sessions, chats, seen)
   if (record.action !== null) return ending(record.action)
+  if (record.hold !== undefined) return holdClosing(record.hold, holds, seen.projects)
   return null
 }

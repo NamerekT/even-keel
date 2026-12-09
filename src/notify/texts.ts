@@ -43,6 +43,9 @@ const TEXTS = {
       continued: 'Continued in a new chat',
       switched: (name: string) => `Switched to ${name}`,
       reset: 'Limit reset',
+      resumed: 'Chain resumed',
+      green: (branch: string) => `${branch} is green again`,
+      signedIn: 'Signed in again',
       stale: 'No longer current',
     },
   },
@@ -76,6 +79,9 @@ const TEXTS = {
       continued: 'Продолжен в новом чате',
       switched: (name: string) => `Переключено на ${name}`,
       reset: 'Лимит сбросился',
+      resumed: 'Цепочка пошла',
+      green: (branch: string) => `${branch} снова зелёный`,
+      signedIn: 'Вход обновлён',
       stale: 'Уже не актуально',
     },
   },
@@ -84,7 +90,9 @@ const TEXTS = {
 /** The words of a closed event's notification (BTN-2073): the same on Web Push and Telegram. */
 export function closingText(closing: Closing, language: Language): string {
   const words = TEXTS[language].closings
-  return closing.how === 'switched' ? words.switched(closing.name) : words[closing.how]
+  if (closing.how === 'switched') return words.switched(closing.name)
+  if (closing.how === 'green') return words.green(closing.branch)
+  return words[closing.how]
 }
 
 /** A choice a channel shows as a button; its `id` goes back to `NotifyActions.perform`. */

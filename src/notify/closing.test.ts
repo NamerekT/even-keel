@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { AccountEntry, AccountView } from '../account/model.js'
 import type { SwitchAction } from './classify.js'
-import { closingOf, eventTag, STALE, switchClosing, type PushedRecord, type Seen } from './closing.js'
+import { closingOf as closingOfRecord, eventTag, STALE, switchClosing, type Closing, type PushedRecord, type Seen } from './closing.js'
+import { NO_HOLDS } from './holds.js'
 import { closingText } from './texts.js'
 
 const record = (fields: Partial<PushedRecord>): PushedRecord => ({ channel: 'c1', key: 'ask|p1|SHOP-1|q1', title: 'P1 · SHOP-1', path: '/p/p1#SHOP-1', at: '2026-12-08T10:00:00.000Z', ask: null, action: null, ...fields })
 const session = (task: string, ask: string | null) => ({ task, sessionId: `s-${task}`, asking: ask !== null, ask: ask === null ? null : ({ id: ask, questions: [] } as never) })
-const seen = (sessions: string[], chats: string[] = []): Seen => ({ sessions: new Set(sessions), chats: new Set(chats) })
+const seen = (sessions: string[], chats: string[] = []): Seen => ({ sessions: new Set(sessions), chats: new Set(chats), projects: new Set() })
+/** A question's or a switch's record: the holds say nothing of it. */
+const closingOf = (each: PushedRecord, sessions: Parameters<typeof closingOfRecord>[1], chats: Parameters<typeof closingOfRecord>[2], known: Seen, ending: (action: string) => Closing | null) =>
+  closingOfRecord(each, sessions, chats, known, ending, NO_HOLDS)
 const chat = (id: string, previous?: string) => ({ id, project: 'p1', name: null, ...(previous !== undefined && { previous }) })
 const open = () => null
 
@@ -59,6 +63,15 @@ describe('closingOf: a switch', () => {
   })
 })
 
+describe('closingOf: a state', () => {
+  it('reads a record with a hold against the holds, and leaves a record of an older version with none open', () => {
+    const held = record({ key: 'chainHeld|p1|p1', hold: { kind: 'chain', project: 'p1' } })
+    const holds = { ...NO_HOLDS, projects: new Set(['p1']), chains: { p1: { held: false, limit: false, going: true } } }
+    expect(closingOfRecord(held, [], [], seen([]), open, holds)).toEqual({ how: 'resumed' })
+    expect(closingOfRecord(record({ key: 'chainHeld|p1|p1' }), [], [], seen([]), open, holds)).toBeNull()
+  })
+})
+
 const week = (used: number) => ({ fiveHour: null, sevenDay: { usedPercentage: used, resetsAt: '2026-12-10T00:00:00.000Z' } })
 const account = (key: string, fields: Partial<AccountEntry> = {}): AccountEntry =>
   ({ key, agent: 'claude', name: null, status: { loggedIn: true, email: `${key}@example.com` }, limits: week(10), global: false, needsLogin: false, ...fields }) as AccountEntry
@@ -92,8 +105,41 @@ describe('switchClosing', () => {
 
 describe('closingText', () => {
   it('has words for every closing in both languages, none of them a bare "Closed"', () => {
-    const all = [{ how: 'answered' }, { how: 'ended' }, { how: 'archived' }, { how: 'continued' }, { how: 'switched', name: 'Work' }, { how: 'reset' }, STALE] as const
-    expect(all.map((closing) => closingText(closing, 'en'))).toEqual(['Answered', 'Session ended', 'Chat archived', 'Continued in a new chat', 'Switched to Work', 'Limit reset', 'No longer current'])
-    expect(all.map((closing) => closingText(closing, 'ru'))).toEqual(['Отвечено', 'Сессия завершена', 'Чат в архиве', 'Продолжен в новом чате', 'Переключено на Work', 'Лимит сбросился', 'Уже не актуально'])
+    const all = [
+      { how: 'answered' },
+      { how: 'ended' },
+      { how: 'archived' },
+      { how: 'continued' },
+      { how: 'switched', name: 'Work' },
+      { how: 'reset' },
+      { how: 'resumed' },
+      { how: 'green', branch: 'dev' },
+      { how: 'signedIn' },
+      STALE,
+    ] as const
+    expect(all.map((closing) => closingText(closing, 'en'))).toEqual([
+      'Answered',
+      'Session ended',
+      'Chat archived',
+      'Continued in a new chat',
+      'Switched to Work',
+      'Limit reset',
+      'Chain resumed',
+      'dev is green again',
+      'Signed in again',
+      'No longer current',
+    ])
+    expect(all.map((closing) => closingText(closing, 'ru'))).toEqual([
+      'Отвечено',
+      'Сессия завершена',
+      'Чат в архиве',
+      'Продолжен в новом чате',
+      'Переключено на Work',
+      'Лимит сбросился',
+      'Цепочка пошла',
+      'dev снова зелёный',
+      'Вход обновлён',
+      'Уже не актуально',
+    ])
   })
 })

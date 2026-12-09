@@ -279,9 +279,12 @@ history, not a notification waiting.
   `X-Sequence-ID`, so a repeat updates the message. The system shows the event's time (`timestamp`), so a late push
   says how old it is.
 - **What is kept**: a kind with `close` (`ChannelKind`; Web Push and ntfy only) gets a `PushedRecord` per channel and
-  event it took, for the events that close — a question (`ask`, a project chat's too, with no action) and the account
-  switch it offered. A question's record goes after a day (`ACTION_TTL_MS`, the push's TTL); a switch's stays until it
-  closes, at the latest when its action goes after a day. The newest 200 are kept, a removed channel's go with it.
+  event it took, for the events that close — a question (`ask`, a project chat's too, with no action), the account
+  switch it offered, and a state (BTN-2074, `hold`, `Hold` in `src/notify/holds.ts`): the chain held (its project), a
+  limit with no other account (its project and the account active when it was sent), a red main and its fix (the
+  project), a sign-in ending (the account's folder key and the end told). A question's record goes after a day
+  (`ACTION_TTL_MS`, the push's TTL); a switch's stays until it closes, at the latest when its action goes after a day;
+  a state's stays until it ends. The newest 200 are kept, a removed channel's go with it.
 - **When it is closed** (`Notifier.review`, each time the state is built anew, before Telegram's; `closingOf`). First
   `NotifyActions.settle` withdraws each switch the state made moot (`switchClosing`), so a late press does nothing and
   its notifications say why; then each record whose event closed gets its word (`Closing`, `closingText` in
@@ -298,15 +301,26 @@ history, not a notification waiting.
   | the same | the active account changed another way (the page, the automatic switch): X is the one active now | Switched to X / Переключено на X |
   | the same | the spent account's limits are read and no longer spent | Limit reset / Лимит сбросился |
   | the same | the action is a day old, or gone over a restart (the reason is not kept) | No longer current / Уже не актуально |
+  | The chain held | no lane of the project is paused on an error and one is not paused | Chain resumed / Цепочка пошла |
+  | the same | a lane paused by hand, the error gone | — the record waits |
+  | A limit with no other account | no lane of the project is on the limit (`limitUntil`, `modelWeek`, paused on `chain.limitSpent`), the same account active | Limit reset / Лимит сбросился |
+  | the same | the same, another account active now | Switched to X / Переключено на X |
+  | the chain held, the limit | the chain the state showed since the hub started is gone (stopped) | No longer current / Уже не актуально |
+  | A red main, its fix red | no red of the project (`pageEvents`) and its counted CI's push green; with no counted CI (another kind, the guard off), no red with its chain shown since the start | B is green again / B снова зелёный |
+  | the same | a push being judged, or running | — the record waits |
+  | A sign-in ending | the account's `loginExpiresAt` is later than the one told, and it need not sign in | Signed in again / Вход обновлён |
+  | the same | the account is gone | No longer current / Уже не актуально |
+  | A state of any kind | its project removed from the config | No longer current / Уже не актуально |
 
   X is the account as the page names it (`accountNameOf`, `src/account/name.ts`; the page's `accountName` wraps it,
   and a test holds its agents' names to the page's `account.agents`). A switch the hub could not do because it no
-  longer held says why the same way. The bare "Closed" is gone: a reason not known is "No longer current".
-- **Events with no question and no action** (a session's push, the chain held, a limit with no other account, a red
-  main and its fix, a sign-in ending, the queue empty, a new version) are not closed: they are kept by nothing and stay
-  as sent. Decided in BTN-2073: the chain held ("Chain resumed"), a limit with no other account ("Limit reset"), a red
-  main and its fix ("main is green again") and a sign-in ending ("Signed in again") are to close — BTN-2074; a
-  session's push, the queue empty and a new version stay as they are: news, not a state that ends.
+  longer held says why the same way. The bare "Closed" is gone: a reason not known is "No longer current". B is the
+  project's `branch`. A state is read from the state built last (`holdsOf`): the lanes of `chain.active`, `pageEvents`,
+  `ci`, the accounts — not from the event log.
+- **News that does not end** (a session's push, the queue empty, a new version) is not closed: it is kept by nothing
+  and stays as sent (BTN-2073).
+- **Telegram** edits only its messages with buttons (`TelegramStore.sent`): a state's message has none, and stays as
+  sent — there a message is the chat's history.
 - **Web Push** sends a replacement with the same `tag` and `Topic`: the old title, the closing word, no buttons,
   `silent`, no `renotify`, urgency normal. Removing it without showing anything is not possible: Chrome wants each
   push to show something and shows its own "updated in the background" otherwise.
