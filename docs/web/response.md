@@ -1,0 +1,29 @@
+# How the page answers a press
+
+A press answers at once, everywhere: a control shows its new value, a button shows it is busy, a dialog or a page opens. Nothing on the page may look as it did before the press while the press is still on its way, and nothing may look done before it is (BTN-2061).
+
+## The rule
+
+- **A control that writes at once** (a switch, a checkbox, a radio, a choice that saves without a save bar) goes through `useOptimistic` (`web/src/live/useOptimistic.ts`, the logic in `optimistic.ts`). The control shows the person's choice from the press; only that control is `aria-busy` while its command runs and until the state carries the value. Quick presses fold: one command per key is in flight, the last choice is sent after it. A refusal (`send` answers false, `useCommand` has already shown why) puts the saved value back. The hold ends when a *changed* state equals the wanted value, or 15 s (`OPTIMISTIC_LIMIT_MS`) after the answer: then the state's value is shown whatever it is.
+- **Never `disabled={sending}`** on such a control. `useCommand().sending` is one flag for the whole form and goes off at the POST's answer, before the state: every field locks on a press, then unlocks showing the old value, and a second press may undo the first. `optimisticGuard.test.ts` counts, per file, `Switch*`/checkbox/radio tags with `onChange` and a `disabled` on `sending`; a file may not go over its baseline, and a file that went under must lower it.
+- **A button that starts an action** stays busy until the state shows the result, not until the POST answers: `useLanding` when a watched value changes, `useHold` when the service carries the command out later (`interface.md`, "Modals and busy marks"). A button left on `useCommand` alone unlocks in the gap between the answer and the state.
+- **A form with a save bar** stays as it is: its fields are a draft and the bar holds "Saving…" through `useLanding` (`settings-forms.md`).
+- **A dialog's own fields** may lock while the dialog submits: nothing else on the page waits on them.
+- **A dialog, a card or a page opens at once.** A lazy chunk shows a placeholder where it lands, never `Suspense fallback={null}`; data it reads arrives into a skeleton or a loader in place.
+
+## Where the time goes
+
+Measured 2026-12-09 on a hub of about 1 MB of state, on loopback; Tailscale adds its round trips.
+
+| Step | Time |
+| --- | --- |
+| POST of a command, answer `{ok}` (it runs `catchUp(true)` first) | 0.10–0.14 s |
+| the next state frame: `broadcastSoon('state')` waits out `SOON_WINDOW_MS` (200 ms) when a frame was built just before | 0–0.2 s |
+| building and serialising the state (`GET /api/state`, 1.0 MB) | 0.08–0.25 s |
+| the stream's patch of a frame | 1–6 KB, parsed and drawn within one long task of ≤75 ms |
+
+So the old value stays on screen 0.1–0.5 s after the answer, more over the network; the page's own drawing is not the cause. The first frame of the stream is ~925 KB and parses in 8 ms.
+
+## Checking it
+
+`?lag=<ms>` of `dev:fake` (`fake-states/stats-cards-updates.md`) delivers a command's state that long after its answer, as the hub's next frame does. With `?lag=600` the notifications table under "What and where" showed the new value 650 ms after the press before BTN-2061, and a second press within 80 ms was lost; with `useOptimistic` it shows in ~40 ms and two quick presses end on the right value.

@@ -109,6 +109,8 @@ export function createFakeSource(search: string): LiveSource {
   const contextTokens = Number(params.get('ctx') ?? 61_000)
   const delay = params.has('delay') ? Number(params.get('delay')) : null
   const answer = () => new Promise((resolve) => setTimeout(resolve, delay ?? ANSWER_MS))
+  // `?lag=<ms>`: a command's state comes that long after its answer, as the hub's next frame does (BTN-2061).
+  const lag = Number(params.get('lag') ?? 0)
   // Stats turned off or never chosen answer as the service does, whatever `stats=` asks for.
   const statsMode = () => (current.state?.tally === 'off' ? TALLY_DISABLED : current.state?.tally === null ? TALLY_UNCHOSEN : params.get('stats'))
   let current: LiveSnapshot = {
@@ -840,6 +842,7 @@ export function createFakeSource(search: string): LiveSource {
           notify()
         }
         if (index === 0 && saving === 'slow') setTimeout(show, SLOW_SAVE_MS)
+        else if (index === 0 && lag > 0) setTimeout(show, lag)
         else if (index === 0) show()
         else setTimeout(show, index * (delay ?? START_STAGE_MS))
       })
