@@ -9,6 +9,7 @@ import { idPrefixOf, ownerOf, readerIds } from '../config.js'
 import { home as dataHome, root } from '../locations.js'
 import { MemoryHub } from '../memory/git/hub.js'
 import { MemoryMcp } from '../memory/mcp.js'
+import { CiMcp } from '../ci/mcp.js'
 import { chatOfSession, chatSessionsOf } from '../chats/store.js'
 import { hubLogbook } from '../logbook/hub.js'
 import { LogbookMcp, type LogbookSource } from '../logbook/server.js'
@@ -139,6 +140,7 @@ export function taskRunLabel(sessions: SessionView[], task: string): string | nu
 export function wirePackageHub(ctx: AccountsContext): PackageHub {
   return new PackageHub({
     memory: new MemoryMcp({ hub: ctx.memory }, installed(root).version),
+    ci: new CiMcp({ shown: (project) => ctx.ciWatches.shown(project), branchOf: (project) => ctx.branchOf(project) }, installed(root).version),
     logbook: new LogbookMcp(wireHubLogbook(ctx), installed(root).version),
     catalog: () => loadPackages(join(ctx.stateDir, 'packages.json')) ?? emptyPackages(),
     get repos() { return ctx.configStore.current.projects },

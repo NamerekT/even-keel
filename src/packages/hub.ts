@@ -1,3 +1,4 @@
+import { isCiUrl } from '../ci/mcp.js'
 import { isMemoryUrl } from '../memory/mcp.js'
 import { isTasksUrl } from '../taskmcp/server.js'
 import { hubOwned, McpGateway, withoutAuthorization, type GatewayTarget, type LocalMcp } from './gateway.js'
@@ -43,8 +44,9 @@ export function hubRoutes(file: PackagesFile, deps: TargetDeps, projects: string
       for (const install of record.installs) {
         for (const server of Object.keys(install.servers)) {
           const target = packageTarget(file, kept, { project, name, install: install.id, server })
-          // The memory server is the hub's records, never a machine's (BTN-1029).
-          if (target !== null && (isMemoryUrl(target.entry.url) || (!isTasksUrl(target.entry.url) && hubOwned(target)))) routes.push(routeOf(project, name, install.id, server))
+          // The memory server is the hub's records, never a machine's (BTN-1029); the CI server its CI watches (BTN-2043).
+          const hubOnly = target !== null && (isMemoryUrl(target.entry.url) || isCiUrl(target.entry.url))
+          if (target !== null && (hubOnly || (!isTasksUrl(target.entry.url) && hubOwned(target)))) routes.push(routeOf(project, name, install.id, server))
         }
       }
     }
@@ -56,12 +58,13 @@ export function hubRoutes(file: PackagesFile, deps: TargetDeps, projects: string
 export class PackageHub {
   private readonly gateway: McpGateway
 
-  constructor(private readonly deps: TargetDeps & Pick<PackagesDeps, 'repos' | 'baseEnv' | 'tasks' | 'memory' | 'log'> & { catalog: () => PackagesFile; logbook?: LocalMcp }) {
+  constructor(private readonly deps: TargetDeps & Pick<PackagesDeps, 'repos' | 'baseEnv' | 'tasks' | 'memory' | 'log'> & { catalog: () => PackagesFile; logbook?: LocalMcp; ci?: LocalMcp }) {
     this.gateway = new McpGateway({
       resolve: (route) => packageTarget(deps.catalog(), deps, route),
       baseEnv: deps.baseEnv,
       tasks: deps.tasks,
       memory: deps.memory,
+      ...(deps.ci !== undefined && { ci: deps.ci }),
       ...(deps.logbook !== undefined && { logbook: deps.logbook }),
       log: deps.log,
     })

@@ -40,6 +40,10 @@ All of them are of the project's main branch.
 
 A failed CI the chain does not wait for — "not counted", or with **Keep main green** off — still gets a notification, which says that the chain does not use that CI to decide whether to go on.
 
+### The CI from a session
+
+A session fixing the main branch and a project chat can read the project's CI themselves: its runs, a run's jobs and the end of a job's log. They use the token of the profile the CI panel reads with, so a session needs no token of its own and no sign-in to the forge's page. The fix session can also rerun a run's failed jobs (GitHub Actions and GitLab CI), and a chat can start a workflow, for example "run the release workflow on main" — this one is left out of the chain's sessions because it spends runner minutes. A task's own session gets none of it: the chain waits for the CI itself and starts the fix.
+
 ## A check without CI
 
 A project with no CI, or whose CI does not answer, can name its own **Check commands**, such as `npm run typecheck && npm test`.

@@ -392,6 +392,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 425 | [Call durations of Codex, Copilot and OpenCode](unverified/sessions.md#call-durations-of-codex-copilot-and-opencode-btn-1303) | the session chats of Codex, Copilot and OpenCode sessions | calls show no time, a wrong one, or one that stays missing for a call that was running when its line came; the feed itself is not affected | BTN-1305 |
 | 426 | [A run model the account lacks, before the launch](unverified/sessions.md#a-run-model-the-account-lacks-before-the-launch-btn-2042) | tasks given a run model their provider's account does not list, mostly Copilot | no warning in the tasks tools' answer or no mark on the run label; the launch's own check still pauses the chain with the account's models | — |
 | 427 | [Reconnect with the project's current packages](unverified/sessions.md#reconnect-with-the-projects-current-packages-btn-2041) | Claude task sessions running while a package of their project is turned on or off | no banner, a banner that stays after Reconnect, or a session that comes back without the new tools or without its history; "New session" still starts one with the current set | — |
+| 428 | [The CI tools of a fix session and a chat](unverified/ci.md#the-ci-tools-of-a-fix-session-and-a-chat-btn-2043) | fix sessions of a red main and project chats that read their CI themselves | a tool errors or is missing; the fix prompt's log tail and the CI panel stay as before | — |
 
 ### Waiting for the event / not checked by choice
 

@@ -57,6 +57,13 @@ export class SharedSources {
         current.jobs.clear()
       }
     }
+    if (entry.source.dispatch !== undefined) {
+      source.dispatch = async (workflow, ref) => {
+        const current = this.entryOf(key, target, token)!
+        await current.source.dispatch!(workflow, ref)
+        current.runs.clear()
+      }
+    }
     return source
   }
 

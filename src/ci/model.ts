@@ -70,6 +70,11 @@ export interface CiSource {
    * Absent — the CI cannot rerun through its API.
    */
   rerun?(run: CiRun): Promise<void>
+  /**
+   * Starts a workflow on a branch, tag or commit (BTN-2043): GitHub and Forgejo a `workflow_dispatch` of the workflow's
+   * file, GitLab a new pipeline of the ref, which has no workflows to name. Absent — the CI cannot through its API.
+   */
+  dispatch?(workflow: string, ref: string): Promise<void>
 }
 
 const EVENTS: Readonly<Record<string, RunEvent>> = {

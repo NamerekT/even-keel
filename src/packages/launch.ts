@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import { gatewayName, type SessionMcp, type SessionPlugin } from '../agent/contract.js'
 import { isTasksUrl } from '../taskmcp/server.js'
 import { isMemoryUrl } from '../memory/mcp.js'
+import { getsCi, isCiUrl } from '../ci/mcp.js'
 import { isLogbookUrl } from '../logbook/server.js'
 import { current, enabledPackages, installsFor, pluginKey, type OwnPackages, type PackageInstall, type PackagesFile, type SessionReach } from './model.js'
 
@@ -73,7 +74,7 @@ export function ensureMarketplace(cache: string, name: string, install: string, 
 
 /**
  * `fileMemory` — the agent reads the memory folder itself (`readsFileMemory`): the memory server is left out, its plugin
- * stays. `task` null — a project chat (BTN-1694): the current installs, its `own` choice over the set (BTN-1696), and
+ * stays. The CI server goes only to a fix of main and a chat (`getsCi`, BTN-2043). `task` null — a project chat (BTN-1694): the current installs, its `own` choice over the set (BTN-1696), and
  * no task in the servers' addresses; `chat` — its id, in the logbook's address alone (BTN-1890).
  */
 export function sessionPackages(
@@ -96,9 +97,12 @@ export function sessionPackages(
     if (record.kind === 'plugin' && record.plugin !== undefined) plugins.push(sessionPlugin(places.cache, name, record.plugin.name, install))
     for (const [server, entry] of Object.entries(install.servers)) {
       if (fileMemory && isMemoryUrl(entry.entry.url)) continue
+      const ci = isCiUrl(entry.entry.url)
+      if (ci && !getsCi(task)) continue
       // The tasks server learns the session's task from its address: the session's own task is in its prompt (BTN-768);
-      // the memory server stamps it on what the session writes (BTN-1029); the logbook knows the caller by it (BTN-1782).
-      const named = isTasksUrl(entry.entry.url) || isMemoryUrl(entry.entry.url) || isLogbookUrl(entry.entry.url)
+      // the memory server stamps it on what the session writes (BTN-1029); the logbook knows the caller by it (BTN-1782);
+      // the CI server tells a fix of main from a chat by it (BTN-2043).
+      const named = ci || isTasksUrl(entry.entry.url) || isMemoryUrl(entry.entry.url) || isLogbookUrl(entry.entry.url)
       const caller = task !== null && named ? `?task=${encodeURIComponent(task)}` : chat !== null && isLogbookUrl(entry.entry.url) ? `?chat=${encodeURIComponent(chat)}` : ''
       mcp.push({ name: server, plugin: record.plugin?.name ?? null, url: `${places.gateway}${routeOf(places.projectId, name, id, server)}${caller}` })
     }

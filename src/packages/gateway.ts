@@ -12,6 +12,7 @@ import { MACHINE_HEADER } from '../taskmcp/carried.js'
 import { AWAY_TEXT } from '../taskmcp/machine.js'
 import { isTasksUrl, tasksProjectOf } from '../taskmcp/server.js'
 import { isMemoryUrl } from '../memory/mcp.js'
+import { isCiUrl } from '../ci/mcp.js'
 import { isLogbookUrl } from '../logbook/server.js'
 import { takeHeldPort } from './held-port.js'
 import { parseRoute } from './launch.js'
@@ -78,6 +79,8 @@ export interface GatewayDeps {
   tasks?: LocalMcp
   /** Even Keel's own memory server (BTN-1029): package routes to it, answered only while the gateway is the hub's. */
   memory?: LocalMcp
+  /** Even Keel's own CI server (BTN-2043): package routes to it, answered only while the gateway is the hub's. */
+  ci?: LocalMcp
   /** Even Keel's own logbook server (BTN-1781): package routes to it, answered here unless the gateway is a machine's. */
   logbook?: LocalMcp
   /** For tests: how often a bridge's GET streams get a keep-alive comment and how long a bridge lives with no request and no stream. */
@@ -230,10 +233,12 @@ export class McpGateway {
     }
     // The memory server answers only in the hub (BTN-1029): a machine carries it there even before its brief lists the
     // route, as for a project added a moment ago (BTN-1733).
-    if (isMemoryUrl(target.entry.url)) {
+    // The CI server too (BTN-2043): the hub holds the CI watches and their tokens.
+    const hubOnly = isMemoryUrl(target.entry.url) ? this.deps.memory : isCiUrl(target.entry.url) ? this.deps.ci : null
+    if (hubOnly !== null) {
       if (this.hub !== undefined) return this.relayed(req, res, url, `${route.name}/${route.server}`, this.hub)
-      if (this.deps.memory === undefined) return void res.writeHead(404).end()
-      return this.local(req, res, this.deps.memory, { project: route.project, task: url.searchParams.get('task'), ...machine })
+      if (hubOnly === undefined) return void res.writeHead(404).end()
+      return this.local(req, res, hubOnly, { project: route.project, task: url.searchParams.get('task'), ...machine })
     }
     // The logbook reads where the session is (BTN-1781): a machine's own folders first, the hub for the rest.
     if (isLogbookUrl(target.entry.url)) {

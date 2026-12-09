@@ -331,6 +331,8 @@ export const en = {
   'ci.rerunDenied': (p: { ci: string; status: number }) =>
     `${p.ci}: the token was refused a rerun (HTTP ${p.status}); it needs to write the repository's actions: "Actions: write" on GitHub, the Developer role on GitLab`,
   'ci.rerunUnsupported': (p: { ci: string }) => `${p.ci} cannot rerun jobs through its API`,
+  'ci.dispatchDenied': (p: { ci: string; status: number }) =>
+    `${p.ci}: the token was refused a start of a workflow (HTTP ${p.status}); it needs to write the repository's actions: "Actions: write" on GitHub, the Developer role on GitLab`,
   'ci.http': (p: { ci: string; status: number }) => `${p.ci}: the API answered HTTP ${p.status}`,
   'ci.unreachable': (p: { ci: string }) => `${p.ci}: the API did not answer`,
   'ci.actionsOff': (p: { ci: string }) => `${p.ci}: Actions are turned off in the repository's settings`,

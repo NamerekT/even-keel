@@ -3,6 +3,10 @@
     "memory": {
       "type": "http",
       "url": "http://127.0.0.1:4748/memory"
+    },
+    "ci": {
+      "type": "http",
+      "url": "http://127.0.0.1:4748/ci"
     }
   }
 }

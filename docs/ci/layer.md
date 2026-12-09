@@ -24,6 +24,7 @@ An adapter has two calls and two optional ones:
 - `jobs(run)` — the jobs of a run, with their steps when the CI gives them.
 - `log(job)` — a job's plain-text log (`getText` in `http.ts`).
 - `rerun(run)` (BTN-846) — reruns only a run's failed jobs; the run keeps its id and ends anew with a new `stoppedAt`.
+- `dispatch(workflow, ref)` (BTN-2043) — starts a workflow on a ref; only the sessions' CI tools call it.
 
 | | GitHub Actions | Forgejo | GitLab CI |
 | --- | --- | --- | --- |
@@ -31,6 +32,7 @@ An adapter has two calls and two optional ones:
 | jobs | the run's jobs | the run's jobs; times from `/actions/tasks` by `task_id`, no steps ("Forgejo traps" in [`workflows.md`](workflows.md#forgejo-traps)) | the pipeline's `/jobs`, following `X-Next-Page` with a full-page fallback, old retries left out; steps linked through the pipeline page |
 | log | `/actions/jobs/<id>/logs` with `accept: application/vnd.github+json` (it answers `text/plain` with 415), after a redirect to a signed address | `/api/v1/repos/<owner>/<repo>/actions/jobs/<id>/logs`, `accept: text/plain` | `/api/v4/projects/<id>/jobs/<id>/trace`, `accept: text/plain` |
 | rerun | `POST /actions/runs/<id>/rerun-failed-jobs` (the token needs `actions: write`) | none: 16.0.3 (gitea 1.22.0) has no rerun endpoint | `POST /projects/<id>/pipelines/<id>/retry` |
+| dispatch | `POST /actions/workflows/<file>/dispatches` with `{ ref }`, answered 204 | the same path under `/api/v1/repos/<owner>/<repo>` | `POST /projects/<id>/pipeline` with `{ ref }`: a pipeline of the ref, the workflow aside |
 
 GitLab's states map as `created`, `pending`, `scheduled` and resource waits → queued; `preparing` and `running` → running; `manual` → skipped, so a manual action neither fails `main` nor holds it forever. `plainTrace` strips what a GitLab trace adds to each line before `logTail` reads it: the timestamp with the runner's stream prefix (`00O `, `01E `, `00O+ `) and the `section_start:<ts>:<name>` / `section_end:…` markers; a line that held only a marker goes with it, a section's header on the same line stays. API references: [pipelines](https://docs.gitlab.com/api/pipelines/), [jobs](https://docs.gitlab.com/api/jobs/).
 
@@ -154,6 +156,16 @@ Projects in separate clones of one remote (BTN-210) each get their own watches o
 - **Shared answers.** Their sources share API answers for `FRESH_MS` (10 s, below `POLL_MS`), a failure too (`SharedSources` in `src/ci/shared.ts`), keyed by forge, host, owner, repository and token. Runs are further keyed by branch and limit: two projects on different branches never share their run history, while two on the same branch share a poll regardless of their remote names. Jobs are shared by run and status across branches; a log is not shared. Projects whose tokens differ (another profile in `remoteProfiles`) poll apart, since the token decides whether the CI is seen at all.
 - **A branch changed live** clears the watch's current run, history, median and awaited push and polls the new branch.
 - **One fix** (BTN-217): while one project of the remote and main branch fixes a red `main`, the others' launches wait and their red pushes start no second fix (`docs/chain/projects.md`, "Projects of one remote").
+
+## The CI tools of a session
+
+BTN-2043. A session cannot reach the CI itself: `sessionBase` takes the CI tokens out of its environment, the Forgejo token lives in a profile, Forgejo's web log path refuses a token, and Protection refuses requests to Even Keel's page. So the CI is read for it by the hub: the MCP server `ci` of the built-in `agent-bridge` (`plugins/agent-bridge/.mcp.json`, beside `memory`; `CiMcp` in `src/ci/mcp.ts`), answered only in the hub's gateway (`docs/packages/gateway.md`), on the watches of `CiWatches.shown(project)` with their sources — the same token choice (`ciToken`, `remoteProfiles`) and the shared answers of `SharedSources`.
+
+- **Who gets it.** A fix of a red main (a name `isFixName` takes, `ABC-FIX` or an episode `ABC-FIX.<n>`) and a project chat (`task` null): `getsCi` in `sessionPackages`. A task's session — a fix task of `ci.fixTask` too — and a carry get no server at all, not even a deferred name: the dispatcher waits for main's verdict, PR mode tells it of a red head, and a rerun in its hands would hide a flaky test. The address carries the fix's name as `?task=`, which tells a fix from a chat.
+- **Tools.** `ci_runs` (a branch, the project's `branch` key by default, or a commit on any branch; 10 runs, 30 at most), `ci_jobs` (a run's jobs, with the failed step where the CI gives steps), `ci_log` (`logTail` of a job's log, 60 lines, 400 at most), `ci_rerun` (`CiWatch.rerun`, which polls the history after it) and `ci_dispatch` (`CiWatch.dispatch`, the project's branch by default). A fix gets the first four, a chat all five; a tool no shown CI of the project can do — a rerun on Forgejo — is left out of the list rather than refused, and a call outside the caller's list is answered "there is no tool".
+- **Several CIs.** `ci_runs` reads all of them, one section each, headed by the CI, its remote and its runs page; a call about a run or a job needs `remote` when more than one CI can do it.
+- **Nothing shown** (no CI, `hidden` or `off`) — one short line that Even Keel sees no CI of the project, with no token or profile address. A CI's own error comes back as its notice's English text, a tool error.
+- Each tool's description is one short line: Claude Code defers MCP tools, but Codex and OpenCode keep descriptions in the context.
 
 ## Git over HTTPS
 

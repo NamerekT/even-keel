@@ -170,6 +170,20 @@ export class CiWatch {
     this.want()
   }
 
+  /** The CI's API as the watch's token reaches it, for the sessions' CI tools (BTN-2043); `null` — no token. */
+  get api(): CiSource | null {
+    return this.source
+  }
+
+  /** Starts a workflow (`CiSource.dispatch`) and polls the history at once and then for `WANT_MS`, for its run. */
+  async dispatch(workflow: string, ref: string): Promise<void> {
+    const source = this.source
+    if (source?.dispatch === undefined) throw new Error(`${CI_TITLES[this.view.kind]} cannot start a workflow through its API`)
+    await source.dispatch(workflow, ref)
+    this.polledAt = -Infinity
+    this.want()
+  }
+
   /** A failed run with its jobs and the log tail of its first failed job, for the fix task; what cannot be read stays `null`. */
   async failed(run: CiRun): Promise<FailedRun> {
     const source = this.source

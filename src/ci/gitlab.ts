@@ -99,5 +99,9 @@ export function gitlabSource(settings: GitlabSettings, timeoutMs: number, fetchI
     rerun(run) {
       return post(TITLE, `${base}/pipelines/${run.id}/retry`, auth, timeoutMs, fetchImpl, 'ci.rerunDenied')
     },
+    // A pipeline of the ref: GitLab has no workflows to name.
+    dispatch(_workflow, ref) {
+      return post(TITLE, `${base}/pipeline`, auth, timeoutMs, fetchImpl, 'ci.dispatchDenied', { ref })
+    },
   }
 }

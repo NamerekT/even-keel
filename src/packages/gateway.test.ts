@@ -537,6 +537,14 @@ server.listen(Number(process.env.MCP_HTTP_PORT), '127.0.0.1', () => setTimeout((
       expect(relayed.map((each) => each.path)).toEqual([routeOf('p-1', 'echo', 'i1', 'echo')])
     })
 
+    it('carries the CI server to the hub with the task of its address (BTN-2043)', async () => {
+      const relayed: McpRequest[] = []
+      const url = await start({ entry: { type: 'http', url: 'http://127.0.0.1:4748/ci' }, npm: null, env: {} })
+      gateway!.throughHub({ servers: () => [], relay: async (request) => (relayed.push(request), { status: 200, headers: {}, body: '{"from":"hub"}' }), tasks: { handle: async () => null } })
+      expect(await (await post(`${url}?task=ABC-FIX`, { jsonrpc: '2.0', id: 1, method: 'initialize' })).json()).toEqual({ from: 'hub' })
+      expect(relayed.map((each) => each.path)).toEqual([`${routeOf('p-1', 'echo', 'i1', 'echo')}?task=ABC-FIX`])
+    })
+
     it('answers the logbook with the machine’s own, which gets the route to send a call on by (BTN-1781)', async () => {
       const seen: unknown[] = []
       const url = await start({ entry: { type: 'http', url: 'http://127.0.0.1:4748/logbook' }, npm: null, env: {} })

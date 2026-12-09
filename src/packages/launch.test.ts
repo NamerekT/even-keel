@@ -100,6 +100,19 @@ describe('sessionPackages', () => {
     expect(files.installs).toHaveProperty('agent-bridge@even-keel', 'm1')
   })
 
+  it("gives Even Keel's CI server to a fix of main and a project chat, never to a task's session (BTN-2043)", () => {
+    const file = catalog()
+    const servers = { memory: { entry: { type: 'http', url: 'http://127.0.0.1:4748/memory' }, npm: null }, ci: { entry: { type: 'http', url: 'http://127.0.0.1:4748/ci' }, npm: null } }
+    file.packages['agent-bridge@even-keel'] = { kind: 'plugin', plugin: { name: 'agent-bridge', marketplace: 'even-keel' }, default: false, settings: {}, installs: [{ ...install('m1', []), servers }] }
+    file.projects.ABC!.on.push('agent-bridge@even-keel')
+    const ci = `http://127.0.0.1:4748${routeOf(places.projectId, 'agent-bridge@even-keel', 'm1', 'ci')}`
+    expect(sessionPackages(file, 'ABC', 'ABC-1', places).mcp.map((each) => each.name)).not.toContain('ci')
+    expect(sessionPackages(file, 'ABC', 'ABC-FIX', places).mcp.find((each) => each.name === 'ci')?.url).toBe(`${ci}?task=ABC-FIX`)
+    expect(sessionPackages(file, 'ABC', 'ABC-FIX.3', places).mcp.find((each) => each.name === 'ci')?.url).toBe(`${ci}?task=ABC-FIX.3`)
+    expect(sessionPackages(file, 'ABC', 'EKR-CARRY', places).mcp.map((each) => each.name)).not.toContain('ci')
+    expect(sessionPackages(file, 'ABC', null, places, false, {}, 'c1').mcp.find((each) => each.name === 'ci')?.url).toBe(ci)
+  })
+
   it('keeps a task on the installs it is pinned to', () => {
     const file = catalog()
     file.pins.ABC = { 'ABC-1': { 'huly@even-keel': 'a', strata: 's1' } }

@@ -348,6 +348,8 @@ export const noticesRu: NoticeTexts = {
   'ci.rerunDenied': (p) =>
     `${p.ci}: токену отказано в перезапуске (HTTP ${p.status}) — ему нужна запись actions репозитория: «Actions: write» на GitHub, роль Developer на GitLab`,
   'ci.rerunUnsupported': (p) => `${p.ci} не умеет перезапускать задания через API`,
+  'ci.dispatchDenied': (p) =>
+    `${p.ci}: токену отказано в запуске workflow (HTTP ${p.status}) — ему нужна запись actions репозитория: «Actions: write» на GitHub, роль Developer на GitLab`,
   'ci.http': (p) => `${p.ci}: API ответил HTTP ${p.status}`,
   'ci.unreachable': (p) => `${p.ci}: API не отвечает`,
   'ci.actionsOff': (p) => `${p.ci}: Actions выключены в настройках репозитория`,

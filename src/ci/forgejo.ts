@@ -1,5 +1,5 @@
 import { fail, noticeOf } from '../notice/notice.js'
-import { getJson, getText } from './http.js'
+import { getJson, getText, post } from './http.js'
 import { isFinished, withEvent, type CiJob, type CiRun, type CiSource, type RunStatus } from './model.js'
 
 export interface ForgejoSettings {
@@ -120,6 +120,10 @@ export function forgejoSource(settings: ForgejoSettings, timeoutMs: number, fetc
     // The web path of a job's log does not take a token (404); the API one gives the plain text.
     log(job) {
       return getText(TITLE, `${base}/actions/jobs/${job.id}/logs`, `token ${settings.token}`, timeoutMs, fetchImpl)
+    },
+
+    dispatch(workflow, ref) {
+      return post(TITLE, `${base}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`, `token ${settings.token}`, timeoutMs, fetchImpl, 'ci.dispatchDenied', { ref })
     },
   }
 }

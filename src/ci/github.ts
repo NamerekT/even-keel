@@ -104,5 +104,9 @@ export function githubActionsSource(settings: GithubActionsSettings, timeoutMs: 
     rerun(run) {
       return post(TITLE, `${base}/actions/runs/${run.id}/rerun-failed-jobs`, `Bearer ${settings.token}`, timeoutMs, fetchImpl, 'ci.rerunDenied')
     },
+
+    dispatch(workflow, ref) {
+      return post(TITLE, `${base}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`, `Bearer ${settings.token}`, timeoutMs, fetchImpl, 'ci.dispatchDenied', { ref })
+    },
   }
 }
