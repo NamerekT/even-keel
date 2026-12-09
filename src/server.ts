@@ -1,37 +1,25 @@
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
-import { cloudConnectionOf } from './account/cloud.js'
-import type { BadgeSettings } from './badge/model.js'
 import { BUILTIN_BODY_LIMITS, BUILTIN_QUERIES, BUILTIN_UPLOAD, builtinUpload } from './builtin/routes.js'
 import { CHATS_BODY_LIMITS, CHATS_QUERIES } from './chats/routes.js'
 import { checkReportOf } from './chain/checkreports.js'
-import { statusMovesOf } from './chain/moves.js'
 import { filesOf } from './review/outsider.js'
-import { CLAUDE } from './claude/name.js'
-import { DEFAULT_BRANCH, RULE_KEYS } from './config.js'
 import { DICTATION_BODY_BYTES } from './dictation/transcribe.js'
 import { formatEvent } from './events.js'
 import { fromThisMachine, type GuardSettings, type Visitor } from './guard.js'
 import { accessRoute } from './access/routes.js'
-import { isLanguage } from './language.js'
 import { englishOf, fail, type Notice } from './notice/notice.js'
-import { isNotifyEventKind, type NotifyEventKind } from './notify/model.js'
-import { notifySettingsOf } from './notify/settings.js'
-import type { PushSubscriptionJson } from './notify/webpush/devices.js'
 import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
+import { COMMANDS } from './server-commands.js'
 import { guardedServer } from './server-guard.js'
-import { cleanMachineSettings } from './service/machine-settings.js'
-import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, commandTarget, draftOf, editChoiceOf, feedDraftOf, flagOf, hotkeysOf, joinRequestsOf, labelList, leakNormValuesOf, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, optionalText, profileRulesOf, projectFormOf, projectOf, recordingDetailsOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
+import { commandTarget, draftOf, listOf, optionalText, projectOf, recordingDetailsOf, textOf } from './server-request.js'
 import { eventWriter, readJsonBody, sendFailure, sendFile, sendJson, serveStatic } from './server-response.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import { HOOK_EVENTS, type MailEvent } from './sessions/mail.js'
 import type { HookMail } from './sessions/mailRelay.js'
-import { restartConfirmation } from './sessions/silence.js'
 import type { EvenKeelState, ProjectCheck } from './state.js'
 import { isTaskId, parsePeriodQuery, parseStatsFilter, type StatsAnswer } from './stats/model.js'
 import { parseChangeIds, parseCompareQuery, parseRulesQuery } from './stats/rules.js'
 import { parseLeaksQuery } from './stats/leaks.js'
-import { leakItemsOf } from './leaks/apply.js'
-import { taskRunOf } from './sessions/runs.js'
 import { cardSubtree, type TaskCard } from './tracker/card.js'
 import { updateProbeOf } from './updates/settle.js'
 import type { TaskFile, TrackerVocabulary } from './tracker/source.js'
@@ -40,249 +28,6 @@ export type { AccountControl, AnswerRequest, ChainControl, PackagesControl, Secr
 export { answerOf } from './server-request.js'
 
 import type { ServerDeps } from './server-control.js'
-
-type Command = (deps: ServerDeps, body: Record<string, unknown>) => void | Promise<void>
-
-function eventsOf(raw: unknown): NotifyEventKind[] {
-  if (!Array.isArray(raw) || !raw.every(isNotifyEventKind)) throw fail('request.required', { field: 'events' })
-  return raw
-}
-
-function takeOf(raw: unknown): 'kept' | 'other' {
-  if (raw !== 'kept' && raw !== 'other') throw fail('request.required', { field: 'take' })
-  return raw
-}
-
-const COMMANDS: Record<string, Command> = {
-  'chain/start': ({ control }, body) => control.start(projectOf(body)),
-  'chain/resume': ({ control }, body) => control.resume(projectOf(body)),
-  'chain/stop': ({ control }, body) => control.stop(projectOf(body)),
-  'chain/stopAfter': ({ control }, body) => control.stopAfter(projectOf(body), flagOf(body)),
-  'chain/dequeue': ({ control }, body) => control.dequeue(projectOf(body)),
-  'chain/order': ({ control }, body) => control.reorder(projectOf(body), listOf(body, 'request.taskList')),
-  'chain/queue': ({ control }, body) => control.requeue(listOf(body, 'request.projectList')),
-  'chain/skip': ({ control }, body) => control.skip(projectOf(body), taskOf(body)),
-  'chain/unskip': ({ control }, body) => control.unskip(projectOf(body), taskOf(body)),
-  'chain/restart': ({ control }, body) => control.restart(projectOf(body), taskOf(body), restartConfirmation(body.confirmed)),
-  'chain/dismiss': ({ control }, body) => control.dismiss(projectOf(body), taskOf(body)),
-  'chain/reassign': ({ control }, body) => control.reassign(projectOf(body), taskOf(body)),
-  'chain/accept': ({ control }, body) => control.accept(projectOf(body), taskOf(body), textOf(body.sessionId, 'sessionId')),
-  'chain/closeUnpushed': ({ control }, body) => control.closeUnpushed(projectOf(body), taskOf(body)),
-  'chain/unattended': ({ control }, body) => control.setUnattended(flagOf(body)),
-  'chain/trim': ({ control }, body) => control.setTrimTools(flagOf(body)),
-  'chain/refresh': ({ tasks }, body) => tasks.refresh(projectOf(body)),
-  'task/ready': ({ tasks }, body) => tasks.ready(taskOf(body)),
-  'task/unready': ({ tasks }, body) => tasks.unready(taskOf(body)),
-  'task/labels': ({ tasks }, body) => tasks.relabel(taskOf(body), { add: labelList(body.add, 'add'), remove: labelList(body.remove, 'remove') }),
-  'task/run': ({ tasks }, body) => tasks.setRun(taskOf(body), taskRunOf(body)),
-  'task/milestone':({ tasks }, body) => tasks.moveMilestone(taskOf(body), body.milestone === null ? null : textOf(body.milestone, 'milestone')),
-  'session/answer': ({ sessions }, body) => sessions.answer(answerOf(body)),
-  'session/mail/dismiss': ({ sessions }, body) => sessions.dismissMail(textOf(body.sessionId, 'sessionId')),
-  'session/reconnect': ({ control }, body) => control.reconnect(projectOf(body), taskOf(body), textOf(body.sessionId, 'sessionId')),
-  'session/signin':({ sessions }, body) => sessions.signIn(textOf(body.sessionId, 'sessionId')),
-  'session/signin/cancel': ({ sessions }, body) => sessions.cancelSignIn(textOf(body.sessionId, 'sessionId')),
-  'project/settings': ({ settings }, body) => settings.save(projectOf(body), projectFormOf(body), projectFormOf(baseOf(body))),
-  'project/add': ({ settings }, body) => settings.add(draftOf(body)),
-  'project/branch/adopt': ({ settings }, body) => settings.adoptBranch(projectOf(body), typeof body.machine === 'string' ? body.machine : undefined),
-  'project/branch/restore': ({ settings }, body) => settings.restoreBranch(projectOf(body), typeof body.machine === 'string' ? body.machine : undefined),
-  'project/remove': ({ settings }, body) => settings.remove(projectOf(body)),
-  // Git is only turned on (BTN-1063): a tab open since before that, or a hand call, may still ask to turn it off.
-  'project/git': ({ settings }, body) => {
-    if (!switchOf(body.on, 'on')) throw fail('project.gitStaysOn', {})
-    return settings.turnGitOn(projectOf(body), {
-      slot: body.slot === undefined ? 0 : numberOf(body.slot, 'slot'),
-      commit: body.commit === true,
-      ...(body.branch === undefined ? {} : { branch: textOf(body.branch, 'branch') }),
-    })
-  },
-  'project/feed/add': ({ settings }, body) => settings.addFeed(projectOf(body), feedDraftOf(body)),
-  'project/feed/remove': ({ settings }, body) => settings.removeFeed(projectOf(body), textOf(body.feed, 'feed')),
-  'project/feed/profile': ({ settings }, body) =>
-    settings.linkFeed(projectOf(body), textOf(body.feed, 'feed'), body.profile === null ? null : textOf(body.profile, 'profile')),
-  'project/feed/rules': ({ settings }, body) => settings.feedRules(projectOf(body), textOf(body.feed, 'feed'), profileRulesOf(body.rules, RULE_KEYS)),
-  'project/moves': ({ settings }, body) =>
-    settings.sourceMoves(projectOf(body), body.feed === null || body.feed === undefined ? null : textOf(body.feed, 'feed'), statusMovesOf(body.moves, 'moves')),
-  'project/milestone-order': ({ settings }, body) => settings.milestoneOrder(projectOf(body), listOf(body, 'request.milestoneList')),
-  'project/badge': ({ settings }, body) => settings.badge(projectOf(body), body.badge === null ? null : (body.badge as BadgeSettings)),
-  'leaks/norms': ({ settings }, body) => settings.leakNorms(projectOf(body), leakNormValuesOf(body.values)),
-  'leaks/apply': ({ settings }, body) => settings.applyLeaks(projectOf(body), leakItemsOf(body.items)),
-  'leaks/return': ({ settings }, body) => {
-    const [item] = leakItemsOf([{ kind: body.kind, name: body.name, action: 'keep' }])
-    return settings.returnLeak(projectOf(body), item!.kind, item!.name)
-  },
-  settings:({ settings }, body) => settings.saveShared(sharedFormOf(body), sharedFormOf(baseOf(body))),
-  'updates/dismiss': ({ settings }, body) => settings.dismissUpdate(textOf(body.version, 'version')),
-  'updates/mute': ({ settings }) => settings.muteUpdates(),
-  'view/tests': ({ settings }, body) => {
-    if (body.page !== 'home' && body.page !== 'stats') throw fail('request.required', { field: 'page' })
-    settings.showTests(body.page, switchOf(body.on, 'on'))
-  },
-  'notices/dismiss': ({ settings }, body) => settings.dismissNotices(mapOf<string>(body.entries, 'entries', (stamp) => typeof stamp === 'string')),
-  'hotkeys/save': ({ settings }, body) => settings.saveHotkeys(browserOf(body), hotkeysOf(body)),
-  'notices/mute': ({ settings }, body) =>
-    settings.muteNotice(optionalProjectOf(body) ?? null, noticeKindOf(body.kind), body.shown === null ? null : switchOf(body.shown, 'shown')),
-  'notify/events': ({ notify }, body) => notify?.events(textOf(body.channel, 'channel'), eventsOf(body.events)),
-  'notify/quiet': ({ notify }, body) => notify?.quiet(notifySettingsOf({ quiet: body.quiet }).quiet),
-  'notify/preview': ({ notify }, body) => notify?.preview(notifySettingsOf({ preview: body.preview }).preview),
-  'notify/channel/rename': ({ notify }, body) => notify?.rename(textOf(body.channel, 'channel'), textOf(body.name, 'name')),
-  'notify/channel/remove': ({ notify }, body) => notify?.remove(textOf(body.channel, 'channel')),
-  'notify/channel/test': ({ notify }, body) => notify?.test(textOf(body.channel, 'channel')),
-  'notify/act': ({ notify }, body) => notify?.act(textOf(body.id, 'id'), textOf(body.choice, 'choice'), textOf(body.via, 'via')),
-  'notify/project': ({ notify }, body) => notify?.project(projectOf(body), switchOf(body.on, 'on')),
-  'notify/push/add': ({ notify }, body) =>
-    notify?.pushAdd(body.subscription as PushSubscriptionJson, typeof body.agent === 'string' ? body.agent : undefined),
-  'notify/push/remove': ({ notify }, body) => notify?.pushRemove(textOf(body.device, 'device')),
-  'notify/telegram/start': ({ notify }, body) => notify?.telegramStart(textOf(body.token, 'token')),
-  'notify/telegram/connect': ({ notify }) => notify?.telegramConnect(),
-  'notify/telegram/cancel': ({ notify }) => notify?.telegramCancel(),
-  'notify/oneway/add': ({ notify }, body) => {
-    const field = (name: 'server' | 'topic' | 'token' | 'url') => (typeof body[name] === 'string' ? (body[name] as string) : undefined)
-    return notify?.onewayAdd(textOf(body.kind, 'kind'), { server: field('server'), topic: field('topic'), token: field('token'), url: field('url') })
-  },
-  'updates/install': ({ settings }) => settings.installUpdate(),
-  'updates/revert': ({ settings }) => settings.revertUpdate(),
-  'updates/seen': ({ settings }) => settings.closeUpdateResult(),
-  'updates/warm': ({ settings }, body) => settings.warmAhead(numberOf(body.ms, 'ms')),
-  'account/add': ({ account }, body) =>
-    account.add(body.agent === undefined ? CLAUDE : textOf(body.agent, 'agent'), body.method === undefined ? undefined : textOf(body.method, 'method')),
-  'account/discover': ({ account }, body) => account.discoverGlobal(textOf(body.agent, 'agent')),
-  'account/discoverAll': ({ account }) => account.discoverGlobals(),
-  'cli/download': ({ cli }, body) => cli?.download(textOf(body.agent, 'agent'), body.source === 'latest' ? 'latest' : 'checked'),
-  'cli/system': ({ cli }, body) => cli?.system(textOf(body.agent, 'agent')),
-  'cli/checked': ({ cli }, body) => cli?.checked(textOf(body.agent, 'agent')),
-  'cli/check': ({ cli }) => cli?.check(),
-  'huly/install': ({ hulyClient }) => hulyClient?.install(),
-  'storage/backup': ({ backup }) => backup?.copyNow(),
-  'config/settleConflict': ({ configConflicts }, body) =>
-    configConflicts?.settleConfig(textOf(body.file, 'file'), textOf(body.hash, 'hash'), takeOf(body.take)),
-  'machines/revoke': ({ machines }, body) => machines?.revoke(textOf(body.machine, 'machine')),
-  'machines/decline': ({ machineRequests }, body) => machineRequests?.decline(textOf(body.request, 'request')),
-  'machines/join': ({ pool }, body) => pool?.join(textOf(body.machine, 'machine'), joinRequestsOf(body)),
-  'machines/connect': ({ pool }, body) =>
-    pool?.connect(projectOf(body), {
-      machine: textOf(body.machine, 'machine'),
-      clone: cloneOf(body.clone),
-      ...(typeof body.folder === 'string' && body.folder.trim() !== '' && { folder: body.folder.trim() }),
-      ...(typeof body.copyFrom === 'string' && body.copyFrom !== '' && { copyFrom: body.copyFrom }),
-    }),
-  'machines/enable': ({ pool }, body) => pool?.enable(projectOf(body), textOf(body.machine, 'machine'), switchOf(body.enabled, 'enabled')),
-  'machines/remotes': ({ pool }, body) => pool?.addRemotes(projectOf(body), textOf(body.machine, 'machine'), textOf(body.folder, 'folder')),
-  'machines/settings': ({ pool }, body) => pool?.settings(projectOf(body), textOf(body.machine, 'machine'), cleanMachineSettings(body.settings)),
-  'machines/capacity': ({ machinePage }, body) => machinePage?.capacity(textOf(body.machine, 'machine'), body.capacity as number),
-  'machines/color': ({ machinePage }, body) => machinePage?.color(textOf(body.machine, 'machine'), body.color === null ? null : textOf(body.color, 'color')),
-  'machines/update': ({ machinePage }, body) => machinePage?.update(textOf(body.machine, 'machine')),
-  'machines/memory': ({ machinePage }, body) => machinePage?.memoryFolders(textOf(body.machine, 'machine'), memoryFoldersOf(body.folders)),
-  'machines/ownConfig': ({ machinePage }, body) => machinePage?.ownConfig(textOf(body.machine, 'machine'), flagOf(body)),
-  'machines/gitIdentity': ({ machinePage }, body) => machinePage?.gitIdentity(textOf(body.machine, 'machine'), textOf(body.name, 'name'), textOf(body.email, 'email')),
-  'machines/takeOver': ({ machines }, body) => machines?.takeOver(typeof body.machine === 'string' ? body.machine : undefined, textOf(body.project, 'project'), textOf(body.owner, 'owner')),
-  'machines/login': ({ machines }, body) => machines?.login(
-    textOf(body.machine, 'machine'),
-    body.agent === undefined ? CLAUDE : textOf(body.agent, 'agent'),
-    body.account === undefined ? undefined : textOf(body.account, 'account'),
-    body.method === undefined ? undefined : textOf(body.method, 'method'),
-  ),
-  'machines/useGlobal': ({ machines }, body) => machines?.useGlobal(textOf(body.machine, 'machine'), textOf(body.agent, 'agent')),
-  'machines/code': ({ machines }, body) => machines?.code(textOf(body.machine, 'machine'), codeOf(body)),
-  'machines/token': ({ machines }, body) =>
-    machines?.token(textOf(body.machine, 'machine'), textOf(body.account, 'account'), textOf(body.token, 'token'), typeof body.name === 'string' ? body.name : ''),
-  'machines/sharedToken': ({ machines }, body) => machines?.sharedToken(textOf(body.machine, 'machine'), textOf(body.from, 'from')),
-  'machines/cancel': ({ machines }, body) => machines?.cancel(textOf(body.machine, 'machine')),
-  'machines/installCli': ({ machines }, body) => machines?.installCli(textOf(body.machine, 'machine'), textOf(body.agent, 'agent')),
-  'machines/checkClis': ({ machines }, body) => machines?.checkClis(textOf(body.machine, 'machine')),
-  'machines/copyAgain': ({ machines }, body) => machines?.copyAgain(textOf(body.machine, 'machine'), textOf(body.agent, 'agent')),
-  'machines/account/remove': ({ machineAccounts }, body) => machineAccounts?.remove(textOf(body.machine, 'machine'), accountOf(body)),
-  'machines/account/keep': ({ machineAccounts }, body) => machineAccounts?.keep(textOf(body.machine, 'machine'), accountOf(body)),
-  'machines/account/app': ({ machineAccounts }, body) => machineAccounts?.app(textOf(body.machine, 'machine'), appOf(body), accountOf(body)),
-  'machines/account/name': ({ machineAccounts }, body) =>
-    machineAccounts?.rename(textOf(body.machine, 'machine'), accountOf(body), typeof body.name === 'string' ? body.name : ''),
-  'machines/account/switch': ({ machineAccounts }, body) => machineAccounts?.switchTo(textOf(body.machine, 'machine'), accountOf(body)),
-  'machines/account/link': ({ machineAccounts }, body) => machineAccounts?.link(textOf(body.machine, 'machine'), accountOf(body), textOf(body.hub, 'hub')),
-  'machines/account/unlink': ({ machineAccounts }, body) => machineAccounts?.unlink(textOf(body.machine, 'machine'), accountOf(body)),
-  'machines/key': ({ machineAccounts }, body) => machineAccounts?.key(textOf(body.machine, 'machine'), {
-    agent: body.agent === undefined ? CLAUDE : textOf(body.agent, 'agent'),
-    key: textOf(body.key, 'key'),
-    name: typeof body.name === 'string' ? body.name : '',
-    ...(typeof body.folder === 'string' && body.folder !== '' && { folder: body.folder }),
-    ...(typeof body.provider === 'string' && body.provider !== '' && { provider: body.provider }),
-  }),
-  'machines/sharedKey': ({ machineAccounts }, body) => machineAccounts?.sharedKey(textOf(body.machine, 'machine'), {
-    agent: textOf(body.agent, 'agent'),
-    from: {
-      account: textOf(body.from, 'from'),
-      ...(typeof body.fromMachine === 'string' && body.fromMachine !== '' && { machine: body.fromMachine }),
-    },
-    name: typeof body.name === 'string' ? body.name : '',
-    ...(typeof body.folder === 'string' && body.folder !== '' && { folder: body.folder }),
-    ...(typeof body.provider === 'string' && body.provider !== '' && { provider: body.provider }),
-  }),
-  // The page sends its language: on the first run none is chosen yet, and the demo speaks the one the person reads.
-  'demo/start': async ({ demo }, body) => void (await demo?.start(isLanguage(body.language) ? body.language : undefined)),
-  'demo/again': async ({ demo }, body) => void (await demo?.again(isLanguage(body.language) ? body.language : undefined)),
-  'demo/remove': async ({ demo }) => demo?.remove(),
-  'git/check': ({ git }) => git?.check(),
-  'git/identity': ({ git }, body) => git?.identity(textOf(body.name, 'name'), textOf(body.email, 'email')),
-  'git/init': ({ git }, body) => git?.init(textOf(body.repo, 'repo').trim(), textOf(body.branch, 'branch').trim() || DEFAULT_BRANCH),
-  'job/retry': ({ jobs }, body) => jobs?.retry(textOf(body.id, 'id')),
-  'job/cancel': ({ jobs }, body) => jobs?.cancel(textOf(body.id, 'id')),
-  'job/close': ({ jobs }, body) => jobs?.close(textOf(body.id, 'id')),
-  'account/global': ({ account }, body) => account.useGlobal(textOf(body.agent, 'agent')),
-  'account/api': ({ account }, body) =>
-    account.addApiKey(
-      typeof body.name === 'string' ? body.name : '',
-      textOf(body.key, 'key'),
-      body.agent === undefined ? CLAUDE : textOf(body.agent, 'agent'),
-      ...(body.provider === undefined ? [] : [textOf(body.provider, 'provider')]),
-    ),
-  'account/cloud': ({ account }, body) => account.addCloud(typeof body.name === 'string' ? body.name : '', cloudConnectionOf(body)),
-  'account/token': ({ account }, body) =>
-    account.addLongToken(
-      typeof body.name === 'string' ? body.name : '',
-      textOf(body.token, 'token'),
-      ...(typeof body.sameAs === 'string' && body.sameAs !== '' ? [body.sameAs] : []),
-    ),
-  'account/aws': ({ account }) => account.readAws(),
-  'account/gcloud': ({ account }) => account.readGcloud(),
-  'account/azure': ({ account }) => account.readAzure(),
-  'account/key': ({ account }, body) => account.replaceApiKey(accountOf(body), textOf(body.key, 'key')),
-  'account/management-key': ({ account }, body) => account.setManagementKey(accountOf(body), body.key === null ? null : textOf(body.key, 'key')),
-  'account/renew': ({ account }, body) => account.renew(accountOf(body)),
-  'account/switch': ({ account }, body) => account.switchTo(accountOf(body)),
-  'account/app': ({ account }, body) => account.switchApp(appOf(body), accountOf(body)),
-  'account/remove': ({ account }, body) => account.remove(accountOf(body)),
-  'account/keep': ({ account }, body) => account.keep(accountOf(body)),
-  'account/name': ({ account }, body) => account.rename(accountOf(body), typeof body.name === 'string' ? body.name : ''),
-  'account/settings-edit': ({ account }, body) => account.resolveSettingsEdit(accountOf(body), body.keys === undefined ? textOf(body.key, 'key') : labelList(body.keys, 'keys'), editChoiceOf(body.choice)),
-  'account/own-setting': ({ account }, body) => account.dropOwnSetting(accountOf(body), textOf(body.key, 'key')),
-  'account/remote': ({ account }, body) => account.enableRemote(accountOf(body)),
-  'account/code': ({ account }, body) => account.code(codeOf(body)),
-  'account/cancel': ({ account }) => account.cancel(),
-  'account/installCli': ({ account }, body) => account.installCli(textOf(body.agent, 'agent')),
-  'packages/install': ({ packages }, body) => packages.install(nameOf(body)),
-  'packages/update': ({ packages }, body) => packages.update(nameOf(body)),
-  'packages/check': ({ packages }) => packages.checkAll(),
-  'packages/remove': ({ packages }, body) => packages.remove(nameOf(body)),
-  'packages/marketplace': ({ packages }) => packages.addMarketplace(),
-  'packages/plugin': ({ packages }, body) => packages.addPlugin(textOf(body.plugin, 'plugin'), textOf(body.marketplace, 'marketplace'), optionalProjectOf(body)),
-  'packages/server': ({ packages }, body) => packages.addServer(nameOf(body), serverOf(body.server), optionalProjectOf(body)),
-  'packages/import': ({ packages }, body) => packages.importRepo(projectOf(body)),
-  'packages/project': ({ packages }, body) => packages.choose(projectOf(body), nameOf(body), choiceOf(body.choice)),
-  'packages/default': ({ packages }, body) => packages.setDefault(nameOf(body), flagOf(body)),
-  'packages/scripts': ({ packages }, body) => packages.setScripts(nameOf(body), flagOf(body)),
-  'packages/setting': ({ packages }, body) =>
-    packages.setSetting(nameOf(body), textOf(body.key, 'key'), body.value === null ? null : textOf(body.value, 'value'), optionalProjectOf(body)),
-  'packages/key': ({ packages }, body) => packages.setKey(nameOf(body), textOf(body.value, 'value')),
-  'secrets/set': ({ secrets }, body) => secrets.set(nameOf(body), textOf(body.value, 'value')),
-  'secrets/remove': ({ secrets }, body) => secrets.remove(nameOf(body)),
-  'secrets/update': ({ secrets }, body) => secrets.update(secretValuesOf(body.values)),
-  'stats/tally': ({ tally }, body) => tally.set(tallyModeOf(body.mode), tallyDraftOf(body.server)),
-  'profiles/remove': ({ profiles }, body) => profiles.remove(textOf(body.id, 'id')),
-  'profiles/default': ({ profiles }, body) => profiles.setDefault(textOf(body.id, 'id')),
-  'profiles/disable': ({ profiles }, body) => profiles.setDisabled(textOf(body.id, 'id'), body.disabled === true),
-  'profiles/handSessions': ({ profiles }, body) => profiles.setHandSessions(textOf(body.id, 'id'), body.on === true),
-  'profiles/rules': ({ profiles }, body) => profiles.setRules(textOf(body.id, 'id'), profileRulesOf(body.rules)),
-  'profiles/moves': ({ settings }, body) => settings.profileMoves(textOf(body.id, 'id'), statusMovesOf(body.moves, 'moves')),
-  'profiles/link': ({ profiles }, body) => profiles.link(projectOf(body), body.profile === null ? null : textOf(body.profile, 'profile')),
-}
 
 /** POST calls that answer with their own result rather than the state. */
 const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, request: IncomingMessage) => Promise<unknown>> = {
