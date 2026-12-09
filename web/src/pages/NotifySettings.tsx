@@ -6,6 +6,7 @@ import { say } from '../i18n/index.js'
 import { notifyTexts } from '../i18n/notify-texts.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
+import { useOptimistic } from '../live/useOptimistic.js'
 import { SectionLabel } from '../ui/blocks.js'
 import { Select } from '../ui/Select.js'
 import { NoticeSettings } from './NoticeSettings.js'
@@ -33,8 +34,10 @@ export function NotifySettings({ state }: { state: EvenKeelState }) {
 export function ProjectNotify({ project }: { project: string }) {
   const text = notifyTexts()
   const { state } = useLive()
-  const { send, sending, failure } = useCommand()
-  if (state === null) return null
+  const { send, failure } = useCommand()
+  const sent = state === null ? undefined : state.config.projects[project]?.notify !== false
+  const held = useOptimistic<boolean>(sent === undefined ? {} : { [project]: sent }, (id, on) => send('notify/project', { project: id, on }))
+  if (state === null || sent === undefined) return null
   return (
     <>
       <Section title={text.projectTitle}>
@@ -42,9 +45,9 @@ export function ProjectNotify({ project }: { project: string }) {
           className="settings__field"
           label={text.project}
           hint={text.projectHint}
-          checked={state.config.projects[project]?.notify !== false}
-          disabled={sending}
-          onChange={(on) => void send('notify/project', { project, on })}
+          checked={held.shown(project, sent)}
+          busy={held.busy(project)}
+          onChange={(on) => held.set(project, on)}
         />
         {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
       </Section>
@@ -57,19 +60,29 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 const zoneName = (zone: string) => zone.replaceAll('_', ' ')
 
-function Quiet({ quiet, preview }: { quiet: QuietHours; preview: NotifyPreview }) {
+const sameQuiet = (a: QuietHours, b: QuietHours) => a.on === b.on && a.from === b.from && a.to === b.to && a.zone === b.zone && a.urgent === b.urgent
+
+/**
+ * Every field writes at once (`useOptimistic`): the quiet hours are held as a whole, so quick changes of several fields
+ * fold into one command with all of them.
+ */
+function Quiet({ quiet: saved, preview: savedPreview }: { quiet: QuietHours; preview: NotifyPreview }) {
   const text = notifyTexts()
-  const { send, sending, failure } = useCommand()
+  const { send, failure } = useCommand()
+  const held = useOptimistic<QuietHours>({ quiet: saved }, (_, next) => send('notify/quiet', { quiet: next }), sameQuiet)
+  const heldPreview = useOptimistic<NotifyPreview>({ preview: savedPreview }, (_, next) => send('notify/preview', { preview: next }))
   const zoneId = useId()
   const previewId = useId()
+  const quiet = held.shown('quiet', saved)
+  const preview = heldPreview.shown('preview', savedPreview)
   // Quiet hours are kept with a zone: the page always writes one, the browser's while none is set.
   const zone = quiet.zone ?? browserZone()
-  const change = (patch: Partial<QuietHours>) => void send('notify/quiet', { quiet: { ...quiet, zone, ...patch } })
-  const off = !quiet.on || sending
+  const change = (patch: Partial<QuietHours>) => held.set('quiet', { ...quiet, zone, ...patch })
+  const off = !quiet.on
   const zones = useMemo(() => [...new Set([zone, ...Intl.supportedValuesOf('timeZone')])].sort((a, b) => a.localeCompare(b)), [zone])
   return (
     <Section title={text.quiet}>
-      <SwitchField className="settings__field" label={text.quietOn} hint={text.quietHint} checked={quiet.on} disabled={sending} onChange={(on) => change({ on })} />
+      <SwitchField className="settings__field" label={text.quietOn} hint={text.quietHint} checked={quiet.on} busy={held.busy('quiet')} onChange={(on) => change({ on })} />
       <div className="settings__nested">
         <div className="settings__row">
           <TimeField label={text.from} value={quiet.from} disabled={off} onChange={(from) => change({ from })} />
@@ -92,7 +105,7 @@ function Quiet({ quiet, preview }: { quiet: QuietHours; preview: NotifyPreview }
             />
           }
         />
-        <SwitchField className="settings__field" label={text.urgent} hint={text.urgentHint} checked={quiet.urgent} disabled={off} onChange={(urgent) => change({ urgent })} />
+        <SwitchField className="settings__field" label={text.urgent} hint={text.urgentHint} checked={quiet.urgent} disabled={off} busy={held.busy('quiet')} onChange={(urgent) => change({ urgent })} />
       </div>
       <SectionLabel>{text.text}</SectionLabel>
       <Field
@@ -106,9 +119,8 @@ function Quiet({ quiet, preview }: { quiet: QuietHours; preview: NotifyPreview }
             id={previewId}
             className="settings__text"
             value={preview}
-            disabled={sending}
             options={NOTIFY_PREVIEWS.map((each) => ({ value: each, label: text.previews[each] }))}
-            onChange={(next) => void send('notify/preview', { preview: next })}
+            onChange={(next) => heldPreview.set('preview', next as NotifyPreview)}
           />
         }
       />

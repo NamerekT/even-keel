@@ -244,10 +244,37 @@ export function Field({
   )
 }
 
-/** On or off: a switch, never a pick of two. `mixed` — it covers several things, some on: a press turns them all on. */
-export function Switch({ id, checked, disabled = false, label, onChange }: { id?: string; checked: boolean | 'mixed'; disabled?: boolean; label?: string; onChange: (checked: boolean) => void }) {
+/**
+ * On or off: a switch, never a pick of two. `mixed` — it covers several things, some on: a press turns them all on.
+ * `busy` — its value is on its way (`useOptimistic`): the switch stays pressable, a new press folds into the command.
+ */
+export function Switch({
+  id,
+  checked,
+  disabled = false,
+  busy = false,
+  label,
+  onChange,
+}: {
+  id?: string
+  checked: boolean | 'mixed'
+  disabled?: boolean
+  busy?: boolean
+  label?: string
+  onChange: (checked: boolean) => void
+}) {
   return (
-    <button id={id} type="button" role="switch" className="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(checked !== true)}>
+    <button
+      id={id}
+      type="button"
+      role="switch"
+      className="switch"
+      aria-checked={checked}
+      aria-label={label}
+      aria-busy={busy || undefined}
+      disabled={disabled}
+      onClick={() => onChange(checked !== true)}
+    >
       <span className="switch__knob" />
     </button>
   )
@@ -260,6 +287,7 @@ export function SwitchField({
   hint,
   checked,
   disabled = false,
+  busy = false,
   inherit,
   mark,
   onChange,
@@ -270,6 +298,7 @@ export function SwitchField({
   hint: string
   checked: boolean
   disabled?: boolean
+  busy?: boolean
   inherit?: Inheritance
   mark?: ReactNode
   onChange: (checked: boolean) => void
@@ -277,7 +306,7 @@ export function SwitchField({
 }) {
   const id = useId()
   return (
-    <Row className={className} label={label} hint={hint} htmlFor={id} inherit={inherit} mark={mark} control={<Switch id={id} checked={checked} disabled={disabled} onChange={onChange} />}>
+    <Row className={className} label={label} hint={hint} htmlFor={id} inherit={inherit} mark={mark} control={<Switch id={id} checked={checked} disabled={disabled} busy={busy} onChange={onChange} />}>
       {children}
     </Row>
   )
