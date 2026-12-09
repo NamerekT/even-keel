@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { AccountView } from '../account/model.js'
+import type { AccountEntry, AccountView } from '../account/model.js'
 import type { EventEntry } from '../event-log/model.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
 import { DEFAULT_NOTIFY, type NotifyChannel, type NotifySettings } from './model.js'
 import { GLUE_MS, Notifier, type HeldEvent } from './notifier.js'
 import type { ClassifyInput } from './classify.js'
 import type { ClosedMessage, PushedRecord } from './closing.js'
+import { ACTION_TTL_MS, NotifyActions } from './actions.js'
 import type { NotifyMessage } from './texts.js'
 
 const channel = (id: string, events: NotifyChannel['events'], kind = 'test'): NotifyChannel => ({ id, kind, name: id, address: '', events })
@@ -18,8 +19,8 @@ interface Options {
   off?: string[]
   failing?: boolean
   sessions?: Sessions
+  account?: AccountView
   pushed?: PushedRecord[]
-  issued?: Set<string>
 }
 
 function setup(settings: Partial<NotifySettings>, options: Options = {}) {
@@ -28,7 +29,16 @@ function setup(settings: Partial<NotifySettings>, options: Options = {}) {
   const closed: { channel: string; closed: ClosedMessage }[] = []
   const held: HeldEvent[][] = []
   const kept: PushedRecord[][] = []
-  const state = { sessions: options.sessions ?? [] }
+  const state = { sessions: options.sessions ?? [], account: options.account ?? ({ active: '', accounts: [] } as unknown as AccountView) }
+  const input = () => ({ sessions: state.sessions, fixes: {}, account: state.account })
+  const actions = new NotifyActions([], {
+    input,
+    answer: async () => {},
+    switchTo: async (key) => void (state.account = { ...state.account, active: key }),
+    event: () => {},
+    save: () => {},
+    now: () => now,
+  })
   const send = async (target: NotifyChannel, _secret: unknown, message: NotifyMessage) => {
     if (options.failing) throw fail('notify.sendFailed', { channel: target.name })
     sent.push({ channel: target.id, message })
@@ -42,8 +52,8 @@ function setup(settings: Partial<NotifySettings>, options: Options = {}) {
     language: () => 'en',
     label: (project) => project.toUpperCase(),
     projectOn: (project) => !(options.off ?? []).includes(project),
-    input: () => ({ sessions: state.sessions, fixes: {}, account: { accounts: [] } as unknown as AccountView }),
-    actions: { issue: () => ({ id: 'a1', choices: [], text: false }), issued: (id) => (options.issued === undefined || options.issued.has(id) ? ({ kind: 'switch', account: 'b', name: 'B' } as const) : undefined) },
+    input,
+    actions,
     secret: () => undefined,
     hold: (list) => held.push(list),
     pushed: options.pushed ?? [],
@@ -54,7 +64,7 @@ function setup(settings: Partial<NotifySettings>, options: Options = {}) {
     now: () => now,
   })
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
-  return { notifier, sent, closed, held, kept, state, flush, at: (iso: string) => (now = new Date(iso)) }
+  return { notifier, actions, sent, closed, held, kept, state, flush, at: (iso: string) => (now = new Date(iso)) }
 }
 
 const asking = (task: string, ask: string | null): Sessions[number] => ({ task, sessionId: `s-${task}`, asking: ask !== null, ask: ask === null ? null : ({ id: ask, questions: [{ question: 'Left or right?', multiSelect: false, options: [] }] } as never) })
@@ -161,15 +171,32 @@ describe('Notifier: a closed event', () => {
     expect(kept.at(-1)).toEqual([])
   })
 
-  it('replaces a project chat\'s question, which has no action, and says "Closed" once its chat left the state', async () => {
-    const { notifier, closed, state, flush } = setup({ channels: [channel('c1', ['ask'], 'phone')] }, { sessions: [asking('chat-1', 'q5')] })
-    notifier.entry(chatAsk)
+  it("says a task's session ended when it left the state without an answer", async () => {
+    const { notifier, closed, state, flush } = setup({ channels: [channel('c1', ['ask'], 'phone')] }, { sessions: [asking('SHOP-1', 'q1')] })
+    notifier.entry(ask())
     await flush()
     notifier.review()
     state.sessions = []
     notifier.review()
     await flush()
-    expect(closed).toEqual([{ channel: 'c1', closed: { key: 'ask|p1|chat-1|q5', title: 'P1 · Release', body: 'Closed', path: '/p/p1#chat-1' } }])
+    expect(closed.map((each) => each.closed.body)).toEqual(['Session ended'])
+  })
+
+  it("tells of a project chat's question, which has no action, why it closed: archived, continued, or its session ended", async () => {
+    const release = { id: 'chat-1', project: 'p1', name: 'Release' }
+    const closingOf = async (chats: { id: string; project: string; name: string | null; previous?: string }[]) => {
+      const { notifier, closed, state, flush } = setup({ channels: [channel('c1', ['ask'], 'phone')] }, { sessions: [asking('chat-1', 'q5')] })
+      notifier.entry(chatAsk)
+      await flush()
+      notifier.review([release])
+      state.sessions = []
+      notifier.review(chats)
+      await flush()
+      return closed
+    }
+    expect(await closingOf([])).toEqual([{ channel: 'c1', closed: { key: 'ask|p1|chat-1|q5', title: 'P1 · Release', body: 'Chat archived', path: '/p/p1#chat-1' } }])
+    expect((await closingOf([{ id: 'chat-2', project: 'p1', name: null, previous: 'chat-1' }])).map((each) => each.closed.body)).toEqual(['Continued in a new chat'])
+    expect((await closingOf([release])).map((each) => each.closed.body)).toEqual(['Session ended'])
   })
 
   it('leaves a question still open after the hub restarts, before its session is in the state again', async () => {
@@ -197,6 +224,61 @@ describe('Notifier: a closed event', () => {
     notifier.review()
     await flush()
     expect(closed).toEqual([])
+    expect(kept.at(-1)).toEqual([])
+  })
+})
+
+describe('Notifier: a closed switch', () => {
+  const limit: EventEntry = { id: '4', at: '2026-12-08T10:00:00.000Z', level: 'warning', notice: notice('eventLog.limit', { project: 'p1' }), place: { view: 'project', project: 'p1' } }
+  const week = (used: number) => ({ fiveHour: null, sevenDay: { usedPercentage: used, resetsAt: '2026-12-10T00:00:00.000Z' } })
+  const account = (key: string, used: number, fields: Partial<AccountEntry> = {}): AccountEntry =>
+    ({ key, agent: 'claude', name: null, status: { loggedIn: true, email: `${key}@example.com` }, limits: week(used), global: false, needsLogin: false, ...fields }) as AccountEntry
+  const spent = (active = 'one'): AccountView => ({ active, accounts: [account('one', 100), account('two', 10), account('three', 10, { name: 'Work' })] }) as unknown as AccountView
+
+  async function offered() {
+    const test = setup({ channels: [channel('c1', ['limitSwitch'], 'phone')] }, { account: spent() })
+    test.notifier.entry(limit)
+    await test.flush()
+    const id = test.sent[0]!.message.action!.id
+    test.notifier.review()
+    await test.flush()
+    expect(test.closed).toEqual([])
+    return { ...test, id }
+  }
+
+  it('says "Switched to" the account once the switch is pressed in the notification', async () => {
+    const { notifier, actions, closed, flush, id } = await offered()
+    expect(await actions.perform(id, 'switch', 'Phone')).toBe('done')
+    notifier.review()
+    await flush()
+    expect(closed).toEqual([{ channel: 'c1', closed: { key: 'limitSwitch|p1|p1', title: 'P1', body: 'Switched to two@example.com', path: '/accounts' } }])
+  })
+
+  it('withdraws the switch once the account is switched another way, and names the one switched to', async () => {
+    const { notifier, actions, closed, state, flush, id } = await offered()
+    state.account = spent('three')
+    notifier.review()
+    await flush()
+    expect(closed.map((each) => each.closed.body)).toEqual(['Switched to Work'])
+    expect(actions.issued(id)).toBeUndefined()
+    expect(await actions.perform(id, 'switch', 'Phone')).toBe('unknown')
+  })
+
+  it('withdraws the switch once the spent limit resets, and says so', async () => {
+    const { notifier, actions, closed, state, flush, id } = await offered()
+    state.account = { ...spent(), accounts: [account('one', 0), account('two', 10)] } as AccountView
+    notifier.review()
+    await flush()
+    expect(closed.map((each) => each.closed.body)).toEqual(['Limit reset'])
+    expect(actions.issued(id)).toBeUndefined()
+  })
+
+  it('says "No longer current" once the switch is a day old, instead of dropping it', async () => {
+    const { notifier, closed, kept, flush, at } = await offered()
+    at(new Date(Date.parse('2026-12-08T10:00:00Z') + ACTION_TTL_MS + 1).toISOString())
+    notifier.review()
+    await flush()
+    expect(closed.map((each) => each.closed.body)).toEqual(['No longer current'])
     expect(kept.at(-1)).toEqual([])
   })
 })

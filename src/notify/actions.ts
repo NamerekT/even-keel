@@ -3,7 +3,8 @@ import { switchProblem } from '../account/model.js'
 import type { EventDraft } from '../event-log/model.js'
 import { notice } from '../notice/notice.js'
 import type { AnswerRequest } from '../server-control.js'
-import type { ClassifyInput, NotifyAction } from './classify.js'
+import type { ClassifyInput, NotifyAction, SwitchAction } from './classify.js'
+import { STALE, switchClosing, type Closing } from './closing.js'
 import type { NotifyChoice } from './texts.js'
 
 /** The actions kept: the newest, and none older than a day — a notification that old has nothing to act on. */
@@ -48,12 +49,13 @@ export type ActionOutcome = 'done' | 'closed' | 'unknown'
  */
 export class NotifyActions {
   private list: IssuedAction[]
+  /** Why each action is no more, the newest (`ending`); not kept over a restart — an action gone unexplained is stale. */
+  private readonly endings = new Map<string, Closing>()
 
   constructor(loaded: IssuedAction[], private readonly deps: ActionDeps) {
     this.list = [...loaded]
   }
 
-  /** The id and the choices of the action: the options of the question, or the one switch. */
   /**
    * The id and the choices of the action: the options of the question, or the one switch; `text` — a question, which
    * may be answered in words too.
@@ -73,6 +75,37 @@ export class NotifyActions {
     return this.list.find((each) => each.id === id)?.action
   }
 
+  /**
+   * Why the action of an id is no more (BTN-2073): `null` — still issued; an action gone without a known reason (a day
+   * old, gone over a restart, never issued) — stale.
+   */
+  ending(id: string): Closing | null {
+    if (this.issued(id) !== undefined) return null
+    return this.endings.get(id) ?? STALE
+  }
+
+  /**
+   * The state was built anew: each switch it made moot — the account switched another way, the spent limit reset — is
+   * withdrawn, so a late press does nothing and its notifications say why (`switchClosing`).
+   */
+  settle(): void {
+    const view = this.deps.input().account
+    const moot = this.list.flatMap((issued) => {
+      const closing = issued.action.kind === 'switch' ? switchClosing(issued.action, view) : null
+      return closing === null ? [] : [{ issued, closing }]
+    })
+    if (moot.length === 0) return
+    for (const { issued, closing } of moot) this.end(issued.id, closing)
+    this.list = this.list.filter((each) => !moot.some((one) => one.issued === each))
+    this.deps.save(this.list)
+  }
+
+  private end(id: string, closing: Closing): void {
+    this.endings.delete(id)
+    this.endings.set(id, closing)
+    if (this.endings.size > ACTIONS_KEPT) this.endings.delete(this.endings.keys().next().value!)
+  }
+
   /** Does the action by the choice; `via` — the channel's name, for the log. */
   async perform(id: string, choice: string, via: string): Promise<ActionOutcome> {
     const issued = this.find(id)
@@ -81,8 +114,8 @@ export class NotifyActions {
     const label = action.kind === 'answer' ? action.options[Number(choice)] : choice === 'switch' ? action.name : undefined
     if (label === undefined) return 'unknown'
     this.done(issued)
-    if (action.kind === 'answer') return this.answer(action, { [action.question]: label }, '', label, via)
-    return this.switch(action, label, via)
+    if (action.kind === 'answer') return this.answer(id, action, { [action.question]: label }, '', label, via)
+    return this.switch(id, action, label, via)
   }
 
   /** Answers the question in words, as they are, instead of an option (Telegram's "Answer in text", BTN-2034). */
@@ -90,7 +123,7 @@ export class NotifyActions {
     const issued = this.find(id)
     if (issued?.action.kind !== 'answer' || text.trim() === '') return 'unknown'
     this.done(issued)
-    return this.answer(issued.action, {}, text, oneLine(text), via)
+    return this.answer(id, issued.action, {}, text, oneLine(text), via)
   }
 
   private find(id: string): IssuedAction | undefined {
@@ -104,25 +137,28 @@ export class NotifyActions {
     this.deps.save(this.list)
   }
 
-  private async answer(action: AnswerAction, answers: Record<string, string>, text: string, label: string, via: string): Promise<ActionOutcome> {
+  private async answer(id: string, action: AnswerAction, answers: Record<string, string>, text: string, label: string, via: string): Promise<ActionOutcome> {
     const place = { view: 'task' as const, project: action.project, task: action.task }
     const params = { what: 'answer' as const, via, choice: label, task: action.task }
     if (!askOpen(action, this.deps.input().sessions)) {
       this.deps.event({ level: 'info', notice: notice('eventLog.notifyAction', { ...params, closed: true }), place })
       return 'closed'
     }
+    this.end(id, { how: 'answered' })
     await this.deps.answer({ project: action.project, task: action.task, sessionId: action.sessionId, ask: action.ask, answers, text, files: [], renew: false })
     this.deps.event({ level: 'info', notice: notice('eventLog.notifyAction', params), place })
     return 'done'
   }
 
-  private async switch(action: Extract<NotifyAction, { kind: 'switch' }>, label: string, via: string): Promise<ActionOutcome> {
+  private async switch(id: string, action: SwitchAction, label: string, via: string): Promise<ActionOutcome> {
     const input = this.deps.input()
     const params = { what: 'switch' as const, via, choice: label, key: action.account }
     if (switchProblem(input.account, action.account) !== undefined) {
+      this.end(id, switchClosing(action, input.account) ?? STALE)
       this.deps.event({ level: 'info', notice: notice('eventLog.notifyAction', { ...params, closed: true }), place: { view: 'accounts' } })
       return 'closed'
     }
+    this.end(id, { how: 'switched', name: action.name })
     await this.deps.switchTo(action.account)
     this.deps.event({ level: 'info', notice: notice('eventLog.notifyAction', params), place: { view: 'accounts' } })
     return 'done'

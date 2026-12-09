@@ -1,4 +1,5 @@
 import { switchProblem, type AccountView } from '../account/model.js'
+import { accountNameOf } from '../account/name.js'
 import type { FixEpisode } from '../chain/launches.js'
 import type { EventEntry } from '../event-log/model.js'
 import { exhaustedReset } from '../limits/model.js'
@@ -9,7 +10,20 @@ import type { NotifyEventKind } from './model.js'
 /** What a channel may offer to do right from the notification: answer by an option, switch the account. */
 export type NotifyAction =
   | { kind: 'answer'; project: string; task: string; sessionId: string; ask: string; question: string; options: string[] }
-  | { kind: 'switch'; account: string; name: string }
+  | SwitchAction
+
+/**
+ * Switch the Even Keel account to `account` after a limit; `name` — as the page names it. `from` — the active account
+ * when it was offered, `spent` — an account whose limit was spent then (BTN-2073: a switch done another way or a
+ * limit reset withdraws it); absent on an action issued by an older version.
+ */
+export interface SwitchAction {
+  kind: 'switch'
+  account: string
+  name: string
+  from?: string
+  spent?: string
+}
 
 /** An entry of the event log a notification tells about. */
 export interface NotifyEvent {
@@ -109,8 +123,11 @@ export function classify(entry: EventEntry, input: ClassifyInput): NotifyEvent |
  * An account the chain could go on with after a limit: of an agent whose account has spent its limit, not active,
  * signed in, its own limits not spent, and one `switchProblem` lets through; `null` — none.
  */
-export function switchable(view: AccountView): NotifyAction | null {
-  const spent = new Set(view.accounts.filter((entry) => exhaustedReset(entry.limits) !== null).map((entry) => entry.agent))
-  const other = view.accounts.find((entry) => spent.has(entry.agent) && exhaustedReset(entry.limits) === null && switchProblem(view, entry.key) === undefined)
-  return other === undefined ? null : { kind: 'switch', account: other.key, name: other.name ?? other.key }
+export function switchable(view: AccountView): SwitchAction | null {
+  const exhausted = view.accounts.filter((entry) => exhaustedReset(entry.limits) !== null)
+  const agents = new Set(exhausted.map((entry) => entry.agent))
+  const other = view.accounts.find((entry) => agents.has(entry.agent) && exhaustedReset(entry.limits) === null && switchProblem(view, entry.key) === undefined)
+  if (other === undefined) return null
+  const spent = exhausted.find((entry) => entry.key === view.active && entry.agent === other.agent) ?? exhausted.find((entry) => entry.agent === other.agent)!
+  return { kind: 'switch', account: other.key, name: accountNameOf(other, view.accounts), from: view.active, spent: spent.key }
 }

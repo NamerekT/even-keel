@@ -1,7 +1,8 @@
+import type { ChatRef } from '../chats/model.js'
 import { DEFAULT_LANGUAGE, projectLabel } from '../config.js'
 import { NotifyActions, type IssuedAction } from '../notify/actions.js'
 import type { ClassifyInput } from '../notify/classify.js'
-import type { PushedRecord } from '../notify/closing.js'
+import type { Closing, PushedRecord } from '../notify/closing.js'
 import { notifyControl } from '../notify/control.js'
 import { channelKinds } from '../notify/kinds.js'
 import type { NotifyView } from '../notify/model.js'
@@ -61,6 +62,7 @@ export async function wireNotify(ctx: NotifyContext) {
     },
     actions,
     sessions: () => input().sessions,
+    askClosing: (task, ask): Closing | null => notifier.askClosing(task, ask),
     language,
     origin: () => pageOrigin(ctx),
     api: (token) => telegramApi(token),
@@ -127,11 +129,14 @@ export async function wireNotify(ctx: NotifyContext) {
     control,
     /** What the page's state carries of the notifications. */
     view: (): NotifyView => ({ ...notifier.view(), push: push.view(), telegram: telegram.view() }),
-    /** The hub built the state anew: called before the event log looks at it. */
-    seen: (state: EvenKeelState) => {
+    /**
+     * The hub built the state anew, `chats` — the active project chats: called before the event log looks at it. The
+     * notifier goes first: it withdraws the switches made moot, and Telegram's messages say why.
+     */
+    seen: (state: EvenKeelState, chats: readonly ChatRef[]) => {
       seen = state
+      notifier.review(chats)
       telegram.review()
-      notifier.review()
       // A channel added or removed by `config-import` gets or loses its bot's poll here.
       telegram.sync()
     },

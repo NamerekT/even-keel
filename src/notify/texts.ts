@@ -1,5 +1,6 @@
 import type { Language } from '../language.js'
 import type { NotifyEvent } from './classify.js'
+import type { Closing } from './closing.js'
 import type { NotifyEventKind, NotifyPreview } from './model.js'
 
 /**
@@ -34,9 +35,16 @@ const TEXTS = {
     webhook: 'Webhook',
     /** A project chat with no title yet. */
     chat: 'Chat',
-    /** What a phone's notification of a closed event says instead (BTN-2060). */
-    answered: 'Answered',
-    closed: 'Closed',
+    /** What a closed event's notification says instead, on every channel (BTN-2060, BTN-2073; `closingText`). */
+    closings: {
+      answered: 'Answered',
+      ended: 'Session ended',
+      archived: 'Chat archived',
+      continued: 'Continued in a new chat',
+      switched: (name: string) => `Switched to ${name}`,
+      reset: 'Limit reset',
+      stale: 'No longer current',
+    },
   },
   ru: {
     events: {
@@ -61,10 +69,23 @@ const TEXTS = {
     chatOnPage: 'Открыть чат на странице',
     webhook: 'Вебхук',
     chat: 'Чат',
-    answered: 'Отвечено',
-    closed: 'Закрыто',
+    closings: {
+      answered: 'Отвечено',
+      ended: 'Сессия завершена',
+      archived: 'Чат в архиве',
+      continued: 'Продолжен в новом чате',
+      switched: (name: string) => `Переключено на ${name}`,
+      reset: 'Лимит сбросился',
+      stale: 'Уже не актуально',
+    },
   },
-} satisfies Record<Language, { events: Record<NotifyEventKind, string>; [key: string]: unknown }>
+} satisfies Record<Language, { events: Record<NotifyEventKind, string>; closings: Record<Closing['how'], string | ((name: string) => string)>; [key: string]: unknown }>
+
+/** The words of a closed event's notification (BTN-2073): the same on Web Push and Telegram. */
+export function closingText(closing: Closing, language: Language): string {
+  const words = TEXTS[language].closings
+  return closing.how === 'switched' ? words.switched(closing.name) : words[closing.how]
+}
 
 /** A choice a channel shows as a button; its `id` goes back to `NotifyActions.perform`. */
 export interface NotifyChoice {

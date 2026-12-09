@@ -3,6 +3,8 @@ import type { Language } from '../../language.js'
 import { fail, type NoticeError } from '../../notice/notice.js'
 import { askOpen, type ActionOutcome, type NotifyActions } from '../actions.js'
 import type { ClassifyInput } from '../classify.js'
+import { STALE, type Closing } from '../closing.js'
+import { closingText } from '../texts.js'
 import type { ChannelKind } from '../kinds.js'
 import { DEFAULT_CHANNEL_EVENTS, type NotifySettings, type TelegramPendingView } from '../model.js'
 import { TelegramError, type TelegramApi, type TelegramChat, type TelegramMessage, type TelegramPress, type TelegramUpdate } from './api.js'
@@ -63,8 +65,10 @@ export interface TelegramDeps {
   save: (settings: NotifySettings) => void
   secret: (channel: string) => unknown
   setSecret: (channel: string, secret: TelegramSecret) => void
-  actions: Pick<NotifyActions, 'perform' | 'answerText' | 'issued'>
+  actions: Pick<NotifyActions, 'perform' | 'answerText' | 'issued' | 'ending'>
   sessions: () => ClassifyInput['sessions']
+  /** How a task's question closed (`Notifier.askClosing`); `null` — still open or not known yet. */
+  askClosing: (task: string, ask: string) => Closing | null
   language: () => Language
   /** The page's outside address for the links; `null` — none known. */
   origin: () => string | null
@@ -275,21 +279,18 @@ export class TelegramChannels {
   }
 
   /**
-   * The state was built anew: a question answered elsewhere gets "Answered on the page" in place of its buttons, one
-   * whose action is gone (done elsewhere, a day old) — "closed". Also at the start, for the presses lost while the hub
-   * was down longer than Telegram keeps them.
+   * The state was built anew, after the notifier's review: a message whose event closed gets why in place of its
+   * buttons, in the words a Web Push gets (`closingText`, BTN-2073) — a question answered or its session gone (the
+   * notifier's `askClosing`), an action done elsewhere or made moot (`ending`), a day old. Also at the start, for the
+   * presses lost while the hub was down longer than Telegram keeps them.
    */
   review(): void {
     if (this.store.sent.length === 0) return
-    const sessions = this.deps.sessions()
-    const texts = this.texts()
+    const language = this.deps.language()
     for (const record of [...this.store.sent]) {
       const action = this.deps.actions.issued(record.action)
-      let line: string | null = null
-      if (action === undefined) line = record.kind === 'answer' ? texts.closed : texts.stale
-      // A session not in the state yet (the hub just started) says nothing about its question.
-      else if (action.kind === 'answer' && sessions.some((session) => session.sessionId === action.sessionId) && !askOpen(action, sessions)) line = texts.answeredElsewhere
-      if (line !== null) void this.close(record.action, line)
+      const closing = action === undefined ? this.deps.actions.ending(record.action) : action.kind === 'answer' ? this.deps.askClosing(action.task, action.ask) : null
+      if (closing !== null) void this.close(record.action, closingText(closing, language))
     }
   }
 
@@ -349,7 +350,7 @@ export class TelegramChannels {
     const action = this.deps.actions.issued(data.id)
     if (data.kind === 'text') {
       if (action?.kind !== 'answer' || !askOpen(action, this.deps.sessions())) {
-        const line = action === undefined ? texts.unknown : texts.closed
+        const line = action === undefined ? (this.endedWhy(data.id) ?? texts.unknown) : texts.closed
         await say(line)
         return this.close(data.id, line)
       }
@@ -370,17 +371,26 @@ export class TelegramChannels {
       return 'failed'
     })
     const label = action === undefined ? '' : action.kind === 'answer' ? (action.options[Number(data.choice)] ?? '') : action.name
-    const line = outcome === 'done' ? (action?.kind === 'switch' ? texts.switched(label) : texts.answered(label)) : this.missed(outcome, action?.kind)
+    const line = outcome === 'done' ? (action?.kind === 'switch' ? `✓ ${closingText({ how: 'switched', name: label }, this.deps.language())}` : texts.answered(label)) : this.missed(outcome, action?.kind, data.id)
     await say(line)
     this.store.prompts = this.store.prompts.filter((each) => each.action !== data.id)
     await this.close(data.id, line)
   }
 
-  private missed(outcome: Exclude<ActionOutcome, 'done'> | 'failed', kind: 'answer' | 'switch' | undefined): string {
+  /** What a press that did nothing says: an action too late says why it is no more where that is known (`ending`). */
+  private missed(outcome: Exclude<ActionOutcome, 'done'> | 'failed', kind: 'answer' | 'switch' | undefined, id: string): string {
     const texts = this.texts()
     if (outcome === 'failed') return texts.failed
+    const known = this.endedWhy(id)
+    if (known !== null) return known
     if (outcome === 'unknown') return texts.unknown
-    return kind === 'switch' ? texts.stale : texts.closed
+    return kind === 'switch' ? closingText(STALE, this.deps.language()) : texts.closed
+  }
+
+  /** Why the action of `id` is no more, when it is known rather than just stale. */
+  private endedWhy(id: string): string | null {
+    const ending = this.deps.actions.ending(id)
+    return ending === null || ending.how === 'stale' ? null : closingText(ending, this.deps.language())
   }
 
   /**
@@ -404,7 +414,8 @@ export class TelegramChannels {
       return 'failed'
     })
     const done = outcome === 'done' && action?.kind === 'answer'
-    await api.call('sendMessage', { chat_id: chat, text: done ? texts.sent(action.task) : this.missed(outcome === 'done' ? 'unknown' : outcome, 'answer'), reply_parameters: { message_id: message.message_id } })
-    await this.close(asked, done ? texts.answeredText : this.missed(outcome === 'done' ? 'unknown' : outcome, 'answer'))
+    const line = done ? texts.answeredText : this.missed(outcome === 'done' ? 'unknown' : outcome, 'answer', asked)
+    await api.call('sendMessage', { chat_id: chat, text: done ? texts.sent(action.task) : line, reply_parameters: { message_id: message.message_id } })
+    await this.close(asked, line)
   }
 }

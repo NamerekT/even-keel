@@ -472,8 +472,9 @@ const access: AccessControl = {
 let chatRefs: () => ChatRef[] = () => []
 // The event log looks at the state also while no page listens, at most every two seconds (BTN-350).
 hub.watch('state', (state) => {
-  notify.seen(state as EvenKeelState)
-  eventLog.observe({ ...(state as EvenKeelState), chats: chatRefs() })
+  const chats = chatRefs()
+  notify.seen(state as EvenKeelState, chats)
+  eventLog.observe({ ...(state as EvenKeelState), chats })
 }, 2_000)
 /**
  * Sends the page the new state soon. Handlers wired above `getState`'s declaration may fire while this module still

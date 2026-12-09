@@ -282,16 +282,25 @@ export function chatTitleOf(chat: ChatRecord): string | null {
 /** The longest chat title a notification and the event log carry. */
 const REF_NAME_CHARS = 100
 
-/** A chat as the event log and the notifications name it (BTN-2056): by its title, never by its id. */
+/**
+ * A chat as the event log and the notifications name it (BTN-2056): by its title, never by its id. `previous` — the
+ * chat it continues: a notification of that one's question says "Continued in a new chat" (BTN-2073).
+ */
 export interface ChatRef {
   id: string
   project: string
   name: string | null
+  previous?: string
 }
 
 export const chatRefOf = (chat: ChatRecord): ChatRef => {
   const title = chatTitleOf(chat)?.trim()
-  return { id: chat.id, project: chat.project, name: title === undefined || title === '' ? null : cut(title, REF_NAME_CHARS) }
+  return {
+    id: chat.id,
+    project: chat.project,
+    name: title === undefined || title === '' ? null : cut(title, REF_NAME_CHARS),
+    ...(chat.previous !== null && { previous: chat.previous }),
+  }
 }
 
 export function cardOf(chat: ChatRecord, view: SessionView | undefined, starting: boolean, now: Date): ChatCard {
