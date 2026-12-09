@@ -18,7 +18,9 @@ import { useLive } from '../live/context.js'
 import { useCommand, useLanding } from '../live/useCommand.js'
 import { changed, sent, type Value } from './settingsDraft.js'
 import { modelKey, namedProviders } from './settingsRun.js'
-import { IconTabs } from './IconTabs.js'
+import { IconTabs, tabId } from './IconTabs.js'
+import { SettingsNav } from './SettingsNav.js'
+import { useNarrow } from '../layout/useNarrow.js'
 import { PROJECT_ICONS } from './settingsIcons.js'
 import { type RuleKey, rulesOf, SAVE_LANDING_MS, SaveBar, unplaced, useFieldErrors } from './settingsParts.js'
 import { newMilestones, ruleChoicesOf, sourceTasks } from './settingsRows.js'
@@ -81,6 +83,11 @@ export function SettingsPanel({
   const open = shownGroups.some(({ id }) => id === picked) ? picked : 'repo'
   const { vocabularies, reading } = useVocabularies(state?.projects.includes(project) === true ? [project] : [])
   const dirty = (id: GroupId) => changed(draft, keysOf(id), same).length > 0
+  const narrow = useNarrow()
+  const tabs = shownGroups.map(({ id }) => {
+    const Icon = PROJECT_ICONS[id]
+    return { id, title: t.settings.groups[id], icon: <Icon /> }
+  })
   const outgoing = sent(draft, keysOf(open))
   const shared = config.shared
   const next = formOf(outgoing.form, form.name, shared, form.git)
@@ -199,15 +206,12 @@ export function SettingsPanel({
             </button>
           </div>
         )}
-        <IconTabs
-          tabs={shownGroups.map(({ id }) => {
-            const Icon = PROJECT_ICONS[id]
-            return { id, title: t.settings.groups[id], icon: <Icon /> }
-          })}
-          open={open}
-          dirty={dirty}
-          onOpen={setOpen}
-        />
+        {/* On a phone the tabs are the drawer of /settings (BTN-2070): no number of tabs runs short of width there. */}
+        {narrow ? (
+          <SettingsNav sections={[{ id: 'tabs', groups: tabs }]} open={open} dirty={dirty} onOpen={setOpen} />
+        ) : (
+          <IconTabs tabs={tabs} open={open} dirty={dirty} onOpen={setOpen} />
+        )}
         <button ref={closeRef} type="button" className="panel__close" aria-label={t.session.closePanel} onClick={onClose}>
           <CloseIcon />
         </button>
@@ -216,8 +220,8 @@ export function SettingsPanel({
       <form
         ref={formRef}
         className="settings__form"
-        role="tabpanel"
-        aria-labelledby={`settings-tab-${open}`}
+        role={narrow ? undefined : 'tabpanel'}
+        aria-labelledby={narrow ? undefined : tabId(open)}
         onSubmitCapture={(event) => {
           const invalid = invalidPending(draft, keysOf(open))
           validateTables(event, invalid)

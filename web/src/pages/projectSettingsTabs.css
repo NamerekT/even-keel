@@ -27,14 +27,15 @@
   text-overflow: ellipsis;
 }
 
-/* On a phone the tabs take a row of their own under the close button (and the way back), so the open name has room. */
+/* On a phone the tabs are the drawer's button (BTN-2070): beside the close button, or under it and the way back. */
 @media (max-width: 760px) {
-  .settings__head:has(.settings-tabs--icons) {
-    flex-wrap: wrap;
-    justify-content: flex-end;
+  .settings__head .settings-nav__toggle {
+    flex: 1;
+    width: auto;
+    min-width: 0;
   }
 
-  .settings__head .settings-tabs--icons {
+  .settings__head--back .settings-nav__toggle {
     flex-basis: 100%;
     order: 1;
   }

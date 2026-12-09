@@ -13,8 +13,8 @@ interface NavGroup<T extends string> {
 }
 
 interface Props<T extends string> {
-  /** The menu's captioned sections, each a list of its groups. */
-  sections: readonly { id: string; title: string; groups: readonly NavGroup<T>[] }[]
+  /** The menu's sections, each a list of its groups; a section without a title has no caption (a project's tabs). */
+  sections: readonly { id: string; title?: string; groups: readonly NavGroup<T>[] }[]
   open: T
   dirty: (id: T) => boolean
   onOpen: (id: T) => void
@@ -30,12 +30,14 @@ export function SettingsNav<T extends string>({ sections, open, dirty, onOpen }:
   const current = groups.find((group) => group.id === open)!
 
   const list = sections.map((section) => {
-    const head = `${prefix}-${section.id}`
+    const head = section.title === undefined ? undefined : `${prefix}-${section.id}`
     return (
       <div key={section.id} className="settings-nav__section">
-        <div id={head} className="settings-nav__caption">
-          {section.title}
-        </div>
+        {head !== undefined && (
+          <div id={head} className="settings-nav__caption">
+            {section.title}
+          </div>
+        )}
         <ul className="settings-nav__list" aria-labelledby={head}>
           {section.groups.map(({ id, title, icon }) => (
             <li key={id}>
