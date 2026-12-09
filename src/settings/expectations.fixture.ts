@@ -85,7 +85,7 @@ export function configDefaults(projects: Record<string, string> = {}): EvenKeelC
     modelPrompts: {},
     stats: { compare: { minTasks: 5, minSessions: 10, days: 7 }, moves: {}, otherBelow: 0, ...checkpoint },
     language: null,
-    hiddenSkills: ['update-config', 'keybindings-help', 'fewer-permission-prompts', 'loop', 'schedule', 'init', 'claude-api', 'claude-in-chrome', 'plugin-authoring', 'artifact-design', 'artifact-diagramming', 'artifact-capabilities', 'dataviz'],
+    hiddenSkills: ['update-config', 'keybindings-help', 'fewer-permission-prompts', 'loop', 'schedule', 'init', 'claude-api', 'claude-in-chrome', 'plugin-authoring', 'artifact-design', 'artifact-diagramming', 'artifact-capabilities', 'dataviz', 'steward', 'ship-local', 'run', 'claude-approvals'],
     parallel: 1,
     keepWarm: 2,
     chatSessions: 3,

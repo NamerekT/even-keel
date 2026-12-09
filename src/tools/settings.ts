@@ -20,6 +20,10 @@ export const DEFAULT_HIDDEN_SKILLS = [
   'artifact-diagramming',
   'artifact-capabilities',
   'dataviz',
+  'steward',
+  'ship-local',
+  'run',
+  'claude-approvals',
 ]
 
 const HIDDEN = 'user-invocable-only'
