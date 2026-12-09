@@ -46,6 +46,9 @@ inactive)." Even Keel carries the call to its own channels instead:
   call, and a transcript read late (a machine that joins, a restart) repeats no old one. The entry is a warning
   `eventLog.push` with the task and the cut text, placed in the task's chat (`view: 'ask'`), so the page shows it as a
   toast with "The whole message is in the session's chat window" under it.
+- A project chat's session (its id in `state.chats`, BTN-2056) has no task: the entry carries the project, the chat's
+  id and name and is placed in the chat (`view: 'chat'`); the notification goes under the project with the chat
+  (`chat {id, name}`, task null, glue key the chat and the text), and a tap opens `/p/<project>#<chat id>`.
 - A channel's message has the session's words as its body under "project · task" (the event's name only with the
   "event" preview); a tap opens the chat (`eventPath`). The glue key is the task and the text: the same words again
   within 30 minutes are one message.
