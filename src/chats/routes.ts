@@ -16,6 +16,7 @@ export const CHATS_QUERIES: Record<string, Query> = {
   'chats/list': async (deps, body) => ({ chats: chats(deps).list(projectOf(body)), choice: chats(deps).choice(projectOf(body)) }),
   'chats/archive': (deps, body) => chats(deps).archived(projectOf(body), textOf(body.words ?? '', 'words'), pageOf(body)),
   'chats/chat': (deps, body) => chats(deps).card(idOf(body)),
+  'chats/continuations': (deps, body) => chats(deps).continuations(idOf(body)),
   'chats/machines': (deps, body) => chats(deps).machines(projectOf(body)),
   'chats/create': (deps, body) => chats(deps).create(projectOf(body), choiceOf(body), optionalText(body.machine, 'machine') ?? undefined),
   'chats/remember': async (deps, body) => {

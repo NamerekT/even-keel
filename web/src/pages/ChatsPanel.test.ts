@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ChatCard } from '../../../src/chats/model.js'
 import { fail } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
+import { CHATS_HASH, useChatAddress } from './chatAddress.js'
 import { ChatsPanel } from './ChatsPanel.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -13,8 +15,9 @@ Object.defineProperties(HTMLElement.prototype, {
   hidePopover: { configurable: true, value() {} },
 })
 const command = vi.fn()
+const query = vi.fn()
 vi.mock('../live/context.js', () => ({
-  useLive: () => ({ state: null, command, read: async () => ({ chats: [], more: false }) }),
+  useLive: () => ({ state: null, command, query, read: async () => ({ chats: [], more: false }) }),
 }))
 // The window of an early continue as a stub: its button hands over the chat the service made (BTN-1776).
 vi.mock('./ChatContinueDialog.js', () => ({
@@ -22,9 +25,16 @@ vi.mock('./ChatContinueDialog.js', () => ({
     createElement('dialog', { open: true, className: 'continue-stub' }, createElement('button', { type: 'button', onClick: () => onContinued({ ...chat, id: `${chat.id}-next`, sessionId: null, state: 'new', previous: chat.id }) }, 'go')),
 }))
 
-// The chat window as a stub that names its chat (BTN-2056).
+// The chat window as a stub that names its chat (BTN-2056), opens the one it goes on from and closes on its cross (BTN-2071).
 vi.mock('./ProjectChatWindow.js', () => ({
-  ProjectChatWindow: ({ chat }: { chat: ChatCard }) => createElement('dialog', { open: true, className: 'window-stub' }, chat.id),
+  ProjectChatWindow: ({ chat, onOpen, onClose }: { chat: ChatCard; onOpen: (chat: ChatCard) => void; onClose: () => void }) =>
+    createElement(
+      'dialog',
+      { open: true, className: 'window-stub' },
+      createElement('span', { className: 'window-stub__id' }, chat.id),
+      createElement('button', { type: 'button', className: 'window-stub__previous', onClick: () => onOpen(archivedChat) }, 'previous'),
+      createElement('button', { type: 'button', className: 'window-stub__close', onClick: onClose }, 'close'),
+    ),
 }))
 
 const chat = (id: string, patch: Partial<ChatCard> = {}): ChatCard => ({
@@ -33,12 +43,43 @@ const chat = (id: string, patch: Partial<ChatCard> = {}): ChatCard => ({
   ...patch,
 })
 
+// Ids in the service's shape, so the address takes them for chats.
+const ARCHIVED = 'chat-00000000000a'
+const ACTIVE = 'chat-00000000000b'
+const archivedChat = chat(ARCHIVED, { archivedAt: new Date().toISOString(), successor: ACTIVE })
+
 let root: Root
 let host: HTMLElement
 const refresh = vi.fn()
 
 async function render(chats: ChatCard[]) {
-  await act(async () => root.render(createElement(ChatsPanel, { project: 'project', chats: { chats, choice: null, failed: false, refresh }, onClose: () => {} })))
+  await act(async () => root.render(createElement(ChatsPanel, { project: 'project', chats: { chats, choice: null, failed: false, refresh }, address: { linked: null, show: () => {} }, onClose: () => {} })))
+}
+
+/** The page's wiring of the panel to the address, as `Project` does it: `#chats` or a chat's id opens the panel. */
+let go: NavigateFunction
+function Page({ chats }: { chats: ChatCard[] | null }) {
+  const location = useLocation()
+  go = useNavigate()
+  const hash = decodeURIComponent(location.hash.slice(1))
+  const address = useChatAddress(hash)
+  const open = hash === CHATS_HASH || address.linked !== null
+  return open ? createElement(ChatsPanel, { project: 'project', chats: { chats, choice: null, failed: false, refresh }, address, onClose: () => go({ hash: '' }) }) : null
+}
+
+/** The project page with the panel shut, then at `at`. */
+async function page(chats: ChatCard[] | null, at: string) {
+  await act(async () => root.render(createElement(MemoryRouter, { initialEntries: ['/p/project', `/p/project${at}`], initialIndex: 1 }, createElement(Page, { chats }))))
+}
+
+const shownChat = () => document.querySelector('.window-stub__id')?.textContent ?? null
+const panelOpen = () => document.querySelector('.panel.chats') !== null
+const tabOpen = () => document.querySelector('.chats__head [role=tab][aria-selected="true"]')?.id ?? null
+async function press(selector: string) {
+  await act(async () => document.querySelector<HTMLButtonElement>(selector)!.click())
+}
+async function back() {
+  await act(async () => go(-1))
 }
 
 async function pick(id: string, label: string) {
@@ -58,6 +99,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   document.body.replaceChildren()
   command.mockReset()
+  query.mockReset()
   refresh.mockReset()
 })
 
@@ -71,21 +113,47 @@ it("archives a chat from its card's ⋯ without opening it: the card leaves, the
   expect(refresh).toHaveBeenCalledOnce()
 })
 
-it("opens the chat the address names once the list holds it, then hands the address back; an unknown one leaves the list (BTN-2056)", async () => {
-  const linked = vi.fn()
-  const show = (chats: ChatCard[] | null, id: string) =>
-    act(async () => root.render(createElement(ChatsPanel, { project: 'project', chats: { chats, choice: null, failed: false, refresh }, linked: id, onLinked: linked, onClose: () => {} })))
-  await show(null, 'second')
-  expect(linked).not.toHaveBeenCalled()
-  await show([chat('first'), chat('second')], 'second')
-  await vi.waitFor(() => expect(document.querySelector('.window-stub')?.textContent).toBe('second'))
-  expect(linked).toHaveBeenCalledOnce()
+it('opens the chat the address names, an archived one too; one the service does not know leaves the list (BTN-2056, BTN-2071)', async () => {
+  query.mockResolvedValue(archivedChat)
+  await page([chat(ACTIVE)], `#${ACTIVE}`)
+  expect(shownChat()).toBe(ACTIVE)
+  expect(query).not.toHaveBeenCalled()
   await act(async () => root.unmount())
   root = createRoot(host)
-  linked.mockReset()
-  await show([chat('first')], 'gone')
-  expect(document.querySelector('.window-stub')).toBeNull()
-  expect(linked).toHaveBeenCalledOnce()
+  await page([chat(ACTIVE)], `#${ARCHIVED}`)
+  await vi.waitFor(() => expect(shownChat()).toBe(ARCHIVED))
+  expect(query).toHaveBeenCalledWith('chats/chat', { id: ARCHIVED })
+  await act(async () => root.unmount())
+  root = createRoot(host)
+  query.mockRejectedValue(fail('chats.unknown', {}))
+  await page([chat(ACTIVE)], '#chat-0000000000ff')
+  await vi.waitFor(() => expect(panelOpen() && shownChat() === null).toBe(true))
+})
+
+it('steps back through the chats opened: a continuation, the chat it goes on from, back to it, the list, the panel shut; the tab stays (BTN-2071)', async () => {
+  await page([chat(ACTIVE, { previous: ARCHIVED })], `#${CHATS_HASH}`)
+  const tab = tabOpen()
+  await press('.chat-card')
+  expect(shownChat()).toBe(ACTIVE)
+  await press('.window-stub__previous')
+  expect(shownChat()).toBe(ARCHIVED)
+  expect(tabOpen()).toBe(tab)
+  expect(document.querySelector('.chats__search')).toBeNull()
+  await back()
+  expect(shownChat()).toBe(ACTIVE)
+  await back()
+  expect(shownChat()).toBeNull()
+  expect(panelOpen()).toBe(true)
+  await back()
+  expect(panelOpen()).toBe(false)
+})
+
+it("closes the whole chat window on its cross, back to the list, whatever chats were opened before (BTN-2071)", async () => {
+  await page([chat(ACTIVE, { previous: ARCHIVED })], `#${ACTIVE}`)
+  await press('.window-stub__previous')
+  await press('.window-stub__close')
+  expect(shownChat()).toBeNull()
+  expect(panelOpen()).toBe(true)
 })
 
 it("continues a chat from its card's ⋯ in a window first; once continued the card leaves and the list is read again (BTN-1776)", async () => {

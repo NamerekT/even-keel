@@ -105,7 +105,10 @@ BTN-1231; `ChatsPanel.tsx`, `ProjectChatWindow.tsx`, `NewChatDialog.tsx`, the pu
 
 ### The chat's window
 
-A chat opens the session's transcript window (`TranscriptWindow` with the chat's field as its foot): no commands menu (`ComposerBox commands={false}`), a question answered in place, an unread chat marked read (`chats/read`); an archived one is read only, with "Continue in a new session". A chat that goes on from another has "Continued from <title>" under the window's head (`TranscriptWindow`'s `lead`), the title read with `chats/chat`, a press opening the archived one.
+A chat opens the session's transcript window (`TranscriptWindow` with the chat's field as its foot): no commands menu (`ComposerBox commands={false}`), a question answered in place, an unread chat marked read (`chats/read`); an archived one is read only, with "Continue in a new session". A chat that goes on from another has "Continued from <title>" as a pill at the feed's top (`TranscriptWindow`'s `feedTop`), the title read with `chats/chat`, a press opening the archived one; the pill sticks to the feed's top edge as it scrolls, its words faded until pointed or focused (BTN-2071).
+
+- **"Continued in …"** (BTN-2071, `ContinuedIn`): an archived chat's foot has it beside "Continue in a new session", from `chats/continuations` (the chats whose `previous` is this one, oldest first). One continuation is a button with its title cut at 24 characters, whole in the tip; several are a `MoreMenu` with a face (icon, the word, a count badge) listing their titles; on a phone (`useNarrow`) only the icon and the count. None — no button.
+- **The address names the open chat** (`useChatAddress`, `web/src/pages/chatAddress.ts`): every window opened — from the list, "Continued from", "Continued in", a continue — pushes `#<chat id>` (`isChatName`), the list is `#chats`. So the browser's, the mouse's and the phone's back go to the chat before, then the list, then close the panel; ✕ goes to the list as a new step. `#<id>` opens an archived chat too (the card from the active list, else `chats/chat`); one the service does not know replaces the address with the list. Going from chat to chat never switches the panel's Active · Archive tab: only "New session" opens on Active.
 
 ### "New session"
 

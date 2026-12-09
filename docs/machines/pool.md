@@ -41,7 +41,7 @@ BTN-1475. A read of the facts is costly ("The cost of the facts"), so a post rea
 - **A command that changes something** (`launch`, a move, `account.*`, `chat.*`…) always reads the facts before its result.
 - **A change told outside a command** (`MachineTell.changed`: the session monitor, the limits, the accounts, the packages) is `MachineRunner.changed`: posted at once when the last read began `SETTLE_MS` (250 ms) ago or earlier, otherwise once that window is up, in one read for everything told by then.
 - **The own machine's catch-up** before a step and a query (`MachinePort`'s queries, `transcript.*`) goes through `MachineRunner.refresh`, which reads only after a change told or once the last read is `FRESH_MS` (1 s) old; otherwise it waits for the post under way. So a fact that changes without telling (a time passing) reaches the mirror within a second of the next step, or at once with the next command that changes something. Otherwise every post would wake a step whose catch-up read the facts again.
-- **A command of the page and a chat reply** catch up whole (`catchUp(true)`, `publish`): the user's next look must see what the command did.
+- **A command of the page and a chat reply** catch up whole (`catchUp(true)`, `publish`): the user's next look must see what the command did. Two kinds of command skip it (`catchUpOf` in `src/server-commands.ts`, BTN-2068): those that write only the hub's own settings (notifications, unattended mode, project order, hotkeys and the like), which read nothing of a machine, and `session/answer`, whose `answerSession` catches up whole itself.
 
 ### The cost of the facts
 

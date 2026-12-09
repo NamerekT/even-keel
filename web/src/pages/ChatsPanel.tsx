@@ -8,6 +8,7 @@ import { useNarrow } from '../layout/useNarrow.js'
 import { useNow } from '../layout/useNow.js'
 import { useLive } from '../live/context.js'
 import type { TaskMachine } from '../lanes.js'
+import type { ChatAddress } from './chatAddress.js'
 import { useAccountLabel } from '../ui/AccountTag.js'
 import { EmptyState } from '../ui/blocks.js'
 import { ChatIcon, CloseIcon, PlusIcon, SearchIcon, SentIcon, ServerIcon } from '../ui/icons.js'
@@ -23,9 +24,6 @@ import type { ProjectChatsView } from './useProjectChats.js'
 import './chats.css'
 
 const ProjectChatWindow = lazy(async () => ({ default: (await import('./ProjectChatWindow.js')).ProjectChatWindow }))
-
-/** The address hash that opens the chats panel; a task id never equals it. */
-export const CHATS_HASH = 'chats'
 
 const CHIP_CLASS: Record<ChipLook, string> = { tag: 'tag tag--chats', tab: 'side-tab side-tab--wide', seg: SEG_CLASS }
 const SEARCH_MS = 300
@@ -59,18 +57,26 @@ export function ActiveTab({ count }: { count: number }) {
 interface Props {
   project: string
   chats: ProjectChatsView
-  /** The chat whose window the address asks for (BTN-2056), opened once the list holds it; `onLinked` then. */
-  linked?: string | null
-  onLinked?: () => void
+  /** The open chat and the way to open another, both by the address (BTN-2056, BTN-2071). */
+  address: ChatAddress
   onClose: () => void
 }
 
-/** The project's chats (BTN-1231): the active ones as cards, the archive by pages, a new session from the corner. */
-export function ChatsPanel({ project, chats, linked = null, onLinked, onClose }: Props) {
+/**
+ * The project's chats (BTN-1231): the active ones as cards, the archive by pages, a new session from the corner. The open
+ * chat's window is the address's (BTN-2071); going from chat to chat never changes the tab the user picked.
+ */
+export function ChatsPanel({ project, chats, address, onClose }: Props) {
   const [section, setSection] = useState<Section>('active')
-  const [opened, setOpened] = useState<ChatCard | null>(null)
+  // The card of the chat last opened, until the list or the service tells it: an archived chat is in no list.
+  const [known, setKnown] = useState<ChatCard | null>(null)
   const [creating, setCreating] = useState(false)
-  const { command } = useLive()
+  const { command, query } = useLive()
+  const linked = address.linked
+  const open = (chat: ChatCard) => {
+    setKnown(chat)
+    if (chat.id !== linked) address.show(chat.id)
+  }
   // The cards on their way out (BTN-1775): they slide and fade until the list read again drops them.
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set())
   const [failure, setFailure] = useState<Notice | null>(null)
@@ -80,7 +86,7 @@ export function ChatsPanel({ project, chats, linked = null, onLinked, onClose }:
       setContinuing(chat)
       return
     }
-    setOpened((now) => (now?.id === chat.id ? null : now))
+    if (chat.id === linked) address.show(null, true)
     setFailure(null)
     setLeaving((now) => new Set(now).add(chat.id))
     command(action === 'archive' ? 'chats/hide' : 'chats/delete', { id: chat.id }).then(chats.refresh, (reason: unknown) => {
@@ -97,18 +103,26 @@ export function ChatsPanel({ project, chats, linked = null, onLinked, onClose }:
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
-  // A chat no longer active stays unopened: the list is all the link can show.
-  useEffect(() => {
-    if (linked === null || chats.chats == null) return
-    const found = chats.chats.find((chat) => chat.id === linked)
-    if (found !== undefined) {
-      setSection('active')
-      setOpened(found)
-    }
-    onLinked?.()
-  }, [linked, chats.chats, onLinked])
   // The open chat follows the list: its state, its title and its session as they come.
-  const shown = opened === null ? null : (chats.chats?.find((chat) => chat.id === opened.id) ?? opened)
+  const listed = linked === null ? undefined : chats.chats?.find((chat) => chat.id === linked)
+  const shown = linked === null ? null : (listed ?? (known?.id === linked ? known : null))
+  // A chat the panel has no card of, archived or not listed yet, is read from the service; one it does not know leaves the list.
+  const missing = linked !== null && shown === null
+  useEffect(() => {
+    if (!missing) return
+    let alive = true
+    query<ChatCard | null>('chats/chat', { id: linked }).then(
+      (card) => {
+        if (!alive) return
+        if (card === null) address.show(null, true)
+        else setKnown(card)
+      },
+      () => alive && address.show(null, true),
+    )
+    return () => {
+      alive = false
+    }
+  }, [missing, linked])
   const active = chats.chats ?? []
   const groups = [
     { id: 'active' as const, title: <ActiveTab count={active.length} /> },
@@ -129,9 +143,9 @@ export function ChatsPanel({ project, chats, linked = null, onLinked, onClose }:
         </p>
       )}
       {section === 'active' ? (
-        <ActiveList project={project} chats={chats} leaving={leaving} onOpen={setOpened} onAct={act} />
+        <ActiveList project={project} chats={chats} leaving={leaving} onOpen={open} onAct={act} />
       ) : (
-        <ArchiveList project={project} active={active} onOpen={setOpened} />
+        <ArchiveList project={project} active={active} onOpen={open} />
       )}
       {section === 'active' && (
         <button type="button" className="button button--primary chats__new" onClick={() => setCreating(true)}>
@@ -152,7 +166,7 @@ export function ChatsPanel({ project, chats, linked = null, onLinked, onClose }:
               startTransition(() => {
                 setCreating(false)
                 setSection('active')
-                setOpened(chat)
+                open(chat)
               })
               chats.refresh()
             }}
@@ -164,12 +178,12 @@ export function ChatsPanel({ project, chats, linked = null, onLinked, onClose }:
             chat={shown}
             choice={chats.choice}
             onOpen={(chat) => {
-              setSection(chat.archivedAt === null ? 'active' : 'archive')
-              setOpened(chat)
+              open(chat)
               chats.refresh()
             }}
             onClose={() => {
-              setOpened(null)
+              // The cross closes the chats' window whole, back to the list: it takes no step back through them.
+              address.show(null)
               chats.refresh()
             }}
             onContinue={() => setContinuing(shown)}
@@ -186,7 +200,7 @@ export function ChatsPanel({ project, chats, linked = null, onLinked, onClose }:
               setContinuing(null)
               // An archived chat is forked (BTN-2072): it stays where it is, only its open window gives way to the fork.
               if (continuing.archivedAt === null) setLeaving((now) => new Set(now).add(old))
-              setOpened((now) => (now?.id === old ? next : now))
+              if (linked === old) open(next)
               chats.refresh()
             }}
           />

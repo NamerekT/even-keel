@@ -10,6 +10,7 @@ import { spentLimit } from '../chain/limitNotice.js'
 import { ciViews } from '../ci/wiring.js'
 import { idPrefixOf, projectLabels, readerIds, runSettings } from '../config.js'
 import { DEMO_ACCOUNT } from '../demo/model.js'
+import { slowBuilds, type Part } from '../diagnostics/build-parts.js'
 import { dictationSettings } from '../dictation/transcribe.js'
 import { gitSetup } from '../git/setup.js'
 import { hulyClient } from '../huly/client.js'
@@ -35,7 +36,25 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
   // The machine's sessions and accounts come from the hub's mirror (`docs/machines/pool.md`, "The mirror"), never its objects.
   const machine = ctx.machineLink.page
   const panel = (): AccountView => ({ ...(machine.panel() ?? EMPTY_PANEL), active: ctx.activeAccount() })
-  const view = (orders: ReturnType<HostingContext['dispatcher']['orders']>, accounts: AccountView): EvenKeelState => ({
+  const timed = slowBuilds('state', (line) => console.log(line))
+  // What several fields read is built once per build (BTN-2068); the parts that may cost are timed (`slowBuilds`).
+  const read = (part: Part) => {
+    const projects = Object.keys(ctx.configStore.current.projects)
+    return {
+      projects,
+      shown: part('tasks', () => new Map(projects.map((project) => [project, shownTasks(ctx, project)]))),
+      runs: part('runs', () => projectRuns(ctx)),
+      views: part('trackers', () => ctx.trackers.views()),
+      readers: ctx.readers(),
+      shared: runSettings(ctx.configStore.current, undefined),
+    }
+  }
+  const view = (
+    part: Part,
+    orders: ReturnType<HostingContext['dispatcher']['orders']>,
+    accounts: AccountView,
+    { projects, shown, runs, views, readers, shared }: ReturnType<typeof read>,
+  ): EvenKeelState => ({
     protection: ctx.protectionAudit.view,
     intakeTemplates: ctx.intakeTemplateHits,
     startedAt: ctx.startedAt,
@@ -62,23 +81,23 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
       leftovers: ctx.dispatcher.state.leftovers,
       landings: ctx.dispatcher.landingFacts(),
     },
-    tasks: Object.keys(ctx.configStore.current.projects).flatMap((project) => shownTasks(ctx, project).map((task) => ({ ...task, project }))),
-    archiveMore: archiveMore(ctx),
-    runs: projectRuns(ctx),
-    missingModels: missingModels(ctx, projectRuns(ctx)),
-    parents: Object.fromEntries(Object.keys(ctx.configStore.current.projects).flatMap((project) => {
+    tasks: projects.flatMap((project) => shown.get(project)!.map((task) => ({ ...task, project }))),
+    archiveMore: part('archiveMore', () => archiveMore(ctx, views, shown)),
+    runs,
+    missingModels: part('missingModels', () => missingModels(ctx, runs)),
+    parents: Object.fromEntries(projects.flatMap((project) => {
       const parents = ctx.parentsByProject.get(project)
       return parents === undefined ? [] : [[project, parents]]
     })),
-    sessions: pageSessions(ctx),
+    sessions: part('sessions', () => pageSessions(ctx)),
     limits: machine.limits(ctx.activeAccount()),
     usage: machine.usage(ctx.activeAccount()),
     account: {
       ...accounts,
       // The demo's account is no account of the person's: the accounts' lists and pickers never show it (BTN-776).
       accounts: accounts.accounts.filter((entry) => entry.key !== DEMO_ACCOUNT),
-      headerLevels: Object.fromEntries(Object.keys(ctx.configStore.current.projects).map((project) => [project, headerLevels({
-        shared: runSettings(ctx.configStore.current, undefined),
+      headerLevels: part('levels', () => Object.fromEntries(projects.map((project) => [project, headerLevels({
+        shared,
         project: runOf(ctx, project),
         runOf: (task) => ctx.runOfTask(project, task),
         tasks: ctx.tasksByProject.get(project) ?? [],
@@ -87,14 +106,14 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
         holding: [...(ctx.dispatcher.state.skipped[project] ?? []), ...(orders[project]?.waiting ?? [])],
         sessionAccount: (sessionId) => machine.ownerOf(sessionId),
         hasAccount: (provider, key) => machine.hasAccount(provider, key),
-      })])),
-      inheritedLevels: Object.fromEntries(Object.keys(ctx.configStore.current.projects).map((project) => [project, inheritedLevels({
-        shared: runSettings(ctx.configStore.current, undefined),
+      })]))),
+      inheritedLevels: part('levels', () => Object.fromEntries(projects.map((project) => [project, inheritedLevels({
+        shared,
         project: runOf(ctx, project),
         hasAccount: (provider, key) => machine.hasAccount(provider, key),
-      })])),
+      })]))),
     },
-    trackers: ctx.trackers.views().map((view) => {
+    trackers: views.map((view) => {
       const moveFailures = Object.fromEntries(view.projects.flatMap((reader) => {
         const failures = ctx.statusMover.failures(reader)
         return failures.length === 0 ? [] : [[reader, failures]]
@@ -103,8 +122,8 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     }),
     trackerUrls: {
       default: ctx.trackers.setupOf(null)?.issueUrl(null) ?? null,
-      projects: Object.fromEntries(Object.keys(ctx.readers().projects).map((reader) => [idPrefixOf(ctx.readers(), reader), ctx.trackers.setupOf(reader)?.issueUrl(reader) ?? null])),
-      pages: Object.fromEntries(Object.keys(ctx.readers().projects).map((reader) => [reader, ctx.trackers.setupOf(reader)?.projectUrl?.(reader) ?? null])),
+      projects: Object.fromEntries(Object.keys(readers.projects).map((reader) => [idPrefixOf(readers, reader), ctx.trackers.setupOf(reader)?.issueUrl(reader) ?? null])),
+      pages: Object.fromEntries(Object.keys(readers.projects).map((reader) => [reader, ctx.trackers.setupOf(reader)?.projectUrl?.(reader) ?? null])),
     },
     ci: ciViews(ctx.ciWatches),
     mainCi: Object.fromEntries([...ctx.ciWatches.byProject.keys()].flatMap((project) => {
@@ -123,9 +142,9 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
           return [project, 'notice' in ready ? ready.notice : null]
         }),
     ),
-    launches: launchDays(ctx.launches, new Date(), ctx.LAUNCH_CHART_DAYS, (project) => ctx.configStore.current.keys[project] !== undefined),
-    taskSessions: allTaskSessions(ctx),
-    fixes: fixEpisodes(ctx.launches).episodes,
+    launches: part('launches', () => launchDays(ctx.launches, new Date(), ctx.LAUNCH_CHART_DAYS, (project) => ctx.configStore.current.keys[project] !== undefined)),
+    taskSessions: part('taskSessions', () => allTaskSessions(ctx)),
+    fixes: part('fixes', () => fixEpisodes(ctx.launches).episodes),
     works: machine.works(),
     diffs: machine.diffs(),
     context: ctx.configStore.current.context,
@@ -190,20 +209,15 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     eventLog: [...ctx.eventLog.entries],
     notify: ctx.notify.view(),
   })
-  return () => {
-    const state = view(ctx.dispatcher.orders(), panel())
+  return () => timed((part) => {
+    const state = view(part, part('orders', () => ctx.dispatcher.orders()), part('panel', panel), read(part))
     const current = ctx.dispatcher.state.active.flatMap((chain) => (typeof chain.current?.sessionId === 'string' ? [chain.current.sessionId] : []))
-    const recent = recentHistory({ ...state, current }, new Date())
-    const waits = queueWaits(ctx.dispatcher.state, ctx.machineLink.machines, state.stranded ?? {}, state.machineNames ?? {})
+    const recent = part('recent', () => recentHistory({ ...state, current }, new Date()))
+    const waits = part('queueWaits', () => queueWaits(ctx.dispatcher.state, ctx.machineLink.machines, state.stranded ?? {}, state.machineNames ?? {}))
     return { ...state, ...recent, ...(Object.keys(waits).length > 0 && { queueWaits: waits }) }
-  }
+  })
 }
 
-/**
- * The project's tasks the page gets: those its readers read, and the archive's lately closed ones they no longer give
- * — neither among the tasks nor among the parents, where a closed task that got subtasks has its row (BTN-1917). A closed
- * one its tracker does not date takes the chain's close (`withClosedAt`, BTN-1973).
- */
 /** The runs of the projects' tasks (`state.runs`); a project without any has no key. */
 function projectRuns(ctx: HostingContext): Record<string, Record<string, TaskRun>> {
   return Object.fromEntries(Object.keys(ctx.configStore.current.projects).flatMap((project) => {
@@ -212,6 +226,11 @@ function projectRuns(ctx: HostingContext): Record<string, Record<string, TaskRun
   }))
 }
 
+/**
+ * The project's tasks the page gets: those its readers read, and the archive's lately closed ones they no longer give
+ * — neither among the tasks nor among the parents, where a closed task that got subtasks has its row (BTN-1917). A closed
+ * one its tracker does not date takes the chain's close (`withClosedAt`, BTN-1973).
+ */
 function shownTasks(ctx: HostingContext, project: string): Task[] {
   const listed = ctx.tasksByProject.get(project) ?? []
   const given = [...listed, ...(ctx.parentsByProject.get(project) ?? [])]
@@ -221,13 +240,12 @@ function shownTasks(ctx: HostingContext, project: string): Task[] {
 }
 
 /** `EvenKeelState.archiveMore` (BTN-1445): the closed tasks the readers' trackers count, less the closed ones shown. */
-function archiveMore(ctx: HostingContext): Record<string, number> {
-  const views = ctx.trackers.views()
-  return Object.fromEntries(Object.keys(ctx.configStore.current.projects).flatMap((project) => {
+function archiveMore(ctx: HostingContext, views: ReturnType<HostingContext['trackers']['views']>, shown: Map<string, Task[]>): Record<string, number> {
+  return Object.fromEntries([...shown].flatMap(([project, tasks]) => {
     const counts = readerIds(ctx.configStore.current, project).flatMap((reader) => views.find((view) => view.projects.includes(reader))?.closedTotal?.[reader] ?? [])
     if (counts.length === 0) return []
-    const shown = shownTasks(ctx, project).filter((task) => !isOpen(task.status)).length
-    return [[project, Math.max(0, counts.reduce((sum, count) => sum + count, 0) - shown)]]
+    const closed = tasks.filter((task) => !isOpen(task.status)).length
+    return [[project, Math.max(0, counts.reduce((sum, count) => sum + count, 0) - closed)]]
   }))
 }
 

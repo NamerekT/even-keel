@@ -128,19 +128,64 @@ describe('EventHub', () => {
     })
   })
 
-  describe('settleSoon', () => {
+  describe('broadcastNow', () => {
     afterEach(() => { vi.useRealTimers() })
 
-    it('builds after the caller answered and follows the build with the call it serves, the data unchanged too', () => {
+    it("builds at once inside the window, and its build serves the window's pending call (BTN-2068)", () => {
+      vi.useFakeTimers()
+      const hub = new EventHub()
+      const frames: string[] = []
+      hub.subscribe((frame) => frames.push(frame))
+
+      hub.broadcastSoon('state', () => 1)
+      hub.broadcastSoon('state', () => 2)
+      vi.advanceTimersByTime(50)
+      hub.broadcastNow('state', () => 3)
+      expect(frames).toEqual([formatEvent('state', 1), formatEvent('state', 3)])
+
+      vi.advanceTimersByTime(1000)
+      expect(frames).toEqual([formatEvent('state', 1), formatEvent('state', 3)])
+    })
+
+    it('opens a window for the background calls after it', () => {
+      vi.useFakeTimers()
+      const hub = new EventHub()
+      const frames: string[] = []
+      hub.subscribe((frame) => frames.push(frame))
+
+      hub.broadcastNow('state', () => 1)
+      hub.broadcastSoon('state', () => 2)
+      expect(frames).toEqual([formatEvent('state', 1)])
+      vi.advanceTimersByTime(200)
+      expect(frames).toEqual([formatEvent('state', 1), formatEvent('state', 2)])
+    })
+
+    it('hands its build to a watcher asked before it', () => {
+      vi.useFakeTimers()
+      const hub = new EventHub()
+      hub.subscribe(() => {})
+      const seen: unknown[] = []
+      hub.watch('state', (data) => seen.push(data), 2000)
+      const produce = vi.fn(() => 'a')
+      hub.broadcastNow('state', produce)
+      vi.advanceTimersByTime(0)
+      expect(seen).toEqual(['a'])
+      expect(produce).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('settleNow', () => {
+    afterEach(() => { vi.useRealTimers() })
+
+    it('builds after the caller answered, inside the window too, and marks the call it serves, the data unchanged too', () => {
       vi.useFakeTimers()
       const hub = new EventHub()
       const frames: string[] = []
       hub.subscribe((frame) => frames.push(frame))
       hub.broadcastSoon('state', () => ({ a: 1 }))
-      vi.advanceTimersByTime(250)
       frames.length = 0
 
-      const call = hub.settleSoon('state', () => ({ a: 1 }))
+      const call = hub.settleNow('state', () => ({ a: 1 }))
       expect(frames).toEqual([])
       vi.advanceTimersByTime(0)
 
@@ -148,34 +193,32 @@ describe('EventHub', () => {
       expect(frames).toEqual([formatEvent('stateBuilt', { call: 2 })])
     })
 
-    it('marks only a build that started after the call, not one already due in the window', () => {
+    it("serves the window's pending call with the same build and marks it once", () => {
       vi.useFakeTimers()
       const hub = new EventHub()
       const frames: string[] = []
       hub.subscribe((frame) => frames.push(frame))
       hub.broadcastSoon('state', () => 1)
+      hub.broadcastSoon('state', () => 2)
 
-      const call = hub.settleSoon('state', () => 2)
-      vi.advanceTimersByTime(0)
-      expect(frames).toEqual([formatEvent('state', 1)])
-
-      vi.advanceTimersByTime(200)
-      expect(frames).toEqual([formatEvent('state', 1), formatEvent('state', 2), formatEvent('stateBuilt', { call })])
-    })
-
-    it('sends the mark once for several calls folded into one build', () => {
-      vi.useFakeTimers()
-      const hub = new EventHub()
-      const frames: string[] = []
-      hub.subscribe((frame) => frames.push(frame))
-      hub.broadcastSoon('state', () => 1)
-
-      hub.settleSoon('state', () => 2)
-      const last = hub.settleSoon('state', () => 2)
-      vi.advanceTimersByTime(200)
+      const call = hub.settleNow('state', () => 3)
       vi.advanceTimersByTime(1000)
 
-      expect(frames).toEqual([formatEvent('state', 1), formatEvent('state', 2), formatEvent('stateBuilt', { call: last })])
+      expect(call).toBe(3)
+      expect(frames).toEqual([formatEvent('state', 1), formatEvent('state', 3), formatEvent('stateBuilt', { call: 3 })])
+    })
+
+    it('sends the mark once for several calls in one turn', () => {
+      vi.useFakeTimers()
+      const hub = new EventHub()
+      const frames: string[] = []
+      hub.subscribe((frame) => frames.push(frame))
+
+      hub.settleNow('state', () => 1)
+      const last = hub.settleNow('state', () => 1)
+      vi.advanceTimersByTime(1000)
+
+      expect(frames).toEqual([formatEvent('state', 1), formatEvent('stateBuilt', { call: last })])
     })
   })
 

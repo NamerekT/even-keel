@@ -28,6 +28,16 @@ Measured 2026-12-09 on a hub of about 1 MB of state, on loopback; Tailscale adds
 
 So the old value stays on screen 0.1–0.5 s after the answer, more over the network; the page's own drawing is not the cause. The first frame of the stream is ~925 KB and parses in 8 ms.
 
+What BTN-2068 changed on the server:
+
+| Step | After |
+| --- | --- |
+| the POST's `catchUp(true)` | skipped by commands that write only the hub's own settings and by `session/answer`, which catches up itself (`catchUpOf`, `docs/machines/pool.md`) |
+| the next state frame | built at once after the command's answer (`EventHub.broadcastNow`, through `settleNow`, which also marks it with `stateBuilt` for the page, BTN-2066), never waiting out the window; the window stays for frames of background changes |
+| building the state | what several fields read (each project's shown tasks, the runs, the trackers' views) is built once per frame instead of two or three times |
+
+The live before/after numbers on the hub wait for its check (entry 435 of `docs/unverified/page.md`). A build over 100 ms logs one line naming its five slowest parts and the untimed rest, at most once per 10 min (`state: a build took … ms: …`, `src/diagnostics/build-parts.ts`): that line, not a guess, picks what to cut or cache next.
+
 ## Checking it
 
 `?lag=<ms>` of `dev:fake` (`fake-states/stats-cards-updates.md`) delivers a command's state that long after its answer, as the hub's next frame does. With `?lag=600` the notifications table under "What and where" showed the new value 650 ms after the press before BTN-2061, and a second press within 80 ms was lost; with `useOptimistic` it shows in ~40 ms and two quick presses end on the right value. A plain command button (the chain's start and stop) stays `aria-busy` from the press until the state changes, ~600 ms later (BTN-2066).
