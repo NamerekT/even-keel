@@ -13,6 +13,8 @@ The "Settings" tab over the side column (a tag in the project head where there i
 - **Machines** (below), shown only where the hub has more than one machine.
 - **Notifications** (no draft): the card "Notifications about this project" with one switch, "Send" (the project's `notify`, `docs/notify.md`), then "Page banners": the notice kinds, "As shared" or a switch each (`docs/web/header.md`).
 
+The tabs are icons (BTN-2062, `web/src/pages/IconTabs.tsx`; the icons are `PROJECT_ICONS` of `settingsIcons.tsx`, the same as the sections' of `/settings`): a closed tab is 44 px wide, its name in a tip (on pointing and on focus) and in its `aria-label`, an unsaved change a dot at the icon's corner; the open tab shows its icon in `--accent` and its name, takes the rest of the row and is the only part that gives way, its name ending in an ellipsis. The arrows, Home and End move the focus and Enter or Space opens a tab, so a closed tab's tip can be read from the keyboard. Up to 760 px the tabs take a row of their own under the close button (and a machine view's way back, BTN-1279); with all six at 380–390 px the longest Russian name ("Проверка и CI") still ends in an ellipsis.
+
 ## The form and the save
 
 - The keys set on both levels (`OWN_KEYS`, BTN-187: the five of `ci`, `fillMilestone`, `promptLanguage`, `cacheTtl`, `stats.checkpointTokens`, `contextHandoffs` and the three `stats.checkpointShares`) go into the form as `own`, only the project's own values, a key left out being "as shared".

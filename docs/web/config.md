@@ -29,7 +29,8 @@ The page edits the settings; a hand edit is `config-export`, edit, `config-impor
 
 BTN-117. `web/src/pages/SharedSettings.tsx` owns the page and its fields; its draft conversion and comparison are in `web/src/pages/sharedSettingsForm.ts`. The page is the first item of the gear menu at the end of the header (a row of the narrow screen's sheet).
 
-- The groups are a left column (`web/src/pages/SettingsNav.tsx`, sticky; up to 760 px a button with the open group's name opens it as a drawer from the left). The list of groups and their keys is `GROUPS` in `SharedSettings.tsx`.
+- The groups are a left column (`web/src/pages/SettingsNav.tsx`, sticky; up to 760 px a button with the open group's name opens it as a drawer from the left). The list of groups and their keys is `GROUPS` in `web/src/pages/sharedGroups.ts`.
+- The menu (BTN-2062) is four captioned sections, `SECTIONS` beside `GROUPS` and in its order: Connections (trackers, models, packages, machines), Work (chain, rules, sessions, CI), Alerts (notifications, page banners), Hub (interface, sign-in, backups, stats). A section's caption is small capitals with a hairline to the menu's edge in the same row, a list labelled by it; it does not fold. Each group has its icon left of its name, the open one's in `--accent`; the drawer shows the same list, its button keeps the menu icon and the open group's name. The default tab stays Chain whatever the order. The icon of every settings section, shared and project, is in one place: `web/src/pages/settingsIcons.tsx`.
 - Every group but those marked "no draft" below uses the draft and the save bar. The save sends `POST /api/settings` with `{base, ...SharedForm}` (`sharedFormOf`, `ConfigStore.saveShared`).
 
 ### The groups

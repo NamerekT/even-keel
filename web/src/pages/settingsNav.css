@@ -1,0 +1,39 @@
+/* The menu's sections (BTN-2062): a caption in small capitals and a hairline from it to the menu's edge, one row. */
+.settings-nav__section + .settings-nav__section {
+  margin-top: var(--space-12);
+}
+
+.settings-nav__caption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-bottom: var(--space-4);
+  padding: 0 var(--space-12);
+  color: var(--fg-muted);
+  font-size: var(--text-11);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.settings-nav__caption::after {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  content: '';
+}
+
+.settings-nav__item .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.settings-nav__item[aria-current] .icon {
+  color: var(--accent);
+}
+
+/* The drawer's sections scroll under its head on a short screen. */
+.settings-drawer__list {
+  min-height: 0;
+  overflow-y: auto;
+}

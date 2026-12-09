@@ -707,6 +707,35 @@ export function NestedIcon() {
   )
 }
 
+/** The providers and their models: a chip with its pins. */
+export function ChipIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="4" y="4" width="8" height="8" rx="1.5" />
+      <path d="M6.5 6.5h3v3h-3zM6 1.75V4M10 1.75V4M6 12v2.25M10 12v2.25M1.75 6H4M1.75 10H4M12 6h2.25M12 10h2.25" />
+    </svg>
+  )
+}
+
+/** The page's banners: a window with a strip along its top. */
+export function PageBannerIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" />
+      <path d="M1.75 6.75h12.5M4.25 4.75h.01M6.5 4.75h4.5" />
+    </svg>
+  )
+}
+
+/** The stats: three bars of a chart on its base line. */
+export function StatsChartIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2.25 13.75h11.5M4.5 11.25v-3.5M8 11.25V3.5M11.5 11.25v-5.5" />
+    </svg>
+  )
+}
+
 /** The page's theme follows the system: a screen on its stand. */
 export function SystemThemeIcon() {
   return (

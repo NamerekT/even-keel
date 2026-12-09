@@ -50,7 +50,8 @@ import { knownStatuses, originsAt } from './ruleRows.js'
 import { MilestoneFields, RuleForm, ruleText } from './RuleForm.js'
 import { lineOf, linesText, pairOf, ruleChoicesOf, rowsOf } from './settingsRows.js'
 import { accountOptions, accountVendorName, modelKey, namedProviders, providerName, WINDOW_KEYS } from './settingsRun.js'
-import { GROUPS, keysOf, type GroupId } from './sharedGroups.js'
+import { GROUPS, keysOf, SECTIONS, type GroupId } from './sharedGroups.js'
+import { SHARED_ICONS } from './settingsIcons.js'
 import { HiddenSkills } from './HiddenSkills.js'
 import { RuleScopes } from './RuleScopes.js'
 import { ProviderChoices } from './ProviderChoices.js'
@@ -752,7 +753,19 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
         </h1>
       </header>
       <div className="settings-page__body">
-        <SettingsNav groups={GROUPS.map(({ id }) => ({ id, title: titleOf(id) }))} open={open} dirty={(id) => dirty(id as GroupId)} onOpen={setOpen} />
+        <SettingsNav
+          sections={SECTIONS.map((section) => ({
+            id: section.id,
+            title: t.shared.navSections[section.id],
+            groups: section.groups.map((id) => {
+              const Icon = SHARED_ICONS[id]
+              return { id, title: titleOf(id), icon: <Icon /> }
+            }),
+          }))}
+          open={open}
+          dirty={(id) => dirty(id as GroupId)}
+          onOpen={setOpen}
+        />
         {open === 'rules' ? (
           // The shared rules and each tracker profile's, under one switcher; a profile's rules are a form of their own.
           <section key={open} className="settings__form settings-page__form" aria-labelledby="settings-group">

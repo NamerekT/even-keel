@@ -151,6 +151,7 @@ export const sharedEn = {
   stats: 'Stats',
   notices: 'Page banners',
   notify: 'Notifications',
+  navSections: { connections: 'Connections', work: 'Work', alerts: 'Alerts', hub: 'Hub' },
   compare: 'Before/after comparisons',
   compareHint: 'The minimum tasks, sessions and days on each side of a before/after comparison on /stats.',
   minTasks: 'Tasks',

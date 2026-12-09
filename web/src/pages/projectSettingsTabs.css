@@ -1,10 +1,55 @@
-/* Keep the repository's settings reachable when all five group names exceed the panel's width. */
-.settings__head .settings-tabs {
-  overflow-x: auto;
+/* Icon tabs (BTN-2062): a closed tab is its icon, its name in the tip; the open one takes the rest of the row with its name. */
+.settings-tabs--icons .settings-tab .icon {
+  width: 16px;
+  height: 16px;
 }
 
-.settings__head .settings-tab {
-  flex-shrink: 0;
+.settings-tabs--icons .settings-tab--icon {
+  position: relative;
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+
+.settings-tabs--icons .settings-tab[aria-selected='true'] {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+}
+
+.settings-tabs--icons .settings-tab[aria-selected='true'] .icon {
+  color: var(--accent);
+}
+
+/* Where the row runs short only the name gives way, never a closed tab. */
+.settings-tab__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* On a phone the tabs take a row of their own under the close button (and the way back), so the open name has room. */
+@media (max-width: 760px) {
+  .settings__head:has(.settings-tabs--icons) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .settings__head .settings-tabs--icons {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .settings__head--back .settings__back-row {
+    flex: 1;
+    flex-basis: auto;
+  }
+}
+
+/* An unsaved change on a closed tab: the dot at the icon's corner, so the tab keeps its width. */
+.settings-tab__dot {
+  position: absolute;
+  top: var(--space-6);
+  right: var(--space-8);
 }
 
 /* A machine's view (BTN-1279): its name over its own settings, a way back to them over the shared tabs. */
