@@ -45,6 +45,7 @@ import { createEvenKeelServer } from '../server.js'
 import { answerComment, type AskAnswers } from '../sessions/ask.js'
 import { fromCarried, type CarriedFile } from '../machine/services.js'
 import { mailFor } from '../sessions/mailRelay.js'
+import { pushNoteOf } from '../sessions/push.js'
 import { handoffNoteOf } from '../sessions/note.js'
 import { holdsTask } from '../sessions/view-index.js'
 import type { TaskFile } from '../tracker/source.js'
@@ -661,9 +662,9 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     handoffNote: async (sessionId) => (handoffsOf(ctx.launches, sessionId) === undefined ? undefined : transcripts.note(sessionId)),
     mail: (sessionId, event) => (servedSession(ctx.launches, ctx.machineLink.sessions.sessions(), sessionId) ? mailFor(ctx.mailRelay, sessionId, event) : undefined),
     // Only on a tool call, mid-turn by its nature: a machine a logbook read missed is told there too (BTN-1782).
-    mailContext: (sessionId, event) => {
+    mailContext: (sessionId, event, tool) => {
       if (event !== 'PreToolUse' && event !== 'PostToolUse') return null
-      const parts = [ctx.badges.statusAsk(sessionId), ...ctx.logbookWatch.take(sessionId)].filter((each) => each !== null)
+      const parts = [pushNoteOf(event, tool), ctx.badges.statusAsk(sessionId), ...ctx.logbookWatch.take(sessionId)].filter((each) => each !== null)
       return parts.length === 0 ? null : parts.join('\n\n')
     },
     // The hub's own machine's inboxes: a machine elsewhere answers for its own on the way back (`HookReceiver`).

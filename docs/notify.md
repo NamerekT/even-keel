@@ -54,6 +54,9 @@ inactive)." Even Keel carries the call to its own channels instead:
   within 30 minutes are one message.
 - The cut is made once, in the fold, so every channel and the log get the short text; the whole one is in the chat.
 - The session's own tool result still says the phone was not reached: a hook cannot rewrite a built-in tool's result.
+  So the mailbox hook sends the tool's name on `PostToolUse` (`tool` in `POST /api/sessions/<id>/mail`), and after a
+  `PushNotification` the answer's `context` holds `PUSH_DELIVERED_NOTE` (`pushNoteOf`, BTN-2059): Even Keel delivers
+  the notification, "Mobile push not sent" concerns Remote Control only, do not send it again.
 
 ## Settings
 

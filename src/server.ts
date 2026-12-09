@@ -425,7 +425,8 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
       const sessionId = decodeURIComponent(mail[1]!)
       delivery = await deps.mail(sessionId, body.event as MailEvent)
       if (delivery !== undefined) {
-        context = deps.mailContext?.(sessionId, body.event as MailEvent) ?? null
+        const tool = typeof body.tool === 'string' ? body.tool : null
+        context = deps.mailContext?.(sessionId, body.event as MailEvent, tool) ?? null
         inboxWanted = deps.inboxWanted?.(sessionId) === true
       }
     } catch (error) {

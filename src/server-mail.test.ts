@@ -67,6 +67,26 @@ describe('the service\'s own note in the mailbox hook\'s answer (BTN-932)', { ti
     expect(asked).toEqual(['chain-session PostToolUse', 'chain-session PreToolUse', 'chain-session Stop'])
   })
 
+  it('hands the note the tool the hook names, and no tool when it names none or a bad one (BTN-2059)', async () => {
+    const asked: Array<string | null> = []
+    const { server, base, publicDir, close } = await serverFixture({
+      mailContext: (_id, _event, tool) => {
+        asked.push(tool)
+        return null
+      },
+    })
+    onTestFinished(async () => {
+      server.closeAllConnections()
+      await close()
+      rmSync(publicDir, { recursive: true, force: true })
+    })
+    const post = (body: object) => fetch(`${base}/api/sessions/chain-session/mail`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    await post({ event: 'PostToolUse', tool: 'PushNotification' })
+    await post({ event: 'PostToolUse' })
+    await post({ event: 'PostToolUse', tool: 3 })
+    expect(asked).toEqual(['PushNotification', null, null])
+  })
+
   // BTN-1506: after a restart the service forgot the inbox until the session's next start.
   it('asks a chain session for its inbox while none is known for it', async () => {
     const known = new Set<string>()

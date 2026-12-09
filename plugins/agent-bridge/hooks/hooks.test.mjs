@@ -147,7 +147,7 @@ describe.each(Object.entries(agents))("hooks on %s input", (_agent, input) => {
     expect(after).toEqual({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: "Use the other parser." } });
     const before = JSON.parse((await run("mailbox.mjs", input(session, "PreToolUse", { tool_name: "Read", tool_input: {} }))).stdout);
     expect(before).toEqual({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: "Use the other parser." } });
-    expect(posted.get(mail)).toEqual([{ event: "PostToolUse" }, { event: "PreToolUse" }]);
+    expect(posted.get(mail)).toEqual([{ event: "PostToolUse", tool: "Bash" }, { event: "PreToolUse" }]);
   });
 
   it("keeps the turn going at a stop, even a stop a hook already held, and turns a question down", async () => {

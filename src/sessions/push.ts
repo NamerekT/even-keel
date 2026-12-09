@@ -24,6 +24,18 @@ export function pushTextOf(text: string): string {
   return `${(space > 0 ? head.slice(0, space) : head).trimEnd()}…`
 }
 
+/**
+ * Claude Code answers a background session's call with "Mobile push not sent (Remote Control inactive)", and the
+ * model takes it for a failure; a hook cannot rewrite a built-in tool's result, so a line rides next to it (BTN-2059).
+ */
+export const PUSH_DELIVERED_NOTE =
+  'Even Keel delivers this notification to the user\'s channels; "Mobile push not sent" concerns Remote Control only. Do not send it again.'
+
+/** The note for the mailbox hook after `tool`'s call: `PUSH_DELIVERED_NOTE` after a `PushNotification`, else null. */
+export function pushNoteOf(event: string, tool: string | null): string | null {
+  return event === 'PostToolUse' && tool === PUSH_TOOL ? PUSH_DELIVERED_NOTE : null
+}
+
 /** The push of a tool call; `null` — not a `PushNotification`, or one with no text or id. */
 export function pushOf(name: string, input: Record<string, unknown>, id: string | undefined, at: string): SessionPush | null {
   if (name !== PUSH_TOOL || typeof id !== 'string' || typeof input.message !== 'string') return null

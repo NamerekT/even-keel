@@ -29,7 +29,9 @@ async function main() {
   const hookEvent = input.hook_event_name;
   if (hookEvent !== "PreToolUse" && hookEvent !== "PostToolUse" && hookEvent !== "Stop") return;
   const event = hookEvent === "PreToolUse" && input.tool_name === "AskUserQuestion" ? "AskUserQuestion" : hookEvent;
-  const { message, context, inbox } = await hookMailOf(input.session_id, event);
+  // After a call Even Keel learns the tool: a PushNotification gets a note that Even Keel carried it on (BTN-2059).
+  const tool = hookEvent === "PostToolUse" ? input.tool_name : undefined;
+  const { message, context, inbox } = await hookMailOf(input.session_id, event, tool);
   // Even Keel's own note rides only with a tool call's context: it must neither keep a turn going nor turn a question down.
   const note = hookEvent === "Stop" || event === "AskUserQuestion" ? null : context;
   const text = [message, note].filter((each) => each !== null).join("\n\n");
