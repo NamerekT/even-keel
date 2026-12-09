@@ -99,8 +99,8 @@ task `/p/<project>?task=<task>`, a project `/p/<project>`, a limit or a sign-in 
 
 A project chat's question (BTN-2056) is its own event log entry, `eventLog.chatAsk`: the service gives the event log
 the active chats (`ProjectChats.refs`), and an asking session whose task is a known chat is that chat's question, not
-a task's. It opens `/p/<project>#<chat id>`: the project page opens the Chats panel with that chat's window and
-replaces the hash with `#chats`; a chat no longer in the list leaves the list open. The title names the chat by its
+a task's. It opens `/p/<project>#<chat id>`: the project page opens the Chats panel with that chat's window, the
+hash staying the chat's (BTN-2071), an archived chat too; a chat the service no longer knows leaves the list open. The title names the chat by its
 title (`chatTitleOf`) or "Chat", never by its `chat-…` id. It has no action (`action: null`), so no answer buttons — a tap
 opens it, Telegram gives "Open the page": a chat is answered through `chats/send`, not `answerSession`.
 

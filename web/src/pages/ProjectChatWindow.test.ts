@@ -527,8 +527,11 @@ it('shows an archived chat its note and the way on inside the field frame, with 
   const host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
   const onContinue = vi.fn()
+  query.mockResolvedValue([])
   const archived: ChatCard = { ...card, state: 'archived', archivedAt: new Date().toISOString() }
   await act(async () => root.render(createElement(ProjectChatWindow, { chat: archived, choice: null, onClose: () => {}, onContinue, onChanged: () => {}, onOpen: () => {}, onAct: () => {} })))
+  expect(query).toHaveBeenCalledWith('chats/continuations', { id: archived.id })
+  expect(host.querySelector('.chat__continued-in')).toBeNull()
   // An archived chat has nothing for the head's ⋯ (BTN-1775).
   expect(host.querySelector('.transcript__more')).toBeNull()
   const frame = host.querySelector('.chat__box')!
@@ -539,6 +542,42 @@ it('shows an archived chat its note and the way on inside the field frame, with 
   expect(button.textContent).toBe(t.chats.window.continue)
   await act(async () => button.click())
   expect(onContinue).toHaveBeenCalledOnce()
+})
+
+it('opens the one chat that continued an archived one from "Continued in" beside the way on, its long title cut and whole in the tip (BTN-2071)', async () => {
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  const onOpen = vi.fn()
+  const title = 'Read the flaky e2e logs of the Windows runner'
+  const next: ChatCard = { ...card, id: 'chat-000000000002', title, previous: card.id }
+  query.mockResolvedValue([next])
+  const archived: ChatCard = { ...card, state: 'archived', archivedAt: new Date().toISOString(), successor: next.id }
+  await act(async () => root.render(createElement(ProjectChatWindow, { chat: archived, choice: null, onClose: () => {}, onContinue: () => {}, onChanged: () => {}, onOpen, onAct: () => {} })))
+  const button = await vi.waitFor(() => host.querySelector<HTMLButtonElement>('.chat__continue-actions .chat__continued-in')!)
+  expect(button.textContent).toBe(t.chats.window.continuedOne('Read the flaky e2e logs…'))
+  expect(button.title).toBe(t.chats.window.continuedTip(title))
+  expect(button.nextElementSibling?.textContent).toBe(t.chats.window.continue)
+  await act(async () => button.click())
+  expect(onOpen).toHaveBeenCalledWith(next)
+})
+
+it('lists the chats that continued an archived one behind "Continued in" with their count, each opened by its line (BTN-2071)', async () => {
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  const onOpen = vi.fn()
+  const first: ChatCard = { ...card, id: 'chat-000000000002', title: 'Header fix', previous: card.id }
+  const second: ChatCard = { ...card, id: 'chat-000000000003', title: null, previous: card.id }
+  query.mockResolvedValue([first, second])
+  const archived: ChatCard = { ...card, state: 'archived', archivedAt: new Date().toISOString() }
+  await act(async () => root.render(createElement(ProjectChatWindow, { chat: archived, choice: null, onClose: () => {}, onContinue: () => {}, onChanged: () => {}, onOpen, onAct: () => {} })))
+  const face = await vi.waitFor(() => host.querySelector<HTMLButtonElement>('.chat__continued-in .more-menu__face')!)
+  expect(face.textContent).toBe(`${t.chats.window.continuedIn}2`)
+  expect(face.querySelector('.count-badge')?.textContent).toBe('2')
+  await act(async () => face.click())
+  const items = [...document.querySelectorAll<HTMLButtonElement>('.more-menu__item')]
+  expect(items.map((item) => item.textContent)).toEqual(['Header fix', t.chats.untitled])
+  await act(async () => items[1]!.click())
+  expect(onOpen).toHaveBeenCalledWith(second)
 })
 
 it("offers Delete in the head's ⋯ of an empty chat, Continue and Archive of one with a session, left of the close button (BTN-1775, BTN-1776)", async () => {
@@ -586,7 +625,7 @@ it("opens Remote Control from the first line of the head's ⋯, not from a butto
   expect(link.querySelector('svg')).not.toBeNull()
 })
 
-it('shows "Continued from" at the start of the feed, scrolling with it, rather than over it (BTN-1956)', async () => {
+it('shows "Continued from" at the start of the feed, inside it rather than over it, where it sticks to its top (BTN-1956, BTN-2071)', async () => {
   live = { config: { projects: {} }, branchDrift: {}, sessions: [], account: { accounts: [] }, mailbox: {} }
   transcript.mockResolvedValue({ lines: [{ kind: 'prompt', at: card.lastAt, text: 'Run the tests' }], turn: null })
   query.mockResolvedValue({ ...card, id: 'chat-000000000000', title: 'Earlier chat' })

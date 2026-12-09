@@ -131,6 +131,7 @@ A restart between 5 and 6 loses nothing: the sweep finds an active chat with `pe
 - **The archived chat stays as it is**: nothing is stopped (its session is long gone), nothing written to it. Its `successor` keeps naming the chat that replaced it on its way to the archive; a fork never touches it. Forks are as many as the user makes: every continuation is a chat whose `previous` it is.
 - **Its own machine only.** The last turns and the transcript are read where the archived chat ran: a fork to another machine is refused (`chats.forkElsewhere`), and so is one while that machine is off the link (`chats.forkOffline`); both name it. A fork that brings the logbook package (BTN-1781) goes anywhere: its hand-over names the old session for the package's tools, as `renew`'s does.
 - **The archive row** (`chat-row__last--next`, "→ title"): `chats/archive` gives each archived chat its newest continuation by `previous` and their number (`ChatCard.continued`, `ChatStore.continuations`); with several, a grey `.count-badge` "+N" counts the rest. A chat continued before the field names its `successor`.
+- **"Continued in …" in the window** (BTN-2071): `chats/continuations` gives the cards of every chat whose `previous` is this one, oldest first (`ProjectChats.continuations`); the archived chat's foot opens them (`docs/web/project-page/head.md`, "The chat's window").
 
 ## An idle session
 

@@ -190,6 +190,12 @@ export class ProjectChats {
     return this.cardOf(chat)
   }
 
+  /** The chats that went on from chat `id`, oldest first, active or archived: its window's "Continued in …" (BTN-2071). */
+  async continuations(id: string): Promise<ChatCard[]> {
+    const next = await this.deps.store.continuations([id])
+    return (next.get(id) ?? []).map((chat) => this.cardOf(chat))
+  }
+
   /**
    * The current session of the project's active chat, the logbook's caller (BTN-1890); `undefined` once the chat is
    * archived or renewed, and before its session starts.
