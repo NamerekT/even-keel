@@ -115,4 +115,20 @@ describe('an archived chat continued in a new session: a fork, any number of tim
       await fixture.close()
     }
   })
+
+  it("tells a chat's window every chat that continued it, oldest first, active or archived (BTN-2071)", async () => {
+    const { fixture, old, successor } = await archived()
+    try {
+      fixture.tick(1000)
+      const fork = await fixture.chats.continueEarly(old, plain)
+      await fixture.chats.archive(successor)
+      const next = await fixture.chats.continuations(old)
+      expect(next.map((each) => each.id)).toEqual([successor, fork.id])
+      expect(next[0]!.archivedAt).not.toBeNull()
+      expect(next[1]!.previous).toBe(old)
+      expect(await fixture.chats.continuations(fork.id)).toEqual([])
+    } finally {
+      await fixture.close()
+    }
+  })
 })

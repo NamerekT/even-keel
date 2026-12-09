@@ -80,9 +80,21 @@ function card(state: EvenKeelState, project: string, patch: Partial<ChatCard> & 
  * question's notification opens it: `/p/<project>#<id>` (BTN-2056).
  */
 export function waitingChatId(project: string): string {
+  return fakeChatId(project, 1)
+}
+
+/** The first of the archived chats' numbers, and of the chats made while the page runs. */
+const ARCHIVED = 0x100
+const NEW = 0x1000
+
+/**
+ * A fake chat's id in the service's shape, so `/p/<project>#<id>` opens it as it opens a real one (BTN-2071): the
+ * project's hash, then the chat's number.
+ */
+function fakeChatId(project: string, number: number): string {
   let hash = 0x811c9dc5
   for (const char of project) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0
-  return `chat-${hash.toString(16).padStart(8, '0')}0001`
+  return `chat-${hash.toString(16).padStart(8, '0')}${number.toString(16).padStart(4, '0')}`
 }
 
 function active(state: EvenKeelState, project: string): ChatCard[] {
@@ -99,7 +111,7 @@ function active(state: EvenKeelState, project: string): ChatCard[] {
       sessionId: `${project}-chat-session-1`,
     }),
     card(state, project, {
-      id: `${project}-chat-2`,
+      id: fakeChatId(project, 2),
       // On the first machine elsewhere of a pool with several, so the card shows its machine.
       ...(poolOf(state, project)[1] === undefined ? {} : { machine: poolOf(state, project)[1] }),
       title: 'Plan the cache warm-up for long tasks',
@@ -116,19 +128,21 @@ function active(state: EvenKeelState, project: string): ChatCard[] {
       unread: true,
       sessionId: `${project}-chat-session-2`,
       // It goes on from the first archived chat, whose successor it is (BTN-1232).
-      previous: `${project}-archived-1`,
+      previous: fakeChatId(project, ARCHIVED + 1),
     }),
     card(state, project, {
-      id: `${project}-chat-3`,
-      title: 'Read the flaky e2e logs',
+      id: fakeChatId(project, 3),
+      title: 'Read the flaky e2e logs of the Windows runner',
       state: 'working',
       context: { tokens: 61_000, window: 200_000 },
       last: { from: 'user', text: 'Look at the last three runs of the chain e2e and tell me which step times out.', at: ago(1) },
       lastAt: ago(1),
       sessionId: `${project}-chat-session-3`,
+      // The one continuation of the second archived chat, with a title long enough to be cut on its button (BTN-2071).
+      previous: fakeChatId(project, ARCHIVED + 2),
     }),
     card(state, project, {
-      id: `${project}-chat-4`,
+      id: fakeChatId(project, 4),
       title: 'Sketch the export format',
       agent: 'codex',
       account: accountOf(state, 'codex', 'codex'),
@@ -140,7 +154,7 @@ function active(state: EvenKeelState, project: string): ChatCard[] {
       lastAt: ago(140),
       sessionId: `${project}-chat-session-4`,
       // A second continuation of the first archived chat, a fork of it (BTN-2072): its archive row counts both.
-      previous: `${project}-archived-1`,
+      previous: fakeChatId(project, ARCHIVED + 1),
     }),
   ]
 }
@@ -161,7 +175,7 @@ const ARCHIVED_TITLES = [
 function archived(state: EvenKeelState, project: string, successor: string): ChatCard[] {
   return Array.from({ length: 25 }, (_, index) =>
     card(state, project, {
-      id: `${project}-archived-${index + 1}`,
+      id: fakeChatId(project, ARCHIVED + index + 1),
       title: `${ARCHIVED_TITLES[index % ARCHIVED_TITLES.length]}${index < ARCHIVED_TITLES.length ? '' : ` (${Math.floor(index / ARCHIVED_TITLES.length) + 1})`}`,
       state: 'archived',
       context: null,
@@ -178,7 +192,7 @@ function archived(state: EvenKeelState, project: string, successor: string): Cha
 /** `?chats=long`'s first chat: OpenCode on a free OpenRouter model whose catalogue name is long (BTN-1348). */
 function longModelChat(state: EvenKeelState, project: string): ChatCard {
   return card(state, project, {
-    id: `${project}-chat-long`,
+    id: fakeChatId(project, 0x200),
     title: 'Compare the long model names',
     agent: 'opencode',
     account: accountOf(state, 'opencode', 'opencode'),
@@ -198,11 +212,11 @@ function longModelChat(state: EvenKeelState, project: string): ChatCard {
  */
 function fakeMail(card: ChatCard): Mail[] {
   const letter = { id: 0, task: card.id, sessionId: card.sessionId ?? '', files: [], event: null, reason: null, settledAt: null }
-  if (card.id.endsWith('-chat-3')) {
+  if (card.id === fakeChatId(card.project, 3)) {
     const files = ['C:\\repos\\example-project\\.temp\\inbox\\paste-20261121-160801.png']
     return [{ ...letter, id: 1, text: 'Only the runs on the Windows runner, please.', files, postedAt: ago(0.5), fate: 'waiting' }]
   }
-  if (card.id.endsWith('-chat-4'))
+  if (card.id === fakeChatId(card.project, 4))
     return [{ ...letter, id: 2, text: 'Add the attachments to the format too.', postedAt: ago(142), fate: 'returned', reason: 'gone', settledAt: ago(141) }]
   return []
 }
@@ -229,13 +243,13 @@ export function fakeChats(mode: string | null) {
     if (list === undefined) {
       const cards = mode === 'none' ? [] : mode === 'long' ? [longModelChat(state, project), ...active(state, project)] : active(state, project)
       // `?chats=empty`: an untitled chat with no session yet, its menu offers Delete (BTN-1775).
-      if (mode === 'empty') cards.unshift(card(state, project, { id: `${project}-empty`, title: null, state: 'new', context: null, last: null, sessionId: null, lastAt: ago(2) }))
+      if (mode === 'empty') cards.unshift(card(state, project, { id: fakeChatId(project, 0x201), title: null, state: 'new', context: null, last: null, sessionId: null, lastAt: ago(2) }))
       // `?chats=columns`: the cards' shared columns (BTN-2069) — a cold chat on a long machine and account names, its own
       // message last, and an untitled one with no messages.
       if (mode === 'columns') {
         cards.push(
           card(state, project, {
-            id: `${project}-columns-long`,
+            id: fakeChatId(project, 0x202),
             machine: 'example-build-server-in-the-basement',
             title: 'Measure the build cache on the long-named machine',
             account: 'john.doe.with.a.long.account.name@example.com',
@@ -247,7 +261,7 @@ export function fakeChats(mode: string | null) {
             lastAt: ago(300),
             sessionId: `${project}-columns-session`,
           }),
-          card(state, project, { id: `${project}-columns-empty`, title: null, state: 'cold', context: null, last: null, lastAt: ago(800), sessionId: `${project}-columns-quiet` }),
+          card(state, project, { id: fakeChatId(project, 0x203), title: null, state: 'cold', context: null, last: null, lastAt: ago(800), sessionId: `${project}-columns-quiet` }),
         )
       }
       // `?chats=cutOff`: a restart broke the Codex chat's turn off, its message unanswered (EKR-192).
@@ -260,7 +274,7 @@ export function fakeChats(mode: string | null) {
       const extra =
         mode === 'many'
           ? Array.from({ length: 8 }, (_, index) =>
-              card(state, project, { id: `${project}-extra-${index + 1}`, title: `Side question ${index + 1}`, last: { from: 'agent', text: 'Answered.', at: ago(30 + index * 20) }, lastAt: ago(30 + index * 20) }),
+              card(state, project, { id: fakeChatId(project, 0x300 + index + 1), title: `Side question ${index + 1}`, last: { from: 'agent', text: 'Answered.', at: ago(30 + index * 20) }, lastAt: ago(30 + index * 20) }),
             )
           : []
       list = {
@@ -350,7 +364,7 @@ export function fakeChats(mode: string | null) {
           return [{ ...session(card.id, card.context?.tokens ?? 0, 'waiting'), ...own, waitingFor: 'permission prompt', asking: true, ask: FAKE_PERMISSION }]
         }
         // `?chats=packagesChanged`: the answered chat's session runs on packages the project changed since, until its Reconnect (BTN-2044).
-        if (mode === 'packagesChanged' && card.id.endsWith('-chat-2')) {
+        if (mode === 'packagesChanged' && card.id === fakeChatId(card.project, 2)) {
           const quiet = { ...session(card.id, card.context?.tokens ?? 0, 'waiting'), ...own, waitingFor: null, asking: false, ask: null }
           return [reconnected.has(card.id) ? quiet : { ...quiet, packagesChanged: { added: ['gmail-drafts'], removed: ['figma'] } }]
         }
@@ -391,7 +405,7 @@ export function fakeChats(mode: string | null) {
         const agent = state.account.accounts.find((entry) => entry.key === choice.account)?.agent ?? 'claude'
         const machine = typeof body.machine === 'string' ? body.machine : (state.ownMachine ?? 'pc')
         made += 1
-        const created = card(state, project, { id: `${project}-new-${made}`, agent, ...choice, machine, state: 'new', context: null, lastAt: new Date().toISOString() })
+        const created = card(state, project, { id: fakeChatId(project, NEW + made), agent, ...choice, machine, state: 'new', context: null, lastAt: new Date().toISOString() })
         list.active = [created, ...list.active]
         // The window opens with the last choice of packages (BTN-1696) and its machine (BTN-1710) again.
         list.choice = { ...choice, machine, ...(typeof body.packages === 'object' && body.packages !== null && { packages: body.packages as Record<string, boolean> }) }
@@ -400,6 +414,10 @@ export function fakeChats(mode: string | null) {
       if (name === 'chats/chat') {
         const id = String(body.id)
         return find(id)?.found ?? [...lists.values()].flatMap((list) => list.archived).find((each) => each.id === id) ?? null
+      }
+      if (name === 'chats/continuations') {
+        const id = String(body.id)
+        return [...lists.values()].flatMap((list) => [...list.active, ...list.archived]).filter((each) => each.previous === id).sort((a, b) => a.lastAt.localeCompare(b.lastAt))
       }
       if (name === 'chats/renew') {
         // The old chat goes to the archive with a link to the new one, which starts with the message (BTN-1232).
@@ -413,7 +431,7 @@ export function fakeChats(mode: string | null) {
         const machine = typeof body.machine === 'string' ? body.machine : hit.found.machine
         made += 1
         const next = card(state, hit.found.project, {
-          id: `${hit.found.project}-new-${made}`,
+          id: fakeChatId(hit.found.project, NEW + made),
           agent,
           ...choice,
           ...(machine !== undefined && { machine }),
@@ -444,7 +462,7 @@ export function fakeChats(mode: string | null) {
         const machine = typeof body.machine === 'string' ? body.machine : hit.found.machine
         made += 1
         const next = card(state, hit.found.project, {
-          id: `${hit.found.project}-new-${made}`,
+          id: fakeChatId(hit.found.project, NEW + made),
           agent,
           ...choice,
           ...(machine !== undefined && { machine }),

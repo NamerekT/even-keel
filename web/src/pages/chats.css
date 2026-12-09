@@ -527,9 +527,13 @@
   gap: var(--space-6);
 }
 
-/* "Continued from …" (BTN-1232): a quiet pill in the middle of the feed's start, scrolling with it (BTN-1956); a long
-   title takes the ellipsis. */
+/* "Continued from …" (BTN-1232): a quiet pill in the middle of the feed's start (BTN-1956); a long title takes the
+   ellipsis. It stays at the feed's top edge as the feed scrolls (BTN-2071), its words faded until pointed or focused,
+   its own fill hiding the lines under it. */
 .chat-continued {
+  position: sticky;
+  top: var(--space-8);
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -543,6 +547,16 @@
   color: var(--fg-muted);
   font-size: var(--text-12);
   line-height: 1.4;
+}
+
+.chat-continued > * {
+  opacity: var(--opacity-faded);
+  transition: opacity var(--motion-fast);
+}
+
+.chat-continued:hover > *,
+.chat-continued:focus-within > * {
+  opacity: 1;
 }
 
 .chat-continued .icon {
@@ -562,6 +576,30 @@
   font-size: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* An archived chat's foot (BTN-2071): "Continued in …" beside "Continue in a new session", both on the row however
+   narrow; the title is cut in the words and whole in the tip. */
+.chat__continue-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+/* A plain block, never a flex box: `.button`'s `text-box` trim works only on a line of its own, and a flex label came
+   out 11 px taller than the primary button beside it. */
+.chat__continued-in {
+  white-space: nowrap;
+}
+
+.chat__continued-in .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.chat__continued-in .count-badge {
+  margin-left: var(--space-4);
 }
 
 /* The window before a message to a cold or limited chat: why, the message, the new session's choice (BTN-1232). */

@@ -41,11 +41,13 @@ interface Props {
    * pointed or open, 24 px; `--more-quiet` sets another size (28 px in a window's head beside its framed buttons).
    */
   quiet?: boolean
+  /** What the button shows in place of the ⋯: a list of choices behind a worded button (BTN-2071), `label` its tip. */
+  face?: ReactNode
   className?: string
 }
 
 /** The rare and destructive actions of a card behind a ⋯ button (`docs/design.md`, "Buttons"). */
-export function MoreMenu({ items, label, disabled = false, quiet = false, className }: Props) {
+export function MoreMenu({ items, label, disabled = false, quiet = false, face, className }: Props) {
   const { open, setOpen, root, button, menu, onKeyDown } = usePopoverMenu<HTMLUListElement>(placeEnd)
   if (items.length === 0) return null
   const icons = items.some((item) => item.icon !== undefined)
@@ -63,19 +65,20 @@ export function MoreMenu({ items, label, disabled = false, quiet = false, classN
       <button
         ref={button}
         type="button"
-        className={quiet ? 'more-menu__quiet' : 'button button--small more-menu__button'}
+        className={face !== undefined ? 'button more-menu__face' : quiet ? 'more-menu__quiet' : 'button button--small more-menu__button'}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={label}
+        title={face === undefined ? undefined : label}
         disabled={disabled}
         onClick={() => setOpen(!open)}
       >
-        <MoreIcon />
+        {face ?? <MoreIcon />}
       </button>
       <ul ref={menu} popover="manual" role="menu" className={icons ? 'more-menu__list more-menu__list--icons' : 'more-menu__list'} onKeyDown={onKeyDown}>
         {open &&
-          items.map((item) => (
-            <li key={item.label} role="none">
+          items.map((item, index) => (
+            <li key={`${index}:${item.label}`} role="none">
               {item.href !== undefined ? (
                 <a
                   role="menuitem"

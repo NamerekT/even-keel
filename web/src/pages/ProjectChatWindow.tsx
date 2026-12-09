@@ -7,8 +7,11 @@ import type { SessionView } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
+import { AgentIcon } from '../layout/accountParts.js'
+import { useNarrow } from '../layout/useNarrow.js'
 import { FoldPresence } from '../ui/Fold.js'
 import { ContinuedIcon } from '../ui/icons.js'
+import { MoreMenu, type MoreItem } from '../ui/MoreMenu.js'
 import { AskPanel } from './AskPanel.js'
 import type { AskAnswers } from '../../../src/sessions/ask.js'
 import { askAnswers, NO_PICK, permissionAnswer, pickAnswer, type Pick } from './askPick.js'
@@ -101,9 +104,12 @@ export function ProjectChatWindow({ chat, choice, onClose, onContinue, onChanged
         archived ? (
           <div className="chat">
             <ReadOnlyComposer reason={t.chats.window.archived}>
-              <button type="button" className="button button--primary" onClick={onContinue}>
-                {t.chats.window.continue}
-              </button>
+              <span className="chat__continue-actions">
+                <ContinuedIn id={chat.id} onOpen={onOpen} />
+                <button type="button" className="button button--primary" onClick={onContinue}>
+                  {t.chats.window.continue}
+                </button>
+              </span>
             </ReadOnlyComposer>
             {parts.status}
           </div>
@@ -141,6 +147,52 @@ function Continued({ previous, onOpen }: { previous: string; onOpen: (chat: Chat
       </button>
     </p>
   )
+}
+
+/** A title on the "Continued in" button is cut past this many characters; the whole one is its tip. */
+const CONTINUED_TITLE = 24
+
+/**
+ * "Continued in …" beside an archived chat's "Continue in a new session" (BTN-2071): the chats that went on from it, read
+ * once. One opens at a press; several are a list. Narrow, or with no room, the button is the icon and their count.
+ */
+function ContinuedIn({ id, onOpen }: { id: string; onOpen: (chat: ChatCard) => void }) {
+  const { query } = useLive()
+  const narrow = useNarrow()
+  const [next, setNext] = useState<ChatCard[]>([])
+  useEffect(() => {
+    let alive = true
+    query<ChatCard[]>('chats/continuations', { id }).then(
+      (found) => alive && setNext(found),
+      () => {},
+    )
+    return () => {
+      alive = false
+    }
+  }, [id])
+  if (next.length === 0) return null
+  const titleOf = (chat: ChatCard) => chat.title ?? t.chats.untitled
+  const count = <span className="count-badge">{next.length}</span>
+  if (next.length === 1) {
+    const only = next[0]!
+    const title = titleOf(only)
+    const cut = title.length > CONTINUED_TITLE ? `${title.slice(0, CONTINUED_TITLE - 1).trimEnd()}…` : title
+    return (
+      <button type="button" className="button chat__continued-in" title={t.chats.window.continuedTip(title)} aria-label={t.chats.window.continuedTip(title)} onClick={() => onOpen(only)}>
+        <ContinuedIcon />
+        {narrow ? count : t.chats.window.continuedOne(cut)}
+      </button>
+    )
+  }
+  const face = (
+    <>
+      <ContinuedIcon />
+      {!narrow && t.chats.window.continuedIn}
+      {count}
+    </>
+  )
+  const items: MoreItem[] = next.map((chat) => ({ label: titleOf(chat), icon: <AgentIcon agent={chat.agent} />, pick: () => onOpen(chat) }))
+  return <MoreMenu items={items} label={t.chats.window.continuedMany(next.length)} face={face} className="chat__continued-in" />
 }
 
 interface FieldProps {
