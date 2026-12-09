@@ -27,6 +27,31 @@ function takeOf(raw: unknown): 'kept' | 'other' {
   return raw
 }
 
+/**
+ * How a command catches the hub's mirror of its machine up before it runs (BTN-2068). `whole` by default: the machine
+ * reads its facts anew, since a command refuses by what the mirror says of a session. `none` — the command writes only
+ * the hub's own settings and reads nothing of the machine, or catches up whole itself (a reply, `createChat`).
+ */
+export function catchUpOf(command: string): 'whole' | 'none' {
+  return HUB_ONLY.has(command) || (command.startsWith('notify/') && command !== 'notify/act') ? 'none' : 'whole'
+}
+
+const HUB_ONLY: ReadonlySet<string> = new Set([
+  'chain/unattended',
+  'chain/trim',
+  'project/moves',
+  'project/milestone-order',
+  'project/badge',
+  'updates/dismiss',
+  'updates/mute',
+  'updates/seen',
+  'view/tests',
+  'notices/dismiss',
+  'notices/mute',
+  'hotkeys/save',
+  'session/answer',
+])
+
 /** The page's commands by their path after `/api/`: each answers `{ok}`, and the state carries what it did. */
 export const COMMANDS: Record<string, Command> = {
   'chain/start': ({ control }, body) => control.start(projectOf(body)),

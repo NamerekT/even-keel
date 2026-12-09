@@ -9,7 +9,7 @@ import { fromThisMachine, type GuardSettings, type Visitor } from './guard.js'
 import { accessRoute } from './access/routes.js'
 import { englishOf, fail, type Notice } from './notice/notice.js'
 import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
-import { COMMANDS } from './server-commands.js'
+import { catchUpOf, COMMANDS } from './server-commands.js'
 import { guardedServer } from './server-guard.js'
 import { commandTarget, draftOf, listOf, optionalText, projectOf, recordingDetailsOf, textOf } from './server-request.js'
 import { eventWriter, readJsonBody, sendFailure, sendFile, sendJson, serveStatic } from './server-response.js'
@@ -535,14 +535,15 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
   }
 
   if (request.method === 'POST' && path.startsWith('/api/')) {
-    const command = COMMANDS[path.slice('/api/'.length)]
+    const name = path.slice('/api/'.length)
+    const command = COMMANDS[name]
     if (command === undefined) {
       response.writeHead(404).end()
       return
     }
     try {
       const body = await readJsonBody(request, BODY_LIMITS[path] ?? MAX_BODY_BYTES)
-      await deps.catchUp?.(true)
+      if (catchUpOf(name) === 'whole') await deps.catchUp?.(true)
       await command(deps, body)
       if (path.startsWith('/api/chain/') || path === '/api/session/answer') {
         console.log(`page: ${path.slice('/api/'.length)} ${commandTarget(body)}`.trimEnd())
@@ -552,7 +553,8 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
       return
     }
     sendJson(response, 200, { ok: true })
-    setImmediate(() => deps.hub.broadcastSoon('state', deps.getState))
+    // The person waits for this frame: it skips the window the background changes wait out (BTN-2068).
+    setImmediate(() => deps.hub.broadcastNow('state', deps.getState))
     return
   }
 

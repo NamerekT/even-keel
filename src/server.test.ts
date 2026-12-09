@@ -109,6 +109,28 @@ describe('Even Keel HTTP server', () => {
     expect(order.filter((name) => name === 'catchUp')).toHaveLength(2)
   })
 
+  it("catches up whole before a command that reads the mirror, and not at all before one of the hub's own settings (BTN-2068)", async () => {
+    await close()
+    rmSync(publicDir, { recursive: true, force: true })
+    const wholes: (boolean | undefined)[] = []
+    ;({ hub, publicDir, calls, base, close } = await serverFixture({ catchUp: async (whole?: boolean) => void wholes.push(whole) }))
+    const post = (path: string, body: object) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    expect((await post('/api/chain/unattended', { on: true })).status).toBe(200)
+    expect((await post('/api/notify/quiet', { quiet: null })).status).not.toBe(404)
+    expect(wholes).toEqual([])
+    expect((await post('/api/chain/start', { project: 'ABC' })).status).toBe(200)
+    expect(wholes).toEqual([true])
+  })
+
+  it("sends the state frame right after a command's answer, inside the window of a frame built just before (BTN-2068)", async () => {
+    const frames: string[] = []
+    hub.subscribe((frame) => frames.push(frame))
+    hub.broadcastSoon('state', () => ({ n: 1 }))
+    expect((await fetch(base + '/api/chain/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: 'ABC' }) })).status).toBe(200)
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(frames).toHaveLength(2)
+  })
+
   it('refuses an answer without its session', async () => {
     const response = await fetch(base + '/api/session/answer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: 'ABC', task: 'ABC-1', ask: null }) })
     expect(response.status).toBe(400)

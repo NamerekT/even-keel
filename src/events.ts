@@ -41,7 +41,7 @@ export class EventHub {
   private readonly tags = new Map<Subscriber, string>()
   private readonly last = new Map<string, string>()
   private readonly sent = new Map<string, Sent>()
-  private readonly soon = new Map<string, { produce: () => unknown }>()
+  private readonly soon = new Map<string, { produce: () => unknown; timer?: NodeJS.Timeout }>()
   private readonly builtAt = new Map<string, number>()
   private readonly watchers = new Map<string, Watcher[]>()
   /** How many times `broadcastSoon` ran per event: a build of the latest producer serves every call up to it. */
@@ -171,12 +171,28 @@ export class EventHub {
       this.build(event, produce)
       return
     }
-    const slot = { produce }
+    const slot: { produce: () => unknown; timer?: NodeJS.Timeout } = { produce }
     this.soon.set(event, slot)
-    setTimeout(() => {
+    slot.timer = setTimeout(() => {
       this.soon.delete(event)
       this.build(event, slot.produce)
-    }, wait).unref?.()
+    }, wait)
+    slot.timer.unref?.()
+  }
+
+  /**
+   * `broadcastSoon` that builds at once even inside the window, for the state after a page's command (BTN-2068): the
+   * person waits for it. Its build serves the window's pending call, and the window restarts from it.
+   */
+  broadcastNow(event: string, produce: () => unknown): void {
+    this.calls.set(event, (this.calls.get(event) ?? 0) + 1)
+    this.watchSoon(event, produce)
+    const pending = this.soon.get(event)
+    if (pending !== undefined) {
+      clearTimeout(pending.timer)
+      this.soon.delete(event)
+    }
+    this.build(event, produce)
   }
 
   private build(event: string, produce: () => unknown): void {

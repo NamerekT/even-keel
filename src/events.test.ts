@@ -128,6 +128,52 @@ describe('EventHub', () => {
     })
   })
 
+  describe('broadcastNow', () => {
+    afterEach(() => { vi.useRealTimers() })
+
+    it("builds at once inside the window, and its build serves the window's pending call (BTN-2068)", () => {
+      vi.useFakeTimers()
+      const hub = new EventHub()
+      const frames: string[] = []
+      hub.subscribe((frame) => frames.push(frame))
+
+      hub.broadcastSoon('state', () => 1)
+      hub.broadcastSoon('state', () => 2)
+      vi.advanceTimersByTime(50)
+      hub.broadcastNow('state', () => 3)
+      expect(frames).toEqual([formatEvent('state', 1), formatEvent('state', 3)])
+
+      vi.advanceTimersByTime(1000)
+      expect(frames).toEqual([formatEvent('state', 1), formatEvent('state', 3)])
+    })
+
+    it('opens a window for the background calls after it', () => {
+      vi.useFakeTimers()
+      const hub = new EventHub()
+      const frames: string[] = []
+      hub.subscribe((frame) => frames.push(frame))
+
+      hub.broadcastNow('state', () => 1)
+      hub.broadcastSoon('state', () => 2)
+      expect(frames).toEqual([formatEvent('state', 1)])
+      vi.advanceTimersByTime(200)
+      expect(frames).toEqual([formatEvent('state', 1), formatEvent('state', 2)])
+    })
+
+    it('hands its build to a watcher asked before it', () => {
+      vi.useFakeTimers()
+      const hub = new EventHub()
+      hub.subscribe(() => {})
+      const seen: unknown[] = []
+      hub.watch('state', (data) => seen.push(data), 2000)
+      const produce = vi.fn(() => 'a')
+      hub.broadcastNow('state', produce)
+      vi.advanceTimersByTime(0)
+      expect(seen).toEqual(['a'])
+      expect(produce).toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe('watch', () => {
     afterEach(() => { vi.useRealTimers() })
 
