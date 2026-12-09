@@ -35,6 +35,7 @@ export const chatsRu = {
   newer: 'Новее',
   older: 'Старше',
   successor: 'Продолжен в новой сессии',
+  moreContinued: (count: number) => `Ещё ${count} ${plural('ru', count, { one: 'продолжение', few: 'продолжения', many: 'продолжений', other: 'продолжения' })}`,
   menu: {
     label: 'Действия с чатом',
     remote: 'Открыть в Remote Control',

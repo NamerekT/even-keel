@@ -339,7 +339,21 @@
 }
 
 .chat-row__last--next {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
   color: var(--accent);
+}
+
+/* The title takes the ellipsis; the badge of the other continuations stays whole. */
+.chat-row__next {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-row__last--next .count-badge {
+  flex: none;
 }
 
 .chats__pager {

@@ -139,6 +139,8 @@ function active(state: EvenKeelState, project: string): ChatCard[] {
       last: { from: 'agent', text: 'A JSON file per task with its comments inline is the simplest to import back.', at: ago(140) },
       lastAt: ago(140),
       sessionId: `${project}-chat-session-4`,
+      // A second continuation of the first archived chat, a fork of it (BTN-2072): its archive row counts both.
+      previous: `${project}-archived-1`,
     }),
   ]
 }
@@ -274,6 +276,19 @@ export function fakeChats(mode: string | null) {
     }
     return undefined
   }
+  const findArchived = (id: string) => {
+    for (const list of lists.values()) {
+      const found = list.archived.find((each) => each.id === id)
+      if (found !== undefined) return { list, found }
+    }
+    return undefined
+  }
+  /** The archive row's newest continuation and their number, as the server reads them by `previous` (BTN-2072). */
+  const continuedOf = (list: { active: ChatCard[]; archived: ChatCard[] }, id: string): ChatCard['continued'] => {
+    const next = [...list.active, ...list.archived].filter((each) => each.previous === id).sort((a, b) => a.lastAt.localeCompare(b.lastAt))
+    const last = next.at(-1)
+    return last === undefined ? undefined : { id: last.id, title: last.title, count: next.length }
+  }
 
   const replace = (id: string, patch: Partial<ChatCard>): ChatCard | undefined => {
     const hit = find(id)
@@ -334,10 +349,13 @@ export function fakeChats(mode: string | null) {
       if (name === 'chats/archive') {
         const words = String(body.words ?? '').trim().toLowerCase()
         const page = Number(body.page ?? 0)
-        const matching = listOf(state, project).archived.filter(
-          (each) => words === '' || `${each.title ?? ''} ${each.last?.text ?? ''}`.toLowerCase().includes(words),
-        )
-        return { chats: matching.slice(page * PAGE, (page + 1) * PAGE), more: matching.length > (page + 1) * PAGE } satisfies ChatPage
+        const list = listOf(state, project)
+        const matching = list.archived.filter((each) => words === '' || `${each.title ?? ''} ${each.last?.text ?? ''}`.toLowerCase().includes(words))
+        const shown = matching.slice(page * PAGE, (page + 1) * PAGE).map((each) => {
+          const continued = continuedOf(list, each.id)
+          return continued === undefined ? each : { ...each, continued }
+        })
+        return { chats: shown, more: matching.length > (page + 1) * PAGE } satisfies ChatPage
       }
       if (name === 'chats/machines') return machinesOf(state, project)
       if (name === 'chats/remember') {
@@ -396,7 +414,9 @@ export function fakeChats(mode: string | null) {
       }
       if (name === 'chats/continue') {
         // An early continue (BTN-1776): the old chat goes to the archive at once, the new one waits for its first message.
-        const hit = find(String(body.id))
+        // An archived chat is forked (BTN-2072): it stays as it is, the new one names it as `previous`.
+        const fork = find(String(body.id)) === undefined ? findArchived(String(body.id)) : undefined
+        const hit = find(String(body.id)) ?? fork
         if (hit === undefined) return null
         const choice: ChatChoice = { account: String(body.account), model: (body.model as string | null) ?? null, effort: (body.effort as string | null) ?? null }
         const agent = state.account.accounts.find((entry) => entry.key === choice.account)?.agent ?? 'claude'
@@ -417,6 +437,10 @@ export function fakeChats(mode: string | null) {
           previous: hit.found.id,
           ...ownPackagesAfter(body, hit.found),
         })
+        if (fork !== undefined) {
+          hit.list.active = [next, ...hit.list.active]
+          return next
+        }
         hit.list.active = [next, ...hit.list.active.filter((each) => each.id !== hit.found.id)]
         hit.list.archived = [{ ...hit.found, state: 'archived', archivedAt: at, successor: next.id, unread: false }, ...hit.list.archived]
         return next

@@ -101,6 +101,11 @@ export interface ChatCard {
   successor: string | null
   /** The chat this one goes on from: its window links it as "Continued from …" (BTN-1232). */
   previous: string | null
+  /**
+   * On an archive page (BTN-2072): its newest continuation, the chats whose `previous` it is, and their number; absent
+   * — none.
+   */
+  continued?: { id: string; title: string | null; count: number }
   /** Its own choice of packages (`ChatRecord.packages`), where "Continue in new session" starts (BTN-2051); absent — none. */
   packages?: Record<string, boolean>
   /** The machine it runs on (BTN-1614); absent — an older service. */

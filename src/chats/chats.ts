@@ -12,6 +12,7 @@ import {
   CHAT_PREFIX,
   cardOf,
   chatRefOf,
+  chatTitleOf,
   cut,
   keptTitleOf,
   lastAtOf,
@@ -168,10 +169,18 @@ export class ProjectChats {
     return this.deps.store.active().map(chatRefOf)
   }
 
-  /** Page `page` of the project's archive, newest first, only the chats with `words` when given. */
+  /** Page `page` of the project's archive, newest first, only the chats with `words` when given; each with its continuations. */
   async archived(project: string, words: string, page: number): Promise<ChatPage> {
     const { chats, more } = await this.deps.store.archived(project, words, page)
-    return { chats: chats.map((chat) => this.cardOf(chat)), more }
+    const continuations = await this.deps.store.continuations(chats.map((chat) => chat.id))
+    return {
+      chats: chats.map((chat) => {
+        const next = continuations.get(chat.id) ?? []
+        const last = next.at(-1)
+        return { ...this.cardOf(chat), ...(last !== undefined && { continued: { id: last.id, title: chatTitleOf(last), count: next.length } }) }
+      }),
+      more,
+    }
   }
 
   /** One chat, active or archived. */
@@ -447,12 +456,15 @@ export class ProjectChats {
    * "Continue in new session…" of the chat's ⋯ menu (BTN-1776): `renew` ahead of a cold cache or a limit and without a
    * message. The old session is stopped and the old chat archived with the new one as its successor at once, a
    * transcript carried to another machine at once too, while the old one is on the link; the new chat keeps the
-   * hand-over (`handoverOf`) and launches nothing until the user's first message, which `send` sends with it.
+   * hand-over (`handoverOf`) and launches nothing until the user's first message, which `send` sends with it. An
+   * archived chat is forked instead (`fork`).
    */
   async continueEarly(id: string, asked: ChatChoice, named?: string): Promise<ChatCard> {
-    const old = await this.active(id)
+    const old = this.deps.store.get(id) ?? (await this.deps.store.find(id))
+    if (old === undefined) throw fail('chats.unknown', {})
     if (old.sessionId === null) throw fail('chats.noSession', {})
     const choice: ChatChoice = asked.packages !== undefined || Object.keys(old.packages).length === 0 ? asked : { ...asked, packages: old.packages }
+    if (old.archivedAt !== null) return this.fork(old, choice, named)
     if (this.starting.has(id) || this.moving.has(id)) throw fail('chats.starting', {})
     this.moving.add(id)
     try {
@@ -471,6 +483,33 @@ export class ProjectChats {
     } finally {
       this.moving.delete(id)
     }
+  }
+
+  /**
+   * "Continue in a new session" of an archived chat (BTN-2072): a new chat with its hand-over, as `continueEarly` makes,
+   * any number of times. The archived chat stays as it is: there is nothing to stop, and its `successor` keeps naming
+   * the chat that replaced it; every fork names it as `previous`. Its last turns are read only on its own machine, so
+   * a fork to another machine or with that one off the link refuses, unless the new chat brings the logbook package.
+   */
+  private async fork(old: ChatRecord, choice: ChatChoice, named?: string): Promise<ChatCard> {
+    const logbook = this.deps.logbook?.(old.project, choice.packages ?? {}) === true
+    const own = old.machine
+    if (!logbook && own !== null && this.deps.services(own) === undefined) throw fail('chats.forkOffline', { machine: this.deps.machineName(own) })
+    const target = await this.targetOf(old, choice, named)
+    if (!logbook && own !== null && own !== target.place.machine) throw fail('chats.forkElsewhere', { machine: this.deps.machineName(own) })
+    const past = await this.pastOf(old)
+    const carried = logbook ? { sessionId: old.sessionId!, recent: past?.recent ?? [], transcript: null } : past
+    const where: PastWhere = logbook ? { logbook: this.deps.machineName(own ?? target.place.machine) } : {}
+    const next: ChatRecord = {
+      ...this.newRecord(old.project, target.agent, choice, target.place.machine, this.deps.now().toISOString()),
+      name: old.name,
+      previous: old.id,
+      handover: handoverOf(carried, this.deps.language(old.project), where),
+    }
+    this.deps.store.put(next)
+    this.deps.log(`chats: the archived ${old.id} is forked into ${next.id} on ${choice.account}`)
+    this.deps.changed()
+    return this.cardOf(next)
   }
 
   /** Where a chat goes on (BTN-1711): `named` when the window named a machine, else the old chat's; throws a notice. */
