@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto'
 import { PROMPTS } from '../chain/prompts.js'
 import type { Language } from '../language.js'
-import { TRANSCRIPT_PART_BYTES, type ChatStart, type MachineServices } from '../machine/services.js'
+import type { ChatStart, MachineServices } from '../machine/services.js'
 import { englishOf, fail, noticeOf } from '../notice/notice.js'
 import { replyPrompt, type AskAnswers } from '../sessions/ask.js'
 import type { InboxFile } from '../sessions/inbox.js'
 import type { SessionView } from '../state.js'
+import { carryTranscript } from './carry.js'
 import {
   archiveDue,
   CHAT_PREFIX,
@@ -33,6 +34,7 @@ import { handoverOf, renewPrompt, withHandover, type ChatPast, type PastWhere } 
 import type { ChatStore } from './store.js'
 
 export type { ChatPlace } from './places.js'
+export { TRANSCRIPT_COPY_BYTES } from './carry.js'
 
 export interface ProjectChatsDeps {
   store: ChatStore
@@ -94,9 +96,6 @@ interface ChatTarget {
 }
 
 const newChatId = (): string => CHAT_PREFIX + randomBytes(6).toString('hex')
-
-/** The largest transcript carried to another machine (BTN-1711), as a message's files may be. */
-export const TRANSCRIPT_COPY_BYTES = 64 * 1024 * 1024
 
 /** The whole choice a call to the machine carries: it keeps nothing of a chat. */
 const startOf = (chat: ChatRecord, prompt: string): Omit<ChatStart, 'account'> => ({
@@ -499,7 +498,7 @@ export class ProjectChats {
     }
     if (from === null || old.sessionId === null) return { carried: past, where: {} }
     // The old session is stopped by now: its transcript is whole.
-    const copy = gone ? null : await this.carryTranscript(old, from, services, place.folder)
+    const copy = gone ? null : await carryTranscript(this.deps, old, from, services, place.folder)
     const carried = { sessionId: old.sessionId, recent: past?.recent ?? [], transcript: copy }
     return { carried, where: copy === null ? { stayedOn: this.deps.machineName(from) } : {} }
   }
@@ -577,43 +576,6 @@ export class ProjectChats {
       return await services.chat.saveInbox(project, folder, carried)
     } catch (error) {
       throw fail('answer.file', { name: files.map((file) => file.name).join(', ') }, { detail: (error as Error).message }, { cause: error })
-    }
-  }
-
-  /**
-   * The old chat's transcript, read from its machine `from` part by part, saved into `.temp/inbox/` of `folder` at the
-   * machine the chat goes on at (BTN-1711); the copy's path there. `null` — none known (BTN-1739), over
-   * `TRANSCRIPT_COPY_BYTES`, or a read or a save failed: a line in the log, and the prompt says it stayed on `from`.
-   */
-  private async carryTranscript(old: ChatRecord, from: string, to: Pick<MachineServices, 'chat'>, folder: string): Promise<string | null> {
-    const reader = this.deps.services(from)
-    if (reader === undefined) return null
-    // By the session id too: the old machine's monitor may no longer list a session long stopped (BTN-1796).
-    const sessionId = old.sessionId ?? undefined
-    try {
-      const head = await reader.chats.transcriptPart(old.id, 0, 0, sessionId)
-      if (head === null) {
-        this.deps.log(`chats: ${old.id}: its transcript was not found on ${from} and stays there if it is anywhere`)
-        return null
-      }
-      if (head.size > TRANSCRIPT_COPY_BYTES) {
-        this.deps.log(`chats: ${old.id}: its transcript of ${head.size} bytes is over the copy's limit and stays on ${from}`)
-        return null
-      }
-      const parts: Buffer[] = []
-      for (let at = 0; at < head.size; ) {
-        const part = await reader.chats.transcriptPart(old.id, at, TRANSCRIPT_PART_BYTES, sessionId)
-        const data = part === null ? Buffer.alloc(0) : Buffer.from(part.data, 'base64')
-        if (data.length === 0) throw new Error(`the transcript ended at ${at} of ${head.size} bytes`)
-        parts.push(data)
-        at += data.length
-      }
-      const [path] = await to.chat.saveInbox(old.project, folder, [{ name: head.name, data: Buffer.concat(parts).toString('base64') }])
-      this.deps.log(`chats: ${old.id}: its transcript was carried from ${from} to ${path}`)
-      return path ?? null
-    } catch (error) {
-      this.deps.log(`chats: ${old.id}: its transcript was not carried from ${from}: ${messageOf(error)}`)
-      return null
     }
   }
 
