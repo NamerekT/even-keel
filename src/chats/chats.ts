@@ -1,16 +1,18 @@
 import { randomBytes } from 'node:crypto'
 import { PROMPTS } from '../chain/prompts.js'
 import type { Language } from '../language.js'
-import { TRANSCRIPT_PART_BYTES, type ChatStart, type MachineServices } from '../machine/services.js'
+import type { ChatStart, MachineServices } from '../machine/services.js'
 import { englishOf, fail, noticeOf } from '../notice/notice.js'
 import { replyPrompt, type AskAnswers } from '../sessions/ask.js'
 import type { InboxFile } from '../sessions/inbox.js'
 import type { SessionView } from '../state.js'
+import { carryTranscript } from './carry.js'
 import {
   archiveDue,
   CHAT_PREFIX,
   cardOf,
   chatRefOf,
+  chatTitleOf,
   cut,
   keptTitleOf,
   lastAtOf,
@@ -33,6 +35,7 @@ import { handoverOf, renewPrompt, withHandover, type ChatPast, type PastWhere } 
 import type { ChatStore } from './store.js'
 
 export type { ChatPlace } from './places.js'
+export { TRANSCRIPT_COPY_BYTES } from './carry.js'
 
 export interface ProjectChatsDeps {
   store: ChatStore
@@ -94,9 +97,6 @@ interface ChatTarget {
 }
 
 const newChatId = (): string => CHAT_PREFIX + randomBytes(6).toString('hex')
-
-/** The largest transcript carried to another machine (BTN-1711), as a message's files may be. */
-export const TRANSCRIPT_COPY_BYTES = 64 * 1024 * 1024
 
 /** The whole choice a call to the machine carries: it keeps nothing of a chat. */
 const startOf = (chat: ChatRecord, prompt: string): Omit<ChatStart, 'account'> => ({
@@ -169,10 +169,18 @@ export class ProjectChats {
     return this.deps.store.active().map(chatRefOf)
   }
 
-  /** Page `page` of the project's archive, newest first, only the chats with `words` when given. */
+  /** Page `page` of the project's archive, newest first, only the chats with `words` when given; each with its continuations. */
   async archived(project: string, words: string, page: number): Promise<ChatPage> {
     const { chats, more } = await this.deps.store.archived(project, words, page)
-    return { chats: chats.map((chat) => this.cardOf(chat)), more }
+    const continuations = await this.deps.store.continuations(chats.map((chat) => chat.id))
+    return {
+      chats: chats.map((chat) => {
+        const next = continuations.get(chat.id) ?? []
+        const last = next.at(-1)
+        return { ...this.cardOf(chat), ...(last !== undefined && { continued: { id: last.id, title: chatTitleOf(last), count: next.length } }) }
+      }),
+      more,
+    }
   }
 
   /** One chat, active or archived. */
@@ -448,12 +456,15 @@ export class ProjectChats {
    * "Continue in new session…" of the chat's ⋯ menu (BTN-1776): `renew` ahead of a cold cache or a limit and without a
    * message. The old session is stopped and the old chat archived with the new one as its successor at once, a
    * transcript carried to another machine at once too, while the old one is on the link; the new chat keeps the
-   * hand-over (`handoverOf`) and launches nothing until the user's first message, which `send` sends with it.
+   * hand-over (`handoverOf`) and launches nothing until the user's first message, which `send` sends with it. An
+   * archived chat is forked instead (`fork`).
    */
   async continueEarly(id: string, asked: ChatChoice, named?: string): Promise<ChatCard> {
-    const old = await this.active(id)
+    const old = this.deps.store.get(id) ?? (await this.deps.store.find(id))
+    if (old === undefined) throw fail('chats.unknown', {})
     if (old.sessionId === null) throw fail('chats.noSession', {})
     const choice: ChatChoice = asked.packages !== undefined || Object.keys(old.packages).length === 0 ? asked : { ...asked, packages: old.packages }
+    if (old.archivedAt !== null) return this.fork(old, choice, named)
     if (this.starting.has(id) || this.moving.has(id)) throw fail('chats.starting', {})
     this.moving.add(id)
     try {
@@ -472,6 +483,33 @@ export class ProjectChats {
     } finally {
       this.moving.delete(id)
     }
+  }
+
+  /**
+   * "Continue in a new session" of an archived chat (BTN-2072): a new chat with its hand-over, as `continueEarly` makes,
+   * any number of times. The archived chat stays as it is: there is nothing to stop, and its `successor` keeps naming
+   * the chat that replaced it; every fork names it as `previous`. Its last turns are read only on its own machine, so
+   * a fork to another machine or with that one off the link refuses, unless the new chat brings the logbook package.
+   */
+  private async fork(old: ChatRecord, choice: ChatChoice, named?: string): Promise<ChatCard> {
+    const logbook = this.deps.logbook?.(old.project, choice.packages ?? {}) === true
+    const own = old.machine
+    if (!logbook && own !== null && this.deps.services(own) === undefined) throw fail('chats.forkOffline', { machine: this.deps.machineName(own) })
+    const target = await this.targetOf(old, choice, named)
+    if (!logbook && own !== null && own !== target.place.machine) throw fail('chats.forkElsewhere', { machine: this.deps.machineName(own) })
+    const past = await this.pastOf(old)
+    const carried = logbook ? { sessionId: old.sessionId!, recent: past?.recent ?? [], transcript: null } : past
+    const where: PastWhere = logbook ? { logbook: this.deps.machineName(own ?? target.place.machine) } : {}
+    const next: ChatRecord = {
+      ...this.newRecord(old.project, target.agent, choice, target.place.machine, this.deps.now().toISOString()),
+      name: old.name,
+      previous: old.id,
+      handover: handoverOf(carried, this.deps.language(old.project), where),
+    }
+    this.deps.store.put(next)
+    this.deps.log(`chats: the archived ${old.id} is forked into ${next.id} on ${choice.account}`)
+    this.deps.changed()
+    return this.cardOf(next)
   }
 
   /** Where a chat goes on (BTN-1711): `named` when the window named a machine, else the old chat's; throws a notice. */
@@ -499,7 +537,7 @@ export class ProjectChats {
     }
     if (from === null || old.sessionId === null) return { carried: past, where: {} }
     // The old session is stopped by now: its transcript is whole.
-    const copy = gone ? null : await this.carryTranscript(old, from, services, place.folder)
+    const copy = gone ? null : await carryTranscript(this.deps, old, from, services, place.folder)
     const carried = { sessionId: old.sessionId, recent: past?.recent ?? [], transcript: copy }
     return { carried, where: copy === null ? { stayedOn: this.deps.machineName(from) } : {} }
   }
@@ -577,43 +615,6 @@ export class ProjectChats {
       return await services.chat.saveInbox(project, folder, carried)
     } catch (error) {
       throw fail('answer.file', { name: files.map((file) => file.name).join(', ') }, { detail: (error as Error).message }, { cause: error })
-    }
-  }
-
-  /**
-   * The old chat's transcript, read from its machine `from` part by part, saved into `.temp/inbox/` of `folder` at the
-   * machine the chat goes on at (BTN-1711); the copy's path there. `null` — none known (BTN-1739), over
-   * `TRANSCRIPT_COPY_BYTES`, or a read or a save failed: a line in the log, and the prompt says it stayed on `from`.
-   */
-  private async carryTranscript(old: ChatRecord, from: string, to: Pick<MachineServices, 'chat'>, folder: string): Promise<string | null> {
-    const reader = this.deps.services(from)
-    if (reader === undefined) return null
-    // By the session id too: the old machine's monitor may no longer list a session long stopped (BTN-1796).
-    const sessionId = old.sessionId ?? undefined
-    try {
-      const head = await reader.chats.transcriptPart(old.id, 0, 0, sessionId)
-      if (head === null) {
-        this.deps.log(`chats: ${old.id}: its transcript was not found on ${from} and stays there if it is anywhere`)
-        return null
-      }
-      if (head.size > TRANSCRIPT_COPY_BYTES) {
-        this.deps.log(`chats: ${old.id}: its transcript of ${head.size} bytes is over the copy's limit and stays on ${from}`)
-        return null
-      }
-      const parts: Buffer[] = []
-      for (let at = 0; at < head.size; ) {
-        const part = await reader.chats.transcriptPart(old.id, at, TRANSCRIPT_PART_BYTES, sessionId)
-        const data = part === null ? Buffer.alloc(0) : Buffer.from(part.data, 'base64')
-        if (data.length === 0) throw new Error(`the transcript ended at ${at} of ${head.size} bytes`)
-        parts.push(data)
-        at += data.length
-      }
-      const [path] = await to.chat.saveInbox(old.project, folder, [{ name: head.name, data: Buffer.concat(parts).toString('base64') }])
-      this.deps.log(`chats: ${old.id}: its transcript was carried from ${from} to ${path}`)
-      return path ?? null
-    } catch (error) {
-      this.deps.log(`chats: ${old.id}: its transcript was not carried from ${from}: ${messageOf(error)}`)
-      return null
     }
   }
 

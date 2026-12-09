@@ -172,10 +172,7 @@ export function ChatsPanel({ project, chats, linked = null, onLinked, onClose }:
               setOpened(null)
               chats.refresh()
             }}
-            onContinue={() => {
-              setOpened(null)
-              setCreating(true)
-            }}
+            onContinue={() => setContinuing(shown)}
             onChanged={chats.refresh}
             onAct={act}
           />
@@ -187,7 +184,8 @@ export function ChatsPanel({ project, chats, linked = null, onLinked, onClose }:
             onContinued={(next) => {
               const old = continuing.id
               setContinuing(null)
-              setLeaving((now) => new Set(now).add(old))
+              // An archived chat is forked (BTN-2072): it stays where it is, only its open window gives way to the fork.
+              if (continuing.archivedAt === null) setLeaving((now) => new Set(now).add(old))
               setOpened((now) => (now?.id === old ? next : now))
               chats.refresh()
             }}
@@ -321,6 +319,25 @@ function ContextDial({ percent }: { percent: number }) {
   )
 }
 
+/**
+ * "→ <title>" of an archived chat that went on (BTN-2072): its newest continuation and, with several, a grey badge of
+ * the rest; a chat continued before the server told its continuations names its `successor`.
+ */
+function ContinuedLine({ chat, titleOf }: { chat: ChatCard; titleOf: (id: string) => string | null }) {
+  const next = chat.continued
+  const rest = next === undefined ? 0 : next.count - 1
+  return (
+    <span className="chat-row__last chat-row__last--next">
+      <span className="chat-row__next">→ {(next?.title ?? titleOf(next?.id ?? chat.successor!)) ?? t.chats.successor}</span>
+      {rest > 0 && (
+        <span className="count-badge" title={t.chats.moreContinued(rest)}>
+          +{rest}
+        </span>
+      )}
+    </span>
+  )
+}
+
 function ArchiveList({ project, active, onOpen }: { project: string; active: ChatCard[]; onOpen: (chat: ChatCard) => void }) {
   const { read } = useLive()
   const now = useNow(60_000)
@@ -376,8 +393,8 @@ function ArchiveList({ project, active, onOpen }: { project: string; active: Cha
                 <time className="chat-row__date" dateTime={chat.archivedAt ?? chat.lastAt}>
                   {formatStamp(chat.lastAt, now)}
                 </time>
-                {chat.successor !== null ? (
-                  <span className="chat-row__last chat-row__last--next">→ {titleOf(chat.successor) ?? t.chats.successor}</span>
+                {chat.continued !== undefined || chat.successor !== null ? (
+                  <ContinuedLine chat={chat} titleOf={titleOf} />
                 ) : (
                   chat.last !== null && <span className="chat-row__last">{chat.last.text}</span>
                 )}

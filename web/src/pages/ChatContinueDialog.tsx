@@ -7,14 +7,15 @@ import { useChatAccounts } from './useChatAccounts.js'
 
 interface Props {
   chat: ChatCard
-  /** The chat that goes on from this one, the old one archived with it as its successor. */
+  /** The chat that goes on from this one: an active one is archived with it as its successor, an archived one stays. */
   onContinued: (next: ChatCard) => void
   onClose: () => void
 }
 
 /**
- * "Continue in new session…" of a chat's ⋯ menu (BTN-1776): the renewal window without a message, offering first what
- * the chat runs on. The new chat starts its session with the user's first message (`chats/continue`).
+ * "Continue in new session…" of a chat's ⋯ menu (BTN-1776) and "Continue in a new session" of an archived chat, a fork
+ * (BTN-2072): the renewal window without a message, offering first what the chat runs on. The new chat starts its
+ * session with the user's first message (`chats/continue`).
  */
 export function ChatContinueDialog({ chat, onContinued, onClose }: Props) {
   const { query } = useLive()

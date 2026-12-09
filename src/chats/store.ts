@@ -181,6 +181,22 @@ export class ChatStore {
     )
     return { chats: rows.slice(0, ARCHIVE_PAGE).map(recordOf), more: rows.length > ARCHIVE_PAGE }
   }
+
+  /** The chats that go on from each of `ids` (their `previous`, BTN-2072), oldest first; an active one as memory has it. */
+  async continuations(ids: string[]): Promise<Map<string, ChatRecord[]>> {
+    const found = new Map<string, ChatRecord[]>()
+    if (ids.length === 0) return found
+    await this.deps.writes.settled()
+    const { rows } = await this.deps.db.query<ChatRow>(
+      `select ${COLUMNS} from chats where previous in (${ids.map((_, index) => `$${index + 1}`).join(', ')}) order by created_at, id`,
+      ids,
+    )
+    for (const row of rows) {
+      const chat = this.chats.get(row.id) ?? recordOf(row)
+      found.set(row.previous!, [...(found.get(row.previous!) ?? []), chat])
+    }
+    return found
+  }
 }
 
 /** `[chat, sessionId]` of the machine's active chats with a session: handed back at its connection (`ChatSessions`, BTN-1772). */

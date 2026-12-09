@@ -35,6 +35,7 @@ export const chatsEn: typeof chatsRu = {
   newer: 'Newer',
   older: 'Older',
   successor: 'Continued in a new session',
+  moreContinued: (count: number) => `${count} more ${plural('en', count, { one: 'continuation', other: 'continuations' })}`,
   menu: {
     label: 'Chat actions',
     remote: 'Open in Remote Control',
