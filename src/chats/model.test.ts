@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionView } from '../state.js'
-import { archiveDue, cardOf, isChatName, isChatSession, lastAtOf, lastMessageOf, SAID_CHARS, sortActive, stateOf, unreadOf, withSaid, type ChatCard, type ChatRecord } from './model.js'
+import { archiveDue, cardOf, chatRefOf, isChatName, isChatSession, lastAtOf, lastMessageOf, SAID_CHARS, sortActive, stateOf, unreadOf, withSaid, type ChatCard, type ChatRecord } from './model.js'
 
 const NOW = new Date('2026-11-18T12:00:00.000Z')
 
@@ -76,6 +76,15 @@ describe('chat names', () => {
     expect(isChatSession(views, 'session-1')).toBe(true)
     expect(isChatSession(views, 'session-2')).toBe(false)
     expect(isChatSession(views, 'session-3')).toBe(false)
+  })
+
+  it('names a chat for the event log by its card title, cut, and by none while it has no words yet (BTN-2056)', () => {
+    expect(chatRefOf(chat({ name: 'Review the log', title: 'Other' }))).toEqual({ id: 'chat-0123456789ab', project: chat().project, name: 'Review the log' })
+    expect(chatRefOf(chat({ title: 'Speed up the build' })).name).toBe('Speed up the build')
+    expect(chatRefOf(chat()).name).toBe('Why is the build slow?')
+    expect(chatRefOf(chat({ first: '  ' })).name).toBeNull()
+    expect(chatRefOf(chat({ first: null })).name).toBeNull()
+    expect(chatRefOf(chat({ first: 'x'.repeat(300) })).name).toHaveLength(100)
   })
 })
 

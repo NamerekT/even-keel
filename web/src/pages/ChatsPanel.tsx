@@ -61,11 +61,14 @@ export function ActiveTab({ count }: { count: number }) {
 interface Props {
   project: string
   chats: ProjectChatsView
+  /** The chat whose window the address asks for (BTN-2056), opened once the list holds it; `onLinked` then. */
+  linked?: string | null
+  onLinked?: () => void
   onClose: () => void
 }
 
 /** The project's chats (BTN-1231): the active ones as cards, the archive by pages, a new session from the corner. */
-export function ChatsPanel({ project, chats, onClose }: Props) {
+export function ChatsPanel({ project, chats, linked = null, onLinked, onClose }: Props) {
   const [section, setSection] = useState<Section>('active')
   const [opened, setOpened] = useState<ChatCard | null>(null)
   const [creating, setCreating] = useState(false)
@@ -96,6 +99,16 @@ export function ChatsPanel({ project, chats, onClose }: Props) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+  // A chat no longer active stays unopened: the list is all the link can show.
+  useEffect(() => {
+    if (linked === null || chats.chats == null) return
+    const found = chats.chats.find((chat) => chat.id === linked)
+    if (found !== undefined) {
+      setSection('active')
+      setOpened(found)
+    }
+    onLinked?.()
+  }, [linked, chats.chats, onLinked])
   // The open chat follows the list: its state, its title and its session as they come.
   const shown = opened === null ? null : (chats.chats?.find((chat) => chat.id === opened.id) ?? opened)
   const active = chats.chats ?? []

@@ -269,13 +269,33 @@ export function keptTitleOf(chat: ChatRecord): string | null {
   return chat.title === chat.id ? null : chat.title
 }
 
+/** The chat's title as its card shows it: the user's name, the CLI's title, the first message; `null` — none yet. */
+export function chatTitleOf(chat: ChatRecord): string | null {
+  return chat.name ?? keptTitleOf(chat) ?? chat.first
+}
+
+/** The longest chat title a notification and the event log carry. */
+const REF_NAME_CHARS = 100
+
+/** A chat as the event log and the notifications name it (BTN-2056): by its title, never by its id. */
+export interface ChatRef {
+  id: string
+  project: string
+  name: string | null
+}
+
+export const chatRefOf = (chat: ChatRecord): ChatRef => {
+  const title = chatTitleOf(chat)?.trim()
+  return { id: chat.id, project: chat.project, name: title === undefined || title === '' ? null : cut(title, REF_NAME_CHARS) }
+}
+
 export function cardOf(chat: ChatRecord, view: SessionView | undefined, starting: boolean, now: Date): ChatCard {
   const last = (chat.archivedAt === null ? lastMessageOf(view) : null) ?? chat.last
   const state = stateOf(chat, view, starting || (chat.pending !== null && chat.sessionId === null), now)
   return {
     id: chat.id,
     project: chat.project,
-    title: chat.name ?? keptTitleOf(chat) ?? chat.first,
+    title: chatTitleOf(chat),
     agent: chat.agent,
     account: chat.account,
     model: chat.model,

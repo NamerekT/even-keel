@@ -10,6 +10,7 @@ import {
   archiveDue,
   CHAT_PREFIX,
   cardOf,
+  chatRefOf,
   cut,
   keptTitleOf,
   lastAtOf,
@@ -25,6 +26,7 @@ import {
   type ChatMachines,
   type ChatPage,
   type ChatRecord,
+  type ChatRef,
 } from './model.js'
 import type { ChatPlace } from './places.js'
 import { handoverOf, renewPrompt, withHandover, type ChatPast, type PastWhere } from './prompt.js'
@@ -160,6 +162,11 @@ export class ProjectChats {
   /** The project's active chats, those that wait for the user first; of every project when none is named. */
   list(project?: string): ChatCard[] {
     return sortActive(this.deps.store.active(project).map((chat) => this.cardOf(chat)))
+  }
+
+  /** The active chats of every project as the event log names them (BTN-2056). */
+  refs(): ChatRef[] {
+    return this.deps.store.active().map(chatRefOf)
   }
 
   /** Page `page` of the project's archive, newest first, only the chats with `words` when given. */

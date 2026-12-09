@@ -193,6 +193,10 @@ function draftOf(event: PageEvent, relative: RelativeOf, repo?: string): EventDr
       : { level: 'warning', notice: notice('eventLog.ciRed', params), place: { view: 'ci', project: event.project } }
   }
   if (event.kind === 'ask') return { level: 'warning', notice: notice('eventLog.ask', { task: event.task }), place: { view: 'ask', project: event.project, task: event.task } }
+  if (event.kind === 'chatAsk') {
+    const params = { project: event.project, chat: event.chat, ...(event.name !== null && { name: event.name }) }
+    return { level: 'warning', notice: notice('eventLog.chatAsk', params), place: { view: 'chat', project: event.project, chat: event.chat } }
+  }
   if (event.kind === 'conflict') {
     return { level: 'error', notice: notice('eventLog.conflict', { project: event.project, into: event.into }), place: { view: 'project', project: event.project } }
   }

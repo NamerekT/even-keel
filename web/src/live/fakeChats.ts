@@ -75,11 +75,21 @@ function card(state: EvenKeelState, project: string, patch: Partial<ChatCard> & 
   }
 }
 
+/**
+ * The waiting chat's id in the service's shape (`chat-<12 hex>`, `isChatName`), one per project, so the link of its
+ * question's notification opens it: `/p/<project>#<id>` (BTN-2056).
+ */
+export function waitingChatId(project: string): string {
+  let hash = 0x811c9dc5
+  for (const char of project) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0
+  return `chat-${hash.toString(16).padStart(8, '0')}0001`
+}
+
 function active(state: EvenKeelState, project: string): ChatCard[] {
   const work = state.account.accounts.find((entry) => entry.agent === 'claude' && !entry.global)?.key ?? accountOf(state, 'claude', 'global')
   return [
     card(state, project, {
-      id: `${project}-chat-1`,
+      id: waitingChatId(project),
       title: 'Why does the release script skip the changelog',
       account: work,
       state: 'waiting',
@@ -301,7 +311,7 @@ export function fakeChats(mode: string | null) {
         if (card.state === 'working') return [{ ...session(card.id, card.context?.tokens ?? 0, 'working'), ...own }]
         if (card.cutOff === true) return [{ ...session(card.id, card.context?.tokens ?? 0, 'waiting'), ...own, cutOff: true }]
         // `?chats=permission`: the first chat's session waits on a tool call to approve (BTN-1769).
-        if (mode === 'permission' && card.state === 'waiting' && card.id.endsWith('-chat-1')) {
+        if (mode === 'permission' && card.state === 'waiting' && card.id === waitingChatId(card.project)) {
           return [{ ...session(card.id, card.context?.tokens ?? 0, 'waiting'), ...own, waitingFor: 'permission prompt', asking: true, ask: FAKE_PERMISSION }]
         }
         // `?chats=packagesChanged`: the answered chat's session runs on packages the project changed since, until its Reconnect (BTN-2044).
