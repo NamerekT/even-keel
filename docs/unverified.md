@@ -399,6 +399,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 432 | [A session's push on real channels](unverified/notify.md#a-sessions-push-on-real-channels-btn-2053) | Claude task sessions and project chats that call `PushNotification`, with a notification channel or the page open | no toast or no notification, the text comes uncut or cut mid-word, a tap opens the wrong page, an old call notifies again after a restart; the session's own chat still has the whole text | — |
 | 433 | [A closed question's notification on a real phone](unverified/notify.md#a-closed-questions-notification-on-a-real-phone-btn-2060) | "Browser and phone" on Android Chrome and the iPhone Home Screen app, ntfy channels | an answered question's notification stays fresh with its buttons, a late push says "now", a replacement sounds, or an open question turns "Answered" after a hub restart; answer from the page as before | — |
 | 434 | [Back from chat to chat on a phone](unverified/page.md#back-from-chat-to-chat-on-a-phone-btn-2071) | anyone opening chats on a phone | the back gesture from an archived chat closes the panel or skips the chat it came from; press its "Continued in …" or the chat's card instead | — |
+| 435 | [A press's new value sooner on the hub](unverified/page.md#a-presss-new-value-sooner-on-the-hub-btn-2068) | anyone pressing a control on the page | the old value stays on screen 0.1–0.5 s after the answer as before; `logs/even-keel.log`'s `state: a build took` lines name the slow parts | — |
 
 ### Waiting for the event / not checked by choice
 
