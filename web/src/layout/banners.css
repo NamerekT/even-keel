@@ -15,6 +15,16 @@
   gap: 8px 16px;
 }
 
+/* The blocked page's text with its command under it, the command as wide as it is (BTN-2019). */
+.banner__inner.banner__inner--stack {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.banner__command {
+  max-width: 100%;
+}
+
 .banner__link {
   color: inherit;
   font-weight: 600;

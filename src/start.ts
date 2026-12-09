@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, unwatchFile, watchFile } from 'node:fs'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { KeyTries } from './access/key-tries.js'
@@ -9,8 +9,8 @@ import { startDiagnostics } from './diagnostics/start-watch.js'
 import { logFatalErrors } from './diagnostics/stop.js'
 import { fetchOverHttp1 } from './fetch-dispatcher.js'
 import { guardHosts, guardToken } from './guard.js'
-import { configPath, home, loadEnv, root, stateDirOf } from './locations.js'
-import { causeLine, englishOf, noticeWithCause, sameNotice } from './notice/notice.js'
+import { configPath, home, loadEnv, root, source, stateDirOf } from './locations.js'
+import { causeLine, englishOf, noticeWithCause, sameNotice, type Notice } from './notice/notice.js'
 import { holdGatewayPort, releaseHeldPort } from './packages/held-port.js'
 import { createBlockedServer } from './server.js'
 import { joinedHub, machineOnly, waitForJoin } from './service/machine-process.js'
@@ -78,8 +78,23 @@ async function serveBlocked(error: unknown): Promise<BlockedPage> {
   const token = guardToken(process.env, listen.host)
   const hosts = guardHosts(listen.host, await allowedHosts(configPath()))
   const keyTries = new KeyTries()
-  const deps = { guard: () => ({ hosts, token, keyTries }), publicDir: join(root, 'dist', 'web'), reason: noticeWithCause(error) }
+  const { readRecord, RESULT_FILE } = await import('./updates/runner.js')
+  const { shownReason } = await import('./updates/blocked-reason.js')
+  const { installed } = await import('./updates/watcher.js')
+  const recordFile = join(home, RESULT_FILE)
+  const current = installed(root).version
+  const shownOf = (reason: Notice) => shownReason(reason, readRecord(recordFile), current, source)
+  const reason = noticeWithCause(error)
+  const deps = { guard: () => ({ hosts, token, keyTries }), publicDir: join(root, 'dist', 'web'), reason, shown: shownOf(reason) }
   const server = createBlockedServer(deps)
+  // A rollback that brought this version back writes its outcome up to two minutes after this start (BTN-2019).
+  const reshow = () => {
+    const shown = shownOf(deps.reason)
+    if (sameNotice(shown, deps.shown)) return
+    deps.shown = shown
+    server.closeAllConnections()
+  }
+  watchFile(recordFile, { interval: 2_000 }, reshow)
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
     server.listen(listen.port, listen.host, () => {
@@ -93,10 +108,12 @@ async function serveBlocked(error: unknown): Promise<BlockedPage> {
       const reason = noticeWithCause(error)
       if (sameNotice(reason, deps.reason)) return
       deps.reason = reason
+      deps.shown = shownOf(reason)
       if (!(error instanceof DatabaseHeldError)) logBlocked(error)
       server.closeAllConnections()
     },
     close: () => new Promise<void>((resolve, reject) => {
+      unwatchFile(recordFile, reshow)
       server.close((error) => error === undefined ? resolve() : reject(error))
       server.closeAllConnections()
     }),

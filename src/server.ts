@@ -367,13 +367,14 @@ export function createEvenKeelServer(deps: ServerDeps): Server {
 
 /**
  * The page alone, for a service that started nothing — its storage is from a newer Even Keel or cannot be migrated:
- * `/api/events` sends the reason as the event `blocked`, the other API calls get 503.
+ * `/api/events` sends the reason as the event `blocked`, the other API calls get 503 with it. `shown` is the page's own
+ * wording of it, without a path and with the command that gets out (BTN-2019); the update process reads the 503's code.
  */
-export function createBlockedServer(deps: { guard: () => GuardSettings; publicDir: string; reason: Notice }): Server {
+export function createBlockedServer(deps: { guard: () => GuardSettings; publicDir: string; reason: Notice; shown?: Notice }): Server {
   return guardedServer(deps.guard, async (request, response) => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname
     if (request.method === 'GET' && path === '/api/events') {
-      eventWriter(response).write(formatEvent('blocked', deps.reason))
+      eventWriter(response).write(formatEvent('blocked', deps.shown ?? deps.reason))
       return
     }
     if (path.startsWith('/api/')) sendJson(response, 503, { error: englishOf(deps.reason), notice: deps.reason })

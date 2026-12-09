@@ -37,6 +37,15 @@ export const ADVICE = {
   'storage.newer': () => 'put back its *.bak copy or update Even Keel',
   'storage.held': () => 'wait for it to finish or close the other Even Keel instance',
   'storage.newerDatabase': () => 'update Even Keel',
+  'storage.newerRolledBack': (p) =>
+    p.checkout ? `bring ${p.to} back: run the commands below in Even Keel's folder, then start the service` : `bring ${p.to} back from a terminal with the command below`,
+  'storage.newerShown': (p) => {
+    if (p.command === undefined) return "update Even Keel's folder to its latest release tag, run npm ci and npm run build, then start the service"
+    const version = p.to === undefined ? 'its latest version' : `${p.to} or later`
+    return p.checkout
+      ? `update Even Keel to ${version}: run the commands below in its folder, then start the service`
+      : `update Even Keel to ${version} from a terminal with the command below`
+  },
   'link.buffered': () => "turn the proxy's buffering off for the hub's address",
   'machines.buffered': () => "turn that proxy's buffering off for the hub's address for machines",
   'link.token': () => 'connect the machine again with a new token from the hub',

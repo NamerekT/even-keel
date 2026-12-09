@@ -15,6 +15,7 @@ import { fakeCi, fakeMainCi } from './fakeCi.js'
 import { EVENT_MS, fakeEvent } from './fakeEvents.js'
 import { fakeUpdates } from './fakeUpdates.js'
 import { fakeBackup } from './fakeBackup.js'
+import { fakeBlocked } from './fakeBlocked.js'
 import { fakeConfigConflictCommand, fakeConfigConflicts } from './fakeConfigConflicts.js'
 import { FAKE_PROJECTS, FAKE_PULL_READINESS, FAKE_VOCABULARY, fakeHandEdit } from './fakeConfig.js'
 import { fakeNotify, fakeNotifyQuery } from './fakeNotify.js'
@@ -113,6 +114,7 @@ export function createFakeSource(search: string): LiveSource {
   let current: LiveSnapshot = {
     state: link === 'connecting' ? null : fakeState(huly, idle, contextTokens, launches, params.get('account'), params.get('limit'), params.get('usage')),
     link,
+    ...(params.has('blocked') && { blocked: fakeBlocked(params.get('blocked')!) }),
   }
   if (params.get('window') === 'unknown') {
     const session = current.state?.sessions.find((view) => view.task === 'ABC-5')

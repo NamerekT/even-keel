@@ -394,6 +394,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 427 | [Reconnect with the project's current packages](unverified/sessions.md#reconnect-with-the-projects-current-packages-btn-2041) | Claude task sessions and project chats (BTN-2044) running while a package of their project is turned on or off | no banner, a banner that stays after Reconnect, or a session that comes back without the new tools or without its history; "New session" still starts one with the current set | — |
 | 428 | [The CI tools of a fix session and a chat](unverified/ci.md#the-ci-tools-of-a-fix-session-and-a-chat-btn-2043) | fix sessions of a red main and project chats that read their CI themselves | a tool errors or is missing; the fix prompt's log tail and the CI panel stay as before | — |
 | 429 | [The stored project attribution on a live Tally database](unverified/sessions.md#the-stored-project-attribution-on-a-live-tally-database-btn-2039) | installations with stats on, after Tally's step 28 | `/stats` and Leaks reads stay as slow as before, or a group lags behind the config until the next run; the numbers are not affected | — |
+| 430 | [The recovery command on the blocked page](unverified/updating.md#the-recovery-command-on-the-blocked-page-btn-2019) | an update whose target ran its storage steps and was rolled back | the page keeps the general "update Even Keel" with `even-keel update` instead of the exact version; `logs/update.log` has the command | — |
 
 ### Waiting for the event / not checked by choice
 

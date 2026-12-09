@@ -23,5 +23,10 @@ export const STARTUP_NOTICES = {
   'storage.writeFailed': (p: { file: string }) => `storage: could not write ${p.file}; the files written before it are put back from their copies`,
   'storage.newerDatabase': (p: { file: string; version: number; known: number }) =>
     `storage: the database ${p.file} is from a newer version of Even Keel (schema ${p.version}, this one knows up to ${p.known})`,
+  // The blocked page's own words for the two above (BTN-2019): no path, the command under the text.
+  'storage.newerRolledBack': (p: { from: string; to: string; command: string; checkout: boolean }) =>
+    `storage: the update to ${p.to} failed after ${p.to} had already moved the stored state on, and ${p.from}, brought back, cannot read it`,
+  'storage.newerShown': (p: { version: number; known: number; to?: string; command?: string; checkout: boolean }) =>
+    `storage: the stored state is from a newer version of Even Keel (schema ${p.version}, this one knows up to ${p.known})`,
   'storage.importFailed': (p: { file: string }) => `storage: could not move the state files into ${p.file}; no database was made and the files are as they were`,
 }

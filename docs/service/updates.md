@@ -69,6 +69,13 @@ A failed stop in the rollback is ignored (the service may be down already); any 
 
 The rollback puts back the code, not the stored state. A target that started has already run its storage steps, so the version brought back finds its files or database from a newer version and stays blocked: it answers `/api/state` with 503 and a `storage.newer*` notice. The answer of such a rollback fails with the command that brings the target back (`recoveryOf`): `even-keel update <target>` for a package, the checkout of the tag, `npm ci`, the build and a start for a checkout. It goes into `update.log` and the failure's output, which the update window's **Details** shows once the target runs again. Restoring the automatic copy the target made before its steps (`state/backups/even-keel-auto-…`) is not done: everything the target wrote meanwhile would be lost.
 
+**Stored state from a newer version** (BTN-2019). The blocked page says it in its own words, not the log's: `shownReason` (`src/updates/blocked-reason.ts`) turns `storage.newer` and `storage.newerDatabase` into a notice without the file's path, with the command to copy under the text (`CommandBlock`). The 503 of `/api/*` and the log keep the original notice: the update process tells a blocked service by its `storage.newer` prefix. Which notice, from `logs/update.json`:
+
+- `storage.newerRolledBack` — the record is a failed update from this version, rolled back, whose target is newer: "bring <target> back", with `even-keel update <target>` for a package, `git checkout <tag>`, `npm ci`, `npm run build` and a start for a checkout.
+- `storage.newerShown` — otherwise: the schema numbers and the update to the newest version an update or a revert of the record names above this one (`<version> or later`), else to the latest (`even-keel update`); a checkout with no version to name gets the steps in words and no command.
+
+The rollback writes the record up to `ANSWER_MS` after the version brought back started blocked, so the blocked service watches `update.json` (every 2 s) and, when the notice changes, closes the page's stream: the page reconnects and gets the new one. `dev:fake` shows each case with `?blocked=rolledBack|rolledBackCheckout|newer|newerCheckout|damaged`.
+
 ## The outcome
 
 - **Where.** The record goes to `logs/update.json` of the data folder (a temporary file and a rename), the log of every step and its output to `logs/update.log` (appended). Neither is under `state/`, so they are no state format. A process that could not even be started (no `dist/src/updates/run.js`) is a `launch` failure, kept in memory.

@@ -32,6 +32,15 @@ export const adviceRu = {
   'storage.newer': () => 'верните его копию *.bak или обновите Even Keel',
   'storage.held': () => 'дождитесь его завершения или закройте другой экземпляр Even Keel',
   'storage.newerDatabase': () => 'обновите Even Keel',
+  'storage.newerRolledBack': (p) =>
+    p.checkout ? `верните ${p.to}: выполните команды ниже в папке Even Keel, затем запустите службу` : `верните ${p.to} из терминала командой ниже`,
+  'storage.newerShown': (p) => {
+    if (p.command === undefined) return 'переведите папку Even Keel на последний тег релиза, выполните npm ci и npm run build, затем запустите службу'
+    const version = p.to === undefined ? 'последней версии' : `${p.to} или новее`
+    return p.checkout
+      ? `обновите Even Keel до ${version}: выполните команды ниже в его папке, затем запустите службу`
+      : `обновите Even Keel до ${version} из терминала командой ниже`
+  },
   'link.buffered': () => 'отключите у прокси буферизацию для адреса хаба',
   'machines.buffered': () => 'отключите у этого прокси буферизацию для адреса хаба для машин',
   'link.token': () => 'подключите машину заново с новым токеном из хаба',

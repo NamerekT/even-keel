@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import type { EvenKeelState } from '../../src/state.js'
-import { pickLanguage, say, setAccountNames, setLanguage, setProjectLabels, t } from './i18n/index.js'
+import { pickLanguage, say, sentence, setAccountNames, setLanguage, setProjectLabels, t } from './i18n/index.js'
 import { accountName } from './accountName.js'
 import { ActivityBar } from './layout/ActivityBar.js'
 import { BasementSlot } from './layout/Basement.js'
@@ -17,6 +17,7 @@ import { MachinePanel } from './layout/MachinePanel.js'
 import { EventToasts } from './layout/EventToasts.js'
 import { FallbackToasts } from './layout/Fallbacks.js'
 import { UpdateProgressToast, UpdateResultToast, UpdateToast, UpdateWindow } from './layout/Updates.js'
+import { CommandBlock } from './ui/blocks.js'
 import { Loading } from './ui/Loader.js'
 import { ToastStack } from './ui/Toast.js'
 import { useLive } from './live/context.js'
@@ -57,16 +58,20 @@ export function App() {
     void pruneDrafts(knownTasks(state), knownSessions(state))
   }, [state])
 
-  if (blocked !== undefined)
+  if (blocked !== undefined) {
+    // The command that gets out of stored state from a newer version (BTN-2019), under the text to copy.
+    const command = blocked.code === 'storage.newerRolledBack' || blocked.code === 'storage.newerShown' ? blocked.params.command : undefined
     return (
       <div className="app" key={language}>
         <div className="banner banner--error" role="alert">
-          <div className="banner__inner">
-            <span>{t.app.blocked(say(blocked))}</span>
+          <div className={command === undefined ? 'banner__inner' : 'banner__inner banner__inner--stack'}>
+            <span>{t.app.blocked(sentence(say(blocked)))}</span>
+            {command !== undefined && <CommandBlock command={command} className="banner__command" />}
           </div>
         </div>
       </div>
     )
+  }
 
   return (
     <MachineFilterProvider>
