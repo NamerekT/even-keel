@@ -361,7 +361,7 @@ describe('Even Keel HTTP server', () => {
   it('drives the chain through POST commands and acknowledges them', async () => {
     const response = await post('/api/chain/start', { project: 'ABC' })
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ ok: true })
+    expect(await response.json()).toEqual({ ok: true, state: expect.any(Number) })
 
     await post('/api/chain/resume', { project: 'ABC' })
     await post('/api/chain/stop', { project: 'ABC' })
@@ -532,7 +532,7 @@ describe('Even Keel HTTP server', () => {
   it('drives the Claude sign-in through POST commands', async () => {
     const response = await post('/api/account/add')
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ ok: true })
+    expect(await response.json()).toEqual({ ok: true, state: expect.any(Number) })
 
     await post('/api/account/code', { code: 'abc#def' })
     await post('/api/account/cancel')

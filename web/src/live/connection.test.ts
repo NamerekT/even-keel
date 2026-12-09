@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EvenKeelState } from '../../../src/state.js'
-import { LiveConnection, type EventStream } from './connection.js'
+import { COMMAND_SETTLE_MS, LiveConnection, type EventStream } from './connection.js'
 import { FAKE_SHARED } from './fakeConfig.js'
 
 class FakeStream implements EventStream {
@@ -93,7 +93,7 @@ describe('LiveConnection', () => {
   let showSignIn: ReturnType<typeof vi.fn<() => void>>
   let live: LiveConnection
   let commands: { name: string; body: Record<string, unknown> }[]
-  let answer: () => Promise<void>
+  let answer: () => Promise<number | undefined | void>
 
   const last = () => streams.at(-1)!
 
@@ -363,6 +363,78 @@ describe('LiveConnection', () => {
     finish()
     await pending
     expect(live.snapshot().state).toEqual({ ...state('before'), unattended: true })
+  })
+
+  describe('a command that names the state build serving it (BTN-2066)', () => {
+    const watch = (promise: Promise<void>) => {
+      const seen = { done: false }
+      void promise.then(() => { seen.done = true })
+      return seen
+    }
+
+    it('finishes only once the stream says a build up to its number went out', async () => {
+      last().emit('state', state('before'))
+      answer = async () => 3
+      const seen = watch(live.command('start', { project: 'ABC' }))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(seen.done).toBe(false)
+      last().emit('stateBuilt', { call: 2 })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(seen.done).toBe(false)
+      last().emit('stateBuilt', { call: 4 })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(seen.done).toBe(true)
+    })
+
+    it('finishes at once when the build mark came before the answer', async () => {
+      last().emit('state', state('before'))
+      answer = async () => {
+        last().emit('stateBuilt', { call: 3 })
+        return 3
+      }
+      await live.command('start', { project: 'ABC' })
+    })
+
+    it('lets go after the limit when no mark comes', async () => {
+      last().emit('state', state('before'))
+      answer = async () => 3
+      const seen = watch(live.command('start', { project: 'ABC' }))
+      await vi.advanceTimersByTimeAsync(COMMAND_SETTLE_MS - 1)
+      expect(seen.done).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(seen.done).toBe(true)
+    })
+
+    it('does not wait while the link is not live', async () => {
+      answer = async () => 3
+      await live.command('start', { project: 'ABC' })
+    })
+
+    it('lets go on a whole state', async () => {
+      last().emit('state', state('before'))
+      answer = async () => 2
+      const seen = watch(live.command('start', { project: 'ABC' }))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(seen.done).toBe(false)
+      last().emit('state', state('after'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(seen.done).toBe(true)
+    })
+
+    it('counts a new stream from the start: a restarted service numbers its builds anew', async () => {
+      last().emit('state', state('before'))
+      last().emit('stateBuilt', { call: 50 })
+      last().fail(2)
+      vi.advanceTimersByTime(1_000)
+      last().emit('state', state('restarted'))
+      answer = async () => 2
+      const seen = watch(live.command('start', { project: 'ABC' }))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(seen.done).toBe(false)
+      last().emit('stateBuilt', { call: 2 })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(seen.done).toBe(true)
+    })
   })
 
   it('replaces the patch base with a complete frame after reconnecting', async () => {

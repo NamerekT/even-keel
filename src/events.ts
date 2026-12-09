@@ -46,6 +46,8 @@ export class EventHub {
   private readonly watchers = new Map<string, Watcher[]>()
   /** How many times `broadcastSoon` ran per event: a build of the latest producer serves every call up to it. */
   private readonly calls = new Map<string, number>()
+  /** The latest call of `settleSoon` per event whose build no page was told of yet. */
+  private readonly awaited = new Map<string, number>()
 
   /** `parted` — the events whose object data goes in parts after the first frame, with their keyed parts. */
   constructor(private readonly parted: Record<string, KeyedParts> = {}) {}
@@ -160,6 +162,10 @@ export class EventHub {
    */
   broadcastSoon(event: string, produce: () => unknown): void {
     this.calls.set(event, (this.calls.get(event) ?? 0) + 1)
+    this.schedule(event, produce)
+  }
+
+  private schedule(event: string, produce: () => unknown): void {
     this.watchSoon(event, produce)
     const pending = this.soon.get(event)
     if (pending !== undefined) {
@@ -190,6 +196,25 @@ export class EventHub {
     const data = produce()
     this.keepBuilt(event, data)
     this.broadcast(event, data)
+    const call = this.calls.get(event) ?? 0
+    const awaited = this.awaited.get(event)
+    if (awaited !== undefined && call >= awaited) {
+      this.awaited.delete(event)
+      this.send(formatEvent(`${event}Built`, { call }))
+    }
+  }
+
+  /**
+   * `broadcastSoon` for a command's answer, run after the caller's synchronous code, so the answer goes first; returns
+   * the call's number. The build that serves it is followed by `<event>Built` with the latest call built, sent even when
+   * the data did not change: the page holds the command's button until then (BTN-2066).
+   */
+  settleSoon(event: string, produce: () => unknown): number {
+    const call = (this.calls.get(event) ?? 0) + 1
+    this.calls.set(event, call)
+    this.awaited.set(event, call)
+    setImmediate(() => this.schedule(event, produce))
+    return call
   }
 
   /** Each build is of the latest producer, so it serves every call made so far. */

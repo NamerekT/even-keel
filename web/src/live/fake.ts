@@ -846,6 +846,8 @@ export function createFakeSource(search: string): LiveSource {
         else if (index === 0) show()
         else setTimeout(show, index * (delay ?? START_STAGE_MS))
       })
+      // The command finishes once its state is shown, as the hub's `stateBuilt` mark lets it (BTN-2066).
+      const landed = saving === null && lag > 0 ? new Promise((resolve) => setTimeout(resolve, lag)) : null
       if (name === 'session/answer') {
         setTimeout(() => {
           if (current.state === null) return
@@ -870,6 +872,7 @@ export function createFakeSource(search: string): LiveSource {
           notify()
         }, DEVICE_MS)
       }
+      await landed
     },
     session: async (sessionId) => {
       await answer()

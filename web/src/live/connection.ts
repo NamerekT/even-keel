@@ -101,7 +101,8 @@ export interface LiveDeps {
   /** Leaves the page for the sign-in screen. */
   showSignIn: () => void
   openEvents: () => EventStream
-  sendCommand: (name: string, body: Record<string, unknown>) => Promise<void>
+  /** Answers the number of the state build that serves the command (`stateBuilt`); none — do not wait for one. */
+  sendCommand: (name: string, body: Record<string, unknown>) => Promise<number | undefined | void>
   fetchSession: (sessionId: string) => Promise<SessionRecord | null>
   fetchTranscript: (sessionId: string, after: number) => Promise<Feed | null>
   fetchCheckpoint: (sessionId: string) => Promise<SessionCheckpoint | null>
@@ -128,6 +129,8 @@ const CLOSED = 2
 const FIRST_RETRY_MS = 1_000
 const MAX_RETRY_MS = 10_000
 const SILENCE_MS = 45_000
+/** How long a command waits for the stream's mark of the state build serving it before it lets go anyway. */
+export const COMMAND_SETTLE_MS = 5_000
 
 export class LiveConnection implements LiveSource {
   private current: LiveSnapshot = { state: null, link: 'connecting' }
@@ -143,6 +146,9 @@ export class LiveConnection implements LiveSource {
   private silenceTimer: ReturnType<typeof setTimeout> | undefined
   private stopped = false
   private asking = false
+  /** The latest state build this stream marked (`stateBuilt`), and the commands waiting for a later one. */
+  private built = 0
+  private readonly settling = new Set<{ call: number; done: () => void }>()
 
   constructor(private readonly deps: LiveDeps) {}
 
@@ -156,6 +162,7 @@ export class LiveConnection implements LiveSource {
     clearTimeout(this.silenceTimer)
     this.stream?.close()
     this.stream = null
+    this.settle(Infinity)
   }
 
   subscribe(listener: () => void): () => void {
@@ -182,8 +189,29 @@ export class LiveConnection implements LiveSource {
     this.retryNow()
   }
 
+  /**
+   * Finishes once the page's state carries the command, not at its answer (BTN-2066): the stream marks the build that
+   * serves it, or sends a whole state; `COMMAND_SETTLE_MS` at most, and no wait while the link is not live.
+   */
   async command(name: string, body: Record<string, unknown> = {}): Promise<void> {
-    await this.deps.sendCommand(name, body)
+    const call = await this.deps.sendCommand(name, body)
+    if (typeof call !== 'number' || call <= this.built || this.current.link !== 'live' || this.stopped) return
+    await new Promise<void>((resolve) => {
+      const waiter = {
+        call,
+        done: () => {
+          clearTimeout(timer)
+          this.settling.delete(waiter)
+          resolve()
+        },
+      }
+      const timer = setTimeout(waiter.done, COMMAND_SETTLE_MS)
+      this.settling.add(waiter)
+    })
+  }
+
+  private settle(upTo: number): void {
+    for (const waiter of [...this.settling]) if (waiter.call <= upTo) waiter.done()
   }
 
   session(sessionId: string): Promise<SessionRecord | null> {
@@ -334,6 +362,14 @@ export class LiveConnection implements LiveSource {
       this.watchSilence()
       this.base = JSON.parse(event.data as string) as EvenKeelState
       this.update({ state: this.base, link: 'live' })
+      // A whole state carries every command answered so far; a restarted service numbers its builds from one again.
+      this.built = 0
+      this.settle(Infinity)
+    })
+    stream.addEventListener('stateBuilt', (event) => {
+      if (stream !== this.stream) return
+      this.built = Math.max(this.built, (JSON.parse(event.data as string) as { call: number }).call)
+      this.settle(this.built)
     })
     // After the whole state the service sends only what changed (BTN-695), against what it sent, not a command's answer.
     stream.addEventListener('statePatch', (event) => {

@@ -551,8 +551,8 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
       sendFailure(response, error)
       return
     }
-    sendJson(response, 200, { ok: true })
-    setImmediate(() => deps.hub.broadcastSoon('state', deps.getState))
+    // `state`: the number the `stateBuilt` mark reaches once the page's state carries the command (BTN-2066).
+    sendJson(response, 200, { ok: true, state: deps.hub.settleSoon('state', deps.getState) })
     return
   }
 
