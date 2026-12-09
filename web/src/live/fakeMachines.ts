@@ -8,6 +8,7 @@ import { MACHINE_PALETTE, machineColors } from '../../../src/link/colors.js'
 import { JOIN_KIND, type JoinRequest } from '../../../src/jobs/model.js'
 import type { FolderProbe, StateTooLarge } from '../../../src/link/view.js'
 import type { EvenKeelState, JobStep, MachineAbout, MachineCard, MachineInvite, MachineKind, MachinePage, MachineProject, MachineRequest, MachineSignIn, MachineView, PoolMachine, ProjectPool, StepJob } from '../../../src/state.js'
+import { localDay } from '../stats/period.js'
 
 /** A string issued in `dev:fake` is joined with this much later (BTN-1056). */
 const JOIN_MS = 3_000
@@ -449,7 +450,28 @@ const MANY_NODES = [3, 4, 5, 6, 7, 8, 9]
 export const fakeMachineNames = (mode: string | null): Record<string, string> =>
   mode === 'many' ? { ...FAKE_MACHINE_NAMES, ...Object.fromEntries(MANY_NODES.map((node) => [`machine-${node}`, `Example node ${node}`])) }
   : mode === 'signIn' ? { ...FAKE_MACHINE_NAMES, 'machine-3': 'Example mini' }
+  : mode === 'revoked' ? { ...FAKE_MACHINE_NAMES, ...Object.fromEntries(Object.keys(REVOKED_DAYS_AGO).map((id) => [id, FAKE_MACHINE_NAMES['machine-2']!])) }
   : FAKE_MACHINE_NAMES
+
+/** `?machines=revoked` (BTN-2047): the desktop joined twice before, under the same name, each copy revoked so many days ago. */
+const REVOKED_DAYS_AGO: Record<string, number> = { 'machine-8': 21, 'machine-9': 40 }
+
+/** The live machines and the revoke times of `?machines=revoked`; nothing for another mode. */
+export function fakeRevokedMachines(mode: string | null, now = Date.now()): Pick<EvenKeelState, 'liveMachines' | 'machineRevoked'> {
+  if (mode !== 'revoked') return {}
+  return {
+    liveMachines: Object.keys(FAKE_MACHINE_NAMES),
+    machineRevoked: Object.fromEntries(Object.entries(REVOKED_DAYS_AGO).map(([id, days]) => [id, now - days * 86_400_000])),
+  }
+}
+
+/** The machines with sessions in a fake stats period: the live ones, and a revoked one up to its revoke day. */
+export function fakePeriodMachines(state: EvenKeelState | null, from: string): string[] {
+  const names = Object.keys(state?.machineNames ?? {})
+  const live = state?.liveMachines ?? names
+  const revoked = state?.machineRevoked ?? {}
+  return names.filter((id) => live.includes(id) || (revoked[id] !== undefined && localDay(new Date(revoked[id]!)) >= from)).sort()
+}
 
 /**
  * The machines each project's pool has in the hub's state (`EvenKeelState.pools`) for `?machines=pooled` and

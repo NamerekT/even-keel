@@ -160,6 +160,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     signIns: ctx.signIns.cards(),
     machineRequests: ctx.machineLink.requests.waiting(),
     machineNames: ctx.machineLink.network.names(),
+    machineRevoked: ctx.machineLink.network.revokedAt(),
     liveMachines: ctx.machineLink.network.live(),
     machineColors: ctx.machineLink.network.colors(),
     machineKinds: { ...ctx.machineLink.network.kinds(), [ctx.machineLink.machines.own()]: OWN_KIND },

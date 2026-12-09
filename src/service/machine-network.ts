@@ -43,6 +43,7 @@ export class MachineNetwork {
   /** By project, every machine of its list, turned on or off; `undefined` until the first `refresh`. */
   private listed: Map<string, string[]> | undefined
   private machineNames: Record<string, string> = {}
+  private revokedAtById: Record<string, number> = {}
   /** The own machine and the joined ones, in the hub's order, as `refresh` last read them; `live` drops the revoked. */
   private joinedIds: string[] = []
   private colorsById: Record<string, string> = {}
@@ -163,6 +164,11 @@ export class MachineNetwork {
     return this.machineNames
   }
 
+  /** When each revoked machine was revoked, epoch ms (BTN-2047): the stats filters mark it by the day. */
+  revokedAt(): Record<string, number> {
+    return this.revokedAtById
+  }
+
   /**
    * The machines the hub has now (BTN-1552): the own one first, then the joined ones not revoked, as the machines panel
    * lists them. What decides "several machines"; `names` keeps the gone ones to label old sessions and lanes.
@@ -222,6 +228,7 @@ export class MachineNetwork {
   async refresh(): Promise<void> {
     const machines = await this.options.store.listMachines()
     this.revokedIds = new Set(machines.filter((record) => record.revokedAt !== null).map((record) => record.id))
+    this.revokedAtById = Object.fromEntries(machines.flatMap((record) => (record.revokedAt === null ? [] : [[record.id, record.revokedAt]])))
     this.machineNames = Object.fromEntries(machines.map((record) => [record.id, record.name]))
     const own = this.options.own()
     this.joinedIds = machines.filter((record) => record.id === own || record.joinedAt !== null).map((record) => record.id)
@@ -422,6 +429,8 @@ export class MachineNetwork {
     this.peers.delete(record.id)
     this.taken.delete(record.id)
     this.revokedIds.add(record.id)
+    const at = (await this.options.store.machine(record.id))?.revokedAt
+    if (at !== null && at !== undefined) this.revokedAtById = { ...this.revokedAtById, [record.id]: at }
     this.options.log(`machines: machine ${record.id} (${record.name}) was revoked`)
     this.options.poolCounted?.()
     this.options.changed()

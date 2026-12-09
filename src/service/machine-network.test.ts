@@ -178,9 +178,12 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     await network.refresh()
     expect(network.live()).toEqual([OWN, LAPTOP])
 
+    expect(network.revokedAt()).toEqual({})
     await network.revoke(LAPTOP)
     expect(network.live()).toEqual([OWN])
     expect(Object.keys(network.names())).toContain(LAPTOP)
+    expect(Object.keys(network.revokedAt())).toEqual([LAPTOP])
+    expect(network.revokedAt()[LAPTOP]).toBeGreaterThan(0)
   })
 
   it("counts the project's machines for its width: every one of its list, turned on or off, the revoked ones apart (BTN-1571)", async () => {

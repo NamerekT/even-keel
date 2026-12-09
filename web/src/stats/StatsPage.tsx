@@ -14,6 +14,7 @@ import { keySlots } from '../state.js'
 import { AnswerNotice, Segmented, isStale, loadedData, useStatsAnswer, type FoldControl } from './common.js'
 import { useFolds, type Fold } from './folds.js'
 import { chartData, dayCosts, firstDay, projectColors, projectTotals, type Metric } from './history.js'
+import { MachineSelect } from './machineOptions.js'
 import { markPlaces, pickMark } from './marks.js'
 import { autoStep, localDay, resolvePeriod, type DayRange, type PeriodChoice } from './period.js'
 import { PeriodPicker } from './PeriodPicker.js'
@@ -166,16 +167,7 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
               onChange={(account) => setView({ account: account || null })}
             />
           </label>
-          {Object.keys(machineNames).length > 1 && (
-            <label className="stats-page__filter">
-              {t.stats.machine}
-              <Select
-                value={view.machine ?? ''}
-                options={[{ value: '', label: t.stats.all }, ...Object.entries(machineNames).map(([id, name]) => ({ value: id, label: name }))]}
-                onChange={(machine) => setView({ machine: machine || undefined })}
-              />
-            </label>
-          )}
+          <MachineSelect className="stats-page__filter" state={state} inPeriod={period?.machines} value={view.machine} onChange={(machine) => setView({ machine })} />
         </div>
       </PageHead>
 

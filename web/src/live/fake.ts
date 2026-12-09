@@ -48,7 +48,7 @@ import { FAKE_MENU } from './fakeMenu.js'
 import { fakeProfiles, fakeProfileStatuses, fakeProfilesQuery, fakeSaved } from './fakeProfiles.js'
 import { fakeTrackerProblems, withFeedScopeRefusal, withOrgScopeRefusal, withProfileOff, withPublicSources, withScopeRefusal, withTemplateLabels, withTrackerDown } from './fakeTrackers.js'
 import { fakeJob } from './fakeCreation.js'
-import { FakeNetwork, fakeMachineColors, fakeMachineCommand, fakeMachineLaneWait, fakeMachineNames, fakeMachinePools, fakeMachineRequests, fakeMachineSignIns } from './fakeMachines.js'
+import { FakeNetwork, fakeMachineColors, fakeMachineCommand, fakeMachineLaneWait, fakeMachineNames, fakeMachinePools, fakeMachineRequests, fakeMachineSignIns, fakePeriodMachines, fakeRevokedMachines } from './fakeMachines.js'
 import { fakeCheck, fakeGitChanges, fakeNoProjects } from './fakeProjects.js'
 import { fixGroupSteps, withFixGroupBase } from './fakeFixGroup.js'
 import { REORDER_MS, reorderStep } from './fakeReorder.js'
@@ -173,7 +173,7 @@ export function createFakeSource(search: string): LiveSource {
   if (params.has('machines') && current.state !== null) {
     current.state.machineSignIns = fakeMachineSignIns(current.state, params.get('machines'), params.get('machineCopy'))
     current.state.machineNames = fakeMachineNames(params.get('machines'))
-    Object.assign(current.state, fakeMachineColors(current.state.machineNames))
+    Object.assign(current.state, fakeMachineColors(current.state.machineNames), fakeRevokedMachines(params.get('machines')))
     const pools = fakeMachinePools(current.state.projects, params.get('machines'))
     if (pools !== undefined) current.state.pools = pools
   }
@@ -1014,7 +1014,8 @@ export function createFakeSource(search: string): LiveSource {
     },
     statsPeriod: async (query) => {
       await answer()
-      return fakePeriod(statsMode(), query)
+      const period = fakePeriod(statsMode(), query)
+      return period.state === 'ok' ? { ...period, data: { ...period.data, machines: fakePeriodMachines(current.state, query.from) } } : period
     },
     statsSteps: async (query) => {
       await answer()
@@ -1022,7 +1023,8 @@ export function createFakeSource(search: string): LiveSource {
     },
     statsLeaks: async (query) => {
       await answer()
-      return fakeLeaks(statsMode(), query, current.state?.projectKeys[query.project] ?? query.project, fakeLeakNorms(current.state, query.project))
+      const leaks = fakeLeaks(statsMode(), query, current.state?.projectKeys[query.project] ?? query.project, fakeLeakNorms(current.state, query.project))
+      return leaks.state === 'ok' ? { ...leaks, data: { ...leaks.data, machines: fakePeriodMachines(current.state, query.from) } } : leaks
     },
     leaksInventory: async (query) => {
       await answer()

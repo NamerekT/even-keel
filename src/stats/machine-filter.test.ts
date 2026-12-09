@@ -44,6 +44,18 @@ it("counts every machine's sessions without a filter, one machine's with it; the
   expect(await sessions('machine-none')).toBe(0)
 })
 
+it("tells the machines with sessions in the period, whichever is picked; the hub's own by its id (BTN-2047)", async () => {
+  const machines = async (filter: Partial<typeof query> & { machine?: string }) => {
+    const answer = await reader.period({ ...query, ...filter })
+    if (answer.state !== 'ok') throw new Error(JSON.stringify(answer))
+    return answer.data.machines
+  }
+  expect(await machines({})).toEqual(['machine-far', 'machine-hub'])
+  expect(await machines({ machine: 'machine-far' })).toEqual(['machine-far', 'machine-hub'])
+  expect(await machines({ from: '2026-11-04', to: '2026-11-07' })).toEqual([])
+  expect(await machines({ from: '2026-11-03', to: '2026-11-03', tz: 'Pacific/Kiritimati' })).toEqual([])
+})
+
 it('reads the machine of the address', () => {
   expect(parseStatsFilter(new URLSearchParams('machine=machine-far')).machine).toBe('machine-far')
   expect(parseStatsFilter(new URLSearchParams('machine=')).machine).toBeUndefined()

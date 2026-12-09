@@ -62,6 +62,10 @@ order by l.day, l.project`
 
 const ACCOUNTS = `select distinct account from messages order by account`
 
+// $1 time zone, $2…$3 local days, inclusive: the machines that answered in them, the hub's own as ''.
+const MACHINES = `select distinct coalesce(machine, '') as machine from messages
+where at >= ($2::date::timestamp at time zone $1::text) and at < (($3::date + 1)::timestamp at time zone $1::text)`
+
 // $1 time zone: the spend since local midnight and over the last 30 days, per account folder key; a session's real
 // spend on its key where Even Keel read one (BTN-860), the estimate by price otherwise.
 const SPEND = `
@@ -471,13 +475,14 @@ export class StatsReader {
     return this.cached(key, async (pool) => {
       const extra = [query.from, query.to, query.projects]
       const plain = (sql: string, params: unknown[]) => pool.query<Row>(sql, params).then((result) => result.rows)
-      const [[totals, models, entrypoints, tasks, chats, weeks, stuck], coverage, windows] = await Promise.all([
+      const [[totals, models, entrypoints, tasks, chats, weeks, stuck], coverage, windows, machines] = await Promise.all([
         Promise.all([TOTALS, MODELS, ENTRYPOINTS, TASKS, CHATS, WEEKS, STUCK].map((sql) => this.query(pool, sql, query, extra))),
         plain(COVERAGE, [query.tz, query.account]),
         plain(WINDOWS, [query.tz, query.account, query.from, query.to]),
+        this.machinesIn(pool, query),
       ])
       const rows = { totals: totals!, coverage, windows, models: models!, entrypoints: entrypoints!, tasks: tasks!, chats: chats!, weeks: weeks!, stuck: stuck! }
-      return mapPeriod(query, rows, new Date())
+      return { ...mapPeriod(query, rows, new Date()), machines }
     })
   }
 
@@ -592,10 +597,20 @@ export class StatsReader {
   /** The norms are part of the key: a norm changed on the page reads again at once. */
   leaks(query: LeaksQuery): Promise<StatsAnswer<StatsLeaks>> {
     const target = this.leakTarget(query.project)
-    return this.cached(`leaks|${JSON.stringify(query)}|${JSON.stringify(target)}`, (pool) => {
+    return this.cached(`leaks|${JSON.stringify(query)}|${JSON.stringify(target)}`, async (pool) => {
       if (target === null) throw new Error(`no project ${query.project}`)
-      return readLeaks(this.db(pool), query, target.key, target.norms, this.ownMachine(), target.choices)
+      const [leaks, machines] = await Promise.all([
+        readLeaks(this.db(pool), query, target.key, target.norms, this.ownMachine(), target.choices),
+        this.machinesIn(pool, query),
+      ])
+      return { ...leaks, machines }
     })
+  }
+
+  /** The machines with sessions in a period of local days (BTN-2047): the stats filters list a revoked one only then. */
+  private async machinesIn(pool: pg.Pool, period: { tz: string; from: string; to: string }): Promise<string[]> {
+    const { rows } = await pool.query<Row>(MACHINES, [period.tz, period.from, period.to])
+    return rows.map((row) => (row.machine === '' ? this.ownMachine() : String(row.machine))).filter((id) => id !== '').sort()
   }
 
   /** The period's reads of the big files the machines named (BTN-2031). */

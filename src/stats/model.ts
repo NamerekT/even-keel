@@ -135,6 +135,8 @@ export interface StatsPeriod {
   chats: StatsChatRow[]
   weeks: StatsWeekReason[]
   stuck: StatsStuck[]
+  /** The machines with sessions in the period, whatever `query.machine` picks (BTN-2047), sorted; absent — an older service. */
+  machines?: string[]
 }
 
 /** A project's chats (BTN-1229) in a period: sessions without a task, apart from the tasks. */

@@ -23,6 +23,7 @@ export const statsEN: Messages['stats'] = {
     sessions: 'Sessions',
     account: 'Account',
     machine: 'Machine',
+    machineRevoked: (day: string) => `revoked ${day}`,
     all: 'all',
     read: (at: string) => `Read from Tally at ${at}`,
     others: 'others',

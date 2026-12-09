@@ -282,6 +282,8 @@ export function Select({ value, options, onChange, id, className = '', label, in
 /** Under the button and at least as wide, its left edge on the button's; above it when the viewport ends first. */
 export function place(element: HTMLElement, at: DOMRect) {
   element.style.minWidth = `${at.width}px`
+  // A left kept from the last place would cap the shrink-to-fit width at the room right of it.
+  element.style.left = '0px'
   const width = element.offsetWidth
   const height = element.offsetHeight
   const left = Math.min(Math.max(EDGE, at.left), window.innerWidth - width - EDGE)

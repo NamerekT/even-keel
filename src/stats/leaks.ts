@@ -285,6 +285,8 @@ export interface StatsLeaks {
   norms: LeakNorms
   /** The findings whose query failed, each read as empty (BTN-2037). */
   failed: Partial<Record<TallyLeakId, Notice>>
+  /** The machines with sessions in the period, whatever the query's machine (BTN-2047), sorted; absent — an older service. */
+  machines?: string[]
   start: StartLeak
   reread: RereadLeak
   loops: LoopsLeak
@@ -297,7 +299,7 @@ export interface StatsLeaks {
 }
 
 /** A finding Tally tells. */
-export type TallyLeakId = Exclude<keyof StatsLeaks, 'at' | 'key' | 'norms' | 'failed'>
+export type TallyLeakId = Exclude<keyof StatsLeaks, 'at' | 'key' | 'norms' | 'failed' | 'machines'>
 /** A finding Even Keel counts from the machines' files itself, Tally or not (BTN-2031, `LeaksInventory`). */
 export type InventoryLeakId = 'instructions' | 'bigFiles'
 export type LeakId = TallyLeakId | InventoryLeakId

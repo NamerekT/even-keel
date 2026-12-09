@@ -22,6 +22,7 @@ export const statsRU = {
     sessions: 'Сессии',
     account: 'Аккаунт',
     machine: 'Машина',
+    machineRevoked: (day: string) => `отозвана ${day}`,
     all: 'все',
     read: (at: string) => `Прочитано из Tally в ${at}`,
     others: 'прочие',

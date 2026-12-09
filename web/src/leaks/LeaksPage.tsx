@@ -12,6 +12,7 @@ import { openTab, SHARED_SCOPE } from '../pages/settingsStore.js'
 import { stepPath } from '../pages/setupSteps.js'
 import { projectLabel } from '../state.js'
 import { AnswerNotice, isStale, loadedData, useStatsAnswer } from '../stats/common.js'
+import { MachineSelect } from '../stats/machineOptions.js'
 import { formatRange, localDay, resolvePeriod } from '../stats/period.js'
 import { PeriodPicker } from '../stats/PeriodPicker.js'
 import { parseView, testsShown, viewSearch, type StatsView } from '../stats/search.js'
@@ -86,16 +87,7 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
           <Select className="leaks-page__project" value={project} options={shown.map((id) => ({ value: id, label: projectLabel(state, id) }))} onChange={pick} />
         </label>
       )}
-      {Object.keys(machineNames).length > 1 && (
-        <label className="leaks-page__filter">
-          {t.stats.machine}
-          <Select
-            value={view.machine ?? ''}
-            options={[{ value: '', label: t.stats.all }, ...Object.entries(machineNames).map(([id, name]) => ({ value: id, label: name }))]}
-            onChange={(machine) => go({ machine: machine || undefined })}
-          />
-        </label>
-      )}
+      <MachineSelect className="leaks-page__filter" state={state} inPeriod={leaks?.machines} value={view.machine} onChange={(machine) => go({ machine })} />
       {project !== null && (
         <button type="button" className="button leaks-page__norms" aria-label={t.leaks.norms} title={t.leaks.norms} onClick={() => setNorms({})}>
           <GearIcon />

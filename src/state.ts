@@ -518,6 +518,8 @@ export interface EvenKeelState {
    * by, the revoked ones too; absent — an older service.
    */
   machineNames?: Record<string, string>
+  /** When each revoked machine of `machineNames` was revoked, epoch ms (BTN-2047); absent — an older service. */
+  machineRevoked?: Record<string, number>
   /**
    * The machines the hub has now (BTN-1552): the own one first, then the joined ones not revoked. More than one — the
    * page shows machines (`severalMachines`); absent — an older service, counted by `machineNames`.
