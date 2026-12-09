@@ -192,6 +192,8 @@ export const en = {
     `${p.account} on machine ${p.name} cannot be linked to ${p.hub}: a link joins accounts of one agent only`,
   'machines.linkOtherAccount': (p: { name: string; account: string; hub: string }) =>
     `${p.account} on machine ${p.name} cannot be linked to ${p.hub}: they are signed in to different accounts, and one's limits would show under the other. Pick the hub's account of the same sign-in`,
+  'machines.linkOutgrown': (p: { name: string; account: string; hub: string }) =>
+    `The link of ${p.account} on machine ${p.name} to ${p.hub} is dropped: this folder is signed in to another account now. The machine runs ${p.hub} in a folder of its own account, if it has one`,
   'machines.updateFailed': (p: { name: string; to: string }) =>
     `Machine ${p.name} did not update to the hub's ${p.to}: the update failed and the machine runs its build as before. Its log is logs/update.log on the machine; "Update" on its page tries again`,
   'machines.updateDirty': (p: { name: string; to: string }) =>

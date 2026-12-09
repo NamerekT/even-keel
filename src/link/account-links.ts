@@ -11,6 +11,8 @@ const KEY = 'machines.accountLinks'
  */
 export class AccountLinks {
   private links: Record<string, Record<string, string>> = {}
+  /** By machine, its folder → the hub's folder whose link it outgrew (EKR-202); in memory, till it is linked or unlinked. */
+  private outgrew: Record<string, Record<string, string>> = {}
 
   constructor(private readonly db: Queryable) {}
 
@@ -32,10 +34,31 @@ export class AccountLinks {
   async link(machine: string, hub: string, folder: string): Promise<void> {
     const kept = Object.entries(this.links[machine] ?? {}).filter(([key, there]) => key !== hub && there !== folder)
     await this.save(machine, { ...Object.fromEntries(kept), [hub]: folder })
+    this.forget(machine, folder)
   }
 
+  /** Drops the folder's link, and the mark of a link it outgrew. */
   async unlink(machine: string, folder: string): Promise<void> {
     await this.save(machine, Object.fromEntries(Object.entries(this.links[machine] ?? {}).filter(([, there]) => there !== folder)))
+    this.forget(machine, folder)
+  }
+
+  /** Drops the folder's link as outgrown (EKR-202): its folder is marked with the hub's folder till it is linked or unlinked. */
+  async outgrow(machine: string, folder: string): Promise<void> {
+    const hub = this.hubOf(machine, folder)
+    if (hub === undefined) return
+    await this.save(machine, Object.fromEntries(Object.entries(this.links[machine] ?? {}).filter(([, there]) => there !== folder)))
+    this.outgrew = { ...this.outgrew, [machine]: { ...this.outgrew[machine], [folder]: hub } }
+  }
+
+  /** The hub's folder whose link the machine's `folder` outgrew since the service started; `undefined` — none. */
+  outgrownOf(machine: string, folder: string): string | undefined {
+    return this.outgrew[machine]?.[folder]
+  }
+
+  private forget(machine: string, folder: string): void {
+    const { [folder]: _, ...rest } = this.outgrew[machine] ?? {}
+    this.outgrew = { ...this.outgrew, [machine]: rest }
   }
 
   /** Drops the links to the machine's folders not among `folders`: a folder removed there takes its link along. The ones dropped. */
@@ -73,4 +96,20 @@ export function linkRefusal(hub: LinkSide, there: LinkSide): 'machines.linkOther
   if (hub.account !== undefined && there.account !== undefined && hub.account !== there.account) return 'machines.linkOtherAccount'
   if (hub.email !== null && there.email !== null && hub.email.toLowerCase() !== there.email.toLowerCase()) return 'machines.linkOtherAccount'
   return null
+}
+
+/**
+ * The links (hub folder → folder there) a sign-in outgrew (EKR-202): both sides know their account now and they differ,
+ * as `linkRefusal` refuses a new link. A side not read — the hub folder or the folder there unknown — keeps its link.
+ */
+export function outgrown(
+  links: Readonly<Record<string, string>>,
+  hub: Readonly<Record<string, LinkSide>>,
+  there: Readonly<Record<string, LinkSide>>,
+): Record<string, string> {
+  return Object.fromEntries(Object.entries(links).filter(([key, folder]) => {
+    const ours = hub[key]
+    const theirs = there[folder]
+    return ours !== undefined && theirs !== undefined && linkRefusal(ours, theirs) === 'machines.linkOtherAccount'
+  }))
 }

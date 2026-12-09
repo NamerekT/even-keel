@@ -35,6 +35,8 @@ export interface MachineAccounts {
   tokens: Map<string, MachineToken>
   /** By key of `view`: the hub's folder the user linked its folder there to by hand (EKR-170). */
   linked: Map<string, string>
+  /** By key of `view`: the hub's folder whose link its folder there outgrew, signed in to another account since (EKR-202). */
+  outgrown: Map<string, string>
 }
 
 /** A folder of a machine elsewhere on a long token (BTN-1002); the two marks only while it is signed in. */
@@ -77,6 +79,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
   const hubFolders = new Map<string, string>()
   const tokens = new Map<string, MachineToken>()
   const linked = new Map<string, string>()
+  const outgrown = new Map<string, string>()
   const ordered = [...card.accounts.filter((each) => each.signedIn), ...card.accounts.filter((each) => !each.signedIn)]
   const own = ordered.map((account): AccountEntry => {
     // The link by hand goes first (EKR-170): the machine runs that hub folder's account here once its brief has it.
@@ -85,6 +88,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     const match = keys.length === 0 ? hubFolderOf(hub.accounts, account.agent, account.email, account.heldKey?.print) : told[0]
     const key = keyOf(account)
     if (account.linked !== undefined) linked.set(key, account.linked)
+    if (account.outgrown !== undefined) outgrown.set(key, account.outgrown)
     folders.set(key, account.key)
     for (const each of told.slice(1)) if (!here.has(each.key)) here.set(each.key, key)
     if (account.longToken === true) {
@@ -153,6 +157,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     hubFolders,
     tokens,
     linked,
+    outgrown,
   }
 }
 

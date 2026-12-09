@@ -3,6 +3,7 @@ import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import { notice, type Notice } from '../../../src/notice/notice.js'
 import type { Send } from './accountParts.js'
 import type { MachineCard } from '../../../src/state.js'
+import { accountName } from '../accountName.js'
 import { entrySlot } from '../accounts.js'
 import type { MachineAccounts, MachineAway, MachineUse } from '../machineAccountView.js'
 import { sameEmail } from '../machineSignIn.js'
@@ -56,6 +57,19 @@ export function machineSend(send: Send, machine: string, folders: ReadonlyMap<st
     if (command === undefined || folder === undefined) return Promise.resolve(false)
     return send(command, { ...body, machine, account: folder })
   }
+}
+
+/**
+ * The row's folder there outgrew its link by hand (EKR-202): signed in to another account since, the hub dropped the
+ * link. The notice names the folder by its e-mail and the hub's account by its name; `undefined` — no such link.
+ */
+export function linkOutgrown(accounts: MachineAccounts, card: MachineCard, hub: AccountView, key: string): Notice | undefined {
+  const outgrown = accounts.outgrown.get(key)
+  if (outgrown === undefined) return undefined
+  const entry = accounts.view.accounts.find((each) => each.key === key)
+  const target = hub.accounts.find((each) => each.key === outgrown)
+  const account = entry?.status?.email ?? accounts.folders.get(key) ?? key
+  return notice('machines.linkOutgrown', { name: card.name, account, hub: target === undefined ? outgrown : accountName(target, hub.accounts) })
 }
 
 /**

@@ -349,6 +349,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       return git === undefined ? null : { name: git.name, email: git.email }
     },
     linked: (machine, folder) => ctx.machineLink.accountLinks.hubOf(machine, folder),
+    outgrown: (machine, folder) => ctx.machineLink.accountLinks.outgrownOf(machine, folder),
     version: installed(root).version,
     now: () => Date.now(),
   })

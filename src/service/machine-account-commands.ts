@@ -21,7 +21,7 @@ export interface MachineAccountDeps {
   /** The key the hub's folder keeps itself (EKR-155); `undefined` — no such folder, or it keeps none. */
   hubKey(account: string): string | undefined
   /** The links of machines' folders to the hub's made by hand (EKR-170). */
-  links: Pick<AccountLinks, 'of' | 'hubOf' | 'link' | 'unlink'>
+  links: Pick<AccountLinks, 'of' | 'hubOf' | 'link' | 'unlink' | 'outgrownOf'>
   /** Whose account each of the hub's folders is, as the brief tells it (`briefAccounts`). */
   hubAccounts(): Record<string, BriefAccount>
   /** The claude.ai account of the machine's folder as its facts tell it (`MachineFacts.identities`); `undefined` — none. */
@@ -182,9 +182,11 @@ export function machineAccountCommands(deps: MachineAccountDeps): MachineAccount
     },
     async unlink(machine, account) {
       const hub = deps.links.hubOf(machine, account)
-      if (hub === undefined) return
+      // A link outgrown is already dropped (EKR-202): unlinking takes only its mark off the row.
+      const outgrown = hub === undefined ? deps.links.outgrownOf(machine, account) : undefined
+      if (hub === undefined && outgrown === undefined) return
       await deps.links.unlink(machine, account)
-      deps.log(`machines: the account folder ${account} on machine ${machine} is no longer linked to the hub's folder ${hub}`)
+      if (hub !== undefined) deps.log(`machines: the account folder ${account} on machine ${machine} is no longer linked to the hub's folder ${hub}`)
       deps.linked(machine)
     },
   }

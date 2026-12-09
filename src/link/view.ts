@@ -306,6 +306,11 @@ export interface MachineAccount {
   hubKeys?: string[]
   /** The hub's folder the user linked this folder to by hand (EKR-170, `AccountLinks`); absent — none. */
   linked?: string
+  /**
+   * The hub's folder whose link this folder outgrew (EKR-202, `AccountLinks.outgrownOf`): signed in to another account
+   * since, its link is dropped; the row says so till it is linked or unlinked again. Absent — none.
+   */
+  outgrown?: string
 }
 
 /** The machine's sign-in under way as its panel shows it (`AccountLogin`); the code the person types goes back through the hub. */

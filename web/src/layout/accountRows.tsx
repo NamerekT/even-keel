@@ -31,7 +31,7 @@ import { copilotFree, copilotFreeNote } from '../../../src/opencode/support.js'
 import { InfoIcon } from '../ui/icons.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
 import type { MachineUse } from '../machineAccountView.js'
-import { rowSlot, type MachineRows } from './machineRows.js'
+import { linkOutgrown, rowSlot, type MachineRows } from './machineRows.js'
 
 export interface RowsProps {
   view: AccountView
@@ -126,6 +126,7 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
   const away = machine.away.get(entry.key)
   const uses = machine.uses.get(entry.key) ?? []
   const token = machine.tokens.get(entry.key)
+  const outgrown = linkOutgrown(machine, machine.card, machine.hub, entry.key)
   const plan = token === undefined ? planText(entry) : t.account.longToken
   const chips = <div className="account-role-chips">
     {away !== undefined && <span className="account-role account-role--away"><InfoIcon />{away.global !== undefined ? t.machinePanel.view.notAdded : away.why === 'hub' ? t.machinePanel.view.hubOnly : t.machinePanel.view.signedOut}</span>}
@@ -162,6 +163,9 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
 
     {grid}
     {token !== undefined && <MachineTokenNote token={token} machine={machine} />}
+    {outgrown !== undefined && <Band tone="warn" className="account-problem" action={
+      <button type="button" className="button button--small" disabled={machine.busy} onClick={() => void machine.send('account/unlink', { account: entry.key })}>{t.common.hide}</button>
+    }>{say(outgrown)}</Band>}
     {entry.removing && <Band tone="warn" className="account-problem" action={<KeepButton entry={entry} sending={machine.busy} send={machine.send} />}>
       {t.account.removing}{entry.sessions.length > 0 ? t.account.removingAlive(entry.sessions.join(', ')) : ''}
     </Band>}

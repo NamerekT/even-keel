@@ -44,6 +44,7 @@ function memoryLinks(): MachineAccountDeps['links'] {
     unlink: async (machine, folder) => {
       links[machine] = Object.fromEntries(Object.entries(links[machine] ?? {}).filter(([, there]) => there !== folder))
     },
+    outgrownOf: () => undefined,
   }
 }
 
@@ -274,6 +275,19 @@ describe('machineAccountCommands', () => {
       await commands.unlink('laptop', 'bedrock')
       expect(links.of('laptop')).toEqual({})
       expect(linked).toHaveBeenCalledTimes(2)
+    })
+
+    it('unlinks a folder whose link it outgrew: the mark goes and the page reads the machine anew (EKR-202)', async () => {
+      const linked = vi.fn()
+      const marks: Record<string, string> = { bedrock: 'hub-work' }
+      const links = { ...memoryLinks(), outgrownOf: (_machine: string, folder: string) => marks[folder],
+        unlink: vi.fn(async (_machine: string, folder: string) => { delete marks[folder] }) }
+      const { commands } = setup({ linked, links, panel: () => view([entry('bedrock', null), entry('other', null)]) })
+      await commands.unlink('laptop', 'bedrock')
+      expect(marks).toEqual({})
+      expect(linked).toHaveBeenCalledWith('laptop')
+      await commands.unlink('laptop', 'other')
+      expect(links.unlink).toHaveBeenCalledTimes(1)
     })
 
     it('links while the machine is off the link: its next brief takes it', async () => {

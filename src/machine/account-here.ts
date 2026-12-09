@@ -1,3 +1,5 @@
+import { linkRefusal, type LinkSide } from '../link/account-links.js'
+
 /**
  * Whose a hub's account folder is, as the hub tells its machines in the brief (BTN-1311): its agent, and the claude.ai
  * account (`oauthAccount.accountUuid`, or the account a long token was said to be of) or the e-mail of its sign-in; a
@@ -68,12 +70,13 @@ export function briefAccounts(folders: readonly FolderHere[]): Record<string, Br
  * machine, not a folder to switch from.
  *
  * The hub's `link` for this machine (EKR-170) goes first: the folder the user linked the hub's folder to by hand, while
- * it is here and of the same agent. A free OpenCode folder is any free folder of the agent, the one of the same name first.
+ * it is here, of the same agent, and not signed in since to another account than the hub folder's (`linkRefusal`,
+ * EKR-202) — such a link is passed over until the hub drops it. A free OpenCode folder is any free folder of the agent, the one of the same name first.
  * A cloud folder (EKR-172) is a folder of the same cloud mark, the one of the same name first; else the one of the same
  * name on the same cloud whose mark is not read here.
  */
 export function folderHere(wanted: BriefAccount | undefined, key: string, folders: readonly FolderHere[], link?: string): string | null {
-  const linked = link === undefined ? undefined : folders.find((folder) => folder.key === link && (wanted === undefined || folder.agent === wanted.agent))
+  const linked = link === undefined ? undefined : folders.find((folder) => folder.key === link && (wanted === undefined || linkRefusal(wanted, sideOf(folder)) === null))
   if (linked !== undefined) return linked.key
   if (wanted?.cloudAccount !== undefined) {
     const cloud = wanted.cloudAccount.split(':')[0]
@@ -99,6 +102,12 @@ export function folderHere(wanted: BriefAccount | undefined, key: string, folder
   const ofToken = (folder: FolderHere) => wanted.account !== undefined && folder.token === wanted.account
   const same = own.find((folder) => folder.key === key && (signedIn(folder) || ofToken(folder)))
   return (same ?? own.find(signedIn) ?? own.find(ofToken))?.key ?? null
+}
+
+/** What a folder here tells of its account, as a link's side (`linkRefusal`). */
+function sideOf(folder: FolderHere): LinkSide {
+  const account = folder.signed ?? folder.token
+  return { agent: folder.agent, ...(account !== undefined && { account }), email: folder.email }
 }
 
 /**
