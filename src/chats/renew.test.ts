@@ -40,7 +40,8 @@ describe('a project chat going on in a new session (BTN-1232)', { timeout: 120_0
       expect(next).toMatchObject({ agent: 'codex', account: 'codex-work', sessionId: `session-${next.id}`, title: 'Fix the header', state: 'starting' })
       expect(next.previous).toBe(old)
       expect(await fixture.chats.card(old)).toMatchObject({ state: 'archived', successor: next.id })
-      expect(fixture.chats.choice(ABC)).toEqual({ account: 'codex-work', model: 'gpt-5.5', effort: 'medium', machine: OWN })
+      // Going on leaves the project's choice as the old chat's creation made it (BTN-2050).
+      expect(fixture.chats.choice(ABC)).toEqual({ account: 'global', model: 'opus', effort: 'high', machine: OWN })
       // Kept until the session's transcript holds it (EKR-200).
       expect(fixture.store.get(next.id)?.pending).toBe(prompt)
     } finally {
@@ -102,7 +103,7 @@ describe('a project chat going on in a new session (BTN-1232)', { timeout: 120_0
       expect(prompt).toContain(`${FAR_FOLDER}\\.temp\\inbox\\old.jsonl`)
       expect(prompt).not.toContain('C:\\claude\\projects\\old.jsonl')
       expect(next.machine).toBe(FAR)
-      expect(fixture.chats.choice(ABC)).toMatchObject({ machine: FAR })
+      expect(fixture.chats.choice(ABC)).toMatchObject({ machine: OWN })
     } finally {
       await fixture.close()
     }

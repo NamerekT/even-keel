@@ -362,7 +362,6 @@ export function fakeChats(mode: string | null) {
         })
         hit.list.active = [next, ...hit.list.active.filter((each) => each.id !== hit.found.id)]
         hit.list.archived = [{ ...hit.found, state: 'archived', archivedAt: at, successor: next.id, unread: false }, ...hit.list.archived]
-        hit.list.choice = machine === undefined ? choice : { ...choice, machine }
         if (automatic.has(hit.found.id)) automatic.set(next.id, automatic.get(hit.found.id)!)
         setTimeout(() => replace(next.id, { state: 'working', sessionId: `${next.id}-session` }), ANSWER_MS / 2)
         setTimeout(() => replace(next.id, { state: 'answered', unread: true, last: { from: 'agent', text: 'Picked up where the last chat stopped: the step waits on a port another run holds.', at: new Date().toISOString() } }), ANSWER_MS * 2)
@@ -392,7 +391,6 @@ export function fakeChats(mode: string | null) {
         })
         hit.list.active = [next, ...hit.list.active.filter((each) => each.id !== hit.found.id)]
         hit.list.archived = [{ ...hit.found, state: 'archived', archivedAt: at, successor: next.id, unread: false }, ...hit.list.archived]
-        hit.list.choice = machine === undefined ? choice : { ...choice, machine }
         return next
       }
       if (name === 'chats/rename') {

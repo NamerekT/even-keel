@@ -25,12 +25,15 @@ describe('a project chat continued in a new session early, from its menu (BTN-17
     try {
       const old = await started(fixture)
       await fixture.chats.rename(old, 'Build speed')
+      const picked = { account: 'global', model: 'sonnet', effort: 'high', packages: { 'tally@example': true } }
+      await fixture.chats.remember(ABC, picked)
       const next = await fixture.chats.continueEarly(old, { account: 'codex-work', model: 'gpt-5.5', effort: 'medium' })
       expect(fixture.calls.map(([name]) => name)).toEqual(['stop'])
       expect(next).toMatchObject({ agent: 'codex', account: 'codex-work', model: 'gpt-5.5', effort: 'medium', sessionId: null, state: 'new', previous: old, title: 'Build speed' })
       expect(await fixture.chats.card(old)).toMatchObject({ state: 'archived', successor: next.id })
       expect(fixture.chats.list(ABC).map((each) => each.id)).toEqual([next.id])
-      expect(fixture.chats.choice(ABC)).toEqual({ account: 'codex-work', model: 'gpt-5.5', effort: 'medium', machine: OWN })
+      // Only the "New session" window and a new chat make the project's choice (BTN-2050).
+      expect(fixture.chats.choice(ABC)).toEqual({ ...picked, machine: OWN })
       const kept = fixture.store.get(next.id)!
       expect(kept.pending).toBeNull()
       expect(kept.handover).toContain('- User: Why is the build slow?\n- You: The tests run twice.')

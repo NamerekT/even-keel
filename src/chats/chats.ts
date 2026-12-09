@@ -470,9 +470,11 @@ export class ProjectChats {
     return { carried, where: copy === null ? { stayedOn: this.deps.machineName(from) } : {} }
   }
 
-  /** Keeps the new chat, makes its choice the project's last one and archives the old chat with it as the successor. */
+  /**
+   * Keeps the new chat and archives the old chat with it as the successor. The project's choice stays: only the "New
+   * session" window and a new chat make it (BTN-2050).
+   */
   private passOn(old: ChatRecord, next: ChatRecord, choice: ChatChoice): void {
-    this.deps.store.setChoice(old.project, { ...choice, machine: next.machine ?? undefined })
     this.deps.store.put(next)
     this.putArchived(this.deps.store.get(old.id) ?? old, next.id)
     this.deps.log(`chats: ${old.id} goes on in ${next.id} on ${choice.account}`)
