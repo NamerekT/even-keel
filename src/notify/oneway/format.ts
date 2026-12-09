@@ -1,3 +1,4 @@
+import { eventTag } from '../closing.js'
 import { NOTIFY_EVENTS, type NotifyGroup } from '../model.js'
 import type { MessageSource, NotifyMessage } from '../texts.js'
 import type { HookSecret, NtfySecret, OnewayKind, OnewaySecret } from './fields.js'
@@ -40,12 +41,22 @@ const JSON_HEADERS = { 'content-type': 'application/json', 'user-agent': 'Even K
 
 const clip = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, most - 1)}…`)
 
-/** ntfy turns a message over 4096 bytes into an attachment: the text stays well under it. */
+const ntfyAuth = (secret: NtfySecret): Record<string, string> => (secret.token === '' ? {} : { authorization: `Bearer ${secret.token}` })
+
+/**
+ * ntfy turns a message over 4096 bytes into an attachment: the text stays well under it. An event's message carries
+ * its sequence id (ntfy 2.16): a repeat updates it, a closed one is cleared by it; an older server ignores the header.
+ */
 function ntfyRequest(secret: NtfySecret, message: NotifyMessage, context: OnewayContext): OnewayRequest {
-  const headers: Record<string, string> = { ...JSON_HEADERS }
-  if (secret.token !== '') headers.authorization = `Bearer ${secret.token}`
+  const headers: Record<string, string> = { ...JSON_HEADERS, ...ntfyAuth(secret) }
+  if (message.stamp !== undefined) headers['x-sequence-id'] = eventTag(message.stamp.key)
   const body = { topic: secret.topic, title: clip(message.title, 250), message: clip(message.body, 3500), priority: message.urgent ? 4 : 3, ...(context.link === null ? {} : { click: context.link }) }
   return { url: `${secret.server}/`, headers, body: JSON.stringify(body) }
+}
+
+/** The PUT that clears an event's ntfy notification as read, on its topic with its token. */
+export function ntfyClearRequest(secret: NtfySecret, key: string): { url: string; headers: Record<string, string> } {
+  return { url: `${secret.server}/${encodeURIComponent(secret.topic)}/${eventTag(key)}/clear`, headers: { 'user-agent': 'Even Keel', ...ntfyAuth(secret) } }
 }
 
 /** `wait=true`: Discord answers with the message, whose author is the webhook's name the card shows. */

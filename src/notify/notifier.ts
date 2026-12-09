@@ -1,8 +1,9 @@
 import type { EventEntry } from '../event-log/model.js'
 import type { Language } from '../language.js'
 import { fail, noticeOf, type NoticeError } from '../notice/notice.js'
-import type { NotifyActions } from './actions.js'
+import { ACTION_TTL_MS, type NotifyActions } from './actions.js'
 import { classify, type ClassifyInput, type NotifyEvent } from './classify.js'
+import { closingOf, PUSHED_KEPT, type ClosedMessage, type PushedRecord } from './closing.js'
 import type { ChannelKinds } from './kinds.js'
 import { NOTIFY_EVENTS, type ChannelHealth, type NotifyChannel, type NotifySettings, type NotifyView } from './model.js'
 import { isQuiet } from './quiet.js'
@@ -25,11 +26,14 @@ export interface NotifierDeps {
   /** The project's "Send" (`notify`): off — none of its events goes out. */
   projectOn: (project: string) => boolean
   input: () => ClassifyInput
-  actions: Pick<NotifyActions, 'issue'>
+  actions: Pick<NotifyActions, 'issue' | 'issued'>
   /** The channel's secret (`notify.secrets`); `undefined` — none kept. */
   secret: (channel: string) => unknown
   /** Keeps the held events over a restart (`notify.held`). */
   hold: (held: HeldEvent[]) => void
+  /** The notifications sent that a channel closes once their event is (`notify.pushed`), as kept. */
+  pushed: PushedRecord[]
+  keep: (pushed: PushedRecord[]) => void
   /** A channel's health changed: the page's state is stale. */
   changed: () => void
   log: (line: string) => void
@@ -46,9 +50,13 @@ export class Notifier {
   private held: HeldEvent[]
   private readonly sent = new Map<string, number>()
   private readonly health: Record<string, ChannelHealth> = {}
+  private pushed: PushedRecord[]
+  /** The tasks and chats whose sessions the state has shown since the start (`closingOf`). */
+  private readonly present = new Set<string>()
 
   constructor(held: HeldEvent[], private readonly deps: NotifierDeps) {
     this.held = [...held]
+    this.pushed = [...deps.pushed]
   }
 
   private get kinds(): ChannelKinds {
@@ -89,7 +97,69 @@ export class Notifier {
       return
     }
     const message = this.messageOf(event, settings, urgent)
-    for (const channel of channels) void this.deliver(channel, message)
+    const closes = this.closesOf(event, message)
+    for (const channel of channels) {
+      void this.deliver(channel, message).then((error) => {
+        if (error === null && closes !== null && this.kinds[channel.kind]?.close !== undefined) this.record({ channel: channel.id, key: event.key, title: message.title, path: message.path, at: this.now().toISOString(), ...closes })
+      })
+    }
+  }
+
+  /** What closes the event's notification: its question answered, its switch gone; `null` — nothing does. */
+  private closesOf(event: NotifyEvent, message: NotifyMessage): Pick<PushedRecord, 'ask' | 'action'> | null {
+    if (event.kind === 'ask') {
+      const subject = event.task ?? event.chat?.id
+      if (subject === undefined) return null
+      const ask = this.deps.input().sessions.find((each) => each.task === subject && each.asking && each.ask !== null)?.ask?.id ?? null
+      return { ask: { subject, ask }, action: null }
+    }
+    if (event.action?.kind === 'switch' && message.action !== null) return { ask: null, action: message.action.id }
+    return null
+  }
+
+  private record(record: PushedRecord): void {
+    this.pushed = [...this.pushed.filter((each) => each.channel !== record.channel || each.key !== record.key), record]
+    this.prune()
+    this.deps.keep(this.pushed)
+  }
+
+  private prune(): void {
+    const oldest = this.now().getTime() - ACTION_TTL_MS
+    const channels = new Set(this.deps.settings().channels.map((channel) => channel.id))
+    this.pushed = this.pushed.filter((each) => channels.has(each.channel) && Date.parse(each.at) >= oldest).slice(-PUSHED_KEPT)
+  }
+
+  /**
+   * The state was built anew (BTN-2060): a notification whose question is answered or gone is replaced or cleared, once,
+   * on the channels it went to. A session the state has not shown since the start says nothing of its question.
+   */
+  review(): void {
+    const sessions = this.deps.input().sessions
+    for (const session of sessions) this.present.add(session.task)
+    if (this.pushed.length === 0) return
+    const before = this.pushed
+    this.prune()
+    const closing: { record: PushedRecord; how: 'answered' | 'closed' }[] = []
+    this.pushed = this.pushed.filter((record) => {
+      const how = closingOf(record, sessions, this.present, (id) => this.deps.actions.issued(id) !== undefined)
+      if (how !== null) closing.push({ record, how })
+      return how === null
+    })
+    if (this.pushed.length !== before.length) this.deps.keep(this.pushed)
+    const texts = textsOf(this.deps.language())
+    const channels = this.deps.settings().channels
+    for (const { record, how } of closing) {
+      const channel = channels.find((each) => each.id === record.channel)
+      if (channel !== undefined) void this.close(channel, { key: record.key, title: record.title, body: texts[how], path: record.path })
+    }
+  }
+
+  private async close(channel: NotifyChannel, closed: ClosedMessage): Promise<void> {
+    try {
+      await this.kinds[channel.kind]?.close?.(channel, this.deps.secret(channel.id), closed)
+    } catch (error) {
+      this.deps.log(`notify: a notification of ${channel.kind} channel ${channel.id} was not closed: ${error instanceof Error ? error.message : String(error)}`)
+    }
   }
 
   /** Each minute: the quiet hours over, the events held go out in one digest a channel. */
@@ -122,6 +192,9 @@ export class Notifier {
     delete this.health[id]
     this.held = this.held.map((each) => ({ ...each, channels: each.channels.filter((channel) => channel !== id) })).filter((each) => each.channels.length > 0)
     this.deps.hold(this.held)
+    if (!this.pushed.some((each) => each.channel === id)) return
+    this.pushed = this.pushed.filter((each) => each.channel !== id)
+    this.deps.keep(this.pushed)
   }
 
   private messageOf(event: NotifyEvent, settings: NotifySettings, urgent: boolean): NotifyMessage {
@@ -130,7 +203,7 @@ export class Notifier {
     // An answer to a question one cannot read is no answer: only "full" offers it; a switch says what it does by itself.
     const offered = event.action !== null && (event.action.kind === 'answer' ? settings.preview === 'full' : settings.preview !== 'none')
     const action = offered ? this.deps.actions.issue(event.action!, textsOf(language).switchTo) : null
-    return { ...text, path: eventPath(event), action, urgent, source: sourceOf(event, this.deps.label) }
+    return { ...text, path: eventPath(event), action, urgent, source: sourceOf(event, this.deps.label), stamp: { key: event.key, at: event.at } }
   }
 
   /** Sends and lights the channel's lamp; the error, or `null` — delivered. */

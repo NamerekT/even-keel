@@ -1,5 +1,6 @@
 import type { Language } from '../../language.js'
 import { fail } from '../../notice/notice.js'
+import { eventTag, type ClosedMessage } from '../closing.js'
 import type { ChannelKind } from '../kinds.js'
 import type { NotifyChannel } from '../model.js'
 import { textsOf, type NotifyMessage } from '../texts.js'
@@ -16,7 +17,9 @@ const TTL_S = 24 * 3600
 
 /**
  * What the service worker (`web/public/sw.js`) gets: the texts, the page's path a tap opens, the buttons, and the
- * action a button's `action` answers through `notify/act` — `open` is the button that only opens the page.
+ * action a button's `action` answers through `notify/act` — `open` is the button that only opens the page. `tag` —
+ * the event's (`eventTag`), a notification of the same replaces the one shown, `null` — a digest or a test; `at` —
+ * the event's time the system shows; `silent` — a replacement of a closed event's notification (BTN-2060).
  */
 export interface PushPayload {
   title: string
@@ -25,18 +28,35 @@ export interface PushPayload {
   urgent: boolean
   buttons: { action: string; title: string }[]
   act: { id: string; via: string } | null
+  tag: string | null
+  at: string
+  silent: boolean
 }
 
 const clip = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, most - 1)}…`)
 
-export function pushPayload(message: NotifyMessage, channel: NotifyChannel, language: Language): PushPayload {
-  const { title, body, path, urgent, action } = message
+export function pushPayload(message: NotifyMessage, channel: NotifyChannel, language: Language, now: Date): PushPayload {
+  const { title, body, path, urgent, action, stamp } = message
   const base = { title: clip(title, MAX_TITLE), body: clip(body, MAX_BODY), path, urgent }
-  if (action === null) return { ...base, buttons: [], act: null }
+  const tail = { tag: stamp === undefined ? null : eventTag(stamp.key), at: stamp?.at ?? now.toISOString(), silent: false }
+  if (action === null) return { ...base, buttons: [], act: null, ...tail }
   // More options than buttons: none is offered over the others, the tap opens the chat with all of them.
-  if (action.choices.length > MAX_BUTTONS) return { ...base, buttons: [{ action: 'open', title: textsOf(language).openChat }], act: null }
-  return { ...base, buttons: action.choices.map((choice) => ({ action: choice.id, title: clip(choice.label, 40) })), act: { id: action.id, via: channel.name } }
+  if (action.choices.length > MAX_BUTTONS) return { ...base, buttons: [{ action: 'open', title: textsOf(language).openChat }], act: null, ...tail }
+  return { ...base, buttons: action.choices.map((choice) => ({ action: choice.id, title: clip(choice.label, 40) })), act: { id: action.id, via: channel.name }, ...tail }
 }
+
+/** The replacement of a closed event's notification: its tag and title, the closing word, no buttons, no sound. */
+export const closedPayload = (closed: ClosedMessage, now: Date): PushPayload => ({
+  title: clip(closed.title, MAX_TITLE),
+  body: closed.body,
+  path: closed.path,
+  urgent: false,
+  buttons: [],
+  act: null,
+  tag: eventTag(closed.key),
+  at: now.toISOString(),
+  silent: true,
+})
 
 export interface WebPushDeps {
   language: () => Language
@@ -50,17 +70,12 @@ type Outcome = { kind: 'sent' } | { kind: 'gone'; device: string } | { kind: 'fa
 /** Web Push (BTN-2033, `docs/notify.md`): the message encrypted for each browser of the channel, signed with its keys. */
 export function webPushKind(deps: WebPushDeps): ChannelKind {
   const post = deps.fetch ?? fetch
-  async function pushTo(device: PushDevice, payload: Buffer, authorization: string, urgent: boolean): Promise<Outcome> {
+  const now = () => deps.now?.() ?? new Date()
+  async function pushTo(device: PushDevice, payload: Buffer, authorization: string, headers: Record<string, string>): Promise<Outcome> {
     try {
       const response = await post(device.endpoint, {
         method: 'POST',
-        headers: {
-          'content-encoding': 'aes128gcm',
-          'content-type': 'application/octet-stream',
-          ttl: String(TTL_S),
-          urgency: urgent ? 'high' : 'normal',
-          authorization,
-        },
+        headers: { 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: String(TTL_S), ...headers, authorization },
         body: new Uint8Array(encryptPayload(payload, device)),
         signal: AbortSignal.timeout(15_000),
       })
@@ -72,19 +87,23 @@ export function webPushKind(deps: WebPushDeps): ChannelKind {
       return { kind: 'failed', reason: error instanceof Error ? error.message : String(error) }
     }
   }
+  /** To every browser of the channel; delivered once one took it. A tagged push names its topic: one not delivered yet is replaced. */
+  async function pushAll(channel: NotifyChannel, secret: unknown, payload: PushPayload, urgent: boolean): Promise<void> {
+    const push = pushSecretOf(secret)
+    if (push === null || push.devices.length === 0) throw fail('notify.pushNoDevices', {})
+    const body = Buffer.from(JSON.stringify(payload))
+    const headers: Record<string, string> = { urgency: urgent ? 'high' : 'normal', ...(payload.tag === null ? {} : { topic: payload.tag }) }
+    const outcomes = await Promise.all(push.devices.map((device) => pushTo(device, body, vapidAuthorization(device.endpoint, push.vapid, now()), headers)))
+    const gone = outcomes.flatMap((each) => (each.kind === 'gone' ? [each.device] : []))
+    if (gone.length > 0) deps.dropDevices(channel.id, gone)
+    if (outcomes.some((each) => each.kind === 'sent')) return
+    const failed = outcomes.find((each) => each.kind === 'failed')
+    if (failed === undefined) throw fail('notify.pushNoDevices', {})
+    throw fail('notify.pushFailed', { reason: failed.reason })
+  }
   return {
-    async send(channel, secret, message) {
-      const push = pushSecretOf(secret)
-      if (push === null || push.devices.length === 0) throw fail('notify.pushNoDevices', {})
-      const payload = Buffer.from(JSON.stringify(pushPayload(message, channel, deps.language())))
-      const now = deps.now?.() ?? new Date()
-      const outcomes = await Promise.all(push.devices.map((device) => pushTo(device, payload, vapidAuthorization(device.endpoint, push.vapid, now), message.urgent)))
-      const gone = outcomes.flatMap((each) => (each.kind === 'gone' ? [each.device] : []))
-      if (gone.length > 0) deps.dropDevices(channel.id, gone)
-      if (outcomes.some((each) => each.kind === 'sent')) return
-      const failed = outcomes.find((each) => each.kind === 'failed')
-      if (failed === undefined) throw fail('notify.pushNoDevices', {})
-      throw fail('notify.pushFailed', { reason: failed.reason })
-    },
+    send: (channel, secret, message) => pushAll(channel, secret, pushPayload(message, channel, deps.language(), now()), message.urgent),
+    // A push must show something (Chrome shows its own "updated in the background" otherwise): a replacement, never a removal.
+    close: (channel, secret, closed) => pushAll(channel, secret, closedPayload(closed, now()), false),
   }
 }

@@ -1,6 +1,7 @@
 import { DEFAULT_LANGUAGE, projectLabel } from '../config.js'
 import { NotifyActions, type IssuedAction } from '../notify/actions.js'
 import type { ClassifyInput } from '../notify/classify.js'
+import type { PushedRecord } from '../notify/closing.js'
 import { notifyControl } from '../notify/control.js'
 import { channelKinds } from '../notify/kinds.js'
 import type { NotifyView } from '../notify/model.js'
@@ -79,6 +80,8 @@ export async function wireNotify(ctx: NotifyContext) {
     actions,
     secret: (channel) => secrets[channel],
     hold: (list) => ctx.writes.add('the held notifications', setStateValue(ctx.db, 'notify.held', list)),
+    pushed: ((await stateValue(ctx.db, 'notify.pushed')) as PushedRecord[] | undefined) ?? [],
+    keep: (list) => ctx.writes.add('the notifications to close', setStateValue(ctx.db, 'notify.pushed', list)),
     changed: () => ctx.stateChanged(),
     log: (line) => console.log(line),
   })
@@ -128,6 +131,7 @@ export async function wireNotify(ctx: NotifyContext) {
     seen: (state: EvenKeelState) => {
       seen = state
       telegram.review()
+      notifier.review()
       // A channel added or removed by `config-import` gets or loses its bot's poll here.
       telegram.sync()
     },

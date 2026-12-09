@@ -1,4 +1,5 @@
 import type { Language } from '../language.js'
+import type { ClosedMessage } from './closing.js'
 import type { NotifyChannel } from './model.js'
 import type { NotifyMessage } from './texts.js'
 import { onewayKinds } from './oneway/kind.js'
@@ -11,6 +12,11 @@ import { webPushKind } from './webpush/kind.js'
 export interface ChannelKind {
   /** Sends one message; throws a `NoticeError` that says why it was not delivered. */
   send(channel: NotifyChannel, secret: unknown, message: NotifyMessage): Promise<void>
+  /**
+   * A kind whose notification hangs on a phone (Web Push, ntfy, BTN-2060): replaces or clears an event's one once the
+   * event is closed. Throws why it did not; the notifier only logs it.
+   */
+  close?(channel: NotifyChannel, secret: unknown, closed: ClosedMessage): Promise<void>
 }
 
 export type ChannelKinds = Readonly<Record<string, ChannelKind>>

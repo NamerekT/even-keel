@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NoticeError } from '../../notice/notice.js'
+import { eventTag } from '../closing.js'
 import type { NotifyChannel } from '../model.js'
 import type { NotifyMessage } from '../texts.js'
 import { newVapidKeys } from './crypto.js'
@@ -31,24 +32,34 @@ function setup(answer: (url: string) => number | Error) {
   return { kind, posts, dropped }
 }
 
+const now = new Date('2026-12-08T10:00:00Z')
+const stamp = { key: 'ask|x|SHOP-142|q1', at: '2026-12-08T09:44:00.000Z' }
+
 describe('pushPayload', () => {
   it('gives a question with two options their buttons, with more — one "Open the chat"', () => {
-    const two = message({ action: { id: 'a1', choices: [{ id: '0', label: 'Да' }, { id: '1', label: 'Нет' }] } })
-    expect(pushPayload(two, channel, 'ru')).toEqual({
+    const two = message({ action: { id: 'a1', choices: [{ id: '0', label: 'Да' }, { id: '1', label: 'Нет' }], text: true } })
+    expect(pushPayload(two, channel, 'ru', now)).toEqual({
       title: 'shop-app · SHOP-142',
       body: 'Ждёт ответа',
       path: '/p/x#SHOP-142',
       urgent: true,
       buttons: [{ action: '0', title: 'Да' }, { action: '1', title: 'Нет' }],
       act: { id: 'a1', via: 'Браузер и телефон' },
+      tag: null,
+      at: '2026-12-08T10:00:00.000Z',
+      silent: false,
     })
-    const three = message({ action: { id: 'a1', choices: ['1', '2', '3'].map((id) => ({ id, label: id })) } })
-    expect(pushPayload(three, channel, 'ru')).toMatchObject({ buttons: [{ action: 'open', title: 'Открыть чат' }], act: null })
-    expect(pushPayload(message(), channel, 'ru')).toMatchObject({ buttons: [], act: null })
+    const three = message({ action: { id: 'a1', choices: ['1', '2', '3'].map((id) => ({ id, label: id })), text: true } })
+    expect(pushPayload(three, channel, 'ru', now)).toMatchObject({ buttons: [{ action: 'open', title: 'Открыть чат' }], act: null })
+    expect(pushPayload(message(), channel, 'ru', now)).toMatchObject({ buttons: [], act: null })
   })
 
   it('cuts a long text: the system shows a couple of lines anyway', () => {
-    expect(pushPayload(message({ body: 'я'.repeat(5000) }), channel, 'ru').body.length).toBeLessThanOrEqual(600)
+    expect(pushPayload(message({ body: 'я'.repeat(5000) }), channel, 'ru', now).body.length).toBeLessThanOrEqual(600)
+  })
+
+  it('gives an event its time and its tag: a repeat replaces the notification, a late one says how old it is', () => {
+    expect(pushPayload(message({ stamp }), channel, 'ru', now)).toMatchObject({ tag: eventTag(stamp.key), at: stamp.at, silent: false })
   })
 })
 
@@ -77,6 +88,32 @@ describe('webPushKind', () => {
     const failure = kind.send(channel, { vapid: newVapidKeys(), devices: [device('a', new TestReceiver()), device('b', new TestReceiver())] }, message())
     await expect(failure).rejects.toBeInstanceOf(NoticeError)
     await expect(failure).rejects.toMatchObject({ notice: { code: 'notify.pushFailed', params: { reason: 'HTTP 403' } } })
+  })
+
+  it('names an event\'s push by its tag as the topic, so a push not delivered yet is replaced by the next', async () => {
+    const { kind, posts } = setup(() => 201)
+    await kind.send(channel, { vapid: newVapidKeys(), devices: [device('a', new TestReceiver())] }, message({ stamp }))
+    expect(posts[0]!.headers.topic).toBe(eventTag(stamp.key))
+    await kind.send(channel, { vapid: newVapidKeys(), devices: [device('a', new TestReceiver())] }, message())
+    expect(posts[1]!.headers.topic).toBeUndefined()
+  })
+
+  it('replaces a closed event\'s notification: the same tag and title, the closing word, no buttons, silent', async () => {
+    const a = new TestReceiver()
+    const { kind, posts } = setup(() => 201)
+    await kind.close!(channel, { vapid: newVapidKeys(), devices: [device('a', a)] }, { key: stamp.key, title: 'shop-app · SHOP-142', body: 'Отвечено', path: '/p/x#SHOP-142' })
+    expect(posts[0]!.headers).toMatchObject({ topic: eventTag(stamp.key), urgency: 'normal' })
+    expect(JSON.parse(a.decrypt(posts[0]!.body))).toEqual({
+      title: 'shop-app · SHOP-142',
+      body: 'Отвечено',
+      path: '/p/x#SHOP-142',
+      urgent: false,
+      buttons: [],
+      act: null,
+      tag: eventTag(stamp.key),
+      at: '2026-12-08T10:00:00.000Z',
+      silent: true,
+    })
   })
 
   it('fails with no browser turned on, also when the last one was dropped', async () => {

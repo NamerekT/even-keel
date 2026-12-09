@@ -114,7 +114,9 @@ opens it, Telegram gives "Open the page": a chat is answered through `chats/send
   an ntfy channel's `{ server, topic, token }` (`token` `''` — none), a Discord, Slack or webhook channel's `{ url }`
   (`src/notify/oneway/fields.ts`);
 - `service_state`'s `notify.telegram` (`TelegramStore`): the next update's id per channel, the bot's messages with
-  buttons (the newest 100) and the "Answer in text" prompts waiting (the newest 20).
+  buttons (the newest 100) and the "Answer in text" prompts waiting (the newest 20);
+- `service_state`'s `notify.pushed` (`PushedRecord[]`, `src/notify/closing.ts`): the Web Push and ntfy notifications
+  to close once their event is ([A closed event on the phone](#a-closed-event-on-the-phone)).
 
 No schema step was needed.
 
@@ -153,14 +155,16 @@ BTN-2033. One channel of kind `webpush` (`src/notify/webpush/`), made by the fir
 makes its VAPID key pair then (P-256, `crypto.ts`) and keeps it in the channel's secrets. Each browser turns itself on
 from its own page; the channel sends to every device it holds.
 
-- **Sending** (`kind.ts`): a payload `{ title, body, path, urgent, buttons, act }`, encrypted as RFC 8291 `aes128gcm`
-  and signed with a VAPID JWT (`sub` — the repository's address), TTL a day, `Urgency: high` for "You are needed". A
-  device the push service answers 404 or 410 is dropped. None reached — `notify.pushNoDevices` or `notify.pushFailed`.
+- **Sending** (`kind.ts`): a payload `{ title, body, path, urgent, buttons, act, tag, at, silent }`, encrypted as
+  RFC 8291 `aes128gcm` and signed with a VAPID JWT (`sub` — the repository's address), TTL a day, `Urgency: high` for
+  "You are needed". An event's push has its tag (`eventTag`) as `Topic` too, and `at` is the event's time (a digest's
+  and a test's — the sending's). A device the push service answers 404 or 410 is dropped. None reached —
+  `notify.pushNoDevices` or `notify.pushFailed`.
 - **Buttons**: Chrome shows two at most, so an action of two choices gets their buttons (the `action` is the choice's
   id, `act` its id and channel), one of three and more a single "Open the chat" (`open`, no `act`). iOS shows none —
   a tap only. There is no text answer from a push.
 - **The service worker** `web/public/sw.js` (served at `/sw.js`, scope `/`, `no-cache`): `push` shows the notification
-  (`requireInteraction` when urgent); a choice's button posts `/api/notify/act` with the page's cookie and opens the
+  (`requireInteraction` when urgent and not silent, `timestamp` from `at`, `tag` with `renotify` unless silent); a choice's button posts `/api/notify/act` with the page's cookie and opens the
   page only when refused; a tap or "Open the chat" focuses a window of the page and navigates it to `path`, or opens one.
 - **The page** (`web/src/pages/webPush.ts`, `NotifyPush.tsx`): `pushSupportOf` says whether this browser can —
   `insecure` (not HTTPS and not localhost), `iosBrowser` (an iPhone or iPad tab: only the Home Screen app gets pushes),
@@ -222,7 +226,8 @@ text, an HTML page dropped), or the network error's code — never the address, 
 - **ntfy**: the server (`https://ntfy.sh` when empty; a path under it is kept for a server behind a prefix), the topic
   (ntfy's rule: 1–64 of `A-Z a-z 0-9 - _`; the form offers a random `even-keel-…`) and an optional access token, sent
   as `Bearer`. The JSON goes to the server's root: `{ topic, title, message, priority, click }`, priority 4 for "You are
-  needed", 3 otherwise, `click` the page's link. The card shows `host/path/topic`. Works with a page without HTTPS.
+  needed", 3 otherwise, `click` the page's link; an event's message has its tag as `X-Sequence-ID`. The card shows
+  `host/path/topic`. Works with a page without HTTPS.
 - **Discord**: a channel webhook's address (`https://discord.com/api/webhooks/…`, also `discordapp.com`, `canary.`,
   `ptb.`). Sent with `?wait=true`, so the answer is the message, and its author — the webhook's name — is the card's
   address. One embed: the title, the text with the link as `[label](url)`, red for "You are needed";
@@ -256,6 +261,34 @@ text, an HTML page dropped), or the network error's code — never the address, 
   `{ "id": "chat-…", "name": "…" }` (`name` `null` while the chat has no title); `chat` is `null` otherwise. The
   preview setting governs `title` and `text` only: the other fields are
   always sent, so an automation can tell the events apart with the preview at its shortest.
+
+## A closed event on the phone
+
+BTN-2060. A push may reach a phone late (Chrome's battery saving on Android, the push service); a question answered
+meanwhile must not hang there as fresh. Discord, Slack and the webhook are left alone: there a message is a chat's
+history, not a notification waiting.
+
+- **The tag**: an event's message carries `stamp` (its key and time, `NotifyMessage`); its tag is the key's SHA-256 in
+  base64url cut to 32 (`eventTag`, `src/notify/closing.ts`) — what RFC 8030's `Topic` takes, and within ntfy's
+  sequence id. Web Push uses it as the notification's `tag` and the `Topic`: the same event again replaces the
+  notification shown, and a push not delivered yet is replaced by the next of its topic. ntfy gets it as
+  `X-Sequence-ID`, so a repeat updates the message. The system shows the event's time (`timestamp`), so a late push
+  says how old it is.
+- **What is kept**: a kind with `close` (`ChannelKind`; Web Push and ntfy only) gets a `PushedRecord` per channel and
+  event it took, for the events that close — a question (`ask`, a project chat's too, with no action) and the account
+  switch it offered. Records go after a day (`ACTION_TTL_MS`, the push's TTL), the newest 200 kept, a removed
+  channel's with it.
+- **When it is closed** (`Notifier.review`, each time the state is built anew, right after Telegram's; `closingOf`): a
+  question whose task's or chat's session is in the state but no longer waits on that ask — "Answered"; one whose
+  session the state showed since the hub started and then lost — "Closed"; a session not shown since the start (the
+  hub just restarted) says nothing, so the record waits. A switch whose action is gone (done, a day old) — "Closed".
+  Each record closes once.
+- **Web Push** sends a replacement with the same `tag` and `Topic`: the old title, the closing word, no buttons,
+  `silent`, no `renotify`, urgency normal. Removing it without showing anything is not possible: Chrome wants each
+  push to show something and shows its own "updated in the background" otherwise.
+- **ntfy** gets `PUT /<topic>/<tag>/clear` with the channel's token: the notification leaves the drawer as read.
+  Sequence ids came with ntfy server 2.16.0 and the Android app 1.22.2 (January 2026); an older server ignores the
+  header, and its refusal of `clear` is only a log line, never the card's lamp.
 
 ## The page
 

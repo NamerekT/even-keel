@@ -34,6 +34,9 @@ const TEXTS = {
     webhook: 'Webhook',
     /** A project chat with no title yet. */
     chat: 'Chat',
+    /** What a phone's notification of a closed event says instead (BTN-2060). */
+    answered: 'Answered',
+    closed: 'Closed',
   },
   ru: {
     events: {
@@ -58,6 +61,8 @@ const TEXTS = {
     chatOnPage: 'Открыть чат на странице',
     webhook: 'Вебхук',
     chat: 'Чат',
+    answered: 'Отвечено',
+    closed: 'Закрыто',
   },
 } satisfies Record<Language, { events: Record<NotifyEventKind, string>; [key: string]: unknown }>
 
@@ -84,6 +89,11 @@ export interface NotifyMessage {
   urgent: boolean
   /** What the message is about, for a channel that sends data rather than text (the webhook). */
   source: MessageSource
+  /**
+   * The event's key and time (BTN-2060): a channel that can tags its notification with the key, so a repeat replaces
+   * it, and shows the time; absent — a digest or a test.
+   */
+  stamp?: { key: string; at: string }
 }
 
 /**

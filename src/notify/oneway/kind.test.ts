@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CHANNEL_EVENTS, DEFAULT_NOTIFY, type NotifySettings } from '../model.js'
+import { eventTag } from '../closing.js'
 import type { NotifyMessage } from '../texts.js'
 import { addOneway, answerReason, onewayKinds } from './kind.js'
 
 type Answer = Response | Error
 
 function setup(answer: () => Answer, origin: string | null = 'https://keel.example.com/') {
-  const posts: { url: string; body: string }[] = []
+  const posts: { url: string; body: string; method?: string; authorization?: string }[] = []
   const fetch = (async (url: string | URL, init?: RequestInit) => {
-    posts.push({ url: String(url), body: String(init?.body) })
+    const headers = (init?.headers ?? {}) as Record<string, string>
+    posts.push({ url: String(url), body: String(init?.body), ...(init?.method === 'POST' ? {} : { method: init?.method }), ...(headers.authorization === undefined ? {} : { authorization: headers.authorization }) })
     const next = answer()
     if (next instanceof Error) throw next
     return next
@@ -41,6 +43,23 @@ describe('one-way kinds', () => {
     const { deps } = setup(() => new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND ha.example.com'), { code: 'ENOTFOUND' }) }))
     const send = onewayKinds(deps).webhook.send({ id: 'c1', kind: 'webhook', name: 'Webhook', address: '', events: [] }, { url: 'http://ha.example.com/hook/secret' }, message)
     expect(await reasonOf(send)).toBe('notify.hookFailed: ENOTFOUND')
+  })
+
+  it('clears a closed event\'s ntfy notification on the same topic with the same token; only ntfy has it', async () => {
+    const { posts, deps } = setup(() => new Response('{}'))
+    const kinds = onewayKinds(deps)
+    const closed = { key: 'ask|p1|SHOP-142|q1', title: 'shop-app · SHOP-142', body: 'Answered', path: '/p/p1#SHOP-142' }
+    await kinds.ntfy.close!({ id: 'c1', kind: 'ntfy', name: 'ntfy', address: '', events: [] }, { server: 'https://ntfy.example.com', topic: 'ek-alerts', token: 'tk_1' }, closed)
+    expect(posts).toEqual([{ url: `https://ntfy.example.com/ek-alerts/${eventTag(closed.key)}/clear`, method: 'PUT', authorization: 'Bearer tk_1', body: 'undefined' }])
+    expect(kinds.discord.close).toBeUndefined()
+    expect(kinds.slack.close).toBeUndefined()
+    expect(kinds.webhook.close).toBeUndefined()
+  })
+
+  it('says why ntfy did not clear, as an old server that knows no sequence ids answers', async () => {
+    const { deps } = setup(() => new Response('{"code":40401,"http":404,"error":"page not found"}', { status: 404 }))
+    const clear = onewayKinds(deps).ntfy.close!({ id: 'c1', kind: 'ntfy', name: 'ntfy', address: '', events: [] }, { server: 'https://ntfy.sh', topic: 'ek', token: '' }, { key: 'k', title: 't', body: 'b', path: '/' })
+    expect(await reasonOf(clear)).toBe('notify.hookFailed: HTTP 404: page not found')
   })
 
   it('refuses to send without a kept address', async () => {

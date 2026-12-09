@@ -7,17 +7,30 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 self.addEventListener('push', (event) => {
   const payload = readPayload(event)
   if (payload === null) return
-  event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
-      data: { path: payload.path, act: payload.act },
-      actions: payload.buttons,
-      requireInteraction: payload.urgent === true,
-    }),
-  )
+  event.waitUntil(self.registration.showNotification(payload.title, optionsOf(payload)))
 })
+
+/**
+ * A tagged push replaces its event's notification (BTN-2060): an event again sounds again (`renotify`), the
+ * replacement of a closed one does not (`silent`). The time is the event's, so a late push says how old it is.
+ */
+function optionsOf(payload) {
+  const silent = payload.silent === true
+  const options = {
+    body: payload.body,
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    data: { path: payload.path, act: payload.act },
+    actions: payload.buttons,
+    requireInteraction: payload.urgent === true && !silent,
+    silent,
+  }
+  // `renotify` without a tag is a TypeError in Chrome.
+  if (typeof payload.tag === 'string' && payload.tag !== '') Object.assign(options, { tag: payload.tag, renotify: !silent })
+  const at = typeof payload.at === 'string' ? Date.parse(payload.at) : Number.NaN
+  if (!Number.isNaN(at)) options.timestamp = at
+  return options
+}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()

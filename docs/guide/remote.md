@@ -17,6 +17,7 @@ The **Browser and phone** channel (Settings → **Notifications**) sends a syste
 - The page must be open over HTTPS or by `localhost`: over plain `http://` the card says HTTPS is needed. A proxy such as a Tailscale Service gives the page HTTPS ([below](#reaching-the-page-from-another-machine)).
 - On an iPhone or iPad notifications come only to the Home Screen app: in Safari, **Share** → **Add to Home Screen**, open the page from there and turn it on.
 - A tap opens the page where the event is, such as the task's chat with the question; a project chat's question opens that chat's window on the project page. A task session's question of two choices also gets a button for each on a PC or Android, and one of more choices gets **Open the chat**; an iPhone shows no buttons, nor does a project chat's question. There is no typed answer from a browser notification; Telegram has one (below).
+- A notification shows when its event happened, so one that arrives late says how old it is. The same event again replaces it instead of adding a second one. Once the question is answered (on the page, in Telegram, in the session's window), its notification quietly turns into "Answered", without buttons; "Closed" means the session or the offer is gone. An ntfy channel's notification of an answered question leaves the drawer (an ntfy server 2.16 or newer).
 
 ### Telegram
 

@@ -4,48 +4,80 @@ import type { EventEntry } from '../event-log/model.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
 import { DEFAULT_NOTIFY, type NotifyChannel, type NotifySettings } from './model.js'
 import { GLUE_MS, Notifier, type HeldEvent } from './notifier.js'
+import type { ClassifyInput } from './classify.js'
+import type { ClosedMessage, PushedRecord } from './closing.js'
 import type { NotifyMessage } from './texts.js'
 
 const channel = (id: string, events: NotifyChannel['events'], kind = 'test'): NotifyChannel => ({ id, kind, name: id, address: '', events })
 const chainHeld = (project = 'p1'): Notice => notice('eventLog.chainHeld', { project })
 const entry = (note: Notice): EventEntry => ({ id: '1', at: '2026-12-08T10:00:00.000Z', level: 'error', notice: note, place: null })
 
-function setup(settings: Partial<NotifySettings>, options: { off?: string[]; failing?: boolean } = {}) {
+type Sessions = ClassifyInput['sessions']
+
+interface Options {
+  off?: string[]
+  failing?: boolean
+  sessions?: Sessions
+  pushed?: PushedRecord[]
+  issued?: Set<string>
+}
+
+function setup(settings: Partial<NotifySettings>, options: Options = {}) {
   let now = new Date('2026-12-08T10:00:00Z')
   const sent: { channel: string; message: NotifyMessage }[] = []
+  const closed: { channel: string; closed: ClosedMessage }[] = []
   const held: HeldEvent[][] = []
+  const kept: PushedRecord[][] = []
+  const state = { sessions: options.sessions ?? [] }
+  const send = async (target: NotifyChannel, _secret: unknown, message: NotifyMessage) => {
+    if (options.failing) throw fail('notify.sendFailed', { channel: target.name })
+    sent.push({ channel: target.id, message })
+  }
   const kinds = {
-    test: {
-      send: async (target: NotifyChannel, _secret: unknown, message: NotifyMessage) => {
-        if (options.failing) throw fail('notify.sendFailed', { channel: target.name })
-        sent.push({ channel: target.id, message })
-      },
-    },
+    test: { send },
+    phone: { send, close: async (target: NotifyChannel, _secret: unknown, message: ClosedMessage) => void closed.push({ channel: target.id, closed: message }) },
   }
   const notifier = new Notifier([], {
     settings: () => ({ ...DEFAULT_NOTIFY, ...settings }),
     language: () => 'en',
     label: (project) => project.toUpperCase(),
     projectOn: (project) => !(options.off ?? []).includes(project),
-    input: () => ({ sessions: [], fixes: {}, account: { accounts: [] } as unknown as AccountView }),
-    actions: { issue: () => ({ id: 'a1', choices: [], text: false }) },
+    input: () => ({ sessions: state.sessions, fixes: {}, account: { accounts: [] } as unknown as AccountView }),
+    actions: { issue: () => ({ id: 'a1', choices: [], text: false }), issued: (id) => (options.issued === undefined || options.issued.has(id) ? ({ kind: 'switch', account: 'b', name: 'B' } as const) : undefined) },
     secret: () => undefined,
     hold: (list) => held.push(list),
+    pushed: options.pushed ?? [],
+    keep: (list) => kept.push(list),
     changed: () => {},
     log: () => {},
     kinds,
     now: () => now,
   })
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
-  return { notifier, sent, held, flush, at: (iso: string) => (now = new Date(iso)) }
+  return { notifier, sent, closed, held, kept, state, flush, at: (iso: string) => (now = new Date(iso)) }
 }
+
+const asking = (task: string, ask: string | null): Sessions[number] => ({ task, sessionId: `s-${task}`, asking: ask !== null, ask: ask === null ? null : ({ id: ask, questions: [{ question: 'Left or right?', multiSelect: false, options: [] }] } as never) })
 
 describe('Notifier', () => {
   it('sends an event to the channels whose column has it, in the preview asked', async () => {
     const { notifier, sent, flush } = setup({ channels: [channel('c1', ['chainHeld']), channel('c2', ['red'])] })
     notifier.entry(entry(chainHeld()))
     await flush()
-    expect(sent).toEqual([{ channel: 'c1', message: { title: 'P1', body: 'The chain stopped', path: '/p/p1', action: null, urgent: true, source: { event: 'chainHeld', project: { id: 'p1', name: 'P1' }, task: null, chat: null } } }])
+    expect(sent).toEqual([
+      {
+        channel: 'c1',
+        message: {
+          title: 'P1',
+          body: 'The chain stopped',
+          path: '/p/p1',
+          action: null,
+          urgent: true,
+          source: { event: 'chainHeld', project: { id: 'p1', name: 'P1' }, task: null, chat: null },
+          stamp: { key: 'chainHeld|p1|p1', at: '2026-12-08T10:00:00.000Z' },
+        },
+      },
+    ])
     expect(notifier.view().health.c1?.state).toBe('ok')
   })
 
@@ -107,5 +139,64 @@ describe('Notifier', () => {
     notifier.entry(entry(chainHeld()))
     await flush()
     expect(sent[0]!.message).toMatchObject({ title: 'Even Keel', body: 'Even Keel waits for you' })
+  })
+})
+
+describe('Notifier: a closed event', () => {
+  const ask = (task = 'SHOP-1'): EventEntry => ({ id: '2', at: '2026-12-08T09:44:00.000Z', level: 'warning', notice: notice('eventLog.ask', { task }), place: { view: 'ask', project: 'p1', task } })
+  const chatAsk: EventEntry = { id: '3', at: '2026-12-08T09:50:00.000Z', level: 'warning', notice: notice('eventLog.chatAsk', { project: 'p1', chat: 'chat-1', name: 'Release' }), place: { view: 'chat', project: 'p1', chat: 'chat-1' } }
+
+  it('replaces a question once it is answered, once, on the channels that can, and forgets it', async () => {
+    const { notifier, closed, kept, state, flush } = setup({ channels: [channel('c1', ['ask'], 'phone'), channel('c2', ['ask'])] }, { sessions: [asking('SHOP-1', 'q1')] })
+    notifier.entry(ask())
+    await flush()
+    expect(kept.at(-1)).toEqual([{ channel: 'c1', key: 'ask|p1|SHOP-1|q1', title: 'P1 · SHOP-1', path: '/p/p1#SHOP-1', at: '2026-12-08T10:00:00.000Z', ask: { subject: 'SHOP-1', ask: 'q1' }, action: null }])
+    notifier.review()
+    expect(closed).toEqual([])
+    state.sessions = [asking('SHOP-1', null)]
+    notifier.review()
+    notifier.review()
+    await flush()
+    expect(closed).toEqual([{ channel: 'c1', closed: { key: 'ask|p1|SHOP-1|q1', title: 'P1 · SHOP-1', body: 'Answered', path: '/p/p1#SHOP-1' } }])
+    expect(kept.at(-1)).toEqual([])
+  })
+
+  it('replaces a project chat\'s question, which has no action, and says "Closed" once its chat left the state', async () => {
+    const { notifier, closed, state, flush } = setup({ channels: [channel('c1', ['ask'], 'phone')] }, { sessions: [asking('chat-1', 'q5')] })
+    notifier.entry(chatAsk)
+    await flush()
+    notifier.review()
+    state.sessions = []
+    notifier.review()
+    await flush()
+    expect(closed).toEqual([{ channel: 'c1', closed: { key: 'ask|p1|chat-1|q5', title: 'P1 · Release', body: 'Closed', path: '/p/p1#chat-1' } }])
+  })
+
+  it('leaves a question still open after the hub restarts, before its session is in the state again', async () => {
+    const pushed: PushedRecord[] = [{ channel: 'c1', key: 'ask|p1|SHOP-1|q1', title: 'P1 · SHOP-1', path: '/p/p1#SHOP-1', at: '2026-12-08T09:44:00.000Z', ask: { subject: 'SHOP-1', ask: 'q1' }, action: null }]
+    const { notifier, closed, state, flush } = setup({ channels: [channel('c1', ['ask'], 'phone')] }, { pushed })
+    notifier.review()
+    state.sessions = [asking('SHOP-1', 'q1')]
+    notifier.review()
+    await flush()
+    expect(closed).toEqual([])
+    state.sessions = [asking('SHOP-1', 'q2')]
+    notifier.review()
+    await flush()
+    expect(closed.map((each) => each.closed.body)).toEqual(['Answered'])
+  })
+
+  it('forgets a record a day old or of a channel removed, without a replacement', async () => {
+    const pushed: PushedRecord[] = [
+      { channel: 'c1', key: 'ask|p1|SHOP-1|q1', title: 'T', path: '/', at: '2026-12-07T09:00:00.000Z', ask: { subject: 'SHOP-1', ask: 'q1' }, action: null },
+      { channel: 'gone', key: 'ask|p1|SHOP-2|q1', title: 'T', path: '/', at: '2026-12-08T09:00:00.000Z', ask: { subject: 'SHOP-2', ask: 'q1' }, action: null },
+    ]
+    const { notifier, closed, kept, state, flush } = setup({ channels: [channel('c1', ['ask'], 'phone')] }, { pushed, sessions: [asking('SHOP-1', 'q1'), asking('SHOP-2', 'q1')] })
+    notifier.review()
+    state.sessions = []
+    notifier.review()
+    await flush()
+    expect(closed).toEqual([])
+    expect(kept.at(-1)).toEqual([])
   })
 })

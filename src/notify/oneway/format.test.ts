@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DIGEST_SOURCE, type NotifyMessage } from '../texts.js'
+import { eventTag } from '../closing.js'
 import { requestOf } from './format.js'
 
 const message = (fields: Partial<NotifyMessage> = {}): NotifyMessage => ({
@@ -20,6 +21,13 @@ describe('requestOf', () => {
     expect(request.url).toBe('https://ntfy.sh/')
     expect(request.headers.authorization).toBe('Bearer tk_1')
     expect(bodyOf(request)).toEqual({ topic: 'ek', title: 'shop-app · SHOP-142', message: 'A session waits for an answer: Left or right?', priority: 4, click: context.link })
+  })
+
+  it('gives an event\'s ntfy message its sequence id: a repeat updates it, a closed one is cleared by it', () => {
+    const key = 'ask|p1|SHOP-142|q1'
+    const request = requestOf('ntfy', { server: 'https://ntfy.sh', topic: 'ek', token: '' }, message({ stamp: { key, at: context.at } }), context)
+    expect(request.headers['x-sequence-id']).toBe(eventTag(key))
+    expect(requestOf('ntfy', { server: 'https://ntfy.sh', topic: 'ek', token: '' }, message(), context).headers['x-sequence-id']).toBeUndefined()
   })
 
   it('sends ntfy no token and no tap when there are none', () => {

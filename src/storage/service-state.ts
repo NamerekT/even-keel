@@ -20,7 +20,8 @@ import type { Queryable } from './database.js'
  * `notify.secrets` — a notification channel's id to its secrets: a bot's token, a webhook's address (BTN-123);
  * `notify.held` — the notifications held over the quiet hours for the digest (`HeldEvent[]`, BTN-123);
  * `notify.actions` — the actions notifications offered and not done yet (`IssuedAction[]`, BTN-123);
- * `notify.telegram` — the Telegram bots' next update by channel and their messages with buttons (`TelegramStore`, BTN-2034).
+ * `notify.telegram` — the Telegram bots' next update by channel and their messages with buttons (`TelegramStore`, BTN-2034);
+ * `notify.pushed` — the Web Push and ntfy notifications to replace or clear once their event is closed (`PushedRecord[]`, BTN-2060).
  */
 export type StateName =
   | 'updates.dismissed'
@@ -43,6 +44,7 @@ export type StateName =
   | 'notify.held'
   | 'notify.actions'
   | 'notify.telegram'
+  | 'notify.pushed'
 
 /** `undefined` — never written. */
 export async function stateValue(db: Queryable, name: StateName): Promise<unknown> {

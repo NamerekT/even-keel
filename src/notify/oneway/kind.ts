@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { Language } from '../../language.js'
 import { fail } from '../../notice/notice.js'
+import type { ClosedMessage } from '../closing.js'
 import type { ChannelKind } from '../kinds.js'
 import { DEFAULT_CHANNEL_EVENTS, type NotifySettings } from '../model.js'
 import { TEST_SOURCE, textsOf, type NotifyMessage } from '../texts.js'
-import { isOnewayKind, ONEWAY_KINDS, onewaySecretOf, storedSecretOf, type OnewayInput, type OnewayKind, type OnewaySecret } from './fields.js'
-import { requestOf } from './format.js'
+import { isOnewayKind, ONEWAY_KINDS, onewaySecretOf, storedSecretOf, type NtfySecret, type OnewayInput, type OnewayKind, type OnewaySecret } from './fields.js'
+import { ntfyClearRequest, requestOf } from './format.js'
 
 const TIMEOUT_MS = 15_000
 /** The most of a refusal's own words a reason keeps. */
@@ -67,19 +68,36 @@ export async function postOneway(kind: OnewayKind, secret: OnewaySecret, message
   }
 }
 
-/** The kinds `channelKinds` sends through. */
+/** Clears a closed event's ntfy notification (BTN-2060); throws `notify.hookFailed` with why, as an old server's 404. */
+async function clearNtfy(secret: NtfySecret, closed: ClosedMessage, deps: OnewayDeps): Promise<void> {
+  const request = ntfyClearRequest(secret, closed.key)
+  let response: Response
+  try {
+    response = await (deps.fetch ?? fetch)(request.url, { method: 'PUT', headers: request.headers, signal: AbortSignal.timeout(TIMEOUT_MS) })
+  } catch (error) {
+    throw fail('notify.hookFailed', { kind: 'ntfy', reason: networkReason(error) })
+  }
+  const text = await response.text().catch(() => '')
+  if (!response.ok) throw fail('notify.hookFailed', { kind: 'ntfy', reason: answerReason(response.status, text) })
+}
+
+/** The kinds `channelKinds` sends through. Discord, Slack and the webhook keep a chat's history: nothing of it is closed. */
 export const onewayKinds = (deps: OnewayDeps): Record<OnewayKind, ChannelKind> =>
   Object.fromEntries(
-    ONEWAY_KINDS.map((kind) => [
-      kind,
-      {
+    ONEWAY_KINDS.map((kind) => {
+      const secretOf = (value: unknown) => {
+        const secret = storedSecretOf(kind, value)
+        if (secret === null) throw fail('notify.hookNotSet', {})
+        return secret
+      }
+      const channelKind: ChannelKind = {
         async send(_channel, value, message) {
-          const secret = storedSecretOf(kind, value)
-          if (secret === null) throw fail('notify.hookNotSet', {})
-          await postOneway(kind, secret, message, deps)
+          await postOneway(kind, secretOf(value), message, deps)
         },
-      } satisfies ChannelKind,
-    ]),
+        ...(kind === 'ntfy' ? { close: (_channel, value, closed) => clearNtfy(secretOf(value) as NtfySecret, closed, deps) } : {}),
+      }
+      return [kind, channelKind]
+    }),
   ) as Record<OnewayKind, ChannelKind>
 
 export interface OnewayAddDeps extends OnewayDeps {
