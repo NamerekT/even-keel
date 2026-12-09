@@ -10,7 +10,16 @@ import { providerName } from './settingsRun.js'
 import { Cards, type Save } from './SetupChoices.js'
 import { setupFacts } from './SetupAsk.js'
 import { accountShortName, cliSignInsOf, quickGit, type AgentPick, type SetupMode, type SetupStep } from './setupSteps.js'
+import { useOptimistic } from '../live/useOptimistic.js'
 import '../ui/projects.css'
+
+/** Both languages are one key of `useOptimistic`: Quick's pick sets both, so quick picks fold into one command. */
+interface Languages {
+  language: Language | null
+  promptLanguage: Language
+}
+
+const sameLanguages = (a: Languages, b: Languages) => a.language === b.language && a.promptLanguage === b.promptLanguage
 
 /** A line of Quick's list: what it picks for a step, and whether the step is left to the person. */
 export interface QuickRow {
@@ -40,6 +49,10 @@ export function StartStep({ state, mode, asks, agentPick, save, sending, onMode,
   onChangeAgent: () => void
 }) {
   const shared = state.config.shared
+  const savedLanguages: Languages = { language: shared.language, promptLanguage: shared.promptLanguage }
+  const held = useOptimistic<Languages>({ languages: savedLanguages }, (_, next) => save(next), sameLanguages)
+  const languages = held.shown('languages', savedLanguages)
+  const busy = held.busy('languages')
   const options = LANGUAGES.map((each): [Language, string] => [each, t.shared.languages[each]])
   const quick = mode === 'quick'
   return (
@@ -53,8 +66,9 @@ export function StartStep({ state, mode, asks, agentPick, save, sending, onMode,
             <Segmented
               label={quick ? t.setup.start.language : t.setup.pageLanguage}
               options={options}
-              value={shared.language ?? language}
-              onChange={(value) => void save({ language: value, promptLanguage: value })}
+              value={languages.language ?? language}
+              busy={busy}
+              onChange={(value) => held.set('languages', { language: value, promptLanguage: value })}
             />
           }
         />
@@ -63,7 +77,15 @@ export function StartStep({ state, mode, asks, agentPick, save, sending, onMode,
             className="setup__row"
             label={t.setup.promptLanguage}
             hint={t.setup.promptLanguageHint}
-            control={<Segmented label={t.setup.promptLanguage} options={options} value={shared.promptLanguage} onChange={(value) => void save({ promptLanguage: value })} />}
+            control={
+              <Segmented
+                label={t.setup.promptLanguage}
+                options={options}
+                value={languages.promptLanguage}
+                busy={busy}
+                onChange={(value) => held.set('languages', { ...languages, promptLanguage: value })}
+              />
+            }
           />
         )}
       </div>

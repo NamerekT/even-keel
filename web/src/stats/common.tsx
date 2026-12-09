@@ -106,6 +106,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
   blocked = [],
+  busy = false,
 }: {
   label: string
   /** The value, what the item shows, its tip; an item that shows only an icon is named by its tip. */
@@ -114,9 +115,11 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void
   /** Options greyed and not picked; the caller says why next to the switch. */
   blocked?: readonly T[]
+  /** The picked value is on its way (`useOptimistic`): the items stay pressable, a new pick folds into the command. */
+  busy?: boolean
 }) {
   return (
-    <div className="segmented" role="group" aria-label={label}>
+    <div className="segmented" role="group" aria-label={label} aria-busy={busy || undefined}>
       {options.map(([option, text, title]) => (
         <button
           key={option}
