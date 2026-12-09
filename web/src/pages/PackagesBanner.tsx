@@ -5,26 +5,33 @@ import { Tipped } from '../ui/Tipped.js'
 import { ComposerBanner } from './ComposerBanner.js'
 
 interface Props {
-  project: string
-  task: string
+  /** The server's command of "Reconnect" and its body: a task's session's or a project chat's. */
+  command: 'session/reconnect' | 'chats/reconnect'
+  body: Record<string, unknown>
   session: SessionView
   change: PackagesChange
   onClose: () => void
+  /** The session went on with the current packages: a project chat reads its card again, its session id may be new. */
+  onDone?: () => void
 }
 
 /**
- * "Project packages changed" over the chat's field (BTN-2041): the session keeps the packages it started with, and
- * "Reconnect" resumes it with the current ones. Not mid-turn; a turn that ended on its own background command counts as ended.
+ * "Project packages changed" over the field of a task's chat (BTN-2041) or a project chat (BTN-2044): the session keeps
+ * the packages it started with, and "Reconnect" resumes it with the current ones. Not mid-turn; a turn that ended on its
+ * own background command counts as ended.
  */
-export function PackagesBanner({ project, task, session, change, onClose }: Props) {
+export function PackagesBanner({ command, body, session, change, onClose, onDone }: Props) {
   const reconnect = useCommand()
   const held = session.ask !== null ? t.session.packages.asking : session.lamp === 'working' && session.background == null ? t.session.packages.busy : null
+  const press = async () => {
+    if (await reconnect.send(command, { ...body, sessionId: session.sessionId })) onDone?.()
+  }
   const button = (
     <button
       type="button"
       className="button button--small"
       disabled={held !== null || reconnect.sending}
-      onClick={() => void reconnect.send('session/reconnect', { project, task, sessionId: session.sessionId })}
+      onClick={() => void press()}
     >
       {t.session.packages.reconnect}
     </button>

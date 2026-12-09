@@ -38,3 +38,13 @@ describe('changedPackages', () => {
     expect(changedPackages(depsOf(['tasks']), 's1')).toBeUndefined()
   })
 })
+
+describe('changedPackages of a project chat (BTN-2044)', () => {
+  it('takes the current set with the chat\'s own choice', () => {
+    const asked: unknown[] = []
+    const deps: ChangedDeps = { ...depsOf([]), current: (project, task, own) => (asked.push([project, task, own]), ['tasks', 'mail']) }
+    deps.started.record('s1', 'p', 'chat-1', ['tasks'], { mail: true })
+    expect(changedPackages(deps, 's1')).toEqual({ added: ['mail'], removed: [] })
+    expect(asked).toEqual([['p', 'chat-1', { mail: true }]])
+  })
+})

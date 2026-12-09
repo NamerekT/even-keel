@@ -23,6 +23,7 @@ export const CHATS_QUERIES: Record<string, Query> = {
     return {}
   },
   'chats/send': (deps, body) => chats(deps).send(idOf(body), messageOf(body)),
+  'chats/reconnect': (deps, body) => chats(deps).reconnect(idOf(body), textOf(body.sessionId, 'sessionId')),
   'chats/renew': (deps, body) => chats(deps).renew(idOf(body), messageOf(body), choiceOf(body), optionalText(body.machine, 'machine') ?? undefined),
   'chats/continue': (deps, body) => chats(deps).continueEarly(idOf(body), choiceOf(body), optionalText(body.machine, 'machine') ?? undefined),
   'chats/rename': (deps, body) => chats(deps).rename(idOf(body), textOf(body.name ?? '', 'name')),

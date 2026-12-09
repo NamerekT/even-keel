@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PROMPTS } from '../chain/prompts.js'
 import { ABC } from '../storage/database.fixture.js'
 import type { SessionView } from '../state.js'
 import { FAR, FAR_FOLDER, OWN, setup, view } from './chats.fixture.js'
@@ -171,6 +172,29 @@ describe('ProjectChats', { timeout: 120_000 }, () => {
       expect(calls.at(-1)).toEqual(['send', ABC, id, { model: 'opus', effort: null, prompt: 'Go on', signIn: 'restart' }])
       expect(store.get(id)).toEqual(said)
       await expect(chats.signedIn(id, 'session-other', 'Go on', false)).resolves.toBe(false)
+    } finally {
+      await close()
+    }
+  })
+
+  it("reconnects a chat's session with the current packages, with nothing of it kept in the chat (BTN-2044)", async () => {
+    const { chats, calls, sessions, store, close } = await setup()
+    try {
+      const own = { 'lint@example': true }
+      const { id } = await chats.create(ABC, { account: 'global', model: 'opus', effort: null, packages: own }, FAR)
+      await chats.send(id, { text: 'Why is the build slow?', files: [] })
+      const said = store.get(id)
+      const sessionId = `session-${id}`
+      sessions.push(view(id, sessionId, { lamp: 'working', background: null }))
+      await expect(chats.reconnect(id, sessionId)).rejects.toMatchObject({ notice: { code: 'chats.reconnectBusy' } })
+      sessions[0] = view(id, sessionId, { ask: { id: 'ask-1' } as SessionView['ask'] })
+      await expect(chats.reconnect(id, sessionId)).rejects.toMatchObject({ notice: { code: 'chats.reconnectAsking' } })
+      await expect(chats.reconnect(id, 'session-other')).rejects.toMatchObject({ notice: { code: 'chats.moved' } })
+      expect(calls.some((call) => call[0] === 'send')).toBe(false)
+      sessions[0] = view(id, sessionId, { lamp: 'working', background: { command: 'npm test' } as SessionView['background'] })
+      await chats.reconnect(id, sessionId)
+      expect(calls.at(-1)).toEqual(['send', ABC, id, { model: 'opus', effort: null, prompt: PROMPTS.en.reconnect, packages: own, reconnect: true }])
+      expect(store.get(id)).toEqual(said)
     } finally {
       await close()
     }

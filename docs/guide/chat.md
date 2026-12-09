@@ -171,7 +171,7 @@ When a reply cannot go yet, the empty box and the tip of the send button say why
 
 Besides the sessions of tasks, a project has chats of its own: a session without a task, to talk about the project, ask a question about its code or plan the next tasks. A chat runs in the project's main folder on the machine that has it.
 
-- **Packages.** A chat gets the project's [packages](packages.md), the same plugins and MCP servers a chain session gets, always in their current versions; the account's own plugins and MCP servers and the folder's `.mcp.json` stay out, as in the chain. A chat already running takes a changed set the next time its session restarts, keeping its history.
+- **Packages.** A chat gets the project's [packages](packages.md), the same plugins and MCP servers a chain session gets, always in their current versions; the account's own plugins and MCP servers and the folder's `.mcp.json` stay out, as in the chain. A chat already running takes a changed set the next time its session restarts, keeping its history; a Claude chat shows **Project packages changed** with **Reconnect**, as a task's chat does (see above). After a restart of Even Keel a chat's session that was already running shows the banner only once it has been restarted.
 - **Unlike a task's session**, a chat keeps all its skills (**Trim the tools** does not apply) and has no handoff note.
 
 Sessions you start yourself in a terminal or VS Code keep their own settings.

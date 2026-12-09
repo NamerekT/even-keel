@@ -702,7 +702,10 @@ export function createFakeSource(search: string): LiveSource {
     const { ids, views } = chats.sessions()
     const shown = state.sessions.filter((each) => ids.has(each.sessionId))
     const sameMail = Object.entries(rows).every(([id, row]) => JSON.stringify(state.mailbox[id]) === JSON.stringify(row))
-    const sameViews = shown.length === views.length && views.every((view) => shown.some((each) => each.sessionId === view.sessionId))
+    const sameViews = shown.length === views.length && views.every((view) =>
+        // A Reconnect drops a view's packagesChanged under the same session id (BTN-2044).
+        shown.some((each) => each.sessionId === view.sessionId && (each.packagesChanged === undefined) === (view.packagesChanged === undefined)),
+      )
     if (sameMail && sameViews) return
     current.state = { ...state, mailbox: { ...state.mailbox, ...rows }, sessions: [...state.sessions.filter((each) => !ids.has(each.sessionId)), ...views] }
     notify()

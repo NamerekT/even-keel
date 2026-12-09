@@ -12,6 +12,8 @@ import { ContinuedIcon } from '../ui/icons.js'
 import { AskPanel } from './AskPanel.js'
 import type { AskAnswers } from '../../../src/sessions/ask.js'
 import { askAnswers, NO_PICK, permissionAnswer, pickAnswer, type Pick } from './askPick.js'
+import { PackagesBanner } from './PackagesBanner.js'
+import { usePackagesClosed } from './packagesClosed.js'
 import { PermissionBanner } from './PermissionBanner.js'
 import { sentLine } from './ChatComposer.js'
 import { encoded } from './fileCopy.js'
@@ -200,6 +202,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   // A turn a restart broke off (EKR-192) goes on in the same session, never through the renewal window: a new session
   // would not know what the turn left done. The draft stays in the field.
   const [cutOffClosed, setCutOffClosed] = useState<string | null>(null)
+  const [packagesClosed, closePackages] = usePackagesClosed(chat.sessionId ?? chat.id)
   const cutOff = (session === undefined ? chat.cutOff === true : session.cutOff === true) && cutOffClosed !== chat.sessionId
   // A first message the session never got goes again in place of the reply, which the server decides (EKR-200).
   const goOn = async () => {
@@ -294,6 +297,11 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
           >
             {t.session.cutOffTitle}
           </ComposerBanner>
+        )}
+      </FoldPresence>
+      <FoldPresence className="chat__banner">
+        {session?.packagesChanged !== undefined && !starting && !packagesClosed && (
+          <PackagesBanner command="chats/reconnect" body={{ id: chat.id }} session={session} change={session.packagesChanged} onClose={closePackages} onDone={onChanged} />
         )}
       </FoldPresence>
       {!asking && (

@@ -97,6 +97,9 @@ export const en = {
   'chats.archived': () => 'This chat is in the archive and only for reading. Start a new chat to go on.',
   'chats.noAccount': (p: { account: string }) => `The account ${p.account} is not on the machine with the project’s folder. Start a new chat with another Account.`,
   'chats.busy': () => 'The chat’s session is working. Send the message once it answers.',
+  'chats.reconnectBusy': () => 'The chat’s session is working. Reconnect once it answers.',
+  'chats.reconnectAsking': () => 'The chat’s session waits on its question. Answer it, then reconnect.',
+  'chats.moved': () => 'The chat has gone on in another session since. Look at it again.',
   'chats.starting': () => 'The chat’s session is still starting. Send the message again in a moment.',
   'chats.noAnswer': () =>
     'Even Keel did not answer the send: it may be restarting. If the message reached the session, it shows in the chat and leaves the field; send it again only if it does not.',

@@ -155,7 +155,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
   const changes: ChangedDeps = {
     started: machine.startedPackages,
     runOf: (sessionId) => handoffsOf(machine.journal, sessionId),
-    current: (project, task) => machine.packages.namesFor(project, task),
+    current: (project, task, own) => (own === undefined ? machine.packages.namesFor(project, task) : machine.packages.chatNamesFor(project, own)),
     pinned: (project, task) => machine.packages.pinnedNames(project, task),
   }
   const services = wireMachineServices(machine, {

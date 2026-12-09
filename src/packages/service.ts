@@ -423,6 +423,11 @@ export class Packages {
     return Object.keys(installsFor(this.file, project, task, this.builtIn))
   }
 
+  /** The names of the packages a start of a project chat with its `own` choice would get now (BTN-2044). */
+  chatNamesFor(project: string, own: OwnPackages = {}): string[] {
+    return Object.keys(installsFor(this.file, project, null, this.builtIn, own))
+  }
+
   /** The names of the packages the task's pin holds: the set its last start got. */
   pinnedNames(project: string, task: string): string[] {
     return Object.keys(this.file.pins[project]?.[task] ?? {})

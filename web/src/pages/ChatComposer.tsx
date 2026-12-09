@@ -270,7 +270,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
       </FoldPresence>
       <FoldPresence className="chat__banner">
         {session.packagesChanged !== undefined && !closed && !handing && !packagesClosed && (
-          <PackagesBanner project={project} task={task} session={session} change={session.packagesChanged} onClose={closePackages} />
+          <PackagesBanner command="session/reconnect" body={{ project, task }} session={session} change={session.packagesChanged} onClose={closePackages} />
         )}
       </FoldPresence>
       {!asking && (

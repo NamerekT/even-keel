@@ -30,6 +30,7 @@ export type MachineChatsContext = Pick<MachineContext,
   | 'monitor'
   | 'packages'
   | 'resumeIn'
+  | 'startedPackages'
   | 'stopIn'
   | 'toldInbox'
   | 'typedIn'
@@ -61,8 +62,10 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
       ...(isPlain(config, project) ? { outsideRepo: true } : {}),
     }
   }
-  const bound = (chat: string, sessionId: string) => {
+  /** Binds the new session to the chat and remembers the packages it got, for the chat's "Reconnect" (BTN-2044). */
+  const bound = (project: string, chat: string, own: Record<string, boolean> | undefined, sessionId: string) => {
     ctx.chatSessions.bind(chat, sessionId)
+    ctx.startedPackages.record(sessionId, project, chat, ctx.packages.chatNamesFor(project, own ?? {}), own ?? {})
     return sessionId
   }
   /** The transcript of a session the monitor no longer lists, in the machine's account folders (BTN-1796). */
@@ -76,20 +79,27 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
     launch: async (project, folder, chat, start) => {
       const home = ctx.homeOf(start.account)
       await ctx.daemons.prepare(home)
-      return bound(chat, await ctx.launchIn(home, startOf(project, chat, folder, start, home.agent), project))
+      return bound(project, chat, start.packages, await ctx.launchIn(home, startOf(project, chat, folder, start, home.agent), project))
     },
     send: async (project, chat, start) => {
       const session = sessionOf(chat)
+      const reconnect = start.reconnect === true
+      // Invariant 1, exception 17 (BTN-2044): "Reconnect" never cuts a turn or a question; a turn that ended on its own
+      // background command counts as ended.
+      if (reconnect && ctx.liveView(chat)?.ask != null) throw fail('chats.reconnectAsking', {})
+      if (reconnect && ctx.agentStatus(chat) === 'busy' && agentOfSession(ctx.agents, session.sessionId)?.status !== 'shell') throw fail('chats.reconnectBusy', {})
       // A call the session waits to have approved takes the reply as its decision; the turn goes on (BTN-1769).
-      if (start.signIn === undefined && ctx.approved(chat, session, start.prompt)) return session.sessionId
+      if (!reconnect && start.signIn === undefined && ctx.approved(chat, session, start.prompt)) return session.sessionId
       const home = ctx.homeOf(session.account)
       const next = startOf(project, chat, session.cwd, start, home.agent)
       const resumed = () =>
         ctx.monitor.holds.during(session.sessionId, async () => {
           await ctx.stopIn(home, session)
           await ctx.daemons.prepare(home)
-          return bound(chat, await ctx.resumeIn(home, session, next))
+          return bound(project, chat, start.packages, await ctx.resumeIn(home, session, next))
         }, ctx.liveView(chat)?.ask?.id ?? null)
+      // Never into the live session, which keeps the packages it started with.
+      if (reconnect) return resumed()
       // The continue after a sign-in that the session refused again: its process holds the old one (BTN-2024).
       if (start.signIn === 'restart') return resumed()
       const hung = ctx.liveView(chat)?.hungSince != null
