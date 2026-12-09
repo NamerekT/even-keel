@@ -82,7 +82,7 @@ Most agent orchestrators sell width: ten agents in parallel, each in its own wor
 
 Even Keel wins in time, not in width: the agent keeps working while you are away, and the chain survives what usually stops it — the usage limit running out, a context grown too large. That steady going is what the name means.
 
-One task at a time holds per folder, not per repository: different projects, or a second clone of the same repository on another branch, have chains of their own that run side by side. A project with [machines](hub-machine.md) can widen this on purpose: **Project's tasks at once** on its **Machines** tab runs several of its tasks, each on a machine of its own, and **Lanes by component** there keeps two tasks of the same tracker component from running at once.
+One task at a time holds per folder, not per repository: different projects, or a second clone of the same repository on another branch, have chains of their own that run side by side. A project with [machines](hub-machine.md) can widen this on purpose: **Project's tasks at once** on its **Machines** tab runs several of its tasks, each on a machine of its own, and **Lanes by component** there keeps two tasks of the same tracker component from running at once. The fix of a red main branch is not counted in that number: it runs on top, on a free machine of the project's pool when there is one, so it does not stop a running task ([a red main branch](ci.md#what-the-chain-does-with-the-verdict)).
 
 ## Several projects at once
 
