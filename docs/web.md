@@ -9,6 +9,7 @@ The area is split by subtopic, a file each in `docs/web/`: read this table, then
 | File | What is in it |
 | --- | --- |
 | [`interface.md`](web/interface.md) | The stack, the state stream and what it holds, routes and project names, busy marks, the app, the theme |
+| [`response.md`](web/response.md) | How a press answers at once: optimistic values of toggles, busy buttons until the state, dialogs without waiting, where the time goes |
 | [`header.md`](web/header.md) | The header and its account chip, the burger, the banners and "Got it", the tab badge, `/status`, updates |
 | [`home.md`](web/home.md) | The home page: card order and grouping, test projects, empty projects, memes; the basement and the 404 |
 | [`project-page.md`](web/project-page.md) | The project page: chain and backlog, motion, the task card, notices, the head, the side column |
