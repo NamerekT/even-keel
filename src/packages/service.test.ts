@@ -211,6 +211,14 @@ describe('package settings across updates', () => {
     expect(remote.settings).toEqual({ Authorization: null, 'X-Workspace': 'demo' })
   })
 
+  it('adds a server from the catalog off in every project', async () => {
+    const { packages, file } = fixture()
+    packages.addServer('remote', { type: 'http', url: 'https://mcp.example.com/mcp' })
+    const stored = loadPackages(file)!
+    expect(stored.packages.remote!.default).toBe(false)
+    expect(Object.values(stored.projects).some((set) => set.on.includes('remote'))).toBe(false)
+  })
+
   it('removes inherited values on save and resets both levels to their inherited defaults', async () => {
     const { packages, file, plugin } = fixture()
     await packages.install('tools@example')

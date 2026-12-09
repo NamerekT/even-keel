@@ -254,8 +254,10 @@ export const packagesEN: Messages['packages'] = {
     pairsInvalid: (example: string) => `Every line is ${example}.`,
     where: 'Turn on in',
     whereAll: 'Every project',
+    whereNone: 'No project yet',
     whereOne: (project: string) => `${project} only`,
     whereHint: 'Every project: on by default, a project can turn it off. One project: off in the others until they turn it on.',
+    whereHintServer: 'No project yet: the server lands in the catalog off, turn it on in the projects that need it. One project: on there, off in the others.',
   }
 
 export const chainEN: Messages['chain'] = {

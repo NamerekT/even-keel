@@ -247,18 +247,18 @@ function ServerStep({ projects, onBack, onClose }: StepProps) {
           />
         )}
       </Field>
-      <WhereField projects={projects} value={where} onChange={setWhere} />
+      <WhereField projects={projects} value={where} onChange={setWhere} server />
     </StepForm>
   )
 }
 
-/** Every project or only the one the dialog was opened for; from the catalog there is no choice: every project. */
-function WhereField({ projects, value, onChange }: { projects: string[]; value: string; onChange: (value: string) => void }) {
+/** Every project or only the one the dialog was opened for; from the catalog there is no choice: every project (a server: none, it lands off). */
+function WhereField({ projects, value, onChange, server = false }: { projects: string[]; value: string; onChange: (value: string) => void; server?: boolean }) {
   const name = useProjectLabel()
   if (projects.length === 0) return null
-  const options = [{ value: '', label: t.packages.whereAll }, ...projects.map((project) => ({ value: project, label: t.packages.whereOne(name(project)) }))]
+  const options = [{ value: '', label: server ? t.packages.whereNone : t.packages.whereAll }, ...projects.map((project) => ({ value: project, label: t.packages.whereOne(name(project)) }))]
   return (
-    <Field label={t.packages.where} hint={t.packages.whereHint}>
+    <Field label={t.packages.where} hint={server ? t.packages.whereHintServer : t.packages.whereHint}>
       {(id) => <Select id={id} className="add-package__input" value={value} options={options} onChange={onChange} />}
     </Field>
   )

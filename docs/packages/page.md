@@ -50,7 +50,7 @@ A dialog over the project's page at `/p/<id>?pkg=1` (`ProjectPackages.tsx`), so 
 
 ## Adding a package
 
-"Add a package" opens a dialog (`AddPackage.tsx`): the kind first, then a plugin of Even Keel's or a known marketplace, or an MCP server — a name, an address with headers (`Name: value` lines) or a command with its environment (`NAME=value` lines, a quoted argument kept whole). From the catalog the package is on in every project (`default`); from a project's packages it is on only there (`project` of `packages/plugin` and `packages/server`, off by default elsewhere). The user's own skills are no package (`files.md`, "The user's own skills").
+"Add a package" opens a dialog (`AddPackage.tsx`): the kind first, then a plugin of Even Keel's or a known marketplace, or an MCP server — a name, an address with headers (`Name: value` lines) or a command with its environment (`NAME=value` lines, a quoted argument kept whole). From the catalog a plugin is on in every project (`default`) and an MCP server lands off everywhere, to be turned on in the projects that need it; from a project's packages it is on only there (`project` of `packages/plugin` and `packages/server`, off by default elsewhere). The user's own skills are no package (`files.md`, "The user's own skills").
 
 ## The tracker's package in two clicks
 

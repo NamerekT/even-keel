@@ -643,7 +643,7 @@ export class Packages {
     if (typeof entry.command !== 'string' && typeof entry.url !== 'string') throw fail('packages.badServer', { name })
     const known = this.file.packages[name]
     if (known !== undefined && known.removed !== true) throw fail('packages.exists', { name })
-    this.file.packages[name] = { kind: 'mcp', server: entry, default: project === undefined, settings: {}, installs: known?.installs ?? [] }
+    this.file.packages[name] = { kind: 'mcp', server: entry, default: false, settings: {}, installs: known?.installs ?? [] }
     this.installAdded(name, project)
   }
 
