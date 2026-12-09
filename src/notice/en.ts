@@ -1053,6 +1053,7 @@ export const en = {
   'eventLog.ciRerunRed': (p: { project: string; commit: string }) => `main is red again at ${p.commit} on a rerun of its failed jobs`,
   'eventLog.ciRerunFailed': (p: { project: string; commit: string }) => `the failed jobs of ${p.commit} were not rerun; a fix follows at once`,
   'eventLog.ask': (_: { task: string }) => 'asks a question',
+  'eventLog.push': (p: { task: string; text: string }) => `asks for attention: “${p.text}”`,
   'eventLog.conflict': (p: { project: string; into: string }) => `the carry into ${p.into} hit a conflict`,
   'eventLog.uncommitted': (p: { task: string; path: string }) => `the work is done but not committed, in ${p.path}`,
   'eventLog.unmerged': (p: { task: string; path: string }) => `the work is committed but not merged, in ${p.path}`,

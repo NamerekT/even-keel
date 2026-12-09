@@ -46,6 +46,32 @@ describe('observe', () => {
     ])
   })
 
+  describe("a session's push (BTN-2053)", () => {
+    const pushing = (id: string, minute: number, text = 'Tests are green'): WatchInput =>
+      ({ ...none, sessions: [{ task: 'ABC-1', sessionId: 's1', push: { id, at: at(minute).toISOString(), text } }], tasks: [{ id: 'ABC-1', project: 'p1' }] }) as unknown as WatchInput
+    const look = (input: WatchInput, minute: number) => watchedOf(input, undefined, at(minute))
+
+    it('writes a fresh push as a warning that opens the chat', () => {
+      const first = observe(null, look(none, 0), at(0))
+      expect(observe(first.memory, look(pushing('t1', 1), 1), at(1)).drafts).toEqual([
+        { level: 'warning', notice: notice('eventLog.push', { task: 'ABC-1', text: 'Tests are green' }), place: { view: 'ask', project: 'p1', task: 'ABC-1' } },
+      ])
+    })
+
+    it('writes each call once and the next call again', () => {
+      const first = observe(null, look(none, 0), at(0))
+      const one = observe(first.memory, look(pushing('t1', 1), 1), at(1))
+      const same = observe(one.memory, look(pushing('t1', 1), 2), at(2))
+      expect(same.drafts).toEqual([])
+      expect(observe(same.memory, look(pushing('t2', 3, 'Again'), 3), at(3)).drafts).toHaveLength(1)
+    })
+
+    it('leaves out a push older than ten minutes: a transcript read again is no news', () => {
+      const first = observe(null, look(none, 0), at(0))
+      expect(observe(first.memory, look(pushing('t1', 1), 12), at(12)).drafts).toEqual([])
+    })
+  })
+
   it('gives each kind of event its level and place', () => {
     const red = { ...none, fixes: { p1: [{ id: 'ABC-FIX.1', red: 'abc1234def', at: '2026-11-05T11:00:00Z', end: null }] } } as WatchInput
     expect(step(none, red)).toEqual([

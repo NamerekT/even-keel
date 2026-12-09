@@ -22,6 +22,7 @@ import {
   type Entry,
   type Usage,
 } from './entry.js'
+import { pushOf, type SessionPush } from './push.js'
 import { remoteUrlOf } from './remote.js'
 import { SHARE_TOOL, shareOf, type Share } from './share.js'
 import { SIGN_IN_CONTINUE } from './signins.js'
@@ -111,6 +112,7 @@ export class TranscriptFold {
   /** A hook asked for a `status: …` line in this turn and none came yet. */
   private statusAsked = false
   private badgeStatus: BadgeStatus | null = null
+  private lastPush: SessionPush | null = null
   private backgroundCommand: string | null = null
   /** The tool lines of the turn's calls that have no result yet, by call id. */
   private readonly runningTools = new Map<string, string>()
@@ -254,6 +256,7 @@ export class TranscriptFold {
       model: this.model,
       effort: this.effort,
       badgeStatus: this.badgeStatus,
+      push: this.lastPush,
       backgroundCommand: this.backgroundCommand,
       expiredApprovals: [...this.expiredApprovals],
     }
@@ -325,6 +328,7 @@ export class TranscriptFold {
         }
         const background = backgroundCommandOf(block.name, input)
         if (background !== null) this.backgroundCommand = background
+        this.lastPush = pushOf(block.name, input, block.id, at) ?? this.lastPush
         if (typeof block.id === 'string') {
           this.runningTools.set(block.id, line.text)
           this.callTools.set(block.id, block.name)

@@ -63,6 +63,10 @@ export function classify(entry: EventEntry, input: ClassifyInput): NotifyEvent |
           : null
       return event('ask', `${task}|${ask?.id ?? ''}`, { task, question: first?.question ?? null, action })
     }
+    case 'eventLog.push': {
+      const task = String(params.task)
+      return event('push', `${task}|${String(params.text)}`, { task })
+    }
     case 'eventLog.chainHeld':
       return event('chainHeld', String(params.project))
     case 'eventLog.limit': {

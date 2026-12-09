@@ -1021,6 +1021,7 @@ export const noticesRu: NoticeTexts = {
   'eventLog.ciRerunRed': (p) => `main снова красный на ${p.commit} после перезапуска упавших заданий`,
   'eventLog.ciRerunFailed': (p) => `упавшие задания ${p.commit} не перезапущены; починка — сразу`,
   'eventLog.ask': () => 'задаёт вопрос',
+  'eventLog.push': (p) => `просит внимания: «${p.text}»`,
   'eventLog.conflict': (p) => `перенос в ${p.into} упёрся в конфликт`,
   'eventLog.uncommitted': (p) => `работа сделана, но не закоммичена, в ${p.path}`,
   'eventLog.unmerged': (p) => `работа закоммичена, но не влита, в ${p.path}`,

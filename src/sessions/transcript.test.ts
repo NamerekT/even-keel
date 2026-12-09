@@ -862,6 +862,26 @@ describe('TranscriptFold', () => {
     })
   })
 
+  describe('push (BTN-2053)', () => {
+    const push = (id: string, message: string) => ({ type: 'tool_use', id, name: 'PushNotification', input: { message } })
+
+    it('is null with no PushNotification call', () => {
+      expect(fold([assistant('m1', [text('hi')])]).summary().push).toBeNull()
+    })
+
+    it('keeps the last call, its id, time and text', () => {
+      const summary = fold([assistant('m1', [push('toolu_a', 'first')]), assistant('m2', [push('toolu_b', 'Tests are\ngreen')])]).summary()
+      expect(summary.push).toMatchObject({ id: 'toolu_b', text: 'Tests are green' })
+      expect(summary.push?.at).toMatch(/^2026-01-01T/)
+    })
+
+    it('stays through later tool calls and prompts', () => {
+      const transcript = fold([assistant('m1', [push('toolu_a', 'look'), tool('Bash', { command: 'ls' })])])
+      transcript.push(JSON.stringify({ type: 'user', timestamp: at(), message: { role: 'user', content: 'next' } }))
+      expect(transcript.summary().push?.id).toBe('toolu_a')
+    })
+  })
+
   describe('asking', () => {
     const answer = (name: string) =>
       JSON.stringify({

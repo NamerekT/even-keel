@@ -25,6 +25,12 @@ describe('classify', () => {
     }
   })
 
+  it("takes a session's push to its task, one key per text (BTN-2053)", () => {
+    const place = { view: 'ask', project: 'p1', task: 'ABC-1' } as const
+    const pushed = classify(entry(notice('eventLog.push', { task: 'ABC-1', text: 'Tests are green' }), place), none)
+    expect(pushed).toMatchObject({ kind: 'push', key: 'push|p1|ABC-1|Tests are green', project: 'p1', task: 'ABC-1', action: null })
+  })
+
   it('tells a limit with an account to switch to from one with none', () => {
     const limit = notice('eventLog.limit', { project: 'p1' })
     const other = accounts([account('a', { limits: spent }), account('b', { name: 'Spare' })])

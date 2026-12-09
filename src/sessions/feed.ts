@@ -4,6 +4,7 @@ import type { Notice } from '../notice/notice.js'
 import type { UnansweredMail } from '../state.js'
 import type { Ask, AskAnswers } from './ask.js'
 import type { CallEnd } from './checks.js'
+import type { SessionPush } from './push.js'
 import type { Share } from './share.js'
 
 export type Stage = 'task' | 'recon' | 'edit' | 'test' | 'commit' | 'merge'
@@ -180,6 +181,8 @@ export interface TranscriptSummary {
    * the last one cannot be drawn; absent — the agent's transcript is not read for it, so it is never asked.
    */
   badgeStatus?: BadgeStatus | null
+  /** The last `PushNotification` call (BTN-2053); `null` — none; absent — the agent has no such tool. */
+  push?: SessionPush | null
   /**
    * The command of the last call started in the background (a shell's `run_in_background`, a `Monitor`), flattened;
    * `null` — none; absent — the agent's transcript is not read for it (only Claude's `shell` status waits on one).

@@ -18,6 +18,7 @@ import type { BackupView } from './storage/backup-model.js'
 import type { BackgroundWait, Lamp } from './sessions/agents.js'
 import type { Ask } from './sessions/ask.js'
 import type { SessionMail } from './sessions/mail.js'
+import type { SessionPush } from './sessions/push.js'
 import type { TaskRun } from './sessions/runs.js'
 import type { SecretPlace, SecretReaders } from './secrets/catalog.js'
 import type { TallyHealth, TallyMode } from './stats/mode.js'
@@ -151,6 +152,8 @@ export interface SessionView {
   feed: FeedLine[]
   /** The session's own status line for the README badge (`TranscriptSummary.badgeStatus`); absent — its agent writes none. */
   badgeStatus?: BadgeStatus | null
+  /** Its last `PushNotification` call (`TranscriptSummary.push`, BTN-2053); absent — none, or its agent has no such tool. */
+  push?: SessionPush
   /** The key of its account folder on its machine (`account` is the e-mail), only with a refused sign-in (BTN-2024). */
   folder?: string
   remoteUrl: string | null

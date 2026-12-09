@@ -21,6 +21,12 @@ export type WatchInput = EventsInput &
 /** How long before its end a sign-in is news (BTN-123): enough to sign in again on a weekday. */
 export const SIGN_IN_NOTICE_MS = 3 * 24 * 3600_000
 
+/**
+ * How long a session's `PushNotification` call is news (BTN-2053): a session Even Keel starts reading late — a machine
+ * that joins, a transcript read again — must not repeat an old one.
+ */
+export const PUSH_FRESH_MS = 10 * 60_000
+
 /** A chain as the log tells its changes: its pause, and the error it is held on unless another entry says it. */
 interface ChainMark {
   paused: boolean
@@ -127,6 +133,16 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
   const release = state.updates?.available
   if (release != null) conditions.set(`update|${release.version}`, { level: 'info', notice: notice('eventLog.update', { version: release.version }), place: { view: 'settings', project: null } })
   for (const [key, draft] of missingStatusDrafts(state)) conditions.set(key, draft)
+  for (const session of state.sessions) {
+    const push = session.push
+    if (push === undefined || !(now.getTime() - Date.parse(push.at) < PUSH_FRESH_MS)) continue
+    const project = state.tasks.find((task) => task.id === session.task)?.project ?? null
+    conditions.set(`push|${session.sessionId}|${push.id}`, {
+      level: 'warning',
+      notice: notice('eventLog.push', { task: session.task, text: push.text }),
+      place: { view: 'ask', project, task: session.task },
+    })
+  }
   const gateway = state.packages.gateway
   if (gateway !== null) conditions.set(`gateway|${JSON.stringify(gateway)}`, { level: 'error', notice: gateway, place: null })
   if (state.configError !== null) conditions.set(`config|${JSON.stringify(state.configError)}`, { level: 'error', notice: state.configError, place: { view: 'settings', project: null } })

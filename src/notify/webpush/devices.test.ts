@@ -30,7 +30,7 @@ describe('PushDevices', () => {
   it('makes the channel and its keys on the first key asked, and gives the same after', () => {
     const { devices, secrets, settings } = setup()
     const first = devices.key()
-    expect(settings().channels).toEqual([{ id: first.channel, kind: 'webpush', name: 'Браузер и телефон', address: '', events: ['ask', 'chainHeld', 'limitSwitch', 'limitWait', 'red', 'fixRed', 'signInEnds'] }])
+    expect(settings().channels).toEqual([{ id: first.channel, kind: 'webpush', name: 'Браузер и телефон', address: '', events: ['ask', 'push', 'chainHeld', 'limitSwitch', 'limitWait', 'red', 'fixRed', 'signInEnds'] }])
     expect(secrets[first.channel]).toEqual({ vapid: { publicKey: first.key, privateKey: expect.any(String) }, devices: [] })
     expect(devices.key()).toEqual(first)
     expect(settings().channels).toHaveLength(1)

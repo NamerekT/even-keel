@@ -30,6 +30,7 @@ export const notifyTexts = localized((language) =>
         groups: { need: 'Нужен ты', important: 'Важное', info: 'Для сведения' } satisfies Record<NotifyGroup, string>,
         events: {
           ask: 'Сессия ждёт ответа',
+          push: 'Сессия просит внимания',
           chainHeld: 'Цепочка встала',
           limitSwitch: 'Лимит исчерпан, есть другой аккаунт',
           limitWait: 'Лимит исчерпан, других аккаунтов нет',
@@ -40,6 +41,7 @@ export const notifyTexts = localized((language) =>
           update: 'Новая версия Even Keel',
         } satisfies Record<NotifyEventKind, string>,
         eventTips: {
+          push: 'Сессия Claude прислала пуш. В уведомлении его текст, не длиннее 200 знаков; полный — в чате сессии.',
           chainHeld: 'Вход в аккаунт, ошибка, доверие к папке: причина — в тексте уведомления.',
           limitSwitch: 'Есть свободный аккаунт того же агента; из уведомления можно переключиться на него.',
           signInEnds: 'За три дня до конца входа в аккаунт.',
@@ -91,6 +93,7 @@ export const notifyTexts = localized((language) =>
         groups: { need: 'You are needed', important: 'Important', info: 'For your information' } satisfies Record<NotifyGroup, string>,
         events: {
           ask: 'A session waits for an answer',
+          push: 'A session asks for attention',
           chainHeld: 'The chain stopped',
           limitSwitch: 'Limit spent, another account is free',
           limitWait: 'Limit spent, no other account',
@@ -101,6 +104,7 @@ export const notifyTexts = localized((language) =>
           update: 'A new version of Even Keel',
         } satisfies Record<NotifyEventKind, string>,
         eventTips: {
+          push: 'A Claude session sent a push. The notification shows its text, up to 200 characters; the whole of it is in the session’s chat.',
           chainHeld: 'A sign-in, an error, trust in the folder: the reason is in the notification’s text.',
           limitSwitch: 'Another account of the same agent is free; the notification can switch to it.',
           signInEnds: 'Three days before an account’s sign-in ends.',

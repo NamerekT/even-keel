@@ -17,6 +17,7 @@ The source is the event log (`EventLog.add`, `docs/web/event-log.md`): the notif
 | Kind | Group | Entry of the event log | Action |
 | --- | --- | --- | --- |
 | `ask` | need | `eventLog.ask`; the question is the session's `ask` | answer by an option |
+| `push` | need | `eventLog.push`: a session's `PushNotification` call ([below](#a-sessions-push)) | — |
 | `chainHeld` | need | `eventLog.chainHeld`, the cause in its text | — |
 | `limitSwitch` | need | `eventLog.limit` while another account can take over (below) | switch to it (`AccountControl.switchTo`) |
 | `limitWait` | need | `eventLog.limit` with no such account | — |
@@ -29,7 +30,27 @@ The source is the event log (`EventLog.add`, `docs/web/event-log.md`): the notif
 "Another account can take over" is an account of the same agent, not the active one, with no `switchProblem` and
 `exhaustedReset(limits) === null`. The limit reset that burns (BTN-981) adds its row with that task.
 
-A new channel gets the groups "need" and "important" (`DEFAULT_CHANNEL_EVENTS`).
+A new channel gets the groups "need" and "important" (`DEFAULT_CHANNEL_EVENTS`). A channel made before an event was
+added keeps its column as it was: the new row is off there until the person turns it on.
+
+### A session's push
+
+BTN-2053. Claude Code's `PushNotification` tool notifies a terminal and, with Remote Control on, a phone; a chain
+session has neither, and the CLI answers it "Terminal notification sent. Mobile push not sent (Remote Control
+inactive)." Even Keel carries the call to its own channels instead:
+
+- `TranscriptFold` keeps the last call (`pushOf`, `src/sessions/push.ts`): its tool use id, time and `input.message`,
+  flattened and cut at a word boundary to 200 characters with "…" (`PUSH_TEXT_LIMIT`, what the tool asks the model
+  for). It is the summary's and `SessionView`'s `push`; only Claude has the tool, Codex and Copilot none.
+- `watchedOf` holds `push|<session>|<call>` while the call is younger than 10 minutes (`PUSH_FRESH_MS`): one entry a
+  call, and a transcript read late (a machine that joins, a restart) repeats no old one. The entry is a warning
+  `eventLog.push` with the task and the cut text, placed in the task's chat (`view: 'ask'`), so the page shows it as a
+  toast with "The whole message is in the session's chat window" under it.
+- A channel's message has the session's words as its body under "project · task" (the event's name only with the
+  "event" preview); a tap opens the chat (`eventPath`). The glue key is the task and the text: the same words again
+  within 30 minutes are one message.
+- The cut is made once, in the fold, so every channel and the log get the short text; the whole one is in the chat.
+- The session's own tool result still says the phone was not reached: a hook cannot rewrite a built-in tool's result.
 
 ## Settings
 

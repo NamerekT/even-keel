@@ -333,6 +333,7 @@ function toView(
     ...(present && summary.turn?.ended === true && { turnEnded: true }),
     feed: summary.feed,
     ...(summary.badgeStatus === undefined ? {} : { badgeStatus: summary.badgeStatus }),
+    ...(summary.push != null && { push: summary.push }),
     remoteUrl: remote.url,
     remoteOff: remote.off,
     account: email,

@@ -15,6 +15,7 @@ export type NotifyGroup = (typeof NOTIFY_GROUPS)[number]
  */
 export const NOTIFY_EVENTS = {
   ask: { group: 'need', action: true },
+  push: { group: 'need', action: false },
   chainHeld: { group: 'need', action: false },
   limitSwitch: { group: 'need', action: true },
   limitWait: { group: 'need', action: false },

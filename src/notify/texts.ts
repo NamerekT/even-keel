@@ -10,6 +10,7 @@ const TEXTS = {
   en: {
     events: {
       ask: 'A session waits for your answer',
+      push: 'A session asks for attention',
       chainHeld: 'The chain stopped',
       limitSwitch: 'The limit is spent, another account is free',
       limitWait: 'The limit is spent, no other account is free',
@@ -35,6 +36,7 @@ const TEXTS = {
   ru: {
     events: {
       ask: 'Сессия ждёт ответа',
+      push: 'Сессия просит внимания',
       chainHeld: 'Цепочка встала',
       limitSwitch: 'Лимит исчерпан, есть другой аккаунт',
       limitWait: 'Лимит исчерпан, других аккаунтов нет',
@@ -109,13 +111,14 @@ export function eventPath(event: NotifyEvent): string {
   if (event.project === null) return '/'
   const project = `/p/${encodeURIComponent(event.project)}`
   if (event.task === null) return project
-  return event.kind === 'ask' ? `${project}#${event.task}` : `${project}?task=${encodeURIComponent(event.task)}`
+  return event.kind === 'ask' || event.kind === 'push' ? `${project}#${event.task}` : `${project}?task=${encodeURIComponent(event.task)}`
 }
 
 /** What the event comes with for "full": the question, the commit, the version, the account to switch to. */
 function detailOf(event: NotifyEvent): string {
   const params = event.notice.params as Record<string, unknown>
   if (event.kind === 'ask') return event.question ?? ''
+  if (event.kind === 'push') return String(params.text ?? '')
   if (event.kind === 'red' || event.kind === 'fixRed') return String(params.commit ?? '')
   if (event.kind === 'update') return String(params.version ?? '')
   if (event.kind === 'signInEnds') return `${String(params.key ?? '')} · ${String(params.at ?? '').slice(0, 10)}`
@@ -134,7 +137,10 @@ export function messageText(event: NotifyEvent, preview: NotifyPreview, language
   const name = texts.events[event.kind]
   if (preview === 'event') return { title: project, body: name }
   const detail = detailOf(event)
-  return { title: event.task === null ? project : `${project} · ${event.task}`, body: detail === '' ? name : `${name}: ${detail}` }
+  const title = event.task === null ? project : `${project} · ${event.task}`
+  // A session's own words say it all: the event's name would only push them off a lock screen (BTN-2053).
+  if (event.kind === 'push' && detail !== '') return { title, body: detail }
+  return { title, body: detail === '' ? name : `${name}: ${detail}` }
 }
 
 /** The message that sums up the events held over the quiet hours: one line each, as `preview` lets. */
