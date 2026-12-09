@@ -12,7 +12,8 @@
   border-radius: var(--radius-control) 0 0 var(--radius-control);
 }
 
-/* The eye reads the action and its "?" as one button: the spinner of a busy action stands in the middle of both (BTN-1711). */
+/* The eye reads the action and its "?" as one button: the spinner of a busy action stands in the middle of both (BTN-1711).
+   While it waits the help is not needed, so the pair becomes one button of the same width (BTN-2046, the rules at the end). */
 .button-with-tip > .button[aria-busy='true']::before {
   right: calc(-1 * var(--help-width));
 }
@@ -40,4 +41,77 @@
 
 .button-with-tip .button-with-tip__trigger:hover {
   background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* A busy pair (BTN-2046). No overlay: the "?" keeps its slot, fill and edge; only its icon slides out right and fades,
+   clipped by the button, and the divider goes. It waits --motion-fast like the spinner and the label's fade, so a quick
+   answer moves nothing; the way back has no wait. `ButtonWithTip` takes the "?" out of reach and closes its tip. */
+.button-with-tip {
+  transition: opacity var(--motion-fast);
+}
+
+.button-with-tip .button-with-tip__trigger {
+  overflow: hidden;
+  transition:
+    opacity var(--motion-fast),
+    background-color var(--motion-fast),
+    border-color var(--motion-fast),
+    box-shadow var(--motion-fast) ease-in;
+}
+
+.button-with-tip .button-with-tip__trigger > .icon {
+  transition:
+    transform var(--motion-fast) ease-in,
+    opacity var(--motion-fast) ease-in;
+}
+
+/* The busy 0.85 of `controls.css` goes on the pair as a whole: on each half apart a fractional display scale shows a
+   hairline between them, and on the action alone the "?" stands darker. */
+.button-with-tip:has(> .button[aria-busy='true']) {
+  opacity: 0.85;
+}
+
+.button-with-tip > .button[aria-busy='true'],
+.button-with-tip > .button[aria-busy='true']:disabled {
+  opacity: 1;
+}
+
+/* A filled pair's divider is the "?"'s inset shadow (`.renew-chat__go` in `chats.css`). */
+.button-with-tip:has(> .button[aria-busy='true']) .button-with-tip__trigger {
+  box-shadow: none;
+  transition-delay: 0s, 0s, 0s, var(--motion-fast);
+}
+
+.button-with-tip:has(> .button[aria-busy='true']) .button-with-tip__trigger > .icon {
+  transform: translateX(100%);
+  opacity: 0;
+  transition-delay: var(--motion-fast);
+}
+
+/* An outlined action's divider is its own right border. It is dropped by width, not made transparent — a transparent
+   side leaves gaps where it meets the corners — and the "?"'s slot takes the pixel back. */
+.button-with-tip > .button[aria-busy='true']:not(.button--primary, .button--danger) {
+  border-right-width: 0;
+  transition:
+    background-color var(--motion-fast),
+    border-color var(--motion-fast),
+    border-right-width 0s linear var(--motion-fast);
+}
+
+.button-with-tip:has(> .button[aria-busy='true']:not(.button--primary, .button--danger)) .button-with-tip__help {
+  flex-basis: calc(var(--help-width) + 1px);
+  transition: flex-basis 0s linear var(--motion-fast);
+}
+
+/* Two fills side by side leave a hairline at 125 % and 150 %: the "?" slides 1 px over a filled action and takes the
+   pixel back. */
+.button-with-tip:has(> .button[aria-busy='true']:is(.button--primary, .button--danger)) .button-with-tip__help {
+  margin-left: -1px;
+  flex-basis: calc(var(--help-width) + 1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button-with-tip:has(> .button[aria-busy='true']) .button-with-tip__trigger > .icon {
+    transform: none;
+  }
 }
