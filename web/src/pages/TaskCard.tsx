@@ -28,6 +28,7 @@ import { TaskRunPick } from './TaskRunPick.js'
 import { workLines } from '../ui/WorkChip.js'
 import { Attachments } from './Attachments.js'
 import { useCardEdit, type CardEditor } from './useCardEdit.js'
+import { useCardPick } from './useCardPick.js'
 import { CardJournal } from './CardJournal.js'
 import { CardDescription } from './CardDescription.js'
 import './card.css'
@@ -454,11 +455,18 @@ function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, 
   )
 }
 
-/** The milestone changes at once on a pick, with no confirmation; the card is read anew after the tracker took it. */
+/**
+ * The milestone changes at once on a pick, with no confirmation (`useCardPick`); the card is read anew after the
+ * tracker took it, and that read confirms the pick.
+ */
 function MilestonePick({ task, pick, onChanged }: { task: string; pick: MilestonePickView; onChanged: () => void }) {
-  const { send, sending, failure } = useCommand()
-  const [value, setValue] = useState(pick.current ?? '')
-  useEffect(() => setValue(pick.current ?? ''), [pick.current])
+  const { send, failure } = useCommand()
+  const held = useCardPick(pick.current ?? '', async (_, next) => {
+    const ok = await send('task/milestone', { task, milestone: next === '' ? null : next })
+    if (ok) onChanged()
+    return ok
+  })
+  const value = held.shown
   const chosen = pick.choices.find((choice) => choice.id === value)
   const options = [{ value: '', label: t.card.noMilestone }, ...pick.choices.map((choice) => ({ value: choice.id, label: choice.label }))]
 
@@ -469,11 +477,8 @@ function MilestonePick({ task, pick, onChanged }: { task: string; pick: Mileston
         label={t.card.milestone}
         value={value}
         options={options}
-        disabled={sending}
-        onChange={(next) => {
-          setValue(next)
-          void send('task/milestone', { task, milestone: next === '' ? null : next }).then((ok) => (ok ? onChanged() : setValue(pick.current ?? '')))
-        }}
+        busy={held.busy}
+        onChange={(next) => next !== value && held.set(next)}
       />
       {chosen?.targetDate ? <small>{t.card.due(DAY().format(chosen.targetDate))}</small> : null}
       {failure !== null && <p className="notice notice--error">{say(failure)}</p>}

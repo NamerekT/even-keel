@@ -37,6 +37,8 @@ interface SelectProps {
   search?: { placeholder: string; none: string }
   /** The options are still read: the list opened meanwhile shows the loader and glides to them once they come (BTN-1257). */
   loading?: boolean
+  /** The picked value is on its way (`useOptimistic`): the field stays open to a new pick, which folds into the command. */
+  busy?: boolean
 }
 
 const TYPING_MS = 500
@@ -48,7 +50,7 @@ const EDGE = 8
  * so a panel or a table cell does not clip them. Keys as in a native select: arrows, Home, End, Enter, Space, Escape, typing.
  * With `search`, typing goes into the field atop the list and narrows it instead.
  */
-export function Select({ value, options, onChange, id, className = '', label, invalid = false, disabled = false, search, loading = false }: SelectProps) {
+export function Select({ value, options, onChange, id, className = '', label, invalid = false, disabled = false, search, loading = false, busy: onTheWay = false }: SelectProps) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const [query, setQuery] = useState('')
@@ -214,7 +216,7 @@ export function Select({ value, options, onChange, id, className = '', label, in
         aria-expanded={visible}
         aria-controls={listId}
         aria-activedescendant={listed && active >= 0 && search === undefined ? optionId(active) : undefined}
-        aria-busy={loader !== null || undefined}
+        aria-busy={loader !== null || onTheWay || undefined}
         aria-invalid={invalid}
         disabled={disabled}
         onClick={() => (open ? close(false) : show(Math.max(chosen, 0)))}

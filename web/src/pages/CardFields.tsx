@@ -12,6 +12,7 @@ import { dropDraft, leftoverOf, readDraft } from './cardDrafts.js'
 import { Remove } from './CardLinks.js'
 import { StatusDot } from './StatusDot.js'
 import type { CardEditor, EditOptions } from './useCardEdit.js'
+import { useCardPick } from './useCardPick.js'
 import { useHeld } from './useHeld.js'
 import { usePlaceEdit } from './usePlaceEdit.js'
 
@@ -82,42 +83,46 @@ interface StatusProps {
 }
 
 /** The fixed statuses; a move the chain has an action for goes through that action, so the card adds no path of its own. */
+/** The status changes at the pick (`useCardPick`): the card's read after the tracker took it confirms it. */
 export function StatusPick({ card, editor, refused, live }: StatusProps) {
-  const from = card.status
-  const why = (to: TaskStatus): string | undefined => {
+  const statusOf = (name: string) => card.edit.statuses.find((status) => status.name === name)
+  const pick = useCardPick(card.status.name, async (fromName, toName) => {
+    const from = statusOf(fromName) ?? card.status
+    const to = statusOf(toName)
+    if (to === undefined) return false
     const route = statusRoute(from, to)
+    if (route === 'edit') return (await editor.edit('status', from.name, to.name)) === 'landed'
+    return editor.call('command', route === 'ready' ? 'task/ready' : 'task/unready', { task: card.id })
+  })
+  const shown = statusOf(pick.shown) ?? card.status
+  const why = (to: TaskStatus): string | undefined => {
+    const route = statusRoute(shown, to)
     if (route === 'unready' && live) return t.card.edit.liveBacklog
     if (route === 'ready' && refused !== null) return t.chain.readyRefused(say(refused))
     return undefined
   }
-  const pick = (name: string) => {
-    const to = card.edit.statuses.find((status) => status.name === name)
-    if (to === undefined || to.name === from.name) return
-    const route = statusRoute(from, to)
-    if (route === 'edit') void editor.edit('status', from.name, to.name)
-    else void editor.call('command', route === 'ready' ? 'task/ready' : 'task/unready', { task: card.id })
-  }
   return (
     <Select
-      className={`task-card__status-pick task-card__status--${from.category}`}
+      className={`task-card__status-pick task-card__status--${shown.category}`}
       label={t.card.edit.status}
-      value={from.name}
-      disabled={editor.busy}
+      value={shown.name}
+      busy={pick.busy}
       options={card.edit.statuses.map((status) => ({ value: status.name, label: status.name, icon: <StatusDot status={status} />, unavailable: why(status) }))}
-      onChange={pick}
+      onChange={(name) => name !== shown.name && statusOf(name) !== undefined && pick.set(name)}
     />
   )
 }
 
 export function PriorityPick({ card, editor }: { card: Card; editor: CardEditor }) {
+  const pick = useCardPick<TaskPriority>(card.priority, async (from, to) => (await editor.edit('priority', from, to)) === 'landed')
   return (
     <Select
       className="task-card__field task-card__field--quiet"
       label={t.card.priority}
-      value={card.priority}
-      disabled={editor.busy}
+      value={pick.shown}
+      busy={pick.busy}
       options={PRIORITIES.map((priority) => ({ value: priority, label: t.card.priorities[priority], icon: <PriorityIcon priority={priority} /> }))}
-      onChange={(next) => next !== card.priority && void editor.edit('priority', card.priority, next as TaskPriority)}
+      onChange={(next) => next !== pick.shown && pick.set(next as TaskPriority)}
     />
   )
 }

@@ -3,15 +3,18 @@ import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * A switch or a checkbox that writes at once must answer the press itself (`useOptimistic`, `docs/web/response.md`):
- * one locked on a `useCommand().sending` locks every field of its form and shows the old value until the state comes.
- * What is left is a dialog's own field locked while the dialog submits (AddMachineDialog, BadgeDialog, the projects
- * picked in MachineJoined that its "Connect" sends): it writes nothing at once. A count only goes down.
+ * A switch, a checkbox or a `Select` that writes at once must answer the press itself (`useOptimistic`,
+ * `docs/web/response.md`): one locked on a `useCommand().sending` or a card's `editor.busy` locks every field of its
+ * form and shows the old value until the state comes. What is left writes nothing at once: a dialog's own field locked
+ * while the dialog submits (AddMachineDialog, BadgeDialog, the projects picked in MachineJoined that its "Connect"
+ * sends), a draft its own button saves (a task's run, a machine's memory folder). A count only goes down.
  */
 const BASELINE: Record<string, number> = {
   'layout/AddMachineDialog.tsx': 1,
   'layout/MachineJoined.tsx': 1,
   'pages/BadgeDialog.tsx': 1,
+  'pages/MachineMemoryCard.tsx': 1,
+  'pages/TaskRunPick.tsx': 2,
 }
 
 const ROOT = join(import.meta.dirname, '..')
@@ -38,10 +41,10 @@ const tagAt = (source: string, start: number) => {
 
 function lockedToggles(source: string): number {
   let count = 0
-  for (const match of source.matchAll(/<[A-Za-z]*Switch[A-Za-z]*\b|<input\b/g)) {
+  for (const match of source.matchAll(/<[A-Za-z]*Switch[A-Za-z]*\b|<Select\b|<input\b/g)) {
     const tag = tagAt(source, match.index)
     if (tag.startsWith('<input') && !/type="(checkbox|radio)"/.test(tag)) continue
-    if (/\bonChange=/.test(tag) && /\bdisabled=\{[^}]*\bsending\b/.test(tag)) count++
+    if (/\bonChange=/.test(tag) && /\bdisabled=\{[^}]*\b(sending|editor\.busy)\b/.test(tag)) count++
   }
   return count
 }
@@ -53,6 +56,13 @@ describe('toggles that write at once', () => {
     expect(lockedToggles('<input type="checkbox" checked={on} disabled={sending} onChange={change} />')).toBe(1)
     expect(lockedToggles('<input type="text" value={v} disabled={sending} onChange={change} />')).toBe(0)
     expect(lockedToggles('<Switch checked={column.shown(id)} onChange={(on) => column.set(id, on)} />')).toBe(0)
+  })
+
+  it('counts a Select locked on sending or on a card editor', () => {
+    expect(lockedToggles('<Select value={v} options={o} disabled={sending} onChange={pick} />')).toBe(1)
+    expect(lockedToggles('<Select\n  value={card.priority}\n  disabled={editor.busy}\n  onChange={(next) => edit(next)}\n/>')).toBe(1)
+    expect(lockedToggles('<Select value={pick.shown} busy={pick.busy} options={o} onChange={pick.set} />')).toBe(0)
+    expect(lockedToggles('<Selection disabled={sending} onChange={pick} />')).toBe(0)
   })
 
   it('no file has more than its count left', () => {
