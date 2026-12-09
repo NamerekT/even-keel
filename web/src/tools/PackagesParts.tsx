@@ -182,8 +182,11 @@ function PackageMeta({ pkg }: { pkg: PackageView }) {
   )
 }
 
-/** Whether npm runs the install scripts of the package's servers: off unless the package needs them. */
-export function ScriptsSwitch({ pkg, disabled, onChange }: { pkg: PackageView; disabled: boolean; onChange: (on: boolean) => void }) {
+/**
+ * Whether npm runs the install scripts of the package's servers: off unless the package needs them. `checked` is what
+ * the switch shows, the press held until the state carries it (`useOptimistic`).
+ */
+export function ScriptsSwitch({ pkg, checked, busy, onChange }: { pkg: PackageView; checked: boolean; busy: boolean; onChange: (on: boolean) => void }) {
   if (pkg.scripts === null) return null
   return (
     <div className="packages__switch-row">
@@ -191,7 +194,7 @@ export function ScriptsSwitch({ pkg, disabled, onChange }: { pkg: PackageView; d
         {t.packages.scripts}
         <HelpTip text={t.packages.scriptsHint} />
       </span>
-      <Switch checked={pkg.scripts} disabled={disabled} label={t.packages.scriptsLabel(pkg.name)} onChange={onChange} />
+      <Switch checked={checked} busy={busy} label={t.packages.scriptsLabel(pkg.name)} onChange={onChange} />
     </div>
   )
 }

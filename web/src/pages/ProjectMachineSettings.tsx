@@ -4,6 +4,7 @@ import type { MachineCard } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
+import { useOptimistic } from '../live/useOptimistic.js'
 import { machinePath } from '../machineColor.js'
 import { packagesOver } from '../tools/packageGroups.js'
 import { Loading } from '../ui/Loader.js'
@@ -29,7 +30,7 @@ export function ProjectMachineSettings({ project, card, onShared }: { project: s
   const { pool, reload } = usePool(project)
   const { state } = useLive()
   const location = useLocation()
-  const { send, sending, failure } = useCommand()
+  const { send, failure } = useCommand()
   const [connecting, setConnecting] = useState(false)
   const row = pool?.machines.find((each) => each.id === card.id)
   const other = pool?.others.filter((each) => each.id === card.id) ?? []
@@ -41,9 +42,12 @@ export function ProjectMachineSettings({ project, card, onShared }: { project: s
   useEffect(() => {
     if (done) reload()
   }, [done])
-  const enable = async (enabled: boolean) => {
-    if (await send('machines/enable', { project, machine: card.id, enabled })) reload()
-  }
+  // The switch shows the press at once (`useOptimistic`) until the pool read again carries it.
+  const enabled = useOptimistic<boolean>(row === undefined ? {} : { [row.id]: row.enabled }, async (machine, on) => {
+    const ok = await send('machines/enable', { project, machine, enabled: on })
+    if (ok) reload()
+    return ok
+  })
   return (
     <>
       <Section title={view.settingsTitle(card.name)} hint={view.settingsHint}>
@@ -61,7 +65,14 @@ export function ProjectMachineSettings({ project, card, onShared }: { project: s
           {row !== undefined && (
             <>
               <Field className={ROW} label={view.folder} hint={view.folderHint} control={<WholeText text={row.folder} path className="pool__folder pool__folder--whole" />} />
-              <Row className={ROW} label={view.pool} hint={view.poolHint} control={<Switch checked={row.enabled} disabled={sending} label={t.pool.enable(card.name)} onChange={(on) => void enable(on)} />} />
+              <Row
+                className={ROW}
+                label={view.pool}
+                hint={view.poolHint}
+                control={
+                  <Switch checked={enabled.shown(row.id, row.enabled)} busy={enabled.busy(row.id)} label={t.pool.enable(card.name)} onChange={(on) => enabled.set(row.id, on)} />
+                }
+              />
               {card.gitUser !== null && (
                 <Field
                   className={ROW}

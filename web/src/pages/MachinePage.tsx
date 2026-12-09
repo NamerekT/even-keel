@@ -8,6 +8,7 @@ import { useNow } from '../layout/useNow.js'
 import { usePaintMachineStrip } from '../layout/MachineFilter.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
+import { useOptimistic } from '../live/useOptimistic.js'
 import { landingSessions } from '../completion.js'
 import { accountColors, nearAccountColor } from '../machineColor.js'
 import { machineAgents, machineChecks, osLabel } from '../machineAdd.js'
@@ -248,6 +249,12 @@ function SettingsCard({ page, reload, show }: { page: MachinePageView; reload: (
     setDrawn(color)
     show(color === page.color ? null : color)
   }
+  // "Own settings" writes at once (`useOptimistic`) until the page read again carries it.
+  const ownConfig = useOptimistic<boolean>(page.ownConfig === undefined ? {} : { [page.id]: page.ownConfig }, async (machine, on) => {
+    const done = await send('machines/ownConfig', { machine, on })
+    if (done) await reload()
+    return done
+  })
   return (
     <Card title={text.settings} titleId="machine-settings" className="machine-page__settings">
       <Field
@@ -328,9 +335,9 @@ function SettingsCard({ page, reload, show }: { page: MachinePageView; reload: (
           className="settings__field"
           label={text.ownConfig}
           hint={text.ownConfigHint}
-          checked={page.ownConfig}
-          disabled={sending}
-          onChange={(on) => void send('machines/ownConfig', { machine: page.id, on }).then((done) => (done ? reload() : undefined))}
+          checked={ownConfig.shown(page.id, page.ownConfig)}
+          busy={ownConfig.busy(page.id)}
+          onChange={(on) => ownConfig.set(page.id, on)}
         />
       )}
       {failure !== null && (

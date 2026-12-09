@@ -1,9 +1,10 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import type { EvenKeelState, PoolMachine, ProjectPool } from '../../../src/state.js'
+import type { EvenKeelState, ProjectPool } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
+import { useOptimistic } from '../live/useOptimistic.js'
 import { machinePath } from '../machineColor.js'
 import { severalMachines } from '../machineView.js'
 import { CommandBlock } from '../ui/blocks.js'
@@ -86,7 +87,7 @@ export function ProjectMachinesTab({ fields, project, slot, state }: { fields: P
   // The switch is the tracker's to offer: one that keeps no components has nothing to split the lanes by.
   const { vocabularies } = useVocabularies([project])
   const components = vocabularies.some((each) => (each.components?.length ?? 0) > 0) || on('componentLanes')
-  const { send, sending } = useCommand()
+  const { send } = useCommand()
   const [connecting, setConnecting] = useState(false)
   const job = state?.jobs?.find((each) => each.kind === 'machine' && each.project === project)
   const done = job?.done === true
@@ -95,9 +96,12 @@ export function ProjectMachinesTab({ fields, project, slot, state }: { fields: P
     if (done) reload()
   }, [done])
 
-  const enable = async (machine: PoolMachine, enabled: boolean) => {
-    if (await send('machines/enable', { project, machine: machine.id, enabled })) reload()
-  }
+  // A machine's switch shows the press at once (`useOptimistic`) until the pool read again carries it.
+  const enabled = useOptimistic<boolean>(Object.fromEntries((pool?.machines ?? []).map((machine) => [machine.id, machine.enabled])), async (machine, on) => {
+    const ok = await send('machines/enable', { project, machine, enabled: on })
+    if (ok) reload()
+    return ok
+  })
   return (
     <>
       <Section title={t.pool.title} hint={t.pool.hint}>
@@ -128,7 +132,12 @@ export function ProjectMachinesTab({ fields, project, slot, state }: { fields: P
                           </Tipped>
                         )}
                       </span>
-                      <Switch checked={machine.enabled} disabled={sending} label={t.pool.enable(machine.name)} onChange={(on) => void enable(machine, on)} />
+                      <Switch
+                        checked={enabled.shown(machine.id, machine.enabled)}
+                        busy={enabled.busy(machine.id)}
+                        label={t.pool.enable(machine.name)}
+                        onChange={(on) => enabled.set(machine.id, on)}
+                      />
                     </div>
                     <dl className="pool__facts">
                       <PoolFact label={t.pool.folder}>

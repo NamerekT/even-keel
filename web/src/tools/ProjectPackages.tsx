@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import type { EvenKeelState, PackageCell, PackagesView, PackageView } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
+import { useOptimistic } from '../live/useOptimistic.js'
 import { Inherit, Switch } from '../pages/settingsParts.js'
 import { projectLabel } from '../state.js'
 import { useBackdropClose } from '../ui/backdrop.js'
@@ -217,10 +218,16 @@ interface LineProps {
   onToggle: () => void
 }
 
+type Choice = PackageCell['choice']
+
 function ProjectLine({ pkg, cell, project, open, alert, onToggle }: LineProps) {
-  const { send, sending, failure } = useCommand()
+  const { send, failure } = useCommand()
   const navigate = useNavigate()
-  const choose = (choice: 'on' | 'off' | null) => void send('packages/project', { project, name: pkg.name, choice })
+  // The switch and the reset to the default write at once (`useOptimistic`): one key, the project's own choice.
+  const held = useOptimistic<Choice>({ [pkg.name]: cell.choice }, (name, choice) => send('packages/project', { project, name, choice }))
+  const choice = held.shown(pkg.name, cell.choice)
+  const enabled = choice === cell.choice ? cell.enabled : choice === null ? pkg.default : choice === 'on'
+  const choose = (next: Choice) => held.set(pkg.name, next)
   // A server still starting passes in seconds after every service start: a spinner by the switch, not a problem.
   const probing = cell.enabled && cell.problems.some((each) => each.kind === 'probing')
   const problems = cell.enabled ? cell.problems.filter((each) => each.kind !== 'probing') : []
@@ -235,8 +242,8 @@ function ProjectLine({ pkg, cell, project, open, alert, onToggle }: LineProps) {
         <BuiltInTag />
       ) : (
         <>
-          <Inherit own={cell.choice !== null} shared={pkg.default ? t.settings.on : t.settings.off} disabled={sending} onReset={() => choose(null)} />
-          <Switch checked={cell.enabled} disabled={sending} label={t.packages.onLabel(pkg.name)} onChange={(on) => choose(on ? 'on' : 'off')} />
+          <Inherit own={choice !== null} shared={pkg.default ? t.settings.on : t.settings.off} onReset={() => choose(null)} />
+          <Switch checked={enabled} busy={held.busy(pkg.name)} label={t.packages.onLabel(pkg.name)} onChange={(on) => choose(on ? 'on' : 'off')} />
         </>
       )}
     </>

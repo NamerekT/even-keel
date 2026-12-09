@@ -5,6 +5,7 @@ import { formatAgo } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
+import { useOptimistic } from '../live/useOptimistic.js'
 import { Section, Switch } from '../pages/settingsParts.js'
 import { Band, EmptyState } from '../ui/blocks.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -151,6 +152,10 @@ function CatalogLine({ pkg, view, open, alert, onToggle }: { pkg: PackageView; v
   const queued = run?.finished === false ? run.steps.find((step) => step.name === pkg.name && (step.state === 'waiting' || step.state === 'running')) : undefined
   const held = sending || queued !== undefined
   const busy = queued?.state === 'running' || undefined
+  // The two switches write at once (`useOptimistic`), keyed by their command.
+  const toggles = useOptimistic<boolean>({ 'packages/default': pkg.default, ...(pkg.scripts === null ? {} : { 'packages/scripts': pkg.scripts }) }, (command, on) =>
+    send(command, { name: pkg.name, on }),
+  )
   const broken = rowNeedsInstall(pkg)
   const aside = pkg.removed ? null : (
     <>
@@ -168,7 +173,12 @@ function CatalogLine({ pkg, view, open, alert, onToggle }: { pkg: PackageView; v
         <BuiltInTag />
       ) : (
         <Tipped tip={t.packages.byDefaultTip} inline>
-          <Switch checked={pkg.default} disabled={sending} label={t.packages.byDefaultLabel(pkg.name)} onChange={(on) => void send('packages/default', { name: pkg.name, on })} />
+          <Switch
+            checked={toggles.shown('packages/default', pkg.default)}
+            busy={toggles.busy('packages/default')}
+            label={t.packages.byDefaultLabel(pkg.name)}
+            onChange={(on) => toggles.set('packages/default', on)}
+          />
         </Tipped>
       )}
     </>
@@ -182,7 +192,14 @@ function CatalogLine({ pkg, view, open, alert, onToggle }: { pkg: PackageView; v
           {pkg.error !== null && <p className="packages__error">{say(pkg.error)}</p>}
           {pkg.note !== null && <p className="packages__quiet">{say(pkg.note)}</p>}
           <PackageSettings pkg={pkg} />
-          {!pkg.removed && <ScriptsSwitch pkg={pkg} disabled={sending} onChange={(on) => void send('packages/scripts', { name: pkg.name, on })} />}
+          {!pkg.removed && pkg.scripts !== null && (
+            <ScriptsSwitch
+              pkg={pkg}
+              checked={toggles.shown('packages/scripts', pkg.scripts)}
+              busy={toggles.busy('packages/scripts')}
+              onChange={(on) => toggles.set('packages/scripts', on)}
+            />
+          )}
           <KeyList keys={packageKeys(view, pkg.name)} />
           {!pkg.removed && (
             <div className="packages__details-actions">

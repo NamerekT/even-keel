@@ -5,18 +5,13 @@ import { describe, expect, it } from 'vitest'
 /**
  * A switch or a checkbox that writes at once must answer the press itself (`useOptimistic`, `docs/web/response.md`):
  * one locked on a `useCommand().sending` locks every field of its form and shows the old value until the state comes.
- * The counts are what was left at BTN-2061, each file to go by its task; a dialog's own field locked while the
- * dialog submits (AddMachineDialog, BadgeDialog) stays. A count only goes down: lower it when a file is moved over.
+ * What is left is a dialog's own field locked while the dialog submits (AddMachineDialog, BadgeDialog, the projects
+ * picked in MachineJoined that its "Connect" sends): it writes nothing at once. A count only goes down.
  */
 const BASELINE: Record<string, number> = {
   'layout/AddMachineDialog.tsx': 1,
   'layout/MachineJoined.tsx': 1,
   'pages/BadgeDialog.tsx': 1,
-  'pages/MachinePage.tsx': 1,
-  'pages/ProjectMachineSettings.tsx': 1,
-  'pages/ProjectMachinesTab.tsx': 1,
-  'tools/PackageCatalog.tsx': 2,
-  'tools/ProjectPackages.tsx': 1,
 }
 
 const ROOT = join(import.meta.dirname, '..')
