@@ -228,6 +228,26 @@ export function fakeChats(mode: string | null) {
       const cards = mode === 'none' ? [] : mode === 'long' ? [longModelChat(state, project), ...active(state, project)] : active(state, project)
       // `?chats=empty`: an untitled chat with no session yet, its menu offers Delete (BTN-1775).
       if (mode === 'empty') cards.unshift(card(state, project, { id: `${project}-empty`, title: null, state: 'new', context: null, last: null, sessionId: null, lastAt: ago(2) }))
+      // `?chats=columns`: the cards' shared columns (BTN-2069) — a cold chat on a long machine and account names, its own
+      // message last, and an untitled one with no messages.
+      if (mode === 'columns') {
+        cards.push(
+          card(state, project, {
+            id: `${project}-columns-long`,
+            machine: 'example-build-server-in-the-basement',
+            title: 'Measure the build cache on the long-named machine',
+            account: 'john.doe.with.a.long.account.name@example.com',
+            model: 'claude-opus-5-5',
+            effort: 'max',
+            state: 'cold',
+            context: { tokens: 151_000, window: 200_000 },
+            last: { from: 'user', text: 'Run the build twice and compare how much of the cache the second run reuses on that machine.', at: ago(300) },
+            lastAt: ago(300),
+            sessionId: `${project}-columns-session`,
+          }),
+          card(state, project, { id: `${project}-columns-empty`, title: null, state: 'cold', context: null, last: null, lastAt: ago(800), sessionId: `${project}-columns-quiet` }),
+        )
+      }
       // `?chats=cutOff`: a restart broke the Codex chat's turn off, its message unanswered (EKR-192).
       if (mode === 'cutOff') {
         const at = cards.findIndex((each) => each.agent === 'codex')

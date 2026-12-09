@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatCard, ChatState } from '../../../src/chats/model.js'
 import type { SessionView } from '../../../src/state.js'
-import { accountQuiet, chatActions, chatChip, chatTone, chatsBadge, contextPercent, modelText } from './projectChats.js'
+import { accountQuiet, chatActions, chatChip, chatTone, chatsBadge, contextPercent, contextWarns, lastLook, modelText } from './projectChats.js'
 
 describe('accountQuiet: the chat window shows its account quiet as the panel shows a cold card (BTN-1952)', () => {
   const now = new Date('2026-12-01T12:00:00.000Z')
@@ -72,11 +72,11 @@ describe('the colour of a chat', () => {
 })
 
 describe('the chip of a chat', () => {
-  it('names a question, the work and a cold cache, nothing else', () => {
+  it('names a question and the work, nothing else: a cold card fades instead (BTN-2069)', () => {
     expect(chatChip('waiting')).toBe('question')
     expect(chatChip('working')).toBe('working')
     expect(chatChip('starting')).toBe('working')
-    expect(chatChip('cold')).toBe('cold')
+    expect(chatChip('cold')).toBeNull()
     expect(chatChip('answered')).toBeNull()
     expect(chatChip('error')).toBeNull()
   })
@@ -108,6 +108,24 @@ describe('the context of a chat', () => {
     expect(contextPercent(null)).toBeNull()
     expect(contextPercent({ tokens: 1_000, window: null })).toBeNull()
     expect(contextPercent({ tokens: 0, window: 200_000 })).toBeNull()
+  })
+
+  it("turns the card's ring to the warning colour from 70 % (BTN-2069)", () => {
+    expect(contextWarns(69)).toBe(false)
+    expect(contextWarns(70)).toBe(true)
+    expect(contextWarns(100)).toBe(true)
+  })
+})
+
+describe('the last word of a chat card (BTN-2069)', () => {
+  it("leads the user's own message with the sent arrow, the agent's answer and question as plain text", () => {
+    expect(lastLook({ from: 'user', text: 'a', at: '' })).toBe('mine')
+    expect(lastLook({ from: 'agent', text: 'a', at: '' })).toBe('theirs')
+    expect(lastLook({ from: 'ask', text: 'a', at: '' })).toBe('theirs')
+  })
+
+  it('keeps the line for a chat with no messages', () => {
+    expect(lastLook(null)).toBe('none')
   })
 })
 

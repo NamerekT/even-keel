@@ -91,6 +91,12 @@ One duration per kind (BTN-112), the `--motion-*` tokens:
 
 Folds and their carets have no transition with reduced motion. A new animation takes a token and an existing keyframe rather than a copy. Only the chain's beat choreography (`--beat-*` in `chain.css`) and one-off decorations (the basement, the stats stamp, the scanner) keep their own timings.
 
+### Opacity
+
+| Token | Value | What |
+| --- | --- | --- |
+| `--opacity-faded` | 0.5 | a whole block that went quiet, with `grayscale(1)`: a chat card whose cache went cold (BTN-2069); it comes back under the pointer and the keyboard's focus |
+
 ## Guards
 
 `web/src/design.test.ts` holds the page to the rules of this document; each guard's rules are a module of `web/src/ui/` with its own unit test beside it (`cssRules.test.ts` tests `cssViolations` on samples, `design.test.ts` runs it over every stylesheet). The code read is `web/src` without tests and `live/fake*`.
