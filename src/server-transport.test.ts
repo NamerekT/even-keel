@@ -18,7 +18,7 @@ describe('page transport', () => {
     const post = (project: string) => fetch(fixture.base + '/api/chain/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project }) })
     const success = await post('ABC')
     expect(success.status).toBe(200)
-    expect(await success.json()).toEqual({ ok: true })
+    expect(await success.json()).toEqual({ ok: true, state: expect.any(Number) })
     const failure = await post('QQQ')
     expect(failure.status).toBe(400)
     expect((await failure.json()).notice).toBeDefined()
@@ -38,7 +38,7 @@ describe('page transport', () => {
     const getState = vi.fn(() => ({ chain: [] }))
     fixture = await serverFixture({ getState })
     const response = await fetch(fixture.base + '/api/chain/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: 'ABC' }) })
-    expect(await response.json()).toEqual({ ok: true })
+    expect(await response.json()).toEqual({ ok: true, state: expect.any(Number) })
     expect(getState).not.toHaveBeenCalled()
   })
 
@@ -90,8 +90,13 @@ describe('page transport', () => {
       const answer = await fetch(fixture.base + '/api/chain/start', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: 'ABC' }),
       })
-      expect(await answer.json()).toEqual({ ok: true })
+      const { state: call } = (await answer.json()) as { state: number }
       expect(await readEvent('statePatch')).toContain('"language":"en"')
+      expect(await readEvent('stateBuilt')).toContain(`"call":${call}`)
+      await fetch(fixture.base + '/api/chain/start', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: 'ABC' }),
+      })
+      expect(await readEvent('stateBuilt')).toContain(`"call":${call + 1}`)
     } finally {
       controller.abort()
       await reader.cancel().catch(() => {})

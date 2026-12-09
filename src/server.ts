@@ -552,9 +552,9 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
       sendFailure(response, error)
       return
     }
-    sendJson(response, 200, { ok: true })
-    // The person waits for this frame: it skips the window the background changes wait out (BTN-2068).
-    setImmediate(() => deps.hub.broadcastNow('state', deps.getState))
+    // The person waits for this frame: it skips the window the background changes wait out (BTN-2068). `state` is the
+    // number the `stateBuilt` mark reaches once the page's state carries the command (BTN-2066).
+    sendJson(response, 200, { ok: true, state: deps.hub.settleNow('state', deps.getState) })
     return
   }
 

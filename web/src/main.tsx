@@ -38,14 +38,15 @@ async function signedOut(): Promise<boolean> {
   return !((await response.json()) as AuthState).signedIn
 }
 
-async function sendCommand(name: string, body: Record<string, unknown>): Promise<void> {
+async function sendCommand(name: string, body: Record<string, unknown>): Promise<number | undefined> {
   const response = await reach(`/api/${name}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   })
-  const answer = (await response.json().catch(() => null)) as { error?: string; notice?: unknown } | null
+  const answer = (await response.json().catch(() => null)) as { error?: string; notice?: unknown; state?: unknown } | null
   if (!response.ok) throw answerFailure(`/api/${name}`, response.status, answer)
+  return typeof answer?.state === 'number' ? answer.state : undefined
 }
 
 async function fetchOrNull<T>(path: string): Promise<T | null> {

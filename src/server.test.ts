@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { EventHub } from './events.js'
+import { EventHub, formatEvent } from './events.js'
 import { guardHosts } from './guard.js'
 import { serverFixture, STANDARD } from '../test/server.fixture.js'
 import { textNotice } from './notice/notice.js'
@@ -126,9 +126,12 @@ describe('Even Keel HTTP server', () => {
     const frames: string[] = []
     hub.subscribe((frame) => frames.push(frame))
     hub.broadcastSoon('state', () => ({ n: 1 }))
-    expect((await fetch(base + '/api/chain/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: 'ABC' }) })).status).toBe(200)
+    const answer = await fetch(base + '/api/chain/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: 'ABC' }) })
+    expect(answer.status).toBe(200)
+    const { state } = (await answer.json()) as { state: number }
     await new Promise((resolve) => setImmediate(resolve))
-    expect(frames).toHaveLength(2)
+    expect(frames).toHaveLength(3)
+    expect(frames[2]).toBe(formatEvent('stateBuilt', { call: state }))
   })
 
   it('refuses an answer without its session', async () => {
@@ -383,7 +386,7 @@ describe('Even Keel HTTP server', () => {
   it('drives the chain through POST commands and acknowledges them', async () => {
     const response = await post('/api/chain/start', { project: 'ABC' })
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ ok: true })
+    expect(await response.json()).toEqual({ ok: true, state: expect.any(Number) })
 
     await post('/api/chain/resume', { project: 'ABC' })
     await post('/api/chain/stop', { project: 'ABC' })
@@ -554,7 +557,7 @@ describe('Even Keel HTTP server', () => {
   it('drives the Claude sign-in through POST commands', async () => {
     const response = await post('/api/account/add')
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ ok: true })
+    expect(await response.json()).toEqual({ ok: true, state: expect.any(Number) })
 
     await post('/api/account/code', { code: 'abc#def' })
     await post('/api/account/cancel')
