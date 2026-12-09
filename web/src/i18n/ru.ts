@@ -522,7 +522,7 @@ export const ru = {
     medianTip: (count: number, days: number) =>
       `По ${count} ${forms('закрытой задаче', 'закрытым задачам', 'закрытым задачам')(count)} с расходом за ${days} дней: медиана цены и медиана активного времени, каждая сама по себе`,
     top: 'Самые дорогие задачи',
-    more: 'Подробнее →',
+    open: 'Открыть статистику проекта',
     spark: (label: string) => `${label}, по дням`,
   },
   session: sessionRu,

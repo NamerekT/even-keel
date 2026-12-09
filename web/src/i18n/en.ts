@@ -512,7 +512,7 @@ export const en: Messages = {
     medianTip: (count: number, days: number) =>
       `Of ${count} finished ${forms('task', 'tasks')(count)} with spend in ${days} days: the median cost and the median active time, each on its own`,
     top: 'Costliest tasks',
-    more: 'More →',
+    open: 'Open the stats of the project',
     spark: (label: string) => `${label}, by day`,
   },
   session: sessionEn,

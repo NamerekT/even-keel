@@ -1,5 +1,5 @@
-import { Fragment, useMemo, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Fragment, useMemo, type MouseEvent, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
 import type { PeriodQuery, StatsFilter, StatsHistory } from '../../../src/stats/model.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
@@ -23,7 +23,7 @@ export type StripData = ReturnType<typeof useStrip>
 
 /**
  * The project's last 30 days from the stats, drawn in its `slot`; the page reads it once for the strip and the idle panel.
- * The tasks use the period query behind "More →", including test projects on this project's own page.
+ * The tasks use the period query the strip's link opens, including test projects on this project's own page.
  */
 export function useStrip(project: string, slot: number | null) {
   const { statsHistory, statsPeriod } = useLive()
@@ -60,8 +60,18 @@ export function useStrip(project: string, slot: number | null) {
 }
 
 export function StatsStrip({ project, strip: { loaded, summary, range, tasks }, onCard }: { project: string; strip: StripData; onCard: (task: string) => void }) {
+  const navigate = useNavigate()
+  const to = `/stats?projects=${encodeURIComponent(project)}&tests=1`
+  // The parts raised over the stretched link for their tips open the stats too; a task's key and a drag that selects text do not.
+  const open = (event: MouseEvent) => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    if ((event.target as Element).closest('a, button') !== null) return
+    if (window.getSelection()?.isCollapsed === false) return
+    navigate(to)
+  }
   return (
-    <section className="strip" aria-label={t.strip.label(project, DAYS)}>
+    <section className="strip" aria-label={t.strip.label(project, DAYS)} onClick={open}>
+      <Link className="strip__open" to={to} aria-label={t.strip.open} />
       {loaded === null ? (
         <StripSkeleton />
       ) : summary === null ? (
@@ -89,9 +99,6 @@ export function StatsStrip({ project, strip: { loaded, summary, range, tasks }, 
           {tasks !== null && <TaskFacts tasks={tasks} onCard={onCard} />}
         </>
       )}
-      <Link className="strip__more" to={`/stats?projects=${encodeURIComponent(project)}&tests=1`}>
-        {t.strip.more}
-      </Link>
     </section>
   )
 }

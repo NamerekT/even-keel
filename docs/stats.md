@@ -126,8 +126,11 @@ The `/stats` page, its server and rule changes. The collector and the database t
     task with 30 % of the money among 3+ or with 5+ sessions, the top stuck reason from 3 spans.
 - **A project page's strip** (`web/src/pages/StatsStrip.tsx`): three figures over 30 days, a small chart, the median
   finished task (its cost and active time, each a median of its own), the three costliest tasks, each key opening the
-  task card (BTN-615, `stripTasks` in `web/src/pages/stripTasks.ts`), and "More →" to `/stats?projects=<key>&tests=1`.
-  A fix or a carry stays in the three when it is that costly; its key opens no card, the tip gives its title and facts.
+  task card (BTN-615, `stripTasks` in `web/src/pages/stripTasks.ts`). A fix or a carry stays in the three when it is
+  that costly; its key opens no card, the tip gives its title and facts.
+  - The whole strip opens `/stats?projects=<id>&tests=1` (BTN-2025; no "More →" link): a link stretched under it, as a
+    project card's, takes the focus, Enter and a middle click; the parts with a tip stand above it and a plain click on
+    them is passed on by the strip's handler. A task's key stays a button opening its card.
   - The tasks come from `period` with the same test-inclusive query as that link, so the two share one cached answer.
   - Moving to another project, the strip counts tasks only from the current project's answer (`keptTasks`); a project
     opened again shows its last tasks and history at once while they are read anew.
@@ -158,7 +161,7 @@ The `/stats` page, its server and rule changes. The collector and the database t
   restart of the service. The URL parameter `tests=1` (BTN-809) turns them on for that visit only, the stored switch
   left as it is; a press on the switch writes the setting and drops the parameter (`testsShown` in
   `web/src/stats/search.ts`). Picking a test project in the column alone does not include it.
-- The project's own strip includes tests, and its More link carries `tests=1`. The reader's cache is keyed by the
+- The project's own strip includes tests, and its link carries `tests=1`. The reader's cache is keyed by the
   flagged keys and the switch too, so a change shows at once.
 
 ## Server (`src/stats/`)
