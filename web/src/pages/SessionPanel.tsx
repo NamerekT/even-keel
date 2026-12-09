@@ -41,8 +41,10 @@ import { useFeedPin } from './feedPin.js'
 import './facts.css'
 
 import type { WindowTask } from './TranscriptWindow.js'
+import { ChunkWait } from '../ui/ChunkWait.js'
+import { loadTranscriptWindow } from './chunks.js'
 
-const TranscriptWindow = lazy(async () => ({ default: (await import('./TranscriptWindow.js')).TranscriptWindow }))
+const TranscriptWindow = lazy(async () => ({ default: (await loadTranscriptWindow()).TranscriptWindow }))
 
 const STARTED = localized((language) => new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))
 const REPLACE_WAIT_MS = 90_000
@@ -353,7 +355,7 @@ function Actions({ block, task, scale, ci, chatting, onChat: setChatting, onCard
       )}
       {failure !== null && failure.code !== 'chain.limitSpent' && <p className="notice notice--error">{say(failure)}</p>}
       {chatting && chatSession !== null && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ChunkWait size="window" label={t.common.reading} onClose={() => setChatting(false)} />}>
           {/* One window per task: a handoff swaps only its feed, without closing and opening it again. */}
           <TranscriptWindow
             sessionId={chatSession.sessionId}
@@ -709,7 +711,7 @@ function Feed({ lines, sessionId, account, live, task, onChat }: FeedProps) {
   return (
     <section className="panel__feed" aria-label={t.session.feed}>
       {whole && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ChunkWait size="window" label={t.common.reading} onClose={() => setWhole(false)} />}>
           <TranscriptWindow sessionId={sessionId} account={account} live={live} task={task} onClose={() => setWhole(false)} />
         </Suspense>
       )}

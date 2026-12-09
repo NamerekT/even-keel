@@ -2,6 +2,7 @@ import { lazy, Suspense, useId, useState, type FormEvent } from 'react'
 import { noticeOf } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { Card } from '../ui/blocks.js'
+import { ChunkWait } from '../ui/ChunkWait.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import { CameraIcon, KeyIcon } from '../ui/icons.js'
 import { secretInput } from '../ui/secret.js'
@@ -132,7 +133,7 @@ export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet:
             </button>
           )}
           {scanning && (
-            <Suspense fallback={null}>
+            <Suspense fallback={<ChunkWait size="narrow" label={t.signIn.scanStarting} onClose={() => setScanning(false)} />}>
               <QrScanDialog onFound={(url) => location.assign(url)} onClose={() => setScanning(false)} />
             </Suspense>
           )}

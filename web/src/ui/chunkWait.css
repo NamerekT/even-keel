@@ -1,0 +1,74 @@
+/* The placeholder of a lazy window while its chunk loads (ChunkWait.tsx): the window's size, its scrim, the loader.
+   Its own sheet, since the window's styles come with the chunk it waits for. The sizes follow the windows:
+   card — the task card (card.css), window — the transcript and the chat (windows.css), wide and narrow — the dialogs
+   of addPackage.css and packages.css. */
+
+.chunk-wait {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-dialog);
+}
+
+.chunk-wait--card {
+  width: min(1040px, calc(100vw - 48px));
+  margin-top: 32px;
+}
+
+.chunk-wait--window {
+  width: min(1100px, calc(100vw - 32px));
+  height: calc(100dvh - 48px);
+}
+
+.chunk-wait--wide {
+  width: min(760px, calc(100vw - 32px));
+}
+
+.chunk-wait--narrow {
+  width: min(420px, calc(100vw - 32px));
+}
+
+.chunk-wait[open] {
+  animation: appear var(--motion-appear) ease-out;
+}
+
+.chunk-wait::backdrop {
+  background: var(--scrim);
+  backdrop-filter: var(--scrim-blur);
+}
+
+.chunk-wait__frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 320px;
+}
+
+.chunk-wait__head {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-16) var(--space-16) 0;
+}
+
+@media (max-width: 760px) {
+  .chunk-wait--card,
+  .chunk-wait--window,
+  .chunk-wait--wide {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chunk-wait[open] {
+    animation: none;
+  }
+}

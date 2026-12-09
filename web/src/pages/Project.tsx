@@ -87,9 +87,11 @@ import { useArrival } from './useArrival.js'
 import { chainRunControl } from '../hotkeys/actions.js'
 import { lanesOf } from '../lanes.js'
 import { useHotkey } from '../hotkeys/useHotkeys.js'
+import { ChunkWait } from '../ui/ChunkWait.js'
+import { loadTaskCard } from './chunks.js'
 import './project.css'
 
-const TaskCard = lazy(async () => ({ default: (await import('./TaskCard.js')).TaskCard }))
+const TaskCard = lazy(async () => ({ default: (await loadTaskCard()).TaskCard }))
 const OutsideView = lazy(async () => ({ default: (await import('./OutsideView.js')).OutsideView }))
 const BadgeDialog = lazy(async () => ({ default: (await import('./BadgeDialog.js')).BadgeDialog }))
 const ProjectPackages = lazy(async () => ({ default: (await import('../tools/ProjectPackages.js')).ProjectPackages }))
@@ -279,7 +281,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
         <FeedsDown state={state} project={key} />
         <TermsRefused state={state} project={key} />
         {view === 'outside' ? (
-          <Suspense fallback={null}>
+          <Suspense fallback={<Loading busy label={t.chain.outside.loading} fit="block" />}>
             <OutsideView key={`outside-${key}`} project={key} switcher={feedSwitcher} chain={blocks} edits={edits} onCard={openCard} />
           </Suspense>
         ) : showParents ? (
@@ -398,12 +400,12 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
         <Flight key={flight.id} task={flight.id} title={flight.title} since={flight.since} onLand={() => arrival.land(flight.id)} />
       )}
       {badgeOpen && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ChunkWait size="wide" label={t.common.opening} onClose={() => leavePackages(BADGE_PARAM)} />}>
           <BadgeDialog key={`badge-${key}`} state={state} project={key} onClose={() => leavePackages(BADGE_PARAM)} />
         </Suspense>
       )}
       {packagesOpen && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ChunkWait size="wide" label={t.common.opening} onClose={() => leavePackages(PACKAGES_PARAM, ADD_PARAM)} />}>
           <ProjectPackages
             key={`packages-${key}`}
             state={state}
@@ -415,7 +417,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
         </Suspense>
       )}
       {opened !== null && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ChunkWait size="card" label={t.card.loading} onClose={closeCard} />}>
           <TaskCard
             task={opened}
             project={taskProject(state, opened)}

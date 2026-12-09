@@ -11,6 +11,7 @@ import type { TaskMachine } from '../lanes.js'
 import type { ChatAddress } from './chatAddress.js'
 import { useAccountLabel } from '../ui/AccountTag.js'
 import { EmptyState } from '../ui/blocks.js'
+import { ChunkWait } from '../ui/ChunkWait.js'
 import { ChatIcon, CloseIcon, PlusIcon, SearchIcon, SentIcon, ServerIcon } from '../ui/icons.js'
 import { EffortBars } from '../ui/RunLabelTag.js'
 import { SEG_CLASS, type ChipLook } from './chipLook.js'
@@ -153,7 +154,8 @@ export function ChatsPanel({ project, chats, address, onClose }: Props) {
           {t.chats.newSession}
         </button>
       )}
-      <Suspense fallback={null}>
+      {/* One boundary for all three: a chat started from the dialog keeps the dialog through its transition until the window's chunk is in. */}
+      <Suspense fallback={shown === null ? null : <ChunkWait size="window" label={t.common.reading} onClose={() => address.show(null)} />}>
         {creating && (
           <NewChatDialog
             project={project}
