@@ -21,6 +21,11 @@ export interface LimitsWatcherOptions {
   offlineRetryMs: number
   notBefore: (account: string) => string | null
   accessExpired: (home: AccountHome) => boolean
+  /**
+   * The folder's access token expires within the CLI's renewal window or has expired: a poll renews it, so the round
+   * polls it even where another machine polls its account (EKR-203, `docs/accounts/folders.md`, "Tokens and their renewal").
+   */
+  renewDue?: (home: AccountHome) => boolean
   /** The accounts' statuses have been read: until then `apiKey` cannot tell, and /usage is not asked. */
   ready: () => boolean
   /** An API account has no usage windows: it is not polled and shows no limits. */
@@ -270,7 +275,7 @@ export class LimitsWatcher {
     let skipped = false
     for (const home of homes) {
       if (this.usageOff !== undefined) break
-      if (this.skip.has(home.key) || (this.resumeAt.get(home.key) ?? 0) > Date.now()) continue
+      if ((this.skip.has(home.key) && this.options.renewDue?.(home) !== true) || (this.resumeAt.get(home.key) ?? 0) > Date.now()) continue
       this.resumeAt.delete(home.key)
       if (!(await this.options.online(home))) {
         skipped = true

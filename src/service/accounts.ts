@@ -1,7 +1,7 @@
 export { wireLogbookWatch, wireMemory, wirePackageHub, briefOn } from './account-packages.js'
 import { homedir, userInfo } from 'node:os'
 import { join } from 'node:path'
-import { KEY_CHECK_MS, KEY_CHECK_TIMEOUT_MS, CREDIT_CHECK_MS, KEY_CHECKS, CREDIT_CHECKS, APP_POLL_MS, LOGIN_TIMEOUT_MS, CLOUD_CHECK_PROMPT, CLOUD_CHECK_TIMEOUT_MS } from '../account/service-defaults.js'
+import { KEY_CHECK_MS, KEY_CHECK_TIMEOUT_MS, CREDIT_CHECK_MS, KEY_CHECKS, CREDIT_CHECKS, APP_POLL_MS, LOGIN_TIMEOUT_MS, CLOUD_CHECK_PROMPT, CLOUD_CHECK_TIMEOUT_MS, RENEW_AHEAD_MS } from '../account/service-defaults.js'
 import { currentUser, readAwsProfiles } from '../account/aws.js'
 import { readGcloud } from '../account/gcloud.js'
 import { readAzure } from '../account/azure.js'
@@ -304,6 +304,10 @@ export function wireLimits(ctx: MachineContext): LimitsWatcher {
     accessExpired: (home) => {
       const { accessExpiresAt } = ctx.homes.times(home)
       return accessExpiresAt !== null && accessExpiresAt <= Date.now()
+    },
+    renewDue: (home) => {
+      const { accessExpiresAt } = ctx.homes.times(home)
+      return accessExpiresAt !== null && accessExpiresAt - Date.now() <= RENEW_AHEAD_MS
     },
     ready: (): boolean => ctx.account.ready,
     apiKey: ctx.spendsByKey,
