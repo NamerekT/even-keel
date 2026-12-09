@@ -150,6 +150,7 @@ export const sharedRu = {
   stats: 'Статистика',
   notices: 'Плашки на странице',
   notify: 'Уведомления',
+  navSections: { connections: 'Подключения', work: 'Работа', alerts: 'Оповещения', hub: 'Хаб' },
   compare: 'Сравнения «до и после»',
   compareHint: 'Минимум задач, сессий и дней с каждой стороны сравнения «до и после» на /stats.',
   minTasks: 'Задач',

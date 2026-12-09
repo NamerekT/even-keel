@@ -18,7 +18,9 @@ import { useLive } from '../live/context.js'
 import { useCommand, useLanding } from '../live/useCommand.js'
 import { changed, sent, type Value } from './settingsDraft.js'
 import { modelKey, namedProviders } from './settingsRun.js'
-import { GroupTabs, type RuleKey, rulesOf, SAVE_LANDING_MS, SaveBar, unplaced, useFieldErrors } from './settingsParts.js'
+import { IconTabs } from './IconTabs.js'
+import { PROJECT_ICONS } from './settingsIcons.js'
+import { type RuleKey, rulesOf, SAVE_LANDING_MS, SaveBar, unplaced, useFieldErrors } from './settingsParts.js'
 import { newMilestones, ruleChoicesOf, sourceTasks } from './settingsRows.js'
 import { useSourceMoves } from './SourceMoves.js'
 import { useVocabularies, VocabularyReading } from './useVocabularies.js'
@@ -197,7 +199,15 @@ export function SettingsPanel({
             </button>
           </div>
         )}
-        <GroupTabs groups={shownGroups.map(({ id }) => ({ id, title: t.settings.groups[id] }))} open={open} dirty={dirty} onOpen={setOpen} />
+        <IconTabs
+          tabs={shownGroups.map(({ id }) => {
+            const Icon = PROJECT_ICONS[id]
+            return { id, title: t.settings.groups[id], icon: <Icon /> }
+          })}
+          open={open}
+          dirty={dirty}
+          onOpen={setOpen}
+        />
         <button ref={closeRef} type="button" className="panel__close" aria-label={t.session.closePanel} onClick={onClose}>
           <CloseIcon />
         </button>
