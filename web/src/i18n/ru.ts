@@ -64,6 +64,7 @@ export const ru = {
     noData: 'нет данных',
     reading: 'Читаю транскрипт…',
     readingOptions: 'Читаю значения…',
+    opening: 'Открываю…',
     copyCommand: 'Скопировать команду',
     copyPath: 'Скопировать путь',
     copyCode: 'Скопировать',

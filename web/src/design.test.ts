@@ -93,6 +93,12 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', () =
     )
     expect(glyphs, 'Put <CloseIcon /> of ui/icons.tsx into the button (docs/design/blocks.md, "Close")').toEqual([])
   })
+  it('a lazy chunk shows a placeholder while it loads, never an empty Suspense fallback', () => {
+    const empty = Object.entries(sources).flatMap(([path, source]) =>
+      [...source.matchAll(/<Suspense\s+fallback=\{\s*(?:null|undefined)\s*\}/g)].map((found) => `${path}:${source.slice(0, found.index).split('\n').length}`),
+    )
+    expect(empty, 'Give it ChunkWait of ui/ChunkWait.tsx for a window or Loading in place (docs/web/response.md)').toEqual([])
+  })
   it('in a row of buttons the primary one stands last, at the right of the secondary ones', () => {
     const files = read(buttonOrderScanned)
     const before = Object.entries(files).flatMap(([path, source]) => buttonOrderSpots(path, source).map((spot) => `${path}:${spot.line}`))

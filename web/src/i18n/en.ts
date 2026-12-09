@@ -56,6 +56,7 @@ export const en: Messages = {
     noData: 'no data',
     reading: 'Reading the transcript…',
     readingOptions: 'Reading the values…',
+    opening: 'Opening…',
     copyCommand: 'Copy the command',
     copyPath: 'Copy the path',
     copyCode: 'Copy',

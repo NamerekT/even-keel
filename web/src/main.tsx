@@ -25,6 +25,8 @@ import { cameraHere } from './pages/qrScan.js'
 import { SignIn } from './pages/SignIn.js'
 import { pageIdle, reloadOnMissingChunk, watchBuild } from './live/reload.js'
 import { watchTheme } from './theme.js'
+import { loadTaskCard, loadTranscriptWindow } from './pages/chunks.js'
+import { prefetchOnIdle } from './ui/prefetch.js'
 import './styles.css'
 
 /**
@@ -252,4 +254,5 @@ if (!(await signInShown())) {
       </LiveProvider>
     </StrictMode>,
   )
+  prefetchOnIdle([loadTaskCard, loadTranscriptWindow])
 }
