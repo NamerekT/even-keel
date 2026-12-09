@@ -22,8 +22,9 @@ interface Props {
 /**
  * The small menu at text selected in the chat's feed (BTN-2028), for now with "Reply" alone: the selection goes into the
  * message field as a Markdown quote. Not the right click, which keeps the browser's menu over a selection (BTN-1363),
- * and not a long press, which is the system's (BTN-1896). On a pointer the menu stands under the selection's end, on a
- * finger lower, past the handles, since the system's own callout stands above the selection.
+ * and not a long press, which is the system's (BTN-1896). On a pointer the menu stands over the selection's first line, as in
+ * Claude desktop (BTN-2049); on a finger under the selection's end, past the handles, since the system's own callout
+ * stands above the selection and a page cannot add an item to it.
  */
 export function SelectionReply({ root, target }: Props) {
   const [shown, setShown] = useState<Selected | null>(null)
@@ -130,9 +131,13 @@ function selectedIn(root: HTMLElement | null): Selected | null {
   return block === null ? null : { block, range: selection.getRangeAt(0).cloneRange() }
 }
 
-/** Under the selection's end, or over its start where the window has no room below; hidden while the feed scrolled it away. */
+/**
+ * Where the menu stands; hidden while the feed scrolled the selection away. A pointer puts it over the selection's first
+ * line, centred on that line's selected part whichever way the selection was dragged, and under the end when the feed
+ * has no room above. A finger puts it under the end and over the start when the window has no room below.
+ */
 function placeAt(element: HTMLElement, range: Range, root: HTMLElement | null) {
-  const rects = [...range.getClientRects()].filter((rect) => rect.width > 0 || rect.height > 0)
+  const rects = textRects(range)
   const first = rects[0]
   const last = rects.at(-1)
   const view = root?.getBoundingClientRect()
@@ -141,13 +146,52 @@ function placeAt(element: HTMLElement, range: Range, root: HTMLElement | null) {
     return
   }
   element.style.visibility = ''
-  // A finger's selection has handles hanging under its end.
-  const gap = window.matchMedia('(pointer: coarse)').matches ? 28 : 6
   const width = element.offsetWidth
   const height = element.offsetHeight
-  const left = Math.min(Math.max(EDGE, last.right - width / 2), window.innerWidth - width - EDGE)
-  const below = last.bottom + gap
-  const top = below + height <= window.innerHeight - EDGE ? below : Math.max(EDGE, first.top - gap - height)
-  element.style.left = `${left}px`
-  element.style.top = `${top}px`
+  const spot = window.matchMedia('(pointer: coarse)').matches ? underEnd(first, last, height) : overStart(first, last, height, view)
+  element.style.left = `${Math.min(Math.max(EDGE, spot.x - width / 2), window.innerWidth - width - EDGE)}px`
+  element.style.top = `${spot.top}px`
+}
+
+const POINTER_GAP = 6
+/** A finger's selection has handles hanging under its end. */
+const FINGER_GAP = 28
+
+/**
+ * The selected parts of the range's text, line by line. Not `range.getClientRects()` alone: a wholly selected element
+ * gives its whole box there, before its lines, and a paragraph's box is no first line.
+ */
+function textRects(range: Range): DOMRect[] {
+  const rects: DOMRect[] = []
+  const take = (part: Range) => rects.push(...[...part.getClientRects()].filter((rect) => rect.width > 0 || rect.height > 0))
+  const scope = range.commonAncestorContainer
+  if (scope.nodeType === Node.TEXT_NODE) {
+    take(range)
+    return rects
+  }
+  const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT)
+  const part = document.createRange()
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    if (!range.intersectsNode(node)) {
+      if (rects.length > 0) break
+      continue
+    }
+    part.selectNodeContents(node)
+    if (node === range.startContainer) part.setStart(node, range.startOffset)
+    if (node === range.endContainer) part.setEnd(node, range.endOffset)
+    take(part)
+  }
+  return rects
+}
+
+function overStart(first: DOMRect, last: DOMRect, height: number, view: DOMRect | undefined) {
+  const above = first.top - POINTER_GAP - height
+  if (above >= Math.max(EDGE, view?.top ?? 0)) return { x: first.left + first.width / 2, top: above }
+  return { x: last.right, top: Math.min(last.bottom + POINTER_GAP, window.innerHeight - EDGE - height) }
+}
+
+function underEnd(first: DOMRect, last: DOMRect, height: number) {
+  const below = last.bottom + FINGER_GAP
+  const top = below + height <= window.innerHeight - EDGE ? below : Math.max(EDGE, first.top - FINGER_GAP - height)
+  return { x: last.right, top }
 }
