@@ -28,6 +28,11 @@ export interface TrackerCard {
   author?: string | null
   /** The direct subtasks, whatever their status (BTN-1152); absent — the tracker has none (Forgejo). */
   subtasks?: SubtaskRef[]
+  /**
+   * Every subtask at any depth, whatever its status, with its estimate in minutes (BTN-1438): the parent's time and
+   * estimate with its subtasks. Only a tracker that keeps the whole tree (the built-in one), and only when there is one.
+   */
+  descendants?: { id: string; estimate: number | null }[]
   /** Only the tracker kept in Even Keel itself (the built-in one) gives it: the card is where its tasks are edited. */
   edit?: CardEdit
   /** The task's changes, oldest first (BTN-1112); only a tracker that keeps its own history gives them. */
@@ -136,6 +141,30 @@ export interface TaskCard extends Omit<TrackerCard, 'labels' | 'attachments' | '
   relabel: boolean
   /** The agent's active seconds on the task from Tally, added by the service (BTN-1097); absent or `null` — not known. */
   activeS?: number | null
+  /** The task with every subtask at any depth, added by the service when the tracker gives `descendants` (BTN-1438). */
+  subtree?: CardSubtree
+}
+
+/** A parent's estimate and time together with its subtasks'; `null` — none of them has one. */
+export interface CardSubtree {
+  /** Minutes: the estimates of the task and its subtasks; one without an estimate adds nothing. */
+  estimate: number | null
+  /** The agent's active seconds on the task and its subtasks from Tally. */
+  activeS: number | null
+}
+
+/** The subtree's sums for the card; `times` — Tally's active seconds by task, `null` when Tally gave none. */
+export function cardSubtree(card: Pick<TrackerCard, 'id' | 'estimate' | 'descendants'>, times: Readonly<Record<string, number>> | null): CardSubtree | undefined {
+  if (card.descendants === undefined) return undefined
+  const sum = (values: (number | null | undefined)[]) => {
+    const known = values.filter((value): value is number => value != null)
+    return known.length === 0 ? null : known.reduce((total, value) => total + value, 0)
+  }
+  const ids = [card.id, ...card.descendants.map((each) => each.id)]
+  return {
+    estimate: sum([card.estimate, ...card.descendants.map((each) => each.estimate)]),
+    activeS: times === null ? null : sum(ids.map((id) => times[id])),
+  }
 }
 
 /** What the task's connected tracker can do to move a task between the backlog and the chain. */

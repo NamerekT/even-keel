@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { APPROVAL_LABEL, DEFAULT_RULES } from '../chain/rules.js'
-import { cardOf, type TrackerCard, type TrackerMoves } from './card.js'
+import { cardOf, cardSubtree, type TrackerCard, type TrackerMoves } from './card.js'
 
 const ALL: TrackerMoves = { ready: true, unready: true, relabel: true }
 const NONE: TrackerMoves = { ready: false, unready: false, relabel: false }
@@ -119,5 +119,31 @@ describe('cardOf', () => {
       ALL,
     )
     expect(card.attachments.map((each) => each.url)).toEqual(['/api/tasks/ABC-1/files/shot%201.png', 'https://example.com/clip.mp4'])
+  })
+})
+
+describe('cardSubtree', () => {
+  const descendants = [
+    { id: 'ABC-2', estimate: 30 },
+    { id: 'ABC-3', estimate: null },
+    { id: 'ABC-4', estimate: 15 },
+  ]
+
+  it('sums the estimates and times of the task and every subtask, leaving out those without one', () => {
+    expect(cardSubtree({ id: 'ABC-1', estimate: 10, descendants }, { 'ABC-1': 60, 'ABC-3': 600, 'ABC-9': 5 })).toEqual({ estimate: 55, activeS: 660 })
+  })
+
+  it('counts the subtasks alone when the parent has no estimate and no time of its own', () => {
+    expect(cardSubtree({ id: 'ABC-1', estimate: null, descendants }, { 'ABC-2': 120 })).toEqual({ estimate: 45, activeS: 120 })
+  })
+
+  it('gives null where none has a value or Tally gave nothing', () => {
+    const bare = [{ id: 'ABC-2', estimate: null }]
+    expect(cardSubtree({ id: 'ABC-1', descendants: bare }, {})).toEqual({ estimate: null, activeS: null })
+    expect(cardSubtree({ id: 'ABC-1', estimate: 10, descendants: bare }, null)).toEqual({ estimate: 10, activeS: null })
+  })
+
+  it('gives nothing to a card without descendants', () => {
+    expect(cardSubtree({ id: 'ABC-1', estimate: 10 }, { 'ABC-1': 60 })).toBeUndefined()
   })
 })

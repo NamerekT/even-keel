@@ -174,8 +174,17 @@ The `/stats` page, its server and rule changes. The collector and the database t
   the header's count ([leaks](stats/leaks.md)).
 - `GET /api/stats/task/<ID>` — the task's sessions, stuck spans and steps.
 - The task card's "Time" (BTN-1097): `GET /api/tasks/<ID>` adds `activeS`, the task's `task_times.active_s`
-  (`readTaskActive`, the query of the task table's "Time"; `StatsReader.activeTime`, cached like the rest). The page
-  never asks Tally for it; stats off, a failed read or one over 1.5 s give `null` and the card goes without the time.
+  (`readTasksActive`, the query of the task table's "Time"; `StatsReader.activeTimes`, one query for a list of tasks,
+  cached like the rest). The page never asks Tally for it; stats off, a failed read or one over 1.5 s give `null` and
+  the card goes without the time.
+- A parent's time and estimate with its subtasks (BTN-1438): a card whose tracker gives `descendants` (the built-in
+  one, [`trackers/builtin.md`](trackers/builtin.md)) gets `subtree: {estimate, activeS}` — the sums over the task and
+  every subtask at any depth, closed and canceled ones too; a task without an estimate or a session adds nothing, none
+  at all gives `null` (`cardSubtree` in `src/tracker/card.ts`). The subtasks' times are a second Tally read after the
+  card, under the same 1.5 s; `descendants` itself never reaches the page. Nothing is stored: moving a subtask changes
+  the sums at the next read. The card shows them as a second row of facts, "Estimate with subtasks" and "Time with
+  subtasks", the time amber past 1.5 of the summed estimates. Huly, GitHub and Linear give only direct subtasks and
+  get no such row.
 - The usual time of a command (BTN-1303): `POST /api/project/usual` with `{project: <id>, session, commands}` gives
   `{<command>: <seconds>}` for the session chat's calls ([how long a call ran](web/session-panel/media.md#how-long-a-call-ran-btn-1303)).
   It is the median `seconds` of `step_runs_x` by the command's first 300 characters (as Tally keeps it), only

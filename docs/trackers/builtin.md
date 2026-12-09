@@ -58,6 +58,8 @@ The card (`TrackerCard.edit`, `CardEdit` in `src/tracker/card.ts`) carries what 
 
 `builtin/estimate` (`task`, `minutes` or `null`) sets it as a session's `estimate` does (`BuiltinStore.setEstimate`, into the history). The page reads "20", "1ч 20м", "1,5ч" (`estimateMinutes` in `web/src/pages/cardTime.ts`). Time spent is never written: it stays the sessions' active time.
 
+A parent's card also gives `descendants` (BTN-1438): every subtask at any depth with its estimate, read by one recursive query (`BuiltinStore.descendants`). Its `union` counts a task met twice once, so a loop of parents left by an import ends. The service turns it into the card's estimate and time with subtasks ([`../stats.md`](../stats.md)).
+
 ## The task journal (BTN-774)
 
 The comments are a journal, not a discussion: agent reports, Even Keel's `NO CHANGES:`, session questions with their answers, the person's notes.

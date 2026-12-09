@@ -133,10 +133,11 @@ export async function readSteps(db: StepsDb, query: PeriodQuery): Promise<StatsS
   }
 }
 
-/** The agent's active seconds on the task, as the Time column of `/stats`; `null` — Tally has no session of it. */
-export async function readTaskActive(db: StepsDb, task: string): Promise<number | null> {
-  const [row] = await db.plain(TASK_ACTIVE, [[task]])
-  return row === undefined ? null : Number(row.active_s)
+/** The agent's active seconds on each task, as the Time column of `/stats`; a task Tally has no session of is left out. */
+export async function readTasksActive(db: StepsDb, tasks: string[]): Promise<Record<string, number>> {
+  if (tasks.length === 0) return {}
+  const rows = await db.plain(TASK_ACTIVE, [tasks])
+  return Object.fromEntries(rows.map((row) => [String(row.task), Number(row.active_s)]))
 }
 
 export async function readTaskSteps(db: StepsDb, task: string): Promise<StatsTaskStep[]> {

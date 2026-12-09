@@ -163,6 +163,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
     tasks: {
       card: async (task) => {
         if (task === 'ABC-9') throw new Error('huly: issue ABC-9 not found')
+        if (task === 'ABC-5') return { id: task, estimate: 20, descendants: [{ id: 'ABC-1', estimate: 30 }, { id: 'ABC-6', estimate: null }] } as never
         return task === 'ABC-1' || task === 'ABC-3' ? ({ id: task } as never) : undefined
       },
       ready: async (task) => {
@@ -189,7 +190,10 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       period: async (query) => ({ state: 'off', reason: `period ${query.from} ${query.to} ${query.projects?.join('+')}` }),
       task: async (task) => ({ state: 'error', error: `task ${task}` }),
       calibration: async (project, task) => ({ state: 'off', reason: `calibration ${project} ${task ?? 'none'}` }),
-      activeTime: async (task) => (task === 'ABC-1' ? { state: 'ok', data: 2040 } : { state: 'off', reason: `active ${task}` }),
+      activeTimes: async (tasks) =>
+        tasks.includes('ABC-3')
+          ? { state: 'off', reason: `active ${tasks.join(',')}` }
+          : { state: 'ok', data: Object.fromEntries(Object.entries({ 'ABC-1': 2040, 'ABC-6': 300 }).filter(([task]) => tasks.includes(task))) },
       checkpoints: async () => ({ state: 'off', reason: 'checkpoints' }),
       spend: async (tz) => ({ state: 'off', reason: `spend ${tz}` }),
       tokens: async (tz) => ({ state: 'off', reason: `tokens ${tz}` }),

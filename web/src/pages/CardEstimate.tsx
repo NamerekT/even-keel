@@ -13,9 +13,12 @@ import './cardEstimate.css'
 /**
  * The card's estimate and the agent's active time (BTN-1097). On a card the built-in tracker keeps the estimate is
  * changed in place (BTN-1288): the tile's pencil opens a small field under it; the time comes from Tally and stays as is.
+ * A parent with subtasks gets a second row, its estimate and time with every subtask (BTN-1438).
  */
 export function CardTimeFacts({ card, editor }: { card: Card; editor: CardEditor | null }) {
-  const time = cardTimeOf(card.estimate, card.activeS) ?? (editor === null ? null : { estimate: t.components.none, time: t.components.none, over: false })
+  const none = { estimate: t.components.none, time: t.components.none, over: false }
+  const subtree = card.subtree === undefined ? null : (cardTimeOf(card.subtree.estimate, card.subtree.activeS) ?? none)
+  const time = cardTimeOf(card.estimate, card.activeS) ?? (editor === null && subtree === null ? null : none)
   if (time === null) return null
   return (
     <FactList className="task-card__facts">
@@ -33,6 +36,24 @@ export function CardTimeFacts({ card, editor }: { card: Card; editor: CardEditor
           </Tipped>
         </dd>
       </Fact>
+      {subtree !== null && (
+        <>
+          <Fact label={t.card.subtreeEstimate}>
+            <dd>
+              <Tipped tip={t.card.subtreeEstimateTip} inline focusable>
+                {subtree.estimate}
+              </Tipped>
+            </dd>
+          </Fact>
+          <Fact label={t.card.subtreeTime} tone={subtree.over ? 'warn' : 'ok'}>
+            <dd>
+              <Tipped tip={t.card.subtreeTimeTip} inline focusable>
+                {subtree.time}
+              </Tipped>
+            </dd>
+          </Fact>
+        </>
+      )}
     </FactList>
   )
 }

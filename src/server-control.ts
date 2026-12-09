@@ -50,8 +50,8 @@ export interface StatsSource {
   leaks(query: LeaksQuery): Promise<StatsAnswer<StatsLeaks>>
   task(task: string): Promise<StatsAnswer<StatsTaskDetail>>
   calibration(project: string, task: string | null): Promise<StatsAnswer<Calibration>>
-  /** The agent's active seconds on the task over all its turns, as the Time column of `/stats`; `null` — no session yet. */
-  activeTime(task: string): Promise<StatsAnswer<number | null>>
+  /** The agent's active seconds by task over all its turns, as the Time column of `/stats`; a task with no session is left out. */
+  activeTimes(tasks: string[]): Promise<StatsAnswer<Record<string, number>>>
   checkpoints(): Promise<StatsAnswer<CheckpointThreshold[]>>
   spend(tz: string): Promise<StatsAnswer<Record<string, AccountSpend>>>
   tokens(tz: string): Promise<StatsAnswer<Record<string, AccountTokens>>>

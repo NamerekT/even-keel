@@ -8,7 +8,7 @@ import { folderGroups, repoTail } from './model.js'
 import { iso, mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } from './reader-maps.js'
 import type { ArchivedRow } from '../logbook/archive.js'
 import { readCompare, readRuleDiff, readRules, type RulesDb } from './rules-reader.js'
-import { readSteps, readTaskActive, readTaskSteps } from './steps-reader.js'
+import { readSteps, readTasksActive, readTaskSteps } from './steps-reader.js'
 import { readFileReads, readLeaks, type FileReads } from './leaks-reader.js'
 import type { LeakChoice, LeakNorms, LeaksQuery, StatsLeaks } from './leaks.js'
 import { builtTallyVersion, TALLY_SCHEMA_VERSION, tallyVersion } from './tally-schema.js'
@@ -529,8 +529,9 @@ export class StatsReader {
     })
   }
 
-  activeTime(task: string): Promise<StatsAnswer<number | null>> {
-    return this.cached(`active|${task}`, (pool) => readTaskActive(this.db(pool), task))
+  /** The agent's active seconds by task; a task Tally has no session of is left out. */
+  activeTimes(tasks: string[]): Promise<StatsAnswer<Record<string, number>>> {
+    return this.cached(`active|${tasks.join(',')}`, (pool) => readTasksActive(this.db(pool), tasks))
   }
 
   /** Any project key Tally has seen, not only the tracked ones: the huly plugin runs in projects outside the chain. */

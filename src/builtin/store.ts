@@ -131,6 +131,22 @@ export class BuiltinStore {
   }
 
   /**
+   * Every subtask of the task at any depth, whatever its status, with its estimate in minutes (BTN-1438). `union`
+   * keeps a loop of parents an imported tracker may leave from going round: a task met again adds no row.
+   */
+  async descendants(key: TaskKey): Promise<(TaskKey & { estimate: number | null })[]> {
+    const { rows } = await this.db.query<{ project_id: string; number: number; estimate: number | null }>(
+      `with recursive top as (select id from builtin_tasks where project_id = $1 and number = $2),
+       down(id, project_id, number, estimate) as (
+         select t.id, t.project_id, t.number, t.estimate from builtin_tasks t join top on t.parent_id = top.id
+         union select t.id, t.project_id, t.number, t.estimate from builtin_tasks t join down on t.parent_id = down.id
+       ) select project_id, number, estimate from down where id <> (select id from top)`,
+      [key.project, key.number],
+    )
+    return rows.map((row) => ({ project: row.project_id, number: row.number, estimate: row.estimate }))
+  }
+
+  /**
    * Tasks of the projects whose title holds `text`, ignoring case, or whose number it is, by project and number; with no
    * text, the newest first. At most `limit`, counted after `skip` has left its tasks out.
    */

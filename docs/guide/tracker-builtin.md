@@ -36,6 +36,8 @@ The chain ignores components, except for **Lanes by component** on a project tha
 
 The card's **Estimate** has a pencil: type minutes or hours ("20", "1h 20m", "1.5h"), Enter saves, an empty field clears it.
 
+A task with subtasks shows a second row: **Estimate with subtasks** and **Time with subtasks** add up the task and every subtask under it, at any depth, closed ones included. The time turns amber past one and a half of that summed estimate, so a parent is never "over" just because its subtasks did the work.
+
 ### Attachments and edits
 
 A screenshot or any file becomes the task's attachment when you paste it (Ctrl+V) or drop it into the task's description while you edit it, or pick it with the `+` under it (on a phone it offers Camera, Photos and Files, as the chat does). A picture shows in the text, every file is listed under **Attachments** in the card, and the task's session gets their paths to open.

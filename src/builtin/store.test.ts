@@ -293,6 +293,25 @@ describe('parents', () => {
     expect(await store.ancestors(abc(3))).toEqual([1, 2])
     expect(await store.ancestors(abc(1))).toEqual([])
   })
+
+  it('the descendants go any depth with their estimates, closed ones too', async () => {
+    await store.create({ project: ABC, title: 'side', estimate: 15 })
+    await store.edit(abc(4), { field: 'parent', from: null, to: 1 })
+    await store.setEstimate(abc(3), 40)
+    await store.edit(abc(3), { field: 'status', from: 'Todo', to: 'Done' })
+    const found = await store.descendants(abc(1))
+    expect(found.sort((a, b) => a.number - b.number)).toEqual([
+      { project: ABC, number: 2, estimate: null },
+      { project: ABC, number: 3, estimate: 40 },
+      { project: ABC, number: 4, estimate: 15 },
+    ])
+    expect(await store.descendants(abc(3))).toEqual([])
+  })
+
+  it('the descendants count each task once even when the parents loop', async () => {
+    await db.query(`update builtin_tasks set parent_id = (select id from builtin_tasks where number = 3) where number = 1`)
+    expect((await store.descendants(abc(2))).map((task) => task.number).sort()).toEqual([1, 3])
+  })
 })
 
 describe('search', () => {

@@ -32,7 +32,7 @@ import { parseChangeIds, parseCompareQuery, parseRulesQuery } from './stats/rule
 import { parseLeaksQuery } from './stats/leaks.js'
 import { leakItemsOf } from './leaks/apply.js'
 import { taskRunOf } from './sessions/runs.js'
-import type { TaskCard } from './tracker/card.js'
+import { cardSubtree, type TaskCard } from './tracker/card.js'
 import { updateProbeOf } from './updates/settle.js'
 import type { TaskFile, TrackerVocabulary } from './tracker/source.js'
 export type { ProfilesControl } from './profiles/routes.js'
@@ -578,8 +578,14 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
       const task = decodeURIComponent(card[1]!)
       if (!isTaskId(task)) throw fail('request.taskId', {})
       // The time comes with the card (BTN-1097): the page does not ask Tally itself. Stats off, failing or slow — no time.
-      const [found, activeS] = await Promise.all([deps.tasks.card(task), activeTimeOf(deps.stats, task)])
-      view = found === undefined ? undefined : { ...found, activeS }
+      const [found, own] = await Promise.all([deps.tasks.card(task), activeTimesOf(deps.stats, [task])])
+      if (found !== undefined) {
+        const { descendants, ...shown } = found
+        // A parent's subtasks are known only with its card: their times are a second read (BTN-1438).
+        const times = descendants === undefined ? own : await activeTimesOf(deps.stats, [task, ...descendants.map((each) => each.id)])
+        const subtree = cardSubtree(found, times)
+        view = { ...shown, activeS: (times ?? own)?.[task] ?? null, ...(subtree === undefined ? {} : { subtree }) }
+      }
     } catch (error) {
       sendFailure(response, error)
       return
@@ -821,10 +827,11 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
 /** How long the card waits for Tally's time before it goes without one. */
 const CARD_TIME_WAIT_MS = 1_500
 
-async function activeTimeOf(stats: ServerDeps['stats'], task: string): Promise<number | null> {
+/** Tally's active seconds by task; `null` — stats off, failing or late. */
+async function activeTimesOf(stats: ServerDeps['stats'], tasks: string[]): Promise<Record<string, number> | null> {
   let timer: NodeJS.Timeout | undefined
   const late = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), CARD_TIME_WAIT_MS)))
-  const read = stats.activeTime(task).then((answer) => (answer.state === 'ok' ? answer.data : null), () => null)
+  const read = stats.activeTimes(tasks).then((answer) => (answer.state === 'ok' ? answer.data : null), () => null)
   try {
     return await Promise.race([read, late])
   } finally {

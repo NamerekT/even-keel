@@ -1,7 +1,7 @@
 import { milestoneComparator } from '../../../src/chain/order.js'
 import { fail } from '../../../src/notice/notice.js'
 import type { EvenKeelState, ProjectTask } from '../../../src/state.js'
-import type { CardLabel, TaskCard, TaskRef } from '../../../src/tracker/card.js'
+import type { CardLabel, CardSubtree, TaskCard, TaskRef } from '../../../src/tracker/card.js'
 import { changedLabels, type LabelChange } from '../../../src/tracker/labels.js'
 import { taskRunOf } from '../../../src/sessions/runs.js'
 import { toTask, type MilestoneChoice, type TaskMilestone } from '../../../src/tracker/model.js'
@@ -112,7 +112,17 @@ export function fakeCard(state: EvenKeelState, id: string, mode: string | null):
     // An estimate in the tracker's minutes and a time the way Tally gives it: started tasks only, every third one over ×1.5.
     estimate: plain || task.estimate == null ? null : Math.round(task.estimate * 60),
     activeS: plain || task.status.category === 'UnStarted' || task.estimate == null ? null : Math.round(task.estimate * 3600 * (number % 3 === 0 ? 1.8 : 0.7)),
+    ...(plain || !state.tasks.some((each) => each.parent === id) ? {} : { subtree: fakeSubtree(state, id) }),
   }
+}
+
+/** A parent's sums over its subtasks at any depth (BTN-1438): each subtask's estimate and an even share of it as time. */
+function fakeSubtree(state: EvenKeelState, id: string): CardSubtree {
+  const seen = new Set([id])
+  for (const parent of seen) for (const each of state.tasks) if (each.parent === parent) seen.add(each.id)
+  const hours = state.tasks.filter((each) => seen.has(each.id) && each.estimate != null).map((each) => each.estimate!)
+  const total = hours.reduce((sum, each) => sum + each, 0)
+  return hours.length === 0 ? { estimate: null, activeS: 2_580 } : { estimate: Math.round(total * 60), activeS: Math.round(total * 3600 * 0.9) }
 }
 
 export function fakeRelabel(state: EvenKeelState, id: string, change: LabelChange): EvenKeelState {

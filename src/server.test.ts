@@ -451,6 +451,10 @@ describe('Even Keel HTTP server', () => {
     expect(await failed.json()).toEqual(refusal('huly: issue ABC-9 not found'))
   })
 
+  it("serves a parent's card with its own time and the time and estimate with every subtask, the subtask list left out (BTN-1438)", async () => {
+    expect(await (await fetch(base + '/api/tasks/ABC-5')).json()).toEqual({ id: 'ABC-5', estimate: 20, activeS: null, subtree: { estimate: 50, activeS: 2340 } })
+  })
+
   it('passes a file of a task through, 404 for a file the task does not have', async () => {
     const response = await fetch(base + '/api/tasks/ABC-1/files/shot%201.png')
     expect(response.status).toBe(200)

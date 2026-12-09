@@ -154,6 +154,18 @@ describe('the built-in tracker as a task source', () => {
     expect((await source.card!('ABC-1'))?.edit?.labels.find((label) => label.name === 'Manual')).toEqual({ name: 'Manual', builtin: false })
   })
 
+  it("gives a parent's card every subtask at any depth with its estimate, none to a task without subtasks (BTN-1438)", async () => {
+    await store.create({ project: ABC, title: 'Parent', estimate: 10 })
+    await store.create({ project: ABC, title: 'Child', parent: 1, estimate: 30 })
+    await store.create({ project: ABC, title: 'Grandchild', parent: 2 })
+    const card = await source.card!('ABC-1')
+    expect(card.descendants?.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: 'ABC-2', estimate: 30 },
+      { id: 'ABC-3', estimate: null },
+    ])
+    expect('descendants' in (await source.card!('ABC-3'))).toBe(false)
+  })
+
   it('gives the closed tasks of any milestone by pages, the last closed first, with their count', async () => {
     const at = (iso: string) => new BuiltinStore(db, undefined, () => new Date(iso))
     await at('2026-01-01T00:00:00Z').create({ project: ABC, title: 'Closed late', milestone: 'v0.1' })

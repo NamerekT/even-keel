@@ -183,6 +183,7 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
     async card(id): Promise<TrackerCard> {
       const task = await must(id)
       const parent = task.parent === null ? null : (await refs([{ project: task.project, number: task.parent }]))[0] ?? null
+      const descendants = (await store.descendants(task)).filter((each) => names.knows(each.project))
       return {
         id: names.name(task),
         title: task.title,
@@ -209,6 +210,7 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
           ...(file.missing ? { missing: true as const } : {}),
         })),
         subtasks: (await store.children(task)).map((child) => subtaskRef(trackerTask(child))),
+        ...(descendants.length === 0 ? {} : { descendants: descendants.map((each) => ({ id: names.name(each), estimate: each.estimate })) }),
         edit: await editOf(task),
       }
     },
