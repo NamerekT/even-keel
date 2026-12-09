@@ -114,12 +114,15 @@
   color: var(--fg-muted);
 }
 
-/* "Browser and phone" (BTN-2033): its card's devices link and this browser's line, then the "Devices" dialog. */
+/* "Browser and phone" (BTN-2033): its card's devices link and this browser's switch (BTN-2058), then the "Devices" dialog. */
 .notify-push__here {
   display: flex;
-  flex-wrap: wrap;
+  align-self: stretch;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-8);
+  font-size: var(--text-13);
+  white-space: nowrap;
 }
 
 .notify-push__off,

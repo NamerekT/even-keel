@@ -63,7 +63,7 @@ function ChannelCard({ channel, health, push }: { channel: NotifyChannel; health
       </header>
       <div className="notify-card__body">
         {Own !== undefined ? <Own channel={channel} push={push} /> : channel.address !== '' && <span className="notify-card__address">{channel.address}</span>}
-        {/* A kind's own part says "on here" with the green lamp; its health shows only when it is not that. */}
+        {/* A kind's own part shows this browser's switch; its health shows only when it is not that. */}
         {(Own === undefined || health.state !== 'ok') && (health.error === null ? word : <Tipped tip={say(health.error)} inline focusable>{word}</Tipped>)}
       </div>
       <footer className="notify-card__foot">

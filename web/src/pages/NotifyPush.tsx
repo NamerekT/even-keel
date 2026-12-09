@@ -7,6 +7,7 @@ import { useBackdropClose } from '../ui/backdrop.js'
 import { CloseIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import type { ChannelKindView } from './notifyKinds.js'
+import { Switch } from './settingsParts.js'
 import { useThisBrowser, type PushSupport } from './webPush.js'
 
 type ThisBrowser = ReturnType<typeof useThisBrowser>
@@ -38,11 +39,12 @@ function Reason({ support }: { support: Exclude<PushSupport, 'ok'> }) {
   )
 }
 
-/** The card's body: the devices behind a link, and whether this browser is one of them. */
+/** The card's body: the devices behind a link, and this browser's switch. */
 function PushCard({ channel, push }: { channel: NotifyChannel; push: PushChannelView | undefined }) {
   const text = pushTexts()
   const here = useThisBrowser()
   const [listing, setListing] = useState(false)
+  const id = useId()
   const devices = push?.devices ?? []
   const on = here.device != null && devices.some((each) => each.id === here.device)
   return (
@@ -50,16 +52,19 @@ function PushCard({ channel, push }: { channel: NotifyChannel; push: PushChannel
       <button type="button" className="link-button notify-push__devices" aria-haspopup="dialog" onClick={() => setListing(true)}>
         {devices.length === 0 ? text.noDevices : text.devices(devices.length)}
       </button>
-      {here.device === undefined ? null : on ? (
-        <span className="notify-health notify-health--ok">{text.here}</span>
-      ) : here.support !== 'ok' ? (
+      {here.device === undefined ? null : !on && here.support !== 'ok' ? (
         <Reason support={here.support} />
       ) : (
         <div className="notify-push__here">
-          <span className="notify-push__off">{text.notHere}</span>
-          <button type="button" className="button button--small" disabled={here.busy || push === undefined} onClick={() => void here.enable(push?.key ?? null)}>
-            {text.turnOn}
-          </button>
+          <label htmlFor={id} className={on ? undefined : 'notify-push__off'}>
+            {text.thisBrowser}
+          </label>
+          <Switch
+            id={id}
+            checked={on}
+            disabled={here.busy || push === undefined}
+            onChange={(next) => void (next ? here.enable(push?.key ?? null) : here.disable())}
+          />
         </div>
       )}
       {here.failure !== null && !listing && (

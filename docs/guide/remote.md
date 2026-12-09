@@ -12,7 +12,7 @@ Codex sessions have no remote control: the Codex app and ChatGPT on the phone do
 
 ## Notifications on the phone and the PC
 
-The **Browser and phone** channel (Settings → **Notifications**) sends a system notification to a browser even when no page is open. It is one channel for all your devices, and each device is turned on from its own page: open Even Keel on it and press **Turn on here** on the channel's card. The card says whether this browser is on; "N devices" lists the rest, with **Remove** for a device you no longer use.
+The **Browser and phone** channel (Settings → **Notifications**) sends a system notification to a browser even when no page is open. It is one channel for all your devices, and each device is turned on from its own page: open Even Keel on it and turn on the **This browser** switch on the channel's card; the same switch turns it off. "N devices" lists the rest, with **Remove** for a device you no longer use.
 
 - The page must be open over HTTPS or by `localhost`: over plain `http://` the card says HTTPS is needed. A proxy such as a Tailscale Service gives the page HTTPS ([below](#reaching-the-page-from-another-machine)).
 - On an iPhone or iPad notifications come only to the Home Screen app: in Safari, **Share** → **Add to Home Screen**, open the page from there and turn it on.

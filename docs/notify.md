@@ -164,13 +164,14 @@ from its own page; the channel sends to every device it holds.
   page only when refused; a tap or "Open the chat" focuses a window of the page and navigates it to `path`, or opens one.
 - **The page** (`web/src/pages/webPush.ts`, `NotifyPush.tsx`): `pushSupportOf` says whether this browser can —
   `insecure` (not HTTPS and not localhost), `iosBrowser` (an iPhone or iPad tab: only the Home Screen app gets pushes),
-  `unsupported`, `blocked` (refused in the browser). "Turn on here" asks the permission first (Safari grants it only
+  `unsupported`, `blocked` (refused in the browser). Turning it on asks the permission first (Safari grants it only
   straight from the press), subscribes with the channel's key (a subscription of another key is replaced) and sends
   `notify/push/add`. This browser is known by its device id — `base64url(sha256(endpoint))` cut to 22, computed alike
   on both sides (`deviceIdOf`, `browserDeviceId`).
 - **The card**: "N devices" opens "Devices" (this browser with "Turn off here", the rest with "Remove", an iPhone as
-  the Home Screen app without buttons), then this browser's line: "on here" with the green lamp, "off here" with "Turn
-  on here", or the reason it cannot with the way out in a tip. The health word shows only when it is not "working".
+  the Home Screen app without buttons), then this browser's line: "This browser" with a switch (BTN-2058) that turns it
+  on and off without a confirmation and stays inactive while a request runs, or the reason it cannot with the way out
+  in a tip. The health word shows only when it is not "working".
   `dev:fake` puts its own browser in (`setPushBrowser`): `?push=off|insecure|iosBrowser|blocked|unsupported`.
 
 ## Telegram
