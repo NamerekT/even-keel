@@ -55,6 +55,7 @@ export function wireNewTally(ctx: StatsContext): () => TallyService {
       trackers: () => timeTrackers(ctx.readers(), ctx.profiles.current(), ADAPTERS),
       log: (message) => console.log(message),
       changed: () => ctx.hub.broadcastSoon('state', ctx.getState),
+      ran: () => ctx.stats.attributeAfterRun(),
     })
 }
 
@@ -73,6 +74,8 @@ export function wireStats(ctx: StatsContext): StatsReader {
       const key = config.keys[id]
       return key === undefined ? null : { key, norms: config.settings[id]?.leaks ?? config.stats.leaks, choices: ctx.leakChoices.of(id) }
     },
+    // The stored attribution (BTN-2039) is written into the database this service collects into.
+    { writer: () => ctx.tally.writer(), log: (line) => console.log(line) },
   )
 }
 

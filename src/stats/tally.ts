@@ -70,6 +70,8 @@ export interface TallyOptions {
   log:(message: string) => void
   /** Each run's end and a failed open of the embedded database: `health()` changed. */
   changed?: () => void
+  /** A run ended without halting: what the hub computes over the rows (the stored attribution) is refreshed. */
+  ran?: () => void
 }
 
 const HOST_CLOSE_MS = 10_000
@@ -208,6 +210,7 @@ export class TallyService {
       this.running = null
       this.last = { at: new Date().toISOString(), code }
       this.options.changed?.()
+      if (code !== HALTED && !this.stopped) this.options.ran?.()
       if (code !== HALTED) this.schedule(Math.max(0, this.options.intervalMs - (Date.now() - started)))
     })
   }

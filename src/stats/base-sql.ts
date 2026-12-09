@@ -6,6 +6,14 @@ export const familyOf = (column: string) => `coalesce(
   substring(lower(${column}) from '^(?:[^/]+/)?(deepseek|qwen|gemini|kimi|glm|mistral|llama|minimax)(?:[-./0-9]|$)')
 )`
 
+// The scope and account of a read, and the steps after the project: shared by `BASE` and `ATTRIBUTED_BASE`.
+const SCOPE = `where ($4::text = 'all' or s.launch_reason is not null) and ($5::text is null or c.account = $5::text)`
+const TAIL = `), base as (
+  select * from project_base
+), seven as (
+  select message_id, sum(share) as share from limit_shares_stored where span = '7d' group by message_id
+)`
+
 // $1 Even Keel project keys, $2 their repository paths without drive, $3 time zone, $4 scope, $5 account or null,
 // $6 folders without drive and $7 their groups (folderGroups).
 // A message belongs to the Even Keel project of its task key, a message without a task to the Even Keel project
@@ -58,12 +66,30 @@ with folders as materialized (
   left join sessions s on s.session_id = c.session_id
   left join places pl on pl.project_dir = coalesce(s.project_dir, c.project_dir)
   cross join lateral (select coalesce(pl.task, c.task) as task) t
-  where ($4::text = 'all' or s.launch_reason is not null) and ($5::text is null or c.account = $5::text)
-), base as (
-  select * from project_base
-), seven as (
-  select message_id, sum(share) as share from limit_shares_stored where span = '7d' group by message_id
-)`
+  ${SCOPE}
+${TAIL}`
+
+/**
+ * `BASE` over the stored attribution (BTN-2039, `message_projects`, `src/stats/attribution.ts`): the same columns, the
+ * project and task read from the table, so a filter by project is estimated from its statistics. Right only while the
+ * stored mark is the reader's own; the folder parameters stay, typed in `typed`, to keep every query's numbering.
+ */
+export const ATTRIBUTED_BASE = `
+with typed as (
+  select $1::text[] as keys, $2::text[] as dirs, $6::text[] as folders, $7::text[] as labels
+), project_base as (
+  select c.message_id, c.session_id, coalesce(c.agent_id, '') as agent_id, a.task, c.at, c.cost, c.model, c.entrypoint,
+    s.launch_reason, a.project
+  from message_projects a
+  join message_costs c on c.message_id = a.message_id
+  left join sessions s on s.session_id = c.session_id
+  ${SCOPE}
+${TAIL}`
+
+/** A query over `BASE` taken over the stored attribution; one that does not start with it stays as it is. */
+export function attributed(sql: string): string {
+  return sql.startsWith(BASE) ? ATTRIBUTED_BASE + sql.slice(BASE.length) : sql
+}
 
 /**
  * Bind the machine (BTN-1280): `null` — every machine, `''` — the hub's own, whose sessions carry none, an id — the

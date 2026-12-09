@@ -171,7 +171,7 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
  * the local port runs behind `MachineRunner`, and the two talk through `HubEnd` and `MachineEnd` over a carrier that
  * is a call. Nothing is connected until `start`.
  */
-export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'runsOfProject' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'memory' | 'readerTasks'>, machine: MachineContext): Promise<LinkedMachine> {
+export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'runsOfProject' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'stats' | 'memory' | 'readerTasks'>, machine: MachineContext): Promise<LinkedMachine> {
   const log = (line: string): void => console.log(line)
   const { machineDb } = ctx
   const memoryFolders = new MemoryFolders(ctx.db)
@@ -386,7 +386,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     }
   }
   const hubMcp = new HubMcp({ db: ctx.db, origin: () => ctx.packageHub.hubOrigin, own: () => own, projects:() => Object.keys(ctx.configStore.current.projects), log })
-  const machineTally = new MachineTally({ writer: () => ctx.tally.writer(), log })
+  const machineTally = new MachineTally({ writer: () => ctx.tally.writer(), log, written: () => ctx.stats.attributeSoon() })
   const hubHooks = new HubHooks({
     origin: () => localUrlOf(machine.listen),
     holder: (session): string | undefined => (remote.page.sessions().some((view) => view.sessionId === session) ? own : network.holderOf(session)),

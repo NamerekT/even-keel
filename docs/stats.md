@@ -238,6 +238,10 @@ The `/stats` page, its server and rule changes. The collector and the database t
   on ~300k messages (BTN-2038; the attribution of the whole project with it is ~0.6 s, the floor of a read). The
   folder groups' query (`FOLDERS` in `reader.ts`) sums per raw folder before normalizing it, 2 s → 0.9 s. Indexes do
   not help: the queries read almost the whole table, a full pass over `messages` is ~7 ms.
+- **The stored attribution** (BTN-2039, `src/stats/attribution.ts`): a filter by the computed project was estimated
+  at one row, which gave nested loops (BTN-1357, BTN-2037). Reads take `message_projects` (`ATTRIBUTED_BASE`) while
+  `tally_meta.attribution` matches their config (re-read every 10 s); otherwise live `BASE` and a refresh. It lags
+  until the end of the run or post that brought the rows, like the limit shares.
 
 ### How sessions are laid out by project
 

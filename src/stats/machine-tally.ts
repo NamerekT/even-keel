@@ -8,6 +8,8 @@ export interface MachineTallyOptions {
   /** The database the hub collects into, read at each post: the service is made anew when stats are switched. */
   writer: () => Promise<ReaderSettings | null>
   log: (line: string) => void
+  /** A post with responses was written: the stored attribution is refreshed (BTN-2039). */
+  written?: () => void
 }
 
 /**
@@ -79,7 +81,10 @@ export class MachineTally {
       const version = await db.version()
       if (version !== TALLY_SCHEMA_VERSION) return { taken: false }
       await db.writeMachine(machine, rows)
-      if (rows.messages.length > 0) this.refreshSoon()
+      if (rows.messages.length > 0) {
+        this.refreshSoon()
+        this.options.written?.()
+      }
       return { taken: true }
     } catch (error) {
       log(`tally: the rows of machine ${machine} were not written: ${(error as Error).message}`)

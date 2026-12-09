@@ -1,6 +1,7 @@
 import pg from 'pg'
 import type { AccountSpend, AccountTokens, PeriodQuery, ReaderSettings, StatsAnswer, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail } from './model.js'
-import { BASE, excludingProjects, familyOf, onMachine } from './base-sql.js'
+import { BASE, attributed, excludingProjects, familyOf, onMachine } from './base-sql.js'
+import { ATTRIBUTION_MARK, Attribution, attributionKey, type AttributionInputs } from './attribution.js'
 import { mapCalibration, type Calibration } from './calibration.js'
 import { checkpointThreshold, type CheckpointMeasure, type CheckpointThreshold } from './checkpoint.js'
 import { folderGroups, repoTail } from './model.js'
@@ -18,6 +19,8 @@ import type { StatsConfig } from '../state.js'
 import type { CompareQuery, CompareSettings, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from './rules.js'
 
 const CACHE_MS = 60_000
+/** How long the stored attribution's mark is trusted before it is read again (BTN-2039). */
+const MARK_MS = 10_000
 /** How long the hook's checkpoint waits for Tally before it answers with the last measures read (BTN-1634). */
 export const CHECKPOINT_WAIT_MS = 300
 /** An error is kept only this long: a queue that overflowed once must not show the page a refusal for a minute. */
@@ -410,6 +413,9 @@ export class StatsReader {
   /** Reads in flight by key: the badge and the page asking the same `period` share one burst of queries. */
   private readonly flying = new Map<string, Promise<StatsAnswer<unknown>>>()
   private folders: { at: number; key: string; groups: Promise<Folders> } | null = null
+  private readonly attribution: Attribution | null
+  /** The stored attribution's mark as last read; `null` value — none stored. */
+  private mark: { at: number; value: Promise<string | null> } | null = null
   /** The checkpoint measures of the last read that came, for the hook while the next one is slow. */
   private lastCheckpoint: Record<string, CheckpointMeasure> | undefined
 
@@ -429,8 +435,34 @@ export class StatsReader {
      * items (BTN-2032); `null` — no such project.
      */
     private readonly leakTarget: (project: string) => { key: string; norms: LeakNorms; choices?: LeakChoice[] } | null = () => null,
+    /** Who refreshes the stored attribution (BTN-2039): the hub's writer; absent — this reader only reads it. */
+    writer?: { writer: () => Promise<ReaderSettings | null>; log: (line: string) => void },
   ) {
+    this.attribution = writer === undefined ? null : new Attribution({
+      ...writer,
+      inputs: async () => {
+        const pool = await this.pool
+        return typeof pool === 'string' ? null : this.attributionInputs(pool)
+      },
+      done: (key) => (this.mark = { at: Date.now(), value: Promise.resolve(key) }),
+    })
     this.setReader(settings)
+  }
+
+  /** Rows came (a machine's post): the stored attribution is refreshed. */
+  attributeSoon(): void {
+    this.attribution?.soon()
+  }
+
+  /** A collector run ended: new folders may make new groups, which the refresh takes, and the reads after it with it. */
+  attributeAfterRun(): void {
+    this.folders = null
+    this.attributeSoon()
+  }
+
+  /** Resolves once the refreshes asked for so far are over (tests). */
+  attributed(): Promise<void> {
+    return this.attribution?.settled() ?? Promise.resolve()
   }
 
   /** The database moved (`TALLY_*` or the mode changed): the old pool ends, the answers read from it go. */
@@ -446,6 +478,7 @@ export class StatsReader {
     this.cache.clear()
     this.flying.clear()
     this.folders = null
+    this.mark = null
     this.lastCheckpoint = undefined
     void before?.then((pool) => (typeof pool === 'string' ? undefined : pool.end())).catch(() => {})
   }
@@ -660,12 +693,35 @@ export class StatsReader {
   }
 
   private async query(pool: pg.Pool, sql: string, filter: StatsFilter, extra: unknown[] = []): Promise<Row[]> {
-    const { dirs, labels } = await this.groups(pool)
-    const params = [this.keys, this.dirs, filter.tz, filter.scope, filter.account, dirs, labels, ...extra]
+    const inputs = await this.attributionInputs(pool)
+    const params = [inputs.keys, inputs.dirs, filter.tz, filter.scope, filter.account, inputs.folders, inputs.labels, ...extra]
     const machine = filter.machine === undefined ? null : filter.machine === this.ownMachine() ? '' : filter.machine
-    const bound = onMachine(excludingProjects(sql, params.length + 1), params.length + 2)
+    const based = (await this.storedFits(pool, inputs)) ? attributed(sql) : sql
+    const bound = onMachine(excludingProjects(based, params.length + 1), params.length + 2)
     const result = await pool.query<Row>(bound, [...params, filter.includeTests ? [] : this.testProjects(), machine])
     return result.rows
+  }
+
+  private async attributionInputs(pool: pg.Pool): Promise<AttributionInputs> {
+    const { dirs, labels } = await this.groups(pool)
+    return { keys: this.keys, dirs: this.dirs, folders: dirs, labels }
+  }
+
+  /**
+   * Whether the stored attribution was made by these inputs (BTN-2039). Not — the reads compute the project themselves
+   * and the writer, when this reader has one, is asked to refresh it: the config or the folder groups changed.
+   */
+  private async storedFits(pool: pg.Pool, inputs: AttributionInputs): Promise<boolean> {
+    if (this.mark === null || Date.now() - this.mark.at >= MARK_MS) {
+      const value = pool
+        .query<{ value: string }>('select value from tally_meta where name = $1', [ATTRIBUTION_MARK])
+        .then((result) => result.rows[0]?.value ?? null, () => null)
+      this.mark = { at: Date.now(), value }
+      void value.then((stored) => {
+        if (stored !== attributionKey(inputs)) this.attribution?.unlessRunning()
+      })
+    }
+    return (await this.mark.value) === attributionKey(inputs)
   }
 
   private groups(pool: pg.Pool): Promise<Folders> {

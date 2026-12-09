@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import pg from 'pg'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { TallyDb } from '../../tally/src/db.js'
 import { openLocalTally } from '../../tally/src/local.js'
 import { MachineTally } from './machine-tally.js'
@@ -51,7 +51,8 @@ it('writes the rows once the database is of this build’s schema, and not befor
 it("refreshes the stored limit shares after a post with responses, once the posts so far are written", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'tally-machine-'))
   const local = await openLocalTally(join(dir, 'db'), () => {})
-  const tally = new MachineTally({ writer: async () => local.settings, log: () => {} })
+  const written = vi.fn()
+  const tally = new MachineTally({ writer: async () => local.settings, log: () => {}, written })
   const client = new pg.Client(local.settings)
   const response = {
     messageId: 'm1', sessionId: 's1', agentId: null, account: 'global', project: 'example', projectDir: null, task: 'ABC-1', branch: null,
@@ -74,9 +75,12 @@ it("refreshes the stored limit shares after a post with responses, once the post
     expect(await tally.take('machine-1', rows)).toEqual({ taken: true })
     await tally.settled()
     expect(await stored()).toEqual([])
+    expect(written).not.toHaveBeenCalled()
     expect(await tally.take('machine-1', { ...rows, messages: [response] })).toEqual({ taken: true })
     await tally.settled()
     expect(await stored()).toEqual([{ message_id: 'm1', share: 2 }])
+    // The stored attribution is the reader's to refresh (BTN-2039): the post only calls for it.
+    expect(written).toHaveBeenCalledTimes(1)
   } finally {
     await client.end().catch(() => {})
     await local.close()
