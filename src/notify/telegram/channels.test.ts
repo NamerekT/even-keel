@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { NotifyAction } from '../classify.js'
+import { askClosing, STALE, type Closing } from '../closing.js'
 import { DEFAULT_NOTIFY, type NotifySettings } from '../model.js'
 import type { NotifyMessage } from '../texts.js'
 import { FakeTelegram, settle } from './api.fixture.js'
@@ -17,6 +18,15 @@ const message = (id: string): NotifyMessage => ({
   action: { id, choices: ['Left', 'Right', 'Wait'].map((label, index) => ({ id: String(index), label })), text: true },
   source: { event: 'ask', project: { id: 'p1', name: 'shop-app' }, task: 'SHOP-142' },
 })
+const swap: NotifyAction = { kind: 'switch', account: 'work', name: 'Claude Work', from: 'home', spent: 'home' }
+const switchMessage = (id: string): NotifyMessage => ({
+  title: 'shop-app',
+  body: 'Лимит исчерпан, есть другой аккаунт',
+  path: '/',
+  urgent: false,
+  action: { id, choices: [{ id: 'switch', label: 'Переключить на Claude Work' }], text: false },
+  source: { event: 'limitSwitch', project: { id: 'p1', name: 'shop-app' }, task: null },
+})
 
 const live: TelegramChannels[] = []
 afterEach(async () => {
@@ -31,7 +41,8 @@ function setup(options: { linked?: boolean; store?: TelegramStore } = {}) {
     settings = { ...settings, channels: [{ id: 'c1', kind: 'telegram', name: 'Telegram', address: '@example_keel_bot', events: ['ask'] }] }
     secrets.c1 = { token: TOKEN, bot: 'example_keel_bot', chat: CHAT }
   }
-  const actions = new Map<string, NotifyAction>([['act1', answer]])
+  const actions = new Map<string, NotifyAction>([['act1', answer], ['sw1', swap]])
+  const endings = new Map<string, Closing>()
   const performed: string[] = []
   const texts: string[] = []
   let sessions = [{ task: 'SHOP-142', sessionId: 's1', asking: true, ask: { id: 'tool-1', questions: [] } }] as unknown[]
@@ -52,8 +63,10 @@ function setup(options: { linked?: boolean; store?: TelegramStore } = {}) {
         texts.push(text)
         return actions.delete(id) ? 'done' : 'unknown'
       },
+      ending: (id) => (actions.has(id) ? null : (endings.get(id) ?? STALE)),
     },
     sessions: () => sessions as never,
+    askClosing: (task, ask) => askClosing(task, ask, sessions as never, [], { sessions: new Set(['SHOP-142']), chats: new Set() }),
     language: () => 'ru',
     origin: () => 'https://keel.example.com',
     api: () => api,
@@ -66,9 +79,10 @@ function setup(options: { linked?: boolean; store?: TelegramStore } = {}) {
   })
   live.push(channels)
   return {
-    api, channels, actions, performed, texts, stores, health, secrets,
+    api, channels, actions, endings, performed, texts, stores, health, secrets,
     settings: () => settings,
     answered: () => (sessions = [{ task: 'SHOP-142', sessionId: 's1', asking: false, ask: null }]),
+    ended: () => (sessions = []),
   }
 }
 
@@ -140,17 +154,67 @@ describe('TelegramChannels', () => {
     channels.review()
     await settle()
     expect(api.sent('editMessageText')).toHaveLength(1)
-    expect(api.sent('editMessageText')[0]!.text).toMatch(/<i>Отвечено на странице<\/i>$/)
+    expect(api.sent('editMessageText')[0]!.text).toMatch(/<i>Отвечено<\/i>$/)
   })
 
-  it('at the start closes a kept message whose action is gone, and an old press says the question is closed', async () => {
+  it('a question whose session ended without an answer: "Session ended"', async () => {
+    const { api, channels, ended } = setup()
+    await channels.kind().send({ id: 'c1', kind: 'telegram', name: 'Telegram', address: '', events: [] }, { token: TOKEN, bot: 'b', chat: CHAT }, message('act1'))
+    channels.review()
+    await settle()
+    expect(api.sent('editMessageText')).toEqual([])
+    ended()
+    channels.review()
+    await settle()
+    expect(api.sent('editMessageText')[0]!.text).toMatch(/<i>Сессия завершена<\/i>$/)
+  })
+
+  it('a switch pressed in Telegram says whom it switched to, in the words a Web Push gets', async () => {
+    const { api, channels, performed } = setup()
+    await channels.kind().send({ id: 'c1', kind: 'telegram', name: 'Telegram', address: '', events: [] }, { token: TOKEN, bot: 'b', chat: CHAT }, switchMessage('sw1'))
+    channels.sync()
+    api.push(press('a:sw1:switch'))
+    await settle()
+    expect(performed).toEqual(['sw1:switch'])
+    expect(api.sent('answerCallbackQuery')).toEqual([{ callback_query_id: 'q1', text: '✓ Переключено на Claude Work' }])
+    expect(api.sent('editMessageText')[0]!.text).toMatch(/<i>✓ Переключено на Claude Work<\/i>$/)
+  })
+
+  it('a switch made moot another way loses its button with why: switched elsewhere, the limit reset', async () => {
+    const { api, channels, actions, endings } = setup()
+    await channels.kind().send({ id: 'c1', kind: 'telegram', name: 'Telegram', address: '', events: [] }, { token: TOKEN, bot: 'b', chat: CHAT }, switchMessage('sw1'))
+    await channels.kind().send({ id: 'c1', kind: 'telegram', name: 'Telegram', address: '', events: [] }, { token: TOKEN, bot: 'b', chat: CHAT }, switchMessage('sw2'))
+    actions.delete('sw1')
+    endings.set('sw1', { how: 'switched', name: 'Claude Spare' })
+    endings.set('sw2', { how: 'reset' })
+    channels.review()
+    await settle()
+    const edits = api.sent('editMessageText')
+    expect(edits).toHaveLength(2)
+    expect(edits[0]!.text).toMatch(/<i>Переключено на Claude Spare<\/i>$/)
+    expect(edits[1]!.text).toMatch(/<i>Лимит сбросился<\/i>$/)
+    expect(edits[0]!.reply_markup).toEqual({ inline_keyboard: [] })
+  })
+
+  it('a late press of a switch made moot says why, not "out of date"', async () => {
+    const { api, channels, actions, endings } = setup()
+    await channels.kind().send({ id: 'c1', kind: 'telegram', name: 'Telegram', address: '', events: [] }, { token: TOKEN, bot: 'b', chat: CHAT }, switchMessage('sw1'))
+    channels.sync()
+    actions.delete('sw1')
+    endings.set('sw1', { how: 'reset' })
+    api.push(press('a:sw1:switch'))
+    await settle()
+    expect(api.sent('answerCallbackQuery')).toEqual([{ callback_query_id: 'q1', text: 'Лимит сбросился' }])
+  })
+
+  it('at the start closes a kept message whose action is gone as no longer current, and an old press says the button is out of date', async () => {
     const store: TelegramStore = { offsets: { c1: 9 }, sent: [{ channel: 'c1', chat: CHAT, message: 77, action: 'gone', kind: 'answer', html: '<b>Q</b>', at: '2026-12-07T10:00:00Z' }], prompts: [] }
     const { api, channels } = setup({ store })
     channels.sync()
     channels.review()
     await settle()
     expect(api.offsets[0]).toBe(9)
-    expect(api.sent('editMessageText')[0]).toMatchObject({ message_id: 77, text: '<b>Q</b>\n\n<i>Вопрос уже закрыт</i>' })
+    expect(api.sent('editMessageText')[0]).toMatchObject({ message_id: 77, text: '<b>Q</b>\n\n<i>Уже не актуально</i>' })
     api.push(press('t:gone', 77))
     await settle()
     expect(api.sent('answerCallbackQuery')).toEqual([{ callback_query_id: 'q1', text: 'Кнопка устарела: открой страницу Even Keel' }])

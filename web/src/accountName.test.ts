@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { AccountEntry, AccountView } from '../../src/account/model.js'
+import { AGENT_NAMES } from '../../src/account/name.js'
+import { accountEn } from './i18n/account-en.js'
+import { accountRu } from './i18n/account-ru.js'
 import { accountName, accountOf, folderLabel, sameAccountAs } from './accountName.js'
 import { accountOptions } from './pages/settingsRun.js'
 
@@ -163,5 +166,12 @@ describe('accountOf with a session agent', () => {
     expect(accountOf(view, email)).toBe(claude)
     expect(accountOf(view, email, undefined)).toBe(claude)
     expect(accountOf({ ...view, accounts: [codex, { ...codex, key: 'spare' }] }, email, 'codex')).toBe(codex)
+  })
+})
+
+describe('the server names agents as the page does', () => {
+  it('AGENT_NAMES matches account.agents in every language, so a notification names an account as the page labels it', () => {
+    expect(AGENT_NAMES).toEqual(accountEn.agents)
+    expect(AGENT_NAMES).toEqual(accountRu.agents)
   })
 })

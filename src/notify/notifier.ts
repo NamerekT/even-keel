@@ -3,11 +3,12 @@ import type { Language } from '../language.js'
 import { fail, noticeOf, type NoticeError } from '../notice/notice.js'
 import { ACTION_TTL_MS, type NotifyActions } from './actions.js'
 import { classify, type ClassifyInput, type NotifyEvent } from './classify.js'
-import { closingOf, PUSHED_KEPT, type ClosedMessage, type PushedRecord } from './closing.js'
+import type { ChatRef } from '../chats/model.js'
+import { askClosing, closingOf, PUSHED_KEPT, type ClosedMessage, type Closing, type PushedRecord } from './closing.js'
 import type { ChannelKinds } from './kinds.js'
 import { NOTIFY_EVENTS, type ChannelHealth, type NotifyChannel, type NotifySettings, type NotifyView } from './model.js'
 import { isQuiet } from './quiet.js'
-import { DIGEST_SOURCE, digestText, eventPath, messageText, sourceOf, TEST_SOURCE, textsOf, type NotifyMessage } from './texts.js'
+import { closingText, DIGEST_SOURCE, digestText, eventPath, messageText, sourceOf, TEST_SOURCE, textsOf, type NotifyMessage } from './texts.js'
 
 /** The same event again within this is the same news: one message for it. */
 export const GLUE_MS = 30 * 60_000
@@ -26,7 +27,7 @@ export interface NotifierDeps {
   /** The project's "Send" (`notify`): off — none of its events goes out. */
   projectOn: (project: string) => boolean
   input: () => ClassifyInput
-  actions: Pick<NotifyActions, 'issue' | 'issued'>
+  actions: Pick<NotifyActions, 'issue' | 'ending' | 'settle'>
   /** The channel's secret (`notify.secrets`); `undefined` — none kept. */
   secret: (channel: string) => unknown
   /** Keeps the held events over a restart (`notify.held`). */
@@ -51,8 +52,9 @@ export class Notifier {
   private readonly sent = new Map<string, number>()
   private readonly health: Record<string, ChannelHealth> = {}
   private pushed: PushedRecord[]
-  /** The tasks and chats whose sessions the state has shown since the start (`closingOf`). */
-  private readonly present = new Set<string>()
+  /** The tasks and chats whose sessions the state has shown since the start, and the active chats seen (`askClosing`). */
+  private readonly seen = { sessions: new Set<string>(), chats: new Set<string>() }
+  private chats: readonly ChatRef[] = []
 
   constructor(held: HeldEvent[], private readonly deps: NotifierDeps) {
     this.held = [...held]
@@ -123,35 +125,45 @@ export class Notifier {
     this.deps.keep(this.pushed)
   }
 
+  /** A question's record goes after a day; a switch's stays until `review` closes it — its action goes after a day too. */
   private prune(): void {
     const oldest = this.now().getTime() - ACTION_TTL_MS
     const channels = new Set(this.deps.settings().channels.map((channel) => channel.id))
-    this.pushed = this.pushed.filter((each) => channels.has(each.channel) && Date.parse(each.at) >= oldest).slice(-PUSHED_KEPT)
+    this.pushed = this.pushed.filter((each) => channels.has(each.channel) && (each.action !== null || Date.parse(each.at) >= oldest)).slice(-PUSHED_KEPT)
   }
 
   /**
-   * The state was built anew (BTN-2060): a notification whose question is answered or gone is replaced or cleared, once,
-   * on the channels it went to. A session the state has not shown since the start says nothing of its question.
+   * The state was built anew (BTN-2060), with the active chats: the switches it made moot are withdrawn first, then a
+   * notification whose event closed is replaced or cleared, once, on the channels it went to, with why (BTN-2073). A
+   * session the state has not shown since the start says nothing of its question.
    */
-  review(): void {
+  review(chats: readonly ChatRef[] = []): void {
     const sessions = this.deps.input().sessions
-    for (const session of sessions) this.present.add(session.task)
+    for (const session of sessions) this.seen.sessions.add(session.task)
+    for (const chat of chats) this.seen.chats.add(chat.id)
+    this.chats = chats
+    this.deps.actions.settle()
     if (this.pushed.length === 0) return
     const before = this.pushed
     this.prune()
-    const closing: { record: PushedRecord; how: 'answered' | 'closed' }[] = []
+    const closed: { record: PushedRecord; closing: Closing }[] = []
     this.pushed = this.pushed.filter((record) => {
-      const how = closingOf(record, sessions, this.present, (id) => this.deps.actions.issued(id) !== undefined)
-      if (how !== null) closing.push({ record, how })
-      return how === null
+      const closing = closingOf(record, sessions, chats, this.seen, (id) => this.deps.actions.ending(id))
+      if (closing !== null) closed.push({ record, closing })
+      return closing === null
     })
     if (this.pushed.length !== before.length) this.deps.keep(this.pushed)
-    const texts = textsOf(this.deps.language())
+    const language = this.deps.language()
     const channels = this.deps.settings().channels
-    for (const { record, how } of closing) {
+    for (const { record, closing } of closed) {
       const channel = channels.find((each) => each.id === record.channel)
-      if (channel !== undefined) void this.close(channel, { key: record.key, title: record.title, body: texts[how], path: record.path })
+      if (channel !== undefined) void this.close(channel, { key: record.key, title: record.title, body: closingText(closing, language), path: record.path })
     }
+  }
+
+  /** How a question of a task or a chat closed, as of the last `review` (`askClosing`); Telegram's messages ask too. */
+  askClosing(subject: string, ask: string | null): Closing | null {
+    return askClosing(subject, ask, this.deps.input().sessions, this.chats, this.seen)
   }
 
   private async close(channel: NotifyChannel, closed: ClosedMessage): Promise<void> {

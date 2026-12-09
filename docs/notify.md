@@ -200,14 +200,18 @@ answers again). The next update's id is kept per channel, so an update is handle
   does not take as a link) sends it again without them.
 - **Buttons** carry only short ids, `callback_data` being 64 bytes at most: `a:<action>:<choice>`, `t:<action>`, `k`
   (the test). A press does the action through `NotifyActions.perform`, shows the outcome in a toast and edits the
-  message: its text, the outcome in italics, no buttons. A press of a closed question — "the question is already
-  closed".
+  message: its text, the outcome in italics, no buttons; a switch done says "✓ Switched to <account>". A press of an
+  action already gone says why where that is known (`NotifyActions.ending`: "Answered", "Switched to X", "Limit
+  reset"), else a closed question — "the question is already closed", a switch — "No longer current", an id not known —
+  "this button is out of date".
 - **Answer in text**: the bot sends a prompt with `ForceReply` (the field's placeholder — the task, cut to 64); the next
   text message — a reply to the prompt or to the question, or no reply at all — goes to the session as it is
   (`answerText`), and the bot answers "Sent to <task>".
-- **Answered elsewhere**: each time the state is built anew, and once at the start, `review()` edits the messages of
-  questions no longer open to "Answered on the page" and those whose action is gone to "closed". Telegram keeps
-  updates for 24 hours: presses made while the hub was down longer are lost, and their messages are closed so.
+- **Closed elsewhere**: each time the state is built anew, right after the notifier's `review`, and once at the start,
+  `review()` edits the message of an event that closed to why, in the words a Web Push gets
+  ([A closed event on the phone](#a-closed-event-on-the-phone)): a question by the notifier's `askClosing`, an action
+  gone by `ending`. Telegram keeps updates for 24 hours: presses made while the hub was down longer are lost, and their
+  messages are closed so — "No longer current", the reason not kept over a restart.
 - `dev:fake`: `?telegram=start|linked|pressed` opens the dialog's steps at "waiting for Start", the chat known, the
   button pressed.
 
@@ -276,13 +280,33 @@ history, not a notification waiting.
   says how old it is.
 - **What is kept**: a kind with `close` (`ChannelKind`; Web Push and ntfy only) gets a `PushedRecord` per channel and
   event it took, for the events that close — a question (`ask`, a project chat's too, with no action) and the account
-  switch it offered. Records go after a day (`ACTION_TTL_MS`, the push's TTL), the newest 200 kept, a removed
-  channel's with it.
-- **When it is closed** (`Notifier.review`, each time the state is built anew, right after Telegram's; `closingOf`): a
-  question whose task's or chat's session is in the state but no longer waits on that ask — "Answered"; one whose
-  session the state showed since the hub started and then lost — "Closed"; a session not shown since the start (the
-  hub just restarted) says nothing, so the record waits. A switch whose action is gone (done, a day old) — "Closed".
-  Each record closes once.
+  switch it offered. A question's record goes after a day (`ACTION_TTL_MS`, the push's TTL); a switch's stays until it
+  closes, at the latest when its action goes after a day. The newest 200 are kept, a removed channel's go with it.
+- **When it is closed** (`Notifier.review`, each time the state is built anew, before Telegram's; `closingOf`). First
+  `NotifyActions.settle` withdraws each switch the state made moot (`switchClosing`), so a late press does nothing and
+  its notifications say why; then each record whose event closed gets its word (`Closing`, `closingText` in
+  `src/notify/texts.ts` — the one source for Web Push and Telegram). Each record closes once.
+
+  | The event | How it ended | Words (en / ru) |
+  | --- | --- | --- |
+  | A question of a task or a chat | the session is in the state but no longer waits on that ask (answered on the page, by a button, in the tracker, by Remote Control, or it asked another question — that one is a new push) | Answered / Отвечено |
+  | the same | the session the state showed since the hub started is gone, and a chat continued from that chat is active (`ChatRef.previous`) | Continued in a new chat / Продолжен в новом чате |
+  | the same | a chat seen active since the start is no longer among the active ones | Chat archived / Чат в архиве |
+  | the same | the session is gone otherwise (stopped, the task closed) | Session ended / Сессия завершена |
+  | the same | the session not shown since the start (the hub just restarted) | — the record waits |
+  | A limit's account switch | its button pressed on a notification (Web Push, Telegram) | Switched to X / Переключено на X |
+  | the same | the active account changed another way (the page, the automatic switch): X is the one active now | Switched to X / Переключено на X |
+  | the same | the spent account's limits are read and no longer spent | Limit reset / Лимит сбросился |
+  | the same | the action is a day old, or gone over a restart (the reason is not kept) | No longer current / Уже не актуально |
+
+  X is the account as the page names it (`accountNameOf`, `src/account/name.ts`; the page's `accountName` wraps it,
+  and a test holds its agents' names to the page's `account.agents`). A switch the hub could not do because it no
+  longer held says why the same way. The bare "Closed" is gone: a reason not known is "No longer current".
+- **Events with no question and no action** (a session's push, the chain held, a limit with no other account, a red
+  main and its fix, a sign-in ending, the queue empty, a new version) are not closed: they are kept by nothing and stay
+  as sent. Decided in BTN-2073: the chain held ("Chain resumed"), a limit with no other account ("Limit reset"), a red
+  main and its fix ("main is green again") and a sign-in ending ("Signed in again") are to close — BTN-2074; a
+  session's push, the queue empty and a new version stay as they are: news, not a state that ends.
 - **Web Push** sends a replacement with the same `tag` and `Topic`: the old title, the closing word, no buttons,
   `silent`, no `renotify`, urgency normal. Removing it without showing anything is not possible: Chrome wants each
   push to show something and shows its own "updated in the background" otherwise.
