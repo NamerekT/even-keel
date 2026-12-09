@@ -461,7 +461,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   return (
     <dialog
       ref={dialogRef}
-      className={`session-window transcript${openedEmpty ? ' transcript--new' : ''}${chat === undefined ? '' : ' transcript--chat'}${panel ? ' transcript--task' : ''}`}
+      className={`session-window transcript${openedEmpty ? ' transcript--new' : ''}${chat === undefined ? '' : ' transcript--chat'}${hasPanel && !narrow ? ' transcript--sided' : ''}${panel ? ' transcript--task' : ''}`}
       aria-label={t.session.transcriptDialog(sessionId.slice(0, 8))}
       onClose={(event) => {
         event.stopPropagation()

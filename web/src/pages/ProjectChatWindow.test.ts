@@ -598,6 +598,16 @@ it('shows "Continued from" at the start of the feed, scrolling with it, rather t
   expect(host.querySelector('.transcript__scroll')!.firstElementChild?.classList.contains('chat-continued')).toBe(true)
 })
 
+it("gives the window its width transition with the checks panel, so the window and the panel move together (BTN-2055)", async () => {
+  live = { config: { projects: {} }, branchDrift: {}, sessions: [], account: { accounts: [] }, mailbox: {} }
+  transcript.mockResolvedValue({ lines: [{ kind: 'prompt', at: card.lastAt, text: 'Run the tests' }], turn: null })
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  await render({ ...card, state: 'answered', sessionId: 'first-session' })
+  expect(host.querySelector('.chat__task-toggle')).not.toBeNull()
+  expect(host.querySelector('dialog')!.classList.contains('transcript--sided')).toBe(true)
+})
+
 async function permission(text?: string) {
   const ask = permissionAsk('tool-1', 'Bash', { command: 'cp a b && rm a' }, 'en')
   const session = { sessionId: 'first-session', ask, asking: true, lamp: 'waiting', waitingFor: 'permission prompt', feed: [] }

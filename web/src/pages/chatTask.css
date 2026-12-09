@@ -6,7 +6,9 @@
   --chat-head: 45px;
 }
 
-.session-window.transcript.transcript--chat {
+/* Any window that can hold the panel, a project chat's checks too (BTN-2055): without it the window snaps to its new
+   width and only the panel moves inside it. */
+.session-window.transcript.transcript--sided {
   transition: width var(--motion-appear) ease-out;
 }
 
@@ -56,7 +58,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .session-window.transcript.transcript--chat,
+  .session-window.transcript.transcript--sided,
   .chat-task {
     transition: none;
   }
