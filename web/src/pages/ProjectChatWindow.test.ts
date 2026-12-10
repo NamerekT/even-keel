@@ -633,7 +633,7 @@ it('shows "Continued from" at the start of the feed, inside it rather than over 
   root = createRoot(host)
   await render({ ...card, state: 'answered', sessionId: 'first-session', previous: 'chat-000000000000' })
   await vi.waitFor(() => expect(host.querySelector('.transcript__scroll > .chat-continued')).not.toBeNull())
-  await vi.waitFor(() => expect(host.querySelector('.chat-continued__link')?.textContent).toBe('Earlier chat'))
+  await vi.waitFor(() => expect(host.querySelector('.chat-continued__title')?.textContent).toBe('Earlier chat'))
   expect(host.querySelector('.transcript__scroll')!.firstElementChild?.classList.contains('chat-continued')).toBe(true)
 })
 
