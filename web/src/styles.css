@@ -181,7 +181,7 @@
 
   /* Behind every modal window: the page is dimmed and blurred the same way. */
   --scrim: rgb(0 0 0 / 0.6);
-  --scrim-blur: blur(2px);
+  --scrim-blur: blur(1px);
 
   /* Under a menu or a tip that floats over the page; under a dialog; along the edge of a side drawer. */
   --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.25);
