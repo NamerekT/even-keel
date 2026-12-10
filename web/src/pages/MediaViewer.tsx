@@ -3,7 +3,10 @@ import { t } from '../i18n/index.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { useNarrow } from '../layout/useNarrow.js'
 import { CloseIcon, NextIcon, OpenOutIcon, PrevIcon } from '../ui/icons.js'
+import { canCopy, useCopied } from '../ui/useCopied.js'
 import { InboxImage } from './InboxImage.js'
+
+const COPIED_MS = 2000
 
 export interface Media {
   kind: 'image' | 'video'
@@ -31,7 +34,7 @@ export function MediaViewer({ items, index, onIndex, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closer = useRef<HTMLButtonElement>(null)
   const swipe = useRef<number | null>(null)
-  const backdrop = useBackdropClose(dialog, onClose, (target) => target.classList.contains('viewer__stage') || target.classList.contains('viewer__figure'))
+  const backdrop = useBackdropClose(dialog, onClose, (target) => ['viewer__stage', 'viewer__figure', 'viewer__dock', 'viewer__controls'].some((name) => target.classList.contains(name)))
   const [zoomed, setZoomed] = useState(false)
   const item = items[index]!
   const Picture = item.inbox ? InboxImage : 'img'
@@ -159,14 +162,23 @@ export function MediaViewer({ items, index, onIndex, onClose }: Props) {
   )
 }
 
-/** A file name cut in its middle: the stem takes the ellipsis, the extension stays in sight. */
+/** A file name cut in its middle: the stem takes the ellipsis, the extension stays in sight. A press copies the whole name. */
 function FileName({ name }: { name: string }) {
   const [stem, ext] = splitName(name)
-  return (
-    <span className="viewer__name" title={name}>
+  const { copied, press } = useCopied(COPIED_MS)
+  const clipboard = canCopy()
+  const parts = (
+    <>
       <span className="viewer__name-stem">{stem}</span>
       {ext && <span className="viewer__name-ext">{ext}</span>}
-    </span>
+    </>
+  )
+  if (!clipboard) return <span className="viewer__name" title={name}>{parts}</span>
+  return (
+    <button type="button" className="viewer__name viewer__name--copy" title={`${name}\n${t.card.viewer.copyName}`} aria-label={`${name}: ${t.card.viewer.copyName}`} onClick={() => press(name)}>
+      {parts}
+      {copied && <span className="viewer__name-copied">{t.common.commandCopied}</span>}
+    </button>
   )
 }
 

@@ -418,6 +418,27 @@ video.viewer__media {
   line-height: 1.5;
 }
 
+.viewer__name--copy {
+  position: relative;
+  font: inherit;
+  line-height: 1.5;
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+}
+
+.viewer__name-copied {
+  position: absolute;
+  bottom: calc(100% + var(--space-4));
+  left: 50%;
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--viewer-fg) 20%, transparent);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .viewer__name-stem {
   overflow: hidden;
   text-overflow: ellipsis;

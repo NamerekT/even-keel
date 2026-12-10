@@ -92,7 +92,7 @@ describe('the viewer bar (BTN-1706)', () => {
     root = createRoot(host)
     const name = 'phone/2-composer-five-lines-while-scrolled-up.png'
     await view(host, [{ kind: 'image', name, url: '/long.png' }])
-    expect(host.querySelector('.viewer__name')?.getAttribute('title')).toBe(name)
+    expect(host.querySelector('.viewer__name')?.getAttribute('title')).toContain(name)
     expect(host.querySelector('.viewer__name-stem')?.textContent).toBe('phone/2-composer-five-lines-while-scrolled-up')
     expect(host.querySelector('.viewer__name-ext')?.textContent).toBe('.png')
   })
@@ -111,7 +111,7 @@ describe('the viewer dock (BTN-1713)', () => {
     const dock = host.querySelector('.viewer__dock')!
     expect(dock.closest('.viewer__stage')).toBeNull()
     expect(host.querySelector('.viewer__stage')?.contains(host.querySelector('.viewer__media'))).toBe(true)
-    expect([...dock.children].map((child) => child.className)).toEqual(['viewer__name', 'viewer__controls'])
+    expect([...dock.children].map((child) => child.className)).toEqual(['viewer__name viewer__name--copy', 'viewer__controls'])
     expect(dock.querySelector<HTMLAnchorElement>('a.viewer__open')?.getAttribute('href')).toBe(items[index]!.url)
   })
 })
@@ -140,5 +140,38 @@ describe('splitName', () => {
     expect(splitName('a/b.c/readme')).toEqual(['a/b.c/readme', ''])
     expect(splitName('shots/.env')).toEqual(['shots/.env', ''])
     expect(splitName('clip.final.mp4')).toEqual(['clip.final', '.mp4'])
+  })
+})
+
+describe('the viewer dock (BTN-2082)', () => {
+  const two: Media[] = [{ kind: 'image', name: 'dir/a.png', url: '/a.png' }, { kind: 'image', name: 'b.png', url: '/b.png' }]
+  const press = (element: Element) => act(async () => {
+    element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+    element.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+  })
+
+  it('copies the whole file name on a press of the plaque', async () => {
+    const write = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: write } })
+    const host = document.body.appendChild(document.createElement('div'))
+    root = createRoot(host)
+    await view(host, two)
+    await act(async () => host.querySelector<HTMLElement>('.viewer__name')!.click())
+    expect(write).toHaveBeenCalledWith('dir/a.png')
+    expect(host.querySelector('.viewer__name-copied')).not.toBeNull()
+    vi.unstubAllGlobals()
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  })
+
+  it('closes on the empty dock around the controls, not on the name, the pill or Open', async () => {
+    const onClose = vi.fn()
+    const host = document.body.appendChild(document.createElement('div'))
+    root = createRoot(host)
+    await act(async () => root.render(createElement(MediaViewer, { items: two, index: 0, onIndex: () => {}, onClose })))
+    for (const inside of ['.viewer__name', '.viewer__pill', '.viewer__step', '.viewer__open']) await press(host.querySelector(inside)!)
+    expect(onClose).not.toHaveBeenCalled()
+    await press(host.querySelector('.viewer__controls')!)
+    await press(host.querySelector('.viewer__dock')!)
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 })

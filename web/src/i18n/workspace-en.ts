@@ -516,6 +516,7 @@ export const cardEN: Messages['card'] = {
       next: 'Next',
       original: 'Open the file in a new tab',
       open: 'Open',
+      copyName: 'Click to copy the file name',
     },
     run: {
       title: 'Runs on',
