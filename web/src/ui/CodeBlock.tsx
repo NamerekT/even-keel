@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useRef, type ReactNode, type RefObject } from 'react'
 import { t } from '../i18n/index.js'
 import { CheckIcon, CopyIcon } from './icons.js'
 import { Tipped } from './Tipped.js'
+import { canCopy, useCopied } from './useCopied.js'
 import './codeBlock.css'
 
 /** How long the check stays after a copy; a press on it copies again and starts this anew. */
@@ -24,31 +25,16 @@ interface CodeBlockProps {
 export function CodeBlock({ children, copy: copyText, copiedMs = COPIED_MS, className = '', textRef }: CodeBlockProps) {
   const own = useRef<HTMLPreElement>(null)
   const text = textRef ?? own
-  // The number of the copy whose check is up, 0 for none: a new copy is a new number, so its timer starts anew.
-  const [copy, setCopy] = useState(0)
-  const canCopy = typeof navigator !== 'undefined' && navigator.clipboard !== undefined
-
-  useEffect(() => {
-    if (copy === 0) return
-    const timer = window.setTimeout(() => setCopy(0), copiedMs)
-    return () => window.clearTimeout(timer)
-  }, [copy, copiedMs])
-
-  const press = () => {
-    const value = (copyText ?? text.current?.textContent ?? '').replace(/\n+$/, '')
-    navigator.clipboard.writeText(value).then(
-      () => setCopy((last) => last + 1),
-      () => undefined,
-    )
-  }
-  const copied = copy !== 0
+  const { copied, press: write } = useCopied(copiedMs)
+  const clipboard = canCopy()
+  const press = () => write((copyText ?? text.current?.textContent ?? '').replace(/\n+$/, ''))
   const label = copied ? t.common.commandCopied : t.common.copyCode
   return (
     <div className={`ui-code${copied ? ' ui-code--copied' : ''} ${className}`}>
-      <pre ref={text} className={canCopy ? 'ui-code__text ui-code__text--copy' : 'ui-code__text'}>
+      <pre ref={text} className={clipboard ? 'ui-code__text ui-code__text--copy' : 'ui-code__text'}>
         {children}
       </pre>
-      {canCopy && (
+      {clipboard && (
         <Tipped tip={label} className="ui-code__copy">
           <button type="button" className="ui-code__button" aria-label={label} onClick={press}>
             {copied ? <CheckIcon /> : <CopyIcon />}

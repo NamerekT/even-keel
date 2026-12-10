@@ -534,10 +534,11 @@ button.tools__toggle:hover {
   transform: rotate(90deg);
 }
 
+/* No gap: each call's frame pads its row (`--call-pad`, callBody.css). */
 .tools__calls {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
   margin: 0 0 0 4px;
   padding: 0 0 0 12px;
   border-left: 1px solid var(--border);

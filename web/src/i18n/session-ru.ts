@@ -298,6 +298,8 @@ export const sessionRu = {
       runningUsual: (running: string, usual: string) => `${running} / обычно ${usual}`,
       lines: (from: number, to?: number) => (to === undefined ? `со строки ${from}` : from === to ? `строка ${from}` : `строки ${from}–${to}`),
       within: 'в',
+      copyPath: 'Копировать путь',
+      pathCopied: 'Путь скопирован',
       hits: (files: number, matches?: number) =>
         files === 0
           ? 'ничего не нашёл'

@@ -23,6 +23,17 @@ export function toolKind(name: string | undefined): ToolKind {
   return (name === undefined ? undefined : KINDS[name]) ?? 'other'
 }
 
+/** The pictures a read hands the model as an image, not as text (BTN-2081): its output is the picture alone. */
+const PICTURE = /\.(png|jpe?g|gif|webp)$/i
+
+export const isPictureRead = (line: FeedLine): boolean => toolKind(line.name) === 'read' && line.subject !== undefined && PICTURE.test(line.subject)
+
+/** The file a read or an edit works on, whole as the agent named it; none for any other call. */
+export const filePathOf = (line: FeedLine): string | null => {
+  const kind = toolKind(line.name)
+  return (kind === 'read' || kind === 'edit') && line.subject !== undefined && line.subject !== '' ? line.subject : null
+}
+
 /** A tool line with the error its result came back with. */
 export interface Call {
   line: FeedLine

@@ -8,6 +8,7 @@ import { ToolGroup } from './ToolCalls.js'
 import { ChecksContext, type FeedChecks } from './checkRuns.js'
 import type { Call } from './toolGroups.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
+import sheet from './callBody.css?raw'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
@@ -101,5 +102,104 @@ describe('call time (BTN-2080)', () => {
     expect(times()).toEqual([])
     await click(toggles()[0]!)
     expect(times()).toEqual(['1:35'])
+  })
+})
+
+describe('a picture read and the path of a file call (BTN-2081)', () => {
+  const picture = call({ at: '2026-12-10T20:46:00Z', kind: 'tool', tool: 't5', name: 'Read', subject: 'C:/repo/.temp/inbox/paste.png', text: 'Read paste.png' })
+  const source = (load = vi.fn(async () => null)) => ({ load, workdir: 'C:/repo' })
+  const renderWith = (calls: Call[], value = source()) =>
+    act(async () => root.render(createElement(CallSources.Provider, { value }, createElement(ToolGroup, { calls, media, onOpen: () => {} }))))
+  const copyButton = () => host.querySelector<HTMLButtonElement>('.tools__copy button')
+  const writeText = vi.fn(() => Promise.resolve())
+
+  beforeEach(() => {
+    Object.defineProperties(HTMLElement.prototype, {
+      showPopover: { configurable: true, value() {} },
+      hidePopover: { configurable: true, value() {} },
+    })
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    writeText.mockClear()
+  })
+
+  it('does not open a read of a picture: its output is the picture itself', async () => {
+    await renderWith([picture])
+    expect(toggles()).toEqual([])
+    expect(host.querySelector('.ui-fold__caret')).toBeNull()
+    expect(host.querySelector('.tools__text')?.textContent).toContain('paste.png')
+  })
+
+  it('still opens a read of a picture that failed, to show its error', async () => {
+    await renderWith([{ ...picture, failure: 'File does not exist.' }])
+    expect(toggles()).toHaveLength(1)
+  })
+
+  it("copies a file call's whole path and shows the check for 2 s", async () => {
+    vi.useFakeTimers()
+    try {
+      await renderWith([picture])
+      expect(copyButton()?.getAttribute('aria-label')).toBe('Copy path')
+      await act(async () => copyButton()!.click())
+      expect(writeText).toHaveBeenCalledWith('C:/repo/.temp/inbox/paste.png')
+      expect(copyButton()?.getAttribute('aria-label')).toBe('Path copied')
+      await act(async () => vi.advanceTimersByTime(2_000))
+      expect(copyButton()?.getAttribute('aria-label')).toBe('Copy path')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives the copy button to reads and edits only', async () => {
+    const edit = call({ at: '2026-12-10T20:47:00Z', kind: 'tool', tool: 't6', name: 'Edit', subject: 'C:/repo/a.ts', text: 'Edit a.ts' })
+    await renderWith([edit])
+    expect(copyButton()).not.toBeNull()
+    await renderWith([commit])
+    expect(copyButton()).toBeNull()
+  })
+
+  it('has no copy button without the clipboard', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined })
+    await renderWith([picture])
+    expect(copyButton()).toBeNull()
+  })
+})
+
+describe('loading an opened call (BTN-2081)', () => {
+  const read = call({ at: '2026-12-10T20:46:00Z', kind: 'tool', tool: 't7', name: 'Read', subject: 'C:/repo/a.ts', text: 'Read a.ts' })
+  const run = call({ ...commit.line, took: 1_000 })
+  const pending = () => ({ load: () => new Promise<null>(() => {}), workdir: 'C:/repo' })
+  const open = async (target: Call) => {
+    await act(async () => root.render(createElement(CallSources.Provider, { value: pending() }, createElement(ToolGroup, { calls: [target], media, onOpen: () => {} }))))
+    await click(toggles()[0]!)
+  }
+
+  it('shows one bar, the height of one line of output', async () => {
+    await open(read)
+    expect(host.querySelectorAll('.call-io__skeleton .call-io__bar')).toHaveLength(1)
+  })
+
+  it("keeps a command's output caption over its loading bar, so the caption does not push the feed when the output comes", async () => {
+    await open(run)
+    const part = host.querySelector('.call-io__skeleton')!.closest('.call-io__part')
+    expect(part?.querySelector('.call-io__label')?.textContent).toBe('Output')
+  })
+})
+
+describe('the loading block and a line of output share one height (BTN-2081)', () => {
+  const rule = (selector: string) => {
+    const at = sheet.indexOf(`${selector} {`)
+    expect(at, selector).toBeGreaterThanOrEqual(0)
+    return sheet.slice(at, sheet.indexOf('}', at))
+  }
+
+  it('takes its font, leading and vertical padding from the same variables as the output box, one line high', () => {
+    const box = rule('.ui-code.call-io__box .ui-code__text')
+    const skeleton = rule('.call-io__skeleton')
+    for (const each of [box, skeleton]) {
+      expect(each).toMatch(/font: var\(--text-13\) \/ var\(--call-io-leading\) var\(--mono\)/)
+      expect(each).toMatch(/padding-block: var\(--call-io-pad\)|padding: var\(--call-io-pad\) /)
+    }
+    expect(skeleton).toMatch(/height: 1lh/)
+    expect(skeleton).toMatch(/box-sizing: content-box/)
   })
 })
