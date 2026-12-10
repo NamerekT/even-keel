@@ -1,4 +1,5 @@
 import type { Db } from '../storage/database.js'
+import type { PackageKey } from './package-key.js'
 
 /** How long a given secret lives: until its chat is archived, its task is done, or for the project. */
 export type SecretScope = 'chat' | 'task' | 'project'
@@ -10,6 +11,10 @@ export interface KeptSecretView {
   /** The chat's or the task's id for a `chat` or `task` secret; `null` for the project's. */
   owner: string | null
   createdAt: string
+  /** The package whose key it is (BTN-2076): the project's servers of the package take it from the key pool. */
+  package?: string
+  /** The pool's variable the package reads. */
+  key?: string
 }
 
 interface Row {
@@ -18,22 +23,34 @@ interface Row {
   scope: SecretScope
   owner: string | null
   created_at: string
+  package: string | null
+  key: string | null
+  /** Read only for a package's key: the pool needs it at once, without the database. */
+  value: string | null
 }
 
 /**
  * The secrets sessions asked for and the person gave on the page (BTN-2075, `docs/sessions/secrets.md`), one value a
  * name in a project, in `asked_secrets`. The names and dates are held in memory for the state; a value is read from the
- * database only by its user and never leaves the hub.
+ * database only by its user and never leaves the hub. A package's key (BTN-2076) is the exception: its value is held in
+ * memory too, a layer of the project's key pool (`poolKeys`), which the gateway reads at each request.
  */
 export class KeptSecrets {
   private readonly byProject = new Map<string, Map<string, KeptSecretView>>()
+  /** By project, then name: the values of the package keys. */
+  private readonly values = new Map<string, Map<string, string>>()
 
   private constructor(private readonly db: Db) {}
 
   static async load(db: Db): Promise<KeptSecrets> {
     const kept = new KeptSecrets(db)
-    const { rows } = await db.query<Row>('select project_id, name, scope, owner, created_at from asked_secrets')
-    for (const row of rows) kept.mapOf(row.project_id).set(row.name, { name: row.name, scope: row.scope, owner: row.owner, createdAt: row.created_at })
+    const { rows } = await db.query<Row>(
+      'select project_id, name, scope, owner, created_at, package, key, case when key is null then null else value end as value from asked_secrets',
+    )
+    for (const row of rows) {
+      const bound = row.package === null || row.key === null ? undefined : { package: row.package, key: row.key }
+      kept.remember(row.project_id, row.name, row.scope, row.owner, row.created_at, bound, row.value ?? '')
+    }
     return kept
   }
 
@@ -51,22 +68,39 @@ export class KeptSecrets {
     return this.byProject.get(project)?.has(name) === true
   }
 
-  /** A new value of the name replaces the old one with its scope. */
-  async put(project: string, name: string, value: string, scope: SecretScope, owner: string | null, at: string): Promise<void> {
-    await this.db.query(
-      `insert into asked_secrets (project_id, name, value, scope, owner, created_at) values ($1, $2, $3, $4, $5, $6)
-       on conflict (project_id, name) do update set value = excluded.value, scope = excluded.scope, owner = excluded.owner, created_at = excluded.created_at`,
-      [project, name, value, scope, scope === 'project' ? null : owner, at],
-    )
-    this.mapOf(project).set(name, { name, scope, owner: scope === 'project' ? null : owner, createdAt: at })
+  /**
+   * The project's package keys (BTN-2076): by the pool's variable, the latest given of a variable winning. The key pool
+   * takes them over the project's profiles.
+   */
+  poolKeys(project: string): Record<string, string> {
+    const values = this.values.get(project)
+    if (values === undefined) return {}
+    const bound = [...values.keys()].map((name) => this.byProject.get(project)!.get(name)!).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    return Object.fromEntries(bound.map((each) => [each.key!, values.get(each.name)!]))
   }
 
-  /** "Replace" of the project settings: a new value, the scope kept; `false` — there is no such secret. */
+  /** A new value of the name replaces the old one with its scope and its package key, if any. */
+  async put(project: string, name: string, value: string, scope: SecretScope, owner: string | null, at: string, bound?: PackageKey): Promise<void> {
+    await this.db.query(
+      `insert into asked_secrets (project_id, name, value, scope, owner, created_at, package, key) values ($1, $2, $3, $4, $5, $6, $7, $8)
+       on conflict (project_id, name) do update set value = excluded.value, scope = excluded.scope, owner = excluded.owner,
+         created_at = excluded.created_at, package = excluded.package, key = excluded.key`,
+      [project, name, value, scope, scope === 'project' ? null : owner, at, bound?.package ?? null, bound?.key ?? null],
+    )
+    this.remember(project, name, scope, owner, at, bound, value)
+  }
+
+  /** "Replace" of the project settings: a new value, the scope and the package key kept; `false` — there is no such secret. */
   async replace(project: string, name: string, value: string, at: string): Promise<boolean> {
     const known = this.byProject.get(project)?.get(name)
     if (known === undefined) return false
-    await this.put(project, name, value, known.scope, known.owner, at)
+    await this.put(project, name, value, known.scope, known.owner, at, known.package === undefined ? undefined : { package: known.package, key: known.key! })
     return true
+  }
+
+  /** Whether the secret is a package's key: its change reaches the project's servers. */
+  bound(project: string, name: string): boolean {
+    return this.values.get(project)?.has(name) === true
   }
 
   async value(project: string, name: string): Promise<string | undefined> {
@@ -78,7 +112,7 @@ export class KeptSecrets {
   async remove(project: string, name: string): Promise<boolean> {
     if (!this.has(project, name)) return false
     await this.db.query('delete from asked_secrets where project_id = $1 and name = $2', [project, name])
-    this.byProject.get(project)?.delete(name)
+    this.drop(project, name)
     return true
   }
 
@@ -90,7 +124,7 @@ export class KeptSecrets {
     const gone = this.ownedBy(scope, owner, project)
     if (gone.length === 0) return []
     await this.db.query('delete from asked_secrets where scope = $1 and owner = $2 and ($3::text is null or project_id = $3)', [scope, owner, project ?? null])
-    for (const each of gone) this.byProject.get(each.project)?.delete(each.name)
+    for (const each of gone) this.drop(each.project, each.name)
     return gone
   }
 
@@ -106,6 +140,24 @@ export class KeptSecrets {
   /** Drops the project's secrets in memory; their rows go with `forgetProjectRows`. */
   forget(project: string): void {
     this.byProject.delete(project)
+    this.values.delete(project)
+  }
+
+  private remember(project: string, name: string, scope: SecretScope, owner: string | null, at: string, bound: PackageKey | undefined, value: string): void {
+    const view: KeptSecretView = { name, scope, owner: scope === 'project' ? null : owner, createdAt: at }
+    if (bound !== undefined) Object.assign(view, { package: bound.package, key: bound.key })
+    this.mapOf(project).set(name, view)
+    let values = this.values.get(project)
+    if (bound === undefined) values?.delete(name)
+    else {
+      if (values === undefined) this.values.set(project, (values = new Map()))
+      values.set(name, value)
+    }
+  }
+
+  private drop(project: string, name: string): void {
+    this.byProject.get(project)?.delete(name)
+    this.values.get(project)?.delete(name)
   }
 
   private ownedBy(scope: 'chat' | 'task', owner: string, only?: string): { project: string; name: string }[] {

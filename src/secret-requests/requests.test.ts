@@ -57,6 +57,13 @@ describe('SecretRequests (BTN-2075)', () => {
     expect(kept).toMatchObject([{ scope: 'project' }, { scope: 'task' }])
   })
 
+  it('gives the package key the request is for with the value (BTN-2076)', async () => {
+    const { requests: r, kept } = requests()
+    await r.ask(chat, { ...ask, package: 'photos', key: 'PHOTOS_API_KEY' })
+    await r.give(r.cards()[0]!.id, 'v', false)
+    expect(kept).toMatchObject([{ caller: { package: 'photos', key: 'PHOTOS_API_KEY' }, scope: 'chat' }])
+  })
+
   it("declines a task's session at once while the chain runs unattended, a chat still asks", async () => {
     const { requests: r } = requests({ unattended: () => true })
     expect(await r.ask(task, ask)).toBe('unattended')

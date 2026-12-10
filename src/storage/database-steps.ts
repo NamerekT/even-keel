@@ -498,4 +498,10 @@ export const STEPS: readonly string[] = [
     primary key (project_id, name)
   );
   `,
+  // A kept secret that is a package's key (BTN-2076, `docs/sessions/secrets.md`, "A package's key"): `package` — the
+  // package's name in the catalog, `key` — the key pool's variable its servers read. Null for any other secret.
+  `
+  alter table asked_secrets add column package text;
+  alter table asked_secrets add column key text;
+  `,
 ]

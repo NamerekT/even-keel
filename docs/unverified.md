@@ -402,6 +402,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 435 | [A press's new value sooner on the hub](unverified/page.md#a-presss-new-value-sooner-on-the-hub-btn-2068) | anyone pressing a control on the page | the old value stays on screen 0.1–0.5 s after the answer as before; `logs/even-keel.log`'s `state: a build took` lines name the slow parts | — |
 | 436 | [The tucked "Continued from" on a phone](unverified/page.md#the-tucked-continued-from-on-a-phone-btn-2078) | anyone opening a continued chat on a phone | a tap on the tab at the feed's top does not slide the pill out; scroll the feed to its start | — |
 | 437 | [A secret request end to end](unverified/sessions.md#a-secret-request-end-to-end-btn-2075) | projects that turn the `secrets` package on | a session's call errors before the person answers, the card never shows, or the feed shows a plain tool line; the value still stays out of the transcript | — |
+| 438 | [A package's key from a secret request](unverified/sessions.md#a-packages-key-from-a-secret-request-btn-2076) | projects with the `secrets` package and a package whose server needs a key | the package's server still answers without the key or with the profile's, or keeps the key after the secret is removed; give the key in a profile on the "Access" tab instead | — |
 
 ### Waiting for the event / not checked by choice
 

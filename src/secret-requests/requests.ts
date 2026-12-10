@@ -15,7 +15,10 @@ export interface SecretCaller {
   chat: string | null
 }
 
-/** What the session asks for. `package` and `key` name a package's key the secret is for (BTN-2076). */
+/**
+ * What the session asks for. `package` and `key` name a package's key the secret is for (BTN-2076): the catalog's name
+ * and the pool's variable, as `packageKeyOf` checked them before the card.
+ */
 export interface SecretAsk {
   name: string
   why: string
@@ -37,7 +40,8 @@ export interface SecretRequestCard extends SecretAsk {
 export interface SecretRequestsDeps {
   /** The chain runs unattended: a task's session has nobody to ask. */
   unattended: () => boolean
-  keep: (caller: SecretCaller, name: string, value: string, scope: SecretScope) => Promise<void>
+  /** `card` — the request given: its caller, and the package key it is for, if any. */
+  keep: (card: SecretRequestCard, name: string, value: string, scope: SecretScope) => Promise<void>
   changed: () => void
   log: (line: string) => void
   now?: () => number

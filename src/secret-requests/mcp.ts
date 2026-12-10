@@ -2,6 +2,7 @@ import { englishOf, noticeOf } from '../notice/notice.js'
 import type { TasksScope } from '../taskmcp/calls.js'
 import type { ToolSpec } from '../taskmcp/tools.js'
 import { outcomeText, SECRET_TOOL, type SecretOutcome } from './outcome.js'
+import type { PackageKey } from './package-key.js'
 import type { SecretAsk, SecretCaller } from './requests.js'
 
 /** The server of the `secrets` plugin: its name in the plugin's `.mcp.json`. */
@@ -25,6 +26,8 @@ export function isSecretsUrl(url: unknown): boolean {
 
 export interface SecretsMcpDeps {
   ask(caller: SecretCaller, ask: SecretAsk): Promise<SecretOutcome>
+  /** The package key a request names, as `packageKeyOf` checks it; a string — why it is refused. Absent — none checked. */
+  packageKey?(project: string, pkg: string, key: string): PackageKey | string
 }
 
 type Message = Record<string, unknown>
@@ -43,8 +46,12 @@ const TOOL: ToolSpec = {
       name: { type: 'string', description: 'short name of the secret: letters, digits, ".", "_" and "-", e.g. photos-api-key' },
       why: { type: 'string', description: 'what you need it for, one sentence the user reads' },
       service: { type: 'string', description: 'the site or service it is for, e.g. mail.example.com' },
-      package: { type: 'string', description: "an Even Keel package whose MCP server takes it as a key; with key" },
-      key: { type: 'string', description: "the package's key (variable) it is for; with package" },
+      package: {
+        type: 'string',
+        description:
+          "an Even Keel package, on in this project, whose MCP server takes the secret as a key; with key. Its server gets the value behind Even Keel's gateway, for every session of the project, while the secret is kept; you never see it",
+      },
+      key: { type: 'string', description: "the key (variable) of the package's server it is for, e.g. PHOTOS_API_KEY; with package" },
     },
     required: ['name', 'why', 'service'],
     additionalProperties: false,
@@ -99,7 +106,12 @@ export class SecretsMcp {
     if (scope.project === null || (scope.task === null && chat === null)) {
       throw new Refused('Even Keel cannot tell which session asks: only a session Even Keel started (a chain task or a project chat) can request a secret.')
     }
-    const ask = askOf(args)
+    let ask = askOf(args)
+    if (ask.package !== undefined && this.deps.packageKey !== undefined) {
+      const bound = this.deps.packageKey(scope.project, ask.package, ask.key!)
+      if (typeof bound === 'string') throw new Refused(bound)
+      ask = { ...ask, ...bound }
+    }
     const outcome = await this.deps.ask({ project: scope.project, task: chat === null ? scope.task : null, chat }, ask)
     return outcomeText(ask.name, outcome)
   }
