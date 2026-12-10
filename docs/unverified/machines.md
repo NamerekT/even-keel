@@ -558,3 +558,11 @@ Assumed: `/user` answers OpenCode's `github-copilot` `refresh` token and a Copil
 
 To check, on the benches: a hub Copilot folder of one token and a machine elsewhere with a Copilot folder of another token of the same GitHub user, and an OpenCode folder through Copilot on each; `/api/state` shows `status.account` on all four, the machine's `accountsHere` names its folders for the hub's, and a Copilot task pinned to the machine runs there. Then a Copilot folder on the CLI's own sign-in. A row in `docs/verified/machines.md`.
 
+## A project made on its main machine elsewhere (BTN-2091)
+
+`docs/machines/landings.md`, "A project's main machine". Covered by `src/machine/folder-read.test.ts` (the read and the first commit on a real git), `src/service/away-project.test.ts` (the plan's steps over a scripted network), `src/service/machine-pool.test.ts` (the lone folder, `pool.addRemoteFirst`), `src/projects/check.test.ts` and the e2e `elsewhere-main`, which runs the machine in the hub's process on Linux. Not seen with a machine on another computer, nor through the wizard (its pick of the machine is BTN-2092).
+
+Assumed: a machine on another platform (a Windows machine under a Linux hub, or the reverse) reads the field with its own path rules and answers a folder the hub's page shows as typed; the machine's git identity makes the first commit; the hub's path named in the project's entry for a project without a remote is never made or read by anything on the hub (the chain, the stats, the backup). If not: the check refuses a good path there, the job fails at `machine-init@<machine>` with `git.noIdentity`, or something on the hub makes an empty folder or logs a missing one.
+
+To check, on the machines bench: with a machine elsewhere joined, make a project through `project/add` with `main` set to it — once in a new folder of its folder of projects, once in a folder there with a remote; see the first with no folder on the hub, its task merged and cleaned up there; see the second cloned on the hub, the hub off and the machine on. Then try to connect a second machine to the first project and see "add a remote first" naming the machine. A row in `docs/verified/machines.md`.
+

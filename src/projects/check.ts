@@ -10,6 +10,7 @@ import { remoteUrls } from '../git/remote-urls.js'
 import type { Git } from '../git/types.js'
 import { fail, notice, NoticeError, noticeOf, type Notice } from '../notice/notice.js'
 import { pathsOf, samePath, sameSpelling, workingFolder } from '../paths.js'
+import type { FolderRead } from '../machine/services.js'
 import type { ProjectCheck, ProjectDraft } from '../state.js'
 import { expandFolder, isFullPath, REAL_FOLDERS, type Folders } from './folder.js'
 import { projectsDir } from './own-folder.js'
@@ -44,6 +45,15 @@ export interface CheckDeps {
   user: string
   /** Even Keel runs as a system service (`ProjectCheck.service`). */
   service: boolean
+  /** The field read on the draft's main machine elsewhere (BTN-2091); `null` or absent — the hub reads it itself. */
+  away?: (draft: ProjectDraft) => Promise<AwayCheck | null>
+}
+
+/** The wizard's field as the draft's main machine elsewhere read it (BTN-2091). */
+export interface AwayCheck {
+  read: FolderRead
+  /** The folder the project's entry names on the hub: its clone's, or one never made; `null` — refused. */
+  hub: string | null
 }
 
 const ENTRY_ID = 'wizard-check'
@@ -55,10 +65,13 @@ const ENTRY_ID = 'wizard-check'
  * the rest is checked and the tracker is not asked, `tracker` comes back `null`.
  */
 export async function checkDraft(deps: CheckDeps, draft: ProjectDraft, options: { tracker: boolean } = { tracker: true }): Promise<ProjectCheck> {
-  const platform = deps.platform ?? process.platform
   const raw = deps.raw()
   const adapter = deps.adapters[draft.tracker]
-  const repo = await checkRepo(deps.git, draft, raw, platform, adapter, deps.env, deps.folders, deps.projectsDir, deps.readRemote)
+  const away = draft.git === false ? null : ((await deps.away?.(draft)) ?? null)
+  const platform = away?.read.platform ?? deps.platform ?? process.platform
+  const repo = away === null
+    ? await checkRepo(deps.git, draft, raw, platform, adapter, deps.env, deps.folders, deps.projectsDir, deps.readRemote)
+    : { ...away.read.repo, suggested: suggestedOfUrls(away.read.remote === null ? [] : [away.read.remote], adapter, deps.env) }
   // A folder Even Keel makes or fills when the project is created gets its trust then: nothing to trust yet.
   const unmade = repo.place !== undefined || (draft.git === false && draft.repo.trim() === '')
   const branch = draft.branch.trim() || repo.current || DEFAULT_BRANCH
@@ -66,7 +79,7 @@ export async function checkDraft(deps: CheckDeps, draft: ProjectDraft, options: 
   let rules: ChainRules | undefined
   let yields: string[] = []
   try {
-    const placed = { ...draft, repo: repo.root ?? draft.repo, branch }
+    const placed = { ...draft, repo: (away === null ? repo.root : away.hub) ?? draft.repo, branch }
     const config = parseConfig(withNewProject(raw, placed, ENTRY_ID, deps.adapters), deps.adapters)
     rules = config.rules[ENTRY_ID]!
     const names = projectLabels(config)
@@ -78,12 +91,12 @@ export async function checkDraft(deps: CheckDeps, draft: ProjectDraft, options: 
   }
   const tracker =
     options.tracker && entry === null && rules !== undefined && adapter !== undefined && repo.root !== null && repo.notice === null
-      ? await checkTracker(adapter, deps, draft.key.trim(), draft.trackerProject.trim(), rules, { root: repo.root, branch })
+      ? await checkTracker(adapter, deps, draft.key.trim(), draft.trackerProject.trim(), rules, { root: away === null ? repo.root : null, branch })
       : null
   const provider = draft.provider ?? (isPlainObject(raw) && typeof raw.provider === 'string' ? raw.provider : DEFAULT_PROVIDER)
   const root = repo.root
-  // A task's run can give it to Claude, whatever the project's own agent (BTN-429, BTN-983).
-  const trusted = root === null || unmade ? null : deps.claudeConfigs().some((config) => isTrusted(config, root, platform))
+  // A task's run can give it to Claude, whatever the project's own agent (BTN-429, BTN-983); the main machine's own.
+  const trusted = root === null || unmade ? null : away !== null ? away.read.trusted : deps.claudeConfigs().some((config) => isTrusted(config, root, platform))
   return { repo, entry, yields, tracker, trusted, platform, user: deps.user, service: deps.service }
 }
 
@@ -159,7 +172,13 @@ async function suggestedOf(git: Git, root: string, adapter: TrackerAdapter | und
   if (adapter?.projectOfRemote === undefined) return null
   const urls = await remoteUrls(git, root)
   if (urls.code !== 0) return null
-  for (const { url } of remotesOf(urls.out)) {
+  return suggestedOfUrls(remotesOf(urls.out).map((each) => each.url), adapter, env)
+}
+
+/** The tracker's project the first of the addresses names, for the draft's tracker field; `null` — none. */
+function suggestedOfUrls(urls: string[], adapter: TrackerAdapter | undefined, env: Readonly<Record<string, string | undefined>>): string | null {
+  if (adapter?.projectOfRemote === undefined) return null
+  for (const url of urls) {
     const remote = parseRemote(url)
     const place = remote === null ? undefined : adapter.projectOfRemote(remote, url, env)
     if (place !== undefined) return place
@@ -198,7 +217,8 @@ function unquoted(value: string): string {
   }
 }
 
-function projectOfRepo(raw: unknown, root: string, platform: NodeJS.Platform): string | undefined {
+/** The project of the config `raw` whose folder is `root`; `undefined` — none. */
+export function projectOfRepo(raw: unknown, root: string, platform: NodeJS.Platform): string | undefined {
   const projects = isPlainObject(raw) && Array.isArray(raw.projects) ? (raw.projects as unknown[]) : []
   const found = projects.find((entry) => isPlainObject(entry) && typeof entry.repo === 'string' && samePath(entry.repo, root, platform))
   return isPlainObject(found) ? String(found.id) : undefined
@@ -211,7 +231,7 @@ async function checkTracker(
   key: string,
   place: string,
   rules: ChainRules,
-  folder: { root: string; branch: string },
+  folder: { root: string | null; branch: string },
 ): Promise<NonNullable<ProjectCheck['tracker']>> {
   const failed = (notice: Notice) => ({ ok: false, missing: [], open: null, openToAll: false, notice })
   let setup
@@ -242,9 +262,12 @@ async function checkTracker(
   }
 }
 
-/** The issue templates of the folder's branch, where the folder is a clone of the tracker's repository `place` (BTN-1130). */
-async function folderTemplates(git: Git, { root, branch }: { root: string; branch: string }, place: string): Promise<IssueTemplate[] | null> {
-  if (place === '') return null
+/**
+ * The issue templates of the folder's branch, where the folder is a clone of the tracker's repository `place` (BTN-1130);
+ * `root` null — the folder is on a machine elsewhere, not read.
+ */
+async function folderTemplates(git: Git, { root, branch }: { root: string | null; branch: string }, place: string): Promise<IssueTemplate[] | null> {
+  if (place === '' || root === null) return null
   const urls = await remoteUrls(git, root)
   return urls.code === 0 && isOwnRepo(remotesOf(urls.out), place) ? readIssueTemplates(git, root, branch) : null
 }

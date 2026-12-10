@@ -29,6 +29,11 @@ export interface FolderSpec {
   branch: string
   /** Claude Code runs the project's sessions: the folder has to be trusted. */
   claude: boolean
+  /**
+   * The project lives only in this folder (BTN-2091): the hub has no folder of it (`remotes` null) and no other machine
+   * elsewhere is in its pool, so it needs no remote — the steps `remote` and `push` pass a folder without one.
+   */
+  lone?: boolean
 }
 
 export interface FolderCheckDeps {
@@ -81,9 +86,11 @@ export async function checkFolderStep(deps: FolderCheckDeps, step: FolderStep, s
     if (top.missing === true) return notice('pool.noGit', {})
     return top.code === 0 && top.out.trim() === 'true' ? null : notice('pool.notRepository', { folder })
   }
+  // The project's only folder needs no remote (BTN-2091); one it has is still checked.
+  const lone = spec.lone === true && spec.remotes === null
   if (step === 'remote') {
     if (spec.remotes?.length === 0) return notice('pool.hubNoRemote', {})
-    return (await projectRemote(git, spec)) === undefined ? noProjectRemote(spec) : null
+    return (await projectRemote(git, spec)) === undefined && !lone ? noProjectRemote(spec) : null
   }
   if (step === 'branch') {
     const remote = await projectRemote(git, spec)
@@ -110,7 +117,7 @@ export async function checkFolderStep(deps: FolderCheckDeps, step: FolderStep, s
   }
   // A push of the main branch onto itself sends nothing, yet the remote checks the right to push before it answers.
   const remote = await projectRemote(git, spec)
-  if (remote === undefined) return noProjectRemote(spec)
+  if (remote === undefined) return lone ? null : noProjectRemote(spec)
   const tracked = (await git(folder, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remote.name}/${branch}`])).code === 0
   const source = tracked ? `refs/remotes/${remote.name}/${branch}` : `refs/heads/${branch}`
   const push = await git(folder, ['push', '--dry-run', '--porcelain', remote.name, `${source}:refs/heads/${branch}`])

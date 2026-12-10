@@ -161,6 +161,23 @@ describe('checkDraft', () => {
     })
   })
 
+  it("takes the folder, platform and trust as the draft's main machine elsewhere read them, the entry checked with the hub's folder (BTN-2091)", async () => {
+    const asked: ProjectDraft[] = []
+    const away: CheckDeps['away'] = async (each) => {
+      asked.push(each)
+      const repo = { root: '/home/example/projects/solo', current: 'trunk', suggested: null, branches: null, notice: null }
+      return { read: { repo, source: 'existing', remote: 'https://forge.example.com/team/solo.git', platform: 'linux', trusted: false }, hub: 'D:\\projects\\solo' }
+    }
+    const check = await checkDraft(deps({ away }), { ...draft, repo: '', target: '/home/example/projects/solo', main: 'laptop' })
+    expect(asked).toHaveLength(1)
+    expect(check).toMatchObject({ repo: { root: '/home/example/projects/solo', current: 'trunk', notice: null }, entry: null, platform: 'linux', trusted: false })
+    expect(check.tracker).toMatchObject({ ok: true })
+
+    const taken = await checkDraft(deps({ away: async () => ({ read: { repo: { root: null, current: null, suggested: null, branches: null, notice: notice('pool.outside', { folder: '/srv/x', root: '/home/example/projects' }) }, source: null, remote: null, platform: 'linux', trusted: null }, hub: null }) }), { ...draft, main: 'laptop' })
+    expect(taken.repo.notice).toMatchObject({ code: 'pool.outside' })
+    expect(taken.tracker).toBeNull()
+  })
+
   it("asks Claude Code's trust of a project on any agent: a task's run can give it to Claude (BTN-429, BTN-983)", async () => {
     const untrusted = { claudeConfigs: () => [{}] }
     expect((await checkDraft(deps(untrusted), { ...draft, provider: 'codex' })).trusted).toBe(false)

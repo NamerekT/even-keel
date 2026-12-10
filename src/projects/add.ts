@@ -33,6 +33,17 @@ export async function addProject(deps: AddDeps, draft: ProjectDraft): Promise<st
   return id
 }
 
+/**
+ * Writes the project of a draft whose main machine elsewhere has its only folder (BTN-2091): `repo` names a folder the
+ * hub never makes, so nothing on the hub's disk is checked or moved.
+ */
+export async function addAway(deps: Pick<AddDeps, 'configStore' | 'profiles'>, draft: ProjectDraft): Promise<string> {
+  const id = deps.configStore.addProject(draft)
+  if (draft.profile !== null) deps.profiles.link(id, draft.profile)
+  console.log(`page: the project ${draft.key.trim()} is added to the config, its folder only on its main machine`)
+  return id
+}
+
 async function addCheckout(deps: AddDeps, draft: ProjectDraft, repo: Awaited<ReturnType<typeof checkRepo>>): Promise<string> {
   const root = repo.root ?? draft.repo
   const branch = draft.branch.trim() || repo.current || DEFAULT_BRANCH

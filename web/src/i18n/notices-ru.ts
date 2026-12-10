@@ -257,6 +257,8 @@ export const noticesRu: NoticeTexts = {
   'pool.remotesRefused': (p) =>
     `git не добавил remotes ${p.names} в ${p.folder} на машине: remote с таким именем там уже есть с другим адресом — переименуйте его там и снова нажмите «Дописать remotes»`,
   'pool.folderNoRemote': (p) => `У репозитория в ${p.folder} на машине нет remote: машина в другом месте получает работу только через него — добавьте его там и нажмите «Повторить»`,
+  'pool.addRemoteFirst': (p) =>
+    `У проекта пока нет remote: его репозиторий есть только на ${p.name}. Добавьте remote папке проекта там и отправьте в него главную ветку, затем подключите эту машину снова`,
   'pool.otherRemote': (p) => `Репозиторий в ${p.folder} — не этого проекта: ни один его remote не ${p.remote}`,
   'pool.noBranch': (p) => `В репозитории ${p.folder} нет ветки ${p.branch}: получите её там (git fetch) и нажмите «Повторить»`,
   'pool.dirtyBranch': (p) =>
