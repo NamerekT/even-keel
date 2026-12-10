@@ -19,9 +19,11 @@ import { englishOf, fail, NoticeError, noticeOf } from '../notice/notice.js'
 import { isBadgeSlug, isHttp } from '../badge/settings.js'
 import { guardHosts, hookHostOf } from '../guard.js'
 import { readJson } from '../packages/plugins.js'
-import { checkDraft, checkRepo, isTrusted, sourcedDraft } from '../projects/check.js'
-import { addProject } from '../projects/add.js'
-import { creationPlan } from '../projects/creation.js'
+import { checkDraft, checkRepo, isTrusted, projectOfRepo, sourcedDraft } from '../projects/check.js'
+import { addAway, addProject } from '../projects/add.js'
+import { creationPlan, type CreationDeps } from '../projects/creation.js'
+import { projectsDir } from '../projects/own-folder.js'
+import { awayCheck, awayMain, awayPlan, type AwayDeps } from './away-project.js'
 import { credentialedRemote } from '../git/credentials.js'
 import { cloner, remoteReader, restorer, runRemoteGit } from '../git/remote-run.js'
 import { projectGitCredentials } from './git-credentials.js'
@@ -288,9 +290,18 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       const repo = ctx.configStore.current.projects[project]
       if (repo === undefined) throw fail('machines.unknownProject', {})
       const claude = runSettings(ctx.configStore.current, project).provider === CLAUDE
-      return { repo, remotes: await repositoryRemotes(runGit, repo), branch: ctx.branchOf(project), claude }
+      const away = (await ctx.machineLink.network.pool(project)).machines.filter((each) => !each.own).map(({ id, name }) => ({ id, name }))
+      return { repo, remotes: await repositoryRemotes(runGit, repo), branch: ctx.branchOf(project), claude, away }
     },
   })
+  // A project whose main machine is a machine elsewhere (BTN-2091): its field read and its folder made there.
+  const awayDeps: AwayDeps = {
+    connect: pool.deps,
+    taken: async (machine) => (await ctx.machineLink.network.foldersOf(machine)).map(({ project, folder }) => ({ project, folder })),
+    ownDir: projectsDir(),
+    platform: process.platform,
+    projectOf: (folder) => projectOfRepo(ctx.configStore.raw(), folder, process.platform),
+  }
   const network = ctx.machineLink.network
   let ownAbout: Promise<MachineAbout> | undefined
   const machinePage = machinePageControl({
@@ -434,6 +445,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
             readRemote: wizardRemote.read,
             user: userInfo().username,
             service: await runsAsService(),
+            away: (each) => awayCheck(awayDeps, each),
           },
           draft,
           options,
@@ -448,31 +460,35 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       branches: (project) => ctx.branches.branches(project),
       adoptBranch: (project, machine) => ctx.branches.adopt(project, machine),
       restoreBranch: (project, machine) => ctx.branches.restore(project, machine),
-      add: async ({ machines, here, ...draft }) => {
-        const plan = await creationPlan(
-          {
-            git: runGit,
-            clone: cloner(wizardRemote.git),
-            restore: restorer(),
-            readRemote: wizardRemote.read,
-            check: (each) => checkRepo(runGit, each, ctx.configStore.raw(), process.platform),
-            add: (each) => addProject({ configStore: ctx.configStore, profiles: ctx.profiles, git: runGit }, each),
-            folderOf: (project) => ctx.configStore.current.projects[project]!,
-            trustFiles: (each) => {
-              const run = runSettings(ctx.configStore.current, undefined)
-              return (each.provider ?? run.provider) === CLAUDE ? ctx.claudeConfigs() : []
-            },
-            trust: (file, folder) => trustFolder(file, folder),
-            packages: {
-              // The own machine's brief names the new project only after the next send: the hub's config does now (EKR-195).
-              turnOnTasks: (project) => ctx.packages.turnOnTasks(project, trackerServer(ctx.configStore.current, ctx.briefOn, project)),
-              installingOf: (project) => ctx.packages.installingOf(project),
-              unready: (project) => ctx.packages.unready(project),
-            },
+      add: async (whole) => {
+        const { machines, here, main: _main, ...draft } = whole
+        const creation: CreationDeps = {
+          git: runGit,
+          clone: cloner(wizardRemote.git),
+          restore: restorer(),
+          readRemote: wizardRemote.read,
+          check: (each) => checkRepo(runGit, each, ctx.configStore.raw(), process.platform),
+          add: (each) => addProject({ configStore: ctx.configStore, profiles: ctx.profiles, git: runGit }, each),
+          folderOf: (project) => ctx.configStore.current.projects[project]!,
+          trustFiles: (each) => {
+            const run = runSettings(ctx.configStore.current, undefined)
+            return (each.provider ?? run.provider) === CLAUDE ? ctx.claudeConfigs() : []
           },
-          // The wizard's one field read into the source the steps take (BTN-1093).
-          await sourcedDraft(runGit, draft, ctx.configStore.raw()),
-        )
+          trust: (file, folder) => trustFolder(file, folder),
+          packages: {
+            // The own machine's brief names the new project only after the next send: the hub's config does now (EKR-195).
+            turnOnTasks: (project) => ctx.packages.turnOnTasks(project, trackerServer(ctx.configStore.current, ctx.briefOn, project)),
+            installingOf: (project) => ctx.packages.installingOf(project),
+            unready: (project) => ctx.packages.unready(project),
+          },
+        }
+        if (awayMain(awayDeps, whole) !== undefined) {
+          const written = { configStore: ctx.configStore, profiles: ctx.profiles }
+          stepJobs.start(await awayPlan({ ...awayDeps, creation, addAway: (each) => addAway(written, each) }, whole))
+          return
+        }
+        // The wizard's one field read into the source the steps take (BTN-1093).
+        const plan = await creationPlan(creation, await sourcedDraft(runGit, draft, ctx.configStore.raw()))
         stepJobs.start(machines === undefined || machines.length === 0 ? plan : await onMachines(pool.deps, plan, machines, here !== false))
       },
       remove: (project) => {

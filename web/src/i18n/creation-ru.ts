@@ -59,6 +59,7 @@ export const creationRu = {
       trust: 'Доверие Claude Code',
       packages: 'Пакеты проекта',
       'machine-clone': 'Клонирование на машине',
+      'machine-init': 'Репозиторий на машине',
       'machine-place': 'Папка в пуле проекта',
       'machine-repo': 'Репозиторий',
       'machine-remote': 'Remote проекта',

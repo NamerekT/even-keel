@@ -22,6 +22,7 @@ function fakeNetwork() {
   const calls: string[] = []
   const refusals: Partial<Record<FolderStep, Notice>> = {}
   const probes: Record<string, FolderProbe> = {}
+  const lone: string[] = []
   let shown: ((progress: CloneProgress) => void) | undefined
   const network: PoolNetwork = {
     target: async (machine) => {
@@ -36,6 +37,7 @@ function fakeNetwork() {
       addRemotes: async (spec) => void calls.push(`addRemotes ${spec.project} ${spec.folder} ${named(spec.remotes)}`),
       check: async (step: FolderStep, spec: FolderSpec) => {
         calls.push(`check ${step} ${spec.folder}${spec.remotes === null ? ' unknown' : ''}`)
+        if (spec.lone === true) lone.push(step)
         return refusals[step] ?? null
       },
       clone: async (spec: FolderSpec, source: Remote, others: Remote[]) => {
@@ -54,7 +56,7 @@ function fakeNetwork() {
     unplace: async (machine, project) => void calls.push(`unplace ${machine} ${project}`),
     setEnabled: async (project, machine, enabled) => void calls.push(`enable ${project} ${machine} ${enabled}`),
   }
-  return { network, calls, refusals, probes }
+  return { network, calls, refusals, probes, lone }
 }
 
 const depsOf = (network: PoolNetwork): ConnectDeps => ({
@@ -240,6 +242,39 @@ describe('a project with no repository of its own on the hub (BTN-1554)', () => 
       expect(view().failure).toMatchObject({ code: 'pool.hubNoRepository', params: { repo: MOVED } })
     }
     expect(calls.some((call) => call.startsWith('clone'))).toBe(false)
+  })
+})
+
+describe('a project whose main machine is a machine elsewhere, without a remote (BTN-2091)', () => {
+  const SOLO = '/home/example/projects/solo'
+  const soloOf = (network: PoolNetwork, away: Array<{ id: string; name: string }>): ConnectDeps => ({
+    ...depsOf(network),
+    factsOf: async () => ({ repo: 'D:\\repos\\solo', remotes: null, branch: 'trunk', claude: true, away }),
+  })
+
+  it("checks the project's only folder as lone, so it needs no remote", async () => {
+    const { network, lone } = fakeNetwork()
+    const { view } = await run(await connectPlan(soloOf(network, [{ id: LAPTOP, name: 'Example laptop' }]), PROJECT, { machine: LAPTOP, folder: SOLO, clone: false }))
+    expect(view()).toMatchObject({ done: true, failure: null })
+    expect(lone).toEqual(['repo', 'remote', 'branch', 'trust', 'packages', 'push'])
+  })
+
+  it('refuses a second machine with "add a remote first", naming the machine the project lives on', async () => {
+    const { network, calls, lone, refusals, probes } = fakeNetwork()
+    const deps = soloOf(network, [{ id: LAPTOP, name: 'Example laptop' }, { id: MINI, name: 'Example mini' }])
+    const first = { code: 'pool.addRemoteFirst', params: { name: 'Example laptop' } }
+    expect(await probeProject(deps, PROJECT, MINI, '/Users/example/projects/solo')).toEqual({ state: 'taken', notice: first })
+    probes['/Users/example/projects/bare'] = { state: 'taken', notice: notice('pool.folderNoRemote', {}) }
+    expect(await probeProject(deps, PROJECT, MINI, '/Users/example/projects/bare')).toEqual({ state: 'taken', notice: first })
+    await expect(addRemotesOn(deps, PROJECT, MINI, '/Users/example/projects/solo')).rejects.toMatchObject({ notice: first })
+
+    const cloned = await run(await connectPlan(deps, PROJECT, { machine: MINI, folder: '/Users/example/projects/solo', clone: true }))
+    expect(cloned.view().failure).toMatchObject(first)
+    refusals.remote = notice('pool.folderNoRemote', {})
+    const checked = await run(await connectPlan(deps, PROJECT, { machine: MINI, folder: '/Users/example/projects/bare', clone: false }))
+    expect(checked.view().failure).toMatchObject(first)
+    expect(lone).toEqual([])
+    expect(calls.some((call) => call.startsWith('clone') || call.startsWith('addRemotes'))).toBe(false)
   })
 })
 

@@ -52,6 +52,12 @@ export interface ProjectDraft {
   machines?: DraftMachine[]
   /** `false` — the hub's own machine does not run the project: it is turned off in the pool once a machine elsewhere is on. */
   here?: boolean
+  /**
+   * The project's main machine (BTN-2091), the id of a machine elsewhere: the wizard's field is read and its folder made
+   * there, not on the hub. Absent, or the own machine — the hub. With a remote the hub gets a clone of its own, turned
+   * off unless `here`; without one the hub has no folder of the project at all (`docs/machines/landings.md`).
+   */
+  main?: string
 }
 
 /** A machine elsewhere of the wizard's project, with its folder there; none — the hub's folder name in the machine's folder of projects. */

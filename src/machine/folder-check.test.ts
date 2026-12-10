@@ -44,6 +44,19 @@ describe('checkFolderStep', () => {
     expect(await checkFolderStep(depsOf(same), 'remote', spec)).toBeNull()
   })
 
+  it('passes the steps remote and push for the project\'s only folder, the hub having none (BTN-2091)', async () => {
+    const lone = { ...spec, remotes: null, lone: true }
+    expect(await checkFolderStep(depsOf(gitOf({})), 'remote', lone)).toBeNull()
+    expect(await checkFolderStep(depsOf(gitOf({})), 'push', lone)).toBeNull()
+    // The branch is still checked, by the folder's own branches.
+    expect(await checkFolderStep(depsOf(gitOf({})), 'branch', lone)).toMatchObject({ code: 'pool.noBranch' })
+    // A remote the folder has is still checked.
+    const remote = gitOf({ [REMOTES]: ok('remote.origin.url https://forge.example.com/team/abc.git\n') })
+    expect(await checkFolderStep(depsOf(remote), 'push', lone)).toMatchObject({ code: 'pool.noPush' })
+    // A hub with a folder of the project is never passed, whatever the flag says.
+    expect(await checkFolderStep(depsOf(gitOf({})), 'remote', { ...spec, lone: true })).toMatchObject({ code: 'pool.otherRemote' })
+  })
+
   it('with no repository on the hub, the folder\'s own remote is the project\'s: origin first (BTN-1554)', async () => {
     const unknown = { ...spec, remotes: null }
     expect(await checkFolderStep(depsOf(gitOf({})), 'remote', unknown)).toMatchObject({ code: 'pool.folderNoRemote', params: { folder: '/work/abc' } })

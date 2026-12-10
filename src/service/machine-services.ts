@@ -11,6 +11,8 @@ import type { Git } from '../git/types.js'
 import { isPlain } from '../config.js'
 import { branchHere } from '../machine/branch-here.js'
 import { addRemotes, checkFolderStep, cloneTarget, completeRemotes, probeFolder } from '../machine/folder-check.js'
+import { initFolder, readFolder } from '../machine/folder-read.js'
+import { REAL_FOLDERS } from '../projects/folder.js'
 import { taskSessionsHere } from '../machine/scope.js'
 import { readLeaksHere } from '../leaks/here.js'
 import { CLAUDE } from '../claude/name.js'
@@ -178,6 +180,13 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       },
       addRemotes: (spec) => completeRemotes(deps.git ?? runGit, spec.folder, spec.remotes),
       probe: (spec) => probeFolder(deps.git ?? runGit, spec.folder, spec.remotes),
+      read: (spec) =>
+        readFolder({ git: deps.git ?? runGit, platform: process.platform, folders: REAL_FOLDERS, claudeConfigs: () => ctx.claudeConfigs().map(readJson) }, spec),
+      init: async (spec) => {
+        await initFolder(deps.git ?? runGit, spec.folder, spec.branch)
+        // A folder Even Keel made a repository is trusted by it, as a clone it makes; again on a retry.
+        if (spec.claude) for (const file of ctx.claudeConfigs()) trustFolder(file, spec.folder)
+      },
     },
     chats: deps.chats ?? noChats,
     git: {

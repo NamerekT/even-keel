@@ -5,7 +5,7 @@ import type { MachineProjectSettings } from '../link/view.js'
 import { FOLDER_STEPS, mainRemote, throwOf, type FolderProbe, type FolderSpec } from '../machine/folder-check.js'
 import { DRAFT_PROJECT } from '../machine/services.js'
 import type { DraftMachine } from '../projects/state.js'
-import { fail, notice, NoticeError } from '../notice/notice.js'
+import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import { folderUnder, insideRoot, type MachineNetwork, type PoolTarget } from './machine-network.js'
 
 /** The job's kind: the page's window names its steps (`machine-<step>`). */
@@ -22,6 +22,22 @@ export interface ProjectFacts {
   branch: string
   /** Claude Code runs the project's sessions. */
   claude: boolean
+  /** The machines elsewhere of the project's pool, turned on or off (BTN-2091); absent — none. */
+  away?: Array<{ id: string; name: string }>
+}
+
+/**
+ * Another machine elsewhere of a project the hub has no folder of (BTN-2091): its folder is where the project lives, so
+ * a new machine gets it only once that folder has a remote. `undefined` — the hub has a folder, or no other machine has one.
+ */
+function homeOf(facts: ProjectFacts, machine: string): string | undefined {
+  return facts.remotes === null ? facts.away?.find((each) => each.id !== machine)?.name : undefined
+}
+
+/** The refusal of a project the hub has no repository of: `pool.addRemoteFirst` where another machine has it (BTN-2091). */
+function noHubRepository(facts: ProjectFacts, machine: string): Notice {
+  const home = homeOf(facts, machine)
+  return home === undefined ? notice('pool.hubNoRepository', { repo: facts.repo }) : notice('pool.addRemoteFirst', { name: home })
 }
 
 export interface ConnectDeps {
@@ -64,6 +80,8 @@ export function connectSteps(deps: ConnectDeps, project: () => string, target: P
     const folder = request.folder?.trim() || folderUnder(target.root, facts.repo)
     if (!insideRoot(folder, target.root)) throw fail('pool.outside', { folder, root: target.root })
     spec = { project: project(), folder, remotes: facts.remotes, branch: facts.branch, claude: facts.claude }
+    // The project's only folder needs no remote (BTN-2091): the hub has none and no other machine has one.
+    if (facts.remotes === null && (facts.away ?? []).every((each) => each.id === target.id)) spec.lone = true
     return spec
   }
   const clone: StepDef = {
@@ -76,7 +94,7 @@ export function connectSteps(deps: ConnectDeps, project: () => string, target: P
         if (probe.state === 'clone') return
         if (probe.state === 'taken') throw new NoticeError(probe.notice)
       }
-      if (facts!.remotes === null) throw fail('pool.hubNoRepository', { repo: facts!.repo })
+      if (facts!.remotes === null) throw new NoticeError(noHubRepository(facts!, target.id))
       const remote = mainRemote(facts!.remotes)
       if (remote === undefined) throw fail('pool.hubNoRemote', {})
       const stop = deps.network.watchClone(target.id, each.project, progress)
@@ -99,7 +117,10 @@ export function connectSteps(deps: ConnectDeps, project: () => string, target: P
     id: `machine-${step}`,
     run: async () => {
       const each = await prepared()
-      throwOf(await deps.network.folders(target).check(step, each))
+      const refusal = await deps.network.folders(target).check(step, each)
+      // A folder without a remote, of a project another machine has (BTN-2091): that machine's folder needs one first.
+      const home = refusal?.code === 'pool.folderNoRemote' ? homeOf(facts!, target.id) : undefined
+      throwOf(home === undefined ? refusal : notice('pool.addRemoteFirst', { name: home }))
     },
   }))
   const enable: StepDef = {
@@ -155,7 +176,7 @@ export async function connectPlan(deps: ConnectDeps, project: string, request: C
  * one machine failing leaves the rest to go on, and Retry takes it up again. `here` false turns the hub's own machine
  * off as soon as a machine elsewhere is on. Cancel before the project is kept takes back all.
  */
-export async function onMachines(deps: ConnectDeps, plan: JobPlan, machines: DraftMachine[], here: boolean): Promise<JobPlan> {
+export async function onMachines(deps: ConnectDeps, plan: JobPlan, machines: DraftMachine[], here: boolean, clone: boolean | 'auto' = 'auto'): Promise<JobPlan> {
   const project = () => {
     const made = plan.result?.()
     if (made === undefined) throw new Error('the project is not made yet')
@@ -164,7 +185,7 @@ export async function onMachines(deps: ConnectDeps, plan: JobPlan, machines: Dra
   const each = await Promise.all(
     machines.map(async ({ machine, folder }) => {
       const target = await deps.network.target(machine)
-      const made = connectSteps(deps, project, target, { machine, clone: 'auto', only: !here, ...(folder !== undefined && { folder }) })
+      const made = connectSteps(deps, project, target, { machine, clone, only: !here, ...(folder !== undefined && { folder }) })
       return { steps: made.steps.map((step) => ({ ...step, id: `${step.id}@${machine}`, group: machine })), undo: made.undo }
     }),
   )
@@ -197,7 +218,9 @@ export async function probeOn(network: Pick<PoolNetwork, 'target' | 'folders'>, 
 export async function probeProject(deps: Pick<ConnectDeps, 'network' | 'factsOf'>, project: string, machine: string, folder: string): Promise<FolderProbe> {
   const facts = await deps.factsOf(project)
   const probe = await probeOn(deps.network, machine, folder, facts.remotes, project)
-  return probe.state === 'free' && facts.remotes === null ? { state: 'taken', notice: notice('pool.hubNoRepository', { repo: facts.repo }) } : probe
+  if (probe.state === 'free' && facts.remotes === null) return { state: 'taken', notice: noHubRepository(facts, machine) }
+  const noRemote = probe.state === 'taken' && probe.notice.code === 'pool.folderNoRemote'
+  return noRemote && homeOf(facts, machine) !== undefined ? { state: 'taken', notice: noHubRepository(facts, machine) } : probe
 }
 
 /**
@@ -208,7 +231,7 @@ export async function addRemotesOn(deps: Pick<ConnectDeps, 'network' | 'factsOf'
   const target = await deps.network.target(machine)
   if (!insideRoot(folder, target.root)) throw fail('pool.outside', { folder, root: target.root })
   const facts = await deps.factsOf(project)
-  if (facts.remotes === null) throw fail('pool.hubNoRepository', { repo: facts.repo })
+  if (facts.remotes === null) throw new NoticeError(noHubRepository(facts, machine))
   await deps.network.folders(target).addRemotes({ project, folder, remotes: facts.remotes })
 }
 

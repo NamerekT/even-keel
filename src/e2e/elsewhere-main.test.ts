@@ -1,0 +1,82 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { BuiltinStore } from '../builtin/store.js'
+import type { StepJob } from '../jobs/model.js'
+import { commitAndMerge } from './agent.fixture.js'
+import { Elsewhere } from './elsewhere.fixture.js'
+import { Harness, PROJECT_ID } from './service.fixture.js'
+import { scaled } from '../../test/slow-runner.js'
+
+const TASKS = 'tasks@even-keel'
+
+/** A project the wizard makes on its main machine elsewhere, a new folder without a remote: the hub has none (BTN-2091). */
+describe("a project whose main machine is a machine elsewhere", { timeout: scaled(240_000) }, () => {
+  let run: Harness
+  let elsewhere: Elsewhere
+
+  beforeEach(() => {
+    run = new Harness()
+    elsewhere = new Elsewhere(run)
+  })
+
+  afterEach(async () => {
+    await elsewhere.stop()
+    await run.stop()
+  })
+
+  const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { stdio: 'pipe' }).toString().trim()
+
+  it('is made on the machine with no hub folder, and its chain merges there and cleans up after Done without a push', async () => {
+    const solo = join(elsewhere.root, 'solo')
+    run.forge = true
+    run.project.tracker = 'builtin'
+    run.agent.script('SOLO-1', commitAndMerge('SOLO-1.txt'))
+    await run.start(() => elsewhere.prepare())
+    run.checkouts.push(solo)
+    // The tasks package on the hub, so that the new project's packages step finds it installed.
+    await run.post('packages/plugin', { plugin: 'tasks', marketplace: 'even-keel', project: PROJECT_ID })
+    await run.until(() => run.service.packages.view().packages.some((each) => each.name === TASKS && each.installed), 'the tasks package installed on the hub')
+    const machine = await elsewhere.join()
+
+    await run.post('project/add', {
+      repo: '', target: solo, branch: '', key: 'SOLO', name: 'Solo', tracker: 'builtin', trackerProject: '',
+      profile: null, slot: 0, milestones: [], provider: null, main: machine, here: false,
+    })
+    let job: StepJob | undefined
+    await run.until(() => {
+      job = run.service.getState().jobs?.find((each) => each.kind === 'project' && each.subject === solo)
+      return job !== undefined && (job.done || job.failure !== null)
+    }, `the project's job: ${JSON.stringify(job)}`, { step: 500, limitMs: 3 * 60_000 })
+    expect(job).toMatchObject({ done: true, failure: null })
+    expect(job!.steps[0]?.id).toBe(`machine-init@${machine}`)
+
+    const project = Object.entries(run.service.configStore.current.keys).find(([, key]) => key === 'SOLO')![0]
+    const hubFolder = run.service.configStore.current.projects[project]!
+    expect(existsSync(hubFolder)).toBe(false)
+    expect(git(solo, 'rev-list', '--count', 'HEAD')).toBe('1')
+    expect(git(solo, 'remote')).toBe('')
+
+    await run.post('builtin/create', { project, title: 'Work on the machine' })
+    await run.startChain(project)
+    const status = async () => (await new BuiltinStore(run.service.db).get({ project, number: 1 }))?.status.name
+    let last: string | undefined
+    await run.until(() => {
+      void status().then((each) => (last = each))
+      return last === 'Done'
+    }, 'SOLO-1 done', { limitMs: 10 * 60_000 })
+    const lane = () => run.service.dispatcher.state.active.find((chain) => chain.project === project)
+    await run.until(() => lane() === undefined || lane()!.current === null, `the lane past SOLO-1: ${JSON.stringify(lane())}`, { limitMs: 5 * 60_000 })
+
+    const launches = run.agent.calls.filter((call) => call.kind === 'launch')
+    expect(launches.map((call) => call.task)).toEqual(['SOLO-1'])
+    expect(launches[0]!.cwd.startsWith(solo)).toBe(true)
+    expect(git(solo, 'log', '-1', '--format=%s', 'main')).toBe('[SOLO-1] Work')
+    expect(existsSync(hubFolder)).toBe(false)
+    // The cleanup after Done has no remote to push to: it removes the task's worktree all the same.
+    await run.until(() => git(solo, 'worktree', 'list').split('\n').length === 1, `the worktree removed: ${git(solo, 'worktree', 'list')}`, { limitMs: 5 * 60_000 })
+    expect(lane()?.error ?? null).toBeNull()
+    expect(run.log.join('\n')).not.toMatch(/chain: \S+ paused/)
+  })
+})

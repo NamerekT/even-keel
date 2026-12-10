@@ -118,24 +118,7 @@ export async function creationPlan(deps: CreationDeps, draft: ProjectDraft): Pro
 
   const init: StepDef = {
     id: 'init',
-    run: async () => {
-      const branch = draft.branch.trim() || DEFAULT_BRANCH
-      const run = async (args: string[]) => {
-        const result = requireStarted(await deps.git(path!, args))
-        if (result.code !== 0) throw fail('git.initFailed', { path: path! }, { detail: result.out })
-      }
-      // The commit needs them: refused here, the folder is left as it was.
-      for (const key of ['user.name', 'user.email']) {
-        const value = requireStarted(await deps.git(path!, ['config', '--get', key]))
-        if (value.code !== 0 || value.out.trim() === '') throw fail('git.noIdentity', {})
-      }
-      if (!existsSync(join(path!, '.git'))) {
-        await run(['init', '-b', branch])
-        made.git = true
-      }
-      await run(['add', '-A'])
-      await run(['commit', '--allow-empty', '-m', FIRST_COMMIT])
-    },
+    run: () => initRepository(deps.git, path!, draft.branch.trim() || DEFAULT_BRANCH, () => (made.git = true)),
   }
 
   const entry: StepDef = {
@@ -186,6 +169,29 @@ export async function creationPlan(deps: CreationDeps, draft: ProjectDraft): Pro
       else if (made.git) rmSync(join(path, '.git'), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
     },
   }
+}
+
+/**
+ * Makes `path` a repository on `branch` with all it holds in the first commit: the wizard's new folder on the hub
+ * (BTN-1048) or on a main machine elsewhere (BTN-2091). `made` is called once `git init` made the `.git`; a missing git
+ * identity refuses before anything is touched.
+ */
+export async function initRepository(git: Git, path: string, branch: string, made: () => void = () => {}): Promise<void> {
+  const run = async (args: string[]) => {
+    const result = requireStarted(await git(path, args))
+    if (result.code !== 0) throw fail('git.initFailed', { path }, { detail: result.out })
+  }
+  // The commit needs them: refused here, the folder is left as it was.
+  for (const key of ['user.name', 'user.email']) {
+    const value = requireStarted(await git(path, ['config', '--get', key]))
+    if (value.code !== 0 || value.out.trim() === '') throw fail('git.noIdentity', {})
+  }
+  if (!existsSync(join(path, '.git'))) {
+    await run(['init', '-b', branch])
+    made()
+  }
+  await run(['add', '-A'])
+  await run(['commit', '--allow-empty', '-m', FIRST_COMMIT])
 }
 
 function emptyFolder(folder: string): void {

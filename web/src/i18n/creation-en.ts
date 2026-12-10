@@ -58,6 +58,7 @@ export const creationEn: Messages['creation'] = {
       packages: "Project's packages",
       // Connecting a machine elsewhere (BTN-1271): its own window and the wizard's project made on such a machine.
       'machine-clone': 'Clone on the machine',
+      'machine-init': 'Repository on the machine',
       'machine-place': "Folder in the project's pool",
       'machine-repo': 'Repository',
       'machine-remote': "Project's remote",

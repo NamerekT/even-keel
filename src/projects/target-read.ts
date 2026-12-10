@@ -79,7 +79,7 @@ export async function readTarget(deps: TargetDeps, draft: ProjectDraft): Promise
 }
 
 /** The name, or the first numbered one, the projects folder has no files or project under; the disk says what is taken. */
-function freeName(deps: TargetDeps, name: string): string {
+export function freeName(deps: Pick<TargetDeps, 'platform' | 'ownDir' | 'projectOf'>, name: string): string {
   const paths = pathsOf(deps.platform)
   for (const candidate of folderNames(name, null)) {
     const at = paths.join(deps.ownDir, candidate)
@@ -90,7 +90,7 @@ function freeName(deps: TargetDeps, name: string): string {
 }
 
 /** The repository's `origin`, or its first remote, the address without a user or a password; `null` — none. */
-async function firstRemote(git: Git, root: string): Promise<{ name: string; url: string } | null> {
+export async function firstRemote(git: Git, root: string): Promise<{ name: string; url: string } | null> {
   const urls = await remoteUrls(git, root)
   if (urls.code !== 0) return null
   const remotes = remotesOf(urls.out)

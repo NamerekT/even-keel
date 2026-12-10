@@ -230,6 +230,8 @@ export const en = {
   'pool.remotesRefused': (p: { folder: string; names: string }) =>
     `git did not add the remotes ${p.names} to ${p.folder} on the machine: a remote of that name is there with another address, so rename it there, then press Add remotes again`,
   'pool.folderNoRemote': (p: { folder: string }) => `The repository in ${p.folder} on the machine has no remote: a machine elsewhere gets its work only through one, so add one there, then Retry`,
+  'pool.addRemoteFirst': (p: { name: string }) =>
+    `The project has no remote yet: its repository lives only on ${p.name}. Add a remote to its folder there and push the main branch to it, then connect this machine again`,
   'pool.otherRemote': (p: { folder: string; remote: string }) => `The repository in ${p.folder} is not this project's: none of its remotes is ${p.remote}`,
   'pool.noBranch': (p: { folder: string; branch: string }) => `The repository in ${p.folder} has no branch ${p.branch}: fetch it there (git fetch), then Retry`,
   'pool.dirtyBranch': (p: { folder: string; branch: string; current: string | null }) =>

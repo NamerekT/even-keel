@@ -9,6 +9,7 @@ import type { LogbookQuery } from '../logbook/feed.js'
 import type { LeaksHere } from '../stats/leaks.js'
 import type { Notice } from '../notice/notice.js'
 import type { BranchShift } from '../projects/branch.js'
+import type { ProjectCheck, ProjectDraft, RepoSource } from '../projects/state.js'
 import type { CallIo, CallIoQuery } from '../sessions/callIo.js'
 import type { Mail, MailReason } from '../sessions/mail.js'
 import type { WarmPing } from '../sessions/warm-pings.js'
@@ -192,6 +193,38 @@ export interface MachineFolders {
    * wizard has not made yet is named `DRAFT_PROJECT`: the machine runs it only inside its folder of projects.
    */
   probe(spec: Pick<FolderSpec, 'project' | 'folder' | 'remotes'>): Promise<FolderProbe>
+  /**
+   * The wizard's field of a project whose main machine this is (BTN-2091), read as the hub reads it for itself
+   * (`checkRepo`): with the machine's folder of projects, home, platform and git. Only reads.
+   */
+  read(spec: FolderReadSpec): Promise<FolderRead>
+  /**
+   * Makes the new folder of a project whose main machine this is a repository on `branch`, with what it holds in the
+   * first commit, and trusts it for Claude Code (BTN-2091). A repository with commits already there is left as it is.
+   */
+  init(spec: Pick<FolderSpec, 'project' | 'folder' | 'branch' | 'claude'>): Promise<void>
+}
+
+/** What `MachineFolders.read` reads the draft against on the machine. */
+export interface FolderReadSpec {
+  draft: ProjectDraft
+  /** The machine's folder of projects, where a bare name or a clone goes. */
+  root: string
+  /** The machine's folders of the hub's projects: a folder one of them has is refused as taken. */
+  taken: Array<{ project: string; folder: string }>
+}
+
+/** The wizard's field as the main machine read it (BTN-2091). */
+export interface FolderRead {
+  /** As the hub's check of its own folder answers it; `root` is the folder on the machine. */
+  repo: ProjectCheck['repo']
+  /** Where the repository comes from; `null` — refused, or blank. */
+  source: RepoSource | null
+  /** The project's remote: the address cloned, or the first remote of a repository there (`origin` first); `null` — none. */
+  remote: string | null
+  platform: NodeJS.Platform
+  /** Claude Code on the machine trusts a folder there already; `null` — one Even Keel makes or fills, or not read. */
+  trusted: boolean | null
 }
 
 /** The project a probe of the wizard names before the project is made: no machine agreed to it. */
@@ -291,7 +324,7 @@ export const SERVICE_COMMANDS = {
   transcript: ['record', 'feed', 'logbook', 'image', 'call', 'inboxFile', 'sharedFile', 'note', 'context'],
   chat: ['post', 'giveBack', 'dismiss', 'steer', 'tell', 'saveInbox'],
   records: ['restore', 'launched'],
-  folders: ['check', 'clone', 'addRemotes', 'probe'],
+  folders: ['check', 'clone', 'addRemotes', 'probe', 'read', 'init'],
   chats: ['launch', 'send', 'stop', 'title', 'past', 'transcriptPart'],
   git: ['identity'],
   branch: ['move', 'back'],
