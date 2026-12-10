@@ -1,0 +1,111 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { EvenKeelState } from '../../../src/state.js'
+import { fromLayerAbove } from '../ui/layers.js'
+import { SearchBar } from './SearchBar.js'
+
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+
+const task = (id: string, project: string, title: string, category = 'ToDo') => ({ id, project, title, status: { name: 'Todo', category }, milestone: null })
+const state = {
+  projects: ['p-abc', 'p-xyz'],
+  projectKeys: { 'p-abc': 'ABC', 'p-xyz': 'XYZ' },
+  projectLabels: { 'p-abc': 'ABC Storefront', 'p-xyz': 'XYZ Warehouse' },
+  tasks: [task('ABC-5', 'p-abc', 'Chain order'), task('ABC-6', 'p-abc', 'Project page', 'Won'), task('XYZ-7', 'p-xyz', 'Chain queue')],
+  sessions: [],
+  hotkeys: {},
+} as unknown as EvenKeelState
+
+vi.mock('../live/context.js', () => ({ useLive: () => ({ state }) }))
+
+let root: Root
+let panelClosed: ReturnType<typeof vi.fn<() => void>>
+
+/** A panel under the bar that closes on Escape, as the session panel does. */
+function panelEscape(event: KeyboardEvent) {
+  if (fromLayerAbove(null, event.target)) return
+  if (event.key === 'Escape') panelClosed()
+}
+
+async function mount(path: string) {
+  root = createRoot(document.getElementById('app')!)
+  await act(async () => root.render(createElement(MemoryRouter, { initialEntries: [path] }, createElement(SearchBar, { state }))))
+}
+
+const bar = () => document.querySelector<HTMLDialogElement>('dialog.search')
+const field = () => document.querySelector<HTMLInputElement>('.search__input')!
+const chip = () => document.querySelector('.search__scope')?.textContent ?? null
+const rows = () => [...document.querySelectorAll('.search__row .search__key')].map((key) => key.textContent)
+
+async function press(target: EventTarget, init: KeyboardEventInit) {
+  await act(async () => void target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })))
+}
+const searchKey = (target: EventTarget) => press(target, { key: '.', code: 'Period', ctrlKey: true })
+
+async function type(text: string) {
+  const input = field()
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+beforeEach(() => {
+  document.body.innerHTML = '<div id="app"></div><input id="outside" /><dialog id="card"><input id="in-card" /></dialog>'
+  panelClosed = vi.fn()
+  document.addEventListener('keydown', panelEscape)
+  localStorage.clear()
+})
+
+afterEach(async () => {
+  document.removeEventListener('keydown', panelEscape)
+  await act(async () => root.unmount())
+})
+
+describe('the search bar (BTN-2084)', () => {
+  it('opens on Mod+. typed in a field and over an open dialog', async () => {
+    await mount('/')
+    await searchKey(document.getElementById('outside')!)
+    expect(bar()).not.toBeNull()
+    await searchKey(field())
+    await act(async () => void (await new Promise((done) => setTimeout(done, 200))))
+    expect(bar()).toBeNull()
+
+    document.querySelector<HTMLDialogElement>('#card')!.setAttribute('open', '')
+    await searchKey(document.getElementById('in-card')!)
+    expect(bar()).not.toBeNull()
+  })
+
+  it("scopes to the project of its page, and Backspace in the empty field drops the chip", async () => {
+    await mount('/p/p-abc')
+    await searchKey(document.body)
+    expect(chip()).toBe('ABC')
+    await type('chain')
+    expect(rows()).toEqual(['ABC-5'])
+    await type('')
+    await press(field(), { key: 'Backspace' })
+    expect(chip()).toBeNull()
+    await type('chain')
+    expect(rows()).toEqual(['ABC-5', 'XYZ-7'])
+  })
+
+  it('has no chip on the home page and puts closed tasks last', async () => {
+    await mount('/')
+    await searchKey(document.body)
+    expect(chip()).toBeNull()
+    await type('abc')
+    expect(rows()).toEqual(['ABC-5', 'ABC-6', 'ABC'])
+  })
+
+  it('closes on Escape and leaves the panel under it open', async () => {
+    await mount('/p/p-abc')
+    await searchKey(document.body)
+    await press(field(), { key: 'Escape' })
+    await act(async () => void (await new Promise((done) => setTimeout(done, 200))))
+    expect(bar()).toBeNull()
+    expect(panelClosed).not.toHaveBeenCalled()
+  })
+})

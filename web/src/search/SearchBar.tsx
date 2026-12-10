@@ -1,0 +1,375 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { useLocation, useMatch, useNavigate } from 'react-router'
+import type { EvenKeelState } from '../../../src/state.js'
+import { formatCombo } from '../hotkeys/combo.js'
+import { useHotkey, useHotkeyLayout } from '../hotkeys/useHotkeys.js'
+import { language, t } from '../i18n/index.js'
+import { cardAddress } from '../pages/OpenCard.js'
+import { projectLabel, projectOfPath, projectPath } from '../state.js'
+import { ChatIcon, ClockIcon, CloseIcon, GridIcon, ProjectsIcon, SearchIcon, ServerIcon, SlidersIcon, StackIcon } from '../ui/icons.js'
+import { grouped, markOf, needlesOf, ranked, type Hit, type Kind } from './match.js'
+import { readRecent, usePageChats, withRecent, writeRecent } from './pageStore.js'
+import { hitsOf, inScope, scopeOf, SOURCES, type Scope } from './sources.js'
+import './searchBar.css'
+
+const OPEN_EVENT = 'even-keel:search'
+/** `--motion-fast`, the leave's animation. */
+const LEAVE_MS = 150
+/** Rows of a group under "All" before its "N more". */
+const GROUP_CAP = 6
+
+/** Opens the bar from anywhere: the header's button. */
+export function openSearch(): void {
+  window.dispatchEvent(new Event(OPEN_EVENT))
+}
+
+type Tab = 'all' | 'task' | 'chat' | 'setting' | 'project'
+const TABS: readonly Tab[] = ['all', 'task', 'chat', 'setting', 'project']
+const tabOf = (kind: Kind): Tab | null => (TABS as readonly string[]).includes(kind) ? (kind as Tab) : null
+
+/** `dev:fake`'s `?search=<query>`: the bar open from the start with that query (BTN-2084). */
+function fakeQuery(): string | null {
+  if (import.meta.env.MODE !== 'fake') return null
+  return new URLSearchParams(window.location.search).get('search')
+}
+
+/** The floating search bar over the whole page (BTN-2084): `Mod+.` or the header's button opens it, a pick or Esc closes it. */
+export function SearchBar({ state }: { state: EvenKeelState }) {
+  const [phase, setPhase] = useState<'shut' | 'open' | 'leaving'>(() => (fakeQuery() === null ? 'shut' : 'open'))
+  useHotkey('search', () => setPhase((now) => (now === 'open' ? 'leaving' : 'open')))
+  useEffect(() => {
+    const open = () => setPhase('open')
+    window.addEventListener(OPEN_EVENT, open)
+    return () => window.removeEventListener(OPEN_EVENT, open)
+  }, [])
+  useEffect(() => {
+    if (phase !== 'leaving') return
+    const timer = window.setTimeout(() => setPhase('shut'), LEAVE_MS)
+    return () => window.clearTimeout(timer)
+  }, [phase])
+  if (phase === 'shut') return null
+  return createPortal(<Bar state={state} leaving={phase === 'leaving'} onClose={() => setPhase((now) => (now === 'shut' ? now : 'leaving'))} />, document.body)
+}
+
+function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boolean; onClose: () => void }) {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const chats = usePageChats()
+  const param = useMatch('/p/:id')?.params.id
+  const current = param === undefined ? undefined : projectOfPath(state, param).project
+  const settings = SOURCES.some((source) => source.kinds.includes('setting'))
+  const tabs = TABS.filter((tab) => tab !== 'setting' || settings)
+  const [scope, setScope] = useState<Scope>(() => scopeOf(state, current, location.pathname, settings))
+  const [tab, setTab] = useState<Tab>(() => (scope?.kind === 'settings' ? 'setting' : 'all'))
+  const [query, setQuery] = useState(() => fakeQuery() ?? '')
+  const [picked, setPicked] = useState(0)
+  const [recent, setRecent] = useState(readRecent)
+  const input = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const { mac } = useHotkeyLayout()
+
+  // A modal <dialog>: the page under it is inert, and its panels leave Escape to the dialog (BTN-2027).
+  useEffect(() => {
+    if (dialog.current?.open === false) dialog.current.showModal?.()
+    input.current?.focus()
+  }, [])
+
+  const all = useMemo(() => hitsOf({ state, chats }), [state, chats, language])
+  const needles = needlesOf(query)
+  const shown = (hit: Hit) => inScope(hit, scope) && (tab === 'all' || hit.kind === tab)
+  const empty = needles.length === 0
+  const found = useMemo(() => {
+    if (empty) return recent.flatMap((id) => all.filter((hit) => hit.id === id && shown(hit)))
+    return ranked(all.filter(shown), needles, scope?.kind === 'project' ? scope.project : (current ?? null))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, query, scope, tab, recent, current])
+  const groups = empty ? [] : grouped(found, tab === 'all' ? GROUP_CAP : Number.POSITIVE_INFINITY, (kind) => tabOf(kind) !== null)
+  const rows = empty ? found : groups.flatMap((group) => group.hits)
+
+  useEffect(() => setPicked(0), [query, scope, tab])
+  useEffect(() => {
+    list.current?.querySelector('[data-picked="true"]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [picked])
+
+  const remember = (hit: Hit) => {
+    const next = withRecent(recent, hit.id)
+    setRecent(next)
+    writeRecent(next)
+  }
+  const pick = (hit: Hit) => {
+    remember(hit)
+    onClose()
+    const open = hit.open
+    if (open.kind === 'card') cardAddress(location, navigate).open(open.task)
+    else if (open.kind === 'chat' && location.pathname === projectPath(open.project)) navigate({ search: location.search, hash: open.chat })
+    else navigate(hit.href)
+  }
+  const pickInNewTab = (hit: Hit) => {
+    remember(hit)
+    window.open(hit.href, '_blank', 'noopener')
+  }
+  const unscope = () => {
+    setScope(null)
+    setTab('all')
+    input.current?.focus()
+  }
+
+  const keys = (event: ReactKeyboardEvent) => {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      onClose()
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setPicked((now) => Math.min(now + 1, rows.length - 1))
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setPicked((now) => Math.max(now - 1, 0))
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      const hit = rows[picked]
+      if (hit === undefined) return
+      if (event.ctrlKey || event.metaKey) pickInNewTab(hit)
+      else pick(hit)
+    } else if (event.key === 'Tab' && scope?.kind !== 'settings') {
+      event.preventDefault()
+      const step = event.shiftKey ? -1 : 1
+      setTab((now) => tabs[(tabs.indexOf(now) + step + tabs.length) % tabs.length]!)
+    } else if (event.key === 'Backspace' && query === '' && scope !== null) {
+      event.preventDefault()
+      unscope()
+    }
+  }
+
+  const several = state.projects.length > 1
+  let index = -1
+  const row = (hit: Hit) => {
+    index += 1
+    const at = index
+    const projectKey = hit.project === null ? undefined : state.projectKeys[hit.project]
+    const keyNamesIt = projectKey !== undefined && hit.key?.startsWith(`${projectKey}-`) === true
+    const place = scope === null && several && hit.project !== null && hit.kind !== 'project' && !keyNamesIt ? (projectKey ?? projectLabel(state, hit.project)) : null
+    return (
+      <SearchRow
+        key={hit.id}
+        hit={hit}
+        needles={needles}
+        place={place}
+        picked={at === picked}
+        onPoint={() => setPicked(at)}
+        onPick={() => pick(hit)}
+        onAside={() => remember(hit)}
+      />
+    )
+  }
+  const scopeText = scope === null ? null : scope.kind === 'settings' ? t.search.scopeSettings : (state.projectKeys[scope.project] ?? projectLabel(state, scope.project))
+  const hints: [string, string][] = [
+    ['↑↓', t.search.hints.pick],
+    ['Enter', t.search.hints.open],
+    [formatCombo('Mod+Enter', mac), t.search.hints.newTab],
+    ['Tab', t.search.hints.kind],
+    ['Esc', t.search.hints.close],
+  ]
+
+  return (
+    <dialog
+      ref={dialog}
+      className={leaving ? 'search search--leaving' : 'search'}
+      aria-label={t.search.button}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="search__bar" onKeyDown={keys}>
+        <div className="search__field">
+          <span className="search__glass" aria-hidden="true">
+            <SearchIcon />
+          </span>
+          {scopeText !== null && (
+            <span className="search__scope">
+              {scopeText}
+              <button type="button" className="search__scope-off" aria-label={t.search.scopeOff} title={t.search.scopeOff} onClick={unscope}>
+                <CloseIcon />
+              </button>
+            </span>
+          )}
+          <input
+            ref={input}
+            className="search__input"
+            value={query}
+            placeholder={t.search.placeholder}
+            aria-label={t.search.button}
+            onChange={(event) => setQuery(event.target.value)}
+            spellCheck={false}
+            autoComplete="off"
+          />
+          <kbd className="search__esc">Esc</kbd>
+        </div>
+        {scope?.kind !== 'settings' && (
+          <div className="search__tabs" role="tablist">
+            {tabs.map((each) => (
+              <button
+                key={each}
+                type="button"
+                role="tab"
+                aria-selected={tab === each}
+                className={tab === each ? 'search__tab search__tab--on' : 'search__tab'}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setTab(each)}
+              >
+                {t.search.tabs[each]}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="search__list" ref={list}>
+          {empty && found.length > 0 && (
+            <>
+              <div className="search__group">
+                <ClockIcon />
+                {t.search.recent}
+                <button
+                  type="button"
+                  className="search__clear"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    setRecent([])
+                    writeRecent([])
+                  }}
+                >
+                  {t.search.clear}
+                </button>
+              </div>
+              {found.map(row)}
+            </>
+          )}
+          {groups.map((group) => (
+            <div key={group.kind}>
+              <div className="search__group">{t.search.groups[group.kind]}</div>
+              {group.hits.map(row)}
+              {group.more > 0 && tabOf(group.kind) !== null && (
+                <button type="button" className="search__more" onMouseDown={(event) => event.preventDefault()} onClick={() => setTab(tabOf(group.kind)!)}>
+                  {t.search.more(group.more)}
+                </button>
+              )}
+            </div>
+          ))}
+          {!empty && found.length === 0 && (
+            <div className="search__empty">
+              {t.search.nothing}
+              {scope !== null && (
+                <button type="button" className="button button--small" onMouseDown={(event) => event.preventDefault()} onClick={unscope}>
+                  {t.search.wide}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="search__foot">
+          {hints.map(([key, what]) => (
+            <span key={what}>
+              <kbd>{key}</kbd> {what}
+            </span>
+          ))}
+        </div>
+      </div>
+    </dialog>
+  )
+}
+
+interface RowProps {
+  hit: Hit
+  needles: readonly string[]
+  /** The project's key beside a hit found everywhere, when the page has several projects. */
+  place: string | null
+  picked: boolean
+  onPoint: () => void
+  onPick: () => void
+  /** Opened elsewhere by the browser itself: a new tab or window. */
+  onAside: () => void
+}
+
+/** A result: a link to its own address, so Ctrl+click and the middle button open it in a new tab. */
+function SearchRow({ hit, needles, place, picked, onPoint, onPick, onAside }: RowProps) {
+  const click = (event: ReactMouseEvent) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return onAside()
+    event.preventDefault()
+    onPick()
+  }
+  return (
+    <a
+      href={hit.href}
+      className={hit.closed === true ? 'search__row search__row--closed' : 'search__row'}
+      data-picked={picked}
+      tabIndex={-1}
+      onMouseMove={picked ? undefined : onPoint}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={click}
+      onAuxClick={(event) => event.button === 1 && onAside()}
+    >
+      <span className="search__kind" aria-hidden="true">
+        {kindIcon(hit.kind)}
+      </span>
+      {hit.key !== undefined && <span className="search__key">{marked(hit.key, needles)}</span>}
+      {hit.title !== '' && <span className="search__title">{hit.keyOnly === true ? hit.title : marked(hit.title, needles)}</span>}
+      {(place !== null || (hit.facts?.length ?? 0) > 0) && (
+        <span className="search__facts">
+          {place !== null && <span className="search__place">{place}</span>}
+          {hit.facts?.map((fact) => (
+            <span key={fact} className="search__fact">
+              {fact}
+            </span>
+          ))}
+        </span>
+      )}
+    </a>
+  )
+}
+
+function kindIcon(kind: Kind): ReactNode {
+  switch (kind) {
+    case 'task':
+      return <StackIcon />
+    case 'chat':
+      return <ChatIcon />
+    case 'setting':
+      return <SlidersIcon />
+    case 'project':
+      return <ProjectsIcon />
+    case 'machine':
+      return <ServerIcon />
+    default:
+      return <GridIcon />
+  }
+}
+
+function marked(text: string, needles: readonly string[]): ReactNode {
+  const mark = markOf(text, needles)
+  if (mark === null) return text
+  return (
+    <>
+      {text.slice(0, mark.at)}
+      <mark>{text.slice(mark.at, mark.at + mark.length)}</mark>
+      {text.slice(mark.at + mark.length)}
+    </>
+  )
+}
+
+/** The header's button that opens the bar, on a phone too; the combination shows only where there is a keyboard. */
+export function SearchButton() {
+  const { current, mac } = useHotkeyLayout()
+  const combo = formatCombo(current.search, mac)
+  return (
+    <button type="button" className="search-button" onClick={openSearch} title={`${t.search.button} (${combo})`} aria-label={t.search.button}>
+      <SearchIcon />
+      <kbd>{combo}</kbd>
+    </button>
+  )
+}

@@ -1,6 +1,6 @@
 # Fake states: machines, accounts and the page's sign-in
 
-The URL parameters of machines and pools, the header's accounts, models, the configuration conflicts, more account kinds and the page's sign-in. Accounts' basic states are in `setup-limits-accounts.md`.
+The URL parameters of machines and pools, the header's accounts, models, the configuration conflicts, more account kinds, the page's sign-in and the search bar. Accounts' basic states are in `setup-limits-accounts.md`.
 
 ## Accounts
 
@@ -84,4 +84,16 @@ npm run shot -- '/settings?lang=ru&origins=0' --click '.settings-nav__item:has-t
 npm run shot -- '/invite?signIn&invite=waiting&lang=ru#fake' .sign-in__card --wait '.sign-in__digits' --size 390x844
 npm run shot -- '/invite?signIn&invite=lost&lang=ru#fake' .sign-in__card --wait 'text=Связь прервалась' --size 390x844
 npm run shot -- '/?signIn&lang=ru' 'dialog[open]' --click '.sign-in__wide:has-text("Сканировать")' --wait 1500 --size 390x844
+```
+
+## The search bar
+
+| Parameter | What it shows |
+| --- | --- |
+| `?search=<query>` | the search bar open with that query typed, on any page (`docs/web/search.md`): on `/p/ABC` with the project's chip, on `/` without one. An empty value shows Recent; `zzzz` shows "Nothing found" with "Search everywhere"; a Russian-layout query such as `фис-6` finds ABC-6 |
+
+```sh
+npm run shot -- '/p/ABC?search=abc' --name search-project --size 1600x1000 --settle 600
+npm run shot -- '/?search=abc' --name search-home --size 1600x1000 --settle 600
+npm run shot -- '/p/ABC?search=abc' --name search-phone --size 390x844 --settle 600
 ```

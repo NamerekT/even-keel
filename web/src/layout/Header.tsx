@@ -19,6 +19,7 @@ import { GearMenu, Waiting } from './Status.js'
 import { useNarrow } from './useNarrow.js'
 import { useTabBadge } from './tabBadge.js'
 import { useNow } from './useNow.js'
+import { SearchButton } from '../search/SearchBar.js'
 import './header.css'
 
 const CLOCK_MS = 5_000
@@ -77,12 +78,14 @@ export function Header() {
         </nav>
         {narrow ? (
           <div className="header__aside">
+            {live !== null && <SearchButton />}
             {live !== null && <MachineBlock />}
             {work !== null && <Waiting sessions={work.sessions} tasks={work.tasks} />}
             <MobileMenu now={now} />
           </div>
         ) : (
           <div className="header__aside">
+            {live !== null && <SearchButton />}
             {live !== null && <MachineBlock />}
             {live !== null && work !== null && (
               <div className="work-anchor">

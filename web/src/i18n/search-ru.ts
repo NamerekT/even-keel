@@ -1,0 +1,18 @@
+/** The search bar (BTN-2084). */
+export const searchRu = {
+  button: 'Поиск',
+  placeholder: 'Задачи, чаты, проекты…',
+  scopeSettings: 'Настройки',
+  scopeOff: 'Искать везде, не только здесь',
+  tabs: { all: 'Все', task: 'Задачи', chat: 'Чаты', setting: 'Настройки', project: 'Проекты' },
+  groups: { task: 'Задачи', chat: 'Чаты', setting: 'Настройки', project: 'Проекты', page: 'Страницы', machine: 'Машины' },
+  recent: 'Недавние',
+  clear: 'Очистить',
+  nothing: 'Ничего не нашлось',
+  wide: 'Искать везде',
+  more: (count: number) => `ещё ${count}`,
+  hints: { pick: 'выбрать', open: 'открыть', newTab: 'в новой вкладке', kind: 'вид', close: 'закрыть' },
+  session: 'Сессия',
+  archived: 'в архиве',
+  home: 'Главная',
+}

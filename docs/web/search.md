@@ -1,0 +1,52 @@
+# Page: the search bar
+
+A floating bar over any page that finds tasks, chats, sessions, projects, pages and machines among what the page already holds, without asking the server (BTN-2084). The code is in `web/src/search/`; the frame of the whole search and its later parts is BTN-1446.
+
+## Calling it
+
+- The header's search button (`SearchButton`), first among the header's right blocks, on a phone too.
+- The hotkey action `search`, `Mod+Period` by default (`docs/web/hotkeys.md`). It is matched by `event.code`, so it works in any keyboard layout, and it is the one action of `ANYWHERE_ACTIONS`: it runs while a field has the focus and over an open dialog. A second press closes the bar.
+- `openSearch()` (`SearchBar.tsx`) sends the event the bar listens to, for any other control that wants to open it.
+
+The bar is a `<dialog>` opened with `showModal`, put into `document.body` through a portal: the page behind is only darkened (`--scrim`, no blur), it comes in and leaves in 150 ms. Esc and a click outside close the bar alone, never a panel or a dialog under it (the top layer rule of `fromLayerAbove`). A pick closes it too.
+
+## What it searches
+
+The sources are a list, `SOURCES` in `web/src/search/sources.ts`, each a `SearchSource` with its kinds and a `hits(context)` function. The bar asks all of them and merges their hits; a source that answers later (a tracker's search, the settings index) is one more entry of the list, not a change of the others.
+
+| Source | Kind | What it reads |
+| --- | --- | --- |
+| `taskSource` | task | `state.tasks` of every project, open and closed; the facts are the status and the milestone |
+| `chatSource` | chat | a project's chats as its page read them for the chats panel (`publishChats`, `web/src/search/pageStore.ts`); only the projects whose page was open in this tab, chats not being in the state; an archived chat is closed |
+| `sessionSource` | chat | `state.sessions`, found by the task's key alone (the row's title is "Session", never matched); the fact is the model |
+| `projectSource` | project | `state.projects` by key and name |
+| `pageSource` | page | the page's own screens: home, stats, leaks, the log, accounts, settings, tools, status |
+| `machineSource` | machine | the pool's machines, once the hub has more than one (`severalMachines`) |
+
+## Matching and order
+
+`web/src/search/match.ts`. The query is split into needles; each is also taken through `latin`, which turns letters typed in the Russian layout into the Latin keys under them ("фис" finds "abc"), and without a leading `#`. A hit's rank is its best needle's: the whole key (4), the key's start (3), the title's start (2), a piece of the key or the title (1); a bare number is the key's `-N`. The order is rank, then open before closed, then the current project's hits, then the sources' own order.
+
+## Scope, tabs and groups
+
+- **The scope chip.** On a project page the bar searches that project and shows its key as a chip in the field; the chip's × or Backspace in an empty field searches everywhere. Off a project page there is no chip. A "Settings" chip on the settings pages and the "Settings" tab come by themselves once a source finds settings (`SOURCES.some(...)` with the kind `setting`).
+- **Tabs**: All, then a tab per kind that has one (tasks, chats, settings, projects); Tab moves to the next. Pages and machines show only under All.
+- **Groups.** Under All each kind with a tab shows at most 6 rows and an "N more" that opens its tab; a tab shows all.
+- **Recent.** An empty field shows the last 8 picks still found, kept in `localStorage` under `even-keel.search.recent`, with "Clear".
+- **Nothing found** under a chip gives "Search everywhere", which drops the chip.
+- **The place.** A hit found everywhere on a page with several projects shows its project's key at the right, unless the hit's own key already starts with it.
+
+Facts at the right are spans of their own (`.search__facts`), never joined with a dot. On a phone the facts go under the title and the key hints at the bottom are hidden.
+
+## Opening
+
+Every row is a link (`<a href>`), so Ctrl+click and the middle button open it in a new tab; Ctrl+Enter does the same for the picked row.
+
+- **A task** of any project opens its card over the current page: `?task=<key>` through `cardAddress` (`web/src/pages/OpenCard.tsx`). The project page draws the card itself (`OpenCard`); any other page has `PageCard` in `App.tsx`.
+- **A chat** of the current project opens its window over the page (`#<chatId>`); a chat of another project goes to that project's page with the window open.
+- **A session** goes to its project's page with the task's session panel open (`/p/<id>#<task>`).
+- **A project, a page or a machine** — a plain navigation.
+
+## Fake state
+
+`?search=<query>` in `dev:fake` opens the bar with that query typed (`fakeQuery`; `docs/web/fake-states/machines-header.md`). An empty value opens it with Recent.

@@ -9,6 +9,7 @@ Everything is driven from one web page: the chains, the sessions, the accounts a
 - [Status](#status)
 - [Settings tables](#settings-tables)
 - [Reporting a problem](#reporting-a-problem)
+- [Search](#search)
 - [Hotkeys](#hotkeys)
 - [Languages](#languages)
 - [Theme](#theme)
@@ -149,11 +150,22 @@ The forms come with your Even Keel version and the version of each agent's CLI y
 
 A vulnerability goes privately, not as an issue: the last line, **privately only**, opens a private security advisory ([SECURITY.md](../../SECURITY.md)).
 
+## Search
+
+The magnifier button in the header, or Ctrl+. (Cmd+. on a Mac) anywhere — even while you type in a field or with a window open — brings up the search bar over the page. It finds tasks by key or title, open and closed, the chats of projects whose page you opened, a task's sessions by its key, projects, the page's screens (Stats, Log, Accounts and the rest) and the machines of a pool. Letters typed in the Russian layout count as the Latin keys under them, so "фис-6" finds ABC-6.
+
+- On a project page the search stays in that project, shown as a chip in the field; its × or Backspace in an empty field searches everywhere, and so does **Search everywhere** when nothing is found.
+- The tabs narrow the results to one kind; Tab moves between them. Under **All** a long group shows its first rows and a **more** link to the rest.
+- An empty field shows the last things you picked; **Clear** forgets them.
+- ↑ and ↓ move, Enter opens. A task opens its card over the page you are on, a chat its window, the rest goes to its page. Ctrl+Enter, Ctrl+click or the middle button opens it in a new tab.
+- Esc or a click outside closes the bar alone, leaving any panel under it open.
+
 ## Hotkeys
 
+- Ctrl+. (Cmd+. on a Mac) opens the search bar on any page, even while you type in a field or with a window open.
 - On a project page Ctrl+Enter (Cmd+Enter on a Mac) starts the chain, or resumes it from a pause; a running chain is left as it is.
 - A double click on a chain task opens its card.
-- Keys do nothing while you type in a field or a window is open, except the chat's own: Ctrl+B (Cmd+B) opens and closes the task panel even while you type a reply, and it never takes Enter, which the reply box keeps.
+- Other keys do nothing while you type in a field or a window is open, except the chat's own: Ctrl+B (Cmd+B) opens and closes the task panel even while you type a reply, and it never takes Enter, which the reply box keeps.
 - In the settings and in a tracker's window Ctrl+S (Cmd+S) saves, like the save button, even while you type in a field; with a tracker's window open over the project settings it saves the window.
 - Ctrl+Z steps back the last field you changed in the open section, and Ctrl+Shift+Z (or Ctrl+Y) brings it back, until you save; in a text field they undo and redo the typing as usual. Undoing all the changes at once stays a button.
 

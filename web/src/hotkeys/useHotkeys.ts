@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { BROWSER_ID, resolvedHotkeys, type HotkeyAction, type HotkeyBindings } from '../../../src/hotkeys.js'
+import { ANYWHERE_ACTIONS, BROWSER_ID, resolvedHotkeys, type HotkeyAction, type HotkeyBindings } from '../../../src/hotkeys.js'
 import { useLive } from '../live/context.js'
 import { comboOf, isMac, keysBlocked } from './combo.js'
 
@@ -56,19 +56,25 @@ export function useDialogHotkey(action: HotkeyAction, run: () => void): (event: 
   }
 }
 
-/** Runs `run` on the action's combination while the calling component is on the page, unless a field or a dialog holds the keys. */
+/**
+ * Runs `run` on the action's combination while the calling component is on the page, unless a field or a dialog holds
+ * the keys. An action of `ANYWHERE_ACTIONS` runs in a field and over a dialog too; only an IME composing and a press a
+ * layer already took (the hotkeys window recording one) hold it.
+ */
 export function useHotkey(action: HotkeyAction, run: () => void): void {
   const { current, mac } = useHotkeyLayout()
   const combo = current[action]
+  const anywhere = ANYWHERE_ACTIONS.includes(action)
   const latest = useRef(run)
   latest.current = run
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || keysBlocked(event, document) || comboOf(event, mac) !== combo) return
+      if (event.repeat || comboOf(event, mac) !== combo) return
+      if (anywhere ? event.isComposing || event.defaultPrevented : keysBlocked(event, document)) return
       event.preventDefault()
       latest.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [combo, mac])
+  }, [combo, mac, anywhere])
 }

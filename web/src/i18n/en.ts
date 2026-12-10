@@ -25,6 +25,7 @@ import { noticesEn } from './notices-en.js'
 import { ADVICE } from '../../../src/notice/en-advice.js'
 import { eventsEn } from './events-en.js'
 import { hotkeysEn } from './hotkeys-en.js'
+import { searchEn } from './search-en.js'
 import { plural } from './plural.js'
 import { keysEn } from './keys.js'
 import type { ContextResets } from '../state.js'
@@ -102,6 +103,7 @@ export const en: Messages = {
     external: 'Opens GitHub in a new tab',
   },
   hotkeys: hotkeysEn,
+  search: searchEn,
   updates: {
     version: (version: string) => `Even Keel ${version}`,
     available: (version: string) => `${version} available`,

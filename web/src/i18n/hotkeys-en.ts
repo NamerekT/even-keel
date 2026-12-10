@@ -7,10 +7,12 @@ export const hotkeysEn: typeof hotkeysRu = {
   actions: {
     chainRun: 'Start the chain or resume it',
     chatTask: 'Task panel in the chat',
+    search: 'Search',
   },
   tips: {
     chainRun: "On a project's page, the same as the button in its head. A running chain is never stopped or restarted.",
     chatTask: "In the chat window, opens and closes the task's description, attachments and comments at the left; works in the reply field too. On a phone it opens the task card.",
+    search: 'Opens and closes the bar that searches tasks, chats, projects and pages. Works everywhere: in a text field, in the chat, over a card.',
   },
   draft: {
     save: 'Save',

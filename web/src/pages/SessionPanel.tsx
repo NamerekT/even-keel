@@ -42,6 +42,7 @@ import './facts.css'
 
 import type { WindowTask } from './TranscriptWindow.js'
 import { ChunkWait } from '../ui/ChunkWait.js'
+import { fromLayerAbove } from '../ui/layers.js'
 import { loadTranscriptWindow } from './chunks.js'
 
 const TranscriptWindow = lazy(async () => ({ default: (await loadTranscriptWindow()).TranscriptWindow }))
@@ -103,8 +104,8 @@ export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatt
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      // Escape in a dialog over the panel — the task card opened from the chat — closes only that dialog.
-      if (event.target instanceof Element && event.target.closest('dialog[open]') !== null) return
+      // Escape in a dialog over the panel — the task card opened from the chat, the search bar — closes only that dialog.
+      if (fromLayerAbove(null, event.target)) return
       if (event.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', onKey)

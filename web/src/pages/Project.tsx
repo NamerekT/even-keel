@@ -11,7 +11,6 @@ import { machineBacklog, machineChain, severalMachines } from '../machineView.js
 import { isNarrow, useNarrow } from '../layout/useNarrow.js'
 import { useWide } from '../layout/useWide.js'
 import { useCommand } from '../live/useCommand.js'
-import { shownWork } from '../../../src/shown-work.js'
 import {
   activeChain,
   backlogTasks,
@@ -19,10 +18,8 @@ import {
   canUnready,
   chainBlocks,
   fixBlockOf,
-  hasLiveSession,
   chainControls,
   chainStatus,
-  issueLink,
   projectLabel,
   projectPages,
   projectSlot,
@@ -32,7 +29,6 @@ import {
   firstControl,
   taskLinks,
   withParents,
-  taskProject,
   trackerTitle,
   type ChainControl,
 } from '../state.js'
@@ -88,14 +84,13 @@ import { chainRunControl } from '../hotkeys/actions.js'
 import { lanesOf } from '../lanes.js'
 import { useHotkey } from '../hotkeys/useHotkeys.js'
 import { ChunkWait } from '../ui/ChunkWait.js'
-import { loadTaskCard } from './chunks.js'
+import { publishChats } from '../search/pageStore.js'
+import { cardAddress, OpenCard } from './OpenCard.js'
 import './project.css'
 
-const TaskCard = lazy(async () => ({ default: (await loadTaskCard()).TaskCard }))
 const OutsideView = lazy(async () => ({ default: (await import('./OutsideView.js')).OutsideView }))
 const BadgeDialog = lazy(async () => ({ default: (await import('./BadgeDialog.js')).BadgeDialog }))
 const ProjectPackages = lazy(async () => ({ default: (await import('../tools/ProjectPackages.js')).ProjectPackages }))
-const CARD_PARAM = 'task'
 const NO_RUNS: Record<string, TaskRun> = {}
 
 export function Project({ state, project: key }: { state: EvenKeelState; project: string }) {
@@ -163,6 +158,8 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const ownTasks = projectTasks(state, key)
   const milestones = useProjectMilestones(key, builtin, ownTasks.map((task) => task.milestone?.label ?? '').join('\u0000'))
   const chats = useProjectChats(key)
+  // The search bar finds the chats the page read (BTN-2084).
+  useEffect(() => publishChats(key, chats.chats), [key, chats.chats])
   // The card's edits, counted for the "Outside the chain" view: it is read apart from the state (BTN-1673).
   const [edits, setEdits] = useState(0)
   // Each card opened over a chat (BTN-2027) counts here: an open card under the chat is raised to the top.
@@ -222,22 +219,11 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const feedFocus = focus === BACKLOG_HASH || focus === SETTINGS_HASH || chatsOpen || helpOpen || ciAt.open ? '' : focus
   const tracker = state.trackers.find((view) => view.projects.includes(key))
   const links = taskLinks(withParents(state.tasks, state.parents?.[key] ?? []), state.sessions, lanesOf(state.chain, key))
-  const opened = new URLSearchParams(location.search).get(CARD_PARAM)
-  const openCard = (task: string) => {
-    const search = new URLSearchParams(location.search)
-    search.set(CARD_PARAM, task)
-    navigate({ search: search.toString(), hash: location.hash }, { state: { card: true }, replace: opened !== null })
-  }
+  const { opened, open: openCard, close: closeCard } = cardAddress(location, navigate)
   // A key in a chat's feed: the card over the chat, which stays open under it.
   const openCardOver = (task: string) => {
     openCard(task)
     setLift((count) => count + 1)
-  }
-  const closeCard = () => {
-    if ((location.state as { card?: boolean } | null)?.card === true) return void navigate(-1)
-    const search = new URLSearchParams(location.search)
-    search.delete(CARD_PARAM)
-    navigate({ search: search.toString(), hash: location.hash }, { replace: true })
   }
   // The project's packages over its page (BTN-802), the settings panel kept open under them.
   const search = new URLSearchParams(location.search)
@@ -416,23 +402,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
           />
         </Suspense>
       )}
-      {opened !== null && (
-        <Suspense fallback={<ChunkWait size="card" label={t.card.loading} onClose={closeCard} />}>
-          <TaskCard
-            task={opened}
-            project={taskProject(state, opened)}
-            link={issueLink(state.trackerUrls, opened)}
-            tracker={state.trackers.find((view) => view.projects.includes(taskProject(state, opened)))?.title ?? null}
-            refused={state.chain.projects[taskProject(state, opened)]?.refused?.[opened] ?? null}
-            work={shownWork(state, taskProject(state, opened), opened)}
-            live={hasLiveSession(state, opened)}
-            lift={lift}
-            onOpen={openCard}
-            onClose={closeCard}
-            onChanged={() => setEdits((count) => count + 1)}
-          />
-        </Suspense>
-      )}
+      {opened !== null && <OpenCard state={state} task={opened} lift={lift} onOpen={openCard} onClose={closeCard} onChanged={() => setEdits((count) => count + 1)} />}
     </section>
   )
   return <CardOverContext.Provider value={openCardOver}>{page}</CardOverContext.Provider>

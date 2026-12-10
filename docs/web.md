@@ -16,6 +16,7 @@ The area is split by subtopic, a file each in `docs/web/`: read this table, then
 | [`session-panel.md`](web/session-panel.md) | The session panel and the chat: the panel, turns, the composer, media and calls |
 | [`event-log.md`](web/event-log.md) | The event log: what the service writes, toasts, unread, `/log` |
 | [`hotkeys.md`](web/hotkeys.md) | Hotkeys: actions, the forms' Ctrl+S and Ctrl+Z with the draft's history, the window, storage by browser |
+| [`search.md`](web/search.md) | The search bar: calling it, its sources, matching and order, the scope chip, tabs and recent, what a pick opens |
 | [`language.md`](web/language.md) | Language and messages: the page's language, translation, message codes and their texts |
 | [`config.md`](web/config.md) | Live config, what a save writes, the groups of the shared settings `/settings` |
 | [`settings-forms.md`](web/settings-forms.md) | What both settings pages share: layout, inheritance marks, tables and selects, the draft and the save bar, token fields, the provider choice |

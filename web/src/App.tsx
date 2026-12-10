@@ -22,6 +22,8 @@ import { Loading } from './ui/Loader.js'
 import { ToastStack } from './ui/Toast.js'
 import { useLive } from './live/context.js'
 import { projectOfPath, projectPath } from './state.js'
+import { SearchBar } from './search/SearchBar.js'
+import { PageCard } from './pages/OpenCard.js'
 import { addOf, legacyAdd } from './accountAdd.js'
 import { AddAccountDialog } from './layout/AddAccountDialog.js'
 import { CliConsent } from './layout/CliCopies.js'
@@ -79,6 +81,7 @@ export function App() {
       <ActivityBar />
       <AppHeader />
       {state !== null && <MachinePanel state={state} />}
+      {state !== null && <SearchBar state={state} />}
       <main className="content">
         <Loading busy={state === null && link !== 'stale'} label={t.app.connecting} fit="page">
           {state === null ? (
@@ -101,6 +104,7 @@ export function App() {
                 <Route path="/machines/:id" element={<MachinePage state={state} />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
+              <PageCard state={state} />
             </BasementSlot.Provider>
           )}
         </Loading>
