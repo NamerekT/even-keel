@@ -400,6 +400,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 433 | [A closed question's notification on a real phone](unverified/notify.md#a-closed-questions-notification-on-a-real-phone-btn-2060) | "Browser and phone" on Android Chrome and the iPhone Home Screen app, ntfy channels | an answered question's notification stays fresh with its buttons, a late push says "now", a replacement sounds, or an open question turns "Answered" after a hub restart; answer from the page as before | — |
 | 434 | [Back from chat to chat on a phone](unverified/page.md#back-from-chat-to-chat-on-a-phone-btn-2071) | anyone opening chats on a phone | the back gesture from an archived chat closes the panel or skips the chat it came from; press its "Continued in …" or the chat's card instead | — |
 | 435 | [A press's new value sooner on the hub](unverified/page.md#a-presss-new-value-sooner-on-the-hub-btn-2068) | anyone pressing a control on the page | the old value stays on screen 0.1–0.5 s after the answer as before; `logs/even-keel.log`'s `state: a build took` lines name the slow parts | — |
+| 436 | [The tucked "Continued from" on a phone](unverified/page.md#the-tucked-continued-from-on-a-phone-btn-2078) | anyone opening a continued chat on a phone | a tap on the tab at the feed's top does not slide the pill out; scroll the feed to its start | — |
 
 ### Waiting for the event / not checked by choice
 

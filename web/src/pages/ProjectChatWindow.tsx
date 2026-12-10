@@ -21,6 +21,7 @@ import { PermissionBanner } from './PermissionBanner.js'
 import { sentLine } from './ChatComposer.js'
 import { encoded } from './fileCopy.js'
 import { chatRenewal, renewalChoice, type ChatRenewal } from './chatRenewal.js'
+import { ChatContinued } from './ChatContinued.js'
 import { ChatMenu } from './ChatMenu.js'
 import { chatTone, type ChatAction } from './projectChats.js'
 import { ChatRenewDialog } from './ChatRenewDialog.js'
@@ -96,7 +97,7 @@ export function ProjectChatWindow({ chat, choice, onClose, onContinue, onChanged
       onOtherAccount={() => onAct(chat, 'continue')}
       headMenu={<ChatMenu chat={chat} className="transcript__more" onAct={onAct} remote={archived ? null : (session?.remoteUrl ?? null)} />}
       lead={renameFailure !== null && <p className="notice notice--error">{say(renameFailure)}</p>}
-      feedTop={chat.previous !== null && <Continued previous={chat.previous} onOpen={onOpen} />}
+      feedTop={chat.previous !== null && <ChatContinued previous={chat.previous} onOpen={onOpen} />}
       mail={archived || chat.sessionId === null ? undefined : (state?.mailbox[chat.sessionId] ?? NO_MAIL)}
       session={archived ? undefined : session}
       onClose={onClose}
@@ -118,34 +119,6 @@ export function ProjectChatWindow({ chat, choice, onClose, onContinue, onChanged
         )
       }
     />
-  )
-}
-
-/**
- * "Continued from …" as a quiet pill at the start of the feed (BTN-1956): the chat this one goes on from, its title read
- * once, opened on a press.
- */
-function Continued({ previous, onOpen }: { previous: string; onOpen: (chat: ChatCard) => void }) {
-  const { query } = useLive()
-  const [found, setFound] = useState<ChatCard | null>(null)
-  useEffect(() => {
-    let alive = true
-    query<ChatCard>('chats/chat', { id: previous }).then(
-      (card) => alive && setFound(card),
-      () => {},
-    )
-    return () => {
-      alive = false
-    }
-  }, [previous])
-  return (
-    <p className="chat-continued">
-      <ContinuedIcon />
-      <span className="chat-continued__words">{t.chats.renew.continued}</span>
-      <button type="button" className="link-button chat-continued__link" disabled={found === null} onClick={() => found !== null && onOpen(found)}>
-        {found?.title ?? t.chats.renew.previous}
-      </button>
-    </p>
   )
 }
 
