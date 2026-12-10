@@ -19,6 +19,11 @@ describe('secretLineOf (BTN-2075)', () => {
     expect(secretLineOf(TOOL, {}, outcomeText('a', 'given'))).toBeUndefined()
   })
 
+  it('tells the model how to put a given secret into a command (BTN-2077)', () => {
+    expect(outcomeText('photos-api-key', 'given')).toContain('node "$EVEN_KEEL_EXEC" exec -- ')
+    expect(outcomeText('photos-api-key', 'given')).toContain('{{secret:photos-api-key}}')
+  })
+
   it("marks the chat's tool line waiting, then given, in a whole transcript only", () => {
     const at = '2026-12-10T10:00:00.000Z'
     const call = { type: 'tool_use', id: 'toolu_1', name: TOOL, input: { name: 'photos-api-key', why: 'Upload photos', service: 'photos.example.com' } }

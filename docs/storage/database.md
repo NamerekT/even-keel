@@ -79,6 +79,7 @@ One row a name, the value JSON:
 - `machines.certificate` — the hub's certificate and its key for machines, PEM, in the clear like the profiles' secrets (`docs/machines.md`).
 - `machines.own` — the id of the machine this installation itself is (`ownMachine`).
 - `machines.keySalt` — the salt of the hub's fingerprints of account keys (`hubKeySalt`, EKR-159, `docs/machines/machine-side.md`, "A key's fingerprint").
+- `secrets.runKey` — the hub's secret the sessions' launch keys of `ek-secret` are signed with (`hubRunKey`, BTN-2077, `docs/sessions/secrets.md`, "In a command"); the brief carries it to the machines.
 - `memory.transferred` — the projects whose `memory_records` went into their memory repository (`transferRecords`).
 - `memory.folders` — by machine elsewhere, its folders bound to a project's memory beyond its pool, `{project, folder}[]` (`MemoryFolders`, `docs/sessions/memory.md`).
 - `config.own` — the machines, the hub's own one too, whose `settings.json` and `CLAUDE.md` stay out of the global configuration's sync, ids (`OwnConfigs`, `docs/sessions/memory.md`).

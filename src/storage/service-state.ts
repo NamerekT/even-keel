@@ -21,7 +21,8 @@ import type { Queryable } from './database.js'
  * `notify.held` — the notifications held over the quiet hours for the digest (`HeldEvent[]`, BTN-123);
  * `notify.actions` — the actions notifications offered and not done yet (`IssuedAction[]`, BTN-123);
  * `notify.telegram` — the Telegram bots' next update by channel and their messages with buttons (`TelegramStore`, BTN-2034);
- * `notify.pushed` — the Web Push and ntfy notifications to replace or clear once their event is closed (`PushedRecord[]`, BTN-2060).
+ * `notify.pushed` — the Web Push and ntfy notifications to replace or clear once their event is closed (`PushedRecord[]`, BTN-2060);
+ * `secrets.runKey` — the secret the sessions' launch keys of `ek-secret` are signed with (`string`, BTN-2077, `hubRunKey`).
  */
 export type StateName =
   | 'updates.dismissed'
@@ -36,6 +37,7 @@ export type StateName =
   | 'machines.certificate'
   | 'machines.own'
   | 'machines.keySalt'
+  | 'secrets.runKey'
   | 'memory.transferred'
   | 'memory.folders'
   | 'config.own'

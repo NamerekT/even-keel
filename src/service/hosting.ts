@@ -29,6 +29,7 @@ import { stepJobs } from '../jobs/runner.js'
 import { trustFolder } from '../claude/trust.js'
 import { leaksInventory } from './leaks-inventory.js'
 import { askedSecretsControl } from './secret-requests.js'
+import { useSecret } from '../secret-requests/use.js'
 import { applyProjectLeaks, projectLeakServers, returnProjectLeak } from './leak-choices.js'
 import { gitSwitchBlock, turnGitOn, uncommittedChanges } from '../projects/git-mode.js'
 import { removalBlock } from '../projects/removal.js'
@@ -173,6 +174,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'secrets'
   | 'secretRequests'
   | 'keptSecrets'
+  | 'runKeySecret'
   | 'stateChanged'
   | 'server'
   | 'sessionAccount'
@@ -704,6 +706,15 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       ctx.dispatcher.holdTask(run.project, run.task, outsiderHold(run.task, held, false))
       return held
     },
+    secretUse: (body) =>
+      useSecret(
+        {
+          secret: ctx.runKeySecret,
+          kept: ctx.keptSecrets,
+          used: (owner, name) => console.log(`secrets: ${name} of ${projectLabel(ctx.configStore.current, owner.project)} used by ${owner.task === null ? `chat ${owner.chat}` : owner.task}`),
+        },
+        body,
+      ),
     checkReport: (sessionId, report) => {
       const run = handoffsOf(ctx.launches, sessionId)
       if (run === undefined) return false

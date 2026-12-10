@@ -16,6 +16,11 @@ describe('isCallTimeout', () => {
     expect(isCallTimeout(new Error('stop failed'))).toBe(false)
     expect(isCallTimeout('timed out')).toBe(false)
   })
+
+  it("names the call without its --settings, which may carry a session's launch key (BTN-2077)", () => {
+    const settings = JSON.stringify({ env: { EVEN_KEEL_RUN_PASS: 'ek1.payload.signature' } })
+    expect(new CallTimeout('claude', ['--bg', '--settings', settings, '-n', 'ABC-1']).message).toBe('claude --bg --settings … -n ABC-1 timed out')
+  })
 })
 const env = process.env
 

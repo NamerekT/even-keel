@@ -74,6 +74,17 @@ export class KeptSecrets {
     return rows[0]?.value
   }
 
+  /**
+   * The value as the session of `caller` may use it (`ek-secret`, BTN-2077): the project's to any of its sessions, a
+   * task's or a chat's only to that task's or chat's. `undefined` — none it may use.
+   */
+  async valueFor(caller: { project: string; task: string | null; chat: string | null }, name: string): Promise<string | undefined> {
+    const known = this.byProject.get(caller.project)?.get(name)
+    if (known === undefined) return undefined
+    const mine = known.scope === 'project' || (known.scope === 'task' ? known.owner === caller.task : known.owner === caller.chat)
+    return mine ? this.value(caller.project, name) : undefined
+  }
+
   /** `false` — there was no such secret. */
   async remove(project: string, name: string): Promise<boolean> {
     if (!this.has(project, name)) return false

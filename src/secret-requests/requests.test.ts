@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { SecretsMcp } from './mcp.js'
+import { outcomeText } from './outcome.js'
 import { SecretRequests, type SecretCaller, type SecretRequestsDeps } from './requests.js'
 
 const P = '11111111-1111-4111-8111-111111111111'
@@ -93,7 +94,8 @@ describe('SecretsMcp (BTN-2075)', () => {
     const seen: SecretCaller[] = []
     const mcp = new SecretsMcp({ ask: async (caller) => (seen.push(caller), 'given') }, '1.0.0')
     const reply = await mcp.handle(call(ask), { project: P, task: null, chat: 'chat-1' })
-    expect(textOf(reply)).toBe('The user gave the secret "photos-api-key". Even Keel keeps its value; it is not shown to you.')
+    expect(textOf(reply)).toBe(outcomeText('photos-api-key', 'given'))
+    expect(textOf(reply)).toMatch(/^The user gave the secret "photos-api-key"\. Even Keel keeps its value; it is not shown to you\./)
     expect(seen).toEqual([{ project: P, task: null, chat: 'chat-1' }])
   })
 

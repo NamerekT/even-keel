@@ -23,7 +23,12 @@ const OPENINGS: [string, SecretOutcome][] = [
 export function outcomeText(name: string, outcome: SecretOutcome): string {
   switch (outcome) {
     case 'given':
-      return `The user gave the secret "${name}". Even Keel keeps its value; it is not shown to you.`
+      return (
+        `The user gave the secret "${name}". Even Keel keeps its value; it is not shown to you. ` +
+        `To use it, run the command through Even Keel's wrapper with {{secret:${name}}} where the value goes: ` +
+        `node "$EVEN_KEEL_EXEC" exec -- <command> <arguments with {{secret:${name}}}>. ` +
+        'The wrapper puts the value into the arguments and masks it in the output; never try to read or print the value itself.'
+      )
     case 'declined':
       return `The user declined to give the secret "${name}". Do not ask for it again unless the user says so.`
     case 'unattended':

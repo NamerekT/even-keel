@@ -1,4 +1,5 @@
 import { newKeySalt } from '../account/key-print.js'
+import { newRunKeySecret } from '../secret-requests/run-key.js'
 import type { Queryable } from '../storage/database.js'
 import { setStateValue, stateValue } from '../storage/service-state.js'
 import { createCertificate, type HubCertificate } from './cert.js'
@@ -30,5 +31,17 @@ export async function hubKeySalt(db: Queryable): Promise<string> {
   if (typeof kept === 'string' && kept !== '') return kept
   const made = newKeySalt()
   await setStateValue(db, 'machines.keySalt', made)
+  return made
+}
+
+/**
+ * The secret the sessions' launch keys are signed with (`mintRunKey`, BTN-2077), made at the first call and kept in the
+ * state database (`secrets.runKey`): a new one would leave every running session's key unknown.
+ */
+export async function hubRunKey(db: Queryable): Promise<string> {
+  const kept = await stateValue(db, 'secrets.runKey')
+  if (typeof kept === 'string' && kept !== '') return kept
+  const made = newRunKeySecret()
+  await setStateValue(db, 'secrets.runKey', made)
   return made
 }

@@ -32,6 +32,11 @@ export interface HubBrief {
   links?: Record<string, string>
   /** The salt of `accounts`' key fingerprints (`hubKeySalt`, EKR-159): the machine prints its own folders' keys on it. */
   keySalt?: string
+  /**
+   * The secret the sessions' launch keys of `ek-secret` are signed with (`hubRunKey`, BTN-2077): the machine mints its
+   * sessions' keys on it and the hub reads them. A hub before it sends none, and the sessions get no key.
+   */
+  runKey?: string
   /** Routes whose servers belong to the hub; never their targets or credentials. */
   hubServers?: string[]
   /** The providers whose checked CLI copy the hub downloaded with consent: the machine downloads its own by it (BTN-1516). */
@@ -168,6 +173,8 @@ export class BriefCopy {
   links(): Record<string, string> { return this.brief.links ?? {} }
   /** The salt of the hub's key fingerprints; `undefined` — a hub before EKR-159. */
   keySalt(): string | undefined { return this.brief.keySalt }
+  /** What the sessions' launch keys are signed with; `undefined` — no brief yet, or a hub before BTN-2077. */
+  runKey(): string | undefined { return this.brief.runKey }
   hubServers(): string[] { return this.brief.hubServers ?? [] }
   cliConsent(): string[] { return this.brief.cliConsent ?? [] }
   tracker(project: string) { return this.brief.trackers?.[project] }

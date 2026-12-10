@@ -5,6 +5,7 @@ import { CLAUDE } from '../claude/name.js'
 import { isPlain } from '../config.js'
 import { TRANSCRIPT_PART_BYTES, type ChatStart, type MachineChats, type TranscriptPart } from '../machine/services.js'
 import { fail } from '../notice/notice.js'
+import { runKeyEnv } from '../secret-requests/run-key.js'
 import { replyParts } from '../sessions/ask.js'
 import { typedText } from '../sessions/commandPrompt.js'
 import { FEED_SIZE } from '../sessions/transcript.js'
@@ -17,6 +18,7 @@ export type MachineChatsContext = Pick<MachineContext,
   | 'agentStatus'
   | 'approved'
   | 'branchOf'
+  | 'brief'
   | 'chatSessions'
   | 'chatSettingsFor'
   | 'chatTitles'
@@ -47,6 +49,8 @@ export type MachineChatsContext = Pick<MachineContext,
 export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
   const startOf = (project: string, chat: string, folder: string, start: Omit<ChatStart, 'account'>, agent: string): SessionStart => {
     const config = ctx.configStore.current
+    const packages = ctx.packages.chatStartOf(project, chat, agent, start.packages ?? {})
+    const env = runKeyEnv(packages.mcp, { project, task: null, chat }, ctx.brief.runKey())
     return {
       name: chat,
       ...(agent === CLAUDE && { autoTitle: true }),
@@ -58,7 +62,8 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
       mainBranch: ctx.branchOf(project),
       ...(agent !== CLAUDE && config.execution[agent] === 'bypass' ? { bypassSandbox: true } : {}),
       ...(agent === CLAUDE ? { settings: ctx.chatSettingsFor(project, folder, start.packages ?? {}) } : {}),
-      ...ctx.packages.chatStartOf(project, chat, agent, start.packages ?? {}),
+      ...packages,
+      ...(env === undefined ? {} : { env }),
       ...(isPlain(config, project) ? { outsideRepo: true } : {}),
     }
   }

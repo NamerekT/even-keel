@@ -7,7 +7,7 @@ import type { AgentEntry } from '../sessions/agents.js'
 import { CallTimeout, FolderCalls, type CallOptions, type CallOutput } from './calls.js'
 import { NoticeError } from '../notice/notice.js'
 import { expandPromptFile } from '../sessions/prompt-file.js'
-import { callFailure, ClaudeCli, fittedArgs, launchedJob, parseWarmAnswer, parseWriteAnswer, promptArg, resolveClaudeBinary, resumeArgs, resumedAs, sessionArgs, warmArgs, writeArgs } from './cli.js'
+import { callFailure, ClaudeCli, fittedArgs, launchedJob, parseWarmAnswer, parseWriteAnswer, promptArg, resolveClaudeBinary, resumeArgs, resumedAs, sessionArgs, warmArgs, withSettingsEnv, writeArgs } from './cli.js'
 
 // EKR-102: at the service's start the chain's `claude agents` timed out behind the /context probes and paused the chain.
 describe('ClaudeCli.stop in a clogged folder queue', () => {
@@ -197,6 +197,16 @@ describe('sessionArgs', () => {
     expect(resumeArgs('s-1', 'answer', false, 'ABC-1', null, { effort: 'max' })).toEqual([...sessionArgs('ABC-1', null, { effort: 'max' }), '--resume', 's-1', 'answer'])
     expect(warmArgs('s-1', 'opus', { effort: 'high' }).slice(9, 15)).toEqual(['--permission-mode', 'dontAsk', '--model', 'opus', '--effort', 'high'])
     expect(warmArgs('s-1', 'opus')).not.toContain('--effort')
+  })
+})
+
+describe('withSettingsEnv', () => {
+  it("puts the start's variables into the settings' env, over the ones the settings hold (BTN-2077)", () => {
+    const start = { settings: JSON.stringify({ model: 'opus', env: { A: 'old', C: 'c' } }), env: { A: 'new', B: 'b' } }
+    expect(JSON.parse(withSettingsEnv(start).settings!)).toEqual({ model: 'opus', env: { A: 'new', B: 'b', C: 'c' } })
+    expect(JSON.parse(withSettingsEnv({ env: { B: 'b' } }).settings!)).toEqual({ env: { B: 'b' } })
+    const plain = { settings: '{}' }
+    expect(withSettingsEnv(plain)).toBe(plain)
   })
 })
 

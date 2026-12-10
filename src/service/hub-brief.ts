@@ -40,6 +40,8 @@ export interface BriefSources {
   links?: () => Record<string, string>
   /** The salt `accounts` prints keys on (EKR-159). */
   keySalt?: string
+  /** The secret the sessions' launch keys are signed with (BTN-2077). */
+  runKey?: string
   /** The machine's folders bound to projects' memory beyond its pool (BTN-1648); a machine elsewhere only. */
   memory?: () => MemoryFolder[]
   /** The machine's "Own configuration" (BTN-1745); a machine elsewhere only, the own one reads the hub's store. */
@@ -77,6 +79,7 @@ export function hubBrief(sources: BriefSources): HubBrief {
     ...(sources.accounts === undefined ? {} : { accounts: sources.accounts() }),
     ...(sources.links === undefined ? {} : { links: sources.links() }),
     ...(sources.keySalt === undefined ? {} : { keySalt: sources.keySalt }),
+    ...(sources.runKey === undefined ? {} : { runKey: sources.runKey }),
     hubServers: sources.hubServers?.() ?? [],
     ...(sources.cliConsent === undefined ? {} : { cliConsent: sources.cliConsent() }),
     trackers: Object.fromEntries(projects.flatMap((project) => { const tracker = sources.tracker?.(project); return tracker === undefined ? [] : [[project, tracker]] })),

@@ -407,7 +407,7 @@ export class CodexCli {
     try {
       child = spawn(this.bin(), args, {
         cwd,
-        env: this.envOf(home),
+        env: { ...this.envOf(home), ...start.env },
         detached: true,
         stdio: ['pipe', fd, fd],
         windowsHide: true,

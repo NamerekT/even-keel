@@ -61,6 +61,7 @@ import { UpdateWatcher } from '../updates/watcher.js'
 import { firstRun } from '../setup.js'
 import { PassMemo } from '../pass-memo.js'
 import type { ServiceContext } from '../service.js'
+import { runKeyEnv } from '../secret-requests/run-key.js'
 import type { MachineContext } from './machine-context.js'
 
 export { logStartupDialogs, wireContextWindows, wireMonitor, wireOwners } from './session-monitor.js'
@@ -720,22 +721,26 @@ export function wirePlanFor(ctx: ChoiceContext & { unattended: () => boolean; pr
   }
 }
 
-type AgentExtras = Pick<SessionStart, 'bypassSandbox' | 'mcp' | 'plugins' | 'protection' | 'mainBranch' | 'contextWindow' | 'outsideRepo' | 'effort'>
+type AgentExtras = Pick<SessionStart, 'bypassSandbox' | 'mcp' | 'plugins' | 'protection' | 'mainBranch' | 'contextWindow' | 'outsideRepo' | 'effort' | 'env'>
 
 /** The agents whose chain sessions take a window through `SessionStart.contextWindow`; Claude's goes in its settings. */
 const WINDOW_KEYS: Readonly<Record<string, WindowKey>> = { [CODEX]: 'codexAutoCompactWindow', [OPENCODE]: 'openCodeAutoCompactWindow' }
 
-export function wireAgentExtras(ctx: Pick<ChoiceContext, 'configStore' | 'runOfTask'> & Pick<AccountsContext, 'branchOf' | 'packages'>): (home: AccountHome, project: string | undefined, task: string) => AgentExtras {
+/** `runKey` — what the launch keys of `ek-secret` are signed with, from the hub's brief (BTN-2077). */
+export function wireAgentExtras(ctx: Pick<ChoiceContext, 'configStore' | 'runOfTask'> & Pick<AccountsContext, 'branchOf' | 'packages'> & { runKey?: () => string | undefined }): (home: AccountHome, project: string | undefined, task: string) => AgentExtras {
   return (home: AccountHome, project: string | undefined, task: string): AgentExtras => {
     const key = WINDOW_KEYS[home.agent]
     const window = key === undefined ? undefined : chainWindowOf(ctx.configStore.current, project, key)
     const effort = effortFor(ctx.runOfTask(project, task), home.agent)
+    const packages = project === undefined ? undefined : ctx.packages.startOf(project, task, home.agent)
+    const env = project === undefined ? undefined : runKeyEnv(packages?.mcp, { project, task, chat: null }, ctx.runKey?.())
     return {
       ...(effort === null ? {} : { effort }),
       protection: (project === undefined ? undefined : ctx.configStore.current.settings[project]?.protection) ?? ctx.configStore.current.protection,
       ...(project === undefined ? {} : { mainBranch: ctx.branchOf(project) }),
       ...(home.agent !== CLAUDE && ctx.configStore.current.execution[home.agent] === 'bypass' ? { bypassSandbox: true } : {}),
-      ...(project === undefined ? {} : ctx.packages.startOf(project, task, home.agent)),
+      ...packages,
+      ...(env === undefined ? {} : { env }),
       ...(window === undefined ? {} : { contextWindow: window }),
       ...(project !== undefined && isPlain(ctx.configStore.current, project) ? { outsideRepo: true } : {}),
     }

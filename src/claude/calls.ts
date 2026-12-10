@@ -19,10 +19,13 @@ export interface CallOutput {
   stderr: string
 }
 
-/** The caller stopped waiting; the call itself was left to finish. */
+/**
+ * The caller stopped waiting; the call itself was left to finish. Its message goes to the log, so `--settings`' value
+ * is left out: its `env` may carry a session's launch key (`withSettingsEnv`, BTN-2077).
+ */
 export class CallTimeout extends Error {
   constructor(file: string, args: string[]) {
-    super(`${file} ${args.join(' ')} timed out`)
+    super(`${file} ${args.map((arg, at) => (args[at - 1] === '--settings' ? '…' : arg)).join(' ')} timed out`)
     this.name = 'CallTimeout'
   }
 }

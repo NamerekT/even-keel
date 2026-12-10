@@ -48,7 +48,7 @@ function setup(status: 'idle' | 'busy' | 'shell', question?: string, hung = fals
     agents, monitor, liveView, agentStatus, stopIn, resumeIn, launchIn, toldInbox, typedIn, approved, mailbox, chatSessions, startedPackages,
     homeOf: () => ({ ...home, agent }), agentOf: () => ({ reply }), daemons: { prepare: vi.fn() },
     configStore: { current: { settings: {}, execution: {}, projects: {}, ...config } }, branchOf: () => 'dev',
-    packages: { chatStartOf, chatNamesFor }, chatSettingsFor,
+    packages: { chatStartOf, chatNamesFor }, chatSettingsFor, brief: { runKey: () => undefined },
   } as unknown as MachineChatsContext)
   return {
     send: (prompt = start.prompt) => chats.send('project', chat, { ...start, prompt }),
