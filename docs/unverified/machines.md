@@ -538,14 +538,6 @@ Assumed: after a link the machine's next brief carries it, its `accountsHere` na
 
 To check, on the benches: a hub with an OpenCode folder through Copilot and a machine elsewhere with its own; link them from the machine's view, start an OpenCode task pinned to the machine, unlink, remove the folder there. Then a hub with a free OpenCode folder and a machine without one: the machine's log says the free folder was made and the task runs. A row in `docs/verified/machines.md`.
 
-## A link by hand outgrown by a sign-in to another account (EKR-202)
-
-A link by hand is checked on every read, not only when it is made ([`../machines/pool.md`](../machines/pool.md), "The project's account on a machine"): once both sides know their account and they differ, the machine's `folderHere` passes over the linked folder, and the hub drops the link, logs it and marks the folder's row with `machines.linkOutgrown`. Covered by unit tests only: `account-here.test.ts`, `account-links.test.ts`, `machine-account-commands.test.ts`, `machineAccountView.test.ts`, `machineRows.test.ts`.
-
-Assumed: after a folder there is signed in again as another account, the machine's next facts carry the new e-mail in its `accounts` and the new claude.ai account in `identities`, so the hub's next brief drops the link; until then the machine already runs the hub folder in a folder of its own account, if it has one. If not: the hub's account keeps running on the other account's limits there, the launch is held by that account's spent limit, or the row never says the link is gone.
-
-To check, on the benches: a hub Claude folder and a machine folder of the same account linked by hand; sign the machine's folder in to another account; the hub's log says the link is dropped, the row shows the notice with "Hide", a task pinned to the machine runs in the machine's folder of the hub folder's account, and "Hide" takes the notice off. A row in `docs/verified/machines.md`.
-
 ## A cloud folder found on a machine by its cloud account (EKR-172)
 
 A Claude folder on Bedrock, Vertex or Foundry is told in the brief by the non-secret part of its connection (`cloudAccount`, [`../machines/pool.md`](../machines/pool.md), "The project's account on a machine"): Bedrock — the AWS account id and the region, Vertex — the project and the region, Foundry — the resource name. The machine takes its folder of the same mark under any name. Covered by unit tests only: `cloud-account.test.ts`, `account-here.test.ts`, `folders-here.test.ts`.
