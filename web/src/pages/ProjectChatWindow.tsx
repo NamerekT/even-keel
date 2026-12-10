@@ -18,6 +18,7 @@ import { askAnswers, NO_PICK, permissionAnswer, pickAnswer, type Pick } from './
 import { PackagesBanner } from './PackagesBanner.js'
 import { usePackagesClosed } from './packagesClosed.js'
 import { PermissionBanner } from './PermissionBanner.js'
+import { SecretBanner } from './SecretBanner.js'
 import { sentLine } from './ChatComposer.js'
 import { encoded } from './fileCopy.js'
 import { chatRenewal, renewalChoice, type ChatRenewal } from './chatRenewal.js'
@@ -183,6 +184,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const menu = useChatMenu(chat.project, null, chat.agent, chat.id)
   const { state, query, deliver } = useLive()
   const mail = chat.sessionId === null ? undefined : state?.mailbox[chat.sessionId]
+  const secret = state?.secretRequests?.find((card) => card.chat === chat.id)
   const { text, files, setText, setFiles, attach, sending, failure, dismissFailure, landing, send } = useChatDraft({ project: chat.project, task: chat.id }, chat.sessionId ?? chat.id, mail)
   const [renewal, setRenewal] = useState<ChatRenewal | null>(null)
   const [pending, setPending] = useState<string | null>(null)
@@ -300,6 +302,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
           />
         )}
       </FoldPresence>
+      <FoldPresence className="chat__ask">{secret !== undefined && <SecretBanner key={secret.id} card={secret} />}</FoldPresence>
       <FoldPresence className="chat__banner">
         {failure && (
           <ComposerBanner tone="error" onClose={dismissFailure}>

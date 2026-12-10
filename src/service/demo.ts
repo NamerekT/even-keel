@@ -20,6 +20,7 @@ type DemoContext = Pick<ServiceContext,
   | 'hub'
   | 'launches'
   | 'leakChoices'
+  | 'keptSecrets'
   | 'mergeMarks'
   | 'taskRuns'
   | 'promptLanguage'
@@ -62,6 +63,7 @@ export function wireDemo(ctx: DemoContext, homes: DemoContext['homes'] = ctx.hom
       ctx.mergeMarks.forget(project)
       ctx.taskRuns.forget(project)
       ctx.leakChoices.forget(project)
+      ctx.keptSecrets.forget(project)
     },
     changed: () => ctx.hub.broadcastSoon('state', ctx.getState),
   })

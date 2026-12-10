@@ -49,6 +49,12 @@ describe('feedEntries', () => {
     expect(entries.map((entry) => entry.kind)).toEqual(['tools', 'line', 'tools'])
   })
 
+  it('shows a secret request as a line of its own, never folded into a group (BTN-2075)', () => {
+    const secret: FeedLine = { ...call(0, 'mcp__plugin_secrets_secrets__secret_request', 'x'), secret: { name: 'API_KEY', outcome: 'given' } }
+    const entries = feedEntries([call(0, 'Read', 'a'), secret, call(0, 'Read', 'b')])
+    expect(entries.map((entry) => entry.kind)).toEqual(['tools', 'line', 'tools'])
+  })
+
   it('puts a time mark between events more than five minutes apart', () => {
     const entries = feedEntries([text(0), call(1, 'Read', 'a'), call(9, 'Read', 'b'), text(14), text(20)])
     expect(entries.map((entry) => (entry.kind === 'gap' ? `gap ${entry.at}` : entry.kind))).toEqual([

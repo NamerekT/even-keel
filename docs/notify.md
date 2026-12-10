@@ -16,7 +16,7 @@ The source is the event log (`EventLog.add`, `docs/web/event-log.md`): the notif
 
 | Kind | Group | Entry of the event log | Action |
 | --- | --- | --- | --- |
-| `ask` | need | `eventLog.ask`; the question is the session's `ask` | answer by an option |
+| `ask` | need | `eventLog.ask`; the question is the session's `ask`. Also `eventLog.secret`, a session waiting for a secret ([below](#a-secret-request)) | answer by an option; none for a secret |
 | `push` | need | `eventLog.push`: a session's `PushNotification` call ([below](#a-sessions-push)) | — |
 | `chainHeld` | need | `eventLog.chainHeld`, the cause in its text | — |
 | `limitSwitch` | need | `eventLog.limit` while another account can take over (below) | switch to it (`AccountControl.switchTo`) |
@@ -106,6 +106,13 @@ a task's. It opens `/p/<project>#<chat id>`: the project page opens the Chats pa
 hash staying the chat's (BTN-2071), an archived chat too; a chat the service no longer knows leaves the list open. The title names the chat by its
 title (`chatTitleOf`) or "Chat", never by its `chat-…` id. It has no action (`action: null`), so no answer buttons — a tap
 opens it, Telegram gives "Open the page": a chat is answered through `chats/send`, not `answerSession`.
+
+### A secret request
+
+A session waiting for a secret (BTN-2075, [secret requests](sessions/secrets.md)) is the event log's `eventLog.secret`,
+written by `watchedOf` for each open request: the secret's name and the task, or the project, chat and its title. In
+the channels it is an `ask` event with no action (`classify`), its glue key the chat or task with the secret's name; a
+tap opens that chat. The message carries only the name: a value is given on the page alone, never through a channel.
 
 ## Where it is kept
 

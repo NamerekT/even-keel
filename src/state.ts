@@ -514,6 +514,10 @@ export interface EvenKeelState {
   machineSignIns?: import('./link/view.js').MachineSignIn[]
   /** The chats' sign-in cards (BTN-2024): a session on a refused sign-in, or a wait for its sign-in; absent — an older service. */
   signIns?: import('./sessions/signins.js').SignInCard[]
+  /** The sessions' open secret requests (BTN-2075): a banner over the chat's field; absent — an older service. */
+  secretRequests?: import('./secret-requests/requests.js').SecretRequestCard[]
+  /** The secrets given to sessions, by project, names and dates only (BTN-2075); a project without any is left out. */
+  keptSecrets?: Record<string, import('./secret-requests/store.js').KeptSecretView[]>
   /** The machines asking to join by the address (BTN-1620): a window in every tab; absent — an older service. */
   machineRequests?: import('./link/view.js').MachineRequest[]
   /**

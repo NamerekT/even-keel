@@ -29,6 +29,7 @@ import { SIGN_IN_CONTINUE } from './signins.js'
 import { withoutToolHint } from './tool-hint.js'
 import { tookOf } from './took.js'
 import { callEnd } from './checks.js'
+import { secretLineOf } from '../secret-requests/outcome.js'
 
 /** The CLI's refusal of a sign-in that ran out, "Login expired · Please run /login" (BTN-2024), whatever `error` it names. */
 const SIGN_IN_ASKED = /\bplease run \/login\b/i
@@ -319,6 +320,8 @@ export class TranscriptFold {
           if (block.name === 'Read' && typeof input.file_path === 'string') this.readFiles.set(block.id, input.file_path.split(/[\\/]/).pop()!)
         }
         if (this.whole && block.name === SHARE_TOOL) line.share = shareOf(input, entry.cwd ?? '')
+        const secret = this.whole ? secretLineOf(block.name, input) : undefined
+        if (secret !== undefined) line.secret = secret
         // A call without a single question (input the CLI could not parse, BTN-304) is no question: an ordinary tool and its error.
         const questions = block.name === ASK_TOOL ? questionsOf(input) : []
         if (questions.length > 0) {
@@ -350,6 +353,11 @@ export class TranscriptFold {
         if (took !== undefined) call.took = took
         if (call.detail !== undefined) call.ended = callEnd(call.detail, block.is_error === true, resultText(block.content))
         if (this.extras.results === true) call.result = resultText(block.content)
+        if (call.secret !== undefined) {
+          const secret = secretLineOf(call.name ?? '', { name: call.secret.name }, resultText(block.content))
+          if (secret === undefined) delete call.secret
+          else call.secret = secret
+        }
       }
       this.runningTools.delete(block.tool_use_id)
       const name = this.callTools.get(block.tool_use_id)

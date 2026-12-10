@@ -5,6 +5,7 @@ import { isTasksUrl } from '../taskmcp/server.js'
 import { isMemoryUrl } from '../memory/mcp.js'
 import { getsCi, isCiUrl } from '../ci/mcp.js'
 import { isLogbookUrl } from '../logbook/server.js'
+import { isSecretsUrl } from '../secret-requests/mcp.js'
 import { current, enabledPackages, installsFor, pluginKey, type OwnPackages, type PackageInstall, type PackagesFile, type SessionReach } from './model.js'
 
 const ROUTE = /^\/mcp\/([^/]+)\/([^/]+)@([^/@]+)\/([^/]+)$/
@@ -101,9 +102,10 @@ export function sessionPackages(
       if (ci && !getsCi(task)) continue
       // The tasks server learns the session's task from its address: the session's own task is in its prompt (BTN-768);
       // the memory server stamps it on what the session writes (BTN-1029); the logbook knows the caller by it (BTN-1782);
-      // the CI server tells a fix of main from a chat by it (BTN-2043).
-      const named = ci || isTasksUrl(entry.entry.url) || isMemoryUrl(entry.entry.url) || isLogbookUrl(entry.entry.url)
-      const caller = task !== null && named ? `?task=${encodeURIComponent(task)}` : chat !== null && isLogbookUrl(entry.entry.url) ? `?chat=${encodeURIComponent(chat)}` : ''
+      // the CI server tells a fix of main from a chat by it (BTN-2043); the secrets server knows whose request it is (BTN-2075).
+      const byChat = isLogbookUrl(entry.entry.url) || isSecretsUrl(entry.entry.url)
+      const named = ci || isTasksUrl(entry.entry.url) || isMemoryUrl(entry.entry.url) || byChat
+      const caller = task !== null && named ? `?task=${encodeURIComponent(task)}` : chat !== null && byChat ? `?chat=${encodeURIComponent(chat)}` : ''
       mcp.push({ name: server, plugin: record.plugin?.name ?? null, url: `${places.gateway}${routeOf(places.projectId, name, id, server)}${caller}` })
     }
   }

@@ -81,6 +81,22 @@ describe('observe', () => {
     })
   })
 
+  it('writes a session that waits for a secret once, by its name, opening its chat or its task (BTN-2075)', () => {
+    const chat = 'chat-1b425b210792'
+    const [photos, mail] = ['photos-api-key', 'mail-password']
+    const card = { name: photos, why: 'w', service: 's', project: 'p1', since: '2026-12-10T10:00:00Z' }
+    const waiting = {
+      ...none,
+      secretRequests: [{ ...card, id: 'r1', task: null, chat }, { ...card, id: 'r2', name: mail, task: 'ABC-1', chat: null }],
+      chats: [{ id: chat, project: 'p1', name: 'Photos' }],
+    } as unknown as WatchInput
+    expect(step(none, waiting)).toEqual([
+      { level: 'warning', notice: notice('eventLog.secret', { project: 'p1', chat, chatName: 'Photos', secret: photos }), place: { view: 'chat', project: 'p1', chat } },
+      { level: 'warning', notice: notice('eventLog.secret', { task: 'ABC-1', secret: mail }), place: { view: 'ask', project: 'p1', task: 'ABC-1' } },
+    ])
+    expect(step(waiting, waiting)).toEqual([])
+  })
+
   it('gives each kind of event its level and place', () => {
     const red = { ...none, fixes: { p1: [{ id: 'ABC-FIX.1', red: 'abc1234def', at: '2026-11-05T11:00:00Z', end: null }] } } as WatchInput
     expect(step(none, red)).toEqual([

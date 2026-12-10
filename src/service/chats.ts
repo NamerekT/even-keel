@@ -9,8 +9,9 @@ import { replyParts } from '../sessions/ask.js'
 import { typedText } from '../sessions/commandPrompt.js'
 import type { ServiceContext } from '../service.js'
 import type { LinkedMachine } from './machine-link.js'
+import { chatArchived } from './secret-requests.js'
 
-type ChatsContext = Pick<ServiceContext, 'configStore' | 'db' | 'machineLink' | 'mailbox' | 'packages' | 'promptLanguage' | 'stateChanged' | 'writes'>
+type ChatsContext = Pick<ServiceContext, 'configStore' | 'db' | 'keptSecrets' | 'machineLink' | 'mailbox' | 'packages' | 'promptLanguage' | 'secretRequests' | 'stateChanged' | 'writes'>
 
 /** How often the chats keep what their sessions said and the day-old ones go to the archive. */
 export const CHATS_SWEEP_MS = 60_000
@@ -77,6 +78,7 @@ export async function wireProjectChats(ctx: ChatsContext): Promise<ProjectChats>
     accounts: (machine) => link.mirror(machine)?.page.panel()?.accounts.map((entry) => ({ key: entry.key, agent: entry.agent })),
     language: (project) => ctx.promptLanguage(project),
     changed: () => ctx.stateChanged(),
+    archived: (id, successor) => void chatArchived(ctx, id, successor),
     log: (line) => console.log(line),
     now: () => new Date(),
     ceiling: () => ctx.configStore.current.chatSessions,

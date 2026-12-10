@@ -1,6 +1,6 @@
 # Packages
 
-A package is a plugin or an MCP server. Even Keel keeps a set of them per project and gives it to chain sessions and the page's [project chats](chat.md#project-chats) at every launch: a pinned version, installed with one button and updated with another, while a running task stays on the version it started with. A package you turn on or off for the project reaches the next session of every task, a postponed one too.
+A package is a plugin or an MCP server. Even Keel keeps a set of them per project and gives it to chain sessions and the page's [project chats](project-chats.md) at every launch: a pinned version, installed with one button and updated with another, while a running task stays on the version it started with. A package you turn on or off for the project reaches the next session of every task, a postponed one too.
 
 The keys of packages, entered in the catalog, are kept in Even Keel's `.env`. MCP servers run behind a local gateway of Even Keel, so the keys never reach a session.
 
@@ -78,6 +78,10 @@ The `logbook` package lets a session search and read the project's earlier sessi
 When the old session's machine is not connected to the hub, the session reads the copy Tally keeps, which may lack the last few minutes and cuts long texts; a task's session is also told once the machine is back. With stats off there is no copy, and the session is told the machine is away.
 
 When a project's tasks and chats run on more than one machine and the package is off, Even Keel offers it: the project's "What sessions get" turns blue, and its packages open with "Add the logbook package?". Add turns it on for the project; "Not now" hides the offer for that project in this browser.
+
+## The `secrets` package
+
+The `secrets` package lets a session ask you for an API key, a password or a code: you type it on the page, and the session learns only that you gave it or declined ([in the chat](chat.md#a-secret-the-session-asks-for), [how it works](../sessions/secrets.md)). It is off until you turn it on for a project or a chat.
 
 ## What other agents get
 

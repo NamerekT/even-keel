@@ -1,0 +1,66 @@
+import { fail } from '../notice/notice.js'
+import type { AskedSecretsControl } from '../server-control.js'
+import { SecretRequests } from '../secret-requests/requests.js'
+import type { ServiceContext } from '../service.js'
+import { projectLabel } from '../config.js'
+
+type SecretsContext = Pick<ServiceContext, 'configStore' | 'keptSecrets' | 'stateChanged'>
+
+/** The hub's open secret requests (BTN-2075, `docs/sessions/secrets.md`): a given value goes into the kept secrets. */
+export function wireSecretRequests(ctx: SecretsContext): SecretRequests {
+  return new SecretRequests({
+    unattended: () => ctx.configStore.current.unattended,
+    keep: (caller, name, value, scope) => ctx.keptSecrets.put(caller.project, name, value, scope, caller.chat ?? caller.task, new Date().toISOString()),
+    changed: () => ctx.stateChanged(),
+    log: (line) => console.log(line),
+  })
+}
+
+/** The page's commands on the secrets: the log names a secret and its project, never a value. */
+export function askedSecretsControl(ctx: SecretsContext & Pick<ServiceContext, 'secretRequests'>): AskedSecretsControl {
+  const label = (project: string) => projectLabel(ctx.configStore.current, project)
+  return {
+    give: (id, value, forProject) => ctx.secretRequests.give(id, value, forProject),
+    decline: (id) => ctx.secretRequests.decline(id),
+    replace: async (project, name, value) => {
+      if (!(await ctx.keptSecrets.replace(project, name, value, new Date().toISOString()))) throw fail('askedSecret.unknown', { name })
+      console.log(`page: the secret ${name} of ${label(project)} is replaced`)
+      ctx.stateChanged()
+    },
+    remove: async (project, name) => {
+      if (!(await ctx.keptSecrets.remove(project, name))) throw fail('askedSecret.unknown', { name })
+      console.log(`page: the secret ${name} of ${label(project)} is removed`)
+      ctx.stateChanged()
+    },
+  }
+}
+
+type EndContext = Pick<ServiceContext, 'keptSecrets' | 'secretRequests' | 'stateChanged'>
+
+/**
+ * A chat archived or a task done: its secrets and its open requests go (`docs/sessions/secrets.md`, "Lifetime"); a
+ * task's only in its project. Never throws: a failed delete is a line in the log, the rows wait for the next end.
+ */
+export async function endSecretsOf(ctx: EndContext, scope: 'chat' | 'task', owner: string, project?: string): Promise<void> {
+  ctx.secretRequests.drop(scope, owner, project)
+  try {
+    const gone = await ctx.keptSecrets.endOf(scope, owner, project)
+    if (gone.length === 0) return
+    console.log(`secrets: ${gone.map((each) => each.name).join(', ')} of ${scope} ${owner} removed with it`)
+    ctx.stateChanged()
+  } catch (error) {
+    console.warn(`secrets: the secrets of ${scope} ${owner} are not removed: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+/** A chat archived: a successor that goes on with it takes its secrets, else they go. */
+export async function chatArchived(ctx: EndContext, chat: string, successor: string | null): Promise<void> {
+  if (successor === null) return endSecretsOf(ctx, 'chat', chat)
+  ctx.secretRequests.drop('chat', chat)
+  try {
+    const moved = await ctx.keptSecrets.carry(chat, successor)
+    if (moved.length > 0) console.log(`secrets: ${moved.map((each) => each.name).join(', ')} of chat ${chat} go on with ${successor}`)
+  } catch (error) {
+    console.warn(`secrets: the secrets of chat ${chat} are not handed to ${successor}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}

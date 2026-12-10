@@ -360,4 +360,18 @@ describe('ProjectChats', { timeout: 120_000 }, () => {
       await close()
     }
   })
+
+  it('tells who keeps a chat\'s secrets that it went to the archive, with its successor (BTN-2075)', async () => {
+    const archived: Array<[string, string | null]> = []
+    const { chats, close } = await setup({ archived: (id, successor) => void archived.push([id, successor]) })
+    try {
+      const one = await chats.create(ABC, { account: 'global', model: null, effort: null })
+      const two = await chats.create(ABC, { account: 'global', model: null, effort: null })
+      await chats.archive(one.id)
+      await chats.archive(two.id, { successor: one.id })
+      expect(archived).toEqual([[one.id, null], [two.id, one.id]])
+    } finally {
+      await close()
+    }
+  })
 })

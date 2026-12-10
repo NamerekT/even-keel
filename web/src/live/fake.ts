@@ -31,6 +31,7 @@ import { withBacklogLinks, withChangedText, withLongBacklog, withLongChain } fro
 import { fakeCompare, fakeRuleDiff, fakeRules } from './fakeRules.js'
 import { fakeSteps } from './fakeSteps.js'
 import { fakeLeakNorms, fakeLeaks, fakeLeaksInventory } from './fakeLeaks.js'
+import { fakeSecretLines, withAskedSecrets } from './fakeAskedSecrets.js'
 import { fakeCheckpoints, fakeHistory, fakePeriod, fakeSpend, fakeTask, fakeTokens } from './fakeStats.js'
 import { fakeCard } from './fakeCards.js'
 import { builtinVocabulary, fakeAttach, fakeBuiltinCard, fakeBuiltinQuery, isBuiltinCard, withBuiltinTracker } from './fakeBuiltin.js'
@@ -689,6 +690,7 @@ export function createFakeSource(search: string): LiveSource {
       { sessionId: crypto.randomUUID(), at: ago(150), how: 'launch', resumed: 0, answers: 0, compactions: 1, replaced: { at: ago(70), how: 'checkpoint' } },
     ]
   }
+  if (params.has('asked') && current.state !== null) current.state = withAskedSecrets(current.state, params.get('asked'))
   if (params.get('milestones') === 'saved' && current.state !== null) current.state = withSavedMilestoneOrder(current.state, { project: 'ABC', order: ['v0.3 — служба', 'v0.1 — каркас'] })
   const content = params.get('content') === 'en' ? withEnglishContent : <T>(value: T): T => value
   if (current.state !== null) current.state = content(withLiveMilestones(withHeaderLevels(prepareHeaderLevels(current.state, params.get('header')))))
@@ -899,7 +901,7 @@ export function createFakeSource(search: string): LiveSource {
       if (after === 0 && params.get('feed') === 'long') return { lines: fakeLongTranscript(), turn }
       const running = params.get('took') === 'running'
       const checked = params.get('checks') === 'mixed' ? fakeCheckCalls(ago) : []
-      if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...checked, ...(running ? fakeRunningCall(ago) : [])]), turn }
+      if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...(params.has('asked') ? fakeSecretLines() : []), ...checked, ...(running ? fakeRunningCall(ago) : [])]), turn }
       if (running) return { lines: [], turn }
       if (params.get('grow') === 'calls') return { lines: fakeGrowingCalls(growPolls++), turn }
       return { lines: [{ at: ago(0), kind: 'tool', text: `Read src/example-${Date.now() % 1000}.ts` }], turn }

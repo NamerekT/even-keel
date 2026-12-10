@@ -4,6 +4,8 @@ import { AccessBook } from './access/book.js'
 import { InviteDesk } from './access/invites.js'
 import { PageOrigins } from './access/origins.js'
 import { LeakChoices } from './leaks/choices.js'
+import { KeptSecrets } from './secret-requests/store.js'
+import { endSecretsOf, wireSecretRequests } from './service/secret-requests.js'
 import { PasskeyDesk } from './access/passkeys.js'
 import { KeyTries } from './access/key-tries.js'
 import { RateLimit } from './access/rate.js'
@@ -231,6 +233,8 @@ const context = {
   get memory() { return memory },
   get mergeMarks() { return mergeMarks },
   get leakChoices() { return leakChoices },
+  get keptSecrets() { return keptSecrets },
+  get secretRequests() { return secretRequests },
   get pendingCloses() { return pendingCloses },
   set mcpPort(value: typeof mcpPort) { mcpPort = value },
   get models() { return models },
@@ -379,6 +383,9 @@ if (await importMachineStores(machineDb, db, new Date())) console.log('machine: 
 const mergeMarks = new MergeMarks(await loadMergeMarks(db), (mark) => writes.add(`the close of ${mark.task}`, saveMergeMark(db, mark)))
 /** The projects' postponed and kept items of the Leaks page (BTN-2032). */
 const leakChoices = await LeakChoices.load(db)
+/** The secrets sessions asked for and were given, and the requests still open (BTN-2075). */
+const keptSecrets = await KeptSecrets.load(db)
+const secretRequests = wireSecretRequests(context)
 /** The merged pull requests' tasks whose close the tracker refused, retried by the merge closers (BTN-1163). */
 const pendingCloses = new PendingCloses()
 /** What each task's sessions run on, set on its card (BTN-983), and the projects whose run labels are still to be moved. */
@@ -620,8 +627,11 @@ function projectOf(task: string): string | undefined { return chainService.proje
 /** How many slots the project's tasks may be in: the most it had since the start, so a pool shrunk on the fly still finds its busy slots. */
 function slotSpan(project: string): number { return chainService.slotSpan(machine, project) }
 
-/** Keeps a done task the chain ran in the database's archive, by what its tracker last said of it. */
-function archiveClosed(project: string, task: string): void { return chainService.archiveClosed(context, project, task) }
+/** Keeps a done task the chain ran in the database's archive, by what its tracker last said of it; its secrets go (BTN-2075). */
+function archiveClosed(project: string, task: string): void {
+  chainService.archiveClosed(context, project, task)
+  void endSecretsOf(context, 'task', task, project)
+}
 
 /** The launch with where its task is read from (BTN-66); a fix or carry session has no tracker task. */
 function withSource(entry: LaunchEntry): LaunchEntry { return chainService.withSource(context, entry) }

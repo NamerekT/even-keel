@@ -4,7 +4,7 @@ import type { Ask } from '../../../src/sessions/ask.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { formatFullTime, formatLineTime, formatSavedTokens } from '../format.js'
 import { say, t } from '../i18n/index.js'
-import { CompactIcon } from '../ui/icons.js'
+import { CompactIcon, KeyIcon } from '../ui/icons.js'
 import { SessionMarkdown } from '../ui/SessionMarkdown.js'
 import { RefText } from '../ui/taskRefs.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -179,6 +179,15 @@ const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl 
   if (line.share !== undefined && line.tool !== undefined) {
     const tool = line.tool
     return <ShareCard tool={tool} share={line.share} url={(index) => sharedUrl(tool, index)} media={media} onOpen={onOpen} />
+  }
+  if (line.secret !== undefined) {
+    const { name, outcome } = line.secret
+    return (
+      <span className={`transcript__secret transcript__secret--${outcome}`}>
+        <KeyIcon />
+        {t.session.chat.secretLine[outcome](name)}
+      </span>
+    )
   }
   if (line.kind === 'compact') {
     return (

@@ -120,5 +120,5 @@ export function editTotals(lines: FeedLine[]): EditTotal | null {
 }
 
 function isCall(line: FeedLine): boolean {
-  return line.kind === 'tool' && line.ask === undefined && line.share === undefined
+  return line.kind === 'tool' && line.ask === undefined && line.share === undefined && line.secret === undefined
 }

@@ -177,6 +177,8 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     gitFound: machine.gitFound(),
     machineSignIns: ctx.machineLink.network.signIns(),
     signIns: ctx.signIns.cards(),
+    secretRequests: ctx.secretRequests.cards(),
+    keptSecrets: ctx.keptSecrets.all(),
     machineRequests: ctx.machineLink.requests.waiting(),
     machineNames: ctx.machineLink.network.names(),
     machineRevoked: ctx.machineLink.network.revokedAt(),

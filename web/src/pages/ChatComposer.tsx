@@ -13,6 +13,7 @@ import { AskPanel } from './AskPanel.js'
 import type { Ask, AskAnswers } from '../../../src/sessions/ask.js'
 import { askAnswers, carriedPicks, NO_PICK, permissionAnswer, pickAnswer, questionsKey, type Pick } from './askPick.js'
 import { PermissionBanner } from './PermissionBanner.js'
+import { SecretBanner } from './SecretBanner.js'
 import { holdKey, sendAhead, shownAsk } from './composerHold.js'
 import { lockReason } from './composerLock.js'
 import { useAcceptClosed } from './acceptClosed.js'
@@ -78,7 +79,8 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
   const command = useRef<CommandTextHandle>(null)
   const menu = useChatMenu(project, task, session.agent)
   const accept = useCommand()
-  const { deliver: post } = useLive()
+  const { deliver: post, state } = useLive()
+  const secret = state?.secretRequests?.find((card) => card.project === project && card.task === task)
   const draft = useChatDraft(owner, session.sessionId, mail)
   const { text, files, setText, setFiles } = draft
   const sending = draft.sending || accept.sending
@@ -210,6 +212,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
           <PermissionBanner ask={ask} disabled={disabled} onDecide={(label) => void submit(false, permissionAnswer(ask, label))} />
         )}
       </FoldPresence>
+      <FoldPresence className="chat__ask">{secret !== undefined && <SecretBanner key={secret.id} card={secret} />}</FoldPresence>
       <FoldPresence className="chat__banner">
         {failure !== null && (
           <ComposerBanner

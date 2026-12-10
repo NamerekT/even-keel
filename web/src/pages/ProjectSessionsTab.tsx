@@ -8,6 +8,7 @@ import { Select } from '../ui/Select.js'
 import { SuggestField } from '../ui/SuggestField.js'
 import { TokensInput } from '../ui/TokensInput.js'
 import { tokensShown } from '../ui/tokens.js'
+import { KeptSecrets } from './KeptSecrets.js'
 import { PackagesButton } from './PackagesButton.js'
 import { ProjectStandards } from './ProjectStandards.js'
 import { ProtectionSettings } from './ProtectionSettings.js'
@@ -235,6 +236,11 @@ export function ProjectSessionsTab({
       {(state?.leakChoices?.[project] ?? []).some((choice) => choice.choice !== 'off') && (
         <Section title={t.leaks.choices.title} hint={t.leaks.choices.hint}>
           <LeakChoices project={project} choices={state!.leakChoices![project]!} />
+        </Section>
+      )}
+      {(state?.keptSecrets?.[project]?.length ?? 0) > 0 && (
+        <Section title={t.session.chat.secret.kept.title} hint={t.session.chat.secret.kept.hint}>
+          <KeptSecrets project={project} secrets={state!.keptSecrets![project]!} />
         </Section>
       )}
       <ProtectionSettings value={text('protection')} shared={shared.protection ?? DEFAULT_PROTECTION} onChange={value => editInherited('protection', value, protectionText(shared.protection ?? DEFAULT_PROTECTION))} error={errorOf('protection')} mark={marks.note('protection')} />

@@ -18,6 +18,7 @@ The area is split by subtopic, a file each in `docs/sessions/`: read this table,
 | [`checkpoint.md`](sessions/checkpoint.md) | The checkpoint threshold: the note and the mark, the thresholds, calibration; the note kept with Even Keel (`handoff_write`) |
 | [`memory.md`](sessions/memory.md) | The project memory: its repository, the hub's repositories, the mirror, the machines' copies, the `memory` MCP server; the global configuration shared into account folders (`~/.claude`) |
 | [`logbook.md`](sessions/logbook.md) | The `logbook` package: `session_find`, `session_read` and `sessions_list` over a past session's feed, its line numbers, where it answers, the handover's and the renewal's line instead of a transcript's path |
+| [`secrets.md`](sessions/secrets.md) | The `secrets` package: `secret_request`, the card over the chat's field, the feed line, the notification, the kept secrets' lifetime and where a value never goes |
 | [`chat.md`](sessions/chat.md) | The chat mailbox; the inbox socket; a reply to a cold session; permission dialogs; one-off turns |
 | [`project-chats.md`](sessions/project-chats.md) | Project chats: a session without a task from the page, its machine and launch, its state for the page, going on in a new session, an idle session, the archive |
 | [`limits.md`](sessions/limits.md) | Limits: Claude, ChatGPT (Codex and OpenCode), other agents, answers of plans we have no account for |

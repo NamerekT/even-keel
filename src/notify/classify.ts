@@ -89,6 +89,16 @@ export function classify(entry: EventEntry, input: ClassifyInput): NotifyEvent |
       const task = String(params.task)
       return event('push', `${task}|${text}`, { task })
     }
+    // A secret is given only on the page (BTN-2075): the notification opens it, with no action and no question.
+    case 'eventLog.secret': {
+      const secret = String(params.secret)
+      if (typeof params.chat === 'string') {
+        const chat = { id: params.chat, name: typeof params.chatName === 'string' ? params.chatName : null }
+        return event('ask', `${chat.id}|secret|${secret}`, { chat })
+      }
+      const task = String(params.task)
+      return event('ask', `${task}|secret|${secret}`, { task })
+    }
     // A chat answers through its own window, not the chain's answer: the notification only opens it.
     case 'eventLog.chatAsk': {
       const id = String(params.chat)

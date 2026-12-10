@@ -7,6 +7,7 @@ export const eventsEn = {
     'eventLog.ask': 'Answer it in the session’s chat window.',
     'eventLog.push': 'The whole message is in the session’s chat window.',
     'eventLog.chatAsk': 'Answer it in the chat’s window.',
+    'eventLog.secret': 'Give or decline it over the field of the chat’s window.',
     'eventLog.conflict': 'Merge it by hand or press “Resolve with the agent” on the project’s page.',
     'eventLog.uncommitted': 'The task left the chain; its work is still in its folder.',
     'eventLog.unmerged': 'The task left the chain; its work is still in its folder.',

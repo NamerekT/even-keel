@@ -1,0 +1,109 @@
+import { describe, expect, it, vi } from 'vitest'
+import { SecretsMcp } from './mcp.js'
+import { SecretRequests, type SecretCaller, type SecretRequestsDeps } from './requests.js'
+
+const P = '11111111-1111-4111-8111-111111111111'
+const chat: SecretCaller = { project: P, task: null, chat: 'chat-1' }
+const task: SecretCaller = { project: P, task: 'ABC-7', chat: null }
+const ask = { name: 'photos-api-key', why: 'to list the albums', service: 'photos.example.com' }
+
+function requests(over: Partial<SecretRequestsDeps> = {}) {
+  const kept: unknown[] = []
+  const deps: SecretRequestsDeps = {
+    unattended: () => false,
+    keep: async (caller, name, value, scope) => void kept.push({ caller: { ...caller }, name, value, scope }),
+    changed: vi.fn(),
+    log: vi.fn(),
+    waitMs: 50,
+    ...over,
+  }
+  return { requests: new SecretRequests(deps), kept, deps }
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+describe('SecretRequests (BTN-2075)', () => {
+  it('holds the call until the value is given and keeps it for the chat; the card goes', async () => {
+    const { requests: r, kept, deps } = requests({ waitMs: 10_000 })
+    const call = r.ask(chat, ask)
+    await tick()
+    const [card] = r.cards()
+    expect(card).toMatchObject({ project: P, chat: 'chat-1', task: null, name: 'photos-api-key', service: 'photos.example.com' })
+    await r.give(card!.id, 'fake-value', false)
+    expect(await call).toBe('given')
+    expect(kept).toEqual([{ caller: expect.objectContaining({ project: P, chat: 'chat-1' }), name: 'photos-api-key', value: 'fake-value', scope: 'chat' }])
+    expect(r.cards()).toEqual([])
+    expect(JSON.stringify((deps.log as ReturnType<typeof vi.fn>).mock.calls)).not.toContain('fake-value')
+  })
+
+  it('answers "waiting" after the hold; the next call with the same name waits on the same request and takes an answer given between', async () => {
+    const { requests: r } = requests()
+    expect(await r.ask(task, ask)).toBe('waiting')
+    const [card] = r.cards()
+    expect(await r.ask(task, ask)).toBe('waiting')
+    expect(r.cards().map((each) => each.id)).toEqual([card!.id])
+    r.decline(card!.id)
+    expect(await r.ask(task, ask)).toBe('declined')
+    expect(r.cards()).toEqual([])
+  })
+
+  it("keeps a task's secret for the task, or for the project when asked", async () => {
+    const { requests: r, kept } = requests()
+    await r.ask(task, ask)
+    await r.give(r.cards()[0]!.id, 'v', true)
+    expect(kept).toMatchObject([{ scope: 'project' }])
+    await r.ask(task, { ...ask, name: 'other' })
+    await r.give(r.cards()[0]!.id, 'v', false)
+    expect(kept).toMatchObject([{ scope: 'project' }, { scope: 'task' }])
+  })
+
+  it("declines a task's session at once while the chain runs unattended, a chat still asks", async () => {
+    const { requests: r } = requests({ unattended: () => true })
+    expect(await r.ask(task, ask)).toBe('unattended')
+    expect(r.cards()).toEqual([])
+    expect(await r.ask(chat, ask)).toBe('waiting')
+    expect(r.cards()).toHaveLength(1)
+  })
+
+  it('refuses an answer to a request gone or answered, and an empty value', async () => {
+    const { requests: r } = requests()
+    await r.ask(chat, ask)
+    const id = r.cards()[0]!.id
+    await expect(r.give(id, '', false)).rejects.toMatchObject({ notice: { code: 'request.required' } })
+    r.decline(id)
+    await expect(r.give(id, 'v', false)).rejects.toMatchObject({ notice: { code: 'askedSecret.requestGone' } })
+    expect(() => r.decline('nope')).toThrow()
+  })
+
+  it("drops a chat's requests when the chat is archived and wakes its call", async () => {
+    const { requests: r } = requests({ waitMs: 10_000 })
+    const call = r.ask(chat, ask)
+    await tick()
+    r.drop('chat', 'chat-1')
+    expect(await call).toBe('waiting')
+    expect(r.cards()).toEqual([])
+  })
+})
+
+describe('SecretsMcp (BTN-2075)', () => {
+  const call = (args: Record<string, unknown>) => ({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'secret_request', arguments: args } })
+  const textOf = (reply: Record<string, unknown> | null) => ((reply!.result as { content: { text: string }[] }).content[0]!.text)
+
+  it('knows the caller by its chat or task and tells the model the outcome only', async () => {
+    const seen: SecretCaller[] = []
+    const mcp = new SecretsMcp({ ask: async (caller) => (seen.push(caller), 'given') }, '1.0.0')
+    const reply = await mcp.handle(call(ask), { project: P, task: null, chat: 'chat-1' })
+    expect(textOf(reply)).toBe('The user gave the secret "photos-api-key". Even Keel keeps its value; it is not shown to you.')
+    expect(seen).toEqual([{ project: P, task: null, chat: 'chat-1' }])
+  })
+
+  it('refuses a session Even Keel did not start and a bad name', async () => {
+    const mcp = new SecretsMcp({ ask: async () => 'given' }, '1.0.0')
+    const hand = await mcp.handle(call(ask), { project: P, task: null })
+    expect((hand!.result as { isError?: boolean }).isError).toBe(true)
+    const bad = await mcp.handle(call({ ...ask, name: 'has space' }), { project: P, task: 'ABC-7' })
+    expect(textOf(bad)).toContain('name takes letters')
+    const half = await mcp.handle(call({ ...ask, package: 'photos' }), { project: P, task: 'ABC-7' })
+    expect(textOf(half)).toBe('package and key go together')
+  })
+})

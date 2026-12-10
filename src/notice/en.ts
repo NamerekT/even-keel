@@ -720,6 +720,8 @@ export const en = {
   'secrets.outer': (p: { name: string }) => `secrets: ${p.name} comes from the service's environment, not .env; change it there`,
   'secrets.tokenRequired': () => 'secrets: EVEN_KEEL_TOKEN stays while the service listens beyond loopback (EVEN_KEEL_HOST)',
   'secrets.settingsJson': () => 'secrets: the global settings.json is not a plain JSON object; Even Keel does not rewrite it',
+  'askedSecret.requestGone': () => 'The session no longer waits for this secret: it was answered or its chat or task has ended.',
+  'askedSecret.unknown': (p: { name: string }) => `The project has no secret ${p.name}: it was removed or its chat or task has ended.`,
   'tally.mode': (p: { value: string }) => `stats: "${p.value}" is not a place for the stats; it is off, local or server`,
   'tally.incomplete': (p: { names: string }) => `stats: your own Postgres needs ${p.names}`,
   'tally.port': (p: { value: string }) => `stats: the port ${p.value} is not a number from 1 to 65535`,
@@ -1059,6 +1061,9 @@ export const en = {
   /** A task session's push names its `task`; a project chat's its `project`, `chat` and the chat's `name` if it has one. */
   'eventLog.push': (p: { task?: string; project?: string; chat?: string; name?: string; text: string }) =>
     p.chat === undefined ? `asks for attention: “${p.text}”` : `${p.name === undefined ? 'a chat' : `the chat “${p.name}”`} asks for attention: “${p.text}”`,
+  /** A session waits for a secret (BTN-2075): only its name; a task's names `task`, a chat's `project`, `chat` and `chatName`. */
+  'eventLog.secret': (p: { task?: string; project?: string; chat?: string; chatName?: string; secret: string }) =>
+    p.chat === undefined ? `waits for the secret ${p.secret}` : `${p.chatName === undefined ? 'a chat' : `the chat “${p.chatName}”`} waits for the secret ${p.secret}`,
   'eventLog.conflict': (p: { project: string; into: string }) => `the carry into ${p.into} hit a conflict`,
   'eventLog.uncommitted': (p: { task: string; path: string }) => `the work is done but not committed, in ${p.path}`,
   'eventLog.unmerged': (p: { task: string; path: string }) => `the work is committed but not merged, in ${p.path}`,

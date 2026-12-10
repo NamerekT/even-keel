@@ -626,6 +626,21 @@ describe('Even Keel HTTP server', () => {
     expect((await post('/api/secrets/remove', {})).status).toBe(400)
   })
 
+  it("answers a session's secret request and edits the project's kept secrets without echoing a value", async () => {
+    expect(await (await post('/api/secret/give', { id: 'r1', value: 'photo-key-secret', forProject: true })).text()).not.toContain('photo-key-secret')
+    await post('/api/secret/decline', { id: 'r2' })
+    expect(await (await post('/api/secret/replace', { project: 'ABC', name: 'photos', value: 'new-secret' })).text()).not.toContain('new-secret')
+    await post('/api/secret/remove', { project: 'ABC', name: 'photos' })
+    expect(calls).toEqual([
+      ['askedGive', 'r1', 'photo-key-secret', true],
+      ['askedDecline', 'r2'],
+      ['askedReplace', 'ABC', 'photos', 'new-secret'],
+      ['askedRemove', 'ABC', 'photos'],
+    ])
+    expect((await post('/api/secret/give', { id: 'r1' })).status).toBe(400)
+    expect((await post('/api/secret/remove', { project: 'ABC' })).status).toBe(400)
+  })
+
   it('writes several credentials at once, null removing one', async () => {
     await post('/api/secrets/update', { values: { TALLY_LLM_URL: 'https://llm.example.com', TALLY_LLM_MODEL: null } })
     expect(calls).toEqual([['secretUpdate', { TALLY_LLM_URL: 'https://llm.example.com', TALLY_LLM_MODEL: null }]])

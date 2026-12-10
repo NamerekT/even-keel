@@ -38,6 +38,15 @@ describe('classify', () => {
     expect(pushed).toMatchObject({ kind: 'push', key: `push|p1|${chat}|Done`, project: 'p1', task: null, chat: { id: chat, name: 'Review' } })
   })
 
+  it('takes a session waiting for a secret to "needs you" with no action and no question, by the secret\'s name (BTN-2075)', () => {
+    const chat = 'chat-1b425b210792'
+    const [photos, mail] = ['photos-api-key', 'mail-password']
+    const byChat = classify(entry(notice('eventLog.secret', { project: 'p1', chat, chatName: 'Photos', secret: photos }), { view: 'chat', project: 'p1', chat }), none)
+    expect(byChat).toMatchObject({ kind: 'ask', key: `ask|p1|${chat}|secret|${photos}`, task: null, chat: { id: chat, name: 'Photos' }, question: null, action: null })
+    const byTask = classify(entry(notice('eventLog.secret', { task: 'ABC-1', secret: mail }), { view: 'ask', project: 'p1', task: 'ABC-1' }), none)
+    expect(byTask).toMatchObject({ kind: 'ask', key: `ask|p1|ABC-1|secret|${mail}`, task: 'ABC-1', chat: null, question: null, action: null })
+  })
+
   it('tells a project chat that asks by the chat, not as a task, and offers only to open it', () => {
     const chat = 'chat-1b425b210792'
     const place = { view: 'chat', project: 'p1', chat } as const

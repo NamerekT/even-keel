@@ -51,6 +51,7 @@ export interface SetupOptions {
   ceiling?: number
   /** `ProjectChatsDeps.logbook`; absent — no chat brings the logbook package. */
   logbook?: ProjectChatsDeps['logbook']
+  archived?: ProjectChatsDeps['archived']
 }
 
 /** Project chats on a fresh database with one machine whose calls are recorded. */
@@ -135,6 +136,7 @@ export async function setup(options: SetupOptions = {}) {
     newId: () => `chat-${String((ids += 1)).padStart(12, '0')}`,
     hubMail: { elsewhere: (machine) => machine !== OWN, post: (chat, sessionId, prompt) => void hubMail.push([chat, sessionId, prompt]) },
     ...(options.logbook === undefined ? {} : { logbook: options.logbook }),
+    ...(options.archived === undefined ? {} : { archived: options.archived }),
   }
   const chats = new ProjectChats(deps)
   return {

@@ -484,4 +484,18 @@ export const STEPS: readonly string[] = [
     primary key (project_id, kind, name)
   );
   `,
+  // A secret a session asked for and the person typed on the page (BTN-2075, `docs/sessions/secrets.md`): one value a
+  // name in a project. `scope` — how long it lives: until its chat is archived (`owner` the chat's id), its task is
+  // done (`owner` the task's id), or for the project (`owner` null). Never in `config-export`.
+  `
+  create table asked_secrets (
+    project_id text not null,
+    name       text not null,
+    value      text not null,
+    scope      text not null check (scope in ('chat', 'task', 'project')),
+    owner      text,
+    created_at text not null,
+    primary key (project_id, name)
+  );
+  `,
 ]

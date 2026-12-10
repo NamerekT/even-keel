@@ -297,6 +297,14 @@ export interface SecretsControl {
   update(values: Record<string, string | null>): void
 }
 
+/** The secrets sessions ask for (BTN-2075): the chat's banner answers a request, the project settings keep the given ones. */
+export interface AskedSecretsControl {
+  give(id: string, value: string, forProject: boolean): Promise<void>
+  decline(id: string): void
+  replace(project: string, name: string, value: string): Promise<void>
+  remove(project: string, name: string): Promise<void>
+}
+
 /** Where Tally writes (BTN-247): the page's stats setup and the stats settings. */
 export interface TallyControl {
   /** `server` checks the connection first; `null` fields — the ones `.env` has. */
@@ -400,6 +408,7 @@ export interface ServerDeps {
   settings: SettingsControl
   packages: PackagesControl
   secrets: SecretsControl
+  askedSecrets: AskedSecretsControl
   tally: TallyControl
   profiles: ProfilesControl
   /** The page's commands on the built-in tracker's tasks (BTN-767); without it they are refused. */

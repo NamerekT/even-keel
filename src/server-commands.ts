@@ -50,6 +50,10 @@ const HUB_ONLY: ReadonlySet<string> = new Set([
   'notices/mute',
   'hotkeys/save',
   'session/answer',
+  'secret/give',
+  'secret/decline',
+  'secret/replace',
+  'secret/remove',
 ])
 
 /** The page's commands by their path after `/api/`: each answers `{ok}`, and the state carries what it did. */
@@ -274,6 +278,10 @@ export const COMMANDS: Record<string, Command> = {
   'secrets/set': ({ secrets }, body) => secrets.set(nameOf(body), textOf(body.value, 'value')),
   'secrets/remove': ({ secrets }, body) => secrets.remove(nameOf(body)),
   'secrets/update': ({ secrets }, body) => secrets.update(secretValuesOf(body.values)),
+  'secret/give': ({ askedSecrets }, body) => askedSecrets.give(textOf(body.id, 'id'), textOf(body.value, 'value'), body.forProject === true),
+  'secret/decline': ({ askedSecrets }, body) => askedSecrets.decline(textOf(body.id, 'id')),
+  'secret/replace': ({ askedSecrets }, body) => askedSecrets.replace(projectOf(body), nameOf(body), textOf(body.value, 'value')),
+  'secret/remove': ({ askedSecrets }, body) => askedSecrets.remove(projectOf(body), nameOf(body)),
   'stats/tally': ({ tally }, body) => tally.set(tallyModeOf(body.mode), tallyDraftOf(body.server)),
   'profiles/remove': ({ profiles }, body) => profiles.remove(textOf(body.id, 'id')),
   'profiles/default': ({ profiles }, body) => profiles.setDefault(textOf(body.id, 'id')),

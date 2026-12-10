@@ -61,6 +61,8 @@ export interface ProjectChatsDeps {
   accounts: (machine: string) => Array<{ key: string; agent: string }> | undefined
   language: (project: string) => Language
   changed: () => void
+  /** The chat went to the archive, `successor` going on with it (BTN-2075: the chat's secrets go or move with it). */
+  archived?: (id: string, successor: string | null) => void
   log: (line: string) => void
   now: () => Date
   newId?: () => string
@@ -686,6 +688,7 @@ export class ProjectChats {
     const now = this.deps.now().toISOString()
     this.deps.store.put({ ...chat, last: lastMessageOf(view) ?? chat.last, lastAt: lastAtOf(chat, view), archivedAt: now, successor, pending: null })
     this.deps.log(`chats: ${chat.id} of ${chat.project} went to the archive${successor === null ? '' : `, continued by ${successor}`}`)
+    this.deps.archived?.(chat.id, successor)
   }
 
   /** What the machine knows of the chat's session; `null` — none, or the machine did not answer. */

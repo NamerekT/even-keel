@@ -13,6 +13,7 @@ import { CiMcp } from '../ci/mcp.js'
 import { chatOfSession, chatSessionsOf } from '../chats/store.js'
 import { hubLogbook } from '../logbook/hub.js'
 import { LogbookMcp, type LogbookSource } from '../logbook/server.js'
+import { SecretsMcp } from '../secret-requests/mcp.js'
 import { foldArchived } from '../logbook/archive.js'
 import { callerOf, currentCaller, LogbookWatch, type CallerDeps } from '../logbook/watch.js'
 import type { Feed } from '../sessions/transcript.js'
@@ -142,6 +143,7 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
     memory: new MemoryMcp({ hub: ctx.memory }, installed(root).version),
     ci: new CiMcp({ shown: (project) => ctx.ciWatches.shown(project), branchOf: (project) => ctx.branchOf(project) }, installed(root).version),
     logbook: new LogbookMcp(wireHubLogbook(ctx), installed(root).version),
+    secrets: new SecretsMcp({ ask: (caller, ask) => ctx.secretRequests.ask(caller, ask) }, installed(root).version),
     catalog: () => loadPackages(join(ctx.stateDir, 'packages.json')) ?? emptyPackages(),
     get repos() { return ctx.configStore.current.projects },
     rules: trackerKeyRules(),

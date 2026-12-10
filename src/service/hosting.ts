@@ -28,6 +28,7 @@ import { projectGitCredentials } from './git-credentials.js'
 import { stepJobs } from '../jobs/runner.js'
 import { trustFolder } from '../claude/trust.js'
 import { leaksInventory } from './leaks-inventory.js'
+import { askedSecretsControl } from './secret-requests.js'
 import { applyProjectLeaks, projectLeakServers, returnProjectLeak } from './leak-choices.js'
 import { gitSwitchBlock, turnGitOn, uncommittedChanges } from '../projects/git-mode.js'
 import { removalBlock } from '../projects/removal.js'
@@ -170,6 +171,9 @@ export type HostingContext = Pick<ServiceContext,
   | 'rulesOf'
   | 'sameRepositoryOf'
   | 'secrets'
+  | 'secretRequests'
+  | 'keptSecrets'
+  | 'stateChanged'
   | 'server'
   | 'sessionAccount'
   | 'sessions'
@@ -599,6 +603,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       },
     },
     packages: ctx.packages,
+    askedSecrets: askedSecretsControl(ctx),
     secrets: {
       set: (name, value) => {
         ctx.secrets.set(name, value)

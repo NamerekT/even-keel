@@ -14,6 +14,7 @@ import { isTasksUrl, tasksProjectOf } from '../taskmcp/server.js'
 import { isMemoryUrl } from '../memory/mcp.js'
 import { isCiUrl } from '../ci/mcp.js'
 import { isLogbookUrl } from '../logbook/server.js'
+import { isSecretsUrl } from '../secret-requests/mcp.js'
 import { takeHeldPort } from './held-port.js'
 import { parseRoute } from './launch.js'
 import type { ServerEntry } from './model.js'
@@ -83,6 +84,8 @@ export interface GatewayDeps {
   ci?: LocalMcp
   /** Even Keel's own logbook server (BTN-1781): package routes to it, answered here unless the gateway is a machine's. */
   logbook?: LocalMcp
+  /** Even Keel's own secrets server (BTN-2075): package routes to it, answered only while the gateway is the hub's. */
+  secrets?: LocalMcp
   /** For tests: how often a bridge's GET streams get a keep-alive comment and how long a bridge lives with no request and no stream. */
   bridgeTiming?: BridgeTiming
 }
@@ -233,12 +236,15 @@ export class McpGateway {
     }
     // The memory server answers only in the hub (BTN-1029): a machine carries it there even before its brief lists the
     // route, as for a project added a moment ago (BTN-1733).
-    // The CI server too (BTN-2043): the hub holds the CI watches and their tokens.
-    const hubOnly = isMemoryUrl(target.entry.url) ? this.deps.memory : isCiUrl(target.entry.url) ? this.deps.ci : null
+    // The CI server too (BTN-2043): the hub holds the CI watches and their tokens. And the secrets server (BTN-2075):
+    // the hub holds the requests and the values; a project chat's session is known by its chat there.
+    const secrets = isSecretsUrl(target.entry.url)
+    const hubOnly = isMemoryUrl(target.entry.url) ? this.deps.memory : isCiUrl(target.entry.url) ? this.deps.ci : secrets ? this.deps.secrets : null
     if (hubOnly !== null) {
       if (this.hub !== undefined) return this.relayed(req, res, url, `${route.name}/${route.server}`, this.hub)
       if (hubOnly === undefined) return void res.writeHead(404).end()
-      return this.local(req, res, hubOnly, { project: route.project, task: url.searchParams.get('task'), ...machine })
+      const chat = secrets ? url.searchParams.get('chat') : null
+      return this.local(req, res, hubOnly, { project: route.project, task: url.searchParams.get('task'), ...(chat === null || chat === '' ? {} : { chat }), ...machine })
     }
     // The logbook reads where the session is (BTN-1781): a machine's own folders first, the hub for the rest.
     if (isLogbookUrl(target.entry.url)) {

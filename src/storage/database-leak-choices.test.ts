@@ -26,6 +26,8 @@ it("step 92 keeps a project's postponed and kept leaks, none before it (BTN-2032
     await upgraded.exec(STEPS[89]!)
     expect(await schemaOf(upgraded)).toEqual(await schemaOf(made))
     expect((await LeakChoices.load(upgraded)).of(ABC)).toEqual([])
+    // `forgetProjectRows` clears every table of the current schema, the later steps' among them.
+    for (const step of STEPS.slice(90)) await frozen.exec(step)
     await forgetProjectRows(frozen, ABC)
     expect((await LeakChoices.load(frozen)).of(ABC)).toEqual([])
   } finally {

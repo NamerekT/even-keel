@@ -1,6 +1,7 @@
 import type { BadgeAction } from '../badge/model.js'
 import type { BadgeStatus } from '../badge/status.js'
 import type { Notice } from '../notice/notice.js'
+import type { SecretLine } from '../secret-requests/outcome.js'
 import type { UnansweredMail } from '../state.js'
 import type { Ask, AskAnswers } from './ask.js'
 import type { CallEnd } from './checks.js'
@@ -57,6 +58,8 @@ export interface FeedLine {
   midTurn?: true
   /** The files a `SendUserFile` tool line sent the user, only in a whole transcript; the page fetches them by the call's id. */
   share?: Share
+  /** A `secret_request` tool line (BTN-2075): the secret's name and how the call ended, never its value; only in a whole transcript. */
+  secret?: SecretLine
   /** A tool line as the README badge may publish it (`badgeActionOf`, BTN-915); absent on lines of agents that do not set it. */
   badge?: BadgeAction
   /**

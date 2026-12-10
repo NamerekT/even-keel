@@ -4,6 +4,7 @@ import { chatGptCredits } from '../limits/overage.js'
 import { describeTool, flatten, lineCount, type EditSize, type TranscriptImage } from '../sessions/entry.js'
 import { englishOf, notice } from '../notice/notice.js'
 import { callEnd } from '../sessions/checks.js'
+import { secretLineOf } from '../secret-requests/outcome.js'
 import { mailIn } from '../sessions/mail.js'
 import { isTransientError } from '../sessions/transient.js'
 import {
@@ -280,6 +281,8 @@ export class RolloutFold {
       const input = record(item.arguments) ?? {}
       const line: FeedLine = { at, kind: 'tool', text: describeTool(name, input, undefined) }
       if (this.whole) Object.assign(line, this.callOf(item, name, input))
+      const secret = this.whole ? secretLineOf(name, input, outputOf(item)) : undefined
+      if (secret !== undefined) line.secret = secret
       this.addAction(line)
       if (item.tool === 'get_issue') this.advanceStage('task')
     } else {

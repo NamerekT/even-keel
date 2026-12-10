@@ -402,6 +402,23 @@ button.transcript__chat-key:focus-visible {
   content: '';
 }
 
+/* A secret the session asked for (BTN-2075): a key and its name with the outcome, never the value. */
+.transcript__secret {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.transcript__secret--given {
+  color: var(--fg);
+}
+
+.transcript__secret--waiting {
+  color: var(--warn-fg);
+}
+
 /* The context was compacted here (BTN-1703): a wave at each side of a quiet caption, no box. */
 .transcript__compact {
   display: flex;

@@ -111,6 +111,17 @@ Answer it from any of these places, and the session goes on at once, without a s
 
 Codex and OpenCode sessions never stop on such a dialog.
 
+### A secret the session asks for
+
+With the [`secrets` package](packages.md#the-secrets-package) turned on for the project or the chat (it is off until you do), a session that needs an API key, a password or a code asks Even Keel for it instead of asking you in the chat, so the value never lands in the transcript, the stats or the log:
+
+- Over the chat's field a card says "The session asks for the secret …", what it is for and why. Type the value into its field — it is never shown back, and the browser does not offer to save it — and press **Give**, or **Decline**. The session learns only which one you chose, never the value.
+- The feed shows a line "Secret … given" (or declined, or awaiting your answer); a notification only says the session waits for a secret and opens the chat.
+- A given secret lives as long as its chat or task. Tick **Keep for the project** to keep it for every session of the project. Project settings → Sessions lists the kept secrets by name and date, with **Replace** and **Remove**.
+- While the chain runs unattended a task's session is refused at once: there is nobody to ask. A project chat always asks.
+
+This guards against a secret leaking by accident, not against a model that sets out to take it.
+
 ### After a long wait
 
 If the session has waited for you past its prompt cache (the ring on its row is empty), a reply to it rereads its whole context at full price. **Send** then first asks how to go on:
@@ -169,42 +180,4 @@ When a reply cannot go yet, the empty box and the tip of the send button say why
 
 ## Project chats
 
-Besides the sessions of tasks, a project has chats of its own: a session without a task, to talk about the project, ask a question about its code or plan the next tasks. A chat runs in the project's main folder on the machine that has it.
-
-- **Packages.** A chat gets the project's [packages](packages.md), the same plugins and MCP servers a chain session gets, always in their current versions; the account's own plugins and MCP servers and the folder's `.mcp.json` stay out, as in the chain. A chat already running takes a changed set the next time its session restarts, keeping its history; a Claude chat shows **Project packages changed** with **Reconnect**, as a task's chat does (see above). After a restart of Even Keel a chat's session that was already running shows the banner only once it has been restarted.
-- **Unlike a task's session**, a chat keeps all its skills (**Trim the tools** does not apply) and has no handoff note.
-
-Sessions you start yourself in a terminal or VS Code keep their own settings.
-
-The chats are the **Chats** tab of the project page, between Backlog and Settings (Settings is the sliders icon there). Its badge is amber with the number of chats waiting for you — a question or a permission — and blue with the number of answers you have not opened yet. On a phone the tabs take the first row under the project's name, and the tab opens over the whole screen.
-
-- **Active** lists the chats, those waiting for you first, then by their last event. A card shows the agent's icon in the chat's colour (blue — working, amber — waiting for you, green — answered, red — a limit or an error), the title and how long ago the last message came ("35m ago" within a day, a date after; point at it for the exact time). Under them a quiet line names the machine when the project has more than one, the account and the model with its effort, each in a column shared by all cards; on a phone the account is in the tip. A ring at the right shows how full the context is, and turns amber from 70 %. The last message takes one line; your own one starts with an arrow, meaning the session has not answered yet. A card whose cache went cold fades to grey as a whole and comes back when you point at it.
-- **Archive** lists the older chats, with a search over titles and messages, twenty to a page.
-
-![The Chats tab with an amber badge of 1 and its Active list of four: a chat with a question first, then a working one, an answered one with its unread dot, and a Codex chat whose cache went cold; New session in the corner](images/project-chats.webp)
-
-### Starting a chat
-
-**New session** opens a window where you choose, top to bottom:
-
-1. **The machine**, when the project has several: the machines of the project's pool, or every machine with a folder of the project when the pool is empty. The machine of your last chat in the project is picked already while it can take one; a machine off the link or without a folder of the project stays in the list, unavailable, with its reason. The machine stays at the top while the accounts scroll.
-2. **The account**: the accounts signed in on that machine, by agent, with their 5-hour and weekly limits, named as on the accounts page. Each agent's head folds its accounts; the window opens with only the agent of the account offered first unfolded, and a folded agent names the account picked in it. The account the project's chain runs on is tagged "chain", and one at its limit cannot be picked until its reset.
-3. **The model and the effort.**
-4. **More**, at the bottom, opens the chat's packages: each one "As above" — as Even Keel and the project have it, so a change there reaches the chat — or on or off for this chat only. Under each name is what the chat gets and where that comes from. Even Keel's built-in package is always on. A package you turned on for chats that has since left the catalog stays as "removed from the catalog", with **Reset**: the chat does not get it. The number on **More** counts the packages you set for the chat.
-
-**Start chat** opens an empty chat: the session starts with your first message. The choices stay until the chat ends. Even Keel remembers each change in the window, packages included, as soon as you make it and offers it in that project for the next chat, so **Close** keeps it too: you can set the packages chats get without starting one.
-
-### In a chat
-
-- A chat opens in the same window as a task's session. Press its title in the head to rename it: Enter or a click elsewhere saves, Esc cancels, and an empty name brings back the automatic one. Your name stays over the title the agent gives the chat, shows on its card and in the archive, is found by the archive's search and goes on with the chat into a new session; the session itself is not told.
-- Its `/` menu has no `/handoff`: a Claude chat lists your commands and skills and the project's package ones, other agents' chats have no menu.
-- Your first message appears as soon as you send it and stays visible while the session starts. You can type and attach files for your next message while the previous one uploads; if the upload fails, the chat shows the reason and puts the text and attachments back before your new draft.
-- While the chat works, you can write to it if its session takes messages mid-turn, with the same clock, checks or failure mark as a task chat ([Writing while the session works](#writing-while-the-session-works)). Otherwise the field tells you when you can send.
-- A restart of Even Keel keeps every chat and finds its session again.
-- On the stats page a chat's spend counts for no task: the project's chats and their spend stand on a line of their own under the task table.
-
-### Archiving and going on
-
-- A chat goes to the archive a day after its last message or its session's last action, whatever it is doing then, and its session is stopped. Hiding a chat archives it too; nothing is deleted, and the transcript stays on disk. An archived chat is only for reading. To go on from it, press **Continue in a new session** at the foot of its window: the window of **Continue in new session…** opens with what the archived chat ran on picked, and the new chat starts with your first message, which takes along the last turns of the archived chat and a link to its transcript. The archived chat stays as it is, so you can continue it this way as many times as you like; its row in the archive names the newest continuation, with the number of the others next to it, and its window has **Continued in …** beside the button: one continuation opens at once, several are a list to pick from. A continuation's feed starts with "Continued from", a pill that opens the chat it came from; as you scroll it hides under the top edge with only a thin tab showing, and slides out when you point at the tab (on a phone, tap the tab, then the pill). Going from chat to chat this way keeps the tab of the chats list you were on, and the browser's back — the mouse's back button, the back gesture on a phone — takes you to the chat you came from, then to the list. The new session has to run on the archived chat's machine, and that machine has to be connected, unless the new chat brings the logbook package.
-- A message to a chat whose cache went cold asks first: reply there anyway, which rereads the whole context, or **New session with this message**. When the chat's account is at its limit, only the new session is offered, with the next account with room picked already. The window shows your message and lets you pick the account, the model and the effort, and under **More** the new chat's packages, starting from the ones you set for this chat; the new session stays on the chat's machine. It gets your message, the last turns of the old chat and a link to its transcript; the old chat goes to the archive, its session stops, and the new chat opens with a "Continued from" link to it. What you pick there is not remembered for the **New session** window. **Cancel** keeps your text and files in the field.
-- To move a chat to another machine, account, model or effort sooner, or to give it a clean context on the same ones, pick **Continue in new session…** in its ⋯ menu, on the card or in the chat's head. The same window opens without a message, with what the chat runs on picked, its packages under **More** too — a good moment to turn one on or off for the new chat; nothing you pick there is remembered for the next time. The old chat goes to the archive at once; the new chat opens in its place, and its session starts with your first message, which takes along the last turns of the old chat and a link to its transcript.
+A project also has chats of its own, sessions without a task, in the same window: starting one, renaming, archiving and going on in a new session are on [Project chats](project-chats.md).

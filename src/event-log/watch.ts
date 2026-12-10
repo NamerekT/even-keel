@@ -9,7 +9,7 @@ import type { EventDraft, EventLevel } from './model.js'
 import { pageEvents, type EventsInput, type PageEvent } from './page-events.js'
 
 export type WatchInput = EventsInput &
-  Pick<EvenKeelState, 'cliVersions' | 'configError'> & {
+  Pick<EvenKeelState, 'cliVersions' | 'configError' | 'secretRequests'> & {
     packages: Pick<EvenKeelState['packages'], 'gateway' | 'projects'>
     account: Pick<EvenKeelState['account'], 'accounts' | 'pool'>
     trackers: Pick<TrackerView, 'title' | 'missingStatuses'>[]
@@ -145,6 +145,17 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
     }
     const project = state.tasks.find((task) => task.id === session.task)?.project ?? null
     conditions.set(key, { level: 'warning', notice: notice('eventLog.push', { task: session.task, text: push.text }), place: { view: 'ask', project, task: session.task } })
+  }
+  // A session waits for a secret (BTN-2075): only its name, never more, goes to the log and the channels.
+  for (const card of state.secretRequests ?? []) {
+    const key = `secret|${card.id}`
+    if (card.chat !== null) {
+      const name = state.chats?.find((each) => each.id === card.chat)?.name ?? null
+      const params = { project: card.project, chat: card.chat, ...(name !== null && { chatName: name }), secret: card.name }
+      conditions.set(key, { level: 'warning', notice: notice('eventLog.secret', params), place: { view: 'chat', project: card.project, chat: card.chat } })
+    } else if (card.task !== null) {
+      conditions.set(key, { level: 'warning', notice: notice('eventLog.secret', { task: card.task, secret: card.name }), place: { view: 'ask', project: card.project, task: card.task } })
+    }
   }
   const gateway = state.packages.gateway
   if (gateway !== null) conditions.set(`gateway|${JSON.stringify(gateway)}`, { level: 'error', notice: gateway, place: null })
