@@ -24,3 +24,14 @@ it("a session may use its own task's or chat's secret and the project's, never a
     await db.close()
   }
 })
+
+it("never gives a package's key to a session: only the package's server takes it (BTN-2076)", async () => {
+  const db = await openDatabase(undefined)
+  try {
+    const kept = await KeptSecrets.load(db)
+    await kept.put(ABC, 'photos', 'four', 'project', null, '2026-12-10T08:00:00.000Z', { package: 'photos@example', key: 'PHOTOS_API_KEY' })
+    expect(await kept.valueFor({ project: ABC, task: 'ABC-1', chat: null }, 'photos')).toBeUndefined()
+  } finally {
+    await db.close()
+  }
+})

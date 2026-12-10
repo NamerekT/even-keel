@@ -19,10 +19,14 @@ const OPENINGS: [string, SecretOutcome][] = [
   ['Still waiting for the user to give the secret ', 'waiting'],
 ]
 
-/** The call's answer to the model; `secretLineOf` reads it back by its opening, so the two change together. */
-export function outcomeText(name: string, outcome: SecretOutcome): string {
+/**
+ * The call's answer to the model; `secretLineOf` reads it back by its opening, so the two change together. A given
+ * package's key (`forPackage`) goes only to its server, so the answer names no wrapper.
+ */
+export function outcomeText(name: string, outcome: SecretOutcome, forPackage = false): string {
   switch (outcome) {
     case 'given':
+      if (forPackage) return `The user gave the secret "${name}". Even Keel keeps its value; it is not shown to you. The package's server gets it behind Even Keel's gateway.`
       return (
         `The user gave the secret "${name}". Even Keel keeps its value; it is not shown to you. ` +
         `To use it, run the command through Even Keel's wrapper with {{secret:${name}}} where the value goes: ` +

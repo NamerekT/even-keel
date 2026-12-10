@@ -30,7 +30,7 @@ export async function useSecret(deps: SecretUseDeps, body: unknown): Promise<Sec
   const owner = readRunKey(deps.secret, key)
   if (owner === null) return refused(403, 'the launch key is not one Even Keel gave')
   const value = await deps.kept.valueFor(owner, name)
-  if (value === undefined) return refused(404, 'it was not given to this session: ask for it with the tool secret_request first')
+  if (value === undefined) return refused(404, "it was not given to this session: ask for it with the tool secret_request first (a package's key goes only to its package's server)")
   deps.used(owner, name)
   return { status: 200, body: { value } }
 }
