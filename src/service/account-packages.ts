@@ -14,6 +14,7 @@ import { chatOfSession, chatSessionsOf } from '../chats/store.js'
 import { hubLogbook } from '../logbook/hub.js'
 import { LogbookMcp, type LogbookSource } from '../logbook/server.js'
 import { SecretsMcp } from '../secret-requests/mcp.js'
+import { packageKeyOf } from '../secret-requests/package-key.js'
 import { foldArchived } from '../logbook/archive.js'
 import { callerOf, currentCaller, LogbookWatch, type CallerDeps } from '../logbook/watch.js'
 import type { Feed } from '../sessions/transcript.js'
@@ -139,16 +140,25 @@ export function taskRunLabel(sessions: SessionView[], task: string): string | nu
 }
 
 export function wirePackageHub(ctx: AccountsContext): PackageHub {
+  const catalog = () => loadPackages(join(ctx.stateDir, 'packages.json')) ?? emptyPackages()
+  const rules = trackerKeyRules()
   return new PackageHub({
     memory: new MemoryMcp({ hub: ctx.memory }, installed(root).version),
     ci: new CiMcp({ shown: (project) => ctx.ciWatches.shown(project), branchOf: (project) => ctx.branchOf(project) }, installed(root).version),
     logbook: new LogbookMcp(wireHubLogbook(ctx), installed(root).version),
-    secrets: new SecretsMcp({ ask: (caller, ask) => ctx.secretRequests.ask(caller, ask) }, installed(root).version),
-    catalog: () => loadPackages(join(ctx.stateDir, 'packages.json')) ?? emptyPackages(),
+    secrets: new SecretsMcp(
+      { ask: (caller, ask) => ctx.secretRequests.ask(caller, ask), packageKey: (project, pkg, key) => packageKeyOf(catalog(), rules, project, pkg, key) },
+      installed(root).version,
+    ),
+    catalog,
     get repos() { return ctx.configStore.current.projects },
-    rules: trackerKeyRules(),
+    rules,
     baseEnv: (): NodeJS.ProcessEnv => sessionBase(process.env, ctx.packages.keyNames(), ctx.envFile.own()),
-    poolOf: (project) => keyPool(ctx.profiles.current(), ctx.profileKindsOf, process.env, project, ctx.configStore.current.trackers[project]!, ctx.configStore.current.feeds[project]),
+    // The package keys sessions asked for lie over the profiles (BTN-2076); never in `process.env`, so never a session's.
+    poolOf: (project) => ({
+      ...keyPool(ctx.profiles.current(), ctx.profileKindsOf, process.env, project, ctx.configStore.current.trackers[project]!, ctx.configStore.current.feeds[project]),
+      ...ctx.keptSecrets.poolKeys(project),
+    }),
     oauth: (project, server, url) => ctx.profiles.gateway(serverProfile(ctx.profiles.current(), project, ctx.configStore.current.trackers[project]!, ctx.configStore.current.feeds[project] ?? [], server)?.id, server, url),
     refuseDeletes: (project, server) => {
       const [tracker, adapter] = Object.entries(ADAPTERS).find(([, each]) => each.mcpServer === server) ?? []

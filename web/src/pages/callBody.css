@@ -1,14 +1,45 @@
 /* An opened call of the chat (BTN-2079): its line and body in one thin frame, the line at the feed's top while the body
    scrolls under it. Every call has the frame, a folded one's transparent: opening changes only its colour, so nothing
-   moves; its 1 px top and bottom are taken back by the margins, so the rows keep their step. It reaches left into the
-   list's indent, never right: the group's fold clips anything past the feed's edge. */
+   moves. It reaches left into the list's indent, never right: the group's fold clips anything past the feed's edge.
+   Inside, `--call-pad` above and below keeps a thumbnail off the frame (BTN-2081). In a group the frames stand edge to
+   edge, sharing one line between two opened calls, so the pad is the whole gap between rows; a lone call takes its
+   frame back into the feed's gap, which keeps its step. */
 .tools.tools--call {
+  --call-pad: var(--space-4);
   gap: 0;
-  margin: -1px 0 -1px calc(-1 * var(--space-8));
-  padding: 0 calc(var(--space-8) - 1px);
+  margin: calc(-1px - var(--call-pad)) 0 calc(-1px - var(--call-pad)) calc(-1 * var(--space-8));
+  padding: var(--call-pad) calc(var(--space-8) - 1px);
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   transition: border-color var(--motion-fold) ease-out;
+}
+
+.tools__calls > li > .tools--call {
+  margin-block: 0;
+}
+
+.tools__calls > li + li > .tools--call {
+  margin-top: -1px;
+}
+
+/* Over the frame's edge a ring outside the line would touch it: the ring is drawn inside the line. */
+.tools--call > .tools__head > .tools__toggle:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A line that opens nothing (a picture's read) keeps its text where the others' text stands, past the caret's place. */
+.tools__toggle.tools__toggle--plain {
+  padding-left: calc(6px + 14px + var(--space-6));
+}
+
+/* "Copy path" at the line's right end, while the line is hovered or focused and while its check is up. */
+.tools__copy {
+  margin-left: auto;
+  align-self: center;
+}
+
+.tools__copy--copied .row-action {
+  opacity: 1;
 }
 
 .tools.tools--open {
@@ -64,11 +95,15 @@
   white-space: nowrap;
 }
 
+/* `--call-io-leading` and `--call-io-pad` are an output box's line and its padding above and below: the loading block
+   takes the same, so it is one line of output high. The frame's own pad finishes the space under the body. */
 .call-io {
+  --call-io-leading: 1.45;
+  --call-io-pad: var(--space-8);
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  padding: var(--space-4) 0 var(--space-8);
+  padding: var(--space-4) 0;
 }
 
 .call-io__part {
@@ -116,14 +151,14 @@
 }
 
 .ui-code.call-io__box .ui-code__text {
-  max-height: calc(12lh + 2 * var(--space-8));
+  max-height: calc(12lh + 2 * var(--call-io-pad));
   margin: 0;
-  padding: var(--space-8) calc(var(--space-12) + 28px) var(--space-8) var(--space-12);
+  padding: var(--call-io-pad) calc(var(--space-12) + 28px) var(--call-io-pad) var(--space-12);
   overflow: auto;
   border-radius: var(--radius-control);
   background: var(--surface-muted);
   color: var(--fg);
-  font: var(--text-13) / 1.45 var(--mono);
+  font: var(--text-13) / var(--call-io-leading) var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -263,25 +298,25 @@
   white-space: pre-wrap;
 }
 
+/* While the output is read: one line of the output box, by the box's own font, leading and padding (BTN-2081). */
 .call-io__skeleton {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  padding: var(--space-12);
+  align-items: center;
+  box-sizing: content-box;
+  height: 1lh;
+  padding: var(--call-io-pad) var(--space-12);
   border-radius: var(--radius-control);
   background: var(--surface-muted);
+  font: var(--text-13) / var(--call-io-leading) var(--mono);
 }
 
 .call-io__bar {
+  width: 60%;
   height: 10px;
   border-radius: var(--radius-small);
   background: linear-gradient(100deg, var(--border) 35%, var(--surface) 50%, var(--border) 65%);
   background-size: 300% 100%;
   animation: shimmer var(--motion-skeleton) linear infinite;
-}
-
-.call-io__bar--short {
-  width: 60%;
 }
 
 /* A phone wraps a long path whole and puts each key over its value. */

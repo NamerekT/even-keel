@@ -300,6 +300,8 @@ export const sessionEn = {
       runningUsual: (running: string, usual: string) => `${running} / usually ${usual}`,
       lines: (from: number, to?: number) => (to === undefined ? `from line ${from}` : from === to ? `line ${from}` : `lines ${from}–${to}`),
       within: 'in',
+      copyPath: 'Copy path',
+      pathCopied: 'Path copied',
       hits: (files: number, matches?: number) =>
         files === 0
           ? 'nothing found'

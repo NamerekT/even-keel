@@ -130,6 +130,7 @@ export type AccountsContext = Pick<ServiceContext,
   | 'logStartupDialogs'
   | 'logbookWatch'
   | 'secretRequests'
+  | 'keptSecrets'
   | 'mailRelay'
   | 'machineLink'
   | 'machineChanged'

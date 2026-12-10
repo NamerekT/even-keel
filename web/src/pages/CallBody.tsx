@@ -16,8 +16,8 @@ export interface CallSource {
 
 export const CallSources = createContext<CallSource | null>(null)
 
-/** The copy button's check stays up this long under a call's output, as `CommandBlock`'s. */
-const COPIED_MS = 2_000
+/** A copy button's check stays up this long under a call's output and in a file call's line, as `CommandBlock`'s. */
+export const COPIED_MS = 2_000
 
 /** A parameter value over this many lines or characters stands under its key, its first lines shown. */
 const LONG_LINES = 5
@@ -87,7 +87,7 @@ function IoParts({ line, io, command, onAll, quiet }: PartsProps) {
     return (
       <>
         {command !== null && <Part label={words.command}><Out text={command} /></Part>}
-        {io === undefined ? <Skeleton /> : output !== undefined && (
+        {io === undefined ? <Part label={words.output}><Skeleton /></Part> : output !== undefined && (
           <Part label={words.output} count={output === '' ? undefined : words.lineCount(lineCount(output))} cut={cut} onAll={onAll}>
             <Out text={output} end />
           </Part>
@@ -251,12 +251,13 @@ function LongValue({ text }: { text: string }) {
   )
 }
 
-/** Shimmering bars in the shape of an output, while it is read or not yet written. */
+/**
+ * A shimmering bar in a box exactly one line of output high (BTN-2081), while the output is read or not yet written:
+ * a one-line output takes its place without moving the feed.
+ */
 function Skeleton() {
   return (
     <div className="call-io__skeleton" role="status" aria-label={t.session.chat.tools.io.reading}>
-      <span className="call-io__bar" />
-      <span className="call-io__bar call-io__bar--short" />
       <span className="call-io__bar" />
     </div>
   )

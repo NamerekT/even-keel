@@ -55,6 +55,7 @@ Take the component that exists — the shared ones are in `web/src/ui/blocks.tsx
   - Where the pointer hovers (`hover: hover`) the icon fades in through `fast` while the block is hovered or the icon has the keyboard's focus, and out after; on a touch screen it always shows.
   - A press copies the block's text without its last line break and turns the icon into a check for 10 s (`COPIED_MS`), shown all that time without hovering; a press on the check copies again and starts the 10 s anew. No clipboard — no icon, as `CommandBlock`.
   - An opened call's output (BTN-2079) is the same block: `copy` gives the text it copies when the block shows more (a read's line numbers, a diff's marks), `copiedMs` holds the check 2 s, `className`/`textRef` style and scroll its `pre` ([media](../web/session-panel/media.md#an-opened-call-btn-2079)).
+  - The press and its check are `useCopied(ms)` (`web/src/ui/useCopied.ts`, with `canCopy()` for the clipboard test), shared with a call line's "Copy path" (BTN-2081).
 
 ## Buttons and menus
 

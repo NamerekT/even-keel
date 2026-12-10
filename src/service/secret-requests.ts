@@ -4,13 +4,22 @@ import { SecretRequests } from '../secret-requests/requests.js'
 import type { ServiceContext } from '../service.js'
 import { projectLabel } from '../config.js'
 
-type SecretsContext = Pick<ServiceContext, 'configStore' | 'keptSecrets' | 'stateChanged'>
+type SecretsContext = Pick<ServiceContext, 'configStore' | 'keptSecrets' | 'packages' | 'stateChanged'>
 
-/** The hub's open secret requests (BTN-2075, `docs/sessions/secrets.md`): a given value goes into the kept secrets. */
+/**
+ * The hub's open secret requests (BTN-2075, `docs/sessions/secrets.md`): a given value goes into the kept secrets, a
+ * package's key (BTN-2076) into the project's key pool, where the gateway takes it at the next request.
+ */
 export function wireSecretRequests(ctx: SecretsContext): SecretRequests {
   return new SecretRequests({
     unattended: () => ctx.configStore.current.unattended,
-    keep: (caller, name, value, scope) => ctx.keptSecrets.put(caller.project, name, value, scope, caller.chat ?? caller.task, new Date().toISOString()),
+    keep: async (card, name, value, scope) => {
+      const bound = card.package === undefined || card.key === undefined ? undefined : { package: card.package, key: card.key }
+      await ctx.keptSecrets.put(card.project, name, value, scope, card.chat ?? card.task, new Date().toISOString(), bound)
+      if (bound === undefined) return
+      console.log(`secrets: ${name} is the key ${bound.key} of the package ${bound.package} in ${projectLabel(ctx.configStore.current, card.project)}`)
+      ctx.packages.retryProbes()
+    },
     changed: () => ctx.stateChanged(),
     log: (line) => console.log(line),
   })
@@ -25,6 +34,7 @@ export function askedSecretsControl(ctx: SecretsContext & Pick<ServiceContext, '
     replace: async (project, name, value) => {
       if (!(await ctx.keptSecrets.replace(project, name, value, new Date().toISOString()))) throw fail('askedSecret.unknown', { name })
       console.log(`page: the secret ${name} of ${label(project)} is replaced`)
+      if (ctx.keptSecrets.bound(project, name)) ctx.packages.retryProbes()
       ctx.stateChanged()
     },
     remove: async (project, name) => {

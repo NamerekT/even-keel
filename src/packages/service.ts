@@ -59,7 +59,10 @@ export interface PackagesDeps {
   addMarketplace: (dir: string) => Promise<void>
   /** The environment of a server process before its own variables. */
   baseEnv: () => NodeJS.ProcessEnv
-  /** The keys the project's servers take, its tracker profile's among them (`keyPool`); by project id. */
+  /**
+   * The keys the project's servers take, its tracker profile's among them (`keyPool`), and over them the package keys
+   * sessions asked for (`KeptSecrets.poolKeys`, BTN-2076); by project id.
+   */
   poolOf: (project: string) => NodeJS.ProcessEnv
   oauth?: (project: string, server: string, url: unknown) => GatewayOAuth | undefined
   /** The tracker whose deletes the project's Protection refuses, when the server is that tracker's. */

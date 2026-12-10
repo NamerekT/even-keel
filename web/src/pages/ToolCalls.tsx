@@ -3,10 +3,12 @@ import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
 import { t } from '../i18n/index.js'
 import { Tipped } from '../ui/Tipped.js'
-import { CallBody, CallSources, shownPath } from './CallBody.js'
+import { CheckIcon, CopyIcon } from '../ui/icons.js'
+import { canCopy, useCopied } from '../ui/useCopied.js'
+import { CallBody, CallSources, COPIED_MS, shownPath } from './CallBody.js'
 import { scopeText } from './callView.js'
 import { Thumbs, ThumbStack } from './Thumbs.js'
-import { summarize, toolKind, type Call, type EditTotal } from './toolGroups.js'
+import { filePathOf, isPictureRead, summarize, toolKind, type Call, type EditTotal } from './toolGroups.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
 import { isSlow, usualOf, usualText, useUsual } from './usualTimes.js'
 import { formatTook } from '../format.js'
@@ -88,7 +90,9 @@ function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
   const { line, failure, interrupted, expired } = call
   const usual = useUsual()
   const checks = useChecks()
-  const more = line.tool !== undefined || line.detail !== undefined || failure !== null
+  // A picture's read has nothing to show under it but its error: the picture is its thumbnail (BTN-2081).
+  const more = failure !== null || (!isPictureRead(line) && (line.tool !== undefined || line.detail !== undefined))
+  const path = filePathOf(line)
   const mark = expired ? t.session.chat.tools.expired : interrupted ? t.session.chat.tools.interrupted : t.session.chat.tools.failure
   const head: ReactNode = (
     <>
@@ -100,15 +104,16 @@ function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
   )
   return (
     <div className={`tools tools--call${open ? ' tools--open' : ''}`} data-call={line.tool}>
-      <div className="tools__head">
+      <div className="tools__head row-action-host">
         {more ? (
           <FoldToggle className="tools__toggle" aria-controls={id} aria-expanded={open} onClick={onToggle}>
             {head}
           </FoldToggle>
         ) : (
-          <span className="tools__toggle">{head}</span>
+          <span className="tools__toggle tools__toggle--plain">{head}</span>
         )}
         <Thumbs places={media.byTool.get(line.tool ?? '') ?? []} items={media.items} onOpen={onOpen} />
+        {path !== null && <CopyPath path={path} />}
       </div>
       <FoldBody id={id} open={open}>
         {() => <CallBody call={call} />}
@@ -144,6 +149,23 @@ function CallText({ line }: { line: FeedLine }) {
       {shownPath(line.subject, workdir)}
       {line.range !== undefined && <span className="tools__range">{words.lines(line.range.from, line.range.to)}</span>}
     </span>
+  )
+}
+
+/**
+ * "Copy path" at the right of a file call's line: the whole path as the agent named it, the check for 2 s as the output's
+ * copy. Shown while the line is hovered or focused, always on a touch screen; none without the clipboard.
+ */
+function CopyPath({ path }: { path: string }) {
+  const { copied, press } = useCopied(COPIED_MS)
+  if (!canCopy()) return null
+  const label = copied ? t.session.chat.tools.pathCopied : t.session.chat.tools.copyPath
+  return (
+    <Tipped tip={label} className={`tools__copy${copied ? ' tools__copy--copied' : ''}`}>
+      <button type="button" className="row-action" aria-label={label} onClick={() => press(path)}>
+        {copied ? <CheckIcon /> : <CopyIcon />}
+      </button>
+    </Tipped>
   )
 }
 
