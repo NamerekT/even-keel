@@ -100,7 +100,7 @@ function IoParts({ line, io, command, onAll, quiet }: PartsProps) {
     return <Part cut={cut} onAll={onAll}><Numbered lines={numberedLines(output, line.range?.from ?? 1)} /></Part>
   if (kind === 'edit') {
     const hunks = diffOf(io.input)
-    if (hunks !== null) return <Part label={words.diff}><Diff hunks={hunks} /></Part>
+    if (hunks !== null) return <Part><Diff hunks={hunks} /></Part>
   }
   if (line.name === 'Grep' && output !== undefined) {
     const groups = grepGroups(output)

@@ -311,7 +311,6 @@ export const sessionEn = {
         result: 'Result',
         command: 'Command',
         output: 'Output',
-        diff: 'Changes',
         lineCount: counted('line', 'lines'),
         showAll: 'Show all',
         full: 'Show in full',

@@ -309,7 +309,6 @@ export const sessionRu = {
         result: 'Результат',
         command: 'Команда',
         output: 'Вывод',
-        diff: 'Изменения',
         lineCount: counted('строка', 'строки', 'строк'),
         showAll: 'Показать все',
         full: 'Показать полностью',
