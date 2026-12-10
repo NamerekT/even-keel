@@ -296,6 +296,29 @@ export const sessionRu = {
       size: (added: number, removed: number) => `Добавлено строк: ${added}, удалено: ${removed}`,
       usual: (usual: string) => `обычно ${usual}`,
       runningUsual: (running: string, usual: string) => `${running} / обычно ${usual}`,
+      lines: (from: number, to?: number) => (to === undefined ? `со строки ${from}` : from === to ? `строка ${from}` : `строки ${from}–${to}`),
+      within: 'в',
+      hits: (files: number, matches?: number) =>
+        files === 0
+          ? 'ничего не нашёл'
+          : matches === undefined
+            ? `в ${counted('файле', 'файлах', 'файлах')(files)}`
+            : `${counted('совпадение', 'совпадения', 'совпадений')(matches)} в ${counted('файле', 'файлах', 'файлах')(files)}`,
+      io: {
+        params: 'Параметры',
+        result: 'Результат',
+        command: 'Команда',
+        output: 'Вывод',
+        diff: 'Изменения',
+        lineCount: counted('строка', 'строки', 'строк'),
+        showAll: 'Показать все',
+        full: 'Показать полностью',
+        fold: 'Свернуть',
+        reading: 'Читаю вызов',
+        none: 'Вход и вывод этого вызова не записаны',
+        failed: 'Не удалось прочитать вызов',
+        retry: 'Повторить',
+      },
     },
     head: {
       session: (id: string) => `Сессия ${id}`,

@@ -37,7 +37,8 @@ import { builtinVocabulary, fakeAttach, fakeBuiltinCard, fakeBuiltinQuery, isBui
 import { addFakeReport, fakeExportQuery, withMovedRefs } from './fakeExport.js'
 import { fakeImportQuery } from './fakeImport.js'
 import { fakeBadgeCheck, fakeBadgeUrl, withFakeBadge } from './fakeBadge.js'
-import { fakeDeliverMail, fakeImageUrl, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, fakeRunningCall, fakeChecks, fakeCheckCalls, FAKE_UNSAVED_ASK, FAKE_USUAL } from './fakeChat.js'
+import { fakeDeliverMail, fakeImageUrl, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, fakeRunningCall, fakeChecks, fakeCheckCalls, FAKE_UNSAVED_ASK, FAKE_USUAL, FAKE_WORKDIR } from './fakeChat.js'
+import { fakeCallIo } from './fakeCallIo.js'
 import { fakeTools } from './fakeTools.js'
 import { fakePackages } from './fakePackages.js'
 import { fakeSecrets } from './fakeSecrets.js'
@@ -899,12 +900,16 @@ export function createFakeSource(search: string): LiveSource {
       if (after === 0 && params.get('feed') === 'long') return { lines: fakeLongTranscript(), turn }
       const running = params.get('took') === 'running'
       const checked = params.get('checks') === 'mixed' ? fakeCheckCalls(ago) : []
-      if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...checked, ...(running ? fakeRunningCall(ago) : [])]), turn }
+      if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...checked, ...(running ? fakeRunningCall(ago) : [])]), turn, workdir: FAKE_WORKDIR }
       if (running) return { lines: [], turn }
       if (params.get('grow') === 'calls') return { lines: fakeGrowingCalls(growPolls++), turn }
       return { lines: [{ at: ago(0), kind: 'tool', text: `Read src/example-${Date.now() % 1000}.ts` }], turn }
     },
     onTranscript: () => () => {},
+    call: async (_sessionId, tool, query) => {
+      await answer()
+      return fakeCallIo(tool, query)
+    },
     onMachines: (listener) => network.on(listener),
     onDevices: (listener) => fakeDevicesChanged(listener),
     checkpoint: async (sessionId) => {
