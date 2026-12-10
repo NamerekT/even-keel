@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { killOrphans, markedEnv, markOf, orphansIn, parseDarwinTable, parseLinuxStat, TASK_MARK, taskMark, type ProcessEnv } from './orphans.js'
+import { killOrphans, markedEnv, markOf, orphansIn, parseDarwinTable, parseLinuxStat, TASK_MARK, taskMark, turnEnv, type ProcessEnv } from './orphans.js'
 
 const row = (pid: number, ppid: number, command: string, env?: string[]): ProcessEnv => ({ pid, ppid, command, ...(env === undefined ? {} : { env }) })
 
@@ -27,6 +27,11 @@ describe('markedEnv', () => {
   it("adds the task's mark to a turn's environment, and nothing without one", () => {
     expect(markedEnv({ PATH: '/bin' }, 'project-1/ABC-1')).toEqual({ PATH: '/bin', [TASK_MARK]: 'project-1/ABC-1' })
     expect(markedEnv({ PATH: '/bin', [TASK_MARK]: 'inherited' }, undefined)).toEqual({ PATH: '/bin' })
+  })
+
+  it("puts the start's own variables on top, the launch key of ek-secret (BTN-2077)", () => {
+    expect(turnEnv({ PATH: '/bin', A: 'old' }, { mark: 'project-1/ABC-1', env: { A: 'new', B: 'b' } })).toEqual({ PATH: '/bin', A: 'new', B: 'b', [TASK_MARK]: 'project-1/ABC-1' })
+    expect(turnEnv({ PATH: '/bin' }, {})).toEqual({ PATH: '/bin' })
   })
 })
 

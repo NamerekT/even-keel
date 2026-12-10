@@ -32,6 +32,11 @@ export function markedEnv(env: NodeJS.ProcessEnv, mark: string | undefined): Nod
   return mark === undefined ? rest : { ...rest, [TASK_MARK]: mark }
 }
 
+/** A turn process's environment: `markedEnv` with the start's own variables on top (`SessionStart.env`, BTN-2077). */
+export function turnEnv(env: NodeJS.ProcessEnv, start: { mark?: string; env?: Record<string, string> }): NodeJS.ProcessEnv {
+  return { ...markedEnv(env, start.mark), ...start.env }
+}
+
 /** A process with its environment as `NAME=value` lines; `env` absent — it could not be read. */
 export interface ProcessEnv {
   pid: number

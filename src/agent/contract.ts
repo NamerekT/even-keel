@@ -112,6 +112,12 @@ export interface SessionStart {
    * gets these and no other. `undefined` — the agent's own configuration decides.
    */
   mcp?: SessionMcp[]
+  /**
+   * Optional. Variables the session's commands get on top of the agent's own environment, on every launch and resume:
+   * `ek-secret`'s launch key and path (`runKeyEnv`, BTN-2077). Claude's `--bg` session takes them through `--settings`,
+   * its daemon's environment being frozen.
+   */
+  env?: Record<string, string>
   /** Optional. The project's plugin packages, for an agent that reads Claude Code plugins. */
   plugins?: SessionPlugin[]
   /**

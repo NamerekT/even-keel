@@ -5,6 +5,7 @@ import { InviteDesk } from './access/invites.js'
 import { PageOrigins } from './access/origins.js'
 import { LeakChoices } from './leaks/choices.js'
 import { KeptSecrets } from './secret-requests/store.js'
+import { hubRunKey } from './link/identity.js'
 import { endSecretsOf, wireSecretRequests } from './service/secret-requests.js'
 import { PasskeyDesk } from './access/passkeys.js'
 import { KeyTries } from './access/key-tries.js'
@@ -235,6 +236,7 @@ const context = {
   get leakChoices() { return leakChoices },
   get keptSecrets() { return keptSecrets },
   get secretRequests() { return secretRequests },
+  get runKeySecret() { return runKeySecret },
   get pendingCloses() { return pendingCloses },
   set mcpPort(value: typeof mcpPort) { mcpPort = value },
   get models() { return models },
@@ -386,6 +388,8 @@ const leakChoices = await LeakChoices.load(db)
 /** The secrets sessions asked for and were given, and the requests still open (BTN-2075). */
 const keptSecrets = await KeptSecrets.load(db)
 const secretRequests = wireSecretRequests(context)
+/** What the sessions' launch keys of `ek-secret` are signed with (BTN-2077). */
+const runKeySecret = await hubRunKey(db)
 /** The merged pull requests' tasks whose close the tracker refused, retried by the merge closers (BTN-1163). */
 const pendingCloses = new PendingCloses()
 /** What each task's sessions run on, set on its card (BTN-983), and the projects whose run labels are still to be moved. */

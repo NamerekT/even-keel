@@ -16,7 +16,7 @@ import { readSessionRecord, readTranscript, readTranscriptImage, transcriptFile 
 import { transcriptIds } from '../sessions/owners.js'
 import { bridgeOfRecord, remoteAtStartup } from '../sessions/remote.js'
 import { TranscriptTail } from '../sessions/tail.js'
-import { addMarketplace, updateMarketplace, ClaudeCli, liveRecords, resolveClaudeBinary, SESSION_MODE } from './cli.js'
+import { addMarketplace, updateMarketplace, ClaudeCli, liveRecords, resolveClaudeBinary, SESSION_MODE, withSettingsEnv } from './cli.js'
 import { FolderCalls } from './calls.js'
 import { parseContextWindow } from './context.js'
 import { sweepRefreshLeftovers } from './leftovers.js'
@@ -122,13 +122,15 @@ export const claude: AgentAdapter = {
       cli: cliCopy(copy, { checkedCli, latestCli }, version, onMachine, () => !!env().EVEN_KEEL_CLAUDE_BIN, 340 * 1_000_000, sdkCopy, latest),
       mode: SESSION_MODE,
       env: envOf,
-      launch: async (home, start) => {
+      launch: async (home, given) => {
+        const start = withSettingsEnv(given)
         if (viaSdk(home)) return sdk.launch(home, start)
         if (start.trustedRepo !== undefined) trustFolder(envOf(home).CLAUDE_CONFIG_DIR === undefined ? join(homedir(), '.claude.json') : join(home.dir, '.claude.json'), start.trustedRepo)
         const { name, cwd, prompt, model, settings, mcp, plugins, effort, autoTitle } = start
         return (await cli.launch(home, name, cwd, prompt, model, { settings, mcp, plugins, effort, autoTitle, instructions: agentsFallback(cwd) })).sessionId
       },
-      resume: async (home, { agentId, sessionId }, start) => {
+      resume: async (home, { agentId, sessionId }, given) => {
+        const start = withSettingsEnv(given)
         if (await sdk.knows(sessionId)) return sdk.resume(home, sessionId, start)
         if (start.trustedRepo !== undefined) trustFolder(envOf(home).CLAUDE_CONFIG_DIR === undefined ? join(homedir(), '.claude.json') : join(home.dir, '.claude.json'), start.trustedRepo)
         const { name, cwd, prompt, model, settings, mcp, plugins, effort, autoTitle } = start

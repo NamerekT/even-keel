@@ -25,7 +25,7 @@ import { sessionList, sessionRows, sessionStamp } from './db.js'
 import { copilotTokenOf, keepOwnInstructions, parseAuth, readAuth } from './home.js'
 import { answerOnQuestion, COPILOT_QUESTION } from './login.js'
 import { OPENCODE } from './name.js'
-import { markedEnv } from '../sessions/orphans.js'
+import { turnEnv } from '../sessions/orphans.js'
 import { protectionRules } from '../sessions/protection.js'
 import { clearDeadLocks } from './locks.js'
 import { OpenCodeLog } from './log.js'
@@ -481,7 +481,7 @@ export class OpenCodeCli {
     try {
       child = spawn(this.bin(), args, {
         cwd,
-        env: { ...markedEnv(this.envOf(home), start.mark), PWD: cwd, OPENCODE_CONFIG_CONTENT: config },
+        env: { ...turnEnv(this.envOf(home), start), PWD: cwd, OPENCODE_CONFIG_CONTENT: config },
         detached: true,
         stdio: ['pipe', fd, fd],
         windowsHide: true,

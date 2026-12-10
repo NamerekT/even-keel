@@ -469,6 +469,8 @@ export interface ServerDeps {
    * any — the chain is paused on the task. Empty for a task of no outsider, `undefined` for a session the chain did not start.
    */
   outsiderFiles: (sessionId: string, files: string[]) => string[] | undefined
+  /** For `ek-secret` (BTN-2077, `SECRET_USE_PATH`): a secret's value by the session's launch key; the body as it came. */
+  secretUse?: (body: unknown) => Promise<import('./secret-requests/use.js').SecretUse>
   /** For the merge hook: the check before the merge passed on a tree (EKR-103); `false` for a session the chain did not start. */
   checkReport: (sessionId: string, report: CheckReport) => boolean
   /**

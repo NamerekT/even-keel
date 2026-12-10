@@ -3,6 +3,8 @@ import { BUILTIN_BODY_LIMITS, BUILTIN_QUERIES, BUILTIN_UPLOAD, builtinUpload } f
 import { CHATS_BODY_LIMITS, CHATS_QUERIES } from './chats/routes.js'
 import { checkReportOf } from './chain/checkreports.js'
 import { filesOf } from './review/outsider.js'
+import { SECRET_USE_PATH } from './secret-requests/exec.js'
+import type { SecretUse } from './secret-requests/use.js'
 import { DICTATION_BODY_BYTES } from './dictation/transcribe.js'
 import { formatEvent } from './events.js'
 import { fromThisMachine, type GuardSettings, type Visitor } from './guard.js'
@@ -216,6 +218,18 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     }
     if (known) sendJson(response, 200, { ok: true })
     else response.writeHead(404).end()
+    return
+  }
+
+  if (request.method === 'POST' && path === SECRET_USE_PATH && deps.secretUse !== undefined) {
+    let answer: SecretUse
+    try {
+      answer = await deps.secretUse(await readJsonBody(request, MAX_BODY_BYTES))
+    } catch (error) {
+      sendFailure(response, error)
+      return
+    }
+    sendJson(response, answer.status, answer.body)
     return
   }
 

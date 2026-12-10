@@ -1,3 +1,5 @@
+import { SECRET_USE_PATH } from '../secret-requests/exec.js'
+
 /**
  * The page's routes a session's hooks ask (`plugins/agent-bridge/hooks/evenkeel.mjs`, the trackers' calibration
  * hooks): the only ones a machine elsewhere carries to its hub (BTN-1260, `docs/machines.md`, "Hooks through the
@@ -33,5 +35,7 @@ export function hookRouteOf(method: string, path: string): HookRoute | undefined
     }
   }
   if (method === 'GET' && /^\/api\/projects\/[A-Z][A-Z0-9]*\/calibration$/.test(url.pathname)) return { path: target }
+  // `ek-secret` (BTN-2077): the launch key in the body names the session, no session in the path.
+  if (method === 'POST' && url.pathname === SECRET_USE_PATH) return { path: target }
   return undefined
 }

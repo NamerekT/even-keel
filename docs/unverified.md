@@ -403,6 +403,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 436 | [The tucked "Continued from" on a phone](unverified/page.md#the-tucked-continued-from-on-a-phone-btn-2078) | anyone opening a continued chat on a phone | a tap on the tab at the feed's top does not slide the pill out; scroll the feed to its start | — |
 | 437 | [A secret request end to end](unverified/sessions.md#a-secret-request-end-to-end-btn-2075) | projects that turn the `secrets` package on | a session's call errors before the person answers, the card never shows, or the feed shows a plain tool line; the value still stays out of the transcript | — |
 | 438 | [A package's key from a secret request](unverified/sessions.md#a-packages-key-from-a-secret-request-btn-2076) | projects with the `secrets` package and a package whose server needs a key | the package's server still answers without the key or with the profile's, or keeps the key after the secret is removed; give the key in a profile on the "Access" tab instead | — |
+| 439 | [A given secret in a command](unverified/sessions.md#a-given-secret-in-a-command-btn-2077) | projects that turn the `secrets` package on and run a command with a given secret | the wrapper says the launch key is not set or Even Keel did not answer, and the command does not run; the secret stays kept and the request works as before | — |
 
 ### Waiting for the event / not checked by choice
 

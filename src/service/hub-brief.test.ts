@@ -109,6 +109,15 @@ describe('the hub brief', () => {
     expect(copy.dropped('project-1', 'ABC-5')).toBe(false)
   })
 
+  it("carries what the sessions' launch keys are signed with, none before the hub names it (BTN-2077)", () => {
+    const copy = new BriefCopy()
+    expect(copy.runKey()).toBeUndefined()
+    copy.take(hubBrief(sources()))
+    expect(copy.runKey()).toBeUndefined()
+    copy.take(hubBrief(sources({ runKey: 'signing-secret' })))
+    expect(copy.runKey()).toBe('signing-secret')
+  })
+
   it('reads a brief kept from before without counting it as the hub own, and gives way to the hub own (BTN-1226)', () => {
     const state = emptyChainState()
     state.active.push({ project: 'project-1', current: { task: 'ABC-9' }, paused: false } as unknown as ChainState['active'][number])

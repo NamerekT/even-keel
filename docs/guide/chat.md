@@ -119,6 +119,7 @@ With the [`secrets` package](packages.md#the-secrets-package) turned on for the 
 - The feed shows a line "Secret … given" (or declined, or awaiting your answer); a notification only says the session waits for a secret and opens the chat.
 - A given secret lives as long as its chat or task. Tick **Keep for the project** to keep it for every session of the project. Project settings → Sessions lists the kept secrets by name and date, with **Replace** and **Remove**.
 - While the chain runs unattended a task's session is refused at once: there is nobody to ask. A project chat always asks.
+- The session uses a given secret in a command through Even Keel's wrapper, `node "$EVEN_KEEL_EXEC" exec -- <command>`, writing `{{secret:name}}` where the value goes: the wrapper puts the value in, runs the command and shows its output with the value replaced by `[secret:name]`. The command is an ordinary shell command, so your permission rules apply to it; a name you did not give, or declined, runs nothing.
 - A session may ask for a key of a package's MCP server, such as an API key the package needs. Once you give it, the package's server uses it in every session of the project for as long as the secret is kept; no session sees it. When the secret goes, the server goes back to the key it had before, if any. A request for a package that is off in the project, or a key it does not use, is refused before any card shows.
 
 This guards against a secret leaking by accident, not against a model that sets out to take it.

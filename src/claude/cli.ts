@@ -443,6 +443,16 @@ export function hooksOff(settings: string | undefined): string {
 }
 
 /**
+ * The start with its `env` in `--settings`' `env` (BTN-2077): a `--bg` session runs in its daemon, whose environment
+ * froze at the daemon's start, and the SDK's copy is started with the account's; the CLI gives both the settings' `env`.
+ */
+export function withSettingsEnv<T extends Pick<SessionStart, 'settings' | 'env'>>(start: T): T {
+  if (start.env === undefined || Object.keys(start.env).length === 0) return start
+  const settings = (start.settings === undefined ? {} : JSON.parse(start.settings)) as { env?: Record<string, string> }
+  return { ...start, settings: JSON.stringify({ ...settings, env: { ...settings.env, ...start.env } }) }
+}
+
+/**
  * What the ping's one call read and wrote: the top `usage` of the result. A fork's `modelUsage` and `total_cost_usd`
  * carry on from the totals its transcript saved, so they count the session's earlier turns too, and the cost is left out.
  */
