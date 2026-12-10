@@ -133,13 +133,19 @@ export function fakeShots(at: (minutes: number) => string): FeedLine[] {
 
 const ROOT = 'C:\\repos\\example-project'
 
-/** A long run of calls between two texts, one of them failed: the group line of the chat and what it opens into. */
+/** The fake session's working folder: the feed's paths inside it read relative to it (BTN-2079). */
+export const FAKE_WORKDIR = ROOT
+
+/**
+ * A long run of calls between two texts, one of them failed: the group line of the chat and what it opens into. Each call
+ * opens into its arguments and output (`fakeCallIo`).
+ */
 export function fakeCalls(at: (minutes: number) => string): FeedLine[] {
   const call = (id: string, name: string, text: string, extra: Partial<FeedLine> = {}): FeedLine => ({ at: at(12), kind: 'tool', text, tool: id, name, ...extra })
   return [
     { at: at(13), kind: 'text', text: 'Ловлю цикл в `chainOrder` до сортировки: тест, правка, прогон.' },
-    call('toolu_fake_c1', 'Read', 'Read src/chain/order.ts', { subject: `${ROOT}\\src\\chain\\order.ts` }),
-    call('toolu_fake_c2', 'Grep', 'Grep blockedBy', { subject: 'blockedBy', took: 1_200 }),
+    call('toolu_fake_c1', 'Read', 'Read src/chain/order.ts', { subject: `${ROOT}\\src\\chain\\order.ts`, range: { from: 30, to: 46 } }),
+    call('toolu_fake_c2', 'Grep', 'Grep blockedBy', { subject: 'blockedBy|blocks', scope: `${ROOT}\\src`, hits: { files: 3, matches: 4 }, took: 1_200 }),
     call('toolu_fake_c3', 'Edit', 'Edit src/chain/order.test.ts', { subject: `${ROOT}\\src\\chain\\order.test.ts`, added: 21, removed: 0, took: 300 }),
     call('toolu_fake_c4', 'Bash', 'Bash Run the chain tests', { subject: 'Run the chain tests', detail: 'npx vitest run src/chain', took: 4_000 }),
     { at: at(12), kind: 'failed', text: 'Exit code 1\n FAIL  src/chain/order.test.ts > chainOrder > stops on a cycle\nAssertionError: expected [Function] to throw', tool: 'toolu_fake_c4' },
@@ -150,6 +156,8 @@ export function fakeCalls(at: (minutes: number) => string): FeedLine[] {
     { at: at(12), kind: 'failed', text: 'Exit code -1\nnpx vitest run src/chain', tool: 'toolu_fake_c7', interrupted: true },
     { at: at(11), kind: 'text', text: 'Тесты зелёные. Цикл теперь — ошибка над цепочкой с задачами цикла.' },
     call('toolu_fake_c8', 'Read', 'Read docs/chain.md', { subject: `${ROOT}\\docs\\chain.md` }),
+    call('toolu_fake_c9', 'mcp__plugin_tasks_tasks__tasks_create', 'plugin_tasks_tasks tasks_create', { took: 2_000 }),
+    call('toolu_fake_c10', 'Read', 'Read SKILL.md', { subject: 'C:\\Users\\example\\.claude\\skills\\coding\\SKILL.md' }),
   ]
 }
 

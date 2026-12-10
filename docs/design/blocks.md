@@ -54,6 +54,7 @@ Take the component that exists — the shared ones are in `web/src/ui/blocks.tsx
 - **Code block** (BTN-1677) — every fenced block of rendered markdown — chats and transcripts (`SessionMarkdown`), a task's description and comments (`CardText`), the update window — is the `pre` of `react-markdown` through `CodeBlock` (`web/src/ui/CodeBlock.tsx`, `codeBlock.css`), with a copy icon in its top right corner, outside the text so it stays put, and the text's right padding keeping the first line clear of it. The description's editor keeps its own blocks.
   - Where the pointer hovers (`hover: hover`) the icon fades in through `fast` while the block is hovered or the icon has the keyboard's focus, and out after; on a touch screen it always shows.
   - A press copies the block's text without its last line break and turns the icon into a check for 10 s (`COPIED_MS`), shown all that time without hovering; a press on the check copies again and starts the 10 s anew. No clipboard — no icon, as `CommandBlock`.
+  - An opened call's output (BTN-2079) is the same block: `copy` gives the text it copies when the block shows more (a read's line numbers, a diff's marks), `copiedMs` holds the check 2 s, `className`/`textRef` style and scroll its `pre` ([media](../web/session-panel/media.md#an-opened-call-btn-2079)).
 
 ## Buttons and menus
 

@@ -1,5 +1,6 @@
 import type { Notice } from '../../../src/notice/notice.js'
 import type { Patch } from '../../../src/patch.js'
+import type { CallIo, CallIoQuery } from '../../../src/sessions/callIo.js'
 import type { Feed } from '../../../src/sessions/transcript.js'
 import type { EvenKeelState, ProjectCheck, ProjectDraft, SessionRecord } from '../../../src/state.js'
 import type { AccountSpend, AccountTokens, PeriodQuery, StatsAnswer, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail } from '../../../src/stats/model.js'
@@ -46,6 +47,8 @@ export interface LiveSource {
   transcript(sessionId: string, after: number): Promise<Feed | null>
   /** Calls `listener` each time the service says the session's transcript changed; returns the unsubscribe. */
   onTranscript(sessionId: string, listener: () => void): () => void
+  /** The arguments and output of call `tool`, read when the chat opens it (BTN-2079); `null` — no such call. */
+  call(sessionId: string, tool: string, query: CallIoQuery): Promise<CallIo | null>
   /** Calls `listener` each time a machine elsewhere joined, connected or went away (BTN-1056); returns the unsubscribe. */
   onMachines(listener: () => void): () => void
   /** Calls `listener` each time the signed-in devices or the device invitations changed (BTN-1655); returns the unsubscribe. */
@@ -106,6 +109,7 @@ export interface LiveDeps {
   fetchSession: (sessionId: string) => Promise<SessionRecord | null>
   fetchTranscript: (sessionId: string, after: number) => Promise<Feed | null>
   fetchCheckpoint: (sessionId: string) => Promise<SessionCheckpoint | null>
+  fetchCall: (sessionId: string, tool: string, query: CallIoQuery) => Promise<CallIo | null>
   fetchTools: (project: string) => Promise<ToolsView | null>
   fetchCard: (task: string) => Promise<TaskCard | null>
   fetchVocabulary: (projectId: string) => Promise<TrackerVocabulary | null>
@@ -220,6 +224,10 @@ export class LiveConnection implements LiveSource {
 
   transcript(sessionId: string, after: number): Promise<Feed | null> {
     return this.deps.fetchTranscript(sessionId, after)
+  }
+
+  call(sessionId: string, tool: string, query: CallIoQuery): Promise<CallIo | null> {
+    return this.deps.fetchCall(sessionId, tool, query)
   }
 
   onTranscript(sessionId: string, listener: () => void): () => void {

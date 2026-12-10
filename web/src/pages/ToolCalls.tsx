@@ -3,7 +3,8 @@ import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
 import { t } from '../i18n/index.js'
 import { Tipped } from '../ui/Tipped.js'
-import { fileName } from './feedLine.js'
+import { CallBody, CallSources, shownPath } from './CallBody.js'
+import { scopeText } from './callView.js'
 import { Thumbs, ThumbStack } from './Thumbs.js'
 import { summarize, toolKind, type Call, type EditTotal } from './toolGroups.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
@@ -78,13 +79,16 @@ interface CallProps {
   onToggle: () => void
 }
 
-/** A call: its verb and subject; the shell command and the error open under it. */
+/**
+ * A call: its verb and subject; its arguments and output open under it (`CallBody`), framed together with its line, the
+ * line staying at the feed's top while its body scrolls under it.
+ */
 function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
   const id = useId()
   const { line, failure, interrupted, expired } = call
   const usual = useUsual()
   const checks = useChecks()
-  const more = line.detail !== undefined || failure !== null
+  const more = line.tool !== undefined || line.detail !== undefined || failure !== null
   const mark = expired ? t.session.chat.tools.expired : interrupted ? t.session.chat.tools.interrupted : t.session.chat.tools.failure
   const head: ReactNode = (
     <>
@@ -95,7 +99,7 @@ function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
     </>
   )
   return (
-    <div className="tools" data-call={line.tool}>
+    <div className={`tools tools--call${open ? ' tools--open' : ''}`} data-call={line.tool}>
       <div className="tools__head">
         {more ? (
           <FoldToggle className="tools__toggle" aria-controls={id} aria-expanded={open} onClick={onToggle}>
@@ -107,30 +111,38 @@ function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
         <Thumbs places={media.byTool.get(line.tool ?? '') ?? []} items={media.items} onOpen={onOpen} />
       </div>
       <FoldBody id={id} open={open}>
-        {line.detail !== undefined && <pre className="tools__detail">{line.detail}</pre>}
-        {failure !== null && <pre className="tools__detail tools__detail--failed">{failure}</pre>}
+        {() => <CallBody call={call} />}
       </FoldBody>
     </div>
   )
 }
 
-/** "Read fake.ts": the verb muted, the subject plain, a file by its name with the whole path in the tip. */
+/**
+ * "Read web/src/pages/chats.css lines 530–546": the verb muted, a file by its path from the working folder (whole when
+ * outside it), its folder muted; a search names its pattern, where it looked and what it found.
+ */
 function CallText({ line }: { line: FeedLine }) {
   const words = t.session.chat.tools
+  const workdir = useContext(CallSources)?.workdir ?? null
   const kind = toolKind(line.name)
   if (kind === 'run') return <span className="tools__text">{line.subject ?? words.ran}</span>
   const verb = kind === 'read' ? words.read : kind === 'search' ? words.search : kind !== 'edit' ? null : line.name === 'Write' ? words.write : words.edit
   if (verb === null || line.subject === undefined) return <span className="tools__text">{line.text}</span>
+  if (kind === 'search') {
+    const scope = line.scope === undefined ? null : scopeText(line.scope, workdir)
+    return (
+      <span className="tools__text">
+        {verb} <span className="tools__subject">{line.subject}</span>
+        {scope !== null && <> {words.within} <span className="tools__subject">{scope}</span></>}
+        {line.hits !== undefined && `, ${words.hits(line.hits.files, line.hits.matches)}`}
+      </span>
+    )
+  }
   return (
-    <span className="tools__text">
-      {verb}{' '}
-      {kind === 'search' ? (
-        <span className="tools__subject">{line.subject}</span>
-      ) : (
-        <Tipped inline align="start" className="tools__subject" tip={line.subject}>
-          {fileName(line.subject)}
-        </Tipped>
-      )}
+    <span className="tools__text tools__text--file">
+      <span className="tools__verb">{verb}</span>
+      {shownPath(line.subject, workdir)}
+      {line.range !== undefined && <span className="tools__range">{words.lines(line.range.from, line.range.to)}</span>}
     </span>
   )
 }

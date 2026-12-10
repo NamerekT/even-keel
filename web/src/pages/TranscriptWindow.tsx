@@ -48,6 +48,7 @@ import { runningCommand, UsualContext, useUsualTimes, withTook } from './usualTi
 import { checkBlocks, checkRuns, ChecksContext, useFeedChecks, withEnded } from './checkRuns.js'
 import { CheckChip, CheckSheetRow, ChecksList } from './ChatChecks.js'
 import { CallFocus } from './ToolCalls.js'
+import { CallSources, type CallSource } from './CallBody.js'
 import type { PanelTab } from './ChatTaskPanel.js'
 import './transcript.css'
 
@@ -177,6 +178,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // The session `lines` were read of: right after a handoff they are still the old session's for a render.
   const [readFor, setReadFor] = useState<string | null>(null)
   const [turn, setTurn] = useState<Turn | null>(null)
+  const [workdir, setWorkdir] = useState<string | null>(null)
+  const calls = useMemo<CallSource>(() => ({ load: (tool, query) => urls.current.call(sessionId, tool, query), workdir }), [sessionId, workdir])
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState<SentLine[]>(() => initialPrompt === undefined ? [] : [{ id: 0, line: initialPrompt, after: 0, midTurn: false, first: true }])
   const sentCount = useRef(sent.length)
@@ -358,6 +361,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         if (!alive) return
         setError(null)
         setTurn(found?.turn ?? null)
+        if (found?.workdir !== undefined) setWorkdir(found.workdir)
         const queued = found?.turn?.queued
         if (queued?.length) setSent(now => observeMessages(now, [], queued))
         if (found === null) {
@@ -578,6 +582,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 <UsualContext.Provider value={usual}>
                 <ChecksContext.Provider value={feedChecks}>
                 <CallFocus.Provider value={focus}>
+                <CallSources.Provider value={calls}>
                 <TranscriptLines
                   entries={entries}
                   marks={marks}
@@ -591,6 +596,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                   onAccept={accepts ? accept : undefined}
                   signIn={signIn}
                 />
+                </CallSources.Provider>
                 </CallFocus.Provider>
                 </ChecksContext.Provider>
                 </UsualContext.Provider>

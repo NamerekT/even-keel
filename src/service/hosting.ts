@@ -646,6 +646,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     sessionRecord: (sessionId) => transcripts.record(sessionId),
     transcript: (sessionId, after) => transcripts.feed(sessionId, after),
     transcriptImage: async (sessionId, tool, index) => taskFileOf(await transcripts.image(sessionId, tool, index)),
+    callIo: (sessionId, tool, query) => transcripts.call(sessionId, tool, query),
     inboxFile: async (sessionId, name) => taskFileOf(await transcripts.inboxFile(sessionId, name)),
     sharedFile: async (sessionId, tool, index) => taskFileOf(await transcripts.sharedFile(sessionId, tool, index)),
     checkpoint: async (sessionId) => {

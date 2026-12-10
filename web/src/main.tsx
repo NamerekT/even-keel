@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router'
 import { isLanguage } from '../../src/language.js'
 import { NoticeError } from '../../src/notice/notice.js'
 import { answerFailure, reach } from './live/answer.js'
+import type { CallIo, CallIoQuery } from '../../src/sessions/callIo.js'
 import type { Feed } from '../../src/sessions/transcript.js'
 import type { ProjectCheck, ProjectDraft, SessionRecord } from '../../src/state.js'
 import type { SessionCheckpoint } from '../../src/stats/checkpoint.js'
@@ -63,6 +64,12 @@ const fetchSession = (sessionId: string) => fetchOrNull<SessionRecord>(`/api/ses
 const fetchTranscript = (sessionId: string, after: number) =>
   fetchOrNull<Feed>(`/api/sessions/${encodeURIComponent(sessionId)}/transcript?after=${after}`)
 const fetchCheckpoint = (sessionId: string) => fetchOrNull<SessionCheckpoint>(`/api/sessions/${encodeURIComponent(sessionId)}/checkpoint`)
+const fetchCall = (sessionId: string, tool: string, query: CallIoQuery) => {
+  const params = new URLSearchParams()
+  if (query.subject !== undefined) params.set('subject', query.subject)
+  if (query.all === true) params.set('all', '1')
+  return fetchOrNull<CallIo>(`/api/sessions/${encodeURIComponent(sessionId)}/calls/${encodeURIComponent(tool)}?${params}`)
+}
 const fetchTools = (project: string) => fetchOrNull<ToolsView>(`/api/projects/${encodeURIComponent(project)}/tools`)
 const fetchVocabulary = (projectId: string) => fetchOrNull<TrackerVocabulary>(`/api/projects/${encodeURIComponent(projectId)}/vocabulary`)
 
@@ -129,6 +136,7 @@ async function createSource(): Promise<LiveSource> {
     fetchSession,
     fetchTranscript,
     fetchCheckpoint,
+    fetchCall,
     fetchTools,
     fetchCard,
     fetchVocabulary,

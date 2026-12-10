@@ -14,8 +14,10 @@ import {
   describeTool,
   editSize,
   flatten,
+  hitsOf,
   imagesOf,
   parseEntry,
+  placeOf,
   subjectOf,
   type ContentBlock,
   type EditSize,
@@ -314,6 +316,7 @@ export class TranscriptFold {
         const line: FeedLine = { at, kind: 'tool', text: describeTool(block.name, input, entry.cwd), badge: badgeActionOf(block.name, input, entry.cwd) }
         if (this.whole && SHELLS.has(block.name) && typeof input.command === 'string') line.detail = input.command
         if (this.whole) Object.assign(line, callFacts(block.name, input, editSize(block.name, input)))
+        if (this.whole && this.extras.results === true) line.input = input
         if (this.whole && typeof block.id === 'string') {
           line.tool = block.id
           this.callLines.set(block.id, line)
@@ -358,6 +361,8 @@ export class TranscriptFold {
           if (secret === undefined) delete call.secret
           else call.secret = secret
         }
+        const hits = call.name === 'Grep' && block.is_error !== true ? hitsOf(resultText(block.content)) : undefined
+        if (hits !== undefined) call.hits = hits
       }
       this.runningTools.delete(block.tool_use_id)
       const name = this.callTools.get(block.tool_use_id)
@@ -562,7 +567,7 @@ function backgroundCommandOf(name: string, input: Record<string, unknown>): stri
 /** The name, the subject and the size of an edit of a call, for a tool line of a whole transcript. */
 export function callFacts(name: string, input: Record<string, unknown>, size: EditSize | undefined): Partial<FeedLine> {
   const subject = subjectOf(name, input)
-  return { name, ...(subject === undefined ? {} : { subject }), ...size }
+  return { name, ...(subject === undefined ? {} : { subject }), ...placeOf(name, input), ...size }
 }
 
 /**

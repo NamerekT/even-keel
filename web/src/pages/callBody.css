@@ -1,0 +1,326 @@
+/* An opened call of the chat (BTN-2079): its line and body in one thin frame, the line at the feed's top while the body
+   scrolls under it. Every call has the frame, a folded one's transparent: opening changes only its colour, so nothing
+   moves; its 1 px top and bottom are taken back by the margins, so the rows keep their step. It reaches left into the
+   list's indent, never right: the group's fold clips anything past the feed's edge. */
+.tools.tools--call {
+  gap: 0;
+  margin: -1px 0 -1px calc(-1 * var(--space-8));
+  padding: 0 calc(var(--space-8) - 1px);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  transition: border-color var(--motion-fold) ease-out;
+}
+
+.tools.tools--open {
+  border-color: var(--border);
+}
+
+/* The group's fold clips without being a scroll box: with `hidden` the call's line would stick to it, not to the feed. */
+.tools:not(.tools--call) > .ui-fold__body > .ui-fold__clip {
+  overflow: clip;
+}
+
+.tools--call > .tools__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  transition: background-color var(--motion-fold) ease-out;
+}
+
+.tools--open > .tools__head {
+  background: var(--surface);
+}
+
+/* A file in a call's line: the folder muted and cut first, the name whole. */
+.tools__text--file {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0 var(--space-6);
+  min-width: 0;
+}
+
+.tools__verb,
+.tools__range {
+  flex: none;
+  white-space: nowrap;
+}
+
+.call-path {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.call-path__folder {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call-path__name {
+  flex: none;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.call-io {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-4) 0 var(--space-8);
+}
+
+.call-io__part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.call-io__part > * {
+  align-self: stretch;
+}
+
+.call-io__part > .call-io__all {
+  align-self: flex-start;
+}
+
+.call-io__label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  color: var(--fg-muted);
+  font-size: var(--text-11);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.call-io__count {
+  color: var(--fg);
+  font-size: var(--text-12);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.call-io__state {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+/* The output: about twelve lines, then its own scroll; the copy button stands on the box, not in the text. */
+.ui-code.call-io__box {
+  margin: 0;
+}
+
+.ui-code.call-io__box .ui-code__text {
+  max-height: calc(12lh + 2 * var(--space-8));
+  margin: 0;
+  padding: var(--space-8) calc(var(--space-12) + 28px) var(--space-8) var(--space-12);
+  overflow: auto;
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  color: var(--fg);
+  font: var(--text-13) / 1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.call-io__row {
+  display: grid;
+  grid-template-columns: 4ch minmax(0, 1fr);
+  column-gap: var(--space-12);
+}
+
+.call-io__num {
+  color: var(--fg-muted);
+  text-align: right;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.call-io__group {
+  display: block;
+}
+
+.call-io__group + .call-io__group {
+  margin-top: var(--space-8);
+}
+
+.call-io__file {
+  display: block;
+}
+
+.call-io__file .call-path {
+  display: inline;
+}
+
+.call-io__file .call-path__folder {
+  white-space: pre-wrap;
+}
+
+.call-io__hit {
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--lamp-waiting) 30%, transparent);
+  color: inherit;
+}
+
+.call-io__hunk {
+  display: block;
+}
+
+.call-io__hunk-head {
+  display: block;
+  color: var(--fg-muted);
+}
+
+.call-io__hunk + .call-io__hunk {
+  margin-top: var(--space-4);
+}
+
+/* A diff's line is coloured from edge to edge of the box, across its padding. */
+.call-io__diff {
+  margin-inline: calc(-1 * var(--space-12)) calc(-1 * (var(--space-12) + 28px));
+  padding-inline: var(--space-12) calc(var(--space-12) + 28px);
+}
+
+.call-io__diff--add {
+  background: color-mix(in srgb, var(--lamp-done) 16%, transparent);
+}
+
+.call-io__diff--remove {
+  background: color-mix(in srgb, var(--lamp-error) 16%, transparent);
+}
+
+/* "Parameters": the key in mono, the value in plain text; a long value under its key across the box. */
+.call-io__params {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-6) var(--space-16);
+  margin: 0;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+}
+
+.call-io__param {
+  display: contents;
+}
+
+.call-io__key {
+  color: var(--fg-muted);
+  font: var(--text-13) / 1.45 var(--mono);
+}
+
+.call-io__value {
+  min-width: 0;
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text-14);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.call-io__param--long > .call-io__key,
+.call-io__param--long > .call-io__value {
+  grid-column: 1 / -1;
+}
+
+.call-io__param--long > .call-io__value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-left: var(--space-8);
+}
+
+.call-io__long {
+  --fold-preview: 5lh;
+  align-self: stretch;
+}
+
+/* Folded, the fifth line fades into the box. */
+.call-io__long:not(.call-io__long--open) > .ui-fold__clip {
+  mask-image: linear-gradient(to bottom, black calc(100% - 1lh), transparent);
+}
+
+.call-io__long-text {
+  display: block;
+}
+
+.call-io__tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.call-io__json {
+  margin: 0;
+  font: var(--text-13) / 1.45 var(--mono);
+  white-space: pre-wrap;
+}
+
+.call-io__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+}
+
+.call-io__bar {
+  height: 10px;
+  border-radius: var(--radius-small);
+  background: linear-gradient(100deg, var(--border) 35%, var(--surface) 50%, var(--border) 65%);
+  background-size: 300% 100%;
+  animation: shimmer var(--motion-skeleton) linear infinite;
+}
+
+.call-io__bar--short {
+  width: 60%;
+}
+
+/* A phone wraps a long path whole and puts each key over its value. */
+@media (max-width: 760px) {
+  .tools__text--file,
+  .call-path {
+    display: inline;
+  }
+
+  .tools__verb {
+    margin-right: var(--space-6);
+  }
+
+  .tools__range {
+    margin-left: var(--space-6);
+  }
+
+  .call-path__folder,
+  .call-path__name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .call-io__params {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .call-io__value {
+    padding-left: var(--space-8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tools.tools--call,
+  .tools--call > .tools__head {
+    transition: none;
+  }
+
+  .call-io__bar {
+    animation: none;
+  }
+}

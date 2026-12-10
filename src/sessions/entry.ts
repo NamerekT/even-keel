@@ -132,6 +132,48 @@ export function subjectOf(name: string, input: Record<string, unknown>): string 
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
 }
 
+const SEARCHES = new Set(['Grep', 'Glob'])
+
+export interface CallPlace {
+  range?: { from: number; to?: number }
+  scope?: string
+}
+
+/**
+ * Where a call looked (BTN-2079): the lines a read asked for — Claude's `offset` and `limit`, Copilot's `view_range`
+ * whose `-1` is the file's end — and the folder a search looked in.
+ */
+export function placeOf(name: string, input: Record<string, unknown>): CallPlace {
+  if (SEARCHES.has(name)) return typeof input.path === 'string' && input.path.trim() !== '' ? { scope: input.path.trim() } : {}
+  if (name !== 'Read') return {}
+  const whole = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined)
+  if (Array.isArray(input.view_range)) {
+    const [from, to] = input.view_range.map(whole)
+    if (from === undefined) return {}
+    return { range: to === undefined || to < from ? { from } : { from, to } }
+  }
+  const offset = whole(input.offset)
+  const limit = whole(input.limit)
+  if (offset === undefined && limit === undefined) return {}
+  const from = offset ?? 1
+  return { range: limit === undefined ? { from } : { from, to: from + limit - 1 } }
+}
+
+/**
+ * What a search's output counts (BTN-2079): Claude's `Grep` says "Found N files" for the files it listed, prints
+ * `path:line:text` for each match with line numbers on, or says it found nothing; another output is not counted.
+ */
+export function hitsOf(output: string): { files: number; matches?: number } | undefined {
+  const text = output.trim()
+  if (/^No (?:files|matches) found/i.test(text)) return { files: 0, matches: 0 }
+  const found = /^Found (\d+) files?\b/i.exec(text)
+  if (found !== null) return { files: Number(found[1]) }
+  const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '')
+  const files = lines.map((line) => /^(.+?):\d+:/.exec(line)?.[1])
+  if (lines.length === 0 || files.some((file) => file === undefined)) return undefined
+  return { files: new Set(files).size, matches: lines.length }
+}
+
 export interface EditSize {
   added: number
   removed: number

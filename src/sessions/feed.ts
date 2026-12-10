@@ -43,6 +43,12 @@ export interface FeedLine {
   name?: string
   /** What the call is about (`subjectOf`), only in a whole transcript. */
   subject?: string
+  /** The lines a read of a tool line asked for, only in a whole transcript; `to` absent — to the file's end (BTN-2079). */
+  range?: { from: number; to?: number }
+  /** The folder or file a search of a tool line looked in, as given, only in a whole transcript (BTN-2079). */
+  scope?: string
+  /** What a search of a tool line found, as its output counts it, only in a whole transcript; absent — unknown (BTN-2079). */
+  hits?: { files: number; matches?: number }
   /** The lines an edit of a tool line adds and removes, only in a whole transcript. */
   added?: number
   removed?: number
@@ -70,6 +76,11 @@ export interface FeedLine {
   entry?: number
   /** The output of a tool line's call, uncut, only in a read for the logbook that asks for results (`FeedExtras.results`). */
   result?: string
+  /**
+   * The arguments of a tool line's call, in Claude's names where the agent's map to them, only in a read that asks for
+   * results (`FeedExtras.results`): the page's opened call (BTN-2079).
+   */
+  input?: Record<string, unknown>
   /** How long a tool line's call ran, in ms, only in a whole transcript; absent — it runs yet, or the agent does not tell (BTN-1303). */
   took?: number
   /**
@@ -79,9 +90,12 @@ export interface FeedLine {
   ended?: CallEnd
 }
 
-/** What a read of a whole transcript for the logbook adds to its lines (BTN-1879); the page never asks for either. */
+/**
+ * What a read of a whole transcript adds to its lines: the logbook's (BTN-1879) and one opened call's (BTN-2079); the
+ * page's feed never asks for either.
+ */
 export interface FeedExtras {
-  /** Tool lines carry their call's output (`FeedLine.result`). */
+  /** Tool lines carry their call's output and arguments (`FeedLine.result`, `FeedLine.input`). */
   results?: boolean
   /** The feed carries its subagents' own feeds (`Feed.subagents`). */
   subagents?: boolean
@@ -129,6 +143,8 @@ export interface Turn {
 export interface Feed {
   lines: FeedLine[]
   turn: Turn | null
+  /** The session's working folder as its transcript tells it: the chat names files inside it by their path from it (BTN-2079). */
+  workdir?: string
   /**
    * Only in a read that asks for them (`FeedExtras.subagents`): empty — the session started none; absent in such a read —
    * the agent keeps no subagents' transcripts (Codex).

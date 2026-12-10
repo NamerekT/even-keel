@@ -298,6 +298,28 @@ export const sessionEn = {
       size: (added: number, removed: number) => `${added} ${forms('line', 'lines')(added)} added, ${removed} removed`,
       usual: (usual: string) => `usually ${usual}`,
       runningUsual: (running: string, usual: string) => `${running} / usually ${usual}`,
+      lines: (from: number, to?: number) => (to === undefined ? `from line ${from}` : from === to ? `line ${from}` : `lines ${from}–${to}`),
+      within: 'in',
+      hits: (files: number, matches?: number) =>
+        files === 0
+          ? 'nothing found'
+          : matches === undefined
+            ? `in ${counted('file', 'files')(files)}`
+            : `${counted('match', 'matches')(matches)} in ${counted('file', 'files')(files)}`,
+      io: {
+        params: 'Parameters',
+        result: 'Result',
+        command: 'Command',
+        output: 'Output',
+        lineCount: counted('line', 'lines'),
+        showAll: 'Show all',
+        full: 'Show in full',
+        fold: 'Collapse',
+        reading: 'Reading the call',
+        none: 'This call’s input and output are not recorded',
+        failed: 'Could not read the call',
+        retry: 'Retry',
+      },
     },
     head: {
       session: (id: string) => `Session ${id}`,
