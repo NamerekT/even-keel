@@ -9,6 +9,7 @@ import { summarize, toolKind, type Call, type EditTotal } from './toolGroups.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
 import { isSlow, usualOf, usualText, useUsual } from './usualTimes.js'
 import { formatTook } from '../format.js'
+import { isCheckCall, useChecks } from './checkRuns.js'
 
 interface Props {
   calls: Call[]
@@ -52,7 +53,6 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
           <span className="tools__text">{t.session.chat.tools.summary(summary.counts)}</span>
           {summary.size !== null && <EditSize {...summary.size} />}
           {summary.failed > 0 && <span className="tools__failed">{t.session.chat.tools.failed(summary.failed)}</span>}
-          <Took ms={summary.took} />
         </FoldToggle>
         {!open && <ThumbStack places={[...new Set(calls.flatMap((call) => media.byTool.get(call.line.tool ?? '') ?? []))]} items={media.items} onOpen={onOpen} />}
       </div>
@@ -83,6 +83,7 @@ function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
   const id = useId()
   const { line, failure, interrupted, expired } = call
   const usual = useUsual()
+  const checks = useChecks()
   const more = line.detail !== undefined || failure !== null
   const mark = expired ? t.session.chat.tools.expired : interrupted ? t.session.chat.tools.interrupted : t.session.chat.tools.failure
   const head: ReactNode = (
@@ -90,7 +91,7 @@ function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
       <CallText line={line} />
       {(line.added !== undefined || line.removed !== undefined) && <EditSize added={line.added ?? 0} removed={line.removed ?? 0} />}
       {failure !== null && <span className="tools__failed">{mark}</span>}
-      {line.took !== undefined && <Took ms={line.took} usual={usualOf(usual, line)} />}
+      {line.took !== undefined && isCheckCall(checks, line) && <Took ms={line.took} usual={usualOf(usual, line)} />}
     </>
   )
   return (
@@ -135,8 +136,8 @@ function CallText({ line }: { line: FeedLine }) {
 }
 
 /**
- * How long a call or a group ran, "1:35"; nothing under a second. Over twice the command's usual time it is yellow, the
- * usual one in its tip.
+ * How long a check call ran, "1:35"; nothing under a second. Over twice the command's usual time it is yellow, the usual
+ * one in its tip.
  */
 function Took({ ms, usual }: { ms: number; usual?: number }) {
   const text = formatTook(ms)

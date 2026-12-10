@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { checkOutcome, type CallEnd, type Check, type CheckKind, type CheckOutcome } from '../../../src/sessions/checks.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { useLive } from '../live/context.js'
@@ -26,6 +26,18 @@ export interface CheckBlock {
 }
 
 const NONE: FeedChecks = {}
+
+/** The feed's checks for its calls: only a check call shows its time (BTN-2080). */
+export const ChecksContext = createContext<FeedChecks>(NONE)
+
+export function useChecks(): FeedChecks {
+  return useContext(ChecksContext)
+}
+
+/** The call is a check the service knows: the checks tab lists it. */
+export function isCheckCall(checks: FeedChecks, line: FeedLine): boolean {
+  return line.detail !== undefined && checks[line.detail] !== undefined
+}
 
 /**
  * The check runs of a feed's shell calls. A call with no end yet runs while it is the turn's call (`running`, its line's

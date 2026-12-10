@@ -45,7 +45,7 @@ import { NoticeFixButton } from './FixButtons.js'
 import { SelectionReply } from './SelectionReply.js'
 import { ChatTaskRefs } from './ChatTaskRefs.js'
 import { runningCommand, UsualContext, useUsualTimes, withTook } from './usualTimes.js'
-import { checkBlocks, checkRuns, useFeedChecks, withEnded } from './checkRuns.js'
+import { checkBlocks, checkRuns, ChecksContext, useFeedChecks, withEnded } from './checkRuns.js'
 import { CheckChip, CheckSheetRow, ChecksList } from './ChatChecks.js'
 import { CallFocus } from './ToolCalls.js'
 import type { PanelTab } from './ChatTaskPanel.js'
@@ -576,6 +576,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
               {feedTop}
               <ChatTaskRefs>
                 <UsualContext.Provider value={usual}>
+                <ChecksContext.Provider value={feedChecks}>
                 <CallFocus.Provider value={focus}>
                 <TranscriptLines
                   entries={entries}
@@ -591,6 +592,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                   signIn={signIn}
                 />
                 </CallFocus.Provider>
+                </ChecksContext.Provider>
                 </UsualContext.Provider>
               </ChatTaskRefs>
             </div>

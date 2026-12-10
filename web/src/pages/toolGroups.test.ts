@@ -75,12 +75,7 @@ describe('summarize', () => {
         call(0, 'mcp__huly__get_issue', 'h'),
       ].map((line) => ({ line, failure: line.tool === 'f' ? 'Exit code 1' : null })),
     )
-    expect(summary).toEqual({ counts: { edit: 2, read: 1, search: 1, run: 2, other: 1 }, failed: 1, size: { added: 9, removed: 1 }, took: 0 })
-  })
-
-  it("sums the times of the calls that have one (BTN-1303)", () => {
-    const calls = [call(0, 'Bash', 'a', { took: 95_000 }), call(0, 'Read', 'b'), call(0, 'Grep', 'c', { took: 400 })]
-    expect(summarize(calls.map((line) => ({ line, failure: null }))).took).toBe(95_400)
+    expect(summary).toEqual({ counts: { edit: 2, read: 1, search: 1, run: 2, other: 1 }, failed: 1, size: { added: 9, removed: 1 } })
   })
 
   it('has no size when no call edits', () => {
