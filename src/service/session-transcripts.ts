@@ -37,6 +37,7 @@ export function sessionTranscripts(deps: SessionTranscriptsDeps): TranscriptRead
     feed: async (sessionId, after) => (await readsOf(sessionId)).feed(sessionId, after),
     logbook: async (sessionId, query) => (await readsOf(sessionId)).logbook(sessionId, query),
     image: async (sessionId, tool, index) => (await readsOf(sessionId)).image(sessionId, tool, index),
+    call: async (sessionId, tool, query) => (await readsOf(sessionId)).call(sessionId, tool, query),
     inboxFile: async (sessionId, name) => (await readsOf(sessionId)).inboxFile(sessionId, name),
     sharedFile: async (sessionId, tool, index) => (await readsOf(sessionId)).sharedFile(sessionId, tool, index),
     note: async (sessionId) => (await readsOf(sessionId)).note(sessionId),

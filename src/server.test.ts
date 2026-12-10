@@ -704,6 +704,15 @@ describe('Even Keel HTTP server', () => {
     expect((await fetch(base + '/api/sessions/bad/transcript')).status).toBe(400)
   })
 
+  it("serves a call's arguments and output, its end unless all are asked for", async () => {
+    const io = await fetch(base + '/api/sessions/0a1b2c3d/calls/toolu_1?subject=b.ts')
+    expect(io.status).toBe(200)
+    expect(await io.json()).toEqual({ input: { file_path: 'b.ts' }, output: 'its end', outputSize: 9 })
+    expect(await (await fetch(base + '/api/sessions/0a1b2c3d/calls/toolu_1?all=1')).json()).toEqual({ input: { file_path: 'a.ts' }, output: 'all of it' })
+    expect((await fetch(base + '/api/sessions/0a1b2c3d/calls/toolu_2')).status).toBe(404)
+    expect((await fetch(base + '/api/sessions/bad/calls/toolu_1')).status).toBe(400)
+  })
+
   it('serves a picture of a tool result and a file the user sent, by the session', async () => {
     const image = await fetch(base + '/api/sessions/0a1b2c3d/images/toolu_1/0')
     expect(image.status).toBe(200)

@@ -9,6 +9,7 @@ import type { LogbookQuery } from '../logbook/feed.js'
 import type { LeaksHere } from '../stats/leaks.js'
 import type { Notice } from '../notice/notice.js'
 import type { BranchShift } from '../projects/branch.js'
+import type { CallIo, CallIoQuery } from '../sessions/callIo.js'
 import type { Mail, MailReason } from '../sessions/mail.js'
 import type { WarmPing } from '../sessions/warm-pings.js'
 import type { MachineFacts } from './facts.js'
@@ -47,6 +48,8 @@ export interface TranscriptReads {
   logbook(sessionId: string, query: LogbookQuery): Promise<string | undefined>
   /** Picture `index` of the result of call `tool`. */
   image(sessionId: string, tool: string, index: number): Promise<CarriedFile | undefined>
+  /** The arguments and output of call `tool`, for the chat's opened call (BTN-2079); `undefined` — no such call. */
+  call(sessionId: string, tool: string, query: CallIoQuery): Promise<CallIo | undefined>
   /** A file the user sent the session, by its name. */
   inboxFile(sessionId: string, name: string): Promise<CarriedFile | undefined>
   /** File `index` the session sent the user by call `tool` (`SendUserFile`). */
@@ -285,7 +288,7 @@ export const SERVICE_COMMANDS = {
     'setManagementKey', 'renew', 'switchTo', 'switchApp', 'remove', 'keep', 'rename', 'resolveSettingsEdit', 'dropOwnSetting', 'enableRemote', 'code', 'cancel',
     'installCli', 'checkClis', 'copyAgain',
   ],
-  transcript: ['record', 'feed', 'logbook', 'image', 'inboxFile', 'sharedFile', 'note', 'context'],
+  transcript: ['record', 'feed', 'logbook', 'image', 'call', 'inboxFile', 'sharedFile', 'note', 'context'],
   chat: ['post', 'giveBack', 'dismiss', 'steer', 'tell', 'saveInbox'],
   records: ['restore', 'launched'],
   folders: ['check', 'clone', 'addRemotes', 'probe'],

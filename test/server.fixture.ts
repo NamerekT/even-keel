@@ -127,6 +127,11 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       if (id === 'bad') throw new Error('sessions: bad is not a session id')
       return id === '0a1b2c3d' && tool === 'toolu_1' && index === 0 ? { type: 'image/png', size: 4, body: Readable.from([Buffer.from('PNG!')]) } : undefined
     },
+    callIo: async (id, tool, query) => {
+      if (id === 'bad') throw new Error('sessions: bad is not a session id')
+      if (id !== '0a1b2c3d' || tool !== 'toolu_1') return undefined
+      return { input: { file_path: query.subject ?? 'a.ts' }, output: query.all === true ? 'all of it' : 'its end', ...(query.all === true ? {} : { outputSize: 9 }) }
+    },
     inboxFile: async (id, name) => {
       if (id !== '0a1b2c3d') return undefined
       if (name === 'order 1.png') return { type: 'image/png', size: 4, body: Readable.from([Buffer.from('PNG!')]) }

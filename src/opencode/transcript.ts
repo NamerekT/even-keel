@@ -280,6 +280,7 @@ class SessionFold {
     if (this.whole && this.results) {
       const output = typeof state.output === 'string' ? state.output : typeof state.error === 'string' ? state.error : undefined
       if (output !== undefined) line.result = output.trim()
+      line.input = input
     }
     this.addAction(line)
     if (this.whole && typeof part.callID === 'string' && (row.images ?? 0) > 0) {

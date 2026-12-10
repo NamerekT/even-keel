@@ -24,6 +24,7 @@ import type { NoticeKind } from './notice/kinds.js'
 import type { ProfilesControl } from './profiles/routes.js'
 import type { RepoBranches } from './projects/branch.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
+import type { CallIo, CallIoQuery } from './sessions/callIo.js'
 import type { Check } from './sessions/checks.js'
 import type { MailEvent } from './sessions/mail.js'
 import type { HookMail } from './sessions/mailRelay.js'
@@ -436,6 +437,8 @@ export interface ServerDeps {
   transcript: (sessionId: string, after: number) => Promise<unknown>
   /** Picture `index` of the result of call `tool` in the session's transcript; `undefined` — none. */
   transcriptImage: (sessionId: string, tool: string, index: number) => Promise<TaskFile | undefined>
+  /** The arguments and output of call `tool` for the chat's opened call (BTN-2079); `undefined` — no such call. */
+  callIo: (sessionId: string, tool: string, query: CallIoQuery) => Promise<CallIo | undefined>
   /** A file the user sent the session, by its name; `undefined` — the transcript names no such file or it is gone. */
   inboxFile: (sessionId: string, name: string) => Promise<TaskFile | undefined>
   /** File `index` the session sent the user by call `tool` (`SendUserFile`); `undefined` — no such file, outside its folders, or gone. */

@@ -1,4 +1,4 @@
-import type { Feed, FeedLine } from './feed.js'
+import type { Feed, FeedLine, TranscriptSummary } from './feed.js'
 
 /**
  * How far a call's line may stand before the moment its run began: Copilot's line is the model's request, the run is
@@ -17,6 +17,11 @@ export function feedFrom(lines: FeedLine[], after: number): Pick<Feed, 'lines' |
   const took = lateTook(lines, after)
   const ended = took === undefined ? undefined : lateEnded(lines, after, took)
   return { lines: lines.slice(after), ...(took === undefined ? {} : { took }), ...(ended === undefined ? {} : { ended }) }
+}
+
+/** A whole summary's feed from line `after` on, with its last turn and the session's working folder. */
+export function summaryFeed(summary: Pick<TranscriptSummary, 'feed' | 'turn' | 'workdir'>, after: number): Feed {
+  return { ...feedFrom(summary.feed, after), turn: summary.turn, ...(summary.workdir === null || summary.workdir === '' ? {} : { workdir: summary.workdir }) }
 }
 
 /** `ended` of the late calls `took` names (BTN-1304): a call's end comes with its time. */

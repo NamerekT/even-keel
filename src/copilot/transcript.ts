@@ -343,6 +343,7 @@ export class CopilotFold {
       } else if (EDITS.has(tool)) this.advanceStage('edit')
       else if (name.startsWith('mcp__') && name.endsWith('get_issue')) this.advanceStage('task')
       if (this.whole) Object.assign(line, callFacts(name, input, size ?? sizeOf(tool, record(call.arguments) ?? {})), id === undefined ? {} : { tool: id })
+      if (this.whole && this.extras.results === true) line.input = input
       this.addAction(line)
       if (id !== undefined) this.running.set(id, line.text)
       // An `apply_patch` call is a line a file: its time and output go on the first.
@@ -437,23 +438,32 @@ export function claudeCall(tool: string, input: Json): Call {
   return { name: `mcp__${tool.slice(0, dash)}__${tool.slice(dash + 1)}`, input }
 }
 
-/** `apply_patch` takes the patch as text: a line per file it adds, updates or deletes, each with its size. */
+/**
+ * `apply_patch` takes the patch as text: a line per file it adds, updates or deletes, each with its size; a new file's
+ * input holds its text as Write's `content`, a changed one's its part of the patch as `diff` (BTN-2079).
+ */
 export function patchCalls(patch: unknown): Call[] {
   if (typeof patch !== 'string') return [{ name: 'Edit', input: {} }]
-  const calls: Call[] = []
+  const calls: Array<Call & { body: string[] }> = []
   let size: EditSize | undefined
   for (const line of patch.split(/\r?\n/)) {
     const file = /^\*\*\* (Add|Update|Delete) File: (.+)$/.exec(line)
     if (file !== null) {
       size = { added: 0, removed: 0 }
-      calls.push({ name: file[1] === 'Add' ? 'Write' : 'Edit', input: { file_path: file[2]!.trim() }, size })
+      calls.push({ name: file[1] === 'Add' ? 'Write' : 'Edit', input: { file_path: file[2]!.trim() }, size, body: [] })
       continue
     }
     if (size === undefined || line.startsWith('***')) continue
+    calls.at(-1)!.body.push(line)
     if (line.startsWith('+')) size.added++
     else if (line.startsWith('-')) size.removed++
   }
-  return calls.length > 0 ? calls : [{ name: 'Edit', input: {} }]
+  if (calls.length === 0) return [{ name: 'Edit', input: {} }]
+  return calls.map(({ body, ...call }) => {
+    if (body.length === 0) return call
+    const text = call.name === 'Write' ? { content: body.map((line) => line.replace(/^\+/, '')).join('\n') } : { diff: body.join('\n') }
+    return { ...call, input: { ...call.input, ...text } }
+  })
 }
 
 function sizeOf(tool: string, input: Json): EditSize | undefined {

@@ -227,11 +227,11 @@ describe('claudeCall', () => {
 })
 
 describe('patchCalls', () => {
-  it('makes a line per file of the patch with its size', () => {
-    const patch = ['*** Begin Patch', '*** Add File: b.txt', '+hi', '*** Update File: a.ts', '-old', '+new', '+more', '*** End Patch'].join('\n')
+  it('makes a line per file of the patch with its size, a new file its text, a changed one its diff (BTN-2079)', () => {
+    const patch = ['*** Begin Patch', '*** Add File: b.txt', '+hi', '*** Update File: a.ts', '@@ run', '-old', '+new', '+more', '*** End Patch'].join('\n')
     expect(patchCalls(patch)).toEqual([
-      { name: 'Write', input: { file_path: 'b.txt' }, size: { added: 1, removed: 0 } },
-      { name: 'Edit', input: { file_path: 'a.ts' }, size: { added: 2, removed: 1 } },
+      { name: 'Write', input: { file_path: 'b.txt', content: 'hi' }, size: { added: 1, removed: 0 } },
+      { name: 'Edit', input: { file_path: 'a.ts', diff: '@@ run\n-old\n+new\n+more' }, size: { added: 2, removed: 1 } },
     ])
   })
 

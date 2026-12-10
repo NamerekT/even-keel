@@ -12,7 +12,7 @@ import { askCopilot, askCopilotToken } from '../limits/copilot.js'
 import { notice } from '../notice/notice.js'
 import { findBinary } from '../paths.js'
 import { warmCacheMs } from '../sessions/cache.js'
-import { feedFrom } from '../sessions/took.js'
+import { summaryFeed } from '../sessions/took.js'
 import { CopilotCli, resolveCopilotBinary, SESSION_MODE } from './cli.js'
 import { copilotEnv, eventsFile, tokenOf } from './home.js'
 import { COPILOT } from './name.js'
@@ -99,7 +99,7 @@ export const copilot: AgentAdapter = {
         const error = await cli.error(home, sessionId)
         if (folded === undefined && error === undefined) return undefined
         const summary = withTurnError(folded ?? foldEvents('', Infinity, true, mail, { results }), error, Infinity)
-        const feed = { ...feedFrom(summary.feed, after), turn: summary.turn }
+        const feed = summaryFeed(summary, after)
         return extras?.subagents === true ? { ...feed, subagents: folded === undefined ? [] : await readCopilotSubagents(home.dir, sessionId, results) } : feed
       },
       feedFile: async (home, sessionId) => eventsFile(home.dir, sessionId),

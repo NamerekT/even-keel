@@ -264,14 +264,14 @@ export class RolloutFold {
       const command = commandOf(item.command)
       const startedAt = typeof item.started_at_ms === 'number' && Number.isFinite(item.started_at_ms) ? new Date(item.started_at_ms).toISOString() : at
       const line: FeedLine = { at: startedAt, kind: 'tool', text: describeTool(SHELL, { command }, undefined) }
-      if (this.whole) Object.assign(line, { detail: command, ...this.callOf(item, SHELL, {}) }, this.endOf(item, command))
+      if (this.whole) Object.assign(line, { detail: command, ...this.callOf(item, SHELL, { command }) }, this.endOf(item, command))
       this.action = line
       this.addFeedByTime(line)
       this.advanceStage(stageOfCommand(command))
     } else if (item.type === 'FileChange') {
       for (const [path, change] of Object.entries(record(item.changes) ?? {})) {
         const line: FeedLine = { at, kind: 'tool', text: describeTool('Edit', { file_path: path }, this.workdir ?? undefined) }
-        if (this.whole) Object.assign(line, this.callOf(item, 'Edit', { file_path: path }, changeSize(record(change))))
+        if (this.whole) Object.assign(line, this.callOf(item, 'Edit', changeInput(path, record(change)), changeSize(record(change))))
         this.addAction(line)
       }
       this.advanceStage('edit')
@@ -307,7 +307,13 @@ export class RolloutFold {
   private callOf(item: Record<string, unknown>, name: string, input: Record<string, unknown>, size?: EditSize): Partial<FeedLine> {
     const result = this.results ? outputOf(item) : undefined
     const took = durationOf(item.duration)
-    return { ...callFacts(name, input, size), ...(typeof item.id === 'string' ? { tool: item.id } : {}), ...(result === undefined ? {} : { result }), ...(took === undefined ? {} : { took }) }
+    return {
+      ...callFacts(name, input, size),
+      ...(typeof item.id === 'string' ? { tool: item.id } : {}),
+      ...(result === undefined ? {} : { result }),
+      ...(this.results ? { input } : {}),
+      ...(took === undefined ? {} : { took }),
+    }
   }
 
   /** A finished command's end (BTN-1304): failed by its status or exit code, the tail of its output for a possible check. */
@@ -434,6 +440,16 @@ function commandOf(command: unknown): string {
  * The lines of one file of a `FileChange`: an `add` or a `delete` carries the file's `content`, an `update` its
  * `unified_diff`; no size when neither is there.
  */
+/**
+ * A file change as the arguments of Claude's edit (BTN-2079): its unified diff as `diff`, a new file's text as Write's
+ * `content`, a deleted one's as the old text of an `Edit`.
+ */
+function changeInput(path: string, change: Record<string, unknown> | undefined): Record<string, unknown> {
+  if (typeof change?.unified_diff === 'string') return { file_path: path, diff: change.unified_diff }
+  if (typeof change?.content !== 'string') return { file_path: path }
+  return change.type === 'delete' ? { file_path: path, old_string: change.content, new_string: '' } : { file_path: path, content: change.content }
+}
+
 function changeSize(change: Record<string, unknown> | undefined): EditSize | undefined {
   if (typeof change?.content === 'string') {
     const lines = lineCount(change.content)

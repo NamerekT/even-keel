@@ -14,6 +14,7 @@ import { guardedServer } from './server-guard.js'
 import { commandTarget, draftOf, listOf, optionalText, projectOf, recordingDetailsOf, textOf } from './server-request.js'
 import { eventWriter, readJsonBody, sendFailure, sendFile, sendJson, serveStatic } from './server-response.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
+import type { CallIo } from './sessions/callIo.js'
 import { HOOK_EVENTS, type MailEvent } from './sessions/mail.js'
 import type { HookMail } from './sessions/mailRelay.js'
 import type { EvenKeelState, ProjectCheck } from './state.js'
@@ -239,6 +240,21 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     const check = deps.mergeCheck(decodeURIComponent(standards[1]!))
     if (check === undefined) response.writeHead(404).end()
     else sendJson(response, 200, { standards: check.standards })
+    return
+  }
+
+  const call = /^\/api\/sessions\/([^/]+)\/calls\/([^/]+)$/.exec(path)
+  if (request.method === 'GET' && call !== null) {
+    const subject = url.searchParams.get('subject') ?? undefined
+    let io: CallIo | undefined
+    try {
+      io = await deps.callIo(decodeURIComponent(call[1]!), decodeURIComponent(call[2]!), { subject, all: url.searchParams.get('all') === '1' })
+    } catch (error) {
+      sendFailure(response, error)
+      return
+    }
+    if (io === undefined) response.writeHead(404).end()
+    else sendJson(response, 200, io)
     return
   }
 

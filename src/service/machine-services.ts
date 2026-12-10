@@ -19,6 +19,7 @@ import { fail } from '../notice/notice.js'
 import { readJson } from '../packages/plugins.js'
 import { fromCarried, toCarried, type CarriedFile, type MachineServices } from '../machine/services.js'
 import type { MachineContext } from './machine-context.js'
+import { callIoOf } from '../sessions/callIo.js'
 import { inboxImage, inboxImageIn, saveInbox } from '../sessions/inbox.js'
 import type { InboxMail } from '../sessions/inboxes.js'
 import { deliveredMail } from '../sessions/mail.js'
@@ -120,6 +121,10 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       image: async (sessionId, tool, index) => {
         const image = await ctx.inHomes(async (home) => ctx.agentOf(home).image?.(home, sessionId, tool, index))
         return image === undefined ? undefined : { type: image.type, data: image.data }
+      },
+      call: async (sessionId, tool, query) => {
+        const feed = await ctx.inHomes((home) => ctx.agentOf(home).feed(home, sessionId, 0, undefined, { results: true }))
+        return feed === undefined ? undefined : callIoOf(feed.lines, tool, query)
       },
       inboxFile: async (sessionId, name) => {
         const feed = await feedOf(sessionId, true)

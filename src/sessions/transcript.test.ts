@@ -450,6 +450,29 @@ describe('TranscriptFold', () => {
     expect(fold(lines).summary().feed.every((line) => line.name === undefined && line.added === undefined)).toBe(true)
   })
 
+  it("names a read's lines, a search's folder and what it found; the arguments only when results are asked for (BTN-2079)", () => {
+    const lines = [
+      assistant('m1', [
+        tool('Read', { file_path: 'a.ts', offset: 530, limit: 17 }),
+        tool('Grep', { pattern: 'from', path: 'web/src', output_mode: 'content', '-n': true }),
+        tool('Glob', { pattern: '*.ts' }),
+      ]),
+      toolResult('toolu_Grep', [text('web/src/a.ts:3:from\nweb/src/a.ts:9:from\nweb/src/b.ts:1:from')]),
+      toolResult('toolu_Glob', [text('Found 2 files\na.ts\nb.ts')]),
+    ]
+    const whole = new TranscriptFold(Infinity, true)
+    for (const line of lines) whole.push(line)
+    expect(whole.summary().feed.map(({ range, scope, hits, input }) => ({ range, scope, hits, input }))).toEqual([
+      { range: { from: 530, to: 546 }, scope: undefined, hits: undefined, input: undefined },
+      { range: undefined, scope: 'web/src', hits: { files: 2, matches: 3 }, input: undefined },
+      { range: undefined, scope: undefined, hits: undefined, input: undefined },
+    ])
+
+    const results = new TranscriptFold(Infinity, true, undefined, { results: true })
+    for (const line of lines) results.push(line)
+    expect(results.summary().feed[0]!.input).toEqual({ file_path: 'a.ts', offset: 530, limit: 17 })
+  })
+
   it('marks a SendUserFile call with its caption and files, in a whole transcript only', () => {
     const input = { files: ['.temp/audit.md'], caption: 'The audit', display: 'render' }
     const lines = [assistant('m1', [tool('SendUserFile', input)])]

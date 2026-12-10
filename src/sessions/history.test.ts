@@ -167,7 +167,7 @@ describe('readSessionRecord', () => {
     writeFileSync(join(subagents, 'agent-a1b2.meta.json'), JSON.stringify({ agentType: 'Explore', description: 'find the port', toolUseId: 'toolu_2' }))
 
     const plain = await readTranscript(projects, SESSION)
-    expect(plain?.lines.some((line) => line.result !== undefined)).toBe(false)
+    expect(plain?.lines.some((line) => line.result !== undefined || line.input !== undefined)).toBe(false)
     expect(plain?.subagents).toBeUndefined()
 
     const full = await readTranscript(projects, SESSION, 0, { results: true, subagents: true })
@@ -176,6 +176,7 @@ describe('readSessionRecord', () => {
       ['failed', 2, undefined],
       ['tool', 3, 'The port is 4748.'],
     ])
+    expect(full?.lines[0]?.input).toEqual({ command: 'npm test' })
     expect(full?.subagents).toEqual([
       {
         id: 'a1b2',
