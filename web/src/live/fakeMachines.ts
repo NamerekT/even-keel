@@ -178,6 +178,14 @@ export class FakeNetwork {
     return machineColors(Object.keys(names).map((id) => ({ id, color: this.colors.get(id) ?? null })))
   }
 
+  /** Where the wizard's field is read on the machine elsewhere `id` (BTN-2092): its system and projects folder. */
+  placeOf(id: string): { platform: NodeJS.Platform; dir: string } | undefined {
+    const about = this.machines.find((machine) => machine.id === id)?.about
+    if (about === undefined || about === null) return undefined
+    const platform = about.os.split(' ')[0] as NodeJS.Platform
+    return { platform, dir: about.root ?? (platform === 'win32' ? 'C:/Projects' : '/home/example/projects') }
+  }
+
   /**
    * The header panel's cards of the state's machines (BTN-1051), one lamp of each kind: the own one runs every
    * project; the laptop has git without a name (`?machines=nocli` — with one), off the link two hours ago with

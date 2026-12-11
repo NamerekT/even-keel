@@ -59,7 +59,7 @@ export const blockShown = (fields: Pick<WizardFields, 'git'>, machines: WizardMa
 
 /**
  * The remote a machine elsewhere takes the project through: the address typed, or the remote of a checkout already
- * there; `null` — a new folder or a checkout without one, so the project stays on the hub.
+ * there; `null` — a new folder or a checkout without one, so the project stays on its main machine alone.
  */
 export function remoteOf(fields: Pick<WizardFields, 'git' | 'target'>, read: SourceRead | null): string | null {
   if (!fields.git) return null
@@ -67,14 +67,46 @@ export function remoteOf(fields: Pick<WizardFields, 'git' | 'target'>, read: Sou
   return read?.as === 'existing' ? (read.remote?.url ?? null) : null
 }
 
-/** Whether a machine's row can be ticked, and why not. */
-export type RowState = 'open' | 'offline' | 'noRemote' | 'noRoot'
+/** Whether a machine's row can be picked, and why not. */
+export type RowState = 'open' | 'offline' | 'noRoot'
 
-export function rowState(machine: WizardMachine, remote: string | null): RowState {
+export function rowState(machine: WizardMachine): RowState {
   if (machine.own) return 'open'
   if (!machine.online) return 'offline'
-  if (remote === null) return 'noRemote'
   return machine.root === null ? 'noRoot' : 'open'
+}
+
+/**
+ * The project's main machine (BTN-2092): the one picked under "Machine" while it is listed and open, else the hub. The
+ * pick itself is kept: a machine back online is the main one again.
+ */
+export function mainOf(fields: Pick<WizardFields, 'git' | 'main'>, machines: WizardMachine[]): WizardMachine | undefined {
+  const hub = machines.find((each) => each.own)
+  if (!blockShown(fields, machines)) return hub
+  const picked = machines.find((each) => each.id === fields.main && !each.own)
+  return picked !== undefined && rowState(picked) === 'open' ? picked : hub
+}
+
+/** The draft's `main`: the machine elsewhere the project lives on; blank — the hub. */
+export function mainId(fields: Pick<WizardFields, 'git' | 'main'>, machines: WizardMachine[]): string {
+  const main = mainOf(fields, machines)
+  return main === undefined || main.own ? '' : main.id
+}
+
+/** "Also on machines" shows only while the project has a remote: the other machines take it through it alone. */
+export const alsoShown = (fields: Pick<WizardFields, 'git'>, machines: WizardMachine[], remote: string | null): boolean => remote !== null && blockShown(fields, machines)
+
+/** The machines "Also on machines" lists: all but the main one, the hub among them while it is not the main one. */
+export const alsoMachines = (fields: Pick<WizardFields, 'git' | 'main'>, machines: WizardMachine[]): WizardMachine[] => {
+  const main = mainOf(fields, machines)
+  return machines.filter((each) => each.id !== main?.id)
+}
+
+/** The hub ticked in "Also on machines" under a main machine elsewhere: it runs the project too (`here`). */
+export function hubAlso(fields: Pick<WizardFields, 'git' | 'main' | 'machines'>, machines: WizardMachine[], remote: string | null): boolean {
+  if (!alsoShown(fields, machines, remote)) return false
+  const hub = alsoMachines(fields, machines).find((each) => each.own)
+  return hub !== undefined && fields.machines[hub.id]?.on === true
 }
 
 /** A path's last folder: the name a project's folder takes on a machine elsewhere when none is typed. */
@@ -101,38 +133,34 @@ export function machineFolder(pick: FolderPick, machine: Pick<WizardMachine, 'ro
 export const folderBlocked = (pick: FolderPick, machine: Pick<WizardMachine, 'root'>, probe: FolderProbe | undefined): boolean =>
   ((pick.other || machine.root === null) && pick.path.trim() === '') || probe?.state === 'taken'
 
-/** Without a remote the project stays on the hub whatever its tick says: unticking it waits for a machine elsewhere. */
-export const hubOn = (fields: Pick<WizardFields, 'hubOff'>, remote: string | null): boolean => remote === null || !fields.hubOff
-
-/** The machines elsewhere ticked that can take the project now. */
-export function pickedMachines(fields: Pick<WizardFields, 'git' | 'machines'>, machines: WizardMachine[], remote: string | null): WizardMachine[] {
-  if (!blockShown(fields, machines)) return []
-  return machines.filter((machine) => !machine.own && fields.machines[machine.id]?.on === true && rowState(machine, remote) === 'open')
+/** The machines elsewhere ticked in "Also on machines" that can take the project now; the hub's tick is `hubAlso`. */
+export function pickedMachines(fields: Pick<WizardFields, 'git' | 'main' | 'machines'>, machines: WizardMachine[], remote: string | null): WizardMachine[] {
+  if (!alsoShown(fields, machines, remote)) return []
+  return alsoMachines(fields, machines).filter((machine) => !machine.own && fields.machines[machine.id]?.on === true && rowState(machine) === 'open')
 }
 
-/** What the draft adds of the block: each ticked machine with its folder, and the hub off while unticked. */
-export function machinesDraft(fields: Pick<WizardFields, 'git' | 'machines' | 'hubOff'>, machines: WizardMachine[], remote: string | null, hubName: string): Pick<ProjectDraft, 'machines' | 'here'> {
-  const picked = pickedMachines(fields, machines, remote)
-  if (picked.length === 0) return {}
-  const list = picked.map((machine): DraftMachine => {
+/**
+ * What the draft adds of the block: each machine ticked in "Also on machines" with its folder, and the hub's tick as
+ * `here` under a main machine elsewhere, which leaves the hub off unless it is ticked (BTN-2091). The main machine
+ * goes through `draftOfFields` (`main`): the check reads the field there.
+ */
+export function machinesDraft(fields: Pick<WizardFields, 'git' | 'main' | 'machines'>, machines: WizardMachine[], remote: string | null, hubName: string): Pick<ProjectDraft, 'machines' | 'here'> {
+  const list = pickedMachines(fields, machines, remote).map((machine): DraftMachine => {
     const folder = machineFolder(fields.machines[machine.id]!, machine, hubName)
     return folder === null ? { machine: machine.id } : { machine: machine.id, folder }
   })
-  return { machines: list, ...(!hubOn(fields, remote) && { here: false }) }
+  return { ...(list.length > 0 && { machines: list }), ...(hubAlso(fields, machines, remote) && { here: true }) }
 }
 
-/** Why "Add" waits for the block: no machine ticked, or a ticked one's folder blank or taken. */
-export type MachinesMissing = 'machines' | 'machineFolder'
+/** Why "Add" waits for the block: a ticked machine's folder blank or taken. */
+export type MachinesMissing = 'machineFolder'
 
 export function machinesMissing(
-  fields: Pick<WizardFields, 'git' | 'machines' | 'hubOff'>,
+  fields: Pick<WizardFields, 'git' | 'main' | 'machines'>,
   machines: WizardMachine[],
   remote: string | null,
   probes: Record<string, FolderProbe | undefined>,
 ): MachinesMissing | null {
-  if (!blockShown(fields, machines)) return null
-  const picked = pickedMachines(fields, machines, remote)
-  if (!hubOn(fields, remote) && picked.length === 0) return 'machines'
-  const bad = picked.some((machine) => folderBlocked(fields.machines[machine.id]!, machine, probes[machine.id]))
+  const bad = pickedMachines(fields, machines, remote).some((machine) => folderBlocked(fields.machines[machine.id]!, machine, probes[machine.id]))
   return bad ? 'machineFolder' : null
 }

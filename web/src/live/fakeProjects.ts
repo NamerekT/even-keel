@@ -44,18 +44,19 @@ export function fakeNoProjects(state: EvenKeelState): EvenKeelState {
  * a branch outside main/master/develop/release/v1 is created by adding, one with a space is no branch name; `?wizard=untrusted|off|failed` — the folder is not trusted,
  * the tracker has no variables, the tracker does not answer.
  */
-export function fakeCheck(state: EvenKeelState, draft: ProjectDraft, mode: string | null): ProjectCheck {
+export function fakeCheck(state: EvenKeelState, draft: ProjectDraft, mode: string | null, away?: { platform: NodeJS.Platform; dir: string }): ProjectCheck {
   const path = draft.repo.trim()
   const none = { root: null, current: null, suggested: null, branches: null }
-  const host = { platform: state.platform, user: 'EvenKeelSvc', service: true }
-  const target = fakeTarget(state, draft)
+  // A main machine elsewhere reads the field itself (BTN-2091): its system and projects folder.
+  const host = { platform: away?.platform ?? state.platform, user: 'EvenKeelSvc', service: true }
+  const target = fakeTarget({ ...state, platform: host.platform }, draft)
   if (target !== null) {
     const read = target.read === null ? {} : { read: target.read }
     if (target.draft === null) return { repo: { ...none, ...read, notice: target.notice }, entry: null, yields: [], tracker: null, trusted: null, ...host }
-    const resolved = fakeCheck(state, target.draft, mode)
+    const resolved = fakeCheck(state, target.draft, mode, away)
     return { ...resolved, repo: { ...resolved.repo, ...read } }
   }
-  const placed = fakePlace(state, draft)
+  const placed = fakePlace(state, draft, away?.dir)
   if (placed !== null) {
     // A folder Even Keel makes or fills is trusted when the project is created: nothing to ask yet.
     const entry = placed.root === null || placed.notice !== null ? null : entryNotice(state, draft)

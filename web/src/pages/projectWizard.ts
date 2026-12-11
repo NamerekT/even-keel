@@ -38,10 +38,13 @@ export interface WizardFields {
   milestones: string
   /** The agent the project runs on (BTN-310); blank — the shared provider. */
   provider: string
-  /** The rows of the block "Machines" by machine (BTN-1297), kept as typed while unticked or without a remote. */
+  /** The rows of "Also on machines" by machine (BTN-1297), the hub's too, kept as typed while unticked or without a remote. */
   machines: Record<string, MachinePick>
-  /** The hub's own row unticked: the project runs only on the machines elsewhere. */
-  hubOff: boolean
+  /**
+   * The project's main machine picked under "Machine" (BTN-2092), the id of a machine elsewhere; blank — the hub. The
+   * field is read there; the page sends it as the draft's `main` only while that machine can take it (`mainId`).
+   */
+  main: string
   /** The fields typed by hand: a suggestion no longer overwrites them. */
   typed: Record<Suggested, boolean>
 }
@@ -64,7 +67,7 @@ export const EMPTY_FIELDS: WizardFields = {
   milestones: '',
   provider: '',
   machines: {},
-  hubOff: false,
+  main: '',
   typed: { key: false, name: false, trackerProject: false },
 }
 
@@ -210,6 +213,7 @@ export function draftOfFields(fields: WizardFields, defaultProfile = false): Pro
     provider: fields.provider === '' ? null : fields.provider,
     ...(fields.git ? { target: fields.target } : { git: false }),
     ...(ownFolder && !typed ? { folder: fields.folder.trim() } : {}),
+    ...(fields.git && fields.main !== '' ? { main: fields.main } : {}),
   }
 }
 

@@ -56,10 +56,10 @@ const GIT_OUT: readonly (readonly [string, (remote: string) => string])[] = [
  * no address is refused as the service refuses it; a remote with `denied`, `nope`, `offline`, `broken`, `private`,
  * `hostkey` or `nokey` is refused as git would; a folder name with `full` holds files, one with `empty` is
  * there and empty; a remote with `again` has a clone of it in the projects folder already, one with `many` has over a
- * thousand branches. `null` — the draft names
- * a checkout already there, which the old rules check.
+ * thousand branches. `projects` is the projects folder of the machine the field is read on (BTN-2092). `null` — the
+ * draft names a checkout already there, which the old rules check.
  */
-export function fakePlace(state: EvenKeelState, draft: ProjectDraft): ProjectCheck['repo'] | null {
+export function fakePlace(state: EvenKeelState, draft: ProjectDraft, projects: string = FAKE_PROJECTS_DIR): ProjectCheck['repo'] | null {
   const plain = draft.git === false
   const source = draft.source ?? 'existing'
   if (!plain && source === 'existing') return null
@@ -78,9 +78,9 @@ export function fakePlace(state: EvenKeelState, draft: ProjectDraft): ProjectChe
   const given = (draft.folder ?? '').trim()
   if (typed === '' && /[\\/<>:"|?*]/.test(given)) return { ...NONE, ...(clone ? { remoteBranches: remoteOffer(fakeRemoteHeads(remote), draft.branch) } : {}), notice: notice('wizard.folderName', { value: given }) }
   const base = given || (clone ? remoteName(remote) : draft.name.trim() || draft.key.trim().toLowerCase() || 'project')
-  const dir = typed === '' ? FAKE_PROJECTS_DIR : null
+  const dir = typed === '' ? projects : null
   const name = typed === '' ? base : typed.slice(typed.lastIndexOf('/') + 1)
-  const root = typed === '' ? `${FAKE_PROJECTS_DIR}/${base}` : typed
+  const root = typed === '' ? `${projects}/${base}` : typed
   const filled = name.includes('full')
   const placeState: FolderPlace['state'] = filled ? 'filled' : name.includes('empty') ? 'empty' : 'free'
   const place: FolderPlace = {
@@ -88,7 +88,7 @@ export function fakePlace(state: EvenKeelState, draft: ProjectDraft): ProjectChe
     name,
     state: placeState,
     ...(filled && !clone && !plain ? { holds: { files: 1240, bytes: 48_300_000, capped: false } } : {}),
-    ...(clone && dir !== null && remote.includes('again') ? { existing: `${FAKE_PROJECTS_DIR}/${base}-2` } : {}),
+    ...(clone && dir !== null && remote.includes('again') ? { existing: `${projects}/${base}-2` } : {}),
   }
   const taken = Object.entries(state.config.projects).find(([, form]) => form.repo.toLowerCase() === root.toLowerCase())
   const offer = clone ? { remoteBranches: remoteOffer(fakeRemoteHeads(remote), draft.branch) } : {}
