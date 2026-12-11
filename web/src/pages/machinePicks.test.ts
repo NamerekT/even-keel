@@ -3,14 +3,18 @@ import { notice } from '../../../src/notice/notice.js'
 import type { MachineCard, MachineView } from '../../../src/state.js'
 import { EMPTY_FIELDS, type WizardFields } from './projectWizard.js'
 import {
+  alsoMachines,
+  alsoShown,
   blockShown,
   folderBlocked,
-  hubOn,
+  hubAlso,
   joinOnMachine,
   lastFolder,
   machineFolder,
   machinesDraft,
   machinesMissing,
+  mainId,
+  mainOf,
   remoteOf,
   rowState,
   wizardMachines,
@@ -56,12 +60,30 @@ describe("the wizard's machines (BTN-1297)", () => {
     expect(remoteOf(fields({ target: 'shop' }), { as: 'name' })).toBeNull()
   })
 
-  it('opens a machine elsewhere only online, with a folder of projects, and while the project has a remote', () => {
-    expect(rowState(hub, null)).toBe('open')
-    expect(rowState(mini, 'https://example.com/a.git')).toBe('open')
-    expect(rowState(mini, null)).toBe('noRemote')
-    expect(rowState(gone, 'https://example.com/a.git')).toBe('offline')
-    expect(rowState({ ...mini, root: null }, 'https://example.com/a.git')).toBe('noRoot')
+  it('opens a machine elsewhere only online and with a folder of projects', () => {
+    expect(rowState(hub)).toBe('open')
+    expect(rowState(mini)).toBe('open')
+    expect(rowState(gone)).toBe('offline')
+    expect(rowState({ ...mini, root: null })).toBe('noRoot')
+  })
+
+  it('takes the hub as the main machine until an open machine elsewhere is picked, the pick kept while it is closed (BTN-2092)', () => {
+    expect(mainOf(fields({}), [hub, mini])).toBe(hub)
+    expect(mainOf(fields({ main: 'mini' }), [hub, mini])).toBe(mini)
+    expect(mainId(fields({ main: 'mini' }), [hub, mini])).toBe('mini')
+    expect(mainId(fields({ main: 'gone' }), [hub, gone])).toBe('')
+    expect(mainId(fields({ main: 'left' }), [hub, mini])).toBe('')
+    expect(mainId(fields({ main: 'mini', git: false }), [hub, mini])).toBe('')
+    expect(mainOf(fields({ main: 'gone' }), [hub, { ...gone, online: true }])?.id).toBe('gone')
+  })
+
+  it('lists every machine but the main one under "Also on machines", only while the project has a remote', () => {
+    const remote = 'https://example.com/a.git'
+    expect(alsoMachines(fields({}), [hub, laptop, mini]).map((each) => each.id)).toEqual(['laptop', 'mini'])
+    expect(alsoMachines(fields({ main: 'mini' }), [hub, laptop, mini]).map((each) => each.id)).toEqual(['pc', 'laptop'])
+    expect(alsoShown(fields({}), [hub, mini], remote)).toBe(true)
+    expect(alsoShown(fields({}), [hub, mini], null)).toBe(false)
+    expect(alsoShown(fields({}), [hub], remote)).toBe(false)
   })
 
   it("joins a name under a machine's folder of projects in its own way of writing paths", () => {
@@ -98,7 +120,7 @@ describe("the wizard's machines (BTN-1297)", () => {
     expect(lastFolder('')).toBe('')
   })
 
-  it('sends the ticked open machines with their folders, and the hub off only when unticked', () => {
+  it('sends the ticked open machines with their folders', () => {
     const machines = [hub, laptop, mini, gone]
     const picks = {
       laptop: { on: true, folder: '', other: false, path: '' },
@@ -107,22 +129,30 @@ describe("the wizard's machines (BTN-1297)", () => {
     }
     const remote = 'https://git.example.com/acme/shop.git'
     expect(machinesDraft(fields({ machines: picks }), machines, remote, 'shop')).toEqual({ machines: [{ machine: 'laptop', folder: 'C:\\Users\\dev\\projects\\shop' }] })
-    expect(machinesDraft(fields({ machines: picks, hubOff: true }), machines, remote, '')).toEqual({ machines: [{ machine: 'laptop' }], here: false })
+    expect(machinesDraft(fields({ machines: picks }), machines, remote, '')).toEqual({ machines: [{ machine: 'laptop' }] })
   })
 
-  it('sends only the hub without a remote, the ticks kept for when it comes back', () => {
-    const picked = fields({ machines: { mini: { on: true, folder: '', other: false, path: '' } }, hubOff: true })
-    expect(machinesDraft(picked, [hub, mini], null, 'shop')).toEqual({})
-    expect(hubOn(picked, null)).toBe(true)
-    expect(hubOn(picked, 'https://example.com/a.git')).toBe(false)
+  it('under a main machine elsewhere sends the hub on only when ticked, and never the main one among the others', () => {
+    const remote = 'https://git.example.com/acme/shop.git'
+    const picks = { pc: { on: true, folder: '', other: false, path: '' }, mini: { on: true, folder: '', other: false, path: '' } }
+    expect(machinesDraft(fields({ main: 'mini', machines: picks }), [hub, mini], remote, 'shop')).toEqual({ here: true })
+    expect(machinesDraft(fields({ main: 'mini' }), [hub, mini], remote, 'shop')).toEqual({})
+    expect(hubAlso(fields({ main: 'mini', machines: picks }), [hub, mini], remote)).toBe(true)
+    expect(hubAlso(fields({ machines: picks }), [hub, mini], remote)).toBe(false)
+  })
+
+  it('sends no other machine without a remote, the ticks kept for when it comes back', () => {
+    const picks = { pc: { on: true, folder: '', other: false, path: '' }, laptop: { on: true, folder: '', other: false, path: '' } }
+    const picked = fields({ main: 'mini', machines: picks })
+    expect(machinesDraft(picked, [hub, laptop, mini], null, 'shop')).toEqual({})
+    expect(hubAlso(picked, [hub, laptop, mini], null)).toBe(false)
+    expect(machinesDraft(picked, [hub, laptop, mini], 'https://example.com/a.git', 'shop')).toEqual({ machines: [{ machine: 'laptop', folder: 'C:\\Users\\dev\\projects\\shop' }], here: true })
     expect(machinesDraft(fields({}), [hub], 'https://example.com/a.git', 'shop')).toEqual({})
   })
 
-  it('wants a machine ticked, and a ticked one with a folder that is not taken', () => {
+  it('wants a ticked machine with a folder that is not taken', () => {
     const remote = 'https://example.com/a.git'
-    const none = fields({ hubOff: true })
-    expect(machinesMissing(none, [hub, mini], remote, {})).toBe('machines')
-    expect(machinesMissing(none, [hub, mini], null, {})).toBeNull()
+    expect(machinesMissing(fields({}), [hub, mini], remote, {})).toBeNull()
     const on = fields({ machines: { mini: { on: true, folder: '', other: false, path: '' } } })
     expect(machinesMissing(on, [hub, mini], remote, {})).toBeNull()
     expect(machinesMissing(on, [hub, mini], remote, { mini: { state: 'taken', notice: { code: 'pool.foreignRepo', params: { folder: '/home/dev/projects/shop', remote } } } })).toBe('machineFolder')

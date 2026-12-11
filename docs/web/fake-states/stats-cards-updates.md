@@ -92,6 +92,7 @@ Without `job`, the wizard's one field "Folder or repository address" is read by 
 - an address is a clone, a bare name a new folder in the projects folder; a relative path, `C:\` or `~` is refused;
 - in a full path a segment with `inside` is a subfolder of the repository above it ("Use the top"), a last one with `missing` is not there, with `empty` or `full` a folder without git, anything else a repository's top (`noremote` without a remote, `fresh` with no commit, `master` on that branch);
 - a clone, the folder it makes and a named folder "Without git" are checked too: a remote with `denied`, `nope` or `offline` is refused as git would, a folder name with `full` holds files, one with `empty` is empty, a remote with `again` has a clone in the projects folder already ("Use it");
+- a machine elsewhere picked under "Machine" (BTN-2092, with `?machines=signIn` and the like) reads the field itself: the paths take its system and its projects folder, `/home/example/projects` for the Linux laptop (`/projects/add?machines=signIn`, `--click '.wizard-machines__list input >> nth=1'`);
 - "Add project" opens a finished job's window.
 
 ## The chats (`?chats=…`)

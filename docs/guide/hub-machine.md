@@ -62,12 +62,13 @@ When the link between the two versions changed and the hub refuses the machine o
 
 ## Projects and tasks on machines
 
-**A new project on several machines.** Once the hub has a machine, the wizard's **Repository** step lists the machines in place of the field **Folder**:
+**A new project on several machines.** Once the hub has a machine, the wizard's **Repository** step starts with **Machine**, over the field **Folder or repository address**:
 
-- Tick each machine the project runs on. A ticked row opens its folder there — the machine's folder of projects and a name, or **another folder…** with a full path — and says whether the folder is free (the project is cloned there), already holds a clone of this repository (it is taken as it is) or holds something else (with what to do).
+- Pick the machine the project lives on; the hub is picked by default. The field under it is read on that machine: a path is a folder there, a new folder is made there, an address is cloned into its folder of projects. A machine off the link or without a folder of projects cannot be picked.
+- Once the project has a remote — an address typed, or a folder that has one — **Also on machines** shows under the field: tick each other machine the project runs on too. A ticked row opens its folder there — the machine's folder of projects and a name, or **another folder…** with a full path — and says whether the folder is free (the project is cloned there), already holds a clone of this repository (it is taken as it is) or holds something else (with what to do).
 - A clone, made or taken, is put on the project's main branch: a clean one standing elsewhere is switched, one with uncommitted changes is refused until you commit them or put them aside.
-- The hub can be unticked too: the project then does not run on it.
-- A new folder or a repository without a remote stays on the hub only, since the other machines take a project only through its remote. A machine off the link is connected later from the project's settings, **Machines**.
+- With another machine picked, the hub keeps a clone of its own but does not run the project's tasks unless you tick it under **Also on machines**.
+- A new folder or a repository without a remote lives on the picked machine alone, since the other machines take a project only through its remote; **Also on machines** is hidden until it has one, and what you ticked there comes back with it. A machine is added later from the project's settings, **Machines**, once the folder has a remote; a machine off the link is connected there too.
 - A machine where no agent is signed in is connected all the same, with **Sign in on …**: tasks do not go there until an agent signs in.
 
 Creating the project connects each ticked machine in turn in the progress window; one machine failing leaves the others connected, and the window names it with its fix above **Retry**.

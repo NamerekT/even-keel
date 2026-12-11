@@ -14,6 +14,12 @@ describe("the fake's project creation (BTN-1048)", () => {
     expect(fakePlace(state, draft({ source: 'clone', remote: '' }))).toMatchObject({ root: null, notice: null })
   })
 
+  it("puts a clone in the projects folder of the main machine elsewhere (BTN-2092)", () => {
+    const remote = 'https://git.example.com/acme/storefront.git'
+    const dir = '/home/example/projects'
+    expect(fakePlace(state, draft({ source: 'clone', remote, folder: '' }), dir)).toMatchObject({ root: `${dir}/storefront`, place: { dir, name: 'storefront' } })
+  })
+
   it("reads the wizard's one field into the source as the service does (BTN-1093)", () => {
     const win = { ...state, platform: 'win32', git: { version: '2.47.1', name: 'John Doe', email: 'john@example.com' } } as EvenKeelState
     const read = (target: string) => fakeTarget(win, draft({ target }))

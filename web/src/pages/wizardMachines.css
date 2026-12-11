@@ -1,4 +1,7 @@
-/* The wizard's block "Machines" (BTN-1297): a nested list of the hub's machines, the ticked ones open with their folder. */
+/*
+ * The wizard's blocks "Machine" and "Also on machines" (BTN-1297, BTN-2092): nested lists of the hub's machines, a
+ * radio for the main one, a box for each other, the ticked ones open with their folder.
+ */
 
 .wizard-machines {
   gap: var(--space-8);
@@ -77,19 +80,6 @@
 
 .wizard-machines__body .settings__field {
   margin: 0;
-}
-
-.wizard-machines__from {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-8);
-  margin: 0;
-}
-
-.wizard-machines__from .project-add__path {
-  font-size: var(--text-14);
-  font-weight: 600;
 }
 
 .wizard-machines__band {

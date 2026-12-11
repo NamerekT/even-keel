@@ -14,7 +14,7 @@ import { MachineMark } from '../ui/MachineIcon.js'
 import { AddOnButton } from './FixButtons.js'
 import type { WizardFields } from './projectWizard.js'
 import { FieldHead } from './settingsParts.js'
-import { hubOn, machineFolder, NEW_PICK, pickedMachines, rowState, wizardMachines, type MachinePick, type WizardMachine } from './machinePicks.js'
+import { alsoMachines, machineFolder, NEW_PICK, pickedMachines, rowState, wizardMachines, type MachinePick, type WizardMachine } from './machinePicks.js'
 import { MachineFolderField, useFolderAnswers, type FolderAsk } from './MachineFolderField.js'
 import './wizardMachines.css'
 
@@ -55,14 +55,12 @@ export interface MachinesBlockProps {
   fields: WizardFields
   set: (change: Partial<WizardFields>) => void
   machines: WizardMachine[]
+  /** The project's main machine as it stands (`mainOf`): the one picked, or the hub. */
+  main: WizardMachine
   remote: string | null
-  /** The hub's folder name, a machine's folder name while its own is blank. */
+  /** The main machine's folder name, a machine's folder name while its own is blank. */
   hubName: string
   probes: Record<string, FolderProbe | undefined>
-  /** The hub's row under its head: the folder line of a clone, or the path the field above names. */
-  hubFolder: ReactNode
-  /** The one field names a new folder (no remote yet), not a checkout without one. */
-  newFolder: boolean
 }
 
 const agentName = (agent: string): string => t.account.agents[agent as keyof typeof t.account.agents] ?? agent
@@ -70,12 +68,80 @@ const agentName = (agent: string): string => t.account.agents[agent as keyof typ
 /** The system's name alone, as a label: "Linux", not its release. */
 const systemOf = (os: string): string => osLabel(os.split(' ')[0] ?? os)
 
+/** A machine's head in either list: its mark and name, its system, whether it is online, its agents; `control` before them. */
+function MachineHead({ machine, control, why, now }: { machine: WizardMachine; control: ReactNode; why: ReactNode; now: Date }) {
+  const words = t.pool.wizard
+  return (
+    <label className="wizard-machines__head">
+      {control}
+      <MachineMark id={machine.id} color={machine.color} />
+      <span className="wizard-machines__name">{machine.name}</span>
+      {machine.own && <span className="tag">{words.own}</span>}
+      {machine.os !== null && <span className="tag">{systemOf(machine.os)}</span>}
+      {machine.online ? (
+        <span className="chip wizard-machines__online">{words.online}</span>
+      ) : (
+        <span className="wizard-machines__muted">
+          {machine.offlineSince === null ? t.machinePanel.offlineUnknown : t.machinePanel.offline(spanOf(now.getTime() - machine.offlineSince))}
+        </span>
+      )}
+      {machine.online && machine.agents.map((agent) => <span key={agent} className="tag">{agentName(agent)}</span>)}
+      {machine.online && machine.agents.length === 0 && <span className="chip chip--paused">{words.noAgent}</span>}
+      {why !== null && <span className="wizard-machines__why">{why}</span>}
+    </label>
+  )
+}
+
+const rowClass = (open: boolean): string => `wizard-machines__machine${open ? '' : ' wizard-machines__machine--off'}`
+
 /**
- * The wizard's block "Machines" (BTN-1297): every machine of the hub with a box, the ticked ones open with their folder
- * and what is there now. Without a remote only the hub takes the project; a machine off the link is connected later
- * in the project's "Machines" tab.
+ * The wizard's block "Machine" (BTN-2092), over the field of the folder or address: the project's main machine, one of
+ * the hub's machines by a radio, the hub by default. The field is read there; a machine offline or without a folder of
+ * projects cannot be picked. The view does not change with what the field holds.
  */
-export function MachinesBlock({ state, fields, set, machines, remote, hubName, probes, hubFolder, newFolder }: MachinesBlockProps) {
+export function MainMachineBlock({ state, fields, set, machines, main }: Pick<MachinesBlockProps, 'state' | 'fields' | 'set' | 'machines' | 'main'>) {
+  const words = t.pool.wizard
+  const now = useNow(60_000)
+  return (
+    <div className="settings__field wizard-machines" role="radiogroup" aria-label={words.mainTitle}>
+      <FieldHead label={words.mainTitle} hint={words.mainHint} />
+      <ul className="wizard-machines__list">
+        {machines.map((machine) => {
+          const why = rowState(machine)
+          const picked = machine.id === main.id
+          const radio = (
+            <input
+              type="radio"
+              name="wizard-main"
+              checked={picked}
+              disabled={why !== 'open'}
+              aria-label={words.mainPick(machine.name)}
+              onChange={() => set({ main: machine.own ? '' : machine.id })}
+            />
+          )
+          return (
+            <li key={machine.id} className={rowClass(why === 'open')}>
+              <MachineHead machine={machine} control={radio} why={why === 'noRoot' ? words.noRoot : null} now={now} />
+              {picked && !machine.own && machine.agents.length === 0 && (
+                <div className="wizard-machines__body">
+                  <SignInBand state={state} machine={machine} />
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+/**
+ * The wizard's block "Also on machines" (BTN-1297, BTN-2092), under the field: every machine but the main one with a
+ * box, the ticked ones open with their folder and what is there now; the hub among them while the main machine is
+ * elsewhere, with no folder to type — it clones its own copy. Shown only while the project has a remote; without one
+ * it is hidden and its ticks are kept. A machine off the link is connected later in the project's "Machines" tab.
+ */
+export function AlsoMachinesBlock({ state, fields, set, machines, hubName, probes }: Omit<MachinesBlockProps, 'main' | 'remote'>) {
   const words = t.pool.wizard
   const now = useNow(60_000)
   const pickOf = (id: string): MachinePick => fields.machines[id] ?? NEW_PICK
@@ -83,39 +149,23 @@ export function MachinesBlock({ state, fields, set, machines, remote, hubName, p
   return (
     <div className="settings__field wizard-machines">
       <FieldHead label={words.title} hint={words.hint} />
-      {remote === null && <Band tone="warn">{newFolder ? words.remoteNew : words.remoteNone}</Band>}
       <ul className="wizard-machines__list">
-        {machines.map((machine) => {
-          const why = rowState(machine, remote)
+        {alsoMachines(fields, machines).map((machine) => {
+          const why = rowState(machine)
           const pick = pickOf(machine.id)
-          const on = machine.own ? hubOn(fields, remote) : pick.on && why === 'open'
-          const locked = why !== 'open' || (machine.own && remote === null)
+          const on = pick.on && why === 'open'
+          const box = (
+            <input
+              type="checkbox"
+              checked={on}
+              disabled={why !== 'open'}
+              aria-label={words.tick(machine.name)}
+              onChange={(event) => change(machine.id, { on: event.target.checked })}
+            />
+          )
           return (
-            <li key={machine.id} className={`wizard-machines__machine${why === 'open' ? '' : ' wizard-machines__machine--off'}`}>
-              <label className="wizard-machines__head">
-                <input
-                  type="checkbox"
-                  checked={on}
-                  disabled={locked}
-                  aria-label={words.tick(machine.name)}
-                  onChange={(event) => (machine.own ? set({ hubOff: !event.target.checked }) : change(machine.id, { on: event.target.checked }))}
-                />
-                <MachineMark id={machine.id} color={machine.color} />
-                <span className="wizard-machines__name">{machine.name}</span>
-                {machine.own && <span className="tag">{words.own}</span>}
-                {machine.os !== null && <span className="tag">{systemOf(machine.os)}</span>}
-                {machine.online ? (
-                  <span className="chip wizard-machines__online">{words.online}</span>
-                ) : (
-                  <span className="wizard-machines__muted">
-                    {machine.offlineSince === null ? t.machinePanel.offlineUnknown : t.machinePanel.offline(spanOf(now.getTime() - machine.offlineSince))}
-                  </span>
-                )}
-                {machine.online && machine.agents.map((agent) => <span key={agent} className="tag">{agentName(agent)}</span>)}
-                {machine.online && machine.agents.length === 0 && <span className="chip chip--paused">{words.noAgent}</span>}
-                {why !== 'open' && <span className="wizard-machines__why">{why === 'offline' ? words.offlineNote : why === 'noRemote' ? words.noRemote : words.noRoot}</span>}
-              </label>
-              {on && machine.own && <div className="wizard-machines__body">{hubFolder}</div>}
+            <li key={machine.id} className={rowClass(why === 'open')}>
+              <MachineHead machine={machine} control={box} why={why === 'open' ? null : why === 'offline' ? words.offlineNote : words.noRoot} now={now} />
               {on && !machine.own && (
                 <div className="wizard-machines__body">
                   <MachineFolderField

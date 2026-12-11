@@ -65,6 +65,12 @@ describe('draftOfFields', () => {
     expect(draftOfFields(fields({ target: 'D:/Projects/shop' }))).not.toHaveProperty('source')
   })
 
+  it('sends the main machine for the field to be read there, never without git (BTN-2092)', () => {
+    expect(draftOfFields(fields({ target: 'shop', main: 'mini' }))).toMatchObject({ main: 'mini' })
+    expect(draftOfFields(fields({ target: 'shop' }))).not.toHaveProperty('main')
+    expect(draftOfFields(fields({ git: false, main: 'mini' }))).not.toHaveProperty('main')
+  })
+
   it('sends a clone its folder name, and a path only behind "another folder" (BTN-1093)', () => {
     const clone = fields({ target: 'https://git.example.com/acme/shop.git', folder: ' shop ', repo: 'D:/left/over' })
     expect(draftOfFields(clone)).toMatchObject({ target: 'https://git.example.com/acme/shop.git', folder: 'shop', repo: '' })
