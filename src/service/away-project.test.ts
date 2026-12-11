@@ -98,7 +98,8 @@ function depsOf(read: FolderRead) {
     },
     taken: async () => [{ project: 'other', folder: `${ROOT}/other` }],
     ownDir,
-    platform: 'linux',
+    // The hub's own folder is a real temp folder of this OS, so the hub's platform is this one (BTN-2093).
+    platform: process.platform,
     projectOf: () => undefined,
     creation,
     addAway: async (draft) => {
