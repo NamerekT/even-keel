@@ -2,6 +2,7 @@
 
 Everything is driven from one web page: the chains, the sessions, the accounts and the settings. This part of the guide walks through what you see there — a project's chain, task cards, notices, the event log and the status screen — and ends with the smaller things: hotkeys, the language, the theme and the tray icon. The chat with a session has [a page of its own](chat.md).
 
+- [The home page](#the-home-page)
 - [The project page](#the-project-page)
 - [Task cards](#task-cards)
 - [Notices and warnings](#notices-and-warnings)
@@ -14,6 +15,12 @@ Everything is driven from one web page: the chains, the sessions, the accounts a
 - [Languages](#languages)
 - [Theme](#theme)
 - [Elsewhere](#elsewhere)
+
+## The home page
+
+The home page shows every project, as cards or as a table: with two projects or more, the view icons in the head switch between them, and the browser remembers the choice. The grouping icons next to them work in both views.
+
+The table has a row per project: its tracker, name and the chain's state, the task the chain runs or takes next with what its session is doing, the share of tasks done and the launches of the last 14 days. A paused project shows its error with the button that fixes it; an idle one has **Start**. Projects with nothing to do sit at the bottom of their group, low and dimmed. A project working on several machines shows the task that needs you first, and its other machines fold into a badge at the end of the row; point at it to see which machine runs which task. On a phone a row takes two lines.
 
 ## The project page
 

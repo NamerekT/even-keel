@@ -7,7 +7,7 @@ import { useMachineFilter } from '../layout/MachineFilter.js'
 import { machineProjects } from '../machineView.js'
 import { openQuestions, ownProjects, projectSlots, questionPath } from '../state.js'
 import { EmptyState, PageHead } from '../ui/blocks.js'
-import { ClonesIcon, ColumnsIcon, FlaskIcon, GridIcon, NestedIcon } from '../ui/icons.js'
+import { ClonesIcon, ColumnsIcon, FlaskIcon, GridIcon, NestedIcon, RowsIcon } from '../ui/icons.js'
 import { emptyTurns, type HarborMeme, harborMemes } from '../ui/memes.js'
 import { Tipped } from '../ui/Tipped.js'
 import { Typed, Typists } from '../ui/Typed.js'
@@ -20,6 +20,8 @@ import { AddProjectLink } from './SetupAsk.js'
 import { stepPath } from './setupSteps.js'
 import { homeTests } from './homeTests.js'
 import { useGrouping } from './useGrouping.js'
+import { HOME_VIEWS, type HomeView, useHomeView } from './useHomeView.js'
+import { HomeTable } from './HomeTable.js'
 import './home.css'
 
 const PEAK_DAY = localized((language) => new Intl.DateTimeFormat(language, { day: 'numeric', month: 'long' }))
@@ -37,6 +39,7 @@ export function Home({ state }: { state: EvenKeelState }) {
   })
   const meme = memes[Math.floor(draw * memes.length)]!
   const [grouping, setGrouping] = useGrouping()
+  const [view, setView] = useHomeView()
   // A machine's view shows the projects of its pool (BTN-1279).
   const machines = useMachineFilter()
   const picked = machines.selected
@@ -63,9 +66,11 @@ export function Home({ state }: { state: EvenKeelState }) {
     <section className="page">
       <PageHead
         title={t.home.title}
+        className="home__head"
         actions={
           <>
             {tests.tests.length > 0 && <TestsSwitch hidden={tests.hidden} shown={state.showTests.home} onChange={setShowTests} />}
+            {state.projects.length > 1 && <ViewSwitch value={view} onChange={setView} />}
             {state.projects.length > 1 && <GroupingSwitch value={grouping} onChange={setGrouping} />}
             <AddProjectLink state={state} className="button button--small">
               + {t.home.add}
@@ -114,6 +119,9 @@ export function Home({ state }: { state: EvenKeelState }) {
             {t.home.tests.allHidden(tests.hidden)}
           </EmptyState>
         ) : (
+          view === 'table' ? (
+            <HomeTable state={state} blocks={blocks} framed={framed} turnOf={turnOf} />
+          ) : (
           <div className="home__groups">
             {blocks.map((block, index) => {
               const body = <BlockBody block={block} state={state} turnOf={turnOf} />
@@ -130,9 +138,11 @@ export function Home({ state }: { state: EvenKeelState }) {
               )
             })}
           </div>
+          )
         )}
       </Typists>
-      <LaunchChart {...testLaunches(state.launches, projectSlots(state), state.projects.filter(id => state.config.projects[id]?.testProject || !projects.includes(id)))} />
+      {/* The table's rows carry the launches themselves. */}
+      {view === 'cards' && <LaunchChart {...testLaunches(state.launches, projectSlots(state), state.projects.filter(id => state.config.projects[id]?.testProject || !projects.includes(id)))} />}
     </section>
   )
 }
@@ -171,6 +181,31 @@ function TestsSwitch({ hidden, shown, onChange }: { hidden: number; shown: boole
           {!shown && <span className="home__tests-count">{hidden}</span>}
         </button>
       </Tipped>
+    </div>
+  )
+}
+
+const VIEW_ICONS: Record<HomeView, () => ReactNode> = { cards: GridIcon, table: RowsIcon }
+
+function ViewSwitch({ value, onChange }: { value: HomeView; onChange: (view: HomeView) => void }) {
+  return (
+    <div className="segmented home__grouping" role="group" aria-label={t.home.view}>
+      {HOME_VIEWS.map((view) => {
+        const Icon = VIEW_ICONS[view]
+        return (
+          <Tipped key={view} tip={t.home.views[view]} inline>
+            <button
+              type="button"
+              className={view === value ? 'segmented__item segmented__item--on' : 'segmented__item'}
+              aria-label={t.home.views[view]}
+              aria-pressed={view === value}
+              onClick={() => onChange(view)}
+            >
+              <Icon />
+            </button>
+          </Tipped>
+        )
+      })}
     </div>
   )
 }

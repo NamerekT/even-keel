@@ -425,6 +425,9 @@ export const ru = {
     },
     other: 'Прочие',
     projects: (count: number) => `${count} ${forms('проект', 'проекта', 'проектов')(count)}`,
+    view: 'Вид',
+    views: { cards: 'Карточки', table: 'Таблица' },
+    table: { project: 'Проект', chain: 'Цепочка', task: 'Задача', done: 'Сделано', launches: 'Запуски за 14 дней', moreLanes: 'Ещё в работе' },
     tests: {
       label: 'Тестовые проекты',
       show: (count: number) => `Скрыто: ${counted('тестовый проект', 'тестовых проекта', 'тестовых проектов')(count)}. Показать`,

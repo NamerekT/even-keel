@@ -419,6 +419,9 @@ export const en: Messages = {
     },
     other: 'Other',
     projects: counted('project', 'projects'),
+    view: 'Layout',
+    views: { cards: 'Cards', table: 'Table' },
+    table: { project: 'Project', chain: 'Chain', task: 'Task', done: 'Done', launches: 'Launches, 14 days', moreLanes: 'Also running' },
     tests: {
       label: 'Test projects',
       show: (count: number) => `${counted('test project', 'test projects')(count)} hidden. Show them`,

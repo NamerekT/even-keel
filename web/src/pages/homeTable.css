@@ -1,0 +1,375 @@
+/*
+ * Home as a table (mock-up). Not a spreadsheet: each project is a strip of its own with its colour as the keel at the left
+ * edge, the working ones taller and lit with that colour, the quiet ones one low dim line. Every row shares the table's
+ * columns through subgrid, groups and their captions included, so the columns stay level across groups.
+ */
+.ptable {
+  --ptable-keel: 3px;
+  display: grid;
+  grid-template-columns:
+    minmax(170px, 1.1fr)
+    minmax(96px, auto)
+    minmax(300px, 3fr)
+    minmax(150px, 0.9fr)
+    minmax(150px, 0.8fr)
+    minmax(96px, auto);
+  column-gap: 20px;
+  row-gap: 6px;
+}
+
+.ptable__head,
+.ptable__group,
+.ptable__section,
+.ptable__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.ptable__group,
+.ptable__section {
+  row-gap: 6px;
+}
+
+.ptable__head {
+  padding: 0 16px 2px calc(16px + var(--ptable-keel));
+}
+
+.ptable__th {
+  color: var(--fg-muted);
+  font-size: var(--text-11);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* A group is a card of its own; every group has the same padding, so the columns stay level across them. */
+.ptable__group--framed {
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.ptable {
+  --ptable-group-gap: 16px;
+}
+
+.ptable__group--framed + .ptable__group--framed {
+  margin-top: calc(var(--ptable-group-gap) - 6px);
+}
+
+.ptable__caption,
+.ptable__subcaption {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  color: var(--fg);
+  font-size: var(--text-15);
+  font-weight: 600;
+}
+
+.ptable__subcaption {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+/* The keel: the project's colour down the left edge, an inset shadow so the rounded corners stay whole (Nested group). */
+.ptable__row {
+  --ptable-keel-color: var(--series);
+  position: relative;
+  min-height: 56px;
+  padding: 10px 16px 10px calc(16px + var(--ptable-keel));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset var(--ptable-keel) 0 0 var(--ptable-keel-color);
+  user-select: none;
+}
+
+/* A working row is lit with its colour, fading out to the right. */
+.ptable__row--running,
+.ptable__row--paused,
+.ptable__row--queued {
+  background: linear-gradient(to right, color-mix(in srgb, var(--series) 10%, var(--surface)), var(--surface) 45%);
+}
+
+.ptable__row--paused {
+  border-color: color-mix(in srgb, var(--lamp-error) 45%, var(--border));
+}
+
+.ptable__row:hover {
+  border-color: color-mix(in srgb, var(--series) 50%, var(--border));
+}
+
+.ptable__row--quiet {
+  min-height: 0;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  border-color: color-mix(in srgb, var(--border) 55%, transparent);
+  background: transparent;
+}
+
+.ptable__now .block__now {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.ptable__row--quiet {
+  --ptable-keel-color: color-mix(in srgb, var(--series) 55%, transparent);
+}
+
+.ptable__row--quiet > :not(.ptable__actions) {
+  opacity: 0.75;
+}
+
+.ptable__row--quiet:hover > * {
+  opacity: 1;
+}
+
+.ptable__project {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ptable__link {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: var(--text-15);
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The whole row opens the project. */
+.ptable__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* The tracker's icon in the project's colour stands where the card has its swatch. */
+.ptable__tracker,
+.ptable__test,
+.ptable__machine {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.ptable__tracker {
+  color: var(--series);
+}
+
+.ptable__test {
+  color: var(--warn-fg);
+}
+
+.ptable__lane {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* The other lanes folded: their machines' icons overlapping a little, then "+N", at the end of the task's line. */
+.ptable__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 2px 4px 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
+.ptable__more-icons {
+  display: inline-flex;
+}
+
+.ptable__more-icons > * + * {
+  margin-left: -4px;
+}
+
+.ptable__name {
+  margin-left: 8px;
+  color: var(--fg-muted);
+  font-family: var(--font);
+  font-weight: 400;
+}
+
+.ptable__chain {
+  display: flex;
+}
+
+.ptable__project .tipped,
+.ptable__chain .tipped,
+.ptable__task .tipped,
+.ptable__done .tipped,
+.ptable__launches .tipped,
+.ptable__actions {
+  position: relative;
+  z-index: 1;
+}
+
+.ptable__task {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ptable__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-14);
+}
+
+.ptable__line > :not(.ptable__title) {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ptable__line--muted {
+  color: var(--fg-muted);
+}
+
+.ptable__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ptable__quip {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--text-14);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ptable__error {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  padding: 3px 10px;
+  border-radius: var(--radius-control);
+  background: var(--error-bg);
+  color: var(--error-fg);
+  font-size: var(--text-13);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ptable__done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ptable__spark-box {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.ptable__spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 22px;
+}
+
+.ptable__spark-bar {
+  width: 5px;
+  height: max(2px, var(--h));
+  border-radius: var(--radius-small);
+  background: var(--series);
+}
+
+.ptable__spark-bar--none {
+  height: 2px;
+  background: var(--surface-muted);
+}
+
+.ptable__spark-sum {
+  min-width: 2ch;
+  color: var(--fg);
+  font-size: var(--text-13);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ptable__spark-sum--none {
+  color: var(--fg-muted);
+}
+
+.ptable__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Narrow: each row is a small card — the project and its chip, the task, then the bar and the launches side by side. */
+@media (max-width: 760px) {
+  .ptable {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ptable__head {
+    display: none;
+  }
+
+  .ptable__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 8px;
+    column-gap: 12px;
+  }
+
+  .ptable__project {
+    grid-column: 1;
+  }
+
+  .ptable__chain {
+    grid-column: 2;
+    justify-content: flex-end;
+  }
+
+  .ptable__task {
+    grid-column: 1 / -1;
+  }
+
+  .ptable__done {
+    grid-column: 1;
+  }
+
+  .ptable__launches {
+    grid-column: 2;
+  }
+
+  .ptable__actions {
+    grid-column: 1 / -1;
+  }
+
+  .ptable__actions:empty {
+    display: none;
+  }
+
+  .ptable__row--quiet .ptable__task {
+    display: none;
+  }
+}

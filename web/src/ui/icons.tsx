@@ -624,6 +624,17 @@ export function GridIcon() {
   )
 }
 
+/** Home as a table: a row per project, its colour at the left edge. */
+export function RowsIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="2.5" y="2.5" width="11" height="3" rx="1" />
+      <rect x="2.5" y="6.5" width="11" height="3" rx="1" />
+      <rect x="2.5" y="10.5" width="11" height="3" rx="1" />
+    </svg>
+  )
+}
+
 /** The project's feed as the chain: numbered rows in their order. */
 export function OrderIcon() {
   return (

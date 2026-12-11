@@ -5,6 +5,21 @@
   padding: 5px 8px;
 }
 
+/* A phone: the tests, view and grouping switches and Add project keep one line, the button its text on one. */
+@media (max-width: 760px) {
+  .home__head .ui-page-head__actions {
+    gap: var(--space-8);
+  }
+
+  .home__head .home__grouping .segmented__item {
+    padding: 5px 6px;
+  }
+
+  .home__head .ui-page-head__actions > .button {
+    white-space: nowrap;
+  }
+}
+
 .home__tests-count {
   font-size: var(--text-12);
   line-height: 1;

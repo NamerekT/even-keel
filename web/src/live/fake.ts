@@ -53,6 +53,7 @@ import { fakeTrackerProblems, withFeedScopeRefusal, withOrgScopeRefusal, withPro
 import { fakeJob } from './fakeCreation.js'
 import { FakeNetwork, fakeMachineColors, fakeMachineCommand, fakeMachineLaneWait, fakeMachineNames, fakeMachinePools, fakeMachineRequests, fakeMachineSignIns, fakePeriodMachines, fakeRevokedMachines } from './fakeMachines.js'
 import { fakeCheck, fakeGitChanges, fakeNoProjects } from './fakeProjects.js'
+import { withManyProjects } from './fakeMany.js'
 import { fixGroupSteps, withFixGroupBase } from './fakeFixGroup.js'
 import { REORDER_MS, reorderStep } from './fakeReorder.js'
 import { GROUP_STEP_MS, GROUP_STEPS, withGroupBase } from './fakeGroup.js'
@@ -272,6 +273,7 @@ export function createFakeSource(search: string): LiveSource {
     current.state.configError = notice('config.statusBoth', { project: 'ABC', status: 'In Review' })
   }
   if (params.get('projects') === 'none' && current.state !== null) current.state = fakeNoProjects(current.state)
+  if (params.get('projects') === 'many' && current.state !== null) current.state = withManyProjects(current.state)
   // The demo's band (`running`) or its end card (`finished`) over ABC (BTN-776).
   if ((params.get('demo') === 'running' || params.get('demo') === 'finished') && current.state !== null) current.state.demo = { project: 'ABC', finished: params.get('demo') === 'finished' }
   // The service transcribes the chat's recordings (BTN-1391); `quota`/`failed` refuse them, `slow` answers after 8 s.

@@ -10,6 +10,19 @@
 - **The task on a card** is clamped to two lines, the whole title in a tip only when cut. When every open task is held — skipped, or behind a blocker the chain does not take — the card and the queue show the chain's first task marked "Skipped" or "Blocked" (`CardTask.held`), not "No open tasks".
 - **Pressing a card.** A card selects no text: a press anywhere but its buttons and links opens the project. The cut task title stands above the stretched link for its tip, so it is itself a link to the project (`TaskTitle` in `ProjectCard.tsx`).
 
+## The table view
+
+`web/src/pages/HomeTable.tsx`, `homeTable.css`, the row logic in `homeRows.ts` (BTN-2098).
+
+- **The switch.** Two icons before the grouping ones (`ViewSwitch`, shown with two projects or more): cards or table. The choice is the browser's, `localStorage` `even-keel.home.view`; `?view=cards|table` in the address wins over it (`viewOf`, `useHomeView.ts`), for a shot. The launch chart above the projects shows only with the cards: a table row has its own bars.
+- **Rows** follow `homeBlocks` — the same blocks, sections and order as the cards. Columns: project, chain, task, done, launches of 14 days, actions. They stay level across groups through `grid-template-columns: subgrid`. Without groups one head stands over all rows; with groups each block is a card (Nested group of `docs/design/blocks.md`) with its name, a `count-badge` and its own head.
+- **The project cell** is the tracker's icon in the project's colour (the tracker in its tip), the label, the flask of a test project. The project's colour is also a 3 px stripe at the left, `box-shadow: inset`, so the rounding holds.
+- **The task cell** is the card's task (`cardTask`) with its lamp; a running one adds the chain's action line and context (`ActionMeter`, `ActionScreen`, inside a `.chain` wrapper for their styles). A paused project shows its error as a red plaque, the fix button in the actions cell. No task — the card's joke (`quipOf`), the call to file tasks (`emptyCall`) in its tip.
+- **Several lanes.** One task per row: `foldLanes` puts first the lane whose lamp waits for the person (anything but working, done, ahead, backlog), else the first in the chain's order; a machine's icon (`MachineMark`) goes before its key only when the project runs on machines. The other lanes fold into a pill at the row's end: their machines' icons overlapping and `+N`, each lane a "machine — task" line of its tip. The row keeps a single-machine row's height.
+- **Quiet rows** (`isQuietRow`: the chain idles, no task to show) are lower and dimmed, full brightness on hover.
+- **Launches** are 14 bars in the project's colour on one scale for every row, the sum after them.
+- **Narrow** (≤ 760 px): the head is hidden, a row takes two columns, a quiet row drops its task.
+
 ## Test projects
 
 `homeTests`, `web/src/pages/homeTests.ts`.
@@ -45,4 +58,4 @@ The same three kinds add a call to file tasks or ready them in the tracker (`emp
 
 ## dev:fake
 
-XYZ is the empty project, each project's page a made-up Huly address, ABC's feeds a GitHub and a Linear one. ABC and XYZ share `john/app` (`FAKE_REMOTES`), so the page shows one remote group; the fake has one tracker, so "by tracker" is one group of four. DEMO is the test project. `?launches=favorite` gives ABC most of the launches so the favourite line can come up.
+XYZ is the empty project, each project's page a made-up Huly address, ABC's feeds a GitHub and a Linear one. ABC and XYZ share `john/app` (`FAKE_REMOTES`), so the page shows one remote group; the fake has one tracker, so "by tracker" is one group of four. DEMO is the test project. `?launches=favorite` gives ABC most of the launches so the favourite line can come up. `?projects=many` adds seven projects for the table (`fakeMany.ts`: running, paused on a check error, idle, all done, backlog only, empty); with `&view=table`, `&chain=lanes` for two machines, `&showTests=home` for the test project.
