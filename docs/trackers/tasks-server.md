@@ -69,10 +69,11 @@ A tracker's `chain:` line names, in its own spelling:
 
 - the status that puts a task into the chain (the active statuses of category `ToDo`, else every active one, with the required label if the rules have one);
 - the skip labels (`excludedLabels`) and the question label;
+- the follow-up labels (EKR-205): `bug` of `BUG_LABELS` and `rework` of `REWORK_LABELS` (`src/tracker/model.ts`) — the set Tally's `task_followups` counts (`docs/tally/cost.md`), so the skill's rule for a task on top of a finished one names a label the stats see;
 - the milestones;
 - whether it keeps a priority and an estimate.
 
-`chain: into it — Todo; skip — Manual; question — Question; milestones v0.3; priority: yes; estimate: no`.
+`chain: into it — Todo; skip — Manual; question — Question; bug — Bug; rework — Rework; milestones v0.3; priority: yes; estimate: no`. A role the tracker has no label for is `none`.
 
 - It is built from the chain rules the tracker's tasks are judged by (`TasksDeps.rulesOf`: the project's, or a feed's `feedRules`), so the skills carry no literal status or label.
 - `task_read` puts it as the card head's second line (a vocabulary that fails to read leaves only the line out), and a refused status, label or milestone ends with it. A chain session gets it in the launch and handoff prompts (`docs/sessions/models.md`).

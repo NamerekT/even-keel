@@ -27,7 +27,7 @@ const terms = (rules: Partial<ChainRules> = {}, more: Partial<TrackerTerms> = {}
 
 describe('rolesLine', () => {
   it('names the status that puts a task into the chain, the skip and question labels, milestones and fields', () => {
-    expect(rolesLine(terms())).toBe('chain: into it — Todo; skip — Вручную; question — Вопрос; milestones v0.3, v0.4; priority: yes; estimate: yes')
+    expect(rolesLine(terms())).toBe('chain: into it — Todo; skip — Вручную; question — Вопрос; bug — Bug; rework — none; milestones v0.3, v0.4; priority: yes; estimate: yes')
   })
 
   it('takes the status from chain.active, not the tracker\'s Todo', () => {
@@ -36,11 +36,18 @@ describe('rolesLine', () => {
 
   it('names a required label as the tracker spells it, and none where a role has no label', () => {
     const line = rolesLine({ ...terms({ requiredLabels: ['AGENT'], excludedLabels: ['Manual'] }), known: { ...KNOWN, labels: ['agent'], milestones: [] } })
-    expect(line).toBe('chain: into it — Todo with the label agent; skip — none; question — none; no milestones; priority: yes; estimate: yes')
+    expect(line).toBe('chain: into it — Todo with the label agent; skip — none; question — none; bug — none; rework — none; no milestones; priority: yes; estimate: yes')
   })
 
   it('names no skip label under the default rules: none is excluded (BTN-971)', () => {
     expect(rolesLine({ ...terms(), rules: DEFAULT_RULES, known: { ...KNOWN, labels: ['Manual', 'Вручную', 'Вопрос'] } })).toMatch(/; skip — none; question — Вопрос; /)
+  })
+
+  it('names the follow-up labels as the tracker spells them, Huly\'s Переделка or the built-in Rework (EKR-205)', () => {
+    const line = (labels: string[]) => rolesLine({ ...terms(), known: { ...KNOWN, labels } }, false)
+    expect(line(['bug', 'Переделка', 'Вопрос'])).toMatch(/; question — Вопрос; bug — bug; rework — Переделка; priority/)
+    expect(line(['Question', 'Bug', 'Rework'])).toMatch(/; question — Question; bug — Bug; rework — Rework; priority/)
+    expect(line(['Вручную'])).toMatch(/; question — none; bug — none; rework — none; priority/)
   })
 
   it('a status the active list names but the tracker lacks leaves nothing to put the task into', () => {
@@ -48,7 +55,7 @@ describe('rolesLine', () => {
   })
 
   it('leaves the milestones out of a short line and says which fields the tracker lacks', () => {
-    expect(rolesLine(terms({}, { priority: false, estimate: false }), false)).toBe('chain: into it — Todo; skip — Вручную; question — Вопрос; priority: no; estimate: no')
+    expect(rolesLine(terms({}, { priority: false, estimate: false }), false)).toBe('chain: into it — Todo; skip — Вручную; question — Вопрос; bug — Bug; rework — none; priority: no; estimate: no')
   })
 
   it('names the components of a tracker that keeps them and says when a tracker takes no files', () => {
@@ -82,8 +89,8 @@ describe('promptLines', () => {
     )
     expect(lines).toEqual([
       'trackers: BTN — Huly, BTNGH — GitHub (this task)',
-      'BTN chain: into it — Todo; skip — Вручную; question — Вопрос; priority: yes; estimate: yes',
-      'BTNGH chain: into it — Ready; skip — Вручную; question — Вопрос; milestones v0.3, v0.4; priority: no; estimate: no',
+      'BTN chain: into it — Todo; skip — Вручную; question — Вопрос; bug — Bug; rework — none; priority: yes; estimate: yes',
+      'BTNGH chain: into it — Ready; skip — Вручную; question — Вопрос; bug — Bug; rework — none; milestones v0.3, v0.4; priority: no; estimate: no',
     ])
   })
 
