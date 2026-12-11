@@ -1,9 +1,10 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { CallIo, CallIoQuery } from '../../../src/sessions/callIo.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { t } from '../i18n/index.js'
 import { CodeBlock } from '../ui/CodeBlock.js'
 import { FoldBody } from '../ui/Fold.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { diffOf, grepGroups, marked, numberedLines, pathParts, type Hunk, type NumberedLine } from './callView.js'
 import { toolKind, type Call } from './toolGroups.js'
 import './callBody.css'
@@ -52,9 +53,15 @@ export function CallBody({ call }: { call: Call }) {
     }
   }, [source, line.tool, line.subject, all, done, attempt])
 
+  // A new state of the body (the output after the skeleton, an error, a re-read) glides to its height (BTN-2101); the
+  // fold's own opening and closing stay with the fold.
+  const frame = useRef<HTMLDivElement>(null)
+  const stage = useMemo(() => ({}), [failed, io, failure])
+  useHeightGlide(frame, stage)
+
   const command = commandOf(line, io)
   return (
-    <div className="call-io">
+    <div className="call-io" ref={frame}>
       {failed ? (
         <p className="call-io__state">
           {t.session.chat.tools.io.failed}{' '}

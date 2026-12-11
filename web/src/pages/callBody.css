@@ -96,14 +96,22 @@
 }
 
 /* `--call-io-leading` and `--call-io-pad` are an output box's line and its padding above and below: the loading block
-   takes the same, so it is one line of output high. The frame's own pad finishes the space under the body. */
+   takes the same, so it is one line of output high. The frame's own pad finishes the space under the body.
+   A new state of an open body glides to its height (useHeightGlide, BTN-2101): the height it holds counts the padding,
+   and what does not fit yet is cut. */
 .call-io {
   --call-io-leading: 1.45;
   --call-io-pad: var(--space-8);
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
+  box-sizing: border-box;
   padding: var(--space-4) 0;
+  transition: height var(--motion-appear) ease-out;
+}
+
+.call-io[data-gliding] {
+  overflow: clip;
 }
 
 .call-io__part {
@@ -351,7 +359,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tools.tools--call,
-  .tools--call > .tools__head {
+  .tools--call > .tools__head,
+  .call-io {
     transition: none;
   }
 

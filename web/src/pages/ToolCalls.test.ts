@@ -185,6 +185,60 @@ describe('loading an opened call (BTN-2081)', () => {
   })
 })
 
+describe('an opened call glides to its loaded output (BTN-2101)', () => {
+  const read = call({ at: '2026-12-11T13:30:00Z', kind: 'tool', tool: 't8', name: 'Read', subject: 'C:/repo/b.ts', text: 'Read b.ts' })
+  const body = () => host.querySelector<HTMLElement>('.call-io')!
+
+  beforeEach(() => {
+    // A browser observes an element's size at once; the body is one line high with its skeleton, taller with the output.
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private readonly heard: () => void) {}
+      observe() { this.heard() }
+      disconnect() {}
+    })
+    // As a browser lays it out: a read commits the style, and a height set over another set one starts a transition
+    // that stands at the old height until frames pass; from no height of its own it jumps.
+    const committed = new WeakMap<HTMLElement, { height: string; shown: number }>()
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (!this.classList.contains('call-io')) return 0
+        const height = this.style.height
+        const before = committed.get(this)
+        const shown =
+          height === '' ? (this.querySelector('.call-io__skeleton') !== null ? 34 : 200)
+          : before !== undefined && before.height !== '' ? before.shown
+          : Number.parseFloat(height)
+        committed.set(this, { height, shown })
+        return shown
+      },
+    })
+  })
+  const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+  afterEach(() => {
+    if (own === undefined) delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight
+    else Object.defineProperty(HTMLElement.prototype, 'offsetHeight', own)
+  })
+
+  it('glides from the skeleton line to the output read later instead of jumping', async () => {
+    let answer: (io: { output: string }) => void = () => {}
+    const load = () => new Promise<{ output: string }>((resolve) => (answer = resolve))
+    await act(async () => root.render(createElement(CallSources.Provider, { value: { load, workdir: 'C:/repo' } }, createElement(ToolGroup, { calls: [read], media, onOpen: () => {} }))))
+    await click(toggles()[0]!)
+    expect(body().querySelector('.call-io__skeleton')).not.toBeNull()
+    expect(body().dataset.gliding).toBeUndefined()
+    await act(async () => answer({ output: '     1→a\n     2→b' }))
+    expect(body().querySelector('.call-io__skeleton')).toBeNull()
+    expect(body().dataset.gliding).toBe('')
+    expect(body().style.height).toBe('200px')
+    const ended = new Event('transitionend')
+    Object.defineProperty(ended, 'propertyName', { value: 'height' })
+    await act(async () => void body().dispatchEvent(ended))
+    expect(body().dataset.gliding).toBeUndefined()
+    expect(body().style.height).toBe('')
+  })
+})
+
 describe('the loading block and a line of output share one height (BTN-2081)', () => {
   const rule = (selector: string) => {
     const at = sheet.indexOf(`${selector} {`)
