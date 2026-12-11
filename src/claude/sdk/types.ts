@@ -1,4 +1,5 @@
 import type { Readable, Writable } from 'node:stream'
+import type { PictureType } from '../../sessions/pictures.js'
 import type { WarmResult } from '../cli.js'
 
 /**
@@ -12,9 +13,16 @@ export interface SdkModule {
 
 export interface SdkUserMessage {
   type: 'user'
-  message: { role: 'user'; content: string }
+  message: { role: 'user'; content: SdkContent }
   parent_tool_use_id: null
 }
+
+/** A message's content: its text, or blocks with pictures before the text (`pictureContent`). */
+export type SdkContent = string | SdkContentBlock[]
+
+export type SdkContentBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image'; source: { type: 'base64'; media_type: PictureType; data: string } }
 
 export type SdkPermission =
   | { behavior: 'allow'; updatedInput?: Record<string, unknown> }

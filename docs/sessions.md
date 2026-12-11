@@ -8,7 +8,8 @@ The area is split by subtopic, a file each in `docs/sessions/`: read this table,
 
 | File | What is in it |
 | --- | --- |
-| [`agents.md`](sessions/agents.md) | The agent adapters and their contract; Claude folder trust; stopping a turn; the Claude CLI and transcripts: the daemon and the binary, live sessions, a silent turn, temporary model errors, the feed, questions, the reply, resuming |
+| [`agents.md`](sessions/agents.md) | The agent adapters and their contract; Claude folder trust; stopping a turn; the Claude CLI and transcripts: the daemon and the binary, live sessions, a silent turn, temporary model errors, the feed, questions, resuming |
+| [`messages.md`](sessions/messages.md) | What a session is sent: the reply prompt and chat commands, pictures per agent and what each Claude way of delivery attaches (`@` mentions, image blocks), a prompt too long for the command line in parts |
 | [`codex.md`](sessions/codex.md) | Codex: a turn, a project without git, the registry, the transcript, tool pictures, no Remote Control, limits, flags, the sandbox under the Windows service, no question tool |
 | [`opencode.md`](sessions/opencode.md) | OpenCode: turns, the account and config, the transcript, a silent turn, the `agent-bridge` plugin, OpenCode on Copilot; what is left of the research |
 | [`copilot.md`](sessions/copilot.md) | GitHub Copilot: the binary, a turn, paths, the transcript, MCP, hooks and folder trust, the monthly allowance, early CLI refusals; GitHub Copilot CLI (research) |

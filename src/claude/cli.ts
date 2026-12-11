@@ -15,7 +15,7 @@ import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import { binaryPath, pathsOf, samePath } from '../paths.js'
 import { blockedAsk, blockedOn, launchedModel, launchedSettings, parseAgents, parseSessionRecord, withLiveRecords, type AgentEntry, type SessionRecord } from '../sessions/agents.js'
 import { newestExtensionBinary } from '../sessions/paths.js'
-import { commandLineFits, promptPointer, writePromptFile } from '../sessions/prompt-file.js'
+import { commandLineFits, promptMentions, writePromptParts } from '../sessions/prompt-file.js'
 import { rareEvents } from '../sessions/rare.js'
 import { TranscriptTail } from '../sessions/tail.js'
 import { withToolHint } from '../sessions/tool-hint.js'
@@ -26,6 +26,7 @@ import { daemonReply } from './daemon-reply.js'
 import { keptResume } from './kept-job.js'
 import { FolderListings } from './listing.js'
 import { openLoginBrowser } from './login-browser.js'
+import { mentionPictures } from './pictures.js'
 import { daemonVersionOf, noDaemonIn } from './release.js'
 import { descendantsOf, killLeftovers, leftoversAfterStop, sessionProcessAlive } from './tree.js'
 
@@ -198,7 +199,7 @@ export class ClaudeCli {
 
   async launch(home: AccountHome, task: string, cwd: string, prompt: string, model: string | null, extras: SessionExtras = {}): Promise<AgentEntry> {
     const launchedAt = Date.now()
-    const printed = await this.start(home, [...sessionArgs(task, model, extras), promptArg(prompt)], [], cwd, notice('claude.startFailed', { task, cwd }))
+    const printed = await this.start(home, [...sessionArgs(task, model, extras), promptArg(mentionPictures(prompt))], [], cwd, notice('claude.startFailed', { task, cwd }))
     return this.appear(home, launchedAs(task, cwd, launchedAt, jobOf(extras, printed)), notice('claude.notShown', { task }))
   }
 
@@ -220,7 +221,8 @@ export class ClaudeCli {
     const kept = fit === 'in-place'
     // Every resume, in place or a copy: which one the daemon makes is its call, and the hint costs one line.
     const packaged = (extras.mcp?.length ?? 0) + (extras.plugins?.length ?? 0) > 0
-    const args = resumeArgs(sessionId, packaged ? withToolHint(prompt) : prompt, kept, task, model, extras)
+    const said = mentionPictures(prompt)
+    const args = resumeArgs(sessionId, packaged ? withToolHint(said) : said, kept, task, model, extras)
     // A kept job's saved options are put on its line by the daemon itself.
     const saved = kept ? flags : []
     const printed = await this.start(home, args, saved, cwd, notice('claude.resumeFailed', { task, cwd }))
@@ -277,7 +279,7 @@ export class ClaudeCli {
 
   /** `prompt` typed into the live `--bg` job `agentId` by the folder's daemon (`daemonReply`, BTN-1824); `false` — the daemon did not take it. */
   async typeIn(home: AccountHome, agentId: string, prompt: string): Promise<boolean> {
-    const reply = await daemonReply(home.dir, agentId, prompt)
+    const reply = await daemonReply(home.dir, agentId, mentionPictures(prompt))
     if (!reply.ok) this.log(`sessions: the daemon of ${home.key} did not type the message into the job ${agentId}: ${reply.code}, ${reply.error}`)
     return reply.ok
   }
@@ -514,14 +516,14 @@ export function promptArg(prompt: string): string {
 }
 
 /**
- * `args` with their last, the prompt, put into a file of the folder and given as a short pointer to it when the line the
- * daemon spawns the session with would not fit (BTN-1505). Stdin is no way round: `--bg` reads a prompt from it, but the
- * daemon still puts the prompt on its own line (CLI 2.1.330, `ENAMETOOLONG … uv_spawn`).
+ * `args` with their last, the prompt, put into files of the folder and given as short `@` mentions of them, which the CLI
+ * attaches whole, when the line the daemon spawns the session with would not fit (BTN-1505, BTN-2102). Stdin is no way
+ * round: `--bg` reads a prompt from it, but the daemon still puts the prompt on its own line (CLI 2.1.330, `ENAMETOOLONG … uv_spawn`).
  */
 export async function fittedArgs(binary: string, args: string[], saved: string[], cwd: string, platform: NodeJS.Platform = process.platform): Promise<string[]> {
   if (commandLineFits(binary, [...saved, ...args], platform)) return args
   const prompt = args.at(-1)!
-  return [...args.slice(0, -1), promptPointer(await writePromptFile(cwd, prompt))]
+  return [...args.slice(0, -1), promptMentions(await writePromptParts(cwd, prompt))]
 }
 
 /**

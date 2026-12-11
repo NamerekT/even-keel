@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { isAlive } from '../../agent/process.js'
 import { replyPrompt, type Ask } from '../../sessions/ask.js'
-import { forkAnswer, replyMove, SdkSessions, sessionOptions, sessionTitle, type SdkHostOptions } from './host.js'
+import { forkAnswer, messageContent, replyMove, SdkSessions, sessionOptions, sessionTitle, type SdkHostOptions } from './host.js'
 import type { SdkMessage } from './types.js'
 import { newPipe, startExecutor } from './pipe.js'
 
@@ -34,6 +34,23 @@ describe('replyMove', () => {
 
   it('sends the reply as the next message to a session that waits on no call', () => {
     expect(replyMove('Go on with the task.', null)).toEqual({ kind: 'message' })
+  })
+})
+
+// BTN-2102, checked live on CLI 2.1.345: `@` attaches a picture only in a message that starts a turn.
+describe('messageContent', () => {
+  it('names a picture by @ between turns and puts it as an image block mid-turn', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'even-keel-sdk-picture-'))
+    try {
+      const shot = join(dir, 'shot one.png')
+      writeFileSync(shot, 'png bytes')
+      const message = replyPrompt({ from: 'page', answers: {}, text: 'What is this?', files: [shot] }, null, 'en')
+      expect(messageContent('idle', message)).toBe(message.replace(`- ${shot}`, `- @"${shot}"`))
+      const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: Buffer.from('png bytes').toString('base64') } }
+      for (const status of ['busy', 'waiting'] as const) expect(messageContent(status, message)).toEqual([image, { type: 'text', text: message }])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

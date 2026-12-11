@@ -226,6 +226,22 @@ const SERVICE_LINES = new Set([...LEGACY.intros, ...LEGACY.asked, ...LEGACY.comm
 const LEGACY_LOST = new Set(LEGACY.lost)
 const FILES_HEADS = new Set(Object.values(TEXTS).map((text) => text.files))
 const ANSWER_LINE = /^- "(.+)"(?: → (.*))?$/
+/** A file a Claude session got attached by the CLI (BTN-2102): `@"path"` in place of the bare path. */
+const MENTION = /^@"(.+)"$/
+
+/** `prompt` with each line of its files block given by `line(path)`; every other line as it is. */
+export function mapReplyFiles(prompt: string, line: (file: string) => string): string {
+  let inFiles = false
+  return prompt
+    .split('\n')
+    .map((each) => {
+      const bare = each.trim()
+      if (inFiles && bare.startsWith('- ')) return each.replace(bare, () => `- ${line(bare.slice(2))}`)
+      inFiles = FILES_HEADS.has(bare)
+      return each
+    })
+    .join('\n')
+}
 
 /**
  * The parts of a reply prompt, old or new: the answers to `ask` (to a lost question, which the transcript lacks, by
@@ -243,7 +259,8 @@ export function replyParts(prompt: string, ask: Ask | null): ReplyParts {
   for (const line of lines) {
     const bare = line.trim()
     if (skipping === 'files' && bare.startsWith('- ')) {
-      files.push(bare.slice(2))
+      const file = bare.slice(2)
+      files.push(MENTION.exec(file)?.[1] ?? file)
       continue
     }
     if (skipping === 'answer' && line.startsWith('  ') && bare !== '') continue

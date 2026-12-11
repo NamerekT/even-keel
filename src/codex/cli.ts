@@ -16,6 +16,7 @@ import type { AgentEntry } from '../sessions/agents.js'
 import type { TokenTotals } from '../sessions/transcript.js'
 import { rareEvents } from '../sessions/rare.js'
 import { replyParts } from '../sessions/ask.js'
+import { isPicture } from '../sessions/pictures.js'
 import type { TurnSpend } from '../state.js'
 import { mcpArgs } from './mcp.js'
 import { writeProtection } from './protection.js'
@@ -69,14 +70,12 @@ const repoCheckArgs = (outsideRepo: boolean | undefined): string[] => (outsideRe
 /** The effort of the task's run (`SessionStart.effort`), a TOML string as `-c` reads values. */
 const effortArgs = (effort: string | undefined): string[] => (effort === undefined ? [] : ['-c', `model_reasoning_effort=${JSON.stringify(effort)}`])
 
-const PICTURE = /\.(png|jpe?g|gif|webp)$/i
-
 /**
  * The pictures among the files of a reply prompt (`Files from the user:`), for `--image` (BTN-1903): a weak model does
  * not open a path in the text. The flag splits its value at a comma, so such a path stays in the text alone.
  */
 export function promptImages(prompt: string, exists: (path: string) => boolean = existsSync): string[] {
-  return replyParts(prompt, null).files.filter((file) => PICTURE.test(file) && !file.includes(',') && exists(file))
+  return replyParts(prompt, null).files.filter((file) => isPicture(file) && !file.includes(',') && exists(file))
 }
 
 /**

@@ -291,12 +291,14 @@ describe('fittedArgs', () => {
     expect(await fittedArgs(binary, args, [], cwd, 'win32')).toEqual(args)
   })
 
-  it('puts a launch prompt longer than the line into a file and passes a pointer to it', async () => {
+  // BTN-2102: each part is named by `@"path"`, which the CLI attaches whole, so the model reads it without a Read call.
+  it('puts a launch prompt longer than the line into files and names each by @', async () => {
     const prompt = 'Записка хендоффа: "кавычки" и \\слэши\\\n'.repeat(1_500)
     expect(prompt.length).toBeGreaterThan(32_767)
     const fitted = await fittedArgs(binary, [...sessionArgs('ABC-1', 'opus'), promptArg(prompt)], [], cwd, 'win32')
     expect(fitted.slice(0, -1)).toEqual(sessionArgs('ABC-1', 'opus'))
-    expect(fitted.at(-1)!.length).toBeLessThan(300)
+    expect(fitted.at(-1)!.length).toBeLessThan(600)
+    expect(fitted.at(-1)!.match(/^@"\.temp\/even-keel-prompts\/prompt-[\d-]+[0-9a-f]{8}-\d\.md"$/gm)).toHaveLength(4)
     expect(expandPromptFile(fitted.at(-1)!, cwd)).toBe(prompt)
   })
 
@@ -312,7 +314,7 @@ describe('fittedArgs', () => {
     const args = resumeArgs('s-1', 'y'.repeat(12_000), true, 'ABC-1', 'opus', { settings })
     expect((await fittedArgs(binary, args, [], cwd, 'win32')).at(-1)!.length).toBe(12_000)
     const saved = sessionArgs('ABC-1', 'opus', { settings })
-    expect((await fittedArgs(binary, args, saved, cwd, 'win32')).at(-1)!.length).toBeLessThan(300)
+    expect((await fittedArgs(binary, args, saved, cwd, 'win32')).at(-1)!.length).toBeLessThan(400)
   })
 })
 

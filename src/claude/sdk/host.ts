@@ -17,7 +17,8 @@ import { agentsFallback } from '../instructions.js'
 import type { ExecutorHello } from './executor.js'
 import { ExecutorProcess, newPipe, probe, startExecutor, type ExecutorRequest } from './pipe.js'
 import { sdkEntryOf, SdkRegistry, type SdkSession, type SdkTurn } from './registry.js'
-import type { SdkMessage, SdkModule, SdkOptions, SdkPermission, SdkQuery, SdkUserMessage } from './types.js'
+import { mentionPictures, pictureContent } from '../pictures.js'
+import type { SdkContent, SdkMessage, SdkModule, SdkOptions, SdkPermission, SdkQuery, SdkUserMessage } from './types.js'
 
 const INIT_TIMEOUT_MS = 60_000
 const ATTACH_TIMEOUT_MS = 15_000
@@ -59,6 +60,14 @@ export function replyMove(prompt: string, ask: Ask | null): ReplyMove {
   const { answers, text, files } = replyParts(prompt, ask)
   if (text === '' && files.length === 0 && Object.keys(answers).length > 0) return { kind: 'answer', answers }
   return { kind: 'deny', message: prompt.trim() }
+}
+
+/**
+ * The content of a message pushed into a session whose turn is `status`: one that starts a turn names its pictures by
+ * `@`, which the CLI attaches; one steered mid-turn carries them as image blocks, since there `@` attaches nothing (BTN-2102).
+ */
+export function messageContent(status: SdkTurn['status'], text: string): SdkContent {
+  return status === 'idle' ? mentionPictures(text) : pictureContent(text)
 }
 
 interface PendingAsk {
@@ -280,8 +289,9 @@ export class SdkSessions {
     const connection: Connection = {
       query: undefined as unknown as SdkQuery,
       push: (text) => {
+        const content = messageContent(connection.turn.status, text)
         connection.turn = { status: 'busy', ask: null }
-        inbox.push(text)
+        inbox.push(content)
       },
       turn: { status: start === null ? 'busy' : 'idle', ask: null },
       asks: new Map(),
@@ -470,8 +480,8 @@ class Inbox implements AsyncIterable<SdkUserMessage> {
   private readonly queue: SdkUserMessage[] = []
   private wake: (() => void) | undefined
 
-  push(text: string): void {
-    this.queue.push({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null })
+  push(content: SdkContent): void {
+    this.queue.push({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null })
     this.wake?.()
   }
 

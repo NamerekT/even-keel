@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerComment, answersIn, chosenLabels, otherAnswer, questionComment, questionsOf, replyParts, replyPrompt, toolAnswers, trackerAnswers, type Ask } from './ask.js'
+import { answerComment, answersIn, chosenLabels, mapReplyFiles, otherAnswer, questionComment, questionsOf, replyParts, replyPrompt, toolAnswers, trackerAnswers, type Ask } from './ask.js'
 
 const ASK: Ask = {
   id: 'toolu_1',
@@ -126,6 +126,19 @@ describe('replyParts', () => {
     const lost: Ask = { ...ASK, unsaved: true }
     const prompt = replyPrompt({ from: 'page', answers: { 'Which color?': 'Red (Recommended)' }, text: 'Go', files: [] }, lost, 'ru')
     expect(replyParts(prompt, null)).toEqual({ answers: { 'Which color?': 'Red (Recommended)' }, text: 'Go', files: [] })
+  })
+
+  // BTN-2102: a Claude session gets a picture as `@"path"`, which the CLI attaches; the feed shows the file.
+  it('reads a file named by @ back as its path', () => {
+    const prompt = replyPrompt({ from: 'page', answers: {}, text: 'Look', files: ['C:/w/.temp/inbox/my shot.png', 'C:/w/.temp/inbox/log.txt'] }, null, 'en')
+    const mentioned = mapReplyFiles(prompt, (file) => (file.endsWith('.png') ? `@"${file}"` : file))
+    expect(mentioned).toContain('- @"C:/w/.temp/inbox/my shot.png"\n- C:/w/.temp/inbox/log.txt')
+    expect(replyParts(mentioned, null)).toEqual({ answers: {}, text: 'Look', files: ['C:/w/.temp/inbox/my shot.png', 'C:/w/.temp/inbox/log.txt'] })
+  })
+
+  it('maps only the lines of the files block', () => {
+    const prompt = '- a.png\n\nFiles from the user:\n- b.png\n\n- c.png\n'
+    expect(mapReplyFiles(prompt, (file) => `@"${file}"`)).toBe('- a.png\n\nFiles from the user:\n- @"b.png"\n\n- c.png\n')
   })
 
   it('leaves answer-like lines of a plain prompt in its text', () => {
