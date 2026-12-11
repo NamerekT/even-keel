@@ -327,6 +327,21 @@ describe('search', () => {
     expect((await store.search([ABC], '2')).map((task) => task.number)).toEqual([2])
     expect((await store.search([ABC], '')).map((task) => task.number)).toEqual([3, 2, 1])
   })
+
+  it('finds by the description only when asked, Cyrillic and any case too, and gives the description (BTN-2096)', async () => {
+    await store.create({ project: ABC, title: 'Spinner', description: 'Крутилка висит при ВХОДЕ в систему' })
+    expect(await store.search([ABC], 'вход')).toEqual([])
+    const found = await store.search([ABC], 'вход', { descriptions: true })
+    expect(found.map((task) => [task.number, task.description])).toEqual([[4, 'Крутилка висит при ВХОДЕ в систему']])
+  })
+
+  it('takes % and _ as they are, and counts the limit after skip', async () => {
+    await store.create({ project: ABC, title: '100% done' })
+    expect((await store.search([ABC], '0%')).map((task) => task.title)).toEqual(['100% done'])
+    expect(await store.search([ABC], 'a_e')).toEqual([])
+    const skipped = await store.search([ABC], 'p', { limit: 1, skip: (task) => task.number === 1 })
+    expect(skipped.map((task) => task.number)).toEqual([2])
+  })
 })
 
 describe('milestones', () => {

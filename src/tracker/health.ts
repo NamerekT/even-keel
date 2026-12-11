@@ -25,6 +25,8 @@ export interface TrackerView {
   relabel?: boolean
   /** The connected adapter can move a ready or started task back to the backlog status. */
   unready?: boolean
+  /** The connected adapter searches titles and descriptions (`TaskSource.search`): the search bar's "Search descriptions" (BTN-2096). */
+  searches?: boolean
   health: TrackerHealth
   /** Its profile is turned off (BTN-830): nothing of its host is reached, its projects' tasks are not read. */
   disabled?: true

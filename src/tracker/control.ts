@@ -166,10 +166,10 @@ export function taskControl(deps: TaskControlDeps): TaskControl {
       await refreshers.get(readerFor(project!, task))?.()
     },
     known: (tasks) => knownTasks(deps, tasks.slice(0, KNOWN_LIMIT)),
-    search: async (text, project) =>
+    search: async (text, project, descriptions = false) =>
       deps.search === undefined
         ? { tasks: [], notices: [] }
-        : searchTasks({ ...deps.search, readerTasks, ...(deps.disabled !== undefined && { disabled: deps.disabled }) }, text, project),
+        : searchTasks({ ...deps.search, readerTasks, ...(deps.disabled !== undefined && { disabled: deps.disabled }) }, text, project, descriptions),
     refresh: async (project) => {
       // The page's refresh asks the forges too: otherwise a pull request is seen only by the minute's poll.
       const [read] = await Promise.all([deps.refreshProject(project), deps.pollReviews(project)])

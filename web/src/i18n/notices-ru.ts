@@ -649,6 +649,7 @@ export const noticesRu: NoticeTexts = {
   'search.rateLimited': (p) =>
     `${p.tracker} отказал в поиске из-за лимита запросов; ${p.minutes === undefined ? 'попробуйте через минуту' : `попробуйте через ${p.minutes} мин`}. В списке — то, что есть на странице.`,
   'search.failed': (p) => `${p.tracker} не ответил на поиск; в списке — то, что есть на странице.`,
+  'search.titleOnly': (p) => `${p.tracker}${p.feed === undefined ? '' : ` (лента ${p.feed})`}: только по заголовку`,
   'changelog.cannotList': (p) => `трекер ${p.project} не умеет перечислять задачи вехи`,
   'changelog.empty': (p) => `в ${p.milestone} нет ни одной сделанной задачи, черновик писать не из чего`,
   'changelog.noAgent': (p) => `агент аккаунта, на котором идёт ${p.project}, не умеет писать черновик`,

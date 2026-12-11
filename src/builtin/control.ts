@@ -293,7 +293,7 @@ export function builtinControl({
       }
       const found = [
         ...exact,
-        ...(await store.search(projects, text, SEARCH_LIMIT, skip)).filter((task) => !exact.some((each) => each.project === task.project && each.number === task.number)),
+        ...(await store.search(projects, text, { limit: SEARCH_LIMIT, skip })).filter((task) => !exact.some((each) => each.project === task.project && each.number === task.number)),
       ]
       const listed = found.slice(0, SEARCH_LIMIT)
       const moved = await movedTasks(db, [...new Set(listed.map((task) => task.project))])

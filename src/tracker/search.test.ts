@@ -3,7 +3,7 @@ import { TrackerLink } from './link.js'
 import { toTask, type TrackerTask } from './model.js'
 import { TrackerRateLimited } from './rate-limit.js'
 import { searchTasks, type SearchDeps } from './search.js'
-import { trackerOf, type TaskSource } from './source.js'
+import { trackerOf, type SearchedTask, type TaskSource } from './source.js'
 
 const raw = (id: string, title = 'Example', category: TrackerTask['status']['category'] = 'Won'): TrackerTask => ({
   id, title, status: { name: category === 'Won' ? 'Done' : 'Todo', category }, blockedBy: [], parent: null, subtasks: 0, milestone: null, priority: 'none', estimate: null, labels: [],
@@ -40,7 +40,7 @@ describe('the search bar\'s tasks beyond the page (BTN-2085)', () => {
     const { deps, search, feedTasks, other } = fixture()
     const found = await searchTasks(deps, 'login', 'app')
     expect(search).toHaveBeenCalledOnce()
-    expect(search).toHaveBeenCalledWith('app', 'login', 20)
+    expect(search).toHaveBeenCalledWith('app', 'login', 20, false)
     expect(found.tasks.map((task) => task.id)).toEqual(['APP-300'])
     expect(found.tasks[0]).toMatchObject({ project: 'app', title: 'Old login', status: { category: 'Won' } })
     // The feed has no search and the text is no id: it is not asked; the other project is out of scope.
@@ -93,5 +93,55 @@ describe('the search bar\'s tasks beyond the page (BTN-2085)', () => {
     const found = await searchTasks(deps, 'APP-300', 'app')
     expect(moved).toHaveBeenCalledWith('APP-300', ['app'])
     expect(found.tasks).toEqual([expect.objectContaining({ id: 'APP-300', moved: { key: 'NEW-12', url: null } })])
+  })
+})
+
+describe('the search by descriptions (BTN-2096)', () => {
+  const described = (id: string, title: string, description: string | null): SearchedTask => ({ ...raw(id, title), description })
+
+  it('asks the trackers for descriptions and gives a task found by its description alone its snippet', async () => {
+    const search = vi.fn(async () => [described('APP-7', 'Session panel', 'The panel breaks on login when the chain is long'), described('APP-8', 'Login page', 'Nothing here')])
+    const { deps } = fixture({ search })
+    const found = await searchTasks(deps, 'login', 'app', true)
+    expect(search).toHaveBeenCalledWith('app', 'login', 20, true)
+    expect(found.tasks).toEqual([
+      expect.objectContaining({ id: 'APP-7', snippet: 'The panel breaks on login when the chain is long' }),
+      expect.not.objectContaining({ snippet: expect.anything() }),
+    ])
+    expect(found.tasks[1]).toMatchObject({ id: 'APP-8' })
+  })
+
+  it('gives back a task the poll holds when its description matched, not when its title did', async () => {
+    const search = async () => [described('APP-1', 'Fix login', 'login twice'), described('APP-2', 'Spinner', 'login spinner')]
+    const { deps } = fixture({ search })
+    deps.readerTasks = { get: (reader) => (reader === 'app' ? [toTask(raw('APP-1', 'Fix login')), toTask(raw('APP-2', 'Spinner'))] : []) }
+    const found = await searchTasks(deps, 'login', 'app', true)
+    expect(found.tasks).toEqual([expect.objectContaining({ id: 'APP-2', snippet: 'login spinner' })])
+  })
+
+  it('a tracker that matches without the text gives a snippet of null', async () => {
+    const { deps } = fixture({ search: async () => [described('APP-9', 'Spinner', null)] })
+    expect((await searchTasks(deps, 'login', 'app', true)).tasks).toEqual([expect.objectContaining({ id: 'APP-9', snippet: null })])
+  })
+
+  it('a feed without search says it finds titles only, named as a feed; the project\'s own tracker searches', async () => {
+    const { deps } = fixture()
+    deps.feedOf = (reader) => (reader === 'app-feed' ? 'APP/APPX' : undefined)
+    const found = await searchTasks(deps, 'login', 'app', true)
+    expect(found.notices).toEqual([{ code: 'search.titleOnly', params: { tracker: 'Feed', feed: 'APP/APPX' } }])
+    expect(found.tasks.map((task) => task.id)).toEqual(['APP-300'])
+    expect((await searchTasks(deps, 'login', 'app')).notices).toEqual([])
+  })
+
+  it('a project\'s own tracker without search says so by its name, its feed with search finds by descriptions', async () => {
+    const feedSearch = vi.fn(async () => [described('APPX-4', 'Spinner', 'login spinner')])
+    const links: Record<string, TrackerLink> = { app: linkOf('Own', {}), 'app-feed': linkOf('Feed', { search: feedSearch }) }
+    const { deps } = fixture()
+    deps.linkOf = (reader) => links[reader]
+    deps.feedOf = (reader) => (reader === 'app-feed' ? 'APP/APPX' : undefined)
+    const found = await searchTasks(deps, 'login', 'app', true)
+    expect(feedSearch).toHaveBeenCalledWith('app-feed', 'login', 20, true)
+    expect(found.notices).toEqual([{ code: 'search.titleOnly', params: { tracker: 'Own' } }])
+    expect(found.tasks).toEqual([expect.objectContaining({ id: 'APPX-4', snippet: 'login spinner' })])
   })
 })

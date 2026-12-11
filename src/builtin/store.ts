@@ -28,6 +28,15 @@ export type { BuiltinComment, BuiltinFile, BuiltinTask, BuiltinTaskHead, FieldEd
 
 type FileRow = BuiltinFile
 
+/** How `BuiltinStore.search` matches and how many it gives. */
+export interface SearchOptions {
+  limit?: number
+  /** Leaves a task out before the count. */
+  skip?: (task: TaskKey) => boolean
+  /** The description is matched too (BTN-2096). */
+  descriptions?: boolean
+}
+
 /**
  * The built-in tracker's tasks in the state database (BTN-767, step 30). A task is named by its project's id and number;
  * `nameOf` gives the `<KEY>-<N>` the messages show. Every write runs in one transaction; nothing is deleted but by `remove`.
@@ -148,15 +157,29 @@ export class BuiltinStore {
 
   /**
    * Tasks of the projects whose title holds `text`, ignoring case, or whose number it is, by project and number; with no
-   * text, the newest first. At most `limit`, counted after `skip` has left its tasks out.
+   * text, the newest first. `descriptions` — or whose description holds it (BTN-2096). At most `limit`, counted after
+   * `skip` has left its tasks out. The database matches, not a pass over every task (`ILIKE`, no index).
    */
-  async search(projects: readonly string[], text: string, limit = 20, skip: (task: TaskKey) => boolean = () => false): Promise<BuiltinTask[]> {
-    const needle = text.trim().toLocaleLowerCase()
+  async search(projects: readonly string[], text: string, { limit = 20, skip, descriptions = false }: SearchOptions = {}): Promise<BuiltinTask[]> {
+    if (projects.length === 0) return []
+    const needle = text.trim()
     const number = /^\d+$/.test(needle) ? Number(needle) : null
-    const found = (await this.read(projects)).filter(
-      (task) => !skip(task) && (needle === '' || task.number === number || task.title.toLocaleLowerCase().includes(needle)),
+    const pattern = `%${needle.replace(/[\\%_]/g, (char) => `\\${char}`)}%`
+    const { rows } = await this.db.query<{ project_id: string; number: number; description: string }>(
+      `select project_id, number, description from builtin_tasks
+        where project_id = any($1)
+          and ($2 = '' or number = $3 or title ilike $4 or ($5 and description ilike $4))
+        order by case when $2 = '' then created_at end desc, case when $2 = '' then number end desc, project_id, number
+        limit $6`,
+      [projects, needle, number, pattern, descriptions, skip === undefined ? limit : null],
     )
-    return (needle === '' ? found.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.number - a.number) : found).slice(0, limit)
+    const keys = rows.map((row) => ({ project: row.project_id, number: row.number })).filter((key) => skip?.(key) !== true).slice(0, limit)
+    const heads = new Map((await readTaskHeads(this.db, keys)).map((head) => [`${head.project} ${head.number}`, head]))
+    const texts = new Map(rows.map((row) => [`${row.project_id} ${row.number}`, row.description]))
+    return keys.flatMap((key) => {
+      const head = heads.get(`${key.project} ${key.number}`)
+      return head === undefined ? [] : [{ ...head, description: texts.get(`${key.project} ${key.number}`)! }]
+    })
   }
 
   /** The edited task. */

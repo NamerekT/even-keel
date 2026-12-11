@@ -161,8 +161,11 @@ export interface TaskControl {
   moveMilestone(task: string, milestone: string | null): Promise<void>
   /** The keys among these that name a task of some project's tracker, open or closed: a chat's keys that open a card. */
   known(tasks: string[]): Promise<string[]>
-  /** The search bar's tasks beyond the page (BTN-2085): one request to each tracker of `project`, or of every project for `null`. */
-  search(text: string, project: string | null): Promise<TaskSearch>
+  /**
+   * The search bar's tasks beyond the page (BTN-2085): one request to each tracker of `project`, or of every project for
+   * `null`; `descriptions` — the descriptions too (BTN-2096).
+   */
+  search(text: string, project: string | null, descriptions?: boolean): Promise<TaskSearch>
   /** Reads the project's tasks from its tracker now, out of turn. */
   refresh(project: string): Promise<void>
 }
