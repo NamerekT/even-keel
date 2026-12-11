@@ -194,6 +194,41 @@ describe('github source', () => {
     expect(calls[1]!.query).toContain('i12: issue(number: 12)')
   })
 
+  it('searches the titles, with no description on what it finds', async () => {
+    const { source, calls } = await connect([
+      { body: { data: { search: { edges: [{ node: issue(3, { title: 'Fix login' }), textMatches: [{ property: 'title', fragment: 'Fix login' }] }] } } } },
+    ])
+    const found = await source.search!('ABC', 'login', 20)
+    expect(found.map((task) => [task.id, 'description' in task])).toEqual([['ABC-3', false]])
+    expect(calls[1]!.variables.q).toBe('repo:octo-org/abc is:issue in:title "login"')
+  })
+
+  it('with descriptions searches the bodies too and gives the body fragment GitHub matched (BTN-2096)', async () => {
+    const edge = (node: unknown, textMatches: unknown[] = []) => ({ node, textMatches })
+    const { source, calls } = await connect([
+      {
+        body: {
+          data: {
+            search: {
+              edges: [
+                edge(issue(3, { title: 'Fix login' }), [{ property: 'title', fragment: 'Fix login' }]),
+                edge(issue(5), [{ property: 'body', fragment: 'the login form hangs' }]),
+                edge(issue(6)),
+              ],
+            },
+          },
+        },
+      },
+    ])
+    const found = await source.search!('ABC', 'login', 20, true)
+    expect(calls[1]!.variables.q).toBe('repo:octo-org/abc is:issue in:title,body "login"')
+    expect(found.map((task) => [task.id, task.description])).toEqual([
+      ['ABC-3', undefined],
+      ['ABC-5', 'the login form hangs'],
+      ['ABC-6', undefined],
+    ])
+  })
+
   it('asks nothing for an empty list', async () => {
     const { source, calls } = await connect([])
     expect(await source.tasks(['XYZ-1'])).toEqual([])

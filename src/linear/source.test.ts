@@ -174,6 +174,27 @@ describe('linear source', () => {
     })
   })
 
+  it('searches the titles, and with descriptions the descriptions too, giving each one (BTN-2096)', async () => {
+    const { source, calls } = await connect(
+      [
+        { body: { data: { issues: { nodes: [issue('ENG-3', { title: 'Fix login' })] } } } },
+        { body: { data: { issues: { nodes: [{ ...issue('ENG-3', { title: 'Fix login' }), description: null }, { ...issue('ENG-5'), description: 'The **login** form hangs' }] } } } },
+      ],
+      { ENG: 'ENG' },
+    )
+    const titles = await source.search!('ENG', 'login', 20)
+    expect(titles.map((task) => [task.id, 'description' in task])).toEqual([['ENG-3', false]])
+    expect((calls[1]!.variables.filter as { or: unknown[] }).or).toEqual([{ title: { containsIgnoreCase: 'login' } }])
+    expect(calls[1]!.query).not.toContain('description')
+    const found = await source.search!('ENG', 'login', 20, true)
+    expect((calls[2]!.variables.filter as { or: unknown[] }).or).toEqual([{ title: { containsIgnoreCase: 'login' } }, { description: { containsIgnoreCase: 'login' } }])
+    expect(calls[2]!.query).toContain('description')
+    expect(found.map((task) => [task.id, task.description])).toEqual([
+      ['ENG-3', ''],
+      ['ENG-5', 'The **login** form hangs'],
+    ])
+  })
+
   it('asks nothing for an empty list', async () => {
     const { source, calls } = await connect([])
     expect(await source.tasks(['junk'])).toEqual([])

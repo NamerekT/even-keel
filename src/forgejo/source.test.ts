@@ -110,6 +110,23 @@ describe('connectForgejo', () => {
     expect((await source.tasks(['APP-1', 'APP-2', 'APP-5', 'XYZ-1'])).map((task) => task.id)).toEqual(['APP-1'])
   })
 
+  it('searches by q, keeping title matches without descriptions, and a named number by its own request (BTN-2096)', async () => {
+    const answer = { body: [issue({ number: 3, title: 'Fix Login' }), issue({ number: 4, body: 'The login form hangs' }), issue({ number: 6, title: 'login', pull_request: {} })] }
+    const { source } = await connect({
+      [`GET ${BASE}/issues?type=issues&state=all&q=login`]: answer,
+      [`GET ${BASE}/issues?type=issues&state=all&q=APP-4`]: { body: [] },
+      [`GET ${BASE}/issues/4`]: { body: issue({ number: 4, body: 'The login form hangs' }) },
+    })
+    const titles = await source.search!('id-app', 'login', 20)
+    expect(titles.map((task) => [task.id, 'description' in task])).toEqual([['APP-3', false]])
+    const found = await source.search!('id-app', 'login', 20, true)
+    expect(found.map((task) => [task.id, task.description])).toEqual([
+      ['APP-3', 'Implement the example.'],
+      ['APP-4', 'The login form hangs'],
+    ])
+    expect((await source.search!('id-app', 'APP-4', 20)).map((task) => task.id)).toEqual(['APP-4'])
+  })
+
   it('closes an open issue and leaves a closed one', async () => {
     const { source, calls } = await connect({
       [`GET ${BASE}/issues/1`]: { body: issue({ number: 1 }) },

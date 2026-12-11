@@ -306,20 +306,25 @@ export async function connectLinear(settings: LinearSettings, timeoutMs: number,
       return Object.values(data).flatMap((connection): TrackerTask[] => connection.nodes.map(toTrackerTask))
     },
 
-    // A filter, not `searchIssues`: that one matches descriptions and comments too, and the bar matches the title alone.
-    async search(key, text, limit) {
+    // A filter, not `searchIssues`: that one matches comments too, and the bar matches the title and the description alone.
+    async search(key, text, limit, descriptions = false) {
       const { team, project } = placeOf(key)
       const number = numberIn(text, team)
+      const needle = text.trim()
       const filter: IssueFilter = {
         team: { key: { eq: team } },
         ...(project !== null && { project: { name: { eq: project } } }),
-        or: [{ title: { containsIgnoreCase: text.trim() } }, ...(number === null ? [] : [{ number: { eq: number } }])],
+        or: [
+          { title: { containsIgnoreCase: needle } },
+          ...(descriptions ? [{ description: { containsIgnoreCase: needle } }] : []),
+          ...(number === null ? [] : [{ number: { eq: number } }]),
+        ],
       }
-      const { issues } = await graphql<{ issues: { nodes: LinearIssue[] } }>(
-        `query($filter: IssueFilter!, $first: Int!) { issues(first: $first, filter: $filter, orderBy: updatedAt) { nodes { ${ISSUE} } } }`,
+      const { issues } = await graphql<{ issues: { nodes: (LinearIssue & { description?: string | null })[] } }>(
+        `query($filter: IssueFilter!, $first: Int!) { issues(first: $first, filter: $filter, orderBy: updatedAt) { nodes { ${ISSUE}${descriptions ? ' description' : ''} } } }`,
         { filter, first: Math.min(PAGE, Math.max(1, limit)) },
       )
-      return issues.nodes.map(toTrackerTask)
+      return issues.nodes.map((issue) => ({ ...toTrackerTask(issue), ...(descriptions && { description: issue.description ?? '' }) }))
     },
 
     async brief(id) {

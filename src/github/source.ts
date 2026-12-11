@@ -380,22 +380,27 @@ export async function connectGithub(
       return { tasks: tasks.map((task) => (edits.has(task.id) ? { ...task, edited: edits.get(task.id)! } : task)), statuses: GITHUB_STATUSES.map((status) => status.name) }
     },
 
-    async search(project, text, limit) {
+    async search(project, text, limit, descriptions = false) {
       const repo = repoOf(project)
       const number = numberIn(text, repos.projectKey(project))
       const words = text.replace(/"/g, ' ').trim()
-      // One request: the title search and, for a number, that issue itself, whatever its title.
+      // One request: the title (and body) search and, for a number, that issue itself, whatever its title.
       const query = `query($q: String!, $first: Int!) {
-  search(query: $q, type: ISSUE, first: $first) { nodes { ... on Issue { ${ISSUE} } } }
+  search(query: $q, type: ISSUE, first: $first) { edges { textMatches { property fragment } node { ... on Issue { ${ISSUE} } } } }
   ${number === null ? '' : `repository(owner: ${JSON.stringify(repo.owner)}, name: ${JSON.stringify(repo.name)}) { issue(number: ${number}) { ${ISSUE} } }`}
 }`
-      const data = await graphql<{ search: { nodes: (GithubIssue | Record<string, never>)[] }; repository?: { issue: GithubIssue | null } | null }>(query, {
-        q: `repo:${repo.owner}/${repo.name} is:issue in:title "${words}"`,
+      type Edge = { textMatches?: { property: string; fragment: string }[] | null; node: GithubIssue | Record<string, never> }
+      const data = await graphql<{ search: { edges: Edge[] }; repository?: { issue: GithubIssue | null } | null }>(query, {
+        q: `repo:${repo.owner}/${repo.name} is:issue in:${descriptions ? 'title,body' : 'title'} "${words}"`,
         first: Math.min(PAGE, Math.max(1, limit)),
       })
       const exact = data.repository?.issue ?? null
-      const found = data.search.nodes.filter((node): node is GithubIssue => 'number' in node && node.number !== exact?.number)
-      return [...(exact === null ? [] : [exact]), ...found].slice(0, limit).map((issue) => toTrackerTask(issue, repos, trusted))
+      const found = data.search.edges.filter((edge): edge is Edge & { node: GithubIssue } => 'number' in edge.node && edge.node.number !== exact?.number)
+      const fragmentOf = (edge: Edge) => (descriptions ? edge.textMatches?.find((match) => match.property === 'body')?.fragment : undefined)
+      return [...(exact === null ? [] : [{ node: exact }]), ...found].slice(0, limit).map((edge) => {
+        const fragment = fragmentOf(edge)
+        return { ...toTrackerTask(edge.node, repos, trusted), ...(fragment !== undefined && { description: fragment }) }
+      })
     },
 
     async closedPage(project, open, { after, limit, uncounted = [] }) {

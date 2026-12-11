@@ -153,6 +153,28 @@ describe('Jira task source', () => {
     expect(calls[2]!.body).toMatchObject({ issueIdsOrKeys: ['ABC-1', 'ABC-9'] })
   })
 
+  it('searches the summaries by JQL, with descriptions the descriptions too, and a named key by bulkfetch (BTN-2096)', async () => {
+    const { source, calls, remaining } = await connect([
+      { body: { issues: [issue('ABC-3', { summary: 'Fix "login"' })] } },
+      PRIORITIES,
+      { body: { issues: [issue('ABC-3', { summary: 'Fix login', description: null }), issue('ABC-5', { description: doc('The login form hangs') })] } },
+      { body: { issues: [issue('ABC-5', { description: doc('The login form hangs') })] } },
+    ])
+    const titles = await source.search!('project-id', 'fix "login', 20)
+    expect(titles.map((task) => [task.id, 'description' in task])).toEqual([['ABC-3', false]])
+    expect(calls[2]!.body).toMatchObject({ jql: 'project = "ABC" AND summary ~ "fix  login" ORDER BY updated DESC', maxResults: 20 })
+    expect(calls[2]!.body!.fields).not.toContain('description')
+    const found = await source.search!('project-id', 'abc-5', 20, true)
+    expect(calls[4]!.body).toMatchObject({ jql: 'project = "ABC" AND (summary ~ "abc-5" OR description ~ "abc-5") ORDER BY updated DESC' })
+    expect(calls[4]!.body!.fields).toContain('description')
+    expect(calls[5]!.body).toMatchObject({ issueIdsOrKeys: ['ABC-5'] })
+    expect(found.map((task) => [task.id, task.description])).toEqual([
+      ['ABC-5', 'The login form hangs'],
+      ['ABC-3', ''],
+    ])
+    expect(remaining()).toBe(0)
+  })
+
   it('passes both validator messages and field errors through a refused Done transition, then retries', async () => {
     const before = { body: { fields: { status: PROGRESS } } }
     const transitions = { body: { transitions: [{ id: '31', name: 'Finish', to: DONE }] } }

@@ -3,7 +3,7 @@ import { changedLabels } from '../tracker/labels.js'
 import { fail } from '../notice/notice.js'
 import { commentsAfterId } from '../tracker/comments.js'
 import { subtaskRef } from '../tracker/card.js'
-import { entryMinutes, parseTaskId, uniqueStatuses, type StatusCategory, type TaskStatus, type TrackerTask } from '../tracker/model.js'
+import { entryMinutes, numberIn, parseTaskId, uniqueStatuses, type StatusCategory, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import { TrackerNotFound, type TaskSource, type TrackerPlace } from '../tracker/source.js'
 import { adfToMarkdown, markdownToAdf } from './adf.js'
 import { JiraApi, JiraHttpError } from './api.js'
@@ -189,6 +189,23 @@ export async function connectJira(settings: JiraSettings, timeoutMs: number, fet
         issues.push(...page.issues)
       }
       return converted(issues)
+    },
+
+    // `summary ~`, and `description ~` with the flag, not `text ~`: that one matches the comments too. A key goes by
+    // bulkfetch beside it: JQL fails the whole query on a key Jira does not have.
+    async search(project, text, limit, descriptions = false) {
+      const key = keyOf(project)
+      const number = numberIn(text, key)
+      const words = JSON.stringify(text.replace(/["\\]/g, ' ').trim())
+      const where = descriptions ? `(summary ~ ${words} OR description ~ ${words})` : `summary ~ ${words}`
+      const fields = descriptions ? [...TASK_FIELDS, 'description'] : TASK_FIELDS
+      const [page, named] = await Promise.all([
+        api.rest<{ issues: JiraIssue[] }>('/search/jql', 'POST', { jql: `project = "${key}" AND ${where} ORDER BY updated DESC`, fields, maxResults: Math.min(PAGE, Math.max(1, limit)) }),
+        number === null ? { issues: [] } : api.rest<{ issues: JiraIssue[] }>('/issue/bulkfetch', 'POST', { issueIdsOrKeys: [`${key}-${number}`], fields }),
+      ])
+      const issues = [...named.issues, ...page.issues.filter((issue) => !named.issues.some((each) => each.key === issue.key))].slice(0, limit)
+      const tasks = await converted(issues)
+      return tasks.map((task, index) => (descriptions ? { ...task, description: adfToMarkdown(issues[index]!.fields.description) } : task))
     },
 
     async brief(id) {

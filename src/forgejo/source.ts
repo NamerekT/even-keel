@@ -3,7 +3,7 @@ import { RepoMap, type Repo } from '../github/model.js'
 import { limitedMap } from '../gitlab/batch.js'
 import { uploadType } from '../gitlab/uploads.js'
 import { resolveLabels } from '../tracker/labels.js'
-import { parseTaskId, type TrackerTask } from '../tracker/model.js'
+import { numberIn, parseTaskId, type TrackerTask } from '../tracker/model.js'
 import { TrackerNotFound, type TaskSource, type TrackerPlace } from '../tracker/source.js'
 import { ForgejoApi, ForgejoHttpError, ForgejoScopeError } from './api.js'
 import { forgejoEditor } from './editor.js'
@@ -154,6 +154,27 @@ export async function connectForgejo(settings: ForgejoSettings, timeoutMs: numbe
         }
       })
       return found.flatMap((task) => (task === null ? [] : [task]))
+    },
+
+    // `q` matches the title, the body and the comments at once: without `descriptions` the answer is kept to the titles
+    // here. A named number goes by its own request beside it. No blockers: the search bar shows none.
+    async search(project, text, limit, descriptions = false) {
+      const repo = repoOf(project)
+      const needle = text.trim()
+      const number = numberIn(needle, repos.projectKey(project))
+      const [found, named] = await Promise.all([
+        api.rest<ForgejoIssue[] | null>(`${repoBase(repo)}/issues?type=issues&state=all&q=${encodeURIComponent(needle)}&limit=50&page=1`),
+        number === null ? null : rawIssue(`${repos.projectKey(project)}-${number}`).catch((error: unknown) => {
+          if (error instanceof TrackerNotFound) return null
+          throw error
+        }),
+      ])
+      const lower = needle.toLocaleLowerCase()
+      const matched = (found ?? []).filter((issue) => issue.pull_request == null && issue.number !== named?.number && (descriptions || issue.title.toLocaleLowerCase().includes(lower)))
+      return [...(named === null ? [] : [named]), ...matched].slice(0, limit).map((issue) => ({
+        ...toTrackerTask(issue, [], repos),
+        ...(descriptions && { description: issue.body ?? '' }),
+      }))
     },
 
     async brief(id) {
