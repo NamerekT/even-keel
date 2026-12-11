@@ -179,7 +179,9 @@ Checked live on all three ([verified](../verified/trackers.md)).
 
 ## `search` — the search bar
 
-`search(project, text, limit)` (BTN-2085) gives up to `limit` tasks of the project, any status and age, whose title holds the text or whose number it names (`numberIn`: `300`, `#300`, `<KEY>-300`), in one request to the tracker. It serves the search bar's tasks beyond the page; the built-in tracker, GitHub, Linear and Huly have it, and a tracker without it is asked only for the exact id through `tasks`. The adapters' queries and the service's side are in [`../web/search.md`](../web/search.md), "Tasks beyond the page".
+`search(project, text, limit)` (BTN-2085) gives up to `limit` tasks of the project, any status and age, whose title holds the text or whose number it names (`numberIn`: `300`, `#300`, `<KEY>-300`), in one request to the tracker. It serves the search bar's tasks beyond the page; the built-in tracker, GitHub, Linear, Huly, Jira, GitLab and Forgejo have it, and a tracker without it is asked only for the exact id through `tasks`.
+
+`search(project, text, limit, descriptions)` (BTN-2096): with `descriptions` it matches the description too, still in one request, and each task it gives is a `SearchedTask` carrying `description` — the description, or the piece of it the tracker matched (GitHub's `textMatches`), or `null` where the tracker matched more than the title but gives no text (Huly's `$search`). Without the flag `description` is absent. The service cuts the piece the bar shows (`snippetOf`), so an adapter gives the text as it is. The adapters' queries and the service's side are in [`../web/search.md`](../web/search.md), "Tasks beyond the page".
 
 ## When a task closed
 

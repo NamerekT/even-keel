@@ -406,6 +406,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 439 | [A given secret in a command](unverified/sessions.md#a-given-secret-in-a-command-btn-2077) | projects that turn the `secrets` package on and run a command with a given secret | the wrapper says the launch key is not set or Even Keel did not answer, and the command does not run; the secret stays kept and the request works as before | — |
 | 440 | [A project made on its main machine elsewhere](unverified/machines.md#a-project-made-on-its-main-machine-elsewhere-btn-2091) | projects whose main machine is a machine elsewhere | the check refuses a good folder there, the job fails at the machine's first commit, or the hub makes an empty folder for a project without a remote; `logs/even-keel.log` names the step | — |
 | 441 | [The search bar's tracker search](unverified/trackers.md#the-search-bars-tracker-search-btn-2085) | anyone searching a GitHub, Linear or Huly project for a task beyond the page | an old task is not found, a working tracker "did not answer", or GitHub's limit shows no notice | — |
+| 442 | [Search by descriptions in the trackers](unverified/trackers.md#search-by-descriptions-in-the-trackers-btn-2096) | anyone turning on "Search descriptions", and anyone searching a Jira, GitLab or Forgejo project | a task with the text in its description is not found, its row shows no piece or a wrong one, or a working tracker "did not answer the search" | — |
 
 ### Waiting for the event / not checked by choice
 

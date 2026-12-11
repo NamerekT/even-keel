@@ -33,7 +33,12 @@ export async function fakeSearch(state: EvenKeelState, body: Record<string, unkn
   const descriptions = body.descriptions === true
   const projects = typeof body.project === 'string' ? [body.project] : state.projects
   const held = new Set(state.tasks.map((task) => task.id))
-  const snippetOf = (description: string | null) => (description === null ? null : `${description.slice(0, 30)} ${typed} ${description.slice(30)}`)
+  // The typed text goes in after the word that ends past the 30th character, so the piece reads as words.
+  const snippetOf = (description: string | null) => {
+    if (description === null) return null
+    const at = description.indexOf(' ', 30)
+    return at < 0 ? `${description} ${typed}` : `${description.slice(0, at)} ${typed}${description.slice(at)}`
+  }
   const pageTask = state.tasks.find((task) => projects.includes(task.project))
   return {
     notices: descriptions && params.has('searchTitleOnly') ? [{ code: 'search.titleOnly', params: { tracker: 'Linear', feed: 'ABC/LIN' } }] : [],
