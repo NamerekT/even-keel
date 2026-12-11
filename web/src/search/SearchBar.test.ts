@@ -143,6 +143,26 @@ describe('the search bar (BTN-2084)', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   })
 
+  it("lands on a field of a machine's page and of a project's machine view (BTN-2094)", async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const page = document.createElement('div')
+    page.className = 'machine-page'
+    page.innerHTML = '<div class="settings__field" id="colour"><span class="settings__label">Colour</span></div>'
+    const panel = document.createElement('aside')
+    panel.className = 'panel settings'
+    panel.innerHTML = '<div class="machine-own__servers" id="servers"><span class="settings__head-row"><span class="settings__label">Package servers on the machine</span></span></div>'
+    document.body.append(page, panel)
+    await mount('/machines/machine-1?setting=color')
+    await act(async () => void (await new Promise((done) => setTimeout(done, 20))))
+    expect(document.getElementById('colour')!.classList.contains('search-target')).toBe(true)
+    await act(async () => root.unmount())
+    await mount('/p/p-abc?machine=machine-1&setting=machine.servers#settings')
+    await act(async () => void (await new Promise((done) => setTimeout(done, 20))))
+    expect(document.getElementById('servers')!.classList.contains('search-target')).toBe(true)
+    vi.unstubAllGlobals()
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  })
+
   it('closes on Escape and leaves the panel under it open', async () => {
     await mount('/p/p-abc')
     await searchKey(document.body)

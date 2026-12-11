@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { EvenKeelState } from '../../../src/state.js'
 import { setLanguage } from '../i18n/index.js'
@@ -15,8 +15,9 @@ import { SettingsPanel } from '../pages/SettingsPanel.js'
 import { openTab, projectScope, SHARED_SCOPE } from '../pages/settingsStore.js'
 import { SharedSettings } from '../pages/SharedSettings.js'
 import { GROUPS as SHARED_GROUPS } from '../pages/sharedGroups.js'
-import { needlesOf, ranked } from './match.js'
-import { PROJECT_ENTRIES, SHARED_ENTRIES, type SettingEntry } from './settings.js'
+import { MachinePage } from '../pages/MachinePage.js'
+import { needlesOf, ranked, type Hit } from './match.js'
+import { MACHINE_PAGE_ENTRIES, MACHINE_VIEW_ENTRIES, PROJECT_ENTRIES, SHARED_ENTRIES, type MachineEntry, type SettingEntry } from './settings.js'
 import { settingSource } from './sources.js'
 
 /**
@@ -52,14 +53,45 @@ function ProjectPanel() {
   return createElement(SettingsPanel, { project, form: state.config.projects[project]!, config: state.config, configError: null, tasks: [], onClose: () => {} })
 }
 
-async function drawn(variant: string, page: () => ReturnType<typeof createElement> | null): Promise<{ host: HTMLElement; state: EvenKeelState }> {
+function MachinePageAt() {
+  const { state } = useLive()
+  return state === null ? null : createElement(Routes, null, createElement(Route, { path: '/machines/:id', element: createElement(MachinePage, { state }) }))
+}
+
+async function drawn(variant: string, page: () => ReturnType<typeof createElement> | null, path = '/'): Promise<{ host: HTMLElement; state: EvenKeelState }> {
   const source = createFakeSource(variant)
   const host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
-  const tree = createElement(MemoryRouter, null, createElement(LiveProvider, { source, children: createElement(MachineFilterProvider, null, createElement(page)) }))
+  const tree = createElement(MemoryRouter, { initialEntries: [path] }, createElement(LiveProvider, { source, children: createElement(MachineFilterProvider, null, createElement(page)) }))
   await act(async () => root!.render(tree))
   return { host, state: source.snapshot().state! }
 }
+
+/**
+ * Lets the page's own reads (a machine's page, the header's machines, a project's pool) land and its loader step out
+ * (`LOADER_MS`, ~300 ms), until `ready` holds or a second passes.
+ */
+async function settled(host: HTMLElement, ready: string): Promise<void> {
+  for (let waited = 0; waited < 1000 && host.querySelector(ready) === null; waited += 50) await act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+}
+
+const labelsIn = (host: HTMLElement) => [...host.querySelectorAll('.settings__label')].map((each) => each.textContent?.trim() ?? '').filter((text) => text !== '')
+
+/** A machine's fields the search misses, as `missed`: the hits under `prefix` hold no entry whose label or parts it is. */
+function missedOfMachine(hits: readonly Hit[], prefix: string, entries: readonly MachineEntry[], own: boolean, labels: readonly string[]): string[] {
+  return labels.filter((label) => {
+    const found = ranked(hits, needlesOf(label), null).filter((hit) => hit.id.startsWith(prefix))
+    return !found.some((hit) => {
+      const entry = entries.find((each) => hit.id === `${prefix}${each.id}`)
+      return entry !== undefined && (entry.label(own) === label || entry.parts?.().includes(label) === true)
+    })
+  })
+}
+
+const HOW_MACHINE =
+  "A field of a machine's page or of a project's machine view the search does not find. Add an entry for it to MACHINE_PAGE_ENTRIES " +
+  "or MACHINE_VIEW_ENTRIES (web/src/search/settings.ts), or put its label into the `parts` of the setting it is a piece of."
 
 /** Opens a tab and lets its effects settle; the labels of the fields it draws then, and the card titles. */
 async function labelsOn(host: HTMLElement, scope: string, tab: string): Promise<{ labels: string[]; titles: string[] }> {
@@ -122,6 +154,56 @@ describe('the search finds every field of the settings (BTN-2090)', () => {
         expect(misses, HOW).toEqual([])
       })
     }
+
+  /** The machines' entries some screen drew, by id, gathered over the machines. */
+  const shownMachinePage = new Set<string>()
+  const shownMachineView = new Set<string>()
+  /**
+   * The machines' screens exist only with machines elsewhere: the hub's own machine and those, and the project viewed.
+   * A machine's view of a project draws its fields only for a machine of the project's pool: both are in it here.
+   */
+  const MACHINES = VARIANTS[1]
+  const POOLED = '?delay=0&machines=pooledCommands'
+  const fake = createFakeSource(MACHINES).snapshot().state!
+  const FAKE_MACHINES = fake.liveMachines ?? Object.keys(fake.machineNames ?? {})
+  const FAKE_PROJECT = fake.projects[0]!
+
+  it('has the hub and machines elsewhere to draw', () => expect(FAKE_MACHINES.length).toBeGreaterThan(1))
+
+  for (const language of LANGUAGES)
+    for (const machine of FAKE_MACHINES) {
+      it(`a machine's page, ${language}, ${machine}`, async () => {
+        setLanguage(language)
+        const { host, state } = await drawn(MACHINES, MachinePageAt, `/machines/${machine}`)
+        await settled(host, '.machine-page .settings__field')
+        const own = machine === state.ownMachine
+        const labels = labelsIn(host)
+        expect(labels, 'the machine page drew no fields').not.toEqual([])
+        const hits = settingSource.hits({ state, chats: new Map() })
+        expect(missedOfMachine(hits, `setting:machine:${machine}:`, MACHINE_PAGE_ENTRIES, own, labels), HOW_MACHINE).toEqual([])
+        for (const entry of MACHINE_PAGE_ENTRIES) if (labels.includes(entry.label(own))) shownMachinePage.add(entry.id)
+      })
+
+      it(`a project's machine view, ${language}, ${machine}`, async () => {
+        setLanguage(language)
+        const { host, state } = await drawn(POOLED, ProjectPanel,`/p/${encodeURIComponent(FAKE_PROJECT)}?machine=${machine}`)
+        await settled(host, '.settings__form .settings__field')
+        const project = state.projects[0]!
+        const own = machine === state.ownMachine
+        expect(host.querySelector('.settings__machine'), 'the panel shows no machine view').not.toBeNull()
+        const labels = labelsIn(host)
+        expect(labels, 'the machine view drew no fields').not.toEqual([])
+        const hits = settingSource.hits({ state, chats: new Map(), current: project, machine })
+        expect(missedOfMachine(hits, `setting:${project}:`, MACHINE_VIEW_ENTRIES, own, labels), HOW_MACHINE).toEqual([])
+        for (const entry of MACHINE_VIEW_ENTRIES) if (labels.includes(entry.label(own))) shownMachineView.add(entry.id)
+      })
+    }
+
+  it("leaves no machine's entry no screen draws", () => {
+    const stale = (entries: readonly MachineEntry[], shown: Set<string>) => entries.filter((entry) => !shown.has(entry.id)).map((entry) => entry.id)
+    expect(stale(MACHINE_PAGE_ENTRIES, shownMachinePage), "An entry of web/src/search/settings.ts no machine's page draws: the field was renamed or removed").toEqual([])
+    expect(stale(MACHINE_VIEW_ENTRIES, shownMachineView), "An entry of web/src/search/settings.ts no project's machine view draws: the field was renamed or removed").toEqual([])
+  })
 
   it('leaves no entry the settings do not draw', () => {
     setLanguage('en')

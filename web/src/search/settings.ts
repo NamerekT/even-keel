@@ -179,6 +179,59 @@ export const PROJECT_ENTRIES: readonly SettingEntry<ProjectGroup>[] = [
   ...PROJECT_KINDS.map(notice('notices' as const)),
 ]
 
+/**
+ * A field of a machine's page (`/machines/<id>`) or of a project's machine view (BTN-2094). Which machine it is changes
+ * a label (the hub's own capacity) and whether the field is drawn at all.
+ */
+export interface MachineEntry {
+  /** Stable across languages, as `SettingEntry.id`. */
+  id: string
+  label: (own: boolean) => string
+  hint?: (own: boolean) => string
+  parts?: () => readonly string[]
+  /** Drawn only for a machine elsewhere, never for the hub's own. */
+  elsewhere?: true
+}
+
+/** The text a machine's field is matched by below its label, as `hintOf`. */
+export function machineHintOf(entry: MachineEntry, own: boolean): string | undefined {
+  const all = [entry.hint?.(own), ...(entry.parts?.() ?? [])].filter((each): each is string => each !== undefined && each !== '')
+  return all.length === 0 ? undefined : all.join('\n')
+}
+
+/** The settings card of a machine's page. */
+export const MACHINE_PAGE_ENTRIES: readonly MachineEntry[] = [
+  {
+    id: 'capacity',
+    label: (own) => (own ? t.machinePage.capacityOwn : t.machinePage.capacity),
+    hint: (own) => (own ? t.machinePage.capacityOwnHint : t.machinePage.capacityHint),
+  },
+  { id: 'color', label: () => t.machinePage.color, hint: () => t.machinePage.colorHint, parts: () => [t.machinePage.colorOwn, t.machinePage.colorPalette] },
+  { id: 'ownConfig', label: () => t.machinePage.ownConfig, hint: () => t.machinePage.ownConfigHint },
+]
+
+/**
+ * A project's settings panel with a machine picked in the header: the machine in the project, then its own values. The
+ * ids differ from `PROJECT_ENTRIES`' on the same address.
+ */
+export const MACHINE_VIEW_ENTRIES: readonly MachineEntry[] = [
+  { id: 'machine.folder', label: () => t.machinePanel.view.folder, hint: () => t.machinePanel.view.folderHint },
+  { id: 'machine.pool', label: () => t.machinePanel.view.pool, hint: () => t.machinePanel.view.poolHint },
+  { id: 'machine.git', label: () => t.machinePanel.view.git, hint: () => t.machinePanel.view.gitHint },
+  { id: 'machine.packages', label: () => t.machinePanel.view.packages, hint: () => t.machinePanel.view.packagesHint },
+  ...(['beforeStart', 'check', 'afterGreen'] as const).map(
+    (key): MachineEntry => ({ id: `machine.${key}`, label: () => t.machinePanel.view.own.lists[key], hint: () => t.machinePanel.view.own.listHint, elsewhere: true }),
+  ),
+  { id: 'machine.afterGreenOff', label: () => t.machinePanel.view.own.afterGreenOff, elsewhere: true },
+  {
+    id: 'machine.servers',
+    label: () => t.machinePanel.view.own.servers,
+    hint: () => t.machinePanel.view.own.serversHint,
+    parts: () => [t.machinePanel.view.own.command, t.machinePanel.view.own.args],
+    elsewhere: true,
+  },
+]
+
 /** The address parameter that names a setting to land on: `?setting=<id>`. */
 export const SETTING_PARAM = 'setting'
 
@@ -188,6 +241,7 @@ export function settingField(root: string, label: string): HTMLElement | null {
   if (scope === null) return null
   const same = (each: Element) => each.textContent?.trim() === label
   const head = [...scope.querySelectorAll('.settings__label')].find(same)
-  if (head !== undefined) return head.closest<HTMLElement>('.settings__line, .settings__stack, .settings__field, fieldset')
+  // A head outside any field's box (a machine's package servers) lands on the block it heads.
+  if (head !== undefined) return head.closest<HTMLElement>('.settings__line, .settings__stack, .settings__field, fieldset') ?? head.closest('.settings__head-row')?.parentElement ?? null
   return [...scope.querySelectorAll('.settings__heading-title')].find(same)?.closest<HTMLElement>('.settings__section') ?? null
 }

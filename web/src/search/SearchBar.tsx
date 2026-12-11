@@ -5,6 +5,7 @@ import type { EvenKeelState } from '../../../src/state.js'
 import { formatCombo } from '../hotkeys/combo.js'
 import { useHotkey, useHotkeyLayout } from '../hotkeys/useHotkeys.js'
 import { language, say, t } from '../i18n/index.js'
+import { useMachineFilter } from '../layout/MachineFilter.js'
 import { cardAddress } from '../pages/OpenCard.js'
 import { projectLabel, projectOfPath, projectPath } from '../state.js'
 import { ChatIcon, ClockIcon, CloseIcon, GridIcon, ProjectsIcon, SearchIcon, ServerIcon, SlidersIcon, StackIcon, TextIcon } from '../ui/icons.js'
@@ -86,7 +87,8 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
   const describes = scope?.kind !== 'settings' && (tab === 'all' || tab === 'task') && describable(state, scope?.kind === 'project' ? scope.project : null)
   const remote = useRemoteTasks(query, scope, tab, descriptions && describes)
   const kept = useKeptFound(recent)
-  const page = useMemo(() => hitsOf({ state, chats, current }), [state, chats, current, language])
+  const machine = useMachineFilter().selected?.id
+  const page = useMemo(() => hitsOf({ state, chats, current, ...(machine !== undefined && { machine }) }), [state, chats, current, machine, language])
   // A task found by its description matches whatever the query: while the next answer is awaited, the last one's are stale.
   const remoteTasks = useMemo(() => (remote.waiting ? remote.tasks.filter((task) => task.snippet === undefined) : remote.tasks), [remote])
   const all = useMemo(() => withRemote(page, remoteTasks), [page, remoteTasks])

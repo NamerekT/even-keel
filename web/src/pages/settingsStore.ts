@@ -94,6 +94,11 @@ export interface SharedSettingsState { sharedSettings: true }
 export const SHARED_SETTINGS: SharedSettingsState = { sharedSettings: true }
 export const asksSharedSettings = (state: unknown): boolean => (state as Partial<SharedSettingsState> | null)?.sharedSettings === true
 
+/** The navigation state that opens the picked machine's view of the panel even after its shared tabs were opened (BTN-2094). */
+export interface MachineSettingsState { machineSettings: true }
+export const MACHINE_SETTINGS: MachineSettingsState = { machineSettings: true }
+export const asksMachineSettings = (state: unknown): boolean => (state as Partial<MachineSettingsState> | null)?.machineSettings === true
+
 /** Opens a tab of a settings form before going there, e.g. from a link on another page. */
 export function openTab(scope: string, tab: string) {
   tabs.set(scope, tab)
