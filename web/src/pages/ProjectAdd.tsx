@@ -46,7 +46,7 @@ import { checkMarks } from './wizard.js'
 import { StepDot, WizardFoot, WizardFrame } from './WizardFrame.js'
 import { RepoStep } from './WizardRepo.js'
 import { useFolderProbes, useWizardMachines } from './WizardMachines.js'
-import { blockShown, machinesDraft, machinesMissing, remoteOf } from './machinePicks.js'
+import { blockShown, machinesDraft, machinesMissing, mainId, mainOf, remoteOf } from './machinePicks.js'
 import { stepOf } from '../../../src/jobs/model.js'
 import { TrackerStep } from './WizardTracker.js'
 import { AddRefusal, WizardRefusal } from './WizardRefusal.js'
@@ -57,7 +57,7 @@ import './folderField.css'
 const CHECK_DELAY_MS = 600
 
 /** The draft's fields the folder's lines depend on: they hold while another field is checked again. */
-const repoFieldsOf = (draft: ProjectDraft) => JSON.stringify([draft.repo, draft.branch, draft.git, draft.target, draft.folder])
+const repoFieldsOf = (draft: ProjectDraft) => JSON.stringify([draft.repo, draft.branch, draft.git, draft.target, draft.folder, draft.main])
 
 /** The fields typed, kept while the page is left and come back to (BTN-310); a project added clears them. */
 let kept: Partial<WizardFields> = {}
@@ -98,7 +98,10 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
   const choice = state.config.trackers.find((each) => each.name === fields.tracker)
   const shape = shapeOf(choice)
   const profile = state.profiles.profiles.find((each) => each.id === fields.profile)
-  const draft = draftOfFields({ ...fields, milestones: tableDraft.adding?.milestones?.value ?? fields.milestones }, profile?.isDefault === true)
+  // The machines the project runs on (BTN-1297): the main one reads the field (BTN-2092), the others take it through its remote.
+  const machines = useWizardMachines(state)
+  const main = mainOf(fields, machines)
+  const draft = draftOfFields({ ...fields, main: mainId(fields, machines), milestones: tableDraft.adding?.milestones?.value ?? fields.milestones }, profile?.isDefault === true)
   const draftText = JSON.stringify(draft ?? null)
   const fresh = checked !== null && JSON.stringify(checked.draft) === draftText
   // The tracker's answer depends on its own fields only (`trackerBasis`, BTN-737): it holds while the key or the name is
@@ -192,12 +195,11 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
     if (trackerShared) setMilestonesOpen(true)
   }, [trackerShared])
 
-  // The machines the project runs on (BTN-1297): those elsewhere take it through its remote, into a folder of their own.
-  const machines = useWizardMachines(state)
+  // The machines elsewhere take the project through its remote, into a folder of their own named as the main one's.
   const remote = remoteOf(fields, repoCheck?.repo.read ?? null)
   const hubName = lastPart(repoCheck?.repo.root ?? '')
   const probes = useFolderProbes(fields, machines, remote, hubName)
-  const block = blockShown(fields, machines) ? { machines, remote, hubName, probes } : null
+  const block = blockShown(fields, machines) && main !== undefined ? { machines, main, remote, hubName, probes } : null
 
   // "Add" starts the service's job (BTN-1048): its window shows the steps, and opens the project once it is made.
   const job = state.jobs?.find((each) => each.kind === 'project')

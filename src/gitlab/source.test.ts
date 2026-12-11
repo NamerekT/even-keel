@@ -100,6 +100,29 @@ describe('GitLab task source', () => {
     expect(await source.complete!('APP-1')).toBe(false)
   })
 
+  it('searches the titles, with descriptions the descriptions too, and a named number by its own request (BTN-2096)', async () => {
+    const at = (iid: number, change: Parameters<typeof issue>[0] = {}) => issue({ iid, web_url: `${SETTINGS.web}/group/subgroup/app/-/issues/${iid}`, ...change })
+    const { source, calls, remaining } = await connect([
+      { body: [at(3, { title: 'Fix login' })] },
+      { body: [at(3, { title: 'Fix login', description: null }), at(5, { description: 'The login form hangs' })] },
+      { body: at(5, { description: 'The login form hangs' }) },
+      { body: [] },
+      { status: 404, body: {} },
+    ])
+    const titles = await source.search!('project-id', 'login', 20)
+    expect(titles.map((task) => [task.id, 'description' in task])).toEqual([['APP-3', false]])
+    expect(calls[1]!.url).toBe(`${SETTINGS.web}/api/v4/projects/group%2Fsubgroup%2Fapp/issues?search=login&in=title&scope=all&state=all&order_by=updated_at&per_page=20`)
+    const found = await source.search!('project-id', 'APP-5', 20, true)
+    expect(calls[2]!.url).toContain('issues?search=APP-5&in=title%2Cdescription&')
+    expect(calls[3]!.url).toBe(`${SETTINGS.web}/api/v4/projects/group%2Fsubgroup%2Fapp/issues/5`)
+    expect(found.map((task) => [task.id, task.description])).toEqual([
+      ['APP-5', 'The login form hangs'],
+      ['APP-3', ''],
+    ])
+    expect(await source.search!('project-id', '#9', 20)).toEqual([])
+    expect(remaining()).toBe(0)
+  })
+
   it('names a task to a merge request by its issue’s address, and none of another tracker', async () => {
     const { source } = await connect([])
     expect(source.closingRef!('APP-7')).toBe('https://gitlab.example.com/group/subgroup/app/-/issues/7')

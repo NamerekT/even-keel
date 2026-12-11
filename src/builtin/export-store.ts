@@ -3,6 +3,9 @@ import { inTransaction, type Db, type Queryable } from '../storage/database.js'
 import type { TaskMoved, TaskRef } from '../tracker/card.js'
 import type { ExportLog, ExportPlan, ExportRow, ExportStage, ExportTargetFields } from '../tracker/export.js'
 import type { TransferCheck } from '../tracker/transfer-check.js'
+import { parseTaskId } from '../tracker/model.js'
+import type { FoundTask } from '../tracker/search.js'
+import { builtinStatus } from './model.js'
 
 export type { ExportTargetFields }
 
@@ -143,6 +146,32 @@ export const movedName = (project: string, number: number): string => `${project
 
 export function withMoved(ref: TaskRef, moved: TaskMoved | undefined): TaskRef {
   return moved === undefined ? ref : { ...ref, moved }
+}
+
+/**
+ * The copied task whose old id `text` is, in the projects of `keys` (project → its key), whatever tracker the project is
+ * on now (BTN-2085): the search bar finds it by the old id and shows the new one.
+ */
+export async function movedByOldId(db: Queryable, text: string, keys: Readonly<Record<string, string>>): Promise<FoundTask[]> {
+  const parsed = parseTaskId(text.trim().toUpperCase())
+  if (parsed === null) return []
+  const projects = Object.entries(keys).flatMap(([project, key]) => (key === parsed.project ? [project] : []))
+  if (projects.length === 0) return []
+  const { rows } = await db.query<{ project_id: string; new_key: string; url: string | null; title: string; status: string; milestone: string | null }>(
+    `select e.project_id, e.new_key, e.url, t.title, t.status, m.name as milestone from tracker_export_tasks e
+       join builtin_tasks t on t.project_id = e.project_id and t.number = e.number
+       left join builtin_milestones m on m.id = t.milestone_id
+       where e.project_id = any($1) and e.number = $2 and e.stage = 'marked' and e.new_key is not null`,
+    [projects, parsed.number],
+  )
+  return rows.map((row) => ({
+    project: row.project_id,
+    id: `${parsed.project}-${parsed.number}`,
+    title: row.title,
+    status: builtinStatus(row.status) ?? { name: row.status, category: 'ToDo' },
+    milestone: row.milestone,
+    moved: { key: row.new_key, url: row.url },
+  }))
 }
 
 /** The project's copied tasks by number: the old task's new key, for the switch (#2) and Tally (#4). */

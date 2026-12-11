@@ -1,7 +1,7 @@
 import { Skipped } from '../github/trust.js'
 import { subtaskRef } from '../tracker/card.js'
 import { resolveLabels } from '../tracker/labels.js'
-import { entryMinutes, parseTaskId, type TrackerTask } from '../tracker/model.js'
+import { entryMinutes, numberIn, parseTaskId, type TrackerTask } from '../tracker/model.js'
 import { TrackerNotFound, type TaskSource, type TrackerPlace } from '../tracker/source.js'
 import { GitlabApi, GitlabHttpError } from './api.js'
 import { GitlabBatch, limitedMap } from './batch.js'
@@ -174,6 +174,25 @@ export async function connectGitlab(settings: GitlabSettings, timeoutMs: number,
       for (const [path, group] of groups) tasks.push(...await convertedMany(group, path, (issue) => issue.state === 'opened' || issue.milestone?.state === 'active'))
       const byId = new Map(tasks.map((task) => [task.id, task]))
       return ids.flatMap((id) => byId.has(id) ? [byId.get(id)!] : [])
+    },
+
+    // One page of `search`; a named number by its own request beside it, since `search` does not match a number. The
+    // relations are not read: the search bar shows the title, the status and the milestone.
+    async search(project, text, limit, descriptions = false) {
+      const path = pathOf(project)
+      const key = projects.keyOf(project)
+      const number = numberIn(text, key)
+      const query = new URLSearchParams({ search: text.trim(), in: descriptions ? 'title,description' : 'title', scope: 'all', state: 'all', order_by: 'updated_at', per_page: String(Math.min(100, Math.max(1, limit))) })
+      const [found, named] = await Promise.all([
+        api.rest<GitlabIssue[]>(`${projectBase(path)}/issues?${query}`),
+        number === null ? null : api.rest<GitlabIssue>(`${projectBase(path)}/issues/${number}`).catch((error: unknown) => {
+          if (error instanceof TrackerNotFound) return null
+          throw error
+        }),
+      ])
+      const issues = [...(named === null ? [] : [named]), ...found.filter((issue) => issue.iid !== named?.iid)].slice(0, limit)
+      const tasks = await convertedMany(issues, path, () => false)
+      return tasks.map((task, index) => (descriptions ? { ...task, description: issues[index]!.description ?? '' } : task))
     },
 
     async brief(id) {

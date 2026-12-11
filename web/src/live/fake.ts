@@ -67,6 +67,7 @@ import { fakeSignInCommand, signInFeed, withSignIn } from './fakeSignIn.js'
 let growPolls = 0
 import { fakeTaskHistory, withHistoryLeft } from './fakeHistory.js'
 import { fakeArchiveCount, fakeArchivePage, withClosedParents, withFakeArchive } from './fakeArchive.js'
+import { fakeSearch } from './fakeSearch.js'
 import { fakeOutside, fakeOutsideArchive } from './fakeOutside.js'
 import { withFeeds, withLongNames, withMixedNames } from './fakeLong.js'
 import { withFakeLanding } from './fakeLandings.js'
@@ -950,7 +951,8 @@ export function createFakeSource(search: string): LiveSource {
     checkProject: async (draft, askTracker = true) => {
       await answer()
       if (current.state === null) throw new Error('fake: no state yet')
-      const check = fakeCheck(current.state, draft, params.get('wizard'))
+      const away = draft.git === false || draft.main === undefined ? undefined : network.placeOf(draft.main)
+      const check = fakeCheck(current.state, draft, params.get('wizard'), away)
       return { ...check, tracker: askTracker ? check.tracker : null, service: asService }
     },
     query: async <T>(name: string, body: Record<string, unknown>) => {
@@ -967,6 +969,7 @@ export function createFakeSource(search: string): LiveSource {
         const asked = Array.isArray(body.tasks) ? body.tasks.filter((task): task is string => typeof task === 'string') : []
         return { tasks: asked.filter((task) => /^([A-Z][A-Z0-9_]*)-(\d{1,4})$/.test(task) && prefixes.has(task.replace(/-\d+$/, ''))) } as T
       }
+      if (name === 'tasks/search') return (await fakeSearch(current.state, body, params)) as T
       if (name === 'project/git/changes') return fakeGitChanges(params.get('gitChanges')) as T
       if (name === 'project/badge/check') return fakeBadgeCheck(body, params.get('badgeCheck')) as T
       if (name === 'dictation/transcribe') return (await fakeDictation(params.get('dictation'))) as T

@@ -6,7 +6,7 @@ import { TrackerIcon } from '../ui/icons.js'
 import { MachineLabel } from '../ui/MachineLabel.js'
 import { taskExample, trackerPlace, type TrackerShape, type WizardFields } from './projectWizard.js'
 import type { MachinesBlockProps } from './WizardMachines.js'
-import { hubOn, machineFolder, pickedMachines } from './machinePicks.js'
+import { hubAlso, machineFolder, pickedMachines } from './machinePicks.js'
 
 interface SummaryProps {
   state: EvenKeelState
@@ -21,7 +21,7 @@ interface SummaryProps {
   block: SummaryBlock | null
 }
 
-type SummaryBlock = Pick<MachinesBlockProps, 'machines' | 'remote' | 'hubName'>
+type SummaryBlock = Pick<MachinesBlockProps, 'machines' | 'main' | 'remote' | 'hubName'>
 
 /**
  * "What will be created" (BTN-344): the project as it will be added, from the fields as they are typed. A card of its
@@ -68,21 +68,25 @@ export function ProjectSummary({ state, fields, shape, draft, root, current, blo
   )
 }
 
-/** Each ticked machine with its label and the folder's full path there (BTN-1297); a dash while a path is not known yet. */
+/**
+ * The main machine first, then each ticked one, with its label and the folder's full path there (BTN-1297, BTN-2092);
+ * the hub under a main machine elsewhere names its clone in words, its folder is the hub's choice. A dash while a path
+ * is not known yet.
+ */
 function MachineFolders({ fields, block, root }: { fields: WizardFields; block: SummaryBlock; root: string | null }) {
-  const { machines, remote, hubName } = block
+  const { machines, main, remote, hubName } = block
   const hub = machines.find((machine) => machine.own)
   const rows = [
-    ...(hub !== undefined && hubOn(fields, remote) ? [{ machine: hub, path: root ?? '' }] : []),
-    ...pickedMachines(fields, machines, remote).map((machine) => ({ machine, path: machineFolder(fields.machines[machine.id]!, machine, hubName) ?? '' })),
+    { machine: main, path: root ?? '', words: false },
+    ...(hub !== undefined && hubAlso(fields, machines, remote) ? [{ machine: hub, path: t.pool.wizard.hubClone, words: true }] : []),
+    ...pickedMachines(fields, machines, remote).map((machine) => ({ machine, path: machineFolder(fields.machines[machine.id]!, machine, hubName) ?? '', words: false })),
   ]
-  if (rows.length === 0) return <dd className="project-summary__none">—</dd>
   return (
     <dd className="project-summary__machines">
-      {rows.map(({ machine, path }) => (
+      {rows.map(({ machine, path, words }) => (
         <span key={machine.id} className="project-summary__machine">
           <MachineLabel id={machine.id} name={machine.name} color={machine.color} />
-          <span className={path === '' ? 'project-summary__none' : 'project-summary__mono'}>{path || '—'}</span>
+          <span className={path === '' ? 'project-summary__none' : words ? undefined : 'project-summary__mono'}>{path || '—'}</span>
         </span>
       ))}
     </dd>

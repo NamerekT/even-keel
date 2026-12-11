@@ -140,6 +140,14 @@ export function parseTaskId(id: string): { project: string; number: number } | n
   return match === null ? null : { project: match[1]!, number: Number(match[2]) }
 }
 
+/** The task number a search text names in a project of `key`: `300`, `#300` or `KEY-300` in any case; `null` — none. */
+export function numberIn(text: string, key: string | undefined): number | null {
+  const trimmed = text.trim().replace(/^#/, '')
+  if (/^[1-9]\d*$/.test(trimmed)) return Number(trimmed)
+  const parsed = parseTaskId(trimmed.toUpperCase())
+  return parsed !== null && parsed.project === key ? parsed.number : null
+}
+
 /** A time entry's hours in whole minutes, at least one: what a tracker's time tracking takes (`TaskSource.logTime`). */
 export function entryMinutes(hours: number): number {
   return Math.max(1, Math.round(hours * 60))

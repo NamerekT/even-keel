@@ -5,7 +5,7 @@ import { trackedFetch } from '../tracker/diagnostics.js'
 import { labelKey, resolveLabels, type NamedLabel } from '../tracker/labels.js'
 import { limitOfResponse, TrackerRateLimited, untilOf } from '../tracker/rate-limit.js'
 import { subtaskRef } from '../tracker/card.js'
-import { parseTaskId, uniqueStatuses, type TaskPriority, type TrackerTask } from '../tracker/model.js'
+import { numberIn, parseTaskId, uniqueStatuses, type TaskPriority, type TrackerTask } from '../tracker/model.js'
 import { fileGone } from '../tracker/import.js'
 import { TrackerNotFound, type TaskFile, type TaskSource, type TrackerPlace } from '../tracker/source.js'
 import { graphqlBody } from './answer.js'
@@ -304,6 +304,27 @@ export async function connectLinear(settings: LinearSettings, timeoutMs: number,
         Object.fromEntries(filters.map((filter, index) => [`f${index}`, filter])),
       )
       return Object.values(data).flatMap((connection): TrackerTask[] => connection.nodes.map(toTrackerTask))
+    },
+
+    // A filter, not `searchIssues`: that one matches comments too, and the bar matches the title and the description alone.
+    async search(key, text, limit, descriptions = false) {
+      const { team, project } = placeOf(key)
+      const number = numberIn(text, team)
+      const needle = text.trim()
+      const filter: IssueFilter = {
+        team: { key: { eq: team } },
+        ...(project !== null && { project: { name: { eq: project } } }),
+        or: [
+          { title: { containsIgnoreCase: needle } },
+          ...(descriptions ? [{ description: { containsIgnoreCase: needle } }] : []),
+          ...(number === null ? [] : [{ number: { eq: number } }]),
+        ],
+      }
+      const { issues } = await graphql<{ issues: { nodes: (LinearIssue & { description?: string | null })[] } }>(
+        `query($filter: IssueFilter!, $first: Int!) { issues(first: $first, filter: $filter, orderBy: updatedAt) { nodes { ${ISSUE}${descriptions ? ' description' : ''} } } }`,
+        { filter, first: Math.min(PAGE, Math.max(1, limit)) },
+      )
+      return issues.nodes.map((issue) => ({ ...toTrackerTask(issue), ...(descriptions && { description: issue.description ?? '' }) }))
     },
 
     async brief(id) {

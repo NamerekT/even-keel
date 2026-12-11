@@ -1,5 +1,5 @@
 import type { TaskUpload } from '../tracker/editor.js'
-import type { TaskStatus, TrackerTask } from '../tracker/model.js'
+import { numberIn, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import { TrackerNotFound, type TaskSource, type TrackerPlace } from '../tracker/source.js'
 import { hulyClient, type HulyPackage } from './client.js'
 import { collabUpdater } from './collab.js'
@@ -355,6 +355,24 @@ export async function connectHuly(credentials: HulyCredentials, timeoutMs: numbe
     async tasks(identifiers) {
       const [issues, statuses] = await Promise.all([findIssues({ identifier: { $in: identifiers } }), findStatuses()])
       return resolve(issues, statuses)
+    },
+    // `$like` on the title; the full-text `$search` only with `descriptions`, since it matches more than the title. Its
+    // answer has no text of the description (that is a `fetchMarkup` per task): `description: null`, the bar shows a label.
+    async search(project, text, limit, descriptions = false) {
+      const space = await spaceOf(project)
+      const number = numberIn(text, space.identifier)
+      const pattern = `%${text.trim().replace(/[%_\\]/g, (char) => `\\${char}`)}%`
+      const [titled, numbered, described, statuses] = await Promise.all([
+        client.findAll<HulyIssueDoc>(tracker.class.Issue, { space: space._id, title: { $like: pattern } }, { projection: ISSUE_FIELDS, sort: { modifiedOn: -1 }, limit }),
+        number === null ? [] : findIssues({ space: space._id, number }),
+        descriptions ? client.findAll<HulyIssueDoc>(tracker.class.Issue, { space: space._id, $search: text.trim() }, { projection: ISSUE_FIELDS, limit }) : [],
+        findStatuses(),
+      ])
+      const issues: HulyIssueDoc[] = []
+      for (const issue of [...numbered, ...titled, ...described]) if (!issues.some((each) => each._id === issue._id)) issues.push(issue)
+      const fromText = new Set(described.map((issue) => issue.identifier))
+      const tasks = await resolve(issues.slice(0, limit), statuses)
+      return tasks.map((task) => (fromText.has(task.id) ? { ...task, description: null } : task))
     },
     async brief(identifier) {
       const issue = await findIssue(identifier)

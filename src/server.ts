@@ -13,7 +13,7 @@ import { englishOf, fail, type Notice } from './notice/notice.js'
 import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
 import { catchUpOf, COMMANDS } from './server-commands.js'
 import { guardedServer } from './server-guard.js'
-import { commandTarget, draftOf, listOf, optionalText, projectOf, recordingDetailsOf, textOf } from './server-request.js'
+import { commandTarget, draftOf, listOf, optionalProjectOf, optionalText, projectOf, recordingDetailsOf, textOf } from './server-request.js'
 import { eventWriter, readJsonBody, sendFailure, sendFile, sendJson, serveStatic } from './server-response.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import type { CallIo } from './sessions/callIo.js'
@@ -38,6 +38,7 @@ const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, 
   ...BUILTIN_QUERIES,
   ...CHATS_QUERIES,
   'tasks/known': async ({ tasks }, body) => ({ tasks: await tasks.known(listOf({ order: body.tasks }, 'request.taskList')) }),
+  'tasks/search': ({ tasks }, body) => tasks.search(textOf(body.text, 'text'), optionalProjectOf(body) ?? null, body.descriptions === true),
   'changelog/open': ({ changelog }, body) => changelog(projectOf(body), textOf(body.milestone, 'milestone'), { op: 'open' }),
   'changelog/draft': ({ changelog }, body) => changelog(projectOf(body), textOf(body.milestone, 'milestone'), { op: 'draft' }),
   'changelog/again': ({ changelog }, body) => changelog(projectOf(body), textOf(body.milestone, 'milestone'), { op: 'again' }),

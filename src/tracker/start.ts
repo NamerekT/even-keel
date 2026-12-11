@@ -109,6 +109,7 @@ export function startTracker(view: TrackerView, setup: TrackerSetup, deps: Track
       view.ready = tracker.ready !== undefined
       view.relabel = tracker.relabel !== undefined
       view.unready = tracker.unready !== undefined
+      view.searches = tracker.search !== undefined
       return tracker
     },
     timeoutMs: TRACKER_TIMEOUT_MS,

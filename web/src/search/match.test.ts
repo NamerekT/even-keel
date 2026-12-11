@@ -57,6 +57,13 @@ describe('the order of the search bar (BTN-2084)', () => {
     expect(RANK.hint).toBeLessThan(RANK.piece)
     expect(ranked(hits, needlesOf('cache'), null).map((hit) => hit.id)).toEqual(['b', 'a'])
   })
+
+  it('keeps a task a tracker found by its description below the title matches, whatever its piece holds (BTN-2096)', () => {
+    const hits = [task('ABC-1', 'Retry loop', { snippet: 'the cache of a session' }), task('ABC-2', 'Login', { snippet: null }), task('ABC-3', 'Cache size')]
+    expect(rankOf(hits[1]!, needlesOf('cache'))).toBe(RANK.description)
+    expect(keys(ranked(hits, needlesOf('cache'), null))).toEqual(['ABC-3', 'ABC-1', 'ABC-2'])
+    expect(rankOf(hits[0]!, needlesOf('abc-1'))).toBe(RANK.key)
+  })
 })
 
 describe('the Russian layout (BTN-2084)', () => {

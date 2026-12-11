@@ -201,6 +201,15 @@ export function SearchIcon() {
   )
 }
 
+/** Text: lines of a paragraph, the last one short — the search bar's "Search descriptions" (BTN-2096). */
+export function TextIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2.75 3.75h10.5M2.75 6.58h10.5M2.75 9.42h10.5M2.75 12.25h6" />
+    </svg>
+  )
+}
+
 export function StackIcon() {
   return (
     <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">

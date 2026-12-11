@@ -19,9 +19,12 @@ const state = {
   sessions: [],
   hotkeys: {},
   profiles: { profiles: [], kinds: [] },
+  trackers: [{ projects: ['p-abc'], searches: true }, { projects: ['p-xyz'] }],
+  config: { feeds: {} },
 } as unknown as EvenKeelState
 
-vi.mock('../live/context.js', () => ({ useLive: () => ({ state }) }))
+const live = vi.hoisted(() => ({ read: vi.fn((_path: string, _params?: unknown, _options?: unknown): Promise<unknown> => new Promise(() => {})) }))
+vi.mock('../live/context.js', () => ({ useLive: () => ({ state, read: live.read }) }))
 
 let root: Root
 let panelClosed: ReturnType<typeof vi.fn<() => void>>
@@ -147,5 +150,67 @@ describe('the search bar (BTN-2084)', () => {
     await act(async () => void (await new Promise((done) => setTimeout(done, 200))))
     expect(bar()).toBeNull()
     expect(panelClosed).not.toHaveBeenCalled()
+  })
+})
+
+describe('tasks beyond the page (BTN-2085)', () => {
+  const wait = () => document.querySelector('.search__wait')?.textContent ?? null
+  const nothing = () => document.querySelector('.search__empty')
+
+  it('says it is searching the tracker, not "Nothing found", until the answer comes', async () => {
+    let answer!: (found: unknown) => void
+    live.read.mockImplementationOnce((path, params) => {
+      expect([path, params]).toEqual(['tasks/search', { text: 'old', project: 'p-abc', descriptions: false }])
+      return new Promise((done) => (answer = done))
+    })
+    await mount('/p/p-abc')
+    await searchKey(document.body)
+    await type('old')
+    expect(wait()).toBe('Searching the tracker…')
+    expect(nothing()).toBeNull()
+
+    await act(async () => void (await new Promise((done) => setTimeout(done, 350))))
+    await act(async () => answer({ tasks: [{ project: 'p-abc', id: 'ABC-44', title: 'Old release', status: { name: 'Done', category: 'Won' }, milestone: null }], notices: [] }))
+    expect(wait()).toBeNull()
+    expect(rows()).toEqual(['ABC-44'])
+    expect(document.querySelector('.search__row--closed')).not.toBeNull()
+  })
+})
+
+describe('the "Search descriptions" switch (BTN-2096)', () => {
+  const toggle = () => document.querySelector<HTMLButtonElement>('.search__switch')
+  const snippets = () => [...document.querySelectorAll('.search__snippet')].map((each) => each.textContent)
+  const pause = () => act(async () => void (await new Promise((done) => setTimeout(done, 350))))
+
+  it('stands only where a tracker of the scope searches descriptions, on the tasks tabs, and is kept on', async () => {
+    await mount('/p/p-xyz')
+    await searchKey(document.body)
+    expect(toggle()).toBeNull()
+    await act(async () => document.querySelector<HTMLButtonElement>('.search__scope-off')!.click())
+    expect(toggle()?.getAttribute('aria-pressed')).toBe('false')
+    await act(async () => toggle()!.click())
+    expect(toggle()?.getAttribute('aria-pressed')).toBe('true')
+    expect(localStorage.getItem('even-keel.search.descriptions')).toBe('1')
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.search__tab')].find((tab) => tab.textContent === 'Chats')!.click())
+    expect(toggle()).toBeNull()
+  })
+
+  it('asks with descriptions and puts the piece under a task the page holds, not in a row of its own', async () => {
+    localStorage.setItem('even-keel.search.descriptions', '1')
+    let answer!: (found: unknown) => void
+    live.read.mockImplementationOnce((path, params) => {
+      expect([path, params]).toEqual(['tasks/search', { text: 'login', project: 'p-abc', descriptions: true }])
+      return new Promise((done) => (answer = done))
+    })
+    await mount('/p/p-abc')
+    await searchKey(document.body)
+    expect(toggle()?.getAttribute('aria-pressed')).toBe('true')
+    await type('login')
+    await pause()
+    const found = (id: string, title: string, snippet: string | null) => ({ project: 'p-abc', id, title, status: { name: 'Todo', category: 'ToDo' }, milestone: null, snippet })
+    await act(async () => answer({ tasks: [found('ABC-5', 'Chain order', '…the login form hangs'), found('ABC-50', 'Sign-in', null)], notices: [] }))
+    expect(rows()).toEqual(['ABC-5', 'ABC-50'])
+    expect(snippets()).toEqual(['…the login form hangs', 'in description'])
+    expect(document.querySelector('.search__snippet mark')?.textContent).toBe('login')
   })
 })

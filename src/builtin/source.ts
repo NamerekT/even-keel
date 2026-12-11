@@ -1,7 +1,7 @@
 import { fail } from '../notice/notice.js'
 import type { Db } from '../storage/database.js'
 import { subtaskRef, type CardEdit, type TaskRef, type TrackerCard } from '../tracker/card.js'
-import { closedAtOf, parseTaskId, type MilestonePick, type TaskStatus, type TrackerTask } from '../tracker/model.js'
+import { closedAtOf, numberIn, parseTaskId, type MilestonePick, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import type { MilestoneTask, TaskSource, TrackerPlace } from '../tracker/source.js'
 import { BACKLOG, BUILTIN_LABELS, BUILTIN_STATUSES, builtinStatus, DONE, TODO, uniqueNames, type CommentAuthor } from './model.js'
 import { builtinEditor } from './editor.js'
@@ -119,6 +119,13 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
       const milestones = new Set(live.flatMap((task) => (task.milestone === null ? [] : [task.milestone.name.toLocaleLowerCase()])))
       const closed = all.filter((task) => !open(task.status) && task.milestone !== null && milestones.has(task.milestone.name.toLocaleLowerCase()))
       return { tasks: [...live, ...closed].map(trackerTask), statuses: BUILTIN_STATUSES.map((status) => status.name) }
+    },
+    async search(project, text, limit, descriptions = false) {
+      const number = numberIn(text, places[project]?.key)
+      // A key (`ABC-12`) names one task; a bare number may be a piece of a description too.
+      const wide = descriptions && (number === null || String(number) === text.trim())
+      const found = await store.search([project], number === null ? text : String(number), { limit, descriptions: wide })
+      return found.map((task) => ({ ...trackerTask(task), ...(wide && { description: task.description }) }))
     },
     async closedPage(project, open, { after, limit, uncounted = [] }) {
       const offset = after === null ? 0 : Number(after)

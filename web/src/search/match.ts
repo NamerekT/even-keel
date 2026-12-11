@@ -16,11 +16,18 @@ export interface Hit {
   project: string | null
   /** A task's or a project's key, shown in monospace and matched as a key. */
   key?: string
+  /** Other keys it is found by as by its own and never shown: the old key of a task copied into another tracker (BTN-2085). */
+  aliases?: string[]
   title: string
   /** Matched below anything in the title and never shown: a setting's help (BTN-2087). */
   hint?: string
   /** Matched by its key alone (a session of a task): its title is the task's, found by the task's own hit. */
   keyOnly?: boolean
+  /**
+   * A task a tracker found by its description (BTN-2096): the piece of it shown under the title; `null` — the tracker
+   * gives no text, the row says "in description". It matches whatever the query, below the title: the tracker matched it.
+   */
+  snippet?: string | null
   /** Short facts at the end of the row, each a cell of its own (a status, a milestone, a model). */
   facts?: string[]
   /** A closed task or an archived chat: below the open ones, muted. */
@@ -49,15 +56,19 @@ export function needlesOf(query: string): string[] {
   return [...new Set([needle, latin(needle)].flatMap((each) => [each, each.replace(/^#/, '')]).filter((each) => each !== ''))]
 }
 
-/** Ranks of a match, higher first: the whole key, the key's start, the title's start, a piece of the key or the title, a piece of the help. */
-export const RANK = { key: 4, keyStart: 3, titleStart: 2, piece: 1, hint: 0.5 } as const
+/**
+ * Ranks of a match, higher first: the whole key, the key's start, the title's start, a piece of the key or the title, the
+ * description a tracker matched, a piece of the help.
+ */
+export const RANK = { key: 4, keyStart: 3, titleStart: 2, piece: 1, description: 0.75, hint: 0.5 } as const
 
 /** How well `hit` matches the needles; 0 — not at all. A bare number (`300`, `#300`) is the whole key of any prefix. */
 export function rankOf(hit: Hit, needles: readonly string[]): number {
   const key = hit.key?.toLowerCase() ?? ''
   const title = hit.keyOnly === true ? '' : hit.title.toLowerCase()
   const hint = hit.hint?.toLowerCase() ?? ''
-  let best = 0
+  let best = hit.snippet === undefined || needles.length === 0 ? 0 : RANK.description
+  for (const alias of hit.aliases ?? []) if (needles.includes(alias.toLowerCase())) best = RANK.key
   for (const needle of needles) {
     const number = /^\d+$/.test(needle) ? needle : null
     if (key !== '' && (key === needle || (number !== null && key.endsWith(`-${number}`)))) best = Math.max(best, RANK.key)

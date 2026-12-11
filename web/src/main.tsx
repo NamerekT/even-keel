@@ -90,6 +90,7 @@ async function sendQuery(name: string, body: object, options?: QueryOptions): Pr
     body: json,
     // A bigger body goes the usual way: the card's local draft covers it if the tab is gone first.
     keepalive: options?.keepalive === true && fitsKeepalive(json),
+    ...(options?.signal !== undefined && { signal: options.signal }),
   })
   const answer = (await response.json().catch(() => null)) as { error?: string; notice?: unknown } | null
   if (!response.ok) throw answerFailure(`/api/${name}`, response.status, answer)

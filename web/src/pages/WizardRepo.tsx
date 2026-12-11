@@ -8,7 +8,6 @@ import { projectPath } from '../state.js'
 import { Segmented } from '../stats/common.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import type { StripLine } from '../ui/fieldStripFit.js'
-import { Tipped } from '../ui/Tipped.js'
 import { BranchIcon, ClonesIcon, PlusIcon } from '../ui/icons.js'
 import { BranchField, branchStrip } from './BranchField.js'
 import { NoticeFixButton } from './FixButtons.js'
@@ -16,7 +15,7 @@ import { cloneTyped, folderView, pathTyped, type WizardFields } from './projectW
 import { RefusalWords } from './RefusalWords.js'
 import { isRemoteRefusal } from './remoteRefusal.js'
 import { FieldHead, Row } from './settingsParts.js'
-import { MachinesBlock, type MachinesBlockProps } from './WizardMachines.js'
+import { AlsoMachinesBlock, MainMachineBlock, type MachinesBlockProps } from './WizardMachines.js'
 import { stepPath } from './setupSteps.js'
 import { Status } from './TrackerFields.js'
 import { trustTexts } from '../i18n/trust.js'
@@ -89,8 +88,11 @@ interface RepoStepProps {
   badBranch: boolean
   onBranchOpen: () => void
   onRecheck: () => void
-  /** The block "Machines" in place of the folder line (BTN-1297); `null` — hidden: no git, or the hub has no machine elsewhere. */
-  block: Pick<MachinesBlockProps, 'machines' | 'remote' | 'hubName' | 'probes'> | null
+  /**
+   * The blocks "Machine" over the field and "Also on machines" under it (BTN-1297, BTN-2092); `null` — hidden: no git,
+   * or the hub has no machine elsewhere.
+   */
+  block: Pick<MachinesBlockProps, 'machines' | 'main' | 'remote' | 'hubName' | 'probes'> | null
 }
 
 /**
@@ -107,6 +109,8 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
   const remoteRefused = isRemoteRefusal(refusal)
   const clone = cloneTyped(fields)
   const read = fields.git ? (repo?.read ?? null) : null
+  // A main machine elsewhere (BTN-2092): the field is read in its way of writing paths; the hub's "Make the first commit" is not its.
+  const away = block !== null && !block.main.own ? block.main : undefined
   // A clone's folder answers under its own line; everything else is the one field's answer.
   const folderRefusal = clone && read?.as === 'clone' && repo?.place !== undefined && !remoteRefused
   const branchLine = !branchShown && (
@@ -146,6 +150,7 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
       >
         <GitMissingGate missing={ready.missing} git={fields.git} />
       </Row>
+      {block !== null && <MainMachineBlock state={state} fields={fields} set={set} machines={block.machines} main={block.main} />}
       {fields.git && (
         <div className="settings__field">
           <FieldHead label={t.creation.target} hint={t.creation.targetHint} htmlFor="wizard-target" />
@@ -156,38 +161,18 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
             spellCheck={false}
             autoFocus
             value={fields.target}
-            placeholder={t.creation.targetPlaceholder(state.platform)}
+            placeholder={t.creation.targetPlaceholder(away?.os?.split(' ')[0] ?? state.platform)}
             aria-invalid={(refusal !== null && !folderRefusal) || undefined}
             onChange={(event) => set({ target: event.target.value })}
           />
           {read !== null && (refusal === null || folderRefusal) && <ReadLine read={read} repo={repo!} current={current} branchLine={branchLine} />}
           {remoteRefused ? <RemoteRefusal refusal={refusal} /> : !folderRefusal && <TargetRefusal refusal={refusal} set={set} onRecheck={onRecheck} />}
-          {refusal?.code === 'wizard.noCommits' && repo?.root != null && <MakeRepository repo={repo.root} branch={fields.branch.trim()} exists onMade={onRecheck} />}
+          {refusal?.code === 'wizard.noCommits' && repo?.root != null && away === undefined && <MakeRepository repo={repo.root} branch={fields.branch.trim()} exists onMade={onRecheck} />}
         </div>
       )}
       {branchRow}
-      {block === null
-        ? (!fields.git || clone) && <FolderLine state={state} fields={fields} set={set} repo={repo} pending={repoPending} hideRefusal={fields.git && !folderRefusal} />
-        : (
-          <MachinesBlock
-            state={state}
-            fields={fields}
-            set={set}
-            {...block}
-            newFolder={read?.as !== 'existing'}
-            hubFolder={
-              clone ? (
-                <FolderLine state={state} fields={fields} set={set} repo={repo} pending={repoPending} hideRefusal={!folderRefusal} bare />
-              ) : (
-                <p className="wizard-machines__from">
-                  <Tipped inline focusable tip={t.pool.wizard.fromField}>
-                    <bdi className="project-add__path">{repo?.root ?? fields.target.trim()}</bdi>
-                  </Tipped>
-                </p>
-              )
-            }
-          />
-        )}
+      {(!fields.git || clone) && <FolderLine state={state} fields={fields} set={set} repo={repo} pending={repoPending} hideRefusal={fields.git && !folderRefusal} />}
+      {block !== null && block.remote !== null && <AlsoMachinesBlock state={state} fields={fields} set={set} machines={block.machines} hubName={block.hubName} probes={block.probes} />}
       {repoCheck?.trusted === false && <Status plain>{trustTexts().pending}</Status>}
       {repoCheck?.trusted === true && <Status ok>{t.wizard.trusted}</Status>}
     </>
@@ -332,7 +317,6 @@ function FolderLine({
   repo,
   pending,
   hideRefusal,
-  bare = false,
 }: {
   state: EvenKeelState
   fields: WizardFields
@@ -340,8 +324,6 @@ function FolderLine({
   repo: ProjectCheck['repo'] | null
   pending: boolean
   hideRefusal: boolean
-  /** Inside the hub's row of the block "Machines" (BTN-1297): the row's head names it, so no head of its own. */
-  bare?: boolean
 }) {
   const place = repo?.place
   const refusal = hideRefusal ? null : (repo?.notice ?? null)
@@ -373,12 +355,11 @@ function FolderLine({
   const separator = dir !== null && !dir.includes('\\') ? '/' : state.platform === 'win32' ? '\\' : '/'
   return (
     <div className="settings__field">
-      {!bare && <FieldHead label={t.creation.folder} hint={hint} htmlFor="wizard-folder" />}
+      <FieldHead label={t.creation.folder} hint={hint} htmlFor="wizard-folder" />
       <FieldStrip line={stripLine} wide>
       {typed ? (
         <input
           id="wizard-folder"
-          aria-label={bare ? t.creation.folder : undefined}
           className="settings__text settings__text--mono"
           autoComplete="off"
           spellCheck={false}
@@ -399,7 +380,6 @@ function FolderLine({
           )}
           <input
             id="wizard-folder"
-            aria-label={bare ? t.creation.folder : undefined}
             className="settings__text settings__text--mono project-add__name"
             autoComplete="off"
             spellCheck={false}

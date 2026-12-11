@@ -4,7 +4,7 @@ import { resolveLabels, type NamedLabel } from '../tracker/labels.js'
 import { fileGone, type ImportGone } from '../tracker/import.js'
 import { limitOfResponse, TrackerRateLimited, untilOf } from '../tracker/rate-limit.js'
 import { subtaskRef } from '../tracker/card.js'
-import { parseTaskId, type TaskStatus, type TextEdit, type TrackerTask } from '../tracker/model.js'
+import { numberIn, parseTaskId, type TaskStatus, type TextEdit, type TrackerTask } from '../tracker/model.js'
 import { TrackerNotFound, type TaskFile, type TaskSource, type TrackerPlace } from '../tracker/source.js'
 import { GITHUB_STATUSES, githubStatus, RepoMap, toCard, toTrackerTask, type GithubAuthored, type GithubCardIssue, type GithubIssue, type IssueState, type Repo } from './model.js'
 import { githubEditor } from './editor.js'
@@ -378,6 +378,29 @@ export async function connectGithub(
       const tasks = [...openIssues, ...closedIssues.flat().filter((issue) => !isOpen(issue))].map((issue) => toTrackerTask(issue, repos, trusted))
       const edits = await editsOf(repo, openIssues.filter((issue) => toTrackerTask(issue, repos, trusted).outsider === true))
       return { tasks: tasks.map((task) => (edits.has(task.id) ? { ...task, edited: edits.get(task.id)! } : task)), statuses: GITHUB_STATUSES.map((status) => status.name) }
+    },
+
+    async search(project, text, limit, descriptions = false) {
+      const repo = repoOf(project)
+      const number = numberIn(text, repos.projectKey(project))
+      const words = text.replace(/"/g, ' ').trim()
+      // One request: the title (and body) search and, for a number, that issue itself, whatever its title.
+      const query = `query($q: String!, $first: Int!) {
+  search(query: $q, type: ISSUE, first: $first) { edges { textMatches { property fragment } node { ... on Issue { ${ISSUE} } } } }
+  ${number === null ? '' : `repository(owner: ${JSON.stringify(repo.owner)}, name: ${JSON.stringify(repo.name)}) { issue(number: ${number}) { ${ISSUE} } }`}
+}`
+      type Edge = { textMatches?: { property: string; fragment: string }[] | null; node: GithubIssue | Record<string, never> }
+      const data = await graphql<{ search: { edges: Edge[] }; repository?: { issue: GithubIssue | null } | null }>(query, {
+        q: `repo:${repo.owner}/${repo.name} is:issue in:${descriptions ? 'title,body' : 'title'} "${words}"`,
+        first: Math.min(PAGE, Math.max(1, limit)),
+      })
+      const exact = data.repository?.issue ?? null
+      const found = data.search.edges.filter((edge): edge is Edge & { node: GithubIssue } => 'number' in edge.node && edge.node.number !== exact?.number)
+      const fragmentOf = (edge: Edge) => (descriptions ? edge.textMatches?.find((match) => match.property === 'body')?.fragment : undefined)
+      return [...(exact === null ? [] : [{ node: exact }]), ...found].slice(0, limit).map((edge) => {
+        const fragment = fragmentOf(edge)
+        return { ...toTrackerTask(edge.node, repos, trusted), ...(fragment !== undefined && { description: fragment }) }
+      })
     },
 
     async closedPage(project, open, { after, limit, uncounted = [] }) {

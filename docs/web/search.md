@@ -1,6 +1,6 @@
 # Page: the search bar
 
-A floating bar over any page that finds tasks, chats, sessions, projects, pages and machines among what the page already holds, without asking the server (BTN-2084). The code is in `web/src/search/`; the frame of the whole search and its later parts is BTN-1446.
+A floating bar over any page that finds tasks, chats, sessions, projects, pages and machines among what the page already holds, without asking the server (BTN-2084), and tasks beyond the page through the trackers' own search (BTN-2085, "Tasks beyond the page" below). The code is in `web/src/search/`; the frame of the whole search and its later parts is BTN-1446.
 
 ## Calling it
 
@@ -12,7 +12,7 @@ The bar is a `<dialog>` opened with `showModal`, put into `document.body` throug
 
 ## What it searches
 
-The sources are a list, `SOURCES` in `web/src/search/sources.ts`, each a `SearchSource` with its kinds and a `hits(context)` function. The bar asks all of them and merges their hits; a source that answers later (a tracker's search, the settings index) is one more entry of the list, not a change of the others.
+The sources are a list, `SOURCES` in `web/src/search/sources.ts`, each a `SearchSource` with its kinds and a `hits(context)` function. The bar asks all of them and merges their hits. The trackers' search answers later and is not in the list: its tasks are merged after the sources' (below).
 
 | Source | Kind | What it reads |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ Nothing new may fall out of the search because its session did not think of it (
 - **The scope chip.** On a project page the bar searches that project and shows its key as a chip in the field; the chip's × or Backspace in an empty field searches everywhere. Off a project page there is no chip. On `/settings` the chip is "Settings": only settings are found and the tabs are hidden. Both the chip and the "Settings" tab come from `settingSource` being in `SOURCES` (`SOURCES.some(...)` with the kind `setting`).
 - **Tabs**: All, then a tab per kind that has one (tasks, chats, settings, projects); Tab moves to the next. Pages and machines show only under All.
 - **Groups.** Under All each kind with a tab shows at most 6 rows and an "N more" that opens its tab; a tab shows all.
-- **Recent.** An empty field shows the last 8 picks still found, kept in `localStorage` under `even-keel.search.recent`, with "Clear".
+- **Recent.** An empty field shows the last 8 picks still found, kept in `localStorage` under `even-keel.search.recent`, with "Clear". A picked task the trackers found is kept as a snapshot of its row under `even-keel.search.found`; as the bar opens, the kept ones are checked once through `tasks/known` (`useKeptFound`), and a task deleted since or copied into another tracker under a new key drops out.
 - **Nothing found** under a chip gives "Search everywhere", which drops the chip.
 - **The place.** A hit found everywhere on a page with several projects shows its project's key at the right, unless the hit's own key already starts with it.
 
@@ -67,6 +67,35 @@ Every row is a link (`<a href>`), so Ctrl+click and the middle button open it in
 - `pointerenter` (a mouse, or a finger touching it on a phone) or 10 s swap it for `.search-target-out`, a 400 ms fade.
 - With `prefers-reduced-motion` the scroller jumps, the tint and the ring stand still at full, and the end removes them at once.
 
+## Tasks beyond the page
+
+BTN-2085: closed tasks of any age and tasks outside the rules' milestones are not in the state, so the bar asks the service for them. The key and the title are matched; the description only with the "Search descriptions" switch on (below).
+
+**The page** (`web/src/search/remote.ts`, `useRemote.ts`). `RemoteSearch` asks `tasks/search` 300 ms after the typing stops and from 2 characters, a bare number being enough; a key typed in the Russian layout goes in Latin (`remoteText`). A newer query aborts the one in flight, and an answer to an older text never overwrites a newer one (the `asked` counter). It asks only where tasks are shown: not under the "Settings" chip, not on another kind's tab; in the chip's project, or everywhere. While the answer is awaited, the "Tasks" group ends with "Searching the tracker…" and a spinner (`TrackerLine`); the field's magnifier stays and there is no running bar, the last answer's rows stay, and "Nothing found" waits for the answer. Found tasks join the page's hits after them (`withRemote`); a closed one is paler, as on the page. A notice of a tracker that could not search shows in the same line, under what the page found.
+
+**The service** (`src/tracker/search.ts`, `searchTasks`; the route `tasks/search` with `text` and an optional `project`). For each project in scope it makes one `link.aside` call per reader — the project's own tracker and every feed — through the optional `TaskSource.search(project, text, limit)` (up to 20). A text that is exactly the id of a task the state holds asks nothing; the tasks a reader already holds are filtered out of its answer. A tracker without `search` gets only the exact id, as a batch through `tasks`. A tracker over its rate limit (`TrackerRateLimited`) gives the notice `search.rateLimited` with the minutes to wait; any other error `search.failed`. The adapters:
+
+| Tracker | How | With descriptions (BTN-2096) |
+| --- | --- | --- |
+| Built-in | `store.search`: one SQL query, `title ilike` or the number | `or description ilike`; no index, no schema step (`pg_trgm` is not used) |
+| GitHub | one GraphQL request: `search(type: ISSUE)` for `repo:<owner>/<name> is:issue in:title "<text>"` and, for a number, `repository.issue(number)` beside it | `in:title,body`; the piece is the body's `textMatches` fragment |
+| Linear | the `issues` filter: the title `containsIgnoreCase` or the number; not `searchIssues`, which matches comments too | a third `or` branch, `description.containsIgnoreCase`, and `description` among the fields |
+| Huly | `title: {$like}` and, for a number, a find by number, in parallel | the full-text `$search` with the `space` filter beside them; its answer has no text (that is a `fetchMarkup` a task), so the row shows only the label |
+| Jira | JQL `project = "<KEY>" AND summary ~ "<text>"` through `POST /search/jql`, one page; a named key through `/issue/bulkfetch` beside it, since JQL fails on a key Jira does not have; not `text ~`, which matches comments | `(summary ~ … OR description ~ …)`; the piece is from the ADF description (`adfToMarkdown`) |
+| GitLab | `issues?search=<text>&in=title&scope=all&state=all&order_by=updated_at`, one page; a number through `issues/<n>` beside it; relations are not read | `in=title,description` |
+| Forgejo | `issues?type=issues&state=all&q=<text>`, one page; `q` matches the body and the comments too, so the answer is kept to the titles here; a number through its own request | the answer as it comes, comments included |
+
+**Search descriptions** (BTN-2096). A switch at the field's right end, before Esc (`.search__switch`, `TextIcon`, `aria-pressed`, the tip "Search descriptions"). Off by default; its value lives in `localStorage` (`even-keel.search.descriptions` = `1`, `useDescriptionsSwitch`) and survives a reload and a new opening of the bar. It shows only on the "All" and "Tasks" tabs, never under the "Settings" chip, and only when a tracker of the scope can search — the project's own or any feed (`describable` in `remote.ts`, by `TrackerView.searches`); it is never shown disabled.
+
+- With it on the request carries `descriptions: true` down to every `TaskSource.search`. A tracker without `search` stays on ids, and the "Tasks" group's tracker line says `search.titleOnly` — "GitHub: titles only", a feed named by its `feedLabel` ("Linear (feed ABC/LIN): titles only"), since a project may read two trackers of one kind.
+- The service then returns tasks the page holds too, when they matched by the description alone (`snippet` set), since the page has no descriptions: `withRemote` adds the snippet to the row already shown, never a second row. While a new answer is awaited, the snippet tasks of the old one are dropped.
+- A task whose title holds neither the text nor is named by it gets `snippet` (`foundOf`, `src/tracker/search.ts`): `snippetOf` (`src/tracker/snippet.ts`) turns the Markdown into one line of plain text and cuts about 80 characters at words around the first match, the match in its first third, ellipses where cut. A description that does not hold the text as typed (the tracker matched words) gives its start; Huly gives `null`.
+- The row (`Snippet` in `SearchBar.tsx`, `.search__row--snippet`) shows the piece as a second line under the title, highlighted as the title is; with no piece, or a piece without the text, the label "in description" (`.search__where`) stands there. Such a hit ranks at least `RANK.description` (0.75, `match.ts`), below a title match. Recent keeps the task without its snippet.
+
+**A copied task** (`docs/trackers/copy.md`) is found by its old key: `movedByOldId` (`src/builtin/export-store.ts`) reads the built-in tracker's export records, and the row shows the new key, its old one kept as an alias that ranks as a key. A copy wins over a task found under the same old id.
+
+Live behaviour of the external trackers' search is unverified: `docs/unverified/trackers.md`, "The search bar's tracker search" and "Search by descriptions in the trackers".
+
 ## Fake state
 
-`?search=<query>` in `dev:fake` opens the bar with that query typed (`fakeQuery`; `docs/web/fake-states/machines-header.md`). An empty value opens it with Recent.
+`?search=<query>` in `dev:fake` opens the bar with that query typed (`fakeQuery`; `docs/web/fake-states/machines-header.md`). An empty value opens it with Recent. The fake tracker search (`web/src/live/fakeSearch.ts`) keeps old closed tasks 12, 27, 31, 44 and 58 of every project; with the switch on, 12, 44 (no text, the label) and 58 match by description whatever the text, and the scope's first page task comes back with a snippet. `?searchDelay=<ms>`, `?searchLimit` and `?searchTitleOnly` are in the same fake-states file.

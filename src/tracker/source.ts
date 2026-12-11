@@ -54,6 +54,13 @@ export interface TaskSource {
    */
   closedPage?(project: string, open: (status: TaskStatus) => boolean, page: PageRequest): Promise<ClosedPage<TrackerTask>>
   /**
+   * Optional. The project's tasks, open or closed, whose title holds `text` or whose number or id it is, at most `limit`,
+   * in one request to the tracker (BTN-2085): the page's search bar. Without it the bar finds only an exact id, through
+   * `tasks`. With `descriptions` (BTN-2096) it matches the descriptions too, one request still, and gives each task's
+   * `description`.
+   */
+  search?(project: string, text: string, limit: number, descriptions?: boolean): Promise<SearchedTask[]>
+  /**
    * Optional. The title and description of a task; Even Keel adds them to the launch and handoff prompts,
    * so a session needs nothing but the adapter to know its task. `brief: false` in `even-keel.config.json`
    * turns this off for projects whose sessions read the task themselves (an MCP server of the tracker).
@@ -251,6 +258,21 @@ export interface ClosedPage<T> {
 export interface TrackerTasks {
   tasks: TrackerTask[]
   statuses: string[]
+}
+
+/** A task `TaskSource.search` found (BTN-2096). */
+export type SearchedTask = TrackerTask & {
+  /**
+   * Only for a search with `descriptions`: the task's description, or the piece of it the tracker matched (GitHub);
+   * `null` — the tracker matched more than the title but gives no text (Huly). Absent — the description was not searched.
+   */
+  description?: string | null
+}
+
+/** A task `Tracker.search` found, with what `SearchedTask.description` says. */
+export interface Searched {
+  task: Task
+  description?: string | null
 }
 
 export interface TaskBrief {
@@ -464,6 +486,7 @@ export interface Tracker {
   chainTasks(project: string, rules: ChainRules): Promise<ChainTasks>
   tasks(ids: string[]): Promise<Task[]>
   closedPage?(project: string, rules: ChainRules, page: PageRequest): Promise<ClosedPage<Task>>
+  search?(project: string, text: string, limit: number, descriptions?: boolean): Promise<Searched[]>
   brief?(id: string): Promise<TaskBrief>
   complete?(id: string, status?: string): Promise<boolean>
   moveTo?(id: string, status: string): Promise<TaskStatus | null>
@@ -510,6 +533,10 @@ export function trackerOf(source: TaskSource): Tracker {
       const read = await source.closedPage!(project, (status) => !isTerminal(rules, status), page)
       return { ...read, tasks: read.tasks.map(toTask) }
     }
+  }
+  if (source.search !== undefined) {
+    tracker.search = async (project, text, limit, descriptions = false) =>
+      (await source.search!(project, text, limit, descriptions)).map(({ description, ...task }) => ({ task: toTask(task), ...(description !== undefined && { description }) }))
   }
   if (source.brief !== undefined) tracker.brief = (id) => briefWithAncestors(source, id)
   if (source.complete !== undefined) tracker.complete = (id, status) => (status === undefined ? source.complete!(id) : source.complete!(id, status))
