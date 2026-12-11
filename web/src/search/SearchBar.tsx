@@ -7,12 +7,12 @@ import { useHotkey, useHotkeyLayout } from '../hotkeys/useHotkeys.js'
 import { language, say, t } from '../i18n/index.js'
 import { cardAddress } from '../pages/OpenCard.js'
 import { projectLabel, projectOfPath, projectPath } from '../state.js'
-import { ChatIcon, ClockIcon, CloseIcon, GridIcon, ProjectsIcon, SearchIcon, ServerIcon, SlidersIcon, StackIcon } from '../ui/icons.js'
+import { ChatIcon, ClockIcon, CloseIcon, GridIcon, ProjectsIcon, SearchIcon, ServerIcon, SlidersIcon, StackIcon, TextIcon } from '../ui/icons.js'
 import { grouped, markOf, needlesOf, ranked, type Hit, type Kind } from './match.js'
 import { readRecent, usePageChats, withRecent, writeFound, writeRecent } from './pageStore.js'
 import { startAtTop } from './jump.js'
-import { withRemote, type RemoteAnswer } from './remote.js'
-import { useKeptFound, useRemoteTasks } from './useRemote.js'
+import { describable, withRemote, type RemoteAnswer } from './remote.js'
+import { useDescriptionsSwitch, useKeptFound, useRemoteTasks } from './useRemote.js'
 import { hitsOf, inScope, scopeOf, SOURCES, type Scope } from './sources.js'
 import { useSettingLanding } from './useSettingLanding.js'
 import './searchBar.css'
@@ -81,10 +81,15 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
     input.current?.focus()
   }, [])
 
-  const remote = useRemoteTasks(query, scope, tab)
+  const [descriptions, setDescriptions] = useDescriptionsSwitch()
+  // The switch stands only where tasks are searched and a tracker of the scope can match descriptions (BTN-2096).
+  const describes = scope?.kind !== 'settings' && (tab === 'all' || tab === 'task') && describable(state, scope?.kind === 'project' ? scope.project : null)
+  const remote = useRemoteTasks(query, scope, tab, descriptions && describes)
   const kept = useKeptFound(recent)
   const page = useMemo(() => hitsOf({ state, chats, current }), [state, chats, current, language])
-  const all = useMemo(() => withRemote(page, remote.tasks), [page, remote.tasks])
+  // A task found by its description matches whatever the query: while the next answer is awaited, the last one's are stale.
+  const remoteTasks = useMemo(() => (remote.waiting ? remote.tasks.filter((task) => task.snippet === undefined) : remote.tasks), [remote])
+  const all = useMemo(() => withRemote(page, remoteTasks), [page, remoteTasks])
   const needles = needlesOf(query)
   const shown = (hit: Hit) => inScope(hit, scope) && (tab === 'all' || hit.kind === tab)
   const empty = needles.length === 0
@@ -107,7 +112,8 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
     const next = withRecent(recent, hit.id)
     setRecent(next)
     writeRecent(next)
-    writeFound(page.some((each) => each.id === hit.id) || hit.kind !== 'task' ? null : hit, next)
+    const { snippet: _snippet, ...kept } = hit
+    writeFound(page.some((each) => each.id === hit.id) || hit.kind !== 'task' ? null : kept, next)
   }
   const pick = (hit: Hit) => {
     remember(hit)
@@ -226,6 +232,19 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
             spellCheck={false}
             autoComplete="off"
           />
+          {describes && (
+            <button
+              type="button"
+              className="search__switch"
+              aria-pressed={descriptions}
+              aria-label={t.search.descriptions}
+              title={t.search.descriptions}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setDescriptions(!descriptions)}
+            >
+              <TextIcon />
+            </button>
+          )}
           <kbd className="search__esc">Esc</kbd>
         </div>
         {scope?.kind !== 'settings' && (
@@ -327,10 +346,11 @@ function SearchRow({ hit, needles, place, picked, onPoint, onPick, onAside }: Ro
     event.preventDefault()
     onPick()
   }
+  const classes = ['search__row', ...(hit.closed === true ? ['search__row--closed'] : []), ...(hit.snippet !== undefined ? ['search__row--snippet'] : [])]
   return (
     <a
       href={hit.href}
-      className={hit.closed === true ? 'search__row search__row--closed' : 'search__row'}
+      className={classes.join(' ')}
       data-picked={picked}
       tabIndex={-1}
       onMouseMove={picked ? undefined : onPoint}
@@ -343,6 +363,7 @@ function SearchRow({ hit, needles, place, picked, onPoint, onPick, onAside }: Ro
       </span>
       {hit.key !== undefined && <span className="search__key">{marked(hit.key, needles)}</span>}
       {hit.title !== '' && <span className="search__title">{hit.keyOnly === true ? hit.title : marked(hit.title, needles)}</span>}
+      {hit.snippet !== undefined && <Snippet snippet={hit.snippet} needles={needles} />}
       {(place !== null || (hit.facts?.length ?? 0) > 0) && (
         <span className="search__facts">
           {place !== null && <span className="search__place">{place}</span>}
@@ -354,6 +375,20 @@ function SearchRow({ hit, needles, place, picked, onPoint, onPick, onAside }: Ro
         </span>
       )}
     </a>
+  )
+}
+
+/**
+ * The piece of a description a tracker matched (BTN-2096), marked like the title; "in description" before it where it
+ * does not hold the query (the tracker matched words) and alone where the tracker gives no text.
+ */
+function Snippet({ snippet, needles }: { snippet: string | null; needles: readonly string[] }) {
+  const holds = snippet !== null && markOf(snippet, needles) !== null
+  return (
+    <span className="search__snippet">
+      {!holds && <span className="search__where">{t.search.inDescription}</span>}
+      {snippet !== null && marked(snippet, needles)}
+    </span>
   )
 }
 

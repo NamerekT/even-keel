@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FoundTask, TaskSearch } from '../../../src/tracker/search.js'
 import { needlesOf, rankOf, type Hit } from './match.js'
-import { RemoteSearch, remoteHit, remoteText, withRemote, type RemoteAnswer } from './remote.js'
+import type { EvenKeelState } from '../../../src/state.js'
+import { describable, RemoteSearch, remoteHit, remoteText, withRemote, type RemoteAnswer } from './remote.js'
 
 const found = (id: string, extra: Partial<FoundTask> = {}): FoundTask => ({
   project: 'p-abc',
@@ -54,8 +55,16 @@ describe('RemoteSearch', () => {
     expect(last()).toMatchObject({ text: 'serv', waiting: true })
     await vi.advanceTimersByTimeAsync(300)
     expect(ask).toHaveBeenCalledTimes(1)
-    expect(ask.mock.calls[0]).toEqual(['serv', 'p-abc', expect.any(AbortSignal)])
+    expect(ask.mock.calls[0]).toEqual(['serv', 'p-abc', false, expect.any(AbortSignal)])
     expect(last()).toMatchObject({ text: 'serv', waiting: false, tasks: [found('ABC-1')] })
+  })
+
+  it('asks with the descriptions switch as it stands (BTN-2096)', async () => {
+    const ask = vi.fn(() => Promise.resolve<TaskSearch>({ tasks: [], notices: [] }))
+    const search = new RemoteSearch(ask, (answer) => answers.push(answer))
+    search.query('serv', null, true)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(ask.mock.calls[0]).toEqual(['serv', null, true, expect.any(AbortSignal)])
   })
 
   it('drops an answer to an older text that comes after a newer one is asked', async () => {
@@ -65,7 +74,7 @@ describe('RemoteSearch', () => {
     const search = new RemoteSearch(ask, (answer) => answers.push(answer))
     search.query('old', null)
     await vi.advanceTimersByTimeAsync(300)
-    const oldSignal = ask.mock.calls[0]![2] as AbortSignal
+    const oldSignal = ask.mock.calls[0]![3] as AbortSignal
     search.query('new', null)
     expect(oldSignal.aborted).toBe(true)
     await vi.advanceTimersByTimeAsync(300)
@@ -104,6 +113,24 @@ describe('RemoteSearch', () => {
   })
 })
 
+describe('describable (BTN-2096)', () => {
+  const view = (projects: string[], searches?: boolean) => ({ projects, ...(searches !== undefined && { searches }) }) as EvenKeelState['trackers'][number]
+  const state = (trackers: EvenKeelState['trackers']) =>
+    ({ trackers, config: { feeds: { 'p-abc': [{ id: 'feed-abc-gh' }] } } }) as unknown as Pick<EvenKeelState, 'trackers' | 'config'>
+
+  it('holds where the project’s own tracker or one of its feeds searches descriptions', () => {
+    expect(describable(state([view(['p-abc'], true), view(['feed-abc-gh'])]), 'p-abc')).toBe(true)
+    expect(describable(state([view(['p-abc']), view(['feed-abc-gh'], true)]), 'p-abc')).toBe(true)
+    expect(describable(state([view(['p-abc']), view(['feed-abc-gh'])]), 'p-abc')).toBe(false)
+  })
+
+  it('looks at another project’s trackers only without a project in scope', () => {
+    const trackers = [view(['p-abc']), view(['p-xyz'], true)]
+    expect(describable(state(trackers), 'p-abc')).toBe(false)
+    expect(describable(state(trackers), null)).toBe(true)
+  })
+})
+
 describe('withRemote', () => {
   const held: Hit = { ...remoteHit(found('ABC-5', { status: { name: 'Todo', category: 'ToDo' } })), facts: [] }
 
@@ -118,6 +145,15 @@ describe('withRemote', () => {
     const hits = withRemote([held], [copied])
     expect(hits).toHaveLength(1)
     expect(hits[0]!.aliases).toEqual(['ABC-12'])
+  })
+
+  it('adds the piece of the description to a task the page holds instead of a second row (BTN-2096)', () => {
+    const hits = withRemote([held], [found('ABC-5', { snippet: '…the login form hangs…' }), found('ABC-6', { snippet: null })])
+    expect(hits.map((hit) => [hit.key, hit.snippet])).toEqual([
+      ['ABC-5', '…the login form hangs…'],
+      ['ABC-6', null],
+    ])
+    expect(held.snippet).toBeUndefined()
   })
 
   it('shows a copied task under its new key and ranks it by the old one as a key', () => {

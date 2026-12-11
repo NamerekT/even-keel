@@ -10,15 +10,41 @@ import type { Scope } from './sources.js'
  * The trackers' tasks for the bar's query (BTN-2085): asked only where tasks are shown — not in the settings' scope or
  * on another kind's tab — in the scope's project, or everywhere.
  */
-export function useRemoteTasks(query: string, scope: Scope, tab: string): RemoteAnswer {
+export function useRemoteTasks(query: string, scope: Scope, tab: string, descriptions: boolean): RemoteAnswer {
   const { read } = useLive()
   const [answer, setAnswer] = useState(NO_ANSWER)
-  const search = useMemo(() => new RemoteSearch((text, project, signal) => read<TaskSearch>('tasks/search', { text, project }, { signal }), setAnswer), [])
+  const search = useMemo(
+    () => new RemoteSearch((text, project, descriptions, signal) => read<TaskSearch>('tasks/search', { text, project, descriptions }, { signal }), setAnswer),
+    [],
+  )
   useEffect(() => () => search.stop(), [search])
   const wants = scope?.kind !== 'settings' && (tab === 'all' || tab === 'task')
   const project = scope?.kind === 'project' ? scope.project : null
-  useEffect(() => search.query(wants ? remoteText(query) : null, project), [search, query, wants, project])
+  useEffect(() => search.query(wants ? remoteText(query) : null, project, descriptions), [search, query, wants, project, descriptions])
   return answer
+}
+
+const DESCRIPTIONS_KEY = 'even-keel.search.descriptions'
+
+/** The "Search descriptions" switch (BTN-2096): off by default, kept in the browser across reloads and openings. */
+export function useDescriptionsSwitch(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem(DESCRIPTIONS_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const set = (next: boolean) => {
+    setOn(next)
+    try {
+      if (next) localStorage.setItem(DESCRIPTIONS_KEY, '1')
+      else localStorage.removeItem(DESCRIPTIONS_KEY)
+    } catch {
+      // A browser without storage keeps the switch for this opening only.
+    }
+  }
+  return [on, set]
 }
 
 /**

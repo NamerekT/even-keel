@@ -10,6 +10,8 @@ export const searchRu = {
   clear: 'Очистить',
   nothing: 'Ничего не нашлось',
   searching: 'Ищу в трекере…',
+  descriptions: 'Искать по описанию',
+  inDescription: 'в описании',
   wide: 'Искать везде',
   more: (count: number) => `ещё ${count}`,
   hints: { pick: 'выбрать', open: 'открыть', newTab: 'в новой вкладке', kind: 'вид', close: 'закрыть' },

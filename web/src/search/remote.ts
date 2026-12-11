@@ -1,4 +1,5 @@
 import type { Notice } from '../../../src/notice/notice.js'
+import type { EvenKeelState } from '../../../src/state.js'
 import type { FoundTask, TaskSearch } from '../../../src/tracker/search.js'
 import { projectPath } from '../state.js'
 import { latin, type Hit } from './match.js'
@@ -27,7 +28,17 @@ export function remoteText(query: string): string | null {
   return /^[a-z][a-z0-9_]*-\d+$/.test(key) && key !== bare.toLowerCase() ? key.toUpperCase() : text
 }
 
-export type Ask = (text: string, project: string | null, signal: AbortSignal) => Promise<TaskSearch>
+/**
+ * Whether a tracker of the scope searches descriptions (BTN-2096): the project's own or any of its feeds' (`projects` of a
+ * tracker are readers: project and feed ids); no project in scope — any tracker. The "Search descriptions" switch shows
+ * only then.
+ */
+export function describable(state: Pick<EvenKeelState, 'trackers' | 'config'>, project: string | null): boolean {
+  const readers = project === null ? null : [project, ...(state.config.feeds[project] ?? []).map((feed) => feed.id)]
+  return state.trackers.some((tracker) => tracker.searches === true && (readers === null || tracker.projects.some((each) => readers.includes(each))))
+}
+
+export type Ask =(text: string, project: string | null, descriptions: boolean, signal: AbortSignal) => Promise<TaskSearch>
 
 /**
  * The bar's requests to the trackers: a query goes after a pause in typing, a newer one cancels the one in flight, and
@@ -45,8 +56,8 @@ export class RemoteSearch {
     private readonly pause = REMOTE_PAUSE_MS,
   ) {}
 
-  /** The bar's query changed: `null` text clears the answer and asks nothing. */
-  query(text: string | null, project: string | null): void {
+  /** The bar's query changed: `null` text clears the answer and asks nothing; `descriptions` — the switch (BTN-2096). */
+  query(text: string | null, project: string | null, descriptions = false): void {
     clearTimeout(this.timer)
     this.controller?.abort()
     this.controller = undefined
@@ -57,7 +68,7 @@ export class RemoteSearch {
     this.timer = setTimeout(() => {
       const controller = new AbortController()
       this.controller = controller
-      this.ask(text, project, controller.signal).then(
+      this.ask(text, project, descriptions, controller.signal).then(
         (found) => id === this.asked && this.show({ text, waiting: false, tasks: found.tasks, notices: found.notices }),
         () => id === this.asked && !controller.signal.aborted && this.show({ text, waiting: false, tasks: [], notices: [] }),
       )
@@ -88,6 +99,7 @@ export function remoteHit(task: FoundTask): Hit {
     key,
     ...(task.moved !== undefined && { aliases: [task.id] }),
     title: task.title,
+    ...(task.snippet !== undefined && { snippet: task.snippet }),
     facts: [task.status.name, ...(task.milestone === null ? [] : [task.milestone])],
     closed: isClosed(task),
     href: `${projectPath(task.project)}?task=${encodeURIComponent(key)}`,
@@ -97,7 +109,7 @@ export function remoteHit(task: FoundTask): Hit {
 
 /**
  * The page's hits with the trackers' added: a task the page holds stays the page's, taking the old id of a copy found by
- * it; the rest go after the page's.
+ * it and the piece of its description (BTN-2096); the rest go after the page's.
  */
 export function withRemote(hits: readonly Hit[], found: readonly FoundTask[]): Hit[] {
   if (found.length === 0) return [...hits]
@@ -109,7 +121,10 @@ export function withRemote(hits: readonly Hit[], found: readonly FoundTask[]): H
     if (held === undefined) {
       byId.set(hit.id, hit)
       merged.push(hit)
-    } else if (hit.aliases !== undefined) held.aliases = [...new Set([...(held.aliases ?? []), ...hit.aliases])]
+      continue
+    }
+    if (hit.aliases !== undefined) held.aliases = [...new Set([...(held.aliases ?? []), ...hit.aliases])]
+    if (hit.snippet !== undefined) held.snippet = hit.snippet
   }
   return merged
 }
