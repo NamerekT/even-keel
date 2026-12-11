@@ -20,7 +20,7 @@ async function show() {
   await act(async () => root.render(createElement(CodeBlock, null, createElement('code', null, 'npm run build\nnpm start\n'))))
 }
 
-const button = () => host.querySelector<HTMLButtonElement>('.ui-code__button')!
+const button = () => host.querySelector<HTMLButtonElement>('.icon-button')!
 const press = () => act(async () => button().click())
 const wait = (ms: number) => act(async () => vi.advanceTimersByTime(ms))
 const copied = () => host.querySelector('.ui-code')!.classList.contains('ui-code--copied')
@@ -70,7 +70,7 @@ describe('CodeBlock', () => {
   it('has no button without the clipboard', async () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: undefined })
     await show()
-    expect(host.querySelector('.ui-code__button')).toBeNull()
+    expect(host.querySelector('.icon-button')).toBeNull()
     expect(host.querySelector('pre')?.textContent).toBe('npm run build\nnpm start\n')
   })
 })

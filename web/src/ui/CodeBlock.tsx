@@ -36,7 +36,7 @@ export function CodeBlock({ children, copy: copyText, copiedMs = COPIED_MS, clas
       </pre>
       {clipboard && (
         <Tipped tip={label} className="ui-code__copy">
-          <button type="button" className="ui-code__button" aria-label={label} onClick={press}>
+          <button type="button" className="icon-button" aria-label={label} onClick={press}>
             {copied ? <CheckIcon /> : <CopyIcon />}
           </button>
         </Tipped>

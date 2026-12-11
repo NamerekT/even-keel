@@ -42,7 +42,7 @@ export function CopyMessage({ text, fade = false }: { text: string; fade?: boole
     <Tipped inline tip={label} className={`message-foot__copy${fade ? ' message-foot__fade' : ''}${copied ? ' message-foot__copy--done' : ''}`}>
       <button
         type="button"
-        className="message-foot__button"
+        className={`icon-button${copied ? ' icon-button--done' : ''}`}
         aria-label={label}
         onClick={() => void navigator.clipboard.writeText(text).then(() => setCopy((last) => last + 1), () => undefined)}
       >

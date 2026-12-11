@@ -32,7 +32,7 @@ afterEach(() => {
 })
 
 const render = (props: Parameters<typeof MessageFoot>[0]) => act(() => root.render(createElement(MessageFoot, props)))
-const copy = () => host.querySelector<HTMLButtonElement>('.message-foot__button')
+const copy = () => host.querySelector<HTMLButtonElement>('.icon-button')
 
 it('copies the markdown of the message and shows a check for a second (BTN-1954)', async () => {
   render({ text: '**Done.**', at: '2026-06-15T11:35:00Z' })

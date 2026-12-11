@@ -8,6 +8,7 @@ import noteBaselineText from './note-baseline.json?raw'
 import rowBaselineText from './row-baseline.json?raw'
 import { buttonOrderScanned, buttonOrderSpots } from './ui/buttonOrderRules.js'
 import { compareBaseline, cssViolations, violationCounts } from './ui/cssRules.js'
+import { iconButtonLookalikes, listedExceptions } from './ui/iconButtonRules.js'
 import { glueCounts, glueScanned, glueSpots } from './ui/glueRules.js'
 import { labelWrapSpots, missingLabelBases } from './ui/labelWrapRules.js'
 import { noteCounts, noteScanned, noteSpots } from './ui/noteRules.js'
@@ -130,6 +131,14 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', () =
     })
     expect(added, 'Use a token of web/src/styles.css :root instead of the literal value').toEqual([])
     expect(fewer, 'Fewer violations than the baseline: run `npm run design-baseline` and commit web/src/design-baseline.json').toEqual([])
+  })
+  it('an icon button has no style of its own outside controls.css, unless blocks.md lists it as an exception', () => {
+    const doc = readFileSync(join(root, '../../docs/design/blocks.md'), 'utf8')
+    const found = iconButtonLookalikes(sheets)
+    // `.row-action` is listed for the user's decision but lives in controls.css, which the scan skips.
+    const listed = listedExceptions(doc).filter((selector) => selector !== '.row-action')
+    expect(found.filter((selector) => !listed.includes(selector)), 'Use .icon-button (docs/design/blocks.md, "Icon button"), or list the difference under "Icon button exceptions"').toEqual([])
+    expect(listed.filter((selector) => !found.includes(selector)), 'Listed in "Icon button exceptions" but no such rule is left: remove the row').toEqual([])
   })
   it('no file glues more facts with "·" than the baseline, and the baseline is not above what is left', () => {
     const baseline = JSON.parse(glueBaselineText) as Record<string, number>

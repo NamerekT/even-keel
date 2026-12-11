@@ -60,10 +60,42 @@ Take the component that exists — the shared ones are in `web/src/ui/blocks.tsx
 ## Buttons and menus
 
 - **Buttons** — `.button`; `.button--primary`, one per card or dialog: the thing to do next; `.button--small`, a button inside a list row (Done on a chain row), so it does not make the row taller — it is declared after `.button` in `controls.css`, which it would lose to otherwise; `.button--danger`. **Order** (BTN-1932): in every row of buttons — a dialog's or a card's foot, a band's action, the buttons beside a command — the secondary ones (Cancel, Close, Back, Check again, Dismiss) stand at the left and the primary one last, at the right; `design.test.ts` refuses a primary before a secondary of its row (`buttonOrderRules.ts`, [`tokens.md`](tokens.md#guards)), and `cliOfferOf` puts the primary of a CLI's offer last. "Install" of an agent's CLI or a package is the primary wherever it is offered. A greyed button that has a reason is `aria-disabled`, not `disabled`, so the reason is reachable from the keyboard. Its label is centred by letter height (above).
-- **Row action** — a row's secondary action that repeats on every row ("Open" on `/log`) is `.row-action` (`controls.css`): a 22 px icon button that shows only while its `.row-action-host` row is hovered or focused, always on a touch screen, with the accent only on itself. "To the backlog" on a chain row and "To Todo" on a backlog row take no room at all until their row is hovered and slide out (BTN-1162, [`docs/web/project-page/chain-and-backlog.md`](../web/project-page/chain-and-backlog.md), "Into the chain and back").
+- **Row action** — a row's secondary action that repeats on every row ("Open" on `/log`) is `.row-action` (`controls.css`): a 22 px icon button with no frame and a `--surface-muted` fill (the one difference from the Icon button, listed below) that shows only while its `.row-action-host` row is hovered or focused, always on a touch screen, with the accent only on itself. "To the backlog" on a chain row and "To Todo" on a backlog row take no room at all until their row is hovered and slide out (BTN-1162, [`docs/web/project-page/chain-and-backlog.md`](../web/project-page/chain-and-backlog.md), "Into the chain and back").
+- **Icon button** (BTN-2099) — a button of one icon is `.icon-button` (`controls.css`): transparent, no frame, the icon `--fg-muted`, `--radius-control`; under the pointer a `color-mix(in srgb, var(--accent) 14%, transparent)` fill and the icon `--accent`; `:focus-visible` a 2 px `--accent` outline inside the button. 28 px, or 22 px for a dense row (`.icon-button--dense`). `.icon-button--done` is the copied state, `--lamp-done`. Used by the copy icons of a chat message, a code block and a command. A phone's larger target is a rule of the place (`.message-foot .icon-button`), not a second block. A button of one icon that looks otherwise is a listed exception: a new one is not built with a style of its own but with this class, and `design.test.ts` fails a square icon-button rule outside `controls.css` that is not in the list below.
+
 - **⋯ menu** — a rare or destructive action goes into a ⋯ menu, not next to the main one: `MoreMenu` (`web/src/ui/MoreMenu.tsx`, the account card's "Remove"); a menu of its own builds on `usePopoverMenu`. An item that cannot be done is greyed with why under it; an item that cannot be undone (Disconnect a machine, Archive or Delete a chat) is red, `danger`. A card's foot has the framed ⋯; a list row or a window's head the quiet one (`MoreMenu quiet`, BTN-1775), so a list carries no column of outlined buttons. A row that is a button holds its ⋯ as a sibling over its corner, not inside. An item may lead with a 16 px muted icon (`icon`; once one has it, every label keeps the icon's place) and may be a link to a new tab (`href`, a project chat's Remote Control, BTN-1956). The buttons of a window's head beside the quiet ⋯ are quiet too.
 - **Close** (BTN-1435) — a button that closes or removes something holds `CloseIcon` (`web/src/ui/icons.tsx`), never the `×` glyph, which sits off its line box's middle (guard). The button centres it with grid or flex, sized as the other icons of its head (16 px in a panel's or the card's 32 px button).
 - **Targets** are at least 24 px (WCAG 2.5.8), and in the header 44 px on a narrow screen (760 px and below, "Narrow" in [`docs/design.md`](../design.md)); grown with padding or an invisible `::after`, never with the text.
+
+### Icon button exceptions
+
+Kept as they were by BTN-2099; the user decides for each whether it stays or moves to `.icon-button`. A rule here differs in a frame, a fill, a size or the colour under the pointer. The list and the test's finds are the same set. No screenshots: the Linux machine's `npm run shot` has no Chromium libs (memory `linux-machine-bare-worktree-shots`).
+
+| Selector | Where | Differs |
+| --- | --- | --- |
+| `.row-action` | `controls.css`, list rows | `--surface-muted` fill, 22 px, hidden until the row is hovered |
+| `.panel__close` | `windows.css`, window head | 32 px; hover `--surface-muted` and `--fg` |
+| `.task-card__close` | `card.css`, task card | 32 px; hover `--surface-muted` and `--fg` |
+| `.task-card__remove` | `cardEdit.css`, card links, attachments, comments | 24 px |
+| `.rows__button` | `settings.css`, rule and settings tables | hover red (`--lamp-error`) |
+| `.settings__undo` | `settings.css`, a field's undo | 22 px, icon `--accent`; hover `--surface-muted` and `--fg` |
+| `.rule-table__reset` | `ruleForm.css`, rule table | 24 px; hover `--surface-muted` and `--fg` |
+| `.project__refresh` | `project.css`, project head | colour inherited; hover `--surface-muted` and `--fg` |
+| `.queue__remove` | `header.css`, queue panel | hover `--surface-muted` and `--fg` |
+| `.milestone-order__handle` | `milestoneOrder.css`, drag handle | grab cursor; hover `--surface-muted` and `--fg` |
+| `.chat__task-toggle` | `chatTask.css`, project chat's task | hover `--fg` tint (`.transcript .chat__task-toggle` in `transcript.css`) |
+| `.transcript .chat__task-toggle` | `transcript.css`, transcript | the same button with the transcript's outline offset |
+| `.chat-banner__close` | `transcriptComposer.css`, chat banner | colour inherited, 75 % opacity; hover a `currentColor` tint |
+| `.chat__unfile` | `composerFiles.css`, composer files | 18 px |
+| `.backlog__search-clear button` | `backlog.css`, backlog search | 24 px, `--radius-small` |
+| `.machine-card__page` | `machinePanel.css`, machine card | 24 px, `--radius-small`, shown on card hover; a link |
+| `.system-toggle` | `header.css`, header gear | 30 px, round |
+| `.description__attach` | `description.css`, description toolbar | 32 px, framed |
+| `.description__tool` | `description.css`, description toolbar | 28 px inside the toolbar's frame and fill |
+| `.chain__changelog` | `changelog.css`, chain head | 26 px |
+| `.chain .block__ready` | `chain.css`, chain row | 22 px, its own colours |
+| `.provider-choice__radio` | `providerChoices.css`, provider choice | a radio, not an icon button; 28 px |
+| `.ask__pencil` | `ask.css`, question's free answer | not a button, a 28 px filled mark |
 
 ## Tips
 

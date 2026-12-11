@@ -178,7 +178,7 @@ export function CommandBlock({ command, className, copyLabel = t.common.copyComm
       </pre>
       {canCopy && (
         <Tipped tip={label} className="ui-command__copy">
-          <button type="button" className="ui-command__button" aria-label={label} onClick={copy}>
+          <button type="button" className="icon-button" aria-label={label} onClick={copy}>
             {copied ? <CheckIcon /> : <CopyIcon />}
           </button>
         </Tipped>

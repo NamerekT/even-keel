@@ -13,36 +13,6 @@
   margin-left: var(--space-8);
 }
 
-.message-foot__button {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--fg-muted);
-  cursor: pointer;
-  transition:
-    background-color var(--motion-fast),
-    color var(--motion-fast);
-}
-
-.message-foot__button:hover {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
-}
-
-.message-foot__button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.message-foot__copy--done .message-foot__button {
-  color: var(--lamp-done);
-}
-
 /* A pointer that hovers on a wide screen: the foot comes with pointing at its message, its room held all the time. */
 @media (hover: hover) and (min-width: 761px) {
   .message-foot__fade {
@@ -63,7 +33,7 @@
     margin-left: -14px;
   }
 
-  .message-foot__button {
+  .message-foot .icon-button {
     width: 44px;
     height: 44px;
   }
