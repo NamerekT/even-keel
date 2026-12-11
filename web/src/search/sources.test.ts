@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { EvenKeelState } from '../../../src/state.js'
 import { setLanguage } from '../i18n/index.js'
-import type { Hit } from './match.js'
-import { settingSource } from './sources.js'
+import { needlesOf, ranked, type Hit } from './match.js'
+import { projectSource, settingSource } from './sources.js'
 
 setLanguage('en')
 
@@ -17,6 +17,37 @@ const state = {
 
 const ofMachine = (hit: Hit) => hit.id.startsWith('setting:machine:') || hit.id.includes(':machine.')
 const machineHits = (context: { current?: string; machine?: string }) => settingSource.hits({ state, chats: new Map(), ...context }).filter(ofMachine)
+
+describe('the search finds a project by its name and its folder (BTN-2097)', () => {
+  const projects = {
+    ...state,
+    projects: ['p-named', 'p-bare'],
+    projectKeys: { 'p-named': 'BTN', 'p-bare': 'XYZ' },
+    projectLabels: { 'p-named': 'BTN', 'p-bare': 'XYZ' },
+    config: {
+      projects: {
+        'p-named': { name: 'Example Keel', repo: '/home/example/projects/example-app' },
+        'p-bare': { name: null, repo: 'C:\\Projects\\demo_tool\\' },
+      },
+    },
+  } as unknown as EvenKeelState
+  const found = (query: string) => ranked(projectSource.hits({ state: projects, chats: new Map() }), needlesOf(query), null).map((hit) => hit.key)
+
+  it('finds a project with a unique key by its name, titled with it', () => {
+    expect(found('example keel')).toEqual(['BTN'])
+    expect(projectSource.hits({ state: projects, chats: new Map() })[0]).toMatchObject({ title: 'Example Keel' })
+  })
+
+  it("finds a project without a name by its folder's last segment, spaces standing for dashes and underscores", () => {
+    expect(found('demo_tool')).toEqual(['XYZ'])
+    expect(found('demo tool')).toEqual(['XYZ'])
+    expect(found('example app')).toEqual(['BTN'])
+  })
+
+  it("does not find a project by a parent folder of its path", () => {
+    expect(found('projects')).toEqual([])
+  })
+})
 
 describe("the search finds a machine's fields (BTN-2094)", () => {
   it("finds each live machine's page fields, the hub's capacity under its own label", () => {

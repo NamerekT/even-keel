@@ -22,7 +22,7 @@ const state = {
   hotkeys: {},
   profiles: { profiles: [], kinds: [] },
   trackers: [{ projects: ['p-abc'], searches: true }, { projects: ['p-xyz'] }],
-  config: { feeds: {} },
+  config: { feeds: {}, projects: { 'p-abc': { name: 'Storefront', repo: '/example/abc' }, 'p-xyz': { name: 'Warehouse', repo: '/example/xyz' } } },
 } as unknown as EvenKeelState
 
 const live = vi.hoisted(() => ({ read: vi.fn((_path: string, _params?: unknown, _options?: unknown): Promise<unknown> => new Promise(() => {})) }))

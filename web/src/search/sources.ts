@@ -4,7 +4,7 @@ import { t } from '../i18n/index.js'
 import { ROUTES, type RouteEntry } from '../routes.js'
 import { MACHINE_PARAM, severalMachines } from '../machineView.js'
 import { SETTINGS_HASH } from '../pages/settingsStore.js'
-import { projectLabel, projectPath, taskProject } from '../state.js'
+import { projectLabel, projectName, projectPath, taskProject } from '../state.js'
 import type { Hit, Kind } from './match.js'
 import { hintOf, MACHINE_PAGE_ENTRIES, MACHINE_VIEW_ENTRIES, machineHintOf, PROJECT_ENTRIES, SETTING_PARAM, SHARED_ENTRIES, type MachineEntry } from './settings.js'
 
@@ -46,15 +46,30 @@ export const taskSource: SearchSource = {
     })),
 }
 
+/** A project, titled with its name and found by its folder's last segment too, never by the folders above it. */
 export const projectSource: SearchSource = {
   kinds: ['project'],
   hits: ({ state }) =>
     state.projects.map((project) => {
       const key = state.projectKeys[project] ?? project
       const label = projectLabel(state, project)
-      const name = label.startsWith(`${key} `) ? label.slice(key.length + 1) : label === key ? '' : label
-      return { id: `project:${project}`, kind: 'project', project, key, title: name, href: projectPath(project), open: { kind: 'go' } }
+      const name = projectName(state, project) ?? (label.startsWith(`${key} `) ? label.slice(key.length + 1) : label === key ? '' : label)
+      const folder = folderOf(state.config.projects[project]?.repo)
+      return {
+        id: `project:${project}`,
+        kind: 'project',
+        project,
+        key,
+        title: name,
+        ...(folder !== '' && { hint: `${folder} ${folder.replace(/[-_]+/g, ' ')}` }),
+        href: projectPath(project),
+        open: { kind: 'go' },
+      }
     }),
+}
+
+function folderOf(repo: string | undefined): string {
+  return repo?.split(/[\\/]+/).findLast((segment) => segment !== '') ?? ''
 }
 
 /** A project's chats the page read for its chats panel: only the projects whose page was open. */
