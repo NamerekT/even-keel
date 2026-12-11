@@ -14,6 +14,7 @@ import { readRecent, usePageChats, withRecent, writeFound, writeRecent } from '.
 import { startAtTop } from './jump.js'
 import { describable, withRemote, type RemoteAnswer } from './remote.js'
 import { useDescriptionsSwitch, useKeptFound, useRemoteTasks } from './useRemote.js'
+import { activeIds, changedIds, idleGroups, launchedIds } from './idle.js'
 import { hitsOf, inScope, scopeOf, SOURCES, type Scope } from './sources.js'
 import { useSettingLanding } from './useSettingLanding.js'
 import './searchBar.css'
@@ -95,15 +96,21 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
   const needles = needlesOf(query)
   const shown = (hit: Hit) => inScope(hit, scope) && (tab === 'all' || hit.kind === tab)
   const empty = needles.length === 0
+  const idle = useMemo(() => {
+    if (!empty) return []
+    const lists = { active: activeIds(state, chats), changed: changedIds(state), launched: launchedIds(state) }
+    return idleGroups({ hits: [...all, ...kept], recent, ...lists, shown, wide: tab === 'all', projects: scope === null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [empty, all, kept, state, chats, scope, tab, recent])
   const found = useMemo(() => {
-    if (empty) return recent.flatMap((id) => [...all, ...kept].filter((hit) => hit.id === id && shown(hit)).slice(0, 1))
+    if (empty) return []
     return ranked(all.filter(shown), needles, scope?.kind === 'project' ? scope.project : (current ?? null))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, kept, query, scope, tab, recent, current])
+  }, [all, query, scope, tab, current])
   // The trackers' line in the tasks group: "Searching…" while a query waits, then why a tracker did not answer.
   const tracker = !empty && (remote.waiting || remote.notices.length > 0)
   const groups = empty ? [] : grouped(found, tab === 'all' ? GROUP_CAP : Number.POSITIVE_INFINITY, (kind) => tabOf(kind) !== null)
-  const rows = empty ? found : groups.flatMap((group) => group.hits)
+  const rows = empty ? idle.flatMap((group) => group.hits) : groups.flatMap((group) => group.hits)
 
   useEffect(() => setPicked(0), [query, scope, tab])
   useEffect(() => {
@@ -267,27 +274,29 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
           </div>
         )}
         <div className="search__list" ref={list}>
-          {empty && found.length > 0 && (
-            <>
+          {idle.map((group) => (
+            <div key={group.kind}>
               <div className="search__group">
-                <ClockIcon />
-                {t.search.recent}
-                <button
-                  type="button"
-                  className="search__clear"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => {
-                    setRecent([])
-                    writeRecent([])
-                    writeFound(null, [])
-                  }}
-                >
-                  {t.search.clear}
-                </button>
+                {group.kind === 'recent' && <ClockIcon />}
+                {group.kind === 'recent' ? t.search.recent : t.search.idle[group.kind]}
+                {group.kind === 'recent' && (
+                  <button
+                    type="button"
+                    className="search__clear"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      setRecent([])
+                      writeRecent([])
+                      writeFound(null, [])
+                    }}
+                  >
+                    {t.search.clear}
+                  </button>
+                )}
               </div>
-              {found.map(row)}
-            </>
-          )}
+              {group.hits.map(row)}
+            </div>
+          ))}
           {tracker && !groups.some((group) => group.kind === 'task') && (
             <div>
               <div className="search__group">{t.search.groups.task}</div>

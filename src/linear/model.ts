@@ -1,6 +1,6 @@
 import type { TaskRef, TrackerCard } from '../tracker/card.js'
 import { linkedFiles } from '../tracker/comments.js'
-import { closedAtOf, type StatusCategory, type TaskMilestone, type TaskPriority, type TaskStatus, type TrackerTask } from '../tracker/model.js'
+import { closedAtOf, updatedAtOf, type StatusCategory, type TaskMilestone, type TaskPriority, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import { linearMinutes, linearScale, type LinearEstimation } from './estimate.js'
 
 export interface LinearMilestone {
@@ -39,6 +39,8 @@ export interface LinearIssue {
   /** When it went done or canceled; absent — not asked. */
   completedAt?: string | null
   canceledAt?: string | null
+  /** When it last changed; absent — not asked. */
+  updatedAt?: string | null
 }
 
 export interface LinearRef {
@@ -170,6 +172,7 @@ export function toTrackerTask(issue: LinearIssue): TrackerTask {
     title: issue.title,
     status,
     ...closedAtOf(status, status.category === 'Lost' ? issue.canceledAt : issue.completedAt),
+    ...updatedAtOf(issue.updatedAt),
     blockedBy: issue.inverseRelations.nodes.filter((relation) => relation.type === 'blocks').map((relation) => relation.issue.identifier),
     parent: issue.parent?.identifier ?? null,
     subtasks: issue.children.nodes.length,

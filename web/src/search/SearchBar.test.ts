@@ -17,6 +17,8 @@ const state = {
   projectLabels: { 'p-abc': 'ABC Storefront', 'p-xyz': 'XYZ Warehouse' },
   tasks: [task('ABC-5', 'p-abc', 'Chain order'), task('ABC-6', 'p-abc', 'Project page', 'Won'), task('XYZ-7', 'p-xyz', 'Chain queue')],
   sessions: [],
+  taskSessions: {},
+  taskPrefixes: { 'p-abc': 'ABC', 'p-xyz': 'XYZ' },
   hotkeys: {},
   profiles: { profiles: [], kinds: [] },
   trackers: [{ projects: ['p-abc'], searches: true }, { projects: ['p-xyz'] }],

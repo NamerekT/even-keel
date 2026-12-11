@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_RULES } from '../chain/rules.js'
 import { fakeTask } from './fixture.js'
-import { closedAtOf, diffStatuses, isOpen, issueLink, parseTaskId, runLabelOf, runLabelText, toTask, type TaskStatus, type TrackerTask } from './model.js'
+import { closedAtOf, diffStatuses, isOpen, issueLink, parseTaskId, runLabelOf, runLabelText, toTask, type TaskStatus, type TrackerTask, updatedAtOf } from './model.js'
 import type { TrackerCard } from './card.js'
 import { trackerOf, type TaskSource } from './source.js'
 
@@ -239,5 +239,15 @@ describe('closedAtOf', () => {
     expect(closedAtOf(done, null)).toEqual({})
     expect(closedAtOf(done, undefined)).toEqual({})
     expect(closedAtOf(done, 'soon')).toEqual({})
+  })
+})
+
+describe('updatedAtOf', () => {
+  it("dates a task's last change in ISO, and gives nothing for a missing or an unreadable time (BTN-2103)", () => {
+    expect(updatedAtOf('2026-01-01T10:00:00.000+0000')).toEqual({ updatedAt: '2026-01-01T10:00:00.000Z' })
+    expect(updatedAtOf(Date.UTC(2026, 0, 1, 10))).toEqual({ updatedAt: '2026-01-01T10:00:00.000Z' })
+    expect(updatedAtOf(null)).toEqual({})
+    expect(updatedAtOf(undefined)).toEqual({})
+    expect(updatedAtOf('soon')).toEqual({})
   })
 })

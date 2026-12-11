@@ -203,6 +203,29 @@ describe('the import into the built-in tracker', () => {
     expect(await store.create({ project: ABC, title: 'next' })).toBe(6)
   })
 
+  it("dates a task's last change by the source: its change time, else its closing, else its creation (BTN-2103)", async () => {
+    const fake = fakeSource()
+    fake.tasks.push(task(8, { title: 'Edited', modifiedAt: T0 + 80_000, parent: link(3), blocks: [link(5)] }))
+    const { service } = imports(fake.source)
+    await service.start(ABC)
+    await service.settled(ABC)
+    // Task 3 has comments, files and a picture rewritten after its creation: none of them moves its time.
+    expect((await store.get(key(3)))!.updatedAt).toBe(new Date(T0 + 3000).toISOString())
+    expect((await store.get(key(5)))!.updatedAt).toBe(new Date(T0 + 50_000).toISOString())
+    expect((await store.get(key(8)))!.updatedAt).toBe(new Date(T0 + 80_000).toISOString())
+  })
+
+  it("keeps the source's time of change through the switch's last pass (BTN-2103)", async () => {
+    const fake = fakeSource()
+    fake.tasks[0] = { ...fake.tasks[0]!, modifiedAt: T0 + 1 }
+    const { service } = imports(fake.source)
+    await service.start(ABC)
+    await service.settled(ABC)
+    fake.tasks[0] = { ...fake.tasks[0]!, title: 'Renamed', labels: ['UI'], modifiedAt: T0 + 90_000 }
+    await service.switch(ABC)
+    expect((await store.get(key(3)))!.updatedAt).toBe(new Date(T0 + 90_000).toISOString())
+  })
+
   it('writes the comments by the authors, a person under the name the tracker gives', async () => {
     const { service } = imports(fakeSource().source)
     await service.start(ABC)

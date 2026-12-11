@@ -36,7 +36,7 @@ const EDITS_BATCH = 25
 const AUTHOR = 'author { login } authorAssociation'
 
 // The author marks an outsider's issue, which enters the chain only with an entry label (BTN-1123).
-const ISSUE = `id number title state stateReason closedAt ${AUTHOR}
+const ISSUE = `id number title state stateReason closedAt updatedAt ${AUTHOR}
   repository { nameWithOwner }
   parent { number repository { nameWithOwner } }
   subIssuesSummary { total }

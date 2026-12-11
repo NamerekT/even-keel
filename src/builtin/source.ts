@@ -1,7 +1,7 @@
 import { fail } from '../notice/notice.js'
 import type { Db } from '../storage/database.js'
 import { subtaskRef, type CardEdit, type TaskRef, type TrackerCard } from '../tracker/card.js'
-import { closedAtOf, numberIn, parseTaskId, type MilestonePick, type TaskStatus, type TrackerTask } from '../tracker/model.js'
+import { closedAtOf, numberIn, parseTaskId, updatedAtOf, type MilestonePick, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import type { MilestoneTask, TaskSource, TrackerPlace } from '../tracker/source.js'
 import { BACKLOG, BUILTIN_LABELS, BUILTIN_STATUSES, builtinStatus, DONE, TODO, uniqueNames, type CommentAuthor } from './model.js'
 import { builtinEditor } from './editor.js'
@@ -73,6 +73,7 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
     title: task.title,
     status: task.status,
     ...closedAtOf(task.status, task.statusAt),
+    ...updatedAtOf(task.updatedAt),
     blockedBy: ids(task.blockedBy),
     parent: task.parent === null ? null : names.name({ project: task.project, number: task.parent }),
     subtasks: task.subtasks,

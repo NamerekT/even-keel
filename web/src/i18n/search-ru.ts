@@ -7,6 +7,8 @@ export const searchRu = {
   tabs: { all: 'Все', task: 'Задачи', chat: 'Чаты', setting: 'Настройки', project: 'Проекты' },
   groups: { task: 'Задачи', chat: 'Чаты', setting: 'Настройки', project: 'Проекты', page: 'Страницы', machine: 'Машины' },
   recent: 'Недавние',
+  /** The groups of the empty field beside "Recent" (BTN-2103). */
+  idle: { active: 'Активные чаты', changed: 'Недавно изменённые задачи', launched: 'Недавно запущенные проекты' },
   clear: 'Очистить',
   nothing: 'Ничего не нашлось',
   searching: 'Ищу в трекере…',

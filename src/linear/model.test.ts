@@ -63,6 +63,11 @@ describe('linear issue to task', () => {
     expect(toTrackerTask(issue('ENG-9', { completedAt: '2026-01-02T03:04:05.000Z' }))).not.toHaveProperty('closedAt')
   })
 
+  it('dates the last change by updatedAt (BTN-2103)', () => {
+    expect(toTrackerTask(issue('ENG-7', { updatedAt: '2026-01-02T03:04:05.000Z' })).updatedAt).toBe('2026-01-02T03:04:05.000Z')
+    expect(toTrackerTask(issue('ENG-7'))).not.toHaveProperty('updatedAt')
+  })
+
   it('takes the fields the chain needs', () => {
     const raw = issue('ENG-7', {
       title: 'Add login',

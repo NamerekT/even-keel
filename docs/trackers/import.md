@@ -126,7 +126,7 @@ The run goes by stages as the copy out does, kept a task a row in `tracker_impor
 2. `linked` — blocks and relations between the project's tasks, written as they are (no loop or milestone check, no history).
 3. `attached` — the files by their `key` (`BuiltinFiles.add`), the sha of each kept in the row; the description's pictures (`images[].ref`) are rewritten to `/api/tasks/<KEY>-<n>/files/<sha>`.
 4. `journaled` — the comments in time order, a reply flat in its place; a comment's other files as links under it.
-5. `done` — the change log by its authors (`logTask` with the name). A one-value field's change with no `from` is given the `to` of that field's change before it (`withBefore`, BTN-1434: Huly gives no previous status, title or estimate), so only a field's first change may start empty. Without a change log, a closed task gets one status row at `closedAt`.
+5. `done` — the change log by its authors (`logTask` with the name). A one-value field's change with no `from` is given the `to` of that field's change before it (`withBefore`, BTN-1434: Huly gives no previous status, title or estimate), so only a field's first change may start empty. Without a change log, a closed task gets one status row at `closedAt`. Then the task's `updated_at` is set to the source's `modifiedAt`, else `closedAt`, else `createdAt` (`dated`, BTN-2103), so the steps above leave no task "changed" at the import's time; a task the sync updates gets the same.
 
 Task numbers in the texts are left as they are; a mention of a person is already their name in text (the adapter's doing).
 

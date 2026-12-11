@@ -130,6 +130,7 @@ const ISSUE_FIELDS = {
   labels: 1,
   estimation: 1,
   component: 1,
+  modifiedOn: 1,
 } as const
 const MILESTONE_FIELDS = { label: 1, targetDate: 1 } as const
 /** Huly's `MilestoneStatus.Completed` and `Canceled`. */

@@ -9,6 +9,7 @@ export const searchEn: typeof searchRu = {
   tabs: { all: 'All', task: 'Tasks', chat: 'Chats', setting: 'Settings', project: 'Projects' },
   groups: { task: 'Tasks', chat: 'Chats', setting: 'Settings', project: 'Projects', page: 'Pages', machine: 'Machines' },
   recent: 'Recent',
+  idle: { active: 'Active chats', changed: 'Recently changed tasks', launched: 'Recently run projects' },
   clear: 'Clear',
   nothing: 'Nothing found',
   searching: 'Searching the tracker…',

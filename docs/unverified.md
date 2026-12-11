@@ -408,6 +408,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 441 | [The search bar's tracker search](unverified/trackers.md#the-search-bars-tracker-search-btn-2085) | anyone searching a GitHub, Linear or Huly project for a task beyond the page | an old task is not found, a working tracker "did not answer", or GitHub's limit shows no notice | — |
 | 442 | [Search by descriptions in the trackers](unverified/trackers.md#search-by-descriptions-in-the-trackers-btn-2096) | anyone turning on "Search descriptions", and anyone searching a Jira, GitLab or Forgejo project | a task with the text in its description is not found, its row shows no piece or a wrong one, or a working tracker "did not answer the search" | — |
 | 443 | [Pictures and a long prompt attached by the Claude CLI](unverified/sessions.md#pictures-and-a-long-prompt-attached-by-the-claude-cli-btn-2102) | every Claude session that gets a picture from the chat or a prompt past the Windows command line | the model reads the picture or the parts with `Read` again, an SDK steer with a picture fails the turn, or the chat shows a raw `@"…"` | — |
+| 444 | [A task's time of change, from a live tracker](unverified/trackers.md#a-tasks-time-of-change-from-a-live-tracker-btn-2103) | anyone opening the search bar with an empty field | the "Changed" group stays empty or out of order, or a read fails with the tracker's error; type into the bar instead | — |
 
 ### Waiting for the event / not checked by choice
 

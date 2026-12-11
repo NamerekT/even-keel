@@ -48,6 +48,11 @@ export interface TrackerTask {
    */
   closedAt?: string
   /**
+   * When the task last changed, ISO, as its tracker dates it (BTN-2103): the search bar's "changed lately". Absent — a
+   * tracker that gives none; never Even Keel's own copy.
+   */
+  updatedAt?: string
+  /**
    * Opened by someone who is not one of the repository's own people, by the comments' trust rule (BTN-1123: GitHub,
    * GitLab, Forgejo, in `chainTasks` and `editor.list`). Such a task enters the chain only with an entry label
    * (`entryLabels`), and without one the tasks tools give none of its text (BTN-1125).
@@ -188,6 +193,13 @@ export function closedAtOf(status: TaskStatus, at: string | null | undefined): P
   if (isOpen(status) || at == null) return {}
   const ms = Date.parse(at)
   return Number.isNaN(ms) ? {} : { closedAt: new Date(ms).toISOString() }
+}
+
+/** `updatedAt` of a task a tracker dates `at` (any form `Date.parse` reads, or ms), as ISO; nothing for a missing or an unreadable time. */
+export function updatedAtOf(at: string | number | null | undefined): Pick<TrackerTask, 'updatedAt'> {
+  if (at == null) return {}
+  const ms = typeof at === 'number' ? at : Date.parse(at)
+  return Number.isNaN(ms) ? {} : { updatedAt: new Date(ms).toISOString() }
 }
 
 /** The statuses in their order, a name once whatever its case: the first one of a name stays (`TaskSource.statuses`). */

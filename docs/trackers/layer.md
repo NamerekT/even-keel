@@ -193,6 +193,15 @@ A closed task carries `closedAt` (BTN-1973, ISO, `closedAtOf` in `src/tracker/mo
 
 A closed task its tracker does not date takes the chain's own close when the page's state is built (`withClosedAt` in `src/chain/archive.ts`, from `shownTasks`): the merge closer's (`MergeMarks.closedAt`, the table `merge_closes`), else the archive's row (`closed_tasks.closed_at`, written at the cleanup after Done). Nothing new is stored. A task with neither stands by its last launch; only tasks with none of the three head the archive. An unverified part: [unverified](../unverified/trackers.md#the-archive-in-the-order-tasks-closed-from-a-live-tracker-btn-1973).
 
+## When a task changed
+
+A task may carry `updatedAt` (BTN-2103, ISO, `updatedAtOf` in `src/tracker/model.ts`), open or closed: the tracker's own time of its last change. The search bar's empty field lists the tasks changed lately by it (`../web/search.md`, "Scope, tabs and groups"). Even Keel keeps no copy: the time is tracker data (invariant 2). A tracker without one gives none, and its tasks stay out of that list.
+
+- The built-in tracker: `builtin_tasks.updated_at`; an import sets it to the source's time (`../trackers/import.md`, "The run").
+- GitHub: the issue's `updatedAt`; GitLab and Forgejo: `updated_at`; Jira: `updated`; Linear: `updatedAt`; Huly: `modifiedOn`.
+
+An unverified part: [unverified](../unverified/trackers.md#a-tasks-time-of-change-from-a-live-tracker-btn-2103).
+
 ## `logTime`
 
 `logTime(id, entry: TimeEntry)` with the adapter's `logsTime` (EKR-35) writes the agent's active time on a done task into the tracker's time tracking. Tally calls it once per task (`docs/tally/time.md`, "Time reports"), through the profile of the task's project as `timeTrackers` gives it. `entryMinutes` makes whole minutes, at least one. `false` — the tracker refuses time in the project and the task needs no report; any other failure throws.

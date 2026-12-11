@@ -164,6 +164,7 @@ export async function runImport(run: ImportRun, sync = false): Promise<number> {
 
   for (const { task, row } of at('journaled')) {
     await history(task, row)
+    await dated(task)
     await save({ ...rows.get(task.ref)!, stage: 'done', done: 0 })
   }
 
@@ -177,6 +178,7 @@ export async function runImport(run: ImportRun, sync = false): Promise<number> {
     const posted = await atStage({ stage: 'journal', task: task.id }, async () => (await storeAt(Date.now()).comments(keyOf(task))).length)
     await journal(task, rows.get(task.ref)!, posted)
     await history(task, rows.get(task.ref)!)
+    await dated(task)
     await save({ ...rows.get(task.ref)!, stage: 'done', done: 0 })
     run.progress?.(++through, taken)
   }
@@ -184,6 +186,17 @@ export async function runImport(run: ImportRun, sync = false): Promise<number> {
 
   function links(task: ImportTask): Promise<void> {
     return atStage({ stage: 'links', task: task.id }, () => linkTask(db, project, task, own))
+  }
+
+  /**
+   * The task's time of change is the source's, never the import's (BTN-2103): the stages above move it, and the search
+   * bar's "changed lately" would take every imported task for one just changed.
+   */
+  function dated(task: ImportTask): Promise<void> {
+    const at = task.modifiedAt ?? task.closedAt ?? task.createdAt
+    return atStage({ stage: 'history', task: task.id }, async () => {
+      await db.query('update builtin_tasks set updated_at = $3 where project_id = $1 and number = $2', [project, task.number, new Date(at).toISOString()])
+    })
   }
 
   /**

@@ -19,6 +19,8 @@ import { ago, minutes, session, task } from './fakeSessions.js'
 import { LAUNCH_DAYS } from './fakeCommands.js'
 
 const REWORK = { labels: ['Переделка'] }
+/** Minutes since a fake task's tracker changed it, for the empty search bar's "Changed" group (BTN-2103); the rest have no time. */
+const CHANGED: Record<string, number> = { 'ABC-14': 12, 'ABC-19': 45, 'DEMO-8': 95, 'OPS-3': 160, 'ABC-20': 400, 'ABC-1': 9000 }
 export const KEY_LIMIT_AGENTS: Record<string, string> = { spend: 'claude', spendUnknown: 'claude', credit: 'claude', codexCredit: 'codex', opencodeCredit: 'opencode', copilotMonthly: 'copilot' }
 
 const LAUNCH_PATTERN: Record<string, number[]> = {
@@ -75,7 +77,7 @@ export function fakeState(
     task('OPS-1', 'Резервное копирование', 'Done', 'Won'),
     task('OPS-2', 'Ротация логов службы', 'Todo', 'ToDo'),
     task('OPS-3', 'Проверка свободного места на диске перед запуском', 'Todo', 'ToDo', ['OPS-2']),
-  ]
+  ].map((each) => (CHANGED[each.id] === undefined ? each : { ...each, updatedAt: ago(CHANGED[each.id]!) }))
   return {
     startedAt: ago(180),
     demo: null,

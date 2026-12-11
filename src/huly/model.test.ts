@@ -41,6 +41,12 @@ const issue = (id: string, identifier: string, status: string, blockedBy?: strin
 })
 
 describe('toTasks', () => {
+  it('dates the last change by modifiedOn (BTN-2103)', () => {
+    const [dated, bare] = toTasks([{ ...issue('i1', 'ABC-1', 'custom-review'), modifiedOn: Date.UTC(2026, 0, 2, 3, 4, 5) }, issue('i2', 'ABC-2', 'custom-review')], statuses, new Map(), [])
+    expect(dated!.updatedAt).toBe('2026-01-02T03:04:05.000Z')
+    expect(bare).not.toHaveProperty('updatedAt')
+  })
+
   it('maps an issue to a task with its status name and category', () => {
     const tasks = toTasks([issue('i1', 'ABC-1', 'custom-review')], statuses, new Map(), [])
     expect(tasks).toEqual([

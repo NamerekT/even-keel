@@ -1,6 +1,6 @@
 import { RepoMap } from '../github/model.js'
 import type { TaskAttachment, TaskRef, TrackerCard } from '../tracker/card.js'
-import { closedAtOf, PRIORITIES, type TaskMilestone, type TaskPriority, type TaskStatus, type TextEdit, type TrackerTask } from '../tracker/model.js'
+import { closedAtOf, PRIORITIES, updatedAtOf, type TaskMilestone, type TaskPriority, type TaskStatus, type TextEdit, type TrackerTask } from '../tracker/model.js'
 
 export interface ForgejoMilestone {
   id: number
@@ -35,6 +35,7 @@ export interface ForgejoIssue {
   /** Who opened it: an outsider's issue enters the chain only with an entry label (BTN-1123). */
   user?: { login: string } | null
   closed_at?: string | null
+  updated_at?: string | null
 }
 
 export interface ForgejoComment {
@@ -81,6 +82,7 @@ export function toTrackerTask(issue: ForgejoIssue, blockedBy: ForgejoIssue[], re
     title: issue.title,
     status,
     ...closedAtOf(status, issue.closed_at),
+    ...updatedAtOf(issue.updated_at),
     blockedBy: blockedBy.map((each) => idOf(repos, each)),
     parent: null,
     subtasks: 0,

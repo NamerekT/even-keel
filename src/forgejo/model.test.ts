@@ -33,6 +33,11 @@ describe('forgejo model', () => {
     expect(toTrackerTask(issue({ closed_at }), [], repos)).not.toHaveProperty('closedAt')
   })
 
+  it('dates the last change by updated_at (BTN-2103)', () => {
+    expect(toTrackerTask(issue({ updated_at: '2026-01-02T03:04:05Z' }), [], repos).updatedAt).toBe('2026-01-02T03:04:05.000Z')
+    expect(toTrackerTask(issue({}), [], repos)).not.toHaveProperty('updatedAt')
+  })
+
   it('makes a card with both directions of the dependencies and the comments in time order', () => {
     const card = toCard(issue({ body: null }), [issue({ number: 2, state: 'closed', title: 'Blocker' })], [issue({ number: 9, title: 'Waits' })], [comment(3, { user: null }), comment(1)], repos)
     expect(card).toMatchObject({

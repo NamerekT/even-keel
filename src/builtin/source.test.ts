@@ -200,6 +200,14 @@ describe('the built-in tracker as a task source', () => {
     expect(dates(await source.tasks!(['ABC-1']))).toEqual({ 'ABC-1': expected['ABC-1'] })
   })
 
+  it("dates a task's last change by its own row (BTN-2103)", async () => {
+    const at = (iso: string) => new BuiltinStore(db, undefined, () => new Date(iso))
+    await at('2026-01-01T00:00:00Z').create({ project: ABC, title: 'Made' })
+    await at('2026-01-04T00:00:00Z').edit({ project: ABC, number: 1 }, { field: 'title', from: 'Made', to: 'Renamed' })
+    const [task] = (await source.chainTasks(ABC, open)).tasks
+    expect(task!.updatedAt).toBe('2026-01-04T00:00:00.000Z')
+  })
+
   it('gives a closed task with its labels: the "Outside the chain" archive keeps the excluded ones (BTN-1673)', async () => {
     await store.create({ project: ABC, title: 'Hand work', status: 'Done' })
     await store.relabel({ project: ABC, number: 1 }, { add: ['Manual', 'Bug'], remove: [] })

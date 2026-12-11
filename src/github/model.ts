@@ -1,5 +1,5 @@
 import type { TaskAttachment, TaskRef, TrackerCard } from '../tracker/card.js'
-import { closedAtOf, PRIORITIES, type TaskPriority, type TaskStatus, type TrackerTask } from '../tracker/model.js'
+import { closedAtOf, PRIORITIES, updatedAtOf, type TaskPriority, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import type { TrackerPlace } from '../tracker/source.js'
 import { uploadsIn } from './uploads.js'
 
@@ -23,6 +23,8 @@ export interface GithubIssue extends IssueRef {
   milestone: { number: number; title: string; dueOn: string | null } | null
   /** When it last closed; absent — not asked. */
   closedAt?: string | null
+  /** When it last changed; absent — not asked. */
+  updatedAt?: string | null
   /** The issue's author, which the chain's reads ask for (BTN-1123): absent — not asked, taken as trusted. */
   author?: { login: string } | null
   authorAssociation?: string
@@ -187,6 +189,7 @@ export function toTrackerTask(issue: GithubIssue, repos: RepoMap, trusted: (who:
     title: issue.title,
     status,
     ...closedAtOf(status, issue.closedAt),
+    ...updatedAtOf(issue.updatedAt),
     blockedBy: issue.blockedBy.nodes.map((ref) => repos.idOf(ref)),
     parent: issue.parent === null ? null : repos.idOf(issue.parent),
     subtasks: issue.subIssuesSummary.total,

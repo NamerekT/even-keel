@@ -24,6 +24,11 @@ describe('GitLab issue model', () => {
     expect(toTrackerTask(issue({ closed_at }), [], projects)).not.toHaveProperty('closedAt')
   })
 
+  it('dates the last change by updated_at (BTN-2103)', () => {
+    expect(toTrackerTask(issue({ updated_at: '2026-01-02T03:04:05.000+01:00' }), [], projects).updatedAt).toBe('2026-01-02T02:04:05.000Z')
+    expect(toTrackerTask(issue({}), [], projects)).not.toHaveProperty('updatedAt')
+  })
+
   it('reads the time estimate as hours for the chain and minutes for the card', () => {
     const sized = issue({ time_stats: { time_estimate: 5400 } })
     expect(toTrackerTask(sized, [], projects).estimate).toBe(1.5)

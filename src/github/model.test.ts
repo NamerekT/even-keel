@@ -96,6 +96,11 @@ describe('github issue to task', () => {
     expect(toTrackerTask(issue(7, { state: 'OPEN', closedAt }), repos)).not.toHaveProperty('closedAt')
   })
 
+  it('dates the last change by updatedAt (BTN-2103)', () => {
+    expect(toTrackerTask(issue(7, { updatedAt: '2026-01-02T03:04:05Z' }), repos).updatedAt).toBe('2026-01-02T03:04:05.000Z')
+    expect(toTrackerTask(issue(7), repos)).not.toHaveProperty('updatedAt')
+  })
+
   it('takes the status from the state and its reason', () => {
     expect(toTrackerTask(issue(7, { state: 'CLOSED', stateReason: 'NOT_PLANNED' }), repos).status).toEqual({ name: 'Not planned', category: 'Lost' })
   })

@@ -1,5 +1,5 @@
 import { subtaskRef, type TaskComment, type TaskRef, type TrackerCard } from '../tracker/card.js'
-import { uniqueStatuses, type StatusCategory, type TaskPriority, type TaskStatus, type TrackerTask } from '../tracker/model.js'
+import { uniqueStatuses, updatedAtOf, type StatusCategory, type TaskPriority, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import type { TrackerVocabulary } from '../tracker/source.js'
 import { tracker } from './ids.js'
 
@@ -31,6 +31,8 @@ export interface HulyIssueDoc {
   estimation?: number
   /** The `_id` of the issue's component; absent or `null` — none. */
   component?: string | null
+  /** When it last changed, ms; absent — not asked. */
+  modifiedOn?: number
 }
 
 export interface HulyLabelDoc {
@@ -130,6 +132,7 @@ export function toTasks(
       id: issue.identifier,
       title: issue.title,
       status: toStatus(status),
+      ...updatedAtOf(issue.modifiedOn),
       blockedBy: (issue.blockedBy ?? []).flatMap((ref) => identifierById.get(ref._id) ?? []),
       // `parents` runs from the nearest parent to the root.
       parent: issue.parents?.[0]?.identifier ?? null,

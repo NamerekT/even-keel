@@ -274,6 +274,12 @@ The chain's archive orders closed tasks by when they closed (`closedAt` on the t
 
 If it is wrong, a task closed by hand without a launch stands at the archive's top again, or a read fails with the tracker's error. **Workaround:** none needed; the tracker lists its closed tasks in their order. To check: on the DT GitHub sandbox close by hand one issue of a milestone the chain reads, a day after the last task the chain closed: its row stands last in the archive, under the chain's.
 
+## A task's time of change, from a live tracker (BTN-2103)
+
+The search bar's empty field lists the tasks changed lately by `updatedAt` (`docs/trackers/layer.md`, "When a task changed"). Checked by unit tests of each adapter's mapping on canned answers, of the built-in tracker's database and of the import on an in-memory source. Assumed: GitHub's GraphQL `updatedAt`, GitLab's and Forgejo's `updated_at`, Jira's `updated`, Linear's `updatedAt` and Huly's `modifiedOn` come back in the chain's reads as the adapters ask for them, in a form `Date.parse` reads; asking Linear for one more scalar keeps the read under its complexity limit; Huly's `modifiedOn` moves on a change a person would call one (a status, a title, a comment) and not on the chain's own reads.
+
+If it is wrong, the "Changed" group of the empty search bar stays empty or lists tasks in a wrong order, or a read fails with the tracker's error. **Workaround:** type into the bar; the tracker lists its tasks by update. To check: on the DT GitHub sandbox edit an old issue's title by hand, open the search bar on the project with an empty field: the issue heads "Changed" within a poll; the same on a Huly sandbox task by a comment.
+
 ## The archive's count without label-excluded tasks on GitHub (BTN-2000)
 
 The chain's archive count leaves out the closed tasks an excluding label keeps out (`PageRequest.uncounted`, `docs/trackers/layer.md`, "closedPage — the archive"); on GitHub the same GraphQL query subtracts the `totalCount` of a second `issues(states, labels:)` connection. Checked by a unit test on a canned answer only. Assumed: GitHub's `labels:` filter matches a label by name ignoring its case and surrounding spaces, as the rules compare excluding labels, and counts an issue with two excluding labels once; the second connection costs nothing that brings the query near its rate limit.

@@ -1,5 +1,5 @@
 import type { TaskAttachment, TaskRef, TrackerCard } from '../tracker/card.js'
-import { closedAtOf, PRIORITIES, type TaskPriority, type TaskStatus, type TextEdit, type TrackerTask } from '../tracker/model.js'
+import { closedAtOf, PRIORITIES, updatedAtOf, type TaskPriority, type TaskStatus, type TextEdit, type TrackerTask } from '../tracker/model.js'
 import type { TrackerPlace } from '../tracker/source.js'
 import { GitlabUploads } from './uploads.js'
 
@@ -28,6 +28,7 @@ export interface GitlabIssue extends GitlabRef {
   /** The estimate in seconds; 0 — none. */
   time_stats?: { time_estimate?: number }
   closed_at?: string | null
+  updated_at?: string | null
   /** Who opened it: an outsider's issue enters the chain only with an entry label (BTN-1123). */
   author?: { id: number; username: string } | null
 }
@@ -90,7 +91,7 @@ const milestoneOf = (milestone: GitlabMilestone | null) => milestone === null ? 
 export function toTrackerTask(issue: GitlabIssue, links: GitlabLink[], projects: ProjectMap, hierarchy: Hierarchy = EMPTY_HIERARCHY): TrackerTask {
   const status = gitlabStatus(issue.state)
   return {
-    id: projects.idOf(issue), title: issue.title, status, ...closedAtOf(status, issue.closed_at),
+    id: projects.idOf(issue), title: issue.title, status, ...closedAtOf(status, issue.closed_at), ...updatedAtOf(issue.updated_at),
     blockedBy: links.filter((link) => link.link_type === 'is_blocked_by').map((link) => projects.idOf(link)),
     parent: hierarchy.parent === null ? null : projects.idOf(hierarchy.parent), subtasks: hierarchy.children.length,
     milestone: milestoneOf(issue.milestone), priority: gitlabPriority(issue.labels), labels: issue.labels,
