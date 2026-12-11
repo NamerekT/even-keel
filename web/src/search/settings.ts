@@ -1,12 +1,19 @@
+import { NOTICE_KINDS, PROJECT_KINDS, type NoticeKind } from '../../../src/notice/kinds.js'
+import { PROTECTION_GROUPS } from '../../../src/sessions/protection.js'
+import type { EvenKeelState } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
+import { noticeTexts } from '../i18n/notice-choices.js'
+import { notifyTexts } from '../i18n/notify-texts.js'
 import { protectionMessages } from '../i18n/protection.js'
+import { severalMachines } from '../machineView.js'
 import type { GroupId as ProjectGroup } from '../pages/projectSettingsDraft.js'
+import { SHARE_KEYS } from '../pages/settingsParts.js'
 import type { GroupId as SharedGroup } from '../pages/sharedGroups.js'
 
 /**
  * The settings the search bar finds (BTN-2087): each field by its label on the page, in the page's language, its help
  * matched with a lower weight. A field is found on the page by the same label, so an entry here must give the text the
- * page draws. The list is kept by hand for now; how a new setting is kept from falling out of it is BTN-2090.
+ * page draws. `coverage.test.ts` draws every tab and fails on a field no entry finds (BTN-2090).
  */
 export interface SettingEntry<G extends string> {
   /** Stable across languages: the address's `?setting=` and "Recent" keep it. */
@@ -14,34 +21,86 @@ export interface SettingEntry<G extends string> {
   group: G
   label: () => string
   hint?: () => string
+  /**
+   * The labels of the pieces drawn inside this setting (a table's columns, a list of switches, a time's ends): matched
+   * as its help is, the landing goes to the setting itself.
+   */
+  parts?: (state: EvenKeelState) => readonly string[]
+  /** Whether the page draws the field in this state; found only then. Without it — always. */
+  when?: (state: EvenKeelState) => boolean
 }
 
-const entry = <G extends string>(group: G, id: string, label: () => string, hint?: () => string): SettingEntry<G> => ({ id, group, label, ...(hint !== undefined && { hint }) })
+type More = Pick<SettingEntry<string>, 'parts' | 'when'>
+
+const entry = <G extends string>(group: G, id: string, label: () => string, hint?: () => string, more: More = {}): SettingEntry<G> => ({
+  id,
+  group,
+  label,
+  ...(hint !== undefined && { hint }),
+  ...more,
+})
+
+/** The text a setting is matched by below its label: its help and its pieces' labels. */
+export function hintOf(entry: SettingEntry<string>, state: EvenKeelState): string | undefined {
+  const all = [entry.hint?.(), ...(entry.parts?.(state) ?? [])].filter((each): each is string => each !== undefined && each !== '')
+  return all.length === 0 ? undefined : all.join('\n')
+}
+
+/** The columns of the agents' table, the same on both pages. */
+const providerParts = () => [t.settings.model, t.settings.account, t.shared.autoCompactWindow, t.shared.execution, t.shared.cli]
+/** Every switch of Protection and its notes. */
+const protectionParts = () => {
+  const text = protectionMessages()
+  return [text.inherit, ...PROTECTION_GROUPS.map((group) => text.groups[group]), text.allTrackers, text.limitsLabel]
+}
+const shareParts = () => SHARE_KEYS.map((key) => t.shared[key])
+/** The project's place in each tracker, its label naming the tracker. */
+const trackerParts = (state: EvenKeelState) => [
+  t.profiles.field,
+  t.wizard.trackerField,
+  ...state.profiles.kinds.filter((kind) => kind.tracker).map((kind) => t.settings.trackerProject(kind.kind, kind.title)),
+]
+/** A banner's switch: its own entry, so "branch protection" lands on it. */
+const notice = <G extends string>(group: G) => (kind: NoticeKind) => entry(group, `notice.${kind}`, () => noticeTexts().kinds[kind])
+const SHARED_NOTICE_KINDS = (Object.keys(NOTICE_KINDS) as NoticeKind[]).filter((kind) => kind !== 'cli.versions')
+/** With machines elsewhere the shared `parallel` is this machine's capacity, set on its page (BTN-1272). */
+const capacityOwn = (state: EvenKeelState) => severalMachines(state) && state.ownMachine !== undefined
 
 /** The fields of Even Keel's own settings page, by its groups. */
 export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
+  entry('trackers', 'profiles', () => t.profiles.title, () => t.profiles.hint),
+  entry('packages', 'catalog', () => t.packages.catalog, () => t.packages.catalogHint),
+  entry('packages', 'looseKeys', () => t.packages.looseKeys, () => t.packages.looseKeysTip),
   entry('chain', 'unattended', () => t.status.unattended, () => t.status.unattendedHint),
-  entry('chain', 'parallel', () => t.shared.parallel, () => t.shared.parallelHint),
-  entry('chain', 'switchOnLimit', () => t.shared.switchOnLimit, () => t.shared.switchOnLimitHint),
+  entry('chain', 'parallel', () => t.shared.parallel, () => t.shared.parallelHint, { when: (state) => !capacityOwn(state) }),
+  entry('chain', 'capacity', () => t.machinePage.capacityOwn, () => t.machinePage.sharedHint, { when: capacityOwn }),
+  entry('chain', 'switchOnLimit', () => t.shared.switchOnLimit, () => t.shared.switchOnLimitHint, { when: severalMachines }),
   entry('chain', 'brief', () => t.settings.brief, () => t.settings.briefHint),
   entry('chain', 'fillMilestone', () => t.settings.fillMilestone, () => t.settings.fillMilestoneHint),
   entry('chain', 'defaultGit', () => t.shared.defaultGit, () => t.shared.defaultGitHint),
   entry('rules', 'statuses', () => t.settings.ruleStatuses, () => t.settings.ruleStatusesHint),
   entry('rules', 'labels', () => t.settings.ruleLabels, () => t.settings.ruleLabelsHint),
   entry('rules', 'milestones', () => t.settings.milestones, () => t.settings.milestonesHint),
-  entry('models', 'provider', () => t.settings.provider, () => t.shared.providerHint),
+  // A tracker profile's rules are a tab of the rules group (BTN-66): found by their labels, landing on the switch of whose rules.
+  entry('rules', 'ruleScopes', () => t.shared.ruleScopes, undefined, {
+    parts: () => [t.profiles.moves.title, t.profiles.moves.start, t.profiles.moves.review, t.profiles.moves.done],
+    when: (state) => state.profiles.profiles.some((profile) => state.profiles.kinds.some((kind) => kind.kind === profile.kind && kind.tracker)),
+  }),
+  entry('models', 'provider', () => t.settings.provider, () => t.shared.providerHint, { parts: providerParts }),
   entry('models', 'cliCheck', () => t.shared.cliCheck, () => t.shared.cliCheckHint),
   entry('models', 'prompt', () => t.settings.prompt, () => t.shared.promptHint),
   entry('models', 'modelPrompts', () => t.shared.modelPrompts, () => t.shared.modelPromptsHint),
   entry('models', 'promptLanguage', () => t.shared.promptLanguage),
   entry('machines', 'machinesAddress', () => t.shared.machinesAddress, () => t.shared.machinesAddressHint),
+  // With several machines "+ Machine" is at the foot of the machines panel instead.
+  entry('machines', 'addMachine', () => t.machines.title, () => t.machines.addHint, { when: (state) => !severalMachines(state) }),
   entry('sessions', 'trim', () => t.status.trim, () => t.status.trimHint),
   entry('sessions', 'hiddenSkills', () => t.shared.hiddenSkills, () => t.shared.hiddenSkillsHint),
-  entry('sessions', 'protection', () => protectionMessages().title, () => protectionMessages().hint),
-  entry('sessions', 'context', () => t.shared.context, () => t.shared.contextHint),
+  entry('sessions', 'protection', () => protectionMessages().title, () => protectionMessages().hint, { parts: protectionParts }),
+  entry('sessions', 'context', () => t.shared.context, () => t.shared.contextHint, { parts: () => [t.shared.contextWarn, t.shared.contextDanger] }),
   entry('sessions', 'contextHandoffs', () => t.shared.contextHandoffs, () => t.shared.contextHandoffsHint),
   entry('sessions', 'checkpointTokens', () => t.shared.checkpointTokens, () => t.shared.checkpointTokensHint),
-  entry('sessions', 'checkpointShares', () => t.shared.checkpointShares, () => t.shared.checkpointSharesHint),
+  entry('sessions', 'checkpointShares', () => t.shared.checkpointShares, () => t.shared.checkpointSharesHint, { parts: shareParts }),
   entry('sessions', 'cacheTtl', () => t.shared.cacheTtl, () => t.shared.cacheTtlHint),
   entry('sessions', 'keepWarm', () => t.shared.keepWarm, () => t.shared.keepWarmHint),
   entry('sessions', 'chatSessions', () => t.shared.chatSessions, () => t.shared.chatSessionsHint),
@@ -52,18 +111,26 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('ci', 'fixTask', () => t.settings.fixTask, () => t.settings.fixTaskHint),
   entry('ci', 'rerun', () => t.settings.rerunFailed, () => t.settings.rerunFailedHint),
   entry('ci', 'landingHold', () => t.settings.landingHold, () => t.settings.landingHoldHint),
+  entry('notify', 'quiet', () => notifyTexts().quietOn, () => notifyTexts().quietHint, { parts: () => [notifyTexts().from, notifyTexts().to, notifyTexts().zone] }),
+  entry('notify', 'urgent', () => notifyTexts().urgent, () => notifyTexts().urgentHint),
+  entry('notify', 'preview', () => notifyTexts().preview, () => notifyTexts().previewHint),
+  ...SHARED_NOTICE_KINDS.map(notice('notices' as const)),
   entry('page', 'language', () => t.shared.language),
   entry('page', 'theme', () => t.shared.theme, () => t.shared.themeHint),
   entry('page', 'updatesCheck', () => t.shared.updatesCheck, () => t.shared.updatesCheckHint),
   entry('page', 'updatesNotify', () => t.shared.updatesNotify, () => t.shared.updatesNotifyHint),
   entry('page', 'attachmentLimit', () => t.shared.attachmentLimit, () => t.shared.attachmentLimitHint),
   entry('signIn', 'allowedHosts', () => t.shared.allowedHosts, () => t.shared.allowedHostsHint),
+  entry('signIn', 'ownerKey', () => t.secrets.token, () => t.secrets.tokenHint),
   entry('backup', 'backupDir', () => t.shared.backupDir, () => t.shared.backupDirHint),
   entry('backup', 'backupKeep', () => t.shared.backupKeep, () => t.shared.backupKeepHint),
   entry('backup', 'memoryMirror', () => t.shared.memoryMirror, () => t.shared.memoryMirrorHint),
-  entry('stats', 'compare', () => t.shared.compare, () => t.shared.compareHint),
+  entry('stats', 'tally', () => t.tally.where, () => t.tally.whereHint),
+  entry('stats', 'classifier', () => t.secrets.classifier, () => t.secrets.classifierHint, { parts: () => [t.secrets.llmUrl, t.secrets.llmKey, t.secrets.llmModel, t.secrets.llmDictation] }),
+  entry('stats', 'compare', () => t.shared.compare, () => t.shared.compareHint, { parts: () => [t.shared.minTasks, t.shared.minSessions, t.shared.days] }),
   entry('stats', 'otherBelow', () => t.shared.otherBelow, () => t.shared.otherBelowHint),
   entry('stats', 'moves', () => t.shared.moves, () => t.shared.movesHint),
+  entry('stats', 'leaks', () => t.leaks.settingsRow),
 ]
 
 /** The fields of a project's settings panel, by its tabs. */
@@ -74,23 +141,28 @@ export const PROJECT_ENTRIES: readonly SettingEntry<ProjectGroup>[] = [
   entry('repo', 'changelog', () => t.settings.changelog, () => t.settings.changelogHint),
   entry('repo', 'testProject', () => t.settings.testProject, () => t.settings.testProjectHint),
   entry('repo', 'slot', () => t.settings.slot, () => t.settings.slotHint),
-  entry('repo', 'mergeInto', () => t.settings.mergeInto, () => t.settings.mergeIntoHint),
-  entry('repo', 'carryAgent', () => t.settings.carryAgent, () => t.settings.carryAgentHint),
+  // "Carry the agent" shows only once the project merges into another: a piece of that field.
+  entry('repo', 'mergeInto', () => t.settings.mergeInto, () => t.settings.mergeIntoHint, { parts: () => [t.settings.carryAgent] }),
   entry('repo', 'color', () => t.settings.color, () => t.settings.colorHint),
+  entry('tracker', 'tracker', () => t.wizard.trackerPick, () => t.wizard.trackerPickHint, { parts: trackerParts }),
   entry('tracker', 'intakeLabel', () => t.settings.intakeLabel, () => t.settings.intakeLabelHint),
   entry('tracker', 'fillMilestone', () => t.settings.fillMilestone, () => t.settings.fillMilestoneHint),
-  entry('tracker', 'statuses', () => t.settings.ruleStatuses, () => t.settings.ruleStatusesHint),
-  entry('tracker', 'labels', () => t.settings.ruleLabels, () => t.settings.ruleLabelsHint),
-  entry('tracker', 'milestones', () => t.settings.milestones, () => t.settings.milestonesHint),
-  entry('sessions', 'provider', () => t.settings.provider, () => t.settings.providerHint),
+  // The rules are in the window the source's "Configure" opens: found by their labels, landing on the card of the sources.
+  entry('tracker', 'feeds', () => t.settings.feeds, () => t.settings.feedsHint, { parts: () => [t.settings.ruleStatuses, t.settings.ruleLabels, t.settings.milestones] }),
+  entry('sessions', 'provider', () => t.settings.provider, () => t.settings.providerHint, { parts: providerParts }),
   entry('sessions', 'continueCutOff', () => t.settings.continueCutOff, () => t.settings.continueCutOffHint),
+  entry('sessions', 'brief', () => t.settings.brief, () => t.settings.briefHint),
   entry('sessions', 'prompt', () => t.settings.prompt, () => t.settings.promptHint),
+  entry('sessions', 'promptLanguage', () => t.shared.promptLanguage),
   entry('sessions', 'beforeStart', () => t.settings.beforeStart, () => t.settings.beforeStartHint),
-  entry('sessions', 'standards', () => t.settings.standards.title, () => t.settings.standards.hint),
-  entry('sessions', 'protection', () => protectionMessages().title, () => protectionMessages().hint),
+  entry('sessions', 'standards', () => t.settings.standards.title, () => t.settings.standards.hint, {
+    parts: () => [t.settings.standards.doc, t.settings.standards.files, t.settings.standards.except, t.settings.standards.shots],
+  }),
+  entry('sessions', 'protection', () => protectionMessages().title, () => protectionMessages().hint, { parts: protectionParts }),
   entry('sessions', 'contextHandoffs', () => t.shared.contextHandoffs, () => t.shared.contextHandoffsHint),
   entry('sessions', 'checkpointTokens', () => t.shared.checkpointTokens, () => t.shared.checkpointTokensHint),
-  entry('sessions', 'checkpointShares', () => t.shared.checkpointShares, () => t.shared.checkpointSharesHint),
+  entry('sessions', 'checkpointShares', () => t.shared.checkpointShares, () => t.shared.checkpointSharesHint, { parts: shareParts }),
+  entry('sessions', 'cacheTtl', () => t.shared.cacheTtl, () => t.shared.cacheTtlHint),
   entry('ci', 'guard', () => t.settings.guard, () => t.settings.guardHint),
   entry('ci', 'check', () => t.settings.check, () => t.settings.checkHint),
   entry('ci', 'afterGreen', () => t.settings.afterGreen, () => t.settings.afterGreenHint),
@@ -101,8 +173,10 @@ export const PROJECT_ENTRIES: readonly SettingEntry<ProjectGroup>[] = [
   entry('ci', 'rerun', () => t.settings.rerunFailed, () => t.settings.rerunFailedHint),
   entry('ci', 'landingHold', () => t.settings.landingHold, () => t.settings.landingHoldHint),
   entry('ci', 'pullRequests', () => t.settings.pullRequests, () => t.settings.pullRequestsHint),
-  entry('machines', 'width', () => t.pool.width, () => t.pool.widthHint),
-  entry('machines', 'componentLanes', () => t.pool.componentLanes, () => t.pool.componentLanesHint),
+  entry('machines', 'width', () => t.pool.width, () => t.pool.widthHint, { when: severalMachines }),
+  entry('machines', 'componentLanes', () => t.pool.componentLanes, () => t.pool.componentLanesHint, { when: severalMachines }),
+  entry('notices', 'notify', () => notifyTexts().projectTitle, undefined, { parts: () => [notifyTexts().project] }),
+  ...PROJECT_KINDS.map(notice('notices' as const)),
 ]
 
 /** The address parameter that names a setting to land on: `?setting=<id>`. */

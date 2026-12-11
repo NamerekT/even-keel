@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import type { EvenKeelState } from '../../src/state.js'
 import { pickLanguage, say, sentence, setAccountNames, setLanguage, setProjectLabels, t } from './i18n/index.js'
@@ -29,7 +29,6 @@ import { AddAccountDialog } from './layout/AddAccountDialog.js'
 import { CliConsent } from './layout/CliCopies.js'
 import { AccountsPage } from './pages/Accounts.js'
 import { EventLogPage } from './pages/EventLogPage.js'
-import { LOG_PATH } from './layout/eventLog.js'
 import { knownSessions, knownTasks, pruneDrafts } from './pages/chatDraft.js'
 import { Home } from './pages/Home.js'
 import { MachinePage } from './pages/MachinePage.js'
@@ -37,12 +36,30 @@ import { NotFound } from './pages/NotFound.js'
 import { Project } from './pages/Project.js'
 import { ProjectAddPage } from './pages/ProjectAdd.js'
 import { SetupPage } from './pages/Setup.js'
-import { SETUP } from './pages/setupSteps.js'
 import { SharedSettings } from './pages/SharedSettings.js'
 import { StatusPage } from './pages/StatusPage.js'
 import { StatsPage } from './stats/StatsPage.js'
 import { LeaksPage } from './leaks/LeaksPage.js'
 import { ToolsPage } from './tools/ToolsPage.js'
+import { ROUTES, type RouteId } from './routes.js'
+
+/** The page of each route of `ROUTES`; a new route without one here does not compile. */
+const PAGES: Record<RouteId, (state: EvenKeelState) => ReactNode> = {
+  home: (state) => <Home state={state} />,
+  stats: (state) => <StatsPage state={state} />,
+  leaks: (state) => <LeaksPage state={state} />,
+  log: (state) => <EventLogPage state={state} />,
+  accounts: (state) => <AccountsPage state={state} />,
+  settings: (state) => <SharedSettings state={state} />,
+  tools: (state) => <ToolsPage state={state} />,
+  status: (state) => <StatusPage state={state} />,
+  project: (state) => <ProjectRoute state={state} />,
+  machine: (state) => <MachinePage state={state} />,
+  projectAdd: (state) => <ProjectAddPage state={state} />,
+  setup: (state) => <SetupPage state={state} />,
+  legacyAdd: () => <LegacyAdd />,
+  notFound: () => <NotFound />,
+}
 
 export function App() {
   const { state, link, blocked } = useLive()
@@ -89,20 +106,9 @@ export function App() {
           ) : (
             <BasementSlot.Provider value={basement}>
               <Routes>
-                <Route path="/" element={<Home state={state} />} />
-                <Route path="/p/:id" element={<ProjectRoute state={state} />} />
-                <Route path="/projects/add" element={<ProjectAddPage state={state} />} />
-                <Route path="/stats" element={<StatsPage state={state} />} />
-                <Route path="/leaks" element={<LeaksPage state={state} />} />
-                <Route path={LOG_PATH} element={<EventLogPage state={state} />} />
-                <Route path={SETUP} element={<SetupPage state={state} />} />
-                <Route path="/tools" element={<ToolsPage state={state} />} />
-                <Route path="/settings" element={<SharedSettings state={state} />} />
-                <Route path="/status" element={<StatusPage state={state} />} />
-                <Route path="/accounts" element={<AccountsPage state={state} />} />
-                <Route path="/accounts/add" element={<LegacyAdd />} />
-                <Route path="/machines/:id" element={<MachinePage state={state} />} />
-                <Route path="*" element={<NotFound />} />
+                {ROUTES.map((route) => (
+                  <Route key={route.id} path={route.path} element={PAGES[route.id](state)} />
+                ))}
               </Routes>
               <PageCard state={state} />
             </BasementSlot.Provider>

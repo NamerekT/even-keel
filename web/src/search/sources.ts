@@ -1,12 +1,12 @@
 import type { ChatCard } from '../../../src/chats/model.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
-import { LOG_PATH } from '../layout/eventLog.js'
+import { ROUTES, type RouteEntry } from '../routes.js'
 import { severalMachines } from '../machineView.js'
 import { SETTINGS_HASH } from '../pages/settingsStore.js'
 import { projectLabel, projectPath, taskProject } from '../state.js'
 import type { Hit, Kind } from './match.js'
-import { PROJECT_ENTRIES, SETTING_PARAM, SHARED_ENTRIES } from './settings.js'
+import { hintOf, PROJECT_ENTRIES, SETTING_PARAM, SHARED_ENTRIES } from './settings.js'
 
 /** What a source reads: the page's state, what the page fetched on its own (a project's chats) and the project of the page. */
 export interface SearchContext {
@@ -104,22 +104,13 @@ export const sessionSource: SearchSource = {
     }),
 }
 
-/** The page's own pages, by the names the header and the menus give them. */
+/** The page's own pages that `ROUTES` finds by a title, by the names the header and the menus give them. */
 export const pageSource: SearchSource = {
   kinds: ['page'],
   hits: () =>
-    (
-      [
-        ['home', t.search.home, '/'],
-        ['stats', t.header.stats, '/stats'],
-        ['leaks', t.leaks.title, '/leaks'],
-        ['log', t.events.log, LOG_PATH],
-        ['accounts', t.account.title, '/accounts'],
-        ['settings', t.header.settings, '/settings'],
-        ['tools', t.header.tools, '/tools'],
-        ['status', t.statusPage.title, '/status'],
-      ] as const
-    ).map(([id, title, href]) => ({ id: `page:${id}`, kind: 'page', project: null, title, href, open: { kind: 'go' } })),
+    ROUTES.flatMap((route: RouteEntry): Hit[] =>
+      'title' in route.search ? [{ id: `page:${route.id}`, kind: 'page', project: null, title: route.search.title(), href: route.path, open: { kind: 'go' } }] : [],
+    ),
 }
 
 /** The pool's machines the hub has now, once it has more than one. */
@@ -146,25 +137,25 @@ export const settingSource: SearchSource = {
     const own =
       project === undefined
         ? []
-        : PROJECT_ENTRIES.filter((entry) => entry.group !== 'machines' || severalMachines(state)).map(
+        : PROJECT_ENTRIES.filter((entry) => entry.when?.(state) ?? true).map(
             (entry): Hit => ({
               id: `setting:${project}:${entry.id}`,
               kind: 'setting',
               project,
               title: entry.label(),
-              ...(entry.hint !== undefined && { hint: entry.hint() }),
+              ...withHint(entry, state),
               facts: [t.settings.groups[entry.group]],
               href: `${projectPath(project)}?${SETTING_PARAM}=${entry.id}#${SETTINGS_HASH}`,
               open: { kind: 'go' },
             }),
           )
-    const shared = SHARED_ENTRIES.filter((entry) => entry.id !== 'switchOnLimit' || severalMachines(state)).map(
+    const shared = SHARED_ENTRIES.filter((entry) => entry.when?.(state) ?? true).map(
       (entry): Hit => ({
         id: `setting:shared:${entry.id}`,
         kind: 'setting',
         project: null,
         title: entry.label(),
-        ...(entry.hint !== undefined && { hint: entry.hint() }),
+        ...withHint(entry, state),
         // Beside a project's own, a shared one says it is shared.
         facts: project === undefined ? [t.shared[entry.group]] : [t.search.shared, t.shared[entry.group]],
         href: `/settings?${SETTING_PARAM}=${entry.id}`,
@@ -195,4 +186,9 @@ export function inScope(hit: Hit, scope: Scope): boolean {
   if (scope === null) return true
   if (scope.kind === 'settings') return hit.kind === 'setting'
   return hit.project === scope.project || hit.kind === 'setting'
+}
+
+function withHint(entry: Parameters<typeof hintOf>[0], state: EvenKeelState): { hint?: string } {
+  const hint = hintOf(entry, state)
+  return hint === undefined ? {} : { hint }
 }

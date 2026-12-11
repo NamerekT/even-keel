@@ -18,6 +18,7 @@ const state = {
   tasks: [task('ABC-5', 'p-abc', 'Chain order'), task('ABC-6', 'p-abc', 'Project page', 'Won'), task('XYZ-7', 'p-xyz', 'Chain queue')],
   sessions: [],
   hotkeys: {},
+  profiles: { profiles: [], kinds: [] },
 } as unknown as EvenKeelState
 
 vi.mock('../live/context.js', () => ({ useLive: () => ({ state }) }))
