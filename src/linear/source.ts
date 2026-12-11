@@ -5,7 +5,7 @@ import { trackedFetch } from '../tracker/diagnostics.js'
 import { labelKey, resolveLabels, type NamedLabel } from '../tracker/labels.js'
 import { limitOfResponse, TrackerRateLimited, untilOf } from '../tracker/rate-limit.js'
 import { subtaskRef } from '../tracker/card.js'
-import { parseTaskId, uniqueStatuses, type TaskPriority, type TrackerTask } from '../tracker/model.js'
+import { numberIn, parseTaskId, uniqueStatuses, type TaskPriority, type TrackerTask } from '../tracker/model.js'
 import { fileGone } from '../tracker/import.js'
 import { TrackerNotFound, type TaskFile, type TaskSource, type TrackerPlace } from '../tracker/source.js'
 import { graphqlBody } from './answer.js'
@@ -304,6 +304,22 @@ export async function connectLinear(settings: LinearSettings, timeoutMs: number,
         Object.fromEntries(filters.map((filter, index) => [`f${index}`, filter])),
       )
       return Object.values(data).flatMap((connection): TrackerTask[] => connection.nodes.map(toTrackerTask))
+    },
+
+    // A filter, not `searchIssues`: that one matches descriptions and comments too, and the bar matches the title alone.
+    async search(key, text, limit) {
+      const { team, project } = placeOf(key)
+      const number = numberIn(text, team)
+      const filter: IssueFilter = {
+        team: { key: { eq: team } },
+        ...(project !== null && { project: { name: { eq: project } } }),
+        or: [{ title: { containsIgnoreCase: text.trim() } }, ...(number === null ? [] : [{ number: { eq: number } }])],
+      }
+      const { issues } = await graphql<{ issues: { nodes: LinearIssue[] } }>(
+        `query($filter: IssueFilter!, $first: Int!) { issues(first: $first, filter: $filter, orderBy: updatedAt) { nodes { ${ISSUE} } } }`,
+        { filter, first: Math.min(PAGE, Math.max(1, limit)) },
+      )
+      return issues.nodes.map(toTrackerTask)
     },
 
     async brief(id) {

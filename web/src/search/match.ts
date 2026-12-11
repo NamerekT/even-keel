@@ -16,6 +16,8 @@ export interface Hit {
   project: string | null
   /** A task's or a project's key, shown in monospace and matched as a key. */
   key?: string
+  /** Other keys it is found by as by its own and never shown: the old key of a task copied into another tracker (BTN-2085). */
+  aliases?: string[]
   title: string
   /** Matched below anything in the title and never shown: a setting's help (BTN-2087). */
   hint?: string
@@ -58,6 +60,7 @@ export function rankOf(hit: Hit, needles: readonly string[]): number {
   const title = hit.keyOnly === true ? '' : hit.title.toLowerCase()
   const hint = hit.hint?.toLowerCase() ?? ''
   let best = 0
+  for (const alias of hit.aliases ?? []) if (needles.includes(alias.toLowerCase())) best = RANK.key
   for (const needle of needles) {
     const number = /^\d+$/.test(needle) ? needle : null
     if (key !== '' && (key === needle || (number !== null && key.endsWith(`-${number}`)))) best = Math.max(best, RANK.key)

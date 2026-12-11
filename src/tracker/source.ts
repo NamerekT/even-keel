@@ -54,6 +54,12 @@ export interface TaskSource {
    */
   closedPage?(project: string, open: (status: TaskStatus) => boolean, page: PageRequest): Promise<ClosedPage<TrackerTask>>
   /**
+   * Optional. The project's tasks, open or closed, whose title holds `text` or whose number or id it is, at most `limit`,
+   * in one request to the tracker (BTN-2085): the page's search bar. Without it the bar finds only an exact id, through
+   * `tasks`.
+   */
+  search?(project: string, text: string, limit: number): Promise<TrackerTask[]>
+  /**
    * Optional. The title and description of a task; Even Keel adds them to the launch and handoff prompts,
    * so a session needs nothing but the adapter to know its task. `brief: false` in `even-keel.config.json`
    * turns this off for projects whose sessions read the task themselves (an MCP server of the tracker).
@@ -464,6 +470,7 @@ export interface Tracker {
   chainTasks(project: string, rules: ChainRules): Promise<ChainTasks>
   tasks(ids: string[]): Promise<Task[]>
   closedPage?(project: string, rules: ChainRules, page: PageRequest): Promise<ClosedPage<Task>>
+  search?(project: string, text: string, limit: number): Promise<Task[]>
   brief?(id: string): Promise<TaskBrief>
   complete?(id: string, status?: string): Promise<boolean>
   moveTo?(id: string, status: string): Promise<TaskStatus | null>
@@ -511,6 +518,7 @@ export function trackerOf(source: TaskSource): Tracker {
       return { ...read, tasks: read.tasks.map(toTask) }
     }
   }
+  if (source.search !== undefined) tracker.search = async (project, text, limit) => (await source.search!(project, text, limit)).map(toTask)
   if (source.brief !== undefined) tracker.brief = (id) => briefWithAncestors(source, id)
   if (source.complete !== undefined) tracker.complete = (id, status) => (status === undefined ? source.complete!(id) : source.complete!(id, status))
   if (source.moveTo !== undefined) tracker.moveTo = (id, status) => source.moveTo!(id, status)

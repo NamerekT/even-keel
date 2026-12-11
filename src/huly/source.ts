@@ -1,5 +1,5 @@
 import type { TaskUpload } from '../tracker/editor.js'
-import type { TaskStatus, TrackerTask } from '../tracker/model.js'
+import { numberIn, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import { TrackerNotFound, type TaskSource, type TrackerPlace } from '../tracker/source.js'
 import { hulyClient, type HulyPackage } from './client.js'
 import { collabUpdater } from './collab.js'
@@ -354,6 +354,19 @@ export async function connectHuly(credentials: HulyCredentials, timeoutMs: numbe
     },
     async tasks(identifiers) {
       const [issues, statuses] = await Promise.all([findIssues({ identifier: { $in: identifiers } }), findStatuses()])
+      return resolve(issues, statuses)
+    },
+    // `$like` on the title, not the full-text `$search`: that one matches descriptions too, and the bar matches the title alone.
+    async search(project, text, limit) {
+      const space = await spaceOf(project)
+      const number = numberIn(text, space.identifier)
+      const pattern = `%${text.trim().replace(/[%_\\]/g, (char) => `\\${char}`)}%`
+      const [titled, numbered, statuses] = await Promise.all([
+        client.findAll<HulyIssueDoc>(tracker.class.Issue, { space: space._id, title: { $like: pattern } }, { projection: ISSUE_FIELDS, sort: { modifiedOn: -1 }, limit }),
+        number === null ? [] : findIssues({ space: space._id, number }),
+        findStatuses(),
+      ])
+      const issues = [...numbered, ...titled.filter((issue) => !numbered.some((each) => each._id === issue._id))].slice(0, limit)
       return resolve(issues, statuses)
     },
     async brief(identifier) {

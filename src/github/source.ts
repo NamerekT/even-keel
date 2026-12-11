@@ -4,7 +4,7 @@ import { resolveLabels, type NamedLabel } from '../tracker/labels.js'
 import { fileGone, type ImportGone } from '../tracker/import.js'
 import { limitOfResponse, TrackerRateLimited, untilOf } from '../tracker/rate-limit.js'
 import { subtaskRef } from '../tracker/card.js'
-import { parseTaskId, type TaskStatus, type TextEdit, type TrackerTask } from '../tracker/model.js'
+import { numberIn, parseTaskId, type TaskStatus, type TextEdit, type TrackerTask } from '../tracker/model.js'
 import { TrackerNotFound, type TaskFile, type TaskSource, type TrackerPlace } from '../tracker/source.js'
 import { GITHUB_STATUSES, githubStatus, RepoMap, toCard, toTrackerTask, type GithubAuthored, type GithubCardIssue, type GithubIssue, type IssueState, type Repo } from './model.js'
 import { githubEditor } from './editor.js'
@@ -378,6 +378,24 @@ export async function connectGithub(
       const tasks = [...openIssues, ...closedIssues.flat().filter((issue) => !isOpen(issue))].map((issue) => toTrackerTask(issue, repos, trusted))
       const edits = await editsOf(repo, openIssues.filter((issue) => toTrackerTask(issue, repos, trusted).outsider === true))
       return { tasks: tasks.map((task) => (edits.has(task.id) ? { ...task, edited: edits.get(task.id)! } : task)), statuses: GITHUB_STATUSES.map((status) => status.name) }
+    },
+
+    async search(project, text, limit) {
+      const repo = repoOf(project)
+      const number = numberIn(text, repos.projectKey(project))
+      const words = text.replace(/"/g, ' ').trim()
+      // One request: the title search and, for a number, that issue itself, whatever its title.
+      const query = `query($q: String!, $first: Int!) {
+  search(query: $q, type: ISSUE, first: $first) { nodes { ... on Issue { ${ISSUE} } } }
+  ${number === null ? '' : `repository(owner: ${JSON.stringify(repo.owner)}, name: ${JSON.stringify(repo.name)}) { issue(number: ${number}) { ${ISSUE} } }`}
+}`
+      const data = await graphql<{ search: { nodes: (GithubIssue | Record<string, never>)[] }; repository?: { issue: GithubIssue | null } | null }>(query, {
+        q: `repo:${repo.owner}/${repo.name} is:issue in:title "${words}"`,
+        first: Math.min(PAGE, Math.max(1, limit)),
+      })
+      const exact = data.repository?.issue ?? null
+      const found = data.search.nodes.filter((node): node is GithubIssue => 'number' in node && node.number !== exact?.number)
+      return [...(exact === null ? [] : [exact]), ...found].slice(0, limit).map((issue) => toTrackerTask(issue, repos, trusted))
     },
 
     async closedPage(project, open, { after, limit, uncounted = [] }) {

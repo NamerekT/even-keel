@@ -7,6 +7,7 @@ import type { LabelChange } from './labels.js'
 import type { TrackerLink } from './link.js'
 import type { Tracker } from './source.js'
 import type { ReaderTasks } from './readers.js'
+import { searchTasks, type SearchDeps } from './search.js'
 import { toTask, type TaskStatus } from './model.js'
 import type { TaskRun } from '../sessions/runs.js'
 
@@ -28,6 +29,8 @@ export interface TaskControlDeps {
   /** The run kept for the project's task; its change goes into the tracker's history. */
   runOf?(project: string, task: string): TaskRun | undefined
   broadcast(): void
+  /** What the search bar's tasks beyond the page need besides the above (BTN-2085); without it the search finds nothing. */
+  search?: Omit<SearchDeps, 'readerTasks' | 'disabled'>
 }
 
 export function taskControl(deps: TaskControlDeps): TaskControl {
@@ -163,6 +166,10 @@ export function taskControl(deps: TaskControlDeps): TaskControl {
       await refreshers.get(readerFor(project!, task))?.()
     },
     known: (tasks) => knownTasks(deps, tasks.slice(0, KNOWN_LIMIT)),
+    search: async (text, project) =>
+      deps.search === undefined
+        ? { tasks: [], notices: [] }
+        : searchTasks({ ...deps.search, readerTasks, ...(deps.disabled !== undefined && { disabled: deps.disabled }) }, text, project),
     refresh: async (project) => {
       // The page's refresh asks the forges too: otherwise a pull request is seen only by the minute's poll.
       const [read] = await Promise.all([deps.refreshProject(project), deps.pollReviews(project)])

@@ -4,13 +4,15 @@ import { useLocation, useMatch, useNavigate } from 'react-router'
 import type { EvenKeelState } from '../../../src/state.js'
 import { formatCombo } from '../hotkeys/combo.js'
 import { useHotkey, useHotkeyLayout } from '../hotkeys/useHotkeys.js'
-import { language, t } from '../i18n/index.js'
+import { language, say, t } from '../i18n/index.js'
 import { cardAddress } from '../pages/OpenCard.js'
 import { projectLabel, projectOfPath, projectPath } from '../state.js'
 import { ChatIcon, ClockIcon, CloseIcon, GridIcon, ProjectsIcon, SearchIcon, ServerIcon, SlidersIcon, StackIcon } from '../ui/icons.js'
 import { grouped, markOf, needlesOf, ranked, type Hit, type Kind } from './match.js'
-import { readRecent, usePageChats, withRecent, writeRecent } from './pageStore.js'
+import { readRecent, usePageChats, withRecent, writeFound, writeRecent } from './pageStore.js'
 import { startAtTop } from './jump.js'
+import { withRemote, type RemoteAnswer } from './remote.js'
+import { useKeptFound, useRemoteTasks } from './useRemote.js'
 import { hitsOf, inScope, scopeOf, SOURCES, type Scope } from './sources.js'
 import { useSettingLanding } from './useSettingLanding.js'
 import './searchBar.css'
@@ -79,15 +81,20 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
     input.current?.focus()
   }, [])
 
-  const all = useMemo(() => hitsOf({ state, chats, current }), [state, chats, current, language])
+  const remote = useRemoteTasks(query, scope, tab)
+  const kept = useKeptFound(recent)
+  const page = useMemo(() => hitsOf({ state, chats, current }), [state, chats, current, language])
+  const all = useMemo(() => withRemote(page, remote.tasks), [page, remote.tasks])
   const needles = needlesOf(query)
   const shown = (hit: Hit) => inScope(hit, scope) && (tab === 'all' || hit.kind === tab)
   const empty = needles.length === 0
   const found = useMemo(() => {
-    if (empty) return recent.flatMap((id) => all.filter((hit) => hit.id === id && shown(hit)))
+    if (empty) return recent.flatMap((id) => [...all, ...kept].filter((hit) => hit.id === id && shown(hit)).slice(0, 1))
     return ranked(all.filter(shown), needles, scope?.kind === 'project' ? scope.project : (current ?? null))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, query, scope, tab, recent, current])
+  }, [all, kept, query, scope, tab, recent, current])
+  // The trackers' line in the tasks group: "Searching…" while a query waits, then why a tracker did not answer.
+  const tracker = !empty && (remote.waiting || remote.notices.length > 0)
   const groups = empty ? [] : grouped(found, tab === 'all' ? GROUP_CAP : Number.POSITIVE_INFINITY, (kind) => tabOf(kind) !== null)
   const rows = empty ? found : groups.flatMap((group) => group.hits)
 
@@ -100,6 +107,7 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
     const next = withRecent(recent, hit.id)
     setRecent(next)
     writeRecent(next)
+    writeFound(page.some((each) => each.id === hit.id) || hit.kind !== 'task' ? null : hit, next)
   }
   const pick = (hit: Hit) => {
     remember(hit)
@@ -250,6 +258,7 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
                   onClick={() => {
                     setRecent([])
                     writeRecent([])
+                    writeFound(null, [])
                   }}
                 >
                   {t.search.clear}
@@ -258,10 +267,17 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
               {found.map(row)}
             </>
           )}
+          {tracker && !groups.some((group) => group.kind === 'task') && (
+            <div>
+              <div className="search__group">{t.search.groups.task}</div>
+              <TrackerLine remote={remote} />
+            </div>
+          )}
           {groups.map((group) => (
             <div key={group.kind}>
               <div className="search__group">{t.search.groups[group.kind]}</div>
               {group.hits.map(row)}
+              {group.kind === 'task' && tracker && <TrackerLine remote={remote} />}
               {group.more > 0 && tabOf(group.kind) !== null && (
                 <button type="button" className="search__more" onMouseDown={(event) => event.preventDefault()} onClick={() => setTab(tabOf(group.kind)!)}>
                   {t.search.more(group.more)}
@@ -269,7 +285,7 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
               )}
             </div>
           ))}
-          {!empty && found.length === 0 && (
+          {!empty && found.length === 0 && !remote.waiting && (
             <div className="search__empty">
               {t.search.nothing}
               {scope !== null && (
@@ -338,6 +354,27 @@ function SearchRow({ hit, needles, place, picked, onPoint, onPick, onAside }: Ro
         </span>
       )}
     </a>
+  )
+}
+
+/** The trackers' line under the page's tasks: a spinner while the query waits, then why a tracker found nothing. */
+function TrackerLine({ remote }: { remote: RemoteAnswer }) {
+  if (remote.waiting) {
+    return (
+      <div className="search__wait" role="status">
+        <span className="search__spinner" aria-hidden="true" />
+        {t.search.searching}
+      </div>
+    )
+  }
+  return (
+    <>
+      {remote.notices.map((notice) => (
+        <div key={JSON.stringify(notice)} className="search__notice" role="status">
+          {say(notice)}
+        </div>
+      ))}
+    </>
   )
 }
 

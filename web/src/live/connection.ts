@@ -93,6 +93,8 @@ export interface LiveSource {
 export interface QueryOptions {
   /** Sent as the card or the tab closes: the browser carries a small enough body through even after the page is gone. */
   keepalive?: boolean
+  /** Cancels the request: the search bar's older query once a newer one goes (BTN-2085). */
+  signal?: AbortSignal
 }
 
 export interface LiveDeps {

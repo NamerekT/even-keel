@@ -12,7 +12,7 @@ import { TrackerRateLimited } from '../tracker/rate-limit.js'
 import type { OpenedExportTarget } from '../tracker/export-target.js'
 import { builtinControl } from './control.js'
 import { BuiltinExports, type ExportState } from './export.js'
-import { ExportRecords } from './export-store.js'
+import { ExportRecords, movedByOldId } from './export-store.js'
 import { isExporting } from './exporting.js'
 import { BuiltinFiles } from './files.js'
 import { builtinSource } from './source.js'
@@ -298,6 +298,11 @@ describe('BuiltinExports', () => {
     await exports.start(ABC, TARGET)
     await exports.settled(ABC)
     expect((await control.search('Parent', null))[0]).toMatchObject({ id: 'ABC-1', moved: { key: 'GH-1', url: 'https://github.example.com/GH-1' } })
+    // The search bar finds it by the old id, whatever tracker the project is on now (BTN-2085).
+    expect(await movedByOldId(db, ' abc-1', { [ABC]: 'ABC' })).toEqual([
+      { project: ABC, id: 'ABC-1', title: 'Parent', status: expect.objectContaining({ category: expect.any(String) }), milestone: 'v1', moved: { key: 'GH-1', url: 'https://github.example.com/GH-1' } },
+    ])
+    expect(await movedByOldId(db, 'ABC-1', { [ABC]: 'XYZ' })).toEqual([])
     const card = await builtinSource(db, PLACES).card('ABC-2')
     expect(card.parent).toMatchObject({ id: 'ABC-1', moved: { key: 'GH-1' } })
     expect(card.blockedBy).toMatchObject([{ id: 'ABC-1', moved: { key: 'GH-1' } }])

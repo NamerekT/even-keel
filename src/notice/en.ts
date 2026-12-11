@@ -651,6 +651,9 @@ export const en = {
   'task.pastBacklog': (p: { task: string }) => `${p.task} is no longer in a backlog status`,
   'task.cannotMoveMilestone': (p: { task: string }) => `the tracker of ${p.task} cannot change its milestone`,
   'tracker.noProject': (p: { project: string }) => `no connected tracker serves the project ${p.project}`,
+  'search.rateLimited': (p: { tracker: string; minutes?: number }) =>
+    `${p.tracker} refused the search for its rate limit; ${p.minutes === undefined ? 'try again in a minute' : `try again in ${p.minutes} min`}. The list shows what the page holds.`,
+  'search.failed': (p: { tracker: string }) => `${p.tracker} did not answer the search; the list shows what the page holds.`,
   'changelog.cannotList': (p: { project: string }) => `changelog: the tracker of ${p.project} cannot list the tasks of a milestone`,
   'changelog.empty': (p: { milestone: string }) => `changelog: ${p.milestone} has no done task to write a draft from`,
   'changelog.noAgent': (p: { project: string }) => `changelog: the agent of the account ${p.project} runs on cannot write a draft`,

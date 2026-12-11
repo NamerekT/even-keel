@@ -9,7 +9,8 @@ import { mergeCheck } from '../chain/mainci.js'
 import { pullReadiness } from '../review/open.js'
 import { guardedFiles, outsiderHold } from '../review/outsider.js'
 import { CONFIG_REPOSITORY } from '../memory/git/config-copy.js'
-import { DEFAULT_BRANCH, isPlain, projectLabel, projectsByAccount, RULE_KEYS, runSettings } from '../config.js'
+import { DEFAULT_BRANCH, idPrefixOf, isPlain, projectLabel, projectsByAccount, readerIds, readersOf, RULE_KEYS, runSettings } from '../config.js'
+import { movedByOldId } from '../builtin/export-store.js'
 import { runGit } from '../git/run.js'
 import { gitSetup } from '../git/setup.js'
 import { withDismissed } from '../notice/kinds.js'
@@ -815,6 +816,13 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       setRun: (project, task, run) => ctx.setTaskRun(project, task, run),
       runOf: (project, task) => ctx.runOfTask(project, task),
       broadcast: () => ctx.hub.broadcastSoon('state', ctx.getState),
+      search: {
+        projects: () => Object.keys(ctx.configStore.current.projects),
+        readers: (project) => readerIds(ctx.configStore.current, project),
+        linkOf: ctx.linkOf,
+        prefixOf: (reader) => idPrefixOf(readersOf(ctx.configStore.current), reader),
+        moved: (text, projects) => movedByOldId(ctx.db, text, Object.fromEntries(projects.map((project) => [project, ctx.configStore.current.keys[project] ?? project]))),
+      },
     }),
     changelog: async (project, milestone, op) => {
       if (!Object.hasOwn(ctx.configStore.current.projects, project)) throw fail('chain.unknownProject', { project })

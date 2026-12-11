@@ -646,6 +646,9 @@ export const noticesRu: NoticeTexts = {
   'task.pastBacklog': (p) => `${p.task} уже не в статусе бэклога`,
   'task.cannotMoveMilestone': (p) => `трекер ${p.task} не умеет менять веху задачи`,
   'tracker.noProject': (p) => `проект ${p.project} не обслуживает ни один подключённый трекер`,
+  'search.rateLimited': (p) =>
+    `${p.tracker} отказал в поиске из-за лимита запросов; ${p.minutes === undefined ? 'попробуйте через минуту' : `попробуйте через ${p.minutes} мин`}. В списке — то, что есть на странице.`,
+  'search.failed': (p) => `${p.tracker} не ответил на поиск; в списке — то, что есть на странице.`,
   'changelog.cannotList': (p) => `трекер ${p.project} не умеет перечислять задачи вехи`,
   'changelog.empty': (p) => `в ${p.milestone} нет ни одной сделанной задачи, черновик писать не из чего`,
   'changelog.noAgent': (p) => `агент аккаунта, на котором идёт ${p.project}, не умеет писать черновик`,

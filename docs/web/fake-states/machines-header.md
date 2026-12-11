@@ -91,8 +91,12 @@ npm run shot -- '/?signIn&lang=ru' 'dialog[open]' --click '.sign-in__wide:has-te
 | Parameter | What it shows |
 | --- | --- |
 | `?search=<query>` | the search bar open with that query typed, on any page (`docs/web/search.md`): on `/p/ABC` with the project's chip, on `/` without one. An empty value shows Recent; `zzzz` shows "Nothing found" with "Search everywhere"; a Russian-layout query such as `фис-6` finds ABC-6 |
+| `&searchDelay=<ms>` | the fake tracker search answers after that many ms (300 by default); `99999` keeps "Searching the tracker…" on. It finds the old closed tasks 12, 27, 31, 44 and 58 of every project by title or number: `old`, `server`, `44`, unless the page holds that key (ABC-12); `ABC-27` was copied and shows as ABCGH-127 |
+| `&searchLimit` | the tracker search refuses for GitHub's rate limit: the page's own hits stay, with the notice under them |
 
 ```sh
+npm run shot -- '/p/ABC?search=server&searchDelay=99999' --name search-waiting --size 1600x1000 --settle 600
+npm run shot -- '/?search=ABC-27' --name search-moved --size 1600x1000 --settle 5000
 npm run shot -- '/p/ABC?search=abc' --name search-project --size 1600x1000 --settle 600
 npm run shot -- '/?search=abc' --name search-home --size 1600x1000 --settle 600
 npm run shot -- '/p/ABC?search=abc' --name search-phone --size 390x844 --settle 600

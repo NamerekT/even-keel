@@ -298,6 +298,29 @@
   color: var(--fg);
 }
 
+/* The trackers' line under the page's tasks (BTN-2085): the spinner stands where a row's kind icon stands. */
+.search__wait,
+.search__notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 36px;
+  padding: var(--space-6) var(--space-8);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.search__spinner {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-inline: 2px;
+  border: 2px solid var(--fg-muted);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin var(--motion-spin) linear infinite;
+}
+
 .search__empty {
   display: flex;
   flex-direction: column;

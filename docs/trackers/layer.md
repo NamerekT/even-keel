@@ -177,6 +177,10 @@ Checked live on all three ([verified](../verified/trackers.md)).
 - GitHub: GraphQL `issues(states: CLOSED, orderBy: UPDATED_AT DESC)` with `totalCount` and `endCursor`, up to 100 a page; GitHub has no order by closing time either. `uncounted` subtracts the `totalCount` of a second `issues(states, labels:)` connection in the same query ([unverified](../unverified/trackers.md#the-archives-count-without-label-excluded-tasks-on-github-btn-2000)).
 - Linear has none: its GraphQL gives no count of a filtered query. Jira, GitLab and Forgejo have none yet.
 
+## `search` — the search bar
+
+`search(project, text, limit)` (BTN-2085) gives up to `limit` tasks of the project, any status and age, whose title holds the text or whose number it names (`numberIn`: `300`, `#300`, `<KEY>-300`), in one request to the tracker. It serves the search bar's tasks beyond the page; the built-in tracker, GitHub, Linear and Huly have it, and a tracker without it is asked only for the exact id through `tasks`. The adapters' queries and the service's side are in [`../web/search.md`](../web/search.md), "Tasks beyond the page".
+
 ## When a task closed
 
 A closed task carries `closedAt` (BTN-1973, ISO, `closedAtOf` in `src/tracker/model.ts`): the chain's archive orders its rows by it (`closedOrder` in `web/src/state.ts`). An open task never has it, even where the tracker keeps an old time of a reopened issue.

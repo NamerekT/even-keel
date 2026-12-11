@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { ChatCard } from '../../../src/chats/model.js'
+import type { Hit } from './match.js'
 
 /**
  * What the page fetched apart from the state and the search bar finds too (BTN-2084): each project's chats as its page
@@ -41,6 +42,32 @@ export function writeRecent(ids: readonly string[]): void {
   try {
     if (ids.length === 0) localStorage.removeItem(RECENT_KEY)
     else localStorage.setItem(RECENT_KEY, JSON.stringify(ids.slice(0, RECENT_MAX)))
+  } catch {
+    // No storage: the list lives as long as the bar.
+  }
+}
+
+const FOUND_KEY = 'even-keel.search.found'
+
+/**
+ * The tasks of "Recent" a tracker found beyond the page (BTN-2085), as they were then: the page's state does not hold
+ * them, so the bar shows these once the service says each still names a task.
+ */
+export function readFound(): Hit[] {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(FOUND_KEY) ?? '[]')
+    return Array.isArray(kept) ? kept.filter((hit): hit is Hit => typeof hit?.id === 'string' && typeof hit?.key === 'string' && hit?.kind === 'task') : []
+  } catch {
+    return []
+  }
+}
+
+/** Keeps the found task opened now beside the others still in "Recent", newest first. */
+export function writeFound(hit: Hit | null, recent: readonly string[]): void {
+  try {
+    const kept = [...(hit === null ? [] : [hit]), ...readFound().filter((each) => each.id !== hit?.id)].filter((each) => recent.includes(each.id))
+    if (kept.length === 0) localStorage.removeItem(FOUND_KEY)
+    else localStorage.setItem(FOUND_KEY, JSON.stringify(kept.slice(0, RECENT_MAX)))
   } catch {
     // No storage: the list lives as long as the bar.
   }

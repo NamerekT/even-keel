@@ -9,6 +9,7 @@ export const searchRu = {
   recent: 'Недавние',
   clear: 'Очистить',
   nothing: 'Ничего не нашлось',
+  searching: 'Ищу в трекере…',
   wide: 'Искать везде',
   more: (count: number) => `ещё ${count}`,
   hints: { pick: 'выбрать', open: 'открыть', newTab: 'в новой вкладке', kind: 'вид', close: 'закрыть' },

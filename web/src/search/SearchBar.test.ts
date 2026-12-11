@@ -20,7 +20,8 @@ const state = {
   hotkeys: {},
 } as unknown as EvenKeelState
 
-vi.mock('../live/context.js', () => ({ useLive: () => ({ state }) }))
+const live = vi.hoisted(() => ({ read: vi.fn((_path: string, _params?: unknown, _options?: unknown): Promise<unknown> => new Promise(() => {})) }))
+vi.mock('../live/context.js', () => ({ useLive: () => ({ state, read: live.read }) }))
 
 let root: Root
 let panelClosed: ReturnType<typeof vi.fn<() => void>>
@@ -146,5 +147,29 @@ describe('the search bar (BTN-2084)', () => {
     await act(async () => void (await new Promise((done) => setTimeout(done, 200))))
     expect(bar()).toBeNull()
     expect(panelClosed).not.toHaveBeenCalled()
+  })
+})
+
+describe('tasks beyond the page (BTN-2085)', () => {
+  const wait = () => document.querySelector('.search__wait')?.textContent ?? null
+  const nothing = () => document.querySelector('.search__empty')
+
+  it('says it is searching the tracker, not "Nothing found", until the answer comes', async () => {
+    let answer!: (found: unknown) => void
+    live.read.mockImplementationOnce((path, params) => {
+      expect([path, params]).toEqual(['tasks/search', { text: 'old', project: 'p-abc' }])
+      return new Promise((done) => (answer = done))
+    })
+    await mount('/p/p-abc')
+    await searchKey(document.body)
+    await type('old')
+    expect(wait()).toBe('Searching the tracker…')
+    expect(nothing()).toBeNull()
+
+    await act(async () => void (await new Promise((done) => setTimeout(done, 350))))
+    await act(async () => answer({ tasks: [{ project: 'p-abc', id: 'ABC-44', title: 'Old release', status: { name: 'Done', category: 'Won' }, milestone: null }], notices: [] }))
+    expect(wait()).toBeNull()
+    expect(rows()).toEqual(['ABC-44'])
+    expect(document.querySelector('.search__row--closed')).not.toBeNull()
   })
 })

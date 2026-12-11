@@ -67,6 +67,7 @@ import { fakeSignInCommand, signInFeed, withSignIn } from './fakeSignIn.js'
 let growPolls = 0
 import { fakeTaskHistory, withHistoryLeft } from './fakeHistory.js'
 import { fakeArchiveCount, fakeArchivePage, withClosedParents, withFakeArchive } from './fakeArchive.js'
+import { fakeSearch } from './fakeSearch.js'
 import { fakeOutside, fakeOutsideArchive } from './fakeOutside.js'
 import { withFeeds, withLongNames, withMixedNames } from './fakeLong.js'
 import { withFakeLanding } from './fakeLandings.js'
@@ -968,6 +969,7 @@ export function createFakeSource(search: string): LiveSource {
         const asked = Array.isArray(body.tasks) ? body.tasks.filter((task): task is string => typeof task === 'string') : []
         return { tasks: asked.filter((task) => /^([A-Z][A-Z0-9_]*)-(\d{1,4})$/.test(task) && prefixes.has(task.replace(/-\d+$/, ''))) } as T
       }
+      if (name === 'tasks/search') return (await fakeSearch(current.state, body, params)) as T
       if (name === 'project/git/changes') return fakeGitChanges(params.get('gitChanges')) as T
       if (name === 'project/badge/check') return fakeBadgeCheck(body, params.get('badgeCheck')) as T
       if (name === 'dictation/transcribe') return (await fakeDictation(params.get('dictation'))) as T

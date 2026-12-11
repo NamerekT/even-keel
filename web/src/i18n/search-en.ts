@@ -11,6 +11,7 @@ export const searchEn: typeof searchRu = {
   recent: 'Recent',
   clear: 'Clear',
   nothing: 'Nothing found',
+  searching: 'Searching the tracker…',
   wide: 'Search everywhere',
   more: (count: number) => `${count} more`,
   hints: { pick: 'select', open: 'open', newTab: 'in a new tab', kind: 'kind', close: 'close' },
