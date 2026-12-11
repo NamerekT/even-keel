@@ -412,9 +412,67 @@
   }
 }
 
+/*
+ * A found field winks (BTN-2087, jump.ts): a soft tint over it, spread 6px out by a shadow, and a 1px outline at the
+ * tint's edge — an outline, never a wider shadow, which would paint the whole band in the ring's colour. Both breathe
+ * between faint and full; a hover, a touch or 10 s fade them out.
+ */
+.search-target,
+.search-target-out {
+  --wink-tint: color-mix(in srgb, var(--accent) 10%, transparent);
+  --wink-faint: color-mix(in srgb, var(--accent) 3%, transparent);
+  --wink-ring: color-mix(in srgb, var(--accent) 45%, transparent);
+  --wink-ring-faint: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: var(--radius-control);
+  outline: 1px solid transparent;
+  outline-offset: 6px;
+}
+
+.search-target {
+  animation: search-wink var(--motion-blink) ease-in-out infinite;
+}
+
+.search-target-out {
+  animation: search-wink-out 400ms ease-out forwards;
+}
+
+@keyframes search-wink {
+  0%,
+  100% {
+    background-color: var(--wink-faint);
+    box-shadow: 0 0 0 6px var(--wink-faint);
+    outline-color: var(--wink-ring-faint);
+  }
+  50% {
+    background-color: var(--wink-tint);
+    box-shadow: 0 0 0 6px var(--wink-tint);
+    outline-color: var(--wink-ring);
+  }
+}
+
+@keyframes search-wink-out {
+  from {
+    background-color: var(--wink-faint);
+    box-shadow: 0 0 0 6px var(--wink-faint);
+    outline-color: var(--wink-ring-faint);
+  }
+  to {
+    background-color: transparent;
+    box-shadow: 0 0 0 6px transparent;
+    outline-color: transparent;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .search,
   .search__bar {
     animation: none;
+  }
+
+  .search-target {
+    animation: none;
+    background-color: var(--wink-tint);
+    box-shadow: 0 0 0 6px var(--wink-tint);
+    outline-color: var(--wink-ring);
   }
 }

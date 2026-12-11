@@ -3,7 +3,7 @@ import type { searchRu } from './search-ru.js'
 /** The search bar (BTN-2084). */
 export const searchEn: typeof searchRu = {
   button: 'Search',
-  placeholder: 'Tasks, chats, projects…',
+  placeholder: 'Tasks, chats, settings…',
   scopeSettings: 'Settings',
   scopeOff: 'Search everywhere, not only here',
   tabs: { all: 'All', task: 'Tasks', chat: 'Chats', setting: 'Settings', project: 'Projects' },
@@ -17,4 +17,5 @@ export const searchEn: typeof searchRu = {
   session: 'Session',
   archived: 'archived',
   home: 'Home',
+  shared: 'Shared',
 }

@@ -100,6 +100,9 @@ export function openTab(scope: string, tab: string) {
   notify()
 }
 
+/** The tab a settings form has open or will open on; `undefined` — never picked. */
+export const storedTab = (scope: string): string | undefined => tabs.get(scope)
+
 /** The open tab of a settings form; it stays when the form closes. */
 export function useTab<T extends string>(scope: string, first: T): [T, (tab: T) => void] {
   const open = useSyncExternalStore(subscribe, () => tabs.get(scope)) as T | undefined
