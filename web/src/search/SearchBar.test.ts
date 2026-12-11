@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EvenKeelState } from '../../../src/state.js'
+import { SHARED_SCOPE, storedTab } from '../pages/settingsStore.js'
 import { fromLayerAbove } from '../ui/layers.js'
 import { SearchBar } from './SearchBar.js'
 
@@ -39,6 +40,8 @@ const bar = () => document.querySelector<HTMLDialogElement>('dialog.search')
 const field = () => document.querySelector<HTMLInputElement>('.search__input')!
 const chip = () => document.querySelector('.search__scope')?.textContent ?? null
 const rows = () => [...document.querySelectorAll('.search__row .search__key')].map((key) => key.textContent)
+const titles = () => [...document.querySelectorAll('.search__row .search__title')].map((title) => title.textContent)
+const links = () => [...document.querySelectorAll('.search__row')].map((row) => row.getAttribute('href') ?? '')
 
 async function press(target: EventTarget, init: KeyboardEventInit) {
   await act(async () => void target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })))
@@ -98,6 +101,42 @@ describe('the search bar (BTN-2084)', () => {
     expect(chip()).toBeNull()
     await type('abc')
     expect(rows()).toEqual(['ABC-5', 'ABC-6', 'ABC'])
+  })
+
+  it('finds the shared settings by their labels on the settings page, under the chip and without tabs (BTN-2087)', async () => {
+    await mount('/settings')
+    await searchKey(document.body)
+    expect(chip()).toBe('Settings')
+    expect(document.querySelector('.search__tabs')).toBeNull()
+    await type('waiting session warm')
+    expect(titles()).toEqual(['Keep the cache of a waiting session warm, hours'])
+    expect(links()).toEqual(['/settings?setting=keepWarm'])
+  })
+
+  it("finds the project's own settings on its page beside the shared ones, and no project's elsewhere (BTN-2087)", async () => {
+    await mount('/p/p-abc')
+    await searchKey(document.body)
+    await type('main branch')
+    expect(links()[0]).toBe('/p/p-abc?setting=branch#settings')
+    await act(async () => root.unmount())
+    await mount('/')
+    await searchKey(document.body)
+    await type('main branch')
+    expect(links().filter((link) => link.startsWith('/p/'))).toEqual([])
+  })
+
+  it("lands on the field a setting's address names and opens its tab (BTN-2087)", async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const page = document.createElement('div')
+    page.className = 'settings-page'
+    page.innerHTML = '<div class="settings__stack" id="warm"><span class="settings__label">Keep the cache of a waiting session warm, hours</span></div>'
+    document.body.append(page)
+    await mount('/settings?setting=keepWarm')
+    await act(async () => void (await new Promise((done) => setTimeout(done, 20))))
+    expect(document.getElementById('warm')!.classList.contains('search-target')).toBe(true)
+    expect(storedTab(SHARED_SCOPE)).toBe('sessions')
+    vi.unstubAllGlobals()
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   })
 
   it('closes on Escape and leaves the panel under it open', async () => {

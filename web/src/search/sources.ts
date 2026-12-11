@@ -3,13 +3,17 @@ import type { EvenKeelState } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
 import { LOG_PATH } from '../layout/eventLog.js'
 import { severalMachines } from '../machineView.js'
+import { SETTINGS_HASH } from '../pages/settingsStore.js'
 import { projectLabel, projectPath, taskProject } from '../state.js'
 import type { Hit, Kind } from './match.js'
+import { PROJECT_ENTRIES, SETTING_PARAM, SHARED_ENTRIES } from './settings.js'
 
-/** What a source reads: the page's state and what the page fetched on its own (a project's chats). */
+/** What a source reads: the page's state, what the page fetched on its own (a project's chats) and the project of the page. */
 export interface SearchContext {
   state: EvenKeelState
   chats: ReadonlyMap<string, readonly ChatCard[]>
+  /** The project whose page is open; `undefined` — no project's page. */
+  current?: string
 }
 
 /**
@@ -131,8 +135,48 @@ export const machineSource: SearchSource = {
   },
 }
 
+/**
+ * The settings by their labels (BTN-2087): the shared ones everywhere, a project's own only on its page, ahead of the
+ * shared ones there. A pick goes to the field's address, `?setting=<id>`, and the page lands on it (`useSettingLanding`).
+ */
+export const settingSource: SearchSource = {
+  kinds: ['setting'],
+  hits: ({ state, current }) => {
+    const project = current !== undefined && state.projects.includes(current) ? current : undefined
+    const own =
+      project === undefined
+        ? []
+        : PROJECT_ENTRIES.filter((entry) => entry.group !== 'machines' || severalMachines(state)).map(
+            (entry): Hit => ({
+              id: `setting:${project}:${entry.id}`,
+              kind: 'setting',
+              project,
+              title: entry.label(),
+              ...(entry.hint !== undefined && { hint: entry.hint() }),
+              facts: [t.settings.groups[entry.group]],
+              href: `${projectPath(project)}?${SETTING_PARAM}=${entry.id}#${SETTINGS_HASH}`,
+              open: { kind: 'go' },
+            }),
+          )
+    const shared = SHARED_ENTRIES.filter((entry) => entry.id !== 'switchOnLimit' || severalMachines(state)).map(
+      (entry): Hit => ({
+        id: `setting:shared:${entry.id}`,
+        kind: 'setting',
+        project: null,
+        title: entry.label(),
+        ...(entry.hint !== undefined && { hint: entry.hint() }),
+        // Beside a project's own, a shared one says it is shared.
+        facts: project === undefined ? [t.shared[entry.group]] : [t.search.shared, t.shared[entry.group]],
+        href: `/settings?${SETTING_PARAM}=${entry.id}`,
+        open: { kind: 'go' },
+      }),
+    )
+    return [...own, ...shared]
+  },
+}
+
 /** Everything the bar searches, in the order of their groups' hits within a kind. */
-export const SOURCES: readonly SearchSource[] = [taskSource, chatSource, sessionSource, projectSource, pageSource, machineSource]
+export const SOURCES: readonly SearchSource[] = [taskSource, chatSource, sessionSource, settingSource, projectSource, pageSource, machineSource]
 
 export function hitsOf(context: SearchContext, sources: readonly SearchSource[] = SOURCES): Hit[] {
   return sources.flatMap((source) => source.hits(context))

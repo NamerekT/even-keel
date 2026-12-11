@@ -49,6 +49,14 @@ describe('the order of the search bar (BTN-2084)', () => {
     expect(rankOf(session, needlesOf('session'))).toBe(0)
     expect(rankOf(session, needlesOf('abc-5'))).toBe(RANK.key)
   })
+
+  it('weighs a match in the help below any match in the title (BTN-2087)', () => {
+    const setting = (id: string, title: string, hint: string): Hit => ({ id, kind: 'setting', project: null, title, hint, href: '/settings', open: { kind: 'go' } })
+    const hits = [setting('a', 'Keep warm', 'Pings the cache of a stopped session'), setting('b', 'Cache lifetime', 'How long the cache lives')]
+    expect(rankOf(hits[0]!, needlesOf('cache'))).toBe(RANK.hint)
+    expect(RANK.hint).toBeLessThan(RANK.piece)
+    expect(ranked(hits, needlesOf('cache'), null).map((hit) => hit.id)).toEqual(['b', 'a'])
+  })
 })
 
 describe('the Russian layout (BTN-2084)', () => {

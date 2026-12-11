@@ -17,6 +17,8 @@ export interface Hit {
   /** A task's or a project's key, shown in monospace and matched as a key. */
   key?: string
   title: string
+  /** Matched below anything in the title and never shown: a setting's help (BTN-2087). */
+  hint?: string
   /** Matched by its key alone (a session of a task): its title is the task's, found by the task's own hit. */
   keyOnly?: boolean
   /** Short facts at the end of the row, each a cell of its own (a status, a milestone, a model). */
@@ -47,13 +49,14 @@ export function needlesOf(query: string): string[] {
   return [...new Set([needle, latin(needle)].flatMap((each) => [each, each.replace(/^#/, '')]).filter((each) => each !== ''))]
 }
 
-/** Ranks of a match, higher first: the whole key, the key's start, the title's start, a piece of the key or the title. */
-export const RANK = { key: 4, keyStart: 3, titleStart: 2, piece: 1 } as const
+/** Ranks of a match, higher first: the whole key, the key's start, the title's start, a piece of the key or the title, a piece of the help. */
+export const RANK = { key: 4, keyStart: 3, titleStart: 2, piece: 1, hint: 0.5 } as const
 
 /** How well `hit` matches the needles; 0 — not at all. A bare number (`300`, `#300`) is the whole key of any prefix. */
 export function rankOf(hit: Hit, needles: readonly string[]): number {
   const key = hit.key?.toLowerCase() ?? ''
   const title = hit.keyOnly === true ? '' : hit.title.toLowerCase()
+  const hint = hit.hint?.toLowerCase() ?? ''
   let best = 0
   for (const needle of needles) {
     const number = /^\d+$/.test(needle) ? needle : null
@@ -61,6 +64,7 @@ export function rankOf(hit: Hit, needles: readonly string[]): number {
     else if (key !== '' && key.startsWith(needle)) best = Math.max(best, RANK.keyStart)
     else if (title.startsWith(needle)) best = Math.max(best, RANK.titleStart)
     else if ((hit.keyOnly !== true && key.includes(needle)) || title.includes(needle)) best = Math.max(best, RANK.piece)
+    else if (hint.includes(needle)) best = Math.max(best, RANK.hint)
   }
   return best
 }

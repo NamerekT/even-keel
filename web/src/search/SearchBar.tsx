@@ -10,7 +10,9 @@ import { projectLabel, projectOfPath, projectPath } from '../state.js'
 import { ChatIcon, ClockIcon, CloseIcon, GridIcon, ProjectsIcon, SearchIcon, ServerIcon, SlidersIcon, StackIcon } from '../ui/icons.js'
 import { grouped, markOf, needlesOf, ranked, type Hit, type Kind } from './match.js'
 import { readRecent, usePageChats, withRecent, writeRecent } from './pageStore.js'
+import { startAtTop } from './jump.js'
 import { hitsOf, inScope, scopeOf, SOURCES, type Scope } from './sources.js'
+import { useSettingLanding } from './useSettingLanding.js'
 import './searchBar.css'
 
 const OPEN_EVENT = 'even-keel:search'
@@ -37,6 +39,7 @@ function fakeQuery(): string | null {
 /** The floating search bar over the whole page (BTN-2084): `Mod+.` or the header's button opens it, a pick or Esc closes it. */
 export function SearchBar({ state }: { state: EvenKeelState }) {
   const [phase, setPhase] = useState<'shut' | 'open' | 'leaving'>(() => (fakeQuery() === null ? 'shut' : 'open'))
+  useSettingLanding(state)
   useHotkey('search', () => setPhase((now) => (now === 'open' ? 'leaving' : 'open')))
   useEffect(() => {
     const open = () => setPhase('open')
@@ -76,7 +79,7 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
     input.current?.focus()
   }, [])
 
-  const all = useMemo(() => hitsOf({ state, chats }), [state, chats, language])
+  const all = useMemo(() => hitsOf({ state, chats, current }), [state, chats, current, language])
   const needles = needlesOf(query)
   const shown = (hit: Hit) => inScope(hit, scope) && (tab === 'all' || hit.kind === tab)
   const empty = needles.length === 0
@@ -104,7 +107,12 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
     const open = hit.open
     if (open.kind === 'card') cardAddress(location, navigate).open(open.task)
     else if (open.kind === 'chat' && location.pathname === projectPath(open.project)) navigate({ search: location.search, hash: open.chat })
-    else navigate(hit.href)
+    else if (open.kind === 'chat') navigate(hit.href)
+    else {
+      // A page or a panel starts at its top (BTN-2087); a setting's address then lands on its field (`useSettingLanding`).
+      navigate(hit.href)
+      startAtTop()
+    }
   }
   const pickInNewTab = (hit: Hit) => {
     remember(hit)

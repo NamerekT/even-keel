@@ -1,7 +1,7 @@
 /** The search bar (BTN-2084). */
 export const searchRu = {
   button: 'Поиск',
-  placeholder: 'Задачи, чаты, проекты…',
+  placeholder: 'Задачи, чаты, настройки…',
   scopeSettings: 'Настройки',
   scopeOff: 'Искать везде, не только здесь',
   tabs: { all: 'Все', task: 'Задачи', chat: 'Чаты', setting: 'Настройки', project: 'Проекты' },
@@ -15,4 +15,6 @@ export const searchRu = {
   session: 'Сессия',
   archived: 'в архиве',
   home: 'Главная',
+  /** The fact of a shared setting found beside a project's own (BTN-2087). */
+  shared: 'Общая',
 }

@@ -152,12 +152,12 @@ A vulnerability goes privately, not as an issue: the last line, **privately only
 
 ## Search
 
-The magnifier button in the header, or Ctrl+. (Cmd+. on a Mac) anywhere — even while you type in a field or with a window open — brings up the search bar over the page. It finds tasks by key or title, open and closed, the chats of projects whose page you opened, a task's sessions by its key, projects, the page's screens (Stats, Log, Accounts and the rest) and the machines of a pool. Letters typed in the Russian layout count as the Latin keys under them, so "фис-6" finds ABC-6.
+The magnifier button in the header, or Ctrl+. (Cmd+. on a Mac) anywhere — even while you type in a field or with a window open — brings up the search bar over the page. It finds tasks by key or title, open and closed, the chats of projects whose page you opened, a task's sessions by its key, projects, the page's screens (Stats, Log, Accounts and the rest), the machines of a pool and settings by the names their fields have on the page, in the page's language — the words of a field's **?** help count too, below its name. Letters typed in the Russian layout count as the Latin keys under them, so "фис-6" finds ABC-6.
 
-- On a project page the search stays in that project, shown as a chip in the field; its × or Backspace in an empty field searches everywhere, and so does **Search everywhere** when nothing is found.
+- On a project page the search stays in that project, shown as a chip in the field, and finds that project's settings besides the shared ones; its × or Backspace in an empty field searches everywhere, and so does **Search everywhere** when nothing is found. On the Settings page the chip is **Settings** and only settings are found.
 - The tabs narrow the results to one kind; Tab moves between them. Under **All** a long group shows its first rows and a **more** link to the rest.
 - An empty field shows the last things you picked; **Clear** forgets them.
-- ↑ and ↓ move, Enter opens. A task opens its card over the page you are on, a chat its window, the rest goes to its page. Ctrl+Enter, Ctrl+click or the middle button opens it in a new tab.
+- ↑ and ↓ move, Enter opens. A task opens its card over the page you are on, a chat its window, the rest goes to its page, which starts from its top. A setting opens its settings on its tab and scrolls until the field is in the middle of the screen, where it softly blinks until you point at it or touch it, or for 10 seconds; with reduced motion the page jumps there and the field is outlined without blinking. Ctrl+Enter, Ctrl+click or the middle button opens it in a new tab.
 - Esc or a click outside closes the bar alone, leaving any panel under it open.
 
 ## Hotkeys
