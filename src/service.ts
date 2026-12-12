@@ -241,6 +241,8 @@ const context = {
   get pendingCloses() { return pendingCloses },
   set mcpPort(value: typeof mcpPort) { mcpPort = value },
   get models() { return models },
+  get modelsDev() { return modelsDev },
+  get modelNames() { return modelNames },
   get monitor() { return monitor },
   get newTally() { return newTally },
   get occupantsOf() { return occupantsOf },
@@ -522,7 +524,7 @@ const { host: machineHost, machine } = await assembleMachineHost({
 })
 const {
   keyOrganizations, managementKeys, savedLimits, mailbox, inboxes, limitsFile, accountFile, transcriptWatch, homes, accountSettings, claudeConfigs,
-  packages, approvals, runtimes, agentOf, envOf, models, requireModel, secretsSaid, sayBlankedSecrets, cliLease, launchIn, resumeIn, stopIn,
+  packages, approvals, runtimes, agentOf, envOf, models, modelsDev, modelNames, requireModel, secretsSaid, sayBlankedSecrets, cliLease, launchIn, resumeIn, stopIn,
   lingering, journal, gitFound, saveAccounts, homeOf, reach, keySpend, online, spendsByKey, limitRetries, retryAfterLimit, limits,
   cliVersions, cliChecks, daemons, cliCopies, chatTitles, vscode, account, owners, emailAt, sessionAccount, accountNow, contextWindows,
   monitor, wedgedSessions, logStartupDialogs, liveView, agentStatus, hasAccount, places, warmable, keepWarm, works, inHomes, stopLingering,

@@ -120,7 +120,9 @@ export const noticesRu: NoticeTexts = {
   'profile.placeholder': (p) => `В промпте есть ${p.placeholder}, а промпт профиля уходит в сессию как есть, без подстановок`,
   'profile.noModel': (p) =>
     `Модели ${p.model} нет ни у одного аккаунта ${p.agent}; есть ${list(p.known.slice(0, MODELS_NAMED)) || 'никаких'}${p.known.length > MODELS_NAMED ? ` и ещё ${p.known.length - MODELS_NAMED}` : ''}`,
-  'profile.modelUnlisted': (p) => `${p.model} нет в списках аккаунтов ${p.agent}, а списки неполные: ошибка в названии станет ошибкой первого хода сессии`,
+  'profile.modelUnlisted': (p) =>
+    `${p.model} нет в списках аккаунтов ${p.agent}, а списки неполные: ошибка в названии станет ошибкой первого хода сессии${p.known.length === 0 ? '' : `. Похожие: ${list(p.known.slice(0, MODELS_NAMED))}`}`,
+  'profile.noEffort': (p) => `У ${p.model} нет усилия ${p.effort}; ${p.known.length === 0 ? 'эта модель его не принимает' : `есть ${list(p.known)}`}`,
   'run.unknownProvider': (p) => `провайдер ${p.provider} неизвестен; в запуске можно указать ${list(p.known)}`,
   'run.modelWithoutProvider': (p) => `модели ${p.model} нужен провайдер: укажите его в запуске вместе с ней`,
   'run.unknownEffort': (p) =>

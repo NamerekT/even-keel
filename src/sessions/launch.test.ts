@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { changedRun, keptRun, launchPlan, plainRun, runChoice, runOfLabel, type RunSettings } from './launch.js'
+import { ModelsDev, vendorsOf, type ModelNames } from '../agent/models-dev.js'
+import { MODELS_DEV } from '../agent/models-dev.fixture.js'
 import { NO_PROFILE, type RunProfile } from './profiles.js'
 import { taskRun } from './runs.js'
 
@@ -13,6 +15,11 @@ const settings: RunSettings = {
   profiles: [sol, sonnet],
 }
 const any = () => true
+const catalogue = new ModelsDev(MODELS_DEV)
+const names: ModelNames = {
+  nameOn: (want, { provider }) => catalogue.nameOn(want, { agent: provider, vendors: vendorsOf(provider, ['openrouter']) }),
+  takes: (named, effort) => catalogue.effortsOf(named)?.includes(effort) ?? true,
+}
 
 describe('runChoice', () => {
   it('runs a task without a run on the profile and the account of the project', () => {
@@ -44,6 +51,25 @@ describe('runChoice', () => {
   it('does not run a profile on an account of another agent', () => {
     expect(runChoice(taskRun({ profile: 'sol' }), settings, any)).toMatchObject({ provider: 'claude', mismatch: { kind: 'agent', agent: 'codex' } })
     expect(runChoice(taskRun({ account: { provider: 'codex', key: 'codex' } }), settings, any)).toMatchObject({ provider: 'codex', mismatch: { kind: 'agent', agent: 'claude' } })
+  })
+
+  it('runs a profile on an account of another agent by the name the model has there (BTN-2105)', () => {
+    const copilot = taskRun({ account: { provider: 'copilot', key: 'copilot' } })
+    expect(runChoice(copilot, settings, any, names)).toEqual({ provider: 'copilot', account: 'copilot', model: 'claude-opus-5.5', effort: 'max', window: 400_000, extra: 'You are Opus.' })
+    expect(runChoice(taskRun({ profile: 'sol', account: { provider: 'opencode', key: 'router' } }), settings, any, names).model).toBe('openrouter/openai/gpt-6.1-sol')
+    expect(runChoice(taskRun({ profile: 'sol' }), settings, any, names)).toMatchObject({ mismatch: { kind: 'agent', agent: 'codex' } })
+  })
+
+  it('finds the version of the latest model at each launch', () => {
+    const latest = taskRun({ provider: 'codex', model: 'latest:gpt-sol', account: { provider: 'codex', key: 'codex' } })
+    expect(runChoice(latest, settings, any, names)).toMatchObject({ model: 'gpt-6.2-sol' })
+    expect(runChoice(latest, settings, any).model).toBe('latest:gpt-sol')
+  })
+
+  it('passes no effort the model does not take', () => {
+    const takes = { ...names, takes: ({ model }: { model: string }, effort: string) => model !== 'opus' || effort !== 'max' }
+    expect(runChoice(undefined, settings, any, takes).effort).toBeNull()
+    expect(runChoice(taskRun({ profile: 'sonnet' }), settings, any, takes).effort).toBe('max')
   })
 
   it('does not run on another account in place of one that is not there', () => {
@@ -95,6 +121,14 @@ describe('changedRun', () => {
   it('brings the account of the profile picked, and leaves one the change names', () => {
     expect(changedRun(undefined, { profile: 'sol' }, settings)).toEqual(onSol)
     expect(changedRun(undefined, { profile: 'sol', account: { provider: 'codex', key: 'work' } }, settings)?.account).toEqual({ provider: 'codex', key: 'work' })
+  })
+
+  it('leaves a profile picked by name on the account that runs its model too (BTN-2105)', () => {
+    const copilot = { ...settings, provider: 'copilot', accounts: { ...settings.accounts, copilot: 'copilot' } }
+    expect(changedRun(undefined, { profile: 'sol' }, copilot, names)).toEqual(taskRun({ profile: 'sol' }))
+    expect(changedRun(taskRun({ profile: 'sol' }), { effort: 'low' }, copilot, names)?.account).toBeNull()
+    expect(changedRun(undefined, { provider: 'codex', model: 'gpt-6.1-sol' }, copilot, names)?.account).toEqual({ provider: 'codex', key: 'codex' })
+    expect(changedRun(undefined, { profile: 'sol' }, settings, names)).toEqual(onSol)
   })
 
   it('goes back to the project with the profile cleared, its account too', () => {

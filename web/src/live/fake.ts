@@ -4,7 +4,7 @@ import { fixName } from '../../../src/chain/fix.js'
 import type { TrackerLinkState } from '../../../src/tracker/health.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
-import { fakeLaunchCheck, fakeLaunchSave } from './fakeLaunch.js'
+import { fakeLaunchCheck, fakeLaunchSave, fakeModelNames, fakeModelRows } from './fakeLaunch.js'
 import { isLanguage } from '../../../src/language.js'
 import { COPILOT } from '../../../src/copilot/name.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
@@ -146,6 +146,7 @@ export function createFakeSource(search: string): LiveSource {
     })
     current.state.missingModels = { copilot: ['claude-sonnet-5-5'] }
   }
+  if (current.state !== null) current.state.modelNames = fakeModelNames(current.state)
   if (params.get('unattended') === 'on' && current.state !== null) current.state.unattended = true
   const builtinTracker = params.get('tracker') === 'builtin'
   if (builtinTracker && current.state !== null) current.state = withBuiltinTracker(current.state)
@@ -959,6 +960,7 @@ export function createFakeSource(search: string): LiveSource {
       if (current.state === null) throw new Error('fake: no state yet')
       if (name.startsWith('auth/')) return fakeAuthQuery(name, body, current.state.secrets.variables.some((each) => each.name === PAGE_TOKEN && each.set)) as T
       if (name === 'models/list') return fakeModels(current.state.account, String(body.account), params.get('models')) as T
+      if (name === 'launch/models') return fakeModelRows(current.state, params.get('models')) as T
       if (name === 'launch/check') return fakeLaunchCheck(current.state, body) as T
       if (name === 'launch/save') {
         const saved = fakeLaunchSave(current.state, body)

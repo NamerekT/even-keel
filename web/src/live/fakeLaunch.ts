@@ -1,32 +1,97 @@
+import { linkKey, type LinkedNames } from '../../../src/agent/model-links.js'
+import { PROVIDERS } from '../../../src/agent/providers.js'
 import { fail, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { profileFieldsOf, profileNameOf, type RunProfile } from '../../../src/sessions/profiles.js'
 import { taskRun, type TaskRun } from '../../../src/sessions/runs.js'
+import type { LaunchDraftCheck, ModelRoute, ModelRow, ModelRows } from '../../../src/sessions/model-view.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { fakeModels } from './fakeAccounts.js'
 
-/** The context of the fake's Claude models: a window over it is refused, as the service does. */
+/** The context of the fake's models: a window over it is refused, as the service does. */
 const CONTEXT = 1_000_000
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
+
+/** The fake's models.dev: a model by its names in the agents. */
+const LINKED: ModelRow[] = [
+  { latest: 'claude-opus', title: null, efforts: EFFORTS, names: [{ provider: 'claude', model: 'opus' }, { provider: 'opencode', model: 'latest:claude-opus' }, { provider: 'copilot', model: 'latest:claude-opus' }] },
+  { title: 'Claude Opus 5.5', efforts: EFFORTS, names: [{ provider: 'claude', model: 'claude-opus-5-5' }, { provider: 'opencode', model: 'anthropic/claude-opus-5-5' }, { provider: 'copilot', model: 'claude-opus-5.5' }] },
+  { latest: 'claude-sonnet', title: null, efforts: EFFORTS, names: [{ provider: 'claude', model: 'sonnet' }, { provider: 'opencode', model: 'latest:claude-sonnet' }, { provider: 'copilot', model: 'latest:claude-sonnet' }] },
+  { title: 'Claude Sonnet 5.5', efforts: EFFORTS, names: [{ provider: 'claude', model: 'claude-sonnet-5-5' }, { provider: 'opencode', model: 'anthropic/claude-sonnet-5-5' }, { provider: 'copilot', model: 'claude-sonnet-5.5' }] },
+  { latest: 'claude-haiku', title: null, efforts: [], names: [{ provider: 'claude', model: 'haiku' }] },
+  { title: 'Claude Haiku 5.5', efforts: [], names: [{ provider: 'claude', model: 'claude-haiku-5-5' }] },
+  { latest: 'gpt-sol', title: null, efforts: EFFORTS, names: [{ provider: 'codex', model: 'latest:gpt-sol' }, { provider: 'opencode', model: 'latest:gpt-sol' }, { provider: 'copilot', model: 'latest:gpt-sol' }] },
+  { title: 'GPT-6.1 Sol', efforts: EFFORTS, names: [{ provider: 'codex', model: 'gpt-6.1-sol' }, { provider: 'opencode', model: 'openai/gpt-6.1-sol' }, { provider: 'copilot', model: 'gpt-6.1-sol' }] },
+  { title: 'GPT-6 Luna', efforts: ['low', 'medium', 'high'], names: [{ provider: 'codex', model: 'gpt-6-luna' }] },
+]
+
+/** `launch/models`: the models of the fake's accounts, a row each. */
+export function fakeModelRows(state: EvenKeelState, mode: string | null = null): ModelRows {
+  const agents = PROVIDERS.filter((agent) => state.account.accounts.some((entry) => entry.agent === agent))
+  const lists = new Map(agents.map((agent) => [agent, fakeModels(state.account, state.account.accounts.find((entry) => entry.agent === agent)!.key, mode)]))
+  const linked = LINKED.map((row) => ({ ...row, names: row.names.filter(({ provider }) => agents.includes(provider)) })).filter((row) => row.names.length > 0)
+  const named = new Set(LINKED.flatMap((row) => row.names.map(({ provider, model }) => `${provider} ${model}`)))
+  const rest = agents.flatMap((provider) => (lists.get(provider)?.models ?? []).filter((model) => !named.has(`${provider} ${model}`)).map((model): ModelRow => ({ names: [{ provider, model }], title: null, efforts: null })))
+  return { rows: [...linked, ...rest], open: agents.filter((agent) => lists.get(agent)?.complete !== true) }
+}
+
+const rowOf = (provider: string | null, model: string | null) => LINKED.find((row) => row.names.some((name) => name.provider === provider && name.model === model))
+
+/** The names of the fake's profiles in the accounts of other agents (`EvenKeelState.modelNames`). */
+export function fakeModelNames(state: EvenKeelState): LinkedNames {
+  const wants = [...state.config.profiles, ...Object.values(state.runs).flatMap((runs) => Object.values(runs))]
+  return Object.fromEntries(
+    wants.flatMap(({ provider, model }) => {
+      const row = provider === null || model === null ? undefined : rowOf(provider, model)
+      if (row === undefined) return []
+      const names = state.account.accounts.flatMap((entry) => {
+        const name = entry.agent === provider ? undefined : namedIn(row, entry.agent)
+        return name === undefined ? [] : [[entry.key, name]]
+      })
+      return [[linkKey({ provider: provider!, model: model! }), Object.fromEntries(names)]]
+    }),
+  )
+}
+
+/** The row's name in the agent, "the latest" already a version. */
+const namedIn = (row: ModelRow, agent: string): string | undefined => {
+  const version = row.latest === undefined || agent === 'claude' ? row : LINKED[LINKED.indexOf(row) + 1]!
+  return version.names.find((name) => name.provider === agent)?.model
+}
 
 function checked(state: EvenKeelState, body: Record<string, unknown>): { profile: RunProfile; warning: Notice | null } {
   const { profiles } = state.config
   const id = typeof body.id === 'string' ? body.id : null
   const name = profileNameOf(body.name, profiles.filter((each) => each.id !== id))
   const fields = profileFieldsOf(body)
-  const { provider, model, window } = fields
+  const { provider, model, effort, window } = fields
+  const row = rowOf(provider, model)
+  if (effort !== null && row !== undefined && row.efforts?.includes(effort) === false) throw fail('profile.noEffort', { effort, model: model!, known: row.efforts })
   if (model !== null && window !== null && window > CONTEXT) throw fail('profile.windowOver', { window, context: CONTEXT, model })
   const account = state.account.accounts.find((entry) => entry.agent === provider)
   const known = account === undefined ? null : fakeModels(state.account, account.key)
-  const listed = model === null || provider === null || known === null || known.models.includes(model)
+  const listed = model === null || provider === null || known === null || row !== undefined || known.models.includes(model)
   if (!listed && known.complete) throw fail('profile.noModel', { model, agent: provider, known: known.models })
-  return { profile: { id: id ?? `profile-${Date.now()}`, name, ...fields }, warning: listed ? null : noticeOf(fail('profile.modelUnlisted', { model, agent: provider })) }
+  return { profile: { id: id ?? `profile-${Date.now()}`, name, ...fields }, warning: listed ? null : noticeOf(fail('profile.modelUnlisted', { model, agent: provider, known: known.models })) }
 }
 
-/** `launch/check`: what saving the draft would say. */
-export function fakeLaunchCheck(state: EvenKeelState, body: Record<string, unknown>): { problem: Notice | null; warning: Notice | null } {
+function routes(state: EvenKeelState, { provider, model, effort }: { provider?: unknown; model?: unknown; effort?: unknown }): ModelRoute[] {
+  if (typeof provider !== 'string') return []
+  const row = typeof model === 'string' ? rowOf(provider, model) : undefined
+  const takes = typeof effort !== 'string' || row?.efforts?.includes(effort) !== false
+  return state.account.accounts.flatMap((entry) => {
+    const own = entry.agent === provider
+    if (typeof model !== 'string') return own ? [{ account: entry.key, has: true, model: null, effort: true }] : []
+    const name = row === undefined ? (own ? model : undefined) : namedIn(row, entry.agent)
+    return [{ account: entry.key, has: name !== undefined, model: name ?? null, effort: takes }]
+  })
+}
+
+/** `launch/check`: what saving the draft would say, and where it would run. */
+export function fakeLaunchCheck(state: EvenKeelState, body: Record<string, unknown>): LaunchDraftCheck {
   try {
-    return { problem: null, warning: checked(state, body).warning }
+    return { problem: null, warning: checked(state, body).warning, routes: routes(state, body) }
   } catch (error) {
-    return { problem: noticeOf(error), warning: null }
+    return { problem: noticeOf(error), warning: null, routes: routes(state, body) }
   }
 }
 

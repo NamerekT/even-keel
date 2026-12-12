@@ -90,9 +90,10 @@ const FAKE_OPENCODE_LOGIN: AccountLogin = {
 const FAKE_LOGINS: Record<string, AccountLogin> = { [CODEX]: FAKE_DEVICE_LOGIN, [OPENCODE]: FAKE_OPENCODE_LOGIN }
 
 const FAKE_MODELS: Record<string, { models: string[]; complete: boolean }> = {
-  [CLAUDE]: { models: ['opus', 'sonnet', 'haiku', 'opusplan', 'sonnet[1m]'], complete: false },
+  [CLAUDE]: { models: ['opus', 'sonnet', 'haiku', 'opusplan', 'sonnet[1m]', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'], complete: false },
   [CODEX]: { models: ['gpt-6.1-sol', 'gpt-6-luna', 'gpt-5.6-terra'], complete: false },
-  [OPENCODE]: { models: ['opencode/big-pickle', 'opencode/deepseek-v4.1-flash-free', 'anthropic/claude-sonnet-5-5'], complete: true },
+  [OPENCODE]: { models: ['opencode/big-pickle', 'opencode/deepseek-v4.1-flash-free', 'anthropic/claude-opus-5-5', 'anthropic/claude-sonnet-5-5', 'openai/gpt-6.1-sol'], complete: true },
+  copilot: { models: ['claude-opus-5.5', 'claude-sonnet-5.5', 'gpt-6.1-sol'], complete: true },
 }
 
 const VENDORS = ['anthropic', 'openai', 'google', 'meta-llama', 'mistralai', 'deepseek', 'qwen', 'x-ai', 'cohere', 'nousresearch']

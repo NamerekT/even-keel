@@ -12,10 +12,12 @@ const FAST: RunProfile = { ...NO_PROFILE, id: 'p-fast', name: 'Fast GPT', provid
 let profiles: RunProfile[]
 let accounts: NamedAccount[]
 let deps: RunChangeDeps
+let modelsFull: boolean
 
 const settings = () => ({ provider: 'claude', accounts: { claude: 'main', codex: 'codex' }, profile: DEEP, chosen: DEEP.id, profiles })
 
 beforeEach(() => {
+  modelsFull = true
   profiles = [DEEP, FAST]
   accounts = [
     { provider: 'claude', key: 'main', name: 'Main' },
@@ -34,9 +36,11 @@ beforeEach(() => {
       taskRuns: { of: () => undefined, onProfile: () => [] },
       setRun: () => {},
       models: {
-        homes: (agent) => accounts.filter((each) => each.provider === agent).map(({ key }): AccountHome => ({ key, dir: key, global: false, agent })),
-        modelsOf: async ({ agent }) => ({ models: agent === 'codex' ? ['gpt-example', 'gpt-other'] : ['opus', 'sonnet'], complete: true }),
+        homes: () => accounts.map(({ key, provider }): AccountHome => ({ key, dir: key, global: false, agent: provider })),
+        modelsOf: async ({ agent }) => ({ models: agent === 'codex' ? ['gpt-example', 'gpt-other'] : ['opus', 'sonnet'], complete: modelsFull }),
         contextOf: async () => 1_000_000,
+        nameOn: (want, home) => (want.provider === home.agent ? want.model : null),
+        effortsOf: () => null,
       },
     }),
   }
@@ -105,6 +109,13 @@ describe('fields of a run only for this task (BTN-2104)', () => {
     const change = await RunChange.planned(deps, 'app', { provider: 'claude', model: 'opsu' })
     await change.checkNew()
     expect((await change.after(undefined)).run?.model).toBe('opsu')
+  })
+})
+
+describe('a model no list has', () => {
+  it('warns of it with the nearest names where the lists are not full', async () => {
+    modelsFull = false
+    expect((await after({ provider: 'codex', model: 'gpt-exampel' })).notes).toEqual([expect.stringMatching(/^warning: gpt-exampel is in no list of the .* the nearest names are gpt-example, gpt-other$/)])
   })
 })
 

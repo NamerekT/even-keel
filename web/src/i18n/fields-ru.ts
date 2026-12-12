@@ -49,6 +49,7 @@ export const fieldsRu: FieldTexts = {
   'profile.noModel': (p) => `${p.model} нет ни у одного аккаунта ${p.agent}`,
   'profile.modelUnlisted': (p) => `${p.model} нет в списках аккаунтов ${p.agent}, а списки неполные: проверьте название`,
   'run.modelWithoutProvider': () => 'Выберите модель из списка или укажите её агента',
+  'profile.noEffort': (p) => (p.known.length === 0 ? `${p.model} не принимает усилие` : `У ${p.model} нет ${p.effort}: есть ${list(p.known)}`),
   'run.unknownEffort': (p) => (p.known.length === 0 ? 'У этой модели нет усилия' : `У этой модели нет ${p.effort}: есть ${list(p.known)}`),
   'config.hiddenSkills': () => 'По имени навыка на строку',
   'config.cacheTtl': () => '5 мин, 1 ч или пусто',

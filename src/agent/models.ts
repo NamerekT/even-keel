@@ -1,6 +1,7 @@
 import type { AccountHome } from '../account/homes.js'
 import { notice, type Notice } from '../notice/notice.js'
 import type { ModelList } from './contract.js'
+import { isLatest } from './models-dev.js'
 
 /** How long a list read from the agent is kept: `opencode models` and Codex's app-server take seconds. */
 const FRESH_MS = 10 * 60_000
@@ -29,22 +30,33 @@ interface Kept {
  * with an "Unexpected server error" and nothing else.
  */
 export class ModelCatalog {
-  private readonly kept = new Map<string, Kept>()
+  private readonly lists = new Map<string, Kept>()
   private readonly reading = new Map<string, Promise<ModelList | null>>()
 
   constructor(private readonly deps: ModelCatalogDeps) {}
 
   /** A provider refused a model after the list had allowed it; read that account again next time. */
   invalidate(account: string): void {
-    this.kept.delete(account)
+    this.lists.delete(account)
     this.reading.delete(account)
   }
 
   /** The account's list; `null` — its agent has none or did not answer. */
   async of(home: AccountHome): Promise<ModelList | null> {
-    const kept = this.kept.get(home.key)
+    const kept = this.lists.get(home.key)
     if (kept !== undefined && this.deps.now() - kept.at < (kept.list === null ? RETRY_MS : FRESH_MS)) return kept.list
     return this.read(home)
+  }
+
+  /** The account's list of any age, on the spot; `null` — none is kept. */
+  kept(home: AccountHome): ModelList | null {
+    return this.lists.get(home.key)?.list ?? null
+  }
+
+  /** Reads the account's list in the background when none is kept or it is old; an agent that did not answer is left alone as long. */
+  readLater(home: AccountHome): Promise<unknown> | undefined {
+    const kept = this.lists.get(home.key)
+    return this.reading.has(home.key) || (kept !== undefined && this.deps.now() - kept.at < FRESH_MS) ? undefined : this.read(home)
   }
 
   /**
@@ -54,12 +66,12 @@ export class ModelCatalog {
    */
   async refusal(home: AccountHome, task: string, model: string | null): Promise<Notice | undefined> {
     if (model === null) return undefined
-    const had = this.kept.get(home.key)
+    const had = this.lists.get(home.key)
     let list = await this.of(home)
-    const old = had !== undefined && this.kept.get(home.key) === had && this.deps.now() - had.at >= RETRY_MS
+    const old = had !== undefined && this.lists.get(home.key) === had && this.deps.now() - had.at >= RETRY_MS
     if (old && lacks(list, model)) list = await this.read(home)
-    if (list === null || !lacks(list, model)) return undefined
-    return notice('chain.unknownModel', { task, model, agent: this.deps.title(home), account: this.deps.name(home), known: nearest(list.models, model) })
+    if (!lacks(list, model)) return undefined
+    return notice('chain.unknownModel', { task, model, agent: this.deps.title(home), account: this.deps.name(home), known: nearest(list?.models ?? [], model) })
   }
 
   /**
@@ -67,8 +79,8 @@ export class ModelCatalog {
    * or no complete list is kept (BTN-2042). Never reads one: a task's write and the page's state ask it on the spot.
    */
   missing(home: AccountHome, model: string): string[] | null {
-    const list = this.kept.get(home.key)?.list ?? null
-    return list !== null && lacks(list, model) ? nearest(list.models, model) : null
+    const list = this.kept(home)
+    return lacks(list, model) ? nearest(list?.models ?? [], model) : null
   }
 
   private read(home: AccountHome): Promise<ModelList | null> {
@@ -82,7 +94,7 @@ export class ModelCatalog {
     )
     const kept = read.then((list) => {
       if (this.reading.get(home.key) === kept) {
-        this.kept.set(home.key, { list, at: this.deps.now() })
+        this.lists.set(home.key, { list, at: this.deps.now() })
         this.reading.delete(home.key)
       }
       return list
@@ -118,6 +130,7 @@ function common(one: string, other: string): number {
 
 const loose = (name: string): string => name.toLowerCase().replace(/[._]/g, '-')
 
+/** A latest model still under its family's name is one the launch found no version of (`ModelNames`). */
 function lacks(list: ModelList | null, model: string): boolean {
-  return list !== null && list.complete && !list.models.includes(model) && !(list.unlisted ?? []).includes(model)
+  return isLatest(model) || (list !== null && list.complete && !list.models.includes(model) && !(list.unlisted ?? []).includes(model))
 }

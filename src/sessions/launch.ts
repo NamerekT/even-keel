@@ -1,3 +1,4 @@
+import { NO_NAMES, type ModelNames } from '../agent/models-dev.js'
 import { DEFAULT_MODELS } from '../settings/defaults.js'
 import type { RunLabel } from '../tracker/model.js'
 import { NO_PROFILE, overProfile, profileFields, profileOf, sameProfile, type ProfileFields, type RunProfile } from './profiles.js'
@@ -17,7 +18,7 @@ export interface RunSettings {
   profiles: readonly RunProfile[]
 }
 
-/** What an account folder may not run: a profile of another agent, or the folder is not there. */
+/** Why an account folder does not run the profile: it is another agent's and its model has no name here, or the folder is not there. */
 export type LaunchMismatch = { kind: 'agent'; agent: string } | { kind: 'account' }
 
 export interface RunChoice {
@@ -26,7 +27,7 @@ export interface RunChoice {
   account: string
   /** `null` — the CLI's own default. */
   model: string | null
-  /** The profile's effort, where the agent takes that level; `null` — none is passed. */
+  /** The profile's effort, where the agent and the model take that level; `null` — none is passed. */
   effort: string | null
   /** The profile's window in tokens; `null` — the model's own. */
   window: number | null
@@ -54,37 +55,47 @@ export function runProfile(run: TaskRun | undefined, profiles: readonly RunProfi
 /**
  * What a new session of the task runs on: the profile and the account, each from the first level that has one — the
  * task's run (`TaskRuns`), the project, Even Keel. A handover keeps the choice: it is the task's and the project's, not
- * the previous session's. A profile of another agent than the account's, or an account that is not there, is a
- * `mismatch`: nothing runs on another agent in its place.
+ * the previous session's. The profile names its model as one agent does; an account of another agent runs the same model
+ * by its own name (`names`, BTN-2105). One with no such model, or an account that is not there, is a `mismatch`: nothing
+ * runs in its place.
  */
-export function runChoice(run: TaskRun | undefined, settings: RunSettings, hasAccount: (provider: string, account: string) => boolean): RunChoice {
+export function runChoice(run: TaskRun | undefined, settings: RunSettings, hasAccount: (provider: string, account: string) => boolean, names: ModelNames = NO_NAMES): RunChoice {
   const profile = overProfile(runProfile(run, settings.profiles), settings.profile)
   const provider = run?.account?.provider ?? settings.provider
   const account = run?.account?.key ?? settings.accounts[provider] ?? ''
+  const name = nameOf(profile, { provider, key: account }, names)
   const mismatch: LaunchMismatch | undefined =
-    profile.provider !== null && profile.provider !== provider ? { kind: 'agent', agent: profile.provider }
+    profile.provider !== null && profile.provider !== provider && name === null ? { kind: 'agent', agent: profile.provider }
     : account === '' || !hasAccount(provider, account) ? { kind: 'account' }
     : undefined
+  const model = name ?? profile.model ?? DEFAULT_MODELS[provider] ?? null
+  const effort = effortOf(profile.effort, provider)
   return {
     provider,
     account,
-    model: profile.model ?? DEFAULT_MODELS[provider] ?? null,
-    effort: effortOf(profile.effort, provider),
+    model,
+    effort: effort === null || model === null || names.takes({ provider, model }, effort) ? effort : null,
     window: profile.window,
     extra: profile.prompt,
     ...(mismatch !== undefined && { mismatch }),
   }
 }
 
+const nameOf = ({ provider, model }: ProfileFields, on: { provider: string; key: string }, names: ModelNames): string | null =>
+  provider === null || model === null ? null : names.nameOn({ provider, model }, on)
+
 /**
  * The run as it is kept (BTN-2104). Where it ends up on another agent than its account's and the change named no
- * account (`accountNamed`), that agent's account of the settings goes with it. What is the same as the project says is
+ * account (`accountNamed`), that agent's account of the settings goes with it; unless the change named only a profile
+ * or no agent (`agentNamed`) and the account runs its model by another name (BTN-2105). What is the same as the project says is
  * not kept, so a change of the project reaches the task.
  */
-export function keptRun(run: TaskRun | null, settings: RunSettings, accountNamed: boolean): TaskRun | null {
+export function keptRun(run: TaskRun | null, settings: RunSettings, accountNamed: boolean, names: ModelNames = NO_NAMES, agentNamed = run?.profile === null): TaskRun | null {
   if (run === null) return null
-  const { provider } = overProfile(runProfile(run, settings.profiles), settings.profile)
-  const fits = provider === null || provider === (run.account?.provider ?? settings.provider)
+  const profile = overProfile(runProfile(run, settings.profiles), settings.profile)
+  const { provider } = profile
+  const on = run.account ?? { provider: settings.provider, key: settings.accounts[settings.provider] ?? '' }
+  const fits = provider === null || provider === on.provider || (!agentNamed && nameOf(profile, on, names) !== null)
   const key = provider === null ? undefined : settings.accounts[provider]
   let account = fits || accountNamed ? run.account : provider === settings.provider || key === undefined ? null : { provider: provider!, key }
   if (account !== null && account.provider === settings.provider && account.key === settings.accounts[settings.provider]) account = null
@@ -95,8 +106,8 @@ export function keptRun(run: TaskRun | null, settings: RunSettings, accountNamed
 }
 
 /** The run of a task after a change of some of its parts, checked and as it is kept. */
-export const changedRun = (current: TaskRun | undefined, patch: RunPatch, settings: RunSettings): TaskRun | null =>
-  keptRun(patchedRun(current, patch, settings.profiles), settings, patch.account != null)
+export const changedRun = (current: TaskRun | undefined, patch: RunPatch, settings: RunSettings, names: ModelNames = NO_NAMES): TaskRun | null =>
+  keptRun(patchedRun(current, patch, settings.profiles), settings, patch.account != null, names, patch.provider != null)
 
 /**
  * The run of a run label a tracker still had at the update (`TaskRuns.importLabels`). The label named only the agent and
@@ -107,8 +118,8 @@ export function runOfLabel({ provider, model }: RunLabel, settings: RunSettings)
   return keptRun(taskRun({ provider, model: model ?? like?.model ?? null, window: like?.window ?? null, prompt: like?.prompt ?? null }), settings, false)
 }
 
-export function launchPlan(run: TaskRun | undefined, prompt: string, settings: RunSettings, hasAccount: (provider: string, account: string) => boolean): LaunchPlan {
-  return planOf(runChoice(run, settings, hasAccount), prompt)
+export function launchPlan(run: TaskRun | undefined, prompt: string, settings: RunSettings, hasAccount: (provider: string, account: string) => boolean, names: ModelNames = NO_NAMES): LaunchPlan {
+  return planOf(runChoice(run, settings, hasAccount, names), prompt)
 }
 
 export const planOf = (choice: RunChoice, prompt: string): LaunchPlan => ({ ...choice, prompt: choice.extra === null ? prompt : `${prompt}\n\n${choice.extra}` })

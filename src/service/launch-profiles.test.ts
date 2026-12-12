@@ -28,7 +28,9 @@ function fixture(runs: Record<string, TaskRun> = {}) {
     taskRuns,
     setRun: (project, task, run) => taskRuns.set(project, task, run),
     models: {
-      homes: () => [{ key: 'one' } as never],
+      homes: () => [{ key: 'one', agent: 'codex' } as never],
+      nameOn: (want, home) => (want.provider === home.agent ? want.model : null),
+      effortsOf: ({ model }) => (model === 'haiku' ? ['low', 'high'] : null),
       modelsOf: async () => (asked.push('list'), { models: ['gpt-6'], complete: true }),
       contextOf: async () => 100_000,
     },
@@ -53,6 +55,13 @@ describe('launch profiles of the page and the tasks server', () => {
   it('does not ask for a model the profile already runs on: its account may be signed out', async () => {
     const { control, asked } = fixture()
     await control.save({ ...OPUS, name: 'Opus, deep', effort: 'high' })
+    expect(asked).toEqual([])
+  })
+
+  it('checks a changed effort of a model the profile already runs on, with no account asked', async () => {
+    const { control, asked } = fixture()
+    expect((await control.check({ ...FAST, effort: 'max' })).problem).toMatchObject({ code: 'profile.noEffort', params: { known: ['low', 'high'] } })
+    expect((await control.check({ ...FAST, effort: 'high' })).problem).toBeNull()
     expect(asked).toEqual([])
   })
 

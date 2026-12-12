@@ -146,6 +146,8 @@ export class Harness {
   release: Record<string, unknown> | null = null
   /** Whether the scripted agent plays Codex too, with the account folder `CODEX_ACCOUNT`; set before `start`. */
   codex = false
+  /** What the bench's models.dev answers with; by default the site is out of reach and the service knows no model of it. */
+  modelsDev: () => Promise<unknown> = () => Promise.reject(new Error('no network on the bench'))
   /** Whether a second Claude account folder `SPARE_ACCOUNT` is there; set before `start`. */
   spare = false
   /** Set before `start`: the project has the task feed `FEED_ID` on `lane`, through the lane's default profile. */
@@ -360,6 +362,7 @@ export class Harness {
     vi.resetModules()
     // No provider is behind the bench: the network check before an account's call answers at once, without a request.
     vi.doMock('../account/network.js', async (original) => ({ ...(await original<typeof import('../account/network.js')>()), answers: async () => true }))
+    vi.doMock('../agent/models-dev-download.js', () => ({ downloadModelsDev: () => this.modelsDev() }))
     // The watch of the event loop samples every 20 ms: on the fake clock 3,000 of the ~3,200 timers of a service minute,
     // each a turn of the real loop, and it measures the fake clock's steps, not the loop (BTN-1889).
     vi.doMock('../diagnostics/start-watch.js', async (original) => ({ ...(await original<typeof import('../diagnostics/start-watch.js')>()), startDiagnostics: async () => {} }))

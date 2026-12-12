@@ -87,6 +87,23 @@ describe('ModelCatalog', () => {
     expect(nearest(['openai/gpt-5.5', 'openai/gpt_6_1_sol', 'deepseek/v4'], 'openai/gpt-6.1-sol')).toEqual(['openai/gpt_6_1_sol', 'openai/gpt-5.5', 'deepseek/v4'])
   })
 
+  it('refuses the latest of a family no version was found for, whatever the list says (BTN-2105)', async () => {
+    const { models } = catalog([{ models: ['opus'], complete: false }])
+    expect(await models.refusal(home, 'DEMO-1', 'latest:gpt-sol')).toMatchObject({ code: 'chain.unknownModel', params: { model: 'latest:gpt-sol' } })
+    expect(models.missing({ ...home, key: 'unread' }, 'latest:gpt-sol')).toEqual([])
+  })
+
+  it('reads a list behind the caller only when none is kept or it is old', async () => {
+    const { models, asked, now } = catalog([FREE, FREE])
+    expect(models.kept(home)).toBeNull()
+    await models.readLater(home)
+    expect(models.kept(home)).toEqual(FREE)
+    expect(models.readLater(home)).toBeUndefined()
+    now.at = 10 * 60_000
+    await models.readLater(home)
+    expect(asked).toHaveLength(2)
+  })
+
   it('tells a model missing from a kept list by that list alone, never reading one (BTN-2042)', async () => {
     const { models, asked, now } = catalog([FREE])
     expect(models.missing(home, 'opencode/big-pickle')).toBeNull()

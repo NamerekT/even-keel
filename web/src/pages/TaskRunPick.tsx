@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { linkedNames } from '../../../src/agent/model-links.js'
 import { profileOf } from '../../../src/sessions/profiles.js'
 import type { TaskRun } from '../../../src/sessions/runs.js'
 import { folderLabel } from '../accountName.js'
@@ -73,7 +74,7 @@ export function TaskRunPick({ task, live, onChanged }: Props) {
           fields={draft}
           onPick={(choice) => setDraft(withLaunch(draft, choice))}
           onOwn={(fields, account) => setDraft(withLaunch(draft, { profile: null, account, fields }))}
-          line={waitLine(waitOf(draft, above, state.account, now), state.account, now)}
+          line={waitLine(waitOf(draft, above, state.account, now, linkedNames(state.modelNames)), state.account, now)}
           disabled={sending}
         />
         {(choices.length > 1 || pinned.length > 0) && (

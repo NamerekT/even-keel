@@ -1,4 +1,5 @@
-import { englishOf, NoticeError } from '../notice/notice.js'
+import type { ModelNames } from '../agent/models-dev.js'
+import { englishOf, NoticeError, type Notice } from '../notice/notice.js'
 import type { LaunchProfilesControl } from '../service/launch-profiles.js'
 import { changedRun, runChoice, runProfile, type RunSettings } from '../sessions/launch.js'
 import { isEmptyProfile, PROFILE_FIELDS, profileFields, profileFieldsOf, profileNamed, sameProfile, type ProfileFields } from '../sessions/profiles.js'
@@ -22,6 +23,8 @@ export interface NamedAccount extends RunAccount {
 
 export interface RunChangeDeps {
   runSettings(project: string): RunSettings
+  /** What a profile's model is called in the accounts; absent — each agent has its own names only (tests). */
+  modelNames?: ModelNames
   /** The launch profiles' own check and save, the page's too; absent — fields go unchecked and none is saved (tests). */
   launchProfiles?: Pick<LaunchProfilesControl, 'check' | 'save' | 'warningOf'>
   /** The hub's account folders; absent — none is known by name (tests). */
@@ -83,31 +86,35 @@ export class RunChange {
       this.draft = null
     }
     const run = this.runAfter(current)
-    await this.checked(current, run)
-    return { run, notes: [...notes, ...this.waits(run)] }
+    const warning = await this.checked(current, run)
+    return { run, notes: [...notes, ...(warning === null ? [] : [`warning: ${englishOf(warning)}`]), ...this.waits(run)] }
   }
 
   private runAfter(current: TaskRun | undefined): TaskRun | null {
-    return changedRun(current, this.patch, this.deps.runSettings(this.project))
+    return changedRun(current, this.patch, this.deps.runSettings(this.project), this.deps.modelNames)
   }
 
   /**
    * The fields the task keeps for itself against the accounts. A model no account has is not refused here: the answer
-   * warns of it (`missingModelLine`, BTN-2042) and the agent fixes one word instead of resending the call.
+   * warns of it (`missingModelLine`, BTN-2042) and the agent fixes one word instead of resending the call. Returns the
+   * warning of a model no list has; `null` — nothing to say.
    */
-  private async checked(current: TaskRun | undefined, run: TaskRun | null): Promise<void> {
-    if (run === null || run.profile !== null || isEmptyProfile(run)) return
+  private async checked(current: TaskRun | undefined, run: TaskRun | null): Promise<Notice | null> {
+    if (run === null || run.profile !== null || isEmptyProfile(run)) return null
     const before = runProfile(current, this.deps.runSettings(this.project).profiles)
-    await this.deps.launchProfiles?.warningOf(profileFields(run), before).catch((error: unknown) => {
+    try {
+      return (await this.deps.launchProfiles?.warningOf(profileFields(run), before)) ?? null
+    } catch (error) {
       if (!(error instanceof NoticeError) || error.notice.code !== 'profile.noModel') throw error
-    })
+      return null
+    }
   }
 
   /** The warning of a run no session starts on: its profile and its account do not go together. */
   private waits(run: TaskRun | null): string[] {
     const accounts = this.deps.accounts?.()
     if (run === null || accounts === undefined) return []
-    const choice = runChoice(run, this.deps.runSettings(this.project), (provider, key) => accounts.some((each) => each.provider === provider && each.key === key))
+    const choice = runChoice(run, this.deps.runSettings(this.project), (provider, key) => accounts.some((each) => each.provider === provider && each.key === key), this.deps.modelNames)
     if (choice.mismatch === undefined) return []
     const agent = (provider: string) => profileText({ provider, model: null, effort: null })
     if (choice.mismatch.kind === 'account') return [`warning: the task will wait: ${choice.account === '' ? `no ${agent(choice.provider)} account is chosen` : `there is no ${agent(choice.provider)} account ${choice.account}`}; name an "account"`]

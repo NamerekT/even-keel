@@ -34,10 +34,6 @@ export function fieldsOf(draft: ProfileDraft): ProfileFields | undefined {
 /** The levels of effort the agent takes; with no agent — those of any. */
 export const effortsFor = (provider: string): readonly string[] => (provider === '' ? [...new Set(Object.values(EFFORTS).flat())] : (EFFORTS[provider] ?? []))
 
-/** Another agent: its models are named its own way, so the model goes; the effort stays where the new agent takes it. */
-export const withAgent = (draft: ProfileDraft, provider: string): ProfileDraft =>
-  provider === draft.provider ? draft : { ...draft, provider, model: '', effort: effortsFor(provider).includes(draft.effort) ? draft.effort : '' }
-
 export type ProfileField = 'name' | 'model' | 'effort' | 'window' | 'prompt'
 
 const FIELDS: Record<string, ProfileField> = {
@@ -48,6 +44,7 @@ const FIELDS: Record<string, ProfileField> = {
   'profile.noModel': 'model',
   'profile.modelUnlisted': 'model',
   'run.unknownEffort': 'effort',
+  'profile.noEffort': 'effort',
   'profile.window': 'window',
   'profile.windowOver': 'window',
   'profile.placeholder': 'prompt',

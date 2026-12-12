@@ -88,7 +88,9 @@ export const en = {
   'profile.placeholder': (p: { placeholder: string }) => `the prompt has ${p.placeholder}, but a profile's prompt goes to the session as it is, without substitutions`,
   'profile.noModel': (p: { model: string; agent: string; known: string[] }) =>
     `no ${p.agent} account has the model ${p.model}; there are ${list(p.known.slice(0, MODELS_NAMED)) || 'none'}${p.known.length > MODELS_NAMED ? ` and ${p.known.length - MODELS_NAMED} more` : ''}`,
-  'profile.modelUnlisted': (p: { model: string; agent: string }) => `${p.model} is in no list of the ${p.agent} accounts, and their lists are not full: a wrong name is an error of the session's first turn`,
+  'profile.modelUnlisted': (p: { model: string; agent: string; known: string[] }) =>
+    `${p.model} is in no list of the ${p.agent} accounts, and their lists are not full: a wrong name is an error of the session's first turn${p.known.length === 0 ? '' : `; the nearest names are ${list(p.known.slice(0, MODELS_NAMED))}`}`,
+  'profile.noEffort': (p: { effort: string; model: string; known: string[] }) => `${p.model} has no effort ${p.effort}; ${p.known.length === 0 ? 'it takes none' : `it takes ${list(p.known)}`}`,
   'run.unknownProvider': (p: { provider: string; known: string[] }) => `the provider ${p.provider} is not known; the run takes ${list(p.known)}`,
   'run.modelWithoutProvider': (p: { model: string }) => `the model ${p.model} needs a provider: name the provider of the run with it`,
   'run.unknownEffort': (p: { effort: string; provider: string; known: string[] }) =>

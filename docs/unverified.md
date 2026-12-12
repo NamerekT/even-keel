@@ -409,6 +409,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 443 | [Pictures and a long prompt attached by the Claude CLI](unverified/sessions.md#pictures-and-a-long-prompt-attached-by-the-claude-cli-btn-2102) | every Claude session that gets a picture from the chat or a prompt past the Windows command line | the model reads the picture or the parts with `Read` again, an SDK steer with a picture fails the turn, or the chat shows a raw `@"…"` | — |
 | 444 | [A task's time of change, from a live tracker](unverified/trackers.md#a-tasks-time-of-change-from-a-live-tracker-btn-2103) | anyone opening the search bar with an empty field | the "Changed" group stays empty or out of order, or a read fails with the tracker's error; type into the bar instead | — |
 | 445 | [Launch profiles and the move of the old settings](unverified/sessions.md#launch-profiles-and-the-move-of-the-old-settings-btn-2104) | everyone updating from a version without launch profiles; tasks with a model of their own | a project or a task starts on another model, window or prompt than before the update, or the chain waits for an account; pick the profile in the settings or on the task's card | — |
+| 446 | [One model in every agent](unverified/sessions.md#one-model-in-every-agent-btn-2105) | anyone with a profile on an account of another agent, or on a "Latest …" model | the chain pauses on an unknown model, or a session's first turn fails on the model; pick a profile with that agent's own name of the model | — |
 
 ### Waiting for the event / not checked by choice
 

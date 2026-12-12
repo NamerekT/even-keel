@@ -1,3 +1,4 @@
+import { linkedNames } from '../../../src/agent/model-links.js'
 import { DEFAULT_PROTECTION } from '../../../src/sessions/protection.js'
 import type { EvenKeelState, ProjectForm, SharedForm } from '../../../src/state.js'
 import { LANGUAGES } from '../../../src/language.js'
@@ -80,7 +81,7 @@ export function ProjectSessionsTab({
               onPick={({ profile, account }) =>
                 editAll([...cleared, ['profile', profile ?? ''], ...(account === null ? [] : ([['provider', account.provider], [`accounts.${account.provider}`, account.key]] as [string, Value][]))])
               }
-              line={launchError === null ? waitLine(waitOf(undefined, launchSettings(profiles, shared, own), state?.account, now), state?.account, now) : { tone: 'error', text: sayAtField(launchError) }}
+              line={launchError === null ? waitLine(waitOf(undefined, launchSettings(profiles, shared, own), state?.account, now, linkedNames(state?.modelNames)), state?.account, now) : { tone: 'error', text: sayAtField(launchError) }}
             />
           }
         />

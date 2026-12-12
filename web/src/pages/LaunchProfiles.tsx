@@ -27,7 +27,7 @@ export function LaunchProfiles({ state }: { state: EvenKeelState }) {
       title={t.launch.profiles}
       className="launch-profiles"
       aside={
-        <button type="button" className="button button--small" onClick={() => setTarget({ kind: 'new', name: '', fields: { ...NO_PROFILE, provider: state.config.shared.provider } })}>
+        <button type="button" className="button button--small" onClick={() => setTarget({ kind: 'new', name: '', fields: NO_PROFILE, agent: state.config.shared.provider })}>
           {text.add}
         </button>
       }

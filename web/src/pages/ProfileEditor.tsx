@@ -1,27 +1,28 @@
 import { useEffect, useState } from 'react'
-import { PROVIDERS } from '../../../src/agent/providers.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
+import type { LaunchDraftCheck } from '../../../src/sessions/model-view.js'
 import { freeName, MAX_PROFILE_NAME, sameProfile, type ProfileFields, type RunProfile } from '../../../src/sessions/profiles.js'
 import { offeredProviders } from '../accounts.js'
 import { sayAtField, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
-import { AgentIcon } from '../layout/accountParts.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import type { StripLine } from '../ui/fieldStripFit.js'
 import { Select } from '../ui/Select.js'
-import { SuggestField } from '../ui/SuggestField.js'
 import { TokensInput } from '../ui/TokensInput.js'
 import { Modal } from './ComponentDialogs.js'
-import { draftOf, effortsFor, fieldOfNotice, fieldsOf, withAgent, type ProfileDraft, type ProfileField } from './profileDraft.js'
+import { draftOf, fieldOfNotice, fieldsOf, type ProfileDraft, type ProfileField } from './profileDraft.js'
+import { ModelField, ProfileRoutes, useModelRows } from './ProfileModel.js'
+import { effortOptions, modelOffers, offerOf } from './profileModel.js'
 import { Field } from './settingsParts.js'
-import { providerName } from './settingsRun.js'
-import { modelsReading, useModelCatalog } from './useModels.js'
 import './componentList.css'
 import './launch.css'
 
-/** What the window edits: a new profile, one there is, or the fields a task keeps for itself, with no name. */
+/**
+ * What the window edits: a new profile, one there is, or the fields a task keeps for itself, with no name. `agent` — the
+ * one whose name a picked model gets where it has the model: the account in use is its.
+ */
 export type ProfileTarget =
-  | { kind: 'new'; name: string; fields: ProfileFields }
+  | { kind: 'new'; name: string; fields: ProfileFields; agent?: string }
   | { kind: 'edit'; profile: RunProfile }
   | { kind: 'own'; fields: ProfileFields }
 
@@ -34,6 +35,7 @@ interface Props {
 }
 
 const CHECK_MS = 300
+const UNJUDGED: LaunchDraftCheck = { problem: null, warning: null, routes: [] }
 
 const fieldsOfTarget = (target: ProfileTarget): ProfileFields => (target.kind === 'edit' ? target.profile : target.fields)
 
@@ -47,7 +49,8 @@ export function ProfileEditor({ target, onSaved, onOwn, onClose }: Props) {
   const before = fieldsOfTarget(target)
   const [draft, setDraft] = useState<ProfileDraft>(() => draftOf(before, target.kind === 'edit' ? target.profile.name : target.kind === 'new' ? target.name : ''))
   const [busy, setBusy] = useState(false)
-  const [judged, setJudged] = useState<{ problem: Notice | null; warning: Notice | null }>({ problem: null, warning: null })
+  const [judged, setJudged] = useState<LaunchDraftCheck>(UNJUDGED)
+  const models = useModelRows()
   const profiles = state?.config.profiles ?? []
   const id = target.kind === 'edit' ? target.profile.id : undefined
   const fields = fieldsOf(draft)
@@ -60,27 +63,29 @@ export function ProfileEditor({ target, onSaved, onOwn, onClose }: Props) {
     if (body === null) return
     let live = true
     const timer = setTimeout(() => {
-      read<{ problem: Notice | null; warning: Notice | null }>('launch/check', body).then(
+      read<LaunchDraftCheck>('launch/check', body).then(
         (answer) => live && setJudged(answer),
         () => {},
       )
-    }, CHECK_MS)
+    // The routes of the profile just opened come at once: only typing is waited out.
+    }, judged === UNJUDGED ? 0 : CHECK_MS)
     return () => {
       live = false
       clearTimeout(timer)
     }
-  }, [asked])
+    // The routes are told by the models read so far: the list's answer is the moment there are more.
+  }, [asked, models])
 
   const edit = (change: Partial<ProfileDraft>) => {
     // The last answer was about another draft: an error must not outlive the edit that mends it.
-    setJudged({ problem: null, warning: null })
+    setJudged((previous) => ({ ...UNJUDGED, routes: previous.routes }))
     setDraft((previous) => ({ ...previous, ...change }))
   }
-  const accounts = (state?.account.accounts ?? []).filter((entry) => entry.agent === draft.provider).map((entry) => entry.key)
-  const catalog = useModelCatalog(accounts)
-  const models = [...new Set(accounts.flatMap((account) => catalog[account]?.models ?? []))]
-  const efforts = effortsFor(draft.provider)
   const agents = offeredProviders(state?.account ?? null, draft.provider === '' ? [] : [draft.provider])
+
+  const agent = (target.kind === 'new' ? target.agent : undefined) ?? before.provider ?? ''
+  const offers = modelOffers(models?.rows ?? [], agents)
+  const efforts = effortOptions(offerOf(offers, draft), draft)
 
   const windowProblem: Notice | null = fields === undefined ? { code: 'profile.window', params: { value: draft.window } } : null
   const problem = windowProblem ?? judged.problem
@@ -97,7 +102,7 @@ export function ProfileEditor({ target, onSaved, onOwn, onClose }: Props) {
     setBusy(true)
     try {
       if (own) {
-        const answer = await query<{ problem: Notice | null; warning: Notice | null }>('launch/check', body!)
+        const answer = await query<LaunchDraftCheck>('launch/check', body!)
         if (answer.problem === null) return onOwn?.(fields)
         setJudged(answer)
       } else {
@@ -105,7 +110,7 @@ export function ProfileEditor({ target, onSaved, onOwn, onClose }: Props) {
         return onSaved?.({ id: saved.id, name: draft.name.trim(), ...fields })
       }
     } catch (reason) {
-      setJudged({ problem: noticeOf(reason), warning: null })
+      setJudged({ ...judged, problem: noticeOf(reason), warning: null })
     }
     setBusy(false)
   }
@@ -161,31 +166,16 @@ export function ProfileEditor({ target, onSaved, onOwn, onClose }: Props) {
         htmlFor="profile-model"
         control={
           <FieldStrip line={line('model')} fold wide>
-            <div className="profile-dialog__model">
-              <Select
-                className="settings__text"
-                label={text.agent}
-                value={draft.provider}
-                options={[
-                  { value: '', label: text.anyAgent },
-                  ...PROVIDERS.filter((provider) => agents.includes(provider)).map((provider) => ({ value: provider, label: providerName(provider), icon: <AgentIcon agent={provider} /> })),
-                ]}
-                disabled={busy}
-                onChange={(provider) => edit(withAgent(draft, provider))}
-              />
-              <SuggestField
-                id="profile-model"
-                className="settings__text settings__text--mono"
-                mono
-                value={draft.model}
-                options={models}
-                loading={accounts.some((account) => modelsReading(catalog, account))}
-                placeholder={draft.provider === '' ? text.anyAgent : text.modelDefault}
-                invalid={placed === 'model'}
-                disabled={busy || draft.provider === ''}
-                onChange={(model) => edit({ model })}
-              />
-            </div>
+            <ModelField
+              id="profile-model"
+              draft={draft}
+              offers={offers}
+              known={{ agents, open: models?.open ?? [], agent }}
+              loading={models === null}
+              invalid={placed === 'model'}
+              disabled={busy}
+              onChange={edit}
+            />
           </FieldStrip>
         }
       />
@@ -242,6 +232,7 @@ export function ProfileEditor({ target, onSaved, onOwn, onClose }: Props) {
           </FieldStrip>
         }
       />
+      {fields !== undefined && <ProfileRoutes routes={judged.routes} accounts={state?.account.accounts ?? []} fields={fields} />}
     </Modal>
   )
 }

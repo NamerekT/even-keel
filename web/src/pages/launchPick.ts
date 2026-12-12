@@ -1,4 +1,5 @@
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
+import { NO_NAMES, type ModelNames } from '../../../src/agent/models-dev.js'
 import { runChoice, type RunSettings } from '../../../src/sessions/launch.js'
 import { NO_PROFILE, overProfile, profileOf, type RunProfile } from '../../../src/sessions/profiles.js'
 import type { RunAccount, TaskRun } from '../../../src/sessions/runs.js'
@@ -40,16 +41,22 @@ export interface PickRow {
 
 export interface PickGroup {
   profile: RunProfile
-  /** The agent whose accounts run it; `null` — any: neither it nor the level above names a model. */
+  /** The agent whose accounts run it by the model as written; `null` — any: neither it nor the level above names a model. */
   agent: string | null
   rows: PickRow[]
 }
 
-/** The picker's list: each profile with the accounts of its agent, else of `above`, the agent the level above names the model of. */
-export function pickGroups(profiles: readonly RunProfile[], view: AccountView | null | undefined, above: string | null, now: Date): PickGroup[] {
+/**
+ * The picker's list: each profile with the accounts of its agent, else of `above`, the agent the level above names the
+ * model of; after them the accounts of other agents its model has a name in (`names`, BTN-2105).
+ */
+export function pickGroups(profiles: readonly RunProfile[], view: AccountView | null | undefined, above: string | null, now: Date, names: ModelNames = NO_NAMES): PickGroup[] {
   return profiles.map((profile) => {
     const agent = profile.provider ?? above
-    const entries = (view?.accounts ?? []).filter((entry) => !entry.removing && (agent === null || entry.agent === agent))
+    const all = (view?.accounts ?? []).filter((entry) => !entry.removing)
+    const { provider, model } = profile
+    const linked = provider === null || model === null ? [] : all.filter((entry) => entry.agent !== provider && names.nameOn({ provider, model }, { provider: entry.agent, key: entry.key }) !== null)
+    const entries = [...all.filter((entry) => agent === null || entry.agent === agent), ...linked]
     return {
       profile,
       agent,
@@ -81,10 +88,10 @@ export function ownChoice(picked: { profile: string | null; account: RunAccount 
 /** Why no session starts on the choice now, as far as the page knows: the same order the chain holds a task by. */
 export type LaunchWait = { provider: string; account: string } & ({ why: 'agent'; agent: string } | { why: 'account' } | { why: 'limit'; until: string })
 
-export function waitOf(run: TaskRun | undefined, settings: RunSettings, view: AccountView | null | undefined, now: Date): LaunchWait | null {
+export function waitOf(run: TaskRun | undefined, settings: RunSettings, view: AccountView | null | undefined, now: Date, names: ModelNames = NO_NAMES): LaunchWait | null {
   if (view == null) return null
   const entryOf = (provider: string, key: string) => view.accounts.find((entry) => entry.agent === provider && entry.key === key)
-  const { provider, account, mismatch } = runChoice(run, settings, (agent, key) => entryOf(agent, key) !== undefined)
+  const { provider, account, mismatch } = runChoice(run, settings, (agent, key) => entryOf(agent, key) !== undefined, names)
   if (mismatch?.kind === 'agent') return { why: 'agent', agent: mismatch.agent, provider, account }
   if (mismatch !== undefined) return { why: 'account', provider, account }
   const until = limitedUntil(entryOf(provider, account)!, now)

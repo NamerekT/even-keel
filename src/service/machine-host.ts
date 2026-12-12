@@ -5,6 +5,7 @@ import { loadLedger } from '../account/ledger.js'
 import { loadManagementKeys } from '../account/management.js'
 import { loadKeyOrganizations } from '../account/organizations.js'
 import type { LaunchEntry } from '../chain/dispatcher.js'
+import type { ModelsDevStore } from '../agent/models-dev-store.js'
 import { CLAUDE } from '../claude/name.js'
 import { AccountLease } from '../cli-check/lease.js'
 import type { CheckHistory } from '../cli-check/scheduler.js'
@@ -38,6 +39,7 @@ import * as bootstrap from './machine-bootstrap.js'
 import { wireKeepWarm, wirePlaces, wireWorks } from './machine-chain.js'
 import { machineContext, type LaterTell, type MachineContext } from './machine-context.js'
 import { wireMachinePackages } from './machine-packages.js'
+import { wireModelNames, wireModelsDev, type AccountModelNames } from './model-names.js'
 import { join } from 'node:path'
 
 /**
@@ -82,6 +84,8 @@ export interface MachineHost {
   agentOf: ReturnType<typeof accounts.wireAgentOf>
   envOf: ReturnType<typeof accounts.wireEnvOf>
   models: ReturnType<typeof accounts.wireModels>
+  modelsDev: ModelsDevStore
+  modelNames: AccountModelNames
   requireModel: ReturnType<typeof accounts.wireRequireModel>
   secretsSaid: Map<string, string>
   sayBlankedSecrets: ReturnType<typeof accounts.wireSayBlankedSecrets>
@@ -205,6 +209,8 @@ export async function assembleMachineHost(inputs: MachineHostInputs): Promise<As
     get agentOf() { return agentOf },
     get envOf() { return envOf },
     get models() { return models },
+    get modelsDev() { return modelsDev },
+    get modelNames() { return modelNames },
     get requireModel() { return requireModel },
     get secretsSaid() { return secretsSaid },
     get sayBlankedSecrets() { return sayBlankedSecrets },
@@ -294,7 +300,9 @@ export async function assembleMachineHost(inputs: MachineHostInputs): Promise<As
   /** The agent of an account folder: every session of the folder runs on it. */
   const agentOf = accounts.wireAgentOf(machine)
   const envOf = accounts.wireEnvOf(machine)
+  const modelsDev = wireModelsDev(machine)
   const models = accounts.wireModels(machine)
+  const modelNames = wireModelNames(machine)
   /** A model the account does not have is refused here, before the agent starts a turn that dies on it (BTN-336). */
   const requireModel = accounts.wireRequireModel(machine)
   const secretsSaid = new Map<string, string>()

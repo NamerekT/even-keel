@@ -20,6 +20,7 @@ import { AGENTS } from '../agent/adapters.js'
 import type { Agent, SessionHandle, SessionStart } from '../agent/contract.js'
 import { sessionBase, sessionEnv, sessionSecrets, settingsSecrets } from '../agent/env.js'
 import { ModelCatalog } from '../agent/models.js'
+import { NO_NAMES, type ModelNames } from '../agent/models-dev.js'
 import { VersionWatcher } from '../agent/versions.js'
 import { cliReport } from '../machine/cli-report.js'
 import { assembleCliInstaller } from './machine-bootstrap.js'
@@ -32,6 +33,7 @@ import { isChatSession } from '../chats/model.js'
 import { isPlain, localUrlOf, type EvenKeelConfig, ownerOf, poolEntries, projectLabel, projectsByAccount, providersInUse, readerIds, runSettings } from '../config.js'
 import { saveLimits } from '../limits/saved.js'
 import { runOf } from './demo.js'
+import { claudeVersions } from './model-names.js'
 import { LimitsWatcher } from '../limits/watcher.js'
 import { notice, NoticeError, type Notice } from '../notice/notice.js'
 import { readJson } from '../packages/plugins.js'
@@ -135,6 +137,7 @@ export type AccountsContext = Pick<ServiceContext,
   | 'mcpPort'
   | 'memory'
   | 'models'
+  | 'modelNames'
   | 'monitor'
   | 'online'
   | 'owners'
@@ -199,7 +202,11 @@ export function wireRuntimes(ctx: MachineContext): Map<string, Agent> {
 
 export function wireModels(ctx: MachineContext): ModelCatalog {
   return new ModelCatalog({
-    list: async (home) => (await ctx.agentOf(home).models?.(home)) ?? null,
+    list: async (home) => {
+      const list = (await ctx.agentOf(home).models?.(home)) ?? null
+      // Claude Code names only its aliases: the versions come from models.dev.
+      return list === null || home.agent !== CLAUDE ? list : { ...list, models: [...list.models, ...claudeVersions(ctx.modelsDev.current)] }
+    },
     title: (home) => AGENTS[home.agent]!.title,
     name: (home) => ctx.account.view.accounts.find((entry) => entry.key === home.key)?.name ?? home.key,
     now: () => Date.now(),
@@ -656,6 +663,8 @@ export type ChoiceContext = Pick<AccountsContext, 'homes' | 'hasAccount' | 'proj
    * `null` — none here. Absent for the hub's own reads of its config, which names its own folders.
    */
   folderOf?: (key: string) => string | null
+  /** What a profile's model is called in this host's account folders; absent — each agent has its own names only (tests). */
+  modelNames?: ModelNames
 }
 
 /**
@@ -663,8 +672,11 @@ export type ChoiceContext = Pick<AccountsContext, 'homes' | 'hasAccount' | 'proj
  * and says whose folder is absent. The hub's own choice names its own folders.
  */
 function choiceHere(ctx: ChoiceContext, run: TaskRun | undefined, settings: RunSettings, folderOf = ctx.folderOf): RunChoice {
-  if (folderOf === undefined) return runChoice(run, settings, ctx.hasAccount)
-  const choice = runChoice(run, settings, () => true)
+  const names = ctx.modelNames ?? NO_NAMES
+  if (folderOf === undefined) return runChoice(run, settings, ctx.hasAccount, names)
+  // The hub's folder may have no twin here: the choice says so below, the name is any account's.
+  const here: ModelNames = { ...names, nameOn: (want, on) => names.nameOn(want, { ...on, key: folderOf(on.key) ?? '' }) }
+  const choice = runChoice(run, settings, () => true, here)
   if (choice.account === '') return choice
   const account = folderOf(choice.account)
   if (account === null) return { ...choice, account: '', absent: choice.account }

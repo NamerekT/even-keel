@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
+import { linkedNames } from '../../../src/agent/model-links.js'
 import { NO_PROFILE, type RunProfile } from '../../../src/sessions/profiles.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { EvenKeelState } from '../../../src/state.js'
@@ -58,6 +59,22 @@ describe('the groups of the list', () => {
 
   it('keeps the group of a profile nobody can run, with no rows', () => {
     expect(pickGroups([sol], view(entry('global', 'claude')), null, NOW)).toEqual([{ profile: sol, agent: 'codex', rows: [] }])
+  })
+})
+
+describe('a profile on another agent (BTN-2105)', () => {
+  const names = linkedNames({ 'codex\ngpt-6.1-sol': { pilot: 'gpt-6.1-sol' } })
+  const view2 = view(entry('pilot', 'copilot'), entry('codex', 'codex'), entry('global', 'claude'))
+
+  it('offers the accounts its model has a name in after those of its agent', () => {
+    expect(pickGroups([sol], view2, null, NOW, names)[0]!.rows.map((row) => row.account.key)).toEqual(['codex', 'pilot'])
+    expect(pickGroups([sol], view2, null, NOW)[0]!.rows.map((row) => row.account.key)).toEqual(['codex'])
+  })
+
+  it('does not wait on such an account', () => {
+    const run = taskRun({ profile: 'sol', account: { provider: 'copilot', key: 'pilot' } })
+    expect(waitOf(run, settings, view2, NOW, names)).toBeNull()
+    expect(waitOf(run, settings, view2, NOW)).toMatchObject({ why: 'agent' })
   })
 })
 

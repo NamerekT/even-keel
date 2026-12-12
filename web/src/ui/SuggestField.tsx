@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n/index.js'
 import { CheckIcon } from './icons.js'
@@ -12,10 +12,16 @@ import './suggest.css'
 
 export type { Offer }
 
+/** An option as the list draws it. */
+interface Suggestion extends Offer {
+  /** At the right end of its line, e.g. the icons of the agents that have the model. */
+  mark?: ReactNode
+}
+
 interface SuggestFieldProps {
   value: string
   /** Offered in the list; any other value may still be typed. A string is a value without a label. */
-  options: readonly (string | Offer)[]
+  options: readonly (string | Suggestion)[]
   onChange: (value: string) => void
   id?: string
   /** The look of the field, e.g. `settings__text settings__text--mono`. */
@@ -33,6 +39,8 @@ interface SuggestFieldProps {
   limit?: number
   /** A key the list did not take: Enter with no option active, Escape with the list closed. */
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void
+  /** The focus left the field. */
+  onBlur?: () => void
   /** An option taken from the list, by a click or Enter, as against a value typed. */
   onPick?: (value: string) => void
 }
@@ -42,7 +50,7 @@ interface SuggestFieldProps {
  * replaces it; the list opened by focus, a click or an arrow shows every option and narrows only once the user types.
  * The list opens in the top layer like `Select`'s. Arrows move through it, Enter picks, Escape closes the list alone.
  */
-export function SuggestField({ value, options, onChange, id, className = '', label, placeholder, invalid = false, disabled = false, mono = false, loading = false, limit, onKeyDown, onPick }: SuggestFieldProps) {
+export function SuggestField({ value, options, onChange, id, className = '', label, placeholder, invalid = false, disabled = false, mono = false, loading = false, limit, onKeyDown, onBlur, onPick }: SuggestFieldProps) {
   const [open, setOpen] = useState(false)
   // `null` until the user types: the list then shows every option, whatever the field holds.
   const [typed, setTyped] = useState<string | null>(null)
@@ -55,7 +63,7 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
   // A modal <dialog> makes everything outside it inert, so a list in the body would show but take no clicks.
   const [host, setHost] = useState<HTMLElement | null>(null)
   const listId = useId()
-  const offers = options.map((option) => (typeof option === 'string' ? { value: option } : option))
+  const offers = options.map((option): Suggestion => (typeof option === 'string' ? { value: option } : option))
   const shown = offersOf(offers, typed, limit)
   const busy = open && loading
   const loader = listLoaderOf(useLoader(busy), busy)
@@ -176,7 +184,10 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
           show()
         }}
         onClick={() => !open && show()}
-        onBlur={close}
+        onBlur={() => {
+          close()
+          onBlur?.()
+        }}
         onChange={(event) => {
           setTyped(event.target.value)
           setActive(-1)
@@ -209,6 +220,7 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
                       {option.value}
                       {option.label !== undefined && option.label !== option.value && <span className="suggest__aside">{option.label}</span>}
                     </span>
+                    {option.mark}
                     {option.value === value && <CheckIcon />}
                   </li>
                 ))}

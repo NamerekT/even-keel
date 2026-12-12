@@ -5,6 +5,7 @@ import { ProtectionSettings } from './ProtectionSettings.js'
 import { Link, useSearchParams } from 'react-router'
 import { machinePath } from '../machineColor.js'
 import { severalMachines } from '../machineView.js'
+import { linkedNames } from '../../../src/agent/model-links.js'
 import { EXECUTION_MODES } from '../../../src/agent/providers.js'
 import { CliSourceChoice } from '../layout/CliSource.js'
 import type { CliSource } from '../layout/cliLock.js'
@@ -438,7 +439,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
                 onPick={({ profile, account }) =>
                   editAll([['profile', profile ?? ''], ...(account === null ? [] : ([['provider', account.provider], [`accounts.${account.provider}`, account.key]] as [string, Value][]))])
                 }
-                line={launchError === null ? waitLine(waitOf(undefined, launchSettings(config.profiles, launchForm), state.account, new Date()), state.account, new Date()) : { tone: 'error', text: sayAtField(launchError) }}
+                line={launchError === null ? waitLine(waitOf(undefined, launchSettings(config.profiles, launchForm), state.account, new Date(), linkedNames(state.modelNames)), state.account, new Date()) : { tone: 'error', text: sayAtField(launchError) }}
               />
             }
           />

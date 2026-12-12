@@ -11,7 +11,7 @@ afterEach(async () => {
 
 async function fixture() {
   const setRun = vi.fn()
-  const launchProfiles = { check: vi.fn(async () => ({ problem: null, warning: null })), save: vi.fn(async () => ({ id: 'p1', warning: null })), remove: vi.fn() }
+  const launchProfiles = { check: vi.fn(async () => ({ problem: null, warning: null })), routes: vi.fn(() => []), models: vi.fn(async () => ({ rows: [], open: [] })), save: vi.fn(async () => ({ id: 'p1', warning: null })), remove: vi.fn() }
   const server = createEvenKeelServer({
     tasks: { setRun }, launchProfiles, hub: new EventHub(), getState: () => ({}),
     guard: () => ({ hosts: new Set(['127.0.0.1']), token: null }),
@@ -27,7 +27,8 @@ describe('launch profile HTTP commands (BTN-2104)', () => {
   it('checks and saves a draft, the answer of each going back', async () => {
     const { launchProfiles, post } = await fixture()
     const draft = { name: 'Deep', provider: 'claude', model: 'opus', effort: null, window: 300_000, prompt: '' }
-    expect(await (await post(draft, 'launch/check')).json()).toEqual({ problem: null, warning: null })
+    expect(await (await post(draft, 'launch/check')).json()).toEqual({ problem: null, warning: null, routes: [] })
+    expect(await (await post({}, 'launch/models')).json()).toEqual({ rows: [], open: [] })
     expect(await (await post(draft, 'launch/save')).json()).toEqual({ id: 'p1', warning: null })
     expect(launchProfiles.check.mock.calls).toEqual([[draft]])
     expect(launchProfiles.save.mock.calls).toEqual([[draft]])

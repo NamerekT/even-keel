@@ -189,6 +189,7 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
         runOf: (project, task) => ctx.runOfTask(project, task),
         setRun: (project, task, run) => ctx.setTaskRun(project, task, run),
         runSettings: (project) => runSettings(ctx.configStore.current, project),
+        modelNames: ctx.modelNames,
         // Read per call: wired after the packages.
         launchProfiles: {
           check: (draft) => ctx.launchProfiles.check(draft),

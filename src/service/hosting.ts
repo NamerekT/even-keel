@@ -151,6 +151,8 @@ export type HostingContext = Pick<ServiceContext,
   | 'mergeMarks'
   | 'notify'
   | 'models'
+  | 'modelsDev'
+  | 'modelNames'
   | 'monitor'
   | 'packages'
   | 'pinnedCheckpoint'
@@ -815,6 +817,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       pollReviews: (project) => ctx.dispatcher.pollReviews(project),
       setRun: (project, task, run) => ctx.setTaskRun(project, task, run),
       runSettings: (project) => runSettings(ctx.configStore.current, project),
+      modelNames: ctx.modelNames,
       checkRun: (fields, before) => ctx.launchProfiles.warningOf(fields, before),
       runOf: (project, task) => ctx.runOfTask(project, task),
       broadcast: () => ctx.hub.broadcastSoon('state', ctx.getState),

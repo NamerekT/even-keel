@@ -19,14 +19,14 @@ function modelOfRun(ctx: MissingModelContext, run: TaskRun): { provider: string;
 
 /**
  * The models nearest the run's model when the account its task would start on lacks it (BTN-2042), by the list
- * `ModelCatalog` keeps; `null` — it has it, no list is kept, or the task's profile and account are of different agents.
+ * `ModelCatalog` keeps; `null` — it has it, no list is kept, or the account's agent has no such model at all (`mismatch`).
  * Never reads a list: a write of the tasks tools and the page's state ask on the spot.
  */
 export function missingModelOf(ctx: MissingModelContext, project: string, task: string, run: TaskRun): string[] | null {
   const named = modelOfRun(ctx, run)
   if (named === null) return null
   const choice = ctx.choiceFor(project, task)
-  if (choice.mismatch !== undefined || choice.provider !== named.provider || choice.model === null) return null
+  if (choice.mismatch !== undefined || choice.model === null) return null
   const home = ctx.homes.find(choice.account)
   return home === undefined ? null : ctx.models.missing(home, choice.model)
 }

@@ -53,6 +53,7 @@ export const fieldsEn = {
   'profile.noModel': (p) => `No ${p.agent} account has ${p.model}`,
   'profile.modelUnlisted': (p) => `${p.model} is in no list of the ${p.agent} accounts, and the lists are not full: check the name`,
   'run.modelWithoutProvider': () => 'Pick a model from the list, or name its agent',
+  'profile.noEffort': (p) => (p.known.length === 0 ? `${p.model} takes no effort` : `${p.model} has no ${p.effort}: pick ${list(p.known)}`),
   'run.unknownEffort': (p) => (p.known.length === 0 ? 'This model takes no effort' : `This model has no ${p.effort}: pick ${list(p.known)}`),
   'config.hiddenSkills': () => 'A skill name per line',
   'config.cacheTtl': () => '5 min, 1 h, or empty',

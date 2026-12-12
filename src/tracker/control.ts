@@ -1,3 +1,4 @@
+import type { ModelNames } from '../agent/models-dev.js'
 import { changedAfterEntry, missingLabel, requiredOn, type ChainRules } from '../chain/rules.js'
 import { englishOf, fail, NoticeError, noticeOf, type Notice } from '../notice/notice.js'
 import type { TaskControl } from '../server.js'
@@ -30,6 +31,7 @@ export interface TaskControlDeps {
   setRun(project: string, task: string, run: TaskRun | null): void
   /** What the project's sessions run on, with the profiles there are. */
   runSettings(project: string): RunSettings
+  modelNames?: ModelNames
   /** Checks fields the task keeps for itself against the accounts (`LaunchProfilesControl.warningOf`); refuses by throwing. */
   checkRun?(fields: ProfileFields, before?: ProfileFields): Promise<unknown>
   /** The run kept for the project's task; its change goes into the tracker's history. */
@@ -156,7 +158,7 @@ export function taskControl(deps: TaskControlDeps): TaskControl {
       const project = configuredProject(task)
       if (project === undefined) throw fail('task.noTracker', { task })
       const settings = deps.runSettings(project)
-      const run = keptRun(taskRunOf(raw, settings.profiles), settings, raw.account != null)
+      const run = keptRun(taskRunOf(raw, settings.profiles), settings, raw.account != null, deps.modelNames)
       const before = deps.runOf?.(project, task) ?? null
       if (run !== null && run.profile === null) await deps.checkRun?.(run, runProfile(before ?? undefined, settings.profiles))
       deps.setRun(project, task, run)

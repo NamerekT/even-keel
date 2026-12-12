@@ -16,20 +16,24 @@ A session is one run of an agent on one task, in the task's own folder. This pag
 
 A session runs on two things: a launch profile, which says how it runs, and an account, which pays for it. They are picked together in one field, **Profile and account**: in **Settings** → **Launch profiles** for every project, on a project's **Sessions** tab for that project, and on a task's card for that task. The narrowest choice wins.
 
-The list shows each profile with the accounts of its agent under it. An account that is signed out or has its limit used up can still be picked: the list says so, and the tasks wait until it is ready.
+The list shows each profile with the accounts that can run its model under it. An account that is signed out or has its limit used up can still be picked: the list says so, and the tasks wait until it is ready.
 
 ### Launch profiles
 
 A launch profile is a name for a set of:
 
-- **Model** — the agent and its model. The field takes any name and suggests the ones your accounts of that agent offer: OpenCode's own list, the models of the Codex account, Claude's aliases. Empty — the agent's default: Opus for Claude Code, whatever `/model` last saved in the CLI settings.
-- **Effort** — Claude Code's `low`, `medium`, `high`, `xhigh` or `max` and Codex's `minimal`, `low`, `medium`, `high` or `xhigh`. OpenCode and Copilot offer `none` to `max`, but each model takes only some of them (in OpenCode, the model's variants), so pick one your model has. **default** leaves it to the level above, then to the CLI.
+- **Model** — one list of the models of all your accounts, each once, with the icons of the agents that have it. Search by name or by id. One profile works on every agent with that model: Even Keel gives each the name it knows. **Latest …** (Latest Opus, Latest GPT Sol) moves to a new version by itself, so the profile needs no edit after a release. A name that is not in the list can be typed: where an agent does not list all its models, as Claude Code or an API key, it is saved with a warning, otherwise it is refused. Empty — the model comes from the level above, then the agent's default.
+- **Effort** — Claude Code's `low`, `medium`, `high`, `xhigh` or `max` and Codex's `minimal`, `low`, `medium`, `high` or `xhigh`. OpenCode and Copilot have `none` to `max`. The field offers only the levels the chosen model takes, where that is known. **default** leaves it to the level above, then to the CLI.
 - **Auto-compaction window** — the context size, in tokens, the agent compacts its context against; Claude Code, Codex and OpenCode compact about 32k before it. Empty — the model's own window. Your hand sessions are left alone, and Copilot takes none.
 - **Model prompt** — instructions for this model, added after the other [prompts](#prompts) to every new session, a handoff and **New session** included. Chat replies and automatic resumes continue the same conversation without it.
 
+**Routes**, at the bottom of the window, shows where the profile would run among your accounts: green — all of it works, yellow — a part does not reach the session, such as the window in Copilot (point at the dot for which), grey — the account does not have the model.
+
+Which names are one model, and what efforts and window it takes, comes from the public [models.dev](https://models.dev) catalogue: Even Keel downloads it once a day, and the request says nothing about you or your projects.
+
 A new install has a profile for each agent it found. Add your own with **+ Profile** in **Settings** → **Launch profiles**, or with **New profile…** at the end of any **Profile and account** list. A profile is saved as soon as you press **Save** in its window, and a change reaches the next sessions of everything that runs on it. Deleting one that is in use asks what to put in its place.
 
-When the profile is for one agent and the account is another's, or the agent has no account, the chain waits and says why; it goes on by itself once you pick a pair that fits.
+When the account's agent does not have the profile's model, or the agent has no account, the chain waits and says why; it goes on by itself once you pick a pair that fits.
 
 ### A task's own run
 

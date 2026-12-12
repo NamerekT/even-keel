@@ -21,15 +21,101 @@
 }
 
 @media (min-width: 761px) {
+  /* Held at the top: the routes come and go below the fields, and a centred window would carry the open list's field away. */
   .add-package--narrow.profile-dialog {
     width: min(560px, calc(100vw - 32px));
+    max-height: calc(100dvh - 80px);
+    margin-top: 48px;
+  }
+
+  .profile-dialog > .add-package__frame {
+    max-height: calc(100dvh - 82px);
   }
 }
 
-.profile-dialog__model {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+.profile-model__agents {
+  display: inline-flex;
+  flex: none;
   gap: var(--space-8);
+  color: var(--fg-muted);
+}
+
+.profile-routes {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  list-style: none;
+}
+
+.profile-routes__row {
+  display: grid;
+  grid-template-columns: 148px 136px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 36px;
+  padding: var(--space-4) var(--space-12);
+}
+
+.profile-routes__row + .profile-routes__row {
+  border-top: 1px solid var(--border);
+}
+
+.profile-routes__row[data-state='none'] {
+  color: var(--fg-muted);
+}
+
+.profile-routes__agent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  white-space: nowrap;
+}
+
+.profile-routes__source {
+  display: flex;
+  min-width: 0;
+}
+
+.profile-routes__model {
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-routes__model--id {
+  font-family: var(--mono);
+  font-size: var(--text-12);
+}
+
+.profile-routes__state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 24px;
+}
+
+.profile-routes__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lamp-done);
+}
+
+.profile-routes__row[data-state='part'] .profile-routes__dot {
+  background: var(--lamp-waiting);
+}
+
+.profile-routes__row[data-state='none'] .profile-routes__dot {
+  background: var(--lamp-idle);
+}
+
+.profile-routes__why {
+  display: block;
 }
 
 .profile-dialog__window .settings__stack-control .settings__number {
@@ -121,8 +207,15 @@
 }
 
 @media (max-width: 760px) {
-  .profile-dialog__model {
-    grid-template-columns: minmax(0, 1fr);
+  /* The model's name goes under the agent and the source. */
+  .profile-routes__row {
+    grid-template-columns: auto minmax(0, 1fr) 16px;
+    row-gap: 0;
+  }
+
+  .profile-routes__model {
+    grid-row: 2;
+    grid-column: 1 / -1;
   }
 
   /* The model goes under the name; the count and the menu keep their column. */

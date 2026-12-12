@@ -1,6 +1,7 @@
 import type { Standard, ProjectSettings, OwnKey, OwnValues, CiSettings, SlotCleanup, CacheTtl, ContextScale, StatsConfig, CheckpointShares, ProjectForm, SharedForm } from './state/settings.js'
 export type { Standard, ProjectSettings, OwnKey, OwnValues, CiSettings, SlotCleanup, CacheTtl, ContextScale, StatsConfig, CheckpointShares, ProjectForm, SharedForm } from './state/settings.js'
 import type { AccountView } from './account/model.js'
+import type { LinkedNames } from './agent/model-links.js'
 import type { BadgeStatus } from './badge/status.js'
 import type { ActiveChain, Leftover, ProjectOrder } from './chain/dispatcher.js'
 import type { LandingFacts } from './chain/landing-hold.js'
@@ -416,6 +417,8 @@ export interface EvenKeelState {
    * read (BTN-2042): `RunLabelTag` shows them as written, marked. Absent or no key — nothing known to be missing.
    */
   missingModels?: Record<string, string[]>
+  /** What the models of the launch profiles and of `runs` are called in the accounts (BTN-2105), where not as written. */
+  modelNames?: LinkedNames
   /** The tasks with subtasks of each project, open and closed, for the "Parents" view (BTN-1041); a project without any has no key. */
   parents?: Record<string, ParentTask[]>
   /** The live sessions, those of open tasks and those that moved lately (BTN-1256); a task's older ones come by `history/task`. */

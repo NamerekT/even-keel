@@ -2,6 +2,8 @@
 export interface Offer {
   value: string
   label?: string
+  /** What a search finds it by besides, not shown. */
+  keywords?: string
 }
 
 /**
@@ -11,7 +13,7 @@ export interface Offer {
 export function offersOf<T extends Offer>(options: readonly T[], typed: string | null, limit = Infinity): T[] {
   const unique = [...new Map(options.map((option) => [option.value, option])).values()]
   if (typed === null) return unique.slice(0, limit)
-  return filterOf(unique.map((option) => (option.label === undefined ? option.value : `${option.value} ${option.label}`)), typed)
+  return filterOf(unique.map((option) => [option.value, option.label, option.keywords].filter((part) => part !== undefined && part !== '').join(' ')), typed)
     .slice(0, limit)
     .map((index) => unique[index]!)
 }

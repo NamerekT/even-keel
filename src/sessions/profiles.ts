@@ -4,9 +4,12 @@ import { placeholderIn } from './prompt.js'
 
 /** How a session runs (BTN-2104). A `null` field is left to the level above, by `overProfile`. */
 export interface ProfileFields {
-  /** The agent the model is of, one of `PROVIDERS`: until BTN-2105 each agent names models its own way. */
+  /**
+   * The agent whose name for the model `model` is, one of `PROVIDERS`: an account of another agent runs the same model by
+   * its own name for it (`ModelNames`), where it has one.
+   */
   provider: string | null
-  /** As the CLI takes it; `null` with a provider — that CLI's default. */
+  /** As the CLI takes it, or the latest of a family (`latest:gpt-sol`); `null` with a provider — that CLI's default. */
   model: string | null
   /** One of `EFFORTS`. */
   effort: string | null
