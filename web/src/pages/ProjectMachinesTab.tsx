@@ -14,6 +14,7 @@ import { Tipped } from '../ui/Tipped.js'
 import { BranchDriftBand } from './BranchField.js'
 import { ConnectMachineDialog } from './ConnectMachine.js'
 import { JobWindow } from './JobWindow.js'
+import { useMachineLaunch } from './MachineLaunch.js'
 import { cappedWidth, widthMaxOf } from './poolWidth.js'
 import type { PanelFields } from './projectSettingsFields.js'
 import { Field, fieldId, Section, Switch, SwitchField, wholeOf } from './settingsParts.js'
@@ -24,10 +25,10 @@ import './projectMachines.css'
 export const poolShown = (state: EvenKeelState | null): boolean => severalMachines(state)
 
 /** One fact of a machine's row: the caption over the value (BTN-1553). */
-function PoolFact({ label, tip, children }: { label: string; tip?: string; children: ReactNode }) {
+function PoolFact({ label, tip, marks, children }: { label: string; tip?: string; marks?: ReactNode; children: ReactNode }) {
   return (
     <div className="pool__fact">
-      <dt className="ui-label">
+      <dt className="ui-label pool__caption">
         {tip === undefined ? (
           label
         ) : (
@@ -35,9 +36,20 @@ function PoolFact({ label, tip, children }: { label: string; tip?: string; child
             <span>{label}</span>
           </Tipped>
         )}
+        {marks}
       </dt>
       {children}
     </div>
+  )
+}
+
+/** What the project runs on on a machine elsewhere (BTN-2106); the hub's own machine has no row: its levels are the settings. */
+function PoolLaunch({ state, machine, project }: { state: EvenKeelState; machine: string; project: string }) {
+  const { marks, control } = useMachineLaunch(state, machine, project)
+  return (
+    <PoolFact label={t.launch.level.project} tip={t.launch.level.projectHint} marks={marks}>
+      <dd>{control}</dd>
+    </PoolFact>
   )
 }
 
@@ -140,6 +152,7 @@ export function ProjectMachinesTab({ fields, project, slot, state }: { fields: P
                       />
                     </div>
                     <dl className="pool__facts">
+                      {state !== null && !machine.own && <PoolLaunch state={state} machine={machine.id} project={project} />}
                       <PoolFact label={t.pool.folder}>
                         <dd>
                           <Tipped tip={machine.folder} align="start" className="pool__folder">

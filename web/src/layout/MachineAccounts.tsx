@@ -5,7 +5,7 @@ import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { machineAccountsEmpty } from '../machineAdd.js'
-import { machineAccountView, machineLevels, machineUses } from '../machineAccountView.js'
+import { launchLevelsOn, machineAccountView, machineLevels, machineUses } from '../machineAccountView.js'
 import { gapCommand, machineLogin } from '../machineSignIn.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AccountBlock } from './AccountBlock.js'
@@ -27,9 +27,9 @@ export function MachineAccountsBlock({ now, project }: { now: Date; project?: st
 /** The hub's block over the machine's accounts: the hub's launch levels as the machine takes them, its accounts' drawer. */
 function MachineBlock({ card, now, project }: { card: MachineCard; now: Date; project?: string }) {
   const rows = useMachineRows(card, project)
-  if (rows === null) return null
-  const shared = [{ account: rows.hub.active, source: 'shared' as const }]
-  const levels = machineLevels((project === undefined ? undefined : rows.hub.headerLevels?.[project]) ?? shared, rows)
+  const { state } = useLive()
+  if (rows === null || state === null) return null
+  const levels = machineLevels(project === undefined ? [{ account: rows.hub.active, source: 'shared' }] : launchLevelsOn(state, card.id, project), rows)
   return <AccountBlock account={rows.view} limits={null} now={now} levels={levels.length > 0 ? levels : [{ account: rows.view.active, source: 'shared' }]} machine={rows} />
 }
 
@@ -69,7 +69,7 @@ export function useMachineRows(card: MachineCard, project?: string): MachineRows
   const busy = sending || machineLogin(signIns) !== undefined
   const accounts = machineAccountView(hub, card, signIn)
   const projects = project === undefined ? card.projects.filter((each) => each.enabled).map((each) => each.project) : [project]
-  const levels = Object.fromEntries(projects.map((each) => [each, hub.headerLevels?.[each] ?? [{ account: hub.active, source: 'shared' as const }]]))
+  const levels = Object.fromEntries(projects.map((each) => [each, launchLevelsOn(state, card.id, each)]))
   return {
     ...accounts,
     card,

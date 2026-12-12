@@ -133,8 +133,8 @@ export function LaunchPick({ id, className, choice, fields, above, inheritLabel,
     return key === undefined ? null : { provider, key }
   }
   const take = (profile: string | null, taken: RunAccount | null) => {
-    if (above === null) onPick({ profile, account: taken })
-    else onPick(taken === null ? { profile: profile === above.chosen ? null : profile, account: null } : ownChoice({ profile, account: taken }, above))
+    const picked = { profile, account: taken }
+    onPick(above === null ? picked : ownChoice(picked, above))
   }
   const pick = (picked: string) => {
     if (picked === INHERIT) return onPick({ profile: null, account: null })

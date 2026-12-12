@@ -187,7 +187,8 @@ describe('the search finds every field of the settings (BTN-2090)', () => {
       it(`a project's machine view, ${language}, ${machine}`, async () => {
         setLanguage(language)
         const { host, state } = await drawn(POOLED, ProjectPanel,`/p/${encodeURIComponent(FAKE_PROJECT)}?machine=${machine}`)
-        await settled(host, '.settings__form .settings__field')
+        // The project's pool is read last: the folder's field comes with it.
+        await settled(host, '.settings__form .pool__folder')
         const project = state.projects[0]!
         const own = machine === state.ownMachine
         expect(host.querySelector('.settings__machine'), 'the panel shows no machine view').not.toBeNull()

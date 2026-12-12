@@ -7,6 +7,7 @@ import type { LaunchDraftCheck, ModelRoute, ModelRow, ModelRows } from '../../..
 import type { EvenKeelState } from '../../../src/state.js'
 import { runLabelText } from '../../../src/tracker/model.js'
 import { fakeModels } from './fakeAccounts.js'
+import { changedRunLevels } from './fakeRunLevels.js'
 
 /** The context of the fake's models: a window over it is refused, as the service does. */
 const CONTEXT = 1_000_000
@@ -115,6 +116,7 @@ export function fakeLaunchCommand(state: EvenKeelState, name: string, body: Reco
   return {
     ...state,
     runs: each(state.runs, (runs) => each(runs, (run: TaskRun) => taskRun(moved(run)))),
+    ...(state.runLevels !== undefined && { runLevels: changedRunLevels(state.runLevels, moved) }),
     config: { ...state.config, shared: moved(shared), projects: each(projects, moved), profiles: profiles.filter((profile) => profile.id !== body.id) },
   }
 }

@@ -10,7 +10,7 @@ import { taskProject } from '../state.js'
 import { MachineMark } from '../ui/MachineIcon.js'
 import { Tipped } from '../ui/Tipped.js'
 import { LaunchPick, waitLine } from './LaunchPick.js'
-import { launchSettings, waitOf } from './launchPick.js'
+import { launchSettings, variedLevels, waitOf } from './launchPick.js'
 import { runChange, runDraftOf, withLaunch, withMachine } from './runPick.js'
 import { Inherit } from './settingsParts.js'
 
@@ -41,7 +41,7 @@ export function TaskRunPick({ task, live, onChanged }: Props) {
   const names = state.machineNames ?? {}
 
   const { profiles, shared } = state.config
-  const above = launchSettings(profiles, shared, state.config.projects[project])
+  const above = { ...launchSettings(profiles, shared, state.config.projects[project]), ...variedLevels(state.runLevels, project) }
   const own = runChange(undefined, { ...draft, machines: [] }) !== null
   const aboveName = `${above.chosen === null ? t.launch.noProfile : (profileOf(profiles, above.chosen)?.name ?? t.launch.gone)}, ${folderLabel(state.account, above.accounts[above.provider] ?? '')}`
   const change = runChange(run, draft)

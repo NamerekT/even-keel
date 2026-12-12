@@ -144,6 +144,15 @@ export function Inherit({ own, shared, back = t.settings.toShared(shared), onRes
   )
 }
 
+/** The inherited chip of a field with more than one level above it (BTN-2106): the level the value comes from. */
+export function LevelChip({ text, tip }: { text: string; tip: string }) {
+  return (
+    <span className="inherit" title={tip}>
+      {text}
+    </span>
+  )
+}
+
 /**
  * A setting's name and its help. `htmlFor` ties the name to its control; `soon` — a badge for a field that is fixed for
  * now: the version that will let it change; `mark` — the field's `Marks.note`.

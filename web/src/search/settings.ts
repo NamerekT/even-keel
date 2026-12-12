@@ -220,6 +220,7 @@ export const MACHINE_PAGE_ENTRIES: readonly MachineEntry[] = [
 export const MACHINE_VIEW_ENTRIES: readonly MachineEntry[] = [
   { id: 'machine.folder', label: () => t.machinePanel.view.folder, hint: () => t.machinePanel.view.folderHint },
   { id: 'machine.pool', label: () => t.machinePanel.view.pool, hint: () => t.machinePanel.view.poolHint },
+  { id: 'machine.launch', label: () => t.launch.level.project, hint: () => t.launch.level.projectHint, parts: launchParts, elsewhere: true },
   { id: 'machine.git', label: () => t.machinePanel.view.git, hint: () => t.machinePanel.view.gitHint },
   { id: 'machine.packages', label: () => t.machinePanel.view.packages, hint: () => t.machinePanel.view.packagesHint },
   ...(['beforeStart', 'check', 'afterGreen'] as const).map(

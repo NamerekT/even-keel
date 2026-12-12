@@ -10,6 +10,35 @@ export interface RunAccount {
 }
 
 /**
+ * What a machine elsewhere says of its sessions (BTN-2106, `docs/sessions/models.md`, "A machine's levels"): a launch
+ * profile by its id and an account, named by the hub's folder as everywhere. A part left `null` is as the level above says.
+ */
+export interface RunLevel {
+  profile: string | null
+  account: RunAccount | null
+}
+
+/** The two levels of one machine elsewhere for one project: the machine's own and the project's there. */
+export interface RunLevels {
+  machine?: RunLevel
+  project?: RunLevel
+}
+
+/** A machine's launch levels: its own, absent where it has none, and by project the one of the project there. */
+export interface MachineLevels {
+  own?: RunLevel
+  projects: Record<string, RunLevel>
+}
+
+/** The machine's two levels of a project, as `runSettings` takes them. */
+export function levelsOn({ own, projects }: MachineLevels, project: string | undefined): RunLevels {
+  const there = project === undefined ? undefined : projects[project]
+  return { ...(own !== undefined && { machine: own }), ...(there !== undefined && { project: there }) }
+}
+
+export const isEmptyLevel = (level: RunLevel): boolean => level.profile === null && level.account === null
+
+/**
  * What a task's sessions run on, kept by Even Keel and not by the tracker (BTN-983): a launch profile of the settings
  * by its id, or an unnamed one of its own fields ("only for this task", BTN-2104), and an account. Each part left
  * `null` is "as the project says".
@@ -47,6 +76,12 @@ export function taskRunOf(raw: Record<string, unknown>, profiles: readonly RunPr
 }
 
 export const isEmptyRun = (run: TaskRun): boolean => run.profile === null && run.account === null && isEmptyProfile(run) && (run.machines ?? []).length === 0
+
+/** A machine's launch level as the page sends it, checked as a run's profile and account are (BTN-2106). */
+export function runLevelOf(raw: Record<string, unknown>, profiles: readonly RunProfile[]): RunLevel {
+  const { profile, account } = taskRunOf({ profile: raw.profile, account: raw.account }, profiles) ?? taskRun({})
+  return { profile, account }
+}
 
 function accountOf(raw: unknown): RunAccount | null {
   if (raw === undefined || raw === null) return null

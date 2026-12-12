@@ -6,6 +6,7 @@ import type { HubCertificate } from '../link/cert.js'
 import type { CloneProgress } from '../git/clone-progress.js'
 import type { HubStore, MachineRecord } from '../link/hub-store.js'
 import type { HubEnd } from '../link/hub.js'
+import type { RunLevelStore } from '../link/run-levels.js'
 import type { JoinRequests } from '../link/join-requests.js'
 import type { CredentialsAnswer, GitAnswer, GitRequest, HookAnswer, HookRequest, McpAnswer, McpRequest, TallyAnswer } from '../link/protocol.js'
 import type { MachineAbout, MachineProjectSettings, PoolServer, StateTooLarge, TakenFolder } from '../link/view.js'
@@ -63,6 +64,8 @@ export interface Peer {
 export interface MachineNetworkOptions {
   db: Queryable
   store: HubStore
+  /** The launch levels of machines elsewhere (BTN-2106). */
+  levels: RunLevelStore
   certificate: () => Promise<HubCertificate>
   /** The machines asking to join by the address (BTN-1620), taken at the same door; none — only connection strings. */
   requests?: Pick<JoinRequests, 'ask' | 'answer'>

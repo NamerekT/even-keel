@@ -13,6 +13,7 @@ import type { RemoteMachine } from '../machine/remote.js'
 import type { MachinePort } from '../machine/port.js'
 import type { CloneProgress } from '../git/clone-progress.js'
 import { samePath } from '../paths.js'
+import type { RunLevel } from '../sessions/runs.js'
 import * as accounts from './machine-network-accounts.js'
 import * as briefing from './machine-network-briefs.js'
 import { HubDoor } from './machine-network-door.js'
@@ -245,6 +246,17 @@ export class MachineNetwork {
     this.pools = pools
     this.listed = listed
     this.options.poolCounted?.()
+    await this.keepLevels()
+  }
+
+  /** The launch levels of a machine revoked, or of a project gone from its list, go with it (BTN-2106). */
+  private keepLevels(): Promise<void> {
+    return this.options.levels.keep(Object.fromEntries(this.live().map((machine) => [machine, [...(this.listed ?? [])].flatMap(([project, machines]) => (machines.includes(machine) ? [project] : []))])))
+  }
+
+  /** Every machine of the project's list, turned on or off, not revoked: a level there may come between a task and the project (`varies`). */
+  listedOf(project: string): string[] {
+    return (this.listed?.get(project) ?? []).filter((machine) => !this.revokedIds.has(machine))
   }
 
   /** How many of the hub's tasks the machine runs at once (BTN-993). */
@@ -433,6 +445,7 @@ export class MachineNetwork {
     if (at !== null && at !== undefined) this.revokedAtById = { ...this.revokedAtById, [record.id]: at }
     this.options.log(`machines: machine ${record.id} (${record.name}) was revoked`)
     this.options.poolCounted?.()
+    await this.keepLevels()
     this.options.changed()
   }
 
@@ -469,6 +482,10 @@ export class MachineNetwork {
 
   setSettings(project: string, machine: string, values: MachineProjectSettings) {
     return pools.setSettings(this.host, project, machine, values)
+  }
+
+  setLevel(machine: string, project: string | null, level: RunLevel) {
+    return pools.setLevel(this.host, machine, project, level)
   }
 
   afterGreenPool(project: string, machine?: string) {

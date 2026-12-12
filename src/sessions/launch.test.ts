@@ -110,6 +110,13 @@ describe('keptRun', () => {
     expect(keptRun(taskRun({ profile: 'sonnet' }), { ...settings, chosen: 'sonnet' }, false)).toBeNull()
   })
 
+  it('keeps what the project says too where a machine has a level of its own: that level would win over the task (BTN-2106)', () => {
+    const varies = { ...settings, chosen: 'sonnet', varies: true as const }
+    const run = taskRun({ profile: 'sonnet', account: { provider: 'claude', key: 'global' } })
+    expect(keptRun(run, varies, true)).toEqual(run)
+    expect(keptRun(taskRun({}), varies, false)).toBeNull()
+  })
+
   it('keeps a run on the project’s model without its window: it is not the same', () => {
     expect(keptRun(taskRun({ provider: 'claude', model: 'opus' }), settings, false)).toEqual(taskRun({ provider: 'claude', model: 'opus' }))
   })

@@ -4,6 +4,7 @@ const places = (count: number) => `${count} ${plural('ru', count, { one: 'мес
 const tasks = (count: number) => `${count} ${plural('ru', count, { one: 'задача', few: 'задачи', many: 'задач', other: 'задачи' })}`
 const atTasks = (count: number) => `${count} ${plural('ru', count, { one: 'задачи', few: 'задач', many: 'задач', other: 'задачи' })}`
 const atProjects = (count: number) => `${count} ${plural('ru', count, { one: 'проекта', few: 'проектов', many: 'проектов', other: 'проекта' })}`
+const atMachines = (count: number) => `${count} ${plural('ru', count, { one: 'машины', few: 'машин', many: 'машин', other: 'машины' })}`
 
 /** Launch profiles (BTN-2104): the picker of a profile with its account, the profile's editor, the table and the deletion. */
 export const launchRu = {
@@ -20,6 +21,32 @@ export const launchRu = {
   choiceProjectHint: 'На чём стартуют сессии проекта. Задача может выбрать своё в «Запуске» на карточке.',
   asProject: 'Как в проекте',
   asShared: 'Как в общих настройках',
+  asMachine: 'Как у машины',
+  asAbove: 'Уровнем выше',
+  /** The launch of a machine elsewhere (BTN-2106): its own level and the project's there. */
+  level: {
+    machine: 'Запуск на этой машине',
+    machineHint:
+      'На чём здесь стартуют сессии: вместо общих настроек хаба, для всех проектов. Проект со своим выбором и задача важнее. Если здесь нет выбранного аккаунта или профиль не для него, машина не берёт задачу.',
+    project: 'Запуск',
+    projectHint:
+      'На чём стартуют сессии проекта на этой машине: вместо выбора проекта. Задача со своим «Запуском» важнее. Если на машине нет выбранного аккаунта или профиль не для него, она не берёт задачу — на другой аккаунт задача не уходит.',
+    toAbove: (value: string) => `Вернуть уровнем выше: ${value}`,
+    mark: {
+      shared: 'из общих',
+      project: 'из проекта',
+      machine: 'от машины',
+    },
+    part: {
+      profile: (from: string) => `профиль ${from}`,
+      account: (from: string) => `аккаунт ${from}`,
+    },
+    tip: {
+      shared: 'Значение из общих настроек. Выбор здесь сделает его своим.',
+      project: 'Значение из настроек проекта. Выбор здесь сделает его своим у проекта на этой машине.',
+      machine: 'Значение со страницы аккаунтов машины. Выбор здесь сделает его своим у проекта на этой машине.',
+    },
+  },
   notChosen: 'Не выбрано',
   noProfile: 'Без профиля',
   noAccount: 'Нет аккаунта',
@@ -46,6 +73,8 @@ export const launchRu = {
     places,
     tasks,
     shared: 'Общие настройки',
+    machine: (name: string) => `Машина ${name}`,
+    projectOn: (project: string, name: string) => `${project} на машине ${name}`,
     empty: 'Профилей пока нет: сессии идут на модели агента по умолчанию.',
     menu: (name: string) => `Действия с профилем ${name}`,
     edit: 'Изменить',
@@ -91,8 +120,8 @@ export const launchRu = {
   removal: {
     title: (name: string) => `Удалить профиль «${name}»?`,
     unused: 'Он нигде не выбран.',
-    used: (shared: boolean, projects: number, count: number) =>
-      `Он стоит ${[shared && 'в общих настройках', projects > 0 && `у ${atProjects(projects)}`, count > 0 && `у ${atTasks(count)}`].filter((part) => part !== false).join(', ')}.`,
+    used: (shared: boolean, projects: number, machines: number, count: number) =>
+      `Он стоит ${[shared && 'в общих настройках', projects > 0 && `у ${atProjects(projects)}`, machines > 0 && `у ${atMachines(machines)}`, count > 0 && `у ${atTasks(count)}`].filter((part) => part !== false).join(', ')}.`,
     by: 'Чем заменить',
     byHint: 'Замена встанет во все эти места сразу, аккаунты останутся прежними.',
     inherit: 'Уровнем выше',

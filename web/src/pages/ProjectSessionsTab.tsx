@@ -23,7 +23,7 @@ import { Field, FieldHead, fieldId, FieldNote, Section, SHARE_KEYS, shareOf, sha
 import { SectionLabel } from '../ui/blocks.js'
 import { providerKeys, providerMap, providerName } from './settingsRun.js'
 import { LaunchPick, waitLine } from './LaunchPick.js'
-import { launchSettings, waitOf } from './launchPick.js'
+import { launchSettings, variedLevels, waitOf } from './launchPick.js'
 
 /** The "Sessions" tab of the project settings panel: the project's packages, the launch, the prompt, the standards, protection and context. */
 export function ProjectSessionsTab({
@@ -48,7 +48,7 @@ export function ProjectSessionsTab({
   // The profile and the account are one field over their keys of the draft; an account of its own comes with its agent.
   const launchKeys = ['profile', 'provider', ...providerKeys('accounts')]
   const profiles = state?.config.profiles ?? []
-  const above = launchSettings(profiles, shared)
+  const above = { ...launchSettings(profiles, shared), ...variedLevels(state?.runLevels, null) }
   const ownAgent = text('provider')
   const agent = ownAgent || shared.provider
   const own = { provider: ownAgent || null, profile: text('profile') || null, accounts: providerMap('accounts', draft.edit) }

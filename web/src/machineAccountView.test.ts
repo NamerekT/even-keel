@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { removeProblem, type AccountEntry, type AccountView } from '../../src/account/model.js'
 import { notice } from '../../src/notice/notice.js'
 import type { RateLimits } from '../../src/limits/model.js'
-import type { MachineCard, MachineCardAccount, MachineSignIn } from '../../src/state.js'
+import type { EvenKeelState, MachineCard, MachineCardAccount, MachineSignIn } from '../../src/state.js'
 import { accessOf } from './accounts.js'
-import { machineAccountView, machineLevels, machineUses } from './machineAccountView.js'
+import { launchLevelsOn, machineAccountView, machineLevels, machineUses } from './machineAccountView.js'
 
 const limits = (used: number) => ({ fiveHour: { usedPercentage: used, resetsAt: null }, sevenDay: null, updatedAt: '', source: 'usage' }) as unknown as RateLimits
 
@@ -162,6 +162,28 @@ describe('machineAccountView', () => {
       ['claude:differs', { email: 'differs@example.com', sessionsOnly: false, limitsDiffer: true }],
       ['claude:out', { email: 'out@example.com', sessionsOnly: false, limitsDiffer: false }],
     ])
+  })
+})
+
+describe('launchLevelsOn (BTN-2106)', () => {
+  const claude = (key: string) => ({ profile: null, account: { provider: 'claude', key } })
+  const headers = [{ account: 'sam', source: 'task' as const, task: 'ABC-5' }, { account: 'jane', source: 'project' as const }, { account: 'john', source: 'shared' as const }]
+  const state = (runLevels: EvenKeelState['runLevels']) => ({
+    account: { active: 'john', headerLevels: { ABC: headers } },
+    config: { profiles: [], shared: { provider: 'claude', accounts: { claude: 'john' }, profile: null }, projects: { ABC: { provider: null, accounts: { claude: 'jane' }, profile: null } } },
+    runLevels,
+  }) as unknown as EvenKeelState
+
+  it("is the hub's where the machine has no level of its own", () => {
+    expect(launchLevelsOn(state(undefined), 'm1', 'ABC')).toEqual(headers)
+    expect(launchLevelsOn(state({ other: { own: claude('ann'), projects: {} } }), 'm1', 'ABC')).toEqual(headers)
+    expect(launchLevelsOn(state(undefined), 'm1', 'XYZ')).toEqual([{ account: 'john', source: 'shared' }])
+  })
+
+  it("puts the project's account there and the machine's in place of the hub's, the task's kept", () => {
+    const levels = { m1: { own: claude('ann'), projects: { ABC: claude('kim') } } }
+    expect(launchLevelsOn(state(levels), 'm1', 'ABC')).toEqual([headers[0], { account: 'kim', source: 'project' }, { account: 'ann', source: 'shared' }])
+    expect(launchLevelsOn(state({ m1: { projects: { ABC: claude('john') } } }), 'm1', 'ABC')).toEqual([headers[0], { account: 'john', source: 'shared' }])
   })
 })
 

@@ -8,6 +8,7 @@ import { MemoryMachineStore } from '../link/link.fixture.js'
 import { MachineEnd, type FolderOwner } from '../link/machine.js'
 import { httpsTransport, joinHub } from '../link/machine-transport.js'
 import { ASSIGN_COMMAND, MAX_BODY_BYTES, isRefusal, parseToken, type MachineAbout, type NumberedCommand } from '../link/protocol.js'
+import { RunLevelStore } from '../link/run-levels.js'
 import type { MachineProjectSettings } from '../link/view.js'
 import { LIMITS_PLAN_COMMAND } from '../limits/polls.js'
 import { BRIEF_COMMAND, type HubBrief } from '../machine/brief.js'
@@ -52,6 +53,7 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     const settings = { address: null as string | null }
     const changes: number[] = []
     const counted: number[] = []
+    const levels = new RunLevelStore(db)
     const network = new MachineNetwork({
       poolCounted: () => void counted.push(1),
       ...extra,
@@ -59,6 +61,7 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
       ...(takeOverOwn === undefined ? {} : { takeOverOwn }),
       db,
       store: new DatabaseHubStore(db),
+      levels,
       certificate: () => hubIdentity(db),
       own: () => OWN,
       address: () => settings.address,
@@ -84,7 +87,7 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
       await network.close()
       await db.close()
     })
-    return { db, network, settings, changes, counted }
+    return { db, network, settings, changes, counted, levels }
   }
 
   it('names a project folder inside the machine folder of projects the way the machine writes paths', () => {
@@ -219,6 +222,33 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     expect(network.poolOf(ABC)).toEqual([OWN])
     await network.refresh()
     expect(network.poolOf(ABC)).toEqual([OWN])
+  })
+
+  it('keeps the launch levels of a machine elsewhere, of the projects of its list, until it is revoked (BTN-2106)', async () => {
+    const LAPTOP = '99999999-9999-4999-8999-999999999999'
+    const { db, network, changes, levels } = await started()
+    await db.query('update machines set joined_at = 1794653000000, invite_expires = null where id = $1', [LAPTOP])
+    await network.refresh()
+    const own = { profile: 'opus', account: null }
+    const there = { profile: null, account: { provider: 'codex', key: 'codex' } }
+    await expect(network.setLevel(OWN, null, own)).rejects.toMatchObject({ notice: { code: 'pool.ownMachine' } })
+    await expect(network.setLevel(LAPTOP, 'no-such-project', own)).rejects.toMatchObject({ notice: { code: 'machines.unknownProject' } })
+    expect(levels.all()).toEqual({})
+
+    const before = changes.length
+    await network.setLevel(LAPTOP, null, own)
+    await network.setLevel(LAPTOP, ABC, there)
+    expect(changes.length).toBe(before + 2)
+    expect(levels.all()).toEqual({ [LAPTOP]: { own, projects: { [ABC]: there } } })
+    // The laptop is turned off in the project: its level counts all the same.
+    expect(network.listedOf(ABC)).toEqual([OWN, LAPTOP])
+
+    await db.query('delete from project_machines where machine_id = $1', [LAPTOP])
+    await network.refresh()
+    expect(levels.all()).toEqual({ [LAPTOP]: { own, projects: {} } })
+    await expect(network.setLevel(LAPTOP, ABC, there)).rejects.toMatchObject({ notice: { code: 'pool.notInPool' } })
+    await network.revoke(LAPTOP)
+    expect(levels.all()).toEqual({})
   })
 
   it('gives the machine the colour the window picked with its string', async () => {

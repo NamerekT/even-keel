@@ -10,8 +10,9 @@ import { fail } from './notice/notice.js'
 import type { NotifySettings } from './notify/model.js'
 import { colorsOf } from './projects/colors.js'
 import type { PoolEntry } from './account/model.js'
-import type { RunSettings } from './sessions/launch.js'
-import { NO_PROFILE, overProfile, profileOf, type RunProfile } from './sessions/profiles.js'
+import { launchLevel, settingsOver, type RunSettings } from './sessions/launch.js'
+import { profileOf, type RunProfile } from './sessions/profiles.js'
+import type { RunLevels } from './sessions/runs.js'
 import type { CacheTtl, CheckpointShares, CiSettings, ContextScale, OwnKey, OwnValues, ProjectSettings, Standard, StatsConfig } from './state.js'
 import { CI_KINDS, type RemoteProfiles } from './ci/model.js'
 import { DEFAULT_CHANGELOG } from './changelog/file.js'
@@ -659,17 +660,14 @@ export function ignoredKeys(raw: unknown): string[] {
   return isPlainObject(raw) ? IGNORED_KEYS.filter((key) => Object.hasOwn(raw, key)) : []
 }
 
-/** What the project's sessions run on: its own launch profile and its own account, each over the shared one. */
-export function runSettings(config: Pick<EvenKeelConfig, 'settings' | 'provider' | 'profiles' | 'profile' | 'accounts'>, project: string | undefined): RunSettings {
-  const own = project === undefined ? undefined : config.settings[project]
-  const { profiles } = config
-  return {
-    provider: inherit('provider', config.provider, own?.provider ?? undefined) as string,
-    accounts: inherit('accounts', config.accounts, own?.accounts) as Record<string, string>,
-    profile: overProfile(profileOf(profiles, own?.profile), overProfile(profileOf(profiles, config.profile), NO_PROFILE)),
-    chosen: own?.profile ?? config.profile,
-    profiles,
-  }
+/**
+ * What the project's sessions run on: the launch profile and the account, each from the project's own level over the
+ * shared one. `levels` — on a machine elsewhere, its own two (BTN-2106): the project there goes over the project, the
+ * machine between the project and the shared values.
+ */
+export function runSettings(config: Pick<EvenKeelConfig, 'settings' | 'provider' | 'profiles' | 'profile' | 'accounts'>, project: string | undefined, levels: RunLevels = {}): RunSettings {
+  const machine = launchLevel(levels.machine)
+  return settingsOver(config.profiles, project === undefined ? [config, machine] : [config, machine, config.settings[project], launchLevel(levels.project)])
 }
 
 type PoolConfig = Pick<EvenKeelConfig, 'settings' | 'accounts'>
@@ -685,20 +683,23 @@ export function poolEntries(config: PoolConfig, projects: string[]): PoolEntry[]
   return [...shared, ...projects.flatMap((project) => entries(project, config.settings[project]?.accounts))]
 }
 
-/** The account folder each project's sessions run on by its provider (`runSettings`), as the projects on each folder. */
-export function projectsByAccount(config: Parameters<typeof runSettings>[0], projects: string[]): Record<string, string[]> {
+/**
+ * The account folder each project's sessions run on by its provider (`runSettings`), as the projects on each folder.
+ * `levelsOf` — a machine's own two levels.
+ */
+export function projectsByAccount(config: Parameters<typeof runSettings>[0], projects: string[], levelsOf?: (project: string) => RunLevels): Record<string, string[]> {
   const found: Record<string, string[]> = {}
   for (const project of projects) {
-    const run = runSettings(config, project)
+    const run = runSettings(config, project, levelsOf?.(project))
     const account = run.accounts[run.provider]
     if (account !== undefined) (found[account] ??= []).push(project)
   }
   return found
 }
 
-/** The providers sessions run on (`runSettings`): the shared one and each project's own. */
-export function providersInUse(config: Parameters<typeof runSettings>[0], projects: string[]): Set<string> {
-  return new Set([runSettings(config, undefined).provider, ...projects.map((project) => runSettings(config, project).provider)])
+/** The providers sessions run on (`runSettings`): the shared one and each project's own; `levelsOf` — as in `projectsByAccount`. */
+export function providersInUse(config: Parameters<typeof runSettings>[0], projects: string[], levelsOf?: (project: string | undefined) => RunLevels): Set<string> {
+  return new Set([undefined, ...projects].map((project) => runSettings(config, project, levelsOf?.(project)).provider))
 }
 
 /** Whether the project's folder is no repository (BTN-883): nothing may call git in it — it may sit inside another repository. */

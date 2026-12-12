@@ -224,6 +224,8 @@ export const en = {
   'machines.transcriptOffline': (p: { name: string }) => `The session runs on machine ${p.name}, which is not connected to the hub now: its transcript opens once the machine is back`,
   'machines.accountAbsent': (p: { account: string; machine: string; name: string }) =>
     `The project's account ${p.account} is not signed in on ${p.name === '' ? 'this machine' : `machine ${p.name}`}: add it there`,
+  'machines.profileAgent': (p: { task: string; agent: string; account: string; accountAgent: string; machine: string; name: string }) =>
+    `${p.name === '' ? 'The machine' : `Machine ${p.name}`} does not take ${p.task}: the profile there runs on ${p.agent}, and the account ${p.account} is of ${p.accountAgent}. Pick both of one agent in the project's settings, section Machines, or on the machine's Accounts page`,
   'machines.accountSignedOut': (p: { account: string; machine: string; name: string }) =>
     `The project's account ${p.account} is signed out on ${p.name === '' ? 'this machine' : `machine ${p.name}`}, or its login there has run out: sign in to it there, then resume`,
   'machines.copyMissing': (p: { title: string; agent: string; machine: string; name: string; state: 'downloading' | 'consent' | 'failed' }) => {

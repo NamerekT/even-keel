@@ -410,6 +410,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 444 | [A task's time of change, from a live tracker](unverified/trackers.md#a-tasks-time-of-change-from-a-live-tracker-btn-2103) | anyone opening the search bar with an empty field | the "Changed" group stays empty or out of order, or a read fails with the tracker's error; type into the bar instead | — |
 | 445 | [Launch profiles and the move of the old settings](unverified/sessions.md#launch-profiles-and-the-move-of-the-old-settings-btn-2104) | everyone updating from a version without launch profiles; tasks with a model of their own | a project or a task starts on another model, window or prompt than before the update, or the chain waits for an account; pick the profile in the settings or on the task's card | — |
 | 446 | [One model in every agent](unverified/sessions.md#one-model-in-every-agent-btn-2105) | anyone with a profile on an account of another agent, or on a "Latest …" model | the chain pauses on an unknown model, or a session's first turn fails on the model; pick a profile with that agent's own name of the model | — |
+| 447 | [A machine's launch levels](unverified/machines.md#a-machines-launch-levels-btn-2106) | hubs where a machine elsewhere has a launch profile or an account of its own | a task there starts on the project's or the hub's choice, or the machine takes no task and its row does not say why; press "own" by its "Launch" to go back to the level above | BTN-2108 |
 
 ### Waiting for the event / not checked by choice
 

@@ -86,6 +86,7 @@ import { BUILTIN } from '../builtin/model.js'
 import { servedSession } from '../sessions/served.js'
 import { commandChecks } from '../sessions/check-scripts.js'
 import { runOf } from './demo.js'
+import { hubRunSettings, saveRunLevel } from './run-levels.js'
 import { checkWidth } from './width-cap.js'
 
 export type HostingContext = Pick<ServiceContext,
@@ -132,6 +133,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'emailAt'
   | 'forwards'
   | 'getState'
+  | 'hasAccount'
   | 'homes'
   | 'hub'
   | 'inHomes'
@@ -288,6 +290,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     network: ctx.machineLink.network,
     own: () => ctx.machineLink.machines.own(),
     start: (plan) => void stepJobs.start(plan),
+    run: (machine, project, level) => saveRunLevel(ctx, machine, project, level),
     factsOf: async (project) => {
       const repo = ctx.configStore.current.projects[project]
       if (repo === undefined) throw fail('machines.unknownProject', {})
@@ -816,7 +819,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       live: (task) => holdsTask(ctx.machineLink.sessions.liveView(task)),
       pollReviews: (project) => ctx.dispatcher.pollReviews(project),
       setRun: (project, task, run) => ctx.setTaskRun(project, task, run),
-      runSettings: (project) => runSettings(ctx.configStore.current, project),
+      runSettings: (project) => hubRunSettings(ctx, project),
       modelNames: ctx.modelNames,
       checkRun: (fields, before) => ctx.launchProfiles.warningOf(fields, before),
       runOf: (project, task) => ctx.runOfTask(project, task),

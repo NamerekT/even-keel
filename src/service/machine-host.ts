@@ -9,7 +9,7 @@ import type { ModelsDevStore } from '../agent/models-dev-store.js'
 import { CLAUDE } from '../claude/name.js'
 import { AccountLease } from '../cli-check/lease.js'
 import type { CheckHistory } from '../cli-check/scheduler.js'
-import type { listenOf } from '../config.js'
+import { runSettings, type listenOf } from '../config.js'
 import { limitRecovery } from '../limits/recovery.js'
 import { loadSavedLimits } from '../limits/saved.js'
 import type { loadEnv } from '../locations.js'
@@ -291,7 +291,7 @@ export async function assembleMachineHost(inputs: MachineHostInputs): Promise<As
   homes.useSettings(accountSettings)
   inputs.homesOpened?.(homes)
   /** The shared pool's Claude entry: whose `.claude.json` and tools the Claude-only checks read. */
-  const claudeAccount = () => machine.configStore.current.accounts[CLAUDE]!
+  const claudeAccount = () => runSettings(machine.configStore.current, undefined, machine.brief.levelsOf(undefined)).accounts[CLAUDE]!
   /** `.claude.json` files sessions read: the global one and that of a Claude account folder, the shared one by default. */
   const claudeConfigs = bootstrap.assembleClaudeConfigs({ claudeAccount, homes })
   const packages: Packages = wireMachinePackages(machine)

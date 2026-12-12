@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { ModelNames } from '../agent/models-dev.js'
 import { EFFORTS } from '../agent/providers.js'
-import { runSettings } from '../config.js'
 import { fail, noticeOf, type Notice } from '../notice/notice.js'
 import { OPENCODE } from '../opencode/name.js'
 import { limitOf, readCatalogue } from '../opencode/window.js'
@@ -14,6 +13,7 @@ import { profileFieldsOf, profileNameOf, profileOf, sameProfile, type ProfileFie
 import type { TaskRun, TaskRuns } from '../sessions/runs.js'
 import { placeOf } from './model-names.js'
 import { modelRoutes, modelRows } from './model-rows.js'
+import { hubRunSettings } from './run-levels.js'
 
 /** A launch profile as the editor or a tasks server call sends it, not checked yet; no `id` — a new one. */
 export type ProfileDraft = Record<string, unknown>
@@ -108,12 +108,15 @@ export function launchProfiles(deps: LaunchProfilesDeps): LaunchProfilesControl 
 }
 
 /** The launch profiles on the hub's settings, its task runs and its account folders. */
-export function wireLaunchProfiles(ctx: Pick<ServiceContext, 'configStore' | 'contextWindows' | 'homes' | 'models' | 'modelsDev' | 'modelNames' | 'setTaskRun' | 'taskRuns'>): LaunchProfilesControl {
+export function wireLaunchProfiles(ctx: Pick<ServiceContext, 'configStore' | 'contextWindows' | 'homes' | 'machineLink' | 'models' | 'modelsDev' | 'modelNames' | 'setTaskRun' | 'taskRuns' | 'writes'>): LaunchProfilesControl {
   return launchProfiles({
     profiles: () => ctx.configStore.current.profiles,
     save: (profile) => ctx.configStore.saveLaunchProfile(profile),
-    remove: (id, by) => ctx.configStore.removeLaunchProfile(id, by),
-    runSettings: (project) => runSettings(ctx.configStore.current, project),
+    remove: (id, by) => {
+      ctx.configStore.removeLaunchProfile(id, by)
+      ctx.writes.add("the machines' launch levels", ctx.machineLink.runLevels.replaceProfile(id, by))
+    },
+    runSettings: (project) => hubRunSettings(ctx, project),
     modelNames: ctx.modelNames,
     taskRuns: ctx.taskRuns,
     setRun: (project, task, run) => ctx.setTaskRun(project, task, run),

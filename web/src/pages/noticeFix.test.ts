@@ -50,6 +50,11 @@ describe('noticeFixOf', () => {
     expect(noticeFixOf(notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: '', name: '' }))).toBeNull()
   })
 
+  it('leads a pair of two agents on a machine to the machines of the project (BTN-2106)', () => {
+    const pair = notice('machines.profileAgent', { task: 'ABC-1', agent: 'Codex', account: 'Work', accountAgent: 'Claude', machine: 'machine-elsewhere', name: 'Example desktop' })
+    expect(noticeFixOf(pair)).toEqual({ to: 'project', tab: 'machines' })
+  })
+
   it('offers an account signed in only on a machine as the Account of a project its pool serves (EKR-156)', () => {
     const only = notice('machines.accountNotOnHub', { name: 'Example desktop', account: 'john.doe@example.com', project: 'project-1' })
     expect(noticeFixOf(only)).toEqual({ to: 'project', project: 'project-1', tab: 'sessions' })

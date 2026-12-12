@@ -40,6 +40,18 @@ describe('the hub brief', () => {
     expect(hubBrief(sources())).not.toHaveProperty('memory')
   })
 
+  it("carries a machine elsewhere's launch levels, and none without the source (BTN-2106)", () => {
+    const own = { profile: 'opus', account: null }
+    const there = { profile: null, account: { provider: 'codex', key: 'codex' } }
+    const brief = hubBrief(sources({ levels: () => ({ own, projects: { 'project-1': there } }) }))
+    const copy = new BriefCopy()
+    copy.take(brief)
+    expect(copy.levelsOf('project-1')).toEqual({ machine: own, project: there })
+    expect(copy.levelsOf(undefined)).toEqual({ machine: own })
+    copy.take(hubBrief(sources()))
+    expect(copy.levelsOf('project-1')).toEqual({})
+  })
+
   it('says "Own configuration" of a machine elsewhere only while it is on (BTN-1745)', () => {
     expect(hubBrief(sources({ ownConfig: () => true })).ownConfig).toBe(true)
     expect(hubBrief(sources({ ownConfig: () => false }))).not.toHaveProperty('ownConfig')

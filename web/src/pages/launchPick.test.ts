@@ -4,7 +4,7 @@ import { linkedNames } from '../../../src/agent/model-links.js'
 import { NO_PROFILE, type RunProfile } from '../../../src/sessions/profiles.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { EvenKeelState } from '../../../src/state.js'
-import { launchSettings, ownChoice, pickGroups, pickOf, pickValue, placesOf, profileForAgent, profilePlaces, waitOf } from './launchPick.js'
+import { launchMarks, launchSettings, launchSources, ownChoice, pickGroups, pickOf, pickValue, placesOf, profileForAgent, profilePlaces, variedLevels, waitOf } from './launchPick.js'
 
 const NOW = new Date('2026-12-12T12:00:00Z')
 const LATER = '2026-12-12T18:40:00Z'
@@ -29,6 +29,36 @@ describe('what a level runs on', () => {
     expect(launchSettings(profiles, shared, { provider: 'codex', accounts: { codex: 'codex-2' }, profile: null })).toMatchObject({
       provider: 'codex', accounts: { claude: 'global', codex: 'codex-2' }, chosen: 'deep',
     })
+  })
+
+  it('puts a machine between the project and the shared values, the project there over both (BTN-2106)', () => {
+    const machine = { profile: 'sol', account: { provider: 'codex', key: 'codex' } }
+    expect(launchSettings(profiles, shared, undefined, { machine })).toMatchObject({ provider: 'codex', chosen: 'sol' })
+    const own = { provider: null, accounts: {}, profile: 'quiet' }
+    expect(launchSettings(profiles, shared, own, { machine })).toMatchObject({ provider: 'codex', chosen: 'quiet', profile: { provider: 'codex', effort: 'low' } })
+    expect(launchSettings(profiles, shared, own, { machine, project: { profile: 'deep', account: null } })).toMatchObject({ provider: 'codex', chosen: 'deep' })
+  })
+
+  it('names the level the profile and the account each come from', () => {
+    expect(launchSources(shared)).toEqual({ profile: 'shared', account: 'shared' })
+    const machine = { profile: null, account: { provider: 'claude', key: 'work' } }
+    expect(launchSources(shared, { provider: null, accounts: {}, profile: 'quiet' }, machine)).toEqual({ profile: 'project', account: 'machine' })
+    expect(launchSources(shared, { provider: null, accounts: { claude: 'global' }, profile: null }, machine)).toEqual({ profile: 'shared', account: 'project' })
+  })
+})
+
+describe('the marks of where a launch comes from', () => {
+  const inherited = { profile: null, account: null }
+  const account = { provider: 'claude', key: 'work' }
+
+  it('is one for the whole launch where both parts are of one level', () => {
+    expect(launchMarks(inherited, { profile: 'machine', account: 'machine' })).toEqual([{ from: 'machine', part: null }])
+    expect(launchMarks({ profile: 'deep', account }, { profile: 'shared', account: 'project' })).toEqual([{ from: 'own', part: null }])
+  })
+
+  it('names the part where the levels differ', () => {
+    expect(launchMarks(inherited, { profile: 'project', account: 'shared' })).toEqual([{ from: 'project', part: 'profile' }, { from: 'shared', part: 'account' }])
+    expect(launchMarks({ profile: 'deep', account: null }, { profile: 'shared', account: 'machine' })).toEqual([{ from: 'own', part: 'profile' }, { from: 'machine', part: 'account' }])
   })
 })
 
@@ -90,6 +120,24 @@ describe('a pick', () => {
     expect(ownChoice({ profile: 'deep', account: { provider: 'claude', key: 'work' } }, settings)).toEqual({ profile: null, account: { provider: 'claude', key: 'work' } })
     const codex = { provider: 'codex', key: 'codex' }
     expect(ownChoice({ profile: 'sol', account: codex }, settings)).toEqual({ profile: 'sol', account: codex })
+    expect(ownChoice({ profile: 'quiet', account: null }, settings)).toEqual({ profile: 'quiet', account: null })
+  })
+
+  it('keeps the same as above too where a machine would say something else (BTN-2106)', () => {
+    const picked = { profile: 'deep', account: { provider: 'claude', key: 'global' } }
+    expect(ownChoice(picked, { ...settings, varies: true })).toEqual(picked)
+  })
+})
+
+describe('a level some machine puts under this one (BTN-2106)', () => {
+  const levels = { nas: { own: { profile: 'sol', account: null }, projects: {} }, pc: { projects: { ABC: { profile: 'quiet', account: null } } } }
+
+  it("is a machine's own one for a project, and the project's there too for a task", () => {
+    expect(variedLevels(levels, null)).toEqual({ varies: true })
+    expect(variedLevels({ pc: levels.pc }, null)).toEqual({})
+    expect(variedLevels({ pc: levels.pc }, 'ABC')).toEqual({ varies: true })
+    expect(variedLevels({ pc: levels.pc }, 'XYZ')).toEqual({})
+    expect(variedLevels(undefined, 'ABC')).toEqual({})
   })
 })
 
@@ -119,15 +167,17 @@ describe('where a profile stands', () => {
     },
     runs: { ABC: { 'ABC-5': taskRun({ profile: 'deep' }), 'ABC-6': taskRun({ effort: 'low' }) }, DEMO: { 'DEMO-1': taskRun({ profile: 'deep' }) } },
     projects: ['ABC', 'DEMO', 'XYZ'],
+    runLevels: { nas: { own: { profile: 'sol', account: null }, projects: { ABC: { profile: 'deep', account: null } } } },
   } as unknown as EvenKeelState
 
-  it('counts the shared settings, the projects and the tasks that name it themselves', () => {
-    expect(profilePlaces('deep', state)).toEqual({ shared: true, projects: ['ABC'], tasks: ['ABC-5', 'DEMO-1'] })
-    expect(profilePlaces('quiet', state)).toEqual({ shared: false, projects: [], tasks: [] })
+  it('counts the shared settings, the projects, the machines and the tasks that name it themselves', () => {
+    expect(profilePlaces('deep', state)).toEqual({ shared: true, projects: ['ABC'], machines: [{ machine: 'nas', project: 'ABC' }], tasks: ['ABC-5', 'DEMO-1'] })
+    expect(profilePlaces('sol', state)).toEqual({ shared: false, projects: ['XYZ'], machines: [{ machine: 'nas', project: null }], tasks: [] })
+    expect(profilePlaces('quiet', state)).toEqual({ shared: false, projects: [], machines: [], tasks: [] })
   })
 
   it('is a count of them all', () => {
-    expect(placesOf(profilePlaces('deep', state))).toBe(4)
+    expect(placesOf(profilePlaces('deep', state))).toBe(5)
     expect(placesOf(profilePlaces('quiet', state))).toBe(0)
   })
 })

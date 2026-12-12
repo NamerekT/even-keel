@@ -6,7 +6,7 @@ import type { ServerOverride } from '../link/view.js'
 import type { MemoryFolder } from '../memory/git/folders.js'
 import type { CatalogBrief } from '../packages/follow.js'
 import type { WarmTask } from '../sessions/keepwarm.js'
-import type { TaskRun } from '../sessions/runs.js'
+import { levelsOn, type MachineLevels, type RunLevels, type TaskRun } from '../sessions/runs.js'
 import type { BriefAccount } from './account-here.js'
 import { sameJson } from './facts.js'
 
@@ -30,6 +30,8 @@ export interface HubBrief {
    * over `accounts`' matching while it is there. A machine elsewhere only; a hub before it sends none.
    */
   links?: Record<string, string>
+  /** The machine's own launch levels (BTN-2106, `RunLevelStore`), between a task and the hub's config. A machine elsewhere only. */
+  levels?: MachineLevels
   /** The salt of `accounts`' key fingerprints (`hubKeySalt`, EKR-159): the machine prints its own folders' keys on it. */
   keySalt?: string
   /**
@@ -172,6 +174,8 @@ export class BriefCopy {
   accounts(): Record<string, BriefAccount> { return this.brief.accounts ?? {} }
   /** By the hub's folder, this machine's folder linked to it by hand (EKR-170). */
   links(): Record<string, string> { return this.brief.links ?? {} }
+  /** This machine's two levels of the project, as `runSettings` takes them: none on the hub's own machine. */
+  levelsOf(project: string | undefined): RunLevels { return levelsOn(this.brief.levels ?? { projects: {} }, project) }
   /** The salt of the hub's key fingerprints; `undefined` — a hub before EKR-159. */
   keySalt(): string | undefined { return this.brief.keySalt }
   /** What the sessions' launch keys are signed with; `undefined` — no brief yet, or a hub before BTN-2077. */

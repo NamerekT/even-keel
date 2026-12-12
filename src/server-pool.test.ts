@@ -21,6 +21,7 @@ describe('the routes of a project pool', () => {
         join: async (machine, requests) => void calls.push(['join', machine, requests]),
         probe: async (machine, folder, of) => (calls.push(['probe', machine, folder, of]), { state: 'free' }),
         addRemotes: async (project, machine, folder) => void calls.push(['addRemotes', project, machine, folder]),
+        run: async (machine, project, level) => void calls.push(['run', machine, project, level]),
       },
     })
     const post = (path: string, body: unknown) => fetch(`${base}/api/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -44,6 +45,10 @@ describe('the routes of a project pool', () => {
       expect((await post('machines/folder', { machine: 'srv', folder: '/srv/abc' })).status).toBe(400)
       expect((await post('machines/remotes', { project: 'ABC', machine: 'srv', folder: '/srv/abc' })).status).toBe(200)
       expect((await post('machines/remotes', { project: 'ABC', machine: 'srv' })).status).toBe(400)
+      const account = { provider: 'codex', key: 'work' }
+      expect((await post('machines/run', { machine: 'srv', profile: 'p1', account: null })).status).toBe(200)
+      expect((await post('machines/run', { machine: 'srv', project: 'ABC', profile: null, account })).status).toBe(200)
+      expect((await post('machines/run', { project: 'ABC', profile: null, account })).status).toBe(400)
       expect(calls).toEqual([
         ['view', 'ABC'],
         ['connect', 'ABC', { machine: 'srv', clone: true, folder: '/srv/abc' }],
@@ -55,6 +60,8 @@ describe('the routes of a project pool', () => {
         ['probe', 'srv', '/srv/abc', { remote: 'https://forge.example.com/abc.git' }],
         ['probe', 'srv', '/srv/abc', { project: 'ABC' }],
         ['addRemotes', 'ABC', 'srv', '/srv/abc'],
+        ['run', 'srv', null, { profile: 'p1', account: null }],
+        ['run', 'srv', 'ABC', { profile: null, account }],
       ])
     } finally {
       await close()

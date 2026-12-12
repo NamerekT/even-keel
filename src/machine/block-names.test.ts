@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { notice } from '../notice/notice.js'
-import { launchBlockAt, namedBlock } from './block-names.js'
+import { cannotRun, launchBlockAt, namedBlock } from './block-names.js'
 
 const machine = { id: 'm-1', name: 'Example box', own: false }
 const missing = (downloading: boolean) => notice('agent.copyMissing', { title: 'Claude Code', agent: 'claude', downloading })
@@ -27,6 +27,20 @@ describe('a machine\'s launch block on the hub', () => {
     expect(named(missing(true), [])).toEqual(notice('machines.copyMissing', { title: 'Claude Code', agent: 'claude', machine: 'm-1', name: 'Example box', state: 'downloading' }))
     expect(named(missing(false), []).params).toMatchObject({ state: 'consent' })
     expect(named(missing(false), ['claude']).params).toMatchObject({ state: 'failed' })
+  })
+
+  it("leads to the machine's levels where its profile and account are of different agents (BTN-2106)", () => {
+    const pair = { task: 'ABC-1', agent: 'Codex', account: 'Work', accountAgent: 'Claude Code' }
+    const block = notice('chain.profileAgent', pair)
+    expect(namedBlock(block, machine, [])).toEqual(notice('machines.profileAgent', { ...pair, machine: 'm-1', name: 'Example box' }))
+    expect(namedBlock(block, { ...machine, own: true }, [])).toBe(block)
+  })
+
+  it('tells a choice the machine cannot run from a block that passes', () => {
+    expect(cannotRun(notice('machines.accountAbsent', { account: 'Work', machine: '', name: '' }))).toBe(true)
+    expect(cannotRun(notice('chain.profileAgent', { task: 'ABC-1', agent: 'Codex', account: 'Work', accountAgent: 'Claude Code' }))).toBe(true)
+    expect(cannotRun(notice('account.signedOut', { account: 'Work' }))).toBe(false)
+    expect(cannotRun(undefined)).toBe(false)
   })
 
   it('leaves every other block as it is', () => {

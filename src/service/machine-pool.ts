@@ -241,6 +241,8 @@ export type ProbeOf = { remote: string } | { project: string }
 export interface PoolControlDeps extends ConnectDeps {
   network: PoolNetwork & Pick<MachineNetwork, 'pool' | 'setSettings'>
   start: (plan: JobPlan) => void
+  /** Saves a machine's launch level (`saveRunLevel`, BTN-2106). */
+  run: (machine: string, project: string | null, level: Record<string, unknown>) => Promise<void>
 }
 
 /** What the page's section "Machines" asks of the hub (`ServerDeps.pool`). */
@@ -259,5 +261,6 @@ export function poolControl(deps: PoolControlDeps) {
     probe: (machine: string, folder: string, of: ProbeOf) =>
       'project' in of ? probeProject(deps, of.project, machine, folder) : probeOn(deps.network, machine, folder, of.remote),
     addRemotes: (project: string, machine: string, folder: string) => addRemotesOn(deps, project, machine, folder),
+    run: deps.run,
   }
 }

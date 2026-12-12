@@ -21,7 +21,7 @@ import type { Ask } from './sessions/ask.js'
 import type { SessionMail } from './sessions/mail.js'
 import type { RunProfile } from './sessions/profiles.js'
 import type { SessionPush } from './sessions/push.js'
-import type { TaskRun } from './sessions/runs.js'
+import type { MachineLevels, TaskRun } from './sessions/runs.js'
 import type { SecretPlace, SecretReaders } from './secrets/catalog.js'
 import type { TallyHealth, TallyMode } from './stats/mode.js'
 import type { RemoteOff } from './sessions/remote.js'
@@ -412,6 +412,10 @@ export interface EvenKeelState {
   archiveMore?: Record<string, number>
   /** What the tasks' sessions run on where the card set it (BTN-983), by project and task; a task that runs as its project says has no key. */
   runs: Record<string, Record<string, TaskRun>>
+  /** By machine elsewhere, its own launch level and its projects' there (BTN-2106); a machine without any has no key. */
+  runLevels?: Record<string, MachineLevels>
+  /** By machine elsewhere and project, why that machine takes none of the project's tasks by its levels (BTN-2106). */
+  runBlocks?: Record<string, Record<string, Notice>>
   /**
    * By provider, the models of `runs` the account their task would start on does not have, by the list Even Keel last
    * read (BTN-2042): `RunLabelTag` shows them as written, marked. Absent or no key — nothing known to be missing.

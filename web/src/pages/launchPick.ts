@@ -1,8 +1,8 @@
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import { NO_NAMES, type ModelNames } from '../../../src/agent/models-dev.js'
-import { runChoice, type RunSettings } from '../../../src/sessions/launch.js'
-import { NO_PROFILE, overProfile, profileOf, type RunProfile } from '../../../src/sessions/profiles.js'
-import type { RunAccount, TaskRun } from '../../../src/sessions/runs.js'
+import { launchLevel, runChoice, settingsOver, type LaunchLevel, type RunSettings } from '../../../src/sessions/launch.js'
+import { profileOf, type RunProfile } from '../../../src/sessions/profiles.js'
+import type { RunAccount, RunLevel, RunLevels, TaskRun } from '../../../src/sessions/runs.js'
 import type { EvenKeelState, ProjectForm, SharedForm } from '../../../src/state.js'
 import { limitedUntil } from '../account-state.js'
 import { copilotFree } from '../../../src/opencode/support.js'
@@ -13,20 +13,45 @@ export interface LaunchChoice {
   account: RunAccount | null
 }
 
-/** What sessions of a level run on, as `runSettings` of `src/config.ts` reads it from the config: here from the forms the page holds. */
-export function launchSettings(
-  profiles: readonly RunProfile[],
-  shared: Pick<SharedForm, 'provider' | 'accounts' | 'profile'>,
-  own?: Pick<ProjectForm, 'provider' | 'accounts' | 'profile'>,
-): RunSettings {
+type SharedLaunch = Pick<SharedForm, 'provider' | 'accounts' | 'profile'>
+type ProjectLaunch = Pick<ProjectForm, 'provider' | 'accounts' | 'profile'>
+
+/**
+ * What sessions of a level run on, as `runSettings` of `src/config.ts` reads it from the config: here from the forms the
+ * page holds. `levels` — on a machine elsewhere, its own two (BTN-2106).
+ */
+export const launchSettings = (profiles: readonly RunProfile[], shared: SharedLaunch, own?: ProjectLaunch, levels: RunLevels = {}): RunSettings =>
+  settingsOver(profiles, [shared, launchLevel(levels.machine), own, launchLevel(levels.project)])
+
+/** A level a project's launch on a machine comes from, when the project there has none of its own. */
+export type LaunchSource = 'shared' | 'machine' | 'project'
+
+/** The levels the profile and the account come from, each its own (BTN-2106); no profile anywhere is the shared settings'. */
+export function launchSources(shared: SharedLaunch, own?: ProjectLaunch, machine?: RunLevel): Record<'profile' | 'account', LaunchSource> {
+  const levels: [LaunchSource, LaunchLevel | undefined][] = [['shared', shared], ['machine', launchLevel(machine)], ['project', own]]
+  const { provider } = settingsOver([], levels.map(([, level]) => level))
   return {
-    provider: own?.provider ?? shared.provider,
-    accounts: { ...shared.accounts, ...own?.accounts },
-    profile: overProfile(profileOf(profiles, own?.profile), overProfile(profileOf(profiles, shared.profile), NO_PROFILE)),
-    chosen: own?.profile ?? shared.profile,
-    profiles,
+    profile: levels.findLast(([, level]) => level?.profile != null)?.[0] ?? 'shared',
+    account: levels.findLast(([, level]) => level?.accounts?.[provider] !== undefined)?.[0] ?? 'shared',
   }
 }
+
+/** A mark of the field: the level its value comes from; `part` — the half it says it of, `null` where one level has both. */
+export interface LaunchMark {
+  from: LaunchSource | 'own'
+  part: 'profile' | 'account' | null
+}
+
+/** Where a machine's launch comes from (BTN-2106): what the level itself says is its own, the rest by `launchSources`. */
+export function launchMarks(choice: LaunchChoice, sources: Record<'profile' | 'account', LaunchSource>): LaunchMark[] {
+  const profile = choice.profile === null ? sources.profile : 'own'
+  const account = choice.account === null ? sources.account : 'own'
+  return profile === account ? [{ from: profile, part: null }] : [{ from: profile, part: 'profile' }, { from: account, part: 'account' }]
+}
+
+/** `RunSettings.varies` as the page knows it: some machine has a level of its own under the project's, `null` — under the shared one. */
+export const variedLevels = (levels: EvenKeelState['runLevels'], project: string | null): Pick<RunSettings, 'varies'> =>
+  Object.values(levels ?? {}).some((each) => each.own !== undefined || (project !== null && each.projects[project] !== undefined)) ? { varies: true } : {}
 
 export interface PickRow {
   account: RunAccount
@@ -79,9 +104,13 @@ export function pickOf(value: string): { profile: string | null; account: RunAcc
   return { profile, account: { provider, key } }
 }
 
-/** A pick as the level keeps it: what the level above says already is not its own, so a change there reaches it. */
-export function ownChoice(picked: { profile: string | null; account: RunAccount }, above: RunSettings): LaunchChoice {
-  const same = picked.account.provider === above.provider && picked.account.key === above.accounts[above.provider]
+/**
+ * A pick as the level keeps it: what the level above says already is not its own, so a change there reaches it — unless a
+ * machine's level would come in between (`varies`).
+ */
+export function ownChoice(picked: LaunchChoice, above: RunSettings): LaunchChoice {
+  if (above.varies === true) return picked
+  const same = picked.account?.provider === above.provider && picked.account.key === above.accounts[above.provider]
   return { profile: picked.profile === above.chosen ? null : picked.profile, account: same ? null : picked.account }
 }
 
@@ -109,17 +138,23 @@ export interface ProfilePlaces {
   shared: boolean
   /** The projects, by id, that name it themselves. */
   projects: string[]
+  /** The machines elsewhere, by id, that name it themselves: for all their projects (`null`) or for one (BTN-2106). */
+  machines: { machine: string; project: string | null }[]
   /** The tasks, by key, that name it themselves. */
   tasks: string[]
 }
 
 /** Where the profile is chosen: a level that only inherits it is not counted. */
-export function profilePlaces(id: string, state: Pick<EvenKeelState, 'config' | 'runs' | 'projects'>): ProfilePlaces {
+export function profilePlaces(id: string, state: Pick<EvenKeelState, 'config' | 'runs' | 'runLevels' | 'projects'>): ProfilePlaces {
   return {
     shared: state.config.shared.profile === id,
     projects: state.projects.filter((project) => state.config.projects[project]?.profile === id),
+    machines: Object.entries(state.runLevels ?? {}).flatMap(([machine, { own, projects }]) => [
+      ...(own?.profile === id ? [{ machine, project: null }] : []),
+      ...Object.entries(projects).flatMap(([project, level]) => (level.profile === id ? [{ machine, project }] : [])),
+    ]),
     tasks: Object.values(state.runs).flatMap((runs) => Object.entries(runs).flatMap(([task, run]) => (run.profile === id ? [task] : []))),
   }
 }
 
-export const placesOf = (places: ProfilePlaces): number => Number(places.shared) + places.projects.length + places.tasks.length
+export const placesOf = (places: ProfilePlaces): number => Number(places.shared) + places.projects.length + places.machines.length + places.tasks.length

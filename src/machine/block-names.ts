@@ -35,12 +35,20 @@ export function launchBlockAt(places: LaunchPlaces, blockOf: (machine: string) =
 }
 
 /**
+ * Whether the block says the machine cannot run the choice at all (BTN-2106): it has no folder of the account, or the
+ * profile and the account, each from its own level, are of different agents. Nothing starts there on another account.
+ */
+export const cannotRun = (block: Notice | undefined): boolean => block !== undefined && ['machines.accountAbsent', 'chain.profileAgent', 'chain.noAccount'].includes(block.code)
+
+/**
  * A machine's launch block as the hub's chain shows it: only the hub knows the name the person gave the machine. A
  * missing checked copy on a machine elsewhere is not the hub page's to download (BTN-1516): it says whether the machine
  * is downloading it, waits for the hub's consent (`consents`, the hub's `cli.downloaded`) or failed with it.
  */
 export function namedBlock(block: Notice | undefined, machine: BlockedOn, consents: readonly string[]): Notice | undefined {
   if (block?.code === 'machines.accountAbsent') return notice('machines.accountAbsent', { ...block.params, machine: machine.id, name: machine.name })
+  // On a machine elsewhere the pair comes from its own levels too, so the message leads to them (BTN-2106).
+  if (block?.code === 'chain.profileAgent' && !machine.own) return notice('machines.profileAgent', { ...block.params, machine: machine.id, name: machine.name })
   // A sign-in run out elsewhere is renewed on that machine, not on the hub's Accounts page (BTN-2013).
   if ((block?.code === 'account.signedOut' || block?.code === 'account.loginExpired') && !machine.own) {
     return notice('machines.accountSignedOut', { account: block.params.account ?? '', machine: machine.id, name: machine.name })

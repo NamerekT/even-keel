@@ -20,6 +20,16 @@
   text-overflow: ellipsis;
 }
 
+/* Where both do not fit (a machine's row on a phone, BTN-2106), the account is cut first: the profile is the choice. */
+.select:has(> .launch-pick__account) > .select__value {
+  flex: 1 1 auto;
+}
+
+.select > .launch-pick__account {
+  flex: 0 9999 auto;
+  min-width: 72px;
+}
+
 @media (min-width: 761px) {
   /* Held at the top: the routes come and go below the fields, and a centred window would carry the open list's field away. */
   .add-package--narrow.profile-dialog {

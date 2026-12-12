@@ -6,6 +6,7 @@ import { DEMO_ACCOUNT, DEMO_AGENT } from '../demo/model.js'
 import { DemoService } from '../demo/service.js'
 import { runGit } from '../git/run.js'
 import { plainRun, type RunSettings } from '../sessions/launch.js'
+import type { RunLevels } from '../sessions/runs.js'
 import type { ServiceContext } from '../service.js'
 
 type DemoContext = Pick<ServiceContext,
@@ -32,9 +33,16 @@ type DemoContext = Pick<ServiceContext,
 /** The demo project runs on the demo's agent and account, whatever the settings say: no config row names them. */
 const DEMO_RUN: RunSettings = plainRun(DEMO_AGENT, DEMO_ACCOUNT)
 
+interface RunContext {
+  configStore: { readonly current: EvenKeelConfig }
+  demo: { owns(project: string | undefined): boolean }
+  /** On a machine elsewhere, its own two levels of the project (BTN-2106). */
+  levelsOf?: (project: string | undefined) => RunLevels
+}
+
 /** The run settings of a project, the demo's own for the demo project (BTN-776). */
-export function runOf(ctx: { configStore: { readonly current: EvenKeelConfig }; demo: { owns(project: string | undefined): boolean } }, project: string | undefined): RunSettings {
-  return ctx.demo.owns(project) ? DEMO_RUN : runSettings(ctx.configStore.current, project)
+export function runOf(ctx: RunContext, project: string | undefined): RunSettings {
+  return ctx.demo.owns(project) ? DEMO_RUN : runSettings(ctx.configStore.current, project, ctx.levelsOf?.(project))
 }
 
 /** `homes` — the account folders as soon as they are open, before the service's context has them (`assembleMachineHost`). */

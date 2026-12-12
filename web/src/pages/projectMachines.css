@@ -132,6 +132,60 @@
   min-width: 0;
 }
 
+/* The caption with the marks of the levels beside it (BTN-2106): they read as in the settings form, not as a caption. */
+.pool__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+
+.pool__caption .inherit {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* A machine's launch (BTN-2106): the pick with the fix of what it says under it. */
+.machine-launch {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.machine-launch > .field-strip {
+  width: 100%;
+}
+
+.machine-launch__marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+/* The machine's own level over its accounts (BTN-2106): the name and, at the right edge, the pick while both fit. */
+.machine-level {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-16);
+}
+
+.machine-level__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+
+.machine-level > .machine-launch {
+  flex: 1 1 320px;
+  max-width: 560px;
+}
+
 .pool__facts .pool__folder {
   color: var(--fg);
   font-size: var(--text-13);

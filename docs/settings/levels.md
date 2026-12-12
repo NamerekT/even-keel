@@ -30,6 +30,9 @@ task → machine in a project → project (or, for a feed's task, the feed) → 
 - **The launch profile and the account go down apart** (BTN-2104): each from the first of task, project and Even Keel
   that names one. A profile's own empty fields come from the profile of the level above by a rule of their own
   (`docs/sessions/models.md`, "Run profiles").
+- **Only they have a level of a whole machine** (BTN-2106), between the project and Even Keel: on a machine elsewhere
+  the order is task → project on the machine → project → machine → Even Keel (`docs/sessions/models.md`, "A machine's
+  levels"). Both are kept in `service_state` (`machines.runLevels`), not in `project_machines.settings`.
 - **The page** edits the rules by status and by label, one form on every level (`docs/web/project-settings.md`).
 
 ### A machine in a project

@@ -8,7 +8,7 @@ import type { CatalogBrief } from '../packages/follow.js'
 import type { MemoryFolder } from '../memory/git/folders.js'
 import { sameJson } from '../machine/facts.js'
 import { warmTasks } from '../sessions/keepwarm.js'
-import type { TaskRun } from '../sessions/runs.js'
+import type { MachineLevels, TaskRun } from '../sessions/runs.js'
 import { servesTasks, TASKS_SERVER } from '../taskmcp/server.js'
 import { ADAPTERS } from '../tracker/adapters.js'
 import { settingsOnMachine } from './machine-settings.js'
@@ -38,6 +38,8 @@ export interface BriefSources {
   accounts?: () => Record<string, BriefAccount>
   /** By the hub's folder, the machine's folder linked to it by hand (EKR-170); a machine elsewhere only. */
   links?: () => Record<string, string>
+  /** The machine's own launch levels (BTN-2106); a machine elsewhere only. */
+  levels?: () => MachineLevels
   /** The salt `accounts` prints keys on (EKR-159). */
   keySalt?: string
   /** The secret the sessions' launch keys are signed with (BTN-2077). */
@@ -78,6 +80,7 @@ export function hubBrief(sources: BriefSources): HubBrief {
     active: state.active.filter((chain) => projects.includes(chain.project)).map(({ project, paused }) => ({ project, paused })),
     ...(sources.accounts === undefined ? {} : { accounts: sources.accounts() }),
     ...(sources.links === undefined ? {} : { links: sources.links() }),
+    ...(sources.levels === undefined ? {} : { levels: sources.levels() }),
     ...(sources.keySalt === undefined ? {} : { keySalt: sources.keySalt }),
     ...(sources.runKey === undefined ? {} : { runKey: sources.runKey }),
     hubServers: sources.hubServers?.() ?? [],

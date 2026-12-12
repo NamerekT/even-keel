@@ -5,6 +5,7 @@ const counted = (one: string, other: string) => (count: number) => `${count} ${p
 const places = counted('place', 'places')
 const tasks = counted('task', 'tasks')
 const projects = counted('project', 'projects')
+const machines = counted('machine', 'machines')
 
 export const launchEn: Messages['launch'] = {
   profileTip: (name: string) => `Profile: ${name}`,
@@ -20,6 +21,31 @@ export const launchEn: Messages['launch'] = {
   choiceProjectHint: 'What the project’s sessions start on. A task may choose its own under “Launch” on its card.',
   asProject: 'As the project',
   asShared: 'As the shared settings',
+  asMachine: 'As the machine',
+  asAbove: 'The level above',
+  level: {
+    machine: 'Launch on this machine',
+    machineHint:
+      'What sessions start on here, in every project, in place of the hub’s shared settings. A project with its own choice and a task come first. Without the chosen account here, or with a profile of another agent, the machine takes no task.',
+    project: 'Launch',
+    projectHint:
+      'What the project’s sessions start on on this machine, in place of the project’s choice. A task with its own “Launch” comes first. Without the chosen account there, or with a profile of another agent, the machine takes no task, and the task never moves to another account.',
+    toAbove: (value: string) => `Back to the level above: ${value}`,
+    mark: {
+      shared: 'from shared',
+      project: 'from the project',
+      machine: 'from the machine',
+    },
+    part: {
+      profile: (from: string) => `profile ${from}`,
+      account: (from: string) => `account ${from}`,
+    },
+    tip: {
+      shared: 'The value of the shared settings. A choice here makes it its own.',
+      project: 'The value of the project’s settings. A choice here makes it the project’s own on this machine.',
+      machine: 'The value of the machine’s accounts page. A choice here makes it the project’s own on this machine.',
+    },
+  },
   notChosen: 'Not chosen',
   noProfile: 'No profile',
   noAccount: 'No account',
@@ -46,6 +72,8 @@ export const launchEn: Messages['launch'] = {
     places,
     tasks,
     shared: 'Shared settings',
+    machine: (name: string) => `Machine ${name}`,
+    projectOn: (project: string, name: string) => `${project} on ${name}`,
     empty: 'No profiles yet: sessions run on the agent’s default model.',
     menu: (name: string) => `Actions with the profile ${name}`,
     edit: 'Edit',
@@ -91,8 +119,8 @@ export const launchEn: Messages['launch'] = {
   removal: {
     title: (name: string) => `Delete the profile “${name}”?`,
     unused: 'It is not chosen anywhere.',
-    used: (shared: boolean, projectCount: number, count: number) =>
-      `It is chosen in ${[shared && 'the shared settings', projectCount > 0 && projects(projectCount), count > 0 && tasks(count)].filter((part) => part !== false).join(', ')}.`,
+    used: (shared: boolean, projectCount: number, machineCount: number, count: number) =>
+      `It is chosen in ${[shared && 'the shared settings', projectCount > 0 && projects(projectCount), machineCount > 0 && `the settings of ${machines(machineCount)}`, count > 0 && tasks(count)].filter((part) => part !== false).join(', ')}.`,
     by: 'Replace with',
     byHint: 'The replacement goes into all these places at once, the accounts stay as they are.',
     inherit: 'The level above',

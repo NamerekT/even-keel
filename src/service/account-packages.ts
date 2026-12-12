@@ -5,7 +5,7 @@ import { sharedMemory } from '../account/share.js'
 import { CLAUDE } from '../claude/name.js'
 import { writeHandoffNote } from '../chain/handoff-notes.js'
 import { CODEX } from '../codex/name.js'
-import { idPrefixOf, ownerOf, readerIds, runSettings } from '../config.js'
+import { idPrefixOf, ownerOf, readerIds } from '../config.js'
 import { home as dataHome, root } from '../locations.js'
 import { MemoryHub } from '../memory/git/hub.js'
 import { MemoryMcp } from '../memory/mcp.js'
@@ -35,6 +35,7 @@ import { installed } from '../updates/watcher.js'
 import type { AccountsContext } from './accounts.js'
 import { pinnable } from '../machine/pins.js'
 import { missingModelOf } from './missing-models.js'
+import { hubRunSettings } from './run-levels.js'
 
 /** The hub's memory repositories and its folders as their working copies (BTN-1646): one folder a project for now. */
 export function wireMemory(ctx: Pick<AccountsContext, 'db' | 'configStore' | 'homes' | 'stateDir' | 'hub' | 'getState' | 'machineLink'>): MemoryHub {
@@ -188,7 +189,7 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
         modelOf: (_project, task) => taskRunLabel(ctx.machineLink.sessions.sessions(), task),
         runOf: (project, task) => ctx.runOfTask(project, task),
         setRun: (project, task, run) => ctx.setTaskRun(project, task, run),
-        runSettings: (project) => runSettings(ctx.configStore.current, project),
+        runSettings: (project) => hubRunSettings(ctx, project),
         modelNames: ctx.modelNames,
         // Read per call: wired after the packages.
         launchProfiles: {

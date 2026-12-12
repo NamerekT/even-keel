@@ -25,6 +25,7 @@ BTN-1302, BTN-1570, `/accounts?machine=<id>`, `web/src/pages/MachineAccountsPage
 
 - **The rows**: its accounts with "Used by", limits, extra usage, sessions and "Runs through" as its panel tells them; a signed-out one with an info chip "not signed in" and "Sign in" (`machines/login` with its folder as `account`); then the same gaps picked for this machine (`hubGapsOn` in `web/src/machineAdd.ts`, less a hub account whose folder there is signed out and so already a row), each with only the chip "signed in on the hub, not here" and "Sign in". The marks of a long token's limits are in `limits.md`, "Long tokens' limits".
 - **The head**: "Add account" opens the hub's window of adding with this machine picked ("Add account"). Off the link it and "Sign in" are greyed with a tip.
+- **"Launch on this machine"** (BTN-2106, `MachineLevel`): the machine's own launch level in a card above the accounts, "Used by" under it counting by the machine's levels ([`../sessions/models.md`](../sessions/models.md), "A machine's levels"). Not drawn while the list is empty.
 - **Empty**: with no row at all, the empty state carries "Add account" and says "has no accounts" once the machine's snapshot is in `machineSignIns`, "has not sent its accounts yet" before (`machineAccountsEmpty`).
 - **The menu**: the machine's own folders have the hub row's menu — Even Keel, VS Code, Rename, Remove — done on the machine through `machines/account/*` (BTN-1584, [accounts](../accounts.md), "A machine's accounts").
 

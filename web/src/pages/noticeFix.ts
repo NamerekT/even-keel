@@ -3,7 +3,7 @@ import type { Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { fieldOf, type FieldError } from './settingsField.js'
 
-type ProjectTab = 'repo' | 'tracker' | 'sessions' | 'ci'
+type ProjectTab = 'repo' | 'tracker' | 'sessions' | 'machines' | 'ci'
 type SharedTab = 'chain' | 'trackers' | 'models' | 'launch' |'sessions' | 'ci' | 'page' | 'signIn' | 'machines' | 'backup' | 'stats'
 
 /**
@@ -53,6 +53,7 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   'agent.copyFailed': { to: 'shared', tab: 'models' },
   'machines.copyMissing': { to: 'shared', tab: 'models' },
   'copilot.binaryMissing': { to: 'shared', tab: 'models' },
+  'machines.profileAgent': { to: 'project', tab: 'machines' },
   'git.noBranch': { to: 'project', tab: 'repo' },
   'pool.hubNoRepository': { to: 'project', tab: 'repo' },
   'git.wrongBranch': { to: 'project', tab: 'repo' },
@@ -138,6 +139,7 @@ const PROJECT_TABS: Record<ProjectTab, readonly string[]> = {
   repo: ['repo', 'branch', 'mergeInto', 'carryAgent', 'slot', 'changelog', 'color'],
   tracker: ['tracker', 'trackerProject', 'fillMilestone', 'chain'],
   sessions: ['profile', 'provider', 'accounts', 'brief', 'prompt', 'beforeStart', 'promptLanguage', 'cacheTtl', 'contextHandoffs', 'checkpointTokens', 'checkpointShares'],
+  machines: ['width', 'componentLanes'],
   ci: ['check', 'afterGreen', 'ci', 'landingHold', 'pullRequests'],
 }
 

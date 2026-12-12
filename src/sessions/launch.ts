@@ -2,7 +2,7 @@ import { NO_NAMES, type ModelNames } from '../agent/models-dev.js'
 import { DEFAULT_MODELS } from '../settings/defaults.js'
 import type { RunLabel } from '../tracker/model.js'
 import { NO_PROFILE, overProfile, profileFields, profileOf, sameProfile, type ProfileFields, type RunProfile } from './profiles.js'
-import { effortOf, isEmptyRun, patchedRun, taskRun, type RunPatch, type TaskRun } from './runs.js'
+import { effortOf, isEmptyRun, patchedRun, taskRun, type RunLevel, type RunPatch, type TaskRun } from './runs.js'
 
 /** What a project's sessions run on, the shared values filled in under its own (`runSettings`). */
 export interface RunSettings {
@@ -16,6 +16,35 @@ export interface RunSettings {
   chosen: string | null
   /** Every profile of the shared settings: a task names one of them by its id. */
   profiles: readonly RunProfile[]
+  /**
+   * A machine that may take the task has a level of its own between the task and these settings (BTN-2106): what the
+   * task names is kept even where it is the same as here, or that machine's level would win over it. Absent — none has.
+   */
+  varies?: true
+}
+
+/** What one level of the settings says of a launch; a part absent or `null` — as the level above says. */
+export interface LaunchLevel {
+  provider?: string | null
+  accounts?: Record<string, string> | null
+  profile?: string | null
+}
+
+/** A machine's level (BTN-2106) in the shape of the settings' own. */
+export const launchLevel = (level: RunLevel | undefined): LaunchLevel => ({
+  profile: level?.profile ?? null,
+  ...(level?.account != null && { provider: level.account.provider, accounts: { [level.account.provider]: level.account.key } }),
+})
+
+/** The levels of a launch one over another, the hub's own first: the profile and the account each from the last one that has it. */
+export function settingsOver(profiles: readonly RunProfile[], levels: readonly (LaunchLevel | undefined)[]): RunSettings {
+  return {
+    provider: levels.findLast((level) => level?.provider != null)?.provider ?? '',
+    accounts: Object.assign({}, ...levels.map((level) => level?.accounts)) as Record<string, string>,
+    profile: levels.reduce<ProfileFields>((above, level) => overProfile(profileOf(profiles, level?.profile), above), NO_PROFILE),
+    chosen: levels.findLast((level) => level?.profile != null)?.profile ?? null,
+    profiles,
+  }
 }
 
 /** Why an account folder does not run the profile: it is another agent's and its model has no name here, or the folder is not there. */
@@ -88,7 +117,7 @@ const nameOf = ({ provider, model }: ProfileFields, on: { provider: string; key:
  * The run as it is kept (BTN-2104). Where it ends up on another agent than its account's and the change named no
  * account (`accountNamed`), that agent's account of the settings goes with it; unless the change named only a profile
  * or no agent (`agentNamed`) and the account runs its model by another name (BTN-2105). What is the same as the project says is
- * not kept, so a change of the project reaches the task.
+ * not kept, so a change of the project reaches the task — unless a machine has a level of its own (`varies`).
  */
 export function keptRun(run: TaskRun | null, settings: RunSettings, accountNamed: boolean, names: ModelNames = NO_NAMES, agentNamed = run?.profile === null): TaskRun | null {
   if (run === null) return null
@@ -98,9 +127,9 @@ export function keptRun(run: TaskRun | null, settings: RunSettings, accountNamed
   const fits = provider === null || provider === on.provider || (!agentNamed && nameOf(profile, on, names) !== null)
   const key = provider === null ? undefined : settings.accounts[provider]
   let account = fits || accountNamed ? run.account : provider === settings.provider || key === undefined ? null : { provider: provider!, key }
-  if (account !== null && account.provider === settings.provider && account.key === settings.accounts[settings.provider]) account = null
+  if (settings.varies !== true && account !== null && account.provider === settings.provider && account.key === settings.accounts[settings.provider]) account = null
   const own = runProfile(run, settings.profiles)!
-  const inherited = run.profile === null ? sameProfile(overProfile(own, settings.profile), settings.profile) : run.profile === settings.chosen
+  const inherited = settings.varies === true ? false : run.profile === null ? sameProfile(overProfile(own, settings.profile), settings.profile) : run.profile === settings.chosen
   const kept: TaskRun = { ...run, account, ...(inherited && { ...NO_PROFILE, profile: null }) }
   return isEmptyRun(kept) ? null : kept
 }

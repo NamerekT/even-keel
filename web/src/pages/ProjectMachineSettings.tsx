@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import type { MachineCard } from '../../../src/state.js'
+import type { EvenKeelState, MachineCard } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
@@ -13,6 +13,7 @@ import { WholeText } from '../ui/WholeText.js'
 import { ConnectMachineDialog } from './ConnectMachine.js'
 import { IdentityButton } from './IdentityDialog.js'
 import { JobWindow } from './JobWindow.js'
+import { useMachineLaunch } from './MachineLaunch.js'
 import { MachineOwnValues } from './MachineOwnValues.js'
 import { usePool } from './ProjectMachinesTab.js'
 import { Field, Row, Section, Switch } from './settingsParts.js'
@@ -73,6 +74,7 @@ export function ProjectMachineSettings({ project, card, onShared }: { project: s
                   <Switch checked={enabled.shown(row.id, row.enabled)} busy={enabled.busy(row.id)} label={t.pool.enable(card.name)} onChange={(on) => enabled.set(row.id, on)} />
                 }
               />
+              {state !== null && !row.own && <LaunchHere state={state} machine={row.id} project={project} />}
               {card.gitUser !== null && (
                 <Field
                   className={ROW}
@@ -157,6 +159,13 @@ export function ProjectMachineSettings({ project, card, onShared }: { project: s
       )}
     </>
   )
+}
+
+/** The project's launch on the machine (BTN-2106), the same pick as in the machine's row of the tab "Machines". */
+function LaunchHere({ state, machine, project }: { state: EvenKeelState; machine: string; project: string }) {
+  const id = useId()
+  const { marks, control } = useMachineLaunch(state, machine, project, id)
+  return <Field className={ROW} label={t.launch.level.project} hint={t.launch.level.projectHint} htmlFor={id} mark={marks} control={control} />
 }
 
 /**

@@ -4,6 +4,7 @@ import { ASSIGN_COMMAND } from '../link/protocol.js'
 import type { MachineProjectSettings, ProjectPool } from '../link/view.js'
 import type { MachineFolders } from '../machine/services.js'
 import { fail } from '../notice/notice.js'
+import type { RunLevel } from '../sessions/runs.js'
 import { insideRoot, type NetworkHost, type PoolTarget } from './machine-network-options.js'
 import { afterGreenOn, settingsColumn, settingsFromColumn } from './machine-settings.js'
 
@@ -97,6 +98,25 @@ export async function setSettings(host: NetworkHost, project: string, machine: s
 }
 
 /**
+ * Keeps a machine elsewhere's launch level (BTN-2106) — its own, or of a project of its pool — and briefs it. The own
+ * machine has none: the hub's and the project's values are its levels.
+ */
+export async function setLevel(host: NetworkHost, machine: string, project: string | null, level: RunLevel): Promise<void> {
+  if (project !== null && host.options.repoOf(project) === undefined) throw fail('machines.unknownProject', {})
+  if (machine === host.options.own()) throw fail('pool.ownMachine', {})
+  const record = await host.foreign(machine)
+  if (project !== null) {
+    const { rows } = await host.options.db.query('select 1 from project_machines where project_id = $1 and machine_id = $2', [project, record.id])
+    if (rows.length === 0) throw fail('pool.notInPool', {})
+  }
+  await host.options.levels.save(record.id, project, level)
+  const said = [level.profile === null ? [] : [`profile ${level.profile}`], level.account === null ? [] : [`account ${level.account.key}`]].flat().join(', ')
+  host.options.log(`machines: sessions on machine ${record.id} (${record.name})${project === null ? '' : ` in project ${project}`} run on ${said || 'what the level above says'}`)
+  if (host.hub.connected(record.id)) await host.brief(record.id)
+  host.options.changed()
+}
+
+/**
  * The machines of the project's pool turned on, each with the commands after a green main it runs and the last green
  * commit they were started on there (BTN-994); `machine` — only that one.
  */
@@ -186,6 +206,7 @@ export async function place(host: NetworkHost, target: PoolTarget, project: stri
     const copied = await host.options.db.query<{ settings: string | null }>('select settings from project_machines where project_id = $1 and machine_id = $2', [project, copyFrom])
     if (copied.rows.length === 0) throw fail('pool.notInPool', {})
     await host.options.db.query('update project_machines set settings = $3 where project_id = $1 and machine_id = $2', [project, target.id, copied.rows[0]!.settings])
+    await host.options.levels.copy(project, copyFrom, target.id)
   }
   host.taken.get(target.id)?.delete(project)
   await host.hub.send(target.id, { type: ASSIGN_COMMAND, project, folder })

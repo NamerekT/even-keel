@@ -377,6 +377,8 @@ export interface ServerDeps {
     probe(machine: string, folder: string, of: import('./service/machine-pool.js').ProbeOf): Promise<import('./machine/folder-check.js').FolderProbe>
     /** "Add remotes" of a project's clone already on a machine elsewhere (BTN-1806): the hub folder's remotes it lacks. */
     addRemotes(project: string, machine: string, folder: string): Promise<void>
+    /** A machine elsewhere's launch level (BTN-2106), its own with no project, else the project's there; as the page sent it. */
+    run(machine: string, project: string | null, level: Record<string, unknown>): Promise<void>
   }
   /** The page of one machine (BTN-1272): its view, its capacity (the own one's is `parallel`), its colour and git's name and e-mail there (BTN-1503). */
   machinePage?: {

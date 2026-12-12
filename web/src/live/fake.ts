@@ -4,6 +4,7 @@ import { fixName } from '../../../src/chain/fix.js'
 import type { TrackerLinkState } from '../../../src/tracker/health.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
+import { withRunLevels } from './fakeRunLevels.js'
 import { fakeLaunchCheck, fakeLaunchSave, fakeModelNames, fakeModelRows } from './fakeLaunch.js'
 import { isLanguage } from '../../../src/language.js'
 import { COPILOT } from '../../../src/copilot/name.js'
@@ -186,6 +187,7 @@ export function createFakeSource(search: string): LiveSource {
     Object.assign(current.state, fakeMachineColors(current.state.machineNames), fakeRevokedMachines(params.get('machines')))
     const pools = fakeMachinePools(current.state.projects, params.get('machines'))
     if (pools !== undefined) current.state.pools = pools
+    current.state = withRunLevels(current.state, params.get('machineLaunch'))
   }
   if (params.has('machineRequest') && current.state !== null) current.state.machineRequests = fakeMachineRequests(params.get('machineRequest'))
   if (params.get('git') === 'plain' && current.state !== null) {

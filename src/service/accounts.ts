@@ -42,7 +42,7 @@ import { Secrets } from '../secrets/service.js'
 import { settleMail } from '../sessions/mailRelay.js'
 import { isLive, lampOf, turnStatus } from '../sessions/agents.js'
 import { planOf, runChoice, type LaunchPlan, type RunChoice, type RunSettings } from '../sessions/launch.js'
-import type { TaskRun } from '../sessions/runs.js'
+import type { RunLevels, TaskRun } from '../sessions/runs.js'
 import { taskMark } from '../sessions/orphans.js'
 import { agentOfSession, liveViewOf, steers } from '../sessions/view-index.js'
 import { home as dataHome, inContainer, root, source } from '../locations.js'
@@ -372,7 +372,7 @@ export function wireCliVersions(ctx: MachineContext): VersionWatcher {
         const runsOnInstalled = () => {
           const config = ctx.configStore.current
           const own = config.cli[name] === 'system' || Boolean(process.env[`EVEN_KEEL_${name.toUpperCase()}_BIN`])
-          return own && providersInUse(config, Object.keys(config.projects)).has(name)
+          return own && providersInUse(config, Object.keys(config.projects), (project) => ctx.brief.levelsOf(project)).has(name)
         }
         const prune = () => {
           // The sweep is also when a copy of the newest release looks for a newer one, in the background.
@@ -508,7 +508,7 @@ export function wireAccount(ctx: MachineContext): AccountWatcher {
     loginBlock: (): LoginBlock | null => loginBlock(ctx.brief.active(), ctx.agents, ctx.activeAccount(), chatName),
     sessionsIn: (key) => liveSessions(ctx.agents, key, chatName),
     workingIn: (key) => ctx.agents.some((agent) => (agent.account ?? 'global') === key && !agent.resting && isLive(agent) && lampOf(agent, null) === 'working'),
-    projectsOn: (key) => projectsByAccount(ctx.configStore.current, Object.keys(ctx.configStore.current.projects))[key] ?? [],
+    projectsOn: (key) => projectsByAccount(ctx.configStore.current, Object.keys(ctx.configStore.current.projects), (project) => ctx.brief.levelsOf(project))[key] ?? [],
     pool: () => poolEntries(ctx.configStore.current, Object.keys(ctx.configStore.current.projects)),
     makeShared: (agent, key) => {
       ctx.configStore.saveSharedAccount(agent, key)
@@ -658,6 +658,8 @@ export type ChoiceContext = Pick<AccountsContext, 'homes' | 'hasAccount' | 'proj
   configStore: ConfigView
   runOfTask: (project: string | undefined, task: string) => TaskRun | undefined
   demo: { owns(project: string | undefined): boolean }
+  /** On a machine elsewhere, its own two levels of the project (`BriefCopy.levelsOf`, BTN-2106). */
+  levelsOf?: (project: string | undefined) => RunLevels
   /**
    * On a machine, the own one too, its folder of the account the hub's folder `key` is of (`folderHere`, BTN-1311);
    * `null` — none here. Absent for the hub's own reads of its config, which names its own folders.

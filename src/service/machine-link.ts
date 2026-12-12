@@ -13,6 +13,7 @@ import { AccountPolls } from '../limits/polls.js'
 import { AccountIdentities } from '../limits/identity.js'
 import { briefAccounts, type BriefAccount } from '../machine/account-here.js'
 import { AccountLinks } from '../link/account-links.js'
+import { RunLevelStore } from '../link/run-levels.js'
 import { foldersHere } from './folders-here.js'
 import { listenOf, localUrlOf, projectLabel, readerIds, runSettings } from '../config.js'
 import { fitWidths } from './width-cap.js'
@@ -43,6 +44,7 @@ import { bearerOf, type MachineEvent } from '../link/protocol.js'
 import type { HandoffSnapshot } from '../chain/snapshots.js'
 import { notice, type Notice } from '../notice/notice.js'
 import { Assignments, fillPool } from '../machine/assignments.js'
+import { cannotRun } from '../machine/block-names.js'
 import { ownMachine } from '../machine/own.js'
 import { folderMarks } from '../machine/marks.js'
 import type { FolderOwner, MachineEnd } from '../link/machine.js'
@@ -151,6 +153,8 @@ export interface LinkedMachine {
   ownConfigs: OwnConfigs
   /** The links of machines' account folders to the hub's made by hand (EKR-170); read at `start`. */
   accountLinks: AccountLinks
+  /** What each machine elsewhere says of its sessions between the task and the hub (BTN-2106). */
+  runLevels: RunLevelStore
   /** Whose account each of the hub's folders is, as the brief tells it (`briefAccounts`). */
   hubAccounts: () => Record<string, BriefAccount>
   /** The machines asking at that door to join by the address (BTN-1620), waiting for the page. */
@@ -177,6 +181,8 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
   const memoryFolders = new MemoryFolders(ctx.db)
   const ownConfigs = new OwnConfigs(ctx.db)
   const accountLinks = new AccountLinks(ctx.db)
+  const runLevels = new RunLevelStore(ctx.db)
+  await runLevels.load()
   const hubStore = new DatabaseHubStore(ctx.db)
   const machineStore = new DatabaseMachineStore(machineDb)
   let own = ''
@@ -284,7 +290,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       tracker: (project) => trackerServer(ctx.configStore.current, ctx.briefOn, project),
       ...(elsewhere !== undefined ? { catalog: (projects: string[]) => ctx.packages.catalogFor(projects, routes), memory: () => memoryFolders.of(elsewhere), ownConfig: () => ownConfigs.has(elsewhere) } : {}),
       accounts: hubAccounts,
-      ...(elsewhere !== undefined && { links: () => linksOf(elsewhere) }),
+      ...(elsewhere !== undefined && { links: () => linksOf(elsewhere), levels: () => runLevels.of(elsewhere) }),
       keySalt,
       runKey: ctx.runKeySecret,
     })
@@ -461,6 +467,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     seen: (machine, about) => void updates.seen(machine, about).catch((error: unknown) => log(`machines: the build of machine ${machine} was not compared: ${String(error)}`)),
     db: ctx.db,
     store: hubStore,
+    levels: runLevels,
     certificate: () => hubIdentity(ctx.db),
     own: () => own,
     address: () => ctx.configStore.current.machinesAddress,
@@ -627,9 +634,9 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       const current = machine === own ? undefined : network.remote(machine)?.facts()?.checkouts?.[project]?.branch
       return current !== undefined && current !== ctx.branchOf(project)
     },
-    agentOf: (project, task) => ctx.runsOfProject(project)[task]?.account?.provider ?? runSettings(ctx.configStore.current, project).provider,
+    agentOf: (project, task, machine) => ctx.runsOfProject(project)[task]?.account?.provider ?? runSettings(ctx.configStore.current, project, runLevels.on(machine, project)).provider,
     agents: (machine) => pageOf(machine)?.panel()?.accounts.map((entry) => entry.agent),
-    lacks: (project, task, machine) => (machine === own ? ownPort : network.port(machine))?.launchBlock(project, task)?.code === 'machines.accountAbsent',
+    lacks: (project, task, machine) => cannotRun((machine === own ? ownPort : network.port(machine))?.launchBlock(project, task)),
     pinned: (project, task) => ctx.runsOfProject(project)[task]?.machines,
     movedFrom: (project, task) => moves.from(project, task),
     bind: (project, task, machine) => assignments.assign(project, task, machine),
@@ -716,6 +723,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     memoryFolders,
     ownConfigs,
     accountLinks,
+    runLevels,
     hubAccounts,
     requests,
     start: async () => {

@@ -1,9 +1,11 @@
 import type { AccountEntry, AccountView } from '../../src/account/model.js'
 import type { AccountLevel } from '../../src/account/header-levels.js'
-import type { MachineCard, MachineCardAccount, MachineSignIn } from '../../src/state.js'
+import { levelsOn } from '../../src/sessions/runs.js'
+import type { EvenKeelState, MachineCard, MachineCardAccount, MachineSignIn } from '../../src/state.js'
 import { hubFolderOf } from '../../src/account/same-account.js'
 import { hubGapsOn } from './machineAdd.js'
 import { folderWay, type FolderWay } from './machineSignIn.js'
+import { launchSettings } from './pages/launchPick.js'
 
 /** A row of a machine's view it is not signed in to: a hub account not there, or its own folder signed out. */
 export interface MachineAway {
@@ -154,6 +156,26 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     tokens,
     linked,
   }
+}
+
+/**
+ * The levels of the project's launch on a machine elsewhere, by the hub's folders: the hub's, unless the machine has
+ * levels of its own (BTN-2106) — then its account stands for Even Keel's and the project's there for the project's.
+ */
+export function launchLevelsOn(state: Pick<EvenKeelState, 'account' | 'config' | 'runLevels'>, machine: string, project: string): AccountLevel[] {
+  const hub = state.account.headerLevels?.[project] ?? [{ account: state.account.active, source: 'shared' as const }]
+  const own = state.runLevels?.[machine]
+  if (own === undefined) return hub
+  const { profiles, shared, projects } = state.config
+  const levels = levelsOn(own, project)
+  const accountOf = ({ provider, accounts }: ReturnType<typeof launchSettings>) => accounts[provider] ?? ''
+  const all: AccountLevel[] = [
+    ...hub.filter((level) => level.source === 'task'),
+    { account: accountOf(launchSettings(profiles, shared, projects[project], levels)), source: 'project' },
+    { account: accountOf(launchSettings(profiles, shared, undefined, { ...(levels.machine !== undefined && { machine: levels.machine }) })), source: 'shared' },
+  ]
+  const named = all.filter((level, index) => level.source !== 'project' || level.account !== all[index + 1]!.account)
+  return named.filter((level, index) => named.findIndex((other) => other.account === level.account) === index)
 }
 
 /**

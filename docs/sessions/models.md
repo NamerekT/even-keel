@@ -2,7 +2,7 @@
 
 ## Run profiles (BTN-173, BTN-2104; `src/sessions/profiles.ts`, `src/sessions/launch.ts`)
 
-What a session runs on is two choices, a launch profile and an account, each made on three levels: the task, the project, the shared settings. Each comes on its own from the first level that has one, so a task may name a profile and stay on the project's account.
+What a session runs on is two choices, a launch profile and an account, each made on three levels: the task, the project, the shared settings; a machine elsewhere has two more ("A machine's levels" below). Each comes on its own from the first level that has one, so a task may name a profile and stay on the project's account.
 
 **A launch profile** (`RunProfile`) is `{ id, name, provider, model, effort, window, prompt }`, an entry of the shared `profiles`. A level names one by its id in `profile`. A field may be empty:
 
@@ -15,6 +15,17 @@ What a session runs on is two choices, a launch profile and an account, each mad
 **An account** is `provider` and that provider's entry of `accounts`: its agent and its folder key from `/accounts` (BTN-169). A project writes the two together, a task keeps them in its run; the shared settings keep the whole dictionary, from which Even Keel takes its Claude folder while it runs on another agent. Defaults: `global` (`~/.claude`) and `codex` (`~/.codex`); a Codex account added from the page is a folder under `~/.codex-accounts`, an OpenCode one under `~/.opencode-accounts`, a Copilot one under `~/.copilot-accounts` — OpenCode and Copilot have no default account (`docs/accounts.md`). The active account of the header is the shared provider's entry, and moving the "Even Keel" role (the account the service itself runs on, `docs/accounts.md`) moves the shared provider, and with it the shared profile when it is of another agent (`withRunAccount`). A spent limit is not rotated — the chain waits for the reset or another account, and a new account means a new session with a handoff.
 
 `runSettings(config, project)` in `src/config.ts` fills a project's values over the shared ones, and `runChoice` puts the task's run over them. **Where the two do not go together** — the account's agent has no name for the profile's model, or the account has no folder — nothing runs on another agent in its place: the choice carries a `mismatch`, the launch is refused with `chain.profileAgent` or `chain.noAccount`, the chain pauses with the reason and goes on by itself once it is gone (`SELF_CLEARING` in `src/chain/pauses.ts`).
+
+### A machine's levels (BTN-2106)
+
+On a machine elsewhere the order is the task → the project on the machine → the project → the machine → the shared settings; the hub's own machine keeps the three levels above. A level is `RunLevel` (`src/sessions/runs.ts`), a profile's id and an account named by the hub's folder, each `null` as above, and the two still come down apart.
+
+- **One order for everybody.** `settingsOver` (`src/sessions/launch.ts`) lays the levels one over another; `runSettings(config, project, levels)` calls it on the hub and on the machine, `launchSettings` on the page. An account of a machine's level is one of the hub's accounts: the machine looks for its own folder of it (`docs/machines/pool.md`, "The project's account on a machine").
+- **The hub keeps them** (`RunLevelStore`, `src/link/run-levels.ts`), both in one value `machines.runLevels` of `service_state`, in memory for the chain's steps; `config-export` leaves them out. A machine gets its own in the brief's `levels`, so a link of an older version is refused: such a machine would run the tasks on another account. They go with a revoked machine and, the project's, with the machine's place in the project's list; "Connect a machine" copies the project's one with the commands; `launch/remove` moves them with the other levels.
+- **The command** is `machines/run` `{ machine, project?, profile, account }`, saved at once; both `null` take the level away.
+- **"As the project says" said by hand.** While a machine of the project's list has a level, a task's pick equal to the project's is kept in its run (`RunSettings.varies`, `hubRunSettings`): dropped, the machine's level would win over it.
+- **What the machine cannot run it does not take** (`cannotRun`, `src/machine/block-names.ts`): the account is not there (`machines.accountAbsent`), or the profile and the account, from different levels, do not go together (`machines.profileAgent`). Another machine of the pool takes the task by its own levels; with none, the chain pauses with the reason. The task never moves to another account.
+- **The state** has `runLevels` (by machine) and `runBlocks` (by machine and project, the reason for a task with no run of its own), both from `runLevelsView` (`src/service/run-levels.ts`). A machine off the link shows no reason. The page is in `docs/web/settings-forms.md`, "The launch choice".
 
 ### Editing the profiles (`src/service/launch-profiles.ts`)
 

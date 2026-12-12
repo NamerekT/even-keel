@@ -27,6 +27,7 @@ import { inContainer } from '../locations.js'
 import { kindOf } from '../link/kinds.js'
 import { recentHistory } from './page-history.js'
 import { missingModels } from './missing-models.js'
+import { runLevelsView } from './run-levels.js'
 import type { TaskRun } from '../sessions/runs.js'
 
 /** The hub's own machine as its icon shows it (BTN-1595): the hub's process knows its system and container itself. */
@@ -84,6 +85,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     tasks: projects.flatMap((project) => shown.get(project)!.map((task) => ({ ...task, project }))),
     archiveMore: part('archiveMore', () => archiveMore(ctx, views, shown)),
     runs,
+    ...runLevelsView(ctx),
     missingModels: part('missingModels', () => missingModels(ctx, runs)),
     modelNames: part('modelNames', () => ctx.modelNames.links([...ctx.configStore.current.profiles, ...projects.flatMap((project) => Object.values(runs[project] ?? {}))])),
     parents: Object.fromEntries(projects.flatMap((project) => {

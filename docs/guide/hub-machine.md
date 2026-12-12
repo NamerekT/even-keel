@@ -92,6 +92,17 @@ A field left blank is the project's, shown in it in grey. **Connect a machine** 
 
 After a green `main`, every machine of the project with commands after it brings its own clone's `main` up to the green commit and runs them there; a machine that was off then runs them once when it is back, for the last green commit only. The hub's own checkout is brought up to the green commit too, when another machine pushed it. A machine where the project's commands do not belong — the hub's deploy, say — turns on **Run no commands after a green main on this machine** under its lists; a blank list still runs the project's.
 
+## What sessions run on there
+
+A machine takes the [profile and account](sessions.md#what-a-session-runs-on) of the task or the project, as the hub does, and can have its own:
+
+- **For every project** — pick the machine in the machines panel, open its accounts page and choose under **Launch on this machine**. It replaces the shared settings; a project with its own choice keeps it.
+- **For one project** — in the project's settings, **Machines**, choose under **Launch** in the machine's row. It replaces the project's choice on that machine.
+
+A task's own choice comes before both. The profile and the account are taken apart: the machine can name only an account and keep the project's profile. The marks by the field say where each comes from, and pressing **own** goes back to the level above. The change reaches the next sessions.
+
+When the account is not signed in on the machine, or the profile and the account do not fit each other there, the machine takes no task of the project: its row in **Machines** says why. Another machine of the project takes the tasks; with none, the chain waits. A task never moves to another account by itself.
+
 ## Accounts on a machine
 
 A machine runs sessions on its own sign-ins, never the hub's. The account stays on the machine: the hub keeps neither its token nor its credentials file.

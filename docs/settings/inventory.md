@@ -101,6 +101,7 @@ feed's profile in `feed_profiles`. `version` is the schema version of a file of 
 | a package's `default`, `settings` | `state/packages.json` `packages.<name>` | G | the package level: projects start from it |
 | a project's `on`, `off`, `settings` | `state/packages.json` `projects.<id>` | P | over the package's, `settings` by variable |
 | a machine's server command and arguments | `project_machines.settings` | machine | over the catalog's (`levels.md`, "A machine in a project") |
+| a machine's launch: a profile and an account, its own and by project | `service_state`, `machines.runLevels` | machine, machine in a project | the project on the machine over the project's `profile`, `provider` and `accounts.<provider>`, the machine's own under them and over the shared ones; set on the machine's accounts page and in the project's "Machines" (BTN-2106, `docs/sessions/models.md`, "A machine's levels") |
 | a task's run: a launch profile (or its fields for this task alone), an account, machines | the state database, `task_runs` | T | over the project's `profile`, `provider` and `accounts.<provider>`; set on the task card and by the tasks server (BTN-983, `docs/sessions/models.md`); `machines` pins the task to machines of the pool (BTN-1623, `docs/machines/pool.md`, "A task pinned to machines") |
 | `Break \| compaction`, `Break \| handoff` | tracker label | T | the task level of `stats.checkpointTokens` (`levels.md`, "Labels as values") |
 | other excluded labels | tracker label | T | matched by `chain.excludedLabels`, a G/P setting |

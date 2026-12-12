@@ -449,6 +449,36 @@ describe('parseConfig', () => {
     })
   })
 
+  it("puts a machine's two levels into the run settings: the machine over the hub, the project there over the project (BTN-2106)", () => {
+    const config = parse({
+      projects: { ABC: { repo: 'C:\\abc', profile: 'deep' }, XYZ: { repo: 'C:\\xyz', provider: 'claude', accounts: { claude: 'work' } } },
+      profiles: [
+        { id: 'opus', name: 'Opus', provider: 'claude', model: 'opus', effort: 'high' },
+        { id: 'luna', name: 'Luna', provider: 'codex', model: 'gpt-5.6-luna', window: 200_000 },
+        { id: 'deep', name: 'Deep', effort: 'max' },
+        { id: 'short', name: 'Short', window: 90_000 },
+      ],
+      profile: 'opus',
+    })
+    const machine = { profile: 'luna', account: { provider: 'codex', key: 'codex-2' } }
+    expect(runSettings(config, undefined, { machine })).toMatchObject({ provider: 'codex', accounts: { claude: 'global', codex: 'codex-2' }, chosen: 'luna' })
+    expect(runSettings(config, 'ABC', { machine })).toMatchObject({
+      provider: 'codex',
+      accounts: { codex: 'codex-2' },
+      profile: { provider: 'codex', model: 'gpt-5.6-luna', effort: 'max', window: 200_000 },
+      chosen: 'deep',
+    })
+    expect(runSettings(config, 'XYZ', { machine })).toMatchObject({ provider: 'claude', accounts: { claude: 'work', codex: 'codex-2' }, chosen: 'luna' })
+    const project = { profile: 'short', account: { provider: 'claude', key: 'home' } }
+    expect(runSettings(config, 'ABC', { machine, project })).toMatchObject({
+      provider: 'claude',
+      accounts: { claude: 'home' },
+      profile: { provider: 'codex', model: 'gpt-5.6-luna', effort: 'max', window: 90_000 },
+      chosen: 'short',
+    })
+    expect(runSettings(config, 'ABC', { project: { profile: null, account: null } })).toEqual(runSettings(config, 'ABC'))
+  })
+
   it('lists the pool entries, the shared ones and each project its own', () => {
     const config = parse({
       projects: { ABC: { repo: 'C:\\abc', provider: 'codex', accounts: { codex: 'codex-work' } }, XYZ: 'C:\\xyz' },

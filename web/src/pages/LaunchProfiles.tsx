@@ -76,12 +76,22 @@ export function LaunchProfiles({ state }: { state: EvenKeelState }) {
   )
 }
 
+type MachinePlace = ProfilePlaces['machines'][number]
+
+const machineKey = ({ machine, project }: MachinePlace) => `${machine}/${project ?? ''}`
+
+/** A machine's level by the machine's name, with the project it is of (BTN-2106). */
+function machineText(state: EvenKeelState, { machine, project }: MachinePlace): string {
+  const name = state.machineNames?.[machine] ?? machine
+  return project === null ? t.launch.table.machine(name) : t.launch.table.projectOn(projectLabel(state, project), name)
+}
+
 /** How many levels name the profile; which ones — in the tip. */
 function Used({ places, state }: { places: ProfilePlaces; state: EvenKeelState }) {
   const text = t.launch.table
   const count = placesOf(places)
   if (count === 0) return <span className="launch-profiles__none">{text.unused}</span>
-  const onlyTasks = !places.shared && places.projects.length === 0
+  const onlyTasks = !places.shared && places.projects.length + places.machines.length === 0
   return (
     <Tipped
       inline
@@ -90,6 +100,9 @@ function Used({ places, state }: { places: ProfilePlaces; state: EvenKeelState }
           {places.shared && <span>{text.shared}</span>}
           {places.projects.map((project) => (
             <span key={project}>{projectLabel(state, project)}</span>
+          ))}
+          {places.machines.map((place) => (
+            <span key={machineKey(place)}>{machineText(state, place)}</span>
           ))}
           {places.tasks.length > 0 && <span>{t.common.taskKeys(places.tasks)}</span>}
         </>
@@ -131,12 +144,17 @@ function ProfileRemoval({ profile, state, onClose }: { profile: RunProfile; stat
         </>
       }
     >
-      <p className="profile-dialog__lead">{used ? text.used(places.shared, places.projects.length, places.tasks.length) : text.unused}</p>
-      {places.projects.length + places.tasks.length > 0 && (
+      <p className="profile-dialog__lead">{used ? text.used(places.shared, places.projects.length, new Set(places.machines.map((each) => each.machine)).size, places.tasks.length) : text.unused}</p>
+      {places.projects.length + places.machines.length + places.tasks.length > 0 && (
         <span className="profile-dialog__keys">
           {places.projects.map((project) => (
             <span key={project} className="tag">
               {projectLabel(state, project)}
+            </span>
+          ))}
+          {places.machines.map((place) => (
+            <span key={machineKey(place)} className="tag">
+              {machineText(state, place)}
             </span>
           ))}
           {places.tasks.map((task) => (

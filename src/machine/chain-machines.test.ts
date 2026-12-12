@@ -83,6 +83,12 @@ describe('chainMachines', () => {
     expect(machines.runs('p', 'A-5', 'server')).toBe(true)
   })
 
+  it('asks for the agent of each machine by its own levels (BTN-2106)', () => {
+    const { machines } = machinesOf({ agentOf: (_project, _task, machine) => (machine === 'server' ? 'codex' : 'claude'), agents: () => ['claude'] })
+    expect(machines.runs('p', 'A-5', 'pc')).toBe(true)
+    expect(machines.runs('p', 'A-5', 'server')).toBe(false)
+  })
+
   it('serves a project on no machine whose folder stands off its main branch (BTN-1567)', () => {
     const { machines } = machinesOf({ held: (project, machine) => project === 'p' && machine === 'server' })
     expect(machines.serves('p', 'server')).toBe(false)

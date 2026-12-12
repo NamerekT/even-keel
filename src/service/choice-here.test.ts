@@ -44,6 +44,18 @@ describe('the launch choice on a machine (BTN-1311)', () => {
     expect(plan).toMatchObject({ provider: 'codex', absent: 'codex' })
   })
 
+  it("takes the account of the machine's levels, the task's own over them, never another one (BTN-2106)", () => {
+    const here = { main: 'claude', second: 'claude' }
+    const levels = { machine: { profile: null, account: { provider: 'claude', key: 'second' } }, project: { profile: null, account: { provider: 'codex', key: 'codex' } } }
+    const on = (project: string | undefined, run?: TaskRun) => {
+      const ctx = { ...machine((key) => (key === 'codex' ? null : key), here, run), levelsOf: (each: string | undefined) => (each === undefined ? { machine: levels.machine } : levels) }
+      return wireChoiceFor(ctx)(project, 'A-1')
+    }
+    expect(on(undefined)).toMatchObject({ provider: 'claude', account: 'second' })
+    expect(on('P')).toMatchObject({ provider: 'codex', account: '', absent: 'codex' })
+    expect(on('P', taskRun({ account: { provider: 'claude', key: 'main' } }))).toMatchObject({ provider: 'claude', account: 'main' })
+  })
+
   it('looks each hub folder up once in a pass, however many tasks it chooses for (BTN-1317)', () => {
     const asked: string[] = []
     const choiceFor = wireChoiceFor(machine((key) => (asked.push(key), key), { main: 'claude', codex: 'codex' }))

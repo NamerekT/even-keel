@@ -1,7 +1,7 @@
 import type { AccountHome } from '../account/homes.js'
 import type { SessionStart } from '../agent/contract.js'
 import type { HandoffSession } from '../chain/relay.js'
-import { DEFAULT_BRANCH, idPrefixOf, isPlain, ownerOf, readersOf } from '../config.js'
+import { DEFAULT_BRANCH, idPrefixOf, isPlain, ownerOf, readersOf, runSettings } from '../config.js'
 import { withCredentials, type GitCredential } from '../git/credentials.js'
 import { remoteCallsInTurn } from '../git/in-turn.js'
 import { runGit } from '../git/run.js'
@@ -140,7 +140,10 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
   const own = {
     brief,
     configStore,
-    activeAccount: () => config().accounts[config().provider]!,
+    activeAccount: () => {
+      const { provider, accounts } = runSettings(config(), undefined, brief.levelsOf(undefined))
+      return accounts[provider]!
+    },
     machineChanged: () => tell.changed(),
     readers,
     tell,
@@ -189,6 +192,7 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
     configStore,
     runOfTask: own.runOfTask,
     demo: { owns: (project: string | undefined) => brief.demoOwns(project) },
+    levelsOf: (project: string | undefined) => brief.levelsOf(project),
     get modelNames() { return host.modelNames },
     folderOf: (key: string) => folderHere(brief.accountOf(key), key, foldersHere(host, identities, brief.keySalt()), brief.links()[key]),
   }

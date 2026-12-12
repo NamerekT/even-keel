@@ -14,7 +14,7 @@ A session is one run of an agent on one task, in the task's own folder. This pag
 
 ## What a session runs on
 
-A session runs on two things: a launch profile, which says how it runs, and an account, which pays for it. They are picked together in one field, **Profile and account**: in **Settings** → **Launch profiles** for every project, on a project's **Sessions** tab for that project, and on a task's card for that task. The narrowest choice wins.
+A session runs on two things: a launch profile, which says how it runs, and an account, which pays for it. They are picked together in one field, **Profile and account**: in **Settings** → **Launch profiles** for every project, on a project's **Sessions** tab for that project, and on a task's card for that task. The narrowest choice wins. Another machine of the hub can have [its own choice](hub-machine.md#what-sessions-run-on-there), for itself or for one project on it.
 
 The list shows each profile with the accounts that can run its model under it. An account that is signed out or has its limit used up can still be picked: the list says so, and the tasks wait until it is ready.
 
