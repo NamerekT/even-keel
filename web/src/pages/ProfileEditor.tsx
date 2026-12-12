@@ -12,7 +12,7 @@ import { TokensInput } from '../ui/TokensInput.js'
 import { Modal } from './ComponentDialogs.js'
 import { draftOf, fieldOfNotice, fieldsOf, type ProfileDraft, type ProfileField } from './profileDraft.js'
 import { ModelField, ProfileRoutes, useModelRows } from './ProfileModel.js'
-import { effortOptions, modelOffers, offerOf } from './profileModel.js'
+import { effortOptions, inFieldWords, modelOffers, offerOf } from './profileModel.js'
 import { Field } from './settingsParts.js'
 import './componentList.css'
 import './launch.css'
@@ -90,9 +90,10 @@ export function ProfileEditor({ target, onSaved, onOwn, onClose }: Props) {
   const windowProblem: Notice | null = fields === undefined ? { code: 'profile.window', params: { value: draft.window } } : null
   const problem = windowProblem ?? judged.problem
   const placed = problem === null ? null : fieldOfNotice(problem)
+  const said = (notice: Notice) => sayAtField(inFieldWords(notice, offers, draft))
   const line = (field: ProfileField): StripLine | null => {
-    if (placed === field) return { tone: 'error', text: sayAtField(problem!) }
-    return judged.warning !== null && fieldOfNotice(judged.warning) === field ? { tone: 'warn', text: sayAtField(judged.warning) } : null
+    if (placed === field) return { tone: 'error', text: said(problem!) }
+    return judged.warning !== null && fieldOfNotice(judged.warning) === field ? { tone: 'warn', text: said(judged.warning) } : null
   }
   const changed = target.kind === 'new' || fields === undefined || !sameProfile(fields, before) || (target.kind === 'edit' && draft.name.trim() !== target.profile.name)
   const ready = !busy && changed && fields !== undefined && problem === null && (own || named)

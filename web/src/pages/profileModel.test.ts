@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { AccountEntry } from '../../../src/account/model.js'
 import type { ModelRow } from '../../../src/sessions/model-view.js'
-import { effortOptions, modelOf, modelOffers, modelText, offerOf, routeLines } from './profileModel.js'
+import { notice } from '../../../src/notice/notice.js'
+import { effortOptions, inFieldWords, modelOf, modelOffers, modelText, offerOf, routeLines } from './profileModel.js'
 
 const SOL: ModelRow = { title: 'GPT-6.1 Sol', efforts: ['low', 'high'], names: [{ provider: 'codex', model: 'gpt-6.1-sol' }, { provider: 'copilot', model: 'gpt-6.1-sol' }] }
 const LATEST: ModelRow = { latest: 'claude-opus', title: null, efforts: null, names: [{ provider: 'claude', model: 'opus' }, { provider: 'copilot', model: 'latest:claude-opus' }] }
@@ -41,6 +42,14 @@ describe('the model field of a profile', () => {
     expect(modelText([], draft('codex', 'latest:gpt-sol'))).toBe('Latest GPT Sol')
     expect(modelText(OFFERS, draft('codex', 'gpt-own'))).toBe('gpt-own')
     expect(modelText(OFFERS, draft('', ''))).toBe('')
+  })
+
+  it('names the model of a refusal as the field shows it', () => {
+    const refusal = (model: string) => notice('profile.noEffort', { effort: 'max', model, known: [] })
+    expect(inFieldWords(refusal('gpt-6.1-sol'), OFFERS, draft('codex', 'gpt-6.1-sol'))).toMatchObject({ code: 'profile.noEffort', params: { model: 'GPT-6.1 Sol', effort: 'max' } })
+    expect(inFieldWords(refusal('opus'), OFFERS, draft('claude', ''))).toMatchObject({ params: { model: 'Latest Opus' } })
+    const blank = notice('profile.window', { value: 'x' })
+    expect(inFieldWords(blank, OFFERS, draft('codex', 'gpt-6.1-sol'))).toBe(blank)
   })
 
   it("lists the model's efforts with the wrong one that is chosen", () => {

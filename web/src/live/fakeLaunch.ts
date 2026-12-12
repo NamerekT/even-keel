@@ -5,6 +5,7 @@ import { profileFieldsOf, profileNameOf, type RunProfile } from '../../../src/se
 import { taskRun, type TaskRun } from '../../../src/sessions/runs.js'
 import type { LaunchDraftCheck, ModelRoute, ModelRow, ModelRows } from '../../../src/sessions/model-view.js'
 import type { EvenKeelState } from '../../../src/state.js'
+import { runLabelText } from '../../../src/tracker/model.js'
 import { fakeModels } from './fakeAccounts.js'
 
 /** The context of the fake's models: a window over it is refused, as the service does. */
@@ -70,8 +71,9 @@ function checked(state: EvenKeelState, body: Record<string, unknown>): { profile
   const account = state.account.accounts.find((entry) => entry.agent === provider)
   const known = account === undefined ? null : fakeModels(state.account, account.key)
   const listed = model === null || provider === null || known === null || row !== undefined || known.models.includes(model)
-  if (!listed && known.complete) throw fail('profile.noModel', { model, agent: provider, known: known.models })
-  return { profile: { id: id ?? `profile-${Date.now()}`, name, ...fields }, warning: listed ? null : noticeOf(fail('profile.modelUnlisted', { model, agent: provider, known: known.models })) }
+  const agent = provider === null ? '' : runLabelText({ provider, model: null })
+  if (!listed && known.complete) throw fail('profile.noModel', { model, agent, known: known.models })
+  return { profile: { id: id ?? `profile-${Date.now()}`, name, ...fields }, warning: listed ? null : noticeOf(fail('profile.modelUnlisted', { model, agent, known: known.models })) }
 }
 
 function routes(state: EvenKeelState, { provider, model, effort }: { provider?: unknown; model?: unknown; effort?: unknown }): ModelRoute[] {

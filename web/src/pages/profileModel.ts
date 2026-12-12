@@ -4,6 +4,7 @@ import { EFFORTS, PROVIDERS } from '../../../src/agent/providers.js'
 import { CLAUDE } from '../../../src/claude/name.js'
 import { CODEX } from '../../../src/codex/name.js'
 import { COPILOT } from '../../../src/copilot/name.js'
+import type { Notice } from '../../../src/notice/notice.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
 import { copilotFree } from '../../../src/opencode/support.js'
 import type { ModelRoute, ModelRow, ModelRows } from '../../../src/sessions/model-view.js'
@@ -63,6 +64,13 @@ export function offerOf(offers: readonly ModelOffer[], draft: DraftModel): Model
 export function modelText(offers: readonly ModelOffer[], draft: DraftModel): string {
   if (draft.provider === '') return ''
   return offerOf(offers, draft)?.text ?? (draft.model === '' ? t.launch.editor.agentDefault(providerName(draft.provider)) : isLatest(draft.model) ? upper(shortModel(draft.model).name) : draft.model)
+}
+
+/** The refusal with its model named as the field shows it, not by the id the service judges: the agent's default too. */
+export function inFieldWords(notice: Notice, offers: readonly ModelOffer[], draft: DraftModel): Notice {
+  const params = notice.params as { model?: unknown }
+  if (typeof params.model !== 'string') return notice
+  return { ...notice, params: { ...params, model: modelText(offers, { provider: draft.provider, model: params.model }) } } as Notice
 }
 
 /**
