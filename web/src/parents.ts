@@ -4,12 +4,13 @@ import { taskSession, type ChainBlock, type ChainStatus } from './state.js'
 import { limitHeld, taskLamp } from './taskLamp.js'
 import { landingTasks } from './completion.js'
 import { lanesOf } from './lanes.js'
+import { runLookOf } from './ui/runLabel.js'
 
 /** The address parameter of the project page's feed view: `?view=parents` shows the parents instead of the chain (BTN-1041). */
 export const VIEW_PARAM = 'view'
 export const PARENTS_VIEW = 'parents'
 
-type ParentsSource = Pick<EvenKeelState, 'parents' | 'sessions' | 'taskSessions' | 'chain'> & Partial<Pick<EvenKeelState, 'runs'>>
+type ParentsSource = Pick<EvenKeelState, 'parents' | 'sessions' | 'taskSessions' | 'chain'> & Partial<Pick<EvenKeelState, 'runs' | 'config' | 'account'>>
 
 const byNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true })
 
@@ -102,7 +103,7 @@ export function parentBlocks(state: ParentsSource, project: string): ChainBlock[
       estimate: task.estimate,
       parent: task.parent,
       labels: task.labels,
-      run: state.runs?.[project]?.[task.id] ?? null,
+      run: runLookOf(state.runs?.[project]?.[task.id], { config: state.config ?? { profiles: [] }, account: state.account }),
       session,
       sessions: state.taskSessions[task.id] ?? [],
       limit: null,

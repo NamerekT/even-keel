@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { describe, expect, it } from 'vitest'
 import { dropRunImport, dropTaskRun, loadRunImports, loadTaskRuns, saveTaskRun } from '../sessions/runs-store.js'
+import { taskRun } from '../sessions/runs.js'
 import { insertRows, rowsOf } from './copy.js'
 import { ABC, fixture, readsWhole, schemaOf, SECOND_ABC, XYZ } from './database.fixture.js'
 import { databaseVersion, openDatabase, STEPS } from './database.js'
@@ -69,9 +70,11 @@ describe('step 47: the tasks’ runs (BTN-983)', { timeout: 120_000 }, () => {
   it('a run saved again replaces its row, a dropped one deletes it; a moved project loses its mark', async () => {
     const db = await openDatabase(undefined)
     try {
-      await saveTaskRun(db, { project: ABC, task: 'ABC-1', provider: 'codex', model: null, effort: null })
-      await saveTaskRun(db, { project: ABC, task: 'ABC-1', provider: 'codex', model: 'gpt-example', effort: 'high' })
-      expect(await loadTaskRuns(db)).toEqual([{ project: ABC, task: 'ABC-1', provider: 'codex', model: 'gpt-example', effort: 'high' }])
+      const run = { project: ABC, task: 'ABC-1', ...taskRun({ provider: 'codex', model: 'gpt-example', effort: 'high', window: 200_000, prompt: 'Run the tests.', account: { provider: 'codex', key: 'codex' } }) }
+      await saveTaskRun(db, { project: ABC, task: 'ABC-1', ...taskRun({ profile: 'p1' }) })
+      expect(await loadTaskRuns(db)).toEqual([{ project: ABC, task: 'ABC-1', ...taskRun({ profile: 'p1' }) }])
+      await saveTaskRun(db, run)
+      expect(await loadTaskRuns(db)).toEqual([run])
       await dropTaskRun(db, ABC, 'ABC-1')
       expect(await loadTaskRuns(db)).toEqual([])
       await db.query('insert into run_label_imports (project_id) values ($1)', [ABC])

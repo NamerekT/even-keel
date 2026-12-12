@@ -1,5 +1,5 @@
 import { RULE_KEYS, SHARE_KEYS } from './settingsParts.js'
-import { providerKeys, WINDOW_KEYS } from './settingsRun.js'
+import { providerKeys } from './settingsRun.js'
 import { EXECUTED } from './sharedSettingsForm.js'
 
 /** The groups of the shared settings, in the menu's order, each with the config keys its draft holds. */
@@ -8,8 +8,10 @@ export const GROUPS = [
   { id: 'trackers', keys: [] },
   {
     id: 'models',
-    keys: ['provider', ...providerKeys('models'), ...providerKeys('accounts'), ...providerKeys('execution', EXECUTED), ...providerKeys('cli'), ...Object.values(WINDOW_KEYS), 'cliCheck', 'prompt', 'modelPrompts', 'promptLanguage'],
+    keys: [...providerKeys('execution', EXECUTED), ...providerKeys('cli'), 'cliCheck', 'prompt', 'promptLanguage'],
   },
+  // The launch by default goes through the draft; a profile (BTN-2104) is saved by its editor at once.
+  { id: 'launch', keys: ['provider', 'profile', ...providerKeys('accounts')] },
   // The catalog of packages (BTN-802): each change is sent at once, no draft.
   { id: 'packages', keys: [] },
   { id: 'machines', keys: ['machinesAddress'] },
@@ -32,7 +34,7 @@ export const keysOf = (id: GroupId): readonly string[] => GROUPS.find((group) =>
 
 /** The menu's sections, each a captioned list of groups (BTN-2062); together they hold `GROUPS` in its order. */
 export const SECTIONS = [
-  { id: 'connections', groups: ['trackers', 'models', 'packages', 'machines'] },
+  { id: 'connections', groups: ['trackers', 'models', 'launch', 'packages', 'machines'] },
   { id: 'work', groups: ['chain', 'rules', 'sessions', 'ci'] },
   { id: 'alerts', groups: ['notify', 'notices'] },
   { id: 'hub', groups: ['page', 'signIn', 'backup', 'stats'] },

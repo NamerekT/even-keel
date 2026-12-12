@@ -2,13 +2,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PGlite } from '@electric-sql/pglite'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nearest } from '../agent/models.js'
 import { BuiltinFiles } from '../builtin/files.js'
 import { builtinSource } from '../builtin/source.js'
 import { BuiltinStore } from '../builtin/store.js'
 import { DEFAULT_RULES, type ChainRules } from '../chain/rules.js'
-import { TaskRuns, type TaskRun } from '../sessions/runs.js'
+import { plainRun } from '../sessions/launch.js'
+import type { RunProfile } from '../sessions/profiles.js'
+import { taskRun, TaskRuns, type TaskRun } from '../sessions/runs.js'
 import { openDatabase } from '../storage/database.js'
 import { trackerOf, type Tracker } from '../tracker/source.js'
 import type { TrackerCard } from '../tracker/card.js'
@@ -63,6 +65,7 @@ const deps = () => ({
   modelOf: () => 'Claude | opus',
   runOf: (project: string, task: string) => runs.of(project, task),
   setRun: (project: string, task: string, run: TaskRun | null) => runs.set(project, task, run),
+  runSettings: () => plainRun('claude', 'main'),
   refresh: async (project: string) => void refreshed.push(project),
   attachmentLimit: () => 1024 * 1024,
   editedOf: (_reader: string, task: string) => edits.get(task),
@@ -463,7 +466,7 @@ describe('the run of a task (BTN-983)', () => {
   it('a created task gets its run in Even Keel, not as a label, and task_read names it in the head', async () => {
     const answer = await call('tasks_create', { tasks: [{ title: 'Fast', run: { provider: 'Codex', model: 'gpt-example', effort: 'high' } }, { title: 'Plain' }] })
     expect(answer).toBe('ABC-2 Fast (run Codex | gpt-example · high)\nABC-3 Plain')
-    expect(runs.of(ABC, 'ABC-2')).toEqual({ provider: 'codex', model: 'gpt-example', effort: 'high' })
+    expect(runs.of(ABC, 'ABC-2')).toEqual(taskRun({ provider: 'codex', model: 'gpt-example', effort: 'high' }))
     expect(runs.of(ABC, 'ABC-3')).toBeUndefined()
     expect((await tracker.tasks(['ABC-2']))[0]!.labels).toEqual([])
     expect((await call('task_read', { key: 'ABC-2' })).split('\n\n')[1]).toContain('run Codex | gpt-example · high')
@@ -471,17 +474,17 @@ describe('the run of a task (BTN-983)', () => {
   })
 
   it('an update changes the fields named, a new provider drops the model, null clears', async () => {
-    runs.set(ABC, 'ABC-1', { provider: 'claude', model: 'opus', effort: null })
+    runs.set(ABC, 'ABC-1', taskRun({ provider: 'claude', model: 'opus' }))
     expect(await call('task_update', { key: 'ABC-1', run: { effort: 'max' } })).toBe('ABC-1: run → Claude | opus · max')
     expect(await call('task_update', { key: 'ABC-1', run: { effort: 'max' } })).toBe('ABC-1: already so')
     expect(await call('task_update', { key: 'ABC-1', run: { provider: 'codex', effort: null } })).toBe('ABC-1: run → Codex')
-    expect(runs.of(ABC, 'ABC-1')).toEqual({ provider: 'codex', model: null, effort: null })
+    expect(runs.of(ABC, 'ABC-1')).toEqual(taskRun({ provider: 'codex' }))
     expect(await call('task_update', { key: 'ABC-1', run: null })).toBe('ABC-1: run → as the project says')
     expect(runs.of(ABC, 'ABC-1')).toBeUndefined()
   })
 
   it('every field null clears the run, as the schema without a null run says (EKR-162)', async () => {
-    runs.set(ABC, 'ABC-1', { provider: 'claude', model: 'opus', effort: 'high' })
+    runs.set(ABC, 'ABC-1', taskRun({ provider: 'claude', model: 'opus', effort: 'high' }))
     expect(await call('task_update', { key: 'ABC-1', run: { provider: null, model: null, effort: null, machines: [] } })).toBe('ABC-1: run → as the project says')
     expect(runs.of(ABC, 'ABC-1')).toBeUndefined()
   })
@@ -489,10 +492,55 @@ describe('the run of a task (BTN-983)', () => {
   it('refuses a model without a provider, an unknown field and a task that is not there, and keeps nothing', async () => {
     expect(await refusal(call('tasks_create', { tasks: [{ title: 'A', run: { model: 'opus' } }] }))).toMatch(/^task 1: .*opus/)
     expect(await refusal(call('task_update', { key: 'ABC-1', run: { model: 'opus' } }))).toMatch(/opus/)
-    expect(await refusal(call('task_update', { key: 'ABC-1', run: { speed: 'fast' } }))).toBe('"run" takes provider, model, effort, machines, not speed')
+    expect(await refusal(call('task_update', { key: 'ABC-1', run: { speed: 'fast' } }))).toBe('"run" takes profile, account, provider, model, effort, window, prompt, saveAs, machines, not speed')
     expect(await refusal(call('task_update', { key: 'ABC-9', run: { provider: 'codex' } }))).toMatch(/there is no task ABC-9/)
     expect(await store.get({ project: ABC, number: 2 })).toBeUndefined()
     expect(runs.ofProject(ABC)).toEqual({})
+  })
+})
+
+describe('a run by a launch profile (BTN-2104)', () => {
+  const DEEP = { id: 'p-deep', name: 'Deep', provider: 'codex', model: 'gpt-example', effort: 'high', window: null, prompt: null }
+  let profiles: RunProfile[]
+  beforeEach(() => {
+    profiles = [DEEP]
+    const save = vi.fn(async (draft: Record<string, unknown>) => {
+      profiles.push({ ...(draft as unknown as RunProfile), id: `p-${profiles.length}` })
+      return { id: `p-${profiles.length - 1}`, warning: null }
+    })
+    tools = new TasksTools({
+      ...deps(),
+      runSettings: () => ({ ...plainRun('claude', 'main'), accounts: { claude: 'main', codex: 'codex' }, profiles }),
+      accounts: () => [{ provider: 'claude', key: 'main', name: 'Main' }, { provider: 'codex', key: 'codex', name: 'codex' }],
+      launchProfiles: { check: async () => ({ problem: null, warning: null }), save, warningOf: async () => null },
+      missingModel: (_project, _task, run) => (run.profile === 'p-deep' ? ['gpt-other'] : null),
+    })
+  })
+
+  it('a task is put on it by name; the answer, the head and the history name it and the account', async () => {
+    expect(await call('tasks_create', { tasks: [{ title: 'Hard', run: { profile: 'deep' } }] })).toBe(
+      'ABC-2 Hard (run profile "Deep" · account codex; warning: the Codex account of the project has no model gpt-example, nearest: gpt-other; fix: task_update("ABC-2", run: {provider: "codex", model: "gpt-other"}))',
+    )
+    expect(runs.of(ABC, 'ABC-2')).toEqual(taskRun({ profile: 'p-deep', account: { provider: 'codex', key: 'codex' } }))
+    const text = await call('task_read', { key: 'ABC-2', history: true })
+    expect(text.split('\n\n')[1]).toContain('run profile "Deep" · account codex')
+    expect(text).toContain('- run none → profile "Deep" · account codex')
+  })
+
+  it('a new one is saved once for several tasks, and not at all when the batch is refused', async () => {
+    await call('tasks_create', { tasks: [{ title: 'Two' }] })
+    const run = { provider: 'claude', model: 'sonnet', window: '300000', prompt: 'Be brief.', saveAs: 'Cheap' }
+    expect(await refusal(call('tasks_create', { tasks: [{ title: 'A', run }, { title: 'B', run: { profile: 'Slow' } }] }))).toBe('task 2: there is no launch profile "Slow"; there are Deep')
+    expect(await refusal(call('task_update', { key: 'ABC-9', run }))).toMatch(/there is no task ABC-9/)
+    expect(profiles).toHaveLength(1)
+    expect(await call('task_update', { keys: ['ABC-1', 'ABC-2'], run })).toBe('ABC-1: run → profile "Cheap"; launch profile "Cheap" saved\nABC-2: run → profile "Cheap"')
+    expect(profiles.map(({ name, window }) => [name, window])).toEqual([['Deep', null], ['Cheap', 300_000]])
+  })
+
+  it('fields of one task show with the window and that it has a prompt', async () => {
+    expect(await call('task_update', { key: 'ABC-1', run: { provider: 'claude', model: 'sonnet', window: 300_000, prompt: 'Be brief.' } })).toBe(
+      'ABC-1: run → Claude | sonnet · window 300000 · own prompt',
+    )
   })
 })
 
@@ -510,7 +558,7 @@ describe('a run model the accounts do not have (BTN-2042)', () => {
       'ABC-2 Fix (run Copilot | claude-sonnet-5-5; warning: the Copilot account of the project has no model claude-sonnet-5-5, nearest: claude-sonnet-5.5, claude-sonnet-5, claude-opus-5.5, gpt-6.1-sol; fix: task_update("ABC-2", run: {model: "claude-sonnet-5.5"}))\n' +
         'ABC-3 Fine (run Copilot | claude-opus-5.5)',
     )
-    expect(runs.of(ABC, 'ABC-2')).toEqual({ provider: 'copilot', model: 'claude-sonnet-5-5', effort: null })
+    expect(runs.of(ABC, 'ABC-2')).toEqual(taskRun({ provider: 'copilot', model: 'claude-sonnet-5-5' }))
   })
 
   it('an update applies every field, keeps the model and warns the same', async () => {
@@ -534,7 +582,7 @@ describe('a run pinned to machines (BTN-1623)', () => {
 
   it('takes machines by name in any case or by id, keeps their ids, and task_read names them', async () => {
     expect(await call('tasks_create', { tasks: [{ title: 'Check', run: { machines: ['desk-pc'] } }] })).toBe('ABC-2 Check (run machines Desk-PC)')
-    expect(runs.of(ABC, 'ABC-2')).toEqual({ provider: null, model: null, effort: null, machines: ['pc-0001'] })
+    expect(runs.of(ABC, 'ABC-2')).toEqual(taskRun({ machines: ['pc-0001'] }))
     expect(await call('task_update', { key: 'ABC-1', run: { provider: 'claude', machines: ['srv-0002', 'Desk-PC', 'home-server'] } })).toBe(
       'ABC-1: run → Claude · machines home-server, Desk-PC',
     )
@@ -543,10 +591,10 @@ describe('a run pinned to machines (BTN-1623)', () => {
   })
 
   it('a change of the model keeps the pin, null or an empty list clears it', async () => {
-    runs.set(ABC, 'ABC-1', { provider: 'claude', model: null, effort: null, machines: ['pc-0001'] })
+    runs.set(ABC, 'ABC-1', taskRun({ provider: 'claude', machines: ['pc-0001'] }))
     expect(await call('task_update', { key: 'ABC-1', run: { effort: 'high' } })).toBe('ABC-1: run → Claude · high · machines Desk-PC')
     expect(await call('task_update', { key: 'ABC-1', run: { machines: null } })).toBe('ABC-1: run → Claude · high')
-    runs.set(ABC, 'ABC-1', { provider: null, model: null, effort: null, machines: ['pc-0001'] })
+    runs.set(ABC, 'ABC-1', taskRun({ machines: ['pc-0001'] }))
     expect(await call('task_update', { key: 'ABC-1', run: { machines: [] } })).toBe('ABC-1: run → as the project says')
     expect(runs.of(ABC, 'ABC-1')).toBeUndefined()
   })
@@ -560,7 +608,7 @@ describe('a run pinned to machines (BTN-1623)', () => {
   })
 
   it('a pinned machine gone from the hub shows by its id', async () => {
-    runs.set(ABC, 'ABC-1', { provider: null, model: null, effort: null, machines: ['gone-0009'] })
+    runs.set(ABC, 'ABC-1', taskRun({ machines: ['gone-0009'] }))
     expect((await call('task_read', { key: 'ABC-1' })).split('\n\n')[1]).toContain('run machines gone-0009')
   })
 })

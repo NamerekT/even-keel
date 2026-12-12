@@ -1,6 +1,7 @@
 import { headerLevels, inheritedLevels } from '../../../src/account/header-levels.js'
 import type { EvenKeelState, MachineSignIn, ProjectForm, SharedForm } from '../../../src/state.js'
-import type { RunSettings } from '../../../src/sessions/launch.js'
+import { taskRun } from '../../../src/sessions/runs.js'
+import { launchSettings } from '../pages/launchPick.js'
 import { fakeAccount, FAKE_LIMITS } from './fakeAccounts.js'
 import { fakeMachineColors } from './fakeMachines.js'
 import { ago, session } from './fakeSessions.js'
@@ -27,7 +28,7 @@ export function prepareHeaderLevels(state: EvenKeelState, mode: string | null): 
   account.active = shared.accounts[shared.provider]!
   const project: ProjectForm = { ...state.config.projects.ABC!, provider: mode === 'one' ? null : 'claude', accounts: mode === 'one' ? {} : { claude: 'jane.roe' } }
   account.accounts = account.accounts.map((entry) => entry.key === 'jane.roe' ? { ...entry, usage: { state: 'ok', reason: null, since: FAKE_LIMITS.updatedAt }, limits: { ...FAKE_LIMITS, fiveHour: { ...FAKE_LIMITS.fiveHour!, usedPercentage: 9 }, sevenDay: { ...FAKE_LIMITS.sevenDay!, usedPercentage: 21 } } } : entry)
-  const runs = { ...state.runs, ABC: { 'ABC-6': { provider: 'opencode', model: null, effort: null } } }
+  const runs = { ...state.runs, ABC: { 'ABC-6': taskRun({ provider: 'opencode', account: { provider: 'opencode', key: 'opencode' } }) } }
   const sessions = state.sessions.map((session) => session.task !== 'ABC-5' ? session : { ...session, agent: mode === 'tokens' ? 'opencode' : 'claude', account: mode === 'tokens' ? 'opencode' : mode === 'two' || mode === 'stale' ? 'jane.roe' : 'global' })
   if (mode === 'long') account.accounts = account.accounts.map((entry) => ({ ...entry, name: 'Example account with a forty letter name', status: entry.status && { ...entry.status, email: `${entry.key}@example.com` } }))
   if (mode === 'stale') account.accounts = account.accounts.map((entry) => entry.key === 'jane.roe' ? { ...entry, usage: { ...entry.usage, state: 'stale' }, limits: entry.limits && { ...entry.limits, updatedAt: new Date(Date.now() - 36 * 60_000).toISOString() } } : entry)
@@ -59,13 +60,10 @@ export function withDivergedAccounts(state: EvenKeelState, mode: string | null):
 }
 
 export function withHeaderLevels(state: EvenKeelState): EvenKeelState {
-  const shared = state.config.shared
-  const sharedRun: RunSettings = { provider: shared.provider, accounts: shared.accounts, models: shared.models }
+  const { shared, profiles, projects } = state.config
+  const sharedRun = launchSettings(profiles, shared)
   const hasAccount = (provider: string, key: string) => state.account.accounts.some((entry) => entry.key === key && entry.agent === provider)
-  const projectRun = (project: string): RunSettings => {
-    const own = state.config.projects[project]
-    return { provider: own?.provider ?? shared.provider, accounts: { ...shared.accounts, ...own?.accounts }, models: { ...shared.models, ...own?.models } }
-  }
+  const projectRun = (project: string) => launchSettings(profiles, shared, projects[project])
   const inherited = Object.fromEntries(state.projects.map((project) => [project, inheritedLevels({ shared: sharedRun, project: projectRun(project), hasAccount })]))
   const levels = Object.fromEntries(state.projects.map((project) => {
     return [project, headerLevels({

@@ -4,7 +4,7 @@ import { type TrackerPlace } from '../chain/relay.js'
 import { ciToken, gitlabUrls, projectTargets } from '../ci/adapters.js'
 import { ProtectionAudit } from '../ci/protection-audit.js'
 import { type CiTarget } from '../ci/remote.js'
-import { gitProjects, readerIds, readerOf } from '../config.js'
+import { gitProjects, readerIds, readerOf, runSettings } from '../config.js'
 import { EventLog, loadEventLog, pruneEventLog, saveEventEntry, saveEventMemory } from '../event-log/log.js'
 import { runGit } from '../git/run.js'
 import { stateDirOf } from '../locations.js'
@@ -12,6 +12,7 @@ import { importForgejo, importProfiles } from '../profiles/store.js'
 import { type ChainControl } from '../server.js'
 import type { ServiceContext } from '../service.js'
 import type { MachineContext } from './machine-context.js'
+import { runOfLabel } from '../sessions/launch.js'
 import { dropRunImport, dropTaskRun, loadRunImports, loadTaskRuns, saveTaskRun } from '../sessions/runs-store.js'
 import { TaskRuns, type TaskRun } from '../sessions/runs.js'
 import { inferredTallyMode } from '../stats/mode.js'
@@ -159,7 +160,7 @@ export function assembleMoveRunLabels(ctx: Pick<ServiceContext, 'configStore' | 
       return tasks === undefined ? [] : [[reader, tasks] as const]
     }))
     if (lists.size === 0) return
-    const moved = ctx.taskRuns.importLabels(project, lists, readers)
+    const moved = ctx.taskRuns.importLabels(project, lists, readers, (label) => runOfLabel(label, runSettings(ctx.configStore.current, project)))
     if (moved.length > 0) console.log(`run labels moved into runs: ${moved.join(', ')}`)
   }
 }

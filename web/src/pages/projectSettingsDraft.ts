@@ -15,7 +15,7 @@ export const GROUPS = [
   { id: 'tracker', keys: ['tracker', 'trackerProject', 'fillMilestone', 'intakeLabel', ...RULE_KEYS] },
   {
     id: 'sessions',
-    keys: ['protection', 'provider', ...providerKeys('models'), ...providerKeys('accounts'), 'brief', 'prompt', 'beforeStart', 'promptLanguage', 'standards', 'cacheTtl', 'ownAutoCompact', 'autoCompactWindow', 'ownCodexCompact', 'codexAutoCompactWindow', 'ownOpenCodeCompact', 'openCodeAutoCompactWindow','contextHandoffs', 'continueCutOff','ownCheckpoint', 'checkpointTokens', 'ownShares', ...SHARE_KEYS],
+    keys: ['protection', 'provider', 'profile', ...providerKeys('accounts'), 'brief', 'prompt', 'beforeStart', 'promptLanguage', 'standards', 'cacheTtl', 'contextHandoffs', 'continueCutOff', 'ownCheckpoint', 'checkpointTokens', 'ownShares', ...SHARE_KEYS],
   },
   { id: 'ci', keys: ['guard', 'check', 'afterGreen', 'ownKinds', 'kinds', 'ownWait', 'wait', 'recheck', 'fixTask', 'rerun', 'landingHold', 'pullRequests', ...CI_KINDS.map(remoteKey)] },
   // Shown only where the hub has a machine elsewhere (BTN-1271); the pool's switches apply at once, the width and

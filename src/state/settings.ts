@@ -83,20 +83,14 @@ export interface ProjectSettings {
   standards: Standard[]
   /** The provider the project's sessions run on (`claude`, `codex`); `null` — the shared one. A task's run may override it. */
   provider: string | null
-  /** The project's own model by provider, over the shared `models`. */
-  models: Record<string, string>
-  /** The project's own account folder by provider, over the shared `accounts`. */
+  /** The project's own launch profile by its id (BTN-2104); `null` — the shared one. */
+  profile: string | null
+  /** The project's own account folder, under its own `provider`; none — the shared one. */
   accounts: Record<string, string>
   /** The language of the project's prompts and of what Even Keel writes into its tracker, the shared one filled in. */
   promptLanguage: Language
   /** The prompt cache TTL of the project's sessions, the shared one filled in; `null` — the CLI's own choice. */
   cacheTtl: CacheTtl | null
-  /** Claude chain sessions' compaction window in tokens; null inherits the account's window. */
-  autoCompactWindow: number | null
-  /** Codex chain sessions' context window in tokens (BTN-810); null keeps the model's own window. */
-  codexAutoCompactWindow: number | null
-  /** OpenCode chain sessions' context window in tokens (BTN-856), capped by the model's own; null keeps the model's. */
-  openCodeAutoCompactWindow: number | null
   /** The resolved native deny rules; omitted by older clients. */
   protection?: Protection
   /** The agent-bridge hook asks for handoffs by context size (BTN-255), the shared one filled in; `false` — the agent's own compaction keeps the context. */
@@ -134,9 +128,6 @@ export interface OwnValues {
   landingHold?: boolean
   promptLanguage?: Language
   cacheTtl?: CacheTtl | null
-  autoCompactWindow?: number | null
-  codexAutoCompactWindow?: number | null
-  openCodeAutoCompactWindow?: number | null
   contextHandoffs?: boolean
   'stats.checkpointTokens'?: number | null
   'stats.checkpointShares.first'?: number
@@ -226,24 +217,19 @@ export interface SharedForm {
   brief: boolean | null
   chain: ChainRules
   provider: string
-  /** By provider, defaults filled in; a blank one leaves the provider to its CLI's default. */
-  models: Record<string, string>
+  /** The shared launch profile by its id (BTN-2104); `null` — none. The profiles themselves are not of this form. */
+  profile: string | null
   /** By provider, defaults filled in; `claude` is also switched from the header. */
   accounts: Record<string, string>
   execution: Record<string, string>
   /** By provider: `checked` or `system` (BTN-250). */
   cli: Record<string, string>
-  /** By the model's name as the CLI gets it. */
-  modelPrompts: Record<string, string>
   /** Added to the prompt of every new session of every project, before the project's own; `null` — none. */
   prompt: string | null
   language: Language | null
   promptLanguage: Language
   hiddenSkills: string[]
   cacheTtl: CacheTtl | null
-  autoCompactWindow: number | null
-  codexAutoCompactWindow: number | null
-  openCodeAutoCompactWindow: number | null
   /** For every project without its own (BTN-255); `false` — no handoffs by context size. */
   contextHandoffs: boolean
   /** Hours a waiting chain session's cache is kept warm (BTN-437); 0 — off. */

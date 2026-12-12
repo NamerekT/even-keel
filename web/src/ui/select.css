@@ -130,3 +130,23 @@ button.select {
 
 .select__option[aria-disabled='true'] { color: var(--fg-muted); cursor: default; }
 .select__reason { display: block; white-space: normal; font-size: var(--text-12); }
+.select__option:not([aria-disabled='true']) .select__reason { color: var(--fg-muted); }
+
+/* The head of the options under it: no option, so no hover and no pointer. */
+.select__group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-8) var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.select__line {
+  height: 1px;
+  margin: var(--space-4) 0;
+  background: var(--border);
+}

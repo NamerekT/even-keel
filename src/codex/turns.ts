@@ -25,7 +25,7 @@ export interface CodexSession {
   pid: number
   /** The `--json` output of the last turn. */
   out: string
-  /** The window it was started with (`codexAutoCompactWindow`, OpenCode's `openCodeAutoCompactWindow`); every later turn and fork keeps it. */
+  /** The window it was started with (`window` of its launch profile); every later turn and fork keeps it. */
   contextWindow?: number
   stopped?: boolean
 }

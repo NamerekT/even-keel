@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withNotifications, withNotifyProject, withSavedMilestoneOrder, withRenamedMilestone, withBadge, withLeakNorms, withTally, yieldedMilestones } from './config-form.js'
-import { parseConfig } from './config.js'
+import { parseConfig, runSettings } from './config.js'
 import type { ProjectDraft, ProjectForm, SharedForm } from './state.js'
 
 const formOf = (raw: Record<string, unknown>, project: string): ProjectForm => formsOf(parseConfig(raw)).projects[project]!
@@ -176,18 +176,19 @@ describe('withProjectForm', () => {
 
 describe('withSharedForm', () => {
   it('writes what differs from the defaults and removes what goes back to them', () => {
-    const raw = { projects: [abc()], models: { claude: 'sonnet' }, hiddenSkills: ['a'], custom: true, stats: { compare: { days: 14 }, extra: 1 } }
+    const profiles = ['p-1', 'p-2'].map((id) => ({ id, name: id, provider: null, model: null, effort: null, window: null, prompt: null }))
+    const raw = { projects: [abc()], profiles, profile: 'p-1', accounts: { claude: 'work' }, hiddenSkills: ['a'], custom: true, stats: { compare: { days: 14 }, extra: 1 } }
     const form: SharedForm = {
       ...sharedOf(raw),
       parallel: 2,
-      models: { claude: 'opus', codex: ' gpt-6.1-sol ' },
+      profile: 'p-2',
+      accounts: { claude: 'global', codex: ' codex-2 ' },
       execution: { codex: 'bypass' },
       hiddenSkills: formsOf(parseConfig({ projects: [] })).shared.hiddenSkills,
       language: 'ru',
       promptLanguage: 'ru',
       allowedHosts: [' Box.Example.com '],
       context: { warn: 60, danger: 80 },
-      modelPrompts: { haiku: ' Be brief. ', sonnet: ' ' },
       chain: { active: null, terminal: null, requiredLabels: ['Auto'], excludedLabels: [] },
       stats: { ...sharedOf(raw).stats, compare: { minTasks: 5, minSessions: 10, days: 7 }, otherBelow: 2 },
       ci: { ...sharedOf(raw).ci, kinds: ['github'], waitMinutes: 15 },
@@ -197,12 +198,13 @@ describe('withSharedForm', () => {
       projects: [abc()],
       custom: true,
       parallel: 2,
-      models: { codex: 'gpt-6.1-sol' },
+      profiles,
+      profile: 'p-2',
+      accounts: { codex: 'codex-2' },
       execution: { codex: 'bypass' },
       language: 'ru',
       allowedHosts: ['box.example.com'],
       context: { warn: 60 },
-      modelPrompts: { haiku: 'Be brief.' },
       chain: { requiredLabels: ['Auto'] },
       stats: { extra: 1, otherBelow: 2 },
       ci: { kinds: ['github'], waitMinutes: 15 },
@@ -419,6 +421,17 @@ describe('withNewProject', () => {
     expect(parseConfig(withNewProject({ projects: [] }, { ...draft, provider: 'codex' }, 'id-new')).settings['id-new']?.provider).toBe('codex')
   })
 
+  it("gives a project on another agent that agent's account, and a profile of it where the shared one is of another (BTN-2104)", () => {
+    const opus = { id: 'opus', name: 'Opus', provider: 'claude', model: 'opus', effort: null, window: null, prompt: null }
+    const sol = { ...opus, id: 'sol', name: 'Sol', provider: 'codex', model: 'gpt-6.1-sol' }
+    const raw = { accounts: { codex: 'work' }, profiles: [opus, sol], profile: 'opus', projects: [] }
+    const added = withNewProject(raw, { ...draft, provider: 'codex' }, 'id-new')
+    expect(added).toMatchObject({ profiles: [opus, sol], projects: [{ provider: 'codex', accounts: { codex: 'work' }, profile: 'sol' }] })
+    const made = parseConfig(withNewProject({ ...raw, profiles: [opus] }, { ...draft, provider: 'codex' }, 'id-new'))
+    expect(runSettings(made, 'id-new')).toMatchObject({ provider: 'codex', profile: { provider: 'codex' } })
+    expect((withNewProject({ accounts: { codex: 'work' }, projects: [] }, { ...draft, provider: 'codex' }, 'id-new').projects as object[])[0]).not.toHaveProperty('profile')
+  })
+
   it('writes a project without git with neither a branch nor slots (BTN-883)', () => {
     const next = withNewProject({ projects: [] }, { ...draft, git: false, branch: 'master', slot: 2 }, 'id-new')
     expect(next.projects).toEqual([{ id: 'id-new', key: 'NEW', repo: 'D:\\new', git: false, tracker: 'huly', color: 1 }])
@@ -533,14 +546,33 @@ describe('withRunAccount', () => {
       accounts: { claude: 'second', codex: 'codex-2' },
     })
   })
+
+  const deep = { id: 'p-1', name: 'Opus deep', provider: 'claude', model: 'opus', effort: 'high', window: null, prompt: null }
+  const sol = { id: 'p-2', name: 'Sol', provider: 'codex', model: 'gpt-6.1-sol', effort: null, window: null, prompt: null }
+
+  it("moves a shared profile of another agent to the first one of the account's", () => {
+    expect(withRunAccount({ ...raw, profiles: [deep, sol], profile: 'p-1' }, 'codex', 'codex')).toMatchObject({ provider: 'codex', profile: 'p-2', profiles: [deep, sol] })
+    expect(withRunAccount({ ...raw, profiles: [deep, sol], profile: 'p-1' }, 'claude', 'second')).toMatchObject({ profile: 'p-1' })
+  })
+
+  it('makes a profile of the agent where there is none to move to', () => {
+    const { profiles, profile } = parseConfig(withRunAccount({ ...raw, profiles: [deep], profile: 'p-1' }, 'codex', 'codex'))
+    expect(profiles).toEqual([deep, { id: profile, name: 'Codex', provider: 'codex', model: null, effort: null, window: null, prompt: null }])
+  })
 })
 
 describe('withSharedAccount', () => {
   it("sets the shared pool's entry of the provider, leaving the shared provider and the projects alone", () => {
     const raw = { projects: [abc({ accounts: { codex: 'own' } })], accounts: { claude: 'work' } }
     const next = withSharedAccount(raw, 'codex', 'john')
-    expect(next).toEqual({ ...raw, accounts: { claude: 'work', codex: 'john' } })
+    expect(next).toMatchObject({ ...raw, accounts: { claude: 'work', codex: 'john' } })
     expect(parseConfig(next).provider).toBe('claude')
+  })
+
+  it('adds a profile of an agent that has none, and none of one that has', () => {
+    const next = withSharedAccount({ projects: [] }, 'codex', 'john')
+    expect(parseConfig(next).profiles).toEqual([{ id: expect.any(String), name: 'Codex', provider: 'codex', model: null, effort: null, window: null, prompt: null }])
+    expect(withSharedAccount(next, 'codex', 'jane').profiles).toEqual(next.profiles)
   })
 })
 

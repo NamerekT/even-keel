@@ -48,10 +48,11 @@ import * as chainService from './service/chain.js'
 import { CHATS_SWEEP_MS, wireProjectChats } from './service/chats.js'
 import type { ChatRef } from './chats/model.js'
 import { wireSignIns } from './service/signins.js'
-import { ACCOUNT_POLL_MS,AGENT_TIMEOUT_MS,CHANGELOG_TIMEOUT_MS,CI_TARGETS_MS,CI_TICK_MS,CI_TIMEOUT_MS,CLI_VERSION_POLL_MS,CONFIG_POLL_MS,FALLBACK_TOAST_MS,FORWARD_TICK_MS,INTAKE_TICK_MS,LAUNCH_CHART_DAYS,LIMIT_CHECK_MS,LIMITS_POLL_MS,NETWORK_PROBE_MS,OFFLINE_RETRY_MS,OWNERS_RESCAN_MS,PLUGIN_UPDATE_TIMEOUT_MS,SESSION_POLL_MS,SHUTDOWN_MS,TALLY_FIRST_DELAY_MS,TALLY_INTERVAL_MS,TRACKER_CHECK_MS,UPDATE_POLL_MS,USAGE_POLL_MS,WINDOW_RECHECK_MS,WORK_TICK_MS,WORK_TTL_MS } from './service/defaults.js'
+import { ACCOUNT_POLL_MS,AGENT_TIMEOUT_MS,CHANGELOG_TIMEOUT_MS,CI_TARGETS_MS,CI_TICK_MS,CI_TIMEOUT_MS,CLI_VERSION_POLL_MS,CONFIG_POLL_MS,FORWARD_TICK_MS,INTAKE_TICK_MS,LAUNCH_CHART_DAYS,LIMIT_CHECK_MS,LIMITS_POLL_MS,NETWORK_PROBE_MS,OFFLINE_RETRY_MS,OWNERS_RESCAN_MS,PLUGIN_UPDATE_TIMEOUT_MS,SESSION_POLL_MS,SHUTDOWN_MS,TALLY_FIRST_DELAY_MS,TALLY_INTERVAL_MS,TRACKER_CHECK_MS,UPDATE_POLL_MS,USAGE_POLL_MS,WINDOW_RECHECK_MS,WORK_TICK_MS,WORK_TTL_MS } from './service/defaults.js'
 import * as demoService from './service/demo.js'
 import * as hostingService from './service/hosting.js'
 import * as hubBootstrap from './service/hub-bootstrap.js'
+import { wireLaunchProfiles } from './service/launch-profiles.js'
 import * as notifyService from './service/notify.js'
 import * as lifecycleService from './service/lifecycle.js'
 import { startTicks } from './service/ticks.js'
@@ -107,7 +108,6 @@ const context = {
   get CI_TIMEOUT_MS() { return CI_TIMEOUT_MS },
   get CLI_VERSION_POLL_MS() { return CLI_VERSION_POLL_MS },
   get CONFIG_POLL_MS() { return CONFIG_POLL_MS },
-  get FALLBACK_TOAST_MS() { return FALLBACK_TOAST_MS },
   get LAUNCH_CHART_DAYS() { return LAUNCH_CHART_DAYS },
   get LIMITS_POLL_MS() { return LIMITS_POLL_MS },
   get NETWORK_PROBE_MS() { return NETWORK_PROBE_MS },
@@ -206,6 +206,7 @@ const context = {
   get runOfTask() { return runOfTask },
   get runsOfProject() { return runsOfProject },
   get setTaskRun() { return setTaskRun },
+  get launchProfiles() { return launchProfiles },
   get taskRuns() { return taskRuns },
   get launchIn() { return launchIn },
   get launches() { return launches },
@@ -242,7 +243,6 @@ const context = {
   get models() { return models },
   get monitor() { return monitor },
   get newTally() { return newTally },
-  get noAccountFor() { return noAccountFor },
   get occupantsOf() { return occupantsOf },
   get online() { return online },
   get ownerOfReader() { return ownerOfReader },
@@ -606,11 +606,10 @@ const runOfTask = hubBootstrap.assembleRunOfTask(context)
 const runsOfProject = hubBootstrap.assembleRunsOfProject(context)
 /** The page's card and the tasks server set a run; a live session keeps what it started on. */
 const setTaskRun = hubBootstrap.assembleSetTaskRun(context)
+const launchProfiles = wireLaunchProfiles(context)
 
 /** What a new session of the task (or of the fix session `task`) runs on, and in which account folder. */
 const choiceFor = accountsService.wireChoiceFor(context)
-
-const noAccountFor = accountsService.wireNoAccountFor()
 
 /** A draft is written in the project's main checkout, on the account and model a new session of its chain would get. */
 const changelogs = chainService.wireChangelogs(context)

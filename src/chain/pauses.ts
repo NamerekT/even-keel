@@ -5,7 +5,7 @@ import { laneMachine } from './lanes.js'
 import type { ActiveChain, ChainState, DispatcherDeps } from './model.js'
 
 /** Launch blocks Start and Resume go in paused on and the chain lifts by itself once they are gone (`cleared`). */
-const SELF_CLEARING: readonly string[] = ['review.notReady', 'agent.copyMissing', 'machines.copyMissing', 'chain.noTrackerMcp', 'chain.packagesNotReady', 'account.planLapsed']
+const SELF_CLEARING: readonly string[] = ['review.notReady', 'agent.copyMissing', 'machines.copyMissing', 'chain.noTrackerMcp', 'chain.packagesNotReady', 'chain.profileAgent', 'chain.noAccount', 'account.planLapsed']
 
 /** What keeps a chain's new sessions from starting, and the pauses on it that lift by themselves. */
 export class LaunchPauses {

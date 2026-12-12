@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest'
+import type { AccountEntry, AccountView } from '../../../src/account/model.js'
+import { NO_PROFILE, type RunProfile } from '../../../src/sessions/profiles.js'
+import { taskRun } from '../../../src/sessions/runs.js'
+import type { EvenKeelState } from '../../../src/state.js'
+import { launchSettings, ownChoice, pickGroups, pickOf, pickValue, placesOf, profileForAgent, profilePlaces, waitOf } from './launchPick.js'
+
+const NOW = new Date('2026-12-12T12:00:00Z')
+const LATER = '2026-12-12T18:40:00Z'
+const deep: RunProfile = { ...NO_PROFILE, id: 'deep', name: 'Opus deep', provider: 'claude', model: 'opus', effort: 'high' }
+const sol: RunProfile = { ...NO_PROFILE, id: 'sol', name: 'Sol', provider: 'codex', model: 'gpt-6.1-sol' }
+const quiet: RunProfile = { ...NO_PROFILE, id: 'quiet', name: 'Quiet', effort: 'low' }
+const profiles = [deep, sol, quiet]
+
+const entry = (key: string, agent: string, change: object = {}) => ({ key, agent, name: key, status: { loggedIn: true }, limits: null, ...change }) as unknown as AccountEntry
+const spent = { limits: { fiveHour: { usedPercentage: 100, resetsAt: LATER }, sevenDay: null } }
+const view = (...accounts: AccountEntry[]) => ({ accounts }) as unknown as AccountView
+const accounts = view(entry('global', 'claude'), entry('work', 'claude', spent), entry('codex', 'codex'))
+
+const shared = { provider: 'claude', accounts: { claude: 'global', codex: 'codex' }, profile: 'deep' }
+const settings = launchSettings(profiles, shared)
+
+describe('what a level runs on', () => {
+  it('takes the profile and the account each from the project where it has one', () => {
+    expect(launchSettings(profiles, shared, { provider: null, accounts: {}, profile: 'quiet' })).toMatchObject({
+      provider: 'claude', accounts: { claude: 'global' }, chosen: 'quiet', profile: { provider: 'claude', model: 'opus', effort: 'low' },
+    })
+    expect(launchSettings(profiles, shared, { provider: 'codex', accounts: { codex: 'codex-2' }, profile: null })).toMatchObject({
+      provider: 'codex', accounts: { claude: 'global', codex: 'codex-2' }, chosen: 'deep',
+    })
+  })
+})
+
+describe('the profile by default of another agent', () => {
+  it('keeps one that agent runs, else takes the first of the agent, else none', () => {
+    expect(profileForAgent(profiles, 'deep', 'claude')).toBe('deep')
+    expect(profileForAgent(profiles, 'quiet', 'codex')).toBe('quiet')
+    expect(profileForAgent(profiles, 'deep', 'codex')).toBe('sol')
+    expect(profileForAgent(profiles, 'deep', 'opencode')).toBeNull()
+    expect(profileForAgent(profiles, null, 'codex')).toBeNull()
+  })
+})
+
+describe('the groups of the list', () => {
+  it("gives a profile the accounts of its agent, and one without a model those of the level above's agent", () => {
+    const groups = pickGroups(profiles, accounts, 'codex', NOW)
+    expect(groups.map((group) => [group.profile.id, group.rows.map((row) => row.account.key)])).toEqual([
+      ['deep', ['global', 'work']],
+      ['sol', ['codex']],
+      ['quiet', ['codex']],
+    ])
+  })
+
+  it('tells until when the limit of an account is spent, and who is signed out', () => {
+    const groups = pickGroups([deep], view(entry('work', 'claude', spent), entry('old', 'claude', { needsLogin: true })), null, NOW)
+    expect(groups[0]!.rows.map(({ limit, out }) => ({ limit, out }))).toEqual([{ limit: LATER, out: false }, { limit: null, out: true }])
+  })
+
+  it('keeps the group of a profile nobody can run, with no rows', () => {
+    expect(pickGroups([sol], view(entry('global', 'claude')), null, NOW)).toEqual([{ profile: sol, agent: 'codex', rows: [] }])
+  })
+})
+
+describe('a pick', () => {
+  it('survives the value of the list', () => {
+    const account = { provider: 'codex', key: 'odd "key"' }
+    expect(pickOf(pickValue('sol', account))).toEqual({ profile: 'sol', account })
+  })
+
+  it('keeps only what differs from the level above', () => {
+    expect(ownChoice({ profile: 'deep', account: { provider: 'claude', key: 'global' } }, settings)).toEqual({ profile: null, account: null })
+    expect(ownChoice({ profile: 'quiet', account: { provider: 'claude', key: 'global' } }, settings)).toEqual({ profile: 'quiet', account: null })
+    expect(ownChoice({ profile: 'deep', account: { provider: 'claude', key: 'work' } }, settings)).toEqual({ profile: null, account: { provider: 'claude', key: 'work' } })
+    const codex = { provider: 'codex', key: 'codex' }
+    expect(ownChoice({ profile: 'sol', account: codex }, settings)).toEqual({ profile: 'sol', account: codex })
+  })
+})
+
+describe('why a launch waits', () => {
+  it('is nothing for an account of the profile that has limit left', () => {
+    expect(waitOf(undefined, settings, accounts, NOW)).toBeNull()
+  })
+
+  it("names the profile's agent the account is not of", () => {
+    expect(waitOf(taskRun({ profile: 'sol' }), settings, accounts, NOW)).toEqual({ why: 'agent', agent: 'codex', provider: 'claude', account: 'global' })
+  })
+
+  it('names an account that is not there', () => {
+    expect(waitOf(taskRun({ account: { provider: 'claude', key: 'gone' } }), settings, accounts, NOW)).toEqual({ why: 'account', provider: 'claude', account: 'gone' })
+  })
+
+  it('names when a spent limit comes back', () => {
+    expect(waitOf(taskRun({ account: { provider: 'claude', key: 'work' } }), settings, accounts, NOW)).toEqual({ why: 'limit', provider: 'claude', account: 'work', until: LATER })
+  })
+})
+
+describe('where a profile stands', () => {
+  const state = {
+    config: {
+      shared: { ...shared, profile: 'deep' },
+      projects: { ABC: { profile: 'deep' }, DEMO: { profile: null }, XYZ: { profile: 'sol' } },
+    },
+    runs: { ABC: { 'ABC-5': taskRun({ profile: 'deep' }), 'ABC-6': taskRun({ effort: 'low' }) }, DEMO: { 'DEMO-1': taskRun({ profile: 'deep' }) } },
+    projects: ['ABC', 'DEMO', 'XYZ'],
+  } as unknown as EvenKeelState
+
+  it('counts the shared settings, the projects and the tasks that name it themselves', () => {
+    expect(profilePlaces('deep', state)).toEqual({ shared: true, projects: ['ABC'], tasks: ['ABC-5', 'DEMO-1'] })
+    expect(profilePlaces('quiet', state)).toEqual({ shared: false, projects: [], tasks: [] })
+  })
+
+  it('is a count of them all', () => {
+    expect(placesOf(profilePlaces('deep', state))).toBe(4)
+    expect(placesOf(profilePlaces('quiet', state))).toBe(0)
+  })
+})

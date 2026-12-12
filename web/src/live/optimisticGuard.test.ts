@@ -7,14 +7,13 @@ import { describe, expect, it } from 'vitest'
  * `docs/web/response.md`): one locked on a `useCommand().sending` or a card's `editor.busy` locks every field of its
  * form and shows the old value until the state comes. What is left writes nothing at once: a dialog's own field locked
  * while the dialog submits (AddMachineDialog, BadgeDialog, the projects picked in MachineJoined that its "Connect"
- * sends), a draft its own button saves (a task's run, a machine's memory folder). A count only goes down.
+ * sends), a draft its own button saves (a machine's memory folder). A count only goes down.
  */
 const BASELINE: Record<string, number> = {
   'layout/AddMachineDialog.tsx': 1,
   'layout/MachineJoined.tsx': 1,
   'pages/BadgeDialog.tsx': 1,
   'pages/MachineMemoryCard.tsx': 1,
-  'pages/TaskRunPick.tsx': 2,
 }
 
 const ROOT = join(import.meta.dirname, '..')

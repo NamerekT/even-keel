@@ -18,14 +18,19 @@ const field = { type: ['string', 'null'] }
 const run = {
   type: 'object',
   properties: {
+    profile: { ...field, description: 'a launch profile by its name, instead of the fields below' },
+    account: { ...field, description: 'an account of the agent, by its name' },
     provider: field,
     model: field,
     effort: field,
+    window: { type: ['integer', 'null'], description: 'auto-compaction window, tokens' },
+    prompt: { ...field, description: "added to every new session's prompt" },
+    saveAs: { ...text, description: 'keep the fields as a new launch profile of this name; without it they are only for this task' },
     machines: { type: 'array', items: { type: 'string' }, description: 'machines of the pool by name or id; only these take the task; [] clears them' },
   },
   additionalProperties: false,
   description:
-    "what the task's sessions run on, kept by Even Keel: a provider, its model, an effort, the machines; only when the user named one. A model needs its provider; null clears a field",
+    "what the task's sessions run on, kept by Even Keel: a launch profile or its fields, an account, the machines; only when the user named one. A model needs its provider; null clears a field",
 }
 const runChange = { ...run, description: `${run.description}, every field null — the whole run` }
 const tracker = (fallback: string) => ({ type: 'string', description: `one tracker of the project by its key prefix (GH of GH-12); none — ${fallback}` })

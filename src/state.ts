@@ -18,6 +18,7 @@ import type { BackupView } from './storage/backup-model.js'
 import type { BackgroundWait, Lamp } from './sessions/agents.js'
 import type { Ask } from './sessions/ask.js'
 import type { SessionMail } from './sessions/mail.js'
+import type { RunProfile } from './sessions/profiles.js'
 import type { SessionPush } from './sessions/push.js'
 import type { TaskRun } from './sessions/runs.js'
 import type { SecretPlace, SecretReaders } from './secrets/catalog.js'
@@ -268,6 +269,8 @@ export interface ConflictFile {
 export interface ConfigView {
   shared: SharedForm
   projects: Record<string, ProjectForm>
+  /** The launch profiles every level chooses from (BTN-2104). */
+  profiles: RunProfile[]
   trackers: TrackerChoice[]
   /** The projects' extra task feeds (BTN-66), by project; a project without any is left out. */
   feeds: Record<string, FeedView[]>
@@ -565,8 +568,6 @@ export interface EvenKeelState {
   jobs?: import('./jobs/model.js').StepJob[]
   /** The automatic CLI check of each agent (BTN-569): waiting, running or its last result; empty while the setting is off. */
   cliChecks: CliCheckView[]
-  /** The last day's launches whose task's run named a provider with no account in the pool, newest first: a toast each until dismissed. */
-  fallbacks: FallbackLaunch[]
   /** The chat mailbox of each live session whose hooks ask for mail or that has messages to show, by session id (BTN-181). */
   mailbox: Record<string, SessionMail>
   /** The tasks the changelog written last accounts for, by project and milestone (BTN-209). */
@@ -688,13 +689,6 @@ export interface ChangelogStart {
   open: number
   /** The section in the file, Markdown; `null` — the file has none. */
   section: string | null
-}
-
-export interface FallbackLaunch {
-  at: string
-  task: string
-  /** `chain.noAccountFor`. */
-  notice: Notice
 }
 
 /** The packages sessions get (`src/packages/`): the catalog, each project's set and its problems, the keys. */

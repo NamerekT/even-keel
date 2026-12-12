@@ -1,7 +1,6 @@
 {
   "changed": {
     "/accounts/claude": "team-api",
-    "/autoCompactWindow": 300000,
     "/chain/excludedLabels": [
       "Manual",
       "Вручную"
@@ -27,9 +26,6 @@
     "/keys/11111111-1111-4111-8111-111111111111": "ABC",
     "/keys/22222222-2222-4222-8222-222222222222": "XYZ",
     "/language": "en",
-    "/modelPrompts/Claude | sonnet*": "Check every change.",
-    "/modelPrompts/Codex": "Use the project rules.",
-    "/models/claude": "sonnet",
     "/moves/11111111-1111-4111-8111-111111111111": {
       "start": "In Progress",
       "review": null,
@@ -42,6 +38,36 @@
       "Later",
       "Manual",
       "Вручную"
+    ],
+    "/profile": "profile-1",
+    "/profiles": [
+      {
+        "id": "profile-1",
+        "name": "Claude | sonnet",
+        "provider": "claude",
+        "model": "sonnet",
+        "effort": null,
+        "window": 300000,
+        "prompt": "Check every change."
+      },
+      {
+        "id": "profile-2",
+        "name": "Claude | sonnet 2",
+        "provider": "claude",
+        "model": "sonnet",
+        "effort": null,
+        "window": 400000,
+        "prompt": "Check every change."
+      },
+      {
+        "id": "profile-3",
+        "name": "Codex | gpt-5.6-luna",
+        "provider": "codex",
+        "model": "gpt-5.6-luna",
+        "effort": null,
+        "window": null,
+        "prompt": "Use the project rules."
+      }
     ],
     "/projects/11111111-1111-4111-8111-111111111111": "C:\\repos\\example-project",
     "/projects/22222222-2222-4222-8222-222222222222": "C:\\repos\\other-project",
@@ -77,13 +103,11 @@
       "npm run build",
       "pwsh -File service/restart.ps1"
     ],
-    "/settings/11111111-1111-4111-8111-111111111111/autoCompactWindow": 400000,
     "/settings/11111111-1111-4111-8111-111111111111/check": [
       "npm test"
     ],
     "/settings/11111111-1111-4111-8111-111111111111/notices/branch.drift": false,
     "/settings/11111111-1111-4111-8111-111111111111/notices/protection.remote": true,
-    "/settings/11111111-1111-4111-8111-111111111111/own/autoCompactWindow": 400000,
     "/settings/11111111-1111-4111-8111-111111111111/own/protection": {
       "disabled": [
         "forcePush"
@@ -92,6 +116,7 @@
         "git reset --hard*"
       ]
     },
+    "/settings/11111111-1111-4111-8111-111111111111/profile": "profile-2",
     "/settings/11111111-1111-4111-8111-111111111111/protection/claude": [
       "Write(.env)"
     ],
@@ -111,10 +136,9 @@
       "git reset --hard*"
     ],
     "/settings/11111111-1111-4111-8111-111111111111/testProject": true,
-    "/settings/22222222-2222-4222-8222-222222222222/accounts/claude": "global",
+    "/settings/22222222-2222-4222-8222-222222222222/accounts/codex": "codex",
     "/settings/22222222-2222-4222-8222-222222222222/branch": "master",
-    "/settings/22222222-2222-4222-8222-222222222222/models/codex": "gpt-5.6-luna",
-    "/settings/22222222-2222-4222-8222-222222222222/own/autoCompactWindow": null,
+    "/settings/22222222-2222-4222-8222-222222222222/profile": "profile-3",
     "/settings/22222222-2222-4222-8222-222222222222/protection/claude": [
       "Write(.env)"
     ],

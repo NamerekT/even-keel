@@ -13,6 +13,7 @@ import { englishOf, fail, type Notice } from './notice/notice.js'
 import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
 import { catchUpOf, COMMANDS } from './server-commands.js'
 import { guardedServer } from './server-guard.js'
+import { LAUNCH_QUERIES } from './service/launch-profiles.js'
 import { commandTarget, draftOf, listOf, optionalProjectOf, optionalText, projectOf, recordingDetailsOf, textOf } from './server-request.js'
 import { eventWriter, readJsonBody, sendFailure, sendFile, sendJson, serveStatic } from './server-response.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
@@ -35,6 +36,7 @@ import type { ServerDeps } from './server-control.js'
 /** POST calls that answer with their own result rather than the state. */
 const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, request: IncomingMessage) => Promise<unknown>> = {
   ...PROFILE_QUERIES,
+  ...LAUNCH_QUERIES,
   ...BUILTIN_QUERIES,
   ...CHATS_QUERIES,
   'tasks/known': async ({ tasks }, body) => ({ tasks: await tasks.known(listOf({ order: body.tasks }, 'request.taskList')) }),

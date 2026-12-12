@@ -8,6 +8,6 @@ describe('the sections of the shared settings menu', () => {
 
   it('put the connections first and the hub last', () => {
     expect(SECTIONS.map((section) => section.id)).toEqual(['connections', 'work', 'alerts', 'hub'])
-    expect(SECTIONS[0].groups).toEqual(['trackers', 'models', 'packages', 'machines'])
+    expect(SECTIONS[0].groups).toEqual(['trackers', 'models', 'launch', 'packages', 'machines'])
   })
 })

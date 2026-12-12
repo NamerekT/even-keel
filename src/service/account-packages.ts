@@ -5,7 +5,7 @@ import { sharedMemory } from '../account/share.js'
 import { CLAUDE } from '../claude/name.js'
 import { writeHandoffNote } from '../chain/handoff-notes.js'
 import { CODEX } from '../codex/name.js'
-import { idPrefixOf, ownerOf, readerIds } from '../config.js'
+import { idPrefixOf, ownerOf, readerIds, runSettings } from '../config.js'
 import { home as dataHome, root } from '../locations.js'
 import { MemoryHub } from '../memory/git/hub.js'
 import { MemoryMcp } from '../memory/mcp.js'
@@ -188,6 +188,17 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
         modelOf: (_project, task) => taskRunLabel(ctx.machineLink.sessions.sessions(), task),
         runOf: (project, task) => ctx.runOfTask(project, task),
         setRun: (project, task, run) => ctx.setTaskRun(project, task, run),
+        runSettings: (project) => runSettings(ctx.configStore.current, project),
+        // Read per call: wired after the packages.
+        launchProfiles: {
+          check: (draft) => ctx.launchProfiles.check(draft),
+          save: (draft) => ctx.launchProfiles.save(draft),
+          warningOf: (fields, before) => ctx.launchProfiles.warningOf(fields, before),
+        },
+        accounts: () => {
+          const { accounts } = ctx.account.view
+          return ctx.homes.list().map(({ agent, key }) => ({ provider: agent, key, name: accounts.find((each) => each.key === key)?.name ?? key }))
+        },
         missingModel: (project, task, run) => missingModelOf(ctx, project, task, run),
         poolMachines: (project) => {
           const network = ctx.machineLink.network

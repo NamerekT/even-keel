@@ -7,7 +7,8 @@ import { scaled } from '../../test/slow-runner.js'
 it('adds session instructions on launch and relay, but not to a chat reply after a service restart', { timeout: scaled(60_000) }, async () => {
   const run = new Harness()
   const instructions = 'Model-specific instructions.'
-  run.config.modelPrompts = { 'Claude | *': instructions }
+  run.config.profiles = [{ id: 'careful', name: 'Careful', prompt: instructions }]
+  run.config.profile = 'careful'
   run.board.add('ABC-1')
   run.agent.script('ABC-1', ends({ ask: 'Keep the old format?' }), ends({ say: 'Ready for the next step.' }), commitAndMerge())
   const launches = () => run.agent.calls.filter((call) => call.kind === 'launch')

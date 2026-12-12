@@ -1,8 +1,17 @@
 {
-  "version": 41,
-  "autoCompactWindow": null,
-  "codexAutoCompactWindow": null,
-  "openCodeAutoCompactWindow": null,
+  "version": 42,
+  "profiles": [
+    { "id": "opus", "name": "Claude Opus", "provider": "claude", "model": "opus" },
+    {
+      "id": "sonnet",
+      "name": "Claude Sonnet",
+      "provider": "claude",
+      "model": "sonnet",
+      "prompt": "You are Sonnet. Do not split the task into subtasks and do not name a model for the tasks you create. If the task turns out bigger than it looked, stop and write what you found; Opus or the user will split it. File question tasks and bugs found on the way as usual, without a model."
+    },
+    { "id": "codex", "name": "Codex", "provider": "codex" }
+  ],
+  "profile": "opus",
   "protection": { "disabled": [], "claude": [], "codex": [], "copilot": [], "opencode": [] },
   "allowedHosts": [],
   "parallel": 1,
@@ -50,10 +59,6 @@
     "danger": 80
   },
   "provider": "claude",
-  "models": { "claude": "opus" },
   "accounts": { "claude": "global", "codex": "codex" },
-  "execution": { "claude": "auto", "codex": "sandbox" },
-  "modelPrompts": {
-    "* | *sonnet*": "You are Sonnet. Do not split the task into subtasks and do not name a model for the tasks you create. If the task turns out bigger than it looked, stop and write what you found; Opus or the user will split it. File question tasks and bugs found on the way as usual, without a model."
-  }
+  "execution": { "claude": "auto", "codex": "sandbox" }
 }

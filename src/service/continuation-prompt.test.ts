@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AccountHome } from '../account/homes.js'
 import { PROMPTS } from '../chain/prompts.js'
 import { resumePrompt, type HandoffSession } from '../chain/relay.js'
+import { NO_PROFILE } from '../sessions/profiles.js'
 import { wirePlanFor } from './accounts.js'
 import { goOnWith, resumeWith, steer } from './chain.js'
 
@@ -14,8 +15,8 @@ function setup() {
     promptLanguage: () => 'en', projectOf: () => undefined,
     knownTask: () => undefined, hasAccount: () => true, demo: { owns: () => false }, runOfTask: () => undefined,
     configStore: { current: {
-      provider: 'claude', models: { claude: 'sonnet' }, accounts: { claude: 'test' },
-      modelPrompts: { 'Claude | *': instructions }, settings: {},
+      provider: 'claude', accounts: { claude: 'test' }, settings: {}, profile: 'p1',
+      profiles: [{ id: 'p1', name: 'Sonnet', ...NO_PROFILE, provider: 'claude', model: 'sonnet', prompt: instructions }],
     } },
   } as unknown as Parameters<typeof wirePlanFor>[0]
   const reply = vi.fn().mockResolvedValue('session-1')
@@ -66,7 +67,7 @@ describe('continuation prompts', () => {
 
   it('uses a changed model without adding its prompt to the continuation', async () => {
     const { ctx, home, session, planning } = setup()
-    planning.configStore.current.models.claude = 'haiku'
+    planning.configStore.current.profiles[0]!.model = 'haiku'
     expect(await goOnWith(ctx, home, 'ABC-1', session, 'Continue')).toMatchObject({ prompt: 'Continue', model: 'haiku' })
   })
 })

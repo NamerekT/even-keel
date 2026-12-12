@@ -1,14 +1,15 @@
 import type { TaskPriority } from '../../../src/tracker/model.js'
 import type { EvenKeelState } from '../../../src/state.js'
+import { taskRun } from '../../../src/sessions/runs.js'
 import { task } from './fakeSessions.js'
 
 const TOPICS = ['Экспорт отчёта', 'Фильтр журнала', 'Подсказка у поля', 'Импорт меток', 'Тёмная тема графика', 'Кнопка повтора', 'Сводка недели', 'Проверка ключа']
 const PRIORITIES: TaskPriority[] = ['high', 'medium', 'low', 'none']
 const MILESTONES = ['v0.3 — служба', 'v0.4 — выпуск', null]
 const RUNS = [
-  { provider: 'codex', model: 'gpt-6.1-sol', effort: 'high' },
-  { provider: 'claude', model: 'opus', effort: null },
-  { provider: 'opencode', model: 'router/vendor/deepseek-v4.1-flash-free', effort: null },
+  taskRun({ provider: 'codex', model: 'gpt-6.1-sol', effort: 'high' }),
+  taskRun({ profile: 'deep' }),
+  taskRun({ provider: 'opencode', model: 'router/vendor/deepseek-v4.1-flash-free' }),
 ]
 
 /** `?backlog=changed` (BTN-1135): ABC-19's outsider author changed its text after the entry label, so it waits in the backlog. */

@@ -20,18 +20,17 @@ database's rows keep (BTN-199). A cell gives what the key is; how its feature be
 | `chain.excludedLabels` | G, profile, P | each key P over the profile's over G, the list replaced whole; no label is excluded unless a list names it (BTN-758, BTN-971) | page, hand (not the profile's) | `[]` |
 | `chain.requiredMilestones`, `chain.excludedMilestones` | G, P | each key P over G, the list replaced whole; one milestone in both is `config.milestoneBoth`; projects on one tracker project must split it (`config.trackerProjectShared`, BTN-172, `docs/chain/projects.md`) | page, hand | `[]` |
 | `provider` | G, P | P over G | page, hand, service (the "Even Keel" role, the account the service runs on, moved to another account: `saveActive`, `docs/accounts/folders.md`) | `claude` |
-| `models.<provider>` | G, P | by provider, P over G; OpenCode's by the provider its account signs in to, `models.opencode/<vendor>` (BTN-984, `docs/sessions/models.md`) | page, hand | `{ claude: 'opus' }` (`DEFAULT_MODELS`); another provider's is its CLI's own |
+| `profiles` | G | — the launch profiles (BTN-2104): a list of `{ id, name, provider, model, effort, window, prompt }`, an empty field left to the level above (`docs/sessions/models.md`, "Run profiles") | page (Launch profiles, each saved by its window), the tasks server (`run.saveAs`), hand, service (one for an agent no profile is of) | `[]`; a new install gets one for each agent found |
+| `profile` | G, P | P over G: the id of the launch profile the level runs on; an id `profiles` lacks is refused (`config.profile`) | page, hand, service (`saveActive`) | `null` — the agents' own defaults |
 | `accounts.<provider>` | G, P | by provider, P over G | page, hand, service (`saveActive`) | `{ claude: 'global', codex: 'codex' }` |
 | `execution.<provider>` | G | — the transport of the provider's sessions; `claude: sdk` needs `cli.claude: checked` (`config.executionCli`, `docs/sessions/sdk.md`) | page, hand | the first mode of each provider: `claude` — `auto` (`bg`, `sdk`, BTN-353), `codex` — `sandbox` (`bypass`) |
 | `cli.<provider>` | G | — which CLI sessions run on: `system` ("Yours", the installed one), `checked` (Even Keel's copy of the checked version), `latest` (its copy of the newest release, offered only where the CLI cannot be installed) (`docs/sessions/cli-versions.md`) | page, hand, service (a failed download switches that provider to `system` unless its execution needs the copy, `ConfigStore.fallBackCli`) | `system` (BTN-603) |
-| `modelPrompts.<pattern>` | G | — ordered prompts matching `provider \| model`, added to new sessions' prompts only (`docs/sessions/models.md`, "Model prompts") | page, hand | `{}` |
 | `language` | G | — | page, hand | `null` (the browser's) |
 | `promptLanguage` | G, P | P over G | page, hand | `language`, else `en` |
 | `hiddenSkills` | G | — | page, hand | `DEFAULT_HIDDEN_SKILLS` |
 | `protection` | G, P | fields merge; each project's native-rule or disabled-group list replaces the shared field; new launches only (`docs/sessions/protection.md`, "Protection") | page, hand | all twelve built-in groups on (six command groups, one per tracker); no extra native rules |
 | `cacheTtl` | G, P | P over G; a project's `null` is its own value (the CLI's). Chain sessions only (`docs/sessions/cache.md`) | page, hand | `null` (the CLI's): `"5m"` in BTN-1401, back to `null` in BTN-1993 before 0.4.0; a stored value, `"5m"` too, stays |
 | `cacheTrial` | G | — a measuring tool, no field on the page (BTN-1412, `docs/sessions/cache.md`, "The cache trial") | hand | false |
-| `autoCompactWindow`, `codexAutoCompactWindow`, `openCodeAutoCompactWindow` | G, P | P over G; a project's `null` is its own value; see the note under the table | page (the Agent card's window column, shared and project), hand | `null` — the account's or the model's window |
 | `keepWarm` | G | — whole hours 0–24 a waiting chain session's cache is kept warm after its last answer; 0 — off (BTN-437, `docs/chain/exceptions.md`) | page, hand | 2 since BTN-1401; a value stored before stays |
 | `chatSessions` | G | — an integer ≥ 1: project chat sessions a machine keeps up (BTN-1653, `docs/sessions/project-chats.md`) | page, hand | 3 |
 | `cliCheck` | G | — the service runs the live CLI check on a new CLI version and weekly (BTN-569, `docs/releases.md`, "The automatic run in the service") | page, hand | false: it spends the account's limits |
@@ -79,9 +78,8 @@ database's rows keep (BTN-199). A cell gives what the key is; how its feature be
 | `statusMoves` | profile, feed, P | each of `start`, `review`, `done` P over the profile's (`tracker_profiles.moves`, not in `config-export`); a feed's `feeds[].moves` over its profile's instead (BTN-554, `docs/chain/entry.md`, "Status moves") | page (the profile in "Whose rules" of Chain rules, the source's window in the Tracker tab), hand (not the profile's) | `{}` — nothing moves, the close is automatic |
 | `remoteProfiles` | P | — the GitHub, GitLab and Forgejo profile ids the remotes' CI and pull requests take; a missing or unfit one is the automatic choice (BTN-231, `docs/ci/layer.md`, "Which CI a project has") | page, hand | `{}` |
 
-**The auto-compaction windows** are positive whole tokens, each for the chain sessions of one agent: `autoCompactWindow`
-Claude's, `codexAutoCompactWindow` Codex's (BTN-810), `openCodeAutoCompactWindow` OpenCode's (BTN-856, a ceiling taken
-only below the chosen model's window). A live edit reaches new launches only: Codex and OpenCode keep the launch's
+**The auto-compaction window** is a launch profile's `window`, positive whole tokens for the chain sessions on it;
+OpenCode takes it as a ceiling, only below the chosen model's window (BTN-856). A live edit reaches new launches only: Codex and OpenCode keep the launch's
 window in the session's record for its later turns. Hand sessions and the agents' own config files are untouched. How
 each agent is told: `docs/sessions/models.md`, "The auto-compaction window".
 
@@ -103,7 +101,7 @@ feed's profile in `feed_profiles`. `version` is the schema version of a file of 
 | a package's `default`, `settings` | `state/packages.json` `packages.<name>` | G | the package level: projects start from it |
 | a project's `on`, `off`, `settings` | `state/packages.json` `projects.<id>` | P | over the package's, `settings` by variable |
 | a machine's server command and arguments | `project_machines.settings` | machine | over the catalog's (`levels.md`, "A machine in a project") |
-| a task's run: provider, model, effort, machines | the state database, `task_runs` | T | over the project's `provider` and `models.<provider>`; set on the task card and by the tasks server (BTN-983, `docs/sessions/models.md`); `machines` pins the task to machines of the pool (BTN-1623, `docs/machines/pool.md`, "A task pinned to machines") |
+| a task's run: a launch profile (or its fields for this task alone), an account, machines | the state database, `task_runs` | T | over the project's `profile`, `provider` and `accounts.<provider>`; set on the task card and by the tasks server (BTN-983, `docs/sessions/models.md`); `machines` pins the task to machines of the pool (BTN-1623, `docs/machines/pool.md`, "A task pinned to machines") |
 | `Break \| compaction`, `Break \| handoff` | tracker label | T | the task level of `stats.checkpointTokens` (`levels.md`, "Labels as values") |
 | other excluded labels | tracker label | T | matched by `chain.excludedLabels`, a G/P setting |
 | required labels | tracker label | T | matched by `chain.requiredLabels` |

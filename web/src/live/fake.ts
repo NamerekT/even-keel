@@ -2,7 +2,9 @@ import { fail, notice, textNotice } from '../../../src/notice/notice.js'
 import { prepareHeaderLevels, withDivergedAccounts, withHeaderLevels } from './fakeHeaderLevels.js'
 import { fixName } from '../../../src/chain/fix.js'
 import type { TrackerLinkState } from '../../../src/tracker/health.js'
+import { taskRun } from '../../../src/sessions/runs.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
+import { fakeLaunchCheck, fakeLaunchSave } from './fakeLaunch.js'
 import { isLanguage } from '../../../src/language.js'
 import { COPILOT } from '../../../src/copilot/name.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
@@ -10,7 +12,7 @@ import { isTallyMode, TALLY_DISABLED, TALLY_UNCHOSEN } from '../../../src/stats/
 import type { EvenKeelState, GitSetupView, SessionView } from '../../../src/state.js'
 import type { Link, LiveSnapshot, LiveSource } from './connection.js'
 import { deviceLogin } from '../accounts.js'
-import { accountCommand, fakeAccount, fakeModels, FAKE_LIMITS, MANY_MODEL_PROMPTS, withAccount } from './fakeAccounts.js'
+import { accountCommand, fakeAccount, fakeModels, FAKE_LIMITS, withAccount } from './fakeAccounts.js'
 import { fakeCi, fakeMainCi } from './fakeCi.js'
 import { EVENT_MS, fakeEvent } from './fakeEvents.js'
 import { fakeUpdates } from './fakeUpdates.js'
@@ -136,12 +138,11 @@ export function createFakeSource(search: string): LiveSource {
   if (params.has('badgeState') && current.state !== null) current.state = withFakeBadge(current.state, params.get('badgeState')!)
   if (params.has('fillMilestone') && current.state !== null) current.state = withMilestonePreview(current.state, params.get('fillMilestone')!)
   if (params.has('landing') && current.state !== null) current.state = withFakeLanding(current.state, params.get('landing')!)
-  if (params.get('models') === 'many' && current.state !== null) current.state.config.shared.modelPrompts = MANY_MODEL_PROMPTS
   if (params.get('models') === 'missing' && current.state !== null) {
     // Anthropic's spelling the Copilot account lacks next to Copilot's own (BTN-2042).
     Object.assign((current.state.runs.ABC ??= {}), {
-      'ABC-8': { provider: 'copilot', model: 'claude-sonnet-5.5', effort: 'high' },
-      'ABC-9': { provider: 'copilot', model: 'claude-sonnet-5-5', effort: 'high' },
+      'ABC-8': taskRun({ provider: 'copilot', model: 'claude-sonnet-5.5', effort: 'high' }),
+      'ABC-9': taskRun({ provider: 'copilot', model: 'claude-sonnet-5-5', effort: 'high' }),
     })
     current.state.missingModels = { copilot: ['claude-sonnet-5-5'] }
   }
@@ -249,10 +250,6 @@ export function createFakeSource(search: string): LiveSource {
   }
   if (params.get('cliCheck') === 'passed' && current.state !== null) {
     current.state.cliChecks = [{ agent: 'claude', at: Date.now(), notice: { code: 'cliCheck.passed', params: { title: 'Claude Code', version: '2.1.312' } } }]
-  }
-  if (params.get('fallback') === 'on' && current.state !== null) {
-    const notice = { code: 'chain.noAccountFor' as const, params: { task: 'ABC-10', label: 'Codex', provider: 'Claude' } }
-    current.state.fallbacks = [{ at: new Date().toISOString(), task: 'ABC-10', notice }]
   }
   if (params.get('limits') === 'hot' && current.state !== null) {
     const { fiveHour, sevenDay } = FAKE_LIMITS
@@ -962,6 +959,13 @@ export function createFakeSource(search: string): LiveSource {
       if (current.state === null) throw new Error('fake: no state yet')
       if (name.startsWith('auth/')) return fakeAuthQuery(name, body, current.state.secrets.variables.some((each) => each.name === PAGE_TOKEN && each.set)) as T
       if (name === 'models/list') return fakeModels(current.state.account, String(body.account), params.get('models')) as T
+      if (name === 'launch/check') return fakeLaunchCheck(current.state, body) as T
+      if (name === 'launch/save') {
+        const saved = fakeLaunchSave(current.state, body)
+        current = { ...current, state: saved.state }
+        notify()
+        return saved.answer as T
+      }
       if (name === 'project/branches') return fakeRepoBranches(current.state, String(body.project)) as T
       if (name === 'project/usual') return FAKE_USUAL as T
       if (name === 'project/checks') return fakeChecks(body, params.get('checks')) as T

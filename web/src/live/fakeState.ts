@@ -3,6 +3,7 @@ import { launchDays } from '../../../src/chain/launches.js'
 import { CHECKOUT_KEY } from '../../../src/git/checkout-key.js'
 import type { TrackerLinkState } from '../../../src/tracker/health.js'
 import type { LimitHold } from '../../../src/chain/relay.js'
+import { taskRun } from '../../../src/sessions/runs.js'
 import type { ActiveChainView, EvenKeelState, SessionView } from '../../../src/state.js'
 import { fakeAccount, fakeUsage, FAKE_LIMITS } from './fakeAccounts.js'
 import { FAKE_FIX, fakeCi, fakeMainCi } from './fakeCi.js'
@@ -88,14 +89,14 @@ export function fakeState(
     runs: {
       ABC: {
         // The chain's rows carry runs too, for the run label in the key's line on a phone (BTN-1162).
-        'ABC-5': { provider: 'claude', model: 'fable', effort: null },
-        'ABC-6': { provider: 'opencode', model: 'openrouter/minimax/minimax-m2-with-a-long-model-name', effort: null },
-        'ABC-7': { provider: 'codex', model: 'gpt-6.1-sol', effort: 'high' },
-        'ABC-10': { provider: 'claude', model: 'sonnet', effort: 'high' },
-        'ABC-11': { provider: 'opencode', model: 'opencode/deepseek-v4.1-flash-free', effort: null },
-        'ABC-14': { provider: null, model: null, effort: 'low' },
-        'ABC-15': { provider: 'opencode', model: 'router/vendor/deepseek-v4.1-flash-free-with-an-extra-long-model-suffix', effort: null },
-        'ABC-19': { provider: 'codex', model: 'gpt-6.1-sol', effort: 'high' },
+        'ABC-5': taskRun({ provider: 'claude', model: 'fable' }),
+        'ABC-6': taskRun({ provider: 'opencode', model: 'openrouter/minimax/minimax-m2-with-a-long-model-name' }),
+        'ABC-7': taskRun({ profile: 'sol' }),
+        'ABC-10': taskRun({ profile: 'deep', account: { provider: 'claude', key: 'jane.roe' } }),
+        'ABC-11': taskRun({ provider: 'opencode', model: 'opencode/deepseek-v4.1-flash-free' }),
+        'ABC-14': taskRun({ effort: 'low' }),
+        'ABC-15': taskRun({ provider: 'opencode', model: 'router/vendor/deepseek-v4.1-flash-free-with-an-extra-long-model-suffix' }),
+        'ABC-19': taskRun({ profile: 'sol', account: { provider: 'codex', key: 'codex' } }),
       },
     },
     branchDrift: {},
@@ -232,7 +233,6 @@ export function fakeState(
     cliVersions: [],
     cliChecks: [],
     git: { version: '2.47.1', name: 'John Doe', email: 'john@example.com' },
-    fallbacks: [],
     mailbox: {},
     changelogs: fakeWrittenChangelogs(),
     forwards: {},

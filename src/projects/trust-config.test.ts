@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formsOf, withNewProject, withProjectForm } from '../config-form.js'
 import { parseConfig } from '../config.js'
-import { currentConfig } from '../storage/migrations.js'
+import { currentConfig } from '../storage/config.fixture.js'
 import { SCHEMA_VERSION } from '../storage/schema.js'
 import { draftOfFields, EMPTY_FIELDS } from '../../web/src/pages/projectWizard.js'
 

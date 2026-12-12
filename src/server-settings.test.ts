@@ -21,14 +21,14 @@ describe('Even Keel settings HTTP routes', () => {
   // These fields have dedicated routes or are set by hand only, and are not forwarded by project/settings.
   const { protection, notices, notify, milestoneOrder, badge, slotCleanup, leaks, ownLeaks, ...defaults } = projectFormDefaults()
   const chain = { ...defaults.chain, terminal: ['Done'], excludedLabels: ['Manual'] }
-  const form = { ...defaults, width: 2, name: 'Web shop', branch: 'master', tracker: 'github', trackerProject: 'octo-org/abc', slot: 2, color: 3, brief: false, chain, provider: 'codex', models: { codex: 'gpt-6.1-sol' },remoteProfiles: { forgejo: 'own' } }
+  const form = { ...defaults, width: 2, name: 'Web shop', branch: 'master', tracker: 'github', trackerProject: 'octo-org/abc', slot: 2, color: 3, brief: false, chain, provider: 'codex', profile: 'sol', accounts: { codex: 'codex-2' }, remoteProfiles: { forgejo: 'own' } }
 
   it('passes the settings of a project on with the values the form started from', async () => {
     const ci = { guard: false, kinds: ['github'], waitMinutes: 15, recheckMain: false, fixTask: true, rerunFailed: false }
     const settings = {
       ...{ prompt: 'Run npm test.', beforeStart: ['npm ci'], check: ['npm test'], afterGreen: ['npm run build'], ci, fillMilestone: true, changelog: 'docs/CHANGELOG.md', standards: [STANDARD], ...form },
-      ...{ testProject: true, promptLanguage: 'ru', cacheTtl: '1h', autoCompactWindow: 400_000, codexAutoCompactWindow: 250_000, openCodeAutoCompactWindow: 180_000, contextHandoffs: false, checkpointTokens: 180_000, checkpointShares: { first: 60, late: 85, hard: 95 } },
-      own: { 'ci.guard': false, cacheTtl: '1h', autoCompactWindow: 400_000, codexAutoCompactWindow: 250_000, openCodeAutoCompactWindow: 180_000, contextHandoffs: false, 'stats.checkpointShares.first': 60 },
+      ...{ testProject: true, promptLanguage: 'ru', cacheTtl: '1h', contextHandoffs: false, checkpointTokens: 180_000, checkpointShares: { first: 60, late: 85, hard: 95 } },
+      own: { 'ci.guard': false, cacheTtl: '1h', contextHandoffs: false, 'stats.checkpointShares.first': 60 },
       ownRules: [],
     }
     const started = { ...settings, prompt: null, slot: 0, own: {} }
@@ -92,7 +92,7 @@ describe('Even Keel settings HTTP routes', () => {
       ['name', { name: 5 }],
       ['brief', { brief: 'no' }],
       ['provider', { provider: 5 }],
-      ['models', { models: { codex: 5 } }],
+      ['profile', { profile: 5 }],
       ['accounts', { accounts: null }],
       ['chain', { chain: { ...chain, active: 'Todo' } }],
     ] as const
@@ -111,16 +111,12 @@ describe('Even Keel settings HTTP routes', () => {
       brief: true,
       chain,
       provider: 'claude',
-      models: { claude: 'opus' },
+      profile: 'opus',
       execution: { codex: 'sandbox' },
       cli: { claude: 'checked', codex: 'system' },
-      modelPrompts: { haiku: 'Be brief.' },
       prompt: '# Rules\n\n- Answer in English.',
       hiddenSkills: ['dataviz'],
       cacheTtl: '1h',
-      autoCompactWindow: 300_000,
-      codexAutoCompactWindow: 250_000,
-      openCodeAutoCompactWindow: 200_000,
       contextHandoffs: false,
       keepWarm: 2,
       defaultGit: false,
@@ -147,7 +143,7 @@ describe('Even Keel settings HTTP routes', () => {
       ['defaultGit', { defaultGit: 'no' }],
       ['setupPassed', { setupPassed: ['language'] }],
       ['contextHandoffs', { contextHandoffs: 'off' }],
-      ['modelPrompts', { modelPrompts: { haiku: 1 } }],
+      ['profile', { profile: 1 }],
       ['prompt', { prompt: 1 }],
       ['execution', { execution: { codex: true } }],
       ['cli', { cli: 'checked' }],

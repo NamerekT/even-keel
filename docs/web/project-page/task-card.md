@@ -30,14 +30,16 @@ The layout is two columns: the description and comments on the left, a panel on 
 - **Relations**: keys share one column width, the longest key of the card (`--ref-key`), so the titles start on one line.
 - Section heads carry their number as a `task-card__count` pill: Attachments, Comments or Journal, Subtasks with closed/total ("Closed: n of m" in its tip).
 
-### "Runs on"
+### "Launch"
 
-`TaskRunPick.tsx`, BTN-508, BTN-983; under the milestone. It reads the task's run from `state.runs` (`runPickOf` in `runPick.ts`), not its labels.
+`TaskRunPick.tsx`, BTN-508, BTN-983, BTN-2104; under the milestone. It reads the task's run from `state.runs` (`runDraftOf` in `runPick.ts`), not its labels.
 
-- A provider `Select`, first the project's provider by its name with the "as the project" icon (`InheritIcon`, the words in its tip, BTN-1375).
-- For a provider, a free model field suggesting the models of the project's account for it (`SuggestField`, `useModelCatalog`), the project's model as its placeholder.
-- An effort `Select` under its own "Effort" label — the bare level or "default", with the levels of the provider picked, or of the project's one under "as the project" (`effortsOf`); absent where that provider takes none. A new provider clears the model and an effort it does not take (`withProvider`).
-- A pick does not save. Save (or Enter in the model field) shows only when the pick differs from the run, at the right of the label so nothing below moves, and sends `POST /api/task/run` with the whole run (`runPickChange`; every field empty for no run). It touches no tracker, so the pick works on any adapter.
+- **The choice** is `LaunchPick`, the same "profile and account" list as in the shared settings and in a project's (`docs/web/settings-forms.md`). Its first row is "As the project" with the project's profile beside it; a task with a choice of its own has the way back in the label's row too (`Inherit`).
+- **"Own setup for the task…"**, only here, opens the profile's window without a name: its fields are kept on the task alone, in place of a profile, and start from what the task runs on now.
+- **"New profile…"** saves a profile for everyone and puts the task on it.
+- **A choice no session starts on** — another agent's account, none, a spent limit — stays pickable, and the strip under the field says what the task will wait for (`waitOf`, `waitLine`).
+- **Machines** (BTN-1623): the pool's machines the task is pinned to, while the pool has more than one or a pin is set.
+- A pick does not save. Save shows only when the pick differs from the run, at the right of the label so nothing below moves, and sends `POST /api/task/run` with the whole run (`runChange`; every field empty for no run). It touches no tracker, so the pick works on any adapter.
 - A live session and a pending change get a note: the run takes effect from the task's next session (a record, not a touch of the session).
 
 ## Editing in the card

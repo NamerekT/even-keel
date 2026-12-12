@@ -6,7 +6,6 @@ const counted = (one: string, other: string) => (count: number) => `${count} ${f
 export const accountEn = {
     usedByLabel: 'Used by',
     machinesLabel: 'Machines',
-    manageProviders: 'Providers and models',
     renameAction: 'Rename',
     hubLink: {
       action: 'Link to a hub account',

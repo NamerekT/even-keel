@@ -17,6 +17,7 @@ import { creationEn } from './creation-en.js'
 import { transferEn } from './transfer-en.js'
 import { componentsEn } from './components-en.js'
 import { milestonesEn } from './milestones-en.js'
+import { launchEn } from './launch-en.js'
 import { machinesEn } from './machines-en.js'
 import { poolEn } from './pool-en.js'
 import { machinePageEn } from './machine-page-en.js'
@@ -177,10 +178,6 @@ export const en: Messages = {
     details: 'Details',
     output: 'Output',
     log: 'The whole log is logs/update.log in the folder of Even Keel.',
-  },
-  fallback: {
-    toastTitle: (task: string) => `${task} ran not as its card says`,
-    close: 'Close',
   },
   toast: {
     region: 'Notifications',
@@ -488,6 +485,7 @@ export const en: Messages = {
   transfer: transferEn,
   components: componentsEn,
   milestones: milestonesEn,
+  launch: launchEn,
   machines: machinesEn,
   pool: poolEn,
   machinePage: machinePageEn,

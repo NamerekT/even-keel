@@ -56,7 +56,7 @@ Words used across the area:
 - A global account: only its registration is forgotten; the folder and the CLI's sign-in stay, with no logout.
 - Removal is refused for:
   - the active account;
-  - an account a pool entry names — the shared pool's (`account.sharedPool`, its menu item opens Settings → Providers and models) or a project's own (`account.projectPool`); `AccountView.pool`, `poolEntries` in `src/config.ts`;
+  - an account a pool entry names — the shared pool's (`account.sharedPool`, its menu item opens Settings → Launch profiles) or a project's own (`account.projectPool`); `AccountView.pool`, `poolEntries` in `src/config.ts`;
   - the shared pool's built-in default (`DEFAULT_ACCOUNTS`, `PoolEntry.byDefault`) only while a project runs on it by its provider (`AccountEntry.projects`, `account.projectPool` too); otherwise the default is no pick and keeps no folder, and once its folder is gone the next account of the agent added takes the entry, as a first one does (BTN-644).
 - With live sessions the removal waits until they end; the menu names the sessions holding it, and "Don't remove" clears the mark.
 
@@ -105,7 +105,7 @@ Both token fields must be strings for a valid reading; either nonempty means tok
 ## Active account
 
 - **Where it is.** The active account is the shared provider's entry of the shared pool, `accounts[provider]` of the config (BTN-173): the account pool of the run profiles (`docs/sessions/models.md`).
-- **What moves it.** The Even Keel role on an account, Claude's or Codex's, writes the shared `provider` of that account's agent and its pool entry (`ConfigStore.saveActive`, `withRunAccount`). So it moves only projects without their own `provider` or account entry; a project with them runs on those.
+- **What moves it.** The Even Keel role on an account, Claude's or Codex's, writes the shared `provider` of that account's agent and its pool entry (`ConfigStore.saveActive`, `withRunAccount`). A shared launch profile of another agent gives way to the first profile of the new one, made on its default model if there is none (BTN-2104): the two would not start together. So it moves only projects without their own `provider` or account entry; a project with them runs on those.
 - **What the header shows.** The shared account, then every other account a project runs on by its provider's pool entry (`projectsByAccount` in `src/config.ts`, `AccountEntry.projects`), each card naming its projects (BTN-175).
 - **What stays on `accounts.claude`.** What only Claude has — the `.claude.json` sessions read, MCP failures, the tools view — stays on the shared Claude account (`claudeAccount` in `src/service.ts`).
 - **The project's commands** (`beforeStart`, `check`, `afterGreen`) run in the environment of the account the task's session runs on, not the shared Claude one (EKR-26, `docs/chain/worktrees.md`).

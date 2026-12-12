@@ -18,7 +18,7 @@ describe('limit notice on the page', () => {
     expect(limitMessage(hold, now, { ...view, lastActivityAt: '2026-10-27T05:59:00Z' }, [], null)?.kind).toBe('plan')
     expect(limitMessage(null, now, { ...view, apiErrorKind: 'transient' as const }, [], null)).toBeUndefined()
   })
-  it.each(['en', 'ru'] as const)('names the task account, its pool and a local reset in %s', (language) => {
+  it.each(['en', 'ru'] as const)('names the task account, where to pick another and a local reset in %s', (language) => {
     setLanguage(language)
     const until = '2026-10-27T06:54:09.000Z'
     const text = say(notice('chain.limitSpent', { until, account: 'Build account', provider: 'codex' }))
@@ -31,7 +31,7 @@ describe('limit notice on the page', () => {
     expect(text).toContain('Codex')
     expect(text).toContain(formatMoment(until, new Date()))
     expect(text).not.toContain(until)
-    expect(text).toContain(language === 'en' ? 'pool' : 'пул')
+    expect(text).toContain(language === 'en' ? 'pick another account' : 'выберите другой аккаунт')
     expect(text).toContain(language === 'en' ? 'card' : 'карточк')
     const nested = sayIds(notice('chain.empty', { project: 'ABC' }, { cause: notice('chain.limitSpent', { until }) }))
     expect(nested).toContain(formatMoment(until, new Date()))

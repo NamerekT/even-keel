@@ -14,7 +14,7 @@ The area is split by subtopic, a file each in `docs/sessions/`: read this table,
 | [`opencode.md`](sessions/opencode.md) | OpenCode: turns, the account and config, the transcript, a silent turn, the `agent-bridge` plugin, OpenCode on Copilot; what is left of the research |
 | [`copilot.md`](sessions/copilot.md) | GitHub Copilot: the binary, a turn, paths, the transcript, MCP, hooks and folder trust, the monthly allowance, early CLI refusals; GitHub Copilot CLI (research) |
 | [`protection.md`](sessions/protection.md) | Protection per agent; project rules for every agent; the merge check on Codex; project standards |
-| [`models.md`](sessions/models.md) | Run profiles and the run of a task; model prompts; model lists; the model a session shows; the context window and the auto-compaction window; prompts |
+| [`models.md`](sessions/models.md) | Run profiles, their editing and the run of a task; the model's prompt; model lists; the model a session shows; the context window and the auto-compaction window; prompts |
 | [`tools.md`](sessions/tools.md) | Session settings (`--settings`) and the "What sessions get" page |
 | [`checkpoint.md`](sessions/checkpoint.md) | The checkpoint threshold: the note and the mark, the thresholds, calibration; the note kept with Even Keel (`handoff_write`) |
 | [`memory.md`](sessions/memory.md) | The project memory: its repository, the hub's repositories, the mirror, the machines' copies, the `memory` MCP server; the global configuration shared into account folders (`~/.claude`) |

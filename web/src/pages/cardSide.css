@@ -146,7 +146,7 @@
   background: var(--surface-muted);
 }
 
-/* The provider, the model and the effort: three fields of one look, one height and one left edge. */
+/* The launch profile with its account, the machines under it. */
 .task-card__run {
   display: flex;
   flex-direction: column;
@@ -160,7 +160,20 @@
   text-overflow: ellipsis;
 }
 
-/* The effort under its own label, as the other properties of the side (BTN-1375). */
+/* "Launch" with the mark of the task's own choice; the mark keeps its own case and takes no height of the line. */
+.task-card__run-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.task-card__run-title .inherit {
+  margin-block: calc(-1 * var(--space-4));
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The machines under their own label, as the other properties of the side (BTN-1375). */
 .task-card__run-part {
   display: flex;
   flex-direction: column;
@@ -195,24 +208,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* "As the project" of the provider: a muted icon after the name, its words in the tip. */
-.task-card__as-project {
-  display: inline-flex;
-  align-items: center;
-  margin-left: var(--space-6);
-  color: var(--fg-muted);
-}
-
-/* An inline box would stand the icon on the text's baseline, above the chevron's middle. */
-.task-card__as-project > [role='img'] {
-  display: flex;
-}
-
-/* The inheritance arrow turned down to the bar: the value comes down from the project. */
-.task-card__as-project .icon {
-  transform: scaleY(-1);
 }
 
 .task-card__run-state {

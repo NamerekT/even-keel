@@ -36,11 +36,11 @@ describe('ConfigStore', { timeout: 30_000 }, () => {
     return fileOf(await readSettings(db))
   }
   /**
-   * A seed has no version, so it imports as an old config that keeps every provider on the checked CLI (BTN-603) and
-   * the manual labels out of the chain (BTN-758).
+   * A seed has no version, so it imports as an old config that keeps every provider on the checked CLI (BTN-603), the
+   * manual labels out of the chain (BTN-758) and the default models as launch profiles (BTN-2104).
    */
   const stored = (raw: Record<string, unknown>) =>
-    fresh({ cli: { claude: 'checked', codex: 'checked', opencode: 'checked', copilot: 'checked' }, chain: { excludedLabels: ['Manual', 'Вручную'] }, ...raw })
+    fresh({ profiles: [expect.objectContaining({ name: 'Claude | opus', provider: 'claude', model: 'opus' })], profile: expect.any(String), cli: { claude: 'checked', codex: 'checked', opencode: 'checked', copilot: 'checked' }, chain: { excludedLabels: ['Manual', 'Вручную'] }, ...raw })
   /** The stored settings of a database nothing was imported into. */
   const fresh = (raw: Record<string, unknown>) => ({ version: SCHEMA_VERSION, ...raw })
 

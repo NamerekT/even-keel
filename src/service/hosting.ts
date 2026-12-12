@@ -90,7 +90,6 @@ import { checkWidth } from './width-cap.js'
 
 export type HostingContext = Pick<ServiceContext,
   | 'CONFIG_POLL_MS'
-  | 'FALLBACK_TOAST_MS'
   | 'LAUNCH_CHART_DAYS'
   | 'TRACKER_CHECK_MS'
   | 'access'
@@ -153,7 +152,6 @@ export type HostingContext = Pick<ServiceContext,
   | 'notify'
   | 'models'
   | 'monitor'
-  | 'noAccountFor'
   | 'packages'
   | 'pinnedCheckpoint'
   | 'profiles'
@@ -192,6 +190,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'taskRuns'
   | 'tasksByProject'
   | 'runOfTask'
+  | 'launchProfiles'
   | 'setTaskRun'
   | 'runsOfProject'
   | 'parentsByProject'
@@ -650,6 +649,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         await ctx.applyTally()
       },
     },
+    launchProfiles: ctx.launchProfiles,
     profiles: profilesControl(ctx.profiles, (project) => {
       if (!Object.hasOwn(ctx.configStore.current.projects, project)) throw fail('config.unknownProject', { key: project })
       if (ctx.lockedReaders().includes(project)) throw fail('config.trackerLocked', { key: projectLabel(ctx.configStore.current, project) })
@@ -814,6 +814,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       live: (task) => holdsTask(ctx.machineLink.sessions.liveView(task)),
       pollReviews: (project) => ctx.dispatcher.pollReviews(project),
       setRun: (project, task, run) => ctx.setTaskRun(project, task, run),
+      runSettings: (project) => runSettings(ctx.configStore.current, project),
+      checkRun: (fields, before) => ctx.launchProfiles.warningOf(fields, before),
       runOf: (project, task) => ctx.runOfTask(project, task),
       broadcast: () => ctx.hub.broadcastSoon('state', ctx.getState),
       search: {

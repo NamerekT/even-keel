@@ -11,12 +11,12 @@ import { useCommand } from '../live/useCommand.js'
 import { CheckIcon } from '../ui/icons.js'
 import { ChosenMark, type Save } from './SetupChoices.js'
 import { Section } from './settingsParts.js'
+import { profileForAgent } from './launchPick.js'
 import { cliRunnable, freePlan } from './setupSteps.js'
 import { WAYS } from '../accountAdd.js'
 import type { StepCheck } from './wizard.js'
 import { StepDot } from './WizardFrame.js'
 import { copilotFreeNote } from '../../../src/opencode/support.js'
-import './providerChoices.css'
 
 /**
  * The setup's agent (BTN-346, BTN-603) in the project wizard's parts, each with its dot: a card per provider that says
@@ -32,7 +32,7 @@ export function AgentStep({ state, save, sending }: { state: EvenKeelState; save
         <p className="setup__lead">{t.setup.agentLead}</p>
         <ul className="setup-agents">
           {PROVIDERS.map((each) => (
-            <AgentCard key={each} state={state} provider={each} chosen={each === provider} disabled={sending} onPick={() => void save({ provider: each })} />
+            <AgentCard key={each} state={state} provider={each} chosen={each === provider} disabled={sending} onPick={() => void save({ provider: each, profile: profileForAgent(state.config.profiles, state.config.shared.profile, each) })} />
           ))}
         </ul>
       </Section>
@@ -131,7 +131,7 @@ function CliOffer({ provider, signIn, busy }: { provider: Provider; signIn: NonN
     <div className="setup-cli">
       <p className="setup-cli__lead">{t.setup.cliOffer}</p>
       <div className="setup-cli__row">
-        <span className="provider-choice__mark setup-cli__mark" aria-hidden="true"><CheckIcon /></span>
+        <span className="setup-radio__mark setup-cli__mark" aria-hidden="true"><CheckIcon /></span>
         <span className="setup-cli__who">{who}</span>
       </div>
       {freePlan(signIn.status) && <p className="setup-cli__plan">{t.setup.cliFree}</p>}
@@ -165,9 +165,9 @@ function AccountTable({ state, provider, save }: { state: EvenKeelState; provide
             return (
               <tr key={entry.key} className={picked ? 'setup-accounts__row--picked' : undefined}>
                 <td className="setup-accounts__mark">
-                  <button type="button" className="provider-choice__radio" role="radio" aria-checked={picked} aria-label={name} disabled={picked}
+                  <button type="button" className="setup-radio" role="radio" aria-checked={picked} aria-label={name} disabled={picked}
                     onClick={() => void save({ accounts: { ...shared.accounts, [provider]: entry.key } })}>
-                    <span className="provider-choice__mark" aria-hidden="true">{picked && <CheckIcon />}</span>
+                    <span className="setup-radio__mark" aria-hidden="true">{picked && <CheckIcon />}</span>
                   </button>
                 </td>
                 <td className="setup-accounts__name">{name}</td>

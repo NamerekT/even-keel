@@ -9,6 +9,7 @@ import { parseConfig, RULE_KEYS, withIds } from '../config.js'
 import { fail } from '../notice/notice.js'
 import { writeAtomic } from './atomic.js'
 import { packageOverrides } from './package-settings.js'
+import { openCodeVendorOf, profilesMove, type VendorOf } from './profiles-move.js'
 import { isRecord, renameChainProjects } from './projects.js'
 import { isVersionLine, refuseNewer, SCHEMA_VERSION, versionOf } from './schema.js'
 
@@ -139,9 +140,10 @@ export function upgradeStorage(options: UpgradeOptions): void {
 
 /**
  * A config of an older schema brought to the current one, as the start brings the file: also what `config-import`
- * reads. `active` — the active account of an `account.json` older than v8, which v8 moved into the config.
+ * reads. `active` — the active account of an `account.json` older than v8, which v8 moved into the config; `newId` —
+ * the ids of the launch profiles v42 makes.
  */
-export function currentConfig(raw: unknown, active: string = GLOBAL_ACCOUNT): unknown {
+export function currentConfig(raw: unknown, active: string = GLOBAL_ACCOUNT, newId: () => string = randomUUID, vendorOf?: VendorOf): unknown {
   const version = versionOf(raw)
   const upgraded = version < 2 ? configV2(raw) : version < SCHEMA_VERSION && isRecord(raw) ? stamped(raw) : raw
   const moved = version < 8 ? configV8(upgraded, active) : upgraded
@@ -174,11 +176,23 @@ export function currentConfig(raw: unknown, active: string = GLOBAL_ACCOUNT): un
   const defaulted = version < 36 ? manualDefaultKept(kept) : kept
   const unlabelled = version < 37 ? runLabelsDropped(defaulted) : defaulted
   const slotted = version < 38 ? openCodeModelsSlotted(unlabelled) : unlabelled
-  if (version < 41 && isRecord(slotted) && isRecord(slotted.context) && 'window' in slotted.context) {
-    const { window: _, ...context } = slotted.context
-    return { ...slotted, context }
-  }
-  return slotted
+  const scaled = version < 41 ? contextWindowDropped(slotted) : slotted
+  return version < 42 ? launchProfiled(scaled, newId, vendorOf) : scaled
+}
+
+function contextWindowDropped(raw: unknown): unknown {
+  if (!isRecord(raw) || !isRecord(raw.context) || !('window' in raw.context)) return raw
+  const { window: _, ...context } = raw.context
+  return { ...raw, context }
+}
+
+/**
+ * v41 → v42: the models, the models' prompts and the compaction windows become launch profiles (BTN-2104,
+ * `profilesMove`), each level naming the one it ended up with. A file that has profiles and no version keeps them.
+ */
+export function launchProfiled(raw: unknown, newId: () => string = randomUUID, vendorOf: VendorOf = openCodeVendorOf(process.env)): unknown {
+  if (!isRecord(raw)) return raw
+  return stamped('profiles' in raw ? raw : profilesMove(raw, vendorOf, newId).config)
 }
 
 /**

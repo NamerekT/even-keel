@@ -519,13 +519,6 @@ export const cardEN: Messages['card'] = {
       copyName: 'Click to copy the file name',
     },
     run: {
-      title: 'Runs on',
-      provider: 'Provider',
-      model: 'Model',
-      asProject: 'As the project',
-      asProjectTip: (value: string) => `As the project: ${value}`,
-      effort: 'Effort',
-      effortNone: 'default',
       save: 'Save',
       live: 'A session is on the task: the change takes effect from its next session.',
       machines: 'Machines',

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
-import type { TaskRun } from '../../../src/sessions/runs.js'
 import type { TaskWork } from '../../../src/state.js'
 import type { Task } from '../../../src/tracker/model.js'
 import { say, t } from '../i18n/index.js'
@@ -8,6 +7,7 @@ import type { ReadyButton, TaskLinks } from '../state.js'
 import { CloseIcon, FlagIcon, IntoChainIcon, SearchIcon, StackIcon } from '../ui/icons.js'
 import { Links } from '../ui/Links.js'
 import { PriorityIcon } from '../ui/Priority.js'
+import type { RunLook } from '../ui/runLabel.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
 import { Tipped } from '../ui/Tipped.js'
 import { HelpTip } from './settingsParts.js'
@@ -62,8 +62,8 @@ export function BacklogChip({ count, open, look = 'tag', work = false, always = 
 
 interface Props {
   tasks: Task[]
-  /** What the tasks' sessions run on where their card set it (`state.runs` of the project), by task. */
-  runs: Record<string, TaskRun>
+  /** What the task's sessions run on where its card set it; `null` — as the project says. */
+  runOf: (task: string) => RunLook | null
   /** The work left in the tasks' folders, by task. */
   works: Record<string, TaskWork>
   /** The task's "Into the chain" button, `null` for none. */
@@ -84,7 +84,7 @@ interface Props {
   changed?: readonly string[]
 }
 
-export function BacklogPanel({ tasks, runs, works, ready: buttonOf, links, onCard, onClose, onPoint, leaving, onMove, onSettled, adding = null, changed = [] }: Props) {
+export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCard, onClose, onPoint, leaving, onMove, onSettled, adding = null, changed = [] }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null)
   const { send, sending, failure } = useCommand()
   const point = useRef(onPoint)
@@ -98,7 +98,6 @@ export function BacklogPanel({ tasks, runs, works, ready: buttonOf, links, onCar
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(BACKLOG_PAGE)
   const searching = query.trim() !== ''
-  const runOf = (task: string) => runs[task] ?? null
   const found = searchBacklog(sortBacklog(tasks, order), query, runOf)
   // The row finishes sliding out even when the chain takes the task before it is gone.
   const rows =

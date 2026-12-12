@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseConfig } from '../config.js'
-import { currentConfig, manualKept } from './migrations.js'
+import { currentConfig } from './config.fixture.js'
+import { manualKept } from './migrations.js'
 import { SCHEMA_VERSION } from './schema.js'
 
 describe('OpenCode Protection migration', () => {

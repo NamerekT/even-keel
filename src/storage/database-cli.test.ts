@@ -1,8 +1,8 @@
 import { PGlite } from '@electric-sql/pglite'
 import { expect, it } from 'vitest'
+import { currentConfig } from './config.fixture.js'
 import { databaseVersion, openDatabase, STEPS } from './database.js'
 import { fixture, schemaOf } from './database.fixture.js'
-import { currentConfig } from './migrations.js'
 import { SCHEMA_VERSION } from './schema.js'
 
 const cliRows = async (db: PGlite) =>

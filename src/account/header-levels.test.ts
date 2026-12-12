@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { headerLevels, inheritedLevels, type HeaderContext } from './header-levels.js'
 import type { Task } from '../tracker/model.js'
-import type { RunSettings } from '../sessions/launch.js'
+import { plainRun, type RunSettings } from '../sessions/launch.js'
+import { taskRun } from '../sessions/runs.js'
 
-const shared: RunSettings = { provider: 'codex', accounts: { codex: 'shared', claude: 'claude', opencode: 'open' }, models: {} }
+const shared: RunSettings = { ...plainRun('codex', 'shared'), accounts: { codex: 'shared', claude: 'claude', opencode: 'open' } }
 const providers = new Map<string, string>()
 const task = (id: string, provider?: string): Task => {
   if (provider) providers.set(id, provider)
@@ -13,7 +14,7 @@ const task = (id: string, provider?: string): Task => {
 const level = (account: string, source: string, task?: string) => ({ account, source, ...(task && { task }) })
 function context(own: Partial<RunSettings> = {}, tasks = [task('ABC-1')]): HeaderContext {
   const runs = new Map(providers)
-  const runOf = (id: string) => (runs.has(id) ? { provider: runs.get(id)!, model: null, effort: null } : undefined)
+  const runOf = (id: string) => (runs.has(id) ? taskRun({ provider: runs.get(id)!, account: { provider: runs.get(id)!, key: shared.accounts[runs.get(id)!]! } }) : undefined)
   return { shared, project: { ...shared, ...own }, tasks, order: tasks.map((each) => each.id), current: null, runOf, sessionAccount: () => undefined, hasAccount: () => true }
 }
 
@@ -22,7 +23,7 @@ describe('header account levels', () => {
     expect(headerLevels(context())).toEqual([level('shared', 'shared')])
     expect(headerLevels(context({}, []))).toEqual([level('shared', 'shared')])
   })
-  it('shows a labelled provider above the shared account', () => {
+  it('shows the account of a task’s own run above the shared account', () => {
     expect(headerLevels(context({}, [task('ABC-1', 'opencode')]))).toEqual([level('open', 'task', 'ABC-1'), level('shared', 'shared')])
   })
   it('shows three distinct levels and the project account without a label', () => {
@@ -39,10 +40,10 @@ describe('header account levels', () => {
     const own = { provider: 'claude', accounts: { ...shared.accounts, claude: 'project' } }
     expect(inheritedLevels(context(own, [task('ABC-1', 'claude')]))).toEqual([level('project', 'project'), level('shared', 'shared')])
   })
-  it('uses launch fallback, and a run of an effort alone is no level of its own', () => {
+  it('names an account that is gone, since the task waits for it, and a run of an effort alone is no level of its own', () => {
     const ctx = context({}, [task('ABC-1', 'opencode')])
-    expect(headerLevels({ ...ctx, hasAccount: () => false })).toEqual([level('shared', 'shared')])
-    expect(headerLevels({ ...ctx, runOf: () => ({ provider: null, model: null, effort: 'high' }) })).toEqual([level('shared', 'shared')])
+    expect(headerLevels({ ...ctx, hasAccount: () => false })).toEqual([level('open', 'task', 'ABC-1'), level('shared', 'shared')])
+    expect(headerLevels({ ...ctx, runOf: () => taskRun({ effort: 'high' }) })).toEqual([level('shared', 'shared')])
   })
   it('keeps the launched session account after settings change, including while paused', () => {
     const ctx = context({}, [task('ABC-1', 'opencode')])

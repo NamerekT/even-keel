@@ -91,7 +91,6 @@ export type ChainContext = Pick<ServiceContext,
   | 'models'
   | 'memory'
   | 'monitor'
-  | 'noAccountFor'
   | 'occupantsOf'
   | 'owners'
   | 'packages'

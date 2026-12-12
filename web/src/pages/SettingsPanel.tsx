@@ -12,12 +12,10 @@ import type { Notice } from '../../../src/notice/notice.js'
 import type { ChainRules } from '../../../src/chain/rules.js'
 import type { ConfigView, ProjectForm } from '../../../src/state.js'
 import type { Task } from '../../../src/tracker/model.js'
-import { offeredProviders } from '../accounts.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand, useLanding } from '../live/useCommand.js'
 import { changed, sent, type Value } from './settingsDraft.js'
-import { modelKey, namedProviders } from './settingsRun.js'
 import { IconTabs, tabId } from './IconTabs.js'
 import { SettingsNav } from './SettingsNav.js'
 import { useNarrow } from '../layout/useNarrow.js'
@@ -26,8 +24,6 @@ import { type RuleKey, rulesOf, SAVE_LANDING_MS, SaveBar, unplaced, useFieldErro
 import { newMilestones, ruleChoicesOf, sourceTasks } from './settingsRows.js'
 import { useSourceMoves } from './SourceMoves.js'
 import { useVocabularies, VocabularyReading } from './useVocabularies.js'
-import { useModelCatalog } from './useModels.js'
-import { useModelReset } from './modelReset.js'
 import { formOf, profileOf, valuesOf } from './projectForm.js'
 import { projectScope as scopeOf, sourceScope, useDraft, useTab } from './settingsStore.js'
 import { invalidPending, TableDraft, validateTables } from './settingsTableDraft.js'
@@ -98,10 +94,6 @@ export function SettingsPanel({
   const errorOf = useFieldErrors(project, [failure, configError], config)
   const fields = panelFields(draft, setDraft, saved, errorOf)
   const { text, editAll, revert } = fields
-  const offered = offeredProviders(state?.account ?? null, namedProviders(text, [config.shared.provider, text('provider')], ['models', 'accounts']))
-  // The model is offered from the account its row runs on: the project's own, else the shared one.
-  const rowAccount = (provider: string) => text(`accounts.${provider}`) || (config.shared.accounts[provider] ?? '')
-  const models = useModelCatalog(offered.map(rowAccount))
   const drift = state?.branchDrift[project]
   const { repo: branches, reading: branchesReading } = useRepoBranches(project, form.branch, drift)
 
@@ -115,12 +107,6 @@ export function SettingsPanel({
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const slotKey = (provider: string) => modelKey(state?.account, provider, rowAccount(provider))
-  useModelReset(
-    offered.map((provider) => ({ provider, choice: text(`accounts.${provider}`), account: rowAccount(provider), model: text(slotKey(provider)) })),
-    models,
-    (providers) => editAll(providers.map((provider) => [slotKey(provider), ''])),
-  )
   const chain = rulesOf(draft.edit as Record<RuleKey, Value>)
   // The rules inherit from the profile of the tracker the draft has: a tracker changed and not saved yet brings its own.
   const ruleProfile = profileOf(state, project, text('tracker'))
@@ -172,7 +158,7 @@ export function SettingsPanel({
       />
       </VocabularyReading.Provider>
     ),
-    sessions: () => <ProjectSessionsTab fields={fields} project={project} form={form} state={state} shared={shared} offered={offered} rowAccount={rowAccount} models={models} />,
+    sessions: () => <ProjectSessionsTab fields={fields} project={project} form={form} state={state} shared={shared} />,
     ci: () => <ProjectCiTab fields={fields} project={project} state={state} shared={shared} plain={!form.git} />,
     machines: () => <ProjectMachinesTab fields={fields} project={project} slot={form.slot} state={state} />,
     notices: () => <ProjectNotify project={project} />,

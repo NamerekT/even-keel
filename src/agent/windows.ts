@@ -61,6 +61,18 @@ export class ContextWindows {
     return known?.window ?? null
   }
 
+  /**
+   * The model's own window in the account by the answers there are, without asking; `null` — none. A launch that set its
+   * own compaction window (`autoCompactWindow`) was told that one and says nothing of the model's.
+   */
+  kept(account: string, model: string): number | null {
+    const windows = [...this.known].flatMap(([key, { window }]) => {
+      const [of, on, settings] = JSON.parse(key) as [string, string, string | null]
+      return of === account && on === model && window !== null && settings?.includes('"autoCompactWindow"') !== true ? [window] : []
+    })
+    return windows.length === 0 ? null : Math.max(...windows)
+  }
+
   /** Settles once no question is out; for tests. */
   async idle(): Promise<void> {
     while (this.asking.size > 0) await Promise.all(this.asking.values())

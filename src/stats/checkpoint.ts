@@ -85,7 +85,7 @@ const shareOf = (window: number, percent: number) => thousands((window * percent
  * it, the late and the hard ones are capped by theirs and, for an agent whose compaction is measured, by that
  * point less their margin. One pinned in the settings stays as it is, past the window too, with the hook's own
  * later thresholds: whoever pinned it meant it. `compactAt` — where Even Keel set the session to compact (a Codex
- * session started with `codexAutoCompactWindow`), over the agent's measured gap.
+ * session started with its profile's `window`), over the agent's measured gap.
  */
 export function withinWindow(
   threshold: Pick<SessionCheckpoint, 'first' | 'source'>,

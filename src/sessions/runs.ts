@@ -1,17 +1,23 @@
-import { EFFORTS, isProvider, PROVIDERS } from '../agent/providers.js'
+import { EFFORTS } from '../agent/providers.js'
 import { fail } from '../notice/notice.js'
 import { isOpen, runLabelOf, runLabelText, type RunLabel, type Task } from '../tracker/model.js'
+import { isEmptyProfile, NO_PROFILE, PROFILE_FIELDS, profileFields, profileFieldsOf, profileOf, type ProfileFields, type RunProfile } from './profiles.js'
+
+/** An account folder and the agent it is of. */
+export interface RunAccount {
+  provider: string
+  key: string
+}
 
 /**
- * What a task's sessions run on, kept by Even Keel and not by the tracker (BTN-983). A `null` field is "as the project
- * says"; a model needs its provider, an effort does not: it goes to whatever provider the task runs on, if that takes it.
+ * What a task's sessions run on, kept by Even Keel and not by the tracker (BTN-983): a launch profile of the settings
+ * by its id, or an unnamed one of its own fields ("only for this task", BTN-2104), and an account. Each part left
+ * `null` is "as the project says".
  */
-export interface TaskRun {
-  provider: string | null
-  /** As written, for the CLI: a typo is the session's error on its first turn. */
-  model: string | null
-  /** One of `EFFORTS` of the provider; `null` — Even Keel passes none. */
-  effort: string | null
+export interface TaskRun extends ProfileFields {
+  /** The id of a profile of the settings; the fields are `null` then. */
+  profile: string | null
+  account: RunAccount | null
   /**
    * The machines of the pool the task is pinned to, by id, each once (BTN-1623, `docs/machines.md`, "A task pinned to
    * machines"): the chain gives it to no other. Absent — any machine; never an empty list.
@@ -24,28 +30,29 @@ export interface StoredRun extends TaskRun {
   task: string
 }
 
-const blank = (value: unknown): boolean => value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
+/** A run with the fields given, the rest as the project says. */
+export const taskRun = (own: Partial<TaskRun>): TaskRun => ({ profile: null, account: null, ...NO_PROFILE, ...own })
 
 /**
  * The run a page command or a tasks server call names, checked; `null` — nothing is set, the task runs as its project
- * says. Throws `run.*` notices.
+ * says. A profile named goes over the fields. Throws `run.*` and `profile.*` notices.
  */
-export function taskRunOf(raw: { provider?: unknown; model?: unknown; effort?: unknown; machines?: unknown }): TaskRun | null {
-  for (const field of ['provider', 'model', 'effort'] as const) {
-    if (!blank(raw[field]) && typeof raw[field] !== 'string') throw fail('request.required', { field })
-  }
+export function taskRunOf(raw: Record<string, unknown>, profiles: readonly RunProfile[]): TaskRun | null {
   const machines = machinesOf(raw.machines)
-  const provider = blank(raw.provider) ? null : (raw.provider as string).trim().toLowerCase()
-  const model = blank(raw.model) ? null : (raw.model as string).trim()
-  const effort = blank(raw.effort) ? null : (raw.effort as string).trim().toLowerCase()
-  if (provider !== null && !isProvider(provider)) throw fail('run.unknownProvider', { provider, known: [...PROVIDERS] })
-  if (model !== null && provider === null) throw fail('run.modelWithoutProvider', { model })
-  if (effort !== null) {
-    const known = provider === null ? [...new Set(Object.values(EFFORTS).flat())] : (EFFORTS[provider] ?? [])
-    if (!known.includes(effort)) throw fail('run.unknownEffort', { effort, provider: provider ?? '', known: [...known] })
-  }
-  if (provider === null && effort === null && machines.length === 0) return null
-  return { provider, model, effort, ...(machines.length > 0 && { machines }) }
+  const profile = raw.profile ?? null
+  if (profile !== null && typeof profile !== 'string') throw fail('request.required', { field: 'profile' })
+  if (profile !== null && profileOf(profiles, profile) === undefined) throw fail('profile.unknown', { name: profile, known: profiles.map((each) => each.name) })
+  const run: TaskRun = { profile, account: accountOf(raw.account), ...(profile === null ? profileFieldsOf(raw) : NO_PROFILE), ...(machines.length > 0 && { machines }) }
+  return isEmptyRun(run) ? null : run
+}
+
+export const isEmptyRun = (run: TaskRun): boolean => run.profile === null && run.account === null && isEmptyProfile(run) && (run.machines ?? []).length === 0
+
+function accountOf(raw: unknown): RunAccount | null {
+  if (raw === undefined || raw === null) return null
+  const { provider, key } = raw as Record<string, unknown>
+  if (typeof provider !== 'string' || typeof key !== 'string' || key.trim() === '') throw fail('request.required', { field: 'account' })
+  return { provider, key: key.trim() }
 }
 
 /** The machine ids a run names, trimmed, each once; none — `[]`. */
@@ -55,42 +62,53 @@ function machinesOf(raw: unknown): string[] {
   return [...new Set((raw as string[]).map((each) => each.trim()).filter((each) => each !== ''))]
 }
 
-export const RUN_FIELDS = ['provider', 'model', 'effort'] as const
-
-/** A change of a run: the fields named, `null` to clear one; `machines` are ids here, a tasks server call's names resolved. */
-export type RunPatch = Partial<Record<(typeof RUN_FIELDS)[number], string | null>> & { machines?: string[] | null }
+/**
+ * A change of a run: the parts named, `null` to clear one; a profile by its id, `machines` by theirs — a tasks server
+ * call's names resolved.
+ */
+export type RunPatch = Partial<ProfileFields> & { profile?: string | null; account?: RunAccount | null; machines?: string[] | null }
 
 /**
- * The run after a change, checked as `taskRunOf` checks it; `null` — nothing is left set. A new provider drops the
- * model the change does not name: a model is its provider's.
+ * The run after a change, checked as `taskRunOf` checks it; `null` — nothing is left set. A field named on a task with a
+ * named profile makes its own copy of that profile: the profile itself stays as it is. A new provider drops the model,
+ * the window and the prompt the change does not name: they were the other agent's model's.
  */
-export function patchedRun(current: TaskRun | undefined, patch: RunPatch): TaskRun | null {
-  const provider = 'provider' in patch ? patch.provider : current?.provider
-  const moved = 'provider' in patch && (patch.provider ?? null)?.trim().toLowerCase() !== (current?.provider ?? null)
-  const model = 'model' in patch ? patch.model : moved ? null : current?.model
-  const effort = 'effort' in patch ? patch.effort : current?.effort
+export function patchedRun(current: TaskRun | undefined, patch: RunPatch, profiles: readonly RunProfile[]): TaskRun | null {
+  const account = 'account' in patch ? patch.account : current?.account
   const machines = 'machines' in patch ? patch.machines : current?.machines
-  return taskRunOf({ provider, model, effort, machines })
+  const named = PROFILE_FIELDS.filter((field) => field in patch)
+  if (patch.profile != null || named.length === 0) {
+    const { profile = null, ...fields } = 'profile' in patch ? { profile: patch.profile } : (current ?? {})
+    return taskRunOf({ ...fields, profile, account, machines }, profiles)
+  }
+  const base = current === undefined || 'profile' in patch ? NO_PROFILE : profileFields(profileOf(profiles, current.profile) ?? current)
+  const provider = 'provider' in patch ? (patch.provider ?? null) : base.provider
+  const moved = (provider?.trim().toLowerCase() ?? null) !== base.provider
+  const kept = moved ? { ...NO_PROFILE, effort: base.effort } : base
+  return taskRunOf({ ...kept, provider, ...Object.fromEntries(named.map((field) => [field, patch[field]])), account, machines }, profiles)
 }
 
 export function sameRun(one: TaskRun | null | undefined, other: TaskRun | null | undefined): boolean {
-  const pins = (run: TaskRun | null | undefined) => [...(run?.machines ?? [])].sort().join('\n')
-  return RUN_FIELDS.every((field) => (one?.[field] ?? null) === (other?.[field] ?? null)) && pins(one) === pins(other)
+  const text = (run: TaskRun | null | undefined) => {
+    const { machines = [], ...rest } = runFields(run ?? taskRun({}))
+    return JSON.stringify([rest, [...machines].sort()])
+  }
+  return text(one) === text(other)
 }
 
 /** The run's fields without its record's project and task, the machines only where there are some. */
 export function runFields(run: TaskRun): TaskRun {
-  return { provider: run.provider, model: run.model, effort: run.effort, ...(run.machines !== undefined && run.machines.length > 0 && { machines: [...run.machines] }) }
+  const account = run.account == null ? null : { provider: run.account.provider, key: run.account.key }
+  return { profile: run.profile, account, ...profileFields(run), ...(run.machines !== undefined && run.machines.length > 0 && { machines: [...run.machines] }) }
 }
 
-/** The effort a session of the provider gets for the run: none where the provider does not take that level. */
-export function effortFor(run: TaskRun | undefined, provider: string): string | null {
-  const effort = run?.effort ?? null
+/** The effort as a session of the provider gets it: none where the provider does not take that level. */
+export function effortOf(effort: string | null, provider: string): string | null {
   return effort !== null && EFFORTS[provider]?.includes(effort) === true ? effort : null
 }
 
-/** The run as the page and a tasks server answer name it: `Claude | opus · high`, `Codex`, `high`. */
-export function taskRunText({ provider, model, effort }: TaskRun): string {
+/** A profile's model and effort as the page and a tasks server answer name them: `Claude | opus · high`, `Codex`, `high`. */
+export function profileText({ provider, model, effort }: Pick<ProfileFields, 'provider' | 'model' | 'effort'>): string {
   const run = provider === null ? null : runLabelText({ provider, model })
   return [run, effort].filter((part) => part !== null).join(' · ')
 }
@@ -150,11 +168,16 @@ export class TaskRuns {
   /**
    * Once per reader of a project that read run labels before the update: each open task of a reader's first list with
    * one run label and no run yet gets that label as its run. A task with several was launched as its project said, and
-   * still is. The labels stay in the tracker. `lists` are the readers' lists so far, `readers` all of the project's: its
-   * mark goes once every reader has been moved (BTN-1253), until then a restart moves the moved readers again. Returns
-   * the tasks moved.
+   * still is. `runOf` — the run of a label (`runOfLabel`); `null` — it says what the project says. The labels stay in
+   * the tracker. `lists` are the readers' lists so far, `readers` all of the project's: its mark goes once every reader
+   * has been moved (BTN-1253), until then a restart moves the moved readers again. Returns the tasks moved.
    */
-  importLabels(project: string, lists: ReadonlyMap<string, readonly Pick<Task, 'id' | 'labels' | 'status'>[]>, readers: readonly string[]): string[] {
+  importLabels(
+    project: string,
+    lists: ReadonlyMap<string, readonly Pick<Task, 'id' | 'labels' | 'status'>[]>,
+    readers: readonly string[],
+    runOf: (label: RunLabel) => TaskRun | null = ({ provider, model }) => taskRun({ provider, model }),
+  ): string[] {
     if (!this.pending.has(project)) return []
     const done = this.movedReaders.get(project) ?? new Set<string>()
     this.movedReaders.set(project, done)
@@ -162,7 +185,7 @@ export class TaskRuns {
     for (const [reader, tasks] of lists) {
       if (done.has(reader)) continue
       done.add(reader)
-      for (const task of tasks) if (this.importLabel(project, task)) moved.push(task.id)
+      for (const task of tasks) if (this.importLabel(project, task, runOf)) moved.push(task.id)
     }
     if (readers.every((reader) => done.has(reader))) {
       this.pending.delete(project)
@@ -172,7 +195,7 @@ export class TaskRuns {
     return moved
   }
 
-  private importLabel(project: string, task: Pick<Task, 'id' | 'labels' | 'status'>): boolean {
+  private importLabel(project: string, task: Pick<Task, 'id' | 'labels' | 'status'>, runOf: (label: RunLabel) => TaskRun | null): boolean {
     if (!isOpen(task.status) || this.runs.has(keyOf(project, task.id))) return false
     const labels = new Map<string, RunLabel>()
     for (const label of task.labels) {
@@ -181,7 +204,9 @@ export class TaskRuns {
     }
     const [only] = labels.values()
     if (labels.size !== 1 || only === undefined) return false
-    this.set(project, task.id, { provider: only.provider, model: only.model, effort: null })
+    const run = runOf(only)
+    if (run === null) return false
+    this.set(project, task.id, run)
     return true
   }
 
@@ -190,6 +215,11 @@ export class TaskRuns {
     for (const [key, run] of this.runs) if (run.project === project) this.runs.delete(key)
     this.pending.delete(project)
     this.movedReaders.delete(project)
+  }
+
+  /** The tasks on the profile. */
+  onProfile(profile: string): { project: string; task: string }[] {
+    return [...this.runs.values()].filter((run) => run.profile === profile).map(({ project, task }) => ({ project, task }))
   }
 
   /** The project's tasks got new ids (BTN-1074, its tracker switched): each run goes to its task's new id. */

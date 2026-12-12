@@ -22,13 +22,18 @@ import type { Queryable } from './database.js'
  * `notify.actions` — the actions notifications offered and not done yet (`IssuedAction[]`, BTN-123);
  * `notify.telegram` — the Telegram bots' next update by channel and their messages with buttons (`TelegramStore`, BTN-2034);
  * `notify.pushed` — the Web Push and ntfy notifications to replace or clear once their event is closed (`PushedRecord[]`, BTN-2060);
- * `secrets.runKey` — the secret the sessions' launch keys of `ek-secret` are signed with (`string`, BTN-2077, `hubRunKey`).
+ * `secrets.runKey` — the secret the sessions' launch keys of `ek-secret` are signed with (`string`, BTN-2077, `hubRunKey`);
+ * `profiles.pending` — the settings the launch profiles replaced, put aside by step 95 for the next start
+ * (`SettingRow[]`, BTN-2104, `movePendingProfiles`);
+ * `profiles.seeded` — when a new install got its first launch profiles, one per agent found (BTN-2104, `starterProfiles`).
  */
 export type StateName =
   | 'updates.dismissed'
   | 'config.imported'
   | 'profiles.imported'
   | 'profiles.forgejo.imported'
+  | 'profiles.pending'
+  | 'profiles.seeded'
   | 'intake'
   | 'cliCheck.history'
   | 'notices.dismissed'
@@ -52,6 +57,10 @@ export type StateName =
 export async function stateValue(db: Queryable, name: StateName): Promise<unknown> {
   const { rows } = await db.query<{ value: string }>('select value from service_state where name = $1', [name])
   return rows[0] === undefined ? undefined : JSON.parse(rows[0].value)
+}
+
+export async function dropStateValue(db: Queryable, name: StateName): Promise<void> {
+  await db.query('delete from service_state where name = $1', [name])
 }
 
 /** Starts its write at the call: see `Writes`. */

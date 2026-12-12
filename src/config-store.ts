@@ -9,7 +9,9 @@ import type { NoticeKind } from './notice/kinds.js'
 import type { NotifySettings } from './notify/model.js'
 import { idPrefixOf, parseConfig, readersOf, trackerKeysOf, type EvenKeelConfig } from './config.js'
 import { englishOf, fail, noticeOf, type Notice } from './notice/notice.js'
+import type { RunProfile } from './sessions/profiles.js'
 import { fileOf, fileRows, type FileContents } from './settings/file.js'
+import { starterProfiles, withoutProfile, withProfile } from './settings/profiles-form.js'
 import { readSettings, saveSettings, settingsText, sortedRows } from './settings/store.js'
 import type { Queryable, Writes } from './storage/database.js'
 import type { ConfigView, FeedDraft, ProjectDraft, ProjectForm, SharedForm } from './state.js'
@@ -107,7 +109,7 @@ export class ConfigStore {
   view(trackerLocked: string[] = []): ConfigView {
     const readers = readersOf(this.current)
     const feeds = Object.fromEntries(Object.entries(this.current.feeds).map(([project, list]) => [project, list.map((feed) => ({ ...feed, prefix: idPrefixOf(readers, feed.id) }))]))
-    return { ...formsOf(this.current), trackers: trackerChoices(), feeds, trackerLocked }
+    return { ...formsOf(this.current), profiles: this.current.profiles, trackers: trackerChoices(), feeds, trackerLocked }
   }
 
   /** Adds the feed to the project with a new id, by the same rule as `saveProject`; returns the id. */
@@ -175,6 +177,21 @@ export class ConfigStore {
   /** Writes the shared pool's account of the provider alone, by the same rule as `saveProject`. */
   saveSharedAccount(provider: string, key: string): void {
     this.write(withSharedAccount(this.raw(), provider, key))
+  }
+
+  /** Puts a launch profile in place of the one with its id, or adds it last, by the same rule as `saveProject`. */
+  saveLaunchProfile(profile: RunProfile): void {
+    this.write(withProfile(this.raw(), profile))
+  }
+
+  /** Drops a launch profile: every level on it goes to `by`, `null` — to the level above (`withoutProfile`). */
+  removeLaunchProfile(id: string, by: string | null): void {
+    this.write(withoutProfile(this.raw(), id, by))
+  }
+
+  /** A new install's first launch profiles, one per agent (`starterProfiles`); settings with profiles stay as they are. */
+  seedLaunchProfiles(agents: readonly string[]): void {
+    if (this.current.profiles.length === 0) this.write(starterProfiles(this.raw(), agents, this.current.provider))
   }
 
   /** Writes the provider's execution mode alone, by the same rule as `saveProject`. */

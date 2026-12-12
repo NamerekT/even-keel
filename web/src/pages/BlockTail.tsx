@@ -1,13 +1,14 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { taskRunText, type TaskRun } from '../../../src/sessions/runs.js'
+import { profileText } from '../../../src/sessions/runs.js'
 import type { TaskMachine } from '../lanes.js'
 import type { TaskLinks } from '../state.js'
 import { hasLinks, Links } from '../ui/Links.js'
+import type { RunLook } from '../ui/runLabel.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
 import { MachineTag, type TagWait } from '../ui/MachineTag.js'
 
 interface BlockTailProps {
-  run: TaskRun | null
+  run: RunLook | null
   /** The machines the task ran on (`ChainBlock.machines`); absent — one machine. */
   machines?: TaskMachine[] | undefined
   /** `machines` are the ones its run pins it to (`ChainBlock.pinned`, BTN-1623). */
@@ -30,7 +31,7 @@ export function BlockTail({ run, machines, pinned = false, wait, links, onCard, 
   const linksBox = useRef<HTMLSpanElement>(null)
   const linksWidth = useRef(0)
   const [folded, setFolded] = useState(false)
-  const runText = run === null ? '' : taskRunText(run)
+  const runText = run === null ? '' : profileText(run)
   const linked = hasLinks(links)
 
   useLayoutEffect(() => {

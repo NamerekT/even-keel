@@ -2,9 +2,12 @@ import type { ReactNode } from 'react'
 import type { ChangeGroup, TaskChange } from '../../../src/tracker/history.js'
 import { builtinStatus } from '../../../src/builtin/model.js'
 import { formatMoment } from '../format.js'
+import type { TaskRun } from '../../../src/sessions/runs.js'
 import { t } from '../i18n/index.js'
+import { useLive } from '../live/context.js'
 import { Fold } from '../ui/Fold.js'
 import { EvenKeelIcon } from '../ui/icons.js'
+import { runLookOf } from '../ui/runLabel.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
 import { changeAuthor, changeRows, changeRun, journalModel } from './journalView.js'
 import './cardChanges.css'
@@ -46,8 +49,18 @@ function Value({ change, value, plain, old = false }: { change: TaskChange; valu
   // No value is a muted dash, never struck out: nothing was there to remove.
   if (value === null) return <span className="task-change__old" role="img" aria-label={t.card.journal.none}>—</span>
   const run = change.field === 'run' ? changeRun(value) : null
+  if (run !== null) return <span className={old ? 'task-change__old' : undefined}><RunValue run={run} /></span>
   const status = change.field === 'status' ? builtinStatus(value) : undefined
   const text = change.field === 'estimate' ? t.card.journal.minutes(Number(value)) : change.field === 'priority' ? t.card.priorities[value as keyof typeof t.card.priorities] ?? value : value
-  const content = run !== null ? <RunLabelTag run={run} /> : status !== undefined ? <span className={`task-card__status task-card__status--${status.category}`}><span className="task-card__dot" />{value}</span> : old ? <del>{plain(text)}</del> : plain(text)
+  const content = status !== undefined ? <span className={`task-card__status task-card__status--${status.category}`}><span className="task-card__dot" />{value}</span> : old ? <del>{plain(text)}</del> : plain(text)
   return <span className={old ? 'task-change__old' : undefined}>{content}</span>
+}
+
+/** A run as its tag; one of machines alone — their names, one of a profile gone since — a word about it. */
+function RunValue({ run }: { run: TaskRun }) {
+  const { state } = useLive()
+  const look = state === null ? null : runLookOf(run, state)
+  if (look !== null) return <RunLabelTag run={look} />
+  if (run.profile !== null) return <>{t.launch.gone}</>
+  return <>{(run.machines ?? []).map((id) => state?.machineNames?.[id] ?? id).join(', ')}</>
 }

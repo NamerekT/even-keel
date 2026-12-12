@@ -65,7 +65,7 @@ export const en = {
   'chain.limitsUnread': (p: { account: string; next?: string }) =>
     `Waiting for the first answer about the limits of the account ${p.account}: without it a spent limit looks free.${p.next === undefined ? '' : ` The next poll is at ${p.next}.`}`,
   'chain.limitSpent': (p: { until: string; account?: string; provider?: string }) =>
-    `chain: The usage limit is spent until ${p.until}${p.account === undefined ? '' : ` on ${p.provider ?? ''} account “${p.account}”`}. Wait for the reset, change the account in the project's pool under Project settings → Sessions, or the provider on the task's card.`,
+    `chain: The usage limit is spent until ${p.until}${p.account === undefined ? '' : ` on ${p.provider ?? ''} account “${p.account}”`}. Wait for the reset, or pick another account in Project settings → Sessions or in Launch on the task's card.`,
   'chain.limitHeld': (p: { until: string; account?: string; provider?: string }) =>
     `Not yet: the usage limit is spent until ${p.until}${p.account === undefined ? '' : ` on ${p.provider ?? ''} account “${p.account}”`}. The chain hands the task to a new session by itself once the limit frees up.`,
   'session.transient': () => 'waiting to retry',
@@ -76,16 +76,27 @@ export const en = {
   'session.cutOffShort': () => 'turn broke off by a restart',
   'signIn.notOut': () => 'The session is no longer refused for its sign-in, so there is nothing to sign in to. Write to it in the chat.',
   'chain.noSession': (p: { task: string }) => `chain: no session of ${p.task} is known`,
-  'chain.noAccountFor': (p: { task: string; label: string; provider: string }) =>
-    `chain: the run of ${p.task} is set to ${p.label}, but no account of that provider is in the pool; it runs on ${p.provider}, as its project does`,
+  'chain.profileAgent': (p: { task: string; agent: string; account: string; accountAgent: string }) =>
+    `chain: the profile of ${p.task} runs on ${p.agent}, and its account ${p.account} is of ${p.accountAgent}; pick an account of ${p.agent} or another profile in Launch on the task's card or in the session settings, and the chain goes on by itself`,
+  'chain.noAccount': (p: { task: string; agent: string; account: string }) =>
+    `chain: ${p.task} is to run on the ${p.agent} account ${p.account === '' ? 'of the settings, and they name none' : `${p.account}, which is not among the accounts`}; add it, or pick another account in Launch on the task's card or in the session settings, and the chain goes on by itself`,
+  'profile.name': (p: { limit: number }) => `a launch profile needs a name of up to ${p.limit} characters`,
+  'profile.nameTaken': (p: { name: string }) => `there is a launch profile ${p.name} already; give this one another name`,
+  'profile.unknown': (p: { name: string; known: string[] }) => `there is no launch profile ${p.name}; ${p.known.length === 0 ? 'there are none' : `there are ${list(p.known)}`}`,
+  'profile.window': (p: { value: string }) => `the auto-compaction window ${p.value} must be a positive whole number of tokens, or empty for the model's own`,
+  'profile.windowOver': (p: { window: number; context: number; model: string }) => `the auto-compaction window ${p.window} is larger than the context of ${p.model}, ${p.context} tokens`,
+  'profile.placeholder': (p: { placeholder: string }) => `the prompt has ${p.placeholder}, but a profile's prompt goes to the session as it is, without substitutions`,
+  'profile.noModel': (p: { model: string; agent: string; known: string[] }) =>
+    `no ${p.agent} account has the model ${p.model}; there are ${list(p.known.slice(0, MODELS_NAMED)) || 'none'}${p.known.length > MODELS_NAMED ? ` and ${p.known.length - MODELS_NAMED} more` : ''}`,
+  'profile.modelUnlisted': (p: { model: string; agent: string }) => `${p.model} is in no list of the ${p.agent} accounts, and their lists are not full: a wrong name is an error of the session's first turn`,
   'run.unknownProvider': (p: { provider: string; known: string[] }) => `the provider ${p.provider} is not known; the run takes ${list(p.known)}`,
   'run.modelWithoutProvider': (p: { model: string }) => `the model ${p.model} needs a provider: name the provider of the run with it`,
   'run.unknownEffort': (p: { effort: string; provider: string; known: string[] }) =>
     `the effort ${p.effort} is not known${p.provider === '' ? '' : ` to ${p.provider}`}; ${p.known.length === 0 ? 'this provider takes none' : `it takes ${list(p.known)}`}`,
   'chain.unknownModel': (p: { task: string; model: string; agent: string; account: string; known: string[] }) =>
-    `chain: ${p.task} is to run on ${p.model}, which the ${p.agent} account ${p.account} does not have (it has ${list(p.known.slice(0, MODELS_NAMED)) || 'none'}${p.known.length > MODELS_NAMED ? ` and ${p.known.length - MODELS_NAMED} more` : ''}); pick a model in the Model field of the session settings, and the chain goes on by itself`,
-  'chain.opencodeCopilot': () => 'OpenCode does not run on Copilot Free. Upgrade the Copilot plan, or choose another Account in the session settings and on the task’s card if its run uses this one, then resume the chain.',
-  'chain.modelUnavailable': (p: { model: string; agent?: string }) => `The ChatGPT account cannot run ${p.model} through ${p.agent ?? 'OpenCode'}.Choose another Model or Account in the session settings and update the model on the task’s card, if set. Use New session, then resume the chain.`,
+    `chain: ${p.task} is to run on ${p.model}, which the ${p.agent} account ${p.account} does not have (it has ${list(p.known.slice(0, MODELS_NAMED)) || 'none'}${p.known.length > MODELS_NAMED ? ` and ${p.known.length - MODELS_NAMED} more` : ''}); change its profile's model or pick another one in Launch on the task's card or in the session settings: the chain goes on by itself`,
+  'chain.opencodeCopilot': () => 'OpenCode does not run on Copilot Free. Upgrade the Copilot plan, or pick another account in the session settings, and in Launch on the task’s card if it names this one, then resume the chain.',
+  'chain.modelUnavailable': (p: { model: string; agent?: string }) => `The ChatGPT account cannot run ${p.model} through ${p.agent ?? 'OpenCode'}. Pick another launch profile or account in the session settings, or in Launch on the task’s card if it has its own. Use New session, then resume the chain.`,
   'account.opencodeCopilot': () => 'OpenCode does not run on Copilot Free: it needs a paid Copilot plan',
   'answer.moved': (p: { task: string }) => `answer: the session of ${p.task} has moved on since the question; the answer was not sent`,
   'answer.busy': (p: { task: string }) => `answer: the session of ${p.task} is working; answer once it waits`,
@@ -196,7 +207,7 @@ export const en = {
     `Machine ${p.name} cannot send its state to the hub: it is over the link's limit of 8 MB, and till it goes the hub waits for no answer from it; the machine's log names the largest parts`,
   'machines.accountsOffline': (p: { name: string }) => `Machine ${p.name} is not connected to the hub now: change its accounts once it is back`,
   'machines.accountNotOnHub': (p: { name: string; account: string; project?: string }) =>
-    `${p.account} is signed in only on machine ${p.name}: make it the Account of a project in the project's settings. Even Keel's own account is the hub's: for that, add it on the hub first or link it to a hub account`,
+    `${p.account} is signed in only on machine ${p.name}: pick it under “Profile and account” in the project's settings. Even Keel's own account is the hub's: for that, add it on the hub first or link it to a hub account`,
   'machines.linkOtherAgent': (p: { name: string; account: string; hub: string }) =>
     `${p.account} on machine ${p.name} cannot be linked to ${p.hub}: a link joins accounts of one agent only`,
   'machines.linkOtherAccount': (p: { name: string; account: string; hub: string }) =>
@@ -447,7 +458,7 @@ export const en = {
   'copilot.startFailed': (p: { task: string; cwd: string }) => `copilot: could not start ${p.task} in ${p.cwd}`,
   'copilot.binaryMissing': (p: { bin: string }) =>
     `Copilot CLI could not be started: “${p.bin}” is not a program Even Keel can run`,
-  'copilot.modelUnavailable': (p: { model: string }) => `Copilot cannot use the model “${p.model}”. Choose an available model in Model in the project's session settings (or change the model on the task’s card, under “Runs on”), then choose “New session”.`,
+  'copilot.modelUnavailable': (p: { model: string }) => `Copilot cannot use the model “${p.model}”. Change its launch profile's model, or pick another profile in the session settings or in Launch on the task’s card, then choose “New session”.`,
   'copilot.apiUnreachable': () => 'Copilot could not reach the Copilot API to load its models. Check the network of Even Keel’s machine and, behind a proxy, HTTPS_PROXY in its environment, then choose “New session”.',
   'copilot.notSignedIn': () => 'Copilot is not signed in on this machine. Run “gh auth login” as the user Even Keel runs as, or add a Copilot account with its own token on the Accounts page, then choose “New session”.',
   'copilot.resumeFailed': (p: { task: string; cwd: string }) => `copilot: could not resume ${p.task} in ${p.cwd}`,
@@ -661,7 +672,7 @@ export const en = {
   'changelog.noAgent': (p: { project: string }) => `changelog: the agent of the account ${p.project} runs on cannot write a draft`,
   'changelog.failed': (p: { project: string }) => `changelog: the agent did not write the draft of ${p.project}`,
   'changelog.limitSpent': (p: { account: string; window?: SpentWindow; until?: string }) =>
-    `changelog: the ${p.window === undefined ? 'usage' : SPENT_WINDOWS[p.window]} limit of the account “${p.account}” is spent${p.until === undefined ? '' : ` until ${p.until}`}, the draft is not written. Wait for the reset or change the account in the project's pool under Project settings → Sessions.`,
+    `changelog: the ${p.window === undefined ? 'usage' : SPENT_WINDOWS[p.window]} limit of the account “${p.account}” is spent${p.until === undefined ? '' : ` until ${p.until}`}, the draft is not written. Wait for the reset or pick another account in Project settings → Sessions.`,
   'changelog.unnoticed': (p: { milestone: string; tasks: string[] }) =>
     `changelog: the agent found nothing a user would notice in the done tasks of ${p.milestone} (${list(p.tasks)}), so the section has no entry`,
   'changelog.noDraft':(p: { milestone: string }) => `changelog: ${p.milestone} has no draft yet`,
@@ -865,8 +876,8 @@ export const en = {
   'config.provider': (p: { where: string; value: string; known: string[] }) => `config: ${p.where}: there is no provider ${p.value}, known: ${list(p.known)}`,
   'config.providerKey': (p: { where: string; key: string; known: string[] }) => `config: ${p.where}.${p.key} is not a provider, known: ${list(p.known)}`,
   'config.providerName': (p: { where: string }) => `config: ${p.where} must be text`,
-  'config.modelSlot': (p: { where: string; key: string; known: string[] }) =>
-    `config: ${p.where}.${p.key} is no place of a model: a provider, OpenCode's by the provider its account signs in to; known: ${list(p.known)}`,
+  'config.profiles': () => 'config: profiles must be a list of launch profiles, each with its own id and a name',
+  'config.profile': (p: { where: string; value: string }) => `config: ${p.where}: there is no launch profile with the id ${p.value}`,
   'config.noticeKind': (p: { where: string; key: string; known: string[] }) => `config: ${p.where}.${p.key} is no notice that can be turned off here, known: ${list(p.known)}`,
   'config.execution': (p: { provider: string; value: string; known: string[] }) =>
     `config: execution.${p.provider}: there is no mode ${p.value}, known: ${list(p.known)}`,
@@ -928,15 +939,10 @@ export const en = {
     `config: ${p.project} and ${p.other} read the tracker project ${p.trackerProject}, and a task may enter both chains: split them by milestone (chain.requiredMilestones and chain.excludedMilestones)`,
   'config.keyElsewhere': (p: { key: string; project: string; other: string; trackerProject: string }) =>
     `config: ${p.project} and ${p.other} have the key ${p.key} on different repositories (${p.project} on ${p.trackerProject}), and the task ids of both would be the same: give one of them another key`,
-  'config.modelPrompts': () => 'config: modelPrompts (Model prompts) must map a provider or provider | model pattern to a prompt; use * for any string',
-  'config.modelPromptEmpty': (p: { model: string }) => `config: modelPrompts.${p.model} is empty`,
   'protection.fileConflict': () => 'Protection cannot write its rules: another file occupies their location. Rename that file, then retry the session',
   'config.protection': (p: { where: string }) => `Protection (${p.where}) must contain valid disabled groups and native deny rules`,
   'config.hiddenSkills': () => 'config: hiddenSkills must be a list of skill names',
   'config.cacheTtl': (p: { value: string }) => `config: cacheTtl ${p.value} must be "5m" or "1h", or left out`,
-  'config.autoCompactWindow': (p: { value: string }) => `config: autoCompactWindow ${p.value} must be a positive whole number of tokens, or null for the account's window`,
-  'config.codexAutoCompactWindow': (p: { value: string }) => `config: codexAutoCompactWindow ${p.value} must be a positive whole number of tokens, or null for the model's own window`,
-  'config.openCodeAutoCompactWindow': (p: { value: string }) => `config: openCodeAutoCompactWindow ${p.value} must be a positive whole number of tokens, or null for the model's own window`,
   'config.parallel': (p: { value: string }) => `config: parallel must be a positive integer, got ${p.value}`,
   'config.keepWarm': (p: { value: string; max: string }) => `config: keepWarm must be a whole number of hours from 0 to ${p.max}, got ${p.value}`,
   'config.chatSessions': (p: { value: string }) => `config: chatSessions must be a whole number of sessions from 1, got ${p.value}`,
@@ -989,8 +995,6 @@ export const en = {
   'auth.inviteOriginBad': () => 'sign-in: that is not a page address; type it as https://name:port',
   'auth.inviteOriginLocal': () => 'sign-in: another device cannot open localhost; type the name the page opens by from outside',
   'auth.signInKeepsKey': () => 'sign-in: it stays on while the owner key is set; remove the key first',
-  'config.modelPromptPlaceholder': (p: { model: string; placeholder: string }) =>
-    `config: modelPrompts.${p.model} has the substitution ${p.placeholder}, but a model prompt is passed on as it is`,
   'config.contextPercents': () => 'config: context.warn and context.danger must be percents with 0 < warn < danger <= 100',
   'config.compareKey': (p: { key: string }) => `config: stats.compare.${p.key} is not a comparison setting`,
   'config.compareValue': (p: { key: string; limit: number; value: string }) =>

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseConfig } from '../config.js'
 import { root } from '../locations.js'
-import { cliChecked, feedsRuled, manualDefaultKept, manualKept, runLabelsDropped, sdkChecked, trackerGroupsOwned, trackersOwned } from '../storage/migrations.js'
+import { cliChecked, feedsRuled, launchProfiled, manualDefaultKept, manualKept, runLabelsDropped, sdkChecked, trackerGroupsOwned, trackersOwned } from '../storage/migrations.js'
 import { FULL } from './full.fixture.js'
 import { configDifference } from './difference.fixture.js'
 
@@ -14,7 +14,8 @@ import { configDifference } from './difference.fixture.js'
 // `cli.claude: checked` written under the Agent SDK of Claude (BTN-610); one older than v23 has the project's own chain
 // rules copied into each of its feeds (BTN-553); one older than v28 has `Manual` and `Вручную` in every list of
 // excluded labels (BTN-758); one older than v36 has Even Keel's `["Manual"]` written where it left the list out (BTN-971);
-// one older than v37 loses `modelLabels` (BTN-983).
+// one older than v37 loses `modelLabels` (BTN-983); one older than v42 has launch profiles in place of its models,
+// prompts and windows (BTN-2104).
 const fixtures = join(root, 'test', 'fixtures')
 const samples = readdirSync(fixtures).filter((name) => name.startsWith('schema-v'))
 const json = (file: string) => JSON.parse(readFileSync(file, 'utf8'))
@@ -26,7 +27,9 @@ const owned = (raw: { version?: number }) => {
   const feeds = (raw.version ?? 1) < 23 ? feedsRuled(sdk) : sdk
   const kept = (raw.version ?? 1) < 28 ? manualKept(feeds) : feeds
   const defaulted = (raw.version ?? 1) < 36 ? manualDefaultKept(kept) : kept
-  return (raw.version ?? 1) < 37 ? runLabelsDropped(defaulted) : defaulted
+  const unlabelled = (raw.version ?? 1) < 37 ? runLabelsDropped(defaulted) : defaulted
+  let ids = 0
+  return (raw.version ?? 1) < 42 ? launchProfiled(unlabelled, () => `profile-${(ids += 1)}`, () => 'openai') : unlabelled
 }
 const golden = (name: string) => `./golden/${name}.json`
 const text = (value: ReturnType<typeof parseConfig>) => `${JSON.stringify(configDifference(value), null, 2)}\n`

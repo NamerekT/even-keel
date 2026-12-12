@@ -1,4 +1,8 @@
-import { taskRunText, type TaskRun } from '../../../src/sessions/runs.js'
+import { runProfile } from '../../../src/sessions/launch.js'
+import { profileOf, type ProfileFields } from '../../../src/sessions/profiles.js'
+import { profileText, type TaskRun } from '../../../src/sessions/runs.js'
+import type { EvenKeelState } from '../../../src/state.js'
+import { folderLabel } from '../accountName.js'
 import { shortModel } from './modelLabel.js'
 
 const EFFORT_BARS: ReadonlyMap<string, number> = new Map([['minimal', 1], ['low', 1], ['medium', 2], ['high', 3], ['xhigh', 4], ['max', 5]])
@@ -8,13 +12,34 @@ export function effortLevel(effort: string | null): number | null {
   return effort === null ? null : EFFORT_BARS.get(effort) ?? null
 }
 
+/** What a run's tag shows: the agent, the model and the effort, and by name the profile and the account they came from. */
+export interface RunLook extends Pick<ProfileFields, 'provider' | 'model' | 'effort'> {
+  profile?: string
+  account?: string
+}
+
+/** A task's own run as its tag shows it, its named profile's fields filled in; `null` — it has none, or machines alone. */
+export function runLookOf(run: TaskRun | null | undefined, state: { config: Pick<EvenKeelState['config'], 'profiles'>; account?: EvenKeelState['account'] }): RunLook | null {
+  if (run == null) return null
+  const own = runProfile(run, state.config.profiles)
+  const named = profileOf(state.config.profiles, run.profile)
+  const look: RunLook = {
+    provider: own?.provider ?? run.account?.provider ?? null,
+    model: own?.model ?? null,
+    effort: own?.effort ?? null,
+    ...(named !== undefined && { profile: named.name }),
+    ...(run.account !== null && { account: folderLabel(state.account, run.account.key) }),
+  }
+  return look.provider === null && look.effort === null && named === undefined ? null : look
+}
+
 /**
- * The parts of a run as its tag shows them: the provider capitalised as `taskRunText` writes it, the model's short name
+ * The parts of a run as its tag shows them: the provider capitalised as `profileText` writes it, the model's short name
  * (`shortModel`). A model `missing` (`state.missingModels`) lists for its provider stays as written and is `missing`
  * (BTN-2042): dressed up, a wrong `claude-sonnet-5-5` would read the same as Copilot's right `claude-sonnet-5.5`.
  */
-export function runView(run: TaskRun, missing?: Record<string, string[]>): { provider: string | null; model: string | null; effort: string | null; missing: boolean } {
-  const provider = run.provider === null ? null : taskRunText({ provider: run.provider, model: null, effort: null })
+export function runView(run: RunLook, missing?: Record<string, string[]>): { provider: string | null; model: string | null; effort: string | null; missing: boolean } {
+  const provider = run.provider === null ? null : profileText({ provider: run.provider, model: null, effort: null })
   const lacks = run.provider !== null && run.model !== null && (missing?.[run.provider]?.includes(run.model) ?? false)
   return { provider, model: run.model === null ? null : lacks ? run.model : shortModel(run.model).name, effort: run.effort, missing: lacks }
 }

@@ -8,7 +8,6 @@ export const USAGE_POLL_MS = 5 * 60_000
 export const OFFLINE_RETRY_MS = 30_000
 export const NETWORK_PROBE_MS = 5_000
 export const LAUNCH_CHART_DAYS = 14
-export const FALLBACK_TOAST_MS = 24 * 60 * 60_000
 export const ACCOUNT_POLL_MS = 60_000
 /** How often a release project's branch is looked at for commits the branch it merges into lacks (BTN-172). */
 export const FORWARD_TICK_MS = 60_000

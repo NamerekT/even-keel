@@ -9,7 +9,7 @@ What the project page says about trouble: the error bands, a session's limit, wo
 ## A session's limit
 
 - One `Band` (`LimitNotice.tsx`, `limitMessages.ts`) shows only the newest of the command refusal, the agent's report and the continuation plan: the agent's report is the last line of the activity feed anyway, and a refusal already names the reset. The refusal belongs to that session and goes away when it resumes.
-- Its full-width `ButtonWithTip` opens Project settings → Sessions, where the provider's shared or own pool is chosen; changing the provider on the task's card ("Runs on") is the other way. The attached `?` button holds the account and recovery instructions in a press-only tip (the `useTip` toggle of `HelpTip`). Neither the band nor the event toast promises that the header's account switch changes a task on another provider.
+- Its full-width `ButtonWithTip` opens Project settings → Sessions, where the project's profile and account are chosen; a profile or an account of the task's own on its card ("Launch") is the other way. The attached `?` button holds the account and recovery instructions in a press-only tip (the `useTip` toggle of `HelpTip`). Neither the band nor the event toast promises that the header's account switch changes a task on another provider.
 - The account and provider in `chain.limitSpent` come from the task's run choice through `currentAccount` and `requireLimit`; older notices without these optional fields still render. `say` and `sayIds` give its reset in local time, nested notices included; the log keeps ISO.
 
 ## Work left in a folder (BTN-298)

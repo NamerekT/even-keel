@@ -113,6 +113,8 @@ export interface Inheritance {
   own: boolean
   /** The shared value as the field shows it. */
   shared: string
+  /** What the reset says where the level above is not the shared settings, such as a task's project. */
+  back?: string
   onReset: () => void
   disabled?: boolean
 }
@@ -122,13 +124,13 @@ export interface Inheritance {
  * project has its own, a press putting the shared one back. An edit of the field is what makes it own. Not the
  * "was … ↺" of an unsaved change: that one undoes the draft, this one changes it.
  */
-export function Inherit({ own, shared, onReset, disabled = false }: Inheritance) {
+export function Inherit({ own, shared, back = t.settings.toShared(shared), onReset, disabled = false }: Inheritance) {
   return own ? (
     <button
       type="button"
       className="inherit inherit--own"
-      title={t.settings.toShared(shared)}
-      aria-label={t.settings.toShared(shared)}
+      title={back}
+      aria-label={back}
       disabled={disabled}
       onClick={onReset}
     >
@@ -328,19 +330,6 @@ export function FieldNote({ error }: { error: Notice | null }) {
 export function ErrorStrip({ error, wide = false, children }: { error: Notice | null; wide?: boolean; children: ReactNode }) {
   return (
     <FieldStrip line={error === null ? null : { tone: 'error', text: sayAtField(error) }} fold wide={wide}>
-      {children}
-    </FieldStrip>
-  )
-}
-
-/**
- * A model field with its error in a strip under it; OpenCode's says there which provider of its account the model is
- * kept for (`accountVendorName`, BTN-984), since switching to an account of another one shows that one's model.
- */
-export function ModelStrip({ error, vendor, children }: { error: Notice | null; vendor: string | null; children: ReactNode }) {
-  const line = error !== null ? { tone: 'error' as const, text: sayAtField(error) } : vendor === null ? null : { tone: 'plain' as const, text: t.settings.modelFor(vendor), short: vendor }
-  return (
-    <FieldStrip line={line} fold={vendor === null} wide>
       {children}
     </FieldStrip>
   )

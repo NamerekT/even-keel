@@ -137,7 +137,7 @@ export function feedDraftOf(body: Record<string, unknown>): FeedDraft {
 }
 
 export function projectFormOf(body: Record<string, unknown>): ProjectForm {
-  const { name, prompt, beforeStart, check, afterGreen, ci, remoteProfiles, pullRequests, intakeLabel, mergeInto, carryAgent, fillMilestone, changelog, standards, provider, models, accounts, branch, repo, tracker, trackerProject, slot, color, brief, chain } = body
+  const { name, prompt, beforeStart, check, afterGreen, ci, remoteProfiles, pullRequests, intakeLabel, mergeInto, carryAgent, fillMilestone, changelog, standards, provider, profile, accounts, branch, repo, tracker, trackerProject, slot, color, brief, chain } = body
   if (name !== undefined && name !== null && typeof name !== 'string') throw fail('request.required', { field: 'name' })
   if (prompt !== null && typeof prompt !== 'string') throw fail('request.required', { field: 'prompt' })
   const settings = {
@@ -161,6 +161,7 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
   // A page open since before the standards (BTN-359) sends none; the setting's own check judges the entries.
   if (standards !== undefined && !Array.isArray(standards)) throw fail('request.required', { field: 'standards' })
   if (provider !== null && typeof provider !== 'string') throw fail('request.required', { field: 'provider' })
+  if (profile !== undefined && profile !== null && typeof profile !== 'string') throw fail('request.required', { field: 'profile' })
   if (trackerProject !== null && typeof trackerProject !== 'string') throw fail('request.required', { field: 'trackerProject' })
   if (!Number.isInteger(slot) || (slot as number) < 0) throw fail('request.required', { field: 'slot' })
   if (color !== null && !Number.isInteger(color)) throw fail('request.required', { field: 'color' })
@@ -187,7 +188,7 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
     changelog: changelog.trim() === '' ? DEFAULT_CHANGELOG : changelog,
     standards: (standards ?? []) as Standard[],
     provider,
-    models: mapOf(models, 'models', (value) => typeof value === 'string'),
+    profile: profile?.trim() || null,
     accounts: mapOf(accounts, 'accounts', (value) => typeof value === 'string'),
     branch: textOf(branch, 'branch'),
     repo: textOf(repo, 'repo'),
@@ -205,9 +206,6 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
     // What the project ends up with: shown by the panel, never written; `own` is what is.
     promptLanguage: body.promptLanguage as Language,
     cacheTtl: (body.cacheTtl ?? null) as CacheTtl | null,
-    autoCompactWindow: (body.autoCompactWindow ?? null) as number | null,
-    codexAutoCompactWindow: (body.codexAutoCompactWindow ?? null) as number | null,
-    openCodeAutoCompactWindow: (body.openCodeAutoCompactWindow ?? null) as number | null,
     contextHandoffs: (body.contextHandoffs ?? true) as boolean,
     checkpointTokens: (body.checkpointTokens ?? null) as number | null,
     checkpointShares: sharesOf(body.checkpointShares),
@@ -223,9 +221,10 @@ export function ownOf(raw: unknown): OwnValues {
 }
 
 export function sharedFormOf(body: Record<string, unknown>): SharedForm {
-  const { parallel, brief, chain, provider, models, accounts, execution, cli, modelPrompts, prompt, language, promptLanguage, hiddenSkills, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates } = body
+  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates } = body
   if (language !== null && typeof language !== 'string') throw fail('request.required', { field: 'language' })
   if (prompt != null && typeof prompt !== 'string') throw fail('request.required', { field: 'prompt' })
+  if (profile != null && typeof profile !== 'string') throw fail('request.required', { field: 'profile' })
   if (cacheTtl != null && typeof cacheTtl !== 'string') throw fail('request.required', { field: 'cacheTtl' })
   if (machinesAddress != null && typeof machinesAddress !== 'string') throw fail('request.required', { field: 'machinesAddress' })
   if (memoryMirror != null && typeof memoryMirror !== 'string') throw fail('request.required', { field: 'memoryMirror' })
@@ -235,11 +234,10 @@ export function sharedFormOf(body: Record<string, unknown>): SharedForm {
     brief: briefOf(brief),
     chain: rulesOf(chain),
     provider: textOf(provider, 'provider'),
-    models: mapOf(models, 'models', (value) => typeof value === 'string'),
+    profile: profile?.trim() || null,
     accounts: mapOf(accounts, 'accounts', (value) => typeof value === 'string'),
     execution: mapOf(execution, 'execution', (value) => typeof value === 'string'),
     cli: mapOf(cli, 'cli', (value) => typeof value === 'string'),
-    modelPrompts: mapOf(modelPrompts, 'modelPrompts', (value) => typeof value === 'string'),
     // A page from before the shared prompt sends none: form and base then agree and nothing is written.
     prompt: (prompt ?? null) as string | null,
     language: language as Language | null,
@@ -247,9 +245,6 @@ export function sharedFormOf(body: Record<string, unknown>): SharedForm {
     hiddenSkills: linesOf(hiddenSkills, 'hiddenSkills'),
     // A page from before the switch sends none: form and base then agree and nothing is written. `null` — the CLI decides.
     cacheTtl: (cacheTtl === undefined ? DEFAULT_CACHE_TTL : cacheTtl) as CacheTtl | null,
-    autoCompactWindow: body.autoCompactWindow == null ? null : numberOf(body.autoCompactWindow, 'autoCompactWindow'),
-    codexAutoCompactWindow: body.codexAutoCompactWindow == null ? null : numberOf(body.codexAutoCompactWindow, 'codexAutoCompactWindow'),
-    openCodeAutoCompactWindow: body.openCodeAutoCompactWindow == null ? null : numberOf(body.openCodeAutoCompactWindow, 'openCodeAutoCompactWindow'),
     // A page from before the switch sends none: on, as the default, so nothing is written.
     contextHandoffs: contextHandoffs === undefined ? true : switchOf(contextHandoffs, 'contextHandoffs'),
     // A page from before the setting sends none: the default, so nothing is written.

@@ -1,7 +1,7 @@
 import type { TrackerCard } from '../tracker/card.js'
 import { groupChanges, type ChangeField, type TaskChange } from '../tracker/history.js'
 import type { TaskRun } from '../sessions/runs.js'
-import { runLine } from './run-machines.js'
+import { runLine, type RunNames } from './run-machines.js'
 
 const AUTHORS = { person: 'Person', agent: 'Agent', service: 'Even Keel' } as const
 
@@ -17,7 +17,7 @@ const ONE_A_CHANGE: ReadonlySet<ChangeField> = new Set(['label', 'blocks', 'bloc
  * The task's change history as `task_read` gives it on request (BTN-1112): one author's close changes under one head,
  * a line a field. A description says only how many lines changed: the text itself is the description above.
  */
-export function historyText(card: Pick<TrackerCard, 'history' | 'comments'>, names: (machine: string) => string = (id) => id): string {
+export function historyText(card: Pick<TrackerCard, 'history' | 'comments'>, names: RunNames = { machine: (id) => id, profile: (id) => id }): string {
   if (card.history === undefined) return "## History\n\nthis tracker keeps the history itself; it is not read here"
   const groups = groupChanges(card.history, card.comments.map((each) => each.at))
   if (groups.length === 0) return '## History\n\nnone'
@@ -28,7 +28,7 @@ export function historyText(card: Pick<TrackerCard, 'history' | 'comments'>, nam
   return `## History\n\n${blocks.join('\n\n')}`
 }
 
-function changeLine(change: TaskChange, names: (machine: string) => string): string {
+function changeLine(change: TaskChange, names: RunNames): string {
   const word = WORDS[change.field]
   if (change.field === 'created') return word
   if (change.field === 'moved') return `${word} ${change.to ?? '?'}`
@@ -41,7 +41,7 @@ function changeLine(change: TaskChange, names: (machine: string) => string): str
   return `${word} ${value(change.from)} → ${value(change.to)}`
 }
 
-function runText(json: string, names: (machine: string) => string): string {
+function runText(json: string, names: RunNames): string {
   try {
     return runLine(JSON.parse(json) as TaskRun, names)
   } catch {

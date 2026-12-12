@@ -1,6 +1,7 @@
-import type { TaskRun } from '../../../src/sessions/runs.js'
+import { taskRun, type TaskRun } from '../../../src/sessions/runs.js'
 import type { TaskComment } from '../../../src/tracker/card.js'
 import { groupChanges, type ChangeField, type ChangeGroup, type TaskChange } from '../../../src/tracker/history.js'
+import type { RunLook } from '../ui/runLabel.js'
 
 /** How many of the latest entries a long journal shows before "N more". */
 export const JOURNAL_SHOWN = 20
@@ -39,7 +40,7 @@ export function changeAuthor(by: 'person' | 'agent' | 'service', texts: Omit<Aut
  * The run tag of an agent's model as the journal keeps it, `<Provider> | <model>` (`Claude | opus`); `null` — no model
  * or a text of another shape.
  */
-export function journalModel(model: string | null | undefined): TaskRun | null {
+export function journalModel(model: string | null | undefined): RunLook | null {
   if (model == null) return null
   const split = model.indexOf(' | ')
   if (split <= 0) return null
@@ -81,12 +82,14 @@ export function changeRows(group: ChangeGroup): ChangeRow[] {
   return rows
 }
 
-/** The run a `run` change keeps as its JSON; `null` — none (as the project says) or a text it cannot read. */
+/**
+ * The run a `run` change keeps as its JSON, one of before the launch profiles too; `null` — none (as the project says)
+ * or a text it cannot read.
+ */
 export function changeRun(text: string | null): TaskRun | null {
   if (text === null) return null
   try {
-    const run = JSON.parse(text) as Partial<TaskRun>
-    return { provider: run.provider ?? null, model: run.model ?? null, effort: run.effort ?? null }
+    return taskRun(JSON.parse(text) as Partial<TaskRun>)
   } catch {
     return null
   }

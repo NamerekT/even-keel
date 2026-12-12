@@ -518,13 +518,6 @@ export const cardRU = {
       copyName: 'Нажмите, чтобы скопировать имя файла',
     },
     run: {
-      title: 'Запускается на',
-      provider: 'Провайдер',
-      model: 'Модель',
-      asProject: 'Как у проекта',
-      asProjectTip: (value: string) => `Как у проекта: ${value}`,
-      effort: 'Усилие',
-      effortNone: 'по умолчанию',
       save: 'Сохранить',
       live: 'На задаче идёт сессия: изменение — со следующей сессии.',
       machines: 'Машины',

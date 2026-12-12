@@ -2,7 +2,7 @@
 
 The rest of the settings by key, as on [Configuration](config.md): the bold name in a row is where the page has the same setting.
 
-A project can set its own value of the `ci` keys, its commands, `pullRequests`, `provider`, `models`, `accounts`, `brief`, `prompt`, `promptLanguage`, `standards`, `protection`, `contextHandoffs`, `stats.checkpointTokens`, `stats.checkpointShares`, `cacheTtl` and the three auto-compaction windows, as `projects[].<key>` in the file and under the same name in its settings; the project's value wins. The other keys are shared only. A project's `null` for a key is its own value, not "as shared". A change applies to new sessions; running ones keep what they started with, unless the row says otherwise.
+A project can set its own value of the `ci` keys, its commands, `pullRequests`, `profile`, `provider`, `accounts`, `brief`, `prompt`, `promptLanguage`, `standards`, `protection`, `contextHandoffs`, `stats.checkpointTokens`, `stats.checkpointShares` and `cacheTtl`, as `projects[].<key>` in the file and under the same name in its settings; the project's value wins. The other keys are shared only. A project's `null` for a key is its own value, not "as shared". A change applies to new sessions; running ones keep what they started with, unless the row says otherwise.
 
 ## CI, checks and pull requests
 
@@ -23,20 +23,20 @@ All of them are in **Settings** → **Check and CI** and on a project's **Check 
 
 ## Sessions and agents
 
-Most of these are in **Settings** → **Providers and models**; the project's own are on its **Sessions** tab.
+The first four are in **Settings** → **Launch profiles**, most of the others in **Settings** → **Providers and models**; the project's own are on its **Sessions** tab.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `provider` | `claude` | **Provider**: what sessions run on — `claude`, `codex`, `opencode` or `copilot` ([Agents](agents.md#what-each-agent-has)). A task's own run, set on its card, can override it |
-| `models` | `{ "claude": "opus" }` | **Model**, by provider, as the CLI takes it: `{ "claude": "sonnet", "codex": "gpt-5.6-luna", "copilot": "gpt-6-luna" }`. A provider without one — the CLI's own default (for Codex the model of its `config.toml`, for Copilot `auto`). OpenCode's model is `<provider>/<model>` and is kept per service its account signs in to: `{ "opencode/anthropic": "anthropic/claude-sonnet-5-5" }`; the keys are `opencode/openai`, `opencode/anthropic`, `opencode/openrouter`, `opencode/github-copilot`, `opencode/opencode-go` and `opencode/opencode` (no sign-in). A project's entry overrides the shared one of that provider only |
-| `accounts` | `{ "claude": "global", "codex": "codex" }` | **Account**, by provider, named by its folder (shown in the tip of the account's icons on `/accounts`), not by its name. This account is the one the header shows and switches first; the header also shows the limits of every other account a project runs on. An account named here or in a project cannot be removed. OpenCode and Copilot have no default account: add one on `/accounts` ([Accounts](accounts.md)) |
+| `profiles` | one for each agent found at the first start | **Profiles**, shared only: the launch profiles a project or a task can run on ([Launch profiles](sessions.md#launch-profiles)), each `{ "id": "careful", "name": "Sonnet, careful", "provider": "claude", "model": "sonnet", "effort": "high", "window": 300000, "prompt": "Check the tests." }`. Only `id` and `name` are required. `provider` is the agent: `claude`, `codex`, `opencode` or `copilot`. `model` is as the agent's CLI takes it, an OpenCode one as `<provider>/<model>`; without one it is the agent's default (Claude's `opus`, the model of Codex's `config.toml`, Copilot's `auto`). `window` is the auto-compaction window in whole tokens |
+| `profile` | none | **Profile and account**: the `id` of the profile sessions start on; none — the agent's default model. A task's own choice, made on its card, comes first |
+| `provider` | `claude` | the agent of the account sessions run on ([Agents](agents.md#what-each-agent-has)); the page writes it with the account. The profile must be of the same agent, or the chain waits and says why |
+| `accounts` | `{ "claude": "global", "codex": "codex" }` | the account of each agent, named by its folder (shown in the tip of the account's icons on `/accounts`), not by its name. This account is the one the header shows and switches first; the header also shows the limits of every other account a project runs on. An account named here or in a project cannot be removed. OpenCode and Copilot have no default account: add one on `/accounts` ([Accounts](accounts.md)) |
 | `cli.<provider>` | `system` | **CLI version** per provider ([CLI copies](agents.md#cli-copies)): `system` — **Yours**, your installed CLI; `checked` — **Checked**, Even Keel's copy of the version it was checked against, downloaded after you agree; `latest` — **Latest**, its copy of the newest release, offered only where you cannot install the CLI (Docker, an npm global folder you cannot write to). A failed download goes back to `system`, except for Claude on the Agent SDK, which needs a copy and stays on `checked` |
 | `execution` | `{}` | **Execution**, shared only. `claude`: `auto` (the default), `bg` or `sdk` — [Two ways to run a session](agents.md#two-ways-to-run-a-session); `sdk` with `cli.claude` `system` is an error. `codex`: `bypass` — **Without the sandbox**, no sandbox and no automatic reviewer, needed under the Windows service ([Codex](agents.md#codex-preview)) |
 | `cliCheck` | `false` | **Check new CLI versions on this machine**: a short live check of a new CLI version, and weekly of the checked one, in the account folder your projects use. It holds that account's chains for a few minutes and spends its limits ([Checking a new CLI version](agents.md#checking-a-new-cli-version)) |
 | `switchOnLimit` | `false` | **Go on where a limit is left** in **Settings** → **Chain**, shown while the hub has more than one machine: a task not started yet goes to another machine whose account has limit left, instead of waiting for the reset; a started task stays. Running chains on several of your own paid accounts may be read as getting around a usage limit, so the page turns it on only after a warning, and the risk is yours |
 | `brief` | `null` | **Task description in the prompt** in **Settings** → **Chain**: the session gets the task's title and description in its first message. `null` — automatic: only when the session cannot read the task itself (no package of the project brings its tracker's MCP server). With `false` and nothing to read the task with, the chain pauses with buttons to turn one of them on |
 | `prompt` | none | **Prompt**: text added to every new session's prompt, whatever agent runs it ([Prompts](sessions.md#prompts)); a project's own `prompt` comes after the shared one |
-| `modelPrompts` | `{}` | **Model prompts**: ordered prompts by `provider \| model` pattern, such as `{ "Claude \| haiku*": "Keep answers short.", "* \| *sonnet*": "Check the tests." }` ([Model prompts](sessions.md#model-prompts)) |
 | `promptLanguage` | `language`, then `en` | **Language of session prompts**: the language of the prompts Even Keel sends to sessions |
 | `projects[].standards` | `[]` | **Standards** on the project's **Sessions** tab ([Standards](sessions.md#standards)): each `{ "doc": "docs/design.md", "files": ["**/*.tsx"], "except": ["**/*.test.*"], "shots": true }` — a document in the repository, the masks of the files it guards and of those it leaves alone, and whether a branch that changed them waits for screenshots and answers before its merge; each document once |
 | `protection` | every built-in group on | **Protection** in **Settings** → **Sessions** ([Protection setting](reference.md#protection-setting)) |
@@ -45,7 +45,7 @@ Most of these are in **Settings** → **Providers and models**; the project's ow
 
 ## Context, cache and handoffs
 
-All of them are in **Settings** → **Sessions**, except the windows, which are in **Providers and models**.
+All of them are in **Settings** → **Sessions**. The auto-compaction window belongs to a [launch profile](sessions.md#launch-profiles).
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -56,9 +56,6 @@ All of them are in **Settings** → **Sessions**, except the windows, which are 
 | `cacheTtl` | `null` | **Prompt cache lifetime** of chain sessions, `"5m"` or `"1h"`; `null` leaves it to Claude Code (1 hour on a subscription, 5 minutes on an API key). With `keepWarm` on, 5 minutes is cheaper at API prices, not necessarily within a subscription's limits ([Which cache lifetime](sessions.md#which-cache-lifetime)). Project chats always use 1 hour |
 | `keepWarm` | `2` | **Keep the cache of a waiting session warm, hours**, 0–24: how long the cache of a Claude Code or Codex chain session waiting for your reply is kept warm, from its last answer; `0` — off. It spends the account's limits ([Keeping a waiting session warm](sessions.md#keeping-a-waiting-session-warm)) |
 | `chatSessions` | `3` | **Live project chat sessions per machine**. A chat's session also stops once its prompt cache has expired; the chat stays in the list, and your next message resumes it with the same context. A chat starting past this number stops the longest idle chat on its machine, never one that works or waits for you; when all are busy it starts anyway |
-| `autoCompactWindow` | `null` | **Auto-compaction window** in the Claude Code block, whole tokens: the window Claude chain sessions compact their context against. `null` — the account's own window. Hand sessions keep the account's window |
-| `codexAutoCompactWindow` | `null` | **Auto-compaction window** in the Codex block: the context window of Codex chain sessions, which compact about 32k before it; `null` — the model's own. Hand sessions and `config.toml` are left alone |
-| `openCodeAutoCompactWindow` | `null` | **Auto-compaction window** in the OpenCode block: the same for OpenCode chain sessions, as a ceiling — a model whose own window is smaller keeps its own. Copilot has no such setting |
 
 ## Statistics
 

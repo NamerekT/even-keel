@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseConfig } from '../config.js'
 import { folderHere, type FolderHere } from '../machine/account-here.js'
-import type { TaskRun } from '../sessions/runs.js'
+import { taskRun, type TaskRun } from '../sessions/runs.js'
 import { wireChoiceFor, wirePlanFor, type ChoiceContext } from './accounts.js'
 
 /** A machine whose folders are `here`; `folderOf` maps the hub's folder to one of them, null — none of that account. */
@@ -37,9 +37,9 @@ describe('the launch choice on a machine (BTN-1311)', () => {
   })
 
   it('keeps a task\'s own run on its agent instead of falling back when the machine lacks that account', () => {
-    const run: TaskRun = { provider: 'codex', model: null }
+    const run = taskRun({ provider: 'codex', account: { provider: 'codex', key: 'codex' } })
     const ctx = machine((key) => (key === 'codex' ? null : key), { main: 'claude' }, run)
-    expect(wireChoiceFor(ctx)(undefined, 'A-1')).toMatchObject({ provider: 'codex', account: '', absent: 'codex', fallback: null })
+    expect(wireChoiceFor(ctx)(undefined, 'A-1')).toMatchObject({ provider: 'codex', account: '', absent: 'codex' })
     const plan = wirePlanFor({ ...ctx, unattended: () => false, promptLanguage: () => 'en' })('A-1', 'Go')
     expect(plan).toMatchObject({ provider: 'codex', absent: 'codex' })
   })
@@ -51,8 +51,8 @@ describe('the launch choice on a machine (BTN-1311)', () => {
       for (let task = 0; task < 50; task += 1) choiceFor('P', `A-${task}`)
       choiceFor('P')
     })
-    expect(asked.sort()).toEqual(['codex', 'main'])
+    expect(asked).toEqual(['main'])
     choiceFor('P', 'A-1')
-    expect(asked).toHaveLength(4)
+    expect(asked).toHaveLength(2)
   })
 })

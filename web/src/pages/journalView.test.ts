@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { taskRun } from '../../../src/sessions/runs.js'
 import type { TaskComment } from '../../../src/tracker/card.js'
 import type { TaskChange } from '../../../src/tracker/history.js'
 import { changeRows, changeRun, journalAuthor, journalItems, journalModel, journalWindow, JOURNAL_SHOWN, repliesOf } from './journalView.js'
@@ -75,7 +76,10 @@ describe('journalItems (BTN-1112)', () => {
   })
 
   it('reads a run change back, and none for no run', () => {
-    expect(changeRun('{"provider":"codex","model":"gpt-example","effort":"high"}')).toEqual({ provider: 'codex', model: 'gpt-example', effort: 'high' })
+    // An entry written before the profiles (BTN-2104) has the three fields alone.
+    expect(changeRun('{"provider":"codex","model":"gpt-example","effort":"high"}')).toEqual(taskRun({ provider: 'codex', model: 'gpt-example', effort: 'high' }))
+    const run = taskRun({ profile: 'deep', account: { provider: 'claude', key: 'work' } })
+    expect(changeRun(JSON.stringify(run))).toEqual(run)
     expect(changeRun(null)).toBeNull()
     expect(changeRun('not json')).toBeNull()
   })

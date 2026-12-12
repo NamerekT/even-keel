@@ -12,6 +12,7 @@ import {
   PipelineIcon,
   PlugIcon,
   ServerIcon,
+  StackIcon,
   StatsChartIcon,
   SystemThemeIcon,
   TerminalIcon,
@@ -34,6 +35,7 @@ const NOTIFICATIONS: Icon = BellIcon
 export const SHARED_ICONS: Record<SharedGroupId, Icon> = {
   trackers: TRACKER,
   models: ChipIcon,
+  launch: StackIcon,
   packages: PlugIcon,
   machines: MACHINES,
   chain: OrderIcon,

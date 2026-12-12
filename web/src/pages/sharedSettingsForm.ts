@@ -11,13 +11,7 @@ import { providerMap, providerValues } from './settingsRun.js'
 
 export const EXECUTED = Object.keys(EXECUTION_MODES)
 
-const sameLines = sameBy(['hiddenSkills', 'allowedHosts', 'moves', ...RULE_KEYS])
-export const same = (key: string, a: Value, b: Value) =>
-  key === 'modelPrompts' ? JSON.stringify(promptsOf(a as string)) === JSON.stringify(promptsOf(b as string)) : sameLines(key, a, b)
-
-/** The prompt rows of the draft (a JSON list of `[model, prompt]`), blank ones left out. */
-export const promptsOf = (text: string): [string, string][] =>
-  (JSON.parse(text) as [string, string][]).map(([model, prompt]): [string, string] => [model.trim(), prompt.trim()]).filter(([model, prompt]) => model !== '' && prompt !== '')
+export const same = sameBy(['hiddenSkills', 'allowedHosts', 'moves', ...RULE_KEYS])
 
 export const valuesOf = (form: SharedForm): Values => ({
   protection: protectionText(form.protection),
@@ -25,19 +19,15 @@ export const valuesOf = (form: SharedForm): Values => ({
   brief: form.brief === null ? '' : String(form.brief),
   ...rulesText(form.chain),
   provider: form.provider,
-  ...providerValues('models', form.models),
+  profile: form.profile ?? '',
   ...providerValues('accounts', form.accounts),
   ...providerValues('execution', form.execution, EXECUTED),
   ...providerValues('cli', form.cli),
-  modelPrompts: JSON.stringify(Object.entries(form.modelPrompts)),
   prompt: form.prompt ?? '',
   language: form.language ?? '',
   promptLanguage: form.promptLanguage,
   hiddenSkills: form.hiddenSkills.join('\n'),
   cacheTtl: form.cacheTtl ?? '',
-  autoCompactWindow: form.autoCompactWindow === null ? '' : String(form.autoCompactWindow),
-  codexAutoCompactWindow: form.codexAutoCompactWindow === null ? '' : String(form.codexAutoCompactWindow),
-  openCodeAutoCompactWindow: form.openCodeAutoCompactWindow === null ? '' : String(form.openCodeAutoCompactWindow),
   keepWarm: String(form.keepWarm),
   chatSessions: String(form.chatSessions),
   attachmentLimit: String(form.attachmentLimit),
@@ -83,10 +73,6 @@ export function formOf(values: Values): SharedForm | undefined {
   const numbers = ['parallel', 'minTasks', 'minSessions', 'days', 'keepWarm', 'attachmentLimit', 'backupKeep', 'chatSessions'].map((key) => wholeOf(text(key), 0))
   const [warn, danger, otherBelow] = ['warn', 'danger', 'otherBelow'].map((key) => amountOf(text(key)))
   const checkpointTokens = countFrom(text('checkpointTokens'), 0)
-  const autoCompactWindow = countFrom(text('autoCompactWindow'), 1)
-  const codexAutoCompactWindow = countFrom(text('codexAutoCompactWindow'), 1)
-  const openCodeAutoCompactWindow = countFrom(text('openCodeAutoCompactWindow'), 1)
-  if (autoCompactWindow === undefined || codexAutoCompactWindow === undefined || openCodeAutoCompactWindow === undefined) return undefined
   const waitMinutes = minutesOf(text('wait'))
   const [parallel, minTasks, minSessions, days, keepWarm, attachmentLimit, backupKeep, chatSessions] = numbers
   const moves = linesOf(text('moves')).map(pairOf)
@@ -100,20 +86,16 @@ export function formOf(values: Values): SharedForm | undefined {
     brief: text('brief') === '' ? null : text('brief') === 'true',
     chain: rulesOf(values as Record<(typeof RULE_KEYS)[number], Value>),
     provider: text('provider'),
-    models: providerMap('models', values),
+    profile: text('profile') === '' ? null : text('profile'),
     accounts: providerMap('accounts', values),
     execution: providerMap('execution', values, EXECUTED),
     cli: providerMap('cli', values),
-    modelPrompts: Object.fromEntries(promptsOf(text('modelPrompts'))),
     prompt: text('prompt').trim() === '' ? null : text('prompt'),
     language: language === '' ? null : (language as Language),
     promptLanguage: text('promptLanguage') as Language,
     protection,
     hiddenSkills: linesOf(text('hiddenSkills')),
     cacheTtl: text('cacheTtl') === '' ? null : (text('cacheTtl') as CacheTtl),
-    autoCompactWindow,
-    codexAutoCompactWindow,
-    openCodeAutoCompactWindow,
     contextHandoffs: values.contextHandoffs as boolean,
     keepWarm: keepWarm!,
     chatSessions: chatSessions!,

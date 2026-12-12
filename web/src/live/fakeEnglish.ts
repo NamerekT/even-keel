@@ -66,6 +66,10 @@ const ENGLISH: Record<string, string> = {
   '[ABC-3] Новая схема конфигурации': '[ABC-3] New config schema',
   '[ABC-4] Ретраи загрузки': '[ABC-4] Download retries',
   '[ABC-5] Экспорт отчёта': '[ABC-5] Report export',
+  'Основной': 'Main',
+  'Глубокий': 'Deep',
+  'Быстрый': 'Quick',
+  'Бесплатный': 'Free',
 }
 
 /** A copy of `value` with every string of the dictionary in English. */

@@ -5,7 +5,7 @@ import { outdatedDaemonView } from '../agent/versions.js'
 import { archivedShown, withClosedAt } from '../chain/archive.js'
 import { archivePage } from '../chain/archive-pages.js'
 import { outsideArchivePage, outsideTasks } from '../chain/outside.js'
-import { fallbacksSince, fixEpisodes, launchDays, taskSessions, type TaskSession } from '../chain/launches.js'
+import { fixEpisodes, launchDays, taskSessions, type TaskSession } from '../chain/launches.js'
 import { spentLimit } from '../chain/limitNotice.js'
 import { ciViews } from '../ci/wiring.js'
 import { idPrefixOf, projectLabels, readerIds, runSettings } from '../config.js'
@@ -200,11 +200,6 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
       return Object.keys(waits).length === 0 ? [] : [[project, waits]]
     })),
     jobs: stepJobs.view(),
-    fallbacks: fallbacksSince(ctx.launches, new Date(Date.now() - ctx.FALLBACK_TOAST_MS)).map(({ at, task, project, fallback }) => ({
-      at,
-      task,
-      notice: ctx.noAccountFor(task, fallback, runSettings(ctx.configStore.current, project).provider),
-    })),
     mailbox: ctx.machineLink.sessions.mailbox(),
     changelogs: ctx.changelogs.writtenTasks(),
     forwards: ctx.forwards.view(),

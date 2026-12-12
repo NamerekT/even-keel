@@ -13,7 +13,6 @@ import type { LimitSpent } from '../../src/chain/limitNotice.js'
 import type { LimitHold } from '../../src/chain/relay.js'
 import { PROJECT_COLORS } from '../../src/projects/colors.js'
 import { isOpen, type StatusCategory, type Task, type TaskPriority } from '../../src/tracker/model.js'
-import type { TaskRun } from '../../src/sessions/runs.js'
 import type { Lamp } from '../../src/sessions/agents.js'
 import type { CacheTtl, CacheWindow, TokenTotals } from '../../src/sessions/transcript.js'
 import type { UsageHealth } from '../../src/limits/usage.js'
@@ -25,6 +24,7 @@ import { shownWork } from '../../src/shown-work.js'
 import { limitHeld, taskLamp } from './taskLamp.js'
 import { completionTasks, landingTasks, needsReply } from './completion.js'
 import { laneOfTask, lanesOf, pinnedMachines, taskMachines, type TaskMachine } from './lanes.js'
+import { runLookOf, type RunLook } from './ui/runLabel.js'
 
 type CiWait = NonNullable<ActiveChain['ciWait']>
 type LimitsWait = NonNullable<ActiveChain['limitsWait']>
@@ -76,7 +76,7 @@ export interface ChainBlock {
   ancestors?: readonly string[]
   labels: string[]
   /** What the task's sessions run on where its card set it (`state.runs`); `null` — as the project says. */
-  run: TaskRun | null
+  run: RunLook | null
   session: SessionView | null
   sessions: TaskSession[]
   limit: LimitHold | null
@@ -585,7 +585,7 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
       parent: task?.parent ?? null,
       ...(task !== undefined && { ancestors: ancestorsOf(task) }),
       labels: task?.labels ?? [],
-      run: state.runs[project]?.[id] ?? null,
+      run: runLookOf(state.runs[project]?.[id], state),
       session,
       sessions,
       limit: pendingOf(lane),

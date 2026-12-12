@@ -46,8 +46,7 @@ export function headerLevels(ctx: HeaderContext): AccountLevel[] {
   const choice = runChoice(run, ctx.project, ctx.hasAccount)
   const pinned = current && ctx.current?.sessionId ? ctx.sessionAccount(ctx.current.sessionId) : undefined
   const account = pinned ?? choice.account
-  const labelled = (run?.provider ?? null) !== null && choice.fallback === null
-  const levels: AccountLevel[] = task && (labelled || account !== project) ? [{ account, source: 'task', task: task.id }] : []
+  const levels: AccountLevel[] = task && ((run?.account ?? null) !== null || account !== project) ? [{ account, source: 'task', task: task.id }] : []
   levels.push(...inherited)
   return levels.filter((each, index) => levels.findIndex((other) => other.account === each.account) === index)
 }

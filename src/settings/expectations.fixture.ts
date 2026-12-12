@@ -6,9 +6,6 @@ const common = {
   prompt: null,
   promptLanguage: 'en' as const,
   cacheTtl: null,
-  autoCompactWindow: null,
-  codexAutoCompactWindow: null,
-  openCodeAutoCompactWindow: null,
   contextHandoffs: true,
   protection: { disabled: [], claude: [], codex: [], copilot: [], opencode: [] },
   ci: { guard: true, kinds: ['forgejo', 'github', 'gitlab'], waitMinutes: null, recheckMain: true, fixTask: false, rerunFailed: true },
@@ -43,8 +40,8 @@ const project: ProjectSettings = {
   badge: null,
   changelog: 'CHANGELOG.md',
   standards: [],
+  profile: null,
   provider: null,
-  models: {},
   accounts: {},
   ...checkpoint,
   ownLeaks: {},
@@ -77,12 +74,12 @@ export function configDefaults(projects: Record<string, string> = {}): EvenKeelC
     briefs: each(() => null),
     settings: each(() => projectDefaults()),
     context: { warn: 50, danger: 80 },
+    profiles: [],
+    profile: null,
     provider: 'claude',
-    models: { claude: 'opus' },
     accounts: { claude: 'global', codex: 'codex' },
     execution: { claude: 'auto', codex: 'sandbox' },
     cli: { claude: 'system', codex: 'system', opencode: 'system', copilot: 'system' },
-    modelPrompts: {},
     stats: { compare: { minTasks: 5, minSessions: 10, days: 7 }, moves: {}, otherBelow: 0, ...checkpoint },
     language: null,
     hiddenSkills: ['update-config', 'keybindings-help', 'fewer-permission-prompts', 'loop', 'schedule', 'init', 'claude-api', 'claude-in-chrome', 'plugin-authoring', 'artifact-design', 'artifact-diagramming', 'artifact-capabilities', 'dataviz', 'steward', 'ship-local', 'run', 'claude-approvals'],
@@ -111,6 +108,6 @@ export const projectFormDefaults = (overrides: Partial<ProjectForm> = {}): Proje
 })
 
 export function sharedFormDefaults(): SharedForm {
-  const { projects, keys, names, rules, ownRules, slots, colors, trackers, trackerProjects, feeds, moves, briefs, settings, unattended, trimTools, homeShowTests, statsShowTests, tally, cacheTrial, ...shared } = configDefaults()
+  const { projects, keys, names, rules, ownRules, slots, colors, trackers, trackerProjects, feeds, moves, briefs, settings, unattended, trimTools, homeShowTests, statsShowTests, tally, cacheTrial, profiles, ...shared } = configDefaults()
   return shared
 }

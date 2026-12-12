@@ -32,15 +32,6 @@ describe('Dispatcher', () => {
     expect(log.at(-1)).toContain('ABC-1 was not moved on its start')
   })
 
-  it('notes in the launch log the provider of the run of a task the launch could not honour', async () => {
-    const { dispatcher, journal } = setup({ fallback: { 'ABC-1': 'codex' } })
-    dispatcher.setTasks('ABC', [task('ABC-1')])
-    dispatcher.start('ABC')
-    await dispatcher.idle()
-
-    expect(journal).toEqual([{ at: '2026-09-26T12:00:00.000Z', project: 'ABC', task: 'ABC-1', sessionId: 'session-1', fallback: 'codex' }])
-  })
-
   it('leaves a task labelled for a manual run out of the chain', async () => {
     const { dispatcher, launched } = setup({ rules: { ABC: { ...DEFAULT_RULES, excludedLabels: ['Manual'] } } })
     dispatcher.setTasks('ABC', [{ ...task('ABC-1'), labels: ['Manual'] }, task('ABC-2')])
@@ -694,6 +685,25 @@ describe('Dispatcher', () => {
     await dispatcher.idle()
     expect(launched).toEqual([])
     expect(dispatcher.state.active[0]).toMatchObject({ paused: true, error: missing })
+
+    options.trackerBlock = undefined
+    dispatcher.check()
+    await dispatcher.idle()
+    expect(launched).toEqual(['ABC/ABC-1'])
+    expect(dispatcher.state.active[0]).toMatchObject({ paused: false, error: null })
+  })
+
+  it.each([
+    notice('chain.profileAgent', { task: 'ABC-1', agent: 'Codex', account: 'main', accountAgent: 'Claude' }),
+    notice('chain.noAccount', { task: 'ABC-1', agent: 'Codex', account: 'codex' }),
+  ])('waits paused on $code and goes on by itself once the profile and the account go together (BTN-2104)', async (reason) => {
+    const options: SetupOptions = { trackerBlock: reason }
+    const { dispatcher, launched } = setup(options)
+    dispatcher.setTasks('ABC', [task('ABC-1')])
+    await dispatcher.start('ABC')
+    await dispatcher.idle()
+    expect(launched).toEqual([])
+    expect(dispatcher.state.active[0]).toMatchObject({ paused: true, error: reason })
 
     options.trackerBlock = undefined
     dispatcher.check()

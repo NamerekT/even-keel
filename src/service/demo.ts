@@ -5,7 +5,7 @@ import { runSettings, type EvenKeelConfig } from '../config.js'
 import { DEMO_ACCOUNT, DEMO_AGENT } from '../demo/model.js'
 import { DemoService } from '../demo/service.js'
 import { runGit } from '../git/run.js'
-import type { RunSettings } from '../sessions/launch.js'
+import { plainRun, type RunSettings } from '../sessions/launch.js'
 import type { ServiceContext } from '../service.js'
 
 type DemoContext = Pick<ServiceContext,
@@ -30,7 +30,7 @@ type DemoContext = Pick<ServiceContext,
 >
 
 /** The demo project runs on the demo's agent and account, whatever the settings say: no config row names them. */
-const DEMO_RUN: RunSettings = { provider: DEMO_AGENT, models: {}, accounts: { [DEMO_AGENT]: DEMO_ACCOUNT } }
+const DEMO_RUN: RunSettings = plainRun(DEMO_AGENT, DEMO_ACCOUNT)
 
 /** The run settings of a project, the demo's own for the demo project (BTN-776). */
 export function runOf(ctx: { configStore: { readonly current: EvenKeelConfig }; demo: { owns(project: string | undefined): boolean } }, project: string | undefined): RunSettings {

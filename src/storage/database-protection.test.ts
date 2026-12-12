@@ -1,8 +1,9 @@
 import { PGlite } from '@electric-sql/pglite'
 import { expect, it } from 'vitest'
+import { currentConfig } from './config.fixture.js'
 import { databaseVersion, openDatabase, STEPS } from './database.js'
 import { ABC, fixture, schemaOf } from './database.fixture.js'
-import { currentConfig, manualKept } from './migrations.js'
+import { manualKept } from './migrations.js'
 import { SCHEMA_VERSION } from './schema.js'
 
 const TRACKERS = ['deleteHuly', 'deleteGithub', 'deleteGitlab', 'deleteLinear', 'deleteJira']

@@ -1,0 +1,143 @@
+/* Launch profiles (BTN-2104): the picker of a profile with its account, the profile's window, the table of them. */
+
+/* A profile's head in the list: its name and what it runs on, over the accounts it goes with. */
+.launch-pick__head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.launch-pick__name {
+  overflow: hidden;
+  color: var(--fg);
+  text-overflow: ellipsis;
+}
+
+.launch-pick__account {
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 761px) {
+  .add-package--narrow.profile-dialog {
+    width: min(560px, calc(100vw - 32px));
+  }
+}
+
+.profile-dialog__model {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+.profile-dialog__window .settings__stack-control .settings__number {
+  width: 160px;
+}
+
+.profile-dialog__prompt {
+  resize: vertical;
+}
+
+.profile-dialog__lead {
+  margin: 0;
+}
+
+.profile-dialog__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.profile-dialog__key {
+  font-family: var(--mono);
+}
+
+.launch-profiles__table {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.launch-profiles__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 96px 24px;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 40px;
+  padding: var(--space-4) var(--space-12);
+}
+
+.launch-profiles__row + .launch-profiles__row {
+  border-top: 1px solid var(--border);
+}
+
+.launch-profiles__row--head {
+  min-height: 32px;
+  color: var(--fg-muted);
+  font-size: var(--text-11);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.launch-profiles__cell {
+  display: flex;
+  min-width: 0;
+}
+
+.launch-profiles__name {
+  min-width: 0;
+  min-height: 24px;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.launch-profiles__name:hover {
+  color: var(--accent);
+}
+
+.launch-profiles__name:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.launch-profiles__none {
+  color: var(--fg-muted);
+}
+
+.launch-profiles__used {
+  white-space: nowrap;
+  text-decoration: underline dotted var(--fg-muted);
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .profile-dialog__model {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The model goes under the name; the count and the menu keep their column. */
+  .launch-profiles__row {
+    grid-template-columns: minmax(0, 1fr) auto 24px;
+    row-gap: var(--space-4);
+    padding-block: var(--space-8);
+  }
+
+  .launch-profiles__row > :nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .launch-profiles__row--head > :nth-child(2) {
+    display: none;
+  }
+}

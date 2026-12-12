@@ -131,10 +131,10 @@ export function fakeRelabel(state: EvenKeelState, id: string, change: LabelChang
 }
 
 /** The `task/run` command: the run kept for the task, or dropped when nothing is set. */
-export function fakeSetRun(state: EvenKeelState, id: string, body: { provider?: unknown; model?: unknown; effort?: unknown; machines?: unknown }): EvenKeelState {
+export function fakeSetRun(state: EvenKeelState, id: string, body: Record<string, unknown>): EvenKeelState {
   const project = state.tasks.find((task) => task.id === id)?.project
   if (project === undefined) return state
-  const run = taskRunOf(body)
+  const run = taskRunOf(body, state.config.profiles)
   const { [id]: _, ...rest } = state.runs[project] ?? {}
   return { ...state, runs: { ...state.runs, [project]: run === null ? rest : { ...rest, [id]: run } } }
 }

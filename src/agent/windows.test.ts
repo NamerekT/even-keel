@@ -40,6 +40,19 @@ describe('ContextWindows', () => {
     expect(cache.peek('a', 'opus', 'OLD-1')).toBe(250_000)
   })
 
+  it("tells the model's own window by the answers it has, without asking and without the launches' own windows (BTN-2104)", async () => {
+    const { cache, state } = cacheOf({ opus: 250_000 })
+    expect(cache.kept('a', 'opus')).toBeNull()
+    cache.peek('a', 'opus', 'ABC-1', '{"autoCompactWindow":250000}')
+    await cache.idle()
+    expect(cache.kept('a', 'opus')).toBeNull()
+    cache.peek('a', 'opus', 'ABC-1', '{"model":"opus"}')
+    await cache.idle()
+    expect(cache.kept('a', 'opus')).toBe(250_000)
+    expect(cache.kept('b', 'opus')).toBeNull()
+    expect(state.probes).toHaveLength(2)
+  })
+
   it('knows nothing at first, asks the agent in the background, and answers from then on without asking again', async () => {
     const { cache, state } = windows({ opus: 250_000 })
     expect(cache.peek('mykey', 'opus')).toBeNull()

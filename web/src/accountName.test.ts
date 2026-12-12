@@ -4,7 +4,6 @@ import { AGENT_NAMES } from '../../src/account/name.js'
 import { accountEn } from './i18n/account-en.js'
 import { accountRu } from './i18n/account-ru.js'
 import { accountName, accountOf, folderLabel, sameAccountAs } from './accountName.js'
-import { accountOptions } from './pages/settingsRun.js'
 
 const entry = (key: string, agent: string, email: string | null, extra: Partial<AccountEntry> = {}): AccountEntry => ({
   key,
@@ -102,19 +101,7 @@ describe('sameAccountAs (BTN-528)', () => {
   })
 })
 
-describe('folderLabel and accountOptions', () => {
-  it('keeps a Copilot Free folder visible with a reason it cannot be selected, a paid one selectable (BTN-574)', () => {
-    const only = entry('opencode', 'opencode', null)
-    only.status!.subscriptionType = 'github-copilot'
-    only.limits = { fiveHour: null, sevenDay: null, updatedAt: '2026-11-20T00:00:00.000Z', source: 'api', freePlan: true }
-    const listed = { active: only.key, accounts: [only], login: null, loginBlock: null, apps: [], pool: [], missing: [] }
-    expect(accountOptions(listed, 'opencode', only.key)[0]).toMatchObject({ value: only.key, unavailable: expect.stringContaining('Copilot Free') })
-    only.limits = { fiveHour: null, sevenDay: null, updatedAt: '2026-11-20T00:00:00.000Z', source: 'api' }
-    expect(accountOptions(listed, 'opencode', only.key)[0]?.unavailable).toBeUndefined()
-    only.limits.freePlan = true
-    only.status!.subscriptionType = 'github-copilot, openai'
-    expect(accountOptions(listed, 'opencode', only.key)[0]?.unavailable).toBeUndefined()
-  })
+describe('folderLabel and accountOf', () => {
   const accounts = [entry('global', 'claude', 'john.doe@example.com'), entry('opencode', 'opencode', null), entry('opencode-2', 'opencode', null)]
   const view: AccountView = { active: 'global', accounts, login: null, loginBlock: null, apps: [], pool: [], missing: [] }
 
@@ -130,17 +117,6 @@ describe('folderLabel and accountOptions', () => {
     expect(accountOf(named, 'jane.roe@example.com')?.key).toBe('work')
     expect(accountOf(named, 'gone@example.com')).toBeUndefined()
     expect(accountOf(undefined, 'work')).toBeUndefined()
-  })
-
-  it('offer the provider\'s folders by that name', () => {
-    expect(accountOptions(view, 'opencode', 'opencode')).toEqual([
-      { value: 'opencode', label: 'OpenCode Zen' },
-      { value: 'opencode-2', label: 'OpenCode Zen 2' },
-    ])
-    expect(accountOptions(view, 'claude', 'gone')).toEqual([
-      { value: 'global', label: 'john.doe@example.com' },
-      { value: 'gone', label: 'gone' },
-    ])
   })
 })
 

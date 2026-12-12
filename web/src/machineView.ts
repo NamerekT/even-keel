@@ -41,10 +41,10 @@ export function poolOf(cards: readonly MachineCard[], project: string): MachineC
   return pool.length > 0 ? pool : cards.filter((card) => card.own)
 }
 
-/** The provider a task's sessions run on: its run's, else its project's, else the shared one. */
+/** The agent of the account a task's sessions run on: its run's, else its project's, else the shared one. */
 export function providerOf(state: Pick<EvenKeelState, 'runs' | 'config'>, project: string, task: string | null): string {
   const run = task === null ? undefined : state.runs[project]?.[task]
-  return run?.provider ?? state.config.projects[project]?.provider ?? state.config.shared.provider
+  return run?.account?.provider ?? state.config.projects[project]?.provider ?? state.config.shared.provider
 }
 
 /** Whether a machine may run a provider's task: it has an account of it, or no machine of the pool has one. */
@@ -128,7 +128,7 @@ export function machineChain(blocks: readonly ChainBlock[], state: Pick<EvenKeel
     if (block.fix !== undefined || isFixName(block.id) || isCarryName(block.id)) return card.own ? [untagged(block)] : []
     if (last !== undefined) return last === machine ? [untagged(block)] : []
     const open = block.open || block.locked
-    if (open && (!pooled || !mayRun(card, block.run?.provider ?? providerOf(state, project, null), pool) || !pinnedTo(state, project, block.id, machine))) return []
+    if (open && (!pooled || !mayRun(card, providerOf(state, project, block.id), pool) || !pinnedTo(state, project, block.id, machine))) return []
     return [untagged(block)]
   })
 }

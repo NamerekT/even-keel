@@ -38,7 +38,7 @@ export async function startTask(
   const { task, since } = current
   const own = fix ?? carry
   try {
-    const { sessionId, fallback } =
+    const { sessionId } =
       fix !== undefined
         ? { sessionId: await deps.machine.launchFix(chain.project, task, fix.report, fix.reran === true) }
         : carry !== undefined
@@ -54,7 +54,6 @@ export async function startTask(
       sessionId,
       ...(own !== undefined && { commit: own.commit }),
       ...(feedback !== undefined && { reason: 'review' as const }),
-      ...(fallback !== undefined && { fallback }),
     })
     current.sessionId = sessionId
     delete current.starting

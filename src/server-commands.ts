@@ -12,7 +12,6 @@ import type { PushSubscriptionJson } from './notify/webpush/devices.js'
 import type { ServerDeps } from './server-control.js'
 import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, draftOf, editChoiceOf, feedDraftOf, flagOf, hotkeysOf, joinRequestsOf, labelList, leakNormValuesOf, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, profileRulesOf, projectFormOf, projectOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
 import { cleanMachineSettings } from './service/machine-settings.js'
-import { taskRunOf } from './sessions/runs.js'
 import { restartConfirmation } from './sessions/silence.js'
 
 type Command = (deps: ServerDeps, body: Record<string, unknown>) => void | Promise<void>
@@ -54,6 +53,7 @@ const HUB_ONLY: ReadonlySet<string> = new Set([
   'secret/decline',
   'secret/replace',
   'secret/remove',
+  'launch/remove',
 ])
 
 /** The page's commands by their path after `/api/`: each answers `{ok}`, and the state carries what it did. */
@@ -78,7 +78,7 @@ export const COMMANDS: Record<string, Command> = {
   'task/ready': ({ tasks }, body) => tasks.ready(taskOf(body)),
   'task/unready': ({ tasks }, body) => tasks.unready(taskOf(body)),
   'task/labels': ({ tasks }, body) => tasks.relabel(taskOf(body), { add: labelList(body.add, 'add'), remove: labelList(body.remove, 'remove') }),
-  'task/run': ({ tasks }, body) => tasks.setRun(taskOf(body), taskRunOf(body)),
+  'task/run': ({ tasks }, body) => tasks.setRun(taskOf(body), body),
   'task/milestone':({ tasks }, body) => tasks.moveMilestone(taskOf(body), body.milestone === null ? null : textOf(body.milestone, 'milestone')),
   'session/answer': ({ sessions }, body) => sessions.answer(answerOf(body)),
   'session/mail/dismiss': ({ sessions }, body) => sessions.dismissMail(textOf(body.sessionId, 'sessionId')),
@@ -283,6 +283,7 @@ export const COMMANDS: Record<string, Command> = {
   'secret/replace': ({ askedSecrets }, body) => askedSecrets.replace(projectOf(body), nameOf(body), textOf(body.value, 'value')),
   'secret/remove': ({ askedSecrets }, body) => askedSecrets.remove(projectOf(body), nameOf(body)),
   'stats/tally': ({ tally }, body) => tally.set(tallyModeOf(body.mode), tallyDraftOf(body.server)),
+  'launch/remove': ({ launchProfiles }, body) => launchProfiles.remove(textOf(body.id, 'id'), body.by == null ? null : textOf(body.by, 'by')),
   'profiles/remove': ({ profiles }, body) => profiles.remove(textOf(body.id, 'id')),
   'profiles/default': ({ profiles }, body) => profiles.setDefault(textOf(body.id, 'id')),
   'profiles/disable': ({ profiles }, body) => profiles.setDisabled(textOf(body.id, 'id'), body.disabled === true),

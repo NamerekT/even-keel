@@ -5,8 +5,11 @@ import type { Tracker } from '../tracker/source.js'
 import { didNotAnswer } from '../tracker/link.js'
 import type { TaskComment, TrackerCard } from '../tracker/card.js'
 import { changedAfterEntry, entryLabels, requiredOn, type ChainRules } from '../chain/rules.js'
-import { patchedRun, sameRun, type RunPatch, type TaskRun } from '../sessions/runs.js'
-import { missingModelLine, pinnedPatch, runLine, type PoolMachine } from './run-machines.js'
+import { runProfile } from '../sessions/launch.js'
+import { profileOf } from '../sessions/profiles.js'
+import { sameRun, type TaskRun } from '../sessions/runs.js'
+import { RunChange, type RunChangeDeps } from './run-change.js'
+import { missingModelLine, runLine, type PoolMachine, type RunNames } from './run-machines.js'
 import { Args, checkToolArgs } from './args.js'
 import { TaskRetries, unsavedRetry, type Retry } from './retries.js'
 import { rolesLine, termsOf, type TrackerTerms } from './vocabulary.js'
@@ -18,7 +21,7 @@ import type { NoteWriter } from './carried.js'
 import { handoffWrite } from './handoff.js'
 import { historyText } from './history.js'
 import { outsideWriting, writingAs } from '../tracker/author.js'
-import { BLOCKING, componentName, crossesTrackers, crossRefusal, estimateArg, estimateOf, filesOf, labelName, LINKS, milestoneName, NO_BLOCKING, plannedTask, refusalText, statusName } from './fields.js'
+import { BLOCKING, componentName, crossesTrackers, crossRefusal, estimateArg, estimateOf, filesOf, labelName, LINKS, milestoneName, NO_BLOCKING, plannedTask, refusalText, statusName, type PlannedTask } from './fields.js'
 
 export { refusalText }
 
@@ -50,7 +53,7 @@ export interface TaskReader {
   prefix: string
 }
 
-export interface TasksDeps {
+export interface TasksDeps extends RunChangeDeps {
   db: Queryable
   /**
    * Runs `call` on the reader's tracker; throws when the tracker is off. `write` names a write (`create`, `update`,
@@ -219,9 +222,8 @@ export class TasksTools {
     })
     const run = this.deps.runOf(reader.project, key)
     const shutBy = why === null ? null : { why, labels: why === 'unlabelled' ? entryNames(rules) : requiredOn(rules, card).join(', ') }
-    const text = cardText(card, rev, args.flag('comments'), terms === null ? null : rolesLine(terms), files, run === undefined ? null : this.runText(run), shutBy)
-    const names = this.deps.machineNames?.() ?? {}
-    return args.flag('history') ? `${text}\n\n${historyText(card, (id) => names[id] ?? id)}` : text
+    const text = cardText(card, rev, args.flag('comments'), terms === null ? null : rolesLine(terms), files, run === undefined ? null : this.runText(reader.project, run), shutBy)
+    return args.flag('history') ? `${text}\n\n${historyText(card, this.runNames(reader.project))}` : text
   }
 
   private async create(args: Args, scope: TasksScope): Promise<string> {
@@ -237,7 +239,8 @@ export class TasksTools {
     const batch = async (tracker: Tracker): Promise<string> => {
       const editor = editorOf(tracker)
       const terms = await this.termsOf(tracker, project)
-      const planned = items.map((item, index) => plannedTask(item, index, items.length, terms, reader.prefix, (run) => this.pinned(reader.project, run)))
+      const planned = items.map((item, index) => plannedTask(item, index, items.length, terms, reader.prefix))
+      const runs = await this.plannedRuns(reader.project, planned)
       // Every file is read before anything is created: a refused path refuses the whole batch.
       const uploads = await Promise.all(
         planned.map((each) => (each.attach.length === 0 ? [] : this.uploads(each.attach, scope))),
@@ -263,6 +266,8 @@ export class TasksTools {
             }
             let fresh = false
             try {
+              // Before the task: a profile refused by now leaves no task without its run.
+              const { run, notes: said } = (await runs[index]?.after(undefined)) ?? { run: null, notes: [] }
               const found = started === undefined || editor.markers === undefined ? null : await editor.markers.find(project, started)
               if (found === null) {
                 retry.ids[index] = await editor.create(project, draft, notes[index], marker)
@@ -272,10 +277,10 @@ export class TasksTools {
                 notes[index]!.push('found in the tracker after an interrupted call')
                 retry.ids[index] = found
               }
-              if (each.run !== null) {
-                this.deps.setRun(reader.project, retry.ids[index]!, each.run)
-                await editor.noteRun?.(retry.ids[index]!, null, each.run)
-                notes[index]!.push(`run ${this.runText(each.run)}`, ...this.modelWarning(reader.project, retry.ids[index]!, each.run))
+              if (run !== null) {
+                this.deps.setRun(reader.project, retry.ids[index]!, run)
+                await editor.noteRun?.(retry.ids[index]!, null, run)
+                notes[index]!.push(`run ${this.runText(reader.project, run)}`, ...said, ...this.modelWarning(reader.project, retry.ids[index]!, run))
               }
             } catch (error) {
               // The tracker took the task and refused only the rest of it: it is created, and a repeat must skip it (BTN-1166).
@@ -400,6 +405,7 @@ export class TasksTools {
       if (attach.length > 0) filesOf(editor, terms, reader.prefix)
       return { fields, add, terms, files: attach.length === 0 ? [] : await this.uploads(attach, scope) }
     }
+    const changes = new Map<string, RunChange>()
     /** The writes of one task; `said` holds what changed, also when a later write throws. */
     const apply = async (tracker: Tracker, project: string, key: string, plan: UpdatePlan, said: string[]): Promise<void> => {
       const editor = editorOf(tracker)
@@ -407,13 +413,16 @@ export class TasksTools {
       if (run !== undefined) {
         // The run is Even Keel's record, not the tracker's: the tracker is asked only that the task exists.
         const current = this.deps.runOf(project, key)
-        const next = run === null ? null : patchedRun(current, this.pinned(project, run))
+        if (run !== null && (await tracker.tasks([key])).length === 0) throw new EditRefused(`there is no task ${key}`)
+        // One a project: a new profile is saved once for all the keys of the call.
+        const change = run === null ? null : (changes.get(project) ?? (await RunChange.planned(this.deps, project, run)))
+        if (change !== null) changes.set(project, change)
+        const { run: next, notes: noted } = (await change?.after(current)) ?? { run: null, notes: [] }
         if (!sameRun(current, next)) {
-          if ((await tracker.tasks([key])).length === 0) throw new EditRefused(`there is no task ${key}`)
           this.deps.setRun(project, key, next)
           await editor.noteRun?.(key, current ?? null, next)
-          said.push(`run → ${next === null ? 'as the project says' : this.runText(next)}`, ...this.modelWarning(project, key, next))
-        }
+          said.push(`run → ${next === null ? 'as the project says' : this.runText(project, next)}`, ...noted, ...this.modelWarning(project, key, next))
+        } else said.push(...noted.filter((each) => !each.startsWith('warning: ')))
       }
       if (whole !== undefined && (await editor.describe(key, whole, rev!, notes))) said.push('description replaced', ...notes)
       if ((patches.length > 0 || append !== null) && (await editor.patch(key, patches, append, notes))) said.push('description patched', ...notes)
@@ -523,22 +532,39 @@ export class TasksTools {
     return scope.task === null || scope.project === null ? null : this.deps.modelOf(scope.project, scope.task)
   }
 
-  /** The run's change with its machines named by id, as the project's pool names them. */
-  private pinned(project: string, run: RunPatch): RunPatch {
-    return pinnedPatch(run, this.deps.poolMachines?.(project) ?? [])
+  /** The runs of a batch's tasks, checked before the first task is created. */
+  private async plannedRuns(project: string, planned: readonly PlannedTask[]): Promise<(RunChange | null)[]> {
+    const runs: (RunChange | null)[] = []
+    for (const [index, each] of planned.entries()) {
+      try {
+        const change = each.run === null ? null : await RunChange.planned(this.deps, project, each.run)
+        await change?.checkNew()
+        runs.push(change)
+      } catch (error) {
+        throw new EditRefused(`task ${index + 1}: ${refusalText(error)}`)
+      }
+    }
+    return runs
   }
 
-  /** The run in a line, its machines by the hub's names. */
-  private runText(run: TaskRun): string {
-    const names = this.deps.machineNames?.() ?? {}
-    return runLine(run, (id) => names[id] ?? id)
+  /** The names a run's line shows: the machines' by the hub, the profiles' by the settings. */
+  private runNames(project: string): RunNames {
+    const machines = this.deps.machineNames?.() ?? {}
+    const { profiles } = this.deps.runSettings(project)
+    return { machine: (id) => machines[id] ?? id, profile: (id) => profileOf(profiles, id)?.name ?? id }
+  }
+
+  private runText(project: string, run: TaskRun): string {
+    return runLine(run, this.runNames(project))
   }
 
   /** The warning, as the answer's one note, when the run's model is not the project's account's; none — nothing known. */
   private modelWarning(project: string, key: string, run: TaskRun | null): string[] {
-    if (run === null || run.provider === null || run.model === null) return []
+    if (run === null) return []
+    const own = runProfile(run, this.deps.runSettings(project).profiles)
+    if (own === undefined || own.provider === null || own.model === null) return []
     const nearest = this.deps.missingModel?.(project, key, run) ?? null
-    return nearest === null ? [] : [missingModelLine(key, run, nearest)]
+    return nearest === null ? [] : [missingModelLine(key, own, nearest, run.profile !== null)]
   }
 
   /** The files `paths` names, read from the session's working folder. */

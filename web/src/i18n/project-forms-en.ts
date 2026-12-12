@@ -332,7 +332,6 @@ export const settingsEN: Messages['settings'] = {
       "One per line. They run in order in the task's folder before a new session starts; a resumed session does not run them again. A failed command pauses the chain.",
     beforeStartPlaceholder: 'npm ci',
     provider: 'Provider',
-    providerHint: 'What the new sessions of the project run on. A task whose card names another provider runs on that one.',
     agents: { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', copilot: 'GitHub Copilot' },
     continueCutOff: 'Continue a broken-off turn',
     continueCutOffHint:
@@ -345,7 +344,6 @@ export const settingsEN: Messages['settings'] = {
     sections: {
       repository: 'Repository',
       tracker: 'Tracker',
-      agent: 'Agent',
       prompt: 'Prompt',
       context: 'Context',
       guard: 'Main and its check',
@@ -407,13 +405,7 @@ export const settingsEN: Messages['settings'] = {
     promptLanguageHint: 'The language of the prompts Even Keel writes to the sessions of the project and of the questions it asks in its tracker.',
     model: 'Model',
     account: 'Account',
-    modelOf: (provider: string, vendor: string | null = null) => (vendor === null ? `Model on ${provider}` : `Model on ${provider} through ${vendor}`),
-    modelFor: (vendor: string) => `for an account on ${vendor}`,
-    modelHint: 'As it goes to the CLI: opus, gpt-6.1-sol. Empty — the shared one.',
     cliDefault: "the CLI's default",
-    accountOf: (provider: string) => `Account on ${provider}`,
-    accountHint:
-      'The account folder sessions on that provider start in. One per provider: on a spent limit the chain waits for the reset or for this field to change, then goes on in a new session with a handoff.',
     guard: 'Keep main green',
     guardHint:
       'Off: the chain does not watch main — after a push the next task starts at once, with no wait for CI, no check and no fix of a red main; CI itself still runs and reports as usual. For when the project’s CI serves other ends (deploys, releases, reports) or you watch main yourself. The fields below keep their values.',

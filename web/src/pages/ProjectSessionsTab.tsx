@@ -1,175 +1,88 @@
 import { DEFAULT_PROTECTION } from '../../../src/sessions/protection.js'
 import type { EvenKeelState, ProjectForm, SharedForm } from '../../../src/state.js'
 import { LANGUAGES } from '../../../src/language.js'
+import { profileOf } from '../../../src/sessions/profiles.js'
 import { folderLabel } from '../accountName.js'
-import { t } from '../i18n/index.js'
+import { sayAtField, t } from '../i18n/index.js'
 import { LeakChoices } from '../leaks/LeakChoices.js'
-import { Select } from '../ui/Select.js'
-import { SuggestField } from '../ui/SuggestField.js'
 import { TokensInput } from '../ui/TokensInput.js'
 import { tokensShown } from '../ui/tokens.js'
 import { KeptSecrets } from './KeptSecrets.js'
 import { PackagesButton } from './PackagesButton.js'
 import { ProjectStandards } from './ProjectStandards.js'
 import { ProtectionSettings } from './ProtectionSettings.js'
-import { ProviderChoices } from './ProviderChoices.js'
 import { SessionGets } from './SessionGets.js'
 import { TrackerPackageButton } from './ToolsLink.js'
-import { checkpointOf, CLI_TTL, compactWindowOf, standardRows, switchOf, WINDOW_FLAGS } from './projectForm.js'
+import { checkpointOf, CLI_TTL, standardRows, switchOf } from './projectForm.js'
 import type { PanelFields } from './projectSettingsFields.js'
-import { labelOf, standardsShown, ttlLabel } from './projectSettingsDraft.js'
+import { standardsShown, ttlLabel } from './projectSettingsDraft.js'
 import { protectionText } from './protectionDraft.js'
-import { ErrorStrip, Field, FieldHead, fieldId, FieldNote, Inherit, ModelStrip, Section, SHARE_KEYS, shareOf, sharesText, SwitchField } from './settingsParts.js'
+import type { Value } from './settingsDraft.js'
+import { Field, FieldHead, fieldId, FieldNote, Section, SHARE_KEYS, shareOf, sharesText, SwitchField } from './settingsParts.js'
 import { SectionLabel } from '../ui/blocks.js'
-import { accountOptions, accountVendorName, modelKey, providerName, WINDOW_KEYS } from './settingsRun.js'
-import { modelsReading, offersOf, type ModelAnswer } from './useModels.js'
+import { providerKeys, providerMap, providerName } from './settingsRun.js'
+import { LaunchPick, waitLine } from './LaunchPick.js'
+import { launchSettings, waitOf } from './launchPick.js'
 
-/** The "Sessions" tab of the project settings panel: the project's packages, the agent, the prompt, the standards, protection and context. */
+/** The "Sessions" tab of the project settings panel: the project's packages, the launch, the prompt, the standards, protection and context. */
 export function ProjectSessionsTab({
   fields,
   project,
   form,
   state,
   shared,
-  offered,
-  rowAccount,
-  models,
 }: {
   fields: PanelFields
   project: string
   form: ProjectForm
   state: EvenKeelState | null
   shared: SharedForm
-  /** The providers the agent card has rows for. */
-  offered: readonly string[]
-  /** The account a provider's row runs on: the project's own, else the shared one. */
-  rowAccount: (provider: string) => string
-  models: Record<string, ModelAnswer>
 }) {
-  const { draft, text, on, edit, editInherited, marks, errorOf, notes, inheritOf, pick, inheritedSwitch, lines, ownEdit, ownInherit, flagNote, number } = fields
+  const { draft, text, on, edit, editAll, editInherited, marks, errorOf, notes, pick, inheritedSwitch, lines, ownEdit, ownInherit, flagNote, number } = fields
   const sharedCheckpoint = shared.stats.checkpointTokens === null ? '' : String(shared.stats.checkpointTokens)
   const sharedShares = sharesText(shared.stats.checkpointShares)
   // The shares turned own or shared: one undo in the group's head; while they stay own, each share has its own.
   const sharesTurned = on('ownShares') !== draft.base.ownShares
   const handoffsOff = !(switchOf(text('contextHandoffs')) ?? shared.contextHandoffs)
-  // A provider's model field is the one of the slot of the account its row runs on (BTN-984).
-  const slotKey = (provider: string) => modelKey(state?.account, provider, rowAccount(provider))
-  const sharedModelOf = (key: string) => shared.models[key.slice('models.'.length)] ?? t.settings.cliDefault
-
-  // A provider's compaction window, a cell of the agent card: the project's own or the shared one, empty for the agent's own window.
-  const windowEmpty = (provider: string) => (provider === 'claude' ? t.shared.autoCompactWindowAccount : t.shared.codexAutoCompactWindowModel)
-  const windowCell = (provider: string) => {
-    const key = WINDOW_KEYS[provider]
-    if (key === undefined) return null
-    const flag = WINDOW_FLAGS[key]
-    const empty = windowEmpty(provider)
-    const sharedText = shared[key] === null ? '' : String(shared[key])
-    const invalid = on(flag) && compactWindowOf(text(key)) === undefined
-    return (
-      <div className={marks.box([flag, key])}>
-        <ErrorStrip error={invalid ? { code: `config.${key}`, params: { value: text(key) } } : errorOf(key)} wide>
-          <TokensInput
-            id={fieldId(key)}
-            label={t.shared.autoCompactWindowOf(providerName(provider))}
-            value={on(flag) ? text(key) : sharedText}
-            invalid={invalid}
-            placeholder={empty}
-            onChange={(value) => ownEdit(flag, { [key]: sharedText })(key, value)}
-          />
-        </ErrorStrip>
-        <Inherit {...ownInherit(flag, { [key]: sharedText }, tokensShown(sharedText) || empty)} />
-      </div>
-    )
-  }
-  const windowMark = (provider: string) => {
-    const key = WINDOW_KEYS[provider]
-    if (key === undefined) return null
-    const empty = windowEmpty(provider)
-    return flagNote(WINDOW_FLAGS[key], [key], (value) => ((value as string).trim() === '' ? empty : tokensShown(value as string)))
-  }
+  // The profile and the account are one field over their keys of the draft; an account of its own comes with its agent.
+  const launchKeys = ['profile', 'provider', ...providerKeys('accounts')]
+  const profiles = state?.config.profiles ?? []
+  const above = launchSettings(profiles, shared)
+  const ownAgent = text('provider')
+  const agent = ownAgent || shared.provider
+  const own = { provider: ownAgent || null, profile: text('profile') || null, accounts: providerMap('accounts', draft.edit) }
+  const launchError = launchKeys.map(errorOf).find((error) => error !== null) ?? null
+  const nameOf = (id: string | null) => (id === null ? t.launch.noProfile : (profileOf(profiles, id)?.name ?? t.launch.gone))
+  const sharedLaunch = `${nameOf(shared.profile)}, ${folderLabel(state?.account, shared.accounts[shared.provider] ?? '')}`
+  const launchShown = (value: Value, key: string) =>
+    value === '' ? t.settings.asShared(sharedLaunch) : key === 'provider' ? providerName(String(value)) : key === 'profile' ? nameOf(String(value)) : folderLabel(state?.account, String(value))
+  const cleared = launchKeys.map((key): [string, Value] => [key, ''])
+  const now = new Date()
 
   return (
     <>
       {state !== null && <PackagesButton project={project} packages={state.packages} />}
-      <Section title={t.settings.sections.agent}>
-        <ProviderChoices
-          label={t.settings.provider}
-          hint={t.settings.providerHint}
-          className={marks.box('provider')}
-          inherit={inheritOf('provider', providerName(shared.provider))}
-          mark={marks.note('provider', (value) => value === '' ? t.settings.asShared(providerName(shared.provider)) : providerName(String(value)))}
-          note={notes('provider')}
-          chosen={text('provider') || shared.provider}
-          onPick={(provider) => editInherited('provider', provider, shared.provider)}
-          columns={[
-            { key: 'models', label: t.settings.model, hint: t.settings.modelHint },
-            { key: 'accounts', label: t.settings.account, hint: t.settings.accountHint },
-            { key: 'window', label: t.shared.autoCompactWindow, hint: t.shared.autoCompactWindowColumnHint },
-          ]}
-          providers={offered}
-          cell={(column, provider) => {
-            const key = `${column}.${provider}`
-            if (column === 'window') return windowCell(provider)
-            if (column === 'accounts') {
-              const sharedAccount = shared.accounts[provider]
-              const sharedLabel = sharedAccount === undefined ? '—' : folderLabel(state?.account, sharedAccount)
-              const options = [
-                ...(sharedAccount === undefined ? [{ value: '', label: '—' }] : []),
-                ...(state === null ? [] : accountOptions(state.account, provider, text(key) || (sharedAccount ?? ''))),
-              ]
-              return (
-                <div className={marks.box(key)}>
-                  <ErrorStrip error={errorOf(key)} wide>
-                    <Select
-                      id={fieldId(key)}
-                      className="settings__text"
-                      label={t.settings.accountOf(providerName(provider))}
-                      value={text(key) || (sharedAccount ?? '')}
-                      options={options}
-                      invalid={errorOf(key) !== null}
-                      onChange={(value) => editInherited(key, value, sharedAccount ?? '')}
-                    />
-                  </ErrorStrip>
-                  <Inherit {...inheritOf(key, sharedLabel)} />
-                </div>
-              )
-            }
-            const offers = offersOf(models, rowAccount(provider))
-            const model = slotKey(provider)
-            const sharedModel = sharedModelOf(model)
-            const vendor = accountVendorName(state?.account, rowAccount(provider))
-            return (
-              <div className={marks.box(model)}>
-                <ModelStrip error={errorOf(model)} vendor={vendor}>
-                  <SuggestField
-                    id={fieldId(model)}
-                    className="settings__text settings__text--mono"
-                    label={t.settings.modelOf(providerName(provider), vendor)}
-                    mono
-                    value={text(model)}
-                    options={offers}
-                    loading={modelsReading(models, rowAccount(provider))}
-                    placeholder={sharedModel}
-                    invalid={errorOf(model) !== null}
-                    onChange={(value) => edit(model, value)}
-                  />
-                </ModelStrip>
-                <Inherit {...inheritOf(model, sharedModel)} />
-              </div>
-            )
-          }}
-          cellMark={(column, provider) => {
-            const key = `${column}.${provider}`
-            if (column === 'window') return windowMark(provider)
-            if (column === 'models') {
-              const model = slotKey(provider)
-              return marks.note(model, (value) => (value === '' ? t.settings.asShared(sharedModelOf(model)) : String(value)))
-            }
-            const sharedAccount = shared.accounts[provider]
-            const sharedLabel = sharedAccount === undefined ? '—' : folderLabel(state?.account, sharedAccount)
-            const options = state === null ? [] : accountOptions(state.account, provider, text(key) || (sharedAccount ?? ''))
-            return marks.note(key, (value) => (value === '' ? t.settings.asShared(sharedLabel) : labelOf(options)(value)))
-          }}
+      <Section title={t.launch.title}>
+        <Field
+          className={marks.box(launchKeys)}
+          label={t.launch.choice}
+          hint={t.launch.choiceProjectHint}
+          htmlFor={fieldId('profile')}
+          inherit={{ own: launchKeys.some((key) => text(key) !== ''), shared: sharedLaunch, onReset: () => editAll(cleared) }}
+          mark={marks.note(launchKeys, launchShown)}
+          control={
+            <LaunchPick
+              id={fieldId('profile')}
+              className="settings__text"
+              above={above}
+              inheritLabel={t.launch.asShared}
+              choice={{ profile: own.profile, account: ownAgent === '' ? null : { provider: ownAgent, key: own.accounts[ownAgent] ?? shared.accounts[ownAgent] ?? '' } }}
+              onPick={({ profile, account }) =>
+                editAll([...cleared, ['profile', profile ?? ''], ...(account === null ? [] : ([['provider', account.provider], [`accounts.${account.provider}`, account.key]] as [string, Value][]))])
+              }
+              line={launchError === null ? waitLine(waitOf(undefined, launchSettings(profiles, shared, own), state?.account, now), state?.account, now) : { tone: 'error', text: sayAtField(launchError) }}
+            />
+          }
         />
         <SwitchField
           className={marks.box('continueCutOff')}
@@ -222,11 +135,11 @@ export function ProjectSessionsTab({
           {notes('standards')}
         </ProjectStandards>
       </Section>
-      <Section title={t.settings.gets.title} hint={(form.git ? t.settings.gets.hint : t.settings.gets.hintPlain)(providerName(text('provider') || shared.provider))}>
+      <Section title={t.settings.gets.title} hint={(form.git ? t.settings.gets.hint : t.settings.gets.hintPlain)(providerName(agent))}>
         <SessionGets
           plain={!form.git}
           project={project}
-          agent={text('provider') || shared.provider}
+          agent={agent}
           prompts={{ shared: (shared.prompt ?? '').trim() !== '', project: text('prompt').trim() !== '' }}
           packages={state?.packages ?? null}
           trim={state?.trimTools ?? false}

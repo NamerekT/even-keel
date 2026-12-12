@@ -1,4 +1,3 @@
-import { isModelSlot, MODEL_SLOTS } from '../agent/model-slots.js'
 import { CLI_SOURCES, EXECUTION_MODES, DEFAULT_PROVIDER, isProvider, PINNED_PROVIDERS, PROVIDERS } from '../agent/providers.js'
 import { badgeSettingsOf } from '../badge/settings.js'
 import { statusMovesOf } from '../chain/moves.js'
@@ -18,7 +17,7 @@ import { standardsOf } from '../projects/standards.js'
 import { ATTACHMENT_LIMIT_MB, MAX_ATTACHMENT_LIMIT_MB } from '../builtin/model.js'
 import { MAX_KEEP_WARM_HOURS } from '../sessions/keepwarm.js'
 import { DEFAULT_BACKUP, MAX_BACKUP_KEEP } from '../storage/backup-model.js'
-import { promptPatternOf } from '../sessions/model-prompts.js'
+import { profilesOf } from '../sessions/profiles.js'
 import { DEFAULT_PROTECTION, PROTECTION_GROUPS } from '../sessions/protection.js'
 import { placeholderIn } from '../sessions/prompt.js'
 import { PASSABLE_STEPS } from '../setup.js'
@@ -29,7 +28,7 @@ import { isTallyMode } from '../stats/mode.js'
 import { DEFAULT_HIDDEN_SKILLS } from '../tools/settings.js'
 import { DEFAULT_TRACKER } from '../tracker/adapters.js'
 import { DEFAULT_UPDATES } from '../updates/release.js'
-import { DEFAULT_ACCOUNTS, DEFAULT_CACHE_TTL, DEFAULT_CHAT_SESSIONS, DEFAULT_CI, DEFAULT_CLI, DEFAULT_COMPARE, DEFAULT_CONTEXT, DEFAULT_EXECUTION, DEFAULT_KEEP_WARM, DEFAULT_MODELS, DEFAULT_SLOT_CLEANUP } from './defaults.js'
+import { DEFAULT_ACCOUNTS, DEFAULT_CACHE_TTL, DEFAULT_CHAT_SESSIONS, DEFAULT_CI, DEFAULT_CLI, DEFAULT_COMPARE, DEFAULT_CONTEXT, DEFAULT_EXECUTION, DEFAULT_KEEP_WARM, DEFAULT_SLOT_CLEANUP } from './defaults.js'
 
 /** `global` — Even Keel's own value, the top level of the file; `project` — a project's, its entry in `projects`. */
 export type Scope = 'global' | 'project'
@@ -94,12 +93,6 @@ const providerName = (path: string) => (value: unknown, place: Place) => {
 const nameOf = (path: string, value: unknown, place: Place) => {
   if (typeof value !== 'string') throw fail('config.providerName', { where: at(place, `${path}.${place.qualifier}`) })
   return value.trim() === '' ? undefined : value.trim()
-}
-
-/** A model by its slot (`MODEL_SLOTS`, BTN-984): a provider, and OpenCode's by the provider its account signs in to. */
-const modelName = (value: unknown, place: Place) => {
-  if (!isModelSlot(place.qualifier)) throw fail('config.modelSlot', { where: at(place, 'models'), key: place.qualifier, known: [...MODEL_SLOTS] })
-  return nameOf('models', value, place)
 }
 
 const language = (path: string) => (value: unknown, place: Place) => {
@@ -341,7 +334,12 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
     if (!isProvider(name)) throw fail('config.provider', { where: at(place, 'provider'), value: json(value), known: [...PROVIDERS] })
     return name
   } },
-  { key: 'models', kind: 'string', scopes: ['global', 'project'], qualifier: 'provider', lands: ['models', 'settings'], default: DEFAULT_MODELS, check: modelName },
+  // The launch profiles (BTN-2104) and the one a level runs on, by its id; whether that id is there — `configOf`.
+  { key: 'profiles', kind: 'json', scopes: ['global'], lands: ['profiles'], default: [], check: profilesOf },
+  { key: 'profile', kind: 'string', scopes: ['global', 'project'], lands: ['profile', 'settings'], default: null, check: (value, place) => {
+    if (value !== null && (typeof value !== 'string' || value.trim() === '')) throw fail('config.profile', { where: at(place, 'profile'), value: json(value) })
+    return value === null ? null : value.trim()
+  } },
   { key: 'accounts', kind: 'string', scopes: ['global', 'project'], qualifier: 'provider', lands: ['accounts', 'settings'], default: DEFAULT_ACCOUNTS, check: providerName('accounts') },
   { key: 'execution', kind: 'enum', scopes: ['global'], qualifier: 'provider', lands: ['execution'], default: DEFAULT_EXECUTION, check: (value, { qualifier: provider }) => {
     const known = EXECUTION_MODES[provider]
@@ -353,18 +351,6 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
     if (!PINNED_PROVIDERS.includes(provider)) throw fail('config.providerKey', { where: 'cli', key: provider, known: [...PINNED_PROVIDERS] })
     if (typeof value !== 'string' || !CLI_SOURCES.includes(value)) throw fail('config.cli', { provider, value: json(value), known: [...CLI_SOURCES] })
     return value
-  } },
-  { key: 'modelPrompts', kind: 'json', scopes: ['global'], lands: ['modelPrompts'], default: {}, check: (value) => {
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) throw fail('config.modelPrompts', {})
-    const prompts: Record<string, string> = {}
-    for (const [model, text] of Object.entries(value)) {
-      if (promptPatternOf(model) === null) throw fail('config.modelPrompts', {})
-      if (typeof text !== 'string' || text.trim() === '') throw fail('config.modelPromptEmpty', { model })
-      const placeholder = placeholderIn(text)
-      if (placeholder !== null) throw fail('config.modelPromptPlaceholder', { model, placeholder })
-      prompts[model.trim()] = text.trim()
-    }
-    return prompts
   } },
   { key: 'language', kind: 'enum', scopes: ['global'], lands: ['language', 'promptLanguage'], default: null, check: language('language') },
   { key: 'promptLanguage', kind: 'enum', scopes: ['global', 'project'], lands: ['promptLanguage', 'settings'], default: undefined, check: language('promptLanguage') },
@@ -379,20 +365,6 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
   } },
   // A measuring tool, written by hand (BTN-1412): on, a numbered chain task's lifetime is `trialTtl` over `cacheTtl`.
   { key: 'cacheTrial', kind: 'boolean', scopes: ['global'], lands: ['cacheTrial'], default: false, check: boolean('cacheTrial') },
-  { key: 'autoCompactWindow', kind: 'integer', scopes: ['global', 'project'], lands: ['autoCompactWindow', 'settings'], default: null, check: (value) => {
-    if (value !== null && (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0)) throw fail('config.autoCompactWindow', { value: json(value) })
-    return value
-  } },
-  // Codex chain sessions' window (BTN-810); compaction is set to fire where Claude's would with the same window.
-  { key: 'codexAutoCompactWindow', kind: 'integer', scopes: ['global', 'project'], lands: ['codexAutoCompactWindow', 'settings'], default: null, check: (value) => {
-    if (value !== null && (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0)) throw fail('config.codexAutoCompactWindow', { value: json(value) })
-    return value
-  } },
-  // OpenCode chain sessions' window (BTN-856), capped by the model's own; compaction fires where Claude's would.
-  { key: 'openCodeAutoCompactWindow', kind: 'integer', scopes: ['global', 'project'], lands: ['openCodeAutoCompactWindow', 'settings'], default: null, check: (value) => {
-    if (value !== null && (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0)) throw fail('config.openCodeAutoCompactWindow', { value: json(value) })
-    return value
-  } },
   context('warn'),
   context('danger'),
   compare('minTasks'),
@@ -521,7 +493,7 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
 export const CHECKPOINT_SHARE_KEYS = ['stats.checkpointShares.first', 'stats.checkpointShares.late', 'stats.checkpointShares.hard'] as const satisfies readonly OwnKey[]
 
 /** The keys of `ProjectSettings.own`: set at both levels, shown by the project's panel as its own or "as shared". */
-export const OWN_KEYS: readonly OwnKey[] = ['protection', 'ci.guard', 'ci.kinds', 'ci.waitMinutes', 'ci.recheckMain', 'ci.fixTask', 'ci.rerunFailed', 'fillMilestone', 'landingHold', 'promptLanguage', 'cacheTtl', 'autoCompactWindow', 'codexAutoCompactWindow', 'openCodeAutoCompactWindow', 'contextHandoffs', 'stats.checkpointTokens', ...CHECKPOINT_SHARE_KEYS]
+export const OWN_KEYS: readonly OwnKey[] = ['protection', 'ci.guard', 'ci.kinds', 'ci.waitMinutes', 'ci.recheckMain', 'ci.fixTask', 'ci.rerunFailed', 'fillMilestone', 'landingHold', 'promptLanguage', 'cacheTtl', 'contextHandoffs', 'stats.checkpointTokens', ...CHECKPOINT_SHARE_KEYS]
 
 /** The nested objects of the file whose parts are settings of their own. */
 export const OBJECTS: Readonly<Record<string, ObjectDefinition>> = {

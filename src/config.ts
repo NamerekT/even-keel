@@ -11,6 +11,7 @@ import type { NotifySettings } from './notify/model.js'
 import { colorsOf } from './projects/colors.js'
 import type { PoolEntry } from './account/model.js'
 import type { RunSettings } from './sessions/launch.js'
+import { NO_PROFILE, overProfile, profileOf, type RunProfile } from './sessions/profiles.js'
 import type { CacheTtl, CheckpointShares, CiSettings, ContextScale, OwnKey, OwnValues, ProjectSettings, Standard, StatsConfig } from './state.js'
 import { CI_KINDS, type RemoteProfiles } from './ci/model.js'
 import { DEFAULT_CHANGELOG } from './changelog/file.js'
@@ -79,16 +80,16 @@ export interface EvenKeelConfig {
   context: ContextScale
   /** The shared provider; a project's own `provider` goes over it. */
   provider: string
-  /** The shared model by provider, defaults filled in; a project's own entries go over them. */
-  models: Record<string, string>
+  /** The launch profiles (BTN-2104), chosen by id on every level: `profile`, a project's `profile`, a task's run. */
+  profiles: RunProfile[]
+  /** The shared launch profile by its id; `null` — none, sessions run on the agent's own defaults. */
+  profile: string | null
   /** The shared account folder by provider, defaults filled in; the shared provider's entry is the active account of the header. */
   accounts: Record<string, string>
   /** The mode of each provider's sessions, defaults filled in; shared only: the Codex sandbox does not start under the service for any project. */
   execution: Record<string, string>
   /** Which CLI each provider's sessions run on (`CLI_SOURCES`), defaults filled in; shared only: an account folder has one daemon. */
   cli: Record<string, string>
-  /** Appended in order to new sessions matching each provider / model pattern (`*` matches any string). */
-  modelPrompts: Record<string, string>
   /** Appended to the prompt of every new session of every project, before the project's own `prompt`; null — none. */
   prompt: string | null
   stats: StatsConfig
@@ -100,9 +101,6 @@ export interface EvenKeelConfig {
   cacheTtl: CacheTtl | null
   /** The cache trial (BTN-1412, by hand): a numbered Claude chain task's lifetime is its number's variant (`trialTtl`), not `cacheTtl`. */
   cacheTrial: boolean
-  autoCompactWindow: number | null
-  codexAutoCompactWindow: number | null
-  openCodeAutoCompactWindow: number | null
   /** Handoffs by context size for every project without its own (BTN-255); what each ends up with is in `settings`. */
   contextHandoffs: boolean
   /** The shared `ci` keys and `fillMilestone`; what each project ends up with is in `settings`. */
@@ -321,6 +319,12 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
   if (context.warn >= context.danger) throw fail('config.contextPercents', {})
   checkExecutionCli(shared.execution as Record<string, string>, shared.cli as Record<string, string>)
   const language = shared.language as Language | null
+  const profiles = shared.profiles as RunProfile[]
+  const knownProfile = (id: unknown, project: string | null): string | null => {
+    if (id === undefined || id === null) return null
+    if (profileOf(profiles, id as string) === undefined) throw fail('config.profile', { where: at({ project, qualifier: '' }, 'profile'), value: JSON.stringify(id) })
+    return id as string
+  }
   const promptLanguage = (values: Values) => (values.promptLanguage as Language | undefined) ?? language ?? DEFAULT_LANGUAGE
   return {
     allowedHosts: shared.allowedHosts as string[],
@@ -347,14 +351,15 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
       ...settingsOf(record, project, ownRows),
       mergeInto: project.git === false ? null : mergeTargetOf(records, record.id, project.mergeInto as string | null),
       promptLanguage: promptLanguage(project),
+      profile: knownProfile(ownRows.profile, record.key),
     })),
     context,
     provider: shared.provider as string,
-    models: shared.models as Record<string, string>,
+    profiles,
+    profile: knownProfile(shared.profile, null),
     accounts: shared.accounts as Record<string, string>,
     execution: shared.execution as Record<string, string>,
     cli: shared.cli as Record<string, string>,
-    modelPrompts: shared.modelPrompts as Record<string, string>,
     prompt: shared.prompt as string | null,
     stats: {
       compare: { minTasks: shared['stats.compare.minTasks'], minSessions: shared['stats.compare.minSessions'], days: shared['stats.compare.days'] },
@@ -370,9 +375,6 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
     protection: shared.protection as Protection,
     cacheTtl: shared.cacheTtl as CacheTtl | null,
     cacheTrial: shared.cacheTrial as boolean,
-    autoCompactWindow: shared.autoCompactWindow as number | null,
-    codexAutoCompactWindow: shared.codexAutoCompactWindow as number | null,
-    openCodeAutoCompactWindow: shared.openCodeAutoCompactWindow as number | null,
     contextHandoffs: shared.contextHandoffs as boolean,
     ci: ciOf(shared),
     fillMilestone: shared.fillMilestone as boolean,
@@ -426,7 +428,7 @@ function sharesOf(values: Values, project: string | null): CheckpointShares {
 const leaksOf = (values: Values): LeakNorms => Object.fromEntries(LEAK_NORM_KEYS.map((key) => [key, values[`stats.leaks.${key}`]])) as LeakNorms
 
 /** A project without git (BTN-883) has no PR mode, no release carry and no guard of main, whatever its entry says. */
-function settingsOf(record: ProjectRecord, values: Values, own: Values): Omit<ProjectSettings, 'promptLanguage'> {
+function settingsOf(record: ProjectRecord, values: Values, own: Values): Omit<ProjectSettings, 'promptLanguage' | 'profile'> {
   const git = values.git as boolean
   const ci = ciOf(values)
   return {
@@ -455,12 +457,8 @@ function settingsOf(record: ProjectRecord, values: Values, own: Values): Omit<Pr
     changelog: values.changelog as string,
     standards: values.standards as Standard[],
     provider: (own.provider as string | undefined) ?? null,
-    models: (own.models as Record<string, string> | undefined) ?? {},
     accounts: (own.accounts as Record<string, string> | undefined) ?? {},
     cacheTtl: values.cacheTtl as CacheTtl | null,
-    autoCompactWindow: values.autoCompactWindow as number | null,
-    codexAutoCompactWindow: values.codexAutoCompactWindow as number | null,
-    openCodeAutoCompactWindow: values.openCodeAutoCompactWindow as number | null,
     contextHandoffs: values.contextHandoffs as boolean,
     protection: values.protection as Protection,
     checkpointTokens: values['stats.checkpointTokens'] as number | null,
@@ -661,13 +659,16 @@ export function ignoredKeys(raw: unknown): string[] {
   return isPlainObject(raw) ? IGNORED_KEYS.filter((key) => Object.hasOwn(raw, key)) : []
 }
 
-/** What the project's sessions run on: its own provider, models and accounts over the shared ones. */
-export function runSettings(config: Pick<EvenKeelConfig, 'settings' | 'provider' | 'models' | 'accounts'>, project: string | undefined): RunSettings {
+/** What the project's sessions run on: its own launch profile and its own account, each over the shared one. */
+export function runSettings(config: Pick<EvenKeelConfig, 'settings' | 'provider' | 'profiles' | 'profile' | 'accounts'>, project: string | undefined): RunSettings {
   const own = project === undefined ? undefined : config.settings[project]
+  const { profiles } = config
   return {
     provider: inherit('provider', config.provider, own?.provider ?? undefined) as string,
-    models: inherit('models', config.models, own?.models) as Record<string, string>,
     accounts: inherit('accounts', config.accounts, own?.accounts) as Record<string, string>,
+    profile: overProfile(profileOf(profiles, own?.profile), overProfile(profileOf(profiles, config.profile), NO_PROFILE)),
+    chosen: own?.profile ?? config.profile,
+    profiles,
   }
 }
 
@@ -733,11 +734,10 @@ export function readRawConfig(file: string): unknown {
  */
 export function projectSettingValues(settings: ProjectSettings, written: Record<string, unknown> = {}): FormValue[] {
   const value = (group: keyof ProjectSettings, key: string, own: unknown, fallback?: unknown): FormValue => ({ group, key, qualifier: '', value: own, fallback })
-  const byProvider = (key: 'models' | 'accounts'): FormValue[] => {
-    const names = settings[key]
-    const providers = new Set([...Object.keys(isPlainObject(written[key]) ? written[key] : {}), ...Object.keys(names)])
-    return [...providers].map((provider) => ({ group: key, key, qualifier: provider, value: names[provider]?.trim() || undefined }))
-  }
+  // A project has an agent and its account, or neither (BTN-2104).
+  const accounts = [...new Set([...Object.keys(isPlainObject(written.accounts) ? written.accounts : {}), ...Object.keys(settings.accounts)])].map(
+    (provider): FormValue => ({ group: 'accounts', key: 'accounts', qualifier: provider, value: provider === settings.provider ? settings.accounts[provider]?.trim() || undefined : undefined }),
+  )
   const own = (key: OwnKey): FormValue => {
     const kinds = settings.own['ci.kinds']
     return { group: `own.${key}`, key, qualifier: '', value: key === 'ci.kinds' && kinds !== undefined ? CI_KINDS.filter((kind) => kinds.includes(kind)) : settings.own[key] }
@@ -760,13 +760,13 @@ export function projectSettingValues(settings: ProjectSettings, written: Record<
     value('changelog', 'changelog', settings.changelog, DEFAULT_CHANGELOG),
     value('standards', 'standards', settings.standards, []),
     value('provider', 'provider', settings.provider ?? undefined),
-    ...byProvider('models'),
-    ...byProvider('accounts'),
+    value('profile', 'profile', settings.profile ?? undefined),
+    ...accounts,
   ]
 }
 
 /**
- * The project's entry in the config file with `branch`, `prompt`, `commands`, `provider`, `models`, `accounts`
+ * The project's entry in the config file with `branch`, `prompt`, `commands`, `provider`, `profile`, `accounts`
  * and the keys of `own` set, or removed when empty or inherited; its other keys stay, and so do the
  * settings `changed` leaves out. The group of an own key is `own.<key>`.
  */

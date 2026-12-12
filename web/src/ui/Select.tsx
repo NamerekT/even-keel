@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n/index.js'
 import { CheckIcon, ChevronIcon } from './icons.js'
@@ -6,7 +6,7 @@ import { listLoaderOf, listLookOf, useListGlide } from './listReading.js'
 import { fromLayerAbove } from './layers.js'
 import { Loader } from './Loader.js'
 import { useLoader } from './loaderPhase.js'
-import { filterOf, matchOf, stepOf } from './selectKeys.js'
+import { matchOf, narrowed, stepOf } from './selectKeys.js'
 import './select.css'
 
 export interface SelectOption {
@@ -20,6 +20,12 @@ export interface SelectOption {
   aside?: ReactNode
   /** More text the search field finds the option by, such as what `aside` shows. */
   keywords?: string
+  /** Under the label in the list: what picking it leads to now. The option stays pickable, unlike `unavailable`. */
+  note?: string
+  /** The options of one key stand together under its head, drawn once and no option itself. */
+  group?: { key: string; head: ReactNode }
+  /** An action rather than a value ("New…"): at the end of the list under any search, a line above the first. */
+  always?: boolean
 }
 
 interface SelectProps {
@@ -39,6 +45,8 @@ interface SelectProps {
   loading?: boolean
   /** The picked value is on its way (`useOptimistic`): the field stays open to a new pick, which folds into the command. */
   busy?: boolean
+  /** What the button shows in place of the picked option: a value whose row in the list reads otherwise. */
+  face?: Pick<SelectOption, 'icon' | 'label' | 'aside'>
 }
 
 const TYPING_MS = 500
@@ -50,7 +58,7 @@ const EDGE = 8
  * so a panel or a table cell does not clip them. Keys as in a native select: arrows, Home, End, Enter, Space, Escape, typing.
  * With `search`, typing goes into the field atop the list and narrows it instead.
  */
-export function Select({ value, options, onChange, id, className = '', label, invalid = false, disabled = false, search, loading = false, busy: onTheWay = false }: SelectProps) {
+export function Select({ value, options, onChange, id, className = '', label, invalid = false, disabled = false, search, loading = false, busy: onTheWay = false, face }: SelectProps) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const [query, setQuery] = useState('')
@@ -62,10 +70,7 @@ export function Select({ value, options, onChange, id, className = '', label, in
   // A modal <dialog> makes everything outside it inert, so a list in the body would show but take no clicks.
   const [host, setHost] = useState<HTMLElement | null>(null)
   const listId = useId()
-  const shown = useMemo(
-    () => (search === undefined ? options : filterOf(options.map((option) => (option.keywords === undefined ? option.label : `${option.label} ${option.keywords}`)), query).map((index) => options[index]!)),
-    [options, query, search],
-  )
+  const shown = useMemo(() => (search === undefined ? options : narrowed(options, query)), [options, query, search])
   const chosen = shown.findIndex((option) => option.value === value)
   const optionId = (index: number) => `${listId}-${index}`
   const busy = open && loading
@@ -120,7 +125,7 @@ export function Select({ value, options, onChange, id, className = '', label, in
   }, [open, visible])
 
   useEffect(() => {
-    if (listed && active >= 0) list.current?.children[active]?.scrollIntoView({ block: 'nearest' })
+    if (listed && active >= 0) list.current?.querySelectorAll('[role="option"]')[active]?.scrollIntoView({ block: 'nearest' })
   }, [listed, active])
 
   const show = (at: number) => {
@@ -202,7 +207,7 @@ export function Select({ value, options, onChange, id, className = '', label, in
     }
   }
 
-  const current = options.find((option) => option.value === value)
+  const current = face ?? options.find((option) => option.value === value)
   return (
     <>
       <button
@@ -252,28 +257,39 @@ export function Select({ value, options, onChange, id, className = '', label, in
             {loader !== null && <Loader phase={loader} label={t.common.readingOptions} fit="menu" />}
             <ul ref={list} id={listId} role="listbox" className="select__options" aria-label={label}>
               {listed &&
-                shown.map((option, index) => (
-                  <li
-                    key={option.value}
-                    id={optionId(index)}
-                    role="option"
-                    className="select__option"
-                    aria-selected={option.value === value}
-                    aria-disabled={option.unavailable !== undefined || undefined}
-                    data-active={index === active}
-                    // The focus stays on the button or the search field, whose keys drive the list.
-                    onPointerDown={(event) => event.preventDefault()}
-                    onPointerMove={() => index !== active && setActive(index)}
-                    onClick={() => pick(index)}
-                  >
-                    {option.icon !== undefined && <span className="select__icon">{option.icon}</span>}
-                    <span className="select__label">{option.label}{option.unavailable !== undefined && <span className="select__reason">{option.unavailable}</span>}</span>
-                    {option.aside}
-                    {option.value === value && <CheckIcon />}
-                  </li>
-                ))}
+                shown.map((option, index) => {
+                  const before = shown[index - 1]
+                  const reason = option.unavailable ?? option.note
+                  return (
+                    <Fragment key={option.value}>
+                      {option.group !== undefined && option.group.key !== before?.group?.key && (
+                        <li role="presentation" className="select__group" onPointerDown={(event) => event.preventDefault()}>
+                          {option.group.head}
+                        </li>
+                      )}
+                      {option.always === true && before !== undefined && before.always !== true && <li role="presentation" className="select__line" />}
+                      <li
+                        id={optionId(index)}
+                        role="option"
+                        className="select__option"
+                        aria-selected={option.value === value}
+                        aria-disabled={option.unavailable !== undefined || undefined}
+                        data-active={index === active}
+                        // The focus stays on the button or the search field, whose keys drive the list.
+                        onPointerDown={(event) => event.preventDefault()}
+                        onPointerMove={() => index !== active && setActive(index)}
+                        onClick={() => pick(index)}
+                      >
+                        {option.icon !== undefined && <span className="select__icon">{option.icon}</span>}
+                        <span className="select__label">{option.label}{reason !== undefined && <span className="select__reason">{reason}</span>}</span>
+                        {option.aside}
+                        {option.value === value && <CheckIcon />}
+                      </li>
+                    </Fragment>
+                  )
+                })}
             </ul>
-            {listed && search !== undefined && shown.length === 0 && <p className="select__none">{search.none}</p>}
+            {listed && search !== undefined && !shown.some((option) => option.always !== true) && <p className="select__none">{search.none}</p>}
           </div>,
           host,
         )}

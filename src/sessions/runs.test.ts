@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { NoticeError } from '../notice/notice.js'
 import { fakeTask as task } from '../tracker/fixture.js'
-import { effortFor, patchedRun, sameRun, taskRunOf, taskRunText, TaskRuns, type StoredRun } from './runs.js'
+import type { RunProfile } from './profiles.js'
+import { effortOf, patchedRun, profileText, sameRun, taskRun, taskRunOf, TaskRuns, type StoredRun } from './runs.js'
 
 const codeOf = (run: () => unknown): string | undefined => {
   try {
@@ -14,69 +15,86 @@ const codeOf = (run: () => unknown): string | undefined => {
 
 describe('taskRunOf', () => {
   it('normalizes the provider and the effort and keeps the model as written', () => {
-    expect(taskRunOf({ provider: ' Claude ', model: ' Opus[1m] ', effort: 'HIGH' })).toEqual({ provider: 'claude', model: 'Opus[1m]', effort: 'high' })
-    expect(taskRunOf({ provider: 'codex' })).toEqual({ provider: 'codex', model: null, effort: null })
-    expect(taskRunOf({ effort: 'low' })).toEqual({ provider: null, model: null, effort: 'low' })
+    expect(taskRunOf({ provider: ' Claude ', model: ' Opus[1m] ', effort: 'HIGH' }, [])).toEqual(taskRun({ provider: 'claude', model: 'Opus[1m]', effort: 'high' }))
+    expect(taskRunOf({ provider: 'codex' }, [])).toEqual(taskRun({ provider: 'codex', model: null, effort: null }))
+    expect(taskRunOf({ effort: 'low' }, [])).toEqual(taskRun({ provider: null, model: null, effort: 'low' }))
   })
 
   it('nothing set is no run', () => {
-    expect(taskRunOf({})).toBeNull()
-    expect(taskRunOf({ provider: '', model: null, effort: ' ' })).toBeNull()
+    expect(taskRunOf({}, [])).toBeNull()
+    expect(taskRunOf({ provider: '', model: null, effort: ' ' }, [])).toBeNull()
   })
 
   it('refuses an unknown provider, a model without a provider and an effort the provider does not take', () => {
-    expect(codeOf(() => taskRunOf({ provider: 'gemini' }))).toBe('run.unknownProvider')
-    expect(codeOf(() => taskRunOf({ model: 'opus' }))).toBe('run.modelWithoutProvider')
-    expect(codeOf(() => taskRunOf({ provider: 'claude', effort: 'minimal' }))).toBe('run.unknownEffort')
-    expect(codeOf(() => taskRunOf({ provider: 'opencode', effort: 'extreme' }))).toBe('run.unknownEffort')
-    expect(codeOf(() => taskRunOf({ effort: 'extreme' }))).toBe('run.unknownEffort')
-    expect(codeOf(() => taskRunOf({ provider: 7 }))).toBe('request.required')
+    expect(codeOf(() => taskRunOf({ provider: 'gemini' }, []))).toBe('run.unknownProvider')
+    expect(codeOf(() => taskRunOf({ model: 'opus' }, []))).toBe('run.modelWithoutProvider')
+    expect(codeOf(() => taskRunOf({ provider: 'claude', effort: 'minimal' }, []))).toBe('run.unknownEffort')
+    expect(codeOf(() => taskRunOf({ provider: 'opencode', effort: 'extreme' }, []))).toBe('run.unknownEffort')
+    expect(codeOf(() => taskRunOf({ effort: 'extreme' }, []))).toBe('run.unknownEffort')
+    expect(codeOf(() => taskRunOf({ provider: 7 }, []))).toBe('request.required')
   })
 
   it('keeps the machines the task is pinned to, each once, and a pin alone is a run (BTN-1623)', () => {
-    expect(taskRunOf({ machines: [' m-pc ', 'm-server', 'm-pc'] })).toEqual({ provider: null, model: null, effort: null, machines: ['m-pc', 'm-server'] })
-    expect(taskRunOf({ provider: 'claude', machines: [] })).toEqual({ provider: 'claude', model: null, effort: null })
-    expect(taskRunOf({ machines: ['', ' '] })).toBeNull()
-    expect(taskRunOf({ machines: null })).toBeNull()
-    expect(codeOf(() => taskRunOf({ machines: 'm-pc' }))).toBe('request.required')
-    expect(codeOf(() => taskRunOf({ machines: [7] }))).toBe('request.required')
+    expect(taskRunOf({ machines: [' m-pc ', 'm-server', 'm-pc'] }, [])).toEqual(taskRun({ provider: null, model: null, effort: null, machines: ['m-pc', 'm-server'] }))
+    expect(taskRunOf({ provider: 'claude', machines: [] }, [])).toEqual(taskRun({ provider: 'claude', model: null, effort: null }))
+    expect(taskRunOf({ machines: ['', ' '] }, [])).toBeNull()
+    expect(taskRunOf({ machines: null }, [])).toBeNull()
+    expect(codeOf(() => taskRunOf({ machines: 'm-pc' }, []))).toBe('request.required')
+    expect(codeOf(() => taskRunOf({ machines: [7] }, []))).toBe('request.required')
   })
 })
 
 describe('patchedRun', () => {
-  const current = { provider: 'claude', model: 'opus', effort: 'high' }
+  const current = taskRun({ provider: 'claude', model: 'opus', effort: 'high' })
 
   it('changes the fields named and keeps the rest', () => {
-    expect(patchedRun(current, { effort: 'max' })).toEqual({ ...current, effort: 'max' })
-    expect(patchedRun(current, { model: null })).toEqual({ ...current, model: null })
-    expect(patchedRun(undefined, { effort: 'low' })).toEqual({ provider: null, model: null, effort: 'low' })
+    expect(patchedRun(current, { effort: 'max' }, [])).toEqual({ ...current, effort: 'max' })
+    expect(patchedRun(current, { model: null }, [])).toEqual({ ...current, model: null })
+    expect(patchedRun(undefined, { effort: 'low' }, [])).toEqual(taskRun({ effort: 'low' }))
   })
 
   it('a new provider drops the model the change does not name; the same one, however written, keeps it', () => {
-    expect(patchedRun({ ...current, effort: null }, { provider: 'codex' })).toEqual({ provider: 'codex', model: null, effort: null })
-    expect(patchedRun(current, { provider: 'codex', model: 'gpt-example', effort: null })).toEqual({ provider: 'codex', model: 'gpt-example', effort: null })
-    expect(patchedRun(current, { provider: ' Claude ' })).toEqual(current)
+    expect(patchedRun({ ...current, effort: null }, { provider: 'codex' }, [])).toEqual(taskRun({ provider: 'codex' }))
+    expect(patchedRun(current, { provider: 'codex', model: 'gpt-example', effort: null }, [])).toEqual(taskRun({ provider: 'codex', model: 'gpt-example' }))
+    expect(patchedRun(current, { provider: ' Claude ' }, [])).toEqual(current)
   })
 
   it('checks the result as a whole and gives no run when nothing is left', () => {
-    expect(codeOf(() => patchedRun({ ...current, effort: 'max' }, { provider: 'codex' }))).toBe('run.unknownEffort')
-    expect(codeOf(() => patchedRun(current, { provider: null, model: 'opus' }))).toBe('run.modelWithoutProvider')
-    expect(patchedRun(current, { provider: null })).toEqual({ provider: null, model: null, effort: 'high' })
-    expect(patchedRun(current, { provider: null, model: null, effort: null })).toBeNull()
+    expect(codeOf(() => patchedRun({ ...current, effort: 'max' }, { provider: 'codex' }, []))).toBe('run.unknownEffort')
+    expect(codeOf(() => patchedRun(current, { provider: null, model: 'opus' }, []))).toBe('run.modelWithoutProvider')
+    expect(patchedRun(current, { provider: null }, [])).toEqual(taskRun({ effort: 'high' }))
+    expect(patchedRun(current, { provider: null, model: null, effort: null }, [])).toBeNull()
   })
 
   it('pins and unpins machines, keeping them through a change of the other fields (BTN-1623)', () => {
-    const pinned = patchedRun(current, { machines: ['m-pc'] })
+    const pinned = patchedRun(current, { machines: ['m-pc'] }, [])
     expect(pinned).toEqual({ ...current, machines: ['m-pc'] })
-    expect(patchedRun(pinned!, { provider: 'codex', effort: null })).toEqual({ provider: 'codex', model: null, effort: null, machines: ['m-pc'] })
-    expect(patchedRun(pinned!, { machines: null })).toEqual(current)
-    expect(patchedRun({ provider: null, model: null, effort: null, machines: ['m-pc'] }, { machines: [] })).toBeNull()
+    expect(patchedRun(pinned!, { provider: 'codex', effort: null }, [])).toEqual(taskRun({ provider: 'codex', machines: ['m-pc'] }))
+    expect(patchedRun(pinned!, { machines: null }, [])).toEqual(current)
+    expect(patchedRun(taskRun({ machines: ['m-pc'] }), { machines: [] }, [])).toBeNull()
+  })
+
+  const profile: RunProfile = { id: 'long', name: 'Long', provider: 'claude', model: 'opus', effort: 'high', window: 400_000, prompt: 'Be brief.' }
+
+  it('names a profile over the fields, and only a profile there is', () => {
+    expect(patchedRun(current, { profile: 'long' }, [profile])).toEqual(taskRun({ profile: 'long' }))
+    expect(codeOf(() => patchedRun(current, { profile: 'gone' }, [profile]))).toBe('profile.unknown')
+  })
+
+  it('makes an unnamed copy of the named profile when a field changes', () => {
+    const { id: _id, name: _name, ...fields } = profile
+    expect(patchedRun(taskRun({ profile: 'long' }), { effort: 'max' }, [profile])).toEqual(taskRun({ ...fields, effort: 'max' }))
+  })
+
+  it('keeps the profile when only the account changes', () => {
+    const account = { provider: 'claude', key: 'work' }
+    expect(patchedRun(taskRun({ profile: 'long' }), { account }, [profile])).toEqual(taskRun({ profile: 'long', account }))
   })
 })
 
 describe('sameRun', () => {
   it('compares field by field, no run being every field empty', () => {
-    const run = { provider: 'claude', model: null, effort: null }
+    const run = taskRun({ provider: 'claude', model: null, effort: null })
     expect(sameRun(run, { ...run })).toBe(true)
     expect(sameRun(run, { ...run, effort: 'high' })).toBe(false)
     expect(sameRun(undefined, null)).toBe(true)
@@ -84,31 +102,29 @@ describe('sameRun', () => {
   })
 
   it('compares the machines as a set, none being an empty list (BTN-1623)', () => {
-    const run = { provider: null, model: null, effort: null }
+    const run = taskRun({ provider: null, model: null, effort: null })
     expect(sameRun({ ...run, machines: ['a', 'b'] }, { ...run, machines: ['b', 'a'] })).toBe(true)
     expect(sameRun({ ...run, machines: [] }, run)).toBe(true)
     expect(sameRun({ ...run, machines: ['a'] }, run)).toBe(false)
   })
 })
 
-describe('effortFor', () => {
+describe('effortOf', () => {
   it('gives the effort only to a provider that takes the level', () => {
-    const run = { provider: null, model: null, effort: 'max' }
-    expect(effortFor(run, 'claude')).toBe('max')
-    expect(effortFor(run, 'codex')).toBeNull()
-    expect(effortFor(run, 'copilot')).toBe('max')
-    expect(effortFor(run, 'opencode')).toBe('max')
-    expect(effortFor({ ...run, effort: 'none' }, 'claude')).toBeNull()
-    expect(effortFor({ ...run, effort: 'none' }, 'opencode')).toBe('none')
-    expect(effortFor(undefined, 'claude')).toBeNull()
+    expect(effortOf('max', 'claude')).toBe('max')
+    expect(effortOf('max', 'codex')).toBeNull()
+    expect(effortOf('max', 'copilot')).toBe('max')
+    expect(effortOf('none', 'claude')).toBeNull()
+    expect(effortOf('none', 'opencode')).toBe('none')
+    expect(effortOf(null, 'claude')).toBeNull()
   })
 })
 
-describe('taskRunText', () => {
+describe('profileText', () => {
   it('names what is set', () => {
-    expect(taskRunText({ provider: 'claude', model: 'opus', effort: 'high' })).toBe('Claude | opus · high')
-    expect(taskRunText({ provider: 'codex', model: null, effort: null })).toBe('Codex')
-    expect(taskRunText({ provider: null, model: null, effort: 'low' })).toBe('low')
+    expect(profileText({ provider: 'claude', model: 'opus', effort: 'high' })).toBe('Claude | opus · high')
+    expect(profileText({ provider: 'codex', model: null, effort: null })).toBe('Codex')
+    expect(profileText({ provider: null, model: null, effort: 'low' })).toBe('low')
   })
 })
 
@@ -125,44 +141,44 @@ describe('TaskRuns', () => {
 
   it('keeps a run by project and task and writes each change behind', () => {
     const kept = store()
-    const runs = new TaskRuns([{ project: 'p1', task: 'ABC-1', provider: 'claude', model: 'opus', effort: null }], [], kept)
-    expect(runs.of('p1', 'ABC-1')).toEqual({ provider: 'claude', model: 'opus', effort: null })
+    const runs = new TaskRuns([{ project: 'p1', task: 'ABC-1', ...taskRun({ provider: 'claude', model: 'opus', effort: null }) }], [], kept)
+    expect(runs.of('p1', 'ABC-1')).toEqual(taskRun({ provider: 'claude', model: 'opus', effort: null }))
     expect(runs.of('p2', 'ABC-1')).toBeUndefined()
-    runs.set('p2', 'ABC-1', { provider: 'codex', model: null, effort: 'high' })
+    runs.set('p2', 'ABC-1', taskRun({ provider: 'codex', model: null, effort: 'high' }))
     runs.set('p1', 'ABC-1', null)
     runs.set('p1', 'ABC-9', null)
     expect(runs.ofProject('p1')).toEqual({})
-    expect(runs.ofProject('p2')).toEqual({ 'ABC-1': { provider: 'codex', model: null, effort: 'high' } })
+    expect(runs.ofProject('p2')).toEqual({ 'ABC-1': taskRun({ provider: 'codex', model: null, effort: 'high' }) })
     expect(kept.calls).toEqual(['save ABC-1 codex|null|high', 'drop ABC-1'])
   })
 
   it('keeps the machines of a run and moves them with its task (BTN-1623)', () => {
-    const runs = new TaskRuns([{ project: 'p1', task: 'ABC-1', provider: null, model: null, effort: null, machines: ['m-pc'] }])
-    expect(runs.of('p1', 'ABC-1')).toEqual({ provider: null, model: null, effort: null, machines: ['m-pc'] })
+    const runs = new TaskRuns([{ project: 'p1', task: 'ABC-1', ...taskRun({ provider: null, model: null, effort: null, machines: ['m-pc'] }) }])
+    expect(runs.of('p1', 'ABC-1')).toEqual(taskRun({ provider: null, model: null, effort: null, machines: ['m-pc'] }))
     runs.rename('p1', new Map([['ABC-1', 'GH-1']]))
-    expect(runs.ofProject('p1')).toEqual({ 'GH-1': { provider: null, model: null, effort: null, machines: ['m-pc'] } })
+    expect(runs.ofProject('p1')).toEqual({ 'GH-1': taskRun({ provider: null, model: null, effort: null, machines: ['m-pc'] }) })
   })
 
   it("moves the project's runs to their tasks' new ids, leaving other projects and unnamed tasks (BTN-1074)", () => {
     const kept = store()
     const runs = new TaskRuns(
       [
-        { project: 'p1', task: 'ABC-1', provider: 'claude', model: 'opus', effort: 'high' },
-        { project: 'p1', task: 'ABC-2', provider: 'codex', model: null, effort: null },
-        { project: 'p2', task: 'ABC-1', provider: 'codex', model: null, effort: 'low' },
+        { project: 'p1', task: 'ABC-1', ...taskRun({ provider: 'claude', model: 'opus', effort: 'high' }) },
+        { project: 'p1', task: 'ABC-2', ...taskRun({ provider: 'codex', model: null, effort: null }) },
+        { project: 'p2', task: 'ABC-1', ...taskRun({ provider: 'codex', model: null, effort: 'low' }) },
       ],
       [],
       kept,
     )
     runs.rename('p1', new Map([['ABC-1', 'GH-7']]))
-    expect(runs.ofProject('p1')).toEqual({ 'GH-7': { provider: 'claude', model: 'opus', effort: 'high' }, 'ABC-2': { provider: 'codex', model: null, effort: null } })
-    expect(runs.of('p2', 'ABC-1')).toEqual({ provider: 'codex', model: null, effort: 'low' })
+    expect(runs.ofProject('p1')).toEqual({ 'GH-7': taskRun({ provider: 'claude', model: 'opus', effort: 'high' }), 'ABC-2': taskRun({ provider: 'codex', model: null, effort: null }) })
+    expect(runs.of('p2', 'ABC-1')).toEqual(taskRun({ provider: 'codex', model: null, effort: 'low' }))
     expect(kept.calls).toEqual(['drop ABC-1', 'save GH-7 claude|opus|high'])
   })
 
   it('moves the run label of each open task of a marked project into a run, once', () => {
     const kept = store()
-    const runs = new TaskRuns([{ project: 'p1', task: 'ABC-4', provider: 'codex', model: null, effort: 'low' }], ['p1'], kept)
+    const runs = new TaskRuns([{ project: 'p1', task: 'ABC-4', ...taskRun({ provider: 'codex', model: null, effort: 'low' }) }], ['p1'], kept)
     const done = { name: 'Done', category: 'Won' as const }
     const tasks = [
       task('ABC-1', { labels: ['Claude | opus', 'bug'] }),
@@ -174,9 +190,9 @@ describe('TaskRuns', () => {
     ]
     expect(runs.importLabels('p1', new Map([['p1', tasks]]), ['p1'])).toEqual(['ABC-1', 'ABC-2'])
     expect(runs.ofProject('p1')).toEqual({
-      'ABC-1': { provider: 'claude', model: 'opus', effort: null },
-      'ABC-2': { provider: 'codex', model: null, effort: null },
-      'ABC-4': { provider: 'codex', model: null, effort: 'low' },
+      'ABC-1': taskRun({ provider: 'claude', model: 'opus', effort: null }),
+      'ABC-2': taskRun({ provider: 'codex', model: null, effort: null }),
+      'ABC-4': taskRun({ provider: 'codex', model: null, effort: 'low' }),
     })
     expect(kept.calls).toEqual(['save ABC-1 claude|opus|null', 'save ABC-2 codex|null|null', 'imported p1'])
     expect(runs.importLabels('p1', new Map([['p1', [task('ABC-7', { labels: ['Codex'] })]]]), ['p1'])).toEqual([])
@@ -201,6 +217,24 @@ describe('TaskRuns', () => {
       expect(kept.calls.at(-1)).toBe('imported p1')
       expect(runs.importLabels('p1', both, readers)).toEqual([])
     }
+  })
+
+  it('a label that says what the project says is no run, and the project is still marked (BTN-2104)', () => {
+    const kept = store()
+    const runs = new TaskRuns([], ['p1'], kept)
+    expect(runs.importLabels('p1', new Map([['p1', [task('ABC-1', { labels: ['Codex'] })]]]), ['p1'], () => null)).toEqual([])
+    expect(runs.ofProject('p1')).toEqual({})
+    expect(kept.calls).toEqual(['imported p1'])
+  })
+
+  it('names the tasks on a profile, of every project (BTN-2104)', () => {
+    const runs = new TaskRuns([
+      { project: 'p1', task: 'ABC-1', ...taskRun({ profile: 'long' }) },
+      { project: 'p1', task: 'ABC-2', ...taskRun({ provider: 'claude' }) },
+      { project: 'p2', task: 'XYZ-1', ...taskRun({ profile: 'long', machines: ['m-pc'] }) },
+    ])
+    expect(runs.onProfile('long')).toEqual([{ project: 'p1', task: 'ABC-1' }, { project: 'p2', task: 'XYZ-1' }])
+    expect(runs.onProfile('short')).toEqual([])
   })
 
   it('moves nothing for a project that did not read run labels', () => {

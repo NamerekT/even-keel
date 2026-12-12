@@ -122,10 +122,11 @@ export class BriefCopy {
 
   /**
    * The brief a process before took, read back from the machine's database so a machine without its hub moves its tasks
-   * after a restart (BTN-1226). It is not `received`: the hub's own brief still comes before the chain steps.
+   * after a restart (BTN-1226). It is not `received`: the hub's own brief still comes before the chain steps. One of a
+   * build before the launch profiles (BTN-2104) is left out: its config is not this build's, and the hub sends a new one.
    */
   keep(brief: HubBrief): void {
-    if (this.taken) return
+    if (this.taken || !Array.isArray(brief.config.profiles)) return
     this.brief = brief
     this.kept = true
   }

@@ -1,5 +1,6 @@
 import type { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { taskRun } from '../sessions/runs.js'
 import { openDatabase } from '../storage/database.js'
 import type { TaskChange } from '../tracker/history.js'
 import { BuiltinStore, type TaskKey } from './store.js'
@@ -96,8 +97,9 @@ describe('the task history (BTN-1112)', () => {
     for (const title of ['A', 'B', 'C']) await store.create({ project: ABC, title })
     await store.relate(abc(1), abc(2), 'blocks')
     await store.edit(abc(3), { field: 'parent', from: null, to: 2 })
-    await agent().noteRun(abc(2), null, { provider: 'claude', model: 'opus', effort: null })
-    expect((await store.history(abc(2))).at(-1)).toMatchObject({ field: 'run', from: null, to: '{"provider":"claude","model":"opus","effort":null}' })
+    const run = taskRun({ provider: 'claude', model: 'opus' })
+    await agent().noteRun(abc(2), null, run)
+    expect((await store.history(abc(2))).at(-1)).toMatchObject({ field: 'run', from: null, to: JSON.stringify(run) })
     await person().remove(abc(2))
     expect(rows(await store.history(abc(1))).at(-1)).toEqual(['person', 'blocks', 'ABC-2', null])
     expect(rows(await store.history(abc(3))).at(-1)).toEqual(['person', 'parent', 'ABC-2', null])

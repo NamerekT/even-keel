@@ -44,6 +44,25 @@ function boundary(text: string, word: string): boolean {
   return false
 }
 
+/** What a search reads of an option. */
+interface Narrowable {
+  label: string
+  keywords?: string
+  group?: { key: string }
+  always?: boolean
+}
+
+/**
+ * What a list with a search shows: the options `filterOf` keeps, ranked by it unless they stand in groups, whose order
+ * stays, then the ones shown under any search.
+ */
+export function narrowed<T extends Narrowable>(options: readonly T[], query: string): T[] {
+  const found = options.filter((option) => option.always !== true)
+  const kept = filterOf(found.map((option) => (option.keywords === undefined ? option.label : `${option.label} ${option.keywords}`)), query)
+  if (found.some((option) => option.group !== undefined)) kept.sort((a, b) => a - b)
+  return [...kept.map((index) => found[index]!), ...options.filter((option) => option.always === true)]
+}
+
 /** Where an arrow, Home or End moves the active option of a list of `count`; `undefined` for any other key. */
 export function stepOf(key: string, active: number, count: number): number | undefined {
   const last = count - 1

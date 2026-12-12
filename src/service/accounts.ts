@@ -25,10 +25,6 @@ import { cliReport } from '../machine/cli-report.js'
 import { assembleCliInstaller } from './machine-bootstrap.js'
 import { CLAUDE } from '../claude/name.js'
 import { untrustedStart } from '../claude/trust.js'
-import { CODEX } from '../codex/name.js'
-import { chainWindowOf, type WindowKey } from '../codex/window.js'
-import { OPENCODE } from '../opencode/name.js'
-import { folderVendor } from '../opencode/home.js'
 import { installForProfiles } from '../huly/client.js'
 import { handoffsOf } from '../chain/launches.js'
 import { withUnattended } from '../chain/relay.js'
@@ -43,8 +39,8 @@ import { secretCatalog } from '../secrets/catalog.js'
 import { Secrets } from '../secrets/service.js'
 import { settleMail } from '../sessions/mailRelay.js'
 import { isLive, lampOf, turnStatus } from '../sessions/agents.js'
-import { launchPlan, runChoice, type LaunchPlan, type RunChoice, type RunSettings, type VendorOf } from '../sessions/launch.js'
-import { effortFor, type TaskRun } from '../sessions/runs.js'
+import { planOf, runChoice, type LaunchPlan, type RunChoice, type RunSettings } from '../sessions/launch.js'
+import type { TaskRun } from '../sessions/runs.js'
 import { taskMark } from '../sessions/orphans.js'
 import { agentOfSession, liveViewOf, steers } from '../sessions/view-index.js'
 import { home as dataHome, inContainer, root, source } from '../locations.js'
@@ -117,6 +113,7 @@ export type AccountsContext = Pick<ServiceContext,
   | 'keyOrganizations'
   | 'keySpend'
   | 'runOfTask'
+  | 'launchProfiles'
   | 'setTaskRun'
   | 'launches'
   | 'ledger'
@@ -637,20 +634,11 @@ export function wireHasAccount(ctx: MachineContext): (provider: string, key: str
   return (provider: string, key: string) => ctx.homes.find(key)?.agent === provider
 }
 
-/** The OpenCode provider of an OpenCode folder of the pool, read from its `auth.json` at each launch: a sign-in may change. */
-function vendorOfHome(ctx: Pick<AccountsContext, 'homes'>, memo?: PassMemo): VendorOf {
-  return (provider, key) => {
-    const home = provider === OPENCODE ? ctx.homes.find(key) : undefined
-    if (home === undefined) return null
-    return memo === undefined ? folderVendor(home.dir) : memo.of(`vendor\n${home.dir}`, () => folderVendor(home.dir))
-  }
-}
-
 export interface ChoiceFor {
   (project: string | undefined, task?: string): RunChoice
   /**
    * Runs `body` with each choice computed once: one computation of the machine's facts asks for the same one up to
-   * six times per project and task, and an OpenCode choice reads its folder's `auth.json`.
+   * six times per project and task.
    */
   pass<T>(body: () => T): T
 }
@@ -670,45 +658,30 @@ export type ChoiceContext = Pick<AccountsContext, 'homes' | 'hasAccount' | 'proj
   folderOf?: (key: string) => string | null
 }
 
-interface RunHere {
-  settings: RunSettings
-  has: (provider: string, account: string) => boolean
-  /** By provider, the hub's folder this machine has no folder of the same account for. */
-  absent: Map<string, string>
-}
-
 /**
- * The project's run settings with each provider's folder this machine's own of the same account. A provider without one
- * keeps its choice, so a task's run does not fall back to another agent here: the choice says the folder is absent.
+ * The choice with the account folder this machine has of the hub's one (`folderOf`); none — the choice keeps its agent
+ * and says whose folder is absent. The hub's own choice names its own folders.
  */
-function runHere(ctx: ChoiceContext, project: string | undefined, folderOf = ctx.folderOf): RunHere {
-  const settings = runOf(ctx, project)
-  const absent = new Map<string, string>()
-  if (folderOf === undefined) return { settings, has: ctx.hasAccount, absent }
-  const accounts = Object.fromEntries(Object.entries(settings.accounts).map(([provider, key]) => {
-    const here = folderOf(key)
-    if (here === null) absent.set(provider, key)
-    return [provider, here ?? '']
-  }))
-  return { settings: { ...settings, accounts }, has: (provider, account) => absent.has(provider) || ctx.hasAccount(provider, account), absent }
-}
-
-function withAbsent<T extends RunChoice>(choice: T, absent: Map<string, string>): T {
-  const key = absent.get(choice.provider)
-  return key === undefined ? choice : { ...choice, absent: key }
+function choiceHere(ctx: ChoiceContext, run: TaskRun | undefined, settings: RunSettings, folderOf = ctx.folderOf): RunChoice {
+  if (folderOf === undefined) return runChoice(run, settings, ctx.hasAccount)
+  const choice = runChoice(run, settings, () => true)
+  if (choice.account === '') return choice
+  const account = folderOf(choice.account)
+  if (account === null) return { ...choice, account: '', absent: choice.account }
+  const missing = choice.mismatch === undefined && !ctx.hasAccount(choice.provider, account)
+  return { ...choice, account, ...(missing && { mismatch: { kind: 'account' as const } }) }
 }
 
 export function wireChoiceFor(ctx: ChoiceContext): ChoiceFor {
   const memo = new PassMemo()
-  const vendorOf = vendorOfHome(ctx, memo)
   const { folderOf } = ctx
   // A pass asks for every task of a project (BTN-1317): the project's settings and each folder here are read once in it.
   const keptFolderOf = folderOf === undefined ? undefined : (key: string) => memo.of(`folder\n${key}`, () => folderOf(key))
   const choiceFor = (project: string | undefined, task?: string): RunChoice =>
     memo.of(JSON.stringify(['choice', project, task]), () => {
-      const here = memo.of(JSON.stringify(['here', project]), () => runHere(ctx, project, keptFolderOf))
+      const settings = memo.of(JSON.stringify(['settings', project]), () => runOf(ctx, project))
       const run = task === undefined ? undefined : ctx.runOfTask(project ?? ctx.projectOf(task), task)
-      return withAbsent(runChoice(run, here.settings, here.has, vendorOf), here.absent)
+      return choiceHere(ctx, run, settings, keptFolderOf)
     })
   return Object.assign(choiceFor, { pass: <T>(body: () => T): T => memo.run(body) })
 }
@@ -717,22 +690,24 @@ export function wirePlanFor(ctx: ChoiceContext & { unattended: () => boolean; pr
   return (task: string, prompt: string, project = ctx.projectOf(task)): LaunchPlan => {
     const git = project === undefined || !isPlain(ctx.configStore.current, project)
     const full = withUnattended(prompt, ctx.unattended(), ctx.promptLanguage(project), git)
-    const here = runHere(ctx, project)
-    return withAbsent(launchPlan(ctx.runOfTask(project, task), full, here.settings, ctx.configStore.current.modelPrompts, here.has, vendorOfHome(ctx)), here.absent)
+    return planOf(choiceHere(ctx, ctx.runOfTask(project, task), runOf(ctx, project)), full)
   }
 }
 
 type AgentExtras = Pick<SessionStart, 'bypassSandbox' | 'mcp' | 'plugins' | 'protection' | 'mainBranch' | 'contextWindow' | 'outsideRepo' | 'effort' | 'env'>
 
-/** The agents whose chain sessions take a window through `SessionStart.contextWindow`; Claude's goes in its settings. */
-const WINDOW_KEYS: Readonly<Record<string, WindowKey>> = { [CODEX]: 'codexAutoCompactWindow', [OPENCODE]: 'openCodeAutoCompactWindow' }
+/** The choice's window for a chain session of the agent; a session resumed on another agent than the choice's gets none. */
+export const chainWindow = (choice: RunChoice, agent: string): number | null => (choice.provider === agent ? choice.window : null)
 
-/** `runKey` — what the launch keys of `ek-secret` are signed with, from the hub's brief (BTN-2077). */
-export function wireAgentExtras(ctx: Pick<ChoiceContext, 'configStore' | 'runOfTask'> & Pick<AccountsContext, 'branchOf' | 'packages'> & { runKey?: () => string | undefined }): (home: AccountHome, project: string | undefined, task: string) => AgentExtras {
+/**
+ * Claude's window goes in its settings (`createSessionSettings`), the other agents' through `contextWindow`. `runKey` —
+ * what the launch keys of `ek-secret` are signed with, from the hub's brief (BTN-2077).
+ */
+export function wireAgentExtras(ctx: Pick<ChoiceContext, 'configStore'> & { choiceFor: ChoiceFor } & Pick<AccountsContext, 'branchOf' | 'packages'> & { runKey?: () => string | undefined }): (home: AccountHome, project: string | undefined, task: string) => AgentExtras {
   return (home: AccountHome, project: string | undefined, task: string): AgentExtras => {
-    const key = WINDOW_KEYS[home.agent]
-    const window = key === undefined ? undefined : chainWindowOf(ctx.configStore.current, project, key)
-    const effort = effortFor(ctx.runOfTask(project, task), home.agent)
+    const choice = ctx.choiceFor(project, task)
+    const window = home.agent === CLAUDE ? null : chainWindow(choice, home.agent)
+    const effort = choice.provider === home.agent ? choice.effort : null
     const packages = project === undefined ? undefined : ctx.packages.startOf(project, task, home.agent)
     const env = project === undefined ? undefined : runKeyEnv(packages?.mcp, { project, task, chat: null }, ctx.runKey?.())
     return {
@@ -742,19 +717,19 @@ export function wireAgentExtras(ctx: Pick<ChoiceContext, 'configStore' | 'runOfT
       ...(home.agent !== CLAUDE && ctx.configStore.current.execution[home.agent] === 'bypass' ? { bypassSandbox: true } : {}),
       ...packages,
       ...(env === undefined ? {} : { env }),
-      ...(window === undefined ? {} : { contextWindow: window }),
+      ...(window === null ? {} : { contextWindow: window }),
       ...(project !== undefined && isPlain(ctx.configStore.current, project) ? { outsideRepo: true } : {}),
     }
   }
 }
 
-export function wireNoAccountFor(): (task: string, fallback: string, provider: string) => Notice {
-  return (task: string, fallback: string, provider: string) =>
-    notice('chain.noAccountFor', {
-      task,
-      label: runLabelText({ provider: fallback, model: null }),
-      provider: runLabelText({ provider, model: null }),
-    })
+/** Why no session starts on the choice: its profile and its account are of different agents, or the account is not there. */
+export function mismatchNotice({ mismatch, account, provider }: RunChoice, task: string, name: string = account): Notice | undefined {
+  const agentName = (agent: string) => runLabelText({ provider: agent, model: null })
+  if (mismatch === undefined) return undefined
+  return mismatch.kind === 'agent'
+    ? notice('chain.profileAgent', { task, agent: agentName(mismatch.agent), account: name, accountAgent: agentName(provider) })
+    : notice('chain.noAccount', { task, agent: agentName(provider), account: name })
 }
 
 export function wireReach(ctx: MachineContext): Reachability {

@@ -1,8 +1,8 @@
 import { PGlite } from '@electric-sql/pglite'
 import { expect, it } from 'vitest'
+import { currentConfig } from './config.fixture.js'
 import { fixture, readsWhole } from './database.fixture.js'
 import { STEPS } from './database.js'
-import { currentConfig } from './migrations.js'
 import { SCHEMA_VERSION } from './schema.js'
 
 it('removes the fallback window from older config files and preserves both thresholds', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fakeTask } from '../../src/tracker/fixture.js'
+import { taskRun } from '../../src/sessions/runs.js'
 import type { EvenKeelState, MachineCard } from '../../src/state.js'
 import { machineBacklog, machineChain, machineCount, machineHeader, machineProjects, machineState, mergeQueue, poolOf, severalMachines } from './machineView.js'
 import type { ChainBlock } from './state.js'
@@ -16,7 +17,7 @@ function projectRow(project: string, enabled = true, packagesBlocked = false): M
 const state = (patch: Partial<EvenKeelState['chain']> = {}) =>
   ({
     tasks: ['ABC-1', 'ABC-2', 'ABC-3'].map((id) => ({ ...fakeTask(id, { title: `Title ${id}` }), project: 'ABC' })),
-    runs: { ABC: { 'ABC-3': { provider: 'codex', model: null, effort: null } } },
+    runs: { ABC: { 'ABC-3': taskRun({ account: { provider: 'codex', key: 'codex' } }) } },
     config: { projects: { ABC: { provider: null } }, shared: { provider: 'claude' } },
     ownMachine: 'pc',
     taskSessions: {},
@@ -113,7 +114,7 @@ describe('machineChain', () => {
   })
 
   it('gives an open task pinned to machines only to those, its pin tag not read as where it ran (BTN-1623)', () => {
-    const view = { ...state(), runs: { ABC: { 'ABC-2': { provider: null, model: null, effort: null, machines: ['srv'] } } } } as EvenKeelState
+    const view = { ...state(), runs: { ABC: { 'ABC-2': taskRun({ machines: ['srv'] }) } } } as EvenKeelState
     const blocks = [block('ABC-1'), block('ABC-2', { machines: tag('srv'), pinned: true })]
     expect(machineChain(blocks, view, cards, 'ABC', 'pc').map((each) => each.id)).toEqual(['ABC-1'])
     expect(machineChain(blocks, view, cards, 'ABC', 'srv').map((each) => each.id)).toEqual(['ABC-1', 'ABC-2'])
@@ -127,7 +128,7 @@ describe('machineBacklog', () => {
   })
 
   it('leaves the tasks pinned to other machines (BTN-1623)', () => {
-    const view = { ...state(), runs: { ABC: { 'ABC-2': { provider: null, model: null, effort: null, machines: ['srv'] } } } } as EvenKeelState
+    const view = { ...state(), runs: { ABC: { 'ABC-2': taskRun({ machines: ['srv'] }) } } } as EvenKeelState
     expect(machineBacklog([{ id: 'ABC-1' }, { id: 'ABC-2' }], view, [card('pc'), card('srv')], 'ABC', 'pc')).toEqual([{ id: 'ABC-1' }])
   })
 })

@@ -20,6 +20,7 @@ import { fakeProfilesCommand } from './fakeProfiles.js'
 import { fakeGitIdentity, fakeJobCommand } from './fakeCreation.js'
 import { fakeProjectCommand } from './fakeProjects.js'
 import { fakeBadgeCommand } from './fakeBadge.js'
+import { fakeLaunchCommand } from './fakeLaunch.js'
 import { fakeLeaksCommand } from './fakeLeaks.js'
 import { fakeAskedSecretCommand } from './fakeAskedSecrets.js'
 import { fakeNoticesCommand } from './fakeNotices.js'
@@ -339,6 +340,7 @@ export function fakeCommand(state: EvenKeelState, name: string, body: Record<str
   const settings =
     fakeCliCommand(state, name, body) ??
     fakeSettingsCommand(state, name, body) ??
+    fakeLaunchCommand(state, name, body) ??
     fakeProjectCommand(state, name, body) ??
     fakeJobCommand(state, name, body) ??
     fakeGitIdentity(state, name, body) ??

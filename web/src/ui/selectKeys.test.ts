@@ -1,5 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { filterOf, matchOf, offersOf, stepOf } from './selectKeys.js'
+import { filterOf, matchOf, narrowed, offersOf, stepOf } from './selectKeys.js'
+
+describe('narrowed', () => {
+  const values = (found: { label: string }[]) => found.map((each) => each.label)
+
+  it('ranks a plain list as a search does, the keywords searched too', () => {
+    const options = [{ label: 'web-fi' }, { label: 'figma' }, { label: 'sentry', keywords: 'fi-market' }]
+    expect(values(narrowed(options, 'fi'))).toEqual(['figma', 'web-fi', 'sentry'])
+  })
+
+  it('keeps the order of a list in groups, so no group comes twice', () => {
+    const options = [
+      { label: 'john.doe', group: { key: 'a', head: 'Opus' }, keywords: 'Deep work' },
+      { label: 'jane.roe', group: { key: 'a', head: 'Opus' }, keywords: 'Deep work' },
+      { label: 'john.doe', group: { key: 'b', head: 'Sol' }, keywords: 'Work' },
+    ]
+    expect(narrowed(options, 'work')).toEqual(options)
+    expect(narrowed(options, 'jane')).toEqual([options[1]])
+  })
+
+  it('keeps the actions of the list under any search, after what it found', () => {
+    const options = [{ label: 'New…', always: true }, { label: 'figma' }, { label: 'sentry' }]
+    expect(values(narrowed(options, 'sent'))).toEqual(['sentry', 'New…'])
+    expect(values(narrowed(options, 'nothing'))).toEqual(['New…'])
+    expect(values(narrowed(options, ''))).toEqual(['figma', 'sentry', 'New…'])
+  })
+})
 
 describe('filterOf', () => {
   const labels = ['huly · even-keel', 'github · claude-plugins-official', 'Playwright · claude-plugins-official']

@@ -11,8 +11,10 @@ import { fail } from './notice/notice.js'
 import type { NotifySettings } from './notify/model.js'
 import { notifySettingsOf } from './notify/settings.js'
 import { cleanRules } from './profiles/rules.js'
+import { profileOf, profilesOf } from './sessions/profiles.js'
 import { changesOf, type FormValue, type RowChange } from './settings/changes.js'
 import { sharedRows, withRows, writeRows } from './settings/file.js'
+import { withDefaultProfile } from './settings/profiles-form.js'
 import { defaultOf } from './settings/registry.js'
 import { checkRows, resolve, type Values } from './settings/resolve.js'
 import type { ConfigView, FeedView, OwnKey, ProjectDraft, ProjectForm, SharedForm, TrackerChoice } from './state.js'
@@ -54,13 +56,13 @@ export function formsOf(config: EvenKeelConfig, adapters: Adapters = ADAPTERS): 
       },
     ]),
   )
-  const { parallel, brief, chain, provider, models, accounts, execution, cli, modelPrompts, prompt, language, promptLanguage, hiddenSkills, cacheTtl, autoCompactWindow, codexAutoCompactWindow, openCodeAutoCompactWindow, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats } = config
+  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats } = config
   const updates = { check: config.updates.check, notify: config.updates.notify }
   const backup = { dir: config.backup.dir, keep: config.backup.keep }
   const shared = {
     protection: config.protection,
-    ...{ parallel, brief, chain, provider, models, accounts, execution, cli, modelPrompts, prompt },
-    ...{ language, promptLanguage, hiddenSkills, cacheTtl, autoCompactWindow, codexAutoCompactWindow, openCodeAutoCompactWindow, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
+    ...{ parallel, brief, chain, provider, profile, accounts, execution, cli, prompt },
+    ...{ language, promptLanguage, hiddenSkills, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
     notices: config.notices,
     notifications: config.notifications,
   }
@@ -183,7 +185,20 @@ export function withNewProject(raw: unknown, draft: ProjectDraft, id: string, ad
   const value = trackerValue(adapters, draft.tracker, draft.trackerProject, entry.key as string)
   if (own !== undefined && value !== undefined) entry[own] = value
   if (!plain && draft.slot > 0) entry.slot = draft.slot
-  if (draft.provider !== null && draft.provider !== shared.provider) entry.provider = draft.provider
+  const profiles = profilesOf(config.profiles ?? [])
+  const agent = profileOf(profiles, config.profile as string | null | undefined)?.provider ?? null
+  let shelf = profiles
+  if (draft.provider != null && draft.provider !== shared.provider) {
+    const { provider } = draft
+    const account = parseConfig(raw, adapters).accounts[provider]
+    entry.provider = provider
+    if (account !== undefined) entry.accounts = { [provider]: account }
+    // The shared profile is of another agent: the project needs one of its own agent, as `withRunAccount` says.
+    if (agent !== null && agent !== provider) {
+      shelf = withDefaultProfile(profiles, provider)
+      entry.profile = shelf.find((each) => each.provider === provider)!.id
+    }
+  }
   const milestones = names(draft.milestones)
   if (milestones.length > 0) entry.chain = { requiredMilestones: milestones }
   const yielded = yieldedMilestones(config, draft, id, adapters)
@@ -192,7 +207,7 @@ export function withNewProject(raw: unknown, draft: ProjectDraft, id: string, ad
     if (!isPlainObject(each) || rules === undefined) return each
     return { ...each, chain: { ...(isPlainObject(each.chain) ? each.chain : {}), ...rules } }
   })
-  const next = { ...config, projects: [...before, entry] }
+  const next = { ...config, ...(shelf !== profiles && { profiles: shelf }), projects: [...before, entry] }
   // Written, so that the color stays when a project before it goes and frees a lower one.
   const color = parseConfig(next, adapters).colors[id]
   if (color !== undefined) entry.color = color
@@ -311,29 +326,25 @@ export function withSourceMoves(raw: unknown, id: string, feedId: string | null,
 export function withSharedForm(raw: unknown, form: SharedForm, base: SharedForm): Record<string, unknown> {
   const changed = (field: keyof SharedForm) => !same(base[field], form[field])
   const rules = rulesOf(form.chain)
-  const byProvider = ['models', 'accounts', 'execution', 'cli'] as const
+  const byProvider = ['accounts', 'execution', 'cli'] as const
   const trimmed = (names: Record<string, string>, provider: string) => names[provider]?.trim() ?? ''
-  const prompts = Object.entries(form.modelPrompts).flatMap(([model, text]) => (text?.trim() ? [[model, text.trim()]] : []))
   const values: FormValue[] = [
     value('parallel', 'parallel', form.parallel),
     value('brief', 'brief', form.brief),
     ...RULE_KEYS.map((rule) => value(`chain.${rule}`, `chain.${rule}`, rules[rule])),
     value('provider', 'provider', form.provider),
+    value('profile', 'profile', form.profile),
     ...byProvider.flatMap((field) =>
       [...new Set([...Object.keys(form[field]), ...Object.keys(base[field])])].map((provider) =>
         value(`${field}.${provider}`, field, trimmed(form[field], provider) || undefined, provider),
       ),
     ),
-    value('modelPrompts', 'modelPrompts', Object.fromEntries(prompts)),
     value('prompt', 'prompt', form.prompt?.trim() || undefined),
     value('language', 'language', form.language),
     { group: 'promptLanguage', key: 'promptLanguage', qualifier: '', value: form.promptLanguage, fallback: form.language ?? DEFAULT_LANGUAGE },
     value('hiddenSkills', 'hiddenSkills', names(form.hiddenSkills)),
     value('protection', 'protection', form.protection),
     value('cacheTtl', 'cacheTtl', form.cacheTtl),
-    value('autoCompactWindow', 'autoCompactWindow', form.autoCompactWindow),
-    value('codexAutoCompactWindow', 'codexAutoCompactWindow', form.codexAutoCompactWindow),
-    value('openCodeAutoCompactWindow', 'openCodeAutoCompactWindow', form.openCodeAutoCompactWindow),
     value('contextHandoffs', 'contextHandoffs', form.contextHandoffs),
     value('keepWarm', 'keepWarm', form.keepWarm),
     value('chatSessions', 'chatSessions', form.chatSessions),
@@ -484,16 +495,29 @@ export function withTally(raw: unknown, mode: TallyMode): Record<string, unknown
 
 /**
  * The raw config with the shared provider moved to `provider` and its shared account set: what moving the Even Keel
- * role writes. Projects with their own provider or account keep them.
+ * role writes. A shared profile of another agent gives way to the first one of `provider` (BTN-2104): the two would
+ * not start together. Projects with their own provider or account keep them.
  */
 export function withRunAccount(raw: unknown, provider: string, key: string): Record<string, unknown> {
+  const config = isPlainObject(raw) ? raw : {}
+  const profiles = profilesOf(config.profiles ?? [])
+  const agent = profileOf(profiles, config.profile as string | null | undefined)?.provider ?? null
   const values = [value('provider', 'provider', provider), value('accounts', 'accounts', key.trim() || undefined, provider)]
+  if (agent !== null && agent !== provider) {
+    const next = withDefaultProfile(profiles, provider)
+    values.push(value('profiles', 'profiles', next), value('profile', 'profile', next.find((each) => each.provider === provider)!.id))
+  }
   return withRows(raw, changesOf(null, values, () => true))
 }
 
-/** The raw config with only the shared pool's entry of `provider` set: the first account added while it names no folder. */
+/**
+ * The raw config with only the shared pool's entry of `provider` set: the first account added while it names no folder.
+ * An agent no profile is of gets one on its defaults, so that there is something to choose.
+ */
 export function withSharedAccount(raw: unknown, provider: string, key: string): Record<string, unknown> {
-  return withRows(raw, changesOf(null, [value('accounts', 'accounts', key.trim() || undefined, provider)], () => true))
+  const profiles = profilesOf((isPlainObject(raw) ? raw.profiles : undefined) ?? [])
+  const values = [value('accounts', 'accounts', key.trim() || undefined, provider), value('profiles', 'profiles', withDefaultProfile(profiles, provider))]
+  return withRows(raw, changesOf(null, values, () => true))
 }
 
 /** The raw config with only the provider's `execution` set: what the start writes from the accounts' old transports. */

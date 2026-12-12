@@ -11,7 +11,7 @@ task → machine in a project → project (or, for a feed's task, the feed) → 
 
 | Level | What sets it | Kept in | Settings at it |
 | --- | --- | --- | --- |
-| **Task** | the task card, the tasks server; a tracker label | `task_runs` (BTN-983, `docs/sessions/models.md`); `Task.labels`, read on every launch | the run (provider, model, effort, machines); `stats.checkpointTokens` by `Break \| compaction` ("Labels as values") |
+| **Task** | the task card, the tasks server; a tracker label | `task_runs` (BTN-983, `docs/sessions/models.md`); `Task.labels`, read on every launch | the run (a launch profile, an account, machines); `stats.checkpointTokens` by `Break \| compaction` ("Labels as values") |
 | **Machine in a project** | the machine's settings tab | `project_machines.settings` | `commands.*`, a stdio server's command and arguments (below) |
 | **Project** | the project's settings panel | the project's rows of `setting_values` (its entry in `projects[]` of the format) | every setting with P |
 | **Feed** | the feed's window in the Tracker tab (`project/feed/rules`) | `feeds[].chain`, `feeds[].moves` | for a task of the feed (BTN-553), in place of the project's: the four rules of the profile level, the milestone rules, `statusMoves` |
@@ -24,9 +24,12 @@ task → machine in a project → project (or, for a feed's task, the feed) → 
   profile reaches the project.
 - **A feed's task skips the project.** Its statuses and labels are another tracker's, so the project's own rules never
   reach it: feed → feed's profile → Even Keel. The milestone rules have no profile level on either path.
-- **Maps merge by entry.** `models` and `accounts` override provider by provider at both levels: a project's
-  `models.codex` replaces only the shared `models.codex`, and the shared `models.claude` still applies to it.
+- **Maps merge by entry.** `accounts` overrides provider by provider: a project's `accounts.codex` replaces only the
+  shared `accounts.codex`, and the shared `accounts.claude` still applies to it.
   `execution` and `cli` are maps by provider too, at Even Keel's level only.
+- **The launch profile and the account go down apart** (BTN-2104): each from the first of task, project and Even Keel
+  that names one. A profile's own empty fields come from the profile of the level above by a rule of their own
+  (`docs/sessions/models.md`, "Run profiles").
 - **The page** edits the rules by status and by label, one form on every level (`docs/web/project-settings.md`).
 
 ### A machine in a project
@@ -65,10 +68,10 @@ BTN-994: a machine elsewhere of a project's pool may have values of its own in t
   into the lists installations relied on (`docs/storage/steps-older.md`, steps 28 and 46).
 - **Even Keel only** — `parallel`; `execution` (the Codex sandbox does not start under the service for any project, so
   there a command runs only by escalation or with `bypass`, `docs/sessions/protection.md`); `cli` (an account folder
-  has one daemon, on one version, whatever project its sessions are for); `modelPrompts`, `hiddenSkills`, `language`,
+  has one daemon, on one version, whatever project its sessions are for); `profiles`, `hiddenSkills`, `language`,
   `allowedHosts`, `stats.*` besides the threshold and the shares, `updates.*`.
 - **Project only** — what is about the repository: `commands.*` (with the machine below it), `slot`, `branch`.
-- **The task** — only what runs the session: `provider`, `models` and the effort, the task's run (BTN-983). Not
+- **The task** — only what runs the session: the launch profile and the account, the task's run (BTN-983, BTN-2104). Not
   anything about the repository (`commands`, `ci`, `slot`, the tracker), the chain (`brief`, `chain.*`, `parallel`) or
   the page; and not `prompt`: the task's description is its prompt.
 - **Switches and state apart** — `unattended` and `trimTools` are user settings, so Even Keel rows; `updates.dismissed`
@@ -109,8 +112,8 @@ The expression index stands in for a primary key over a nullable column (PGlite)
 - **A setting is a leaf replaced whole.** A nested object of the format is one key per part wherever the parts merge or
   default on their own: `chain.*`, `ci.*`, `commands.*`, `context.*`, `stats.compare.*`, `updates.*`. A list (`kinds`,
   `hiddenSkills`, the labels, a command list) is one value, replaced whole.
-- **A map whose entries merge across levels gets a qualifier**: `models`, `accounts`, `execution`, `cli` by provider,
-  `notices` by kind. A map with free keys at one level only (`modelPrompts`, `stats.moves`) is one `json` value.
+- **A map whose entries merge across levels gets a qualifier**: `accounts`, `execution`, `cli` by provider, `notices` by
+  kind. A list or a map with free keys at one level only (`profiles`, `stats.moves`) is one `json` value.
 - **No row is inheritance; JSON `null` is a value.** `chain.active: null` (back to the categories over a shared list),
   `ci.waitMinutes: null`, `cacheTtl: null` are rows. Going back to the shared value on the page (the "own" chip)
   deletes the row; nothing stores "inherit".
@@ -146,7 +149,7 @@ database ─────────── readSettings ──┘               
   one merge rule, also behind `runSettings`).
 - **`changes.ts`** — `RowChange` and `changesOf`: a form as `FormValue`s by group, each changed group's values `set`
   or `unset` against what having no row gives. The unit of change is the group: a field of the form (`ci`, `context`,
-  `stats`, `updates` whole), one rule of `chain`, one provider of the shared `models`, `accounts`, `execution`.
+  `stats`, `updates` whole), one rule of `chain`, one provider of the shared `accounts`, `execution`.
 - **`src/config-store.ts`** — `ConfigStore`, the service's copy: the contents in memory, `current` the last valid
   parse, a save written behind (`Writes`), and every 2 s a look at the database that applies a change written by
   someone else (`config-import`) at once.
@@ -157,8 +160,8 @@ database ─────────── readSettings ──┘               
 `src/config-form.ts`) map their fields to `FormValue`s and write the diff through `withRows` on the format
 (`ConfigStore.raw()`), which the store turns back into rows.
 
-What a launch runs on does not go through `resolve`: it is `runChoice` over the task's run, which also falls back when
-the pool has no account for the run's provider. Renaming or removing a setting is a new `SCHEMA_VERSION` and a step
+What a launch runs on does not go through `resolve`: it is `runChoice` over the task's run, which also says when
+the profile and the account do not go together (`mismatch`): the launch then waits, nothing is put in their place. Renaming or removing a setting is a new `SCHEMA_VERSION` and a step
 that moves or drops its rows.
 
 ## Tests

@@ -1,6 +1,7 @@
 import { DEFAULT_RULES } from '../../../src/chain/rules.js'
 import { fail, notice } from '../../../src/notice/notice.js'
 import { DEFAULT_EXCEPT, INTERFACE_FILES } from '../../../src/projects/standards.js'
+import type { RunProfile } from '../../../src/sessions/profiles.js'
 import type { ConfigView, EvenKeelState, ProjectForm, SharedForm } from '../../../src/state.js'
 import { DEFAULT_SHARES } from '../../../src/stats/checkpoint.js'
 import { DEFAULT_LEAK_NORMS } from '../../../src/stats/leaks.js'
@@ -60,24 +61,29 @@ export const FAKE_VOCABULARY: TrackerVocabulary = {
 
 const CI_ALL: ProjectForm['ci'] = { guard: true, kinds: ['forgejo', 'github', 'gitlab'], waitMinutes: null, recheckMain: true, fixTask: false, rerunFailed: true }
 
+/** The launch profiles of the fake (BTN-2104): one a level runs on, one a task names, one of each other agent. */
+export const FAKE_LAUNCH_PROFILES: RunProfile[] = [
+  { id: 'main', name: 'Основной', provider: 'claude', model: 'opus', effort: null, window: null, prompt: null },
+  { id: 'deep', name: 'Глубокий', provider: 'claude', model: 'opus', effort: 'high', window: 300_000, prompt: 'Plan first, then change the code.' },
+  { id: 'quick', name: 'Быстрый', provider: 'claude', model: 'haiku', effort: null, window: null, prompt: 'Keep answers short.' },
+  { id: 'sol', name: 'Sol', provider: 'codex', model: 'gpt-6.1-sol', effort: 'high', window: null, prompt: null },
+  { id: 'free', name: 'Бесплатный', provider: 'opencode', model: 'opencode/big-pickle', effort: null, window: null, prompt: null },
+]
+
 export const FAKE_SHARED: SharedForm = {
   parallel: 1,
   brief: null,
   chain: FAKE_RULES,
   provider: 'claude',
-  models: { claude: 'opus', 'opencode/opencode': 'opencode/big-pickle' },
+  profile: 'main',
   accounts: { claude: 'global', codex: 'codex' },
   execution: { claude: 'auto', codex: 'sandbox' },
   cli: { claude: 'checked', codex: 'checked', opencode: 'checked', copilot: 'checked' },
-  modelPrompts: {},
   prompt: null,
   language: null,
   promptLanguage: 'en',
   hiddenSkills: ['update-config', 'keybindings-help', 'loop', 'schedule', 'init'],
   cacheTtl: null,
-  autoCompactWindow: null,
-  codexAutoCompactWindow: null,
-  openCodeAutoCompactWindow: null,
   contextHandoffs: true,
   keepWarm: 2,
   chatSessions: 3,
@@ -126,13 +132,10 @@ const project = (repo: string, change: Partial<ProjectForm>): ProjectForm => ({
   changelog: 'CHANGELOG.md',
   standards: [],
   provider: null,
-  models: {},
+  profile: null,
   accounts: {},
   promptLanguage: 'en',
   cacheTtl: null,
-  autoCompactWindow: null,
-  codexAutoCompactWindow: null,
-  openCodeAutoCompactWindow: null,
   contextHandoffs: true,
   checkpointTokens: null,
   checkpointShares: DEFAULT_SHARES,
@@ -142,7 +145,8 @@ const project = (repo: string, change: Partial<ProjectForm>): ProjectForm => ({
 
 export function fakeConfig(account?: string | null): ConfigView {
   return {
-    shared: { ...FAKE_SHARED, brief: false, modelPrompts: { 'Claude | haiku': 'Keep answers short.' }, ...(account === 'opencodeCopilot' && { provider: 'opencode', accounts: { ...FAKE_SHARED.accounts, opencode: 'opencode-2' } }) },
+    shared: { ...FAKE_SHARED, brief: false, ...(account === 'opencodeCopilot' && { provider: 'opencode', profile: 'free', accounts: { ...FAKE_SHARED.accounts, opencode: 'opencode-2' } }) },
+    profiles: FAKE_LAUNCH_PROFILES,
     projects: {
       ABC: project('D:/Projects/abc', { color: 1, name: 'Storefront', brief: false, prompt: 'Run npm test before merging.', beforeStart: ['npm ci'], fillMilestone: true, own: { fillMilestone: true },
         standards: [{ doc: 'docs/design.md', files: INTERFACE_FILES, except: DEFAULT_EXCEPT, shots: true }, { doc: 'docs/api-style.md', files: ['src/api/**/*.ts'], except: [], shots: false }] }),
@@ -159,7 +163,7 @@ export function fakeConfig(account?: string | null): ConfigView {
         own: { 'ci.kinds': ['github'], 'ci.waitMinutes': 15, 'ci.fixTask': true, promptLanguage: 'ru', 'stats.checkpointTokens': 180_000 },
       }),
       XYZ: project('D:/Projects/xyz', {
-        ...{ color: 3, slot: 2, chain: { ...FAKE_RULES, requiredLabels: ['Auto'], terminal: ['Done', 'Canceled', 'Wont do'] }, ownRules: ['requiredLabels', 'terminal'], provider: 'codex', models: { codex: 'gpt-6.1-sol' }, remoteProfiles: { github: GITHUB_PROFILE } },
+        ...{ color: 3, slot: 2, chain: { ...FAKE_RULES, requiredLabels: ['Auto'], terminal: ['Done', 'Canceled', 'Wont do'] }, ownRules: ['requiredLabels', 'terminal'], provider: 'codex', profile: 'sol', remoteProfiles: { github: GITHUB_PROFILE } },
         checkpointShares: { first: 65, late: 80, hard: 90 },
         own: { 'stats.checkpointShares.first': 65, 'stats.checkpointShares.late': 80, 'stats.checkpointShares.hard': 90 },
       }),
@@ -186,12 +190,12 @@ export function fakeConfig(account?: string | null): ConfigView {
   }
 }
 
-/** `?config=edited`, a few seconds after the page opens — the file edited by hand under the forms: ABC's prompt and branch, the shared model. */
+/** `?config=edited`, a few seconds after the page opens — the file edited by hand under the forms: ABC's prompt and branch, the shared launch profile. */
 export const fakeHandEdit = (config: ConfigView): ConfigView => {
   const abc = config.projects.ABC!
   return {
     ...config,
-    shared: { ...config.shared, models: { ...config.shared.models, claude: 'sonnet' } },
+    shared: { ...config.shared, profile: 'quick' },
     projects: { ...config.projects, ABC: { ...abc, branch: 'trunk', prompt: 'Run npm test and npm run lint before merging.' } },
   }
 }

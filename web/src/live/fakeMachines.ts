@@ -6,6 +6,7 @@ import { fakeHeldKey } from './fakeAccounts.js'
 import { FakeMachineAccounts } from './fakeMachineAccounts.js'
 import { MACHINE_PALETTE, machineColors } from '../../../src/link/colors.js'
 import { JOIN_KIND, type JoinRequest } from '../../../src/jobs/model.js'
+import { taskRun } from '../../../src/sessions/runs.js'
 import type { FolderProbe, StateTooLarge } from '../../../src/link/view.js'
 import type { EvenKeelState, JobStep, MachineAbout, MachineCard, MachineInvite, MachineKind, MachinePage, MachineProject, MachineRequest, MachineSignIn, MachineView, PoolMachine, ProjectPool, StepJob } from '../../../src/state.js'
 import { localDay } from '../stats/period.js'
@@ -554,7 +555,7 @@ function fakePins(state: EvenKeelState): void {
   Object.assign(state, fakeMachineColors(state.machineNames))
   state.liveMachines = Object.keys(FAKE_MACHINE_NAMES)
   state.pools = { ABC: Object.keys(FAKE_MACHINE_NAMES) }
-  const pin = (machine: string) => ({ provider: null, model: null, effort: null, machines: [machine] })
+  const pin = (machine: string) => taskRun({ machines: [machine] })
   state.runs = { ...state.runs, ABC: { ...state.runs['ABC'], 'ABC-6': pin('machine-1'), 'ABC-7': pin('machine-1'), 'ABC-8': pin('machine-2'), 'ABC-9': pin('machine-9') } }
   state.pinWaits = { ABC: { 'ABC-7': 'busy', 'ABC-8': 'offline', 'ABC-9': 'gone' } }
 }

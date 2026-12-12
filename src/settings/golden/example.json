@@ -16,7 +16,6 @@
     "/keys/00000000-0000-4000-8000-000000000001": "ABC",
     "/keys/00000000-0000-4000-8000-000000000002": "XYZ",
     "/keys/00000000-0000-4000-8000-000000000003": "GHB",
-    "/modelPrompts/* | *sonnet*": "You are Sonnet. Do not split the task into subtasks and do not name a model for the tasks you create. If the task turns out bigger than it looked, stop and write what you found; Opus or the user will split it. File question tasks and bugs found on the way as usual, without a model.",
     "/names/00000000-0000-4000-8000-000000000002": "Other project",
     "/ownRules/00000000-0000-4000-8000-000000000002/requiredLabels": [
       "Auto"
@@ -31,6 +30,36 @@
       "Completed",
       "Not planned",
       "Duplicate"
+    ],
+    "/profile": "opus",
+    "/profiles": [
+      {
+        "id": "opus",
+        "name": "Claude Opus",
+        "provider": "claude",
+        "model": "opus",
+        "effort": null,
+        "window": null,
+        "prompt": null
+      },
+      {
+        "id": "sonnet",
+        "name": "Claude Sonnet",
+        "provider": "claude",
+        "model": "sonnet",
+        "effort": null,
+        "window": null,
+        "prompt": "You are Sonnet. Do not split the task into subtasks and do not name a model for the tasks you create. If the task turns out bigger than it looked, stop and write what you found; Opus or the user will split it. File question tasks and bugs found on the way as usual, without a model."
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "provider": "codex",
+        "model": null,
+        "effort": null,
+        "window": null,
+        "prompt": null
+      }
     ],
     "/projects/00000000-0000-4000-8000-000000000001": "C:\\repos\\example-project",
     "/projects/00000000-0000-4000-8000-000000000002": "/home/john/repos/other-project",

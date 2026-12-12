@@ -373,24 +373,31 @@ describe('parseConfig', () => {
   it('reads the run settings of a project by provider, trimmed, blank names left out', () => {
     const config = parse({
       projects: {
-        ABC: { repo: 'C:\\abc', provider: ' Codex ', models: { codex: ' gpt-5.6-luna ', claude: ' ' }, accounts: { claude: 'team-api' } },
+        ABC: { repo: 'C:\\abc', provider: ' Codex ', accounts: { codex: ' codex-2 ', claude: ' ' } },
         XYZ: 'C:\\xyz',
       },
     })
-    expect(config.settings.ABC).toMatchObject({ provider: 'codex', models: { codex: 'gpt-5.6-luna' }, accounts: { claude: 'team-api' } })
-    expect(config.settings.XYZ).toMatchObject({ provider: null, models: {}, accounts: {} })
+    expect(config.settings.ABC).toMatchObject({ provider: 'codex', profile: null, accounts: { codex: 'codex-2' } })
+    expect(config.settings.XYZ).toMatchObject({ provider: null, profile: null, accounts: {} })
     expect(() => parse({ projects: { ABC: { repo: 'C:\\abc', provider: 'gemini' } } })).toThrow(/ABC.provider.*gemini.*claude, codex/)
-    expect(() => parse({ projects: { ABC: { repo: 'C:\\abc', models: { gemini: 'pro' } } } })).toThrow(/ABC.models.gemini is no place of a model/)
-    expect(() => parse({ projects: { ABC: { repo: 'C:\\abc', models: { opencode: 'openai/gpt' } } } })).toThrow(/ABC.models.opencode is no place of a model.*opencode\/openai/)
-    expect(parse({ projects: { ABC: { repo: 'C:\\abc', models: { 'opencode/openrouter': ' openrouter/x ' } } } }).settings.ABC?.models).toEqual({ 'opencode/openrouter': 'openrouter/x' })
     expect(() => parse({ projects: { ABC: { repo: 'C:\\abc', accounts: { claude: 5 } } } })).toThrow(/ABC.accounts.claude must be text/)
   })
 
-  it('reads the shared run settings over the defaults: Claude on opus in the global folder by its kind, Codex in its own, the sandbox on', () => {
-    const config = parse({ projects: {}, provider: 'codex', models: { codex: 'gpt-5.6-sol' }, accounts: { claude: 'team-api' }, execution: { codex: 'bypass' } })
+  it('reads the launch profiles and refuses one a level names that is not there (BTN-2104)', () => {
+    const profiles = [{ id: 'p1', name: 'Sol', provider: 'codex', model: 'gpt-5.6-sol', effort: 'high' }]
+    const config = parse({ projects: { ABC: { repo: 'C:\\abc', profile: 'p1' }, XYZ: 'C:\\xyz' }, profiles })
+    expect(config.profiles).toEqual([{ ...profiles[0], window: null, prompt: null }])
+    expect([config.profile, config.settings.ABC?.profile, config.settings.XYZ?.profile]).toEqual([null, 'p1', null])
+    expect(() => parse({ projects: {}, profiles, profile: 'gone' })).toThrow(/gone/)
+    expect(() => parse({ projects: { ABC: { repo: 'C:\\abc', profile: 'gone' } }, profiles })).toThrow(/ABC.*gone/)
+    expect(() => parse({ projects: {}, profiles: [...profiles, { id: 'p2', name: 'sol ' }] })).toThrow(/sol/)
+    expect(() => parse({ projects: {}, profiles: [{ id: 'p1', name: 'Sol', provider: 'codex', prompt: 'Work on {task}.' }] })).toThrow(/\{task\}/)
+  })
+
+  it('reads the shared run settings over the defaults: Claude in the global folder by its kind, Codex in its own, the sandbox on', () => {
+    const config = parse({ projects: {}, provider: 'codex', accounts: { claude: 'team-api' }, execution: { codex: 'bypass' } })
     expect(config).toMatchObject({
       provider: 'codex',
-      models: { claude: 'opus', codex: 'gpt-5.6-sol' },
       accounts: { claude: 'team-api', codex: 'codex' },
       execution: { claude: 'auto', codex: 'bypass' },
     })
@@ -417,17 +424,29 @@ describe('parseConfig', () => {
     expect(parse({ projects: {}, execution: { codex: 'bypass' }, cli: { claude: 'system' } }).cli.claude).toBe('system')
   })
 
-  it('fills the run settings of a project with the shared ones, entry by entry', () => {
+  it('fills the run settings of a project with the shared ones, the profile and the account each on its own', () => {
     const config = parse({
-      projects: { ABC: { repo: 'C:\\abc', provider: 'codex', models: { codex: 'gpt-5.6-luna' }, accounts: { claude: 'team-api' } }, XYZ: 'C:\\xyz' },
-      models: { codex: 'gpt-5.6-sol' },
+      projects: { ABC: { repo: 'C:\\abc', provider: 'codex', profile: 'luna', accounts: { codex: 'codex-2' } }, XYZ: 'C:\\xyz' },
+      profiles: [
+        { id: 'opus', name: 'Opus', provider: 'claude', model: 'opus', effort: 'high', window: 300_000, prompt: 'Be brief.' },
+        { id: 'luna', name: 'Luna', provider: 'codex', model: 'gpt-5.6-luna' },
+      ],
+      profile: 'opus',
     })
     expect(runSettings(config, 'ABC')).toEqual({
       provider: 'codex',
-      models: { claude: 'opus', codex: 'gpt-5.6-luna' },
-      accounts: { claude: 'team-api', codex: 'codex' },
+      accounts: { claude: 'global', codex: 'codex-2' },
+      profile: { provider: 'codex', model: 'gpt-5.6-luna', effort: 'high', window: null, prompt: null },
+      chosen: 'luna',
+      profiles: config.profiles,
     })
-    expect(runSettings(config, 'XYZ')).toEqual({ provider: 'claude', models: { claude: 'opus', codex: 'gpt-5.6-sol' }, accounts: { claude: 'global', codex: 'codex' } })
+    expect(runSettings(config, 'XYZ')).toEqual({
+      provider: 'claude',
+      accounts: { claude: 'global', codex: 'codex' },
+      profile: { provider: 'claude', model: 'opus', effort: 'high', window: 300_000, prompt: 'Be brief.' },
+      chosen: 'opus',
+      profiles: config.profiles,
+    })
   })
 
   it('lists the pool entries, the shared ones and each project its own', () => {
@@ -545,22 +564,6 @@ describe('parseConfig', () => {
     for (const color of ['red', 0, 9, 1.5, null]) {
       expect(() => parse({ projects: { ABC: { repo: 'C:\\abc', color } } })).toThrow(/ABC.color/)
     }
-  })
-
-  it('keeps model prompts keyed by the name of any model', () => {
-    const config = parse({ projects: {}, modelPrompts: { sonnet: 'You are Sonnet.', 'gpt-5.6-sol': ' You are Sol. ' } })
-    expect(config.modelPrompts).toEqual({ sonnet: 'You are Sonnet.', 'gpt-5.6-sol': 'You are Sol.' })
-  })
-
-  it('rejects a model prompt under a blank name or with an empty text', () => {
-    expect(() => parse({ projects: {}, modelPrompts: { ' ': 'x' } })).toThrow(/modelPrompts/)
-    expect(() => parse({ projects: {}, modelPrompts: { sonnet: ' ' } })).toThrow(/sonnet/)
-    expect(() => parse({ projects: {}, modelPrompts: 'x' })).toThrow(/modelPrompts/)
-  })
-
-  it('rejects a model prompt with a substitution, since none is filled in', () => {
-    expect(() => parse({ projects: {}, modelPrompts: { sonnet: 'Work on {task}.' } })).toThrow(/modelPrompts\.sonnet.*\{task\}/)
-    expect(() => parse({ projects: {}, modelPrompts: { opus: 'Branch ${branch}.' } })).toThrow(/\$\{branch\}/)
   })
 
   it('takes the main branch of a project from its own key, main without one', () => {

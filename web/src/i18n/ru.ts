@@ -17,6 +17,7 @@ import { creationRu } from './creation-ru.js'
 import { transferRu } from './transfer-ru.js'
 import { componentsRu } from './components-ru.js'
 import { milestonesRu } from './milestones-ru.js'
+import { launchRu } from './launch-ru.js'
 import { machinesRu } from './machines-ru.js'
 import { poolRu } from './pool-ru.js'
 import { machinePageRu } from './machine-page-ru.js'
@@ -185,10 +186,6 @@ export const ru = {
     details: 'Подробнее',
     output: 'Вывод',
     log: 'Весь журнал — logs/update.log в папке Even Keel.',
-  },
-  fallback: {
-    toastTitle: (task: string) => `${task} запущена не так, как задано в карточке`,
-    close: 'Закрыть',
   },
   toast: {
     region: 'Уведомления',
@@ -500,6 +497,7 @@ export const ru = {
   transfer: transferRu,
   components: componentsRu,
   milestones: milestonesRu,
+  launch: launchRu,
   machines: machinesRu,
   pool: poolRu,
   machinePage: machinePageRu,

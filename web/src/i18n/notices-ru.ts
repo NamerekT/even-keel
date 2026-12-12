@@ -100,7 +100,7 @@ export const noticesRu: NoticeTexts = {
   'chain.notCurrent': (p) => `${p.task} — не текущая задача цепочки`,
   'chain.limitsUnread': (p) =>
     `Ждём первого ответа о лимитах аккаунта ${p.account}: без него исчерпанный лимит выглядит как свободный.${p.next === undefined ? '' : ` Следующий опрос в ${p.next}.`}`,
-  'chain.limitSpent': (p) => `Лимит исчерпан до ${p.until}${p.account === undefined ? '' : ` на аккаунте ${p.provider ?? ''} «${p.account}»`}. Дождитесь сброса, смените аккаунт в пуле проекта в «Настройки проекта → Сессии» или провайдера на карточке задачи.`,
+  'chain.limitSpent': (p) => `Лимит исчерпан до ${p.until}${p.account === undefined ? '' : ` на аккаунте ${p.provider ?? ''} «${p.account}»`}. Дождитесь сброса или выберите другой аккаунт в «Настройки проекта → Сессии» или в «Запуске» на карточке задачи.`,
   'chain.limitHeld': (p) => `Пока нельзя: лимит исчерпан до ${p.until}${p.account === undefined ? '' : ` на аккаунте ${p.provider ?? ''} «${p.account}»`}. Цепочка сама передаст задачу новой сессии, когда лимит освободится.`,
   'session.transient': () => 'ждёт повтора',
   'session.approvalExpired': (p) => `Вопрос о вызове ${p.tool} закрыт: CLI перестал ждать ответа и сам отказал, вызов не выполнен. Сессия продолжает без него.`,
@@ -108,16 +108,28 @@ export const noticesRu: NoticeTexts = {
   'session.cutOff': () => 'Ход оборвался на середине: его процесс завершился, как при перезапуске Even Keel. Сессия ждёт сообщения: нажмите «Продолжить» или напишите в чат.',
   'session.cutOffShort': () => 'ход оборвал перезапуск',
   'chain.noSession': (p) => `у ${p.task} нет известной сессии`,
-  'chain.noAccountFor': (p) => `у ${p.task} в запуске выбран ${p.label}, но аккаунта этого провайдера в пуле нет — задача идёт на ${p.provider}, как проект`,
+  'chain.profileAgent': (p) =>
+    `Профиль ${p.task} — для ${p.agent}, а аккаунт ${p.account} — ${p.accountAgent}. Выберите аккаунт ${p.agent} или другой профиль в «Запуске» на карточке задачи или в настройках сессий — цепочка пойдёт дальше сама`,
+  'chain.noAccount': (p) =>
+    `${p.task} должна идти на аккаунте ${p.agent}${p.account === '' ? ', но он не выбран в настройках' : ` ${p.account}, но его нет среди аккаунтов`}. Добавьте его или выберите другой в «Запуске» на карточке задачи или в настройках сессий — цепочка пойдёт дальше сама`,
+  'profile.name': (p) => `Профилю запуска нужно название, до ${p.limit} знаков`,
+  'profile.nameTaken': (p) => `Профиль «${p.name}» уже есть — дайте этому другое название`,
+  'profile.unknown': (p) => `Профиля запуска «${p.name}» нет; ${p.known.length === 0 ? 'профилей нет' : `есть ${list(p.known)}`}`,
+  'profile.window': (p) => `Окно автокомпакта ${p.value}: нужно положительное целое число токенов или пусто — окно модели`,
+  'profile.windowOver': (p) => `Окно автокомпакта ${p.window} больше контекста ${p.model} — ${p.context} токенов`,
+  'profile.placeholder': (p) => `В промпте есть ${p.placeholder}, а промпт профиля уходит в сессию как есть, без подстановок`,
+  'profile.noModel': (p) =>
+    `Модели ${p.model} нет ни у одного аккаунта ${p.agent}; есть ${list(p.known.slice(0, MODELS_NAMED)) || 'никаких'}${p.known.length > MODELS_NAMED ? ` и ещё ${p.known.length - MODELS_NAMED}` : ''}`,
+  'profile.modelUnlisted': (p) => `${p.model} нет в списках аккаунтов ${p.agent}, а списки неполные: ошибка в названии станет ошибкой первого хода сессии`,
   'run.unknownProvider': (p) => `провайдер ${p.provider} неизвестен; в запуске можно указать ${list(p.known)}`,
   'run.modelWithoutProvider': (p) => `модели ${p.model} нужен провайдер: укажите его в запуске вместе с ней`,
   'run.unknownEffort': (p) =>
     `усилие ${p.effort} неизвестно${p.provider === '' ? '' : ` провайдеру ${p.provider}`}; ${p.known.length === 0 ? 'у этого провайдера усилия нет' : `можно указать ${list(p.known)}`}`,
   'chain.unknownModel': (p) =>
-    `${p.task} должна идти на модели ${p.model}, но у аккаунта ${p.account} (${p.agent}) её нет — есть ${list(p.known.slice(0, MODELS_NAMED)) || 'никаких'}${p.known.length > MODELS_NAMED ? ` и ещё ${p.known.length - MODELS_NAMED}` : ''}. Выберите модель в поле «Модель» настроек сессий — цепочка пойдёт дальше сама`,
-  'chain.opencodeCopilot': () => 'OpenCode не работает на Copilot Free. Перейдите на платный Copilot или выберите другой «Аккаунт» в настройках сессий и на карточке задачи, если её запуск на этом аккаунте, и снимите цепочку с паузы.',
+    `${p.task} должна идти на модели ${p.model}, но у аккаунта ${p.account} (${p.agent}) её нет — есть ${list(p.known.slice(0, MODELS_NAMED)) || 'никаких'}${p.known.length > MODELS_NAMED ? ` и ещё ${p.known.length - MODELS_NAMED}` : ''}. Смените модель в её профиле запуска или выберите другой профиль в «Запуске» на карточке задачи или в настройках сессий — цепочка пойдёт дальше сама`,
+  'chain.opencodeCopilot': () => 'OpenCode не работает на Copilot Free. Перейдите на платный Copilot или выберите другой аккаунт в настройках сессий, а если он выбран у самой задачи — в «Запуске» на её карточке, и снимите цепочку с паузы.',
   'account.opencodeCopilot': () => 'OpenCode не работает на Copilot Free: нужен платный план Copilot',
-  'chain.modelUnavailable': (p) => `Аккаунту ChatGPT недоступна модель ${p.model} через ${p.agent ?? 'OpenCode'}.Выберите другую «Модель» или «Аккаунт» в настройках сессий и смените модель на карточке задачи, если задана. Нажмите «Новая сессия» и снимите цепочку с паузы.`,
+  'chain.modelUnavailable': (p) => `Аккаунту ChatGPT недоступна модель ${p.model} через ${p.agent ?? 'OpenCode'}. Выберите другой профиль запуска или аккаунт в настройках сессий, а если у задачи свой — в «Запуске» на её карточке. Нажмите «Новая сессия» и снимите цепочку с паузы.`,
   'answer.moved': (p) => `сессия ${p.task} уже пошла дальше — ответ не отправлен`,
   'answer.busy': (p) => `сессия ${p.task} работает — ответить можно, когда она остановится`,
   'reconnect.asking': (p) => `сессия ${p.task} ждёт ответа на свой вопрос — ответьте на него, потом переподключите`,
@@ -225,7 +237,7 @@ export const noticesRu: NoticeTexts = {
     `Машина ${p.name} не может отправить хабу своё состояние: оно больше предела связи в 8 МБ, и пока так, ответов от неё хаб не ждёт; самые большие части названы в журнале машины`,
   'machines.accountsOffline': (p) => `Машина ${p.name} сейчас не подключена к хабу: менять её аккаунты можно, когда она вернётся`,
   'machines.accountNotOnHub': (p) =>
-    `${p.account} есть только на машине ${p.name}: выберите его в поле «Аккаунт» настроек проекта. Аккаунт Even Keel — настройка хаба: для него сначала добавьте аккаунт на хабе или свяжите с аккаунтом хаба`,
+    `${p.account} есть только на машине ${p.name}: выберите его в поле «Профиль и аккаунт» настроек проекта. Аккаунт Even Keel — настройка хаба: для него сначала добавьте аккаунт на хабе или свяжите с аккаунтом хаба`,
   'machines.linkOtherAgent': (p) =>
     `${p.account} на машине ${p.name} нельзя связать с ${p.hub}: связь соединяет аккаунты только одного агента`,
   'machines.linkOtherAccount': (p) =>
@@ -448,7 +460,7 @@ export const noticesRu: NoticeTexts = {
   'copilot.startFailed': (p) => `Copilot: не удалось запустить ${p.task} в ${p.cwd}`,
   'copilot.binaryMissing': (p) =>
     `Copilot CLI не запускается: «${p.bin}» — не программа, которую Even Keel может запустить`,
-  'copilot.modelUnavailable': (p) => `Copilot не может использовать модель «${p.model}». Выберите доступную модель в поле «Модель» настроек сессий проекта (или смените модель на карточке задачи, в блоке «Запускается на»), затем нажмите «Новая сессия».`,
+  'copilot.modelUnavailable': (p) => `Copilot не может использовать модель «${p.model}». Выберите другой профиль запуска в настройках сессий проекта (а если у задачи свой — в «Запуске» на её карточке) или смените модель этого, затем нажмите «Новая сессия».`,
   'copilot.apiUnreachable': () => 'Copilot не достучался до Copilot API за списком моделей. Проверьте сеть машины Even Keel, а за прокси — HTTPS_PROXY в её окружении, затем нажмите «Новая сессия».',
   'copilot.notSignedIn': () => 'Copilot на этой машине не вошёл. Выполните «gh auth login» под пользователем, от которого работает Even Keel, или добавьте аккаунт Copilot со своим токеном на странице «Аккаунты», затем нажмите «Новая сессия».',
   'copilot.resumeFailed': (p) => `Copilot: не удалось продолжить ${p.task} в ${p.cwd}`,
@@ -655,7 +667,7 @@ export const noticesRu: NoticeTexts = {
   'changelog.noAgent': (p) => `агент аккаунта, на котором идёт ${p.project}, не умеет писать черновик`,
   'changelog.failed': (p) => `агент не написал черновик ${p.project}`,
   'changelog.limitSpent': (p) =>
-    `${p.window === undefined ? 'Лимит' : `${{ fiveHour: 'Пятичасовой', sevenDay: 'Недельный', month: 'Месячный' }[p.window]} лимит`} аккаунта «${p.account}» исчерпан${p.until === undefined ? '' : ` до ${p.until}`}, черновик не написан. Дождитесь сброса или смените аккаунт в пуле проекта в «Настройки проекта → Сессии».`,
+    `${p.window === undefined ? 'Лимит' : `${{ fiveHour: 'Пятичасовой', sevenDay: 'Недельный', month: 'Месячный' }[p.window]} лимит`} аккаунта «${p.account}» исчерпан${p.until === undefined ? '' : ` до ${p.until}`}, черновик не написан. Дождитесь сброса или выберите другой аккаунт в «Настройки проекта → Сессии».`,
   'changelog.unnoticed': (p) =>
     `агент не нашёл в сделанных задачах ${p.milestone} (${list(p.tasks)}) ничего заметного пользователю, и записей в разделе нет`,
   'changelog.noDraft':(p) => `у ${p.milestone} ещё нет черновика`,
@@ -860,7 +872,8 @@ export const noticesRu: NoticeTexts = {
   'config.provider': (p) => `${p.where}: провайдера ${p.value} нет, есть: ${list(p.known)}`,
   'config.providerKey': (p) => `${p.where}.${p.key} — не провайдер, есть: ${list(p.known)}`,
   'config.providerName': (p) => `${p.where} должен быть текстом`,
-  'config.modelSlot': (p) => `${p.where}.${p.key} — не место модели: провайдер, а у OpenCode — провайдер, к которому подписан аккаунт; есть: ${list(p.known)}`,
+  'config.profiles': () => 'profiles должен быть списком профилей запуска, у каждого свой id и имя',
+  'config.profile': (p) => `${p.where}: профиля запуска с id ${p.value} нет`,
   'config.noticeKind': (p) => `${p.where}.${p.key} — не уведомление, которое здесь можно выключить, есть: ${list(p.known)}`,
   'config.execution': (p) => `execution.${p.provider}: режима ${p.value} нет, есть: ${list(p.known)}`,
   'config.cli': (p) => `cli.${p.provider}: варианта ${p.value} нет, есть: ${list(p.known)}`,
@@ -910,15 +923,10 @@ export const noticesRu: NoticeTexts = {
     `${p.project} и ${p.other} читают проект трекера ${p.trackerProject}, и задача может попасть в обе цепочки: разделите их майлстоунами (обязательные и исключающие майлстоуны в правилах цепочки)`,
   'config.keyElsewhere': (p) =>
     `у ${p.project} и ${p.other} один ключ ${p.key} на разных репозиториях (${p.project} — на ${p.trackerProject}), и ID задач у них совпадут: дайте одному из них другой ключ`,
-  'config.modelPrompts': () => 'В «Промптах моделей» укажите провайдера или шаблон «провайдер | модель» и промпт; * означает любую строку',
-  'config.modelPromptEmpty': (p) => `modelPrompts.${p.model} пуст`,
   'protection.fileConflict': () => '«Защита» не может записать правила: их место занято другим файлом. Переименуйте этот файл и запустите сессию снова',
   'config.protection': (p) => `В настройке «Защита» (${p.where}) нужны допустимые группы и правила запретов агентов`,
   'config.hiddenSkills': () => 'hiddenSkills должен быть списком имён навыков',
   'config.cacheTtl': (p) => `cacheTtl: ${p.value} — должно быть "5m" или "1h", либо ключа нет`,
-  'config.autoCompactWindow': (p) => `Окно автокомпакта: ${p.value} — нужно положительное целое число токенов или null для окна аккаунта`,
-  'config.codexAutoCompactWindow': (p) => `Окно автокомпакта Codex: ${p.value} — нужно положительное целое число токенов или null для собственного окна модели`,
-  'config.openCodeAutoCompactWindow': (p) => `Окно автокомпакта OpenCode: ${p.value} — нужно положительное целое число токенов или null для собственного окна модели`,
   'config.parallel': (p) => `parallel должен быть целым числом от 1, а не ${p.value}`,
   'config.keepWarm': (p) => `keepWarm должен быть целым числом часов от 0 до ${p.max}, а не ${p.value}`,
   'config.chatSessions': (p) => `chatSessions должен быть целым числом сессий от 1, а не ${p.value}`,
@@ -971,7 +979,6 @@ export const noticesRu: NoticeTexts = {
   'auth.inviteOriginBad': () => 'Это не адрес страницы: введите его как https://имя:порт',
   'auth.inviteOriginLocal': () => 'С другого устройства localhost не открыть: введите имя, по которому страница открывается снаружи',
   'auth.signInKeepsKey': () => 'Пока задан ключ владельца, вход не выключить: сначала уберите ключ',
-  'config.modelPromptPlaceholder': (p) => `в modelPrompts.${p.model} подстановка ${p.placeholder}, а промт модели передаётся как есть`,
   'config.contextPercents': () => 'context.warn и context.danger должны быть процентами, 0 < warn < danger <= 100',
   'config.compareKey': (p) => `stats.compare.${p.key} — не настройка сравнения`,
   'config.compareValue': (p) => `stats.compare.${p.key} должен быть целым в 1..${p.limit}, а не ${p.value}`,

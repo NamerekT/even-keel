@@ -8,7 +8,7 @@ import { fixEpisodes, isLaunch } from '../chain/launches.js'
 import { parseSdkSession } from '../claude/sdk/registry.js'
 import { loadChainState, loadQuestions, readLaunches } from '../chain/store.js'
 import { parseSession } from '../codex/turns.js'
-import { parseConfig } from '../config.js'
+import { parseConfig, runSettings } from '../config.js'
 import { root } from '../locations.js'
 import { enabledPackages, installsFor, settingsOf } from '../packages/model.js'
 import { loadPackages } from '../packages/store.js'
@@ -38,18 +38,11 @@ describe(`frozen samples of schema v${SCHEMA_VERSION}`, { timeout: 60_000 }, () 
     expect(config.projects).toEqual({ [ABC]: 'C:\\repos\\example-project', [XYZ]: 'C:\\repos\\other-project' })
     expect(config.slots).toEqual({ [XYZ]: 2 })
     expect(config.settings[ABC]?.afterGreen).toEqual(['npm run build', 'pwsh -File service/restart.ps1'])
-    expect(config.settings[ABC]).toMatchObject({ provider: null, models: {}, accounts: {} })
-    expect(config.autoCompactWindow).toBe(300_000)
-    expect(config.settings[ABC]?.autoCompactWindow).toBe(400_000)
-    expect(config.settings[XYZ]?.autoCompactWindow).toBeNull()
-    expect(config.codexAutoCompactWindow).toBe(250_000)
-    expect(config.settings[ABC]?.codexAutoCompactWindow).toBe(250_000)
-    expect(config.settings[ABC]?.own.codexAutoCompactWindow).toBeUndefined()
-    expect(config.settings[XYZ]?.codexAutoCompactWindow).toBe(400_000)
-    expect(config.openCodeAutoCompactWindow).toBe(200_000)
-    expect(config.settings[ABC]?.openCodeAutoCompactWindow).toBe(200_000)
-    expect(config.settings[XYZ]?.openCodeAutoCompactWindow).toBeNull()
-    expect(config.settings[XYZ]?.own.openCodeAutoCompactWindow).toBeNull()
+    expect(config.settings[ABC]).toMatchObject({ provider: null, accounts: {} })
+    expect(config.profiles).toHaveLength(5)
+    expect(config.profile).toBe(config.profiles[0]?.id)
+    expect(runSettings(config, ABC).profile).toMatchObject({ provider: 'claude', model: 'sonnet', window: 400_000, prompt: 'Check every change.' })
+    expect(runSettings(config, XYZ).profile).toMatchObject({ provider: 'codex', model: 'gpt-5.6-luna', window: 400_000, prompt: 'Use the project rules.' })
     expect(config.settings[ABC]?.ci.rerunFailed).toBe(true)
     expect(config.settings[XYZ]?.ci.rerunFailed).toBe(false)
     expect(config.settings[XYZ]?.own['ci.rerunFailed']).toBe(false)
@@ -61,10 +54,9 @@ describe(`frozen samples of schema v${SCHEMA_VERSION}`, { timeout: 60_000 }, () 
     expect(config.rules[XYZ]?.excludedLabels).toEqual(['Manual', 'Вручную'])
     expect(config.feeds[ABC]?.map((feed) => feed.chain)).toEqual([{ requiredLabels: ['agent'] }])
     expect(config.moves).toEqual({ [ABC]: { start: 'In Progress', review: null, done: 'Done' } })
-    expect(config.settings[XYZ]).toMatchObject({ provider: 'codex', models: { codex: 'gpt-5.6-luna' }, accounts: { claude: 'global' } })
+    expect(config.settings[XYZ]).toMatchObject({ provider: 'codex', accounts: { codex: 'codex' } })
     expect(config).toMatchObject({
       provider: 'claude',
-      models: { claude: 'sonnet', 'opencode/openai': 'openai/gpt-6-luna', 'opencode/opencode': 'opencode/big-pickle' },
       accounts: { claude: 'team-api', codex: 'codex' },
       execution: { claude: 'sdk', codex: 'bypass' },
     })

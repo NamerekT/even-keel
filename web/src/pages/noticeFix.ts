@@ -4,7 +4,7 @@ import type { EvenKeelState } from '../../../src/state.js'
 import { fieldOf, type FieldError } from './settingsField.js'
 
 type ProjectTab = 'repo' | 'tracker' | 'sessions' | 'ci'
-type SharedTab = 'chain' | 'trackers' | 'models' | 'sessions' | 'ci' | 'page' | 'signIn' | 'machines' | 'backup' | 'stats'
+type SharedTab = 'chain' | 'trackers' | 'models' | 'launch' |'sessions' | 'ci' | 'page' | 'signIn' | 'machines' | 'backup' | 'stats'
 
 /**
  * Where the page fixes what a notice reports: a tab of a project's settings (`project` — the project a config error
@@ -66,6 +66,8 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   'chain.opencodeCopilot': { to: 'project', tab: 'sessions' },
   'copilot.modelUnavailable': { to: 'project', tab: 'sessions' },
   'copilot.notSignedIn': ACCOUNTS,
+  'chain.profileAgent': { to: 'project', tab: 'sessions' },
+  'chain.noAccount': { to: 'project', tab: 'sessions' },
   'chain.limitSpent': { to: 'project', tab: 'sessions' },
   'changelog.limitSpent': { to: 'project', tab: 'sessions' },
   'account.signedOut': ACCOUNTS,
@@ -74,7 +76,7 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   'account.planLapsed': ACCOUNTS,
   'account.keyRejected': ACCOUNTS,
   'account.activeGone': ACCOUNTS,
-  'account.sharedPool': { to: 'shared', tab: 'models' },
+  'account.sharedPool': { to: 'shared', tab: 'launch' },
   'profiles.paused': PROFILES,
   'task.relabelFailed': PROFILES,
   'ci.noToken': PROFILES,
@@ -135,13 +137,14 @@ export function noticeFixOf(notice: Notice | null | undefined): NoticeFix | null
 const PROJECT_TABS: Record<ProjectTab, readonly string[]> = {
   repo: ['repo', 'branch', 'mergeInto', 'carryAgent', 'slot', 'changelog', 'color'],
   tracker: ['tracker', 'trackerProject', 'fillMilestone', 'chain'],
-  sessions: ['provider', 'models', 'accounts', 'brief', 'prompt', 'beforeStart', 'promptLanguage', 'cacheTtl', 'autoCompactWindow', 'codexAutoCompactWindow', 'openCodeAutoCompactWindow', 'contextHandoffs', 'checkpointTokens', 'checkpointShares'],
+  sessions: ['profile', 'provider', 'accounts', 'brief', 'prompt', 'beforeStart', 'promptLanguage', 'cacheTtl', 'contextHandoffs', 'checkpointTokens', 'checkpointShares'],
   ci: ['check', 'afterGreen', 'ci', 'landingHold', 'pullRequests'],
 }
 
 const SHARED_TABS: Record<Exclude<SharedTab, 'trackers'>, readonly string[]> = {
   chain: ['parallel', 'switchOnLimit', 'brief', 'fillMilestone', 'defaultGit', 'chain'],
-  models: ['provider', 'models', 'accounts', 'autoCompactWindow', 'codexAutoCompactWindow', 'openCodeAutoCompactWindow', 'execution', 'cli', 'cliCheck', 'modelPrompts', 'promptLanguage'],
+  models: ['execution', 'cli', 'cliCheck', 'prompt', 'promptLanguage'],
+  launch: ['provider', 'accounts', 'profile', 'profiles'],
   sessions: ['hiddenSkills', 'context', 'contextHandoffs', 'checkpointTokens', 'checkpointShares', 'cacheTtl', 'keepWarm', 'chatSessions'],
   ci: ['ci', 'landingHold'],
   page: ['language', 'attachmentLimit'],
@@ -151,7 +154,7 @@ const SHARED_TABS: Record<Exclude<SharedTab, 'trackers'>, readonly string[]> = {
   stats: ['stats'],
 }
 
-/** The settings tab of the field a config error points at (`fieldOf`); a field of a provider (`models.claude`) goes by its head. */
+/** The settings tab of the field a config error points at (`fieldOf`); a field of a provider (`accounts.claude`) goes by its head. */
 export function fieldFixOf({ project, field }: FieldError): NoticeFix | null {
   const head = field.split('.')[0]!
   if (project === null) {

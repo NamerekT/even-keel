@@ -284,7 +284,7 @@ export const leaksEn: typeof leaksRu = {
       `A small task — estimated at up to ${norm} — was done by the provider's top model with high effort: it costs more and eats the limit faster, and a small task gains next to nothing from it. In the period — ${cost}.`,
     whyLimit: (share: string) => `And ${share} of the weekly limit.`,
     do: [
-      'Give a small task a lower model or effort: in the task card — "Runs on".',
+      'Give a small task a lower model or effort: in the task card — "Launch".',
       "Or lower the project's default model and effort, and give the top model only to big tasks.",
     ],
     table: { task: 'Task', estimate: 'Estimate', run: 'Model', cost: 'Cost' },

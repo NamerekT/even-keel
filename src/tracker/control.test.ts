@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_RULES, type ChainRules } from '../chain/rules.js'
 import { fail, notice } from '../notice/notice.js'
-import { taskControl } from './control.js'
+import { plainRun } from '../sessions/launch.js'
+import { NO_PROFILE } from '../sessions/profiles.js'
+import { taskRun } from '../sessions/runs.js'
+import { taskControl, type TaskControlDeps } from './control.js'
 import { TrackerLink } from './link.js'
 import { toTask, type TaskStatus, type TrackerTask } from './model.js'
 import { trackerOf, type TaskSource } from './source.js'
@@ -10,7 +13,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function fixture(relabel?: TaskSource['relabel'], connectionError?: Error, refresh?: () => Promise<void>) {
+function fixture(relabel?: TaskSource['relabel'], connectionError?: Error, refresh?: () => Promise<void>, own: Partial<TaskControlDeps> = {}) {
   const raw = { id: 'APP-1', title: 'Example', status: { name: 'Todo', category: 'ToDo' as const }, blockedBy: [], parent: null, subtasks: 0, milestone: null, priority: 'none' as const, estimate: null, labels: ['Old'] }
   let listed = [toTask(raw)]
   const set = vi.fn((_reader, tasks) => { listed = tasks })
@@ -27,6 +30,8 @@ function fixture(relabel?: TaskSource['relabel'], connectionError?: Error, refre
     linkFor: () => link, readerFor: () => 'feed', rulesOf: () => DEFAULT_RULES,
     refreshers: new Map(refresh === undefined ? [] : [['feed', refresh]]), readerTasks: { get: () => listed, set, setTasks },
     refreshProject: async () => true, pollReviews: async () => {}, setRun, broadcast,
+    runSettings: () => ({ ...plainRun('claude', 'main'), accounts: { claude: 'main', codex: 'codex-1' }, profiles: [{ id: 'p1', name: 'Fast', ...NO_PROFILE, provider: 'claude', model: 'haiku' }] }),
+    ...own,
   })
   return { control, listed: () => listed, set, setTasks, setRun, broadcast }
 }
@@ -55,12 +60,43 @@ describe('task label controls', () => {
   it('keeps the run of a task in Even Keel without a call to the tracker, and refuses a task of no project', async () => {
     const relabel = vi.fn(async () => [])
     const { control, setRun } = fixture(relabel)
-    const run = { provider: 'codex', model: 'gpt-example', effort: 'high' }
+    const run = { task: 'APP-1', provider: 'Codex', model: ' gpt-example ', effort: 'high' }
     await control.setRun('APP-1', run)
-    await control.setRun('APP-1', null)
-    expect(setRun.mock.calls).toEqual([['owner', 'APP-1', run], ['owner', 'APP-1', null]])
+    await control.setRun('APP-1', { profile: 'p1' })
+    await control.setRun('APP-1', { provider: null, model: '', effort: null })
+    expect(setRun.mock.calls).toEqual([
+      // The agent's account of the settings goes with a model of another agent (BTN-2104).
+      ['owner', 'APP-1', taskRun({ provider: 'codex', model: 'gpt-example', effort: 'high', account: { provider: 'codex', key: 'codex-1' } })],
+      ['owner', 'APP-1', taskRun({ profile: 'p1' })],
+      ['owner', 'APP-1', null],
+    ])
     expect(relabel).not.toHaveBeenCalled()
     await expect(control.setRun('ZZZ-1', run)).rejects.toMatchObject({ notice: { code: 'task.noTracker' } })
+  })
+
+  it.each([
+    [{ provider: 'gemini' }, 'run.unknownProvider'],
+    [{ model: 'opus' }, 'run.modelWithoutProvider'],
+    [{ provider: 'claude', effort: 'minimal' }, 'run.unknownEffort'],
+    [{ provider: 'codex', effort: 'max' }, 'run.unknownEffort'],
+    [{ profile: 'gone' }, 'profile.unknown'],
+  ])('refuses the run %j with %s and keeps nothing', async (run, code) => {
+    const { control, setRun } = fixture()
+    await expect(control.setRun('APP-1', run)).rejects.toMatchObject({ notice: { code } })
+    expect(setRun).not.toHaveBeenCalled()
+  })
+
+  it("asks the accounts about the fields a task keeps for itself, with what it runs on now, not about a named profile (BTN-2104)", async () => {
+    const checkRun = vi.fn(async () => {})
+    const { control, setRun } = fixture(undefined, undefined, undefined, { checkRun, runOf: () => taskRun({ profile: 'p1' }) })
+    await control.setRun('APP-1', { profile: 'p1' })
+    expect(checkRun).not.toHaveBeenCalled()
+    await control.setRun('APP-1', { provider: 'claude', model: 'opus' })
+    expect(checkRun.mock.calls).toEqual([[taskRun({ provider: 'claude', model: 'opus' }), expect.objectContaining({ provider: 'claude', model: 'haiku' })]])
+    checkRun.mockRejectedValueOnce(fail('profile.windowOver', { window: 9, context: 5, model: 'opus' }))
+    setRun.mockClear()
+    await expect(control.setRun('APP-1', { provider: 'claude', model: 'opus', window: 9 })).rejects.toMatchObject({ notice: { code: 'profile.windowOver' } })
+    expect(setRun).not.toHaveBeenCalled()
   })
 
   it('returns a notice code on refusal, keeps the current labels and logs the cause', async () => {

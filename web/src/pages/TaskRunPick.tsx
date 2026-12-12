@@ -1,18 +1,17 @@
-import { useEffect, useId, useState } from 'react'
-import { offeredProviders } from '../accounts.js'
+import { useEffect, useState } from 'react'
+import { profileOf } from '../../../src/sessions/profiles.js'
+import type { TaskRun } from '../../../src/sessions/runs.js'
+import { folderLabel } from '../accountName.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { taskProject } from '../state.js'
-import { InheritIcon } from '../ui/icons.js'
 import { MachineMark } from '../ui/MachineIcon.js'
-import { Select } from '../ui/Select.js'
-import { SuggestField } from '../ui/SuggestField.js'
 import { Tipped } from '../ui/Tipped.js'
-import { modelOf } from '../../../src/agent/model-slots.js'
-import { effortsOf, rememberModel, runPickChange, runPickOf, toggleMachine, withProvider, type RunPick } from './runPick.js'
-import { accountVendor, providerName } from './settingsRun.js'
-import { modelsReading, offersOf, useModelCatalog } from './useModels.js'
+import { LaunchPick, waitLine } from './LaunchPick.js'
+import { launchSettings, waitOf } from './launchPick.js'
+import { runChange, runDraftOf, withLaunch, withMachine } from './runPick.js'
+import { Inherit } from './settingsParts.js'
 
 interface Props {
   task: string
@@ -20,55 +19,32 @@ interface Props {
   onChanged: () => void
 }
 
-/** The mark of the provider option that follows the project: an icon, its words in the tip (BTN-1375). */
-function AsProject({ value }: { value: string }) {
-  return (
-    <Tipped tip={t.card.run.asProjectTip(value)} inline className="task-card__as-project">
-      <span role="img" aria-label={t.card.run.asProject}>
-        <InheritIcon />
-      </span>
-    </Tipped>
-  )
-}
-
 /**
- * What the task's sessions run on, as a provider, a model and an effort pick (BTN-983), and the machines of the pool
- * it is pinned to (BTN-1623): Even Keel keeps it, the tracker does not.
+ * What the task's sessions run on: a launch profile and an account, each the project's until the task has its own
+ * (BTN-2104), and the machines of the pool it is pinned to (BTN-1623): Even Keel keeps it, the tracker does not.
  */
 export function TaskRunPick({ task, live, onChanged }: Props) {
   const { state } = useLive()
   const { send, sending, failure } = useCommand()
   const project = taskProject(state, task)
   const run = state?.runs?.[project]?.[task]
-  const shown = runPickOf(run)
-  const [draft, setDraft] = useState<RunPick>(shown)
-  const effortId = useId()
-  // The model typed for each provider while the card is open: picking a provider again brings its model back (BTN-984).
-  const [typed, setTyped] = useState<Record<string, string>>({})
-  useEffect(() => setDraft(shown), [`${shown.provider}|${shown.model}|${shown.effort}|${(shown.machines ?? []).join(',')}`])
-  // The machines it may be pinned to (BTN-1623): the project's pool, and a pinned one gone from it so it can be unticked.
-  const pinned = shown.machines ?? []
-  const picked = draft.machines ?? []
-  const pool = state?.pools?.[project] ?? []
-  const choices = [...pool, ...pinned.filter((id) => !pool.includes(id))]
-  const names = state?.machineNames ?? {}
+  const [draft, setDraft] = useState<TaskRun>(() => runDraftOf(run))
+  useEffect(() => setDraft(runDraftOf(run)), [JSON.stringify(run)])
+  if (state === null) return null
 
-  const shared = state?.config.shared
-  const form = state?.config.projects[project]
-  const projectProvider = form?.provider ?? shared?.provider ?? ''
-  const account = draft.provider === '' ? '' : (form?.accounts[draft.provider] || shared?.accounts[draft.provider]) ?? ''
-  const models = useModelCatalog([account])
-  const vendor = accountVendor(state?.account, account)
-  const projectModel =
-    draft.provider === '' ? '' : (modelOf(form?.models ?? {}, draft.provider, vendor) || modelOf(shared?.models ?? {}, draft.provider, vendor)) || t.settings.cliDefault
-  const pickProvider = (provider: string) => {
-    const remembered = rememberModel(typed, draft)
-    setTyped(remembered)
-    setDraft(withProvider(draft, provider, projectProvider, remembered))
-  }
-  const change = runPickChange(run, draft)
-  const providers = offeredProviders(state?.account ?? null, [shown.provider, draft.provider])
-  const efforts = effortsOf(draft.provider, projectProvider)
+  // The machines it may be pinned to (BTN-1623): the project's pool, and a pinned one gone from it so it can be unticked.
+  const pinned = run?.machines ?? []
+  const picked = draft.machines ?? []
+  const pool = state.pools?.[project] ?? []
+  const choices = [...pool, ...pinned.filter((id) => !pool.includes(id))]
+  const names = state.machineNames ?? {}
+
+  const { profiles, shared } = state.config
+  const above = launchSettings(profiles, shared, state.config.projects[project])
+  const own = runChange(undefined, { ...draft, machines: [] }) !== null
+  const aboveName = `${above.chosen === null ? t.launch.noProfile : (profileOf(profiles, above.chosen)?.name ?? t.launch.gone)}, ${folderLabel(state.account, above.accounts[above.provider] ?? '')}`
+  const change = runChange(run, draft)
+  const now = new Date()
   const save = () => {
     if (change === null || sending) return
     void send('task/run', { task, ...change }).then((ok) => ok && onChanged())
@@ -78,7 +54,10 @@ export function TaskRunPick({ task, live, onChanged }: Props) {
   return (
     <div className="task-card__prop task-card__prop--wide">
       <dt className="task-card__prop-head">
-        {t.card.run.title}
+        <span className="task-card__run-title">
+          {t.launch.title}
+          {own && <Inherit own shared={aboveName} back={t.launch.toProject(aboveName)} disabled={sending} onReset={() => setDraft(withLaunch(draft, { profile: null, account: null }))} />}
+        </span>
         {change !== null && (
           <button type="button" className="button button--small task-card__run-save" disabled={sending} onClick={save}>
             {t.card.run.save}
@@ -86,58 +65,24 @@ export function TaskRunPick({ task, live, onChanged }: Props) {
         )}
       </dt>
       <dd className="task-card__run">
-        <Select
+        <LaunchPick
           className="task-card__field"
-          label={t.card.run.provider}
-          value={draft.provider}
-          options={[
-            { value: '', label: providerName(projectProvider), aside: <AsProject value={providerName(projectProvider)} />, keywords: t.card.run.asProject },
-            ...providers.map((provider) => ({ value: provider, label: providerName(provider) })),
-          ]}
+          above={above}
+          inheritLabel={t.launch.asProject}
+          choice={draft}
+          fields={draft}
+          onPick={(choice) => setDraft(withLaunch(draft, choice))}
+          onOwn={(fields, account) => setDraft(withLaunch(draft, { profile: null, account, fields }))}
+          line={waitLine(waitOf(draft, above, state.account, now), state.account, now)}
           disabled={sending}
-          onChange={pickProvider}
         />
-        {draft.provider !== '' && (
-          <SuggestField
-            className="task-card__field"
-            label={t.card.run.model}
-            value={draft.model}
-            options={offersOf(models, account)}
-            loading={modelsReading(models, account)}
-            placeholder={projectModel}
-            disabled={sending}
-            onChange={(model) => setDraft({ ...draft, model })}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') save()
-            }}
-          />
-        )}
-        {efforts.length > 0 && (
-          <div className="task-card__run-part">
-            <label className="task-card__run-label" htmlFor={effortId}>
-              {t.card.run.effort}
-            </label>
-            <Select
-              id={effortId}
-              className="task-card__field"
-              value={draft.effort}
-              options={[{ value: '', label: t.card.run.effortNone }, ...efforts.map((effort) => ({ value: effort, label: effort }))]}
-              disabled={sending}
-              onChange={(effort) => setDraft({ ...draft, effort })}
-            />
-          </div>
-        )}
         {(choices.length > 1 || pinned.length > 0) && (
           <fieldset className="task-card__run-part task-card__machines" disabled={sending}>
             <legend className="task-card__run-label">{t.card.run.machines}</legend>
             {/* '' is "any machine of the pool": ticking it clears the list. */}
             {['', ...choices].map((id) => (
               <label key={id} className="task-card__machine">
-                <input
-                  type="checkbox"
-                  checked={id === '' ? picked.length === 0 : picked.includes(id)}
-                  onChange={() => setDraft({ ...draft, machines: id === '' ? [] : toggleMachine(picked, id) })}
-                />
+                <input type="checkbox" checked={id === '' ? picked.length === 0 : picked.includes(id)} onChange={() => setDraft(withMachine(draft, id === '' ? null : id))} />
                 {id !== '' && <MachineMark id={id} />}
                 <span className="task-card__machine-name">{id === '' ? t.card.run.anyMachine : (names[id] ?? id)}</span>
                 {id !== '' && !pool.includes(id) && (

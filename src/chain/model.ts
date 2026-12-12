@@ -285,7 +285,7 @@ export interface LaunchEntry {
   commit?: string
   /** The release commits a carry brought, on its `carried` entry. */
   commits?: number
-  /** The provider of the task's run the pool had no account for: the session started on the project's (schema v8). */
+  /** Only in entries from before BTN-2104: the provider the pool had no account for, so the session ran on the project's. */
   fallback?: string
   /**
    * Where the task was read from at the launch (BTN-66): the tracker profile, the task's link and its title — Tally and
@@ -302,10 +302,9 @@ export interface LaunchEntry {
   machine?: string
 }
 
-/** A session the chain started: its id, and the provider of a task's run it could not honour (`LaunchEntry.fallback`). */
+/** A session the chain started. */
 export interface Launched {
   sessionId: string
-  fallback?: string
 }
 
 export interface ProjectOrder {

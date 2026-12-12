@@ -332,7 +332,6 @@ export const settingsRU = {
       'По одной на строку. Выполняются по порядку в папке задачи до запуска новой сессии; при продолжении сессии повторно не запускаются. Упавшая команда ставит цепочку на паузу.',
     beforeStartPlaceholder: 'npm ci',
     provider: 'Провайдер',
-    providerHint: 'На чём идут новые сессии проекта. Задача, в карточке которой выбран другой провайдер, идёт на нём.',
     agents: { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', copilot: 'GitHub Copilot' },
     continueCutOff: 'Продолжать оборванный ход',
     continueCutOffHint:
@@ -345,7 +344,6 @@ export const settingsRU = {
     sections: {
       repository: 'Репозиторий',
       tracker: 'Трекер',
-      agent: 'Агент',
       prompt: 'Промпт',
       context: 'Контекст',
       guard: 'Main и его проверка',
@@ -407,13 +405,7 @@ export const settingsRU = {
     promptLanguageHint: 'Язык промптов, которые Even Keel пишет сессиям проекта, и вопросов, которые он задаёт в его трекере.',
     model: 'Модель',
     account: 'Аккаунт',
-    modelOf: (provider: string, vendor: string | null = null) => (vendor === null ? `Модель на ${provider}` : `Модель на ${provider} через ${vendor}`),
-    modelFor: (vendor: string) => `для аккаунта на ${vendor}`,
-    modelHint: 'Как уходит в CLI: opus, gpt-6.1-sol. Пусто — общая.',
     cliDefault: 'по умолчанию CLI',
-    accountOf: (provider: string) => `Аккаунт на ${provider}`,
-    accountHint:
-      'Папка аккаунта, в которой стартуют сессии этого провайдера. Один на провайдера: на исчерпанном лимите цепочка ждёт сброса или правки этого поля, потом продолжает в новой сессии с передачей.',
     guard: 'Следить, чтобы main был зелёным',
     guardHint:
       'Выключено: цепочка не следит за main — после пуша следующая задача стартует сразу, без ожидания CI, без проверки и без починки красного main; сам CI при этом работает и сообщает о результатах как обычно. Если CI у проекта решает другие задачи (деплой, релизы, отчёты) или за main вы следите сами. Поля ниже сохраняют свои значения.',

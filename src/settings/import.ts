@@ -9,6 +9,7 @@ import { IMPORTED_SUFFIX } from '../storage/state-files.js'
 import { ADAPTERS } from '../tracker/adapters.js'
 import { compareVersions } from '../updates/release.js'
 import { fileOf, fileRows, isPlainObject, type FileContents } from './file.js'
+import { movePendingProfiles } from './pending-profiles.js'
 import { mirrorDefinitions, readSettings, saveSettings } from './store.js'
 
 export interface ConfigOfFile {
@@ -55,6 +56,7 @@ export interface PrepareSettingsOptions {
  */
 export async function prepareSettings({ db, file, log }: PrepareSettingsOptions): Promise<void> {
   await mirrorDefinitions(db)
+  await movePendingProfiles(db, log)
   const imported = await stateValue(db, 'config.imported')
   const present = existsSync(file)
   if (imported !== undefined) {

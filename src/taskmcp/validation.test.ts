@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_RULES } from '../chain/rules.js'
+import { plainRun } from '../sessions/launch.js'
 import type { Queryable } from '../storage/database.js'
 import { EditRefused } from '../tracker/editor.js'
 import type { Tracker } from '../tracker/source.js'
@@ -22,6 +23,7 @@ const deps = {
   modelOf: () => null,
   runOf: () => undefined,
   setRun: () => {},
+  runSettings: () => plainRun('claude', 'main'),
   refresh: vi.fn(async () => {}),
   attachmentLimit: () => 1024,
   editedOf: () => undefined,

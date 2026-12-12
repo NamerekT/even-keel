@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseConfig } from '../config.js'
-import { formsOf, withProjectForm, withSharedForm } from '../config-form.js'
 import { contextArgs, parseContextWindow } from '../claude/context.js'
 import type { Git } from '../git/types.js'
 import { runGit } from '../git/run.js'
@@ -32,7 +31,7 @@ describe("the project's settings.json of a chain session", { timeout: 30_000 }, 
       const settingsFor = createSessionSettings({
         config: () => parseConfig({ projects: [{ ...project, repo: root }] }),
         packages: { otherPlugins: (_project, _task, files) => (seen.push(files), {}), keyNames: () => [], bringsServer: () => false },
-        globalDir: join(root, 'home'), trim: () => true, projectOf: () => 'p', git: runGit, branchOf: () => 'trunk',
+        globalDir: join(root, 'home'), trim: () => true, projectOf: () => 'p', git: runGit, branchOf: () => 'trunk', windowOf: () => null,
       })
       await settingsFor('ABC-1')
       expect(seen[0]?.[1]).toEqual({ enabledPlugins: { 'design@market': true } })
@@ -47,7 +46,7 @@ describe('the cache trial (BTN-1412)', () => {
     const settingsFor = createSessionSettings({
       config: () => parseConfig(config),
       packages: { otherPlugins: () => ({}), keyNames: () => [], bringsServer: () => false },
-      globalDir: 'C:/example-home', trim: () => false, projectOf: () => 'p', git: noGit, branchOf: () => 'main',
+      globalDir: 'C:/example-home', trim: () => false, projectOf: () => 'p', git: noGit, branchOf: () => 'main', windowOf: () => null,
     })
     return (JSON.parse((await settingsFor(task))!) as Record<string, unknown>).promptCacheTtl
   }
@@ -69,48 +68,24 @@ describe('the cache trial (BTN-1412)', () => {
 })
 
 describe('chain auto-compaction window', () => {
-  it('takes the project override, including null, before the shared value at each launch', async () => {
-    let config = parseConfig({ ...raw, autoCompactWindow: 300_000 })
+  it("takes the task's profile window at each launch, and none leaves the model its own", async () => {
+    let window: number | null = 300_000
     const settingsFor = createSessionSettings({
-      config: () => config,
+      config: () => parseConfig(raw),
       packages: { otherPlugins: () => ({}), keyNames: () => [], bringsServer: () => false },
-      globalDir: 'C:/example-home', trim: () => false, projectOf: () => 'p', git: noGit, branchOf: () => 'main',
+      globalDir: 'C:/example-home', trim: () => false, projectOf: () => 'p', git: noGit, branchOf: () => 'main', windowOf: () => window,
     })
     const settings = async () => JSON.parse((await settingsFor('ABC-1'))!)
     expect(await settings()).toHaveProperty('autoCompactWindow', 300_000)
-    config = parseConfig({ autoCompactWindow: 300_000, projects: [{ ...project, autoCompactWindow: 400_000 }] })
-    expect(await settings()).toHaveProperty('autoCompactWindow', 400_000)
-    config = parseConfig({ autoCompactWindow: 300_000, projects: [{ ...project, autoCompactWindow: null }] })
+    window = null
     expect(await settings()).not.toHaveProperty('autoCompactWindow')
-    config = parseConfig(raw)
-    expect(await settings()).not.toHaveProperty('autoCompactWindow')
-  })
-
-  it('round trips shared, project, account and inherited values through the forms', () => {
-    const forms = formsOf(parseConfig(raw))
-    const shared = withSharedForm(raw, { ...forms.shared, autoCompactWindow: 300_000 }, forms.shared)
-    expect(parseConfig(shared).autoCompactWindow).toBe(300_000)
-    const base = formsOf(parseConfig(shared)).projects.p!
-    const own = withProjectForm(shared, 'p', { ...base, own: { autoCompactWindow: 400_000 } }, base)
-    expect(parseConfig(own).settings.p?.autoCompactWindow).toBe(400_000)
-    const ownForm = formsOf(parseConfig(own)).projects.p!
-    const account = withProjectForm(own, 'p', { ...ownForm, own: { autoCompactWindow: null } }, ownForm)
-    expect(parseConfig(account).settings.p?.autoCompactWindow).toBeNull()
-    const accountForm = formsOf(parseConfig(account)).projects.p!
-    const inherited = withProjectForm(account, 'p', { ...accountForm, own: {} }, accountForm)
-    expect(parseConfig(inherited).settings.p?.autoCompactWindow).toBe(300_000)
-  })
-
-  it.each([0, -1, 1.5, '300000', true, Infinity])('refuses an invalid window %s at either level', (autoCompactWindow) => {
-    expect(() => parseConfig({ ...raw, autoCompactWindow })).toThrow(/autoCompactWindow/)
-    expect(() => parseConfig({ projects: [{ ...project, autoCompactWindow }] })).toThrow(/autoCompactWindow/)
   })
 
   it('probes with the chain settings and moves all thresholds with the measured window', async () => {
     const settingsFor = createSessionSettings({
-      config: () => parseConfig({ ...raw, autoCompactWindow: 300_000 }),
+      config: () => parseConfig(raw),
       packages: { otherPlugins: () => ({}), keyNames: () => [], bringsServer: () => false },
-      globalDir: 'C:/example-home', trim: () => false, projectOf: () => 'p', git: noGit, branchOf: () => 'main',
+      globalDir: 'C:/example-home', trim: () => false, projectOf: () => 'p', git: noGit, branchOf: () => 'main', windowOf: () => 300_000,
     })
     const args = contextArgs('opus', await settingsFor('ABC-1'))
     expect(JSON.parse(args[args.indexOf('--settings') + 1]!)).toHaveProperty('autoCompactWindow', 300_000)

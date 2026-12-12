@@ -69,8 +69,14 @@ describe('noticeFixOf', () => {
     expect(noticeFixOf(unknown)).toEqual({ to: 'project', tab: 'sessions' })
   })
 
-  it('sends an account the shared settings pick to their models tab', () => {
-    expect(noticeFixOf(notice('account.sharedPool', { agent: 'codex' }))).toEqual({ to: 'shared', tab: 'models' })
+  it('sends a profile and an account that do not go together to the sessions tab of the project', () => {
+    const agents = notice('chain.profileAgent', { task: 'ABC-1', agent: 'Codex', account: 'work', accountAgent: 'Claude Code' })
+    expect(noticeFixOf(agents)).toEqual({ to: 'project', tab: 'sessions' })
+    expect(noticeFixOf(notice('chain.noAccount', { task: 'ABC-1', agent: 'Codex', account: '' }))).toEqual({ to: 'project', tab: 'sessions' })
+  })
+
+  it('sends an account the shared settings pick to their launch tab', () => {
+    expect(noticeFixOf(notice('account.sharedPool', { agent: 'codex' }))).toEqual({ to: 'shared', tab: 'launch' })
   })
 
   it('sends a spent limit to the project pool and a lost sign-in to the accounts', () => {
@@ -136,7 +142,7 @@ describe('fieldFixOf', () => {
   it('opens the tab of a project field', () => {
     expect(fieldFixOf({ project: 'ABC', field: 'branch' })).toEqual({ to: 'project', project: 'ABC', tab: 'repo' })
     expect(fieldFixOf({ project: 'ABC', field: 'chain.terminal' })).toEqual({ to: 'project', project: 'ABC', tab: 'tracker' })
-    expect(fieldFixOf({ project: 'ABC', field: 'models.claude' })).toEqual({ to: 'project', project: 'ABC', tab: 'sessions' })
+    expect(fieldFixOf({ project: 'ABC', field: 'accounts.claude' })).toEqual({ to: 'project', project: 'ABC', tab: 'sessions' })
     expect(fieldFixOf({ project: 'ABC', field: 'check' })).toEqual({ to: 'project', project: 'ABC', tab: 'ci' })
   })
 

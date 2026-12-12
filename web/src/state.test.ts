@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { notice, textNotice, type Notice } from '../../src/notice/notice.js'
 import { fakeTask } from '../../src/tracker/fixture.js'
+import { taskRun } from '../../src/sessions/runs.js'
 import { setAccountNames, setLanguage, t } from './i18n/index.js'
 import { formatMoment } from './format.js'
 import { FAKE_SHARED, fakeConfig } from './live/fakeConfig.js'
@@ -112,7 +113,7 @@ function stateOf(patch: Partial<EvenKeelState>): EvenKeelState {
     taskPrefixes: { ABC: 'ABC', XYZ: 'XYZ' },
     branchDrift: {},
     runs: {},
-    config: { shared: FAKE_SHARED, projects: {}, trackers: [], feeds: {}, trackerLocked: [] },
+    config: { shared: FAKE_SHARED, profiles: [],projects: {}, trackers: [], feeds: {}, trackerLocked: [] },
     chain: { active: [], parallel: 1, queue: [], projects: {}, skipped: {}, leftovers: {} },
     tasks: [],
     sessions: [],
@@ -144,7 +145,6 @@ function stateOf(patch: Partial<EvenKeelState>): EvenKeelState {
     updates: { current: '0.1.0', available: null, toast: false, notes: [], source: 'git', blocked: null, previous: null, progress: null, result: null },
     cliVersions: [],
     cliChecks: [],
-    fallbacks: [],
     mailbox: {},
     changelogs: {},
     forwards: {},
@@ -238,7 +238,7 @@ describe('taskProject', () => {
 
   it('finds the project of a feed task it does not list by the feed prefix (BTN-651)', () => {
     const feeds = { XYZ: [{ id: 'feed-gh', tracker: 'github', key: 'XYZGH', prefix: 'XYZGH' }] }
-    const state = stateOf({ config: { shared: FAKE_SHARED, projects: {}, trackers: [], feeds, trackerLocked: [] } })
+    const state = stateOf({ config: { shared: FAKE_SHARED, profiles: [],projects: {}, trackers: [], feeds, trackerLocked: [] } })
     expect(taskProject(state, 'XYZGH-3')).toBe('XYZ')
     expect(taskProject(state, 'ABC-3')).toBe('ABC')
   })
@@ -822,7 +822,7 @@ describe('projectTracker', () => {
   it("gives the tracker's own name, its profile and the tracker project apart, never glued (BTN-1382)", () => {
     const projects = { XYZ: { trackerProject: 'example/repo' } as EvenKeelState['config']['projects'][string] }
     const trackers = [{ name: 'github', title: 'GitHub', projectKey: null }]
-    const state = stateOf({ config: { shared: FAKE_SHARED, projects, trackers, feeds: {}, trackerLocked: [] }, trackers: [github] })
+    const state = stateOf({ config: { shared: FAKE_SHARED, profiles: [],projects, trackers, feeds: {}, trackerLocked: [] }, trackers: [github] })
     expect(projectTracker(state, 'XYZ')).toEqual({ kind: 'github', tracker: 'GitHub', profile: 'work', place: 'example/repo' })
   })
 
@@ -837,7 +837,7 @@ describe('projectPages', () => {
     { name: 'huly', title: 'Huly', projectKey: null },
     { name: 'github', title: 'GitHub', projectKey: null },
   ]
-  const config = { shared: FAKE_SHARED, projects: {}, trackers, feeds: {}, trackerLocked: [] }
+  const config = { shared: FAKE_SHARED, profiles: [],projects: {}, trackers, feeds: {}, trackerLocked: [] }
 
   it('gives the page with the name of the tracker it is in, not of the profile', () => {
     const state = stateOf({ config, trackerUrls: urls, trackers: [{ ...stateOf({}).trackers[0]!, title: 'example' }] })
@@ -1024,7 +1024,7 @@ describe('chainBlocks', () => {
         tasks,
         chain: chain({ active: lanes, projects }),
         machineNames: { pc: 'PC', srv: 'Server' },
-        runs: { ABC: { 'ABC-3': { provider: null, model: null, effort: null, machines: ['srv'] } } },
+        runs: { ABC: { 'ABC-3': taskRun({ machines: ['srv'] }) } },
         pinWaits: { ABC: { 'ABC-3': 'busy' } },
       })
       const block = chainBlocks(state, 'ABC')[2]!

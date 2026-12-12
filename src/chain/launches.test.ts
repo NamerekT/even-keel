@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LaunchEntry } from './dispatcher.js'
-import { fallbacksSince, fixEpisodes, handoffsOf, isLaunch, launchDays, launchedProjects, ranSince, sessionLaunchMachine, taskSessions, taskSources, withLaunchMachine } from './launches.js'
+import { fixEpisodes, handoffsOf, isLaunch, launchDays, launchedProjects, ranSince, sessionLaunchMachine, taskSessions, taskSources, withLaunchMachine } from './launches.js'
 
 function launch(at: Date, project: string): LaunchEntry {
   return { at: at.toISOString(), project, task: `${project}-1`, sessionId: 's' }
@@ -442,20 +442,6 @@ describe('taskSources', () => {
 
   it('ignores releases and the outcomes of a fix', () => {
     expect(taskSources([entry('ABC-1', { reason: 'skip', title: 'Skipped' }), entry('ABC-FIX', { reason: 'landed', url: 'https://example.com' })])).toEqual([])
-  })
-})
-
-describe('fallbacksSince', () => {
-  const entry = (task: string, at: string, fallback?: string): LaunchEntry => ({ at, project: 'ABC', task, sessionId: task, ...(fallback ? { fallback } : {}) })
-
-  it('keeps the launches since the moment that ran on the project provider instead of the label, newest first', () => {
-    const entries = [
-      entry('ABC-1', '2026-01-09T10:00:00Z', 'codex'),
-      entry('ABC-2', '2026-01-10T01:00:00Z', 'codex'),
-      entry('ABC-3', '2026-01-10T02:00:00Z'),
-      entry('ABC-4', '2026-01-10T03:00:00Z', 'codex'),
-    ]
-    expect(fallbacksSince(entries, new Date('2026-01-10T00:00:00Z')).map((each) => each.task)).toEqual(['ABC-4', 'ABC-2'])
   })
 })
 

@@ -3,6 +3,7 @@ import { needsCheckedCli } from '../agent/providers.js'
 import { CLAUDE } from '../claude/name.js'
 import { stopOnSignals } from '../diagnostics/stop.js'
 import type { ServiceContext } from '../service.js'
+import { setStateValue, stateValue } from '../storage/service-state.js'
 
 type LifecycleContext = Pick<ServiceContext,
   | 'SHUTDOWN_MS'
@@ -50,7 +51,15 @@ export function shutdown(ctx: Pick<LifecycleContext, 'backups' | 'cliChecks' | '
   return Promise.allSettled([ctx.packages.close(), ctx.packageHub.close(), ctx.tally.stop(), database])
 }
 
+/** Once, at the first start of an install without launch profiles (BTN-2104): deleted later, they do not come back. */
+export async function seedProfiles({ configStore, homes, stateDb, writes }: Pick<LifecycleContext, 'configStore' | 'homes' | 'stateDb' | 'writes'>): Promise<void> {
+  if ((await stateValue(stateDb.db, 'profiles.seeded')) !== undefined) return
+  configStore.seedLaunchProfiles(homes.list().map((home) => home.agent))
+  writes.add('the first launch profiles', setStateValue(stateDb.db, 'profiles.seeded', new Date().toISOString()))
+}
+
 export function start(ctx: LifecycleContext): void {
+  void seedProfiles(ctx).catch((error: unknown) => console.warn(`config: the first launch profiles were not made: ${(error as Error).message}`))
   if (ctx.ledger.transports !== undefined) {
     const choices = Object.entries(ctx.ledger.transports).flatMap(([key, transport]) => {
       const home = ctx.homes.find(key)

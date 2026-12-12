@@ -43,6 +43,7 @@ import { tellMail } from '../sessions/inboxes.js'
 import { agentOfSession, liveViewOf, steers, viewOf } from '../sessions/view-index.js'
 import { inboxMailOf } from './machine-services.js'
 import { accountEnv, runAfterGreen, runBeforeStart, runCheck, systemShell, type SetupRun } from '../sessions/setup.js'
+import { mismatchNotice } from './accounts.js'
 import type { MachineContext } from './machine-context.js'
 import { deferLeftFolder, type stopTaskSessions } from './cleanup.js'
 
@@ -64,12 +65,10 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       const plain = startPrompt(task, place, ctx.promptLanguage(project), ctx.branchOf(project), ctx.pullRequestsOn(project), git, git ? slotCleanOf(ctx, project, place.path) : [])
       const briefed = ctx.briefed.apply(task, plain + (brief?.restore?.text ?? ''), brief, readsFileMemory(home.agent))
       const started = ctx.withProject(await withBriefCopies(briefed, task, ctx.briefed.kept(task), place.path), project)
-      const { prompt, model, provider, fallback } = ctx.planFor(task, extra === undefined ? started : `${started}\n${extra}\n`, project)
+      const { prompt, model } = ctx.planFor(task, extra === undefined ? started : `${started}\n${extra}\n`, project)
       const extras = ctx.agentExtras(home, project, task)
       const sessionId = startedWith(ctx, project, task, await ctx.launchIn(home, { name: task, cwd: place.path, prompt, model, settings: await ctx.settingsFor(task, project), ...extras }, project))
-      if (fallback === null) return { sessionId }
-      console.warn(englishOf(ctx.noAccountFor(task, fallback, provider)))
-      return { sessionId, fallback }
+      return { sessionId }
     },
     liveSession: (task) => liveViewOf(ctx.sessions, task)?.sessionId,
     lastSession: (project, task) => ctx.journal.findLast((entry) => entry.project === project && entry.task === task)?.sessionId,
@@ -245,8 +244,11 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
     trackerMissing: (project) => ctx.packages.trackerMissing(project),
     launchBlock: (project, task) => {
       const choice = ctx.choiceFor(project, task)
+      const nameOf = (key: string) => ctx.brief.accountOf(key)?.email ?? key
+      const mismatch = mismatchNotice(choice, task ?? projectLabel(ctx.configStore.current, project), nameOf(choice.absent ?? choice.account))
+      if (mismatch !== undefined) return mismatch
       // The hub's chain names the machine (`blocked` in `src/service/chain.ts`): only it knows the name the person gave it.
-      if (choice.absent !== undefined) return notice('machines.accountAbsent', { account: ctx.brief.accountOf(choice.absent)?.email ?? choice.absent, machine: '', name: '' })
+      if (choice.absent !== undefined) return notice('machines.accountAbsent', { account: nameOf(choice.absent), machine: '', name: '' })
       return ctx.cliCopies.blocked(choice.provider) ?? launchBlock(ctx.account.view, choice.account)
     },
     ...mainMachineDeps({

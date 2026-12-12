@@ -94,7 +94,7 @@ Kept as they were by BTN-2099; the user decides for each whether it stays or mov
 | `.description__tool` | `description.css`, description toolbar | 28 px inside the toolbar's frame and fill |
 | `.chain__changelog` | `changelog.css`, chain head | 26 px |
 | `.chain .block__ready` | `chain.css`, chain row | 22 px, its own colours |
-| `.provider-choice__radio` | `providerChoices.css`, provider choice | a radio, not an icon button; 28 px |
+| `.setup-radio` | `setup.css`, the setup's accounts | a radio, not an icon button; 28 px |
 | `.ask__pencil` | `ask.css`, question's free answer | not a button, a 28 px filled mark |
 
 ## Tips

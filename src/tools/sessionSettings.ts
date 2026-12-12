@@ -17,6 +17,8 @@ export interface SessionSettingsDeps {
   git: Git
   /** The project's branch, whose `.claude/settings.json` its task worktrees have (EKR-128). */
   branchOf: (project: string) => string
+  /** The window of the task's launch profile (BTN-2104); `null` — the model's own. */
+  windowOf: (project: string, task: string) => number | null
 }
 
 /**
@@ -33,7 +35,7 @@ export function createSessionSettings(deps: SessionSettingsDeps) {
     const plugins = deps.packages.otherPlugins(project, task, [readJson(join(deps.globalDir, 'settings.json')), files.project, files.local])
     const own = config.settings[project]
     const ttl = (config.cacheTrial ? trialTtl(task) : null) ?? own?.cacheTtl ?? null
-    return chainSettings(repo, plugins, deps.trim(), config.hiddenSkills, deps.globalDir, ttl, sessionSecrets(deps.packages.keyNames()), own?.protection ?? config.protection, own?.autoCompactWindow ?? null, plain, files)
+    return chainSettings(repo, plugins, deps.trim(), config.hiddenSkills, deps.globalDir, ttl, sessionSecrets(deps.packages.keyNames()), own?.protection ?? config.protection, deps.windowOf(project, task), plain, files)
   }
 }
 

@@ -15,7 +15,6 @@ import { MachineRequestDialog } from './layout/MachineRequest.js'
 import { MachineFilterProvider } from './layout/MachineFilter.js'
 import { MachinePanel } from './layout/MachinePanel.js'
 import { EventToasts } from './layout/EventToasts.js'
-import { FallbackToasts } from './layout/Fallbacks.js'
 import { UpdateProgressToast, UpdateResultToast, UpdateToast, UpdateWindow } from './layout/Updates.js'
 import { CommandBlock } from './ui/blocks.js'
 import { Loading } from './ui/Loader.js'
@@ -128,7 +127,6 @@ export function App() {
         <UpdateProgressToast />
         <UpdateResultToast />
         <UpdateToast />
-        <FallbackToasts />
         <EventToasts />
         <MachineArrivalToast />
         <ChainRefusalToast />

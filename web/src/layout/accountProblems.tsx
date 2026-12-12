@@ -108,7 +108,7 @@ export function AccountProblem({ entry, view, now, send, sending }: ProblemProps
     {entry.error !== null && !entry.needsLogin && <a className="button button--small" href="/status">{t.account.checkConnection}</a>}
     {launchBlock(view, entry.key)?.code === 'account.planLapsed' &&
       <a className="button button--small" href={CLAUDE_BILLING} target="_blank" rel="noreferrer">{t.account.renewPlan}</a>}
-    {launchBlock(view, entry.key)?.code === 'account.extraFree' && <Link className="button button--small" to="/settings" onClick={() => openTab(SHARED_SCOPE, 'models')}>{t.account.manageProviders}</Link>}
+    {launchBlock(view, entry.key)?.code === 'account.extraFree' && <Link className="button button--small" to="/settings" onClick={() => openTab(SHARED_SCOPE, 'launch')}>{t.shared.launch}</Link>}
   </>}>
     <AccountNotes entry={entry} view={view} now={now} send={send} sending={sending} bare />
   </Band>

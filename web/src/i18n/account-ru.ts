@@ -6,7 +6,6 @@ const counted = (one: string, few: string, many: string) => (count: number) => `
 export const accountRu = {
     usedByLabel: 'Использует',
     machinesLabel: 'Машины',
-    manageProviders: 'Провайдеры и модели',
     transportShort: { sdk: 'Agent SDK', bg: 'CLI' },
     renameAction: 'Переименовать',
     hubLink: {

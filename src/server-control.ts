@@ -21,6 +21,7 @@ import type { ConnectRequest } from './service/machine-pool.js'
 import type { HotkeyBindings } from './hotkeys.js'
 import type { Language } from './language.js'
 import type { NoticeKind } from './notice/kinds.js'
+import type { LaunchProfilesControl } from './service/launch-profiles.js'
 import type { ProfilesControl } from './profiles/routes.js'
 import type { RepoBranches } from './projects/branch.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
@@ -40,7 +41,6 @@ import type { NotifyControl } from './notify/control.js'
 import type { LeakApplyItem, LeakNormKey, LeaksInventory, LeaksQuery, LoadKind, StatsLeaks } from './stats/leaks.js'
 import type { TaskCard } from './tracker/card.js'
 import type { LabelChange } from './tracker/labels.js'
-import type { TaskRun } from './sessions/runs.js'
 import type { TaskStatus } from './tracker/model.js'
 import type { TaskSearch } from './tracker/search.js'
 import type { TaskFile, TrackerVocabulary } from './tracker/source.js'
@@ -155,8 +155,8 @@ export interface TaskControl {
   /** "To the backlog": the mirror of `ready`, refused for a task with a live session. */
   unready(task: string): Promise<void>
   relabel(task: string, change: LabelChange): Promise<void>
-  /** What the task's sessions run on, kept by Even Keel (`TaskRuns`); `null` — as its project says. */
-  setRun(task: string, run: TaskRun | null): Promise<void>
+  /** What the task's sessions run on, kept by Even Keel (`TaskRuns`): the command's fields, checked here; nothing set — as its project says. */
+  setRun(task: string, run: Record<string, unknown>): Promise<void>
   /** `milestone` is an id from the card's `milestones`; `null` — out of any. */
   moveMilestone(task: string, milestone: string | null): Promise<void>
   /** The keys among these that name a task of some project's tracker, open or closed: a chat's keys that open a card. */
@@ -418,6 +418,8 @@ export interface ServerDeps {
   askedSecrets: AskedSecretsControl
   tally: TallyControl
   profiles: ProfilesControl
+  /** The launch profiles (BTN-2104): their check, save and delete. */
+  launchProfiles: LaunchProfilesControl
   /** The page's commands on the built-in tracker's tasks (BTN-767); without it they are refused. */
   builtin?: BuiltinControl
   /** The copy of a built-in project's tasks into another tracker (BTN-1073) and the switch to it (BTN-1074); without it they are refused. */

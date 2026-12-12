@@ -15,11 +15,22 @@ import { SCHEMA_VERSION } from './schema.js'
  */
 const CHECKED = { cli: { claude: 'checked', codex: 'checked', opencode: 'checked', copilot: 'checked' }, chain: { excludedLabels: ['Manual', 'Вручную'] } }
 
+const profile = (provider: string, model: string | null, name: string) => ({ id: expect.any(String), name, provider, model, effort: null, window: null, prompt: null })
+/** What v42 writes into a config that chose no model: the built-in default as a launch profile (BTN-2104). */
+const LAUNCH = { profile: expect.any(String), profiles: [profile('claude', 'opus', 'Claude | opus')] }
+
 describe('upgradeStorage', () => {
   it('drops modelLabels from a v36 config at both levels and keeps the rest (BTN-983)', () => {
     const projects = [{ id: 'p', key: 'ABC', repo: 'C:/example', tracker: 'huly', provider: 'codex' }, { id: 'q', key: 'XYZ', repo: 'C:/other', tracker: 'huly' }]
     const raw = { version: 36, ...CHECKED, modelLabels: true, projects: [{ ...projects[0], modelLabels: false }, projects[1]] }
-    expect(currentConfig(raw)).toEqual({ version: SCHEMA_VERSION, ...CHECKED, projects })
+    const moved = currentConfig(raw) as { profiles: { id: string }[] }
+    expect(moved).toEqual({
+      version: SCHEMA_VERSION,
+      ...CHECKED,
+      profile: moved.profiles[0]!.id,
+      profiles: [...LAUNCH.profiles, profile('codex', null, 'Codex')],
+      projects: [{ ...projects[0], accounts: { codex: 'codex' }, profile: moved.profiles[1]!.id }, projects[1]],
+    })
     expect(runLabelsDropped({ version: 36, modelLabels: true, projects: 'broken' })).toEqual({ version: SCHEMA_VERSION, projects: 'broken' })
   })
 
@@ -31,7 +42,7 @@ describe('upgradeStorage', () => {
       models: { claude: 'sonnet', opencode: 'openai/gpt-6-luna' },
       projects: [{ ...project, models: { codex: 'gpt-6-sol', opencode: 'big-pickle' } }, { ...project, id: 'q', key: 'XYZ', models: { opencode: 'openrouter/x-ai/grok' } }, { ...project, id: 'r', key: 'RRR' }],
     }
-    expect(currentConfig(raw)).toEqual({
+    expect(openCodeModelsSlotted(raw)).toEqual({
       version: SCHEMA_VERSION,
       ...CHECKED,
       models: { claude: 'sonnet', 'opencode/openai': 'openai/gpt-6-luna' },
@@ -47,7 +58,7 @@ describe('upgradeStorage', () => {
 
   it('upgrades v18 without writing a chain compaction override', () => {
     const raw = { version: 18, projects: [{ id: 'p', key: 'ABC', repo: 'C:/example', tracker: 'huly' }] }
-    expect(currentConfig(raw)).toEqual({ ...raw, ...CHECKED, version: SCHEMA_VERSION })
+    expect(currentConfig(raw)).toEqual({ ...raw, ...CHECKED, ...LAUNCH, version: SCHEMA_VERSION })
   })
 
   let dir: string
@@ -130,6 +141,7 @@ describe('upgradeStorage', () => {
       expect(config).toEqual({
         version: SCHEMA_VERSION,
         ...CHECKED,
+        ...LAUNCH,
         language: 'en',
         projects: [
           { id: 'guid-1', key: 'ABC', repo: 'C:\\abc', tracker: 'huly' },
@@ -187,7 +199,7 @@ describe('upgradeStorage', () => {
       put(configFile, { projects: [{ id: 'id-abc', key: 'ABC', repo: 'C:\\abc' }] })
       put(state('chain.json'), { ...v1Chain, active: [], queue: [], orders: { ABC: [] }, skipped: {}, leftovers: {}, released: {}, ci: {} })
       upgrade()
-      expect(json(configFile)).toEqual({ version: SCHEMA_VERSION, ...CHECKED, projects: [{ id: 'id-abc', key: 'ABC', repo: 'C:\\abc', tracker: 'huly' }] })
+      expect(json(configFile)).toEqual({ version: SCHEMA_VERSION, ...CHECKED, ...LAUNCH, projects: [{ id: 'id-abc', key: 'ABC', repo: 'C:\\abc', tracker: 'huly' }] })
       expect(json(state('chain.json')).orders).toEqual({ 'id-abc': [] })
     })
 
@@ -238,7 +250,8 @@ describe('upgradeStorage', () => {
           old.cli = { ...CHECKED.cli, ...old.cli }
         }
         const { version: __, ...kept } = name === 'even-keel.config.json' ? (manualKept(old) as Record<string, unknown>) : { ...old, version: 0 }
-        if (name !== 'even-keel.config.json' || from < 6) expect(rest).toEqual(kept)
+        if (name !== 'even-keel.config.json') expect(rest).toEqual(kept)
+        else if (from < 6) expect(rest).toEqual({ ...kept, ...LAUNCH })
       }
       const lines = text(state('launches.jsonl')).split('\n')
       expect(lines[0]).toBe(`{"version":${SCHEMA_VERSION}}`)
@@ -255,7 +268,9 @@ describe('upgradeStorage', () => {
       put(configFile, { ...json(configFile), model: 'sonnet' })
       upgrade()
       const config = json(configFile)
-      expect(config).toMatchObject({ version: SCHEMA_VERSION, models: { claude: 'sonnet' }, execution: { codex: 'bypass' } })
+      const [shared, codex] = config.profiles
+      expect(config.profiles).toEqual([profile('claude', 'sonnet', 'Claude | sonnet'), profile('codex', 'gpt-5.6-luna', 'Codex | gpt-5.6-luna')])
+      expect(config).toMatchObject({ version: SCHEMA_VERSION, profile: shared.id, execution: { codex: 'bypass' } })
       expect(config.model).toBeUndefined()
       expect(config.projects[0]).toEqual({ ...json(join(sample, 'even-keel.config.json')).projects[0], tracker: 'huly' })
       expect(config.projects[1]).toEqual({
@@ -266,7 +281,8 @@ describe('upgradeStorage', () => {
         branch: 'master',
         slot: 2,
         provider: 'codex',
-        models: { codex: 'gpt-5.6-luna' },
+        accounts: { codex: 'codex' },
+        profile: codex.id,
         tracker: 'huly',
       })
     })
@@ -283,7 +299,7 @@ describe('upgradeStorage', () => {
       put(configFile, { version: 7, projects: [{ id: 'id-abc', key: 'ABC', repo: 'C:\\abc', codexBypassSandbox: false }] })
       put(state('account.json'), { version: 7, active: 'global', accounts: {}, removing: [] })
       upgrade()
-      expect(json(configFile)).toEqual({ version: SCHEMA_VERSION, ...CHECKED, projects: [{ id: 'id-abc', key: 'ABC', repo: 'C:\\abc', tracker: 'huly' }] })
+      expect(json(configFile)).toEqual({ version: SCHEMA_VERSION, ...CHECKED, ...LAUNCH, projects: [{ id: 'id-abc', key: 'ABC', repo: 'C:\\abc', tracker: 'huly' }] })
     })
   })
 
@@ -341,13 +357,13 @@ describe('upgradeStorage', () => {
     it('gives each project without a tracker of its own the shared one and drops the shared key', () => {
       put(configFile, { version: 12, tracker: 'linear', projects: [ABC_ENTRY, { ...XYZ_ENTRY, tracker: 'github', github: 'octo-org/xyz' }] })
       upgrade()
-      expect(json(configFile)).toEqual({ version: SCHEMA_VERSION, ...CHECKED, projects: [{ ...ABC_ENTRY, tracker: 'linear' }, { ...XYZ_ENTRY, tracker: 'github', github: 'octo-org/xyz' }] })
+      expect(json(configFile)).toEqual({ version: SCHEMA_VERSION, ...CHECKED, ...LAUNCH, projects: [{ ...ABC_ENTRY, tracker: 'linear' }, { ...XYZ_ENTRY, tracker: 'github', github: 'octo-org/xyz' }] })
     })
 
     it('gives them Huly, the default of then, when the config named no shared tracker', () => {
       put(configFile, { version: 12, projects: [ABC_ENTRY] })
       upgrade()
-      expect(json(configFile)).toEqual({ version: SCHEMA_VERSION, ...CHECKED, projects: [{ ...ABC_ENTRY, tracker: 'huly' }] })
+      expect(json(configFile)).toEqual({ version: SCHEMA_VERSION, ...CHECKED, ...LAUNCH, projects: [{ ...ABC_ENTRY, tracker: 'huly' }] })
     })
   })
 

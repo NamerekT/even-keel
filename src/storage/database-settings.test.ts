@@ -4,9 +4,10 @@ import { join } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { latestVersion, spentOn, writtenTasks } from '../changelog/store.js'
-import { parseConfig } from '../config.js'
+import { parseConfig, runSettings } from '../config.js'
 import { readProfiles } from '../profiles/store.js'
 import { fileOf } from '../settings/file.js'
+import { prepareSettings } from '../settings/import.js'
 import { readSettings } from '../settings/store.js'
 import { backupDatabase } from './copy.js'
 import { ABC, XYZ, fixture, mailboxOf, readsWhole } from './database.fixture.js'
@@ -60,11 +61,12 @@ describe('early database samples migrate with settings and profiles', { timeout:
     const opened = await prepare()
     try {
       await readsWhole(opened.db)
+      await prepareSettings({ db: opened.db, file: join(stateDir, 'even-keel.config.json'), log: () => {} })
       const config = parseConfig(fileOf(await readSettings(opened.db)))
       expect(config).toMatchObject({ parallel: 2, unattended: true, trimTools: true, projects: { [ABC]: 'C:\\repos\\example-project', [XYZ]: 'C:\\repos\\other-project' } })
       expect(config.keys).toEqual({ [ABC]: 'ABC', [XYZ]: 'XYZ' })
       expect(config.trackers).toEqual({ [ABC]: 'huly', [XYZ]: 'github' })
-      expect(config.settings[ABC]?.models).toEqual({ claude: 'sonnet' })
+      expect(runSettings(config, ABC)).toMatchObject({ provider: 'claude', profile: { provider: 'claude', model: 'sonnet' } })
       expect(config.settings[XYZ]?.branch).toBe('trunk')
       expect(await stateValue(opened.db, 'updates.dismissed')).toBe('0.2.0')
       const copyDir = join(stateDir, 'copy')

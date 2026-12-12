@@ -14,20 +14,32 @@ A session is one run of an agent on one task, in the task's own folder. This pag
 
 ## What a session runs on
 
-The provider, its model and its account are set in **Settings** → **Providers and models**, for every project, and in a project's own settings, which win. Claude sessions run on Opus by default, whatever `/model` last saved in the CLI settings.
+A session runs on two things: a launch profile, which says how it runs, and an account, which pays for it. They are picked together in one field, **Profile and account**: in **Settings** → **Launch profiles** for every project, on a project's **Sessions** tab for that project, and on a task's card for that task. The narrowest choice wins.
 
-The model field of a provider's row takes any name and suggests the ones the row's account offers: OpenCode's own list, the models of the Codex account, Claude's aliases. When you switch the row to an OpenCode account whose list lacks the model, the field goes back to the inherited model, so a pair that cannot run is never saved.
+The list shows each profile with the accounts of its agent under it. An account that is signed out or has its limit used up can still be picked: the list says so, and the tasks wait until it is ready.
+
+### Launch profiles
+
+A launch profile is a name for a set of:
+
+- **Model** — the agent and its model. The field takes any name and suggests the ones your accounts of that agent offer: OpenCode's own list, the models of the Codex account, Claude's aliases. Empty — the agent's default: Opus for Claude Code, whatever `/model` last saved in the CLI settings.
+- **Effort** — Claude Code's `low`, `medium`, `high`, `xhigh` or `max` and Codex's `minimal`, `low`, `medium`, `high` or `xhigh`. OpenCode and Copilot offer `none` to `max`, but each model takes only some of them (in OpenCode, the model's variants), so pick one your model has. **default** leaves it to the level above, then to the CLI.
+- **Auto-compaction window** — the context size, in tokens, the agent compacts its context against; Claude Code, Codex and OpenCode compact about 32k before it. Empty — the model's own window. Your hand sessions are left alone, and Copilot takes none.
+- **Model prompt** — instructions for this model, added after the other [prompts](#prompts) to every new session, a handoff and **New session** included. Chat replies and automatic resumes continue the same conversation without it.
+
+A new install has a profile for each agent it found. Add your own with **+ Profile** in **Settings** → **Launch profiles**, or with **New profile…** at the end of any **Profile and account** list. A profile is saved as soon as you press **Save** in its window, and a change reaches the next sessions of everything that runs on it. Deleting one that is in use asks what to put in its place.
+
+When the profile is for one agent and the account is another's, or the agent has no account, the chain waits and says why; it goes on by itself once you pick a pair that fits.
 
 ### A task's own run
 
-One task can run on something else. On the task card, **Runs on** has a provider pick, a model field and an effort pick; Even Keel keeps the choice, not the tracker.
+One task can run on something else: pick it under **Launch** on the task's card. Even Keel keeps the choice, not the tracker.
 
-- **As the project** — the first choice of the provider pick — leaves the provider to the project.
-- A provider with an empty model takes the model set for that provider, shown greyed in the field. A provider with no account set runs the task on the project's provider and says so in a toast.
-- The effort is Claude Code's `low`, `medium`, `high`, `xhigh` or `max` and Codex's `minimal`, `low`, `medium`, `high` or `xhigh`. OpenCode and Copilot offer `none` to `max`, but each model takes only some of them (in OpenCode, the model's variants), so pick one your model has. **Default** passes none and the CLI decides. An effort set without a provider goes to whatever the task runs on, when that provider has such a level.
+- **As the project** leaves both to the project; picking just another account keeps the project's profile.
+- **Own setup for the task…** opens the same window without a name: a model, an effort, a window or a prompt for this task alone.
 - In a project with several [machines](hub-machine.md#projects-and-tasks-on-machines), **Machines** under it pins the task to the ones ticked.
 
-![Runs on of a task card: Claude Code, the model sonnet, high effort, and the machines of the pool with any machine ticked](images/task-card-runs-on.webp)
+![Launch on a task card: the launch profile with its account, and the machines of the pool with any machine ticked](images/task-card-runs-on.webp)
 
 For a task with a session at work, the card says that the change takes effect from its next session. A session that files tasks through the tasks server can set the run too.
 
@@ -39,15 +51,7 @@ Instructions for every session go into the **Prompt** of **Settings** → **Prov
 
 A project's own **Prompt** comes after it and adds to it rather than replaces it. Both are off until you write something, are passed as written (Markdown is fine) and go into every new session — the first start and every handoff; a resumed session already has them.
 
-### Model prompts
-
-**Model prompts**, in the same settings tab, add instructions for sessions matching a provider and model: `Claude | sonnet*` covers Claude's Sonnet aliases, `* | *sonnet*` also covers full Sonnet ids through other agents.
-
-- Only `*` is special (any string); case is ignored, and spaces around `|` are trimmed.
-- A bare `Codex` covers every Codex session, the CLI's default model included. A pattern with a model matches only a session whose model is named.
-- Every matching row adds its prompt, in table order, to each new session, a handoff and **New session** included. Chat replies and automatic resumes continue the same conversation without adding them again, even if the model has changed.
-
-The field suggests names from the accounts' model catalogues, and each row lists its matches by provider: the first eight, with a toggle for the rest, or only their count when the pattern takes every model of the provider (`OpenCode | *`, a bare `OpenCode`). The Claude and Codex lists are incomplete, so a pattern with no known match only gets a warning and is saved: an id you typed by hand may still match.
+Instructions for one model go into the **Model prompt** of its [launch profile](#launch-profiles).
 
 ## The project's instructions and skills
 
@@ -97,7 +101,7 @@ What you see:
 What you can do:
 
 - **Skip** the task: it works all along.
-- Press the panel's settings button: it opens the project's **Settings** → **Sessions**, where you change that provider's account in the shared or the project's own pool. Or change the provider on the task's card.
+- Press the panel's settings button: it opens the project's **Settings** → **Sessions**, where **Profile and account** takes another account for the whole project. Or pick another profile or account for this task alone, under **Launch** on its card.
 
 Switching the account in the header does not move a task that runs on another provider than the header's one.
 

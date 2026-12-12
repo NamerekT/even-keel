@@ -2,8 +2,8 @@ import { englishOf, NoticeError } from '../notice/notice.js'
 import { EditRefused, type TaskDraft, type TaskEditor, type TaskFiles, type TaskLink } from '../tracker/editor.js'
 import { parseTaskId } from '../tracker/model.js'
 import { sameName } from '../chain/rules.js'
-import { patchedRun, type RunPatch, type TaskRun } from '../sessions/runs.js'
 import type { Args } from './args.js'
+import type { RunAsk } from './run-change.js'
 import { rolesLine, vocabularyFor, type TrackerTerms } from './vocabulary.js'
 
 // A write's fields checked against the tracker's terms before anything is written: names, references, estimate, files.
@@ -23,12 +23,12 @@ export interface PlannedTask {
   links: Record<TaskLink, string[]>
   /** The paths of the files to attach once the task is created. */
   attach: string[]
-  /** The run the task gets once it is created; `null` — none. */
-  run: TaskRun | null
+  /** The run the task gets once it is created, as the call names it; `null` — none. */
+  run: RunAsk | null
 }
 
-/** Checks every name and reference of a batch's task before anything is created. */
-export function plannedTask(item: Args, index: number, count: number, terms: TrackerTerms, prefix: string, pinned: (run: RunPatch) => RunPatch): PlannedTask {
+/** Checks every name and reference of a batch's task before anything is created; its run is `RunChange`'s. */
+export function plannedTask(item: Args, index: number, count: number, terms: TrackerTerms, prefix: string): PlannedTask {
   const ref = (value: string, earlier: boolean): string => {
     const trimmed = value.trim()
     if (!trimmed.startsWith('#')) {
@@ -58,10 +58,9 @@ export function plannedTask(item: Args, index: number, count: number, terms: Tra
     }
   }
   if (attach.length > 0) task(() => filesCheck(terms, prefix))
-  const run = item.run('run')
   return {
     attach,
-    run: run == null ? null : (task(() => patchedRun(undefined, pinned(run))) as TaskRun | null),
+    run: item.run('run') ?? null,
     draft: {
       title: item.required('title').trim(),
       description: item.text('description') ?? '',

@@ -1,96 +1,119 @@
 import { describe, expect, it } from 'vitest'
-import { launchPlan, runChoice, type RunSettings } from './launch.js'
-import type { TaskRun } from './runs.js'
+import { changedRun, keptRun, launchPlan, plainRun, runChoice, runOfLabel, type RunSettings } from './launch.js'
+import { NO_PROFILE, type RunProfile } from './profiles.js'
+import { taskRun } from './runs.js'
+
+const sol: RunProfile = { ...NO_PROFILE, id: 'sol', name: 'Sol', provider: 'codex', model: 'gpt-6.1-sol', effort: 'high', window: 250_000, prompt: 'You are Sol.' }
+const sonnet: RunProfile = { ...NO_PROFILE, id: 'sonnet', name: 'Sonnet', provider: 'claude', model: 'sonnet' }
+const settings: RunSettings = {
+  provider: 'claude',
+  accounts: { claude: 'global', codex: 'codex' },
+  profile: { provider: 'claude', model: 'opus', effort: 'max', window: 400_000, prompt: 'You are Opus.' },
+  chosen: null,
+  profiles: [sol, sonnet],
+}
+const any = () => true
 
 describe('runChoice', () => {
-  const settings: RunSettings = {
-    provider: 'claude',
-    models: { claude: 'opus', codex: 'gpt-6.1-sol' },
-    accounts: { claude: 'global', codex: 'codex' },
-  }
-  const run = (provider: string | null, model: string | null = null, effort: string | null = null): TaskRun => ({ provider, model, effort })
-  const any = () => true
-
-  it('runs a task without a run on the provider of the project, with its model and account', () => {
-    expect(runChoice(undefined, settings, any)).toEqual({ provider: 'claude', account: 'global', model: 'opus', effort: null, fallback: null })
-    expect(runChoice(undefined, { ...settings, provider: 'codex' }, any)).toMatchObject({ provider: 'codex', account: 'codex', model: 'gpt-6.1-sol' })
+  it('runs a task without a run on the profile and the account of the project', () => {
+    expect(runChoice(undefined, settings, any)).toEqual({ provider: 'claude', account: 'global', model: 'opus', effort: 'max', window: 400_000, extra: 'You are Opus.' })
   })
 
-  it('leaves the model to the CLI when no level of the config names one', () => {
-    expect(runChoice(undefined, { ...settings, provider: 'codex', models: { claude: 'opus' } }, any).model).toBeNull()
+  it('leaves the model to the CLI when no level names one, and Claude to its built-in model', () => {
+    expect(runChoice(undefined, plainRun('codex', 'codex'), any).model).toBeNull()
+    expect(runChoice(undefined, plainRun('claude', 'global'), any).model).toBe('opus')
   })
 
-  it('takes the provider and the model of the run', () => {
-    expect(runChoice(run('codex', 'gpt-6.1-luna'), settings, any)).toMatchObject({ provider: 'codex', account: 'codex', model: 'gpt-6.1-luna' })
-    expect(runChoice(run('claude', 'haiku'), settings, any)).toMatchObject({ provider: 'claude', model: 'haiku' })
-  })
-
-  it('takes the model of the run’s provider from the config for a bare provider', () => {
-    expect(runChoice(run('codex'), settings, any)).toMatchObject({ provider: 'codex', model: 'gpt-6.1-sol' })
-  })
-
-  it('passes the effort of the run, on the project’s provider too', () => {
-    expect(runChoice(run('codex', null, 'minimal'), settings, any)).toMatchObject({ provider: 'codex', effort: 'minimal' })
-    expect(runChoice(run(null, null, 'max'), settings, any)).toEqual({ provider: 'claude', account: 'global', model: 'opus', effort: 'max', fallback: null })
-  })
-
-  it('passes no effort to a provider that does not take the level', () => {
-    expect(runChoice(run(null, null, 'max'), { ...settings, provider: 'codex' }, any).effort).toBeNull()
-    expect(runChoice(run(null, null, 'none'), { ...settings, provider: 'claude' }, any).effort).toBeNull()
-    expect(runChoice(run(null, null, 'max'), { ...settings, provider: 'copilot', accounts: { copilot: 'copilot' } }, any).effort).toBe('max')
-  })
-
-  it('runs on the project provider and its model when the pool has no account for the run’s provider', () => {
-    const noCodex = (provider: string) => provider !== 'codex'
-    expect(runChoice(run('codex', 'gpt-6.1-luna', 'minimal'), settings, noCodex)).toEqual({
-      provider: 'claude',
-      account: 'global',
-      model: 'opus',
-      effort: null,
-      fallback: 'codex',
+  it('takes the profile and the account of the run apart', () => {
+    expect(runChoice(taskRun({ profile: 'sol', account: { provider: 'codex', key: 'work' } }), settings, any)).toEqual({
+      provider: 'codex', account: 'work', model: 'gpt-6.1-sol', effort: 'high', window: 250_000, extra: 'You are Sol.',
     })
-    expect(runChoice(run('codex'), { ...settings, accounts: { claude: 'global' } }, any).fallback).toBe('codex')
+    expect(runChoice(taskRun({ profile: 'sonnet' }), settings, any)).toEqual({ provider: 'claude', account: 'global', model: 'sonnet', effort: 'max', window: null, extra: null })
+    expect(runChoice(taskRun({ account: { provider: 'claude', key: 'work' } }), settings, any)).toMatchObject({ account: 'work', model: 'opus' })
   })
 
-  it('takes the OpenCode model of the provider its account is signed in to (BTN-984)', () => {
-    const open: RunSettings = {
-      provider: 'opencode',
-      models: { 'opencode/openai': 'openai/gpt-6-luna', 'opencode/opencode': 'opencode/big-pickle' },
-      accounts: { opencode: 'opencode-chatgpt' },
-    }
-    const vendor = (folder: string | null) => () => folder
-    expect(runChoice(undefined, open, any, vendor('openai')).model).toBe('openai/gpt-6-luna')
-    expect(runChoice(undefined, open, any, vendor(null)).model).toBe('opencode/big-pickle')
-    expect(runChoice(undefined, open, any, vendor('openrouter')).model).toBeNull()
-    expect(runChoice(run('opencode', 'openai/gpt-6-sol'), open, any, vendor('openai')).model).toBe('openai/gpt-6-sol')
+  it('changes one field for a task with an unnamed profile', () => {
+    expect(runChoice(taskRun({ effort: 'low' }), settings, any)).toMatchObject({ model: 'opus', effort: 'low', window: 400_000, extra: 'You are Opus.' })
+  })
+
+  it('passes no effort the agent of the account does not take', () => {
+    const codex = { ...settings, provider: 'codex', profile: { ...NO_PROFILE, effort: 'max' } }
+    expect(runChoice(undefined, codex, any).effort).toBeNull()
+  })
+
+  it('does not run a profile on an account of another agent', () => {
+    expect(runChoice(taskRun({ profile: 'sol' }), settings, any)).toMatchObject({ provider: 'claude', mismatch: { kind: 'agent', agent: 'codex' } })
+    expect(runChoice(taskRun({ account: { provider: 'codex', key: 'codex' } }), settings, any)).toMatchObject({ provider: 'codex', mismatch: { kind: 'agent', agent: 'claude' } })
+  })
+
+  it('does not run on another account in place of one that is not there', () => {
+    const noCodex = (provider: string) => provider !== 'codex'
+    const run = taskRun({ profile: 'sol', account: { provider: 'codex', key: 'codex' } })
+    expect(runChoice(run, settings, noCodex)).toMatchObject({ provider: 'codex', account: 'codex', mismatch: { kind: 'account' } })
+    expect(runChoice(undefined, { ...settings, accounts: {} }, any)).toMatchObject({ account: '', mismatch: { kind: 'account' } })
+  })
+
+  it('reads a profile that is gone as none', () => {
+    expect(runChoice(taskRun({ profile: 'gone' }), settings, any)).toMatchObject({ model: 'opus' })
   })
 })
 
 describe('launchPlan', () => {
-  const settings: RunSettings = { provider: 'claude', models: { claude: 'opus' }, accounts: { claude: 'global' } }
-  const prompts = { 'Claude | sonnet*': 'You are Sonnet.', '* | gpt-6.1-sol': 'You are Sol.' }
-  const on = (provider: string, model: string): TaskRun => ({ provider, model, effort: null })
+  it('appends the prompt of the profile, and nothing where it has none', () => {
+    expect(launchPlan(undefined, 'ABC-1', settings, any).prompt).toBe('ABC-1\n\nYou are Opus.')
+    expect(launchPlan(taskRun({ profile: 'sonnet' }), 'ABC-1', settings, any).prompt).toBe('ABC-1')
+  })
+})
 
-  it('keeps the prompt as is for a model without a configured prompt', () => {
-    expect(launchPlan(undefined, 'ABC-1', settings, prompts, () => true)).toMatchObject({ provider: 'claude', model: 'opus', prompt: 'ABC-1' })
+describe('keptRun', () => {
+  it('takes the account of the agent a run moves to, unless the change names one', () => {
+    expect(keptRun(taskRun({ profile: 'sol' }), settings, false)).toEqual(taskRun({ profile: 'sol', account: { provider: 'codex', key: 'codex' } }))
+    expect(keptRun(taskRun({ provider: 'codex', model: 'gpt-6.1-luna' }), settings, false)?.account).toEqual({ provider: 'codex', key: 'codex' })
+    expect(keptRun(taskRun({ profile: 'sol', account: { provider: 'claude', key: 'work' } }), settings, true)?.account).toEqual({ provider: 'claude', key: 'work' })
+    expect(keptRun(taskRun({ provider: 'copilot' }), settings, false)).toEqual(taskRun({ provider: 'copilot' }))
   })
 
-  it('appends the prompt of the model it runs on, whatever the case of its name', () => {
-    expect(launchPlan(on('claude', 'Sonnet'), 'ABC-1', settings, prompts, () => true).prompt).toBe('ABC-1\n\nYou are Sonnet.')
+  it('drops the account of the agent a run leaves', () => {
+    expect(keptRun(taskRun({ profile: 'sonnet', account: { provider: 'codex', key: 'codex' } }), settings, false)).toEqual(taskRun({ profile: 'sonnet' }))
   })
 
-  it('appends no prompt for a model left to the CLI', () => {
-    expect(launchPlan(undefined, 'ABC-1', { ...settings, models: {} }, { ...prompts, '': 'never' }, () => true)).toMatchObject({ model: null, prompt: 'ABC-1' })
+  it('keeps nothing that is the same as the project says', () => {
+    expect(keptRun(taskRun({ account: { provider: 'claude', key: 'global' } }), settings, true)).toBeNull()
+    expect(keptRun(taskRun({ effort: 'max' }), settings, false)).toBeNull()
+    expect(keptRun(taskRun({ ...settings.profile, machines: ['m'] }), settings, false)).toEqual(taskRun({ machines: ['m'] }))
+    expect(keptRun(taskRun({ profile: 'sonnet' }), { ...settings, chosen: 'sonnet' }, false)).toBeNull()
   })
 
-  it('appends every matching prompt in table order, including provider-wide prompts on the CLI default', () => {
-    const prompts = { '*': 'Every session.', 'Claude | *sonnet*': 'Sonnet.', ' cLaUdE ': 'Claude.' }
-    expect(launchPlan(on('claude', 'claude-sonnet-5-5'), 'ABC-1', settings, prompts, () => true).prompt).toBe('ABC-1\n\nEvery session.\n\nSonnet.\n\nClaude.')
-    expect(launchPlan(undefined, 'ABC-1', { ...settings, models: {} }, prompts, () => true).prompt).toBe('ABC-1\n\nEvery session.\n\nClaude.')
+  it('keeps a run on the project’s model without its window: it is not the same', () => {
+    expect(keptRun(taskRun({ provider: 'claude', model: 'opus' }), settings, false)).toEqual(taskRun({ provider: 'claude', model: 'opus' }))
+  })
+})
+
+describe('changedRun', () => {
+  const onSol = taskRun({ profile: 'sol', account: { provider: 'codex', key: 'codex' } })
+
+  it('brings the account of the profile picked, and leaves one the change names', () => {
+    expect(changedRun(undefined, { profile: 'sol' }, settings)).toEqual(onSol)
+    expect(changedRun(undefined, { profile: 'sol', account: { provider: 'codex', key: 'work' } }, settings)?.account).toEqual({ provider: 'codex', key: 'work' })
   })
 
-  it('matches the actual provider and model after account fallback', () => {
-    const prompts = { Codex: 'Codex.', 'Claude | opus': 'Claude.' }
-    expect(launchPlan(on('codex', 'gpt-6.1-sol'), 'ABC-1', settings, prompts, () => false).prompt).toBe('ABC-1\n\nClaude.')
+  it('goes back to the project with the profile cleared, its account too', () => {
+    expect(changedRun(onSol, { profile: null }, settings)).toBeNull()
+  })
+})
+
+describe('runOfLabel', () => {
+  it('takes the window and the prompt of the profile on the model the label names', () => {
+    const account = { provider: 'codex', key: 'codex' }
+    const { window, prompt } = sol
+    expect(runOfLabel({ provider: 'codex', model: 'gpt-6.1-sol' }, settings)).toEqual(taskRun({ provider: 'codex', model: 'gpt-6.1-sol', window, prompt, account }))
+    expect(runOfLabel({ provider: 'codex', model: null }, settings)).toEqual(taskRun({ provider: 'codex', model: 'gpt-6.1-sol', window, prompt, account }))
+    expect(runOfLabel({ provider: 'codex', model: 'gpt-6.1-luna' }, settings)).toEqual(taskRun({ provider: 'codex', model: 'gpt-6.1-luna', account }))
+  })
+
+  it('is nothing where the label says what the project says', () => {
+    const plain = { ...settings, profile: { ...settings.profile, effort: null } }
+    expect(runOfLabel({ provider: 'claude', model: null }, plain)).toBeNull()
+    expect(runOfLabel({ provider: 'claude', model: 'opus' }, settings)).toBeNull()
   })
 })

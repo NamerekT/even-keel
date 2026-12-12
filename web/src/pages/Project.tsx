@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import type { TaskRun } from '../../../src/sessions/runs.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import type { TrackerView } from '../../../src/tracker/health.js'
 import { formatAgo } from '../format.js'
@@ -39,6 +38,7 @@ import { Loading } from '../ui/Loader.js'
 import { Said } from '../ui/ProjectLinks.js'
 import { machinePath } from '../machineColor.js'
 import { Morph } from '../ui/Morph.js'
+import { runLookOf } from '../ui/runLabel.js'
 import { Tipped } from '../ui/Tipped.js'
 import { TrackerPages } from '../ui/TrackerPages.js'
 import { chainWaits, type ChainWait } from '../waits.js'
@@ -91,7 +91,6 @@ import './project.css'
 const OutsideView = lazy(async () => ({ default: (await import('./OutsideView.js')).OutsideView }))
 const BadgeDialog = lazy(async () => ({ default: (await import('./BadgeDialog.js')).BadgeDialog }))
 const ProjectPackages = lazy(async () => ({ default: (await import('../tools/ProjectPackages.js')).ProjectPackages }))
-const NO_RUNS: Record<string, TaskRun> = {}
 
 export function Project({ state, project: key }: { state: EvenKeelState; project: string }) {
   const location = useLocation()
@@ -337,7 +336,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
           {backlogOpen && (
             <BacklogPanel
               tasks={backlog}
-              runs={state.runs[key] ?? NO_RUNS}
+              runOf={(task) => runLookOf(state.runs[key]?.[task], state)}
               works={backlogWorks}
               ready={(task) => readyButton(state, key, { id: task.id, stage: task.status.category, locked: false })}
               links={links}

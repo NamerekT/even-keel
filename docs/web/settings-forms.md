@@ -64,17 +64,19 @@ BTN-128, `web/src/pages/settingsDraft.ts` (pure, with tests); `settingsStore.ts`
 
 ## Token fields
 
-A token count — `stats.checkpointTokens`, `autoCompactWindow`, `codexAutoCompactWindow`, `openCodeAutoCompactWindow`, shared and per project — is a `TokensInput` (`web/src/ui/TokensInput.tsx`, the parsing in `tokens.ts`, with tests).
+A token count — `stats.checkpointTokens`, shared and per project, and the window of a launch profile — is a `TokensInput` (`web/src/ui/TokensInput.tsx`, the parsing in `tokens.ts`, with tests).
 
 - It takes `300000`, `300,000`, `30.000`, `300 000`, `300k`/`300к`, `1.5k` and `1m`, groups the thousands with a comma while they are typed, keeps the caret among the same digits, takes a Backspace or Delete on a separator for the digit beside it, and turns `300k` into digits on blur.
 - The draft holds the digits without separators, so a count typed back as it was is no change.
 
-## Choosing a provider
+## The launch choice
 
-The Agent section in project settings → Sessions and shared settings → Providers and models uses `ProviderChoices`: one block per offered provider, with its model and account (also execution and CLI version in shared settings).
+What sessions run on (BTN-2104; the model behind it is `docs/sessions/models.md`, "Run profiles") is one field, "Profile and account", the same on all three levels: shared settings → Launch profiles, project settings → Sessions → Launch, and the task card (`TaskRunPick`). It is `LaunchPick` (`web/src/pages/LaunchPick.tsx`, what it computes in `launchPick.ts`, with tests), a `Select` with a search.
 
-- The block or its corner radio selects the default provider; editing its fields, opening help or picking a portalled account option does not. Other providers' fields remain editable because a task's run can select them.
-- The Provider caption holds its help, project inheritance and draft/error notes.
-- Selecting the provider the saved value already runs restores that value (`inheritedEdit`): picking back an inherited one keeps the project "as shared", with no draft.
-- Only the selected radio is in the Tab order; arrows wrap through offered providers, Home/End select the first/last, and Space/Enter select the focused radio.
-- A model field, here and on `/settings`, stays free text suggesting the row's account's models (`SuggestField`, `useModelCatalog` → `POST /api/models/list`, BTN-336, BTN-583; `docs/sessions/models.md`, "Model lists"), none when the account lists nothing, and cleared when an account switched in the form lists everything but the model (`useModelReset`, BTN-582).
+- **The list** is the profiles, each a head with its run label and the accounts of its agent under it, so one press picks both. A spent or signed-out account stays pickable and says what the sessions will wait for; a profile whose agent has no account keeps one disabled row with the reason. First comes "as the level above" with the name it stands for, last, under any search, "New profile…" and, on a task only, "Own setup…".
+- **What the level above already says is not written** (`ownChoice`): picking the project's own profile and account on a task leaves the task without a run. In a project the field covers several keys of the draft (`profile`, `provider`, `accounts.<provider>`), with one mark and one undo.
+- **A choice no session would start on** — another agent's account, no account, a limit — says so in the strip under the field (`waitOf`, `waitLine`).
+- **The profile's window** (`ProfileEditor.tsx`, the draft in `profileDraft.ts`) opens from the field and from the table. It is checked as it is typed (`launch/check`), the answer standing under the field it is about, and saved at once (`launch/save`), outside the settings draft: the profile just made is picked in the field, and that pick waits for the form's Save. "Own setup" is the same window without the name, its fields kept in the task's run.
+- **The model** in it is free text suggesting what any account of the agent lists (`SuggestField`, `useModelCatalog` → `POST /api/models/list`, BTN-336, BTN-583; `docs/sessions/models.md`, "Model lists"). Another agent clears the model and an effort it does not take (`withAgent`).
+- **The table of profiles** (`LaunchProfiles.tsx`, shared settings) shows each one's model and how many levels name it, which ones in the tip; its menu has Edit, Copy and Delete. Deleting a profile in use asks what those levels go to: another profile, or the level above (`launch/remove`).
+- **Providers and models** keeps a card per agent (`ProviderCards.tsx`) with what holds for its CLI whatever the launch is: the execution and the CLI version.

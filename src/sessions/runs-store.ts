@@ -1,13 +1,29 @@
 import type { Queryable } from '../storage/database.js'
-import type { StoredRun } from './runs.js'
+import { taskRun, type StoredRun } from './runs.js'
+
+interface RunRow {
+  project_id: string
+  task: string
+  profile: string | null
+  provider: string | null
+  model: string | null
+  effort: string | null
+  context_window: number | null
+  prompt: string | null
+  account_provider: string | null
+  account: string | null
+  machines: string | null
+}
 
 export async function loadTaskRuns(db: Queryable): Promise<StoredRun[]> {
-  const { rows } = await db.query<{ project_id: string; task: string; provider: string | null; model: string | null; effort: string | null; machines: string | null }>(
-    'select project_id, task, provider, model, effort, machines from task_runs order by project_id, task',
+  const { rows } = await db.query<RunRow>(
+    'select project_id, task, profile, provider, model, effort, context_window, prompt, account_provider, account, machines from task_runs order by project_id, task',
   )
   return rows.map((row) => {
     const machines = row.machines === null ? [] : (JSON.parse(row.machines) as string[])
-    return { project: row.project_id, task: row.task, provider: row.provider, model: row.model, effort: row.effort, ...(machines.length > 0 && { machines }) }
+    const { profile, provider, model, effort, prompt } = row
+    const account = row.account_provider === null || row.account === null ? null : { provider: row.account_provider, key: row.account }
+    return { project: row.project_id, task: row.task, ...taskRun({ profile, provider, model, effort, window: row.context_window, prompt, account }), ...(machines.length > 0 && { machines }) }
   })
 }
 
@@ -15,9 +31,12 @@ export async function loadTaskRuns(db: Queryable): Promise<StoredRun[]> {
 export async function saveTaskRun(db: Queryable, run: StoredRun): Promise<void> {
   const machines = run.machines === undefined || run.machines.length === 0 ? null : JSON.stringify(run.machines)
   await db.query(
-    `insert into task_runs (project_id, task, provider, model, effort, machines) values ($1, $2, $3, $4, $5, $6)
-       on conflict (project_id, task) do update set provider = excluded.provider, model = excluded.model, effort = excluded.effort, machines = excluded.machines`,
-    [run.project, run.task, run.provider, run.model, run.effort, machines],
+    `insert into task_runs (project_id, task, profile, provider, model, effort, context_window, prompt, account_provider, account, machines)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       on conflict (project_id, task) do update set profile = excluded.profile, provider = excluded.provider, model = excluded.model,
+         effort = excluded.effort, context_window = excluded.context_window, prompt = excluded.prompt,
+         account_provider = excluded.account_provider, account = excluded.account, machines = excluded.machines`,
+    [run.project, run.task, run.profile, run.provider, run.model, run.effort, run.window, run.prompt, run.account?.provider ?? null, run.account?.key ?? null, machines],
   )
 }
 

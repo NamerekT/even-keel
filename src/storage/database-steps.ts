@@ -504,4 +504,24 @@ export const STEPS: readonly string[] = [
   alter table asked_secrets add column package text;
   alter table asked_secrets add column key text;
   `,
+  // Launch profiles (BTN-2104, `docs/storage/steps.md`, "Launch profiles"): the rows of the settings they replace are put
+  // aside as `profiles.pending`, and the start makes profiles of them (`movePendingProfiles`): an OpenCode model depends on
+  // the provider its account's folder is signed in to, which SQL cannot see. A database the config was never moved into
+  // has nothing to make them of. A task's run gets the named profile, the window and the prompt "only for this task",
+  // and the account with its agent.
+  `
+  insert into service_state (name, value)
+    select 'profiles.pending', coalesce((
+      select json_agg(json_build_object('key', v.key, 'project', v.project_id, 'qualifier', v.qualifier, 'value', v.value::json) order by v.key, v.project_id nulls first, v.qualifier)
+      from setting_values v where v.key in ('models', 'modelPrompts', 'autoCompactWindow', 'codexAutoCompactWindow', 'openCodeAutoCompactWindow')
+    ), '[]'::json)::text
+    from service_state where name = 'config.imported';
+  delete from setting_values where key in ('models', 'modelPrompts', 'autoCompactWindow', 'codexAutoCompactWindow', 'openCodeAutoCompactWindow');
+  delete from setting_definitions where key in ('models', 'modelPrompts', 'autoCompactWindow', 'codexAutoCompactWindow', 'openCodeAutoCompactWindow');
+  alter table task_runs add column profile text;
+  alter table task_runs add column context_window integer;
+  alter table task_runs add column prompt text;
+  alter table task_runs add column account_provider text;
+  alter table task_runs add column account text;
+  `,
 ]

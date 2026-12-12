@@ -11,7 +11,7 @@ Even Keel runs sessions on four agent CLIs: Claude Code and, in preview, Codex, 
 
 ## What each agent has
 
-An agent is picked in **Settings** → **Providers and models** → **Provider**, for every project or in a project's own settings, or for one task on its card. Click a provider's block or its corner circle to pick it; the arrow keys move between the circles. The model, account and window fields of every block stay editable without picking it. A provider on **Checked** whose copy is missing asks to download it first; cancelling keeps the choice, and the chain waits.
+An agent is picked with the launch profile and the account, for every project, for one project or for one task ([What a session runs on](sessions.md#what-a-session-runs-on)). How each agent's CLI runs — its version and execution — is in **Settings** → **Providers and models**, a card an agent.
 
 | | Claude Code | Codex | OpenCode | Copilot |
 | --- | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ If the CLI still refuses folder trust, the pause gives one command that opens th
 
 ## Codex (preview)
 
-**Provider** set to Codex, for the projects or one task, runs the task's sessions on the OpenAI Codex CLI: one `codex exec --json` per turn, the transcript and the context fill read from Codex's own session files, the project's packages passed on every turn.
+A launch profile of Codex, for the projects or one task, runs the task's sessions on the OpenAI Codex CLI: one `codex exec --json` per turn, the transcript and the context fill read from Codex's own session files, the project's packages passed on every turn.
 
 On Windows, run Codex chains only with **Execution** of Codex set to **Without the sandbox**: from the Windows service the Codex sandbox does not start (a Codex bug), and a session can neither edit files nor run commands. Without the sandbox a session does everything without limits on the machine.
 
@@ -108,13 +108,13 @@ Limits — 5-hour and weekly, or the free plan's 30-day one — are read from Ch
 
 If ChatGPT revokes the sign-in before it expires (for example after a plan change), Even Keel asks Codex to renew it once, when the folder has no live session, and reads the limits again without spending the allowance. A failed renewal is not repeated: sign the account in again.
 
-A ChatGPT sign-in runs only the models of its plan, so a model it does not list (the free plan has fewer) is not launched: the chain pauses with a message and a button to the session settings, and goes on by itself once you pick a model the account has. If ChatGPT still refuses a model in a turn, the chain pauses the same way: choose another **Model** or **Account**, change the model on the task's card if it set one, press **New session**, then resume the chain. An API-key account is not checked: it reaches models its list does not name.
+A ChatGPT sign-in runs only the models of its plan, so a model it does not list (the free plan has fewer) is not launched: the chain pauses with a message and a button to the session settings, and goes on by itself once you pick a model the account has. If ChatGPT still refuses a model in a turn, the chain pauses the same way: choose another profile or account, on the task's card if the task has its own, press **New session**, then resume the chain. An API-key account is not checked: it reaches models its list does not name.
 
 Pictures Codex opens show as thumbnails in the session's chat and transcript; click one to browse the session's pictures. They stay there after the files are removed.
 
 ## OpenCode (preview)
 
-**Provider** set to OpenCode, or a task's run such as OpenCode with the model `opencode/big-pickle`, runs the task's sessions on [OpenCode](https://opencode.ai): one `opencode run` per turn, the transcript and the context fill read from OpenCode's own database, the project's packages passed on every turn.
+A launch profile of OpenCode, such as one with the model `opencode/big-pickle`, runs the task's sessions on [OpenCode](https://opencode.ai): one `opencode run` per turn, the transcript and the context fill read from OpenCode's own database, the project's packages passed on every turn.
 
 The model is OpenCode's `<provider>/<model>` (`opencode/big-pickle`, `anthropic/claude-sonnet-4-5`, `openai/gpt-6.1-sol`); without one, OpenCode's default. A model the account's `opencode models` does not list is not launched: the chain pauses with a message and a button to the session settings, and goes on by itself once you pick a model the account has. For a ChatGPT sign-in, the OpenAI models are also checked against the subscription's own list, and a later refusal pauses the chain as [on Codex](#limits-and-models).
 
@@ -131,10 +131,10 @@ Pictures OpenCode tools return, images read from a file included, show as thumbn
 
 ## GitHub Copilot (preview)
 
-**Provider** set to Copilot, or a task's run such as Copilot with the model `gpt-6-luna` (no model leaves it to Copilot's `auto`), runs the task's sessions on the [GitHub Copilot CLI](https://github.com/github/copilot-cli): one `copilot -p` per turn, the transcript and the context fill read from Copilot's own session files, the project's packages passed on every turn.
+A launch profile of Copilot, such as one with the model `gpt-6-luna` (no model leaves it to Copilot's `auto`), runs the task's sessions on the [GitHub Copilot CLI](https://github.com/github/copilot-cli): one `copilot -p` per turn, the transcript and the context fill read from Copilot's own session files, the project's packages passed on every turn.
 
 The session reads the project's `CLAUDE.md` and `AGENTS.md`, both when both are there, and its skills ([the project's instructions and skills](sessions.md#the-projects-instructions-and-skills)).
 
 Do not count on the handoff on a full context or on chat messages reaching a Copilot session mid-turn: both need Copilot to run Claude Code hooks, which was never seen working. Without them, your message waits for the turn's end.
 
-If Copilot rejects an unavailable model before the session starts, the session shows the reason and a button to the project's session settings. Choose an available **Model** there (or change the model on the task's card), then press **New session**; Even Keel does not switch models by itself.
+If Copilot rejects an unavailable model before the session starts, the session shows the reason and a button to the project's session settings. Choose a profile on an available model there (or on the task's card), then press **New session**; Even Keel does not switch models by itself.

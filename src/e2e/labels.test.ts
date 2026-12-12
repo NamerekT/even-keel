@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { checkpoint, commitAndMerge, Gate, parked } from './agent.fixture.js'
-import { CODEX_ACCOUNT, Harness, PROJECT_ID } from './service.fixture.js'
+import { ACCOUNT, CODEX_ACCOUNT, Harness, PROJECT_ID } from './service.fixture.js'
 import { BACKLOG } from './tracker.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
 
@@ -21,7 +21,8 @@ describe('the labels of a task', { timeout: scaled(60_000) }, () => {
 
   it('starts a task on the run the page set, as the project says on a run label of the tracker and once the run is cleared', async () => {
     run.codex = true
-    Object.assign(run.project, { models: { claude: 'sonnet' }, accounts: { codex: CODEX_ACCOUNT } })
+    run.config.accounts = { claude: ACCOUNT, codex: CODEX_ACCOUNT }
+    run.project.models = { claude: 'sonnet' }
     run.board.add('ABC-1')
     run.board.add('ABC-2', 'ABC-1')
     run.board.add('ABC-3', 'ABC-2')
@@ -56,7 +57,7 @@ describe('the labels of a task', { timeout: scaled(60_000) }, () => {
     expect(run.board.labels('ABC-3')).toEqual(['Claude | haiku'])
   })
 
-  it('pauses before a launch on a model the account lacks and goes on by itself once the project names one it has', async () => {
+  it('pauses before a launch on a model the account lacks and goes on by itself once the launch profile names one it has', async () => {
     run.agent.modelList = ['sonnet', 'opus']
     run.project.models = { claude: 'sonet' }
     run.board.add('ABC-1')
@@ -72,8 +73,8 @@ describe('the labels of a task', { timeout: scaled(60_000) }, () => {
     await run.pass(120_000)
     expect(run.agent.modelReads - reads).toBeLessThanOrEqual(3)
 
-    const form = run.service.configStore.view().projects[PROJECT_ID]!
-    run.service.configStore.saveProject(PROJECT_ID, { ...form, models: { claude: 'sonnet' } }, form)
+    const profile = run.service.configStore.view().profiles.find((each) => each.model === 'sonet')!
+    await run.post('launch/save', { ...profile, model: 'sonnet' })
     await run.until(() => launches().length === 1, 'ABC-1 launched', { limitMs: 60_000 })
     expect(launches()[0]).toMatchObject({ model: 'sonnet' })
     expect(chain()).toMatchObject({ paused: false, error: null })

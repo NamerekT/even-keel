@@ -19,13 +19,20 @@ describe('model prompt pattern migration', () => {
   })
 
   it('moves legacy model keys, in order, and leaves current patterns intact', () => {
-    const old = { version: 16, projects: [], modelPrompts: { sonnet: 'First.', Codex: 'Second.' } }
-    const patterns = { ...old, version: 17, modelPrompts: { '* | sonnet': 'First.', '* | Codex': 'Second.' } }
-    const current = manualKept({ ...patterns, version: SCHEMA_VERSION, cli: { claude: 'checked', codex: 'checked', opencode: 'checked', copilot: 'checked' } })
-    expect(currentConfig(old)).toEqual(current)
-    expect(currentConfig(patterns)).toEqual(current)
-    expect(currentConfig(current)).toEqual(current)
-    expect(currentConfig({ ...old, version: 1 })).toEqual(current)
+    const old = { version: 16, projects: [], models: { claude: 'sonnet' }, modelPrompts: { sonnet: 'First.', Codex: 'Second.', SONNET: 'Third.' } }
+    const patterns = { ...old, version: 17, modelPrompts: { '* | sonnet': 'First.', '* | Codex': 'Second.', '* | SONNET': 'Third.' } }
+    const current = manualKept({
+      version: SCHEMA_VERSION,
+      cli: { claude: 'checked', codex: 'checked', opencode: 'checked', copilot: 'checked' },
+      projects: [],
+      profiles: [{ id: 'one', name: 'Claude | sonnet', provider: 'claude', model: 'sonnet', effort: null, window: null, prompt: 'First.\n\nThird.' }],
+      profile: 'one',
+    })
+    const moved = (raw: object) => currentConfig(raw, undefined, () => 'one')
+    expect(moved(old)).toEqual(current)
+    expect(moved(patterns)).toEqual(current)
+    expect(moved(current as object)).toEqual(current)
+    expect(moved({ ...old, version: 1 })).toEqual(current)
   })
 
   it('upgrades the stored setting without changing its writer metadata or row order', async () => {

@@ -23,7 +23,8 @@ import { Writes } from '../storage/database.js'
 import { TASKS_SERVER } from '../taskmcp/server.js'
 import { createChatSettings, createSessionSettings } from '../tools/sessionSettings.js'
 import { parseTaskId } from '../tracker/model.js'
-import { wireAgentExtras, wireChoiceFor, wireNoAccountFor, wirePlanFor } from './accounts.js'
+import { CLAUDE } from '../claude/name.js'
+import { chainWindow, wireAgentExtras, wireChoiceFor, wirePlanFor } from './accounts.js'
 import { launchBriefs, wireWithProject } from './chain-prompts.js'
 import { stopTaskSessions } from './cleanup.js'
 import { foldersHere } from './folders-here.js'
@@ -74,7 +75,6 @@ export interface MachineOwn {
   choiceFor: ReturnType<typeof wireChoiceFor>
   planFor: ReturnType<typeof wirePlanFor>
   agentExtras: ReturnType<typeof wireAgentExtras>
-  noAccountFor: ReturnType<typeof wireNoAccountFor>
   settingsFor: ReturnType<typeof createSessionSettings>
   chatSettingsFor: ReturnType<typeof createChatSettings>
   withProject: ReturnType<typeof wireWithProject>
@@ -158,7 +158,6 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
     promptLanguage: (project) => (project === undefined ? undefined : config().settings[project]?.promptLanguage) ?? config().promptLanguage,
     projectOf: (task) => brief.projectOf(task),
     runOfTask: (project, task) => brief.runOf(project, task),
-    noAccountFor: wireNoAccountFor(),
     taskNote: (task) => {
       const listed = brief.projectOf(task)
       const prefix = parseTaskId(task)?.project
@@ -195,8 +194,8 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
   // Made at their first read: the host's homes and packages are opened after this context is.
   lazy(own, 'choiceFor', () => wireChoiceFor(choosing))
   lazy(own, 'planFor', () => wirePlanFor({ ...choosing, homes: host.homes, hasAccount: host.hasAccount, unattended: () => brief.unattended, promptLanguage: own.promptLanguage }))
-  lazy(own, 'agentExtras', () => wireAgentExtras({ configStore, runOfTask: own.runOfTask, branchOf: own.branchOf, packages: host.packages, runKey: () => brief.runKey() }))
-  lazy(own, 'settingsFor', () => createSessionSettings({ config, packages: host.packages, globalDir: host.homes.global.dir, trim: () => brief.trimTools, projectOf: own.projectOf, git: runGit, branchOf: own.branchOf }))
+  lazy(own, 'agentExtras', () => wireAgentExtras({ configStore, choiceFor: own.choiceFor, branchOf: own.branchOf, packages: host.packages, runKey: () => brief.runKey() }))
+  lazy(own, 'settingsFor', () => createSessionSettings({ config, packages: host.packages, globalDir: host.homes.global.dir, trim: () => brief.trimTools, projectOf: own.projectOf, git: runGit, branchOf: own.branchOf, windowOf: (project, task) => chainWindow(own.choiceFor(project, task), CLAUDE) }))
   lazy(own, 'chatSettingsFor', () => createChatSettings({ config, packages: host.packages, globalDir: host.homes.global.dir }))
   lazy(own, 'withProject', () => wireWithProject({ configStore, promptLanguage: own.promptLanguage }))
   const ctx = new Proxy(own, {

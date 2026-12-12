@@ -45,9 +45,9 @@ describe('the file as rows', () => {
   }
 
   it('gives a qualified key a row per entry, and a JSON null a row of its own', () => {
-    const { rows } = rowsOf({ models: { claude: 'sonnet', codex: ' ' }, projects: [project({ chain: { terminal: null } })] })
-    expect(rows.filter((row) => row.key === 'models' || row.key === 'chain.terminal')).toEqual([
-      { key: 'models', project: null, qualifier: 'claude', value: 'sonnet' },
+    const { rows } = rowsOf({ accounts: { claude: 'work', codex: ' ' }, projects: [project({ chain: { terminal: null } })] })
+    expect(rows.filter((row) => row.key === 'accounts' || row.key === 'chain.terminal')).toEqual([
+      { key: 'accounts', project: null, qualifier: 'claude', value: 'work' },
       { key: 'chain.terminal', project: ABC, qualifier: '', value: null },
     ])
   })
@@ -59,7 +59,7 @@ describe('the file as rows', () => {
 
   it('refuses a row at a level its key does not take', () => {
     expect(() => checkRows([{ key: 'changelog', project: null, qualifier: '', value: 'x' }], [], { trackers })).toThrow(/changelog/)
-    expect(() => checkRows([{ key: 'models', project: null, qualifier: '', value: 'x' }], [], { trackers })).toThrow(/models/)
+    expect(() => checkRows([{ key: 'accounts', project: null, qualifier: '', value: 'x' }], [], { trackers })).toThrow(/accounts/)
   })
 
   it('drops a turned-off notice of a banner that is gone, and still refuses an unknown one (BTN-1883)', () => {
@@ -81,17 +81,17 @@ describe('resolve', () => {
     expect(clash.warnings).toHaveLength(1)
   })
   it('takes the project row, then Even Keel, then the default, each entry of a qualified key on its own', () => {
-    const { records, rows } = rowsOf({ models: { claude: 'sonnet' }, brief: false, projects: [project({ models: { codex: 'gpt-6.1-sol' } })] })
+    const { records, rows } = rowsOf({ accounts: { claude: 'work' }, brief: false, projects: [project({ accounts: { codex: 'codex-2' } })] })
     const { shared, own, values } = resolve(records, rows)
-    expect(shared).toMatchObject({ brief: false, models: { claude: 'sonnet' }, parallel: 1 })
-    expect(own[ABC]).toEqual({ models: { codex: 'gpt-6.1-sol' } })
-    expect(values[ABC]).toMatchObject({ brief: false, models: { claude: 'sonnet', codex: 'gpt-6.1-sol' }, 'ci.fixTask': false, parallel: 1 })
+    expect(shared).toMatchObject({ brief: false, accounts: { claude: 'work' }, parallel: 1 })
+    expect(own[ABC]).toEqual({ accounts: { codex: 'codex-2' } })
+    expect(values[ABC]).toMatchObject({ brief: false, accounts: { claude: 'work', codex: 'codex-2' }, 'ci.fixTask': false, parallel: 1 })
   })
 
   it('reads no run from a label: the run of a task is not a setting (BTN-983)', () => {
     const { records, rows } = rowsOf({ projects: [project({ provider: 'claude' })] })
     const resolved = resolve(records, rows, { project: ABC, id: 'ABC-1', labels: ['Bug', 'Codex | gpt-6.1-sol', 'Claude | haiku'] })
-    expect(resolved.values[ABC]).toMatchObject({ provider: 'claude', models: { claude: 'opus' } })
+    expect(resolved.values[ABC]).toMatchObject({ provider: 'claude', profiles: [] })
     expect(resolved.warnings).toEqual([])
   })
 })

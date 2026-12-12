@@ -13,9 +13,11 @@ import { DEFAULT_RULES } from '../../../src/chain/rules.js'
 import { CI_KINDS, type CiKind } from '../../../src/ci/model.js'
 import { LANGUAGES } from '../../../src/language.js'
 import type { EvenKeelState } from '../../../src/state.js'
+import { profileOf } from '../../../src/sessions/profiles.js'
+import { folderLabel } from '../accountName.js'
 import { offeredProviders } from '../accounts.js'
 import { examplePaths } from '../examplePaths.js'
-import { say, t } from '../i18n/index.js'
+import { say, sayAtField, t } from '../i18n/index.js'
 import { useCommand, useLanding } from '../live/useCommand.js'
 import { useOptimistic } from '../live/useOptimistic.js'
 import { Select } from '../ui/Select.js'
@@ -29,7 +31,6 @@ import {
   HelpTip,
   marksOf,
   minutesOf,
-  ModelStrip,
   rulesOf,
   SAVE_LANDING_MS,
   SaveBar,
@@ -50,19 +51,18 @@ import { countFrom, tokensShown } from '../ui/tokens.js'
 import { knownStatuses, originsAt } from './ruleRows.js'
 import { MilestoneFields, RuleForm, ruleText } from './RuleForm.js'
 import { lineOf, linesText, pairOf, ruleChoicesOf, rowsOf } from './settingsRows.js'
-import { accountOptions, accountVendorName, modelKey, namedProviders, providerName, WINDOW_KEYS } from './settingsRun.js'
+import { providerMap, providerName } from './settingsRun.js'
 import { GROUPS, keysOf, SECTIONS, type GroupId } from './sharedGroups.js'
 import { SHARED_ICONS } from './settingsIcons.js'
 import { HiddenSkills } from './HiddenSkills.js'
 import { RuleScopes } from './RuleScopes.js'
-import { ProviderChoices } from './ProviderChoices.js'
-import { SuggestField } from '../ui/SuggestField.js'
+import { ProviderCards } from './ProviderCards.js'
 import { HubAddressField } from './HubAddressField.js'
-import { ModelPrompts } from './ModelPrompts.js'
+import { LaunchPick, waitLine } from './LaunchPick.js'
+import { launchSettings, waitOf } from './launchPick.js'
+import { LaunchProfiles } from './LaunchProfiles.js'
 import { profileGroup, ProfileRules } from './ProfileRules.js'
 import { profileAddOf } from './pullFix.js'
-import { modelsReading, offersOf, useModelCatalog } from './useModels.js'
-import { useModelReset } from './modelReset.js'
 import { openTab, SHARED_SCOPE, useDraft, useTab } from './settingsStore.js'
 import { ListTable, RowsTable } from './settingsTable.js'
 import { invalidPending, TableDraft, validateTables } from './settingsTableDraft.js'
@@ -79,7 +79,7 @@ import { noticeTexts } from '../i18n/notice-choices.js'
 import { notifyTexts } from '../i18n/notify-texts.js'
 import { NotifySettings } from './NotifySettings.js'
 import { useVocabularies, VocabularyReading } from './useVocabularies.js'
-import { amountOf, formOf, promptsOf, same, valuesOf } from './sharedSettingsForm.js'
+import { amountOf, formOf, same, valuesOf } from './sharedSettingsForm.js'
 import { useOpenAddMachine } from '../layout/AddMachineDialog.js'
 import { poolShown } from './ProjectMachinesTab.js'
 import './settings.css'
@@ -134,10 +134,9 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
   const errorOf = useFieldErrors(null, [failure, configError], config)
   const leftover = unplaced(null, failure, config)
   const text = (key: string) => draft.edit[key] as string
-  const offered = offeredProviders(state.account, namedProviders(text, [text('provider')], ['models']))
+  const offered = offeredProviders(state.account, [text('provider')])
   // In a container Codex's `sandbox` runs without its own sandbox: the container is it (EKR-165).
   const modeLabel = (mode: string) => (mode === 'sandbox' && state.updates.blocked === 'container' ? t.shared.sandboxContainer : (t.shared.modes[mode] ?? mode))
-  const models = useModelCatalog(offered.map((provider) => text(`accounts.${provider}`)))
   const titleOf = (id: GroupId) => t.shared[id]
   const hintOf: Partial<Record<GroupId, string>> = { ci: t.shared.ciNote, notices: noticeTexts().hint, notify: notifyTexts().hint }
   const groupTitle = (id: GroupId) => (
@@ -151,13 +150,6 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
   const editAll = (changes: [string, Value][]) => setDraft(changes.reduce((each, [key, value]) => edited(each, key, value), draft))
   const revert = (keys: readonly string[]) => setDraft(reverted(draft, saved, keys))
   const marks = marksOf(draft, saved, same, revert)
-  // A provider's model field is the one of the slot of its account (BTN-984).
-  const slotKey = (provider: string) => modelKey(state.account, provider, text(`accounts.${provider}`))
-  useModelReset(
-    offered.map((provider) => ({ provider, choice: text(`accounts.${provider}`), account: text(`accounts.${provider}`), model: text(slotKey(provider)) })),
-    models,
-    (providers) => editAll(providers.map((provider) => [slotKey(provider), ''])),
-  )
   const save = () =>
     landing.land(async () => next !== undefined && base !== undefined && (await send('settings', { ...next, base } as unknown as Record<string, unknown>)))
   const canSave = !sending && !landing.on && (next !== undefined || keysOf(open).some((key) => draft.adding?.[key] !== undefined))
@@ -227,25 +219,6 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
       error={errorOf(key)}
     />
   )
-  // The model is typed freely; the account is picked from the offered folders.
-  const model = (key: string, label: string, account: string, vendor: string | null) => (
-    <div className={marks.box(key)}>
-      <ModelStrip error={errorOf(key)} vendor={vendor}>
-        <SuggestField
-          id={fieldId(key)}
-          className="settings__text settings__text--mono"
-          label={label}
-          mono
-          value={text(key)}
-          options={offersOf(models, account)}
-          loading={modelsReading(models, account)}
-          placeholder={t.settings.cliDefault}
-          invalid={errorOf(key) !== null}
-          onChange={(value) => edit(key, value)}
-        />
-      </ModelStrip>
-    </div>
-  )
   const pick = (key: string, label: string, options: readonly { value: string; label: string }[]) => (
     <div className={marks.box(key)}>
       <ErrorStrip error={errorOf(key)} wide>
@@ -261,20 +234,11 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
   const kinds = draft.edit.kinds as readonly CiKind[]
   const unguarded = !(draft.edit.guard as boolean)
   const handoffsOff = !(draft.edit.contextHandoffs as boolean)
-  // A provider's auto-compaction window, a cell of its card; empty is the account's window for Claude, the model's for the rest.
-  const windowEmpty = (provider: string) => (provider === 'claude' ? t.shared.autoCompactWindowAccount : t.shared.codexAutoCompactWindowModel)
-  const windowCell = (provider: string) => {
-    const key = WINDOW_KEYS[provider]
-    if (key === undefined) return null
-    const bad = countFrom(text(key), 1) === undefined
-    return (
-      <div className={marks.box(key)}>
-        <ErrorStrip error={bad ? { code: `config.${key}`, params: { value: text(key) } } : errorOf(key)} wide>
-          <TokensInput id={fieldId(key)} label={t.shared.autoCompactWindowOf(providerName(provider))} value={text(key)} invalid={bad} placeholder={windowEmpty(provider)} onChange={(value) => edit(key, value)} />
-        </ErrorStrip>
-      </div>
-    )
-  }
+  const launchAccount = text(`accounts.${text('provider')}`)
+  const launchForm = { provider: text('provider'), profile: text('profile') || null, accounts: providerMap('accounts', draft.edit) }
+  const launchError = keysOf('launch').map(errorOf).find((error) => error !== null) ?? null
+  const launchShown = (value: Value, key: string) =>
+    key === 'provider' ? providerName(String(value)) : key === 'profile' ? (profileOf(config.profiles, String(value))?.name ?? t.launch.noProfile) : folderLabel(state.account, String(value))
   const languages = LANGUAGES.map((language) => ({ value: language, label: t.shared.languages[language] }))
 
   const modesFailure = modes.failure !== null && <p className="notice notice--error">{say(modes.failure)}</p>
@@ -396,31 +360,14 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
     models: () => (
       <>
         <Section title={t.shared.sections.agent}>
-          <ProviderChoices
-            label={t.settings.provider}
-            hint={t.shared.providerHint}
-            className={marks.box('provider')}
-            mark={marks.note('provider', (value) => providerName(String(value)))}
-            note={<FieldNote error={errorOf('provider')} />}
-            chosen={text('provider')}
-            onPick={(provider) => edit('provider', provider)}
+          <ProviderCards
             columns={[
-              { key: 'models', label: t.settings.model, hint: t.shared.modelHint },
-              { key: 'accounts', label: t.settings.account, hint: t.shared.accountHint },
-              { key: 'window', label: t.shared.autoCompactWindow, hint: t.shared.autoCompactWindowColumnHint },
               { key: 'execution', label: t.shared.execution, hint: t.shared.executionHint },
               { key: 'cli', label: t.shared.cli, hint: t.shared.cliHint },
             ]}
             providers={offered}
             cell={(column, provider) => {
               const name = providerName(provider)
-              if (column === 'models') {
-                const key = slotKey(provider)
-                const vendor = accountVendorName(state.account, text(`accounts.${provider}`))
-                return model(key, t.settings.modelOf(name, vendor), text(`accounts.${provider}`), vendor)
-              }
-              if (column === 'accounts') return pick(`accounts.${provider}`, t.settings.accountOf(name), accountOptions(state.account, provider, text(`accounts.${provider}`)))
-              if (column === 'window') return windowCell(provider)
               // The CLI's source is a field of the form, saved with Execution, so the service judges the pair as the form
               // holds it (BTN-682); a missing checked copy is offered for download once the save lands (`useCommand`).
               if (column === 'cli') {
@@ -449,17 +396,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             }}
             cellMark={(column, provider) => {
               const key = `${column}.${provider}`
-              if (column === 'models') return marks.note(slotKey(provider), (value) => ((value as string).trim() === '' ? t.settings.cliDefault : (value as string)))
-              if (column === 'accounts') {
-                const options = accountOptions(state.account, provider, text(key))
-                return marks.note(key, (value) => options.find((option) => option.value === value)?.label ?? String(value))
-              }
               if (column === 'cli') return marks.note(key, (value) => (value === 'system' ? cliText().yoursShort : value === 'latest' ? cliText().latestShort : cliText().checkedShort))
-              if (column === 'window') {
-                const window = WINDOW_KEYS[provider]
-                return window === undefined ? null : tokensNote(window, windowEmpty(provider))
-              }
-              if (column !== 'execution') return null
               return marks.note(key, (value) => modeLabel(String(value)))
             }}
           />
@@ -479,13 +416,34 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
               />
             </ErrorStrip>
           </div>
-          <div className={marks.box('modelPrompts')}>
-            <FieldHead label={t.shared.modelPrompts} hint={t.shared.modelPromptsHint} mark={marks.note('modelPrompts', (value) => promptsOf(value as string).map(([name]) => name).join(', ') || t.shared.none)} />
-            <ModelPrompts value={text('modelPrompts')} accounts={state.account} onChange={(value) => edit('modelPrompts', value)} />
-            <FieldNote error={errorOf('modelPrompts')} />
-          </div>
           {select('promptLanguage', t.shared.promptLanguage, languages)}
         </Section>
+      </>
+    ),
+    launch: () => (
+      <>
+        <Section title={t.launch.byDefault}>
+          <Field
+            className={marks.box(keysOf('launch'))}
+            label={t.launch.choice}
+            hint={t.launch.choiceHint}
+            htmlFor={fieldId('profile')}
+            mark={marks.note(keysOf('launch'), launchShown)}
+            control={
+              <LaunchPick
+                id={fieldId('profile')}
+                className="settings__text"
+                above={null}
+                choice={{ profile: text('profile') || null, account: launchAccount === '' ? null : { provider: text('provider'), key: launchAccount } }}
+                onPick={({ profile, account }) =>
+                  editAll([['profile', profile ?? ''], ...(account === null ? [] : ([['provider', account.provider], [`accounts.${account.provider}`, account.key]] as [string, Value][]))])
+                }
+                line={launchError === null ? waitLine(waitOf(undefined, launchSettings(config.profiles, launchForm), state.account, new Date()), state.account, new Date()) : { tone: 'error', text: sayAtField(launchError) }}
+              />
+            }
+          />
+        </Section>
+        <LaunchProfiles state={state} />
       </>
     ),
     sessions: () => (

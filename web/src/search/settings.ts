@@ -46,8 +46,9 @@ export function hintOf(entry: SettingEntry<string>, state: EvenKeelState): strin
   return all.length === 0 ? undefined : all.join('\n')
 }
 
-/** The columns of the agents' table, the same on both pages. */
-const providerParts = () => [t.settings.model, t.settings.account, t.shared.autoCompactWindow, t.shared.execution, t.shared.cli]
+/** What a launch is chosen by, the same on both pages. */
+const launchParts = () => [t.settings.provider, t.settings.model, t.settings.account]
+const profileParts = () => [t.launch.editor.model, t.launch.editor.effort, t.launch.editor.window, t.launch.editor.prompt]
 /** Every switch of Protection and its notes. */
 const protectionParts = () => {
   const text = protectionMessages()
@@ -86,11 +87,13 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
     parts: () => [t.profiles.moves.title, t.profiles.moves.start, t.profiles.moves.review, t.profiles.moves.done],
     when: (state) => state.profiles.profiles.some((profile) => state.profiles.kinds.some((kind) => kind.kind === profile.kind && kind.tracker)),
   }),
-  entry('models', 'provider', () => t.settings.provider, () => t.shared.providerHint, { parts: providerParts }),
+  entry('models', 'execution', () => t.shared.execution, () => t.shared.executionHint, { parts: () => [t.shared.cli] }),
   entry('models', 'cliCheck', () => t.shared.cliCheck, () => t.shared.cliCheckHint),
   entry('models', 'prompt', () => t.settings.prompt, () => t.shared.promptHint),
-  entry('models', 'modelPrompts', () => t.shared.modelPrompts, () => t.shared.modelPromptsHint),
   entry('models', 'promptLanguage', () => t.shared.promptLanguage),
+  entry('launch', 'launch', () => t.launch.choice, () => t.launch.choiceHint, { parts: launchParts }),
+  // The fields of a profile are in its editor: found by their labels, landing on the list.
+  entry('launch', 'profiles', () => t.launch.profiles, undefined, { parts: profileParts }),
   entry('machines', 'machinesAddress', () => t.shared.machinesAddress, () => t.shared.machinesAddressHint),
   // With several machines "+ Machine" is at the foot of the machines panel instead.
   entry('machines', 'addMachine', () => t.machines.title, () => t.machines.addHint, { when: (state) => !severalMachines(state) }),
@@ -149,7 +152,7 @@ export const PROJECT_ENTRIES: readonly SettingEntry<ProjectGroup>[] = [
   entry('tracker', 'fillMilestone', () => t.settings.fillMilestone, () => t.settings.fillMilestoneHint),
   // The rules are in the window the source's "Configure" opens: found by their labels, landing on the card of the sources.
   entry('tracker', 'feeds', () => t.settings.feeds, () => t.settings.feedsHint, { parts: () => [t.settings.ruleStatuses, t.settings.ruleLabels, t.settings.milestones] }),
-  entry('sessions', 'provider', () => t.settings.provider, () => t.settings.providerHint, { parts: providerParts }),
+  entry('sessions', 'launch', () => t.launch.choice, () => t.launch.choiceProjectHint, { parts: launchParts }),
   entry('sessions', 'continueCutOff', () => t.settings.continueCutOff, () => t.settings.continueCutOffHint),
   entry('sessions', 'brief', () => t.settings.brief, () => t.settings.briefHint),
   entry('sessions', 'prompt', () => t.settings.prompt, () => t.settings.promptHint),

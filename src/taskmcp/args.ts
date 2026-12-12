@@ -1,7 +1,10 @@
 import { EditRefused, type TextPatch } from '../tracker/editor.js'
 import { PRIORITIES, type TaskPriority } from '../tracker/model.js'
-import { RUN_FIELDS, type RunPatch } from '../sessions/runs.js'
+import type { RunAsk } from './run-change.js'
 import { toolSpecs } from './tools.js'
+
+const RUN_TEXTS = ['profile', 'account', 'provider', 'model', 'effort', 'prompt'] as const
+const RUN_FIELDS = ['profile', 'account', 'provider', 'model', 'effort', 'window', 'prompt', 'saveAs', 'machines'] as const
 
 interface ArgumentSchema {
   properties?: Record<string, ArgumentSchema>
@@ -100,27 +103,27 @@ export class Args {
   }
 
   /**
-   * `{ provider, model, effort, machines }` of a task's run: the fields named, `null` to clear one; `null` — clear the
-   * run. `machines` are still the names or ids the call gave (`pinnedPatch` resolves them), `[]` clears them too.
+   * The `run` of a task: the parts named, `null` to clear one; `null` — clear the run. The profile, the account and the
+   * machines are still the names the call gave (`RunChange` resolves them), `machines: []` clears them too.
    */
-  run(name: string): RunPatch | null | undefined {
+  run(name: string): RunAsk | null | undefined {
     const value = this.raw[name]
     if (value === undefined || value === null) return value
-    const fields = [...RUN_FIELDS, 'machines']
-    if (typeof value !== 'object' || Array.isArray(value)) throw new EditRefused(`"${name}" must be {${fields.join(', ')}}`)
-    const unknown = Object.keys(value).filter((key) => !fields.includes(key))
-    if (unknown.length > 0) throw new EditRefused(`"${name}" takes ${fields.join(', ')}, not ${unknown.join(', ')}`)
+    if (typeof value !== 'object' || Array.isArray(value)) throw new EditRefused(`"${name}" must be {${RUN_FIELDS.join(', ')}}`)
+    const unknown = Object.keys(value).filter((key) => !(RUN_FIELDS as readonly string[]).includes(key))
+    if (unknown.length > 0) throw new EditRefused(`"${name}" takes ${RUN_FIELDS.join(', ')}, not ${unknown.join(', ')}`)
     const inner = new Args(value as Record<string, unknown>)
-    const patch: RunPatch = {}
-    for (const field of RUN_FIELDS) {
+    const ask: RunAsk = {}
+    for (const field of RUN_TEXTS) {
       const given = inner.nullable(field)
-      if (given !== undefined) patch[field] = given === null || given.trim() === '' ? null : given
+      if (given !== undefined) ask[field] = given === null || given.trim() === '' ? null : given
     }
-    if ('machines' in value) {
-      const machines = (value as { machines: unknown }).machines
-      patch.machines = machines === null ? null : inner.texts('machines').filter((each) => each.trim() !== '')
-    }
-    return patch
+    const { window, machines } = value as { window?: unknown; machines?: unknown }
+    if (window !== undefined) ask.window = window === null ? null : inner.integer('window')!
+    if (machines !== undefined) ask.machines = machines === null ? null : inner.texts('machines').filter((each) => each.trim() !== '')
+    const saveAs = inner.nullable('saveAs')?.trim()
+    if (saveAs) ask.saveAs = saveAs
+    return ask
   }
 
   patches(name: string): TextPatch[] {

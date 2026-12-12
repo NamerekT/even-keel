@@ -9,7 +9,9 @@ import type { Tracker } from './source.js'
 import type { ReaderTasks } from './readers.js'
 import { searchTasks, type SearchDeps } from './search.js'
 import { toTask, type TaskStatus } from './model.js'
-import type { TaskRun } from '../sessions/runs.js'
+import { keptRun, runProfile, type RunSettings } from '../sessions/launch.js'
+import type { ProfileFields } from '../sessions/profiles.js'
+import { taskRunOf, type TaskRun } from '../sessions/runs.js'
 
 export interface TaskControlDeps {
   configuredProject(task: string): string | undefined
@@ -26,6 +28,10 @@ export interface TaskControlDeps {
   pollReviews(project: string): Promise<unknown>
   /** Keeps the run of the project's task and tells the page (`TaskRuns`). */
   setRun(project: string, task: string, run: TaskRun | null): void
+  /** What the project's sessions run on, with the profiles there are. */
+  runSettings(project: string): RunSettings
+  /** Checks fields the task keeps for itself against the accounts (`LaunchProfilesControl.warningOf`); refuses by throwing. */
+  checkRun?(fields: ProfileFields, before?: ProfileFields): Promise<unknown>
   /** The run kept for the project's task; its change goes into the tracker's history. */
   runOf?(project: string, task: string): TaskRun | undefined
   broadcast(): void
@@ -146,10 +152,13 @@ export function taskControl(deps: TaskControlDeps): TaskControl {
       // Labels can admit a task to the chain: fill its milestone through the same read as `ready`.
       return settle(readerFor(project!, task), task, { labels })
     },
-    setRun: async (task, run) => {
+    setRun: async (task, raw) => {
       const project = configuredProject(task)
       if (project === undefined) throw fail('task.noTracker', { task })
+      const settings = deps.runSettings(project)
+      const run = keptRun(taskRunOf(raw, settings.profiles), settings, raw.account != null)
       const before = deps.runOf?.(project, task) ?? null
+      if (run !== null && run.profile === null) await deps.checkRun?.(run, runProfile(before ?? undefined, settings.profiles))
       deps.setRun(project, task, run)
       // A tracker keeping its own history records the change as the person's (BTN-1112); the run is kept either way.
       await linkOf(project, task)?.page(async (tracker) => tracker.editor?.noteRun?.(task, before, run)).catch((error: unknown) => {

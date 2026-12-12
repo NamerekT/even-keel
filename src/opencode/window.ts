@@ -8,7 +8,7 @@ export interface ModelLimit {
   output: number
 }
 
-/** The window Even Keel sets for a chain session's model (`openCodeAutoCompactWindow`, BTN-856). */
+/** The window Even Keel sets for a chain session's model (`window` of its launch profile, BTN-856). */
 export interface SessionWindow {
   model: string
   window: number

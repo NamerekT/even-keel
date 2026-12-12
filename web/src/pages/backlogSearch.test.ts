@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { TaskRun } from '../../../src/sessions/runs.js'
 import type { Task } from '../../../src/tracker/model.js'
+import type { RunLook } from '../ui/runLabel.js'
 import { BACKLOG_PAGE, nextLimit, searchBacklog } from './backlogSearch.js'
 
 const task = (id: string, title: string, milestone: string | null = null) =>
@@ -12,7 +12,7 @@ const tasks = [
   task('BTN-7', 'Logo: a smaller keel', 'v0.4'),
   task('BTN-120', 'Cline CLI as an agent'),
 ]
-const runs: Record<string, TaskRun> = { 'BTN-7': { provider: 'codex', model: 'gpt-6.1-sol', effort: 'high' } }
+const runs: Record<string, RunLook> = { 'BTN-7': { provider: 'codex', model: 'gpt-6.1-sol', effort: 'high' } }
 const runOf = (id: string) => runs[id] ?? null
 
 describe('searchBacklog', () => {
