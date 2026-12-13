@@ -43,7 +43,7 @@
     "/profiles": [
       {
         "id": "profile-1",
-        "name": "Claude | sonnet",
+        "name": "Claude | sonnet · 300k",
         "provider": "claude",
         "model": "sonnet",
         "effort": null,
@@ -52,7 +52,7 @@
       },
       {
         "id": "profile-2",
-        "name": "OpenCode | openai/gpt-6-luna",
+        "name": "OpenCode | gpt-6-luna",
         "provider": "opencode",
         "model": "openai/gpt-6-luna",
         "effort": null,
@@ -61,7 +61,7 @@
       },
       {
         "id": "profile-3",
-        "name": "OpenCode | opencode/big-pickle",
+        "name": "OpenCode | big-pickle",
         "provider": "opencode",
         "model": "opencode/big-pickle",
         "effort": null,
@@ -70,7 +70,7 @@
       },
       {
         "id": "profile-4",
-        "name": "Claude | sonnet 2",
+        "name": "Claude | sonnet · 400k",
         "provider": "claude",
         "model": "sonnet",
         "effort": null,

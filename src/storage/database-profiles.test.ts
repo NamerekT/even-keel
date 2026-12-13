@@ -65,7 +65,7 @@ describe('step 95: launch profiles (BTN-2104)', { timeout: 120_000 }, () => {
       const now = await config(db)
       expect(now.profiles.map(({ id: _, ...rest }) => rest)).toEqual([
         { name: 'Claude | opus', provider: 'claude', model: 'opus', effort: null, window: 300_000, prompt: null },
-        { name: 'OpenCode | opencode/big-pickle', provider: 'opencode', model: 'opencode/big-pickle', effort: null, window: null, prompt: null },
+        { name: 'OpenCode | big-pickle', provider: 'opencode', model: 'opencode/big-pickle', effort: null, window: null, prompt: null },
         { name: 'Claude | sonnet', provider: 'claude', model: 'sonnet', effort: null, window: null, prompt: 'First.' },
       ])
       expect([now.profile, now.settings[ABC]!.profile, now.settings[XYZ]!.profile]).toEqual([now.profiles[0]!.id, now.profiles[2]!.id, null])

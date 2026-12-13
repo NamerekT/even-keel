@@ -1,12 +1,11 @@
-import { profileText } from '../../../src/sessions/runs.js'
 import type { Task } from '../../../src/tracker/model.js'
-import type { RunLook } from '../ui/runLabel.js'
+import { runText, type RunLook } from '../ui/runLabel.js'
 
 /** How many backlog rows show at first and how many each "More" adds (BTN-982). */
 export const BACKLOG_PAGE = 50
 
 const haystack = (task: Task, run: RunLook | null): string =>
-  [task.id, task.title, ...(run === null ? [] : [profileText(run), run.profile ?? '', run.account ?? '']), task.milestone?.label ?? ''].join('\n').toLowerCase()
+  [task.id, task.title, ...(run === null ? [] : [runText(run), run.profile ?? '', run.account ?? '']), task.milestone?.label ?? ''].join('\n').toLowerCase()
 
 /**
  * The backlog's tasks a search keeps, in the order given: each word of the query, case aside, is somewhere in the key,

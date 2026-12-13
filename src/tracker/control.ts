@@ -163,9 +163,12 @@ export function taskControl(deps: TaskControlDeps): TaskControl {
       if (run !== null && run.profile === null) await deps.checkRun?.(run, runProfile(before ?? undefined, settings.profiles))
       deps.setRun(project, task, run)
       // A tracker keeping its own history records the change as the person's (BTN-1112); the run is kept either way.
-      await linkOf(project, task)?.page(async (tracker) => tracker.editor?.noteRun?.(task, before, run)).catch((error: unknown) => {
+      // A turned-off profile throws before the call to the tracker, so the refusal is caught around both (BTN-2114).
+      try {
+        await linkOf(project, task)?.page(async (tracker) => tracker.editor?.noteRun?.(task, before, run))
+      } catch (error) {
         console.warn(`task run history of ${task} not recorded: ${error instanceof Error ? error.message : String(error)}`)
-      })
+      }
     },
     // The milestone moves the task in the chain's order: the project is read anew rather than patched.
     moveMilestone: async (task, milestone) => {

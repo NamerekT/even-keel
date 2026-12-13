@@ -3,7 +3,8 @@ import { modelOf } from '../agent/model-slots.js'
 import { EFFORTS } from '../agent/providers.js'
 import { parseConfig, runSettings } from '../config.js'
 import { runChoice } from '../sessions/launch.js'
-import { profilesMove, promptMatches, type OldRun } from './profiles-move.js'
+import { MAX_PROFILE_NAME, NO_PROFILE, type ProfileFields } from '../sessions/profiles.js'
+import { movedNames, profilesMove, promptMatches, type OldRun } from './profiles-move.js'
 
 const ABC = '11111111-1111-4111-8111-111111111111'
 const project = (own: Record<string, unknown> = {}) => ({ id: ABC, key: 'ABC', repo: 'C:\\repos\\abc', tracker: 'github', github: 'octo-org/abc', ...own })
@@ -78,12 +79,17 @@ describe('profilesMove', () => {
     expect((config.projects as { profile?: string }[]).map((each) => each.profile)).toEqual(['id-4', 'id-4'])
   })
 
-  it('tells profiles of one model by a number', () => {
+  it('tells profiles of one model by their windows', () => {
     const { config } = profilesMove({ autoCompactWindow: 300_000, projects: [project({ autoCompactWindow: null })] }, vendorOf, ids())
     expect(config.profiles).toEqual([
-      { id: 'id-1', name: 'Claude | opus', provider: 'claude', model: 'opus', effort: null, window: 300_000, prompt: null },
-      { id: 'id-2', name: 'Claude | opus 2', provider: 'claude', model: 'opus', effort: null, window: null, prompt: null },
+      { id: 'id-1', name: 'Claude | opus · 300k', provider: 'claude', model: 'opus', effort: null, window: 300_000, prompt: null },
+      { id: 'id-2', name: 'Claude | opus', provider: 'claude', model: 'opus', effort: null, window: null, prompt: null },
     ])
+  })
+
+  it('names a model without its route (BTN-2114)', () => {
+    const { config } = profilesMove({ provider: 'opencode', accounts: { opencode: 'free' }, models: { 'opencode/opencode': 'opencode/deepseek-v4.1-flash-free' } }, vendorOf, ids())
+    expect((config.profiles as { name: string }[])[0]!.name).toBe('OpenCode | deepseek-v4.1-flash-free')
   })
 
   it('leaves a project that ran as Even Keel does without a profile or an account of its own', () => {
@@ -105,6 +111,35 @@ describe('profilesMove', () => {
   it('leaves a config without projects and a provider it does not know to the check', () => {
     expect(profilesMove({}, vendorOf, ids()).config.projects).toBeUndefined()
     expect(profilesMove({ projects: [project({ provider: 'gemini' })] }, vendorOf, ids()).config.projects).toEqual([project({ provider: 'gemini' })])
+  })
+})
+
+describe('movedNames (BTN-2114)', () => {
+  const named = (...profiles: Partial<ProfileFields>[]) => movedNames(profiles.map((each) => ({ ...NO_PROFILE, provider: 'opencode', model: 'openai/gpt-6-sol', ...each })))
+
+  it('adds nothing to a name that stands alone', () => {
+    expect(named({ window: 200_000, prompt: 'Be brief.' })).toEqual(['OpenCode | gpt-6-sol'])
+  })
+
+  it('adds the window, to the token where rounding would hide the difference', () => {
+    expect(named({ window: 200_000 }, { window: 1_000_000 }, {})).toEqual(['OpenCode | gpt-6-sol · 200k', 'OpenCode | gpt-6-sol · 1M', 'OpenCode | gpt-6-sol'])
+    expect(named({ window: 237_500 }, { window: 237_000 })).toEqual(['OpenCode | gpt-6-sol · 237500', 'OpenCode | gpt-6-sol · 237k'])
+  })
+
+  it('adds the beginning of the prompt where the windows are the same', () => {
+    expect(named({ prompt: 'Check every change\ntwice before the merge.' }, {}, { prompt: 'Be brief.' })).toEqual(['OpenCode | gpt-6-sol · Check every change twice…', 'OpenCode | gpt-6-sol', 'OpenCode | gpt-6-sol · Be brief.'])
+  })
+
+  it('adds the route where the models only end the same', () => {
+    expect(named({}, { model: 'openrouter/openai/gpt-6-sol' })).toEqual(['OpenCode | gpt-6-sol · openai', 'OpenCode | gpt-6-sol · openrouter/openai'])
+  })
+
+  it('cuts a long model rather than what tells it from its namesake, and numbers names still the same', () => {
+    const model = `openai/${'m'.repeat(80)}`
+    const names = named({ model, window: 200_000 }, { model })
+    expect(names[0]).toMatch(/m · 200k$/)
+    expect(names.every((name) => name.length <= MAX_PROFILE_NAME)).toBe(true)
+    expect(named({ prompt: 'Check every change twice, then merge.' }, { prompt: 'Check every change twice, then stop.' })).toEqual(['OpenCode | gpt-6-sol', 'OpenCode | gpt-6-sol 2'])
   })
 })
 

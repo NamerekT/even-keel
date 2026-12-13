@@ -14,9 +14,14 @@ export function effortLevel(effort: string | null): number | null {
 
 /** What a run's tag shows: the agent, the model and the effort, and by name the profile and the account they came from. */
 export interface RunLook extends Pick<ProfileFields, 'provider' | 'model' | 'effort'> {
+  /** The agent it runs on where that is not the profile's own (`taskRunLook`, BTN-2114): shown in place of `provider`, which the model is written for. */
+  agent?: string
   profile?: string
   account?: string
 }
+
+/** The run as one line of text, under the agent its tag names. */
+export const runText = (run: RunLook): string => profileText({ provider: run.agent ?? run.provider, model: run.model, effort: run.effort })
 
 /** A task's own run as its tag shows it, its named profile's fields filled in; `null` — it has none, or machines alone. */
 export function runLookOf(run: TaskRun | null | undefined, state: { config: Pick<EvenKeelState['config'], 'profiles'>; account?: EvenKeelState['account'] }): RunLook | null {
@@ -39,7 +44,8 @@ export function runLookOf(run: TaskRun | null | undefined, state: { config: Pick
  * (BTN-2042): dressed up, a wrong `claude-sonnet-5-5` would read the same as Copilot's right `claude-sonnet-5.5`.
  */
 export function runView(run: RunLook, missing?: Record<string, string[]>): { provider: string | null; model: string | null; effort: string | null; missing: boolean } {
-  const provider = run.provider === null ? null : profileText({ provider: run.provider, model: null, effort: null })
+  const agent = run.agent ?? run.provider
+  const provider = agent === null ? null : profileText({ provider: agent, model: null, effort: null })
   const lacks = run.provider !== null && run.model !== null && (missing?.[run.provider]?.includes(run.model) ?? false)
   return { provider, model: run.model === null ? null : lacks ? run.model : shortModel(run.model).name, effort: run.effort, missing: lacks }
 }

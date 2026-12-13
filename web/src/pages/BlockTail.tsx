@@ -1,9 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { profileText } from '../../../src/sessions/runs.js'
 import type { TaskMachine } from '../lanes.js'
 import type { TaskLinks } from '../state.js'
 import { hasLinks, Links } from '../ui/Links.js'
-import type { RunLook } from '../ui/runLabel.js'
+import { runText, type RunLook } from '../ui/runLabel.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
 import { MachineTag, type TagWait } from '../ui/MachineTag.js'
 
@@ -31,7 +30,7 @@ export function BlockTail({ run, machines, pinned = false, wait, links, onCard, 
   const linksBox = useRef<HTMLSpanElement>(null)
   const linksWidth = useRef(0)
   const [folded, setFolded] = useState(false)
-  const runText = run === null ? '' : profileText(run)
+  const runLine = run === null ? '' : runText(run)
   const linked = hasLinks(links)
 
   useLayoutEffect(() => {
@@ -56,7 +55,7 @@ export function BlockTail({ run, machines, pinned = false, wait, links, onCard, 
     const watch = new ResizeObserver(measure)
     watch.observe(tail)
     return () => watch.disconnect()
-  }, [folded, runText, linked])
+  }, [folded, runLine, linked])
 
   return (
     <div ref={box} className={folded ? 'block__tail block__tail--folded' : 'block__tail'}>

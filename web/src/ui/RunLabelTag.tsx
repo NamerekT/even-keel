@@ -1,8 +1,7 @@
-import { profileText } from '../../../src/sessions/runs.js'
 import { t } from '../i18n/index.js'
 import { useMissingModels } from '../live/context.js'
 import { BangIcon, EffortBarsIcon } from './icons.js'
-import { effortLevel, runView, type RunLook } from './runLabel.js'
+import { effortLevel, runText, runView, type RunLook } from './runLabel.js'
 import './runLabel.css'
 
 /**
@@ -16,16 +15,16 @@ export function EffortBars({ effort, spaced, className }: { effort: string | nul
 }
 
 /**
- * What a task's sessions run on (`runLookOf`): the provider, the model without its route, the effort as a bar scale; its
- * tip names the profile and the account. A model the provider's account lacks (`state.missingModels`, BTN-2042) stands
- * as written after a warning mark.
+ * What a task's sessions run on (`taskRunLook`, a profile's own by `runLookOf`): the agent, the model without its
+ * route, the effort as a bar scale; its tip names the profile and the account. A model the provider's account lacks
+ * (`state.missingModels`, BTN-2042) stands as written after a warning mark.
  */
 export function RunLabelTag({ run, as: Tag = 'span' }: { run: RunLook; as?: 'span' | 'li' }) {
   const { provider, model, effort, missing } = runView(run, useMissingModels())
   // A profile of a window or a prompt alone has only its name to show.
   const named = provider === null && effortLevel(effort) === null ? run.profile : undefined
   if (provider === null && effortLevel(effort) === null && named === undefined) return null
-  const tip = [profileText(run), run.profile && t.launch.profileTip(run.profile), run.account && t.launch.accountTip(run.account), missing && t.session.modelMissing]
+  const tip = [runText(run), run.profile && t.launch.profileTip(run.profile), run.account && t.launch.accountTip(run.account), missing && t.session.modelMissing]
   return (
     <Tag className={`tag run-label${missing ? ' run-label--missing' : ''}`} title={tip.filter(Boolean).join('\n')}>
       {named !== undefined && <span className="run-label__model">{named}</span>}

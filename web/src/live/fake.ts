@@ -5,7 +5,7 @@ import type { TrackerLinkState } from '../../../src/tracker/health.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { withRunLevels } from './fakeRunLevels.js'
-import { fakeLaunchCheck, fakeLaunchSave, fakeModelLacks, fakeModelNames, fakeModelRows, withUnknownModel } from './fakeLaunch.js'
+import { fakeLaunchCheck, fakeLaunchSave, fakeModelLacks, fakeModelNames, fakeModelRows, withOtherAgent, withUnknownModel } from './fakeLaunch.js'
 import { isLanguage } from '../../../src/language.js'
 import { COPILOT } from '../../../src/copilot/name.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
@@ -147,6 +147,7 @@ export function createFakeSource(search: string): LiveSource {
     })
     current.state.missingModels = { copilot: ['claude-sonnet-5-5'] }
   }
+  if (params.get('models') === 'otherAgent' && current.state !== null) current.state = withOtherAgent(current.state)
   if (params.get('chain') === 'unknownModel' && current.state !== null) current.state = withUnknownModel(current.state)
   if (current.state !== null) Object.assign(current.state, { modelNames: fakeModelNames(current.state), modelLacks: fakeModelLacks(current.state) })
   if (params.get('unattended') === 'on' && current.state !== null) current.state.unattended = true

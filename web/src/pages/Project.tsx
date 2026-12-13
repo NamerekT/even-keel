@@ -38,7 +38,7 @@ import { Loading } from '../ui/Loader.js'
 import { Said } from '../ui/ProjectLinks.js'
 import { machinePath } from '../machineColor.js'
 import { Morph } from '../ui/Morph.js'
-import { runLookOf } from '../ui/runLabel.js'
+import { taskRunLook } from '../taskRun.js'
 import { Tipped } from '../ui/Tipped.js'
 import { TrackerPages } from '../ui/TrackerPages.js'
 import { chainWaits, type ChainWait } from '../waits.js'
@@ -336,7 +336,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
           {backlogOpen && (
             <BacklogPanel
               tasks={backlog}
-              runOf={(task) => runLookOf(state.runs[key]?.[task], state)}
+              runOf={(task) => taskRunLook(state, key, task)}
               works={backlogWorks}
               ready={(task) => readyButton(state, key, { id: task.id, stage: task.status.category, locked: false })}
               links={links}

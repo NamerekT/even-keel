@@ -184,7 +184,6 @@
 .launch-profiles__name {
   min-width: 0;
   min-height: 24px;
-  overflow: hidden;
   padding: 0;
   border: 0;
   background: none;
@@ -192,8 +191,8 @@
   font: inherit;
   font-weight: 600;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Whole, never an ellipsis: what tells two profiles of one model apart is at the name's end (BTN-2114). */
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 

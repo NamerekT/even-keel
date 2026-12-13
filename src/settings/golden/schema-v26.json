@@ -41,7 +41,7 @@
     "/profiles": [
       {
         "id": "profile-1",
-        "name": "Claude | sonnet",
+        "name": "Claude | sonnet · 300k",
         "provider": "claude",
         "model": "sonnet",
         "effort": null,
@@ -50,7 +50,7 @@
       },
       {
         "id": "profile-2",
-        "name": "Claude | sonnet 2",
+        "name": "Claude | sonnet · 400k",
         "provider": "claude",
         "model": "sonnet",
         "effort": null,

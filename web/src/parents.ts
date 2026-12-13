@@ -4,13 +4,13 @@ import { taskSession, type ChainBlock, type ChainStatus } from './state.js'
 import { limitHeld, taskLamp } from './taskLamp.js'
 import { landingTasks } from './completion.js'
 import { lanesOf } from './lanes.js'
-import { runLookOf } from './ui/runLabel.js'
+import { taskRunLook } from './taskRun.js'
 
 /** The address parameter of the project page's feed view: `?view=parents` shows the parents instead of the chain (BTN-1041). */
 export const VIEW_PARAM = 'view'
 export const PARENTS_VIEW = 'parents'
 
-type ParentsSource = Pick<EvenKeelState, 'parents' | 'sessions' | 'taskSessions' | 'chain'> & Partial<Pick<EvenKeelState, 'runs' | 'config' | 'account'>>
+type ParentsSource = Pick<EvenKeelState, 'parents' | 'sessions' | 'taskSessions' | 'chain'> & Partial<Pick<EvenKeelState, 'runs' | 'config' | 'account' | 'runLevels' | 'modelNames'>>
 
 const byNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true })
 
@@ -83,6 +83,9 @@ export function parentBlocks(state: ParentsSource, project: string): ChainBlock[
   const closed = parents.filter((task) => !isOpen(task.status)).sort((a, b) => byNumber(a.id, b.id))
   const open = parents.filter((task) => isOpen(task.status)).sort((a, b) => rank(a) - rank(b) || byNumber(a.id, b.id))
   const landing = landingTasks(state)
+  const { runs, config, account } = state
+  const runOf = (task: ParentTask) =>
+    runs === undefined || config === undefined || account === undefined ? null : taskRunLook({ ...state, runs, config, account }, project, task.id, { agent: isOpen(task.status) ? undefined : state.taskSessions[task.id]?.[0]?.agent })
   return [...closed, ...open].map((task) => {
     const session = taskSession(state.sessions, task.id) ?? null
     return {
@@ -103,7 +106,7 @@ export function parentBlocks(state: ParentsSource, project: string): ChainBlock[
       estimate: task.estimate,
       parent: task.parent,
       labels: task.labels,
-      run: runLookOf(state.runs?.[project]?.[task.id], { config: state.config ?? { profiles: [] }, account: state.account }),
+      run: runOf(task),
       session,
       sessions: state.taskSessions[task.id] ?? [],
       limit: null,

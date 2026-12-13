@@ -24,7 +24,8 @@ import { shownWork } from '../../src/shown-work.js'
 import { limitHeld, taskLamp } from './taskLamp.js'
 import { completionTasks, landingTasks, needsReply } from './completion.js'
 import { laneOfTask, lanesOf, pinnedMachines, taskMachines, type TaskMachine } from './lanes.js'
-import { runLookOf, type RunLook } from './ui/runLabel.js'
+import { taskRunLook } from './taskRun.js'
+import type { RunLook } from './ui/runLabel.js'
 
 type CiWait = NonNullable<ActiveChain['ciWait']>
 type LimitsWait = NonNullable<ActiveChain['limitsWait']>
@@ -566,6 +567,8 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
     const lamp = taskLamp(task, session, refused.has(id), limitHeld(lanes, id), landing.has(id))
     const left = (state.chain.leftovers[project] ?? []).filter((each) => each.task === id)
     const work = shownWork(state, project, id)
+    // The settings may have changed since: a task under way or closed ran on its session's agent (BTN-2114).
+    const ran = { agent: lane !== undefined || shut.includes(id) ? (session?.agent ?? sessions[0]?.agent) : undefined, machine: lane?.machine }
     return {
       id,
       title: task?.title ?? null,
@@ -585,7 +588,7 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
       parent: task?.parent ?? null,
       ...(task !== undefined && { ancestors: ancestorsOf(task) }),
       labels: task?.labels ?? [],
-      run: runLookOf(state.runs[project]?.[id], state),
+      run: taskRunLook(state, project, id, ran),
       session,
       sessions,
       limit: pendingOf(lane),

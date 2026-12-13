@@ -83,6 +83,32 @@ export function withUnknownModel(state: EvenKeelState): EvenKeelState {
   }
 }
 
+/**
+ * `?models=otherAgent`: tasks whose profile is of one agent and whose account is of another (BTN-2114), and moved
+ * profiles of one long model told apart by their windows.
+ */
+export function withOtherAgent(state: EvenKeelState): EvenKeelState {
+  const { accounts } = fakeAccount('opencodeCopilot', false, FAKE_LIMITS)
+  const added = accounts.filter((entry) => entry.key === 'github' && state.account.accounts.every((own) => own.key !== entry.key))
+  const onCopilot = { provider: 'copilot', key: 'github' }
+  const name = 'OpenCode | deepseek-v4.1-flash-free-with-a-long-suffix'
+  const moved: RunProfile = { id: 'moved', name, provider: 'opencode', model: 'openrouter/vendor/deepseek-v4.1-flash-free-with-a-long-suffix', effort: null, window: null, prompt: null }
+  return {
+    ...state,
+    account: { ...state.account, accounts: [...state.account.accounts, ...added] },
+    runs: {
+      ...state.runs,
+      ABC: {
+        ...state.runs.ABC,
+        'ABC-8': taskRun({ profile: 'deep', account: onCopilot }),
+        'ABC-9': taskRun({ provider: 'claude', model: 'claude-opus-5-5', effort: 'high', account: onCopilot }),
+        'ABC-19': taskRun({ profile: 'sol', account: onCopilot }),
+      },
+    },
+    config: { ...state.config, profiles: [...state.config.profiles, moved, { ...moved, id: 'moved-2', name: `${name} · 300k`, window: 300_000 }] },
+  }
+}
+
 /** The row's name in the agent, "the latest" already a version. */
 const namedIn = (row: ModelRow, agent: string): string | undefined => {
   const version = row.latest === undefined || agent === 'claude' ? row : LINKED[LINKED.indexOf(row) + 1]!

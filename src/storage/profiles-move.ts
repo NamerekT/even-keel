@@ -7,7 +7,7 @@ import { CLAUDE } from '../claude/name.js'
 import { CODEX } from '../codex/name.js'
 import { folderVendor } from '../opencode/home.js'
 import { OPENCODE } from '../opencode/name.js'
-import { freeName, NO_PROFILE, sameProfile, type ProfileFields, type RunProfile } from '../sessions/profiles.js'
+import { freeName, MAX_PROFILE_NAME, NO_PROFILE, sameProfile, type ProfileFields, type RunProfile } from '../sessions/profiles.js'
 import { isEmptyRun, taskRun, type TaskRun } from '../sessions/runs.js'
 import { DEFAULT_ACCOUNTS, DEFAULT_MODELS } from '../settings/defaults.js'
 import { runLabelText } from '../tracker/model.js'
@@ -97,7 +97,8 @@ export function profilesMove(raw: Record<string, unknown>, vendorOf: VendorOf, n
   const profileFor = (fields: ProfileFields): string => {
     const known = profiles.find((each) => sameProfile(each, fields))
     if (known !== undefined) return known.id
-    const made = { id: newId(), name: freeName(profiles, runLabelText({ provider: fields.provider!, model: fields.model })), ...fields }
+    // Named at the end: a name says what tells the profile from the others of its model.
+    const made = { id: newId(), name: '', ...fields }
     profiles.push(made)
     return made.id
   }
@@ -121,6 +122,8 @@ export function profilesMove(raw: Record<string, unknown>, vendorOf: VendorOf, n
     return { ...rest, ...ownAccount, ...(!sameProfile(level.fields, hub.fields) && { profile: profileFor(level.fields) }) }
   })
 
+  for (const [index, name] of movedNames(profiles).entries()) profiles[index]!.name = name
+
   const runOf = (project: string, run: OldRun): TaskRun | null => {
     const own = settings.get(project) ?? shared
     const level = levelOf(own)
@@ -137,6 +140,44 @@ export function profilesMove(raw: Record<string, unknown>, vendorOf: VendorOf, n
     return isEmptyRun(moved) ? null : moved
   }
   return { config: { ...withoutMoved(raw), profiles, profile, ...(projects !== undefined && { projects }) }, runOf }
+}
+
+const PROMPT_START = 25
+
+/** What may tell two profiles of one name apart, by what matters most: the model's route, the window, the prompt. */
+const TELLS: ((fields: ProfileFields) => string | null)[] = [
+  ({ model }) => (model?.includes('/') === true ? model.slice(0, model.lastIndexOf('/')) : null),
+  ({ window }) => (window === null ? null : window % 1_000_000 === 0 ? `${window / 1_000_000}M` : window % 1_000 === 0 ? `${window / 1_000}k` : String(window)),
+  ({ prompt }) => (prompt === null ? null : startOf(prompt.replace(/\s+/g, ' ').trim())),
+]
+
+/** The first words of a text, within `PROMPT_START` characters. */
+function startOf(text: string): string {
+  if (text.length <= PROMPT_START) return text
+  const words = text.slice(0, PROMPT_START + 1).lastIndexOf(' ')
+  return `${text.slice(0, words > 0 ? words : PROMPT_START)}…`
+}
+
+/**
+ * The names of the moved profiles (BTN-2114): the agent and the model without its route, as a run label has them, and
+ * after them, only where another profile has the same, what tells the two apart.
+ */
+export function movedNames(profiles: readonly ProfileFields[]): string[] {
+  const baseOf = ({ provider, model }: ProfileFields) => runLabelText({ provider: provider!, model: model === null ? null : model.slice(model.lastIndexOf('/') + 1) })
+  const tailOf = (own: ProfileFields) => {
+    let like = profiles.filter((each) => baseOf(each).toLowerCase() === baseOf(own).toLowerCase())
+    return TELLS.flatMap((tell) => {
+      const told = tell(own)
+      const same = like.filter((each) => tell(each) === told)
+      if (same.length === like.length) return []
+      like = same
+      return told === null ? [] : [` · ${told}`]
+    }).join('')
+  }
+  return profiles.reduce<{ name: string }[]>((named, each) => {
+    const tail = tailOf(each).slice(0, MAX_PROFILE_NAME / 2)
+    return [...named, { name: freeName(named, `${baseOf(each).slice(0, MAX_PROFILE_NAME - tail.length)}${tail}`) }]
+  }, []).map(({ name }) => name)
 }
 
 function withoutMoved(level: Record<string, unknown>): Record<string, unknown> {

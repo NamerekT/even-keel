@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { effortLevel, runView } from './runLabel.js'
+import { effortLevel, runText, runView } from './runLabel.js'
 
 describe('effortLevel', () => {
   it.each([
@@ -28,6 +28,13 @@ describe('runView', () => {
     [{ provider: null, model: null, effort: 'low' }, { provider: null, model: null, effort: 'low' }],
   ])('shows %j', (run, expected) => {
     expect(runView(run)).toEqual({ ...expected, missing: false })
+  })
+
+  it("names the agent the model runs on there, the model still looked up under the profile's own (BTN-2114)", () => {
+    const run = { provider: 'claude', agent: 'copilot', model: 'claude-haiku-5-5', effort: 'high' }
+    expect(runView(run)).toEqual({ provider: 'Copilot', model: 'Haiku 5.5', effort: 'high', missing: false })
+    expect(runView(run, { claude: ['claude-haiku-5-5'] })).toMatchObject({ provider: 'Copilot', missing: true })
+    expect(runText(run)).toBe('Copilot | claude-haiku-5-5 · high')
   })
 })
 

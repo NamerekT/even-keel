@@ -99,6 +99,15 @@ describe('task label controls', () => {
     expect(setRun).not.toHaveBeenCalled()
   })
 
+  it('keeps the run of a task on a turned-off tracker profile and logs that its history has no record of it (BTN-2114)', async () => {
+    const logged = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { control, setRun } = fixture(undefined, undefined, undefined, { disabled: () => notice('profiles.disabled', { profile: 'Example', id: 'p1' }) })
+    await control.setRun('APP-1', { profile: 'p1' })
+    expect(setRun.mock.calls).toEqual([['owner', 'APP-1', taskRun({ profile: 'p1' })]])
+    expect(logged.mock.calls[0]?.[0]).toContain('task run history of APP-1 not recorded')
+    logged.mockRestore()
+  })
+
   it('returns a notice code on refusal, keeps the current labels and logs the cause', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { control, listed, set, broadcast } = fixture(async () => { throw new Error('HTTP 403 private detail') })

@@ -411,6 +411,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 447 | [A machine's launch levels](unverified/machines.md#a-machines-launch-levels-btn-2106) | hubs where a machine elsewhere has a launch profile or an account of its own | a task there starts on the project's or the hub's choice, or the machine takes no task and its row does not say why; press "own" by its "Launch" to go back to the level above | BTN-2108 |
 | 448 | [A phone's page at rest in the background](unverified/page.md#a-phones-page-at-rest-in-the-background-btn-2109) | anyone opening the page on a phone or a tablet | the page shows old data or the lost connection's banner after a return, or the traffic still grows in the background; reload the page | — |
 | 449 | [An account without the profile's model, in the launch choice](unverified/sessions.md#an-account-without-the-profiles-model-in-the-launch-choice-btn-2113) | anyone putting a profile on an account of OpenCode, Copilot or a ChatGPT sign-in that lacks its model | the account is not marked and the chain pauses after the choice, or an account that has the model is marked "no model"; the pause still names the account and the model | — |
+| 450 | [The agent a task's row names](unverified/sessions.md#the-agent-a-tasks-row-names-btn-2114) | anyone running a launch profile of one agent on an account of another | a task's row in the chain, the backlog or the parents names the profile's agent instead of the account's; the session's card shows the real one | — |
 
 ### Waiting for the event / not checked by choice
 
