@@ -7,7 +7,7 @@ import { AgentIcon } from '../layout/accountParts.js'
 import { useLive } from '../live/context.js'
 import { SuggestField } from '../ui/SuggestField.js'
 import { Tipped } from '../ui/Tipped.js'
-import { modelOf, modelText, routeLines, type DraftModel, type ModelOffer, type RouteLine } from './profileModel.js'
+import { modelOf, modelText, routeLines, type DraftModel, type ModelOffer, type RouteLine } from './modelOffers.js'
 import { Field } from './settingsParts.js'
 import { providerName } from './settingsRun.js'
 

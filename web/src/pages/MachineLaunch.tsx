@@ -9,7 +9,7 @@ import { useCommand } from '../live/useCommand.js'
 import { useOptimistic } from '../live/useOptimistic.js'
 import { NoticeFixButton } from './FixButtons.js'
 import { LaunchPick, waitLine } from './LaunchPick.js'
-import { launchMarks, launchSettings, launchSources, waitOf, type LaunchChoice, type LaunchMark } from './launchPick.js'
+import { launchMarks, launchSettings, launchSources, waitOf, type LaunchChoice, type LaunchMark } from './launchChoice.js'
 import { Inherit, LevelChip } from './settingsParts.js'
 
 const NONE: RunLevel = { profile: null, account: null }

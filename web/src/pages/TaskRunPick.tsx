@@ -10,7 +10,7 @@ import { taskProject } from '../state.js'
 import { MachineMark } from '../ui/MachineIcon.js'
 import { Tipped } from '../ui/Tipped.js'
 import { LaunchPick, waitLine } from './LaunchPick.js'
-import { launchSettings, variedLevels, waitOf } from './launchPick.js'
+import { launchSettings, variedLevels, waitOf } from './launchChoice.js'
 import { runChange, runDraftOf, withLaunch, withMachine } from './runPick.js'
 import { Inherit } from './settingsParts.js'
 

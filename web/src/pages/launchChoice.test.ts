@@ -4,7 +4,7 @@ import { linkedNames } from '../../../src/agent/model-links.js'
 import { NO_PROFILE, type RunProfile } from '../../../src/sessions/profiles.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { EvenKeelState } from '../../../src/state.js'
-import { accountWith, launchMarks, launchPlace, launchSettings, launchSources, ownChoice, pickGroups, pickOf, pickValue, placesOf, profileForAgent, profilePlaces, variedLevels, waitOf } from './launchPick.js'
+import { accountWith, launchMarks, launchPlace, launchSettings, launchSources, ownChoice, pickGroups, pickOf, pickValue, placesOf, profileForAgent, profilePlaces, variedLevels, waitOf } from './launchChoice.js'
 
 const NOW = new Date('2026-12-12T12:00:00Z')
 const LATER = '2026-12-12T18:40:00Z'

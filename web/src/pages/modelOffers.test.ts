@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AccountEntry } from '../../../src/account/model.js'
 import type { ModelRow } from '../../../src/sessions/model-view.js'
 import { notice } from '../../../src/notice/notice.js'
-import { effortOptions, inFieldWords, modelOf, modelOffers, modelText, offerOf, routeLines } from './profileModel.js'
+import { effortOptions, inFieldWords, modelOf, modelOffers, modelText, offerOf, routeLines } from './modelOffers.js'
 
 const SOL: ModelRow = { title: 'GPT-6.1 Sol', efforts: ['low', 'high'], names: [{ provider: 'codex', model: 'gpt-6.1-sol' }, { provider: 'copilot', model: 'gpt-6.1-sol' }] }
 const LATEST: ModelRow = { latest: 'claude-opus', title: null, efforts: null, names: [{ provider: 'claude', model: 'opus' }, { provider: 'copilot', model: 'latest:claude-opus' }] }

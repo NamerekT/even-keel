@@ -23,7 +23,7 @@ import { Field, FieldHead, fieldId, FieldNote, Section, SHARE_KEYS, shareOf, sha
 import { SectionLabel } from '../ui/blocks.js'
 import { providerKeys, providerMap, providerName } from './settingsRun.js'
 import { LaunchPick, waitLine } from './LaunchPick.js'
-import { launchSettings, variedLevels, waitOf } from './launchPick.js'
+import { launchSettings, variedLevels, waitOf } from './launchChoice.js'
 
 /** The "Sessions" tab of the project settings panel: the project's packages, the launch, the prompt, the standards, protection and context. */
 export function ProjectSessionsTab({

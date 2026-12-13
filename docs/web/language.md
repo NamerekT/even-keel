@@ -36,6 +36,6 @@ The page translates its own chrome (`web/src/i18n/`, `ru.ts` is the source of th
 - Settings → Interface (`builtin.fileTooLarge`);
 - Settings → Sign-in and devices, where the owner key is (`config.token`, `config.tokenShape`);
 - Accounts (`account.*`);
-- where the task's launch is chosen (`chain.unknownModel`, `chain.profileAgent`, `chain.noAccount`; BTN-2113, `launchPlace` in `launchPick.ts`): the task's card when the task names a profile, fields of its own or an account, else the project's "Sessions" tab when the project does, else "Launch profiles" of the shared settings. Such a text has no advice in it: the button says it.
+- where the task's launch is chosen (`chain.unknownModel`, `chain.profileAgent`, `chain.noAccount`; BTN-2113, `launchPlace` in `launchChoice.ts`): the task's card when the task names a profile, fields of its own or an account, else the project's "Sessions" tab when the project does, else "Launch profiles" of the shared settings. Such a text has no advice in it: the button says it.
 
 `NoticeFixButton` sits under the error of a card, of a project's page, of its carry and of its CI. The config banner opens the tab of the refused field (`fieldOf`, then `fieldFixOf`). A new code that a setting, a profile or an account fixes gets an entry in `BY_CODE`.

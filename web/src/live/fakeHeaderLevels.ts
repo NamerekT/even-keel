@@ -1,7 +1,7 @@
 import { headerLevels, inheritedLevels } from '../../../src/account/header-levels.js'
 import type { EvenKeelState, MachineSignIn, ProjectForm, SharedForm } from '../../../src/state.js'
 import { taskRun } from '../../../src/sessions/runs.js'
-import { launchSettings } from '../pages/launchPick.js'
+import { launchSettings } from '../pages/launchChoice.js'
 import { fakeAccount, FAKE_LIMITS } from './fakeAccounts.js'
 import { fakeMachineColors } from './fakeMachines.js'
 import { ago, session } from './fakeSessions.js'

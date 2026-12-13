@@ -5,7 +5,7 @@ import type { EvenKeelState, MachineCard, MachineCardAccount, MachineSignIn } fr
 import { hubFolderOf } from '../../src/account/same-account.js'
 import { hubGapsOn } from './machineAdd.js'
 import { folderWay, type FolderWay } from './machineSignIn.js'
-import { launchSettings } from './pages/launchPick.js'
+import { launchSettings } from './pages/launchChoice.js'
 
 /** A row of a machine's view it is not signed in to: a hub account not there, or its own folder signed out. */
 export interface MachineAway {
