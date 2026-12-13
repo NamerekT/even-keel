@@ -566,11 +566,3 @@ Assumed: a machine on another platform (a Windows machine under a Linux hub, or 
 
 To check, on the machines bench: with a machine elsewhere joined, make a project through the wizard with the machine picked under "Machine" — the field's read line naming the machine's folder — once in a new folder of its folder of projects, once in a folder there with a remote; see the first with no folder on the hub, its task merged and cleaned up there; see the second cloned on the hub, the hub off and the machine on. Then try to connect a second machine to the first project and see "add a remote first" naming the machine. A row in `docs/verified/machines.md`.
 
-## A machine's launch levels (BTN-2106)
-
-`docs/sessions/models.md`, "A machine's levels". Covered by unit tests (`src/sessions/launch.test.ts`, `src/link/run-levels.test.ts`, `src/service/run-levels.test.ts`, `src/machine/chain-machines.test.ts`) and the e2e `elsewhere-levels`, which runs all five levels, both refusals and the way back over a real link, with the machine in the hub's process and a scripted agent. The page was shot only on the fake. Not seen with a machine on another computer, two real accounts or a real CLI.
-
-Assumed: the machine's own folder of the account its level names is found as the project's account is; the reason comes to the hub with the machine's next facts and leaves with them; a hub and a machine of different versions refuse each other until the machine is updated. If not: a task there starts on the project's or the hub's choice, or the row says nothing while the machine takes no task.
-
-To check, on the bench of a hub and a machine: give the hub, the machine, the project, the project on the machine and a task a profile each, one after another, and see in the launch log each next session on the new one. Then name on the machine an account that is signed in only on the hub, and after it a Codex profile over a Claude account: the machine's row in the project's "Machines" says why, the project's other machine takes the task, and with none the chain waits. Press "own" and see the reason go. Put the settings back. A row in `docs/verified/machines.md`.
-
