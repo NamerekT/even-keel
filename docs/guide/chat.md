@@ -150,7 +150,7 @@ If Even Keel does not answer a send (it is restarting, say), the box says so and
 
 ## Commands
 
-Type `/` at the start of a message, or on a computer press the `/` button beside `+` in an empty box, for the chat's commands: a menu above the box lists them, filtered as you type, with ↑/↓ to move, Tab or Enter to pick and Esc to close. A command only counts from the chat: the same text in a tracker comment reaches the session as written.
+Type `/` at the start of a message, or on a computer press the `/` button beside `+` in an empty box (it steps aside once the box holds text), for the chat's commands: a menu above the box lists them, filtered as you type, with ↑/↓ to move, Tab or Enter to pick and Esc to close. A command only counts from the chat: the same text in a tracker comment reaches the session as written.
 
 **`/handoff`** asks the session to hand the task over to a fresh one: it writes its handoff note, and Even Keel starts the next session on the note, as on a full context. Words after the command (`/handoff option 1 is the one; keep the tests`) go into the request for the note. It works in every state of the session — idle, mid-turn or answering its question — and the chat shows the message as you typed it.
 

@@ -173,18 +173,53 @@
   stroke-width: 1.75;
 }
 
-.chat__slash[aria-disabled='true'] {
+/* The `/` button's slot (BTN-2122): it narrows to nothing, and takes the row's gap with it, once the field holds text, so
+   the field slides into its place; the field and its copy (`.chat__mirror`) are one box, so they slide together. */
+.chat__slash-slot {
+  display: grid;
+  flex: none;
+  overflow: hidden;
+  width: 34px;
+  transition:
+    width var(--motion-fast),
+    margin-inline-end var(--motion-fast),
+    visibility 0s;
+}
+
+.chat__slash-slot--gone {
+  width: 0;
+  margin-inline-end: -4px;
+  visibility: hidden;
+  transition:
+    width var(--motion-fast),
+    margin-inline-end var(--motion-fast),
+    visibility 0s var(--motion-fast);
+}
+
+.chat__slash-slot--still {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat__slash-slot,
+  .chat__slash-slot--gone {
+    transition: none;
+  }
+}
+
+.chat__slash:disabled {
   opacity: 0.55;
   cursor: default;
 }
 
-.chat__slash:hover:not([aria-disabled='true']) {
+.chat__slash:hover:not(:disabled) {
   background: var(--surface-muted);
   color: var(--fg);
 }
 
 .chat__slash:focus-visible {
   outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .chat__dictate:hover:not(:disabled) {

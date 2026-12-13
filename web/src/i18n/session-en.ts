@@ -253,7 +253,6 @@ export const sessionEn = {
     send: 'Send',
     attach: 'Attach files',
     slash: 'Insert a command',
-    slashTaken: 'A command goes at the start of an empty message',
     dictate: {
       start: 'Dictate',
       stop: 'Stop dictating',

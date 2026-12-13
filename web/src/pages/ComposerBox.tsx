@@ -1,5 +1,5 @@
 import type { SessionMail } from '../../../src/sessions/mail.js'
-import { useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { say, t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useNarrow } from '../layout/useNarrow.js'
@@ -40,8 +40,13 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
   const narrow = useNarrow()
   const menu = given === undefined ? evenKeelMenu() : given
   const tip = reason ?? sendTip
-  // A command goes only at the start of the message, so the button inserts one into an empty field only.
-  const slashFree = text.trim() === '' && !sending
+  // A command goes only at the start of the message, so the button is there for an empty field only.
+  const gone = text !== ''
+  // A draft that was there at the first paint shows without the slide.
+  const placed = useRef(false)
+  useEffect(() => {
+    placed.current = true
+  }, [])
   const attach = (more: File[]) => {
     if (!sending) onAttach(more)
   }
@@ -60,21 +65,22 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
       )}
       <div className="chat__row">
         <AttachButton sending={sending} onAttach={attach} />
-        {/* A field already starting with a command keeps the plain tip: the press that put it there leaves the tip open. */}
+        {/* The slot narrows to nothing once the field holds text (BTN-2122): the field takes its place, the shut button is no Tab stop. */}
         {menu !== null && !narrow && (
-          <Tipped inline align="start" tip={slashFree || text.startsWith('/') ? t.session.chat.slash : t.session.chat.slashTaken}>
-            <button
-              type="button"
-              className="chat__icon chat__slash"
-              aria-label={t.session.chat.slash}
-              aria-disabled={slashFree ? undefined : true}
-              onClick={() => {
-                if (slashFree) command.current?.startCommand()
-              }}
-            >
-              <SlashIcon />
-            </button>
-          </Tipped>
+          <span className={`chat__slash-slot${gone ? ' chat__slash-slot--gone' : ''}${placed.current ? '' : ' chat__slash-slot--still'}`}>
+            <Tipped key={gone ? 'gone' : 'here'} inline align="start" tip={t.session.chat.slash} off={gone}>
+              <button
+                type="button"
+                className="chat__icon chat__slash"
+                aria-label={t.session.chat.slash}
+                disabled={sending}
+                tabIndex={gone ? -1 : undefined}
+                onClick={() => command.current?.startCommand()}
+              >
+                <SlashIcon />
+              </button>
+            </Tipped>
+          </span>
         )}
         <CommandText
           handle={command}
