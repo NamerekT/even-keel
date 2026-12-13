@@ -29,10 +29,11 @@
 }
 
 /* The copy of the text behind the field: it draws the command's colour and the muted hint, the field draws the caret. */
+/* In the field's cell like the textarea, so the field's padding moves both; `contain: size` keeps its text from growing the cell. */
 .chat__mirror {
-  position: absolute;
-  inset: 0;
   overflow: hidden;
+  contain: size;
+  grid-area: 1 / 1;
   padding: 6px 4px;
   color: transparent;
   font: var(--text-15)/1.45 var(--font);
