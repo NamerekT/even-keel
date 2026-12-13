@@ -127,4 +127,42 @@ describe('useChatViewport', () => {
     expect(dialog().dataset.keyboardClosed).toBe('')
     expect(visible()).toEqual({ height: `${SCREEN}px`, top: '0px' })
   })
+
+  describe('a drag where nothing scrolls', () => {
+    const drag = () => {
+      const button = document.querySelector('button')!
+      const fire = (type: string, clientY: number) => {
+        const event = new Event(type, { bubbles: true, cancelable: true })
+        Object.defineProperty(event, 'touches', { value: [{ clientX: 100, clientY }] })
+        button.dispatchEvent(event)
+        return event.defaultPrevented
+      }
+      fire('touchstart', 100)
+      return fire('touchmove', 130)
+    }
+
+    it('does not pan the window while the keyboard is up', () => {
+      openKeyboard()
+      expect(drag()).toBe(true)
+    })
+
+    it('is the browser\'s without a keyboard, zoomed in, and with the focus gone while the viewport is still shifted', () => {
+      expect(drag()).toBe(false)
+      openKeyboard()
+      viewport.scale = 2
+      expect(drag()).toBe(false)
+      viewport.scale = 1
+      field().blur()
+      expect(drag()).toBe(false)
+    })
+  })
+
+  it('reads the viewport again as the phone wakes with the chat open', () => {
+    openKeyboard()
+    act(() => vi.advanceTimersByTime(1000))
+    viewport.move(500, 200)
+    document.dispatchEvent(new Event('visibilitychange'))
+    act(() => vi.advanceTimersByTime(1000))
+    expect(visible()).toEqual({ height: '500px', top: '200px' })
+  })
 })

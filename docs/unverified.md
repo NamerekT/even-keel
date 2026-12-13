@@ -377,6 +377,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 448 | [The checkpoint ask before and after a compaction](unverified/sessions.md#the-checkpoint-ask-before-and-after-a-compaction-ekr-206) | every long Claude Code chain task | a session compacts before its handoff, or hands over right after a compaction: the task goes on, paid for twice; lower the checkpoint shares | — |
 | 452 | [A list that stays open as the phone's keyboard comes up](unverified/page.md#a-list-that-stays-open-as-the-phones-keyboard-comes-up-ekr-208) | anyone picking from a list with a text field on a phone, Android or iPhone | the list closes as the keyboard comes or goes, or stands under it; press the field once more, or pick on a computer | — |
 | 453 | [A long draft with files over an iPhone's keyboard](unverified/page.md#a-long-draft-with-files-over-an-iphones-keyboard-ekr-211) | anyone writing a long message in a chat on an iPhone | the send button is cut off by the window's edge, or the caret goes under the buttons; close the keyboard to send | — |
+| 454 | [The chat window standing still over an iPhone's keyboard](unverified/page.md#the-chat-window-standing-still-over-an-iphones-keyboard-ekr-212) | anyone typing in a chat on an iPhone | the whole window moves under a finger, the strip under Safari's bars is dark, or a selection's handle does not move; close the keyboard | — |
 
 ### Waiting for the event / not checked by choice
 

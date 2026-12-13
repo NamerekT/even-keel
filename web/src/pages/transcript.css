@@ -583,14 +583,19 @@ button.tools__toggle:hover {
     visibility: visible;
   }
 
-  /* Safari's bars over the keyboard show what lies under the window, and the dialog's backdrop is not drawn there
-     (BTN-1979): while a field of the chat is typed in, the canvas is the chat's colour and the page on it is not drawn. */
+  /* Safari's bars over the keyboard show what lies under the window: while a field of the chat is typed in, the canvas
+     and the window's backdrop are the chat's colour and the page is not drawn (BTN-1979, EKR-212). */
   html:has(.transcript:not([data-keyboard-closed]) :is(textarea, input, [contenteditable]):focus) {
     background: var(--surface);
   }
 
   html:has(.transcript:not([data-keyboard-closed]) :is(textarea, input, [contenteditable]):focus) body {
     visibility: hidden;
+  }
+
+  .transcript:not([data-keyboard-closed]):has(:is(textarea, input, [contenteditable]):focus)::backdrop {
+    background: var(--surface);
+    backdrop-filter: none;
   }
 
   .transcript .session-window__body {
@@ -731,6 +736,7 @@ button.tools__toggle:hover {
   .chat__text {
     min-height: calc(1lh + 2 * var(--space-4));
     max-height: calc(8lh + 2 * var(--space-4));
+    overscroll-behavior: contain;
     transition: max-height var(--motion-fold) ease-out;
   }
 
