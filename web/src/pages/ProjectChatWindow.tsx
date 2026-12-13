@@ -42,6 +42,8 @@ interface Props {
   /** The project's last choice of a new chat, offered first when the chat goes on in a new session. */
   choice: ChatChoice | null
   onClose: () => void
+  /** A phone's back gesture on the window (BTN-2117); absent — `onClose`. */
+  onBack?: () => void
   /** "Continue in a new session" of an archived chat: the window of a new session. */
   onContinue: () => void
   /** A message went out: the list reads the chats again. */
@@ -58,7 +60,7 @@ interface Props {
  * archived chat is only read. A message to a chat whose cache went cold or whose account is at a limit asks first whether
  * to go on in a new session (BTN-1232).
  */
-export function ProjectChatWindow({ chat, choice, onClose, onContinue, onChanged, onOpen, onAct }: Props) {
+export function ProjectChatWindow({ chat, choice, onClose, onBack = onClose, onContinue, onChanged, onOpen, onAct }: Props) {
   const { state, query } = useLive()
   const { send } = useCommand()
   const [renameFailure, setRenameFailure] = useState<Notice | null>(null)
@@ -102,6 +104,7 @@ export function ProjectChatWindow({ chat, choice, onClose, onContinue, onChanged
       mail={archived || chat.sessionId === null ? undefined : (state?.mailbox[chat.sessionId] ?? NO_MAIL)}
       session={archived ? undefined : session}
       onClose={onClose}
+      onBack={onBack}
       foot={(parts) =>
         archived ? (
           <div className="chat">

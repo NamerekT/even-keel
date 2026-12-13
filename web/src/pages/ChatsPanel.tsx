@@ -155,7 +155,7 @@ export function ChatsPanel({ project, chats, address, onClose }: Props) {
         </button>
       )}
       {/* One boundary for all three: a chat started from the dialog keeps the dialog through its transition until the window's chunk is in. */}
-      <Suspense fallback={shown === null ? null : <ChunkWait size="window" label={t.common.reading} onClose={() => address.show(null)} />}>
+      <Suspense fallback={shown === null ? null : <ChunkWait size="window" label={t.common.reading} onClose={() => address.show(null)} onBack={address.back} />}>
         {creating && (
           <NewChatDialog
             project={project}
@@ -186,6 +186,10 @@ export function ChatsPanel({ project, chats, address, onClose }: Props) {
             onClose={() => {
               // The cross closes the chats' window whole, back to the list: it takes no step back through them.
               address.show(null)
+              chats.refresh()
+            }}
+            onBack={() => {
+              address.back()
               chats.refresh()
             }}
             onContinue={() => setContinuing(shown)}
