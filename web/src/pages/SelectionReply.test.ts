@@ -1,0 +1,104 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { SelectionReply } from './SelectionReply.js'
+
+const MENU = { width: 60, height: 36 }
+/** The feed of a 390×844 phone: the header over it, the message field under it. */
+const FEED = new DOMRect(0, 60, 390, 640)
+
+let root: Root
+let feed: HTMLElement
+let finger: boolean
+let selected: DOMRect[]
+let resized: () => void
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.useFakeTimers()
+  finger = true
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: finger && query === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal('innerWidth', 390)
+  vi.stubGlobal('innerHeight', 844)
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => (run(), 0))
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(run: () => void) {
+      resized = run
+    }
+    observe() {}
+    disconnect() {}
+  })
+  vi.spyOn(Range.prototype, 'getClientRects').mockImplementation(() => selected as unknown as DOMRectList)
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(MENU.width)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(MENU.height)
+  Object.assign(HTMLElement.prototype, { showPopover() {}, hidePopover() {} })
+  feed = document.body.appendChild(document.createElement('div'))
+  feed.textContent = 'Run the tests first'
+  feed.getBoundingClientRect = () => FEED
+  root = createRoot(document.body.appendChild(document.createElement('div')))
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  document.getSelection()?.removeAllRanges()
+  document.body.replaceChildren()
+  Reflect.deleteProperty(HTMLElement.prototype, 'showPopover')
+  Reflect.deleteProperty(HTMLElement.prototype, 'hidePopover')
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+/** The menu at a selection whose lines stand at these boxes. */
+async function menuAt(...lines: DOMRect[]) {
+  selected = lines
+  await act(async () => root.render(createElement(SelectionReply, { root: { current: feed }, target: () => () => undefined })))
+  await act(async () => {
+    const range = document.createRange()
+    range.selectNodeContents(feed.firstChild!)
+    const selection = document.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+    document.dispatchEvent(new Event('selectionchange'))
+    await vi.advanceTimersByTimeAsync(300)
+  })
+  return document.querySelector<HTMLElement>('.selection-reply')!
+}
+
+const place = (menu: HTMLElement) => ({ left: menu.style.left, top: menu.style.top, hidden: menu.style.visibility === 'hidden' })
+/** Centred in the feed, 12 px over its end: right above the field. */
+const OVER_FIELD = { left: '165px', top: '652px', hidden: false }
+const UNDER_HEADER = { left: '165px', top: '72px', hidden: false }
+
+it('stands over the field under a finger, wherever in the feed the selection is', async () => {
+  expect(place(await menuAt(new DOMRect(20, 300, 300, 22), new DOMRect(20, 322, 120, 22)))).toEqual(OVER_FIELD)
+  expect(place(await menuAt(new DOMRect(200, 80, 100, 22)))).toEqual(OVER_FIELD)
+})
+
+it('stands under the header when the system menu under the selection could reach the field', async () => {
+  expect(place(await menuAt(new DOMRect(20, 300, 300, 22), new DOMRect(20, 600, 120, 22)))).toEqual(UNDER_HEADER)
+  expect(place(await menuAt(new DOMRect(20, 300, 300, 22), new DOMRect(20, 900, 120, 22)))).toEqual(UNDER_HEADER)
+})
+
+it('stays under a finger while the feed has scrolled the selection away', async () => {
+  expect(place(await menuAt(new DOMRect(20, -300, 300, 22)))).toEqual(OVER_FIELD)
+})
+
+it('follows the field as the keyboard folds and the feed grows', async () => {
+  const menu = await menuAt(new DOMRect(20, 100, 300, 22))
+  feed.getBoundingClientRect = () => new DOMRect(0, 60, 390, 340)
+  act(() => resized())
+  expect(place(menu)).toEqual({ ...OVER_FIELD, top: '352px' })
+})
+
+it('stands over the first line with a mouse, and under the end when the feed has no room above', async () => {
+  finger = false
+  expect(place(await menuAt(new DOMRect(100, 300, 200, 22), new DOMRect(20, 322, 120, 22)))).toEqual({ left: '170px', top: '258px', hidden: false })
+  expect(place(await menuAt(new DOMRect(100, 70, 200, 22), new DOMRect(20, 92, 120, 22)))).toEqual({ left: '110px', top: '120px', hidden: false })
+})
+
+it('hides with a mouse while the feed has scrolled the selection away', async () => {
+  finger = false
+  expect(place(await menuAt(new DOMRect(100, 10, 200, 22))).hidden).toBe(true)
+})
