@@ -23,8 +23,8 @@ interface Props {
  * The small menu at text selected in the chat's feed (BTN-2028), for now with "Reply" alone: the selection goes into the
  * message field as a Markdown quote. Not the right click, which keeps the browser's menu over a selection (BTN-1363),
  * and not a long press, which is the system's (BTN-1896). On a pointer the menu stands over the selection's first line, as in
- * Claude desktop (BTN-2049); on a finger under the selection's end, past the handles, since the system's own callout
- * stands above the selection and a page cannot add an item to it.
+ * Claude desktop (BTN-2049); on a finger it keeps one place over the message field, away from the system's own callout,
+ * which iOS puts over the selection or under it and no page can ask where (BTN-2125).
  */
 export function SelectionReply({ root, target }: Props) {
   const [shown, setShown] = useState<Selected | null>(null)
@@ -82,7 +82,11 @@ export function SelectionReply({ root, target }: Props) {
     const moved = () => requestAnimationFrame(place)
     document.addEventListener('scroll', moved, true)
     window.addEventListener('resize', moved)
+    // The keyboard folding and the field changing its height move the feed's end with no resize of the window.
+    const observer = new ResizeObserver(place)
+    if (root.current !== null) observer.observe(root.current)
     return () => {
+      observer.disconnect()
       document.removeEventListener('scroll', moved, true)
       window.removeEventListener('resize', moved)
       if (element.matches(':popover-open')) element.hidePopover()
@@ -132,30 +136,33 @@ function selectedIn(root: HTMLElement | null): Selected | null {
 }
 
 /**
- * Where the menu stands; hidden while the feed scrolled the selection away. A pointer puts it over the selection's first
- * line, centred on that line's selected part whichever way the selection was dragged, and under the end when the feed
- * has no room above. A finger puts it under the end and over the start when the window has no room below.
+ * Where the menu stands. A pointer puts it over the selection's first line, centred on that line's selected part
+ * whichever way the selection was dragged, and under the end when the feed has no room above; it hides while the feed
+ * scrolled the selection away. A finger's place hangs on the feed, not on the selection.
  */
 function placeAt(element: HTMLElement, range: Range, root: HTMLElement | null) {
   const rects = textRects(range)
   const first = rects[0]
   const last = rects.at(-1)
   const view = root?.getBoundingClientRect()
-  if (first === undefined || last === undefined || (view !== undefined && (last.bottom < view.top || first.top > view.bottom))) {
+  const finger = window.matchMedia('(pointer: coarse)').matches
+  if (first === undefined || last === undefined || view === undefined || (!finger && (last.bottom < view.top || first.top > view.bottom))) {
     element.style.visibility = 'hidden'
     return
   }
   element.style.visibility = ''
   const width = element.offsetWidth
   const height = element.offsetHeight
-  const spot = window.matchMedia('(pointer: coarse)').matches ? underEnd(first, last, height) : overStart(first, last, height, view)
+  const spot = finger ? overField(last, height, view) : overStart(first, last, height, view)
   element.style.left = `${Math.min(Math.max(EDGE, spot.x - width / 2), window.innerWidth - width - EDGE)}px`
   element.style.top = `${spot.top}px`
 }
 
 const POINTER_GAP = 6
-/** A finger's selection has handles hanging under its end. */
-const FINGER_GAP = 28
+/** Between a finger's menu and the edge of the feed it stands at. */
+const FINGER_GAP = 12
+/** How far under a selection the system's callout reaches: the handle, the gap and the callout itself, with some to spare. */
+const CALLOUT_REACH = 96
 
 /**
  * The selected parts of the range's text, line by line. Not `range.getClientRects()` alone: a wholly selected element
@@ -184,14 +191,14 @@ function textRects(range: Range): DOMRect[] {
   return rects
 }
 
-function overStart(first: DOMRect, last: DOMRect, height: number, view: DOMRect | undefined) {
+function overStart(first: DOMRect, last: DOMRect, height: number, view: DOMRect) {
   const above = first.top - POINTER_GAP - height
-  if (above >= Math.max(EDGE, view?.top ?? 0)) return { x: first.left + first.width / 2, top: above }
+  if (above >= Math.max(EDGE, view.top)) return { x: first.left + first.width / 2, top: above }
   return { x: last.right, top: Math.min(last.bottom + POINTER_GAP, window.innerHeight - EDGE - height) }
 }
 
-function underEnd(first: DOMRect, last: DOMRect, height: number) {
-  const below = last.bottom + FINGER_GAP
-  const top = below + height <= window.innerHeight - EDGE ? below : Math.max(EDGE, first.top - FINGER_GAP - height)
-  return { x: last.right, top }
+/** At the feed's end, over the field; under the header when the callout under the selection could reach it there. */
+function overField(last: DOMRect, height: number, view: DOMRect) {
+  const top = view.bottom - FINGER_GAP - height
+  return { x: view.left + view.width / 2, top: last.bottom + CALLOUT_REACH > top ? view.top + FINGER_GAP : top }
 }

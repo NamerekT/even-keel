@@ -3,7 +3,7 @@ import { useLayoutEffect, type RefObject } from 'react'
 /** A field that brings up a phone's keyboard; `transcript.css` hides the page under the chat for the same fields. */
 export const TYPING = 'textarea:focus, input:focus, [contenteditable]:focus'
 /** iOS animates the keyboard and may send no event with the final numbers: read them again until it has surely settled. */
-const SETTLE_MS = [50, 150, 300, 500, 800]
+export const KEYBOARD_SETTLE_MS = [50, 150, 300, 500, 800]
 
 /**
  * A mobile keyboard can pan and shrink the visible part of the page while the layout viewport stays full height.
@@ -42,10 +42,10 @@ export function useChatViewport(ref: RefObject<HTMLDialogElement | null>, narrow
     }
     const settle = () => {
       timers.forEach(clearTimeout)
-      timers = SETTLE_MS.map((ms, i) =>
+      timers = KEYBOARD_SETTLE_MS.map((ms, i) =>
         setTimeout(() => {
           sync()
-          if (i === SETTLE_MS.length - 1 && dialog.querySelector(TYPING) === null) scrollBefore = null
+          if (i === KEYBOARD_SETTLE_MS.length - 1 && dialog.querySelector(TYPING) === null) scrollBefore = null
         }, ms),
       )
     }

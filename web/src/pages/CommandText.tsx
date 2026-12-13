@@ -1,9 +1,11 @@
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type Ref } from 'react'
 import { language, t } from '../i18n/index.js'
 import { isNarrow } from '../layout/useNarrow.js'
+import { centreCaret } from './caretScroll.js'
 import { ghostOf, matchingItems, menuQuery, snappedSelection, tokenCut, typedItem, withCommand, type MenuItem } from './chatCommands.js'
 import { withQuote } from './chatQuote.js'
 import type { ChatMenu } from './useChatMenu.js'
+import { KEYBOARD_SETTLE_MS } from './useChatViewport.js'
 import './chatCommands.css'
 
 interface Props {
@@ -74,9 +76,26 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
     if (caret.current === null || area.current === null) return
     area.current.setSelectionRange(caret.current, caret.current)
     caret.current = null
+    if (holding.current.length > 0) toCaret()
   }, [value])
 
+  // After a quote the field keeps its scroll at the caret while a phone's keyboard comes up and the field changes its
+  // height, until the reader types, scrolls or taps in it (BTN-2125).
+  const holding = useRef<ReturnType<typeof setTimeout>[]>([])
+  const letGo = () => holding.current.splice(0).forEach(clearTimeout)
+  const toCaret = () => {
+    const box = area.current
+    if (box !== null && document.activeElement === box) centreCaret(box)
+  }
+  const holdCaret = () => {
+    letGo()
+    toCaret()
+    holding.current = KEYBOARD_SETTLE_MS.map((ms) => setTimeout(toCaret, ms))
+  }
+  useEffect(() => letGo, [])
+
   const change = (text: string, at: number | null = null) => {
+    letGo()
     caret.current = at
     setActive(0)
     setPointed(null)
@@ -99,9 +118,10 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
       if (box === null || disabled || !typedIn(box, value, next.text)) {
         change(next.text, next.caret)
         if (!disabled) box?.focus()
-        return
+      } else {
+        box.setSelectionRange(next.caret, next.caret)
       }
-      box.setSelectionRange(next.caret, next.caret)
+      holdCaret()
     },
   }))
   // On a phone the tap that focuses a folded draft puts the caret at its end, not where the finger met the one visible
@@ -120,6 +140,7 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
   }
 
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    letGo()
     const native = event.nativeEvent
     if (open && !native.isComposing) {
       const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
@@ -219,7 +240,9 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
           caretPlaced.current = true
           setFocused(true)
         }}
+        onWheel={letGo}
         onPointerDown={(event) => {
+          letGo()
           tapFocus.current = isNarrow() && document.activeElement !== event.currentTarget
         }}
         onClick={() => {
