@@ -30,6 +30,7 @@ import { say, t } from '../i18n/index.js'
 import { useNow } from '../layout/useNow.js'
 import { issueLink } from '../state.js'
 import { ClockIcon, CloseIcon, InfoIcon } from '../ui/icons.js'
+import { pressBlock, pressKey } from '../ui/press.js'
 import { Tipped } from '../ui/Tipped.js'
 import { SEG_CLASS, type ChipLook } from './chipLook.js'
 import { NoticeFixButton } from './FixButtons.js'
@@ -450,8 +451,8 @@ function Push({
   const by = fixes.pushes[current.commit]
   return (
     <div className="ci__block">
-      <div className={fixes.marked.has(current.commit) ? 'ci__run ci__run--fix' : 'ci__run'}>
-        <a className="ci__stretch" href={lead.url} target="_blank" rel="noreferrer" title={brought !== undefined && brought.length > 0 ? brought.join('\n') : t.ci.openRun} aria-label={t.ci.openRun} />
+      <div {...pressBlock} className={fixes.marked.has(current.commit) ? 'ci__run ci__run--fix' : 'ci__run'}>
+        <a {...pressKey} className="ci__stretch" href={lead.url} target="_blank" rel="noreferrer" title={brought !== undefined && brought.length > 0 ? brought.join('\n') : t.ci.openRun} aria-label={t.ci.openRun} />
         {/* A finished push's colour is the head's dot already; only one still going says so in words. */}
         {(status === 'running' || status === 'queued') && (
           <span className={`ci-status ci-status--${status}`}>{status === 'queued' && single !== null ? waitText(busy) : t.ci.status[status]}</span>
@@ -783,9 +784,9 @@ function PushRow({
   const tip = pushTip(push, by, brought)
   return (
     <li>
-      <div className={marked ? 'ci__past ci__past--fix' : 'ci__past'}>
+      <div {...pressBlock} className={marked ? 'ci__past ci__past--fix' : 'ci__past'}>
         {/* The whole row opens the run; the task keys over it open the tasks. */}
-        <a className="ci__stretch" href={lead.url} target="_blank" rel="noreferrer" title={tip} aria-label={t.ci.openRun} />
+        <a {...pressKey} className="ci__stretch" href={lead.url} target="_blank" rel="noreferrer" title={tip} aria-label={t.ci.openRun} />
         <span className={`ci-status-dot ci-status-dot--${look}`} aria-label={t.ci.status[look]} role="img" />
         <span className="ci__past-commit">{short(push.commit)}</span>
         <PushTitle className="ci__past-title" title={push.title} brought={push.manual ? undefined : brought} urls={urls} />

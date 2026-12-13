@@ -1,4 +1,5 @@
-import { createElement, useId, type KeyboardEvent, type ReactNode } from 'react'
+import { createElement, useId, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { opensBlock } from './press.js'
 import { useTip, type TipAlign } from './useTip.js'
 import './tip.css'
 
@@ -18,6 +19,7 @@ interface TippedProps {
 /**
  * Its children with a tip under them, closed by Escape — not the browser's `title`.
  * Pointing opens it once the pointer rests (`OPEN_DELAY_MS`), at once right after another tip; focus or a press opens it at once.
+ * Inside a pressable block (`press.ts`) the press opens the block, so there only pointing and the keyboard's focus open the tip.
  */
 export function Tipped({ tip, focusable = false, align = 'end', inline = false, off = false, className, children }: TippedProps) {
   const { shown, anchor, tip: tipRef, show, point, hide, close } = useTip<HTMLElement, HTMLElement>(!off, align)
@@ -34,9 +36,11 @@ export function Tipped({ tip, focusable = false, align = 'end', inline = false, 
       'aria-describedby': id,
       onMouseEnter: point,
       onMouseLeave: hide,
-      onFocus: show,
+      onFocus: (event: FocusEvent) => {
+        if (!opensBlock(event.target) || event.target.matches(':focus-visible')) show()
+      },
       onBlur: hide,
-      onClick: show,
+      onClick: (event: MouseEvent) => (opensBlock(event.target) ? close() : show()),
       onKeyDown: (event: KeyboardEvent) => {
         if (event.key !== 'Escape' || !shown) return
         event.preventDefault()

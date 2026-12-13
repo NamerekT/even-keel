@@ -9,6 +9,7 @@ import { CliSourceChoice } from '../layout/CliSource.js'
 import { cliText } from '../layout/cliText.js'
 import { useCommand } from '../live/useCommand.js'
 import { CheckIcon } from '../ui/icons.js'
+import { pressBlock, pressKey } from '../ui/press.js'
 import { ChosenMark, type Save } from './SetupChoices.js'
 import { Section } from './settingsParts.js'
 import { profileForAgent } from './launchPick.js'
@@ -63,8 +64,8 @@ function AgentCard({ state, provider, chosen, disabled, onPick }: CardProps) {
   const version = copy === undefined ? null : own ? (copy.source === 'latest' ? copy.latest ?? null : copy.version) : copy.installed ?? null
   const text = cliText()
   return (
-    <li className="setup-agent" aria-current={chosen ? 'true' : undefined}>
-      <button type="button" className="setup-agent__pick" aria-pressed={chosen} disabled={disabled} onClick={onPick}>
+    <li {...pressBlock} className="setup-agent" aria-current={chosen ? 'true' : undefined}>
+      <button {...pressKey} type="button" className="setup-agent__pick" aria-pressed={chosen} disabled={disabled} onClick={onPick}>
         <span className="setup-agent__icon">
           <AgentIcon agent={provider} />
         </span>

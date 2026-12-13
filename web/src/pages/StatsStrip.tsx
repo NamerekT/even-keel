@@ -1,5 +1,5 @@
-import { Fragment, useMemo, type MouseEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Fragment, useMemo, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import type { PeriodQuery, StatsFilter, StatsHistory } from '../../../src/stats/model.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
@@ -9,6 +9,7 @@ import { chartData } from '../stats/history.js'
 import { ownRow, type OwnRow } from '../stats/ownRows.js'
 import { formatDay, formatRange, localDay, resolvePeriod } from '../stats/period.js'
 import { ClockIcon } from '../ui/icons.js'
+import { pressBlock, pressKey } from '../ui/press.js'
 import { seriesStyle } from '../ui/series.js'
 import { Tipped } from '../ui/Tipped.js'
 import { keptTasks, stripTasks, type StripMemory, type StripTasks } from './stripTasks.js'
@@ -60,18 +61,10 @@ export function useStrip(project: string, slot: number | null) {
 }
 
 export function StatsStrip({ project, strip: { loaded, summary, range, tasks }, onCard }: { project: string; strip: StripData; onCard: (task: string) => void }) {
-  const navigate = useNavigate()
   const to = `/stats?projects=${encodeURIComponent(project)}&tests=1`
-  // The parts raised over the stretched link for their tips open the stats too; a task's key and a drag that selects text do not.
-  const open = (event: MouseEvent) => {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-    if ((event.target as Element).closest('a, button') !== null) return
-    if (window.getSelection()?.isCollapsed === false) return
-    navigate(to)
-  }
   return (
-    <section className="strip" aria-label={t.strip.label(project, DAYS)} onClick={open}>
-      <Link className="strip__open" to={to} aria-label={t.strip.open} />
+    <section {...pressBlock} className="strip" aria-label={t.strip.label(project, DAYS)}>
+      <Link {...pressKey} className="strip__open" to={to} aria-label={t.strip.open} />
       {loaded === null ? (
         <StripSkeleton />
       ) : summary === null ? (

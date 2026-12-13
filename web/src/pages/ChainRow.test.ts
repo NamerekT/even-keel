@@ -194,10 +194,14 @@ describe('a press on a chain row (BTN-1915)', () => {
     expect(hash).toBe('#ABC-7')
   })
 
-  it('on the subtasks chip or a machine wait chip opens no session panel', async () => {
-    await render(chainBlock({ pinWait: { why: 'gone', machines: ['Laptop'] } }))
+  it('on the subtasks count opens the session panel: it only tells (BTN-2110)', async () => {
+    await render(chainBlock())
     await press(part('.block__subtasks'))
-    expect(hash).toBe('')
+    expect(hash).toBe('#ABC-7')
+  })
+
+  it('on a machine wait chip opens only the card', async () => {
+    await render(chainBlock({ pinWait: { why: 'gone', machines: ['Laptop'] } }))
     await press(part('.block__pin'))
     expect(hash).toBe('')
     expect(onCard).toHaveBeenCalledTimes(1)

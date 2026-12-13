@@ -128,9 +128,8 @@ The `/stats` page, its server and rule changes. The collector and the database t
   finished task (its cost and active time, each a median of its own), the three costliest tasks, each key opening the
   task card (BTN-615, `stripTasks` in `web/src/pages/stripTasks.ts`). A fix or a carry stays in the three when it is
   that costly; its key opens no card, the tip gives its title and facts.
-  - The whole strip opens `/stats?projects=<id>&tests=1` (BTN-2025; no "More →" link): a link stretched under it, as a
-    project card's, takes the focus, Enter and a middle click; the parts with a tip stand above it and a plain click on
-    them is passed on by the strip's handler. A task's key stays a button opening its card.
+  - The whole strip opens `/stats?projects=<id>&tests=1` (BTN-2025; no "More →" link), as a project
+    card does ([Pressable blocks](design/blocks.md#pressable-blocks)). A task's key stays a button opening its card.
   - The tasks come from `period` with the same test-inclusive query as that link, so the two share one cached answer.
   - Moving to another project, the strip counts tasks only from the current project's answer (`keptTasks`); a project
     opened again shows its last tasks and history at once while they are read anew.

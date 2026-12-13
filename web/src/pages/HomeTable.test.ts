@@ -1,0 +1,121 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter, useLocation } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { notice } from '../../../src/notice/notice.js'
+import type { EvenKeelState } from '../../../src/state.js'
+
+const live = vi.hoisted(() => ({ state: null as unknown }))
+const send = vi.fn(async () => true)
+
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+Object.defineProperties(HTMLElement.prototype, {
+  showPopover: { configurable: true, value() {} },
+  hidePopover: { configurable: true, value() {} },
+})
+vi.mock('../live/context.js', () => ({ useLive: () => ({ state: live.state, command: vi.fn() }), useMissingModels: () => undefined }))
+vi.mock('../live/useCommand.js', () => ({ useCommand: () => ({ send, sending: false, failure: null }) }))
+vi.mock('./FixButtons.js', () => ({ NoticeFixButton: () => createElement('button', { type: 'button', className: 'notice-fix' }, 'Fix') }))
+
+const { HomeTable } = await import('./HomeTable.js')
+
+const OPEN = { name: 'Todo', category: 'ToDo' }
+const task = (id: string, status: object = OPEN) => ({ id, project: 'p-1', title: `Task ${id}`, status, labels: [], blockedBy: [], priority: 'medium' })
+
+interface Chain {
+  order?: string[]
+  backlog?: string[]
+  active?: object[]
+}
+
+function stateWith({ order = [], backlog = [], active = [] }: Chain): EvenKeelState {
+  return {
+    projects: ['p-1'],
+    projectKeys: { 'p-1': 'ABC' },
+    projectLabels: { 'p-1': 'ABC' },
+    projectNames: {},
+    config: { projects: { 'p-1': { color: 1 } }, shared: {}, trackers: [] },
+    chain: { active, queue: [], parallel: 1, skipped: {}, projects: { 'p-1': { order, waiting: [], backlog, error: null } } },
+    tasks: [...order, ...backlog].map((id) => task(id)),
+    sessions: [],
+    taskSessions: {},
+    trackers: [{ tracker: 'Huly', kind: 'huly', projects: ['p-1'], profile: null }],
+    launches: [{ day: '2026-01-01', counts: { 'p-1': 3 } }],
+    account: { accounts: [] },
+    machineNames: { hub: 'Server', desk: 'Desk' },
+  } as unknown as EvenKeelState
+}
+
+let root: Root
+let host: HTMLElement
+let path = ''
+
+function Probe() {
+  path = useLocation().pathname
+  return null
+}
+
+async function render(chain: Chain) {
+  const state = stateWith(chain)
+  live.state = state
+  const blocks = [{ title: null, count: 1, sections: [{ title: null, cards: ['p-1'] }] }]
+  const table = createElement(HomeTable, { state, blocks, framed: false, turnOf: new Map() } as unknown as Parameters<typeof HomeTable>[0])
+  await act(async () => root.render(createElement(MemoryRouter, null, createElement(Probe), table)))
+}
+
+async function press(selector: string) {
+  const target = host.querySelector(`.ptable__row ${selector}`)
+  if (target === null) throw new Error(`no ${selector} in the row`)
+  await act(async () => target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
+}
+
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  path = ''
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  document.body.replaceChildren()
+  vi.clearAllMocks()
+})
+
+const paused = { project: 'p-1', current: { task: 'ABC-1' }, paused: true, error: notice('chain.limitsUnread', { account: 'john@example.com' }) }
+const lanes = [
+  { project: 'p-1', current: { task: 'ABC-1' }, paused: false, error: null },
+  { project: 'p-1', current: { task: 'ABC-2' }, paused: false, error: null, machine: 'desk' },
+]
+
+describe("a press on a project's row (BTN-2110)", () => {
+  it.each<[string, string, Chain]>([
+    ['the name', '.ptable__link', { order: ['ABC-1'] }],
+    ['the tracker icon', '.ptable__tracker svg', { order: ['ABC-1'] }],
+    ['the progress bar', '.card__bar', { order: ['ABC-1'] }],
+    ['the joke of an empty project', '.ptable__quip', {}],
+    ['the bars of the launches', '.ptable__spark-bar', { order: ['ABC-1'] }],
+    ["the backlog's +N", '.ptable__backlog .count-badge', { order: ['ABC-1'], backlog: ['ABC-5'] }],
+    ['the pill of the other lanes', '.ptable__more .count-badge', { order: ['ABC-1', 'ABC-2'], active: lanes }],
+    ["the machine's icon", '.ptable__machine', { order: ['ABC-1', 'ABC-2'], active: lanes }],
+    ['the error', '.ptable__error', { order: ['ABC-1'], active: [paused] }],
+  ])('on %s opens the project', async (_name, selector, chain) => {
+    await render(chain)
+    await press(selector)
+    expect(path).toBe('/p/p-1')
+  })
+
+  it('on "Start" starts the chain and opens nothing', async () => {
+    await render({ order: ['ABC-1'] })
+    await press('.button--primary')
+    expect(send).toHaveBeenCalledWith('chain/start', { project: 'p-1' })
+    expect(path).toBe('/')
+  })
+
+  it('on the button of a fix opens nothing', async () => {
+    await render({ order: ['ABC-1'], active: [paused] })
+    await press('.notice-fix')
+    expect(path).toBe('/')
+  })
+})

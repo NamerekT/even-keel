@@ -144,6 +144,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* Each new action is a new element: a press begun on one that went before the mouse was up would send no click. */
+  pointer-events: none;
   animation: screen-in 0.3s ease-out both;
 }
 

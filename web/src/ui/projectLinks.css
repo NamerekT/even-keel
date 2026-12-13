@@ -1,6 +1,6 @@
 /*
  * A project named in a message: the message's own colour, underlined, so a warning stays a warning. It stands above
- * a card's stretched link (`.card__key::after`), or a click on it opens the card's own project.
+ * the stretched key of a pressable block (`press.css`), or a click on it opens the card's own project.
  */
 .project-link {
   position: relative;

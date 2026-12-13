@@ -1,0 +1,36 @@
+/*
+ * A pressable block (`press.ts`, `docs/design.md`): its key is stretched over it and shows its focus on the whole of it.
+ * `--press-offset` moves the focus frame where the default would be cut or touch a neighbour.
+ */
+:where([data-press]) {
+  position: relative;
+}
+
+[data-press] {
+  cursor: pointer;
+}
+
+[data-press]:has([data-press-key]:disabled) {
+  cursor: default;
+}
+
+/* A tip inside is read by pointing; the press opens the block. */
+[data-press] .tipped[tabindex] {
+  cursor: inherit;
+}
+
+[data-press-key]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+[data-press-key]:focus-visible {
+  outline: none;
+}
+
+[data-press]:has([data-press-key]:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: var(--press-offset, 2px);
+}

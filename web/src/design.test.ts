@@ -12,6 +12,7 @@ import { iconButtonLookalikes, listedExceptions } from './ui/iconButtonRules.js'
 import { glueCounts, glueScanned, glueSpots } from './ui/glueRules.js'
 import { labelWrapSpots, missingLabelBases } from './ui/labelWrapRules.js'
 import { noteCounts, noteScanned, noteSpots } from './ui/noteRules.js'
+import { PRESS_SHEET, stretchedPressSpots } from './ui/pressRules.js'
 import { rowCounts, rowScanned, rowSpots } from './ui/rowRules.js'
 import { sharedSheetOverrides } from './ui/sheetOrderRules.js'
 import { importantFonts, TOUCH_FIELD_SHEET, TOUCH_FIELDS, touchFieldRuleOk } from './ui/touchFieldRules.js'
@@ -116,6 +117,12 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', () =
     expect(missingLabelBases(sheets), 'Put the base rule of the short label back (docs/design/blocks.md, "Short labels")').toEqual([])
     const spots = Object.entries(sheets).flatMap(([path, css]) => labelWrapSpots(css).map((spot) => `${path}:${spot.line} ${spot.text}`))
     expect(spots, 'Drop overflow-wrap: anywhere from a short label and min-width: 0 from a button (docs/design/blocks.md, "Short labels")').toEqual([])
+  })
+  it('a block pressed as a whole takes pressBlock and pressKey, never a stretched layer of its own that its bars and chips cover', () => {
+    const spots = Object.entries(sheets).flatMap(([path, css]) =>
+      path === PRESS_SHEET ? [] : stretchedPressSpots(css).map((spot) => `${path}:${spot.line} ${spot.text}`),
+    )
+    expect(spots, 'Use pressBlock and pressKey of ui/press.ts (docs/design.md, "A pressable block"); a layer that takes no press gets pointer-events: none').toEqual([])
   })
   it('a stylesheet both @imported and imported by a module is not restyled by its importer, whose rule its later copy beats', () => {
     const modules = read((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))

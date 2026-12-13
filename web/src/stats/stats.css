@@ -723,7 +723,6 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  cursor: pointer;
 }
 
 .strip > .notice,
@@ -854,27 +853,15 @@
   }
 }
 
-/*
- * The whole strip opens the stats (BTN-2025): a link stretched under it, like a project card's. What has a tip or a
- * button stands above the link; a click there is passed on by the strip's own handler, a task's key keeps its card.
- */
+/* The whole strip opens the stats (BTN-2025, `ui/press.ts`); what has a tip or a button stands above its link. */
 .strip:hover {
   border-color: var(--fg-muted);
-}
-
-.strip:has(.strip__open:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .strip__open {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-}
-
-.strip__open:focus-visible {
-  outline: none;
 }
 
 .strip .tipped,

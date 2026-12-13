@@ -130,22 +130,6 @@
   cursor: pointer;
 }
 
-.setup-agent__pick::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-
-.setup-agent__pick:focus-visible {
-  outline: none;
-}
-
-.setup-agent:has(.setup-agent__pick:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 .setup-agent__pick:disabled {
   cursor: default;
 }

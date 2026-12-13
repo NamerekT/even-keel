@@ -163,6 +163,7 @@
   content: '';
   position: absolute;
   inset: 0;
+  pointer-events: none;
   background:
     radial-gradient(ellipse 70px 45% at 9% 30%, #fff9, transparent 70%),
     radial-gradient(ellipse 110px 60% at 31% 75%, #fff7, transparent 70%),

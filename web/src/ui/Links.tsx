@@ -3,6 +3,7 @@ import { t } from '../i18n/index.js'
 import type { LinkedTask, TaskLinks } from '../state.js'
 import { KeyIcon, LockIcon } from './icons.js'
 import { Lamp } from './Lamp.js'
+import { pressOwn } from './press.js'
 import { useTip } from './useTip.js'
 import './links.css'
 
@@ -46,6 +47,7 @@ function Count({ kind, title, icon, items, onCard }: CountProps) {
 
   return (
     <span
+      {...pressOwn}
       ref={anchor}
       className={`links__count links__count--${kind}`}
       tabIndex={0}

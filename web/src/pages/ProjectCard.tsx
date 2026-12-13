@@ -22,6 +22,7 @@ import {
 import { ClockIcon, FlaskIcon, StackIcon, TrackerIcon } from '../ui/icons.js'
 import { Lamp } from '../ui/Lamp.js'
 import { type EmptyCard, emptyCard, punchline } from '../ui/memes.js'
+import { pressBlock, pressKey } from '../ui/press.js'
 import { ProjectLabel } from '../ui/ProjectLabel.js'
 import { Said } from '../ui/ProjectLinks.js'
 import { seriesStyle } from '../ui/series.js'
@@ -62,10 +63,10 @@ export function ProjectCard({ state, project, turn }: { state: EvenKeelState; pr
   const enable = (profile: string) => void send('profiles/disable', { id: profile, disabled: false }).then((done) => done && setAsking(false))
 
   return (
-    <article className={`card card--${status.kind}${off === null ? '' : ' card--off'}`} style={seriesStyle(slot)}>
+    <article {...pressBlock} className={`card card--${status.kind}${off === null ? '' : ' card--off'}`} style={seriesStyle(slot)}>
       <header className="card__head">
         <span className="card__swatch" aria-hidden="true" />
-        <Link to={projectPath(project)} className="card__key">
+        <Link {...pressKey} to={projectPath(project)} className="card__key">
           <ProjectLabel project={project} nameClass="card__name" />
         </Link>
         {(status.kind === 'paused' || waits.length > 0) && <StatusChip status={status} wait={waits[0]} reason={false} />}
@@ -143,7 +144,7 @@ export function ProjectCard({ state, project, turn }: { state: EvenKeelState; pr
               </Tipped>
             )}
             <span className="card__task-id">{task.id}</span>
-            {task.title !== null && <TaskTitle title={task.title} to={projectPath(project)} />}
+            {task.title !== null && <TaskTitle title={task.title} />}
           </p>
         )}
 
@@ -221,17 +222,14 @@ function QueuedPlace({ position, after }: { position: number; after: string | nu
   )
 }
 
-/**
- * The task's title in two lines; one cut short gives the whole of it in a tip. A cut one stands above the card's
- * stretched link for its tip, so it is a link to the project itself: a press on it opens the project as anywhere on the card.
- */
-function TaskTitle({ title, to }: { title: string; to: string }) {
-  const [text, cut] = useCut<HTMLAnchorElement>(title)
+/** The task's title in two lines; one cut short gives the whole of it in a tip. */
+function TaskTitle({ title }: { title: string }) {
+  const [text, cut] = useCut<HTMLSpanElement>(title)
   return (
     <Tipped className={cut ? 'card__task-title card__task-title--cut' : 'card__task-title'} tip={title} align="start" inline off={!cut}>
-      <Link ref={text} to={to} className="card__task-clamp" tabIndex={-1}>
+      <span ref={text} className="card__task-clamp">
         {title}
-      </Link>
+      </span>
     </Tipped>
   )
 }

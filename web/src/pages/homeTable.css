@@ -148,14 +148,6 @@
   white-space: nowrap;
 }
 
-/* The whole row opens the project. */
-.ptable__link::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-
 /* The tracker's icon in the project's colour stands where the card has its swatch. */
 .ptable__tracker,
 .ptable__test,

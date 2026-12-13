@@ -10,10 +10,12 @@
  */
 import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { OWN_PRESS } from '../web/src/ui/ownPress.ts'
 import { fakeServer, launch, launchWebkit } from './shot-browser.ts'
 import { ROOT, runStep, type Step } from './shot-step.ts'
 
 interface Audit { box: string; spill: string[]; cut: string[]; overlap: string[]; double: string[] }
+interface Dead { blocks: number; lines: string[] }
 
 interface Options {
   route: string
@@ -182,6 +184,16 @@ async function main(): Promise<number> {
     for (const expression of options.evals) {
       const value: unknown = await page.evaluate(expression)
       console.log(`eval ${expression}  =>  ${JSON.stringify(value)}`)
+    }
+    for (const selector of targets) {
+      const locator = page.locator(selector)
+      if (await locator.count() === 0) continue
+      const { blocks, lines } = await locator.first().evaluate(
+        (el, [limit, own]) => (window as unknown as { __shot: { dead(el: Element, limit: number, own: string): Dead } }).__shot.dead(el, limit, own),
+        [options.limit, OWN_PRESS] as const,
+      )
+      if (blocks > 0 || lines.length > 0) console.log(`${selector}  ${blocks} pressable blocks, ${lines.length === 0 ? 'no dead spots' : 'dead spots:'}`)
+      print('dead', lines)
     }
     if (errors.length > 0) {
       faults += errors.length

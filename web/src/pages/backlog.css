@@ -188,7 +188,7 @@
   width: 13px;
 }
 
-/* The key is the row's button: its box covers the whole row and opens the card; the row's other controls stand above it. */
+/* The key is the row's button (`ui/press.ts`); the row's other controls stand above it. */
 .backlog__key {
   flex: none;
   padding: 0;
@@ -199,22 +199,6 @@
   font-size: var(--text-13);
   font-weight: 600;
   cursor: pointer;
-}
-
-.backlog__key::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-
-.backlog__key:focus-visible {
-  outline: none;
-}
-
-.backlog__row:has(.backlog__key:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .backlog__row:hover .backlog__key {

@@ -13,6 +13,7 @@ import { FoldBody } from '../ui/Fold.js'
 import { Lamp } from '../ui/Lamp.js'
 import { Loading } from '../ui/Loader.js'
 import { chainHolders, freshArchive, heldInChain, openText, outsideGroups, outsidePage, outsideShown, parseOpen, type OutsideGroup } from '../ui/outside.js'
+import { pressBlock, pressKey } from '../ui/press.js'
 import { Tipped } from '../ui/Tipped.js'
 import { compareTasks, OUTSIDE_ORDER_KEY, useBacklogOrder } from './backlogOrder.js'
 import { Divider } from './ChainDivider.js'
@@ -229,10 +230,10 @@ function OutsideArchive({ archive, open, busy, tools, onToggle, onOlder, onCard 
 function ArchivedRow({ task, milestone, onCard }: { task: Task; milestone: string | null; onCard: (task: string) => void }) {
   const lamp = taskLamp(task, null)
   return (
-    <li className={`archived archived--${lamp}`} data-block={task.id}>
+    <li {...pressBlock} className={`archived archived--${lamp}`} data-block={task.id}>
       <span className="archived__head">
         <Lamp lamp={lamp} />
-        <button type="button" className="archived__key" title={t.chain.openCard} onClick={() => onCard(task.id)}>
+        <button {...pressKey} type="button" className="archived__key" title={t.chain.openCard} onClick={() => onCard(task.id)}>
           {task.id}
         </button>
       </span>
@@ -337,13 +338,13 @@ function Row({ task, holds, onCard }: { task: Task; holds: readonly string[]; on
     task.status.name
   )
   return (
-    <li className={`block block--${lamp} block--far block--priority-${task.priority}`} data-block={task.id} onDoubleClick={() => onCard(task.id)}>
+    <li {...pressBlock} className={`block block--${lamp} block--far block--priority-${task.priority}`} data-block={task.id} onDoubleClick={() => onCard(task.id)}>
       <span className="block__number" />
       <div className="block__head">
         <Tipped tip={tip} inline className={held ? 'outside__lamp outside__holds' : 'outside__lamp'}>
           {held ? <LockIcon /> : <StatusDot status={task.status} />}
         </Tipped>
-        <button type="button" className="block__key" title={t.chain.openCard} onClick={() => onCard(task.id)}>
+        <button {...pressKey} type="button" className="block__key" title={t.chain.openCard} onClick={() => onCard(task.id)}>
           {task.id}
         </button>
       </div>
@@ -361,11 +362,11 @@ function Row({ task, holds, onCard }: { task: Task; holds: readonly string[]; on
 function HolderRow({ block, search, onCard }: { block: ChainBlock; search: string; onCard: (task: string) => void }) {
   const working = block.current || block.lamp === 'working'
   return (
-    <li className={`block block--${block.lamp} block--far outside__holder`} data-block={block.id} onDoubleClick={() => onCard(block.id)}>
+    <li {...pressBlock} className={`block block--${block.lamp} block--far outside__holder`} data-block={block.id} onDoubleClick={() => onCard(block.id)}>
       <span className="block__number" />
       <div className="block__head">
         <span className="outside__lamp">{block.stage === null ? <Lamp lamp={block.lamp} /> : <StatusDot status={{ category: block.stage }} />}</span>
-        <Link to={{ search, hash: block.id }} className="block__key">
+        <Link {...pressKey} to={{ search, hash: block.id }} className="block__key">
           {block.id}
         </Link>
       </div>

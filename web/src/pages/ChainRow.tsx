@@ -14,6 +14,7 @@ import { Links } from '../ui/Links.js'
 import { isRework, showsAction, type Rail, type Tier } from '../ui/look.js'
 import { parentsTo } from '../parents.js'
 import { STEP_MS, type Mark } from '../ui/motion.js'
+import { ownControl, pressBlock, pressKey, startPress } from '../ui/press.js'
 import { PullChip } from '../ui/PullChip.js'
 import { WorkChip } from '../ui/WorkChip.js'
 import { lampLabel, rowAction } from './sessionStatus.js'
@@ -143,6 +144,7 @@ export function Block(props: BlockProps) {
 
   return (
     <li
+      {...pressBlock}
       id={block.id}
       className={classes.join(' ')}
       style={style}
@@ -153,13 +155,10 @@ export function Block(props: BlockProps) {
       // A double click opens the card (BTN-880); the row's own buttons and links keep theirs, the title is not selected.
       onMouseDown={(event) => {
         if (event.detail > 1) event.preventDefault()
+        startPress(event)
       }}
       onDoubleClick={(event) => {
         if (!ownControl(event.currentTarget, event.target)) onCard(block.id)
-      }}
-      // A part of the row that paints over the stretched key (the meter, the side) would swallow its press: the row passes it on (BTN-1915).
-      onClick={(event) => {
-        if (passesToKey(event.currentTarget, event.nativeEvent)) event.currentTarget.querySelector<HTMLElement>('.block__key')?.click()
       }}
     >
       {rails.map((rail) => (
@@ -182,14 +181,14 @@ export function Block(props: BlockProps) {
         {block.locked ? <LockIcon /> : <Lamp lamp={block.lamp} label={lampLabel(block.lamp, block.session, new Date(), block.landing === true)} />}
         {block.locked ? (
           // A blocker outside the chain has no session to show: a press anywhere on its row opens its card, which links to the tracker.
-          <button type="button" className="block__key" draggable={false} title={t.chain.openCard} onClick={() => onCard(block.id)}>
+          <button {...pressKey} type="button" className="block__key" title={t.chain.openCard} onClick={() => onCard(block.id)}>
             {block.id}
           </button>
         ) : (
           <Link
+            {...pressKey}
             to={{ search, hash: block.id }}
             className="block__key"
-            draggable={false}
             aria-current={focused ? 'true' : undefined}
           >
             {block.id}
@@ -289,31 +288,6 @@ function RailLink({ project, rail }: { project: string; rail: Rail }) {
       />
     </>
   )
-}
-
-/** What in a row takes a press itself: its controls other than the stretched key, anything focusable, a tip, a chip. */
-const OWN = 'button, input, select, textarea, label, summary, a:not(.block__key), [tabindex], [role="button"], [role="tooltip"], .chip'
-
-/** A press or a double click inside one of the row's own controls belongs to that control. */
-function ownControl(row: Element, target: EventTarget | null): boolean {
-  const own = target instanceof Element ? target.closest(OWN) : null
-  return own !== null && own !== row && row.contains(own)
-}
-
-/**
- * Whether a press on the row opens what its key opens: not the key's own press, nor a control's, nor one where a
- * disabled button stands (browsers differ in where they deliver it), nor the end of a text selection in the row.
- */
-function passesToKey(row: HTMLElement, event: MouseEvent): boolean {
-  const target = event.target
-  if (!(target instanceof Element) || target.closest('.block__key') !== null || ownControl(row, target)) return false
-  const under = (button: Element) => {
-    const box = button.getBoundingClientRect()
-    return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom && box.width > 0
-  }
-  if ([...row.querySelectorAll('button:disabled')].some(under)) return false
-  const selection = window.getSelection()
-  return selection === null || selection.isCollapsed || !(row.contains(selection.anchorNode) || row.contains(selection.focusNode))
 }
 
 export function LockIcon() {

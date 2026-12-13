@@ -21,6 +21,7 @@ import { Band, Fact, FactList, SectionLabel } from '../ui/blocks.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { ChatIcon, CloseIcon, CompactIcon, KeepGoingIcon, OpenOutIcon, PipelineIcon } from '../ui/icons.js'
 import { useBackdropClose } from '../ui/backdrop.js'
+import { pressBlock, pressKey } from '../ui/press.js'
 import { PullButton } from '../ui/PullChip.js'
 import { StartCard } from '../ui/SessionStart.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -522,8 +523,8 @@ function SessionList({ rows, current, onOpen }: SessionListProps) {
       <SectionLabel>{t.session.list}</SectionLabel>
       <ul className="sessions">
         {rows.map((row) => (
-          <li key={row.sessionId} className="sessions__row">
-            <button type="button" className="sessions__open" onClick={() => onOpen(row)}>
+          <li key={row.sessionId} {...pressBlock} className="sessions__row">
+            <button {...pressKey} type="button" className="sessions__open" onClick={() => onOpen(row)}>
               <span className="sessions__meta">
                 <Tipped inline align="start" className="sessions__seg sessions__time" tip={formatFullTime(row.at)}>
                   <time dateTime={row.at}>{formatStamp(row.at, now)}</time>
@@ -546,11 +547,11 @@ function SessionList({ rows, current, onOpen }: SessionListProps) {
 /** A session's count in the list: an icon and the number, the words in the tip (docs/design.md, "Facts are never glued"). */
 function CountBadge({ count, tip, children }: { count: number; tip: string; children: ReactNode }) {
   return (
-    <Tipped inline align="start" tip={tip}>
-      <button type="button" className="sessions__badge" aria-label={tip}>
+    <Tipped inline focusable align="start" tip={tip}>
+      <span className="sessions__badge" role="img" aria-label={tip}>
         {children}
         {count}
-      </button>
+      </span>
     </Tipped>
   )
 }

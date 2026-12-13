@@ -6,6 +6,7 @@ import { useCommand } from '../live/useCommand.js'
 import type { ReadyButton, TaskLinks } from '../state.js'
 import { CloseIcon, FlagIcon, IntoChainIcon, SearchIcon, StackIcon } from '../ui/icons.js'
 import { Links } from '../ui/Links.js'
+import { pressBlock, pressKey } from '../ui/press.js'
 import { PriorityIcon } from '../ui/Priority.js'
 import type { RunLook } from '../ui/runLabel.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
@@ -177,6 +178,7 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
           return (
             <li
               key={task.id}
+              {...pressBlock}
               className={`backlog__row backlog__row--${task.priority}${gone ? ' backlog__row--leaving' : known.current?.has(task.id) === false ? ' backlog__row--new' : ''}`}
             >
               {button !== null && (
@@ -197,7 +199,7 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
                   <PriorityIcon priority={task.priority} />
                 </span>
                 {/* A press anywhere on the row opens the card, which links to the tracker. */}
-                <button type="button" className="backlog__key" title={t.chain.openCard} onClick={() => onCard(task.id)}>
+                <button {...pressKey} type="button" className="backlog__key" title={t.chain.openCard} onClick={() => onCard(task.id)}>
                   {task.id}
                 </button>
                 {task.parent !== null && (

@@ -11,6 +11,7 @@ import { ActionMeter } from '../ui/BlockMetrics.js'
 import { FlaskIcon } from '../ui/icons.js'
 import { Lamp } from '../ui/Lamp.js'
 import { MachineMark, useMachineWords } from '../ui/MachineIcon.js'
+import { pressBlock, pressKey } from '../ui/press.js'
 import { ProjectLabel } from '../ui/ProjectLabel.js'
 import { seriesStyle } from '../ui/series.js'
 import { StatusChip } from '../ui/StatusChip.js'
@@ -91,14 +92,14 @@ function ProjectRow({ state, project, days, peak, turn }: { state: EvenKeelState
   const tracker = projectTracker(state, project)
 
   return (
-    <div className={`ptable__row ptable__row--${quiet ? 'quiet' : status.kind}`} role="row" style={seriesStyle(projectSlot(state, project))}>
+    <div {...pressBlock} className={`ptable__row ptable__row--${quiet ? 'quiet' : status.kind}`} role="row" style={seriesStyle(projectSlot(state, project))}>
       <div className="ptable__project" role="cell">
         {tracker !== null && (
           <Tipped className="ptable__tracker" tip={t.project.tracker(tracker.tracker)} inline focusable>
             <TrackerIcon kind={tracker.kind} />
           </Tipped>
         )}
-        <Link to={projectPath(project)} className="ptable__link">
+        <Link {...pressKey} to={projectPath(project)} className="ptable__link">
           <ProjectLabel project={project} nameClass="ptable__name" />
         </Link>
         {state.config.projects[project]?.testProject && (
