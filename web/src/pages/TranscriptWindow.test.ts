@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { SessionView } from '../../../src/state.js'
 import { LOADER_MS } from '../ui/loaderPhase.js'
@@ -191,6 +191,67 @@ it("puts the feed's opening line inside the scroll box, ahead of the lines (BTN-
   tick(50)
   await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, onClose: () => {}, feedTop: createElement('p', { className: 'opening' }, 'Continued') }))
   expect(host.querySelector('.transcript__scroll')!.firstElementChild?.className).toBe('opening')
+})
+
+describe("the browser's own close of the window, a phone's back gesture (BTN-2117)", () => {
+  const onClose = vi.fn()
+  const onBack = vi.fn()
+  const calls = () => ({ back: onBack.mock.calls.length, close: onClose.mock.calls.length })
+  const dialog = () => host.querySelector<HTMLDialogElement>('dialog.transcript')!
+  const key = (name: string) => dialog().dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
+  const show = async (back = true) => {
+    tick(50)
+    await draw(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, onClose, ...(back ? { onBack } : {}) }))
+  }
+  beforeEach(() => {
+    onClose.mockReset()
+    onBack.mockReset()
+  })
+
+  it('is a step back, not a close', async () => {
+    await show()
+    await act(async () => dialog().close())
+    expect(calls()).toEqual({ back: 1, close: 0 })
+  })
+
+  it('the cross closes', async () => {
+    await show()
+    await act(async () => host.querySelector<HTMLButtonElement>('.panel__close')!.click())
+    expect(calls()).toEqual({ back: 0, close: 1 })
+  })
+
+  it('a press outside the window closes', async () => {
+    await show()
+    await act(async () => {
+      for (const type of ['pointerdown', 'pointerup']) dialog().dispatchEvent(new PointerEvent(type, { button: 0, bubbles: true }))
+    })
+    expect(calls()).toEqual({ back: 0, close: 1 })
+  })
+
+  it('Escape closes', async () => {
+    await show()
+    await act(async () => {
+      key('Escape')
+      dialog().close()
+    })
+    expect(calls()).toEqual({ back: 0, close: 1 })
+  })
+
+  it('an Escape long past does not count: a key or a touch came after it', async () => {
+    await show()
+    await act(async () => {
+      key('Escape')
+      dialog().dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }))
+      dialog().close()
+    })
+    expect(calls()).toEqual({ back: 1, close: 0 })
+  })
+
+  it('closes a window that has nowhere to go back to', async () => {
+    await show(false)
+    await act(async () => dialog().close())
+    expect(calls()).toEqual({ back: 0, close: 1 })
+  })
 })
 
 it('a short message of the user has no fold, which would grow from nothing as it mounts (BTN-1935)', async () => {

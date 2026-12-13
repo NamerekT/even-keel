@@ -14,6 +14,7 @@ import { useNow } from '../layout/useNow.js'
 import { later } from '../live/background.js'
 import { useLive } from '../live/context.js'
 import { useBackdropClose } from '../ui/backdrop.js'
+import { useLastEscape } from '../ui/lastEscape.js'
 import { Loader } from '../ui/Loader.js'
 import { stillMotion } from '../ui/landing.js'
 import { useLoader, type LoaderPhase } from '../ui/loaderPhase.js'
@@ -126,6 +127,8 @@ interface Props {
   /** Opens the full card of a task; with it a chat of a tracker task gets its task panel (BTN-891). */
   onCard?: (task: string) => void
   onClose: () => void
+  /** The browser closed the window itself and not on Escape: a phone's back gesture (BTN-2117). Absent — `onClose`. */
+  onBack?: () => void
   /** The bottom of the window instead of the task chat's composer or the shut one. */
   foot?: (parts: WindowFoot) => ReactNode
   /** The status line's facts until the session tells its own: a project chat's choice. */
@@ -156,7 +159,7 @@ interface Props {
 }
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
-export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet, onOtherAccount }: Props) {
+export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet, onOtherAccount }: Props) {
   const actions = useLive()
   const { transcript, onTranscript, state } = actions
   // The live hook gives new functions on every state event; the feed's addresses must not change with them.
@@ -168,7 +171,13 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const [openingTitle] = useState(task?.title)
   const shownSession = useRef(sessionId)
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const backdrop = useBackdropClose(dialogRef, () => dialogRef.current?.close())
+  const escaped = useLastEscape()
+  const shutHere = useRef(false)
+  const shut = () => {
+    shutHere.current = true
+    dialogRef.current?.close()
+  }
+  const backdrop = useBackdropClose(dialogRef, shut)
   const listRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const composerRef = useRef<ComposerHandle>(null)
@@ -230,7 +239,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   )
   const accepts = chat?.accepts === true
   const accept = useCallback(() => composerRef.current?.accept?.(), [])
-  const signIn = useSignInEntry(sessionId, entries, onOtherAccount, () => dialogRef.current?.close())
+  const signIn = useSignInEntry(sessionId, entries, onOtherAccount, shut)
   const edits = chatEdits(state?.diffs, task)
   // Files dropped anywhere on the chat window join the composer's list, not only on its small field.
   const drop = useFileDrop(chat !== undefined || foot !== undefined, (files) => composerRef.current?.attach(files))
@@ -304,7 +313,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const status = narrow ? null : <ChatStatus facts={facts} scale={scale} edits={edits} session={listedSession} starting={starting} check={chip} {...(accountQuiet === undefined ? {} : { quiet: accountQuiet })} />
   const checksList = <ChecksList blocks={blocks} usual={usual} onCall={jump} />
   const leaveForCard = (key: string) => {
-    dialogRef.current?.close()
+    shut()
     onCard?.(key)
   }
   const onHotkey = useDialogHotkey('chatTask', toggleTask)
@@ -470,7 +479,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       aria-label={t.session.transcriptDialog(sessionId.slice(0, 8))}
       onClose={(event) => {
         event.stopPropagation()
-        onClose()
+        if (onBack === undefined || shutHere.current || escaped()) onClose()
+        else onBack()
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') event.stopPropagation()
@@ -558,7 +568,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             )}
             {narrow && <ChatUsageButton facts={facts} scale={scale} {...(sheetCheck === undefined ? {} : { check: sheetCheck })} />}
             {headMenu}
-            <button ref={closeRef} type="button" className="panel__close" aria-label={t.session.closeTranscript} onClick={() => dialogRef.current?.close()}>
+            <button ref={closeRef} type="button" className="panel__close" aria-label={t.session.closeTranscript} onClick={shut}>
               <CloseIcon />
             </button>
           </header>

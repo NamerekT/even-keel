@@ -25,15 +25,17 @@ vi.mock('./ChatContinueDialog.js', () => ({
     createElement('dialog', { open: true, className: 'continue-stub' }, createElement('button', { type: 'button', onClick: () => onContinued({ ...chat, id: `${chat.id}-next`, sessionId: null, state: 'new', previous: chat.id }) }, 'go')),
 }))
 
-// The chat window as a stub that names its chat (BTN-2056), opens the one it goes on from and closes on its cross (BTN-2071).
+// The chat window as a stub that names its chat (BTN-2056), opens the one it goes on from, closes on its cross (BTN-2071)
+// and tells of a phone's back gesture (BTN-2117).
 vi.mock('./ProjectChatWindow.js', () => ({
-  ProjectChatWindow: ({ chat, onOpen, onClose }: { chat: ChatCard; onOpen: (chat: ChatCard) => void; onClose: () => void }) =>
+  ProjectChatWindow: ({ chat, onOpen, onClose, onBack }: { chat: ChatCard; onOpen: (chat: ChatCard) => void; onClose: () => void; onBack: () => void }) =>
     createElement(
       'dialog',
       { open: true, className: 'window-stub' },
       createElement('span', { className: 'window-stub__id' }, chat.id),
       createElement('button', { type: 'button', className: 'window-stub__previous', onClick: () => onOpen(archivedChat) }, 'previous'),
       createElement('button', { type: 'button', className: 'window-stub__close', onClick: onClose }, 'close'),
+      createElement('button', { type: 'button', className: 'window-stub__back', onClick: onBack }, 'back'),
     ),
 }))
 
@@ -53,7 +55,7 @@ let host: HTMLElement
 const refresh = vi.fn()
 
 async function render(chats: ChatCard[]) {
-  await act(async () => root.render(createElement(ChatsPanel, { project: 'project', chats: { chats, choice: null, failed: false, refresh }, address: { linked: null, show: () => {} }, onClose: () => {} })))
+  await act(async () => root.render(createElement(ChatsPanel, { project: 'project', chats: { chats, choice: null, failed: false, refresh }, address: { linked: null, show: () => {}, back: () => {} }, onClose: () => {} })))
 }
 
 /** The page's wiring of the panel to the address, as `Project` does it: `#chats` or a chat's id opens the panel. */
@@ -154,6 +156,29 @@ it("closes the whole chat window on its cross, back to the list, whatever chats 
   await press('.window-stub__close')
   expect(shownChat()).toBeNull()
   expect(panelOpen()).toBe(true)
+})
+
+it("steps back on a phone's back gesture: to the chat this one was opened from, then the list, and leaves no step that opens a closed chat (BTN-2117)", async () => {
+  await page([chat(ACTIVE, { previous: ARCHIVED })], `#${CHATS_HASH}`)
+  await press('.chat-card')
+  await press('.window-stub__previous')
+  expect(shownChat()).toBe(ARCHIVED)
+  await press('.window-stub__back')
+  expect(shownChat()).toBe(ACTIVE)
+  await press('.window-stub__back')
+  expect(shownChat()).toBeNull()
+  expect(panelOpen()).toBe(true)
+  await back()
+  expect(panelOpen()).toBe(false)
+})
+
+it('leaves a chat the page was opened on by a link for the list on the back gesture, not for what was before the page (BTN-2117)', async () => {
+  await page([chat(ACTIVE)], `#${ACTIVE}`)
+  await press('.window-stub__back')
+  expect(shownChat()).toBeNull()
+  expect(panelOpen()).toBe(true)
+  await back()
+  expect(panelOpen()).toBe(false)
 })
 
 it("continues a chat from its card's ⋯ in a window first; once continued the card leaves and the list is read again (BTN-1776)", async () => {
