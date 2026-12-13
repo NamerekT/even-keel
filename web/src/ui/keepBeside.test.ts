@@ -2,6 +2,7 @@
 import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ButtonWithTip } from './ButtonWithTip.js'
 import { MoreMenu } from './MoreMenu.js'
 import { Select } from './Select.js'
 import { SuggestField } from './SuggestField.js'
@@ -23,11 +24,13 @@ let root: Root
 let host: HTMLElement
 let viewport: Viewport
 let fieldTop: number
+let height: number
 
 beforeEach(() => {
   vi.useFakeTimers()
   viewport = new Viewport()
   fieldTop = 100
+  height = LIST
   vi.stubGlobal('visualViewport', viewport)
   Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: WINDOW })
@@ -35,7 +38,7 @@ beforeEach(() => {
   Object.defineProperties(HTMLElement.prototype, {
     showPopover: { configurable: true, value() {} },
     hidePopover: { configurable: true, value() {} },
-    offsetHeight: { configurable: true, get: () => LIST },
+    offsetHeight: { configurable: true, get: () => height },
     offsetWidth: { configurable: true, get: () => 200 },
   })
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(10, fieldTop, 200, FIELD))
@@ -61,6 +64,11 @@ const keyboard = async (to: number) => {
   await fire(viewport, 'resize')
   fieldTop = to
   await fire(document, 'scroll')
+}
+
+const help = async () => {
+  await render(createElement(ButtonWithTip, { action: null, tip: 'What it does', label: 'Help' }))
+  await act(async () => host.querySelector('button')!.click())
 }
 
 const options = [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }]
@@ -169,6 +177,16 @@ describe('opened over a keyboard that goes away', () => {
     expect(host.querySelectorAll('.more-menu__item')).toHaveLength(1)
     expect(top()).toBe(300 + FIELD + 4)
   })
+
+  it('keeps a "?" tip (EKR-210)', async () => {
+    await help()
+    viewport.height = WINDOW
+    fieldTop = 300
+    await fire(window, 'resize')
+    await fire(document, 'scroll')
+    expect(popup()).not.toBeNull()
+    expect(top()).toBe(300 + FIELD + 6)
+  })
 })
 
 it('is cut to the room above the keyboard when it fits on neither side', async () => {
@@ -178,4 +196,17 @@ it('is cut to the room above the keyboard when it fits on neither side', async (
   await act(async () => host.querySelector('button')!.click())
   expect(top()).toBe(8)
   expect(popup().style.maxHeight).toBe(`${150 - 4 - 8}px`)
+})
+
+it('leaves a tip whole when it fits on neither side: cut, it could not be scrolled', async () => {
+  viewport.height = 300
+  await help()
+  expect(top()).toBe(300 - 8 - LIST)
+  expect(popup().style.maxHeight).toBe('')
+})
+
+it('shows a tip taller than the window from its top', async () => {
+  height = WINDOW
+  await help()
+  expect(top()).toBe(8)
 })

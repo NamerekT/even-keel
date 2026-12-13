@@ -15,9 +15,10 @@ function visibleBand(): { top: number; bottom: number } {
 
 /**
  * Puts a popover under its anchor, above it when only there it fits, inside the part of the window the keyboard leaves.
- * A list taller than either side takes the roomier one, cut to it, and scrolls inside.
+ * A list taller than either side takes the roomier one, cut to it, and scrolls inside. A `whole` one is not cut but
+ * moved over the anchor, as far as it needs: a tip takes no pointer, so what is cut off it could not be scrolled to.
  */
-export function standBeside(element: HTMLElement, at: { top: number; bottom: number }, gap = GAP): void {
+export function standBeside(element: HTMLElement, at: { top: number; bottom: number }, gap = GAP, whole = false): void {
   element.style.maxHeight = ''
   const height = element.offsetHeight
   const band = visibleBand()
@@ -26,13 +27,18 @@ export function standBeside(element: HTMLElement, at: { top: number; bottom: num
   const below = band.bottom - EDGE - start
   const above = end - band.top - EDGE
   const down = height <= below || below >= above
+  if (whole) {
+    const top = Math.min(down ? start : end - height, band.bottom - EDGE - height)
+    element.style.top = `${Math.max(band.top + EDGE, top)}px`
+    return
+  }
   const room = Math.max(0, down ? below : above)
   if (height > room) element.style.maxHeight = `${room}px`
   element.style.top = `${down ? start : end - Math.min(height, room)}px`
 }
 
 /**
- * The one rule of when an open list or menu leaves its anchor (EKR-208). The user's scroll that moves the anchor and
+ * The one rule of when an open list, menu or tip leaves its anchor (EKR-208). The user's scroll that moves the anchor and
  * a new width of the window close it. A phone's keyboard, raised by the list's own field or hidden as the focus goes to
  * the list, resizes the window and scrolls the page too: then the list is placed anew and stays. Such a move is told by
  * a new height alone, or by a scroll soon after a focus or a resize with no wheel or finger on the page.
