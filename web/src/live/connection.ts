@@ -49,9 +49,9 @@ export interface LiveSource {
   onTranscript(sessionId: string, listener: () => void): () => void
   /** The arguments and output of call `tool`, read when the chat opens it (BTN-2079); `null` — no such call. */
   call(sessionId: string, tool: string, query: CallIoQuery): Promise<CallIo | null>
-  /** Calls `listener` each time a machine elsewhere joined, connected or went away (BTN-1056); returns the unsubscribe. */
+  /** Calls `listener` each time a machine elsewhere joined, connected or went away (BTN-1056) and once after a phone's rest in the background, when that may have been missed; returns the unsubscribe. */
   onMachines(listener: () => void): () => void
-  /** Calls `listener` each time the signed-in devices or the device invitations changed (BTN-1655); returns the unsubscribe. */
+  /** Calls `listener` each time the signed-in devices or the device invitations changed (BTN-1655), and after a rest as `onMachines`; returns the unsubscribe. */
   onDevices(listener: () => void): () => void
   /** The checkpoint thresholds of a session the chain started; `null` — it started none. */
   checkpoint(sessionId: string): Promise<SessionCheckpoint | null>
@@ -137,6 +137,8 @@ const MAX_RETRY_MS = 10_000
 const SILENCE_MS = 45_000
 /** How long a command waits for the stream's mark of the state build serving it before it lets go anyway. */
 export const COMMAND_SETTLE_MS = 5_000
+/** How long a phone's page stays in the background with its stream open: a reply in a messenger does not reopen it. */
+export const REST_MS = 60_000
 
 export class LiveConnection implements LiveSource {
   private current: LiveSnapshot = { state: null, link: 'connecting' }
@@ -146,7 +148,13 @@ export class LiveConnection implements LiveSource {
   private readonly transcriptListeners = new Map<string, Set<() => void>>()
   private readonly machineListeners = new Set<() => void>()
   private readonly deviceListeners = new Set<() => void>()
+  /** `null` before the start, after `stop` and while a phone's page rests in the background. */
   private stream: EventStream | null = null
+  /** When a phone's page went to the background; `null` — it is in view, or on a computer. */
+  private leftAt: number | null = null
+  private restTimer: ReturnType<typeof setTimeout> | undefined
+  /** The page rested and no whole state has come since: what comes by events alone may be out of date. */
+  private missed = false
   private retryMs = FIRST_RETRY_MS
   private retryTimer: ReturnType<typeof setTimeout> | undefined
   private silenceTimer: ReturnType<typeof setTimeout> | undefined
@@ -164,6 +172,11 @@ export class LiveConnection implements LiveSource {
 
   stop(): void {
     this.stopped = true
+    this.close()
+  }
+
+  private close(): void {
+    clearTimeout(this.restTimer)
     clearTimeout(this.retryTimer)
     clearTimeout(this.silenceTimer)
     this.stream?.close()
@@ -181,18 +194,38 @@ export class LiveConnection implements LiveSource {
   }
 
   retryNow(): void {
-    if (this.current.link !== 'stale' || this.stopped) return
+    if (this.current.link !== 'stale' || this.stream === null) return
     this.open()
   }
 
   /**
+   * A phone's page went to the background (BTN-2109): `REST_MS` later, or as soon as the stream breaks, the stream is
+   * closed until `wake`. A stream closed so is no lost link: the page keeps its last state and link.
+   */
+  leave(): void {
+    if (this.stopped || this.leftAt !== null) return
+    this.leftAt = Date.now()
+    this.restTimer = setTimeout(() => this.rest(), REST_MS)
+  }
+
+  private rest(): void {
+    this.close()
+    this.missed = true
+  }
+
+  /**
    * The page came back into view: a stream left in the background may be dead without an error yet (Safari), so the
-   * sign-in is asked at once and a stale link is reopened.
+   * sign-in is asked at once and a stale link is reopened, as is the stream of a page that rested.
    */
   wake(): void {
     if (this.stopped) return
+    clearTimeout(this.restTimer)
+    // A frozen tab ran no timers: the clock says how long it was away.
+    if (this.leftAt !== null && Date.now() - this.leftAt >= REST_MS) this.rest()
+    this.leftAt = null
     this.askSignIn()
-    this.retryNow()
+    if (this.stream === null) this.open()
+    else this.retryNow()
   }
 
   /**
@@ -201,7 +234,7 @@ export class LiveConnection implements LiveSource {
    */
   async command(name: string, body: Record<string, unknown> = {}): Promise<void> {
     const call = await this.deps.sendCommand(name, body)
-    if (typeof call !== 'number' || call <= this.built || this.current.link !== 'live' || this.stopped) return
+    if (typeof call !== 'number' || call <= this.built || this.current.link !== 'live' || this.stream === null) return
     await new Promise<void>((resolve) => {
       const waiter = {
         call,
@@ -375,6 +408,9 @@ export class LiveConnection implements LiveSource {
       // A whole state carries every command answered so far; a restarted service numbers its builds from one again.
       this.built = 0
       this.settle(Infinity)
+      if (!this.missed) return
+      this.missed = false
+      for (const listener of [...this.machineListeners, ...this.deviceListeners]) listener()
     })
     stream.addEventListener('stateBuilt', (event) => {
       if (stream !== this.stream) return
@@ -414,6 +450,7 @@ export class LiveConnection implements LiveSource {
     })
     stream.onerror = () => {
       if (stream !== this.stream) return
+      if (this.leftAt !== null) return this.rest()
       this.markStale()
       // The browser reopens a stream the service ended after a 200 by itself: a revoked device's included (BTN-1629).
       this.askSignIn()
@@ -444,6 +481,7 @@ export class LiveConnection implements LiveSource {
   private watchSilence(): void {
     clearTimeout(this.silenceTimer)
     this.silenceTimer = setTimeout(() => {
+      if (this.leftAt !== null) return this.rest()
       this.markStale()
       this.open()
     }, SILENCE_MS)

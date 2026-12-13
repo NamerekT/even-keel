@@ -16,6 +16,7 @@ import type { TrackerVocabulary } from '../../src/tracker/source.js'
 import type { AuthState } from '../../src/access/view.js'
 import { App } from './App.js'
 import { pickLanguage, setLanguage } from './i18n/index.js'
+import { followView } from './live/background.js'
 import { LiveConnection, type AttachedFile, type LiveSource, type QueryOptions } from './live/connection.js'
 import { LiveProvider } from './live/context.js'
 import { fitsKeepalive } from './pages/cardDrafts.js'
@@ -165,9 +166,7 @@ async function createSource(): Promise<LiveSource> {
   window.addEventListener('vite:preloadError', () => reloadOnMissingChunk(sessionStorage, Date.now(), () => location.reload()))
   connection.start()
   window.addEventListener('online', () => connection.retryNow())
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') connection.wake()
-  })
+  followView(connection)
   return connection
 }
 

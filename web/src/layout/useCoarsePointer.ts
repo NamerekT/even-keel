@@ -8,7 +8,8 @@ function subscribe(onChange: () => void) {
   return () => query.removeEventListener('change', onChange)
 }
 
-function isCoarsePointer(): boolean {
+/** A phone or a tablet: the main pointer is a finger. */
+export function isCoarsePointer(): boolean {
   return window.matchMedia(COARSE).matches
 }
 

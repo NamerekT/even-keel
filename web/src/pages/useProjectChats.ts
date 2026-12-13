@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChatCard, ChatChoice } from '../../../src/chats/model.js'
+import { later } from '../live/background.js'
 import { useLive } from '../live/context.js'
 
 /** Chats are not in the live state: the project page asks for them this often (BTN-1231). */
@@ -28,11 +29,11 @@ export function useProjectChats(project: string): ProjectChatsView {
   useEffect(() => {
     let alive = true
     let latest = 0
-    let timer: ReturnType<typeof setTimeout> | undefined
+    let cancel = () => {}
     setChats(null)
     const load = async () => {
       const request = ++latest
-      clearTimeout(timer)
+      cancel()
       try {
         const found = await live.current<{ chats: ChatCard[]; choice: ChatChoice | null }>('chats/list', { project })
         if (!alive || request !== latest) return
@@ -42,13 +43,13 @@ export function useProjectChats(project: string): ProjectChatsView {
       } catch {
         if (alive && request === latest) setFailed(true)
       }
-      if (alive && request === latest) timer = setTimeout(() => void load(), POLL_MS)
+      if (alive && request === latest) cancel = later(() => void load(), POLL_MS)
     }
     again.current = () => void load()
     void load()
     return () => {
       alive = false
-      clearTimeout(timer)
+      cancel()
       again.current = () => {}
     }
   }, [project])

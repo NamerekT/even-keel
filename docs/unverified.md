@@ -411,6 +411,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 445 | [Launch profiles and the move of the old settings](unverified/sessions.md#launch-profiles-and-the-move-of-the-old-settings-btn-2104) | everyone updating from a version without launch profiles; tasks with a model of their own | a project or a task starts on another model, window or prompt than before the update, or the chain waits for an account; pick the profile in the settings or on the task's card | — |
 | 446 | [One model in every agent](unverified/sessions.md#one-model-in-every-agent-btn-2105) | anyone with a profile on an account of another agent, or on a "Latest …" model | the chain pauses on an unknown model, or a session's first turn fails on the model; pick a profile with that agent's own name of the model | — |
 | 447 | [A machine's launch levels](unverified/machines.md#a-machines-launch-levels-btn-2106) | hubs where a machine elsewhere has a launch profile or an account of its own | a task there starts on the project's or the hub's choice, or the machine takes no task and its row does not say why; press "own" by its "Launch" to go back to the level above | BTN-2108 |
+| 448 | [A phone's page at rest in the background](unverified/page.md#a-phones-page-at-rest-in-the-background-btn-2109) | anyone opening the page on a phone or a tablet | the page shows old data or the lost connection's banner after a return, or the traffic still grows in the background; reload the page | — |
 
 ### Waiting for the event / not checked by choice
 

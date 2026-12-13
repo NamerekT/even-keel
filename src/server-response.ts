@@ -1,30 +1,15 @@
-import { readFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { extname, join, normalize, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { constants, createGzip } from 'node:zlib'
 import { englishOf, fail, noticeOf } from './notice/notice.js'
 import type { TaskFile } from './tracker/source.js'
-import { securePage } from './server-security.js'
 
 /** Files the browser may show in place; anything else is a download, so a tracker file never runs as the page. */
 const SHOWN_IN_PLACE = /^(image\/(png|jpeg|gif|webp|avif|bmp)|video\/[\w.+-]+|audio\/[\w.+-]+|application\/pdf)$/
 const SVG = /^image\/svg\+xml\s*(;.*)?$/i
 /** No script, no fetch, no form or frame — only the drawing's own inline styles (CSS `@keyframes` keep running). */
 const SVG_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
-
-
-const CONTENT_TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.json': 'application/json; charset=utf-8',
-  '.webmanifest': 'application/manifest+json',
-}
-
 
 // `error` stays for scripts; the page translates `notice`.
 export function sendFailure(response: ServerResponse, error: unknown): void {
@@ -34,7 +19,7 @@ export function sendFailure(response: ServerResponse, error: unknown): void {
 
 export function sendJson(response: ServerResponse, status: number, body: unknown): void {
   const json = JSON.stringify(body)
-  const compressed = json !== undefined && Buffer.byteLength(json) >= 1024 && acceptsGzip(response)
+  const compressed = json !== undefined && Buffer.byteLength(json) >= 1024 && acceptsEncoding(response, 'gzip')
   response.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
@@ -48,7 +33,7 @@ export function sendJson(response: ServerResponse, status: number, body: unknown
   void pipeline(Readable.from([json]), createGzip({ level: constants.Z_BEST_SPEED }), response).catch(() => response.destroy())
 }
 
-function acceptsGzip(response: ServerResponse): boolean {
+export function acceptsEncoding(response: ServerResponse, encoding: 'br' | 'gzip'): boolean {
   const accepted = new Map<string, number>()
   for (const entry of (response.req.headers['accept-encoding'] ?? '').split(',')) {
     const [name, ...parameters] = entry.trim().toLowerCase().split(';')
@@ -56,11 +41,11 @@ function acceptsGzip(response: ServerResponse): boolean {
     const quality = q === undefined ? 1 : Number(q)
     accepted.set(name!, Number.isFinite(quality) && quality >= 0 && quality <= 1 ? quality : 0)
   }
-  return (accepted.get('gzip') ?? accepted.get('*') ?? 0) > 0
+  return (accepted.get(encoding) ?? accepted.get('*') ?? 0) > 0
 }
 
 export function eventWriter(response: ServerResponse): { write(frame: string): void; end(): void } {
-  const compressed = acceptsGzip(response)
+  const compressed = acceptsEncoding(response, 'gzip')
   response.writeHead(200, {
     'content-type': 'text/event-stream; charset=utf-8',
     'cache-control': 'no-store',
@@ -162,32 +147,4 @@ export async function readJsonBody(request: IncomingMessage, limit: number): Pro
   }
   if (typeof body !== 'object' || body === null || Array.isArray(body)) throw fail('request.notObject', {})
   return body as Record<string, unknown>
-}
-
-export async function serveStatic(publicDir: string, path: string, response: ServerResponse): Promise<void> {
-  const root = normalize(publicDir + sep)
-  const isClientRoute = !path.startsWith('/api/') && extname(path) === ''
-  const file = normalize(join(root, isClientRoute ? 'index.html' : decodeURIComponent(path)))
-  if (!file.startsWith(root)) {
-    response.writeHead(404).end()
-    return
-  }
-  let body: Buffer
-  try {
-    body = await readFile(file)
-  } catch {
-    if (isClientRoute) {
-      response.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' })
-      response.end('The web client is not built: run npm run build')
-      return
-    }
-    response.writeHead(404).end()
-    return
-  }
-  if (extname(file) === '.html') securePage(response)
-  response.writeHead(200, {
-    'content-type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream',
-    'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-  })
-  response.end(body)
 }

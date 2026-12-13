@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
+import { later } from '../live/background.js'
 
 export const POLL_MS = 1_500
 /** The longest pause between reads while the service does not answer. */
@@ -44,8 +45,7 @@ export function usePolledState<T>(ask: () => Promise<T>, going: (state: T | null
   const on = going(state)
   useEffect(() => {
     if (!on) return
-    const timer = setTimeout(() => void read(), pauseOf(settled.failures))
-    return () => clearTimeout(timer)
+    return later(() => void read(), pauseOf(settled.failures))
   }, [settled, on])
   const failure = settled.notice === null ? null : { notice: settled.notice, retrying: on }
   return { state, set: setState, read, failure }

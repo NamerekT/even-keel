@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { TALLY_DISABLED, TALLY_UNCHOSEN } from '../../../src/stats/mode.js'
 import type { StatsAnswer } from '../../../src/stats/model.js'
 import { t } from '../i18n/index.js'
+import { every } from '../live/background.js'
 import { openTab, SHARED_SCOPE } from '../pages/settingsStore.js'
 import { stepPath } from '../pages/setupSteps.js'
 import { issueLink } from '../state.js'
@@ -31,10 +32,10 @@ export function useStatsAnswer<T>(key: string | null, load: () => Promise<StatsA
         (reason: unknown) => alive && setLoaded({ key, failure: reason instanceof Error ? reason.message : String(reason) }),
       )
     void run()
-    const timer = refresh ? setInterval(() => void run(), REFRESH_MS) : undefined
+    const stop = refresh ? every(() => void run(), REFRESH_MS) : undefined
     return () => {
       alive = false
-      clearInterval(timer)
+      stop?.()
     }
   }, [key])
 

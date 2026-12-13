@@ -5,6 +5,7 @@ import { AgentIcon } from '../layout/accountParts.js'
 import { useMachines } from '../layout/AddMachineDialog.js'
 import { spanOf } from '../layout/MachinePanel.js'
 import { useNow } from '../layout/useNow.js'
+import { every } from '../live/background.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { machineAccounts, osLabel } from '../machineAdd.js'
@@ -30,11 +31,11 @@ export function useWizardMachines(state: EvenKeelState): WizardMachine[] {
     const load = () => void read<MachineCard[]>('machines/cards', {}).then((next) => live && setCards(next), () => {})
     load()
     const off = onMachines(load)
-    const timer = setInterval(load, REREAD_MS)
+    const stop = every(load, REREAD_MS)
     return () => {
       live = false
       off()
-      clearInterval(timer)
+      stop()
     }
     // `useLive` gives new functions each render; the source behind them is one.
   }, [])

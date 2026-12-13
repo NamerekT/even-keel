@@ -11,6 +11,7 @@ import { useDialogHotkey, useHotkeyLayout } from '../hotkeys/useHotkeys.js'
 import { localized, say, t } from '../i18n/index.js'
 import { useNarrow } from '../layout/useNarrow.js'
 import { useNow } from '../layout/useNow.js'
+import { later } from '../live/background.js'
 import { useLive } from '../live/context.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { Loader } from '../ui/Loader.js'
@@ -345,7 +346,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       return
     }
     let alive = true
-    let timer: ReturnType<typeof setTimeout> | undefined
+    let cancel = () => {}
     let reading = false
     let again = false
     const read = async () => {
@@ -354,7 +355,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         return
       }
       reading = true
-      clearTimeout(timer)
+      cancel()
       const from = count.current
       try {
         const found = await transcript(sessionId, from)
@@ -379,13 +380,13 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       if (again) {
         again = false
         void read()
-      } else if (live) timer = setTimeout(() => void read(), POLL_MS)
+      } else if (live) cancel = later(() => void read(), POLL_MS)
     }
     const off = live ? onTranscript(sessionId, () => void read()) : undefined
     void read()
     return () => {
       alive = false
-      clearTimeout(timer)
+      cancel()
       off?.()
     }
   }, [sessionId, live])

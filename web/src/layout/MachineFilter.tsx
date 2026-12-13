@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { matchPath, useLocation, useNavigate } from 'react-router'
 import type { MachineCard } from '../../../src/state.js'
+import { every } from '../live/background.js'
 import { useLive } from '../live/context.js'
 import { MACHINE_PARAM, severalMachines } from '../machineView.js'
 
@@ -102,11 +103,11 @@ function useCards(several: boolean, read: ReturnType<typeof useLive>['read'], on
     const load = () => void read<MachineCard[]>('machines/cards', {}).then((next) => live && setCards(next), () => {})
     load()
     const off = onMachines(load)
-    const timer = setInterval(load, REREAD_MS)
+    const stop = every(load, REREAD_MS)
     return () => {
       live = false
       off()
-      clearInterval(timer)
+      stop()
     }
     // `useLive` gives new functions each render; the source behind them is one.
   }, [several])

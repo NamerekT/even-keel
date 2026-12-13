@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EvenKeelState } from '../../../src/state.js'
-import { COMMAND_SETTLE_MS, LiveConnection, type EventStream } from './connection.js'
+import { COMMAND_SETTLE_MS, LiveConnection, REST_MS, type EventStream } from './connection.js'
 import { FAKE_SHARED } from './fakeConfig.js'
 
 class FakeStream implements EventStream {
@@ -209,6 +209,119 @@ describe('LiveConnection', () => {
     expect(streams).toHaveLength(2)
     expect(signedOut).toHaveBeenCalledTimes(2)
     expect(showSignIn).not.toHaveBeenCalled()
+  })
+
+  describe('a phone whose page went to the background (BTN-2109)', () => {
+    const links: string[] = []
+
+    beforeEach(() => {
+      links.length = 0
+      last().emit('state', state('before'))
+      live.subscribe(() => links.push(live.snapshot().link))
+      live.leave()
+    })
+
+    /** Time passes with the hub's pings on the open stream. */
+    async function pass(ms: number): Promise<void> {
+      for (let left = ms; left > 0; left -= 10_000) {
+        last().emit('ping', {})
+        await vi.advanceTimersByTimeAsync(Math.min(left, 10_000))
+      }
+    }
+
+    it('keeps the stream through a short absence', async () => {
+      await pass(REST_MS - 1)
+      live.wake()
+      await pass(REST_MS * 2)
+      expect(streams).toHaveLength(1)
+      expect(last().closed).toBe(false)
+    })
+
+    it('closes the stream after a minute and opens nothing until the return', async () => {
+      await pass(REST_MS)
+      expect(last().closed).toBe(true)
+      live.retryNow()
+      await vi.advanceTimersByTimeAsync(30 * REST_MS)
+      expect(streams).toHaveLength(1)
+      expect(links).toEqual([])
+    })
+
+    it('opens the stream at once on the return, the last state on the page with no lost link', async () => {
+      await pass(REST_MS)
+      live.wake()
+      expect(streams).toHaveLength(2)
+      expect(live.snapshot()).toEqual({ state: state('before'), link: 'live' })
+      last().emit('state', state('after'))
+      expect(live.snapshot()).toEqual({ state: state('after'), link: 'live' })
+      expect(links).toEqual(['live'])
+    })
+
+    it('tells of a lost link after the return when the hub does not answer', async () => {
+      await pass(REST_MS)
+      live.wake()
+      last().fail(2)
+      expect(live.snapshot().link).toBe('stale')
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(streams).toHaveLength(3)
+    })
+
+    it('takes a stream that broke or fell silent in the background for a rest, not a lost link', async () => {
+      last().fail(0)
+      expect(last().closed).toBe(true)
+      live.wake()
+      expect(streams).toHaveLength(2)
+      last().emit('state', state('after'))
+      live.leave()
+      await vi.advanceTimersByTimeAsync(REST_MS - 1)
+      expect(last().closed).toBe(true)
+      live.wake()
+      expect(streams).toHaveLength(3)
+      expect(links).toEqual(['live'])
+    })
+
+    // A frozen tab's timers do not run: the return may come before any of them.
+    it('opens a new stream after a long absence whose timers never ran', () => {
+      vi.setSystemTime(Date.now() + REST_MS)
+      live.wake()
+      expect(streams[0]!.closed).toBe(true)
+      expect(streams).toHaveLength(2)
+      expect(links).toEqual([])
+    })
+
+    it('has what came by events alone read again once the fresh state is here, after a rest only', async () => {
+      const machines = vi.fn()
+      const devices = vi.fn()
+      live.onMachines(machines)
+      live.onDevices(devices)
+      await pass(REST_MS)
+      live.wake()
+      expect(machines).not.toHaveBeenCalled()
+      last().emit('state', state('after'))
+      expect(machines).toHaveBeenCalledOnce()
+      expect(devices).toHaveBeenCalledOnce()
+      last().emit('state', state('later'))
+      expect(machines).toHaveBeenCalledOnce()
+    })
+
+    it('does not hold a command on a closed stream', async () => {
+      answer = async () => 3
+      let done = false
+      void live.command('start').then(() => (done = true))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(done).toBe(false)
+      last().fail(2)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(done).toBe(true)
+      await live.command('start')
+    })
+
+    it('still asks the sign-in on the return', async () => {
+      signedOut.mockResolvedValue(true)
+      await pass(REST_MS)
+      live.wake()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(showSignIn).toHaveBeenCalledOnce()
+    })
   })
 
   it('holds the reason a service that started nothing sends, without going stale on its silence', async () => {

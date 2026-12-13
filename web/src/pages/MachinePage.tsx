@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { noticeOf } from '../../../src/notice/notice.js'
 import type { EvenKeelState, MachinePage as MachinePageView } from '../../../src/state.js'
 import { formatAgo } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { checkText } from '../layout/MachineJoined.js'
 import { useNow } from '../layout/useNow.js'
 import { usePaintMachineStrip } from '../layout/MachineFilter.js'
+import { every } from '../live/background.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { useOptimistic } from '../live/useOptimistic.js'
@@ -112,16 +114,17 @@ function useMachinePage(machine: string): { page: MachinePageView | null | false
     const load = () =>
       read<MachinePageView>('machines/view', { machine }).then(
         (next) => void (live && setPage(next)),
-        () => void (live && setPage(false)),
+        // A phone back in view reads before its network is up: the page read before stays.
+        (error: unknown) => void (live && setPage((shown) => (shown !== null && noticeOf(error).code === 'request.noAnswer' ? shown : false))),
       )
     loader.current = load
     void load()
     const off = onMachines(() => void load())
-    const timer = setInterval(() => void load(), REREAD_MS)
+    const stop = every(() => void load(), REREAD_MS)
     return () => {
       live = false
       off()
-      clearInterval(timer)
+      stop()
     }
   }, [machine])
   const reload = useCallback(() => loader.current(), [])
