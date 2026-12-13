@@ -117,7 +117,10 @@ describe("the window of a sign-in on a machine (BTN-1585)", () => {
     accounts: [{ key: 'work', agent: 'codex', email: 'john.doe@example.com', signedIn: false }],
   })
   const show = async (signIn: MachineSignIn, hub: AccountEntry[] = []) => {
-    live.state = { machineSignIns: [signIn], account: { accounts: hub } } as unknown as EvenKeelState
+    live.state = {
+      machineSignIns: [signIn], account: { accounts: hub }, chain: { active: [], projects: {} }, config: { shared: { accounts: {} }, projects: {} },
+      runs: {}, sessions: [], taskSessions: {},
+    } as unknown as EvenKeelState
     await render(createElement(MachineLoginDialog))
     return document.querySelector('dialog')!.textContent!
   }
@@ -131,9 +134,15 @@ describe("the window of a sign-in on a machine (BTN-1585)", () => {
     expect(text).toContain(t.account.machineLoginUsed('Example laptop'))
   })
 
-  it('says a new account when the sign-in has no folder, and that no task takes it yet', async () => {
+  it("says that no task takes a hub's account no project, run or session is on", async () => {
+    const entry = { key: 'work', agent: 'codex', status: { loggedIn: true, email: 'john.doe@example.com' }, projects: [] } as unknown as AccountEntry
+    expect(await show(machine('work'), [entry])).toContain(t.account.machineLoginUnused('Example laptop'))
+  })
+
+  it('says a new account when the sign-in has no folder, and nothing of the tasks: whose it will be is not known (EKR-207)', async () => {
     const text = await show(machine(null))
     expect(text).toContain(t.account.machineLoginNewFolder)
-    expect(text).toContain(t.account.machineLoginUnused('Example laptop'))
+    expect(text).not.toContain(t.account.machineLoginUnused('Example laptop'))
+    expect(text).not.toContain(t.account.machineLoginUsed('Example laptop'))
   })
 })

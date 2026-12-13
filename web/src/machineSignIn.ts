@@ -1,7 +1,7 @@
 import type { AccountEntry } from '../../src/account/model.js'
 import { CLAUDE } from '../../src/claude/name.js'
 import { hubFolderOf } from '../../src/account/same-account.js'
-import type { MachineAccount, MachineSignIn } from '../../src/state.js'
+import type { EvenKeelState, MachineAccount, MachineSignIn } from '../../src/state.js'
 import { sameChoices } from './accountAdd.js'
 import { paysPerToken, type Access } from './accounts.js'
 import type { Send } from './layout/accountParts.js'
@@ -30,19 +30,55 @@ export function loginAccess(agent: string, method?: string): Access {
   return 'chatgpt'
 }
 
+/** What tells whether the chain's tasks take an account. */
+export type LoginState = Pick<EvenKeelState, 'account' | 'chain' | 'config' | 'runs' | 'sessions' | 'taskSessions' | 'pools'>
+
 /**
  * What the window of a sign-in on a machine names besides the machine (BTN-1585): whose sign-in it is, the folder there
- * and its e-mail (`null` each — a new account), and whether the chain's tasks there take it: the machine's own launch
- * account, or the hub's folder of the same e-mail that a project's sessions run on.
+ * and its e-mail (`null` each — a new account), and whether the chain's tasks there take it (`loginUsed`).
  */
-export function machineLoginFacts(machine: MachineSignIn, hub: readonly AccountEntry[]): { access: Access; folder: string | null; email: string | null; used: boolean } | null {
+export function machineLoginFacts(machine: MachineSignIn, state: LoginState): { access: Access; folder: string | null; email: string | null; used: boolean | null } | null {
   const login = machine.login
   if (login === null) return null
   const access = loginAccess(login.agent, login.method)
-  if (login.target === null) return { access, folder: null, email: null, used: false }
-  const email = machine.accounts.find((each) => each.key === login.target)?.email ?? null
-  const used = machine.active === login.target || (hubFolderOf(hub, login.agent, email)?.projects.length ?? 0) > 0
-  return { access, folder: login.target, email, used }
+  if (login.target === null) return { access, folder: null, email: null, used: null }
+  const folder = machine.accounts.find((each) => each.key === login.target)
+  return { access, folder: login.target, email: folder?.email ?? null, used: loginUsed(machine, login.agent, login.target, folder, state) }
+}
+
+/**
+ * Whether the chain's tasks on the machine take the account of its folder: the machine's launch account, one a project's
+ * sessions run on, one a session there runs or waits on, or one an open chain task's own run leads to (EKR-207). `null`
+ * — not known: no hub account is known for the folder, or a session there does not tell its account.
+ */
+function loginUsed(machine: MachineSignIn, agent: string, target: string, folder: MachineAccount | undefined, state: LoginState): boolean | null {
+  if (machine.active === target) return true
+  const hub = state.account.accounts
+  const email = folder?.email ?? null
+  const byEmail = hubFolderOf(hub, agent, email)
+  const same = hub.filter((entry) => entry.agent === agent && (entry === byEmail || folder?.hubKeys?.includes(entry.key) === true))
+  if (same.some((entry) => entry.projects.length > 0 || runsLeadTo(state, machine.machine, entry))) return true
+  const here = state.sessions.filter((session) => session.agent === agent && session.lamp !== 'finished' &&
+    state.taskSessions[session.task]?.some((run) => run.sessionId === session.sessionId && run.machine === machine.machine) === true)
+  if (here.some((session) => sameEmail(session.account, email) || same.some((entry) => entry.key === session.account))) return true
+  return same.length === 0 || here.some((session) => session.account === null) ? null : false
+}
+
+/**
+ * An open chain task the machine may take runs on the hub's account by its own run: the run's provider with the
+ * project's account of it, as `runChoice` picks. A run without a provider goes by the project, which `projects` tells.
+ */
+function runsLeadTo({ chain, config, runs, pools }: LoginState, machine: string, entry: AccountEntry): boolean {
+  return Object.entries(runs).some(([project, ofTask]) => {
+    const accounts = { ...config.shared.accounts, ...config.projects[project]?.accounts }
+    if (accounts[entry.agent] !== entry.key || pools?.[project]?.includes(machine) === false) return false
+    const order = chain.projects[project]
+    const lanes = chain.active.flatMap((lane) => (lane.project === project && lane.current !== null ? [lane.current.task] : []))
+    return [...(order?.order ?? []), ...(order?.waiting ?? []), ...lanes].some((task) => {
+      const run = ofTask[task]
+      return run?.provider === entry.agent && run.machines?.includes(machine) !== false
+    })
+  })
 }
 
 /** A machine elsewhere where a hub account is not signed in (BTN-1245): the line under the account and its button. */

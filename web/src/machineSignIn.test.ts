@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AccountEntry } from '../../src/account/model.js'
 import type { MachineSignIn } from '../../src/state.js'
-import { folderWay, fullSignIn, gapCommand, hubSessionsOnly, loginAccess, machineGaps, machineLogin, machineLoginFacts, machineMarks, machineSend, machineTokens } from './machineSignIn.js'
+import { folderWay, fullSignIn, gapCommand, hubSessionsOnly, loginAccess, machineGaps, machineLogin, machineLoginFacts, machineMarks, machineSend, machineTokens, type LoginState } from './machineSignIn.js'
 
 const hub = (patch: Partial<AccountEntry> = {}): AccountEntry => ({
   key: 'john.doe@example.com', name: null, global: false, agent: 'claude',
@@ -197,13 +197,72 @@ describe('what a sign-in on a machine names (BTN-1585)', () => {
     expect(loginAccess('copilot')).toBe('github')
   })
 
+  const accounts = [{ key: 'work', agent: 'codex', email: 'john.doe@example.com', signedIn: false }, { key: 'spare', agent: 'codex', email: null, signedIn: false }]
+  const on = machine({ login: login(), accounts, active: 'spare' })
+  const hubWork = (patch: Partial<AccountEntry> = {}) =>
+    hub({ key: 'hub-work', agent: 'codex', status: { loggedIn: true, authMethod: 'chatgpt', email: 'john.doe@example.com', orgName: null, subscriptionType: null }, ...patch })
+
+  /** Project ABC on Claude, its Codex account the hub's `hub-work`, with ABC-1 in the chain and ABC-9 in the backlog. */
+  const state = (hubAccounts: AccountEntry[], patch: Partial<Record<keyof LoginState, unknown>> = {}): LoginState => ({
+    account: { accounts: hubAccounts },
+    chain: { active: [], projects: { ABC: { order: ['ABC-1'], waiting: [], backlog: ['ABC-9'] } } },
+    config: { shared: { accounts: { claude: 'global', codex: 'codex' } }, projects: { ABC: { accounts: { codex: 'hub-work' } } } },
+    runs: {}, sessions: [], taskSessions: {},
+    ...patch,
+  }) as unknown as LoginState
+  const used = (hubAccounts: AccountEntry[], patch: Partial<Record<keyof LoginState, unknown>> = {}, at = on) => machineLoginFacts(at, state(hubAccounts, patch))?.used
+
   it("names the folder, its e-mail, and whether the chain's tasks there take it: the machine's own launch account or a hub folder of a project", () => {
-    const accounts = [{ key: 'work', agent: 'codex', email: 'john.doe@example.com', signedIn: false }, { key: 'spare', agent: 'codex', email: null, signedIn: false }]
-    const on = machine({ login: login(), accounts, active: 'spare' })
-    expect(machineLoginFacts(on, [])).toEqual({ access: 'chatgpt', folder: 'work', email: 'john.doe@example.com', used: false })
-    const used = hub({ key: 'hub-work', agent: 'codex', status: { loggedIn: true, authMethod: 'chatgpt', email: 'john.doe@example.com', orgName: null, subscriptionType: null }, projects: ['p1'] })
-    expect(machineLoginFacts(on, [used])?.used).toBe(true)
-    expect(machineLoginFacts(machine({ login: login({ target: 'spare' }), accounts, active: 'spare' }), [])?.used).toBe(true)
-    expect(machineLoginFacts(machine({ login: login({ target: null }), accounts }), [used])).toEqual({ access: 'chatgpt', folder: null, email: null, used: false })
+    expect(machineLoginFacts(on, state([hubWork()]))).toEqual({ access: 'chatgpt', folder: 'work', email: 'john.doe@example.com', used: false })
+    expect(used([hubWork({ projects: ['p1'] })])).toBe(true)
+    expect(used([], {}, machine({ login: login({ target: 'spare' }), accounts, active: 'spare' }))).toBe(true)
+  })
+
+  describe("a task's own account (EKR-207)", () => {
+    const codex = (patch = {}) => ({ provider: 'codex', model: null, effort: null, ...patch })
+
+    it("takes it when an open chain task's run names its provider, the project's account of it or the shared one", () => {
+      expect(used([hubWork()], { runs: { ABC: { 'ABC-1': codex() } } })).toBe(true)
+      expect(used([hubWork({ key: 'codex' })], { runs: { ABC: { 'ABC-1': codex() } }, config: { shared: { accounts: { codex: 'codex' } }, projects: { ABC: { accounts: {} } } } })).toBe(true)
+      expect(used([hubWork()], { runs: { ABC: { 'ABC-1': { provider: null, model: null, effort: 'high' } } } })).toBe(false)
+    })
+
+    it('takes it for a task that waits on a blocker or runs in a lane', () => {
+      const runs = { ABC: { 'ABC-2': codex() } }
+      expect(used([hubWork()], { runs, chain: { active: [], projects: { ABC: { order: [], waiting: ['ABC-2'], backlog: [] } } } })).toBe(true)
+      expect(used([hubWork()], { runs, chain: { active: [{ project: 'ABC', current: { task: 'ABC-2', sessionId: null, since: '' } }], projects: {} } })).toBe(true)
+    })
+
+    it('does not count a backlog task, nor one pinned to other machines or of a project whose pool lacks this one', () => {
+      expect(used([hubWork()], { runs: { ABC: { 'ABC-9': codex() } } })).toBe(false)
+      expect(used([hubWork()], { runs: { ABC: { 'ABC-1': codex({ machines: ['machine-2'] }) } } })).toBe(false)
+      expect(used([hubWork()], { runs: { ABC: { 'ABC-1': codex({ machines: ['machine-1'] }) } } })).toBe(true)
+      expect(used([hubWork()], { runs: { ABC: { 'ABC-1': codex() } }, pools: { ABC: ['machine-2'] } })).toBe(false)
+    })
+
+    it('takes it when a session on this machine runs or waits on it, by the e-mail or the hub folder it names', () => {
+      const of = (patch = {}) => ({ task: 'ABC-1', sessionId: 's1', agent: 'codex', account: 'John.Doe@example.com', lamp: 'waiting', ...patch })
+      const ran = (at: string | undefined) => ({ 'ABC-1': [{ sessionId: 's1', machine: at }] })
+      expect(used([hubWork()], { sessions: [of()], taskSessions: ran('machine-1') })).toBe(true)
+      expect(used([hubWork()], { sessions: [of({ account: 'hub-work' })], taskSessions: ran('machine-1') })).toBe(true)
+      expect(used([hubWork()], { sessions: [of()], taskSessions: ran('machine-2') })).toBe(false)
+      expect(used([hubWork()], { sessions: [of()], taskSessions: ran(undefined) })).toBe(false)
+      expect(used([hubWork()], { sessions: [of({ agent: 'claude' })], taskSessions: ran('machine-1') })).toBe(false)
+      expect(used([hubWork()], { sessions: [of({ lamp: 'finished' })], taskSessions: ran('machine-1') })).toBe(false)
+    })
+
+    it("knows the hub's folder by the machine's hubKeys where no e-mail tells it", () => {
+      const linked = machine({ login: login(), accounts: [{ key: 'work', agent: 'codex', email: null, signedIn: false, hubKeys: ['hub-work'] }] })
+      expect(used([hubWork({ status: null })], { runs: { ABC: { 'ABC-1': codex() } } }, linked)).toBe(true)
+      expect(used([hubWork({ status: null })], {}, linked)).toBe(false)
+    })
+
+    it('tells nothing where it cannot be known: a new account, a folder of no hub account, a session of an unread account', () => {
+      expect(machineLoginFacts(machine({ login: login({ target: null }), accounts }), state([hubWork()]))).toEqual({ access: 'chatgpt', folder: null, email: null, used: null })
+      expect(used([])).toBeNull()
+      expect(used([hubWork()], {
+        sessions: [{ task: 'ABC-1', sessionId: 's1', agent: 'codex', account: null, lamp: 'working' }], taskSessions: { 'ABC-1': [{ sessionId: 's1', machine: 'machine-1' }] },
+      })).toBeNull()
+    })
   })
 })
