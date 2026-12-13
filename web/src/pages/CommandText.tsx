@@ -2,6 +2,7 @@ import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useStat
 import { language, t } from '../i18n/index.js'
 import { isNarrow } from '../layout/useNarrow.js'
 import { ghostOf, matchingItems, menuQuery, snappedSelection, tokenCut, typedItem, withCommand, type MenuItem } from './chatCommands.js'
+import { useCaretInSight } from './useCaretInSight.js'
 import type { ChatMenu } from './useChatMenu.js'
 import './chatCommands.css'
 
@@ -88,6 +89,7 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
       if (isNarrow()) area.current?.blur()
     },
   }))
+  useCaretInSight(area)
   // On a phone the tap that focuses a folded draft puts the caret at its end, not where the finger met the one visible
   // line; later taps place it as usual (BTN-1701). The browser places the caret after `focus`, so this waits for the click.
   const tapFocus = useRef(false)

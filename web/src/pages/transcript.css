@@ -627,6 +627,16 @@ button.tools__toggle:hover {
     gap: var(--space-4);
   }
 
+  /* Over the keyboard the draft's text gives way and scrolls, so the buttons' row stays in the window (EKR-211). */
+  .transcript__foot, .transcript__foot > .chat, .chat__box, .chat__row:not(.chat__row--readonly) {
+    flex-shrink: 1;
+    min-height: 0;
+  }
+
+  .transcript__foot > :not(.chat), .chat > :not(.chat__box) {
+    flex-shrink: 0;
+  }
+
   .chat__box {
     --box-pad: var(--space-2);
   }
@@ -752,9 +762,17 @@ button.tools__toggle:hover {
     }
   }
 
+  /* Two lines over the fade stay above a long draft (EKR-211). The 290 px are the head, the turn's line, the files and
+     two lines of the field with its buttons: in a lower window the feed yields to them. */
   .transcript__scroll {
+    min-height: clamp(0px, calc(var(--chat-visible-height, 100dvh) - 290px - env(safe-area-inset-top)), calc(2lh + 32px));
     margin: 0 calc(-1 * var(--gutter));
     padding: 0 var(--gutter);
+  }
+
+  /* A question's card does not shrink: over it the feed yields first. */
+  .transcript__scroll:has(~ .transcript__foot .chat__ask :is(.ask, .permission)) {
+    min-height: 0;
   }
 
   .transcript__time--hover {
