@@ -18,9 +18,11 @@ type SharedTab = 'chain' | 'trackers' | 'models' | 'launch' |'sessions' | 'ci' |
  * dialog of the project it is shown at (BTN-1025); `takeOver` — the project's folder taken over, once confirmed, from
  * the machine `owner` (`name`) whose mark holds it, on `machine` (none — the hub's own) (BTN-1261); `addOn` — the add
  * account dialog over the page with the sign-in on `machine` picked (BTN-1311); `guide` — fixed outside Even Keel, the
- * guide's section at `href` says how (BTN-1844).
+ * guide's section at `href` says how (BTN-1844); `launch` — where the launch of `task` is chosen: its card, the settings
+ * of its project or the shared ones (`launchPlace`, BTN-2113).
  */
 export type NoticeFix =
+  | { to: 'launch'; task: string }
   | { to: 'gitOn' }
   | { to: 'guide'; href: string }
   | { to: 'addOn'; machine: string }
@@ -62,13 +64,10 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   'chain.emptyLabels': { to: 'project', tab: 'tracker' },
   'chain.emptyStatus': { to: 'project', tab: 'tracker' },
   'prompt.empty': { to: 'project', tab: 'sessions' },
-  'chain.unknownModel': { to: 'project', tab: 'sessions' },
   'chain.modelUnavailable': { to: 'project', tab: 'sessions' },
   'chain.opencodeCopilot': { to: 'project', tab: 'sessions' },
   'copilot.modelUnavailable': { to: 'project', tab: 'sessions' },
   'copilot.notSignedIn': ACCOUNTS,
-  'chain.profileAgent': { to: 'project', tab: 'sessions' },
-  'chain.noAccount': { to: 'project', tab: 'sessions' },
   'chain.limitSpent': { to: 'project', tab: 'sessions' },
   'changelog.limitSpent': { to: 'project', tab: 'sessions' },
   'account.signedOut': ACCOUNTS,
@@ -111,6 +110,7 @@ export function noticeFixOf(notice: Notice | null | undefined): NoticeFix | null
   }
   // Every refused landing's advice is Resume once fixed; a cause with a place of its own (a read-only profile) leads there (BTN-1996).
   if (notice.code === 'landing.refused') return noticeFixOf(notice.cause) ?? { to: 'resume' }
+  if (notice.code === 'chain.unknownModel' || notice.code === 'chain.profileAgent' || notice.code === 'chain.noAccount') return { to: 'launch', task: notice.params.task }
   if (notice.code === 'machines.folderTaken') return { to: 'takeOver', owner: notice.params.owner, name: notice.params.name }
   if (notice.code === 'machines.accountAbsent' || notice.code === 'machines.accountSignedOut') {
     return notice.params.machine === '' ? null : { to: 'addOn', machine: notice.params.machine }

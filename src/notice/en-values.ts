@@ -32,7 +32,7 @@ export const megabytes = (bytes: number) => {
 /** Bytes in whole kilobytes under a megabyte, in megabytes from it; the units are the caller's language. */
 export const sizeShown = (bytes: number, units: { kb: string; mb: string }) =>
   bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} ${units.kb}` : `${megabytes(bytes)} ${units.mb}`
-/** How many models of an account `chain.unknownModel` names; the rest are counted. */
+/** How many models of the accounts `profile.noModel`, `profile.modelUnlisted` and the log of a refused launch name; the rest are counted. */
 export const MODELS_NAMED = 8
 
 /** The short fields of a built-in tracker's task an edit checks one by one (`FieldEdit` of `src/builtin/store.ts`). */

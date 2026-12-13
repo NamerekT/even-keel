@@ -36,8 +36,8 @@ The layout is two columns: the description and comments on the left, a panel on 
 
 - **The choice** is `LaunchPick`, the same "profile and account" list as in the shared settings and in a project's (`docs/web/settings-forms.md`). Its first row is "As the project" with the project's profile beside it; a task with a choice of its own has the way back in the label's row too (`Inherit`).
 - **"Own setup for the task…"**, only here, opens the profile's window without a name: its fields are kept on the task alone, in place of a profile, and start from what the task runs on now.
-- **"New profile…"** saves a profile for everyone and puts the task on it.
-- **A choice no session starts on** — another agent's account, none, a spent limit — stays pickable, and the strip under the field says what the task will wait for (`waitOf`, `waitLine`).
+- **"New profile…"** saves a profile for everyone and puts the task on it, with an account that has its model.
+- **A choice no session starts on** — another agent's account, none, one without the profile's model, a spent limit — stays pickable, and the strip under the field says what the task will wait for (`waitOf`, `waitLine`).
 - **Machines** (BTN-1623): the pool's machines the task is pinned to, while the pool has more than one or a pin is set.
 - A pick does not save. Save shows only when the pick differs from the run, at the right of the label so nothing below moves, and sends `POST /api/task/run` with the whole run (`runChange`; every field empty for no run). It touches no tracker, so the pick works on any adapter.
 - A live session and a pending change get a note: the run takes effect from the task's next session (a record, not a touch of the session).

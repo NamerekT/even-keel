@@ -81,7 +81,7 @@ export function ProjectSessionsTab({
               onPick={({ profile, account }) =>
                 editAll([...cleared, ['profile', profile ?? ''], ...(account === null ? [] : ([['provider', account.provider], [`accounts.${account.provider}`, account.key]] as [string, Value][]))])
               }
-              line={launchError === null ? waitLine(waitOf(undefined, launchSettings(profiles, shared, own), state?.account, now, linkedNames(state?.modelNames)), state?.account, now) : { tone: 'error', text: sayAtField(launchError) }}
+              line={launchError === null ? waitLine(waitOf(undefined, launchSettings(profiles, shared, own), state?.account, now, linkedNames(state?.modelNames, state?.modelLacks)), state?.account, now) : { tone: 'error', text: sayAtField(launchError) }}
             />
           }
         />

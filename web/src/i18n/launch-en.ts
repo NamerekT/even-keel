@@ -62,6 +62,7 @@ export const launchEn: Messages['launch'] = {
     limit: (account: string, at: string) => `Waiting: the limit of ${account} until ${at}`,
     agent: (agent: string, account: string) => `Waiting: the profile is for ${agent}, the account ${account} is not. Choose an account of ${agent}`,
     account: (agent: string) => `Waiting: no account of ${agent}. Choose another one`,
+    model: (account: string, model: string) => `Waiting: the account ${account} does not have the model “${model}”. Choose another one`,
   },
   table: {
     add: '+ Profile',

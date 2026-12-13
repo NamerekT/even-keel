@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
-import type { LaunchDraftCheck } from '../../../src/sessions/model-view.js'
+import type { LaunchDraftCheck, ModelRoute } from '../../../src/sessions/model-view.js'
 import { freeName, MAX_PROFILE_NAME, sameProfile, type ProfileFields, type RunProfile } from '../../../src/sessions/profiles.js'
 import { offeredProviders } from '../accounts.js'
 import { sayAtField, t } from '../i18n/index.js'
@@ -28,9 +28,9 @@ export type ProfileTarget =
 
 interface Props {
   target: ProfileTarget
-  /** The profile as it was saved; not called for `own`. */
-  onSaved?: (profile: RunProfile) => void
-  onOwn?: (fields: ProfileFields) => void
+  /** The profile as it was saved and where it runs; not called for `own`. */
+  onSaved?: (profile: RunProfile, routes: ModelRoute[]) => void
+  onOwn?: (fields: ProfileFields, routes: ModelRoute[]) => void
   onClose: () => void
 }
 
@@ -104,11 +104,13 @@ export function ProfileEditor({ target, onSaved, onOwn, onClose }: Props) {
     try {
       if (own) {
         const answer = await query<LaunchDraftCheck>('launch/check', body!)
-        if (answer.problem === null) return onOwn?.(fields)
+        if (answer.problem === null) return onOwn?.(fields, answer.routes)
         setJudged(answer)
       } else {
         const saved = await query<{ id: string }>('launch/save', body!)
-        return onSaved?.({ id: saved.id, name: draft.name.trim(), ...fields })
+        // The routes shown may be a keystroke behind; the profile is saved, so a check that fails leaves them.
+        const { routes } = await query<LaunchDraftCheck>('launch/check', { ...body!, id: saved.id }).catch(() => judged)
+        return onSaved?.({ id: saved.id, name: draft.name.trim(), ...fields }, routes)
       }
     } catch (reason) {
       setJudged({ ...judged, problem: noticeOf(reason), warning: null })

@@ -4,7 +4,7 @@ import { linkedNames } from '../../../src/agent/model-links.js'
 import { NO_PROFILE, type RunProfile } from '../../../src/sessions/profiles.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { EvenKeelState } from '../../../src/state.js'
-import { launchMarks, launchSettings, launchSources, ownChoice, pickGroups, pickOf, pickValue, placesOf, profileForAgent, profilePlaces, variedLevels, waitOf } from './launchPick.js'
+import { accountWith, launchMarks, launchPlace, launchSettings, launchSources, ownChoice, pickGroups, pickOf, pickValue, placesOf, profileForAgent, profilePlaces, variedLevels, waitOf } from './launchPick.js'
 
 const NOW = new Date('2026-12-12T12:00:00Z')
 const LATER = '2026-12-12T18:40:00Z'
@@ -74,7 +74,7 @@ describe('the profile by default of another agent', () => {
 
 describe('the groups of the list', () => {
   it("gives a profile the accounts of its agent, and one without a model those of the level above's agent", () => {
-    const groups = pickGroups(profiles, accounts, 'codex', NOW)
+    const groups = pickGroups(profiles, accounts, { provider: 'codex', model: null }, NOW)
     expect(groups.map((group) => [group.profile.id, group.rows.map((row) => row.account.key)])).toEqual([
       ['deep', ['global', 'work']],
       ['sol', ['codex']],
@@ -105,6 +105,68 @@ describe('a profile on another agent (BTN-2105)', () => {
     const run = taskRun({ profile: 'sol', account: { provider: 'copilot', key: 'pilot' } })
     expect(waitOf(run, settings, view2, NOW, names)).toBeNull()
     expect(waitOf(run, settings, view2, NOW)).toMatchObject({ why: 'agent' })
+  })
+})
+
+describe('an account without the model of the profile (BTN-2113)', () => {
+  const luna: RunProfile = { ...NO_PROFILE, id: 'luna', name: 'Luna', provider: 'codex', model: 'latest:gpt-luna' }
+  const zen = entry('zen', 'opencode')
+  const view2 = view(zen, entry('codex', 'codex'), entry('codex-2', 'codex'))
+  const names = linkedNames({ 'codex\nlatest:gpt-luna': { zen: 'openai/gpt-6-luna', 'codex-2': 'gpt-6-luna' } }, { 'codex\nlatest:gpt-luna': ['codex', 'zen'] })
+  const lunaSettings = launchSettings([luna, quiet], { provider: 'codex', accounts: { codex: 'codex' }, profile: 'luna' })
+
+  it('is marked in the list and goes after those that have it', () => {
+    const rows = pickGroups([luna], view2, null, NOW, names)[0]!.rows
+    expect(rows.map((row) => [row.account.key, row.lacks])).toEqual([['codex-2', false], ['codex', true], ['zen', true]])
+  })
+
+  it("is judged by the level above's model where the profile names none", () => {
+    const above = lunaSettings.profile
+    expect(pickGroups([quiet], view2, above, NOW, names)[0]!.rows.map((row) => [row.account.key, row.lacks])).toEqual([['codex-2', false], ['codex', true]])
+  })
+
+  it('makes the launch wait, with the model as the profile names it', () => {
+    expect(waitOf(undefined, lunaSettings, view2, NOW, names)).toEqual({ why: 'model', model: 'latest:gpt-luna', provider: 'codex', account: 'codex' })
+    expect(waitOf(taskRun({ account: { provider: 'codex', key: 'codex-2' } }), lunaSettings, view2, NOW, names)).toBeNull()
+  })
+})
+
+describe('the account of a profile just saved (BTN-2113)', () => {
+  const route = (account: string, has = true, effort = true) => ({ account, has, model: has ? 'm' : null, effort })
+  const zen = { provider: 'opencode', key: 'zen' }
+  const view2 = view(entry('zen', 'opencode'), entry('old', 'codex', { needsLogin: true }), entry('leaving', 'codex', { removing: true }), entry('codex', 'codex'), entry('codex-2', 'codex'), entry('pilot', 'copilot'))
+
+  it('is the one in use while it has the model, a part of the profile lost or not', () => {
+    expect(accountWith([route('zen', true, false), route('codex')], zen, view2)).toEqual(zen)
+  })
+
+  it('is else one with the whole profile, the level’s own account first', () => {
+    const routes = [route('zen', false), route('old'), route('leaving'), route('pilot', true, false), route('codex'), route('codex-2')]
+    expect(accountWith(routes, zen, view2)).toEqual({ provider: 'codex', key: 'codex' })
+    expect(accountWith(routes, zen, view2, { codex: 'codex-2' })).toEqual({ provider: 'codex', key: 'codex-2' })
+    expect(accountWith(routes, null, view2, { codex: 'old' })).toEqual({ provider: 'codex', key: 'codex' })
+  })
+
+  it('is else one that runs it in part, and stays where none has the model', () => {
+    expect(accountWith([route('zen', false), route('pilot', true, false)], zen, view2)).toEqual({ provider: 'copilot', key: 'pilot' })
+    expect(accountWith([route('zen', false), route('codex', false), route('old')], zen, view2)).toEqual(zen)
+    expect(accountWith([], zen, view2)).toEqual(zen)
+  })
+})
+
+describe('where the launch of a task is chosen (BTN-2113)', () => {
+  const state = (runs: object, own: object = {}) => ({ runs, config: { shared, projects: { ABC: { provider: null, accounts: {}, profile: null, ...own } } } }) as unknown as EvenKeelState
+
+  it('is its card while the task has a launch of its own', () => {
+    expect(launchPlace(state({ ABC: { 'ABC-5': taskRun({ profile: 'deep' }) } }), 'ABC', 'ABC-5')).toBe('task')
+    expect(launchPlace(state({ ABC: { 'ABC-5': taskRun({ account: { provider: 'claude', key: 'work' } }) } }), 'ABC', 'ABC-5')).toBe('task')
+    expect(launchPlace(state({ ABC: { 'ABC-5': taskRun({ machines: ['pc'] }) } }), 'ABC', 'ABC-5')).toBe('shared')
+  })
+
+  it('is else the project with a choice of its own, else the shared settings', () => {
+    expect(launchPlace(state({}, { profile: 'sol' }), 'ABC', 'ABC-5')).toBe('project')
+    expect(launchPlace(state({}, { provider: 'codex', accounts: { codex: 'codex' } }), 'ABC', 'ABC-5')).toBe('project')
+    expect(launchPlace(state({}), 'ABC', 'ABC-5')).toBe('shared')
   })
 })
 

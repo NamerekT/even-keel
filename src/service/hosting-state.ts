@@ -87,7 +87,10 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     runs,
     ...runLevelsView(ctx),
     missingModels: part('missingModels', () => missingModels(ctx, runs)),
-    modelNames: part('modelNames', () => ctx.modelNames.links([...ctx.configStore.current.profiles, ...projects.flatMap((project) => Object.values(runs[project] ?? {}))])),
+    ...part('modelNames', () => {
+      const wants = [...ctx.configStore.current.profiles, ...projects.flatMap((project) => Object.values(runs[project] ?? {}))]
+      return { modelNames: ctx.modelNames.links(wants), modelLacks: ctx.modelNames.lacks(wants) }
+    }),
     parents: Object.fromEntries(projects.flatMap((project) => {
       const parents = ctx.parentsByProject.get(project)
       return parents === undefined ? [] : [[project, parents]]

@@ -3,6 +3,7 @@ import type { AccountView } from '../../../src/account/model.js'
 import { linkedNames } from '../../../src/agent/model-links.js'
 import type { RunSettings } from '../../../src/sessions/launch.js'
 import { isEmptyProfile, NO_PROFILE, overProfile, profileOf, type ProfileFields, type RunProfile } from '../../../src/sessions/profiles.js'
+import type { ModelRoute } from '../../../src/sessions/model-view.js'
 import type { RunAccount } from '../../../src/sessions/runs.js'
 import { copilotFreeNote } from '../../../src/opencode/support.js'
 import { accountName, folderLabel } from '../accountName.js'
@@ -12,10 +13,10 @@ import { AgentIcon } from '../layout/accountParts.js'
 import { useLive } from '../live/context.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import type { StripLine } from '../ui/fieldStripFit.js'
-import { shortModel } from '../ui/modelLabel.js'
+import { modelTitle, shortModel } from '../ui/modelLabel.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
 import { Select, type SelectOption } from '../ui/Select.js'
-import { ownChoice, pickGroups, pickOf, pickValue, type LaunchChoice, type LaunchWait, type PickGroup } from './launchPick.js'
+import { accountWith, ownChoice, pickGroups, pickOf, pickValue, type LaunchChoice, type LaunchWait, type PickGroup } from './launchPick.js'
 import { ProfileEditor, type ProfileTarget } from './ProfileEditor.js'
 import { providerName } from './settingsRun.js'
 import './launch.css'
@@ -32,6 +33,7 @@ export function waitLine(wait: LaunchWait | null, view: AccountView | undefined,
   const account = folderLabel(view, wait.account)
   const text = wait.why === 'agent' ? t.launch.wait.agent(providerName(wait.agent), account === '' ? providerName(wait.provider) : account)
     : wait.why === 'account' ? t.launch.wait.account(providerName(wait.provider))
+    : wait.why === 'model' ? t.launch.wait.model(account, modelTitle(wait.model))
     : t.launch.wait.limit(account, formatMoment(wait.until, now))
   return { tone: 'warn', text }
 }
@@ -74,8 +76,8 @@ export function LaunchPick({ id, className, choice, fields, above, inheritLabel,
   const chosen = choice.profile ?? above?.chosen ?? null
   const account = choice.account ?? (above === null ? null : { provider: above.provider, key: above.accounts[above.provider] ?? '' })
   const inherited = above !== null && choice.profile === null && choice.account === null && own === null
-  const names = linkedNames(state?.modelNames)
-  const aboveModel = above?.profile.provider ?? null
+  const names = linkedNames(state?.modelNames, state?.modelLacks)
+  const aboveModel = above?.profile ?? null
   const nameOf = (profile: string | null) => (profile === null ? t.launch.noProfile : (profileOf(profiles, profile)?.name ?? t.launch.gone))
 
   // With no profile above, "no profile" is a choice of its own: the account alone.
@@ -109,7 +111,7 @@ export function LaunchPick({ id, className, choice, fields, above, inheritLabel,
         icon: <AgentIcon agent={row.account.provider} />,
         keywords: words,
         group: head,
-        ...(row.free ? { unavailable: say(copilotFreeNote()) } : row.out ? { note: t.launch.signedOut } : row.limit !== null ? { note: t.launch.limitUntil(formatMoment(row.limit, now)) } : {}),
+        ...(row.free ? { unavailable: say(copilotFreeNote()) } : row.out ? { note: t.launch.signedOut } : row.lacks ? { note: t.launch.editor.routes.none } : row.limit !== null ? { note: t.launch.limitUntil(formatMoment(row.limit, now)) } : {}),
       }))
     }),
     ...(onOwn === undefined ? [] : [{ value: NEW_OWN, label: t.launch.own, always: true }]),
@@ -125,8 +127,9 @@ export function LaunchPick({ id, className, choice, fields, above, inheritLabel,
         aside: <span className="tag launch-pick__account">{folderLabel(view, account.key)}</span>,
       }
 
-  /** The account a profile goes with when none is named: the one there is while it runs the model. */
-  const accountFor = (provider: string | null, model: string | null): RunAccount | null => {
+  /** The account a profile goes with when none is named: the one there is while it runs the model, by `routes` where they are known. */
+  const accountFor = ({ provider, model }: ProfileFields, routes: readonly ModelRoute[]): RunAccount | null => {
+    if (provider !== null && routes.length > 0) return accountWith(routes, account, view, above?.accounts, provider)
     if (provider === null || account?.provider === provider) return account
     if (account !== null && model !== null && names.nameOn({ provider, model }, account) !== null) return account
     const key = above?.accounts[provider] ?? view?.accounts.find((entry) => entry.agent === provider)?.key
@@ -166,14 +169,14 @@ export function LaunchPick({ id, className, choice, fields, above, inheritLabel,
         <ProfileEditor
           target={target}
           onClose={() => setTarget(null)}
-          onSaved={(profile) => {
+          onSaved={(profile, routes) => {
             setTarget(null)
             setFresh(profile)
-            take(profile.id, accountFor(profile.provider, profile.model))
+            take(profile.id, accountFor(profile, routes))
           }}
-          onOwn={(mine) => {
+          onOwn={(mine, routes) => {
             setTarget(null)
-            const taken = accountFor(mine.provider ?? aboveModel, mine.model)
+            const taken = accountFor({ ...mine, provider: mine.provider ?? aboveModel?.provider ?? null }, routes)
             onOwn?.(mine, taken === null || above === null ? taken : ownChoice({ profile: above.chosen, account: taken }, above).account)
           }}
         />

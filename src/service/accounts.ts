@@ -35,7 +35,8 @@ import { saveLimits } from '../limits/saved.js'
 import { runOf } from './demo.js'
 import { claudeVersions } from './model-names.js'
 import { LimitsWatcher } from '../limits/watcher.js'
-import { notice, NoticeError, type Notice } from '../notice/notice.js'
+import { list, MODELS_NAMED } from '../notice/en-values.js'
+import { notice, NoticeError, type Notice, type NoticeParams } from '../notice/notice.js'
 import { readJson } from '../packages/plugins.js'
 import { secretCatalog } from '../secrets/catalog.js'
 import { Secrets } from '../secrets/service.js'
@@ -217,7 +218,11 @@ export function wireModels(ctx: MachineContext): ModelCatalog {
 export function wireRequireModel(ctx: MachineContext): (home: AccountHome, start: SessionStart) => Promise<void> {
   return async (home: AccountHome, start: SessionStart) => {
     const refusal = await ctx.models.refusal(home, start.name, start.model)
-    if (refusal !== undefined) throw new NoticeError(refusal)
+    if (refusal === undefined) return
+    const { task, model, account, known } = refusal.params as NoticeParams<'chain.unknownModel'>
+    const more = known.length > MODELS_NAMED ? ` and ${known.length - MODELS_NAMED} more` : ''
+    console.warn(`models: ${task} is to run on ${model}; the account ${account} has ${list(known.slice(0, MODELS_NAMED)) || 'none'}${more}`)
+    throw new NoticeError(refusal)
   }
 }
 
@@ -744,6 +749,15 @@ export function mismatchNotice({ mismatch, account, provider }: RunChoice, task:
   return mismatch.kind === 'agent'
     ? notice('chain.profileAgent', { task, agent: agentName(mismatch.agent), account: name, accountAgent: agentName(provider) })
     : notice('chain.noAccount', { task, agent: agentName(provider), account: name })
+}
+
+/**
+ * The account of a choice that starts nothing, as a person knows it (BTN-2113): the name the user gave it, else its
+ * e-mail, else its folder. One with no folder here is the hub's folder, which the page shows by its name there.
+ */
+export function mismatchedAccount(ctx: Pick<MachineContext, 'account' | 'brief'>, { account, absent }: Pick<RunChoice, 'account' | 'absent'>): string {
+  if (absent !== undefined) return absent
+  return ctx.account.view.accounts.find((entry) => entry.key === account)?.name ?? ctx.brief.accountOf(account)?.email ?? account
 }
 
 export function wireReach(ctx: MachineContext): Reachability {

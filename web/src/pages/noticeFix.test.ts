@@ -70,14 +70,13 @@ describe('noticeFixOf', () => {
     expect(noticeFixOf(notice('chain.modelUnavailable', { model: 'openai/denied' }))).toEqual({ to: 'project', tab: 'sessions' })
     expect(noticeFixOf(notice('chain.opencodeCopilot', {}))).toEqual({ to: 'project', tab: 'sessions' })
     expect(noticeFixOf(notice('copilot.modelUnavailable', { model: 'missing-model' }))).toEqual({ to: 'project', tab: 'sessions' })
-    const unknown = notice('chain.unknownModel', { task: 'ABC-1', model: 'deepseek-v4.1', agent: 'OpenCode', account: 'opencode', known: ['opencode/big-pickle'] })
-    expect(noticeFixOf(unknown)).toEqual({ to: 'project', tab: 'sessions' })
   })
 
-  it('sends a profile and an account that do not go together to the sessions tab of the project', () => {
-    const agents = notice('chain.profileAgent', { task: 'ABC-1', agent: 'Codex', account: 'work', accountAgent: 'Claude Code' })
-    expect(noticeFixOf(agents)).toEqual({ to: 'project', tab: 'sessions' })
-    expect(noticeFixOf(notice('chain.noAccount', { task: 'ABC-1', agent: 'Codex', account: '' }))).toEqual({ to: 'project', tab: 'sessions' })
+  it("sends a launch choice that starts nothing to where the task's launch is chosen (BTN-2113)", () => {
+    const launch = { to: 'launch', task: 'ABC-1' }
+    expect(noticeFixOf(notice('chain.unknownModel', { task: 'ABC-1', model: 'deepseek-v4.1', agent: 'OpenCode', account: 'opencode', known: ['opencode/big-pickle'] }))).toEqual(launch)
+    expect(noticeFixOf(notice('chain.profileAgent', { task: 'ABC-1', agent: 'Codex', account: 'work', accountAgent: 'Claude Code' }))).toEqual(launch)
+    expect(noticeFixOf(notice('chain.noAccount', { task: 'ABC-1', agent: 'Codex', account: '' }))).toEqual(launch)
   })
 
   it('sends an account the shared settings pick to their launch tab', () => {

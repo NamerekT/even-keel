@@ -439,7 +439,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
                 onPick={({ profile, account }) =>
                   editAll([['profile', profile ?? ''], ...(account === null ? [] : ([['provider', account.provider], [`accounts.${account.provider}`, account.key]] as [string, Value][]))])
                 }
-                line={launchError === null ? waitLine(waitOf(undefined, launchSettings(config.profiles, launchForm), state.account, new Date(), linkedNames(state.modelNames)), state.account, new Date()) : { tone: 'error', text: sayAtField(launchError) }}
+                line={launchError === null ? waitLine(waitOf(undefined, launchSettings(config.profiles, launchForm), state.account, new Date(), linkedNames(state.modelNames, state.modelLacks)), state.account, new Date()) : { tone: 'error', text: sayAtField(launchError) }}
               />
             }
           />

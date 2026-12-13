@@ -33,7 +33,7 @@ Which names are one model, and what efforts and window it takes, comes from the 
 
 A new install has a profile for each agent it found. Add your own with **+ Profile** in **Settings** → **Launch profiles**, or with **New profile…** at the end of any **Profile and account** list. A profile is saved as soon as you press **Save** in its window, and a change reaches the next sessions of everything that runs on it. Deleting one that is in use asks what to put in its place.
 
-When the account's agent does not have the profile's model, or the agent has no account, the chain waits and says why; it goes on by itself once you pick a pair that fits.
+An account without the profile's model is marked **no model** in the list. When the account does not have the model, or the agent has no account, the chain waits and says why; **Choose the launch** beside the reason opens the place to pick another, and the chain goes on by itself once the pair fits.
 
 ### A task's own run
 

@@ -11,7 +11,7 @@ import type { ModelRoute, ModelRow, ModelRows } from '../../../src/sessions/mode
 import type { ProfileFields } from '../../../src/sessions/profiles.js'
 import { accessOf, type Access } from '../accounts.js'
 import { t } from '../i18n/index.js'
-import { shortModel } from '../ui/modelLabel.js'
+import { modelTitle } from '../ui/modelLabel.js'
 import { effortsFor, type ProfileDraft } from './profileDraft.js'
 import { providerName } from './settingsRun.js'
 
@@ -32,8 +32,7 @@ export interface ModelOffer {
   efforts: string[] | null
 }
 
-const upper = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1)
-const titleOf = (row: ModelRow): string => (row.latest !== undefined ? upper(shortModel(`${LATEST}${row.latest}`).name) : (row.title ?? row.names[0]!.model))
+const titleOf = (row: ModelRow): string => (row.latest !== undefined ? modelTitle(`${LATEST}${row.latest}`) : (row.title ?? row.names[0]!.model))
 
 /** The level above, every model of `rows`, then each agent's own default. */
 export function modelOffers(rows: readonly ModelRow[], agents: readonly string[]): ModelOffer[] {
@@ -63,7 +62,7 @@ export function offerOf(offers: readonly ModelOffer[], draft: DraftModel): Model
 /** What the field shows of the draft. */
 export function modelText(offers: readonly ModelOffer[], draft: DraftModel): string {
   if (draft.provider === '') return ''
-  return offerOf(offers, draft)?.text ?? (draft.model === '' ? t.launch.editor.agentDefault(providerName(draft.provider)) : isLatest(draft.model) ? upper(shortModel(draft.model).name) : draft.model)
+  return offerOf(offers, draft)?.text ?? (draft.model === '' ? t.launch.editor.agentDefault(providerName(draft.provider)) : isLatest(draft.model) ? modelTitle(draft.model) : draft.model)
 }
 
 /** The refusal with its model named as the field shows it, not by the id the service judges: the agent's default too. */

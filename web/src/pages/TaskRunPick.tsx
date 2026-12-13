@@ -74,7 +74,7 @@ export function TaskRunPick({ task, live, onChanged }: Props) {
           fields={draft}
           onPick={(choice) => setDraft(withLaunch(draft, choice))}
           onOwn={(fields, account) => setDraft(withLaunch(draft, { profile: null, account, fields }))}
-          line={waitLine(waitOf(draft, above, state.account, now, linkedNames(state.modelNames)), state.account, now)}
+          line={waitLine(waitOf(draft, above, state.account, now, linkedNames(state.modelNames, state.modelLacks)), state.account, now)}
           disabled={sending}
         />
         {(choices.length > 1 || pinned.length > 0) && (

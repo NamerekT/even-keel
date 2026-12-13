@@ -6,6 +6,7 @@ import { noticesRu } from './notices-ru.js'
 import { fieldsEn } from './fields-en.js'
 import { fieldsRu } from './fields-ru.js'
 import { language, localized, pickLanguage, say, sayAtField, setAccountNames, setLanguage, t } from './index.js'
+import { modelTitle } from '../ui/modelLabel.js'
 import { overageRu } from './overage-ru.js'
 import { plural } from './plural.js'
 import { protectionMessages } from './protection.js'
@@ -81,6 +82,14 @@ describe('say', () => {
     } finally {
       setAccountNames({})
     }
+  })
+
+  it('names the model an account does not have as the page names the model, not by its id (BTN-2113)', () => {
+    const refused = (model: string) => notice('chain.unknownModel', { task: 'ABC-1', model, agent: 'OpenCode', account: 'OpenCode Zen', known: [] })
+    expect(say(refused('claude-opus-5-5'))).toBe('ABC-1 waits: the account OpenCode Zen does not have the model “Opus 5.5”')
+    setLanguage('ru')
+    expect(say(refused('latest:gpt-luna'))).toBe(`ABC-1 ждёт: у аккаунта OpenCode Zen нет модели «${modelTitle('latest:gpt-luna')}»`)
+    expect(say(refused('latest:gpt-luna'))).not.toContain('latest:')
   })
 })
 

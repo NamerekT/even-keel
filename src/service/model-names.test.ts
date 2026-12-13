@@ -30,6 +30,7 @@ const names = () => {
     homes: { list: () => homes, find: (key: string) => homes.find((home) => home.key === key) },
     models: {
       kept: (home: AccountHome) => lists[home.key] ?? null,
+      missing: (home: AccountHome, model: string) => (lists[home.key]?.complete === true && !lists[home.key]!.models.includes(model) ? lists[home.key]!.models : null),
       readLater: (home: AccountHome) => {
         read.push(home.key)
         return undefined
@@ -65,6 +66,19 @@ describe('wireModelNames', () => {
     expect(page.nameOn(OPUS, { provider: 'copilot', key: 'copilot' })).toBe('claude-opus-5.5')
     expect(page.nameOn(OPUS, { provider: 'claude', key: 'claude' })).toBe('claude-opus-5-5')
     expect(page.nameOn(OPUS, { provider: 'codex', key: 'codex' })).toBeNull()
+  })
+
+  it('gives the page the accounts whose list has no such model, a list not read yet says nothing (BTN-2113)', () => {
+    const sol = { provider: 'codex', model: 'gpt-6.1-sol' }
+    expect(names().lacks([sol, OPUS])).toEqual({})
+    lists.codex = { models: ['gpt-6-luna'], complete: true }
+    lists.claude = { models: ['sonnet'], complete: false }
+    const lacks = names().lacks([sol, OPUS, { provider: null, model: null }])
+    expect(lacks).toEqual({ 'codex\ngpt-6.1-sol': ['codex'] })
+    const page = linkedNames({}, lacks)
+    expect(page.lacks(sol, 'codex')).toBe(true)
+    expect(page.lacks(sol, 'other')).toBe(false)
+    expect(page.lacks(OPUS, 'codex')).toBe(false)
   })
 
   it('says whether the model takes an effort', () => {

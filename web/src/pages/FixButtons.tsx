@@ -4,8 +4,10 @@ import type { Notice } from '../../../src/notice/notice.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
-import { issueLink, projectOfPath, projectPath } from '../state.js'
+import { issueLink, projectOfPath, projectPath, taskProject } from '../state.js'
+import { launchPlace } from './launchPick.js'
 import { type NoticeFix, noticeFixOf } from './noticeFix.js'
+import { cardAddress } from './OpenCard.js'
 import { openTab, projectScope, SETTINGS_HASH, SHARED_SCOPE, SHARED_SETTINGS, sourceScope } from './settingsStore.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { linkedProfile } from './ProjectTracker.js'
@@ -44,7 +46,7 @@ export function FixButton({ project, fix, className = 'button button--small noti
   if (fix.to === 'enableProfile') return <SendButton command="profiles/disable" bodies={[{ id: fix.profile, disabled: false }]} label={t.fix.enableProfile} className={className} />
   if (fix.to === 'stopChains') return <SendButton command="chain/stop" bodies={fix.projects.map((each) => ({ project: each }))} label={t.fix.stopChains(fix.projects.length)} className={className} />
   const own = fix.to === 'moves' || fix.to === 'packages' || fix.to === 'milestoneOrder'
-  const target = fix.to === 'project' ? (fix.project ?? project) : own ? project : null
+  const target = fix.to === 'project' ? (fix.project ?? project) : own || fix.to === 'launch' ? project : null
   if ((fix.to === 'project' || own) && target === null) return null
   return (
     <button type="button" className={className} onClick={() => go(fix, target)}>
@@ -54,7 +56,8 @@ export function FixButton({ project, fix, className = 'button button--small noti
 }
 
 /** What the button to a place in the settings or the accounts says. */
-export function fixLabel(fix: Extract<NoticeFix, { to: 'accounts' | 'project' | 'shared' | 'moves' | 'packages' | 'milestoneOrder' }>): string {
+export function fixLabel(fix: Extract<NoticeFix, { to: 'accounts' | 'project' | 'shared' | 'moves' | 'packages' | 'milestoneOrder' | 'launch' }>): string {
+  if (fix.to === 'launch') return t.fix.launch
   if (fix.to === 'milestoneOrder') return t.fix.milestoneOrder
   if (fix.to === 'moves') return t.fix.moves
   if (fix.to === 'packages') return t.fix.packages
@@ -99,9 +102,16 @@ function SendButton({ command, bodies, label, className }: { command: string; bo
 
 /** Opens the place of a fix; `project` — the project of a fix in a project's settings, by its id or its key. */
 export function useFix() {
+  const location = useLocation()
   const navigate = useNavigate()
   const { state } = useLive()
-  return (fix: Exclude<NoticeFix, { to: 'resume' | 'enableProfile' | 'stopChains' | 'gitOn' | 'identity' | 'takeOver' | 'guide' }>, project: string | null) => {
+  return function go(fix: Exclude<NoticeFix, { to: 'resume' | 'enableProfile' | 'stopChains' | 'gitOn' | 'identity' | 'takeOver' | 'guide' }>, project: string | null): void {
+    if (fix.to === 'launch') {
+      const owner = project ?? taskProject(state, fix.task)
+      const place = state === null ? 'project' : launchPlace(state, projectOfPath(state, owner).project, fix.task)
+      if (place === 'task') return cardAddress(location, navigate).open(fix.task)
+      return go(place === 'project' ? { to: 'project', tab: 'sessions' } : { to: 'shared', tab: 'launch' }, owner)
+    }
     if (fix.to === 'accounts') return void navigate('/accounts')
     if (fix.to === 'tracker') return
     if (fix.to === 'shared') {

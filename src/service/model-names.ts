@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import type { AccountHome } from '../account/homes.js'
 import { OPENCODE_VENDORS } from '../agent/model-slots.js'
-import { linkKey, type LinkedNames } from '../agent/model-links.js'
+import { linkKey, type LinkedNames, type ModelLacks } from '../agent/model-links.js'
 import { downloadModelsDev } from '../agent/models-dev-download.js'
 import { ModelsDevStore } from '../agent/models-dev-store.js'
 import { latestFamily, vendorsOf, type ModelNames, type ModelPlace, type NamedModel, type ModelsDev } from '../agent/models-dev.js'
@@ -50,11 +50,34 @@ export interface AccountModelNames extends ModelNames {
    * What the page needs to judge a launch choice by itself (`linkedNames`): the names of these models in every account
    * that takes them by another name than written or is another agent's. The rest of the pairs have no key.
    */
-  links(wants: Iterable<Pick<ProfileFields, 'provider' | 'model'>>): LinkedNames
+  links(wants: Iterable<WantedModel>): LinkedNames
+  /**
+   * The accounts each of these models is known not to be in (BTN-2113), by the rule a launch is refused by: those of its
+   * own agent and those it has a name in. An account of another agent without a name for it is no key: `links` says that.
+   */
+  lacks(wants: Iterable<WantedModel>): ModelLacks
 }
+
+type WantedModel = Pick<ProfileFields, 'provider' | 'model'>
 
 /** The names of a profile's model in this host's account folders (BTN-2105). */
 export function wireModelNames(ctx: NamesContext): AccountModelNames {
+  /** Each model once, with what every folder calls it; a model with nothing to say has no key. */
+  const byModel = <T, R>(wants: Iterable<WantedModel>, one: (home: AccountHome, name: string | null, want: NamedModel) => T[], all: (found: T[]) => R): Record<string, R> => {
+    const places = ctx.homes.list().map((home) => ({ home, place: placeOf(ctx, home) }))
+    const seen = new Set<string>()
+    const told: Record<string, R> = {}
+    for (const { provider, model } of wants) {
+      if (provider === null || model === null) continue
+      const want = { provider, model }
+      const key = linkKey(want)
+      if (seen.has(key)) continue
+      seen.add(key)
+      const found = places.flatMap(({ home, place }) => one(home, nameIn(ctx, want, home, place), want))
+      if (found.length > 0) told[key] = all(found)
+    }
+    return told
+  }
   return {
     nameOn: (want, on) => {
       if (want.provider === on.provider && want.provider !== OPENCODE && latestFamily(want) === null) return want.model
@@ -63,18 +86,9 @@ export function wireModelNames(ctx: NamesContext): AccountModelNames {
       return home?.agent === on.provider ? nameIn(ctx, want, home, placeOf(ctx, home)) : ctx.modelsDev.current.nameOn(want, { agent: on.provider, vendors: vendorsOf(on.provider, OPENCODE_VENDORS) })
     },
     takes: (named, effort) => ctx.modelsDev.current.effortsOf(named)?.includes(effort) ?? true,
-    links: (wants) => {
-      const places = ctx.homes.list().map((home) => ({ home, place: placeOf(ctx, home) }))
-      const links: LinkedNames = {}
-      for (const { provider, model } of wants) {
-        if (provider === null || model === null || links[linkKey({ provider, model })] !== undefined) continue
-        const names = places.flatMap(({ home, place }) => {
-          const name = nameIn(ctx, { provider, model }, home, place)
-          return name === null || (home.agent === provider && name === model) ? [] : [[home.key, name]]
-        })
-        if (names.length > 0) links[linkKey({ provider, model })] = Object.fromEntries(names)
-      }
-      return links
-    },
+    links: (wants) =>
+      byModel(wants, (home, name, want) => (name === null || (home.agent === want.provider && name === want.model) ? [] : [[home.key, name] as const]), (names) => Object.fromEntries(names)),
+    lacks: (wants) =>
+      byModel(wants, (home, name, want) => ((name === null && home.agent !== want.provider) || ctx.models.missing(home, name ?? want.model) === null ? [] : [home.key]), (keys) => keys),
   }
 }

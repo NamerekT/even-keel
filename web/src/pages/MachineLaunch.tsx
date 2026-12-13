@@ -48,7 +48,7 @@ export function useMachineLaunch(state: EvenKeelState, machine: string, project:
     ? { tone: 'error' as const, text: say(failure) }
     : block !== undefined
       ? { tone: 'warn' as const, text: say(block) }
-      : waitLine(waitOf(undefined, here, state.account, now, linkedNames(state.modelNames)), state.account, now)
+      : waitLine(waitOf(undefined, here, state.account, now, linkedNames(state.modelNames, state.modelLacks)), state.account, now)
   return {
     marks: (
       <span className="machine-launch__marks">

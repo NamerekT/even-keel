@@ -1,12 +1,12 @@
-import { linkKey, type LinkedNames } from '../../../src/agent/model-links.js'
+import { linkKey, type LinkedNames, type ModelLacks } from '../../../src/agent/model-links.js'
 import { PROVIDERS } from '../../../src/agent/providers.js'
-import { fail, noticeOf, type Notice } from '../../../src/notice/notice.js'
+import { fail, notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { profileFieldsOf, profileNameOf, type RunProfile } from '../../../src/sessions/profiles.js'
 import { taskRun, type TaskRun } from '../../../src/sessions/runs.js'
 import type { LaunchDraftCheck, ModelRoute, ModelRow, ModelRows } from '../../../src/sessions/model-view.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { runLabelText } from '../../../src/tracker/model.js'
-import { fakeModels } from './fakeAccounts.js'
+import { FAKE_LIMITS, fakeAccount, fakeModels } from './fakeAccounts.js'
 import { changedRunLevels } from './fakeRunLevels.js'
 
 /** The context of the fake's models: a window over it is refused, as the service does. */
@@ -23,7 +23,9 @@ const LINKED: ModelRow[] = [
   { title: 'Claude Haiku 5.5', efforts: [], names: [{ provider: 'claude', model: 'claude-haiku-5-5' }] },
   { latest: 'gpt-sol', title: null, efforts: EFFORTS, names: [{ provider: 'codex', model: 'latest:gpt-sol' }, { provider: 'opencode', model: 'latest:gpt-sol' }, { provider: 'copilot', model: 'latest:gpt-sol' }] },
   { title: 'GPT-6.1 Sol', efforts: EFFORTS, names: [{ provider: 'codex', model: 'gpt-6.1-sol' }, { provider: 'opencode', model: 'openai/gpt-6.1-sol' }, { provider: 'copilot', model: 'gpt-6.1-sol' }] },
-  { title: 'GPT-6 Luna', efforts: ['low', 'medium', 'high'], names: [{ provider: 'codex', model: 'gpt-6-luna' }] },
+  // Every agent names the family, only Codex has a version of it: the accounts without a profile's model (BTN-2113).
+  { latest: 'gpt-luna', title: null, efforts: ['low', 'medium', 'high'], names: [{ provider: 'codex', model: 'latest:gpt-luna' }, { provider: 'opencode', model: 'latest:gpt-luna' }] },
+  { title: 'GPT-6 Luna',efforts: ['low', 'medium', 'high'], names: [{ provider: 'codex', model: 'gpt-6-luna' }] },
 ]
 
 /** `launch/models`: the models of the fake's accounts, a row each. */
@@ -40,9 +42,8 @@ const rowOf = (provider: string | null, model: string | null) => LINKED.find((ro
 
 /** The names of the fake's profiles in the accounts of other agents (`EvenKeelState.modelNames`). */
 export function fakeModelNames(state: EvenKeelState): LinkedNames {
-  const wants = [...state.config.profiles, ...Object.values(state.runs).flatMap((runs) => Object.values(runs))]
   return Object.fromEntries(
-    wants.flatMap(({ provider, model }) => {
+    wantsOf(state).flatMap(({ provider, model }) => {
       const row = provider === null || model === null ? undefined : rowOf(provider, model)
       if (row === undefined) return []
       const names = state.account.accounts.flatMap((entry) => {
@@ -52,6 +53,34 @@ export function fakeModelNames(state: EvenKeelState): LinkedNames {
       return [[linkKey({ provider: provider!, model: model! }), Object.fromEntries(names)]]
     }),
   )
+}
+
+const wantsOf = (state: EvenKeelState) => [...state.config.profiles, ...Object.values(state.runs).flatMap((runs) => Object.values(runs))]
+
+/** The fake's accounts of a model's own agent that do not have it (`EvenKeelState.modelLacks`). */
+export function fakeModelLacks(state: EvenKeelState): ModelLacks {
+  return Object.fromEntries(
+    wantsOf(state).flatMap(({ provider, model }) => {
+      const row = rowOf(provider, model)
+      if (row === undefined || namedIn(row, provider!) !== undefined) return []
+      return [[linkKey({ provider: provider!, model: model! }), state.account.accounts.filter((entry) => entry.agent === provider).map((entry) => entry.key)]]
+    }),
+  )
+}
+
+/** `?chain=unknownModel`: ABC-6 runs on a profile its OpenCode account has no model for, and ABC's chain waits on it (BTN-2113). */
+export function withUnknownModel(state: EvenKeelState): EvenKeelState {
+  const profile: RunProfile = { id: 'luna', name: 'GPT Luna', provider: 'opencode', model: 'latest:gpt-luna', effort: 'high', window: null, prompt: null }
+  const { accounts } = fakeAccount('opencode', false, FAKE_LIMITS)
+  const account = { ...state.account, accounts: accounts.map((entry) => (entry.key === 'opencode' ? { ...entry, name: 'OpenCode Zen' } : entry)) }
+  const error = notice('chain.unknownModel', { task: 'ABC-6', model: profile.model!, agent: 'OpenCode', account: 'opencode', known: ['opencode/big-pickle'] })
+  return {
+    ...state,
+    account,
+    runs: { ...state.runs, ABC: { ...state.runs.ABC, 'ABC-6': taskRun({ profile: profile.id, account: { provider: 'opencode', key: 'opencode' } }) } },
+    config: { ...state.config, profiles: [...state.config.profiles, profile] },
+    chain: { ...state.chain, active: state.chain.active.map((lane) => (lane.project === 'ABC' ? { ...lane, current: null, paused: true, error } : lane)) },
+  }
 }
 
 /** The row's name in the agent, "the latest" already a version. */

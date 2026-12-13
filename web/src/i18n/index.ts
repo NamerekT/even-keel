@@ -7,6 +7,7 @@ import { ru, type Messages } from './ru.js'
 import { overageEn } from './overage-en.js'
 import { overageRu } from './overage-ru.js'
 import { localMoment } from '../moment.js'
+import { modelTitle } from '../ui/modelLabel.js'
 
 export type { Messages }
 
@@ -74,6 +75,7 @@ const spentShown = (p: SpentParams): SpentParams => ({
 function pageTexts(): NoticeTexts {
   return {
     ...t.notice,
+    'chain.unknownModel': (p) => t.notice['chain.unknownModel']({ ...p, model: modelTitle(p.model) }),
     'chain.limitSpent': (p) => t.notice['chain.limitSpent'](spentShown(p)),
     'chain.limitHeld': (p) => t.notice['chain.limitHeld'](spentShown(p)),
     'changelog.limitSpent': (p) => t.notice['changelog.limitSpent']({ ...p, until: p.until === undefined ? undefined : localMoment(p.until, new Date(), language) }),

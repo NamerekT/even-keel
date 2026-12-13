@@ -192,6 +192,7 @@ export const ru = {
   },
   events: eventsRu,
   fix: {
+    launch: 'Выбрать запуск',
     project: 'Открыть настройки проекта',
     shared: 'Открыть настройку',
     trackers: 'Открыть Настройки → Трекеры и CI',

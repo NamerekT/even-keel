@@ -15,14 +15,19 @@ describe('noticesEn', () => {
     expect(englishOf(notice('account.usedByApp', { app: 'VS Code' }))).toMatch(/^claude: /)
   })
 
-  it('names eight models of a missing one and counts the rest, in both languages', () => {
-    const known = Array.from({ length: 11 }, (_, at) => `openai/m${at}`)
-    const refused = notice('chain.unknownModel', { task: 'ABC-1', model: 'openai/x', agent: 'OpenCode', account: 'Demo', known })
-    expect(page(refused)).toContain('it has openai/m0, openai/m1, openai/m2, openai/m3, openai/m4, openai/m5, openai/m6, openai/m7 and 3 more)')
-    expect(renderNotice(refused, noticesRu)).toContain('есть openai/m0, openai/m1, openai/m2, openai/m3, openai/m4, openai/m5, openai/m6, openai/m7 и ещё 3.')
-    const few = notice('chain.unknownModel', { task: 'ABC-1', model: 'openai/x', agent: 'OpenCode', account: 'Demo', known: known.slice(0, 8) })
-    expect(page(few)).toContain('it has openai/m0, openai/m1, openai/m2, openai/m3, openai/m4, openai/m5, openai/m6, openai/m7)')
-    expect(renderNotice(few, noticesRu)).toContain('openai/m7.')
+  it('says in one short phrase why a launch choice starts nothing, with no list of models and no advice: the button is beside it (BTN-2113)', () => {
+    const model = notice('chain.unknownModel', { task: 'ABC-1', model: 'Latest GPT Luna', agent: 'OpenCode', account: 'OpenCode Zen', known: ['opencode/big-pickle'] })
+    expect(page(model)).toBe('ABC-1 waits: the account OpenCode Zen does not have the model “Latest GPT Luna”')
+    expect(russian(model)).toBe('ABC-1 ждёт: у аккаунта OpenCode Zen нет модели «Latest GPT Luna»')
+    const agents = notice('chain.profileAgent', { task: 'ABC-1', agent: 'Codex', account: 'Work', accountAgent: 'Claude' })
+    expect(page(agents)).toBe('ABC-1 waits: its profile is for Codex, and the account Work is of Claude')
+    expect(russian(agents)).toBe('ABC-1 ждёт: профиль — для Codex, а аккаунт Work — Claude')
+    const gone = notice('chain.noAccount', { task: 'ABC-1', agent: 'Codex', account: 'Work' })
+    expect(page(gone)).toBe('ABC-1 waits: there is no Codex account Work')
+    expect(russian(gone)).toBe('ABC-1 ждёт: аккаунта Codex Work нет')
+    const none = notice('chain.noAccount', { task: 'ABC-1', agent: 'Codex', account: '' })
+    expect(page(none)).toBe('ABC-1 waits: no Codex account is chosen')
+    expect(russian(none)).toBe('ABC-1 ждёт: аккаунт Codex не выбран')
   })
 
   it("names Codex and keeps the prompt's area prefix", () => {

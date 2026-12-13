@@ -109,9 +109,9 @@ export const noticesRu: NoticeTexts = {
   'session.cutOffShort': () => 'ход оборвал перезапуск',
   'chain.noSession': (p) => `у ${p.task} нет известной сессии`,
   'chain.profileAgent': (p) =>
-    `Профиль ${p.task} — для ${p.agent}, а аккаунт ${p.account} — ${p.accountAgent}. Выберите аккаунт ${p.agent} или другой профиль в «Запуске» на карточке задачи или в настройках сессий — цепочка пойдёт дальше сама`,
+    `${p.task} ждёт: профиль — для ${p.agent}, а аккаунт ${p.account} — ${p.accountAgent}`,
   'chain.noAccount': (p) =>
-    `${p.task} должна идти на аккаунте ${p.agent}${p.account === '' ? ', но он не выбран в настройках' : ` ${p.account}, но его нет среди аккаунтов`}. Добавьте его или выберите другой в «Запуске» на карточке задачи или в настройках сессий — цепочка пойдёт дальше сама`,
+    `${p.task} ждёт: ${p.account === '' ? `аккаунт ${p.agent} не выбран` : `аккаунта ${p.agent} ${p.account} нет`}`,
   'profile.name': (p) => `Профилю запуска нужно название, до ${p.limit} знаков`,
   'profile.nameTaken': (p) => `Профиль «${p.name}» уже есть — дайте этому другое название`,
   'profile.unknown': (p) => `Профиля запуска «${p.name}» нет; ${p.known.length === 0 ? 'профилей нет' : `есть ${list(p.known)}`}`,
@@ -128,7 +128,7 @@ export const noticesRu: NoticeTexts = {
   'run.unknownEffort': (p) =>
     `усилие ${p.effort} неизвестно${p.provider === '' ? '' : ` провайдеру ${p.provider}`}; ${p.known.length === 0 ? 'у этого провайдера усилия нет' : `можно указать ${list(p.known)}`}`,
   'chain.unknownModel': (p) =>
-    `${p.task} должна идти на модели ${p.model}, но у аккаунта ${p.account} (${p.agent}) её нет — есть ${list(p.known.slice(0, MODELS_NAMED)) || 'никаких'}${p.known.length > MODELS_NAMED ? ` и ещё ${p.known.length - MODELS_NAMED}` : ''}. Смените модель в её профиле запуска или выберите другой профиль в «Запуске» на карточке задачи или в настройках сессий — цепочка пойдёт дальше сама`,
+    `${p.task} ждёт: у аккаунта ${p.account} нет модели «${p.model}»`,
   'chain.opencodeCopilot': () => 'OpenCode не работает на Copilot Free. Перейдите на платный Copilot или выберите другой аккаунт в настройках сессий, а если он выбран у самой задачи — в «Запуске» на её карточке, и снимите цепочку с паузы.',
   'account.opencodeCopilot': () => 'OpenCode не работает на Copilot Free: нужен платный план Copilot',
   'chain.modelUnavailable': (p) => `Аккаунту ChatGPT недоступна модель ${p.model} через ${p.agent ?? 'OpenCode'}. Выберите другой профиль запуска или аккаунт в настройках сессий, а если у задачи свой — в «Запуске» на её карточке. Нажмите «Новая сессия» и снимите цепочку с паузы.`,

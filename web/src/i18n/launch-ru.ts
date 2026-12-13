@@ -63,6 +63,7 @@ export const launchRu = {
     limit: (account: string, at: string) => `Ждёт: лимит ${account} до ${at}`,
     agent: (agent: string, account: string) => `Ждёт: профиль для ${agent}, а аккаунт ${account} — нет. Выберите аккаунт ${agent}`,
     account: (agent: string) => `Ждёт: нет аккаунта ${agent}. Выберите другой`,
+    model: (account: string, model: string) => `Ждёт: у аккаунта ${account} нет модели «${model}». Выберите другой`,
   },
   table: {
     add: '+ Профиль',

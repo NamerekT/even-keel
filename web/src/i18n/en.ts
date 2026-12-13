@@ -184,6 +184,7 @@ export const en: Messages = {
   },
   events: eventsEn,
   fix: {
+    launch: 'Choose the launch',
     project: 'Open the project’s settings',
     shared: 'Open the setting',
     trackers: 'Open Settings → Trackers and CI',

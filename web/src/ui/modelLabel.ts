@@ -55,6 +55,12 @@ export function shortModel(model: string, title?: string | null): { name: string
   return { name: id.startsWith('gpt-') ? `GPT-${id.slice(4)}` : modelVersionLabel(id), free }
 }
 
+/** A model named on its own, as the profile's window does: "Latest GPT Luna", "Opus 5.5". */
+export function modelTitle(model: string): string {
+  const { name } = shortModel(model)
+  return name.slice(0, 1).toUpperCase() + name.slice(1)
+}
+
 /** The tip's text of a model: its full name and id, or the id alone when the name is the id. */
 export function modelTip(model: string, title?: string | null): string {
   const name = title?.trim() || shortModel(model).name

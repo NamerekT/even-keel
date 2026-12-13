@@ -77,9 +77,10 @@ export const en = {
   'signIn.notOut': () => 'The session is no longer refused for its sign-in, so there is nothing to sign in to. Write to it in the chat.',
   'chain.noSession': (p: { task: string }) => `chain: no session of ${p.task} is known`,
   'chain.profileAgent': (p: { task: string; agent: string; account: string; accountAgent: string }) =>
-    `chain: the profile of ${p.task} runs on ${p.agent}, and its account ${p.account} is of ${p.accountAgent}; pick an account of ${p.agent} or another profile in Launch on the task's card or in the session settings, and the chain goes on by itself`,
+    `chain: ${p.task} waits: its profile is for ${p.agent}, and the account ${p.account} is of ${p.accountAgent}`,
+  /** `account` empty — the settings name none. */
   'chain.noAccount': (p: { task: string; agent: string; account: string }) =>
-    `chain: ${p.task} is to run on the ${p.agent} account ${p.account === '' ? 'of the settings, and they name none' : `${p.account}, which is not among the accounts`}; add it, or pick another account in Launch on the task's card or in the session settings, and the chain goes on by itself`,
+    `chain: ${p.task} waits: ${p.account === '' ? `no ${p.agent} account is chosen` : `there is no ${p.agent} account ${p.account}`}`,
   'profile.name': (p: { limit: number }) => `a launch profile needs a name of up to ${p.limit} characters`,
   'profile.nameTaken': (p: { name: string }) => `there is a launch profile ${p.name} already; give this one another name`,
   'profile.unknown': (p: { name: string; known: string[] }) => `there is no launch profile ${p.name}; ${p.known.length === 0 ? 'there are none' : `there are ${list(p.known)}`}`,
@@ -95,8 +96,9 @@ export const en = {
   'run.modelWithoutProvider': (p: { model: string }) => `the model ${p.model} needs a provider: name the provider of the run with it`,
   'run.unknownEffort': (p: { effort: string; provider: string; known: string[] }) =>
     `the effort ${p.effort} is not known${p.provider === '' ? '' : ` to ${p.provider}`}; ${p.known.length === 0 ? 'this provider takes none' : `it takes ${list(p.known)}`}`,
+  /** `known` — what the account has, the nearest first: only for the log (`wireRequireModel`), not for the text (BTN-2113). */
   'chain.unknownModel': (p: { task: string; model: string; agent: string; account: string; known: string[] }) =>
-    `chain: ${p.task} is to run on ${p.model}, which the ${p.agent} account ${p.account} does not have (it has ${list(p.known.slice(0, MODELS_NAMED)) || 'none'}${p.known.length > MODELS_NAMED ? ` and ${p.known.length - MODELS_NAMED} more` : ''}); change its profile's model or pick another one in Launch on the task's card or in the session settings: the chain goes on by itself`,
+    `chain: ${p.task} waits: the account ${p.account} does not have the model “${p.model}”`,
   'chain.opencodeCopilot': () => 'OpenCode does not run on Copilot Free. Upgrade the Copilot plan, or pick another account in the session settings, and in Launch on the task’s card if it names this one, then resume the chain.',
   'chain.modelUnavailable': (p: { model: string; agent?: string }) => `The ChatGPT account cannot run ${p.model} through ${p.agent ?? 'OpenCode'}. Pick another launch profile or account in the session settings, or in Launch on the task’s card if it has its own. Use New session, then resume the chain.`,
   'account.opencodeCopilot': () => 'OpenCode does not run on Copilot Free: it needs a paid Copilot plan',
