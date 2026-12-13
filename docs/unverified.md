@@ -374,6 +374,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 408 | [A cloud folder found on a machine by its cloud account](unverified/machines.md#a-cloud-folder-found-on-a-machine-by-its-cloud-account-ekr-172) | Claude on Bedrock, Vertex or Foundry on a hub and a machine elsewhere, folders named apart | the machine's folder is not found and the project pauses on `machines.accountAbsent`; link the folders by hand | — |
 | 410 | [A sign-in again as another account](unverified/accounts.md#a-sign-in-again-as-another-account-ekr-183) | a signed-in Claude folder on macOS signed in again as another account (Linux checked, Claude and Codex, on the hub and a machine) | the folder loses its own sign-in; sign in again in a private window | — |
 | 414 | [A usage-billed Claude seat's monthly spend limit](unverified/claude-limits.md#a-usage-billed-claude-seats-monthly-spend-limit-ekr-193) | Claude Enterprise seats billed by usage | the card shows a wrong reset of the month, or holds the account when its limit is not spent | — |
+| 448 | [The checkpoint ask before and after a compaction](unverified/sessions.md#the-checkpoint-ask-before-and-after-a-compaction-ekr-206) | every long Claude Code chain task | a session compacts before its handoff, or hands over right after a compaction: the task goes on, paid for twice; lower the checkpoint shares | — |
 
 ### Waiting for the event / not checked by choice
 

@@ -165,7 +165,8 @@ export const sharedEn = {
   checkpointTokensPlaceholder: 'by the calibration',
   checkpointShares: 'Checkpoint thresholds, % of the window',
   checkpointSharesHint:
-    "The most of the session's context window each nudge of the agent-bridge plugin may come at, whole percents with first < late < hard: the first nudge, the later ones, the hard threshold of a held task. A share only lowers the plugin's own threshold (250,000 late and 300,000 hard, or its variables), never raises it past them. A pinned threshold in tokens ignores the shares.",
+    "The most of the session's context window each nudge of the agent-bridge plugin may come at, whole percents with first < late < hard: the first nudge, the later ones, the hard threshold of a held task. A share only lowers the plugin's own threshold (250,000 late and 300,000 hard, or its variables), never raises it past them. A nudge comes no closer than 45k to the agent's own compaction (Claude Code compacts about 32k short of the window), on a small window no closer than a quarter of the way to it: with a 250k window, at 173k at the latest. A threshold lowered this way is named under its field. A pinned threshold in tokens ignores the shares.",
+  shareInForce: (tokens: string) => `at most ${tokens}`,
   shareFirst: 'First',
   shareLate: 'Late',
   shareHard: 'Hard',

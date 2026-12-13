@@ -136,7 +136,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         const feed = await feedOf(sessionId)
         return feed === undefined ? null : noteWritten(feed.lines)
       },
-      context: async (sessionId) => ({ context: ctx.monitor.contextOf(sessionId) ?? null, compactAt: ctx.monitor.compactAtOf(sessionId) }),
+      context: async (sessionId) => ({ context: (await ctx.monitor.contextOf(sessionId)) ?? null, compactAt: ctx.monitor.compactAtOf(sessionId) }),
     },
     chat: {
       post: async (task, sessionId, text, files) => void ctx.mailbox.post(task, sessionId, text, files),

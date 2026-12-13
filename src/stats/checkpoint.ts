@@ -74,8 +74,13 @@ export const DEFAULT_SHARES: Readonly<CheckpointShares> = Object.freeze({ first:
  */
 export const CLAUDE_COMPACTION_GAP = 32_000
 const COMPACTION_GAP: Readonly<Record<string, number>> = { [CLAUDE]: CLAUDE_COMPACTION_GAP }
-/** How far before that point the thresholds come at most: room for a large tool result and the note. */
-const BEFORE_COMPACTION = { first: 30_000, late: 30_000, hard: 15_000 } as const
+/**
+ * How far before that point every threshold comes at least: room for two or three steps of 10–20k and the note
+ * (EKR-206: 30k, and 15k for a held task, let the compaction come first). On a small window at most a quarter of the
+ * point, or the threshold would fall to the context a session starts its work with.
+ */
+const BEFORE_COMPACTION = 45_000
+const marginOf = (point: number) => Math.min(BEFORE_COMPACTION, point / 4)
 
 const thousands = (tokens: number) => Math.floor(tokens / 1000) * 1000
 const shareOf = (window: number, percent: number) => thousands((window * percent) / 100)
@@ -83,7 +88,7 @@ const shareOf = (window: number, percent: number) => thousands((window * percent
 /**
  * The thresholds of one session: a default or calibrated one over the share of its window goes down to it, and
  * it, the late and the hard ones are capped by theirs and, for an agent whose compaction is measured, by that
- * point less their margin. One pinned in the settings stays as it is, past the window too, with the hook's own
+ * point less the margin. One pinned in the settings stays as it is, past the window too, with the hook's own
  * later thresholds: whoever pinned it meant it. `compactAt` — where Even Keel set the session to compact (a Codex
  * session started with `codexAutoCompactWindow`), over the agent's measured gap.
  */
@@ -97,9 +102,9 @@ export function withinWindow(
   if (window === null || threshold.source === 'config') return { ...threshold, late: null, hard: null }
   const gap = agent === null ? undefined : COMPACTION_GAP[agent]
   const point = compactAt ?? (gap === undefined ? undefined : window - gap)
-  const capped = (key: keyof typeof BEFORE_COMPACTION) => {
+  const capped = (key: keyof CheckpointShares) => {
     const share = shareOf(window, shares[key])
-    return point === undefined ? share : Math.min(share, thousands(point - BEFORE_COMPACTION[key]))
+    return point === undefined ? share : Math.min(share, thousands(point - marginOf(point)))
   }
   const cap = capped('first')
   const first = threshold.first > cap ? { first: cap, source: 'window' as const } : threshold

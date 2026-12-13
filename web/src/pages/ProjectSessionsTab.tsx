@@ -1,3 +1,4 @@
+import { CLAUDE } from '../../../src/claude/name.js'
 import { DEFAULT_PROTECTION } from '../../../src/sessions/protection.js'
 import type { EvenKeelState, ProjectForm, SharedForm } from '../../../src/state.js'
 import { LANGUAGES } from '../../../src/language.js'
@@ -7,6 +8,7 @@ import { Select } from '../ui/Select.js'
 import { SuggestField } from '../ui/SuggestField.js'
 import { TokensInput } from '../ui/TokensInput.js'
 import { tokensShown } from '../ui/tokens.js'
+import { checkpointCuts, liveClaudeWindow } from './checkpointCuts.js'
 import { PackagesButton } from './PackagesButton.js'
 import { ProjectStandards } from './ProjectStandards.js'
 import { ProtectionSettings } from './ProtectionSettings.js'
@@ -17,7 +19,7 @@ import { checkpointOf, CLI_TTL, compactWindowOf, standardRows, switchOf, WINDOW_
 import type { PanelFields } from './projectSettingsFields.js'
 import { labelOf, standardsShown, ttlLabel } from './projectSettingsDraft.js'
 import { protectionText } from './protectionDraft.js'
-import { ErrorStrip, Field, FieldHead, fieldId, FieldNote, Inherit, ModelStrip, Section, SHARE_KEYS, shareOf, sharesText, SwitchField } from './settingsParts.js'
+import { ErrorStrip, Field, FieldHead, fieldId, FieldNote, Inherit, ModelStrip, Section, SHARE_KEYS, shareOf, ShareStrip, sharesOf, sharesText, SwitchField } from './settingsParts.js'
 import { SectionLabel } from '../ui/blocks.js'
 import { accountOptions, accountVendorName, modelKey, providerName, WINDOW_KEYS } from './settingsRun.js'
 import { modelsReading, offersOf, type ModelAnswer } from './useModels.js'
@@ -50,6 +52,13 @@ export function ProjectSessionsTab({
   // The shares turned own or shared: one undo in the group's head; while they stay own, each share has its own.
   const sharesTurned = on('ownShares') !== draft.base.ownShares
   const handoffsOff = !(switchOf(text('contextHandoffs')) ?? shared.contextHandoffs)
+  const claudeWindow = on('ownAutoCompact') ? compactWindowOf(text('autoCompactWindow')) : shared.autoCompactWindow
+  const liveWindow = state === null || form.autoCompactWindow !== null ? null : liveClaudeWindow(state.sessions, state.tasks, (each) => each === project)
+  const pinned = (on('ownCheckpoint') ? text('checkpointTokens') : sharedCheckpoint).trim() !== ''
+  const cuts = checkpointCuts(
+    handoffsOff || pinned || (text('provider') || shared.provider) !== CLAUDE ? null : claudeWindow === null ? liveWindow : claudeWindow,
+    sharesOf(on('ownShares') ? draft.edit : sharedShares),
+  )
   // A provider's model field is the one of the slot of the account its row runs on (BTN-984).
   const slotKey = (provider: string) => modelKey(state?.account, provider, rowAccount(provider))
   const sharedModelOf = (key: string) => shared.models[key.slice('models.'.length)] ?? t.settings.cliDefault
@@ -266,9 +275,11 @@ export function ProjectSessionsTab({
               {SHARE_KEYS.map((key) => (
                 <div key={key} className={marks.box(key)}>
                   <FieldHead label={t.shared[key]} htmlFor={fieldId(key)} mark={sharesTurned ? null : marks.note(key)} />
-                  {number(key, on('ownShares') ? text(key) : sharedShares[key], on('ownShares') && shareOf(text(key)) === undefined, (value) => ownEdit('ownShares', sharedShares)(key, value), {
-                    disabled: handoffsOff,
-                  })}
+                  <ShareStrip cut={cuts[key]}>
+                    {number(key, on('ownShares') ? text(key) : sharedShares[key], on('ownShares') && shareOf(text(key)) === undefined, (value) => ownEdit('ownShares', sharedShares)(key, value), {
+                      disabled: handoffsOff,
+                    })}
+                  </ShareStrip>
                 </div>
               ))}
             </div>

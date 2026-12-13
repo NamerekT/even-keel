@@ -69,6 +69,14 @@ A token count — `stats.checkpointTokens`, `autoCompactWindow`, `codexAutoCompa
 - It takes `300000`, `300,000`, `30.000`, `300 000`, `300k`/`300к`, `1.5k` and `1m`, groups the thousands with a comma while they are typed, keeps the caret among the same digits, takes a Backspace or Delete on a separator for the digit beside it, and turns `300k` into digits on blur.
 - The draft holds the digits without separators, so a count typed back as it was is no change.
 
+### The threshold under a share
+
+A checkpoint share that Claude's own compaction brings down ([checkpoint](../sessions/checkpoint.md), "Before the compaction") has the threshold in force in a strip under its field, "at most 173k" (EKR-206): `ShareStrip`, the numbers from `checkpointCuts` (`web/src/pages/checkpointCuts.ts`), which calls the service's own `withinWindow`.
+
+- It follows the draft: the shares, the switch of the handoffs, the pinned threshold, the provider and Claude's auto-compaction window.
+- With no window set, the window is the largest one of the live Claude sessions the form speaks for (`liveClaudeWindow`): the project's own ones, or for the shared form those of projects without a window of their own. None live — no strip.
+- No strip where the calibration's ceiling (250k) or the plugin's own late and hard thresholds (250k, 300k) come first anyway, as with a 1M window; with handoffs off or a pinned threshold; and with another default provider.
+
 ## Choosing a provider
 
 The Agent section in project settings → Sessions and shared settings → Providers and models uses `ProviderChoices`: one block per offered provider, with its model and account (also execution and CLI version in shared settings).

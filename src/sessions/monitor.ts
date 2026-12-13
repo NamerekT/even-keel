@@ -54,6 +54,8 @@ interface Tracked {
 export class SessionMonitor {
   private readonly tracked = new Map<string, Tracked>()
   private readonly tails = new Map<string, SessionTail>()
+  /** The last read of each tail, under way or done (`readTail`). */
+  private readonly reading = new WeakMap<SessionTail, Promise<void>>()
   private readonly jobIds: JobIds = new Map()
   private readonly activity = new TurnActivity()
   /** The sessions the chain is resuming: shown working, not finished, while the daemon respawns them. */
@@ -109,9 +111,25 @@ export class SessionMonitor {
     })
   }
 
-  /** The context of a live session as of the last poll; `undefined` — its transcript is not followed. */
-  contextOf(sessionId: string): number | undefined {
-    return this.tails.get(sessionId)?.summary().contextTokens
+  /**
+   * The context of a live session now: what its transcript got since the last poll is read first, or a hook's question
+   * right after a compaction would get the size before it (EKR-206). `undefined` — its transcript is not followed, or
+   * the model has not answered since the compaction.
+   */
+  async contextOf(sessionId: string): Promise<number | undefined> {
+    const tail = this.tails.get(sessionId)
+    if (tail === undefined) return undefined
+    await this.readTail(tail).catch(this.options.onError)
+    const summary = tail.summary()
+    return summary.contextEstimated === true ? undefined : summary.contextTokens
+  }
+
+  /** One read of a tail at a time: two at once would take the same lines twice. */
+  private readTail(tail: SessionTail): Promise<void> {
+    const before = this.reading.get(tail) ?? Promise.resolve()
+    const next = before.catch(() => {}).then(() => tail.read())
+    this.reading.set(tail, next)
+    return next
   }
 
   contextWindowOf(sessionId: string): number | null {
@@ -201,7 +219,7 @@ export class SessionMonitor {
       const tracked = new Set([...this.tracked.values()].map(({ agent }) => agent.sessionId))
       const live = new Set(agents.map((agent) => agent.sessionId))
       for (const id of this.tails.keys()) if (!live.has(id) && !tracked.has(id)) this.tails.delete(id)
-      const reads = await Promise.allSettled([...this.tails.values()].map((tail) => tail.read()))
+      const reads = await Promise.allSettled([...this.tails.values()].map((tail) => this.readTail(tail)))
       for (const read of reads) if (read.status === 'rejected') this.options.onError(read.reason)
       this.activity.sweep(live)
       const dated = await Promise.all(agents.map((agent) => this.activity.read(agent, this.tails.get(agent.sessionId)!, Date.now())))

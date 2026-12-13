@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkpointThreshold, DEFAULT_FIRST, DEFAULT_SHARES, withinWindow, type CheckpointMeasure } from './checkpoint.js'
+import { checkpointThreshold, CLAUDE_COMPACTION_GAP, DEFAULT_FIRST, DEFAULT_SHARES, withinWindow, type CheckpointMeasure } from './checkpoint.js'
 
 describe('withinWindow', () => {
   it('lowers a default or calibrated threshold to the share of the session window, marking it so', () => {
@@ -26,27 +26,38 @@ describe('withinWindow', () => {
   })
 
   it('keeps the late and hard thresholds of a Claude session before its compaction, about 32k short of the window', () => {
-    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 250_000, DEFAULT_SHARES, 'claude')).toEqual({ first: 180_000, source: 'window', late: 188_000, hard: 203_000 })
-    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 200_000, DEFAULT_SHARES, 'claude')).toMatchObject({ late: 138_000, hard: 153_000 })
-    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 258_400, DEFAULT_SHARES, 'claude')).toMatchObject({ late: 196_000, hard: 211_000 })
+    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 250_000, DEFAULT_SHARES, 'claude')).toEqual({ first: 173_000, source: 'window', late: 173_000, hard: 173_000 })
+    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 258_400, DEFAULT_SHARES, 'claude')).toMatchObject({ late: 181_000, hard: 181_000 })
+  })
+
+  it('leaves a small window its work: the margin is at most a quarter of the compaction point (EKR-206)', () => {
+    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 200_000, DEFAULT_SHARES, 'claude')).toEqual({ first: 126_000, source: 'window', late: 126_000, hard: 126_000 })
+    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 150_000, DEFAULT_SHARES, 'claude')).toMatchObject({ first: 88_000, late: 88_000, hard: 88_000 })
+  })
+
+  it.each([100_000, 150_000, 200_000, 250_000, 400_000, 1_000_000])('keeps first ≤ late ≤ hard on a window of %i', (window) => {
+    const { first, late, hard } = withinWindow({ first: 999_999, source: 'calibrated' }, window, DEFAULT_SHARES, 'claude')
+    expect(first).toBeLessThanOrEqual(late!)
+    expect(late).toBeLessThanOrEqual(hard!)
+    expect(hard).toBeLessThan(window - CLAUDE_COMPACTION_GAP)
   })
 
   it('keeps the thresholds of a Codex session before the compaction point Even Keel set, and only the shares without one', () => {
     const claude = withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 250_000, DEFAULT_SHARES, 'claude')
     expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 250_000, DEFAULT_SHARES, 'codex', 218_000)).toEqual(claude)
-    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 237_500, DEFAULT_SHARES, 'codex', 218_000)).toMatchObject({ late: 188_000, hard: 203_000 })
+    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 237_500, DEFAULT_SHARES, 'codex', 218_000)).toMatchObject({ late: 173_000, hard: 173_000 })
     expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 250_000, DEFAULT_SHARES, 'codex')).toMatchObject({ late: 212_000, hard: 237_000 })
   })
 
   it('takes the share when it comes before the compaction', () => {
-    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 400_000, DEFAULT_SHARES, 'claude')).toMatchObject({ late: 338_000, hard: 353_000 })
+    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 400_000, DEFAULT_SHARES, 'claude')).toMatchObject({ late: 323_000, hard: 323_000 })
     expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 400_000, { first: 50, late: 60, hard: 70 }, 'claude')).toMatchObject({ late: 240_000, hard: 280_000 })
   })
 
   it('keeps the first threshold of a Claude session before its compaction, and only the share for another agent', () => {
     const shares = { first: 90, late: 92, hard: 95 }
-    expect(withinWindow({ first: 250_000, source: 'calibrated' }, 250_000, shares, 'claude')).toMatchObject({ first: 188_000, source: 'window' })
-    expect(withinWindow({ first: 250_000, source: 'calibrated' }, 250_000, DEFAULT_SHARES, 'claude')).toMatchObject({ first: 180_000, source: 'window' })
+    expect(withinWindow({ first: 250_000, source: 'calibrated' }, 250_000, shares, 'claude')).toMatchObject({ first: 173_000, source: 'window' })
+    expect(withinWindow({ first: 300_000, source: 'calibrated' }, 400_000, DEFAULT_SHARES, 'claude')).toMatchObject({ first: 288_000, source: 'window' })
     expect(withinWindow({ first: 250_000, source: 'calibrated' }, 250_000, shares, 'codex')).toMatchObject({ first: 225_000, source: 'window' })
   })
 

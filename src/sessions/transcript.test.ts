@@ -154,6 +154,26 @@ describe('TranscriptFold', () => {
     expect(summary.compactions).toBe(2)
   })
 
+  it('estimates the context from a compaction to the next answer instead of keeping the size before it (EKR-206)', () => {
+    const boundary = (postTokens?: number) =>
+      JSON.stringify({ type: 'system', subtype: 'compact_boundary', timestamp: at(), compactMetadata: { trigger: 'auto', preTokens: 217_000, ...(postTokens !== undefined && { postTokens }) } })
+    const before = [assistant('m1', [text('first')], { cacheWrite: 35_000 }), assistant('m2', [text('second')], { input: 1_000, cacheRead: 210_000 })]
+    expect(fold(before).summary()).toMatchObject({ contextTokens: 211_000 })
+    expect(fold(before).summary().contextEstimated).toBeUndefined()
+    // The first request's context (the system prompt, the tools, the task) is what `postTokens` leaves out.
+    expect(fold([...before, boundary(20_000)]).summary()).toMatchObject({ contextTokens: 55_000, contextEstimated: true })
+    expect(fold([...before, boundary()]).summary()).toMatchObject({ contextTokens: 35_000, contextEstimated: true })
+    expect(fold([...before, boundary(20_000), apiError('server_error', 'API Error: 529 Overloaded.')]).summary().contextEstimated).toBe(true)
+    const answered = fold([...before, boundary(20_000), assistant('m3', [text('third')], { input: 2_000, cacheRead: 70_000 })]).summary()
+    expect(answered.contextTokens).toBe(72_000)
+    expect(answered.contextEstimated).toBeUndefined()
+  })
+
+  it('never estimates more than the context was before the compaction', () => {
+    const boundary = JSON.stringify({ type: 'system', subtype: 'compact_boundary', timestamp: at(), compactMetadata: { trigger: 'manual', preTokens: 41_000, postTokens: 9_000 } })
+    expect(fold([assistant('m1', [text('first')], { cacheWrite: 40_000 }), boundary]).summary().contextTokens).toBe(40_000)
+  })
+
   it('shows a compaction as one divider with the tokens it saved, never its summary as the user line (BTN-1703)', () => {
     const boundary = (metadata?: Record<string, unknown>) =>
       JSON.stringify({ type: 'system', subtype: 'compact_boundary', timestamp: at(), content: 'Conversation compacted', ...(metadata && { compactMetadata: metadata }) })

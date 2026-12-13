@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useDraftKeys } from '../hotkeys/draftKeys.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { ProtectionSettings } from './ProtectionSettings.js'
@@ -11,6 +11,7 @@ import type { CliSource } from '../layout/cliLock.js'
 import { cliText } from '../layout/cliText.js'
 import { DEFAULT_RULES } from '../../../src/chain/rules.js'
 import { CI_KINDS, type CiKind } from '../../../src/ci/model.js'
+import { CLAUDE } from '../../../src/claude/name.js'
 import { LANGUAGES } from '../../../src/language.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { offeredProviders } from '../accounts.js'
@@ -19,6 +20,7 @@ import { say, t } from '../i18n/index.js'
 import { useCommand, useLanding } from '../live/useCommand.js'
 import { useToolsViews } from '../tools/useToolsViews.js'
 import { Select } from '../ui/Select.js'
+import { checkpointCuts, liveClaudeWindow } from './checkpointCuts.js'
 import { changed, edited, reverted, sent, type Value } from './settingsDraft.js'
 import {
   ErrorStrip,
@@ -37,6 +39,8 @@ import {
   Section,
   SHARE_KEYS,
   shareOf,
+  ShareStrip,
+  sharesOf,
   shown,
   SwitchField,
   unplaced,
@@ -197,10 +201,10 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
   )
   const tokensNote = (key: string, empty: string) => marks.note(key, (value) => ((value as string).trim() === '' ? empty : tokensShown(value as string)))
   // A number among others of one setting: its name above it.
-  const number = (key: string, label: string, invalid: boolean, disabled = false) => (
+  const number = (key: string, label: string, invalid: boolean) => (
     <div className={marks.box(key)}>
       <FieldHead label={label} htmlFor={fieldId(key)} mark={marks.note(key)} />
-      {numberInput(key, invalid, { disabled })}
+      {numberInput(key, invalid)}
     </div>
   )
   const numberField = (key: string, label: string, invalid: boolean, hint?: string) => (
@@ -276,6 +280,13 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
   const kinds = draft.edit.kinds as readonly CiKind[]
   const unguarded = !(draft.edit.guard as boolean)
   const handoffsOff = !(draft.edit.contextHandoffs as boolean)
+  const claudeWindow = countFrom(text('autoCompactWindow'), 1)
+  const liveWindow =
+    config.shared.autoCompactWindow !== null ? null : liveClaudeWindow(state.sessions, state.tasks, (project) => config.projects[project]?.own.autoCompactWindow === undefined)
+  const cuts = checkpointCuts(
+    handoffsOff || text('checkpointTokens').trim() !== '' || text('provider') !== CLAUDE ? null : claudeWindow === null ? liveWindow : claudeWindow,
+    sharesOf(draft.edit),
+  )
   // A provider's auto-compaction window, a cell of its card; empty is the account's window for Claude, the model's for the rest.
   const windowEmpty = (provider: string) => (provider === 'claude' ? t.shared.autoCompactWindowAccount : t.shared.codexAutoCompactWindowModel)
   const windowCell = (provider: string) => {
@@ -552,7 +563,10 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
               <FieldHead label={t.shared.checkpointShares} hint={t.shared.checkpointSharesHint} />
               <div className="settings__row">
                 {SHARE_KEYS.map((key) => (
-                  <Fragment key={key}>{number(key, t.shared[key], shareOf(text(key)) === undefined, handoffsOff)}</Fragment>
+                  <div key={key} className={marks.box(key)}>
+                    <FieldHead label={t.shared[key]} htmlFor={fieldId(key)} mark={marks.note(key)} />
+                    <ShareStrip cut={cuts[key]}>{numberInput(key, shareOf(text(key)) === undefined, { disabled: handoffsOff })}</ShareStrip>
+                  </div>
                 ))}
               </div>
               <FieldNote error={errorOf('checkpointShares')} />
