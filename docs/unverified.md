@@ -375,6 +375,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 410 | [A sign-in again as another account](unverified/accounts.md#a-sign-in-again-as-another-account-ekr-183) | a signed-in Claude folder on macOS signed in again as another account (Linux checked, Claude and Codex, on the hub and a machine) | the folder loses its own sign-in; sign in again in a private window | — |
 | 414 | [A usage-billed Claude seat's monthly spend limit](unverified/claude-limits.md#a-usage-billed-claude-seats-monthly-spend-limit-ekr-193) | Claude Enterprise seats billed by usage | the card shows a wrong reset of the month, or holds the account when its limit is not spent | — |
 | 448 | [The checkpoint ask before and after a compaction](unverified/sessions.md#the-checkpoint-ask-before-and-after-a-compaction-ekr-206) | every long Claude Code chain task | a session compacts before its handoff, or hands over right after a compaction: the task goes on, paid for twice; lower the checkpoint shares | — |
+| 452 | [A list that stays open as the phone's keyboard comes up](unverified/page.md#a-list-that-stays-open-as-the-phones-keyboard-comes-up-ekr-208) | anyone picking from a list with a text field on a phone, Android or iPhone | the list closes as the keyboard comes or goes, or stands under it; press the field once more, or pick on a computer | — |
 
 ### Waiting for the event / not checked by choice
 

@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from 'react-dom'
 import { t } from '../i18n/index.js'
 import { CheckIcon } from './icons.js'
+import { keepBeside } from './keepBeside.js'
 import { listLoaderOf, listLookOf, useListGlide } from './listReading.js'
 import { Loader } from './Loader.js'
 import { useLoader } from './loaderPhase.js'
@@ -68,18 +69,12 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
 
   useLayoutEffect(() => {
     const element = popup.current
-    if (!visible || element === null) return
+    const owner = field.current
+    if (!visible || element === null || owner === null) return
     element.showPopover()
-    const away = (event: Event) => {
-      if (!(event.target instanceof Node && element.contains(event.target))) setOpen(false)
-    }
-    const shut = () => setOpen(false)
-    // A scroll inside the list keeps it; the page scrolling away from the field closes it.
-    document.addEventListener('scroll', away, true)
-    window.addEventListener('resize', shut)
+    const leave = keepBeside(owner, element, () => place(element, owner.getBoundingClientRect()), () => setOpen(false))
     return () => {
-      document.removeEventListener('scroll', away, true)
-      window.removeEventListener('resize', shut)
+      leave()
       if (element.matches(':popover-open')) element.hidePopover()
     }
   }, [visible])

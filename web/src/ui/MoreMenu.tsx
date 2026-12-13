@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { MoreIcon } from './icons.js'
+import { standBeside } from './keepBeside.js'
 import { usePopoverMenu } from './usePopoverMenu.js'
 import './moreMenu.css'
 
@@ -19,17 +20,12 @@ export interface MoreItem {
 }
 
 const EDGE = 8
-const GAP = 4
 
-/** Under the button, its right edge at the button's, so a ⋯ at a card's right corner opens inwards. */
-function placeEnd(element: HTMLElement, at: DOMRect) {
+/** Under the button, its right edge at the button's, so a ⋯ at a card's right corner opens inwards (`standBeside`). */
+export function placeEnd(element: HTMLElement, at: DOMRect) {
   const width = element.offsetWidth
-  const height = element.offsetHeight
-  const left = Math.min(Math.max(EDGE, at.right - width), window.innerWidth - width - EDGE)
-  const below = at.bottom + GAP
-  const top = below + height <= window.innerHeight - EDGE ? below : Math.max(EDGE, at.top - GAP - height)
-  element.style.left = `${left}px`
-  element.style.top = `${top}px`
+  element.style.left = `${Math.min(Math.max(EDGE, at.right - width), window.innerWidth - width - EDGE)}px`
+  standBeside(element, at)
 }
 
 interface Props {

@@ -7,6 +7,7 @@ import { useCommand } from '../live/useCommand.js'
 import { fixLabel, useFix } from '../pages/FixButtons.js'
 import { noticeFixOf } from '../pages/noticeFix.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
+import { standBeside } from '../ui/keepBeside.js'
 import { usePopoverMenu } from '../ui/usePopoverMenu.js'
 import { rolesOf } from './AccountRoles.js'
 import { removeQuestion, type Send } from './accountParts.js'
@@ -157,10 +158,8 @@ function RemoveAccount({ entry, name, route, sending, onClose }: WindowProps) {
 
 function placeRowMenu(element: HTMLElement, at: DOMRect, clickX?: number) {
   const edge = 8
-  const width = element.offsetWidth
-  const height = element.offsetHeight
-  element.style.left = `${Math.max(edge, Math.min(clickX ?? at.left + at.width / 3, window.innerWidth - width - edge))}px`
-  element.style.top = `${at.bottom + height + edge <= window.innerHeight ? at.bottom + 4 : Math.max(edge, at.top - height - 4)}px`
+  element.style.left = `${Math.max(edge, Math.min(clickX ?? at.left + at.width / 3, window.innerWidth - element.offsetWidth - edge))}px`
+  standBeside(element, at)
 }
 
 function RenameAccount({ entry, name, route, sending, onClose }: WindowProps) {

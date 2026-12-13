@@ -2,6 +2,7 @@ import type { KeyKind } from '../../../src/account/model.js'
 import { t } from '../i18n/index.js'
 import type { KeyPlace, KeySource } from '../keySources.js'
 import { ChevronIcon } from '../ui/icons.js'
+import { placeEnd } from '../ui/MoreMenu.js'
 import { usePopoverMenu } from '../ui/usePopoverMenu.js'
 import '../ui/projects.css'
 import './roles.css'
@@ -11,20 +12,6 @@ import './keyFrom.css'
 export interface PickedKey {
   place: KeyPlace
   key: KeySource
-}
-
-const EDGE = 8
-const GAP = 4
-
-/** Under the link, its right edge on the link's; above it when the viewport ends first. */
-function placeRight(element: HTMLElement, at: DOMRect) {
-  const width = element.offsetWidth
-  const height = element.offsetHeight
-  const left = Math.min(Math.max(EDGE, at.right - width), window.innerWidth - width - EDGE)
-  const below = at.bottom + GAP
-  const top = below + height <= window.innerHeight - EDGE ? below : Math.max(EDGE, at.top - GAP - height)
-  element.style.left = `${left}px`
-  element.style.top = `${top}px`
 }
 
 /** Provider names, never translated: OpenCode's key window names whose each key is. */
@@ -47,7 +34,7 @@ export function KeyFromElsewhere({ places, token, kinds, disabled, onPick }: {
   onPick: (picked: PickedKey) => void
 }) {
   const view = t.machinePanel.view
-  const { open, setOpen, root, button, menu, onKeyDown } = usePopoverMenu<HTMLUListElement>(placeRight)
+  const { open, setOpen, root, button, menu, onKeyDown } = usePopoverMenu<HTMLUListElement>(placeEnd)
   return (
     <div className="key-from" ref={root}>
       <button ref={button} type="button" className="link-button key-from__open" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>

@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 import { createPortal } from 'react-dom'
 import { t } from '../i18n/index.js'
 import { CheckIcon, ChevronIcon } from './icons.js'
+import { keepBeside, standBeside } from './keepBeside.js'
 import { listLoaderOf, listLookOf, useListGlide } from './listReading.js'
 import { Loader } from './Loader.js'
 import { useLoader } from './loaderPhase.js'
@@ -39,7 +40,6 @@ interface SelectProps {
 }
 
 const TYPING_MS = 500
-const GAP = 4
 const EDGE = 8
 
 /**
@@ -83,21 +83,17 @@ export function Select({ value, options, onChange, id, className = '', label, in
     if (search !== undefined) element.style.width = `${element.offsetWidth}px`
     const input = field.current
     if (input !== null) {
-      input.focus()
+      input.focus({ preventScroll: true })
       input.setSelectionRange(input.value.length, input.value.length)
     }
     const away = (event: Event) => {
       if (!(event.target instanceof Node && (owner.contains(event.target) || element.contains(event.target)))) setOpen(false)
     }
-    const shut = () => setOpen(false)
     document.addEventListener('pointerdown', away)
-    // A scroll inside the list keeps it; the page scrolling away from the button closes it.
-    document.addEventListener('scroll', away, true)
-    window.addEventListener('resize', shut)
+    const leave = keepBeside(owner, element, () => place(element, owner.getBoundingClientRect()), () => setOpen(false))
     return () => {
       document.removeEventListener('pointerdown', away)
-      document.removeEventListener('scroll', away, true)
-      window.removeEventListener('resize', shut)
+      leave()
       if (element.matches(':popover-open')) element.hidePopover()
     }
   }, [visible])
@@ -281,11 +277,6 @@ export function Select({ value, options, onChange, id, className = '', label, in
 /** Under the button and at least as wide, its left edge on the button's; above it when the viewport ends first. */
 export function place(element: HTMLElement, at: DOMRect) {
   element.style.minWidth = `${at.width}px`
-  const width = element.offsetWidth
-  const height = element.offsetHeight
-  const left = Math.min(Math.max(EDGE, at.left), window.innerWidth - width - EDGE)
-  const below = at.bottom + GAP
-  const top = below + height <= window.innerHeight - EDGE ? below : Math.max(EDGE, at.top - GAP - height)
-  element.style.left = `${left}px`
-  element.style.top = `${top}px`
+  element.style.left = `${Math.min(Math.max(EDGE, at.left), window.innerWidth - element.offsetWidth - EDGE)}px`
+  standBeside(element, at)
 }

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
+import { keepBeside, standBeside } from '../ui/keepBeside.js'
 import '../ui/moreMenu.css'
 
 const EDGE = 8
@@ -29,24 +30,26 @@ export function MessageMenu({ text, onAccept, children }: { text: string; onAcce
 
   useLayoutEffect(() => {
     const element = menu.current
-    if (at === null || element === null) return
+    const message = root.current
+    if (at === null || element === null || message === null) return
     element.showPopover()
-    const left = Math.min(Math.max(EDGE, at.x), window.innerWidth - element.offsetWidth - EDGE)
-    const top = at.y + element.offsetHeight <= window.innerHeight - EDGE ? at.y : Math.max(EDGE, at.y - element.offsetHeight)
-    element.style.left = `${left}px`
-    element.style.top = `${top}px`
+    // Placed anew, the menu keeps to the pressed point of the message, wherever the message has moved.
+    const pressed = at.y - message.getBoundingClientRect().top
+    const stand = () => {
+      const y = message.getBoundingClientRect().top + pressed
+      element.style.left = `${Math.min(Math.max(EDGE, at.x), window.innerWidth - element.offsetWidth - EDGE)}px`
+      standBeside(element, { top: y, bottom: y }, 0)
+    }
+    stand()
+    const leave = keepBeside(message, element, stand, () => setAt(null))
     element.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
     const away = (event: Event) => {
       if (!(event.target instanceof Node && element.contains(event.target))) setAt(null)
     }
-    const shut = () => setAt(null)
     document.addEventListener('pointerdown', away)
-    document.addEventListener('scroll', away, true)
-    window.addEventListener('resize', shut)
     return () => {
       document.removeEventListener('pointerdown', away)
-      document.removeEventListener('scroll', away, true)
-      window.removeEventListener('resize', shut)
+      leave()
       if (element.matches(':popover-open')) element.hidePopover()
     }
   }, [at])

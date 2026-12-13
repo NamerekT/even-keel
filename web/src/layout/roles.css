@@ -98,6 +98,8 @@
   max-width: min(380px, calc(100vw - 16px));
   margin: 0;
   padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--surface);
