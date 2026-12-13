@@ -34,7 +34,8 @@ export function withSignIn(state: EvenKeelState, mode: string | null): EvenKeelS
     ...session(TASK, view.contextTokens, refused ? 'error' : 'working'),
     apiErrorKind: refused ? 'auth' : null,
     apiError: refused ? REFUSAL : null,
-    ...(refused && { folder: FOLDER, apiErrorAt: at }),
+    // As live: a folder signed out tells no e-mail (BTN-2116).
+    ...(refused && { account: null, folder: FOLDER, apiErrorAt: at }),
     asking: false,
     ask: null,
     waitingFor: null,

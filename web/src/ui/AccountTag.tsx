@@ -1,4 +1,5 @@
-import { accountName, accountOf } from '../accountName.js'
+import type { EvenKeelState } from '../../../src/state.js'
+import { accountName, accountOf, folderAccount, type FolderPlace } from '../accountName.js'
 import { entrySlot } from '../accounts.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
@@ -9,16 +10,24 @@ import { seriesStyle } from './series.js'
  * The account a session ran on, by its folder key or e-mail: a pill in the account's colour with its name (`accountName`),
  * the key and e-mail in the tip. One no longer listed shows the e-mail's name part. `muted` — a neutral pill, the account's
  * colour only in its dot (a cold chat's card, BTN-1493). `out` — red, its folder signed out under a session that waits
- * for it (BTN-2024).
+ * for it (BTN-2024). `folder` — the session's folder on its machine, named in place of `account` (BTN-2116).
  */
-export function AccountTag({ account, agent, muted = false, out = false }: { account: string | null | undefined; agent?: string; muted?: boolean; out?: boolean }) {
-  const label = useAccountLabel(account, agent)
+export function AccountTag({ account, agent, folder, muted = false, out = false }: { account: string | null | undefined; agent?: string; folder?: FolderPlace; muted?: boolean; out?: boolean }) {
+  const { state } = useLive()
+  const own = useAccountLabel(account, agent)
+  const label = folder === undefined ? own : folderLook(state, folder)
   if (label === null) return null
   return (
     <span className={out ? 'account-tag account-tag--out' : muted ? 'account-tag account-tag--muted' : 'account-tag'} style={out ? undefined : seriesStyle(label.slot)} title={label.tip}>
       <span className="account-tag__name">{label.name}</span>
     </span>
   )
+}
+
+function folderLook(state: EvenKeelState | null | undefined, folder: FolderPlace): { name: string; tip: string; slot: number | null } {
+  const { name, email, entry } = folderAccount(state, folder)
+  const tip = [t.session.account(folder.account), ...(email === null || email === folder.account ? [] : [t.session.accountEmail(email)])].join('\n')
+  return { name, tip, slot: entry === undefined ? null : entrySlot(state!.account, entry) }
 }
 
 /** What `AccountTag` shows, for a place that names the account as plain text (a chat card's strip, BTN-2069). */

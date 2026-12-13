@@ -1,5 +1,6 @@
 import { namedAfter, type AccountEntry, type AccountView } from '../../src/account/model.js'
 import { accountNameOf, emailOf } from '../../src/account/name.js'
+import type { EvenKeelState } from '../../src/state.js'
 import { t } from './i18n/index.js'
 
 export { globalFolder } from '../../src/account/name.js'
@@ -24,6 +25,28 @@ export function folderLabel(view: AccountView | undefined, key: string): string 
 export function accountOf(view: AccountView | undefined, account: string, agent?: string): AccountEntry | undefined {
   return view?.accounts.find((entry) => entry.key === account)
     ?? view?.accounts.find((entry) => entry.status?.email === account && (agent === undefined || entry.agent === agent))
+}
+
+/** An account folder by its key on its machine (`SignInCard`'s pair); no `machine` — the hub's own. */
+export interface FolderPlace {
+  account: string
+  machine?: string
+}
+
+/**
+ * The folder by the name the accounts page gives it there, signed in or not (BTN-2116). `entry` — the hub's account it
+ * stands for: the folder itself, or for a machine elsewhere the one of its e-mail, never the hub's folder of the same key.
+ */
+export function folderAccount(state: Pick<EvenKeelState, 'account' | 'machineSignIns' | 'ownMachine'> | null | undefined, { account, machine }: FolderPlace): { name: string; email: string | null; entry?: AccountEntry } {
+  const view = state?.account
+  if (machine === undefined || machine === state?.ownMachine) {
+    const entry = view?.accounts.find((each) => each.key === account)
+    return { name: folderLabel(view, account), email: entry?.status?.email ?? entry?.lastEmail ?? null, ...(entry !== undefined && { entry }) }
+  }
+  const there = state?.machineSignIns?.find((each) => each.machine === machine)?.accounts.find((each) => each.key === account)
+  const email = there?.email ?? null
+  const entry = email === null ? undefined : view?.accounts.find((each) => each.agent === there!.agent && each.status?.email === email)
+  return { name: there?.name ?? email ?? account, email, ...(entry !== undefined && { entry }) }
 }
 
 /**

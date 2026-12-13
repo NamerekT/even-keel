@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
-import type { ContextScale, SessionRecord, SessionView } from '../../../src/state.js'
-import { accountOf } from '../accountName.js'
+import type { ContextScale, EvenKeelState, SessionRecord, SessionView } from '../../../src/state.js'
+import { accountOf, folderAccount, type FolderPlace } from '../accountName.js'
 import { formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
 import { AccountCard } from '../layout/AccountLevels.js'
@@ -28,6 +28,8 @@ export interface StatusFacts {
   sessionId: string
   agent: string | undefined
   account: string | null
+  /** The session's account folder, which names it in place of `account` while signed out (BTN-2116); absent — `account` does. */
+  folder?: FolderPlace
   branch: string | null
   model: string | null
   /** The catalogue's name of `model` (`SessionView.modelTitle`); absent — none. */
@@ -39,7 +41,7 @@ export interface StatusFacts {
 
 /** The facts of the window's session: from the chat's target or the state, else read once from its record. */
 export function useStatusFacts(sessionId: string, account: string | null, listed: SessionView | null): StatusFacts {
-  const { session } = useLive()
+  const { state, session } = useLive()
   const [record, setRecord] = useState<SessionRecord | null>(null)
   const known = listed !== null
   useEffect(() => {
@@ -55,10 +57,12 @@ export function useStatusFacts(sessionId: string, account: string | null, listed
     }
   }, [sessionId, known])
   if (listed !== null) {
+    const folder = signedOutFolder(state, account, listed)
     return {
       sessionId,
       agent: listed.agent,
       account,
+      ...(folder !== undefined && { folder }),
       branch: listed.branch,
       model: listed.model,
       ...(listed.modelTitle === undefined ? {} : { modelTitle: listed.modelTitle }),
@@ -76,6 +80,20 @@ export function useStatusFacts(sessionId: string, account: string | null, listed
     effort: record?.effort ?? null,
     context: record === null || record.contextTokens === 0 ? null : { tokens: record.contextTokens, window: record.contextWindow },
   }
+}
+
+/** The sign-in card of the session while it still waits for its folder (BTN-2024). */
+const openCard = (state: EvenKeelState | null | undefined, sessionId: string) =>
+  state?.signIns?.find((card) => card.sessionId === sessionId && (card.phase === 'out' || card.phase === 'waiting'))
+
+/** The folder to name the session's account by: its open sign-in card's, else its own while it tells no e-mail. */
+function signedOutFolder(state: EvenKeelState | null | undefined, account: string | null, listed: SessionView): FolderPlace | undefined {
+  const card = openCard(state, listed.sessionId)
+  if (card !== undefined) return card
+  if (account !== null || listed.folder === undefined) return undefined
+  const machine = state?.signIns?.find((each) => each.sessionId === listed.sessionId)?.machine
+    ?? state?.taskSessions[listed.task]?.find((run) => run.sessionId === listed.sessionId)?.machine
+  return { account: listed.folder, ...(machine !== undefined && { machine }) }
 }
 
 interface Props {
@@ -100,7 +118,7 @@ export function ChatStatus({ facts, scale, edits, session, starting, quiet: told
   const { state } = useLive()
   const now = useSharedNow()
   // Red while the session's folder is signed out and it has not gone on yet (BTN-2024).
-  const out = state?.signIns?.some((card) => card.sessionId === facts.sessionId && (card.phase === 'out' || card.phase === 'waiting')) === true
+  const out = openCard(state, facts.sessionId) !== undefined
   const quiet = told === undefined ? accountQuiet(session, starting, now) : told && !starting
   const head = t.session.chat.head
   const changed = edits === null ? null : (edits.of === 'branch' ? head.branchEdits : head.checkoutEdits)(edits.added, edits.removed)
@@ -120,7 +138,7 @@ export function ChatStatus({ facts, scale, edits, session, starting, quiet: told
       )}
       {check}
       <span className="chat-status__session">
-        <AccountTag account={facts.account} agent={facts.agent} muted={quiet} out={out} />
+        <AccountTag account={facts.account} agent={facts.agent} folder={facts.folder} muted={quiet} out={out} />
         {facts.model !== null && (
           <Tipped
             inline
@@ -195,7 +213,8 @@ function ContextFill({ ring, threshold }: { ring: RingFacts; threshold: number |
 function AccountPart({ facts, className }: { facts: StatusFacts; className: string }) {
   const { state } = useLive()
   const view = state?.account
-  const entry = facts.account === null ? undefined : accountOf(view, facts.account, facts.agent)
+  const entry = facts.folder !== undefined ? folderAccount(state, facts.folder).entry
+    : facts.account === null ? undefined : accountOf(view, facts.account, facts.agent)
   if (view === undefined || entry === undefined) return null
   return (
     <section className={className}>

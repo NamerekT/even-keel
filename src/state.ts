@@ -156,10 +156,11 @@ export interface SessionView {
   badgeStatus?: BadgeStatus | null
   /** Its last `PushNotification` call (`TranscriptSummary.push`, BTN-2053); absent — none, or its agent has no such tool. */
   push?: SessionPush
-  /** The key of its account folder on its machine (`account` is the e-mail), only with a refused sign-in (BTN-2024). */
+  /** The key of its account folder on its machine, only with a refused sign-in (BTN-2024) or with no `account` (BTN-2116). */
   folder?: string
   remoteUrl: string | null
   remoteOff: RemoteOff | null
+  /** The e-mail its account folder is signed in as; `null` — signed out, or a sign-in that tells none. */
   account: string | null
 }
 

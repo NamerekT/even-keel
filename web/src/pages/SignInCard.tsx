@@ -1,8 +1,7 @@
 import { useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import type { EvenKeelState } from '../../../src/state.js'
 import type { SignInCard as Card } from '../../../src/sessions/signins.js'
-import { agentLabel, folderLabel } from '../accountName.js'
+import { agentLabel, folderAccount } from '../accountName.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
@@ -36,7 +35,7 @@ export function SignInCard({ card, onOther, otherTip }: Props) {
   const navigate = useNavigate()
   const text = t.session.signIn
   const agent = agentLabel(card.agent)
-  const account = accountLabel(state, card)
+  const account = folderAccount(state, card).name
   const machine = severalMachines(state) ? (state?.machineNames?.[card.machine ?? state.ownMachine ?? ''] ?? null) : null
   const Icon = ICONS[card.phase]
   const [title, line] =
@@ -133,11 +132,4 @@ export function useSignInEntry(sessionId: string, entries: FeedEntry[] | null, o
     if (at === -1 && card.phase !== 'out' && card.phase !== 'waiting') return undefined
     return { card, at, onOther, otherTip: ownDialog ? t.session.signIn.otherTip.chat : t.session.signIn.otherTip.task }
   }, [card, entries, onOther, ownDialog])
-}
-
-/** The folder by the name the accounts page gives it, on the hub or on the machine elsewhere it is of. */
-function accountLabel(state: EvenKeelState | null, card: Card): string {
-  if (card.machine === undefined) return folderLabel(state?.account, card.account)
-  const there = state?.machineSignIns?.find((each) => each.machine === card.machine)?.accounts.find((each) => each.key === card.account)
-  return there?.name ?? there?.email ?? card.account
 }
