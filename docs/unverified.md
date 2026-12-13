@@ -412,6 +412,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 448 | [A phone's page at rest in the background](unverified/page.md#a-phones-page-at-rest-in-the-background-btn-2109) | anyone opening the page on a phone or a tablet | the page shows old data or the lost connection's banner after a return, or the traffic still grows in the background; reload the page | — |
 | 449 | [An account without the profile's model, in the launch choice](unverified/sessions.md#an-account-without-the-profiles-model-in-the-launch-choice-btn-2113) | anyone putting a profile on an account of OpenCode, Copilot or a ChatGPT sign-in that lacks its model | the account is not marked and the chain pauses after the choice, or an account that has the model is marked "no model"; the pause still names the account and the model | — |
 | 450 | [The agent a task's row names](unverified/sessions.md#the-agent-a-tasks-row-names-btn-2114) | anyone running a launch profile of one agent on an account of another | a task's row in the chain, the backlog or the parents names the profile's agent instead of the account's; the session's card shows the real one | — |
+| 451 | [Changed tasks one by one, and a closed task leaving the state](unverified/page.md#changed-tasks-one-by-one-and-a-closed-task-leaving-the-state-btn-2111) | every open page | a task's row shows its old status, a task is missing or doubled in the archive, or the stream still sends every task on one change; reload the page | — |
 
 ### Waiting for the event / not checked by choice
 

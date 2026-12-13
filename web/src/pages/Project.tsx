@@ -79,6 +79,7 @@ import { StatsStrip, useStrip } from './StatsStrip.js'
 import { ToolsChip } from './ToolsLink.js'
 import { ADD_PARAM, PACKAGES_PARAM } from '../tools/packageGroups.js'
 import { BADGE_PARAM } from './BadgeButton.js'
+import { useArchivePages } from './useArchivePages.js'
 import { useArrival } from './useArrival.js'
 import { chainRunControl } from '../hotkeys/actions.js'
 import { lanesOf } from '../lanes.js'
@@ -157,6 +158,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const ownTasks = projectTasks(state, key)
   const milestones = useProjectMilestones(key, builtin, ownTasks.map((task) => task.milestone?.label ?? '').join('\u0000'))
   const chats = useProjectChats(key)
+  const past = useArchivePages(state, key)
   // The search bar finds the chats the page read (BTN-2084).
   useEffect(() => publishChats(key, chats.chats), [key, chats.chats])
   // The card's edits, counted for the "Outside the chain" view: it is read apart from the state (BTN-1673).
@@ -286,7 +288,6 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
             onCard={openCard}
             switcher={feedSwitcher}
             rowSearch={parentsTo('').search}
-            paged={false}
           />
         ) : (
           <Loading busy={blocks.length === 0 && order === undefined && tracker?.health.state !== 'down' && tracker?.health.state !== 'off'} label={t.project.chainLoading}>
@@ -312,6 +313,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
                 onCard={openCard}
                 adding={adding}
                 switcher={feedSwitcher}
+                past={past}
                 machine={machine}
               />
             )}

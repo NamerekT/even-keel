@@ -1,13 +1,15 @@
 import type { ArchivePage } from '../state.js'
 import type { TrackerLink } from '../tracker/link.js'
 import { isLeaf, type Task } from '../tracker/model.js'
-import { outsideReason, ownsMilestone, type ChainRules } from './rules.js'
+import { isTerminal, outsideReason, ownsMilestone, type ChainRules } from './rules.js'
 
-/** The tasks of one page of the archive, as the page unfolds it. */
+/** The tasks of one page of the "Outside the chain" archive, as the page unfolds it. */
 export const ARCHIVE_PAGE = 16
+/** The tasks of one page of the chain's archive: four presses of it, so the page has the next ones ahead (BTN-2111). */
+export const ARCHIVE_LOAD = 64
 /** The most a tracker is asked for in one request. */
 export const REQUEST_LIMIT = 100
-/** Requests for one page whose tasks are all in the state already, before the page comes back empty with a cursor. */
+/** Requests for one page, before it comes back short, or empty, with a cursor. */
 const REFILLS = 4
 /** Requests while looking for the task a link opens, before giving up on it. */
 const FOCUS_REQUESTS = 50
@@ -32,19 +34,50 @@ interface Cursor {
 
 /**
  * `archive/page` (BTN-1445): the project's closed tasks of any milestone and age past `after`, the readers one by one.
- * The tasks the state holds are left out, so a request asks the tracker for a page plus those; a page they fill whole is
- * asked again, up to `REFILLS` times. With `focus` it pages on until that task is among them.
+ * A page is `ARCHIVE_LOAD` tasks the state does not hold, fewer only when the trackers end or after `REFILLS` requests.
+ * With `focus` it pages on until that task is among them.
  */
 export async function archivePage(deps: ArchivePagesDeps, project: string, after: string | null, focus?: string): Promise<ArchivePage> {
   const shown = deps.shown(project)
   return closedPages(deps, project, after, {
     rulesOf: deps.rulesOf,
-    // A canceled task or a duplicate, or one an excluding label or a left-out milestone keeps out, is no work of the
-    // chain: the "Outside the chain" archive has it (BTN-1972, BTN-2000).
-    keeps: (rules, task) => !shown.has(task.id) && isLeaf(task) && task.status.category !== 'Lost' && outsideReason(rules, task)?.reason !== 'label' && ownsMilestone(rules, task),
-    limit: Math.min(REQUEST_LIMIT, ARCHIVE_PAGE + shown.size),
+    keeps: (rules, task) => !shown.has(task.id) && ofChain(rules, task),
+    limit: REQUEST_LIMIT,
+    page: ARCHIVE_LOAD,
     ...(focus !== undefined && { focus }),
   })
+}
+
+/**
+ * Whether a closed task is the chain's archive's. A canceled task or a duplicate, or one an excluding label or a left-out
+ * milestone keeps out, is no work of the chain: the "Outside the chain" archive has it (BTN-1972, BTN-2000).
+ */
+function ofChain(rules: ChainRules, task: Task): boolean {
+  return isLeaf(task) && task.status.category !== 'Lost' && outsideReason(rules, task)?.reason !== 'label' && ownsMilestone(rules, task)
+}
+
+export interface ArchiveHasDeps extends Pick<ArchivePagesDeps, 'readers' | 'linkOf' | 'rulesOf'> {
+  /** The reader a task of the project came by. */
+  readerFor: (project: string, task: string) => string
+}
+
+/**
+ * `archive/has` (BTN-2111): which of these tasks, closed ones that just left the state, are the chain's archive's. The
+ * page has gone past their place by then and no page brings them; one that got an excluding label, subtasks or was
+ * reopened left for elsewhere. A reader without `closedPage` pages no archive, so its tasks are none.
+ */
+export async function archiveHas(deps: ArchiveHasDeps, project: string, ids: readonly string[]): Promise<string[]> {
+  const found = await Promise.all(
+    deps.readers(project).map(async (reader) => {
+      const own = ids.filter((id) => deps.readerFor(project, id) === reader)
+      const link = own.length === 0 ? undefined : deps.linkOf(reader)
+      if (link === undefined) return []
+      const rules = deps.rulesOf(reader)
+      const tasks = await link.run(async (tracker) => (tracker.closedPage === undefined ? [] : await tracker.tasks(own)))
+      return tasks.filter((task) => isTerminal(rules, task.status) && ofChain(rules, task)).map((task) => task.id)
+    }),
+  )
+  return found.flat()
 }
 
 export interface ClosedScan {
@@ -56,9 +89,10 @@ export interface ClosedScan {
   limit: number
   /**
    * The tasks of a page (BTN-1972): asked on until that many are kept, the page cut there and its cursor pointing inside
-   * the tracker's page; absent — the page is every kept task of the first request that keeps any.
+   * the tracker's page.
    */
-  page?: number
+  page: number
+  /** Asked on past a full page until this task is kept too; the page ends right behind it. */
   focus?: string
 }
 
@@ -71,6 +105,7 @@ export async function closedPages(deps: Pick<ArchivePagesDeps, 'readers' | 'link
   const { focus, page: size } = scan
   let cursor: Cursor | null = after === null ? { r: 0, a: null } : parseCursor(after)
   const tasks: Task[] = []
+  const full = () => tasks.length >= size && (focus === undefined || tasks.some((task) => task.id === focus))
   let requests = 0
   while (cursor !== null && cursor.r < readers.length) {
     const at: Cursor = cursor
@@ -81,15 +116,13 @@ export async function closedPages(deps: Pick<ArchivePagesDeps, 'readers' | 'link
     requests += 1
     const read = page?.tasks ?? []
     let through = Math.min(at.s ?? 0, read.length)
-    while (through < read.length && (size === undefined || tasks.length < size)) {
+    while (through < read.length && !full()) {
       const task = read[through]!
       through += 1
       if (scan.keeps(rules, task) && !tasks.some((each) => each.id === task.id)) tasks.push(task)
     }
     cursor = through < read.length ? { r: at.r, a: at.a, s: through } : page !== null && page.next !== null ? { r: at.r, a: page.next } : { r: at.r + 1, a: null }
-    const found = focus === undefined || tasks.some((task) => task.id === focus)
-    const full = size === undefined ? tasks.length > 0 : tasks.length >= size
-    if ((full && found) || requests >= (focus === undefined ? REFILLS : FOCUS_REQUESTS)) break
+    if (full() || requests >= (focus === undefined ? REFILLS : FOCUS_REQUESTS)) break
   }
   return { tasks, next: cursor === null || cursor.r >= readers.length ? null : JSON.stringify(cursor) }
 }

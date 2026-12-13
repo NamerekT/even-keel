@@ -30,7 +30,7 @@ import type { Arrival } from './useArrival.js'
 import { useLockedEntry } from './useLockedEntry.js'
 import { useChainDrag, type ChainDrag, type Landing } from './useChainDrag.js'
 import { useChainMotion, useSwitched } from './useChainMotion.js'
-import { useArchivePages } from './useArchivePages.js'
+import type { ArchivePages } from './useArchivePages.js'
 import { Bracket } from '../ui/Bracket.js'
 
 /** How long the ghost takes to grow open or fold shut. */
@@ -60,8 +60,11 @@ interface Props {
   switcher?: ReactNode
   /** The address search a row's link keeps, so a row of the parents view opens its panel there. */
   rowSearch?: string
-  /** The archive asks the server for the project's older closed tasks (BTN-1445); off — the chain holds its whole archive, as the parents view does (BTN-1971). */
-  paged?: boolean
+  /**
+   * The project's older closed tasks from the server (BTN-1445); none — the chain holds its whole archive, as the parents
+   * view does (BTN-1971): the server's pages are closed tasks of every kind.
+   */
+  past?: ArchivePages
   /** The machine the chain is filtered to; `undefined` — all machines. A switch of it is no motion of the chain (BTN-1577). */
   machine?: string
 }
@@ -88,12 +91,15 @@ interface Relatives {
 }
 
 export function ChainList(props: Props) {
-  const { project, chain, scale, focus, ghost: aimed, arrival, incoming, links, ready, entry, unready, onCard, adding = null, switcher, rowSearch, paged = true, machine } = props
+  const { project, chain, scale, focus, ghost: aimed, arrival, incoming, links, ready, entry, unready, onCard, adding = null, switcher, rowSearch, past, machine } = props
   const { ghost, leaving } = useLingering(aimed, chain)
   /** The ghost is a locked blocker's: its row stays in the chain beside it and its button is under the cursor. */
   const lockedAim = aimed !== null && chain.some((block) => block.id === aimed.id && block.locked)
   const stands = (block: ChainBlock) => block.id === ghost?.id && !block.locked && !block.open
-  const [archivePages, setArchivePages] = useState(0)
+  /** How many rows of the archive the presses opened. */
+  const [asked, setAsked] = useState(0)
+  /** The archive's last press or fold: rows that come for an earlier one open nothing. */
+  const unfolding = useRef(0)
   const [revealed, setRevealed] = useState(0)
   /** The presses of each milestone's "N more" button, by milestone; a fold of the milestone forgets them. */
   const [more, setMore] = useState<ReadonlyMap<string, number>>(new Map())
@@ -112,14 +118,23 @@ export function ChainList(props: Props) {
 
   const ordered = pending === null ? underWayFirst(chain) : withOrder(chain, pending)
   const target = ghost?.id ?? arrival?.id ?? focus
-  const older = useArchivePages(project, focus, (id) => ordered.some((block) => block.id === id), paged)
-  const archive = archiveView(withGhost(ordered, ghost), archivePages, target, older)
-  /** Opens the archive to `count` pages, asking the server first for the rows the page does not have (BTN-1445). */
-  const unfold = (count: number, busy: 'open' | 'more') => {
-    const missing = Math.min(count * ARCHIVE_PAGE, archive.shown + archive.hidden) - archive.loaded
-    if (missing <= 0) setArchivePages(count)
-    else older.load(missing, busy, () => setArchivePages(count))
+  const archive = archiveView(withGhost(ordered, ghost), asked, target, past?.older)
+  /** Opens sixteen more rows of the archive, asking the server first for those the page does not have (BTN-1445). */
+  const unfold = (button: 'open' | 'more') => {
+    const count = archive.shown + ARCHIVE_PAGE
+    const missing = Math.min(count, archive.shown + archive.hidden) - archive.loaded
+    const press = ++unfolding.current
+    const came = past?.press(missing, button)
+    if (came === undefined || missing <= 0) setAsked(count)
+    else void came.then(() => press === unfolding.current && setAsked(count))
   }
+  // The next rows come before the press that shows them (BTN-2111); the feed itself refuses a call too many.
+  const short = archive.shown > 0 && archive.loaded - archive.shown <= ARCHIVE_PAGE && (past?.older.left ?? 0) > 0
+  const unknown = focus !== '' && !ordered.some((block) => block.id === focus)
+  useEffect(() => {
+    if (unknown) past?.seek(focus)
+    if (short) past?.ahead()
+  })
   const empty = adding?.empty
   const view = milestoneView(archive.visible, revealed, target, empty)
   const settled = milestoneView(archive.visible, revealed, arrival?.id ?? focus, empty).sections.length
@@ -183,7 +198,8 @@ export function ChainList(props: Props) {
     if (focus !== '' && !kept.some((block) => block.id === focus)) navigate({ search: location.search, hash: '' })
   }
   const collapseArchive = () => {
-    setArchivePages(0)
+    unfolding.current += 1
+    setAsked(0)
     unfocus(archiveView(ordered, 0, '').visible)
   }
   const foldMilestones = (kept: number) => {
@@ -223,9 +239,9 @@ export function ChainList(props: Props) {
         bump={motion.bump ?? undefined}
         focus={focus}
         rowSearch={linkSearch}
-        busy={older.busy}
-        onOpen={() => unfold(1, 'open')}
-        onMore={() => unfold(Math.ceil(archive.shown / ARCHIVE_PAGE) + 1, 'more')}
+        busy={past?.busy ?? null}
+        onOpen={() => unfold('open')}
+        onMore={() => unfold('more')}
         onFold={collapseArchive}
       />
       {motion.quiet && (

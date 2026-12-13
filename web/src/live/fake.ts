@@ -988,7 +988,8 @@ export function createFakeSource(search: string): LiveSource {
       if (name === 'chat/menu') return (body.agent === 'codex' ? FAKE_MENU.filter((entry) => entry.kind === 'skill') : FAKE_MENU) as T
       if (name === 'history/events') return current.state.eventLog as T
       if (name === 'history/task') return fakeTaskHistory(current.state, String(body.task)) as T
-      if (name === 'archive/page') return (await fakeArchivePage(current.state, body, fakeArchiveCount(params.get('archive')))) as T
+      if (name === 'archive/page') return (await fakeArchivePage(current.state, body, fakeArchiveCount(params.get('archive')), params.get('archivePage'))) as T
+      if (name === 'archive/has') return body.tasks as T
       if (name === 'outside/tasks') return (await fakeOutside(current.state, body, params.get('outside'))) as T
       if (name === 'outside/archive') return (await fakeOutsideArchive(current.state, body, params.get('outside'))) as T
       if (name === 'machines/cards') return network.cards(current.state) as T

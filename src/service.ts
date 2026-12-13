@@ -26,7 +26,6 @@ import { type Remote } from './ci/remote.js'
 import { CLAUDE } from './claude/name.js'
 import { DEFAULT_BRANCH,gitProjects,isPlain,listenOf,mcpPortOf,ownerOf,projectLabels,readersOf,type EvenKeelConfig } from './config.js'
 import { EventHub, readyBroadcast } from './events.js'
-import { OWN_KEYS } from './patch.js'
 import { runGit } from './git/run.js'
 import { gitSetup } from './git/setup.js'
 import { type SlotUse } from './git/slot.js'
@@ -59,6 +58,7 @@ import { startTicks } from './service/ticks.js'
 import { wireLinkedMachine, type LinkedMachine } from './service/machine-link.js'
 import { laterTell } from './service/machine-context.js'
 import { assembleMachineHost, type MachineHost } from './service/machine-host.js'
+import { STATE_PARTS } from './service/state-tasks.js'
 import * as statsService from './service/stats.js'
 import * as trackersService from './service/trackers.js'
 import { type AgentEntry } from './sessions/agents.js'
@@ -461,7 +461,7 @@ const vocabularies = hubBootstrap.assembleVocabularies(context)
 const profileStatuses = hubBootstrap.assembleProfileStatuses(context)
 // The state goes to the page whole once, then by its changed parts, the sessions one by one (BTN-695); a tracker's
 // last read moves only its own entry (BTN-1256), a CI poll only its project's CI (BTN-1326).
-const hub = new EventHub({ state: { sessions: 'sessionId', eventLog: 'id', trackers: 'name', ci: OWN_KEYS } })
+const hub = new EventHub(STATE_PARTS)
 // The page's sign-in (BTN-1619): a device signed out loses its event stream; a key changed while the service was
 // down signs out the devices that came in with the old one. A token issued or revoked and a passkey made, used or
 // removed make the pages read "Sign-in and devices" anew (BTN-1662).

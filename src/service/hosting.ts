@@ -4,6 +4,7 @@ import { Readable } from 'node:stream'
 import { answers } from '../account/network.js'
 import { CLAUDE } from '../claude/name.js'
 import { CODEX } from '../codex/name.js'
+import { archiveHas } from '../chain/archive-pages.js'
 import { handoffsOf } from '../chain/launches.js'
 import { mergeCheck } from '../chain/mainci.js'
 import { pullReadiness } from '../review/open.js'
@@ -664,6 +665,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       events: () => ctx.eventLog.entries,
       task: (task) => taskHistory(ctx, task),
       archive: (project, after, focus) => archiveOf(ctx, project, after, focus),
+      archiveHas: (project, ids) =>
+        archiveHas({ readers: (id) => readerIds(ctx.configStore.current, id), linkOf: ctx.linkOf, rulesOf: ctx.readerRules, readerFor: ctx.readerFor }, project, ids),
       outside: (project) => outsideOf(ctx, project),
       outsideArchive: (project, after) => outsideArchiveOf(ctx, project, after),
     },

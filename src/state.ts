@@ -314,7 +314,8 @@ export interface RemoteRef {
   path: string
 }
 
-export type ProjectTask = Task & { project: string }
+/** `uid` — the task's name across projects, which the state stream keys the tasks by (`stateTasks`); a fake state has none. */
+export type ProjectTask = Task & { project: string; uid?: string }
 
 /** The folder of a project without git found a repository of its own (BTN-1025). */
 export interface FoundRepository {

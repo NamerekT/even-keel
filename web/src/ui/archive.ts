@@ -22,23 +22,18 @@ export interface ArchiveView<T> {
 export interface OlderRows<T> {
   rows: T[]
   left: number
+  /** How many of the oldest rows came ahead of any press (BTN-2111): they stay folded until one; absent — none. */
+  spare?: number
 }
 
 /**
- * The older pages a view's archive takes. The server's pages are the project's closed tasks of every kind, so a view of a
- * kind of its own, the parents' (BTN-1971), takes none: the state holds every row of its archive.
- */
-export function olderRows<T>(rows: T[], left: number, paged: boolean): OlderRows<T> {
-  return paged ? { rows, left } : { rows: [], left: 0 }
-}
-
-/**
- * A closed task whose cleanup left work in its folder stays in view, out of the archive's count (BTN-332). The older
- * pages stand above the live closed blocks, those the chain holds left out, and what the server has left counts folded.
+ * `asked` — how many rows the presses opened; a focused row opens the archive down to itself. A closed task whose cleanup
+ * left work in its folder stays in view, out of the archive's count (BTN-332). The older pages stand above the live
+ * closed blocks, those the chain holds left out. What the server has left and the rows loaded ahead count folded.
  */
 export function archiveView<T extends { id: string; lamp: BlockLamp; work?: unknown }>(
   blocks: T[],
-  pages: number,
+  asked: number,
   focus: string,
   older: OlderRows<T> = { rows: [], left: 0 },
 ): ArchiveView<T> {
@@ -48,8 +43,9 @@ export function archiveView<T extends { id: string; lamp: BlockLamp; work?: unkn
   const archivable = [...older.rows.filter((row) => !ids.has(row.id)), ...live]
   const archived = archivable.length
   const target = archivable.findIndex((block) => block.id === focus)
-  const needed = target >= 0 ? Math.ceil((archived - target) / ARCHIVE_PAGE) : 0
-  const shown = Math.min(archived, Math.max(pages, needed) * ARCHIVE_PAGE)
+  const down = target >= 0 ? archived - target : 0
+  const wanted = Math.max(asked, Math.ceil(down / ARCHIVE_PAGE) * ARCHIVE_PAGE)
+  const shown = Math.max(down, Math.min(archived - (older.spare ?? 0), wanted))
   const hidden = archived - shown + older.left
   const gone = new Set(live)
   const fixes = (part: T[]) => part.filter((block) => block.lamp === 'fixed').length

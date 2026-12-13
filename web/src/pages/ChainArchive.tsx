@@ -9,7 +9,7 @@ import { pressBlock, pressKey } from '../ui/press.js'
 import { Lamp } from '../ui/Lamp.js'
 import { ArchiveCounts, Divider, SubtasksChip } from './ChainDivider.js'
 import { Forge } from './Forge.js'
-import type { ArchiveBusy } from './useArchivePages.js'
+import type { ArchiveBusy } from '../ui/archiveFeed.js'
 
 interface Props {
   archive: ArchiveView<ChainBlock>

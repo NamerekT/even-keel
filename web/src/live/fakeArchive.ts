@@ -3,7 +3,9 @@ import type { Task } from '../../../src/tracker/model.js'
 
 /** How long a fake page of the archive takes, so the pressed button's spinner shows. */
 const PAGE_MS = 700
-const PAGE = 16
+const SLOW_MS = 4000
+const PAGE = 64
+let asked = 0
 
 /** `?archive=many` (BTN-1445): the first project's trackers hold this many closed tasks beyond the state's. */
 export function fakeArchiveCount(param: string | null): number {
@@ -68,9 +70,15 @@ function olderTasks(state: EvenKeelState, project: string, count: number): Task[
   return tasks
 }
 
-/** What the service's `archive/page` answers on `dev:fake`: offsets as cursors, paged on to `focus`. */
-export async function fakeArchivePage(state: EvenKeelState, body: Record<string, unknown>, count: number): Promise<ArchivePage> {
-  await new Promise((resolve) => setTimeout(resolve, PAGE_MS))
+/**
+ * What the service's `archive/page` answers on `dev:fake`: offsets as cursors, paged on to `focus`. `?archivePage=` (BTN-2111):
+ * `slow` takes four seconds, `error` fails every second request.
+ */
+export async function fakeArchivePage(state: EvenKeelState, body: Record<string, unknown>, count: number, mode: string | null): Promise<ArchivePage> {
+  asked += 1
+  const fails = mode === 'error' && asked % 2 === 0
+  await new Promise((resolve) => setTimeout(resolve, mode === 'slow' ? SLOW_MS : PAGE_MS))
+  if (fails) throw new Error('fake: the tracker does not answer')
   const project = String(body.project)
   if (project !== state.projects[0]) return { tasks: [], next: null }
   const all = olderTasks(state, project, count)
