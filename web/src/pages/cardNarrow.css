@@ -50,6 +50,11 @@
     padding: 10px 8px 10px 16px;
   }
 
+  /* The key never wraps: the tracker link gives way and stays an icon. */
+  .task-card__link-text {
+    display: none;
+  }
+
   .task-card__body {
     flex: 1;
     padding: 18px 16px 28px;

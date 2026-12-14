@@ -167,8 +167,8 @@ export function TaskCard({ task, project, link, tracker, refused, work, live, li
             />
           )}
           {link !== null && editable === null && (
-            <a href={link} className="task-card__link" target="_blank" rel="noreferrer">
-              {t.card.openIn(tracker)} <span aria-hidden="true">↗</span>
+            <a href={link} className="task-card__link" target="_blank" rel="noreferrer" aria-label={t.card.openIn(tracker)} title={t.card.openIn(tracker)}>
+              <span className="task-card__link-text">{t.card.openIn(tracker)}</span> <span aria-hidden="true">↗</span>
             </a>
           )}
           <button type="button" className="task-card__close" aria-label={t.card.close} title={t.card.close} onClick={close}>
