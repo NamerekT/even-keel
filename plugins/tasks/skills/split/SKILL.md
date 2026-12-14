@@ -18,7 +18,7 @@ Many results or several layers alone are no reason. Cut along the seams of the d
 
 ## 2. Proposing
 
-A split is always proposed, never done silently: the split / as is / otherwise. Ask with your question tool if you have one, otherwise as the last message of the turn with these options, and end the turn there. "As is" is final.
+A split is always proposed, never done silently: the split / as is / otherwise. Ask with your question tool (`AskUserQuestion`, or `ask_user` of the tasks server) if you have one, otherwise as the last message of the turn with these options, and end the turn there. "As is" is final.
 
 ## 3. Creating the children
 

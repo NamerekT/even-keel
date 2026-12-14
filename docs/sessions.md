@@ -10,7 +10,7 @@ The area is split by subtopic, a file each in `docs/sessions/`: read this table,
 | --- | --- |
 | [`agents.md`](sessions/agents.md) | The agent adapters and their contract; Claude folder trust; stopping a turn; the Claude CLI and transcripts: the daemon and the binary, live sessions, a silent turn, temporary model errors, the feed, questions, resuming |
 | [`messages.md`](sessions/messages.md) | What a session is sent: the reply prompt and chat commands, pictures per agent and what each Claude way of delivery attaches (`@` mentions, image blocks), a prompt too long for the command line in parts |
-| [`codex.md`](sessions/codex.md) | Codex: a turn, a project without git, the registry, the transcript, tool pictures, no Remote Control, limits, flags, the sandbox under the Windows service, no question tool |
+| [`codex.md`](sessions/codex.md) | Codex: a turn, a project without git, the registry, the transcript, tool pictures, no Remote Control, limits, flags, the sandbox under the Windows service, its question tools turned off |
 | [`opencode.md`](sessions/opencode.md) | OpenCode: turns, the account and config, the transcript, a silent turn, the `agent-bridge` plugin, OpenCode on Copilot; what is left of the research |
 | [`copilot.md`](sessions/copilot.md) | GitHub Copilot: the binary, a turn, paths, the transcript, MCP, hooks and folder trust, the monthly allowance, early CLI refusals; GitHub Copilot CLI (research) |
 | [`protection.md`](sessions/protection.md) | Protection per agent; project rules for every agent; the merge check on Codex; project standards |
@@ -20,6 +20,7 @@ The area is split by subtopic, a file each in `docs/sessions/`: read this table,
 | [`memory.md`](sessions/memory.md) | The project memory: its repository, the hub's repositories, the mirror, the machines' copies, the `memory` MCP server; the global configuration shared into account folders (`~/.claude`) |
 | [`logbook.md`](sessions/logbook.md) | The `logbook` package: `session_find`, `session_read` and `sessions_list` over a past session's feed, its line numbers, where it answers, the handover's and the renewal's line instead of a transcript's path |
 | [`secrets.md`](sessions/secrets.md) | The `secrets` package: `secret_request`, the card over the chat's field, the feed line, the notification, the kept secrets' lifetime and where a value never goes |
+| [`questions.md`](sessions/questions.md) | A question with options on every agent: `ask_user` of the tasks server for Codex, OpenCode and Copilot, why not their own tools (research) |
 | [`chat.md`](sessions/chat.md) | The chat mailbox; the inbox socket; a reply to a cold session; permission dialogs; one-off turns |
 | [`project-chats.md`](sessions/project-chats.md) | Project chats: a session without a task from the page, its machine and launch, its state for the page, going on in a new session, an idle session, the archive |
 | [`limits.md`](sessions/limits.md) | Limits: Claude, ChatGPT (Codex and OpenCode), other agents, answers of plans we have no account for |

@@ -15,6 +15,8 @@ import { TaskRetries, unsavedRetry, type Retry } from './retries.js'
 import { rolesLine, termsOf, type TrackerTerms } from './vocabulary.js'
 import type { SessionFiles } from './files.js'
 import { attachmentLines } from './downloads.js'
+import { askUser } from './ask-user.js'
+import { ASK_USER_TOOL } from './asks.js'
 import { HANDOFF_TOOL, type ToolFields } from './tools.js'
 import type { HandoffNote, NoteRefusal } from '../chain/handoff-note.js'
 import type { NoteWriter } from './carried.js'
@@ -32,6 +34,8 @@ export interface TasksScope {
   task: string | null
   /** The project chat whose session made the call, from the logbook's address (BTN-1890); absent — none named. */
   chat?: string
+  /** The session's agent has no question tool of its own, so its address shows `ask_user` (BTN-2138). */
+  asks?: true
   /**
    * The session's working folder as the call may use it (BTN-895, BTN-990): a chain session's worktree, otherwise the
    * repository of the project; absent — not known, nothing is attached or downloaded.
@@ -70,6 +74,8 @@ export interface TasksDeps extends RunChangeDeps {
   modelOf(project: string, task: string): string | null
   /** Keeps a session's handoff note (`writeHandoffNote`); absent — the hub keeps none (tests). */
   writeNote?(note: HandoffNote): Promise<NoteRefusal | null>
+  /** Unattended mode is on: a chain session may not ask (`ask_user`); absent — off. */
+  unattended?(): boolean
   /** The run of the project's task (`TaskRuns`), and its change; `null` — as the project says again. */
   runOf(project: string, task: string): TaskRun | undefined
   setRun(project: string, task: string, run: TaskRun | null): void
@@ -142,6 +148,8 @@ export class TasksTools {
         return this.comment(args, scope)
       case HANDOFF_TOOL:
         return handoffWrite(args.required('text'), scope, this.deps.writeNote)
+      case ASK_USER_TOOL:
+        return askUser(args.all(), scope, this.deps.unattended?.() === true)
       default:
         throw new EditRefused(`there is no tool ${name}`)
     }

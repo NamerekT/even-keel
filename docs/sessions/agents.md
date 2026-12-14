@@ -128,6 +128,8 @@ The progress feed on the page is the last 30 lines of the fold (`TranscriptFold`
 
 ### Questions and answers (BTN-101, `src/sessions/ask.ts`)
 
+Claude's own tool; the other agents ask through the tasks server ([`questions.md`](questions.md)).
+
 - A pending `AskUserQuestion` call is the session's open question, `SessionView.ask` (`tool_use` id and its questions); in the whole fold the call's line carries it as `line.ask`. Its `tool_result` with `toolUseResult.answers` becomes an `answer` line with `answers` (the question it answers and the answers by question text). Any new prompt clears the open question.
 - A result without answers (the call was interrupted or failed when the session was stopped) leaves the question stray, and the next human prompt answers it: that prompt is an `answer` line too, its answers read back by `answersIn` from its `- "question" → answer` lines. `claude --bg --resume` with the answer gives such a call the same synthetic error result as an SDK session (`[Tool call interrupted: …]`, then `No response requested.`), with the answer as the next prompt (2.1.302, BTN-189).
 - From CLI 2.1.302 a pending call is in the transcript at once: the response line with the call, its `model` and `usage`, is written while the job still waits, so a session whose first action is a question shows its model, context and cache like any other (EKR-3).

@@ -160,6 +160,46 @@ export function chainOnRealCli(kit: CliKit): void {
       expect(model.left('ABC-1')).toBe(0)
     })
 
+    /** Claude Code asks with its own tool; the others get the tasks server's (BTN-2138, `docs/sessions/questions.md`). */
+    it.runIf(kit.agent !== 'claude')("asks through the tasks server's tool, keeps the question through a restart and finishes with the answer", async () => {
+      run.board.add('ABC-1')
+      const question = (labels: string[]) => ({ questions: [{ question: 'Keep the old format?', header: 'Format', multiSelect: false, options: labels.map((label) => ({ label, description: `The answer ${label}` })) }] })
+      const ask = (labels: string[]): LateReply => (tools) => {
+        const name = tools.find((tool) => tool.endsWith('ask_user'))
+        return name === undefined ? { text: `No question tool among ${tools.join(', ')}` } : { calls: [{ name, args: question(labels) }] }
+      }
+      // A refused call opens nothing; the session is seen between the two, so the card can come from the second alone.
+      model.script('ABC-1', ask(['Yes', 'Yes']), { text: 'The call was refused.' }, ask(['Yes', 'No']), { text: 'I asked.' }, ...work('ABC-1'))
+      await start()
+      await run.post('packages/server', { name: 'tasks', server: { type: 'http', url: 'http://127.0.0.1:4748/tasks' }, project: PROJECT_ID })
+      await run.until(() => run.service.packages.unready(PROJECT_ID).length === 0, 'the tasks package installed', { limitMs: TURN_LIMIT_MS })
+      await run.startChain(PROJECT_ID)
+
+      const view = () => run.service.sessions.find((each) => each.task === 'ABC-1')
+      const rested = (left: number) => () => model.left('ABC-1') === left && sessionOf('ABC-1')?.status === 'idle' && view()?.lamp === 'waiting'
+      await run.until(rested(5), 'the refused question', { limitMs: TURN_LIMIT_MS })
+      await run.pass(10_000)
+      expect(asked('ABC-1')[1]!.result).toContain('two options are labelled')
+      expect(view()?.ask).toBeNull()
+      const session = liveSession('ABC-1')
+      await run.post('session/answer', { project: PROJECT_ID, task: 'ABC-1', sessionId: session.sessionId, ask: null, answers: {}, text: 'Ask again.' })
+
+      await run.until(() => view()?.ask != null, 'the question on the page', { limitMs: TURN_LIMIT_MS })
+      expect(model.left('ABC-1')).toBe(3)
+      const open = view()!.ask!
+      expect(open.questions).toEqual(question(['Yes', 'No']).questions)
+      await run.restart()
+      await run.until(() => view()?.ask?.id === open.id, 'the question on the page after the restart', { limitMs: TURN_LIMIT_MS })
+      await run.pass(60_000)
+      expect(model.left('ABC-1')).toBe(3)
+
+      await run.post('session/answer', { project: PROJECT_ID, task: 'ABC-1', sessionId: session.sessionId, ask: open.id, answers: { 'Keep the old format?': 'No' }, text: '' })
+      await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done', { limitMs: TURN_LIMIT_MS })
+      expect(asked('ABC-1').at(-1)!.context).toContain('"Keep the old format?" → No')
+      expect(run.git('log', '--format=%s', 'main')).toContain('[ABC-1] Work')
+      await playedOut('ABC-1')
+    })
+
     it("reaches a package's MCP server through the gateway, which adds its key", async () => {
       run.board.add('ABC-1')
       // Claude's `--bg` session asks the model before its MCP servers connect: the tool comes in a later request.

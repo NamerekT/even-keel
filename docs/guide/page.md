@@ -104,7 +104,7 @@ What waits for you also gets a notification in the corner while the page is open
 - a chain stopped on the usage limit; in a session's usage-limit notice, the **?** beside the project settings button tells which account the session runs on and how to start sooner (press it again, Escape or outside to close the tip);
 - a red `main`. CI failures give one notification per project and commit, naming the failed CIs and updating in place when another fails. A closed notification returns only if a newly failed CI now holds the chain; an optional CI failure alone does not bring it back;
 - a session's question;
-- a task's session that stopped and waits for you, with how its last message begins. It comes after about two minutes of rest. Agents with no question card of their own (Codex, OpenCode, Copilot) always ask this way: answer in the session's chat;
+- a task's session that stopped and waits for you, with how its last message begins. It comes after about two minutes of rest. Codex, OpenCode and Copilot always ask this way in a project without the `tasks` package: answer in the session's chat;
 - a task skipped in [unattended mode](chain.md#unattended-mode) because its session waits for you;
 - a carry that hit a conflict. It goes away once an agent is assigned to resolve it, and a conflict assigned automatically gets none; if you **Skip** that session while the conflict remains, the notification returns;
 - a task that left the chain with its work not committed or not merged.

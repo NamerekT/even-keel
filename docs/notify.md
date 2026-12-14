@@ -36,8 +36,8 @@ added keeps its column as it was: the new row is off there until the person turn
 ### A stopped session
 
 BTN-2137. A task's session that ended its turn with text and waits (`eventLog.waits`; when one is written is in
-`docs/web/event-log.md`, "A stopped session") is an `ask` too: on Codex, OpenCode and Copilot it is how every question
-comes. The message's body is how the session's last message begins, a tap opens the task's chat, and there is no button:
+`docs/web/event-log.md`, "A stopped session") is an `ask` too: a question asked in words, on Codex, OpenCode
+and Copilot in a project without the tasks server every question. The message's body is how the session's last message begins, a tap opens the task's chat, and there is no button:
 the words have no options to press. It has no row of its own on purpose: a new row is off on the channels made before
 it, and their people would get nothing. Its glue key holds the stop's time, so two stops are two messages.
 

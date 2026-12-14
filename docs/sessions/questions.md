@@ -1,0 +1,34 @@
+# Sessions: a question with options
+
+A session that needs a decision of its user asks it on a card with options: in the chat, in the tracker's comment, in the event log and on the buttons of a notification. All of them read one neutral thing, `SessionView.ask` (`src/sessions/ask.ts`), whatever the agent is. Where it comes from depends on the agent (BTN-2138):
+
+| Agent | Tool | Where the open question is |
+| --- | --- | --- |
+| Claude Code | its own `AskUserQuestion` ([`agents.md`](agents.md), "Questions and answers") | the pending call in the transcript, or the job file |
+| Codex, OpenCode, Copilot | `ask_user` of the tasks server | the last `ask_user` call in the transcript that was not refused, until the next prompt |
+
+A session has one question tool at most. A session of a project whose set has no tasks server has none unless it is Claude's: it asks in the last message of its turn, and its stop is told as [a stopped session](../web/event-log.md#a-stopped-session).
+
+## `ask_user` (`src/taskmcp/ask-user.ts`, `asks.ts`)
+
+- **The schema** is that of `AskUserQuestion`: 1 to 4 questions, each with `question`, `header`, `multiSelect` and 2 to 4 `options` of `label`, `description` and an optional `preview`. "Other" is the card's own. `checkQuestions` refuses what the card cannot show: a question or a label that repeats, a missing text, a wrong count. A missing header or description passes.
+- **The call does not wait.** It answers that the user sees the question and the turn must end. The answer comes as the session's next prompt, the same `replyPrompt` a Claude session gets, so the question lives through a restart of the service and needs no process.
+- **Nothing is kept of it on the hub.** The fold of each agent's transcript opens the question from the finished call (`AskCalls`, `src/sessions/ask-call.ts`), with the call's id as the question's. `isAskCall` knows the tool by any agent's name of it: `mcp__…__ask_user`, `…_tasks_ask_user`, `…_tasks-ask_user`, `…tasks.ask_user`.
+- **A refused call opens nothing.** A tool result with `isError` is `status: failed` in Codex's rollout, `state.status: error` in OpenCode and `success: false` in Copilot.
+- **The model that goes on after the call.** The monitor holds the question back while the turn runs (`toView`, `src/sessions/monitor.ts`), so an answer never stops a working turn. Several calls of one turn make one card. A session that merges after all closes its task as usual.
+- **A turn cut off after the call** by a limit or an error is not retried: the question is out, so the fold gives no `apiError` while one is open.
+- **Who sees the tool.** The launch adds `ask=1` to the tasks server's address for every agent but Claude (`asksThroughTasks`, `LaunchPlaces.asks`), and the server lists and takes `ask_user` only there (`TasksScope.asks`). A project chat gets it the same way, without `?task=`.
+- **Unattended mode** refuses the call of a chain session and names the prompt's rule. A project chat may ask: its person is at the page.
+- **The hub away.** A machine checks the question itself and answers as the hub does, adding that the answer may take longer: there is nothing to send, the question reaches the hub with the session's facts.
+
+## Why not the agents' own tools (research, 2026-12-14)
+
+The condition for an agent's own tool: in the way Even Keel runs it, the question is seen before the turn ends, can be answered from the page and lives through a restart of the service. Checked on the installed CLIs against a scripted model ([verified](../verified/sessions.md)); only Claude's passes.
+
+- **Codex** (0.173.0 and 0.177.4, `codex exec`) has two tools, both offered with no flag.
+  - `request_user_input`: `exec` refuses the request, the model gets `{"answers":{}}` at once and decides by itself. 0.177.4 no longer offers it by default.
+  - `request_user_input_async`, on newer models only (`gpt-6.1-sol` has it, `gpt-5.5` does not): the call answers `{"accepted":true}`, the question becomes a line of text and the model works on.
+  - Every turn turns both off with `-c tools.experimental_request_user_input.enabled=false` (`NO_OWN_QUESTIONS`, `src/codex/cli.ts`). `--disable send_async_message` does not.
+  - The app-server has `item/tool/requestUserInput`, but the chain's turns do not go through it (openai/codex#52675), and a pending request lives in its process.
+- **OpenCode** (1.19.6): `opencode run` makes its session with the rule `question: deny`, so the `question` tool is not offered, with `OPENCODE_ENABLE_QUESTION_TOOL=1` or without. Through `opencode serve` it works by the code, but a question waits in the server's memory.
+- **Copilot** (1.0.122): with the prompt on stdin `ask_user` is not offered even without `--no-ask-user`; it belongs to the interactive mode and ACP. The flag stays.

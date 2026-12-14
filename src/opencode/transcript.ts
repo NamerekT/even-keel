@@ -1,4 +1,5 @@
 import { describeTool, diffSize, flatten, lineCount, type EditSize } from '../sessions/entry.js'
+import { AskCalls } from '../sessions/ask-call.js'
 import { mailIn } from '../sessions/mail.js'
 import { callEnd } from '../sessions/checks.js'
 import { isTransientError } from '../sessions/transient.js'
@@ -121,6 +122,7 @@ class SessionFold {
   private turnTool: string | null = null
   private unansweredMail: UnansweredMail | null = null
   private readonly mailSeen = new Set<number>()
+  private readonly asks = new AskCalls()
 
   constructor(
     private readonly feedSize: number,
@@ -159,13 +161,14 @@ class SessionFold {
       feed: [...this.feed],
       remoteUrl: null,
       remoteLost: false,
-      apiError: this.apiError,
+      // The question is out: a turn cut off after it has nothing left to do but wait for the answer.
+      apiError: this.asks.open === null ? this.apiError : null,
       lastMessage: this.lastMessage,
       checkpoint: this.checkpoint,
       pullRequest: this.pullRequest,
       noChanges: this.noChanges,
-      asking: false,
-      ask: null,
+      asking: this.asks.open !== null,
+      ask: this.asks.open,
       firstActivityAt: this.firstActivityAt,
       lastActivityAt: this.lastActivityAt,
       lastReplyAt: this.lastReplyAt,
@@ -200,7 +203,7 @@ class SessionFold {
     this.noChanges = null
     this.apiError = null
     if (this.pushMail(at, text)) return
-    const line = userLine(at, text, null, (each) => this.textOf(each))
+    const line = userLine(at, text, this.asks.take(), (each) => this.textOf(each))
     if (line !== null) this.addFeed(line)
   }
 
@@ -282,6 +285,7 @@ class SessionFold {
       if (output !== undefined) line.result = output.trim()
       line.input = input
     }
+    if (state.status === 'completed') this.asks.called(typeof part.callID === 'string' ? part.callID : row.id, name, input, this.whole ? line : undefined)
     this.addAction(line)
     if (this.whole && typeof part.callID === 'string' && (row.images ?? 0) > 0) {
       const text = name === 'Read' && typeof input.file_path === 'string' ? input.file_path : ''

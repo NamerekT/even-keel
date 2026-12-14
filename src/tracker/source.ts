@@ -120,7 +120,7 @@ export interface TaskSource {
   relabel?(id: string, change: LabelChange): Promise<string[]>
   /**
    * Optional. Posts a Markdown comment on the task and returns its id. With `commentsAfter` Even Keel puts a session's
-   * `AskUserQuestion` to the user in the tracker and passes the reply comment on to the session.
+   * question with options to the user in the tracker and passes the reply comment on to the session.
    */
   comment?(id: string, body: string): Promise<string>
   /**

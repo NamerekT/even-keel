@@ -70,8 +70,11 @@ export type TurnEnd =
   | { done: string }
   /** PR mode's mark: the path of the pull request's note in the session's folder. */
   | { pullRequest: string }
-  /** A question with its options; none — Yes and No. `also` — more questions of the same ask, with the same options. */
-  | { ask: string; options?: string[]; also?: string[] }
+  /**
+   * A question with its options; none — Yes and No. `also` — more questions of the same ask, with the same options.
+   * `turnOver` — asked through the tasks server's `ask_user`: the turn has ended and only the transcript holds it.
+   */
+  | { ask: string; options?: string[]; also?: string[]; turnOver?: true }
   | { limit: string }
   /** The API refuses for spent credit (`billing_error`): an account signed in by a key waits for money, not for a reset. */
   | { credit: string }
@@ -480,7 +483,7 @@ export class ScriptedAgent implements Agent {
       const options = (end.options ?? ['Yes', 'No']).map((label) => ({ label, description: '' }))
       const questions = [end.ask, ...(end.also ?? [])].map((question) => ({ question, header: 'Question', multiSelect: false, options }))
       const ask = { id: `ask-${randomUUID()}`, questions }
-      session.entry = { ...session.entry, status: 'waiting', state: 'blocked', ask }
+      session.entry = end.turnOver === true ? resting : { ...session.entry, status: 'waiting', state: 'blocked', ask }
       session.summary = { ...said(end.ask), ask, asking: true }
     } else if ('limit' in end) {
       session.entry = resting

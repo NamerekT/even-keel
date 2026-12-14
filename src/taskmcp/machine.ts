@@ -1,6 +1,8 @@
 import type { McpAnswer, McpRequest } from '../link/protocol.js'
 import type { TaskBrief } from '../tracker/source.js'
 import type { TaskUpload } from '../tracker/editor.js'
+import { AWAY_ASK, checkQuestions } from './ask-user.js'
+import { ASK_PARAM, ASK_USER_TOOL } from './asks.js'
 import { refusalText, type TasksScope } from './calls.js'
 import { FILES_META, SESSION_META, sentFile, type CarriedFile, type NoteWriter, type SentFile } from './carried.js'
 import { copiesOf, folderSink } from './downloads.js'
@@ -64,7 +66,8 @@ const isObject = (value: unknown): value is Message => typeof value === 'object'
 /** The path of the hub's tasks server for a call of this scope. */
 export function tasksPathOf(scope: TasksScope): string {
   const project = scope.project === null ? '' : `/${encodeURIComponent(scope.project)}`
-  return `${TASKS_PATH}${project}${scope.task === null ? '' : `?task=${encodeURIComponent(scope.task)}`}`
+  const query = [...(scope.task === null ? [] : [`task=${encodeURIComponent(scope.task)}`]), ...(scope.asks === true ? [`${ASK_PARAM}=1`] : [])]
+  return `${TASKS_PATH}${project}${query.length === 0 ? '' : `?${query.join('&')}`}`
 }
 
 /**
@@ -179,12 +182,21 @@ export class MachineTasks {
       })
     }
     if (method === 'ping') return result({})
-    if (method === 'tools/list') return result(this.lists.get(path) ?? { tools: toolSpecs(scope.project !== null, undefined, scope.task !== null) })
+    if (method === 'tools/list') return result(this.lists.get(path) ?? { tools: toolSpecs(scope.project !== null, undefined, scope.task !== null, scope.asks === true) })
     if (method !== 'tools/call') return { jsonrpc: '2.0', id, error: { code: -32000, message: AWAY_TEXT } }
     const tool = toolOf(message)!
     if (KEPT_WRITES.has(tool.name)) {
       await this.deps.keep({ path, message })
       return result({ content: [{ type: 'text', text: tool.name === HANDOFF_TOOL ? KEPT_NOTE_TEXT : KEPT_TEXT }] })
+    }
+    // The question is read from the transcript on this machine: the hub has only to check it, and so does this.
+    if (tool.name === ASK_USER_TOOL && scope.asks === true) {
+      try {
+        checkQuestions(tool.args)
+        return result({ content: [{ type: 'text', text: AWAY_ASK }] })
+      } catch (error) {
+        return toolError(id, refusalText(error))
+      }
     }
     const own = ownTask(tool, scope)
     const text = own === undefined ? undefined : this.ownText(own)

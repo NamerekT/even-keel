@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { holdClosing, holdsOf } from '../notify/holds.js'
 import { commitAndMerge, ends } from './agent.fixture.js'
-import { Harness, PROJECT_ID } from './service.fixture.js'
+import { ACCOUNT, CODEX_ACCOUNT, Harness, PROJECT_ID } from './service.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
 
 describe("a session's question end to end", { timeout: scaled(60_000) }, () => {
@@ -68,6 +68,32 @@ describe("a session's question end to end", { timeout: scaled(60_000) }, () => {
     await run.post('session/answer', { project: PROJECT_ID, task: 'ABC-1', sessionId: session.sessionId, ask: session.ask!.id, answers: { 'Keep the old format?': 'Yes' }, text: '' })
     await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
     expect(resumes()).toEqual([expect.objectContaining({ sessionId: session.sessionId, prompt: expect.stringContaining('Yes') })])
+    expect(launches()).toHaveLength(1)
+  })
+
+  it('keeps the question a Codex session asked through ask_user: posted once, open after a restart, answered into the same session (BTN-2138)', async () => {
+    run.codex = true
+    run.config.provider = 'codex'
+    run.config.accounts = { claude: ACCOUNT, codex: CODEX_ACCOUNT }
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', ends({ ask: 'Which parts?', options: ['Server', 'Page', 'Docs'], also: ['Rename the file?'], turnOver: true }), commitAndMerge())
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    const view = () => run.service.sessions.find((each) => each.task === 'ABC-1')
+    await run.until(() => run.board.commentsOf('ABC-1').length === 1, 'the question posted on the board')
+    expect(run.board.commentsOf('ABC-1')[0]).toContain('Which parts?')
+    expect(view()).toMatchObject({ lamp: 'waiting', asking: true })
+
+    await run.restart()
+    await run.until(() => view()?.ask != null, 'the question seen after the restart')
+    await run.pass(3 * 60_000, 10_000)
+    expect(run.agent.calls.map((call) => [call.kind, call.provider])).toEqual([['launch', 'codex']])
+    expect(run.board.commentsOf('ABC-1')).toHaveLength(1)
+
+    const { sessionId, ask } = view()!
+    await run.post('session/answer', { project: PROJECT_ID, task: 'ABC-1', sessionId, ask: ask!.id, answers: { 'Which parts?': 'Server, Docs', 'Rename the file?': 'To notes.md' }, text: '' })
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+    expect(resumes()).toEqual([expect.objectContaining({ sessionId, provider: 'codex', prompt: expect.stringMatching(/Which parts\?.*Server, Docs[^]*Rename the file\?.*To notes\.md/) })])
     expect(launches()).toHaveLength(1)
   })
 
