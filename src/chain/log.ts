@@ -6,7 +6,8 @@ export function launchLine(entry: LaunchEntry): string {
   const { task, sessionId, reason, previous, blockers } = entry
   if (reason === undefined) return `chain: ${task} started in the session ${sessionId}`
   if (reason === 'skip' || reason === 'postpone') {
-    const why = blockers !== undefined && blockers.length > 0 ? `${reason}, blocked by ${blockers.join(', ')}` : reason
+    const blocked = blockers !== undefined && blockers.length > 0 ? `, blocked by ${blockers.join(', ')}` : ''
+    const why = `${reason}${blocked}${entry.unanswered === true ? ', unanswered in unattended mode' : ''}`
     return `chain: ${task} released (${why}), its session ${sessionId} is left as it is`
   }
   if (reason === 'landed') return `chain: ${task} landed, main is at ${entry.commit === undefined ? 'unknown' : shortCommit(entry.commit)}`

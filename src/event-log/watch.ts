@@ -7,7 +7,7 @@ import type { EvenKeelState, FeedView, PackageProblem, ProjectPackages } from '.
 import type { TrackerView } from '../tracker/health.js'
 import type { EventDraft, EventLevel } from './model.js'
 import { pageEvents, type EventsInput, type PageEvent } from './page-events.js'
-import { stopsOf, type StopsInput } from './stops.js'
+import { skipDraft, stopsOf, type SkippedSession, type StopsInput } from './stops.js'
 
 export type WatchInput = EventsInput &
   Pick<EvenKeelState, 'cliVersions' | 'configError' | 'secretRequests'> &
@@ -349,11 +349,13 @@ function projectsOf(raw: RawSettings): Map<string, Record<string, unknown>> {
  * The entry of a session launched, from the launch log; its releases and outcomes are no launch. A fix of main or a
  * carry has no task: its entry names the project (BTN-781). A task's entry with a `previous` session is the same
  * session going on, or a new one in its place by a handoff (BTN-853). A pull request opened on the session's mark is
- * no launch: the task is out for review (BTN-863).
+ * no launch: the task is out for review (BTN-863). Of the releases only unattended mode's own skip has an entry, with
+ * how the last message of `session` begins.
  */
-export function launchDraft(entry: LaunchEntry): EventDraft | null {
+export function launchDraft(entry: LaunchEntry, session?: SkippedSession): EventDraft | null {
   const { project, task, sessionId, previous, reason, cause } = entry
   const place = { view: 'task', project, task } as const
+  if (reason === 'skip' && entry.unanswered === true) return skipDraft(entry, session)
   if (reason === 'opened') return { level: 'info', notice: notice('eventLog.reviewOpened', { task }), place }
   if (!isLaunch(entry)) return null
   if (isFixName(task)) return { level: 'info', notice: notice('eventLog.fixLaunch', { project }), place: { view: 'project', project } }

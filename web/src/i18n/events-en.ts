@@ -6,6 +6,7 @@ export const eventsEn = {
     'eventLog.ciRed': 'This CI does not decide whether the chain continues.',
     'eventLog.ask': 'Answer it in the session’s chat window.',
     'eventLog.waits': 'The chain goes on after your answer in the session’s chat window.',
+    'eventLog.skipped': 'The chain went on without it. Answer in the session’s chat window.',
     'eventLog.push': 'The whole message is in the session’s chat window.',
     'eventLog.chatAsk': 'Answer it in the chat’s window.',
     'eventLog.secret': 'Give or decline it over the field of the chat’s window.',

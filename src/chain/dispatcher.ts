@@ -159,7 +159,7 @@ export class Dispatcher {
       pauses: this.pauses,
       placement: this.placement,
       halt: (chain, error, keep, refused) => this.halt(chain, error, keep, refused),
-      release: (chain, reason, blockers) => this.release(chain, reason, blockers),
+      release: (chain, reason, blockers, unanswered) => this.release(chain, reason, blockers, unanswered),
       letGo: (chain) => this.letGo(chain),
       take: (chain, current) => this.take(chain, current),
       drop: (chain) => this.drop(chain),
@@ -614,12 +614,13 @@ export class Dispatcher {
     this.state.active = this.state.active.filter((each) => each !== chain)
   }
 
-  private release(chain: ActiveChain, reason: ReleaseReason, blockers: string[]): void {
+  private release(chain: ActiveChain, reason: ReleaseReason, blockers: string[], unanswered = false): void {
     shelve(this.state, this.deps, chain.project, chain.current!, reason, blockers)
     const { task, sessionId } = chain.current!
     if (sessionId !== null) {
       const entry: LaunchEntry = { at: this.deps.now().toISOString(), project: chain.project, task, sessionId, reason }
       if (blockers.length > 0) entry.blockers = blockers
+      if (unanswered) entry.unanswered = true
       this.deps.journal(entry)
     }
     this.letGo(chain)

@@ -37,7 +37,7 @@ describe('Dispatcher in the unattended mode', () => {
 
     expect(dispatcher.state.skipped).toEqual({ ABC: ['ABC-1'] })
     expect(dispatcher.state.released).toEqual({ ABC: ['ABC-1'] })
-    expect(journal[0]).toEqual({ at: '2026-09-26T12:00:00.000Z', project: 'ABC', task: 'ABC-1', sessionId: 'old-session', reason: 'skip' })
+    expect(journal[0]).toEqual({ at: '2026-09-26T12:00:00.000Z', project: 'ABC', task: 'ABC-1', sessionId: 'old-session', reason: 'skip', unanswered: true })
     expect(launched).toEqual(['ABC/ABC-2'])
   })
 

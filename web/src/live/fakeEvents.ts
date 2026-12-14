@@ -76,6 +76,14 @@ export function fakeEventLog(projects: string[]): EventEntry[] {
     [180, { level: 'warning', notice: notice('eventLog.usageUnread', { account: 'global' }), place: { view: 'accounts' } }],
     [120, { level: 'warning', notice: notice('eventLog.ask', { task: `${second}-4` }), place: { view: 'ask', project: second, task: `${second}-4` } }],
     [
+      100,
+      {
+        level: 'warning',
+        notice: notice('eventLog.skipped', { task: `${second}-4`, session: 'fake', at: ago(110).toISOString(), text: 'The old export has no owner. Do I remove it?' }),
+        place: { view: 'ask', project: second, task: `${second}-4` },
+      },
+    ],
+    [
       80,
       {
         level: 'warning',

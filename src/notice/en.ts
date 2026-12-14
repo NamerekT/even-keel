@@ -1085,6 +1085,9 @@ export const en = {
   'eventLog.ask': (_: { task: string }) => 'asks a question',
   /** A task's session ended its turn and waits (BTN-2137): `session` and `at` tell the stop, `text` is how its last message begins. */
   'eventLog.waits': (p: { task: string; session: string; at: string; text: string }) => (p.text === '' ? 'stopped and waits for you' : `stopped and waits for you: “${p.text}”`),
+  /** Unattended mode skipped the task, its session waiting (BTN-2139); `at` — the stop it rests at, absent with the session ended or not read. */
+  'eventLog.skipped': (p: { task: string; session: string; at?: string; text: string }) =>
+    p.text === '' ? 'was skipped in unattended mode: its session waits for you' : `was skipped in unattended mode: its session waits for you: “${p.text}”`,
   'eventLog.chatAsk': (p: { project: string; chat: string; name?: string }) => (p.name === undefined ? 'a chat asks a question' : `the chat “${p.name}” asks a question`),
   /** A task session's push names its `task`; a project chat's its `project`, `chat` and the chat's `name` if it has one. */
   'eventLog.push': (p: { task?: string; project?: string; chat?: string; name?: string; text: string }) =>

@@ -25,6 +25,7 @@ const categories = {
   'eventLog.chainEnded': 'chain',
   'eventLog.ask': 'questions',
   'eventLog.waits': 'questions',
+  'eventLog.skipped': 'questions',
   'eventLog.push': 'questions',
   'eventLog.chatAsk': 'questions',
   'eventLog.secret': 'questions',

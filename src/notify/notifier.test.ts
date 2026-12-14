@@ -356,6 +356,15 @@ describe('Notifier: a closed state', () => {
     expect(kept).toEqual([])
   })
 
+  it('holds the notification of a skipped task by its task and session (BTN-2139)', async () => {
+    const stop = { session: 's1', at }
+    const entry = said(notice('eventLog.skipped', { task: 'ABC-1', ...stop, text: 'Which one?' }), { view: 'ask', project: 'p1', task: 'ABC-1' })
+    const left = (now: Holds['left'][string]): Holds => ({ ...NO_HOLDS, projects: new Set(['p1']), skipped: { p1: ['ABC-1'] }, left: { s1: now } })
+    const { record, bodies } = await closing('ask', entry, { before: left({ at }), after: left('going') })
+    expect(record).toMatchObject({ path: '/p/p1#ABC-1', hold: { kind: 'skip', project: 'p1', task: 'ABC-1', ...stop } })
+    expect(bodies).toEqual(['Answered'])
+  })
+
   it('says "Signed in again" once the sign-in ends later than it told', async () => {
     const entry = said(notice('eventLog.signInEnds', signIn), { view: 'accounts' })
     const { record, bodies } = await closing('signInEnds', entry, { before: NO_HOLDS, after: NO_HOLDS, later: accounts('2027-01-09T00:00:00.000Z') })

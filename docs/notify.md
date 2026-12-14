@@ -16,7 +16,7 @@ The source is the event log (`EventLog.add`, `docs/web/event-log.md`): the notif
 
 | Kind | Group | Entry of the event log | Action |
 | --- | --- | --- | --- |
-| `ask` | need | `eventLog.ask`; the question is the session's `ask`. Also `eventLog.secret`, a session waiting for a secret ([below](#a-secret-request)), and `eventLog.waits`, a session that stopped ([below](#a-stopped-session)) | answer by an option; none for a secret or a stop |
+| `ask` | need | `eventLog.ask`; the question is the session's `ask`. Also `eventLog.secret`, a session waiting for a secret ([below](#a-secret-request)), and `eventLog.waits`, a session that stopped, with `eventLog.skipped`, its task skipped in unattended mode ([below](#a-stopped-session)) | answer by an option; none for a secret, a stop or a skip |
 | `push` | need | `eventLog.push`: a session's `PushNotification` call ([below](#a-sessions-push)) | — |
 | `chainHeld` | need | `eventLog.chainHeld`, the cause in its text | — |
 | `limitSwitch` | need | `eventLog.limit` while another account can take over (below) | switch to it (`AccountControl.switchTo`) |
@@ -40,6 +40,10 @@ BTN-2137. A task's session that ended its turn with text and waits (`eventLog.wa
 comes. The message's body is how the session's last message begins, a tap opens the task's chat, and there is no button:
 the words have no options to press. It has no row of its own on purpose: a new row is off on the channels made before
 it, and their people would get nothing. Its glue key holds the stop's time, so two stops are two messages.
+
+BTN-2139. A task unattended mode skipped because its session waits (`eventLog.skipped`) is an `ask` of the same kind,
+under its own name: "The task is skipped, its session waits for your answer". At night the quiet hours hold it for the
+digest. With an open question card none is sent: the card's `eventLog.ask` went out already.
 
 ### A session's push
 
@@ -301,7 +305,7 @@ history, not a notification waiting.
   switch it offered, and a state (BTN-2074, `hold`, `Hold` in `src/notify/holds.ts`): the chain held (its project), a
   limit with no other account (its project and the account active when it was sent), a red main and its fix (the
   project), a sign-in ending (the account's folder key and the end told), a stopped session (its project, id and the
-  stop's time, BTN-2137). A question's record goes after a day
+  stop's time, BTN-2137), a skipped task whose session waits (the same and the task, BTN-2139). A question's record goes after a day
   (`ACTION_TTL_MS`, the push's TTL); a switch's stays until it closes, at the latest when its action goes after a day;
   a state's stays until it ends. The newest 200 are kept, a removed channel's go with it.
 - **When it is closed** (`Notifier.review`, each time the state is built anew, before Telegram's; `closingOf`). First
@@ -333,6 +337,8 @@ history, not a notification waiting.
   | the same | the session has ended | Session ended / Сессия завершена |
   | the same | no lane's current task has this session any more (closed, skipped, handed over), or the chain the state showed is gone | No longer current / Уже не актуально |
   | the same | the session is not read yet (the hub just restarted) | — the record waits |
+  | A skipped task whose session waits | as a stopped session, whether the chain goes on or ended | Answered / Отвечено, Session ended / Сессия завершена |
+  | the same | the task is no longer among the skipped ones and no lane has its session | No longer current / Уже не актуально |
   | A state of any kind | its project removed from the config | No longer current / Уже не актуально |
 
   X is the account as the page names it (`accountNameOf`, `src/account/name.ts`; the page's `accountName` wraps it,

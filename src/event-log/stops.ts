@@ -1,9 +1,12 @@
 import { isFixName } from '../chain/fix.js'
+import type { LaunchEntry } from '../chain/model.js'
+import { notice } from '../notice/notice.js'
 import { mergingTasks } from '../sessions/merging.js'
 import { needsReply } from '../sessions/needs-reply.js'
 import { pushTextOf } from '../sessions/push.js'
 import type { EvenKeelState, SessionView } from '../state.js'
 import type { TrackerView } from '../tracker/health.js'
+import type { EventDraft } from './model.js'
 
 /** How long a session rests before its stop is news: Even Keel takes a merge or hands the task over within it. */
 export const STOP_QUIET_MS = 2 * 60_000
@@ -34,9 +37,29 @@ export interface StopsLook {
 export function stopOf(session: Pick<SessionView, 'lamp' | 'feed' | 'apiError'>): Stop | null {
   const last = session.feed.at(-1)
   if (last === undefined || (session.lamp !== 'waiting' && session.lamp !== 'error')) return null
+  return { at: last.at, text: lastWords(session) }
+}
+
+/** How the last message of the session's turn begins, or the error it stopped on; empty — it said nothing. */
+function lastWords(session: Pick<SessionView, 'feed' | 'apiError'>): string {
   const asked = session.feed.findLastIndex((line) => line.kind === 'prompt' || line.kind === 'answer')
   const said = session.feed.slice(asked + 1).findLast((line) => line.kind === 'text')
-  return { at: last.at, text: pushTextOf(session.apiError ?? said?.text ?? '') }
+  return pushTextOf(session.apiError ?? said?.text ?? '')
+}
+
+/** What the entry of a skip reads of the task's session. */
+export type SkippedSession = Pick<SessionView, 'lamp' | 'feed' | 'apiError' | 'ask'>
+
+/**
+ * The entry of a task unattended mode skipped (BTN-2139): its session waits for a person, and the chain went on.
+ * `session` is absent where the hub has no view of it; then, or with the session ended, the entry names no stop.
+ */
+export function skipDraft({ project, task, sessionId }: Pick<LaunchEntry, 'project' | 'task' | 'sessionId'>, session?: SkippedSession): EventDraft {
+  const stop = session === undefined ? null : stopOf(session)
+  const asked = session?.ask?.questions[0]?.question
+  const text = asked !== undefined ? pushTextOf(asked) : session === undefined ? '' : lastWords(session)
+  const said = notice('eventLog.skipped', { task, session: sessionId, ...(stop !== null && { at: stop.at }), text })
+  return { level: 'warning', notice: said, place: { view: 'ask', project, task } }
 }
 
 /**
@@ -60,7 +83,7 @@ export function stopsOf(state: StopsInput, now: Date): StopsLook {
     if (needsReply(session) || session.checkpoint || session.marked === true) continue
     // A transient refusal is retried by the chain, a model's refusal holds it with an entry of its own.
     if (session.apiErrorKind === 'transient' || session.apiErrorKind === 'model') continue
-    // Unattended, the chain skips the task itself; only a fix of main holds it until a person comes.
+    // Unattended, the chain skips the task itself and the skip has its entry (`skipDraft`); only a fix of main holds it until a person comes.
     if (state.unattended === true && !isFixName(current.task)) continue
     const moments = [session.lastActivityAt ?? session.startedAt, current.since, current.resumedAt].filter((at) => at != null)
     const news = Math.max(...moments.map((at) => Date.parse(at))) + STOP_QUIET_MS

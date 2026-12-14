@@ -412,6 +412,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 452 | [A task a machine refused to start goes to another](unverified/machines.md#a-task-a-machine-refused-to-start-goes-to-another-btn-2120) | projects on a hub with machines elsewhere, a task pinned to a machine whose account is absent there | the task stays with the machine that refused it after its pin is changed, as before; fix the account on that machine | — |
 | 453 | [A machine's folders of projects](unverified/machines.md#a-machines-folders-of-projects-btn-2126) | anyone adding a folder on a machine of a hub, changing the main one or removing one | the command says the service did not answer or is not found as the page wrote it, the page does not show the folder, or a machine loses its one folder at the update; `even-keel status` on the machine prints the list | — |
 | 454 | [A stopped session's notification](unverified/notify.md#a-stopped-sessions-notification-btn-2137) | everyone running a chain, above all on Codex, OpenCode or Copilot | a session that asks in words waits with no notification, or one comes for a session nobody has to answer; the chat shows the question either way | — |
+| 456 | [A skipped task's notification](unverified/notify.md#a-skipped-tasks-notification-btn-2139) | unattended mode with a session that asks in words | the skip is seen only in the queue and the launch log, as before | — |
 
 ### Waiting for the event / not checked by choice
 

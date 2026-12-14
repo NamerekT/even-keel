@@ -93,6 +93,27 @@ describe('holdClosing: a session that stopped and waits (BTN-2137)', () => {
     expect(now([lane({ current: { ...current, sessionId: 's2' } })], [session()])).toEqual({ how: 'stale' })
     expect(now([], [session()])).toEqual({ how: 'stale' })
   })
+
+  describe('of a task unattended mode skipped (BTN-2139)', () => {
+    const skip: Hold = { kind: 'skip', project: 'p1', task: 'ABC-1', session: 's1', at }
+    const after = (skipped: string[], sessions: object[], lanes: object[] = []) => {
+      const state = input({ lanes, sessions } as never)
+      return holdClosing(skip, holdsOf({ ...state, chain: { ...state.chain, skipped: { p1: skipped } } }), p1)
+    }
+
+    it('stays while the session rests there, though the chain went on or ended, and before the session is read', () => {
+      expect(after(['ABC-1'], [session()], [lane({ current: { task: 'ABC-2', sessionId: 's2', since: at } })])).toBeNull()
+      expect(after(['ABC-1'], [session()])).toBeNull()
+      expect(after(['ABC-1'], [])).toBeNull()
+      expect(after([], [session()], [lane({ current })])).toBeNull()
+    })
+
+    it('says answered once the session goes on, ended once it is gone, no longer current once the task is out of the skipped', () => {
+      expect(after(['ABC-1'], [session({ lamp: 'working' })])).toEqual({ how: 'answered' })
+      expect(after(['ABC-1'], [session({ lamp: 'finished' })])).toEqual({ how: 'ended' })
+      expect(after([], [session()])).toEqual({ how: 'stale' })
+    })
+  })
 })
 
 describe('holdClosing: the limit with no other account', () => {

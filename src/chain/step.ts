@@ -43,7 +43,7 @@ export interface StepHost {
   readonly pauses: LaunchPauses
   readonly placement: LanePlacement
   halt(chain: ActiveChain, error: Notice, keep?: boolean, refused?: string): void
-  release(chain: ActiveChain, reason: ReleaseReason, blockers: string[]): void
+  release(chain: ActiveChain, reason: ReleaseReason, blockers: string[], unanswered?: boolean): void
   letGo(chain: ActiveChain): void
   take(chain: ActiveChain, current: CurrentTask): void
   drop(chain: ActiveChain): void
@@ -155,7 +155,7 @@ export async function followCurrent(host: StepHost, chain: ActiveChain, current:
   } else if (unanswered(state, deps, current)) {
     const skipped = (state.skipped[chain.project] ??= [])
     if (!skipped.includes(task)) skipped.push(task)
-    host.release(chain, 'skip', [])
+    host.release(chain, 'skip', [], true)
   } else if (fixes === null || !(await fixes.yields(chain, current))) {
     if (moved()) return 'again'
     await handovers.follow(chain, current)

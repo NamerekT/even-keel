@@ -10,7 +10,7 @@ import type { Closing } from './closing.js'
  * An event with no question that closes once the state it told of ends (BTN-2074, `docs/notify.md`): the chain held on
  * an error, its limit with no other account (`account` — the active one when it was sent), a red main, a sign-in
  * ending (`account` — the folder key, `at` — the end it told of), a task's session that stopped and waits (BTN-2137,
- * `at` — its stop, `stopOf`).
+ * `at` — its stop, `stopOf`), the same of a task unattended mode skipped (BTN-2139), out of the chain's lanes.
  */
 export type Hold =
   | { kind: 'chain'; project: string }
@@ -18,18 +18,25 @@ export type Hold =
   | { kind: 'red'; project: string }
   | { kind: 'signIn'; account: string; at: string }
   | { kind: 'stop'; project: string; session: string; at: string }
+  | { kind: 'skip'; project: string; task: string; session: string; at: string }
+
+/** A session as a stop told of it sees it now: the stop it rests at, going on, ended, or not read yet. */
+type Rest = { at: string } | 'going' | 'ended' | 'unknown'
 
 /**
  * A project's chain, all its lanes at once: one held on an error, one on the limit, one not paused. A project's main:
  * red now; green on its counted CI; `clear` — not red, with no counted CI to say green; `pending` — a push being judged.
- * `stops` — the session of every lane's current task: the stop it rests at, going on, ended, or not read yet.
+ * `stops` — the session of every lane's current task. `skipped` — the skipped tasks by project, `left` — the sessions
+ * read of them.
  */
 export interface Holds {
   projects: ReadonlySet<string>
   chains: Record<string, { held: boolean; limit: boolean; going: boolean }>
   main: Record<string, 'red' | 'green' | 'clear' | 'pending'>
   branches: Record<string, string>
-  stops: Record<string, { at: string } | 'going' | 'ended' | 'unknown'>
+  stops: Record<string, Rest>
+  skipped: Record<string, readonly string[]>
+  left: Record<string, Rest>
   account: AccountView
 }
 
@@ -38,7 +45,13 @@ export type HoldsInput = EventsInput & {
   config: { projects: Record<string, { branch: string }> }
 }
 
-export const NO_HOLDS: Holds = Object.freeze({ projects: new Set<string>(), chains: {}, main: {}, branches: {}, stops: {}, account: { active: '', accounts: [] } as unknown as AccountView })
+export const NO_HOLDS: Holds = Object.freeze({ projects: new Set<string>(), chains: {}, main: {}, branches: {}, stops: {}, skipped: {}, left: {}, account: { active: '', accounts: [] } as unknown as AccountView })
+
+function restOf(session: HoldsInput['sessions'][number] | undefined): Rest {
+  if (session === undefined) return 'unknown'
+  const stop = stopOf(session)
+  return stop !== null ? { at: stop.at } : session.lamp === 'finished' ? 'ended' : 'going'
+}
 
 /** The holds of the state the hub built: its chains' lanes, its red mains (`pageEvents`) and CI, its accounts. */
 export function holdsOf(state: HoldsInput): Holds {
@@ -46,9 +59,7 @@ export function holdsOf(state: HoldsInput): Holds {
   const stops: Holds['stops'] = {}
   for (const lane of state.chain.active) {
     const id = lane.current?.sessionId ?? null
-    const session = id === null ? undefined : state.sessions.find((each) => each.sessionId === id)
-    const stop = session === undefined ? null : stopOf(session)
-    if (id !== null) stops[id] = session === undefined ? 'unknown' : stop !== null ? { at: stop.at } : session.lamp === 'finished' ? 'ended' : 'going'
+    if (id !== null) stops[id] = restOf(state.sessions.find((each) => each.sessionId === id))
     const chain = (chains[lane.project] ??= { held: false, limit: false, going: false })
     if (lane.paused && lane.error !== null) chain.held = true
     if (lane.limitUntil !== undefined || lane.modelWeek !== undefined || (lane.paused && lane.error?.code === 'chain.limitSpent')) chain.limit = true
@@ -64,7 +75,10 @@ export function holdsOf(state: HoldsInput): Holds {
     const looks = counted.map((view) => (view.current === null ? null : pushStatus(view.current.runs.map((each) => each.run))))
     main[project] = red.has(project) ? 'red' : counted.length === 0 ? 'clear' : looks.includes('success') && !looks.includes('failure') ? 'green' : 'pending'
   }
-  return { projects: new Set(Object.keys(state.config.projects)), chains, main, branches, stops, account: state.account }
+  const skipped = state.chain.skipped
+  const away = new Set(Object.values(skipped).flat())
+  const left = Object.fromEntries(state.sessions.filter((each) => away.has(each.task)).map((each) => [each.sessionId, restOf(each)]))
+  return { projects: new Set(Object.keys(state.config.projects)), chains, main, branches, stops, skipped, left, account: state.account }
 }
 
 /**
@@ -79,6 +93,11 @@ export function holdClosing(hold: Hold, holds: Holds, seen: ReadonlySet<string>)
     const green = main === 'green' || (main === 'clear' && seen.has(hold.project))
     return green ? { how: 'green', branch: holds.branches[hold.project] ?? DEFAULT_BRANCH } : null
   }
+  // The chain went on without the task, or ended: only the task and its session say whether the skip still waits.
+  if (hold.kind === 'skip') {
+    const unread = (holds.skipped[hold.project] ?? []).includes(hold.task) ? 'unknown' : undefined
+    return stopClosing(hold, holds.stops[hold.session] ?? holds.left[hold.session] ?? unread)
+  }
   const chain = holds.chains[hold.project]
   if (chain === undefined) return seen.has(hold.project) ? { how: 'stale' } : null
   if (hold.kind === 'stop') return stopClosing(hold, holds.stops[hold.session])
@@ -91,7 +110,7 @@ export function holdClosing(hold: Hold, holds: Holds, seen: ReadonlySet<string>)
 }
 
 /** Answered once the session goes on or stopped anew; no longer current once its task left the chain or got a new session. */
-function stopClosing(hold: Extract<Hold, { kind: 'stop' }>, now: Holds['stops'][string] | undefined): Closing | null {
+function stopClosing(hold: Extract<Hold, { kind: 'stop' | 'skip' }>, now: Rest | undefined): Closing | null {
   if (now === undefined) return { how: 'stale' }
   if (now === 'unknown') return null
   if (now === 'ended') return { how: 'ended' }

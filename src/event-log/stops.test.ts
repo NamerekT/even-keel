@@ -5,7 +5,7 @@ import { notice } from '../notice/notice.js'
 import { foldSession } from '../opencode/transcript.js'
 import type { TranscriptSummary } from '../sessions/feed.js'
 import { TranscriptFold } from '../sessions/transcript.js'
-import { observe, watchedOf, type EventMemory, type WatchInput } from './watch.js'
+import { launchDraft, observe, watchedOf, type EventMemory, type WatchInput } from './watch.js'
 import { STOP_QUIET_MS } from './stops.js'
 
 const START = Date.parse('2026-12-14T10:00:00.000Z')
@@ -176,6 +176,26 @@ describe('a task session that stopped and waits (BTN-2137)', () => {
       const quiet = look(told.memory, late, 401)
       expect(look(look(quiet.memory, late, 450).memory, late, 400 + QUIET).said).toBe(0)
     })
+  })
+})
+
+describe('a task unattended mode skipped (BTN-2139)', () => {
+  const entry = { at: iso(700), project: 'p1', task: 'ABC-1', sessionId: 's1', reason: 'skip', unanswered: true } as const
+  const place = { view: 'ask', project: 'p1', task: 'ABC-1' }
+  const skipped = (over: object = {}) => launchDraft(entry, session(over) as never)?.notice.params
+
+  it('is a warning that opens its chat, with the beginning of the last message', () => {
+    expect(launchDraft(entry, session() as never)).toEqual({ level: 'warning', notice: notice('eventLog.skipped', { task: 'ABC-1', session: 's1', at: iso(10), text: FLAT }), place })
+  })
+
+  it('says the question of an open card, the last words of a session that ended, and nothing more of one not read', () => {
+    expect(skipped({ asking: true, ask: { id: 'q1', questions: [{ question: 'Keep the old format?' }] } })).toMatchObject({ text: 'Keep the old format?' })
+    expect(skipped({ lamp: 'finished' })).toEqual({ task: 'ABC-1', session: 's1', text: FLAT })
+    expect(launchDraft(entry)).toEqual({ level: 'warning', notice: notice('eventLog.skipped', { task: 'ABC-1', session: 's1', text: '' }), place })
+  })
+
+  it('is not written for a skip a person pressed', () => {
+    expect(launchDraft({ ...entry, unanswered: undefined }, session() as never)).toBeNull()
   })
 })
 

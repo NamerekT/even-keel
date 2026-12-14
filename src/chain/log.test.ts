@@ -25,6 +25,9 @@ describe('launchLine', () => {
     expect(launchLine({ at, project: 'ABC', task: 'ABC-1', sessionId: 'old-session', reason: 'skip' })).toBe(
       'chain: ABC-1 released (skip), its session old-session is left as it is',
     )
+    expect(launchLine({ at, project: 'ABC', task: 'ABC-1', sessionId: 'old-session', reason: 'skip', unanswered: true })).toBe(
+      'chain: ABC-1 released (skip, unanswered in unattended mode), its session old-session is left as it is',
+    )
     expect(launchLine({ at, project: 'ABC', task: 'ABC-1', sessionId: 'old-session', reason: 'postpone', blockers: ['ABC-2', 'ABC-3'] })).toBe(
       'chain: ABC-1 released (postpone, blocked by ABC-2, ABC-3), its session old-session is left as it is',
     )

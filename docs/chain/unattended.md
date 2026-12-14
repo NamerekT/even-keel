@@ -17,6 +17,7 @@ A switch on `/settings`, the Chain group, and a row right under the theme in the
 Both work only in unattended mode; neither touches the session.
 
 - **`unanswered`.** The current task's session is not mid-turn (a question it waits on counts), has no limit, paid-usage wait, model refusal or checkpoint, and has been quiet 10 minutes — counted from the latest of its last response, the chain's taking of the task and the last `--resume` or handoff by a checkpoint or "New session" (`resumedAt`). The task is skipped as by "Skip" (`skip` in the log), so the night does not stand still when a session did ask or a hook sent it back. A merged task goes to Done within seconds and is never caught.
+  - The launch log's `skip` entry carries `LaunchEntry.unanswered`, which a person's "Skip" does not: from it the event log writes `eventLog.skipped` and the channels get a notification (BTN-2139, [`docs/web/event-log.md`](../web/event-log.md#a-stopped-session)).
   - A carry session (`<KEY>-CARRY`) is let go the same way, as its "Skip" would ([`projects.md`](projects.md), "The carry session", BTN-693).
   - A fix session (`<KEY>-FIX`) is not: its "Skip" would let the chain launch tasks on a red main, so an idle fix holds the chain until the user answers or skips it.
 - **`quietTooLong`.** The chain does not wait for a task in Done (`closing`) longer than 10 quiet minutes from the session's last response: the task goes to `released`, the released-task sweep cleans it up once its session is not mid-turn ([`cleanup.md`](cleanup.md), "Released tasks"), and the chain goes on.
