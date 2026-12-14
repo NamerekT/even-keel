@@ -67,7 +67,8 @@ export function MachineRootsCard({ page, reload }: { page: MachinePageView; relo
                   )}
                 </span>
                 <span className="machine-page__root-projects">
-                  {root.projects.length === 0 ? text.empty : root.projects.map((project) => <span key={project} className="tag">{label(project)}</span>)}
+                  {root.projects.length === 0 ? text.empty : t.machinePage.projects}
+                  {root.projects.map((project) => <span key={project} className="tag">{label(project)}</span>)}
                 </span>
               </span>
               {listed && page.online && (

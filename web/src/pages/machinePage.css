@@ -260,7 +260,8 @@ a.machine-page__name:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-4) var(--space-6);
+  margin-top: var(--space-4);
   color: var(--fg-muted);
   font-size: var(--text-12);
 }

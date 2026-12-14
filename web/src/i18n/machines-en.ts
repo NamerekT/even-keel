@@ -64,7 +64,7 @@ export const machinesEn: Messages['machines'] = {
   skip: 'not connected',
   folderOf: (key) => `Folder of ${key} on the machine`,
   pathOf: (key) => `Full path of ${key} on the machine`,
-  placeHint: "Each folder is inside one of the machine's projects folders:an empty one gets a clone of the project, one with its clone is taken as it is.",
+  placeHint: "Each folder is inside one of the machine's projects folders: an empty one gets a clone of the project, one with its clone is taken as it is.",
   checks: "Before turning the machine on, Even Keel checks each project's folder there: remote, main branch, trust, packages and the right to push.",
   window: 'Connecting projects',
   undoable: 'Cancel takes the machine out of the projects not connected yet; those connected and the clones made on it stay.',
