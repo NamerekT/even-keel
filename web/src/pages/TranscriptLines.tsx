@@ -250,8 +250,6 @@ export function UserBubble({ text, files, media, onOpen }: BubbleProps) {
   )
   return (
     <div className={`bubble${text !== '' && files.length > 0 ? ' bubble--split' : ''}`}>
-      {/* A short message has no fold: one that mounts open grows from nothing, and a far entry would remember that
-          height mid-way (BTN-1935). */}
       {text !== '' && (long ? <FoldBody id={bodyId} open={open} preview>{words}</FoldBody> : words)}
       {long && (
         <FoldToggle className="bubble__more" aria-controls={bodyId} aria-expanded={open} onClick={() => setOpen(!open)}>

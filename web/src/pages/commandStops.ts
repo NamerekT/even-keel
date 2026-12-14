@@ -15,8 +15,12 @@ export function stoppableCalls(commands: readonly RunningCommand[] | undefined, 
 
 type Doing = { kind: 'running'; tool: string } | { kind: 'background'; command: string | null } | { kind: Exclude<TurnPhase['kind'], 'running' | 'background'> }
 
-/** The call the turn line names, when it can be stopped: never another one that runs beside it. */
-export function turnCall(lines: readonly FeedLine[] | null | undefined, calls: StoppableCalls, phase: Doing): FeedLine | null {
+/**
+ * The call the turn line names, when it can be stopped: never another one that runs beside it. Its stop is in the turn
+ * line alone, every other one's in its row (BTN-2143). `phase` is `null` when the line has nothing to say.
+ */
+export function turnCall(lines: readonly FeedLine[] | null | undefined, calls: StoppableCalls, phase: Doing | null): FeedLine | null {
+  if (phase === null) return null
   if (phase.kind !== 'running' && phase.kind !== 'background') return null
   const inBackground = phase.kind === 'background'
   const open = (lines ?? []).filter((line) => line.kind === 'tool' && line.tool !== undefined && calls.has(line.tool) && (calls.get(line.tool)!.background !== undefined) === inBackground)

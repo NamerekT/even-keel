@@ -20,7 +20,7 @@
   margin-left: auto;
 }
 
-/* On a phone the words would leave the turn line no room for the command: the icon alone. After the press the call's row says "Stopping…", the turn line's icon only dims. */
+/* On a phone the words would leave the turn line no room for the command: the icon alone. After the press a call's row says "Stopping…" in its button, the turn line in its text. */
 @media (max-width: 760px) {
   .command-stop {
     position: relative;

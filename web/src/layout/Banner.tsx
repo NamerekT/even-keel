@@ -16,7 +16,7 @@ export function Banner({ children, tone, role = 'alert' }: Content) {
   }
   const content = shown ? { children, tone, role } : last
   return (
-    <FoldBody open={shown} className="banner-slot">
+    <FoldBody open={shown} appear className="banner-slot">
       {content !== null && (
         <div className={`banner${content.tone === undefined ? '' : ` banner--${content.tone}`}`} role={content.role}>
           {content.children}

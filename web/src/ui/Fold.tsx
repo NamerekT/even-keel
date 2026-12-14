@@ -16,17 +16,19 @@ interface BodyProps {
   className?: string
   /** A clipped text preview remains visible when folded. */
   preview?: boolean
+  /** Mounted open, it grows in as a notice does; otherwise it stands at its full height from the first frame (BTN-2127). */
+  appear?: boolean
   onClosed?: () => void
   children: ReactNode | (() => ReactNode)
 }
 
 /** Shared height transition, also used by notices and disclosures whose header lives elsewhere. */
-export function FoldBody({ open, id, className = '', preview = false, onClosed, children }: BodyProps) {
+export function FoldBody({ open, id, className = '', preview = false, appear = false, onClosed, children }: BodyProps) {
   const ref = useRef<HTMLDivElement>(null)
   const closed = useRef(onClosed)
   closed.current = onClosed
   const [mounted, setMounted] = useState(open || preview)
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(open && !appear)
   // A preview mounts closed: only a fold that was open brings its toggle back into view when it closes (BTN-1372).
   const opened = useRef(false)
   if (open && !mounted) setMounted(true)
@@ -120,7 +122,7 @@ export function FoldPresence({ children, className, onClosed }: { children: Reac
   const shown = children !== null && children !== undefined && children !== false
   const [last, setLast] = useState(children)
   if (shown && last !== children) setLast(children)
-  return <FoldBody open={shown} className={className} onClosed={onClosed}>{shown ? children : last}</FoldBody>
+  return <FoldBody open={shown} appear className={className} onClosed={onClosed}>{shown ? children : last}</FoldBody>
 }
 
 export interface FoldItem { key: string; children: ReactNode }
@@ -146,7 +148,7 @@ export function FoldList({ items, className = '', itemClassName }: { items: Fold
   })}</div>
 }
 
-interface Props extends Omit<BodyProps, 'id' | 'open' | 'preview' | 'onClosed'> {
+interface Props extends Omit<BodyProps, 'id' | 'open' | 'preview' | 'appear' | 'onClosed'> {
   open?: boolean
   summary: ReactNode
   summaryClassName?: string

@@ -320,6 +320,7 @@ export const sessionEn = {
         full: 'Show in full',
         fold: 'Collapse',
         reading: 'Reading the call',
+        waiting: 'No output yet',
         none: 'This call’s input and output are not recorded',
         failed: 'Could not read the call',
         retry: 'Retry',
