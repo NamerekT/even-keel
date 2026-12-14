@@ -147,7 +147,7 @@ export interface MachinePort {
    * count it until the command looks hung. A merged fix or a done task does not wait for it.
    */
   shell: (task: string) => boolean
-  /** Snapshot. The id of the `AskUserQuestion` the task's session waits on, `null` for none. */
+  /** Snapshot. The id of the question with options (`Ask`) the task's session waits on, `null` for none. */
   asked: (task: string) => string | null
   /** Snapshot. That question is a tool call waiting to be approved. Read by the moves on the session's machine only, so a mirror has none. */
   approving?: (task: string) => boolean

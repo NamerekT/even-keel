@@ -3,6 +3,7 @@ import type { LimitWindow, RateLimits, SessionLimits } from '../limits/model.js'
 import { chatGptCredits } from '../limits/overage.js'
 import { describeTool, flatten, lineCount, type EditSize, type TranscriptImage } from '../sessions/entry.js'
 import { englishOf, notice } from '../notice/notice.js'
+import { AskCalls } from '../sessions/ask-call.js'
 import { callEnd } from '../sessions/checks.js'
 import { secretLineOf } from '../secret-requests/outcome.js'
 import { mailIn } from '../sessions/mail.js'
@@ -76,6 +77,7 @@ export class RolloutFold {
   private lastCallAt: string | null = null
   private endedTurn: string | null = null
   private rateLimits: RateLimits | undefined
+  private readonly asks = new AskCalls()
   private readonly mailSeen = new Set<number>()
   private readonly imagePaths = new Map<string, string>()
 
@@ -147,13 +149,14 @@ export class RolloutFold {
       feed: [...this.feed],
       remoteUrl: null,
       remoteLost: false,
-      apiError: this.apiError,
+      // The question is out: a turn cut off after it has nothing left to do but wait for the answer.
+      apiError: this.asks.open === null ? this.apiError : null,
       lastMessage: this.lastMessage,
       checkpoint: this.checkpoint,
       pullRequest: this.pullRequest,
       noChanges: this.noChanges,
-      asking: false,
-      ask: null,
+      asking: this.asks.open !== null,
+      ask: this.asks.open,
       firstActivityAt: this.firstActivityAt,
       lastActivityAt: this.lastActivityAt,
       lastReplyAt: this.lastReplyAt,
@@ -239,7 +242,7 @@ export class RolloutFold {
       this.pullRequest = null
       this.noChanges = null
       this.apiError = null
-      const line = userLine(at, textOf(item.content), null, (text) => this.textOf(text))
+      const line = userLine(at, textOf(item.content), this.asks.take(), (text) => this.textOf(text))
       if (line !== null) this.addFeed(line)
       return
     }
@@ -283,6 +286,7 @@ export class RolloutFold {
       if (this.whole) Object.assign(line, this.callOf(item, name, input))
       const secret = this.whole ? secretLineOf(name, input, outputOf(item)) : undefined
       if (secret !== undefined) line.secret = secret
+      if (item.status !== 'failed') this.asks.called(typeof item.id === 'string' ? item.id : `ask:${at}`, name, input, this.whole ? line : undefined)
       this.addAction(line)
       if (item.tool === 'get_issue') this.advanceStage('task')
     } else {

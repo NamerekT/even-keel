@@ -19,7 +19,7 @@ const oneLine = (text: string) => {
   return line.length <= 120 ? line : `${line.slice(0, 119)}…`
 }
 
-/** The question is still asked: its session waits on that very `AskUserQuestion`. */
+/** The question is still asked: its session waits on that very `Ask`. */
 export const askOpen = (action: AnswerAction, sessions: ClassifyInput['sessions']): boolean =>
   sessions.some((session) => session.sessionId === action.sessionId && session.asking && session.ask?.id === action.ask)
 

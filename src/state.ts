@@ -123,9 +123,9 @@ export interface SessionView {
   silentSince?: string | null
   /** Its turn has ended and it waits for its own background command, the lamp still `working`; absent or `null` — it does not. */
   background?: BackgroundWait | null
-  /** The session waits on an `AskUserQuestion` the user has not answered. */
+  /** The session waits on a question with options the user has not answered (`AskUserQuestion`, `ask_user`). */
   asking: boolean
-  /** That `AskUserQuestion`, for the answer panel of the chat window: from the transcript, or from the job file while the CLI has not written it there. */
+  /** That question, for the answer panel of the chat window: from the transcript, or from the job file while the CLI has not written it there. */
   ask: Ask | null
   /** The last calls whose approval the CLI stopped waiting for (EKR-140): a question of the tracker on one of them expired. */
   expiredApprovals?: string[]

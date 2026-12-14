@@ -250,6 +250,16 @@ describe('McpGateway', () => {
     expect((await fetch(`${gateway.origin}/tasks`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' })).status).toBe(400)
   })
 
+  it("tells the tasks server by the address that the session's agent asks through it (BTN-2138)", async () => {
+    const scopes: unknown[] = []
+    const tasks = { handle: async (message: Record<string, unknown>, scope: unknown) => void scopes.push(scope) ?? { jsonrpc: '2.0', id: message.id, result: {} } }
+    gateway = new McpGateway({ resolve: () => ({ entry: { type: 'http', url: 'http://127.0.0.1:4748/tasks' }, npm: null, env: {} }), baseEnv: () => ({ ...TEMP }), log: () => {}, tasks })
+    await gateway.listen(0)
+    const url = `${gateway.origin}${routeOf('p-1', 'tasks', 'i1', 'tasks')}`
+    for (const query of ['?task=ABC-1&ask=1', '?ask=1', '?task=ABC-1']) await post(`${url}${query}`, { jsonrpc: '2.0', id: 1, method: 'tools/list' })
+    expect(scopes).toEqual([{ project: 'p-1', task: 'ABC-1', asks: true }, { project: 'p-1', task: null, asks: true }, { project: 'p-1', task: 'ABC-1' }])
+  })
+
   it('bridges a stdio server: a process per MCP session, replies matched by id', async () => {
     const url = await start({ entry: { command: 'node', args: ['-e', ECHO] }, npm: null, env: { KEY: 'secret' } })
     const first = await post(url, { jsonrpc: '2.0', id: 1, method: 'initialize' })

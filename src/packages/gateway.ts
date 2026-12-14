@@ -8,6 +8,7 @@ import type { McpAnswer, McpRequest } from '../link/protocol.js'
 import { fail } from '../notice/notice.js'
 import { deletesRecord } from '../sessions/protection.js'
 import type { TasksScope } from '../taskmcp/calls.js'
+import { ASK_PARAM } from '../taskmcp/asks.js'
 import { MACHINE_HEADER } from '../taskmcp/carried.js'
 import { AWAY_TEXT } from '../taskmcp/machine.js'
 import { isTasksUrl, tasksProjectOf } from '../taskmcp/server.js'
@@ -144,6 +145,11 @@ export function refusal(method: string, headers: IncomingMessage['headers']): nu
   return null
 }
 
+/** Whether the tasks server's address says its agent asks through `ask_user` (BTN-2138). */
+function asksOf(url: URL): Pick<TasksScope, 'asks'> {
+  return url.searchParams.has(ASK_PARAM) ? { asks: true } : {}
+}
+
 function hostnameOf(host: string): string {
   try {
     return new URL(`http://${host}`).hostname
@@ -224,7 +230,7 @@ export class McpGateway {
     const carrier = this.hub === undefined ? req.headers[MACHINE_HEADER] : undefined
     const machine = typeof carrier === 'string' && carrier !== '' ? { machine: carrier } : {}
     // The task of `/tasks` is the one the machine's gateway names when it carries a chain session's call (BTN-990).
-    if (own !== undefined && tasks !== undefined) return this.local(req, res, tasks, { project: own, task: url.searchParams.get('task'), ...machine })
+    if (own !== undefined && tasks !== undefined) return this.local(req, res, tasks, { project: own, task: url.searchParams.get('task'), ...asksOf(url), ...machine })
     const route = parseRoute(url.pathname)
     if (route !== null && this.hub?.servers().includes(url.pathname)) {
       return this.relayed(req, res, url, `${route.name}/${route.server}`, this.hub)
@@ -232,7 +238,7 @@ export class McpGateway {
     const target = route === null ? null : this.deps.resolve(route)
     if (route === null || target === null) return void res.writeHead(404).end()
     if (isTasksUrl(target.entry.url) && tasks !== undefined) {
-      return this.local(req, res, tasks, { project: route.project, task: url.searchParams.get('task'), ...machine })
+      return this.local(req, res, tasks, { project: route.project, task: url.searchParams.get('task'), ...asksOf(url), ...machine })
     }
     // The memory server answers only in the hub (BTN-1029): a machine carries it there even before its brief lists the
     // route, as for a project added a moment ago (BTN-1733).

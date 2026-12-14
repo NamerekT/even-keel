@@ -1,3 +1,4 @@
+import { AskCalls, isAskCall } from '../sessions/ask-call.js'
 import { ttlWithin } from '../sessions/cache.js'
 import { describeTool, diffSize, flatten, lineCount, type EditSize } from '../sessions/entry.js'
 import { mailIn, type DeliveredMail } from '../sessions/mail.js'
@@ -157,6 +158,9 @@ export class CopilotFold {
   /** The calls started and not completed, by id, with their feed text. */
   private readonly running = new Map<string, string>()
   private readonly mailSeen = new Set<number>()
+  private readonly asks = new AskCalls()
+  /** The calls of the tasks server's `ask_user` not completed yet, by call id: the question opens once one went through. */
+  private readonly askCalls = new Map<string, { name: string; input: Json; line: FeedLine }>()
   /** The delivered messages not fed yet, oldest first. */
   private readonly mail: DeliveredMail[]
   /** The tool lines of a whole feed waiting for their call's completion, by call id: its time, and its output with `extras.results`. */
@@ -246,13 +250,14 @@ export class CopilotFold {
       feed: [...this.feed],
       remoteUrl: null,
       remoteLost: false,
-      apiError: this.apiError,
+      // The question is out: a turn cut off after it has nothing left to do but wait for the answer.
+      apiError: this.asks.open === null ? this.apiError : null,
       lastMessage: this.lastMessage,
       checkpoint: this.checkpoint,
       pullRequest: this.pullRequest,
       noChanges: this.noChanges,
-      asking: false,
-      ask: null,
+      asking: this.asks.open !== null,
+      ask: this.asks.open,
       firstActivityAt: this.firstActivityAt,
       lastActivityAt: this.lastActivityAt,
       lastReplyAt: this.lastReplyAt,
@@ -300,7 +305,8 @@ export class CopilotFold {
     this.pullRequest = null
     this.noChanges = null
     this.apiError = null
-    const line = userLine(at, text, null, (each) => this.textOf(each))
+    this.askCalls.clear()
+    const line = userLine(at, text, this.asks.take(), (each) => this.textOf(each))
     if (line !== null) this.addFeed(line)
   }
 
@@ -346,6 +352,7 @@ export class CopilotFold {
       if (this.whole && this.extras.results === true) line.input = input
       this.addAction(line)
       if (id !== undefined) this.running.set(id, line.text)
+      if (id !== undefined && isAskCall(name)) this.askCalls.set(id, { name, input, line })
       // An `apply_patch` call is a line a file: its time and output go on the first.
       if (this.whole && id !== undefined && !this.callLines.has(id)) this.callLines.set(id, line)
     }
@@ -354,6 +361,11 @@ export class CopilotFold {
   private pushResult(at: string, data: Json): void {
     const id = typeof data.toolCallId === 'string' ? data.toolCallId : undefined
     if (id !== undefined) this.running.delete(id)
+    const asked = id === undefined ? undefined : this.askCalls.get(id)
+    if (asked !== undefined) {
+      this.askCalls.delete(id!)
+      if (data.success !== false) this.asks.called(id!, asked.name, asked.input, this.whole ? asked.line : undefined)
+    }
     const call = id === undefined ? undefined : this.callLines.get(id)
     if (call !== undefined) {
       this.callLines.delete(id!)

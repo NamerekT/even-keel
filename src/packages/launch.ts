@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { gatewayName, type SessionMcp, type SessionPlugin } from '../agent/contract.js'
+import { ASK_PARAM } from '../taskmcp/asks.js'
 import { isTasksUrl } from '../taskmcp/server.js'
 import { isMemoryUrl } from '../memory/mcp.js'
 import { getsCi, isCiUrl } from '../ci/mcp.js'
@@ -19,6 +20,8 @@ export interface LaunchPlaces {
   projectId: string
   /** The built-in bridge whose retired predecessor may still be pinned by this task. */
   builtIn?: string
+  /** The agent has no question tool of its own: the tasks server's address shows the session `ask_user` (BTN-2138). */
+  asks?: boolean
 }
 
 /** What a session of the task gets: the gateway's servers, the plugin folders, and the install of each package. */
@@ -106,7 +109,8 @@ export function sessionPackages(
       const byChat = isLogbookUrl(entry.entry.url) || isSecretsUrl(entry.entry.url)
       const named = ci || isTasksUrl(entry.entry.url) || isMemoryUrl(entry.entry.url) || byChat
       const caller = task !== null && named ? `?task=${encodeURIComponent(task)}` : chat !== null && byChat ? `?chat=${encodeURIComponent(chat)}` : ''
-      mcp.push({ name: server, plugin: record.plugin?.name ?? null, url: `${places.gateway}${routeOf(places.projectId, name, id, server)}${caller}` })
+      const asks = places.asks === true && isTasksUrl(entry.entry.url) ? `${caller === '' ? '?' : '&'}${ASK_PARAM}=1` : ''
+      mcp.push({ name: server, plugin: record.plugin?.name ?? null, url: `${places.gateway}${routeOf(places.projectId, name, id, server)}${caller}${asks}` })
     }
   }
   return { mcp, plugins, installs }

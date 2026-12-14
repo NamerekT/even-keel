@@ -72,6 +72,11 @@ describe('sessionPackages', () => {
     file.projects.ABC!.on.push('tasks@even-keel')
     const got = sessionPackages(file, 'ABC', 'ABC-1', places)
     expect(got.mcp.find((each) => each.name === 'tasks')?.url).toBe(`http://127.0.0.1:4748${routeOf(places.projectId, 'tasks@even-keel', 't1', 'tasks')}?task=ABC-1`)
+    const asking = { ...places, asks: true }
+    const url = (task: string | null) => sessionPackages(file, 'ABC', task, asking, false, {}, task === null ? 'c1' : null).mcp.find((each) => each.name === 'tasks')?.url
+    expect(url('ABC-1')).toMatch(/\/tasks\?task=ABC-1&ask=1$/)
+    expect(url(null)).toMatch(/\/tasks\?ask=1$/)
+    expect(sessionPackages(file, 'ABC', 'ABC-1', asking).mcp.filter((each) => each.url.includes('ask=1'))).toHaveLength(1)
   })
 
   it("gives the logbook the task, or a chat's id, and no other server the chat: it knows the caller by them (BTN-1782, BTN-1890)", () => {

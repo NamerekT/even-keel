@@ -5,7 +5,7 @@ import { expiredComment, questionComment, trackerAnswers, type Ask, type AskAnsw
 import type { InboxFile } from '../sessions/inbox.js'
 import type { Tracker, TrackerComment } from './source.js'
 
-/** A question Even Keel put to the user in the tracker: the comment it posted for an `AskUserQuestion` of a session. */
+/** A question Even Keel put to the user in the tracker: the comment it posted for an `Ask` of a session. */
 export interface PostedQuestion {
   task: string
   sessionId: string
@@ -83,7 +83,7 @@ export function trackerReply(all: TrackerComment[], ask: Ask): Omit<TrackerReply
 }
 
 /**
- * Puts the `AskUserQuestion` of a chain session to the user as a tracker comment with numbered options, and passes
+ * Puts the question with options (`Ask`) of a chain session to the user as a tracker comment with numbered options, and passes
  * the comments posted after it on to the session as its answer. A session that waits does not comment, so whatever
  * comes after the question is the user's.
  */

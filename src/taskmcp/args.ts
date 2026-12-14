@@ -6,13 +6,16 @@ import { toolSpecs } from './tools.js'
 const RUN_TEXTS = ['profile', 'account', 'provider', 'model', 'effort', 'prompt'] as const
 const RUN_FIELDS = ['profile', 'account', 'provider', 'model', 'effort', 'window', 'prompt', 'saveAs', 'machines'] as const
 
+/** What an item of a tool's list is called in a refusal; any other list is a text's replacements. */
+const NOUNS: Record<string, string> = { tasks: 'task', questions: 'question' }
+
 interface ArgumentSchema {
   properties?: Record<string, ArgumentSchema>
   items?: ArgumentSchema
 }
 
 // The unscoped schema with every capability contains all names known to any session.
-const schemas = new Map(toolSpecs(false).map((tool) => [tool.name, tool.inputSchema as ArgumentSchema]))
+const schemas = new Map(toolSpecs(false, undefined, true, true).map((tool) => [tool.name, tool.inputSchema as ArgumentSchema]))
 
 /** Checks names before any tracker, file or retry access, without changing the existing type coercions. */
 export function checkToolArgs(name: string, raw: Record<string, unknown>): void {
@@ -33,7 +36,7 @@ export function checkToolArgs(name: string, raw: Record<string, unknown>): void 
     if (spec.items?.properties === undefined || raw[field] === undefined) continue
     const value = raw[field]
     const items = Array.isArray(value) ? value : [value]
-    const noun = field === 'tasks' ? 'task' : 'replacement'
+    const noun = NOUNS[field] ?? 'replacement'
     items.forEach((item, index) => check(item, spec.items!.properties!, `${field} #${index + 1}: `, `is not a field of a ${noun}`, `are not fields of a ${noun}`, 'its fields are'))
   }
   if (refused.length > 0) throw new EditRefused(refused.join('\n'))
@@ -42,6 +45,11 @@ export function checkToolArgs(name: string, raw: Record<string, unknown>): void 
 /** A tool's arguments as the agent sent them; each getter refuses a wrong type with a line the agent can act on. */
 export class Args {
   constructor(private readonly raw: Record<string, unknown>) {}
+
+  /** The arguments as given, for a tool that checks them itself. */
+  all(): Record<string, unknown> {
+    return this.raw
+  }
 
   has(name: string): boolean {
     return this.raw[name] !== undefined

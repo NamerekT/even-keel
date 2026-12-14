@@ -22,6 +22,7 @@ Every limit in detail: [`docs/trackers.md`](../../docs/trackers.md), "The tasks 
 | `tasks_create` | a batch of tasks with every field at once; links inside the batch as `#1`, `#2`; `retry` makes a repeat safe; `tracker` picks another tracker of the project; the answer is a `tasks_list` line per task with the status it got, `(in the chain)` when the chain takes it |
 | `task_update` | any fields at once, for one task (`key`) or the same change to several (`keys`); labels and links by `add`/`remove`; the description by `replace` patches, `append` or whole with `rev` |
 | `task_comment` | a comment |
+| `ask_user` | a question with options on a card in the chat; only in Even Keel's sessions of agents without such a tool of their own (Codex, OpenCode, Copilot) |
 
 Nothing is deleted. Labels and milestones that do not exist are refused with the list of the existing ones, never created.
 

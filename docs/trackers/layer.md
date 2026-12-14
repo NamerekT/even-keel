@@ -94,9 +94,9 @@ The route sends `nosniff` and `private, max-age=3600`. Only raster images, video
 
 ### Posting the question
 
-With both, `TrackerQuestions` polls every 15 s. When the session of a chain's current task waits on an `AskUserQuestion`, it posts the question with numbered options (`questionComment`) and remembers it in the state database (`questions`, `docs/storage.md`), so a restart does not post it twice.
+With both, `TrackerQuestions` polls every 15 s. When the session of a chain's current task waits on a question with options (`SessionView.ask`, any agent's, [`questions.md`](../sessions/questions.md)), it posts the question with numbered options (`questionComment`) and remembers it in the state database (`questions`, `docs/storage.md`), so a restart does not post it twice.
 
-A session that ended its turn without `AskUserQuestion` (a question in plain text, or just waiting) gets nothing posted and no comment read: it is answered from the page's chat or Remote Control. That is a decision (BTN-166): reading any comment as an answer would take a note to self or someone else's comment for one, and posting every end of a turn would flood the tracker.
+A session that ended its turn without one (a question in plain text, or just waiting) gets nothing posted and no comment read: it is answered from the page's chat or Remote Control. That is a decision (BTN-166): reading any comment as an answer would take a note to self or someone else's comment for one, and posting every end of a turn would flood the tracker.
 
 ### Reading the answer
 

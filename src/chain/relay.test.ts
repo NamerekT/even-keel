@@ -540,7 +540,7 @@ describe('withUnattended', () => {
   it('tells the session to park the task instead of asking', () => {
     for (const language of ['ru', 'en'] as const) {
       const text = PROMPTS[language].unattended
-      expect(text).toMatch(/AskUserQuestion/)
+      expect(text).toMatch(/AskUserQuestion.*`ask_user`/)
       expect(text).toMatch(/Backlog/)
       expect(text).toMatch(/git status/)
     }
@@ -550,7 +550,7 @@ describe('withUnattended', () => {
     for (const language of ['ru', 'en'] as const) {
       const text = PROMPTS[language].plain.unattended
       expect(withUnattended(prompt, true, language, false)).toBe(`${prompt}\n${text}\n`)
-      expect(text).toMatch(/AskUserQuestion/)
+      expect(text).toMatch(/AskUserQuestion.*`ask_user`/)
       expect(text).toMatch(/Backlog/)
       expect(text).toMatch(/TASK DONE/)
       expect(text).not.toMatch(/commit|коммит|branch|ветк|hook|хук|merge|слей|слия|main|worktree/i)

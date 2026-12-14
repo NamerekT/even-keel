@@ -67,6 +67,12 @@ export function resolveCodexBinary(env: NodeJS.ProcessEnv, pinned?: string): str
 /** `codex exec` refuses a folder outside a repository without the flag: a project without git works in one. */
 const repoCheckArgs = (outsideRepo: boolean | undefined): string[] => (outsideRepo === true ? ['--skip-git-repo-check'] : [])
 
+/**
+ * `exec` offers the model `request_user_input` and, on newer models, `request_user_input_async`: the first is refused at
+ * once, the second goes nowhere. Both off (0.173.0, 0.177.4): a session asks through the tasks server or in text (BTN-2138).
+ */
+const NO_OWN_QUESTIONS = ['-c', 'tools.experimental_request_user_input.enabled=false']
+
 /** The effort of the task's run (`SessionStart.effort`), a TOML string as `-c` reads values. */
 const effortArgs = (effort: string | undefined): string[] => (effort === undefined ? [] : ['-c', `model_reasoning_effort=${JSON.stringify(effort)}`])
 
@@ -99,6 +105,7 @@ export function turnArgs(
     ...modeArgs(bypassSandbox, container),
     '-c',
     'project_doc_fallback_filenames=["CLAUDE.md"]',
+    ...NO_OWN_QUESTIONS,
     // The keys as `config/read` of 0.166.0 shows them (BTN-724).
     ...(start.noMemory === true ? ['-c', 'features.memories=false', '-c', 'memories.use_memories=false', '-c', 'memories.generate_memories=false'] : []),
     ...windowArgs(start.contextWindow),
@@ -130,6 +137,7 @@ export function warmArgs(start: Pick<SessionStart, 'model' | 'effort' | 'mcp' | 
     'hooks',
     '-c',
     'project_doc_fallback_filenames=["CLAUDE.md"]',
+    ...NO_OWN_QUESTIONS,
     ...windowArgs(start.contextWindow),
     ...(model === null ? [] : ['-m', model]),
     ...effortArgs(start.effort),

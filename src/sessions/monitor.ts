@@ -4,6 +4,7 @@ import type { Agent, SessionTail } from '../agent/contract.js'
 import type { HandoffSession, LimitedSession } from '../chain/relay.js'
 import type { SessionView } from '../state.js'
 import { SESSION_WINDOWS_KEPT } from '../storage/context-windows.js'
+import { asksThroughTasks } from '../taskmcp/asks.js'
 import { backgroundWait, isLive, lampOf, sessionsByTask, steadyJobs, type AgentEntry, type JobIds } from './agents.js'
 import type { Ask } from './ask.js'
 import { WARM_CACHE_MS } from './cache.js'
@@ -296,7 +297,9 @@ function toView(
     startedAt: agent.startedAt,
     now,
   })
-  const ask = present ? (approval ?? summary.ask ?? agent.ask ?? null) : null
+  // `ask_user` does not wait for its answer: the question is the user's once the turn that asked it is over (BTN-2138).
+  const early = agent.status === 'busy' && asksThroughTasks(runsOn)
+  const ask = present ? (approval ?? (early ? null : summary.ask) ?? agent.ask ?? null) : null
   const lamp = lampOf(present ? agent : undefined, summary.apiError?.kind ?? null, now)
   return {
     task,

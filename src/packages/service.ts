@@ -4,6 +4,7 @@ import type { SessionPlugin, SessionStart } from '../agent/contract.js'
 import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
 import type { ServerOverride } from '../link/view.js'
 import { readsFileMemory } from '../memory/mcp.js'
+import { asksThroughTasks } from '../taskmcp/asks.js'
 import type { KeyView, PackagesHeld, PackagesView, PackageView, ProjectPackages } from '../state.js'
 import { TASKS_SERVER } from '../taskmcp/server.js'
 import { PassMemo } from '../pass-memo.js'
@@ -381,7 +382,7 @@ export class Packages {
    * would run without the plugin and nobody would know, Codex fails on its missing `plugin.json`.
    */
   startOf(project: string, task: string, agent: string): Pick<SessionStart, 'mcp' | 'plugins'> {
-    const places = { gateway: this.gateway.origin, cache: this.deps.cache, projectId: project, builtIn: this.builtIn }
+    const places = { gateway: this.gateway.origin, cache: this.deps.cache, projectId: project, builtIn: this.builtIn, asks: asksThroughTasks(agent) }
     const moved = this.unpinLost(project, task)
     const found = sessionPackages(this.file, project, task, places, readsFileMemory(agent))
     if (moved || !sameInstalls(this.file.pins[project]?.[task] ?? {}, found.installs)) {
@@ -401,7 +402,7 @@ export class Packages {
    * The chat's id goes into the logbook's address (BTN-1890).
    */
   chatStartOf(project: string, chat: string, agent: string, own: OwnPackages = {}): Pick<SessionStart, 'mcp' | 'plugins'> {
-    const places = { gateway: this.gateway.origin, cache: this.deps.cache, projectId: project, builtIn: this.builtIn }
+    const places = { gateway: this.gateway.origin, cache: this.deps.cache, projectId: project, builtIn: this.builtIn, asks: asksThroughTasks(agent) }
     const found = sessionPackages(this.file, project, null, places, readsFileMemory(agent), own, chat)
     this.ready(project, found.installs)
     return { mcp: found.mcp, plugins: found.plugins }

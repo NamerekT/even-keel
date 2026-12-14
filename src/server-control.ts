@@ -174,7 +174,7 @@ export interface AnswerRequest {
   project: string
   task: string
   sessionId: string
-  /** The id of the `AskUserQuestion` answered; `null` — a reply to a turn that ended in plain text. */
+  /** The id of the question with options (`Ask`) answered; `null` — a reply to a turn that ended in plain text. */
   ask: string | null
   answers: Record<string, string>
   text: string

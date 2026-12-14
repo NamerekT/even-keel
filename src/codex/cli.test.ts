@@ -59,6 +59,8 @@ describe('warmArgs', () => {
       'hooks',
       '-c',
       'project_doc_fallback_filenames=["CLAUDE.md"]',
+      '-c',
+      'tools.experimental_request_user_input.enabled=false',
       '-m',
       'gpt-6.1-sol',
       ...mcpArgs(start.mcp),
@@ -68,7 +70,7 @@ describe('warmArgs', () => {
       ID,
       '-',
     ])
-    expect(warmArgs({ model: null }, ID).slice(-4)).toEqual(['project_doc_fallback_filenames=["CLAUDE.md"]', 'fork', ID, '-'])
+    expect(warmArgs({ model: null }, ID).slice(-6)).toEqual(['project_doc_fallback_filenames=["CLAUDE.md"]', '-c', 'tools.experimental_request_user_input.enabled=false', 'fork', ID, '-'])
   })
 
   it('forks in a folder that is no repository', () => {
@@ -161,7 +163,7 @@ describe('parseLoginStatus', () => {
 })
 
 describe('turnArgs', () => {
-  const fallback = ['-c', 'project_doc_fallback_filenames=["CLAUDE.md"]']
+  const fallback = ['-c', 'project_doc_fallback_filenames=["CLAUDE.md"]', '-c', 'tools.experimental_request_user_input.enabled=false']
 
   it("starts a session in the chain mode with the JSON stream, reading the project's CLAUDE.md without an AGENTS.md", () => {
     expect(turnArgs({ model: null })).toEqual(['exec', '--json', '--approve-for-me', ...fallback, '-'])

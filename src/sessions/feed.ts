@@ -55,7 +55,7 @@ export interface FeedLine {
   removed?: number
   /** How many pictures an image line has; the page fetches them by the call's id, the data stays in the transcript. */
   images?: number
-  /** The questions of an `AskUserQuestion` tool line, only in a whole transcript. */
+  /** The questions of an `AskUserQuestion` or `ask_user` tool line, only in a whole transcript. */
   ask?: Ask
   /** An answer line: the question it answers (unknown for a question the transcript lost) and its answers, by question text. */
   answers?: { ask?: string; answers: AskAnswers }
@@ -194,9 +194,9 @@ export interface TranscriptSummary {
   pullRequest: string | null
   /** The reason of the last response's `NO CHANGES: <why>` line: a task done with nothing to merge (EKR-10); `''` — none given. */
   noChanges: string | null
-  /** An `AskUserQuestion` is waiting for the user's choice. */
+  /** A question with options (`AskUserQuestion`, `ask_user`) is waiting for the user's choice. */
   asking: boolean
-  /** The `AskUserQuestion` waiting for the user's choice. */
+  /** That question. */
   ask: Ask | null
   firstActivityAt: string | null
   lastActivityAt: string | null

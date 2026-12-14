@@ -1,3 +1,5 @@
+import { askUserSpec } from './asks.js'
+
 /** A tool as `tools/list` gives it. */
 export interface ToolSpec {
   name: string
@@ -49,9 +51,10 @@ export const HANDOFF_TOOL = 'handoff_write'
 /**
  * The five tools (BTN-768): short enough that an agent loads them at once, with no deferred schemas. Names, never ids;
  * no tool deletes anything. A chain session's address names its task (`withTask`): it gets `handoff_write` too, and no
- * `project`; an address with a project and no task (the page's chat, BTN-1747) takes `project` as an option.
+ * `project`; an address with a project and no task (the page's chat, BTN-1747) takes `project` as an option. `asks` —
+ * the address says its agent has no question tool of its own: it gets `ask_user` (BTN-2138).
  */
-export function toolSpecs(withProject: boolean, fields: ToolFields = { components: true, attachments: true }, withTask = true): ToolSpec[] {
+export function toolSpecs(withProject: boolean, fields: ToolFields = { components: true, attachments: true }, withTask = true, asks = false): ToolSpec[] {
   const scoped = (properties: Record<string, unknown>) => (!withProject ? { project, ...properties } : withTask ? properties : { project: projectByDefault, ...properties })
   const extra = (component: unknown) => ({
     ...(fields.components ? { component } : {}),
@@ -166,6 +169,7 @@ export function toolSpecs(withProject: boolean, fields: ToolFields = { component
       },
     },
     ...(withTask ? [handoffSpec] : []),
+    ...(asks ? [askUserSpec] : []),
   ]
 }
 

@@ -218,7 +218,7 @@ export const PROMPTS: Record<Language, PromptTexts> = {
       begin: '- Начни с описания задачи.',
       unattended: [
         'Режим без присмотра: пользователь недоступен, на вопросы до утра никто не ответит. Это правило важнее правил навыков о вопросах и статусах и строки выше о вопросе пользователю.',
-        '- Вопросов не задавай и ответа не жди: AskUserQuestion не вызывай, ход вопросом не заканчивай.',
+        '- Вопросов не задавай и ответа не жди: AskUserQuestion и `ask_user` не вызывай, ход вопросом не заканчивай.',
         '- Сделай в задаче всё, что можно сделать без ответа. Вопрос держит только ту часть, которую решает; остальное доведи до конца.',
         '- Вопрос с разумным вариантом по умолчанию тебя не держит: возьми вариант, который дешевле всего откатить, доведи задачу на нём и закончи ход, как обычно: результат в последнем сообщении и строка `TASK DONE`. В результате назови взятый вариант, а вопрос заведи отдельной задачей.',
         '- Если без ответа задачу не закончить:',
@@ -341,7 +341,7 @@ export const PROMPTS: Record<Language, PromptTexts> = {
     userMessage: USER_MESSAGE_HEAD.ru,
     unattended: [
       'Режим без присмотра: пользователь недоступен, на вопросы до утра никто не ответит. Это правило важнее правил навыков о вопросах и статусах и строки выше о вопросе пользователю.',
-      '- Вопросов не задавай и ответа не жди: AskUserQuestion не вызывай, ход вопросом не заканчивай.',
+      '- Вопросов не задавай и ответа не жди: AskUserQuestion и `ask_user` не вызывай, ход вопросом не заканчивай.',
       '- Сделай в задаче всё, что можно сделать без ответа. Вопрос держит только ту часть, которую решает; остальное — код, тесты, документацию — доведи до конца.',
       '- Вопрос с разумным вариантом по умолчанию тебя не держит: возьми вариант, который дешевле всего откатить, доведи задачу на нём и слей, а вопрос заведи отдельной задачей, как обычно.',
       '- Если без ответа задачу не закончить:',
@@ -413,7 +413,7 @@ export const PROMPTS: Record<Language, PromptTexts> = {
       begin: '- Start with the task description.',
       unattended: [
         'Unattended mode: the user is away, and nobody will answer a question until morning. This rule outranks what the skills say about questions and statuses, and the line above about a question to the user.',
-        '- Ask nothing and wait for no answer: do not call AskUserQuestion, do not end the turn with a question.',
+        '- Ask nothing and wait for no answer: do not call AskUserQuestion or `ask_user`, do not end the turn with a question.',
         '- Do everything in the task that can be done without an answer. A question holds only the part it decides; finish the rest.',
         '- A question with a sensible default does not hold you: take the option that is cheapest to undo, finish the task on it and end the turn as usual: the result in the last message and the line `TASK DONE`. Name the option you took in the result, and file the question as its own task.',
         '- If the task cannot be finished without an answer:',
@@ -536,7 +536,7 @@ export const PROMPTS: Record<Language, PromptTexts> = {
     userMessage: USER_MESSAGE_HEAD.en,
     unattended: [
       'Unattended mode: the user is away, and nobody will answer a question until morning. This rule outranks what the skills say about questions and statuses, and the line above about a question to the user.',
-      '- Ask nothing and wait for no answer: do not call AskUserQuestion, do not end the turn with a question.',
+      '- Ask nothing and wait for no answer: do not call AskUserQuestion or `ask_user`, do not end the turn with a question.',
       '- Do everything in the task that can be done without an answer. A question holds only the part it decides; finish the rest — code, tests, docs.',
       '- A question with a sensible default does not hold you: take the option that is cheapest to undo, finish the task on it and merge, and file the question as its own task, as usual.',
       '- If the task cannot be finished without an answer:',

@@ -17,7 +17,7 @@ export interface AskQuestion {
   options: AskOption[]
 }
 
-/** An `AskUserQuestion` call: its tool use id and its questions. */
+/** An `AskUserQuestion` call, or an `ask_user` one of the tasks server (`ask-call.ts`): its tool use id and its questions. */
 export interface Ask {
   id: string
   questions: AskQuestion[]
@@ -87,7 +87,7 @@ const TEXTS: Record<Language, AskTexts> = {
   },
 }
 
-/** The questions of an `AskUserQuestion` input; malformed questions and options are left out. */
+/** The questions of an `AskUserQuestion` or `ask_user` input; malformed questions and options are left out. */
 export function questionsOf(input: unknown): AskQuestion[] {
   const questions = (input as { questions?: unknown } | null)?.questions
   if (!Array.isArray(questions)) return []
