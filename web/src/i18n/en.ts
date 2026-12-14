@@ -271,8 +271,6 @@ export const en: Messages = {
   },
   status: {
     levels: { ok: 'all good', warn: 'warnings', error: 'failures', off: 'no data' },
-    waitingTitle: (tasks: string) => `Waiting for a reply: ${tasks}`,
-    waitingRow: 'Questions',
     heading: 'Status',
     trim: 'Trim the tools',
     trimHint:

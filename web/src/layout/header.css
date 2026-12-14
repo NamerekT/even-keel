@@ -1,4 +1,4 @@
-/* The blocks of the wide header: the work (chains and questions), the account with its limits, the gear. One height, border and divider for all;
+/* The blocks of the wide header: the work (the chains), the account with its limits, the gear. One height, border and divider for all;
    the narrow project head builds its blocks from the same parts. */
 .hblock {
   display: inline-flex;
@@ -59,16 +59,8 @@
 }
 
 .work-block .queue-toggle:focus-visible,
-.work-block .waiting:focus-visible,
 .account-block__toggle:focus-visible {
   outline-offset: -2px;
-}
-
-.work-block .waiting {
-  gap: 7px;
-  padding: 0 11px;
-  border-left: 1px solid var(--border);
-  border-radius: 0;
 }
 
 .account-block {
@@ -717,8 +709,8 @@
   transform: rotate(90deg);
 }
 
-/* The chains and the questions are rows of the sheet as the others (BTN-1162): the word at the left, the lamp or the
-   sign with the count at the right; the queue opens under its row. */
+/* The chains are a row of the sheet as the others (BTN-1162): the word at the left, the lamp with the count at the
+   right; the queue opens under the row. */
 .sheet__work .queue-menu {
   display: flex;
   flex-direction: column;
@@ -733,10 +725,6 @@
 
 .sheet__work .gear__level .icon {
   color: var(--fg-muted);
-}
-
-.sheet__work .waiting-row .gear__level {
-  color: var(--warn-fg);
 }
 
 .sheet__work .queue {

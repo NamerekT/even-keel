@@ -385,16 +385,6 @@
     min-width: 0;
   }
 
-  .waiting {
-    position: relative;
-  }
-
-  .waiting::after {
-    content: '';
-    position: absolute;
-    inset: -10px;
-  }
-
   .header__brand {
     display: inline-flex;
     align-items: center;

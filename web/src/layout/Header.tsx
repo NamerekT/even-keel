@@ -15,7 +15,7 @@ import { MachineBlock } from './MachinePanel.js'
 import { MobileMenu } from './Menu.js'
 import { NightSky, useNightDrawn } from './NightSky.js'
 import { QueueMenu } from './Queue.js'
-import { GearMenu, Waiting } from './Status.js'
+import { GearMenu } from './Status.js'
 import { useNarrow } from './useNarrow.js'
 import { useTabBadge } from './tabBadge.js'
 import { useNow } from './useNow.js'
@@ -80,7 +80,6 @@ export function Header() {
           <div className="header__aside">
             {live !== null && <SearchButton />}
             {live !== null && <MachineBlock />}
-            {work !== null && <Waiting sessions={work.sessions} tasks={work.tasks} />}
             <MobileMenu now={now} />
           </div>
         ) : (
@@ -91,7 +90,6 @@ export function Header() {
               <div className="work-anchor">
                 <div className="hblock work-block">
                   <QueueMenu state={work} queue={picked === null ? undefined : live.chain.queue} />
-                  <Waiting sessions={work.sessions} tasks={work.tasks} />
                 </div>
               </div>
             )}

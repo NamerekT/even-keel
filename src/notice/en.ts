@@ -230,7 +230,7 @@ export const en = {
   'machines.noUpdate': (p: { name: string }) => `Machine ${p.name} has nothing to update to: it runs the hub's build, speaks another protocol, or the hub has no build it can move to`,
   'machines.transcriptOffline': (p: { name: string }) => `The session runs on machine ${p.name}, which is not connected to the hub now: its transcript opens once the machine is back`,
   'machines.accountAbsent': (p: { account: string; machine: string; name: string }) =>
-    `The project's account ${p.account} is not signed in on ${p.name === '' ? 'this machine' : `machine ${p.name}`}: add it there`,
+    `The account ${p.account} is not signed in on ${p.name === '' ? 'this machine' : `machine ${p.name}`}: add it there or pick another account for the machine`,
   'machines.profileAgent': (p: { task: string; agent: string; account: string; accountAgent: string; machine: string; name: string }) =>
     `${p.name === '' ? 'The machine' : `Machine ${p.name}`} does not take ${p.task}: the profile there runs on ${p.agent}, and the account ${p.account} is of ${p.accountAgent}. Pick both of one agent in the project's settings, section Machines, or on the machine's Accounts page`,
   'machines.accountSignedOut': (p: { account: string; machine: string; name: string }) =>

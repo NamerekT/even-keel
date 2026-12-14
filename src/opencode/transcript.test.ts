@@ -148,6 +148,26 @@ describe('foldSession', () => {
     expect(foldSession([prompt], [promptText], 30, false, [{ at: T0 + 2000, error: quota }]).apiError).toMatchObject({ kind: 'credit' })
   })
 
+  it("takes OpenRouter's temporary upstream 429 for a limit though a nested provider answer speaks of quota", () => {
+    const body = {
+      error: {
+        message: 'google/gemma-4-31b-it:free is temporarily rate-limited upstream. Please retry shortly.',
+        code: 429,
+        metadata: {
+          limit_source: 'upstream_provider_shared_pool',
+          previous_errors: [{ raw: 'You exceeded your current quota, please check your plan and billing details.' }],
+        },
+      },
+    }
+    const error = {
+      name: 'APIError',
+      data: { message: body.error.message, statusCode: 429, isRetryable: true, responseBody: JSON.stringify(body) },
+    }
+    const stored = foldSession([prompt, message('msg_02', 2, step({ input: 10 }, { error }))], [promptText])
+    const terminal = foldSession([prompt], [promptText], 30, false, [{ at: T0 + 2000, error }])
+    for (const summary of [stored, terminal]) expect(summary.apiError).toMatchObject({ kind: 'limit', text: body.error.message })
+  })
+
   it.each([
     ['the provider response', 'You have no credits remaining. Add credits to continue.', { type: 'insufficient_quota', code: 'credit_balance_exhausted' }],
     ['the message alone', 'You have no credits remaining. Add credits to continue.', undefined],

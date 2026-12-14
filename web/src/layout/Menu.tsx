@@ -6,7 +6,7 @@ import { AccountSheet } from './AccountBlock.js'
 import { LeaksLink } from '../leaks/LeaksLink.js'
 import { LogLink } from './LogLink.js'
 import { QueueMenu } from './Queue.js'
-import { GearRows, Waiting } from './Status.js'
+import { GearRows } from './Status.js'
 import { systemChecks, systemInput, worstLevel, type Level } from './system.js'
 import { usePopover } from './usePopover.js'
 
@@ -43,7 +43,6 @@ export function MobileMenu({ now }: { now: Date }) {
           {state !== null && (
             <div className="sheet__rows sheet__work">
               <QueueMenu state={state} row />
-              <Waiting sessions={state.sessions} tasks={state.tasks} row />
             </div>
           )}
           {state !== null && <AccountSheet account={state.account} limits={state.limits} now={now} />}
