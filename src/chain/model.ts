@@ -489,13 +489,13 @@ export interface ChainMachines {
    */
   componentLanes?: (project: string) => boolean
   /**
-   * The machine the task stays with, launched there and not cleaned up yet. One gone keeps it too (BTN-1270): only a
-   * person moves it elsewhere ("Reassign").
+   * The machine the task stays with, bound there and not cleaned up yet. Once launched, one gone keeps it too (BTN-1270):
+   * only a person moves it elsewhere ("Reassign"); never launched, it can go by `unbind`.
    */
   holder: (project: string, task: string) => string | undefined
   /**
    * The machine has an account of the task's agent, or no machine of the project's pool has one; never the machine the
-   * task was moved off.
+   * task was moved off, nor one off the task's pin unless the task launched there (BTN-2120).
    */
   runs: (project: string, task: string, machine: string) => boolean
   /** The machine was revoked: its lanes end, their tasks staying with it. Absent — none is. */

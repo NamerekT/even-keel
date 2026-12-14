@@ -12,6 +12,8 @@ export interface ChainMachineDeps {
   width: (project: string) => number
   componentLanes?: ChainMachines['componentLanes']
   machineOf: (project: string, task: string) => string | undefined
+  /** The task launched on the machine (BTN-1974): only then a pin set later leaves it there (BTN-2120); absent — every held one did. */
+  launched?: (project: string, task: string, machine: string) => boolean
   revoked: (machine: string) => boolean
   /** The machine elsewhere is on the link now. */
   connected?: (machine: string) => boolean
@@ -45,7 +47,8 @@ export interface ChainMachineDeps {
  * account of the task's agent and can run the choice its own levels give the task (BTN-1311, BTN-2106), or when no
  * machine of the project's pool can: the chain then takes the task and pauses with the reason, on no other account. A task stays with
  * its machine while that one is away or revoked (BTN-1270), and a task moved off a machine by hand never goes back to it.
- * A task pinned to machines (BTN-1623) runs on none off its list, which it waits for while they are away or busy.
+ * A task pinned to machines (BTN-1623) runs on none off its list, which it waits for while they are away or busy;
+ * the machine it launched on keeps it, one that only holds it does not (BTN-2120).
  * A machine whose folder of the project stands off the project's main branch does not serve it until it is back (BTN-1567).
  */
 export function chainMachines(deps: ChainMachineDeps): ChainMachines {
@@ -65,9 +68,9 @@ export function chainMachines(deps: ChainMachineDeps): ChainMachines {
     ...(deps.updating === undefined ? {} : { updating: (machine: string) => machine !== deps.own() && deps.updating!(machine) }),
     runs: (project, task, machine) => {
       if (deps.movedFrom?.(project, task) === machine) return false
-      // A pin takes a machine off the list out as if it could not run the task; the one holding it keeps it (BTN-1623).
+      // A pin takes a machine off the list out as if it could not run the task; the one it launched on keeps it (BTN-1623).
       const pins = deps.pinned?.(project, task) ?? []
-      const pinnedTo = (id: string) => pins.length === 0 || pins.includes(id) || deps.machineOf(project, task) === id
+      const pinnedTo = (id: string) => pins.length === 0 || pins.includes(id) || (deps.machineOf(project, task) === id && deps.launched?.(project, task, id) !== false)
       if (!pinnedTo(machine)) return false
       const has = (id: string) => deps.agents(id)?.includes(deps.agentOf(project, task, id))
       const lacks = (id: string) => deps.lacks?.(project, task, id) === true

@@ -26,6 +26,6 @@ export function iconButtonLookalikes(sheets: Record<string, string>): string[] {
 
 /** The selectors the exceptions section of `blocks.md` lists: the first backticked cell of each table row. */
 export function listedExceptions(doc: string): string[] {
-  const section = /### Icon button exceptions\n([\s\S]*?)(?=\n#{2,3} |$)/.exec(doc)?.[1] ?? ''
+  const section = /### Icon button exceptions\n([\s\S]*?)(?=\n#{2,3} |$)/.exec(doc.replace(/\r\n/g, '\n'))?.[1] ?? ''
   return [...section.matchAll(/^\| `([^`]+)`/gm)].map((row) => row[1]!).sort()
 }

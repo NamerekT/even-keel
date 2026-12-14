@@ -51,7 +51,7 @@ One `tasks_create` call per batch, every field at once: `title`, `description`, 
 
 The same change to several tasks (a milestone, a status, a priority, labels, links) is one `task_update(keys: [...], …)` call, never a call a task. It answers a line a task; a task that fails gets its own line and the rest go on. `title` and the description edits stay one task a call. When the call breaks off, repeat it as it was: a task already changed answers `already so`.
 
-- **Status** — leave the default unless the user says the task goes into the chain now: then the "into it" status of the `chain:` line.
+- **Status** — without `status` a task gets the tracker's default, and in the built-in tracker that is already the "into it" status: the chain may start it at once. A task too early to work on (an idea, a check by hand, an open question) gets its status named: one before "into it", such as the backlog. The user says it goes into the chain now — the "into it" status of the `chain:` line. The answer gives each task's status, `(in the chain)` where the chain takes it: tell the user that one, never a guess, and never offer to move a task to where it already is.
 - **Priority** — `high` for a bug that breaks current work or stops the chain; `medium` ordinary; `low` ideas and polish. Never `urgent` yourself.
 - **Order** — `blocks` links, not prose. A blocker must not sit in a later milestone than the task it blocks.
 - **Milestone** — the one of the task in hand for a bug or leftover found on the way; a later one for an idea. In another tracker than your task's, a milestone from that tracker's list (a refusal names it) or none.

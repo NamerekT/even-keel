@@ -1,10 +1,10 @@
 import type { Queryable } from '../storage/database.js'
 import { CreatedThenRefused, EditRefused, restoreFields, type TaskEditor, type TaskField, type TaskLink, type TaskUpload } from '../tracker/editor.js'
-import { parseTaskId, type TextEdit, type TrackerTask } from '../tracker/model.js'
+import { isLeaf, parseTaskId, type TextEdit, type TrackerTask } from '../tracker/model.js'
 import type { Tracker } from '../tracker/source.js'
 import { didNotAnswer } from '../tracker/link.js'
 import type { TaskComment, TrackerCard } from '../tracker/card.js'
-import { changedAfterEntry, entryLabels, requiredOn, type ChainRules } from '../chain/rules.js'
+import { admits, changedAfterEntry, entryLabels, isActive, ownsMilestone, requiredOn, type ChainRules } from '../chain/rules.js'
 import { runProfile } from '../sessions/launch.js'
 import { profileOf } from '../sessions/profiles.js'
 import { sameRun, type TaskRun } from '../sessions/runs.js'
@@ -195,7 +195,7 @@ export class TasksTools {
       counts[why] += 1
       hidden.set(reader, counts)
     }
-    const lines = found.length === 0 ? ['No tasks.'] : found.slice(0, LIST_LIMIT).map(listLine)
+    const lines = found.length === 0 ? ['No tasks.'] : found.slice(0, LIST_LIMIT).map((task) => taskLine(task))
     if (found.length > LIST_LIMIT) lines.push(`… ${found.length - LIST_LIMIT} more; narrow the filter`)
     // Counted, so that a session neither files a duplicate blindly nor misses what to ask a person about.
     const issues = (count: number) => `${count} ${count === 1 ? 'issue' : 'issues'} opened by outsiders hidden`
@@ -236,7 +236,7 @@ export class TasksTools {
     const retryKey = args.text('retry')
     // What the batch has created, for the answer when the tracker breaks the call off.
     let made: () => string[] = () => []
-    const batch = async (tracker: Tracker): Promise<string> => {
+    const batch = async (tracker: Tracker): Promise<CreatedTask[]> => {
       const editor = editorOf(tracker)
       const terms = await this.termsOf(tracker, project)
       const planned = items.map((item, index) => plannedTask(item, index, items.length, terms, reader.prefix))
@@ -245,11 +245,12 @@ export class TasksTools {
       const uploads = await Promise.all(
         planned.map((each) => (each.attach.length === 0 ? [] : this.uploads(each.attach, scope))),
       )
-      const run = async (retry: Retry): Promise<string> => {
+      const run = async (retry: Retry): Promise<CreatedTask[]> => {
         const refOf = (ref: string) => (ref.startsWith('#') ? retry.ids[Number(ref.slice(1)) - 1]! : ref.toUpperCase())
         const notes = planned.map((): string[] => [])
         const noted = (index: number) => (notes[index]!.length === 0 ? '' : ` (${notes[index]!.join('; ')})`)
-        const done = () => planned.flatMap((each, index) => (retry.ids[index] === undefined ? [] : [`${retry.ids[index]} ${each.draft.title}${noted(index)}`]))
+        const created = () => planned.flatMap((each, index): CreatedTask[] => (retry.ids[index] === undefined ? [] : [{ id: retry.ids[index], text: `${each.draft.title}${noted(index)}` }]))
+        const done = () => created().map((each) => `${each.id} ${each.text}`)
         made = done
         try {
           for (const [index, each] of planned.entries()) {
@@ -322,23 +323,40 @@ export class TasksTools {
         } finally {
           await this.refreshed(reader.project)
         }
-        return done().join('\n')
+        return created()
       }
       return retryKey === undefined ? run(unsavedRetry()) : this.retries.run(project, retryKey, run)
     }
     // The batch's own failures say what was created; anything else is the tracker breaking the call off (BTN-929).
     let failed: unknown
     try {
-      return await this.deps.run(project, (tracker) => batch(tracker).catch((error: unknown) => {
+      const created = await this.deps.run(project, (tracker) => batch(tracker).catch((error: unknown) => {
         failed = error
         throw error
       }), 'create')
+      return await this.createdLines(project, created)
     } catch (error) {
       if (error === failed || error instanceof EditRefused) throw error
       const soFar = made()
       const after = retryKey === undefined ? 'read tasks_list before repeating, and pass retry next time' : 'repeat with the same retry, it creates only the rest'
       throw new EditRefused(`${soFar.length === 0 ? 'The call' : `Created ${soFar.join(', ')}; then the call`} broke off: ${refusalText(error)}. More of the batch may be in the tracker: ${after}`)
     }
+  }
+
+  /**
+   * The answer of `tasks_create` (BTN-2133): each task's status as the tracker holds it now, so a session never guesses
+   * what the default was. A read of its own after the write: the tasks exist, so its failure only leaves the status out.
+   */
+  private async createdLines(reader: string, created: readonly CreatedTask[]): Promise<string> {
+    const read = await this.deps.run(reader, (tracker) => tracker.tasks(created.map((each) => each.id))).catch(() => [])
+    const tasks = new Map(read.map((task) => [task.id, task]))
+    const rules = this.deps.rulesOf(reader)
+    return created.map(({ id, text }) => {
+      const task = tasks.get(id)
+      if (task === undefined) return `${id} · status not read, see tasks_list · ${text}`
+      const taken = isLeaf(task) && isActive(rules, task.status) && admits(rules, task) && ownsMilestone(rules, task)
+      return taskLine({ ...task, title: text }, taken ? ' (in the chain)' : '')
+    }).join('\n')
   }
 
   private async update(args: Args, scope: TasksScope): Promise<string> {
@@ -677,8 +695,15 @@ function createdSoFar(lines: string[]): string {
   return lines.length === 0 ? 'Nothing was created: ' : `Created ${lines.join(', ')}; then `
 }
 
-function listLine(task: TrackerTask): string {
-  return [task.id, task.status.name, ...(task.milestone === null ? [] : [task.milestone.label]), task.title].join(' · ')
+/** A task `tasks_create` made or its retry found made; `text` — its title and the notes on it. */
+interface CreatedTask {
+  id: string
+  text: string
+}
+
+/** `mark` goes right after the status. */
+function taskLine(task: TrackerTask, mark = ''): string {
+  return [task.id, `${task.status.name}${mark}`, ...(task.milestone === null ? [] : [task.milestone.label]), task.title].join(' · ')
 }
 
 /** Why the tools give none of an outsider's text: it has no entry label (BTN-1125), or its text changed after one (BTN-1147). */

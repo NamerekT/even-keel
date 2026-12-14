@@ -114,7 +114,8 @@ describe('tasks_create', () => {
         { title: 'Page', parent: '#1', blockedBy: ['#1'], relates: ['ABC-1'] },
       ],
     })
-    expect(answer).toBe('ABC-2 Core\nABC-3 Page')
+    // Core has a subtask: the chain never takes it.
+    expect(answer).toBe('ABC-2 · Todo · v0.3 · Core\nABC-3 · Todo (in the chain) · Page')
     const page = await call('task_read', { key: 'ABC-3' })
     expect(page).toContain('parent ABC-2')
     expect(page).toContain('blocked by ABC-2')
@@ -136,6 +137,33 @@ describe('tasks_create', () => {
   it('refuses a #N outside the call and a parent that comes later', async () => {
     expect(await refusal(call('tasks_create', { tasks: [{ title: 'A', blocks: ['#3'] }] }))).toMatch(/#3 is not a task of this call/)
     expect(await refusal(call('tasks_create', { tasks: [{ title: 'A', parent: '#2' }, { title: 'B' }] }))).toMatch(/parent #2 must come earlier/)
+  })
+
+  it("answers with each task's own status and says which the chain takes (BTN-2133)", async () => {
+    rules.set(ABC, { ...DEFAULT_RULES, excludedLabels: ['Bug'] })
+    const batch = {
+      tasks: [{ title: 'Default' }, { title: 'Idea', status: 'backlog' }, { title: 'By hand', status: 'Todo', labels: ['Bug'] }, { title: 'Over', status: 'Done' }],
+      retry: 'statuses',
+    }
+    expect(await call('tasks_create', batch)).toBe('ABC-2 · Todo (in the chain) · Default\nABC-3 · Backlog · Idea\nABC-4 · Todo · By hand\nABC-5 · Done · Over')
+    await call('task_update', { key: 'ABC-2', status: 'In Review' })
+    await call('task_update', { key: 'ABC-3', status: 'Todo' })
+    expect(await call('tasks_create', batch)).toBe('ABC-2 · In Review (in the chain) · Default\nABC-3 · Todo (in the chain) · Idea\nABC-4 · Todo · By hand\nABC-5 · Done · Over')
+  })
+
+  it("judges the status by the tracker's chain rules, a milestone of another project among them (BTN-2133)", async () => {
+    rules.set(ABC, { ...DEFAULT_RULES, active: ['Backlog'], excludedMilestones: ['v0.3'] })
+    expect(await call('tasks_create', { tasks: [{ title: 'One' }, { title: 'Two', status: 'Backlog' }, { title: 'Three', status: 'Backlog', milestone: 'v0.3' }] })).toBe(
+      'ABC-2 · Todo · One\nABC-3 · Backlog (in the chain) · Two\nABC-4 · Backlog · v0.3 · Three',
+    )
+  })
+
+  it('a status that did not read fails no create: the line says so (BTN-2133)', async () => {
+    const read = tracker.tasks
+    tracker.tasks = async () => Promise.reject(new Error('tracker unavailable'))
+    expect(await call('tasks_create', { tasks: [{ title: 'One' }] })).toBe('ABC-2 · status not read, see tasks_list · One')
+    tracker.tasks = async (ids) => (await read(ids)).filter((task) => task.id !== 'ABC-3')
+    expect(await call('tasks_create', { tasks: [{ title: 'Two' }, { title: 'Three' }] })).toBe('ABC-3 · status not read, see tasks_list · Two\nABC-4 · Todo (in the chain) · Three')
   })
 
   it('a repeat with the same retry returns the tasks created, with no duplicates', async () => {
@@ -165,7 +193,7 @@ describe('tasks_create', () => {
     expect(await refusal(call('tasks_create', batch))).toContain('Created ABC-2 One, ABC-3 Two; then task 3 was refused')
     tracker.editor = editor
     tools = new TasksTools(deps())
-    expect(await call('tasks_create', batch)).toBe('ABC-2 One\nABC-3 Two\nABC-4 Three')
+    expect(await call('tasks_create', batch)).toBe('ABC-2 · Todo · One\nABC-3 · Todo (in the chain) · Two\nABC-4 · Todo (in the chain) · Three')
     expect((await store.list([ABC])).map((task) => task.title)).toEqual(['Parent', 'One', 'Two', 'Three'])
     expect(await call('task_read', { key: 'ABC-3' })).toContain('parent ABC-2')
     expect(await call('task_read', { key: 'ABC-4' })).toContain('blocked by ABC-3')
@@ -188,7 +216,7 @@ describe('tasks_create', () => {
     expect(JSON.parse(saved.rows[0]!.started)).toEqual({ at: 1, marker: expect.any(String) })
     tracker.editor = editor
     tools = new TasksTools(deps())
-    expect(await call('tasks_create', batch)).toBe('ABC-2 One\nABC-3 Two (found in the tracker after an interrupted call)\nABC-4 Three')
+    expect(await call('tasks_create', batch)).toBe('ABC-2 · Todo (in the chain) · One\nABC-3 · Todo (in the chain) · Two (found in the tracker after an interrupted call)\nABC-4 · Todo (in the chain) · Three')
     expect((await store.list([ABC])).map((task) => task.title)).toEqual(['Parent', 'One', 'Two', 'Three'])
     expect(await call('task_read', { key: 'ABC-3' })).toMatch(/labels Bug · blocked by ABC-2/)
     expect((await db.query('select started from task_retries')).rows).toEqual([{ started: null }])
@@ -212,7 +240,7 @@ describe('tasks_create', () => {
     expect(await call('task_read', { key: 'ABC-2' })).toMatch(/^Todo · rev 0$/m)
     tracker.editor = editor
     tools = new TasksTools(deps())
-    expect(await call('tasks_create', batch)).toBe('ABC-2 Core (found in the tracker after an interrupted call)')
+    expect(await call('tasks_create', batch)).toBe('ABC-2 · In Progress (in the chain) · v0.3 · Core (found in the tracker after an interrupted call)')
     expect(await call('task_read', { key: 'ABC-2' })).toMatch(/^In Progress · priority high · milestone v0.3 · labels Bug · estimate 20 min · parent ABC-1 · rev 0$/m)
   })
 
@@ -230,7 +258,7 @@ describe('tasks_create', () => {
     const batch = { tasks: [{ title: 'One' }, { title: 'Two' }], retry: 'lost' }
     await refusal(call('tasks_create', batch))
     tools = new TasksTools(deps())
-    expect(await call('tasks_create', batch)).toBe('ABC-2 One\nABC-3 Two')
+    expect(await call('tasks_create', batch)).toBe('ABC-2 · Todo (in the chain) · One\nABC-3 · Todo (in the chain) · Two')
     expect(markers).toHaveLength(3)
     expect(markers[2]).toBe(markers[1])
     expect(new Set(markers).size).toBe(2)
@@ -241,14 +269,14 @@ describe('tasks_create', () => {
     const editor = tracker.editor!
     const markers: (string | undefined)[] = []
     tracker.editor = { ...editor, markers: undefined, create: async (project, draft, notes, marker) => (markers.push(marker), editor.create(project, draft, notes)) }
-    expect(await call('tasks_create', { tasks: [{ title: 'One' }, { title: 'Two' }], retry: 'plain' })).toBe('ABC-2 One\nABC-3 Two')
+    expect(await call('tasks_create', { tasks: [{ title: 'One' }, { title: 'Two' }], retry: 'plain' })).toBe('ABC-2 · Todo (in the chain) · One\nABC-3 · Todo (in the chain) · Two')
     expect(markers).toEqual([undefined, undefined])
     expect((await db.query('select started from task_retries')).rows).toEqual([{ started: null }])
   })
 
   it('a hand session names the project by its key', async () => {
     expect(await refusal(call('tasks_create', { tasks: [{ title: 'A' }] }, HAND))).toMatch(/"project" is required/)
-    expect(await call('tasks_create', { project: 'xyz', tasks: [{ title: 'There' }] }, HAND)).toBe('XYZ-1 There')
+    expect(await call('tasks_create', { project: 'xyz', tasks: [{ title: 'There' }] }, HAND)).toBe('XYZ-1 · Todo (in the chain) · There')
     expect(await call('tasks_list', { project: 'XYZ' }, HAND)).toBe('XYZ-1 · Todo · There')
     expect(await call('task_read', { key: 'XYZ-1' }, HAND)).toContain('# XYZ-1 There')
     expect(await refusal(call('task_read', { key: 'NOP-1' }, HAND))).toMatch(/no project NOP/)
@@ -257,14 +285,14 @@ describe('tasks_create', () => {
   it('serializes simultaneous repeats of one key and keeps different projects separate', async () => {
     const batch = { retry: '', tasks: [{ title: 'One' }] }
     const answers = await Promise.all([call('tasks_create', batch), call('tasks_create', batch)])
-    expect(answers).toEqual(['ABC-2 One', 'ABC-2 One'])
-    expect(await call('tasks_create', batch, { project: XYZ, task: null })).toBe('XYZ-1 One')
+    expect(answers).toEqual(['ABC-2 · Todo (in the chain) · One', 'ABC-2 · Todo (in the chain) · One'])
+    expect(await call('tasks_create', batch, { project: XYZ, task: null })).toBe('XYZ-1 · Todo (in the chain) · One')
   })
 
   it('without retry each call creates a new batch and writes no journal', async () => {
     const batch = { tasks: [{ title: 'One' }] }
-    expect(await call('tasks_create', batch)).toBe('ABC-2 One')
-    expect(await call('tasks_create', batch)).toBe('ABC-3 One')
+    expect(await call('tasks_create', batch)).toBe('ABC-2 · Todo (in the chain) · One')
+    expect(await call('tasks_create', batch)).toBe('ABC-3 · Todo (in the chain) · One')
     expect((await db.query('select * from task_retries')).rows).toEqual([])
   })
 
@@ -293,7 +321,7 @@ describe('tasks_create', () => {
     expect((await store.list([ABC])).map((task) => task.title)).toEqual(['Parent', 'One'])
     expect(refreshed).toEqual([ABC, ABC])
     broken = ''
-    expect(await call('tasks_create', batch)).toBe('ABC-2 One (found in the tracker after an interrupted call)\nABC-3 Two')
+    expect(await call('tasks_create', batch)).toBe('ABC-2 · Todo (in the chain) · One (found in the tracker after an interrupted call)\nABC-3 · Todo (in the chain) · Two')
   })
 
   it('counts a task created before its tracker refused the rest as created, and a repeat does not create it again (BTN-1166)', async () => {
@@ -310,7 +338,7 @@ describe('tasks_create', () => {
       'Created ABC-2 One; then task 1 was refused: ABC-2 was created, but Jira refused the transition to "In Progress": Нужен срок; do not create it again. A repeat with the same retry creates only the rest',
     )
     tracker.editor = editor
-    expect(await call('tasks_create', batch)).toBe('ABC-2 One\nABC-3 Two')
+    expect(await call('tasks_create', batch)).toBe('ABC-2 · Todo (in the chain) · One\nABC-3 · Todo (in the chain) · Two')
     expect((await store.list([ABC])).map((task) => task.title)).toEqual(['Parent', 'One', 'Two'])
   })
 
@@ -387,7 +415,7 @@ describe('task_update of the description', () => {
       patch: async (id, patches, append, notes) => (notes?.push(note), editor.patch(id, patches, append)),
       comment: async (id, body, model, notes) => (notes?.push(note), editor.comment(id, body, model)),
     }
-    expect(await call('tasks_create', { tasks: [{ title: 'Core' }, { title: 'Page' }] })).toBe(`ABC-2 Core (${note})\nABC-3 Page (${note})`)
+    expect(await call('tasks_create', { tasks: [{ title: 'Core' }, { title: 'Page' }] })).toBe(`ABC-2 · Todo (in the chain) · Core (${note})\nABC-3 · Todo (in the chain) · Page (${note})`)
     const edit = { key: 'ABC-1', append: '## Notes', title: 'Plan' }
     expect(await call('task_update', edit)).toBe(`ABC-1: description patched; ${note}; title → Plan`)
     expect(await call('task_comment', { key: 'ABC-1', text: 'Done' })).toBe(`ABC-1: comment added; ${note}`)
@@ -426,7 +454,7 @@ describe('task_update of fields', () => {
   it('a tracker with no vocabulary refuses a status honestly and still creates a bare task', async () => {
     delete tracker.vocabulary
     expect(await refusal(call('task_update', { key: 'ABC-1', status: 'Todo' }))).toMatch(/^this tracker gives no vocabulary/)
-    expect(await call('tasks_create', { tasks: [{ title: 'Bare' }] })).toBe('ABC-2 Bare')
+    expect(await call('tasks_create', { tasks: [{ title: 'Bare' }] })).toBe('ABC-2 · Todo (in the chain) · Bare')
     expect(await call('task_read', { key: 'ABC-2' })).toContain('chain: this tracker gives no vocabulary')
   })
 
@@ -446,7 +474,7 @@ describe('task_update of fields', () => {
       create: (project, draft, notes, marker) => (drafts.push(draft.estimate), editor.create(project, draft, notes, marker)),
       estimate: async (id, minutes) => (set.push([id, minutes]), true),
     }
-    expect(await call('tasks_create', { tasks: [{ title: 'Sized', estimate: 20 }] })).toBe('ABC-2 Sized')
+    expect(await call('tasks_create', { tasks: [{ title: 'Sized', estimate: 20 }] })).toBe('ABC-2 · Todo (in the chain) · Sized')
     expect(drafts).toEqual([20])
     expect(await call('task_update', { key: 'ABC-2', estimate: 40 })).toBe('ABC-2: estimate → 40 min')
     expect(set).toEqual([['ABC-2', 40]])
@@ -454,7 +482,7 @@ describe('task_update of fields', () => {
   })
 
   it('keeps the estimate of a built-in task in minutes, and an unchanged one is no change', async () => {
-    expect(await call('tasks_create', { tasks: [{ title: 'Sized', estimate: 20 }] })).toBe('ABC-2 Sized')
+    expect(await call('tasks_create', { tasks: [{ title: 'Sized', estimate: 20 }] })).toBe('ABC-2 · Todo (in the chain) · Sized')
     expect(await call('task_read', { key: 'ABC-2' })).toContain('estimate 20 min')
     expect(await call('task_update', { key: 'ABC-2', estimate: 45 })).toBe('ABC-2: estimate → 45 min')
     expect((await store.get({ project: ABC, number: 2 }))!.estimate).toBe(45)
@@ -465,7 +493,7 @@ describe('task_update of fields', () => {
 describe('the run of a task (BTN-983)', () => {
   it('a created task gets its run in Even Keel, not as a label, and task_read names it in the head', async () => {
     const answer = await call('tasks_create', { tasks: [{ title: 'Fast', run: { provider: 'Codex', model: 'gpt-example', effort: 'high' } }, { title: 'Plain' }] })
-    expect(answer).toBe('ABC-2 Fast (run Codex | gpt-example · high)\nABC-3 Plain')
+    expect(answer).toBe('ABC-2 · Todo (in the chain) · Fast (run Codex | gpt-example · high)\nABC-3 · Todo (in the chain) · Plain')
     expect(runs.of(ABC, 'ABC-2')).toEqual(taskRun({ provider: 'codex', model: 'gpt-example', effort: 'high' }))
     expect(runs.of(ABC, 'ABC-3')).toBeUndefined()
     expect((await tracker.tasks(['ABC-2']))[0]!.labels).toEqual([])
@@ -519,7 +547,7 @@ describe('a run by a launch profile (BTN-2104)', () => {
 
   it('a task is put on it by name; the answer, the head and the history name it and the account', async () => {
     expect(await call('tasks_create', { tasks: [{ title: 'Hard', run: { profile: 'deep' } }] })).toBe(
-      'ABC-2 Hard (run profile "Deep" · account codex; warning: the Codex account of the project has no model gpt-example, nearest: gpt-other; fix: task_update("ABC-2", run: {provider: "codex", model: "gpt-other"}))',
+      'ABC-2 · Todo (in the chain) · Hard (run profile "Deep" · account codex; warning: the Codex account of the project has no model gpt-example, nearest: gpt-other; fix: task_update("ABC-2", run: {provider: "codex", model: "gpt-other"}))',
     )
     expect(runs.of(ABC, 'ABC-2')).toEqual(taskRun({ profile: 'p-deep', account: { provider: 'codex', key: 'codex' } }))
     const text = await call('task_read', { key: 'ABC-2', history: true })
@@ -555,8 +583,8 @@ describe('a run model the accounts do not have (BTN-2042)', () => {
   it('a created task keeps its run and the answer names the nearest models and the fix', async () => {
     const answer = await call('tasks_create', { tasks: [{ title: 'Fix', run: { provider: 'copilot', model: 'claude-sonnet-5-5' } }, { title: 'Fine', run: { provider: 'copilot', model: 'claude-opus-5.5' } }] })
     expect(answer).toBe(
-      'ABC-2 Fix (run Copilot | claude-sonnet-5-5; warning: the Copilot account of the project has no model claude-sonnet-5-5, nearest: claude-sonnet-5.5, claude-sonnet-5, claude-opus-5.5, gpt-6.1-sol; fix: task_update("ABC-2", run: {model: "claude-sonnet-5.5"}))\n' +
-        'ABC-3 Fine (run Copilot | claude-opus-5.5)',
+      'ABC-2 · Todo (in the chain) · Fix (run Copilot | claude-sonnet-5-5; warning: the Copilot account of the project has no model claude-sonnet-5-5, nearest: claude-sonnet-5.5, claude-sonnet-5, claude-opus-5.5, gpt-6.1-sol; fix: task_update("ABC-2", run: {model: "claude-sonnet-5.5"}))\n' +
+        'ABC-3 · Todo (in the chain) · Fine (run Copilot | claude-opus-5.5)',
     )
     expect(runs.of(ABC, 'ABC-2')).toEqual(taskRun({ provider: 'copilot', model: 'claude-sonnet-5-5' }))
   })
@@ -570,7 +598,7 @@ describe('a run model the accounts do not have (BTN-2042)', () => {
 
   it('says nothing where no list is known', async () => {
     tools = new TasksTools(deps())
-    expect(await call('tasks_create', { tasks: [{ title: 'Fix', run: { provider: 'copilot', model: 'claude-sonnet-5-5' } }] })).toBe('ABC-2 Fix (run Copilot | claude-sonnet-5-5)')
+    expect(await call('tasks_create', { tasks: [{ title: 'Fix', run: { provider: 'copilot', model: 'claude-sonnet-5-5' } }] })).toBe('ABC-2 · Todo (in the chain) · Fix (run Copilot | claude-sonnet-5-5)')
   })
 })
 
@@ -581,7 +609,7 @@ describe('a run pinned to machines (BTN-1623)', () => {
   })
 
   it('takes machines by name in any case or by id, keeps their ids, and task_read names them', async () => {
-    expect(await call('tasks_create', { tasks: [{ title: 'Check', run: { machines: ['desk-pc'] } }] })).toBe('ABC-2 Check (run machines Desk-PC)')
+    expect(await call('tasks_create', { tasks: [{ title: 'Check', run: { machines: ['desk-pc'] } }] })).toBe('ABC-2 · Todo (in the chain) · Check (run machines Desk-PC)')
     expect(runs.of(ABC, 'ABC-2')).toEqual(taskRun({ machines: ['pc-0001'] }))
     expect(await call('task_update', { key: 'ABC-1', run: { provider: 'claude', machines: ['srv-0002', 'Desk-PC', 'home-server'] } })).toBe(
       'ABC-1: run → Claude · machines home-server, Desk-PC',
@@ -773,7 +801,7 @@ describe('the rest', () => {
     tools = new TasksTools({ ...deps(), refresh: (project: string) => new Promise<void>(() => void stuck.push(project)), refreshWaitMs: 20 })
     expect(await call('task_comment', { key: 'ABC-1', text: 'done' })).toBe('ABC-1: comment added')
     expect(await call('task_update', { key: 'ABC-1', priority: 'high' })).toBe('ABC-1: priority → high')
-    expect(await call('tasks_create', { tasks: [{ title: 'Next' }] })).toBe('ABC-2 Next')
+    expect(await call('tasks_create', { tasks: [{ title: 'Next' }] })).toBe('ABC-2 · Todo (in the chain) · Next')
     expect(stuck).toEqual([ABC, ABC, ABC])
   })
 
@@ -1014,16 +1042,16 @@ describe("the project's feeds (BTN-892)", () => {
   it('refuses a task of another project, and a hand session reaches a feed by its key', async () => {
     expect(await refusal(call('task_read', { key: 'XYZ-1' }, FEED))).toBe('XYZ-1 is not a task of this project; its trackers give ABC, GHI keys')
     expect(await call('task_read', { key: 'GHI-1' }, HAND)).toContain('# GHI-1 Feed task')
-    expect(await call('tasks_create', { project: 'GHI', tasks: [{ title: 'By hand' }] }, HAND)).toBe('GHI-2 By hand')
-    expect(await call('tasks_create', { project: 'GHI', tracker: 'abc', tasks: [{ title: 'Main' }] }, HAND)).toBe('ABC-2 Main')
+    expect(await call('tasks_create', { project: 'GHI', tasks: [{ title: 'By hand' }] }, HAND)).toBe('GHI-2 · Todo (in the chain) · By hand')
+    expect(await call('tasks_create', { project: 'GHI', tracker: 'abc', tasks: [{ title: 'Main' }] }, HAND)).toBe('ABC-2 · Todo (in the chain) · Main')
     expect(await call('tasks_list', { project: 'ABC', tracker: 'GHI' }, HAND)).toBe('GHI-1 · Todo · Feed task\nGHI-2 · Todo · By hand')
   })
 
   it("creates in the session task's tracker, or in the one tracker names", async () => {
-    expect(await call('tasks_create', { tasks: [{ title: 'Blocker', status: 'Todo', blocks: ['GHI-1'] }], retry: 'r1' }, FEED)).toBe('GHI-2 Blocker')
+    expect(await call('tasks_create', { tasks: [{ title: 'Blocker', status: 'Todo', blocks: ['GHI-1'] }], retry: 'r1' }, FEED)).toBe('GHI-2 · Todo (in the chain) · Blocker')
     expect(await call('task_read', { key: 'GHI-1' }, FEED)).toContain('blocked by GHI-2')
-    expect(await call('tasks_create', { tracker: 'ABC', tasks: [{ title: 'Main', milestone: 'v0.3' }], retry: 'r1' }, FEED)).toBe('ABC-2 Main')
-    expect(await call('tasks_create', { tasks: [{ title: 'Own' }] }, CHAIN)).toBe('ABC-3 Own')
+    expect(await call('tasks_create', { tracker: 'ABC', tasks: [{ title: 'Main', milestone: 'v0.3' }], retry: 'r1' }, FEED)).toBe('ABC-2 · Todo (in the chain) · v0.3 · Main')
+    expect(await call('tasks_create', { tasks: [{ title: 'Own' }] }, CHAIN)).toBe('ABC-3 · Todo (in the chain) · Own')
     expect(await refusal(call('tasks_create', { tracker: 'XYZ', tasks: [{ title: 'Away' }] }, FEED))).toBe('the project has no tracker XYZ; its trackers are ABC, GHI')
     expect(refreshed).toEqual([ABC, ABC, ABC])
   })
@@ -1081,9 +1109,9 @@ describe("a project's address without a task, as the page's chat has (BTN-1747)"
   it('lists and creates in its own project by default, in the one project names otherwise', async () => {
     expect(await call('tasks_list', {}, CHAT)).toBe('ABC-1 · Todo · Parent\nGHI-1 · Todo · Feed task')
     expect(await call('tasks_list', { project: 'xyz' }, CHAT)).toBe('XYZ-1 · Todo · Away')
-    expect(await call('tasks_create', { tasks: [{ title: 'Here' }] }, CHAT)).toBe('ABC-2 Here')
-    expect(await call('tasks_create', { project: 'XYZ', tasks: [{ title: 'There' }] }, CHAT)).toBe('XYZ-2 There')
-    expect(await call('tasks_create', { project: 'GHI', tasks: [{ title: 'Feed' }] }, CHAT)).toBe('GHI-2 Feed')
+    expect(await call('tasks_create', { tasks: [{ title: 'Here' }] }, CHAT)).toBe('ABC-2 · Todo (in the chain) · Here')
+    expect(await call('tasks_create', { project: 'XYZ', tasks: [{ title: 'There' }] }, CHAT)).toBe('XYZ-2 · Todo (in the chain) · There')
+    expect(await call('tasks_create', { project: 'GHI', tasks: [{ title: 'Feed' }] }, CHAT)).toBe('GHI-2 · Todo (in the chain) · Feed')
     expect(await refusal(call('tasks_list', { project: 'NOPE' }, CHAT))).toBe('no project NOPE keeps its tasks where these tools reach')
   })
 
@@ -1126,7 +1154,7 @@ describe("a hand session on a machine elsewhere, /tasks without a project (BTN-1
     expect(await call('task_read', { key: 'ABC-1' }, MACHINE)).toContain('# ABC-1 Parent')
     expect(await call('task_read', { key: 'GHI-1' }, MACHINE)).toContain('# GHI-1 Feed task')
     expect(await call('tasks_list', { project: 'ABC', tracker: 'GHI' }, MACHINE)).toBe('GHI-1 · Todo · Feed task')
-    expect(await call('tasks_create', { project: 'abc', tasks: [{ title: 'Here' }] }, MACHINE)).toBe('ABC-2 Here')
+    expect(await call('tasks_create', { project: 'abc', tasks: [{ title: 'Here' }] }, MACHINE)).toBe('ABC-2 · Todo (in the chain) · Here')
     ran = []
     expect(await refusal(call('task_read', { key: 'XYZ-1' }, MACHINE))).toMatch(OFF_POOL)
     expect(await refusal(call('tasks_list', { project: 'XYZ' }, MACHINE))).toMatch(OFF_POOL)
@@ -1264,7 +1292,7 @@ describe('components and attachments (BTN-895)', () => {
   it('the built-in tracker lists its components and sets one, never making a new one (BTN-1288)', async () => {
     await store.saveComponent(ABC, null, { name: 'Parser', description: '' })
     expect((await call('task_read', { key: 'ABC-1' })).split('\n\n')[1]!.split('\n')[1]).toMatch(/; components: Parser$/)
-    expect(await call('tasks_create', { tasks: [{ title: 'Read', component: 'parser' }] })).toMatch(/^ABC-2 Read/)
+    expect(await call('tasks_create', { tasks: [{ title: 'Read', component: 'parser' }] })).toBe('ABC-2 · Todo (in the chain) · Read')
     expect((await store.get({ project: ABC, number: 2 }))!.component).toBe('Parser')
     expect(await call('task_update', { key: 'ABC-1', component: 'Parser' })).toBe('ABC-1: component → Parser')
     expect(await refusal(call('task_update', { key: 'ABC-1', component: 'Docs' }))).toMatch(/^there is no component "Docs"; the components are Parser\./)
@@ -1276,9 +1304,9 @@ describe('components and attachments (BTN-895)', () => {
   it('attaches files on create, update and comment, and task_read shows them', async () => {
     file('.temp/shot.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]))
     file('notes.txt', 'notes')
-    expect(await call('tasks_create', { tasks: [{ title: 'With a file', attach: ['.temp/shot.png'] }], retry: 'f1' })).toBe('ABC-2 With a file (attached shot.png)')
+    expect(await call('tasks_create', { tasks: [{ title: 'With a file', attach: ['.temp/shot.png'] }], retry: 'f1' })).toBe('ABC-2 · Todo (in the chain) · With a file (attached shot.png)')
     tools = new TasksTools(deps())
-    expect(await call('tasks_create', { tasks: [{ title: 'With a file', attach: ['.temp/shot.png'] }], retry: 'f1' })).toMatch(/^ABC-2 With a file/)
+    expect(await call('tasks_create', { tasks: [{ title: 'With a file', attach: ['.temp/shot.png'] }], retry: 'f1' })).toBe('ABC-2 · Todo (in the chain) · With a file')
     expect(await call('task_update', { key: 'ABC-2', attach: [join(folder!, 'notes.txt')] })).toBe('ABC-2: attached notes.txt')
     expect(await call('task_comment', { key: 'ABC-2', text: 'Look.', attach: ['.temp/shot.png'] })).toBe('ABC-2: comment added with shot.png')
     const card = await call('task_read', { key: 'ABC-2', comments: true })
