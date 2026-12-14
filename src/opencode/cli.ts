@@ -13,6 +13,7 @@ import { gatewayName, type OneTurn, type OneTurnAnswer, type SessionStart } from
 import { npmCliBinary, thisMachine, type BinaryMachine, type NpmCli } from '../agent/npm-global.js'
 import { runWithInput } from '../agent/oneturn.js'
 import { yieldMemory } from '../agent/oom.js'
+import { runToFile } from '../agent/output-file.js'
 import { passedSkillFolders } from '../agent/projectRules.js'
 import { isAlive, killTree, stopTree } from '../agent/process.js'
 import { polledProcessStartedAt, processBelongsToTurn, processStartedAt, turnStartedAt } from '../codex/process.js'
@@ -398,9 +399,12 @@ export class OpenCodeCli {
     return parseWriteAnswer(stdout, model, Date.now() - started)
   }
 
-  /** `opencode models` in the account's folders: only the providers it is signed in to. */
+  /**
+   * `opencode models` in the account's folders: only the providers it is signed in to. Through a file, since the command
+   * writes line by line and ends in `process.exit()`: a pipe not read in time gave 86 models of 364.
+   */
   async models(home: AccountHome): Promise<string[]> {
-    return parseModels((await run(this.bin(), ['models'], { env: this.envOf(home), timeout: this.timeoutMs, windowsHide: true })).stdout)
+    return parseModels(await runToFile(this.bin(), ['models'], { env: this.envOf(home), timeoutMs: this.timeoutMs }))
   }
 
   /** The errors the session's turns ended on, oldest first (`turnError`). */

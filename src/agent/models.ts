@@ -86,7 +86,7 @@ export class ModelCatalog {
   private read(home: AccountHome): Promise<ModelList | null> {
     const running = this.reading.get(home.key)
     if (running !== undefined) return running
-    const read = this.deps.list(home).catch(
+    const read = this.listed(home, this.kept(home)).catch(
       (error: unknown) => {
         this.deps.log(`models: ${home.key} did not list its models: ${error instanceof Error ? error.message : String(error)}`)
         return null
@@ -101,6 +101,14 @@ export class ModelCatalog {
     })
     this.reading.set(home.key, kept)
     return kept
+  }
+
+  /** The agent's answer; a complete one with under half of `last`'s models is read once more, and that one is taken as it is (BTN-2107). */
+  private async listed(home: AccountHome, last: ModelList | null): Promise<ModelList | null> {
+    const list = await this.deps.list(home)
+    if (list === null || last === null || !list.complete || !last.complete || list.models.length * 2 >= last.models.length) return list
+    this.deps.log(`models: ${home.key} listed ${list.models.length} models after ${last.models.length}, read once more`)
+    return this.deps.list(home)
   }
 }
 

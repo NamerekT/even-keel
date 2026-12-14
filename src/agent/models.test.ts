@@ -51,6 +51,34 @@ describe('ModelCatalog', () => {
     expect(asked).toEqual([home.key, 'other', home.key])
   })
 
+  describe('a complete list under half of the last one (BTN-2107)', () => {
+    const list = (count: number, complete = true): ModelList => ({ models: Array.from({ length: count }, (_, at) => `openrouter/model-${at}`), complete })
+    const reread = async (...answers: (ModelList | Error)[]) => {
+      const { models, asked, now } = catalog(answers)
+      await models.of(home)
+      now.at = 10 * 60_000
+      return { list: await models.of(home), kept: models.kept(home), asked: asked.length }
+    }
+
+    it('is read once more', async () => {
+      expect(await reread(list(364), list(86), list(364))).toEqual({ list: list(364), kept: list(364), asked: 3 })
+    })
+
+    it('is believed the second time: the account may have signed out of a provider', async () => {
+      expect(await reread(list(364), list(8), list(8))).toEqual({ list: list(8), kept: list(8), asked: 3 })
+    })
+
+    it('is not believed when the second reading fails', async () => {
+      expect(await reread(list(364), list(86), new Error('timed out'))).toEqual({ list: null, kept: null, asked: 3 })
+    })
+
+    it('is not asked again for a smaller change or an incomplete list', async () => {
+      expect(await reread(list(364), list(182))).toMatchObject({ list: list(182), asked: 2 })
+      expect(await reread(list(364), list(5, false))).toMatchObject({ list: list(5, false), asked: 2 })
+      expect(await reread(list(364, false), list(5))).toMatchObject({ list: list(5), asked: 2 })
+    })
+  })
+
   it('offers and admits the Copilot models OpenCode lists (BTN-574)', async () => {
     const listed = { models: [...FREE.models, 'github-copilot/claude-sonnet-5.5'], complete: true }
     const { models } = catalog([listed])
