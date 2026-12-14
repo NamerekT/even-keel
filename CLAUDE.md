@@ -24,7 +24,7 @@ This file holds only the rules and traps every session needs. How things are bui
 | `docs/design.md` | how the page looks: tokens, the CSS test, shared blocks, the check of a screen |
 | `docs/settings.md` | every setting and its levels (Even Keel, project, task label) |
 | `docs/stats.md` | the `/stats` page, its server and URLs |
-| `docs/badge.md` | the README badge: state, drawing, pushes to the Worker |
+| `docs/badge.md` | the README badge and its Worker |
 | `docs/notify.md` | notifications to outside channels: events, quiet hours, actions |
 | `docs/tally.md` | the Tally collector and its database: sources, schema, steps, views, rule versions |
 | `docs/service.md` | the service on Windows, Linux and macOS |
@@ -56,7 +56,7 @@ The public documentation is `README.md`, `docs/guide/` and `LICENSE` (MIT). A ch
 - `claude stop`/`claude agents` from a terminal do not reach the service's daemon (Windows session 0): `stop` prints "stopped" while the process lives on. Stop chain sessions through Even Keel or by killing the pid.
 - The CLI keeps several keys for one folder in `.claude.json` (`d:/…`, `D:/…`, `D:\…`): compare paths only through `src/paths.ts`.
 - A session inherits its daemon's environment, frozen at the daemon's start, with the `settings.json` `env` on top: a removed key stays until the daemon restarts (`docs/accounts.md`).
-- Do not poll `/usage` more often than once per 5 minutes: 429, and then the CLI does not query that token for ~45 min.
+- Do not poll `/usage` more often than once per 5 minutes: 429 (`docs/sessions/limits.md`).
 - Chain sessions get plugins and MCP only as packages (`docs/packages.md`): `.mcp.json` and plugins enabled in settings do not reach them, and keys stay behind the gateway, never in a session's environment.
 - A plugin change comes with a new `version` in its `plugin.json`, otherwise `claude plugin update` picks up nothing.
 - The Claude desktop app rewrites the profile in `~/.claude`: keep the same account there as in the app.
