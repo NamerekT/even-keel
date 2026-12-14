@@ -1,26 +1,44 @@
-import type { ReactNode } from 'react'
+import { useContext, useEffect, useReducer, type ReactNode } from 'react'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { formatClock, formatElapsed, formatLineTime } from '../format.js'
 import { t } from '../i18n/index.js'
 import { useNow } from '../layout/useNow.js'
 import { Tipped } from '../ui/Tipped.js'
-import { StopCommandButton } from './CommandStop.js'
-import { turnCall, type StoppableCalls } from './commandStops.js'
-import { turnPhase, type TurnFacts } from './turnPhase.js'
+import { CommandStopContext, StopCommandButton } from './CommandStop.js'
+import { commandTitle } from './commandStops.js'
+import { turnPhase, type TurnFacts, type TurnPhase } from './turnPhase.js'
 
 const TICK_MS = 1_000
 
 /**
- * The current action and its ticking clock. During delivery the mark under the message takes their place (BTN-1362).
+ * The window's one phase of the turn: the line tells it, and the feed leaves the stop of the command it names to the line
+ * (BTN-2143). Time alone ends only a delivery, so the window ticks during one and no longer.
  */
-export function TurnLine({ facts, command, lines, stoppable }: { facts: TurnFacts; command: { since: string; usual: number } | null; lines: FeedLine[] | null | undefined; stoppable: StoppableCalls }) {
+export function useTurnPhase(facts: TurnFacts | null): TurnPhase | null {
+  const [, tick] = useReducer((count: number) => count + 1, 0)
+  const phase = facts === null ? null : turnPhase(facts, Date.now())
+  const delivering = phase?.kind === 'delivering'
+  useEffect(() => {
+    if (!delivering) return
+    const timer = setInterval(tick, TICK_MS)
+    return () => clearInterval(timer)
+  }, [delivering])
+  return phase
+}
+
+/**
+ * The current action and its ticking clock. During delivery the mark under the message takes their place (BTN-1362).
+ * `call` — the command the line names, when it can be stopped (`turnCall`).
+ */
+export function TurnLine({ phase, command, call }: { phase: TurnPhase | null; command: { since: string; usual: number } | null; call: FeedLine | null }) {
   const now = useNow(TICK_MS)
-  const phase = turnPhase(facts, now.getTime())
+  const { stopping } = useContext(CommandStopContext)
   if (phase === null || phase.kind === 'delivering') return null
-  const call = turnCall(lines, stoppable, phase)
   const elapsed = phase.since === null ? null : formatElapsed(now.getTime() - Date.parse(phase.since))
-  const doing =
-    phase.kind === 'background'
+  const named = phase.kind === 'running' ? phase.tool : phase.kind === 'background' ? phase.command : null
+  const doing = call?.tool !== undefined && stopping.has(call.tool)
+    ? t.session.chat.stopping(named ?? commandTitle(call))
+    : phase.kind === 'background'
       ? t.session.chat.background(phase.command)
       : phase.kind === 'thinking'
         ? t.session.chat.thinking
@@ -29,7 +47,7 @@ export function TurnLine({ facts, command, lines, stoppable }: { facts: TurnFact
   const usual = phase.kind === 'running' && command !== null
     ? t.session.chat.tools.runningUsual(formatClock(now.getTime() - Date.parse(command.since)), formatClock(command.usual * 1000))
     : undefined
-  return <TurnRow doing={doing} elapsed={elapsed} since={phase.since} usual={usual} action={call !== null && <StopCommandButton line={call} />} />
+  return <TurnRow doing={doing} elapsed={elapsed} since={phase.since} usual={usual} action={call !== null && <StopCommandButton line={call} told />} />
 }
 
 /**

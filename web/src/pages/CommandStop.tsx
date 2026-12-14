@@ -15,23 +15,26 @@ interface CommandStops {
   calls: StoppableCalls
   stopping: ReadonlySet<string>
   stop: (line: FeedLine) => void
+  /** The command the turn line names (`turnCall`): its one button is there, so its row has none (BTN-2143). */
+  inTurn: string | null
 }
 
-const NONE: CommandStops = { calls: new Map(), stopping: new Set(), stop: () => {} }
+const NONE: CommandStops = { calls: new Map(), stopping: new Set(), stop: () => {}, inTurn: null }
 
 /** The commands of the feed the user can stop now (BTN-2129); a feed without a chat offers none. */
 export const CommandStopContext = createContext<CommandStops>(NONE)
 
-export function useStoppable(tool: string | undefined): RunningCommand | undefined {
-  const { calls } = useContext(CommandStopContext)
-  return tool === undefined ? undefined : calls.get(tool)
+/** Whether the call's row in the feed holds its stop. */
+export function useStopsInRow(tool: string | undefined): boolean {
+  const { calls, inTurn } = useContext(CommandStopContext)
+  return tool !== undefined && tool !== inTurn && calls.has(tool)
 }
 
 /**
  * The stops of one session's commands: a press is sent at once, and its button says "Stopping…" until the command has
  * left the running ones. `failure` is why the last one was not stopped.
  */
-export function useCommandStops(sessionId: string, commands: RunningCommand[] | undefined, session: { live: boolean; turning: boolean }): CommandStops & { failure: Notice | null } {
+export function useCommandStops(sessionId: string, commands: RunningCommand[] | undefined, session: { live: boolean; turning: boolean }): Omit<CommandStops, 'inTurn'> & { failure: Notice | null } {
   const actions = useLive()
   const command = useRef(actions.command)
   command.current = actions.command
@@ -65,11 +68,14 @@ export function useCommandStops(sessionId: string, commands: RunningCommand[] | 
   return useMemo(() => ({ calls, stopping, stop, failure }), [calls, stopping, stop, failure])
 }
 
-/** "Stop the command" at a running command: in its call's row and in the turn line. */
-export function StopCommandButton({ line }: { line: FeedLine }) {
+/**
+ * "Stop the command" at a running command: in the turn line or in its call's row, never in both. The turn line says
+ * "Stopping…" in its own text (`told`), so the button there only dims and keeps its words and its width.
+ */
+export function StopCommandButton({ line, told = false }: { line: FeedLine; told?: boolean }) {
   const { stopping, stop } = useContext(CommandStopContext)
   const busy = line.tool !== undefined && stopping.has(line.tool)
-  const label = busy ? t.session.chat.tools.stopping : t.session.chat.tools.stop
+  const label = busy && !told ? t.session.chat.tools.stopping : t.session.chat.tools.stop
   return (
     <button type="button" className="button button--small command-stop" aria-label={label} aria-disabled={busy || undefined} onClick={() => !busy && stop(line)}>
       <StopIcon />

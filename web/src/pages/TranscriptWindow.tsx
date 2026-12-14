@@ -44,7 +44,7 @@ import { TranscriptLines, UserBubble } from './TranscriptLines.js'
 import { useSignInEntry } from './SignInCard.js'
 import { isAgentText, turnEnds } from './turnEnds.js'
 import { turnSession } from './turnPhase.js'
-import { TurnLine } from './TurnLine.js'
+import { TurnLine, useTurnPhase } from './TurnLine.js'
 import { useFileDrop } from './useFileDrop.js'
 import { NoticeFixButton } from './FixButtons.js'
 import { SelectionReply } from './SelectionReply.js'
@@ -53,7 +53,7 @@ import { runningCommand, UsualContext, useUsualTimes, withTook } from './usualTi
 import { checkBlocks, checkRuns, ChecksContext, useFeedChecks, withEnded } from './checkRuns.js'
 import { CheckChip, CheckSheetRow, ChecksList } from './ChatChecks.js'
 import { CommandStopContext, useCommandStops } from './CommandStop.js'
-import { keepCommands } from './commandStops.js'
+import { keepCommands, turnCall } from './commandStops.js'
 import { CallFocus } from './ToolCalls.js'
 import { CallSources, type CallSource } from './CallBody.js'
 import type { PanelTab } from './ChatTaskPanel.js'
@@ -471,21 +471,20 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       {say(stops.failure)} <NoticeFixButton project={chat?.project ?? null} notice={stops.failure} />
     </p>
   )
+  const phase = useTurnPhase(turning === null ? null : {
+    working: true,
+    turn,
+    lastReplyAt: lines?.findLast(isReply)?.at ?? null,
+    answers: [chat?.answeredAt ?? null, delivered.findLast((each) => !each.midTurn && each.decision === undefined)?.line.at ?? null].filter((at) => at !== null),
+    delivering: chat?.delivering ?? false,
+    background: turning.background == null ? null : { command: turning.background.command, since: turning.lastActivityAt },
+  })
+  const called = turnCall(lines, stops.calls, phase)
+  const inTurn = called?.tool ?? null
+  const placed = useMemo(() => ({ ...stops, inTurn }), [stops, inTurn])
   const turnLine = turning !== null && (
-    <CommandStopContext.Provider value={stops}>
-    <TurnLine
-      command={command}
-      lines={lines}
-      stoppable={stops.calls}
-      facts={{
-        working: true,
-        turn,
-        lastReplyAt: lines?.findLast(isReply)?.at ?? null,
-        answers: [chat?.answeredAt ?? null, delivered.findLast((each) => !each.midTurn && each.decision === undefined)?.line.at ?? null].filter((at) => at !== null),
-        delivering: chat?.delivering ?? false,
-        background: turning.background == null ? null : { command: turning.background.command, since: turning.lastActivityAt },
-      }}
-    />
+    <CommandStopContext.Provider value={placed}>
+      <TurnLine phase={phase} command={command} call={called} />
     </CommandStopContext.Provider>
   )
 
@@ -611,7 +610,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 <ChecksContext.Provider value={feedChecks}>
                 <CallFocus.Provider value={focus}>
                 <CallSources.Provider value={calls}>
-                <CommandStopContext.Provider value={stops}>
+                <CommandStopContext.Provider value={placed}>
                 <TranscriptLines
                   entries={entries}
                   marks={marks}

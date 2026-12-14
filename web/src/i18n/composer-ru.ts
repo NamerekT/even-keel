@@ -85,6 +85,7 @@ export const composerRu = {
   thinking: 'Думает',
   background: (command: string | null) => (command === null ? 'Ждёт фоновую команду' : `Ждёт фоновую команду: ${command}`),
   running: (tool: string) => `Выполняет: ${tool}`,
+  stopping: (command: string) => `Останавливается: ${command}`,
   turnSince: (time: string) => `Ход идёт с ${time}`,
   delivery: {
     returned: {

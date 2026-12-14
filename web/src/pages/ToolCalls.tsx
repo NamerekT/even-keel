@@ -13,7 +13,7 @@ import type { TranscriptMedia } from './transcriptMedia.js'
 import { isSlow, usualOf, usualText, useUsual } from './usualTimes.js'
 import { formatTook } from '../format.js'
 import { isCheckCall, useChecks } from './checkRuns.js'
-import { CommandStopContext, StopCommandButton, useStoppable } from './CommandStop.js'
+import { CommandStopContext, StopCommandButton, useStopsInRow } from './CommandStop.js'
 
 interface Props {
   calls: Call[]
@@ -26,7 +26,8 @@ interface Props {
  * which calls are open, so a lone call opened before a second one joins stays open, and so does the group around it.
  * One call and several are one tree (BTN-2127): the open call is never mounted again, only the group's line and the new
  * row come in. A closed lone call leaves its fold instead (`seat`), so the closed group does not play a closing.
- * A command that runs in the background stands under the folded line too: its stop is in its row (BTN-2129).
+ * A command that runs in the background stands under the folded line too, for the stop in its row (BTN-2129). The row
+ * stays while the turn waits for that command and the stop is in the turn line, so the feed does not move (BTN-2143).
  */
 export function ToolGroup({ calls, media, onOpen }: Props) {
   const [open, setOpen] = useState(false)
@@ -104,7 +105,7 @@ interface CallProps {
 function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
   const id = useId()
   const { line, failure, interrupted, expired, stopped } = call
-  const stoppable = useStoppable(line.tool) !== undefined
+  const stoppable = useStopsInRow(line.tool)
   const usual = useUsual()
   const checks = useChecks()
   // A picture's read has nothing to show under it but its error: the picture is its thumbnail (BTN-2081).
