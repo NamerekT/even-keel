@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MediaViewer, splitName, type Media } from './MediaViewer.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -132,6 +132,188 @@ describe('the phone arrows (BTN-1721)', () => {
       expect(arrow.querySelector('svg.icon')).not.toBeNull()
       expect(arrow.textContent?.trim()).toBe('')
     }
+  })
+})
+
+describe('the zoom (EKR-213)', () => {
+  const pictures: Media[] = ['a.png', 'b.png', 'c.png'].map((name) => ({ kind: 'image', name, url: `/${name}` }))
+  const onIndex = vi.fn()
+  const onClose = vi.fn()
+  let host: HTMLElement
+  let time = 0
+
+  // A 1000×600 stage and a 3200×2400 file in it: whole it is 800×600, 100 px from the left.
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1000, 600))
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(3200)
+    vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(2400)
+    onIndex.mockClear()
+    onClose.mockClear()
+    host = document.body.appendChild(document.createElement('div'))
+    root = createRoot(host)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  const show = (items = pictures, index = 1) => act(async () => root.render(createElement(MediaViewer, { items, index, onIndex, onClose })))
+  const stage = () => host.querySelector<HTMLElement>('.viewer__stage')!
+  const picture = () => host.querySelector<HTMLElement>('.viewer__media')!
+  const transform = () => picture().style.transform
+  const button = () => host.querySelector<HTMLButtonElement>('.viewer__zoom')!
+  const key = (name: string) => act(async () => void host.querySelector('.viewer__close')!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })))
+
+  const pointer = (type: string, target: Element, x: number, y: number, touch: boolean, pointerId = 1) => {
+    const event = new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, pointerId, pointerType: touch ? 'touch' : 'mouse' })
+    Object.defineProperty(event, 'timeStamp', { value: time })
+    target.dispatchEvent(event)
+  }
+  /** The browser sends what follows the press to the stage, which holds the pointer. */
+  const press = (target: Element, from: [number, number], to = from, touch = false) =>
+    act(async () => {
+      time += 100
+      pointer('pointerdown', target, ...from, touch)
+      if (to !== from) pointer('pointermove', stage(), ...to, touch)
+      pointer('pointerup', stage(), ...to, touch)
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true, clientX: to[0], clientY: to[1], button: 0 })
+      Object.defineProperty(click, 'timeStamp', { value: time })
+      stage().dispatchEvent(click)
+    })
+
+  it('zooms by a click into its place and back by the second one', async () => {
+    await show()
+    await press(picture(), [500, 300])
+    expect(transform()).toBe('translate(-1200px, -900px) scale(4)')
+    await press(picture(), [500, 300])
+    expect(transform()).toBe('')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('zooms by the button and back', async () => {
+    await show()
+    expect(button().textContent).toBe('Zoom in')
+    await act(async () => button().click())
+    expect(transform()).toContain('scale(4)')
+    expect(button().textContent).toBe('Fit')
+    await act(async () => button().click())
+    expect(transform()).toBe('')
+  })
+
+  it('zooms by the wheel around the cursor and keeps the page under it still', async () => {
+    await show()
+    const wheel = new WheelEvent('wheel', { deltaY: -100, clientX: 500, clientY: 300, bubbles: true, cancelable: true })
+    await act(async () => void picture().dispatchEvent(wheel))
+    expect(transform()).toContain(`scale(${Math.exp(0.2)})`)
+    expect(wheel.defaultPrevented).toBe(true)
+    const beside = new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true })
+    host.querySelector('.viewer__dock')!.dispatchEvent(beside)
+    expect(beside.defaultPrevented).toBe(true)
+  })
+
+  it('moves a zoomed picture by a drag, whose end is no click', async () => {
+    await show()
+    await press(picture(), [500, 300])
+    await press(picture(), [500, 300], [560, 280])
+    expect(transform()).toBe('translate(-1140px, -920px) scale(4)')
+    expect(onIndex).not.toHaveBeenCalled()
+  })
+
+  it('zooms and pans by the keys, and pages by the arrows only while the picture is whole', async () => {
+    await show()
+    await key('+')
+    expect(transform()).toContain('scale(1.5)')
+    await key('ArrowLeft')
+    expect(onIndex).not.toHaveBeenCalled()
+    await key('0')
+    expect(transform()).toBe('')
+    await key('ArrowLeft')
+    expect(onIndex.mock.calls).toEqual([[0]])
+  })
+
+  it('closes by the empty place only while the picture is whole', async () => {
+    await show()
+    await press(picture(), [500, 300])
+    await press(stage(), [20, 20])
+    expect(transform()).toBe('')
+    expect(onClose).not.toHaveBeenCalled()
+    await press(stage(), [20, 20], [80, 20])
+    expect(onClose).not.toHaveBeenCalled()
+    await press(stage(), [20, 20])
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('zooms by a double tap, not by one', async () => {
+    await show()
+    await press(picture(), [500, 300], undefined, true)
+    expect(transform()).toBe('')
+    await press(picture(), [505, 300], undefined, true)
+    expect(transform()).toContain('scale(4)')
+    time += 1000
+    await press(picture(), [500, 300], undefined, true)
+    await press(picture(), [500, 300], undefined, true)
+    expect(transform()).toBe('')
+  })
+
+  it('zooms by a pinch around the fingers', async () => {
+    await show()
+    await act(async () => {
+      pointer('pointerdown', picture(), 450, 300, true, 1)
+      pointer('pointerdown', picture(), 550, 300, true, 2)
+      pointer('pointermove', stage(), 400, 300, true, 1)
+      pointer('pointermove', stage(), 600, 300, true, 2)
+      pointer('pointerup', stage(), 400, 300, true, 1)
+      pointer('pointerup', stage(), 600, 300, true, 2)
+    })
+    expect(transform()).toMatch(/scale\((2|1\.99\d*|2\.00\d*)\)/)
+    expect(onIndex).not.toHaveBeenCalled()
+  })
+
+  it('pages by a swipe only while the picture is whole', async () => {
+    await show()
+    await press(picture(), [500, 300], [400, 310], true)
+    expect(onIndex.mock.calls).toEqual([[2]])
+    onIndex.mockClear()
+    await act(async () => button().click())
+    await press(picture(), [500, 300], [400, 310], true)
+    expect(onIndex).not.toHaveBeenCalled()
+  })
+
+  it('shows the next picture whole', async () => {
+    await show()
+    await act(async () => button().click())
+    await act(async () => host.querySelectorAll<HTMLButtonElement>('.viewer__step')[1]!.click())
+    await show(pictures, 2)
+    expect(shown(host)).toEqual(['/c.png'])
+    expect(transform()).toBe('')
+  })
+
+  it('keeps the zoom as the same picture turns its address and its place in the list (BTN-1425, BTN-1904)', async () => {
+    await show()
+    await load(host, '/b.png')
+    await act(async () => button().click())
+    const zoomed = transform()
+    const turned: Media[] = [{ kind: 'image', name: 'b.png', url: '/images/read/0' }]
+    await show(turned, 0)
+    expect(shown(host)).toEqual(['/b.png'])
+    expect(transform()).toBe(zoomed)
+    await load(host, '/images/read/0')
+    expect(shown(host)).toEqual(['/images/read/0'])
+    expect(transform()).toBe(zoomed)
+  })
+
+  it('leaves a video alone: no button, no zoom, the empty place closes', async () => {
+    await show([{ kind: 'video', name: 'clip.mp4', url: '/clip.mp4' }], 0)
+    expect(host.querySelector('.viewer__zoom')).toBeNull()
+    await key('+')
+    await press(picture(), [500, 300])
+    expect(transform()).toBe('')
+    await press(stage(), [20, 20])
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not zoom a picture that has not loaded', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(0)
+    await show()
+    await act(async () => button().click())
+    expect(transform()).toBe('')
   })
 })
 

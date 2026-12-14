@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n/index.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { useNarrow } from '../layout/useNarrow.js'
-import { CloseIcon, NextIcon, OpenOutIcon, PrevIcon } from '../ui/icons.js'
+import { CloseIcon, NextIcon, OpenOutIcon, PrevIcon, ZoomInIcon, ZoomOutIcon } from '../ui/icons.js'
 import { InboxImage } from './InboxImage.js'
+import { usePictureZoom } from './usePictureZoom.js'
 
 export interface Media {
   kind: 'image' | 'video'
@@ -20,25 +21,39 @@ interface Props {
   onClose: () => void
 }
 
-const SWIPE = 60
-
 /**
  * A picture or a video over the whole window, with the neighbours by the arrows, the keys and a swipe. The arrows are
  * in a pill on a wide screen and at the window's sides on a narrow one (BTN-1706). The name, the pill and Open are a
  * dock held to the window's bottom, the file fitted into the stage above it, so they stand still for any file (BTN-1713).
+ * A picture zooms over the whole room above the dock (EKR-213).
  */
 export function MediaViewer({ items, index, onIndex, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closer = useRef<HTMLButtonElement>(null)
-  const swipe = useRef<number | null>(null)
-  const backdrop = useBackdropClose(dialog, onClose, (target) => target.classList.contains('viewer__stage') || target.classList.contains('viewer__figure'))
-  const [zoomed, setZoomed] = useState(false)
+  const stage = useRef<HTMLDivElement>(null)
   const item = items[index]!
+  const picture = item.kind === 'image'
   const Picture = item.inbox ? InboxImage : 'img'
   const prev = index > 0 ? index - 1 : null
   const next = index < items.length - 1 ? index + 1 : null
   const counter = items.length > 1 ? `${index + 1} / ${items.length}` : null
   const narrow = useNarrow()
+
+  // Only a turn made here shows another picture whole: an index or an address changed from outside is the same picture
+  // in a list built again (BTN-1425, BTN-1904).
+  const go = (to: number | null) => {
+    if (to === null) return
+    zoom.reset()
+    onIndex(to)
+  }
+  const zoom = usePictureZoom(dialog, stage, { picture, onTurn: (step) => go(step === 1 ? next : prev), onClose })
+  const { zoomed, settle } = zoom
+  // The stage of a picture tells a click from a drag by itself.
+  const backdrop = useBackdropClose(
+    dialog,
+    () => (zoomed ? zoom.reset(true) : onClose()),
+    (target) => target.classList.contains('viewer__figure') || (!picture && target.classList.contains('viewer__stage')),
+  )
 
   const [back] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
 
@@ -48,40 +63,28 @@ export function MediaViewer({ items, index, onIndex, onClose }: Props) {
     return () => back?.focus()
   }, [back])
 
-  useEffect(() => setZoomed(false), [index])
-
   // A sent picture's address may turn while it is on view; the one on screen stays until the next has loaded (BTN-1425).
   const [held, setHeld] = useState<{ name: string; url: string } | null>(null)
   const [broken, setBroken] = useState<string | null>(null)
   const stale = held !== null && held.name === item.name && held.url !== item.url && broken !== item.url
 
-  const go = (to: number | null) => to !== null && onIndex(to)
-
-  const swiped = (event: PointerEvent) => {
-    if (swipe.current === null) return
-    const dx = event.clientX - swipe.current
-    swipe.current = null
-    if (Math.abs(dx) < SWIPE) return
-    event.preventDefault()
-    go(dx > 0 ? prev : next)
-  }
+  // The next address may hold the picture at another size.
+  useEffect(settle, [settle, held])
 
   const pictureProps = {
     alt: item.name,
-    className: zoomed ? 'viewer__media viewer__media--zoomed' : 'viewer__media',
+    className: zoom.glide ? 'viewer__media viewer__media--glide' : 'viewer__media',
+    style: { transform: zoom.transform },
     draggable: false,
-    onPointerDown: (event: PointerEvent) => (swipe.current = event.clientX),
-    onPointerUp: swiped,
-    onClick: (event: MouseEvent) => {
-      if (!event.defaultPrevented) setZoomed((on) => !on)
-    },
     ...(!item.inbox && { onError: () => setBroken(item.url) }),
   }
+
+  const zoomLabel = zoomed ? t.card.viewer.whole : t.card.viewer.zoom
 
   return (
     <dialog
       ref={dialog}
-      className="viewer"
+      className={zoomed ? 'viewer viewer--zoomed' : 'viewer'}
       aria-label={item.name}
       onCancel={(event) => {
         event.preventDefault()
@@ -89,7 +92,7 @@ export function MediaViewer({ items, index, onIndex, onClose }: Props) {
         onClose()
       }}
       onKeyDown={(event) => {
-        if (event.target instanceof HTMLVideoElement) return
+        if (event.target instanceof HTMLVideoElement || zoom.onKeyDown(event)) return
         if (event.key === 'ArrowLeft') go(prev)
         else if (event.key === 'ArrowRight') go(next)
       }}
@@ -104,8 +107,8 @@ export function MediaViewer({ items, index, onIndex, onClose }: Props) {
         </button>
       )}
       <figure className="viewer__figure">
-        <div className="viewer__stage">
-          {item.kind === 'image' ? (
+        <div ref={stage} className={picture ? 'viewer__stage viewer__stage--picture' : 'viewer__stage'} {...(picture && zoom.hands)}>
+          {picture ? (
             <>
               {stale && <img {...pictureProps} src={held.url} />}
               <Picture
@@ -123,14 +126,25 @@ export function MediaViewer({ items, index, onIndex, onClose }: Props) {
         <figcaption className="viewer__dock">
           <FileName name={item.name} />
           {narrow ? (
-            <div className="viewer__controls">
+            <div className={counter ? 'viewer__controls' : 'viewer__controls viewer__controls--alone'}>
+              {picture && (
+                <button type="button" className="viewer__zoom viewer__zoom--icon" aria-label={zoomLabel} title={zoomLabel} onClick={() => zoom.toggle()}>
+                  {zoomed ? <ZoomOutIcon /> : <ZoomInIcon />}
+                </button>
+              )}
               {counter && <span className="viewer__counter viewer__counter--plaque">{counter}</span>}
-              <a className={counter ? 'viewer__open viewer__open--icon' : 'viewer__open viewer__open--icon viewer__open--alone'} href={item.url} target="_blank" rel="noreferrer" aria-label={t.card.viewer.original} title={t.card.viewer.original}>
+              <a className="viewer__open viewer__open--icon" href={item.url} target="_blank" rel="noreferrer" aria-label={t.card.viewer.original} title={t.card.viewer.original}>
                 <OpenOutIcon />
               </a>
             </div>
           ) : (
-            <div className="viewer__controls">
+            <div className={counter ? 'viewer__controls' : 'viewer__controls viewer__controls--alone'}>
+              {picture && (
+                <button type="button" className="viewer__zoom" onClick={() => zoom.toggle()}>
+                  {zoomed ? <ZoomOutIcon /> : <ZoomInIcon />}
+                  {zoomLabel}
+                </button>
+              )}
               {counter && (
                 <div className="viewer__pill">
                   <button type="button" className="viewer__step" aria-label={t.card.viewer.prev} title={t.card.viewer.prev} disabled={prev === null} onClick={() => go(prev)}>
@@ -142,7 +156,7 @@ export function MediaViewer({ items, index, onIndex, onClose }: Props) {
                   </button>
                 </div>
               )}
-              <a className={counter ? 'viewer__open' : 'viewer__open viewer__open--alone'} href={item.url} target="_blank" rel="noreferrer" title={t.card.viewer.original}>
+              <a className="viewer__open" href={item.url} target="_blank" rel="noreferrer" title={t.card.viewer.original}>
                 <OpenOutIcon />
                 {t.card.viewer.open}
               </a>

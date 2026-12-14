@@ -510,6 +510,8 @@ export const cardEN: Messages['card'] = {
       next: 'Next',
       original: 'Open the file in a new tab',
       open: 'Open',
+      zoom: 'Zoom in',
+      whole: 'Fit',
     },
     run: {
       title: 'Runs on',
