@@ -112,6 +112,8 @@ export interface SessionView {
   packagesChanged?: PackagesChange
   /** The last line of the session's last response is `CHECKPOINT: <path>`: it waits to be handed over, not for an answer. */
   checkpoint: boolean
+  /** Its last response ends with `NO CHANGES:`, `TASK DONE` or `PULL REQUEST:`: Even Keel acts on it, nobody is asked. */
+  marked?: true
   waitingFor: string | null
   /** What the CLI dialog the session hangs on before its first turn asks for: not mid-turn, nobody in the background answers it. */
   startupDialog: string | null

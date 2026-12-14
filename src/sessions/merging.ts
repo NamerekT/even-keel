@@ -10,7 +10,7 @@ export const MERGE_CHECK_MS = 2 * 60_000
  * without a merge, or one left unchecked for `MERGE_CHECK_MS`, waits for a person. Everybody who counts the sessions
  * waiting for an answer reads it — the page and the README badge alike.
  */
-export function mergingTasks(state: Pick<EvenKeelState, 'chain' | 'sessions'>, now: Date): ReadonlySet<string> {
+export function mergingTasks(state: Pick<EvenKeelState, 'sessions'> & { chain: Pick<EvenKeelState['chain'], 'active' | 'landings'> }, now: Date): ReadonlySet<string> {
   const tasks = new Set<string>()
   for (const landing of Object.values(state.chain.landings ?? {}).flat()) if (landing.underway === true) tasks.add(landing.task)
   for (const { current } of state.chain.active) {

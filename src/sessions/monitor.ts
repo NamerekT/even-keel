@@ -312,6 +312,7 @@ function toView(
     ...(present && agent.cutOff === true && lamp === 'waiting' && summary.apiError === null && { cutOff: true as const }),
     background: backgroundWait(present ? agent : undefined, lamp, summary.lastActivityAt, summary.backgroundCommand ?? null),
     checkpoint: summary.checkpoint !== null,
+    ...((summary.noChanges !== null || summary.pullRequest !== null) && { marked: true as const }),
     waitingFor: present && agent.status === 'waiting' ? (agent.waitingFor ?? null) : null,
     startupDialog: present ? (agent.startupDialog ?? null) : null,
     hungSince: present && agent.hungSince !== undefined ? new Date(agent.hungSince).toISOString() : null,

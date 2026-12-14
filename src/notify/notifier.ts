@@ -112,6 +112,10 @@ export class Notifier {
 
   /** What closes the event's notification: its question answered, its switch gone, its state over; `null` — nothing does. */
   private closesOf(event: NotifyEvent, message: NotifyMessage): Pick<PushedRecord, 'ask' | 'action' | 'hold'> | null {
+    if (event.notice.code === 'eventLog.waits') {
+      const { session, at } = event.notice.params as { session: string; at: string }
+      return event.project === null ? null : { ask: null, action: null, hold: { kind: 'stop', project: event.project, session, at } }
+    }
     if (event.kind === 'ask') {
       const subject = event.task ?? event.chat?.id
       if (subject === undefined) return null

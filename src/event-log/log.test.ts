@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { notice } from '../notice/notice.js'
 import { EVENT_LOG_LIMIT, EventLog, type EventStore } from './log.js'
 import type { EventEntry } from './model.js'
+import { STOP_QUIET_MS } from './stops.js'
 import { GRACE_MS, type EventMemory, type WatchInput } from './watch.js'
 
 const quiet: WatchInput = {
@@ -87,6 +88,27 @@ describe('EventLog', () => {
     log.observe(quiet)
     log.observe(held)
     expect(log.entries.map((entry) => entry.notice.code)).toEqual(['eventLog.conflict'])
+  })
+
+  it('asks for a look when the quiet minutes of a stopped session are over, though nothing else changes (BTN-2137)', () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-14T10:00:00.000Z') })
+    try {
+      const at = new Date().toISOString()
+      const session = { task: 'ABC-1', sessionId: 's1', lamp: 'waiting', asking: false, ask: null, waitingFor: null, startupDialog: null, apiError: null, apiErrorKind: null, startedAt: at, lastActivityAt: at, feed: [{ at, kind: 'text', text: 'Which one?' }] }
+      const active = [{ project: 'p1', current: { task: 'ABC-1', sessionId: 's1', since: at }, paused: false, error: null }]
+      const state = { ...quiet, sessions: [session], chain: { ...quiet.chain, active } } as unknown as WatchInput
+      const log: EventLog = new EventLog({ entries: [], memory: null }, store().calls, undefined, () => void looks++)
+      let looks = 0
+      log.observe(state)
+      vi.advanceTimersByTime(STOP_QUIET_MS - 1)
+      expect(looks).toBe(0)
+      vi.advanceTimersByTime(1)
+      expect(looks).toBe(1)
+      log.observe(state)
+      expect(log.entries.map((entry) => entry.notice.code)).toEqual(['eventLog.waits'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('tells each entry to its listeners, and leaves out the stop of a chain that ran out of tasks (BTN-123)', () => {

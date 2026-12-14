@@ -7,12 +7,14 @@ import type { EvenKeelState, FeedView, PackageProblem, ProjectPackages } from '.
 import type { TrackerView } from '../tracker/health.js'
 import type { EventDraft, EventLevel } from './model.js'
 import { pageEvents, type EventsInput, type PageEvent } from './page-events.js'
+import { stopsOf, type StopsInput } from './stops.js'
 
 export type WatchInput = EventsInput &
-  Pick<EvenKeelState, 'cliVersions' | 'configError' | 'secretRequests'> & {
+  Pick<EvenKeelState, 'cliVersions' | 'configError' | 'secretRequests'> &
+  Pick<StopsInput, 'chain' | 'unattended'> & {
     packages: Pick<EvenKeelState['packages'], 'gateway' | 'projects'>
     account: Pick<EvenKeelState['account'], 'accounts' | 'pool'>
-    trackers: Pick<TrackerView, 'title' | 'missingStatuses'>[]
+    trackers: Pick<TrackerView, 'title' | 'missingStatuses' | 'completionFailures'>[]
     config: { feeds: Record<string, Pick<FeedView, 'id' | 'key'>[]> }
     /** The release newer than the installed one (BTN-123); absent — a caller with no update check. */
     updates?: Pick<EvenKeelState['updates'], 'available'>
@@ -38,7 +40,11 @@ export interface Watched {
   conditions: Map<string, EventDraft>
   /** Keys seen with the conditions without an entry of their own: a CI red again but no longer held after a red main. */
   quiet: string[]
+  /** Keys that stay remembered if an entry told them, though not held now: a stop of a session in a paused chain. */
+  standing: string[]
   chains: Record<string, ChainMark>
+  /** When (ms) a condition comes to hold with nothing in the state changing; `null` — none will. */
+  due: number | null
 }
 
 /**
@@ -157,6 +163,10 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
       conditions.set(key, { level: 'warning', notice: notice('eventLog.secret', { task: card.task, secret: card.name }), place: { view: 'ask', project: card.project, task: card.task } })
     }
   }
+  const stops = stopsOf(state, now)
+  for (const { key, project, task, session, stop } of stops.told) {
+    conditions.set(key, { level: 'warning', notice: notice('eventLog.waits', { task, session, at: stop.at, text: stop.text }), place: { view: 'ask', project, task } })
+  }
   const gateway = state.packages.gateway
   if (gateway !== null) conditions.set(`gateway|${JSON.stringify(gateway)}`, { level: 'error', notice: gateway, place: null })
   if (state.configError !== null) conditions.set(`config|${JSON.stringify(state.configError)}`, { level: 'error', notice: state.configError, place: { view: 'settings', project: null } })
@@ -167,7 +177,7 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
     if (chain.paused && chain.error !== null && toldElsewhere(chain.error)) chains[chain.project] = { paused: false, error: null }
     else chains[chain.project] = { paused: chain.paused, error: chain.paused ? chain.error : null }
   }
-  return { conditions, quiet, chains }
+  return { conditions, quiet, standing: stops.standing, chains, due: stops.due }
 }
 
 /**
@@ -253,12 +263,17 @@ export function observe(
   const time = now.getTime()
   const chains = Object.fromEntries(Object.entries(watched.chains).map(([project, mark]) => [project, { paused: mark.paused, error: mark.error?.code ?? null }]))
   const held = new Set([...watched.conditions.keys(), ...watched.quiet])
+  const standing = new Set(watched.standing)
   const seen: Record<string, string> = {}
   const gone: Record<string, string> = {}
   let changed = memory === null || JSON.stringify(chains) !== JSON.stringify(memory.chains)
   const kept = (key: string, since: string) => (restored?.keys.has(key) === true && time < restored.until) || time - Date.parse(since) < BLINK_MS
   for (const [key, last] of Object.entries(memory?.seen ?? {})) {
     if (held.has(key)) continue
+    if (standing.has(key)) {
+      seen[key] = last
+      continue
+    }
     const since = memory?.gone?.[key] ?? stamp
     if (kept(key, since)) {
       seen[key] = last
