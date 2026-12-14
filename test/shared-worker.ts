@@ -11,4 +11,9 @@ afterAll(() => {
   setLanguage('en')
   setProjectLabels({})
   setAccountNames({})
+  // `Object.defineProperty` on the page's objects is no stub for vitest: happy-dom's own clipboard is a getter of the
+  // prototype, its elements have no popover methods, so an own property here is always one a test file left.
+  if (typeof navigator !== 'undefined') Reflect.deleteProperty(navigator, 'clipboard')
+  const element = (globalThis as { HTMLElement?: { prototype: object } }).HTMLElement?.prototype
+  if (element) for (const name of ['showPopover', 'hidePopover']) Reflect.deleteProperty(element, name)
 })

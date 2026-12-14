@@ -1,15 +1,22 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MediaViewer, splitName, type Media } from './MediaViewer.js'
 
-vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-
 let root: Root
+const writeText = vi.fn(async () => {})
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+})
+
 afterEach(async () => {
   await act(async () => root?.unmount())
   document.body.innerHTML = ''
+  writeText.mockClear()
+  vi.unstubAllGlobals()
 })
 
 async function view(host: HTMLElement, items: Media[], index = 0) {
@@ -117,12 +124,9 @@ describe('the viewer dock (BTN-1713)', () => {
 })
 
 describe('the phone arrows (BTN-1721)', () => {
-  afterEach(() => vi.unstubAllGlobals())
-
   it('draws the pill icons, not text glyphs that sit below the circle centre', async () => {
     const real = window.matchMedia
     vi.stubGlobal('matchMedia', (query: string) => (query === '(max-width: 760px)' ? { ...real(query), matches: true, addEventListener() {}, removeEventListener() {} } : real(query)))
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const host = document.body.appendChild(document.createElement('div'))
     root = createRoot(host)
     await view(host, ['a.png', 'b.png', 'c.png'].map((name) => ({ kind: 'image', name, url: `/${name}` })), 1)
@@ -151,16 +155,12 @@ describe('the viewer dock (BTN-2082)', () => {
   })
 
   it('copies the whole file name on a press of the plaque', async () => {
-    const write = vi.fn().mockResolvedValue(undefined)
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: write } })
     const host = document.body.appendChild(document.createElement('div'))
     root = createRoot(host)
     await view(host, two)
     await act(async () => host.querySelector<HTMLElement>('.viewer__name')!.click())
-    expect(write).toHaveBeenCalledWith('dir/a.png')
+    expect(writeText).toHaveBeenCalledWith('dir/a.png')
     expect(host.querySelector('.viewer__name-copied')).not.toBeNull()
-    vi.unstubAllGlobals()
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   })
 
   it('closes on the empty dock around the controls, not on the name, the pill or Open', async () => {
