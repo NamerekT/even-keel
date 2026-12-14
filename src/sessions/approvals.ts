@@ -25,6 +25,8 @@ export interface ApprovalsOptions {
 
 interface Pending {
   key: string
+  /** The start of its hook, one per dialog: it tells the same call made again from the one already answered (BTN-2136). */
+  since: number
   ask: Ask
   firstSeen: number
   seenAt: number
@@ -54,14 +56,14 @@ export class Approvals {
     const key = createHash('sha1').update(JSON.stringify([tool, input])).digest('hex').slice(0, 12)
     if ((this.closed.get(sessionId)?.get(key) ?? -Infinity) >= since) return undefined
     const calls = this.live(sessionId)
-    const known = calls.find((call) => call.key === key)
+    const known = calls.find((call) => call.key === key && call.since === since)
     if (this.options.unattended() || known?.decision !== undefined) {
       this.keep(sessionId, calls.filter((call) => call !== known))
       return known?.decision ?? { behavior: 'deny', message: NO_APPROVAL }
     }
     const now = this.now()
     if (known !== undefined) known.seenAt = now
-    else this.keep(sessionId, [...calls, { key, ask: permissionAsk(`perm:${sessionId}:${key}`, tool, input, this.options.language()), firstSeen: now, seenAt: now }])
+    else this.keep(sessionId, [...calls, { key, since, ask: permissionAsk(`perm:${sessionId}:${key}:${since}`, tool, input, this.options.language()), firstSeen: now, seenAt: now }])
     return null
   }
 

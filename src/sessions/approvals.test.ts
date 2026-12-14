@@ -20,7 +20,7 @@ describe('Approvals', () => {
     const { registry } = approvals()
     expect(registry.poll(SESSION, 'Bash', PUBLISH, 0)).toBeNull()
     const ask = registry.ask(SESSION)!
-    expect(ask.id).toMatch(/^perm:session-1:[0-9a-f]+$/)
+    expect(ask.id).toMatch(/^perm:session-1:[0-9a-f]+:0$/)
     expect(ask.questions[0]).toMatchObject({ question: 'Allow the session to run Bash?' })
     expect(ask.questions[0]!.options[0]).toMatchObject({ label: 'Allow', preview: expect.stringMatching(/^npm publish(\n|$)/) })
     expect(registry.poll(SESSION, 'Bash', PUBLISH, 0)).toBeNull()
@@ -45,6 +45,33 @@ describe('Approvals', () => {
     expect(registry.ask(SESSION)).toBeNull()
     expect(registry.poll(SESSION, 'Bash', PUBLISH, 0)).toEqual({ behavior: 'allow' })
     expect(registry.poll(SESSION, 'Bash', PUBLISH, 0)).toBeNull()
+  })
+
+  // The page hides a question it has answered by its id (BTN-2136).
+  it('asks about the same call made again as a new question, and about one hook always as the same', () => {
+    const { registry } = approvals()
+    registry.poll(SESSION, 'Bash', PUBLISH, 0)
+    const first = registry.ask(SESSION)!
+    registry.answer(SESSION, reply(first, 'Allow'))
+    registry.poll(SESSION, 'Bash', PUBLISH, 0)
+    expect(registry.poll(SESSION, 'Bash', PUBLISH, 60_000)).toBeNull()
+    const second = registry.ask(SESSION)!
+    expect(second.id).not.toBe(first.id)
+    expect(second.questions).toEqual(first.questions)
+    const restarted = approvals().registry
+    restarted.poll(SESSION, 'Bash', PUBLISH, 60_000)
+    expect(restarted.ask(SESSION)!.id).toBe(second.id)
+  })
+
+  it('asks about two equal calls waiting together one by one, each decision going to its own hook', () => {
+    const { registry } = approvals()
+    registry.poll(SESSION, 'Bash', PUBLISH, 1)
+    registry.poll(SESSION, 'Bash', PUBLISH, 2)
+    const first = registry.ask(SESSION)!
+    registry.answer(SESSION, reply(first, 'Allow'))
+    expect(registry.poll(SESSION, 'Bash', PUBLISH, 2)).toBeNull()
+    expect(registry.ask(SESSION)!.id).not.toBe(first.id)
+    expect(registry.poll(SESSION, 'Bash', PUBLISH, 1)).toEqual({ behavior: 'allow' })
   })
 
   it('refuses the call on "Deny" or on words of the user own', () => {

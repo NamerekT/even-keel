@@ -56,6 +56,15 @@ describe('answeredAsks', () => {
     expect(shownAsk(ASK, answeredAsks(feed))).toBeNull()
     expect(shownAsk(ASK, answeredAsks([]))).toBe(ASK)
   })
+
+  it('hides an answered call to allow, and shows the same call asked about again (BTN-2136)', () => {
+    const permission = { tool: 'Bash', several: false }
+    const first = { id: 'perm:s1:0a1b2c:1000', questions: [], permission }
+    const again = { ...first, id: 'perm:s1:0a1b2c:61000' }
+    const answered = answeredAsks([line({ kind: 'answer', answers: { ask: first.id, answers: {} } })])
+    expect(shownAsk(first, answered)).toBeNull()
+    expect(shownAsk(again, answered)).toBe(again)
+  })
 })
 
 describe('sendAhead', () => {
