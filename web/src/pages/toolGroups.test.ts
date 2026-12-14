@@ -37,6 +37,21 @@ describe('feedEntries', () => {
     expect(entries.at(-1)).toEqual({ kind: 'line', line: closing })
   })
 
+  it("marks a call the user stopped, its error no failure of the group, and shows no line of its own (BTN-2129)", () => {
+    const entries = feedEntries([
+      call(0, 'Bash', 'a'),
+      { at: minute(0), kind: 'failed', text: 'Exit code 1', tool: 'a' },
+      { at: minute(0), kind: 'stopped', text: '', tool: 'a' },
+      call(1, 'Bash', 'b'),
+      { at: minute(1), kind: 'stopped', text: '', tool: 'b' },
+      { at: minute(1), kind: 'stopped', text: '', tool: 'lost' },
+    ])
+    expect(entries).toHaveLength(1)
+    const [group] = entries
+    expect(group).toMatchObject({ kind: 'tools', calls: [{ failure: 'Exit code 1', stopped: true }, { failure: null, stopped: true }] })
+    expect(summarize(group!.kind === 'tools' ? group!.calls : []).failed).toBe(0)
+  })
+
   it('lets a question break the group', () => {
     const ask: FeedLine = { ...call(0, 'AskUserQuestion', 'q'), ask: { id: 'q', questions: [] } }
     const entries = feedEntries([call(0, 'Read', 'a'), ask, call(0, 'Read', 'b')])

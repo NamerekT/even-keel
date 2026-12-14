@@ -66,6 +66,42 @@ describe('git.identity (BTN-1503)', () => {
   })
 })
 
+describe('chat.stopCommand (BTN-2129)', () => {
+  const chatRig = (pid: number | undefined, feed: unknown) => {
+    const stops: unknown[] = []
+    const home = { key: 'global', dir: '/account', global: true, agent: 'claude' } as AccountHome
+    const { chat } = wireMachineServices({
+      inHomes: async (find: (home: AccountHome) => Promise<unknown>) => find(home),
+      agentOf: () => ({ feed: async () => feed }),
+      agents: [{ sessionId: 's1', pid }],
+      configStore: { current: {} },
+    } as unknown as MachineServicesContext, {
+      steer: async () => false, tell: async () => false, restore: async () => {},
+      stopCommand: async (session, target) => (stops.push([session, target]), { outcome: 'stopped', swept: Promise.resolve() }),
+    })
+    return { chat, stops }
+  }
+  const running = { lines: [], commands: [{ tool: 'toolu_1', background: 'b1' }] }
+
+  it("stops the call's command of the session's live process", async () => {
+    const { chat, stops } = chatRig(42, running)
+    expect(await chat.stopCommand('s1', 'toolu_1')).toBe('stopped')
+    expect(stops).toEqual([[{ sessionId: 's1', pid: 42 }, { background: 'b1' }]])
+  })
+
+  it('touches nothing for a call that is over or a session without a process', async () => {
+    const over = chatRig(42, running)
+    expect(await over.chat.stopCommand('s1', 'toolu_2')).toBe('ended')
+    const dead = chatRig(undefined, running)
+    expect(await dead.chat.stopCommand('s1', 'toolu_1')).toBe('ended')
+    expect([...over.stops, ...dead.stops]).toEqual([])
+  })
+
+  it('refuses for an agent whose transcript names no running commands', async () => {
+    await expect(chatRig(42, { lines: [] }).chat.stopCommand('s1', 'toolu_1')).rejects.toMatchObject({ notice: { code: 'command.notSupported' } })
+  })
+})
+
 function sessionFolder(): string {
   const dir = mkdtempSync(join(tmpdir(), 'inbox-file-'))
   dirs.push(dir)

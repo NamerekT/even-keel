@@ -1,6 +1,7 @@
 import { inTransaction, type Db, type Queryable, type Writes } from '../storage/database.js'
 import type { Mail, MailEvent, MailFate, MailReason } from './mail.js'
 import { saveMailboxChange, type MailboxChange } from './mailbox-store.js'
+import { stoppedCall } from './stopped-note.js'
 
 const KEEP_MS = 7 * 24 * 60 * 60_000
 const SHOWN_DELIVERED = 3
@@ -194,14 +195,22 @@ export class Mailbox {
     this.write({ mails: returned })
   }
 
+  /** The session's waiting message with exactly this text goes undelivered: what it told did not happen (BTN-2129). */
+  withdraw(sessionId: string, text: string): void {
+    this.settle(this.mails.filter((mail) => mail.sessionId === sessionId && mail.text === text), 'dismissed')
+  }
+
   /** Every message the session got that the mailbox still keeps, oldest first: for a transcript that lacks them. */
   delivered(sessionId: string): Mail[] {
     return this.mails.filter((mail) => mail.sessionId === sessionId && mail.fate === 'delivered').map((mail) => ({ ...mail }))
   }
 
-  /** What the chat window shows: the waiting and returned messages and the last few delivered, oldest first. */
+  /**
+   * What the chat window shows: the waiting and returned messages and the last few delivered, oldest first; never the
+   * note on a stopped command, which no one wrote.
+   */
   of(sessionId: string): Mail[] {
-    const all = this.mails.filter((mail) => mail.sessionId === sessionId && mail.fate !== 'dismissed')
+    const all = this.mails.filter((mail) => mail.sessionId === sessionId && mail.fate !== 'dismissed' && stoppedCall(mail.text) === null)
     const delivered = all.filter((mail) => mail.fate === 'delivered').slice(-SHOWN_DELIVERED)
     return all.filter((mail) => mail.fate !== 'delivered' || delivered.includes(mail)).map((mail) => ({ ...mail }))
   }

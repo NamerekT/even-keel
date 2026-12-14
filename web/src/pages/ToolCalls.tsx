@@ -13,6 +13,7 @@ import type { TranscriptMedia } from './transcriptMedia.js'
 import { isSlow, usualOf, usualText, useUsual } from './usualTimes.js'
 import { formatTook } from '../format.js'
 import { isCheckCall, useChecks } from './checkRuns.js'
+import { CommandStopContext, StopCommandButton, useStoppable } from './CommandStop.js'
 
 interface Props {
   calls: Call[]
@@ -23,6 +24,7 @@ interface Props {
 /**
  * The calls between two texts: one line that opens into the calls, or the call itself when it is alone. The group keeps
  * which calls are open, so a lone call opened before a second one joins stays open, and so does the group around it.
+ * A command that runs in the background stands under the folded line too: its stop is in its row (BTN-2129).
  */
 export function ToolGroup({ calls, media, onOpen }: Props) {
   const [open, setOpen] = useState(false)
@@ -30,6 +32,7 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
   const id = useId()
   const keyOf = (call: Call, index: number) => call.line.tool ?? String(index)
   const focus = useContext(CallFocus)
+  const stops = useContext(CommandStopContext)
   // A jump to one of its calls from the checks (BTN-1304) opens the group and the call's command.
   useLayoutEffect(() => {
     if (focus === null || !calls.some((call) => call.line.tool === focus.tool)) return
@@ -49,6 +52,12 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
   }
   if (calls.length === 1) return row(calls[0]!, 0)
   const summary = summarize(calls)
+  const rows = (shown: (call: Call) => boolean) => (
+    <ul className="tools__calls">
+      {calls.map((call, index) => shown(call) && <li key={keyOf(call, index)}>{row(call, index)}</li>)}
+    </ul>
+  )
+  const inBackground = (call: Call) => stops.calls.get(call.line.tool ?? '')?.background !== undefined
   return (
     <div className="tools">
       <div className="tools__head">
@@ -59,12 +68,9 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
         </FoldToggle>
         {!open && <ThumbStack places={[...new Set(calls.flatMap((call) => media.byTool.get(call.line.tool ?? '') ?? []))]} items={media.items} onOpen={onOpen} />}
       </div>
+      {!open && calls.some(inBackground) && rows(inBackground)}
       <FoldBody id={id} open={open}>
-        <ul className="tools__calls">
-          {calls.map((call, index) => (
-            <li key={keyOf(call, index)}>{row(call, index)}</li>
-          ))}
-        </ul>
+        {rows(() => true)}
       </FoldBody>
     </div>
   )
@@ -87,7 +93,8 @@ interface CallProps {
  */
 function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
   const id = useId()
-  const { line, failure, interrupted, expired } = call
+  const { line, failure, interrupted, expired, stopped } = call
+  const stoppable = useStoppable(line.tool) !== undefined
   const usual = useUsual()
   const checks = useChecks()
   // A picture's read has nothing to show under it but its error: the picture is its thumbnail (BTN-2081).
@@ -98,7 +105,7 @@ function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
     <>
       <CallText line={line} />
       {(line.added !== undefined || line.removed !== undefined) && <EditSize added={line.added ?? 0} removed={line.removed ?? 0} />}
-      {failure !== null && <span className="tools__failed">{mark}</span>}
+      {stopped ? <span>{t.session.chat.tools.stopped}</span> : failure !== null && <span className="tools__failed">{mark}</span>}
       {line.took !== undefined && isCheckCall(checks, line) && <Took ms={line.took} usual={usualOf(usual, line)} />}
     </>
   )
@@ -114,6 +121,7 @@ function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
         )}
         <Thumbs places={media.byTool.get(line.tool ?? '') ?? []} items={media.items} onOpen={onOpen} />
         {path !== null && <CopyPath path={path} />}
+        {stoppable && <StopCommandButton line={line} />}
       </div>
       <FoldBody id={id} open={open}>
         {() => <CallBody call={call} />}

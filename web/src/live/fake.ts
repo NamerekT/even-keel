@@ -41,7 +41,8 @@ import { builtinVocabulary, fakeAttach, fakeBuiltinCard, fakeBuiltinQuery, isBui
 import { addFakeReport, fakeExportQuery, withMovedRefs } from './fakeExport.js'
 import { fakeImportQuery } from './fakeImport.js'
 import { fakeBadgeCheck, fakeBadgeUrl, withFakeBadge } from './fakeBadge.js'
-import { fakeDeliverMail, fakeImageUrl, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, fakeRunningCall, fakeChecks, fakeCheckCalls, FAKE_UNSAVED_ASK, FAKE_USUAL, FAKE_WORKDIR } from './fakeChat.js'
+import { fakeStop } from './fakeStop.js'
+import { fakeDeliverMail,fakeImageUrl, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, fakeRunningCall, fakeChecks, fakeCheckCalls, FAKE_UNSAVED_ASK, FAKE_USUAL, FAKE_WORKDIR } from './fakeChat.js'
 import { fakeCallIo } from './fakeCallIo.js'
 import { fakeTools } from './fakeTools.js'
 import { fakePackages } from './fakePackages.js'
@@ -792,6 +793,8 @@ export function createFakeSource(search: string): LiveSource {
     current.state.machineKinds = { ...current.state.machineKinds, [current.state.ownMachine ?? 'pc']: { platform: hubOs } }
   }
 
+  const stops = fakeStop(params.get('stop'), params.get('chain') === 'background')
+
   return {
     subscribe: (listener) => {
       listeners.add(listener)
@@ -811,6 +814,7 @@ export function createFakeSource(search: string): LiveSource {
         const running = state.chain.active.find((chain) => chain.project === body.project)?.current?.task
         throw fail('chain.currentFirst', { task: running ?? String(body.project) })
       }
+      if (stops?.command(name, body)) return
       if (chats.command(name, body)) {
         chatMail()
         return
@@ -905,6 +909,10 @@ export function createFakeSource(search: string): LiveSource {
       // A permission prompt is never written to the transcript: only the question of `AskUserQuestion` is.
       const written = view?.ask?.permission === undefined ? (view?.ask ?? null) : null
       if (after === 0 && params.get('feed') === 'long') return { lines: fakeLongTranscript(), turn }
+      if (stops !== null && view?.lamp === 'working' && (view.task === 'ABC-5' || sessionId.includes('-chat-'))) {
+        const all = content([...fakeTranscript(null, params.get('shots')), ...stops.lines(ago)])
+        return { lines: all.slice(after), turn: { startedAt: turnStartedAt, tool: stops.tool() }, workdir: FAKE_WORKDIR, commands: stops.commands() }
+      }
       const running = params.get('took') === 'running'
       const checked = params.get('checks') === 'mixed' ? fakeCheckCalls(ago) : []
       if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...(params.has('asked') ? fakeSecretLines() : []), ...checked, ...(running ? fakeRunningCall(ago) : [])]), turn, workdir: FAKE_WORKDIR }

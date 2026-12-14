@@ -70,7 +70,7 @@ export function CallBody({ call }: { call: Call }) {
       ) : (
         <IoParts line={line} io={io} command={command} onAll={() => setAll(true)} quiet={failure !== null} />
       )}
-      {failure !== null && <pre className="tools__detail tools__detail--failed">{failure}</pre>}
+      {failure !== null && <pre className={`tools__detail${call.stopped ? '' : ' tools__detail--failed'}`}>{failure}</pre>}
     </div>
   )
 }

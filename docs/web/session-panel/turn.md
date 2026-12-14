@@ -14,6 +14,17 @@ BTN-183: while the session's lamp is `working`, a line under the feed shows the 
 - **Whose turn** (`turnSession`): a task chat's session (`ChatTarget.session`) or, in a window without one, its own `session` prop — a project chat's (`ProjectChatWindow`), whose window draws its field through `foot`. None during a handover: the loader takes the line's place, its phase and time side by side.
 - **dev:fake**: ABC-5 runs a shell command, the rest think (`?parallel=2`, the chat of DEMO).
 
+### Stop the command
+
+BTN-2129. A running Bash or PowerShell command of a live Claude session has the button "Stop the command" (`StopCommandButton`, `web/src/pages/CommandStop.tsx`); what the press does is in [`docs/chain/background.md`](../../chain/background.md#stopping-one-command).
+
+- **Where.** At the right end of the turn line, for the command the line names, also while the turn waits on a background command (`turnCall`); and in the command's own row of the feed, each background command with its own. A folded group of calls still shows the rows of its running background commands, so the button is in sight.
+- **When** (`stoppableCalls`). The window has a reply box, the session is live and no handover is on view; a foreground command only while the turn goes, since a turn that was cut off leaves its call without an end.
+- **After the press**, with no confirmation, the button says "Stopping…" in both places until the command leaves `Feed.commands`, a refusal comes, or 30 s pass after the answer. A refusal stands in a red banner over the turn line.
+- **Stopped** reads "stopped by the user" in the command's row, in the grey of the row: the group does not count it as failed, and the **Checks** tab takes its outcome as unknown.
+- **On a phone** (760 px and below) the button is its icon alone, with the words in `aria-label`: with them the turn line had 5 px left for the command. After the press the feed's row says "Stopping…", the turn line's icon only dims.
+- **dev:fake**: `?stop=on|stuck|refused` ([chain states](../fake-states/chain-states.md)).
+
 ### The delivery phase
 
 BTN-188. An answer stops the session and resumes it with the answer (7–10 s), and the transcript still ends in the turn before. `turnPhase` (`web/src/pages/turnPhase.ts`), one pure function, makes the phase from what the window knows, and its `delivering` phase does two things: it keeps the old turn's tool off the line — from the send until the answer lands the line draws nothing, and the clock of the message's delivery mark tells it (BTN-1362) — and it fixes where the next turn's clock starts.

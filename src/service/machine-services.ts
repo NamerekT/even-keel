@@ -15,6 +15,7 @@ import { initFolder, readFolder } from '../machine/folder-read.js'
 import { REAL_FOLDERS } from '../projects/folder.js'
 import { taskSessionsHere } from '../machine/scope.js'
 import { readLeaksHere } from '../leaks/here.js'
+import { stopCommand } from '../claude/command-stop.js'
 import { CLAUDE } from '../claude/name.js'
 import { answerOf, extrasOf } from '../logbook/feed.js'
 import { fail } from '../notice/notice.js'
@@ -26,11 +27,14 @@ import { inboxImage, inboxImageIn, saveInbox } from '../sessions/inbox.js'
 import type { InboxMail } from '../sessions/inboxes.js'
 import { deliveredMail } from '../sessions/mail.js'
 import { noteWritten } from '../sessions/note.js'
+import { commandTarget } from '../sessions/stop-command.js'
+import { agentOfSession } from '../sessions/view-index.js'
 import { sharedFile } from '../sessions/shareFile.js'
 
 export type MachineServicesContext = Pick<MachineContext,
   | 'account'
   | 'agentOf'
+  | 'agents'
   | 'branchOf'
   | 'claudeConfigs'
   | 'configStore'
@@ -53,6 +57,8 @@ export interface MachineServicesDeps {
   steer: (task: string, session: HandoffSession, prompt: string) => Promise<boolean>
   /** The chat's message to a session mid-turn (`toldWaiting`). */
   tell: MachineServices['chat']['tell']
+  /** The stop of a command's processes; the real one by default (tests). */
+  stopCommand?: typeof stopCommand
   restore: MachineServices['records']['restore']
   /** A launch of the hub's chain into the machine's journal; absent — no journal (tests). */
   launched?: MachineServices['records']['launched']
@@ -156,6 +162,16 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       dismiss: async (sessionId) => ctx.mailbox.dismiss(sessionId),
       steer: deps.steer,
       tell: deps.tell,
+      stopCommand: async (sessionId, tool) => {
+        const pid = agentOfSession(ctx.agents, sessionId)?.pid
+        if (pid === undefined) return 'ended'
+        const feed = await feedOf(sessionId)
+        if (feed?.commands === undefined) throw fail('command.notSupported', {})
+        const target = commandTarget(feed, tool)
+        if (target === undefined) return 'ended'
+        return (await (deps.stopCommand ?? stopCommand)({ sessionId, pid }, target, (line) => console.log(line))).outcome
+      },
+      withdraw: async (sessionId, text) => ctx.mailbox.withdraw(sessionId, text),
       saveInbox: (_project, workdir, files) => saveInbox(workdir, files.map((file) => ({ name: file.name, data: fromCarried(file) }))),
     },
     records: { restore: deps.restore, launched: deps.launched ?? (async () => {}) },

@@ -135,7 +135,7 @@ const Tools = memo(ToolGroup, (a, b) =>
   a.calls.length === b.calls.length &&
   a.calls.every((call, index) => {
     const other = b.calls[index]!
-    return call.line === other.line && call.failure === other.failure && call.interrupted === other.interrupted && call.expired === other.expired
+    return call.line === other.line && call.failure === other.failure && call.interrupted === other.interrupted && call.expired === other.expired && call.stopped === other.stopped
   }) &&
   (a.media === b.media || a.calls.every((call) => !pictured(a.media, call.line.tool) && !pictured(b.media, call.line.tool))),
 )

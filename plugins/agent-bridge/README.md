@@ -50,7 +50,7 @@ Even Keel lets a request from its own machine through without the page's token, 
 
 A message the user writes from Even Keel's chat window to a session in the middle of a turn waits in Even Keel's mailbox; the fourth hook, `mailbox.mjs`, takes it (`POST /api/sessions/<id>/mail` with the event) and hands it to the session without stopping it:
 
-- on `PreToolUse` and `PostToolUse` of any tool — into the context (`additionalContext`);
+- on `PreToolUse`, `PostToolUse` and `PostToolUseFailure` of any tool — into the context (`additionalContext`). A command the user stopped from the chat ends as a failed call, and the note that the stop was the user's comes with its result; Even Keel hears of a failed call as `PostToolUse`;
 - on `Stop` — the stop is blocked with the message as its reason, and the turn goes on;
 - on `PreToolUse` of `AskUserQuestion` — the question is turned down with the message, and the session asks again only if it still needs to.
 

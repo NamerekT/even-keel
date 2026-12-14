@@ -319,6 +319,13 @@ describe('Even Keel HTTP server', () => {
     expect(calls).toContainEqual(['dismissMail', '0a1b2c3d'])
   })
 
+  it('stops a command of a session by its call (BTN-2129)', async () => {
+    const post = (body: unknown) => fetch(base + '/api/session/command/stop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    expect((await post({ sessionId: '0a1b2c3d', tool: 'toolu_1', title: 'Wait for the log' })).status).toBe(200)
+    expect(calls).toContainEqual(['stopCommand', '0a1b2c3d', 'toolu_1', 'Wait for the log'])
+    expect((await post({ sessionId: '0a1b2c3d', title: 'Wait for the log' })).status).toBe(400)
+  })
+
   it('arms and cancels the sign-in of a chat card', async () => {
     const post = (path: string) => fetch(base + `/api/session/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: '0a1b2c3d' }) })
     expect((await post('signin')).status).toBe(200)

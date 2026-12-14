@@ -54,6 +54,8 @@ interface ChatDeps {
 /** The chat's commands made on the mailbox and the folders of this process; without `tell`, no session has an inbox. */
 export function localChat(mailbox: Mailbox, steer: MachineChat['steer'], tell?: MachineChat['tell']): MachineChat {
   return {
+    stopCommand: async () => 'unclear',
+    withdraw: async (sessionId, text) => mailbox.withdraw(sessionId, text),
     post: async (task, sessionId, text, files) => {
       if (!mailbox.listens(sessionId)) throw fail('answer.busy', { task })
       mailbox.post(task, sessionId, text, files)
@@ -76,6 +78,8 @@ export function elsewhereChat(hub: MachineChat, there: MachineChat): MachineChat
     post: hub.post,
     giveBack: hub.giveBack,
     dismiss: hub.dismiss,
+    withdraw: hub.withdraw,
+    stopCommand: there.stopCommand,
     steer: there.steer,
     tell: there.tell,
     saveInbox: there.saveInbox,

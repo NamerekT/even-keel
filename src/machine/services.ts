@@ -13,6 +13,7 @@ import type { BranchShift } from '../projects/branch.js'
 import type { ProjectCheck, ProjectDraft, RepoSource } from '../projects/state.js'
 import type { CallIo, CallIoQuery } from '../sessions/callIo.js'
 import type { Mail, MailReason } from '../sessions/mail.js'
+import type { CommandOutcome } from '../sessions/stop-command.js'
 import type { WarmPing } from '../sessions/warm-pings.js'
 import type { MachineFacts } from './facts.js'
 import type { FolderProbe, FolderSpec, FolderStep } from './folder-check.js'
@@ -76,6 +77,13 @@ export interface MachineChat {
    * way known on the machine, or it did not take the message: nothing is kept, and the reply goes to the hooks' mailbox.
    */
   tell(task: string, session: HandoffSession, prompt: string): Promise<boolean>
+  /**
+   * Stops the shell command of call `tool` the session runs, the session going on (BTN-2129, `stopCommand`). `ended` —
+   * it was over already; `unclear` — its processes cannot be told from another command's, nothing was stopped.
+   */
+  stopCommand(sessionId: string, tool: string): Promise<CommandOutcome>
+  /** The message still waiting in the session's mailbox with exactly this text leaves it undelivered (BTN-2129). */
+  withdraw(sessionId: string, text: string): Promise<void>
   /** Saves the reply's files into the session's folder; their paths there. */
   saveInbox(project: string, workdir: string, files: CarriedInbox[]): Promise<string[]>
 }
@@ -334,7 +342,7 @@ export const SERVICE_COMMANDS = {
     'installCli', 'checkClis', 'copyAgain',
   ],
   transcript: ['record', 'feed', 'logbook', 'image', 'call', 'inboxFile', 'sharedFile', 'note', 'context'],
-  chat: ['post', 'giveBack', 'dismiss', 'steer', 'tell', 'saveInbox'],
+  chat: ['post', 'giveBack', 'dismiss', 'steer', 'tell', 'stopCommand', 'withdraw', 'saveInbox'],
   records: ['restore', 'launched'],
   folders: ['check', 'clone', 'addRemotes', 'probe', 'read', 'init'],
   chats: ['launch', 'send', 'stop', 'title', 'past', 'transcriptPart'],

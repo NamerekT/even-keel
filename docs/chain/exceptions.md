@@ -1,6 +1,6 @@
 # Chain: the exceptions to invariant 1
 
-Invariant 1: the dispatcher does not touch a session that has stopped. Below is the closed list of exceptions to it, then the two writes to a session without a stop and the keep-warm ping, which only reads it. A new way to touch a session is a new entry here. Words like mid-turn, busy, warm and handoff are those of [`docs/chain.md`](../chain.md#words-of-the-area).
+Invariant 1: the dispatcher does not touch a session that has stopped. Below is the closed list of exceptions to it, then the three writes to a session without a stop and the keep-warm ping, which only reads it. A new way to touch a session is a new entry here. Words like mid-turn, busy, warm and handoff are those of [`docs/chain.md`](../chain.md#words-of-the-area).
 
 **Where a touch runs.** The machine the session runs on makes every touch of a session that already runs — exceptions 1–3, 6, 8–10, 13, 15, 16 and 17 (a project chat's continue goes as that chat's send), the paid-usage stop and the temporary-error retry — as the link's commands `task.<move>` the hub sends (`MachineMoves`, BTN-1221, `docs/machines/seam.md`, "Moves"). The hub decides when. A machine of its own whose link is down decides itself, by the same code over the hub's last move call, for the limit, the temporary-error retry, the checkpoint, a move a restart cut short and the paid-usage stop of the tasks the hub gave it (BTN-1226); every other touch waits for the hub.
 
@@ -107,7 +107,7 @@ Invariant 1: the dispatcher does not touch a session that has stopped. Below is 
 
 ## Writes without a stop
 
-Two writes reach a session without stopping it. Both carry only the user's own act.
+Three writes reach a session without stopping it. All carry only the user's own act.
 
 Not a write: a line Even Keel adds to the answer of the session's own call — a logbook call or a tool call's hook, mid-turn by its nature — such as the logbook's notice that a machine is back (BTN-1782, [logbook](../sessions/logbook.md), "A machine off the link"). A stopped session gets nothing; the line waits for its next turn.
 
@@ -128,6 +128,10 @@ A chat message in plain text to the current task's session while it is mid-turn.
 - **Mail the hooks missed** — the turn ended, or the session asked, before the next tool call — is settled once the session is no longer mid-turn and 10 s have passed since the post: a turn ended without a question gets it by `--resume` (`Dispatcher.answer`, event `resume`); a session that asked meanwhile, or is gone, gets nothing — the message goes back to the chat window, and the user sends it as the answer or dismisses it.
 - **OpenCode** (BTN-1323): its plugin posts the message as the user's own line; a turn that ended before the model answered that line is resumed once with the same text, on the same terms (`answerPosted` in `settleMail`).
 - **A task over for the chain** (BTN-558) gets no message: done in the tracker's last read or after its cleanup, or its branch merged into `main` before the tracker knows (`Dispatcher.closed`, the `merged` check of the CI of main). What it asks would land uncommitted in a closed task's worktree, which no merge closes again. The chat refuses such a send with `answer.closed`, an answer to a question too. A message posted before the merge goes neither to the hook (`mailFor` returns nothing) nor by `--resume`; it comes back to the chat with the reason `closed`, without "As the answer": what it asks is a new task.
+
+### The stop of one command (BTN-2129)
+
+"Stop the command" in a task's or a project's chat kills the processes of one shell command of a live Claude session and tells the session it was the user ([`background.md`](background.md#stopping-one-command)). The session itself is not stopped. Only the user's press does it: the dispatcher, unattended mode too, never stops a command.
 
 ## A keep-warm ping (BTN-437, `src/sessions/keepwarm.ts`)
 

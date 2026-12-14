@@ -2,6 +2,7 @@ import type { Language } from '../language.js'
 import type { UnansweredMail } from '../state.js'
 import { mailIn, mailMessage, mailPrompt, type Mail, type MailEvent, type NoteOf } from './mail.js'
 import { mailOutcome, type Mailbox } from './mailbox.js'
+import { stoppedCall } from './stopped-note.js'
 
 /** What the service gives the mailbox to settle messages and answer the hooks. */
 export interface MailRelay {
@@ -51,12 +52,16 @@ export async function settleMail(relay: MailRelay): Promise<void> {
     }
     const outcome = mailOutcome(mails[0]!.postedAt, own, relay.now())
     if (outcome === 'wait') continue
+    // A note on a stopped command is worth no turn of its own, and there is nobody to give it back to (BTN-2129).
+    relay.mailbox.settle(mails.filter((mail) => stoppedCall(mail.text) !== null), 'dismissed')
+    const words = mails.filter((mail) => stoppedCall(mail.text) === null)
+    if (words.length === 0) continue
     if (outcome === 'resume') {
-      deliveries.push(resumed(relay, task, sessionId, mails))
+      deliveries.push(resumed(relay, task, sessionId, words))
       continue
     }
-    relay.mailbox.settle(mails, 'returned', null, own === undefined ? 'gone' : 'asked')
-    relay.log(`chain: ${task}: ${mails.length} message(s) from the page went back to the chat: the session ${sessionId} ${own === undefined ? 'is gone' : 'asked a question'} before its hooks took them`)
+    relay.mailbox.settle(words, 'returned', null, own === undefined ? 'gone' : 'asked')
+    relay.log(`chain: ${task}: ${words.length} message(s) from the page went back to the chat: the session ${sessionId} ${own === undefined ? 'is gone' : 'asked a question'} before its hooks took them`)
     relay.changed()
   }
   for (const each of relay.unanswered?.() ?? []) deliveries.push(answerPosted(relay, each.task, each.sessionId, each.mail))
