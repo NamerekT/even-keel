@@ -64,7 +64,7 @@ import { GROUP_STEP_MS, GROUP_STEPS, withGroupBase } from './fakeGroup.js'
 import { fakeBranchCommand, fakeBranchDrift, fakeMachineDrift, fakeRepoBranches } from './fakeBranches.js'
 import { ago, FEED_STEPS, minutes, session, task, turnStartedAt } from './fakeSessions.js'
 import { closeCurrent, failedRenew, fakeCommand, finishCurrent, setPaused, startChain, startStages, takeNext } from './fakeCommands.js'
-import { fakeCheckpoint, fakeGrowingCalls, fakeHandedTranscript, fakeLongTranscript, fakeRecord, fakeTranscript } from './fakeTranscript.js'
+import { fakeCheckpoint, fakeGrowingFeed, fakeGrowingIo, fakeHandedTranscript, fakeLongTranscript, fakeRecord, fakeTranscript } from './fakeTranscript.js'
 import { withTrustPause } from './fakeTrust.js'
 import { fakeSignInCommand, signInFeed, withSignIn } from './fakeSignIn.js'
 
@@ -917,13 +917,13 @@ export function createFakeSource(search: string): LiveSource {
       const checked = params.get('checks') === 'mixed' ? fakeCheckCalls(ago) : []
       if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...(params.has('asked') ? fakeSecretLines() : []), ...checked, ...(running ? fakeRunningCall(ago) : [])]), turn, workdir: FAKE_WORKDIR }
       if (running) return { lines: [], turn }
-      if (params.get('grow') === 'calls') return { lines: fakeGrowingCalls(growPolls++), turn }
+      if (params.get('grow') === 'calls') return { ...fakeGrowingFeed(growPolls++), turn }
       return { lines: [{ at: ago(0), kind: 'tool', text: `Read src/example-${Date.now() % 1000}.ts` }], turn }
     },
     onTranscript: () => () => {},
     call: async (_sessionId, tool, query) => {
       await answer()
-      return fakeCallIo(tool, query)
+      return fakeGrowingIo(tool, growPolls) ?? fakeCallIo(tool, query)
     },
     onMachines: (listener) => network.on(listener),
     onDevices: (listener) => fakeDevicesChanged(listener),

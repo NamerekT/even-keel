@@ -188,7 +188,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const [turn, setTurn] = useState<Turn | null>(null)
   const [commands, setCommands] = useState<RunningCommand[] | undefined>(undefined)
   const [workdir, setWorkdir] = useState<string | null>(null)
-  const calls = useMemo<CallSource>(() => ({ load: (tool, query) => urls.current.call(sessionId, tool, query), workdir }), [sessionId, workdir])
+  const calls = useMemo<CallSource>(() => ({ load: (tool, query) => urls.current.call(sessionId, tool, query), workdir, live }), [sessionId, workdir, live])
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState<SentLine[]>(() => initialPrompt === undefined ? [] : [{ id: 0, line: initialPrompt, after: 0, midTurn: false, first: true }])
   const sentCount = useRef(sent.length)

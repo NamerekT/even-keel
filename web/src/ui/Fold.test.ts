@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { act, createElement, Fragment } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FoldBody } from './Fold.js'
+import { FoldBody, FoldPresence } from './Fold.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
@@ -51,5 +52,13 @@ describe('FoldBody', () => {
     await show(true)
     await show(false)
     expect(scrolled).toHaveBeenCalledTimes(1)
+  })
+
+  it('stands at its full height from the first frame when it mounts open (BTN-2127)', () => {
+    expect(renderToStaticMarkup(createElement(FoldBody, { open: true, children: 'a call' }))).toContain('ui-fold__body--open')
+  })
+
+  it('grows a notice in when it shows up', () => {
+    expect(renderToStaticMarkup(createElement(FoldPresence, null, 'a notice'))).not.toContain('ui-fold__body--open')
   })
 })

@@ -1,4 +1,5 @@
-import type { FeedLine } from '../../../src/sessions/transcript.js'
+import type { CallIo } from '../../../src/sessions/callIo.js'
+import type { Feed, FeedLine } from '../../../src/sessions/transcript.js'
 import type { EvenKeelState, SessionRecord, SessionView } from '../../../src/state.js'
 import type { SessionCheckpoint } from '../../../src/stats/checkpoint.js'
 import { fakeCalls, fakeManyShots, fakeOpenAsk, fakePastAsk, fakeShare, fakeShots } from './fakeChat.js'
@@ -68,15 +69,30 @@ export function fakeTranscript(open: Ask | null, shots: string | null): FeedLine
 
 /**
  * `?grow=calls`: what the live transcript's `poll`-th read after the first adds — a text, then a lone shell call with its
- * command, and three reads later a second call that joins its group; the cycle repeats every eight reads.
+ * command, three reads later a second call that joins its group and two more later the first one's end; the cycle repeats
+ * every eight reads. Until its end the shell call has no output (`fakeGrowingIo`).
  */
-export function fakeGrowingCalls(poll: number): FeedLine[] {
+export function fakeGrowingFeed(poll: number): Pick<Feed, 'lines' | 'took'> {
+  return poll % 8 === GROW_END ? { lines: [], took: { [`grow-${Math.floor(poll / 8)}-bash`]: 25_000 } } : { lines: growingLines(poll) }
+}
+
+const GROW_END = 6
+const GROW_COMMAND = "git add -A src docs && git commit -q -F - <<'EOF'\n[ABC-5] Order the chain by blocks links\nEOF\ngit log --oneline -3"
+
+/** The arguments and output of a `?grow=calls` shell call after `polls` reads; `null` — not one of them. */
+export function fakeGrowingIo(tool: string, polls: number): CallIo | null {
+  const cycle = /^grow-(\d+)-bash$/.exec(tool)?.[1]
+  if (cycle === undefined) return null
+  const ended = polls > Number(cycle) * 8 + GROW_END
+  return { input: { command: GROW_COMMAND }, ...(ended ? { output: 'a1b2c3d [ABC-5] Order the chain by blocks links\nb2c3d4e Read the links once\nc3d4e5f Merge branch dev' } : {}) }
+}
+
+function growingLines(poll: number): FeedLine[] {
   const step = poll % 8
   const id = `grow-${Math.floor(poll / 8)}`
   if (step === 0) return [{ at: ago(0), kind: 'text', text: 'Commit, then merge into dev.' }]
   if (step === 1) {
-    const detail = "git add -A src docs && git commit -q -F - <<'EOF'\n[ABC-5] Order the chain by blocks links\nEOF\ngit log --oneline -3"
-    return [{ at: ago(0), kind: 'tool', tool: `${id}-bash`, name: 'Bash', subject: 'Commit the task’s work', text: 'Bash Commit the task’s work', detail }]
+    return [{ at: ago(0), kind: 'tool', tool: `${id}-bash`, name: 'Bash', subject: 'Commit the task’s work', text: 'Bash Commit the task’s work', detail: GROW_COMMAND }]
   }
   if (step === 4) return [{ at: ago(0), kind: 'tool', tool: `${id}-comment`, name: 'mcp__plugin_tasks_tasks__task_comment', text: 'plugin_tasks_tasks task_comment ABC-5' }]
   return []

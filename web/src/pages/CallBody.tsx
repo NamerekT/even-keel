@@ -13,6 +13,8 @@ import './callBody.css'
 export interface CallSource {
   load: (tool: string, query: CallIoQuery) => Promise<CallIo | null>
   workdir: string | null
+  /** The session still runs: a call without an end may yet get its output. */
+  live: boolean
 }
 
 export const CallSources = createContext<CallSource | null>(null)
@@ -33,6 +35,8 @@ export function CallBody({ call }: { call: Call }) {
   const { line, failure } = call
   const source = useContext(CallSources)
   const [io, setIo] = useState<CallIo | null | undefined>(undefined)
+  // The shown answer was read after the call or its session ended: until then its output may still come (BTN-2127).
+  const [final, setFinal] = useState(false)
   const [failed, setFailed] = useState(false)
   const [all, setAll] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -40,12 +44,17 @@ export function CallBody({ call }: { call: Call }) {
   useEffect(() => {
     if (source === null || line.tool === undefined) {
       setIo(null)
+      setFinal(true)
       return
     }
     let alive = true
     setFailed(false)
     source.load(line.tool, { subject: line.subject, ...(all ? { all: true } : {}) }).then(
-      (found) => alive && setIo(found),
+      (found) => {
+        if (!alive) return
+        setIo(found)
+        setFinal(done || !source.live)
+      },
       () => alive && setFailed(true),
     )
     return () => {
@@ -56,7 +65,7 @@ export function CallBody({ call }: { call: Call }) {
   // A new state of the body (the output after the skeleton, an error, a re-read) glides to its height (BTN-2101); the
   // fold's own opening and closing stay with the fold.
   const frame = useRef<HTMLDivElement>(null)
-  const stage = useMemo(() => ({}), [failed, io, failure])
+  const stage = useMemo(() => ({}), [failed, io, final, failure])
   useHeightGlide(frame, stage)
 
   const command = commandOf(line, io)
@@ -68,7 +77,7 @@ export function CallBody({ call }: { call: Call }) {
           <button type="button" className="link-button" onClick={() => setAttempt(attempt + 1)}>{t.session.chat.tools.io.retry}</button>
         </p>
       ) : (
-        <IoParts line={line} io={io} command={command} onAll={() => setAll(true)} quiet={failure !== null} />
+        <IoParts line={line} io={io} command={command} onAll={() => setAll(true)} quiet={failure !== null} running={!final} />
       )}
       {failure !== null && <pre className={`tools__detail${call.stopped ? '' : ' tools__detail--failed'}`}>{failure}</pre>}
     </div>
@@ -83,9 +92,11 @@ interface PartsProps {
   onAll: () => void
   /** The call shows its error: no note that nothing is recorded. */
   quiet: boolean
+  /** The call had not ended when it was read: its output is still to come. */
+  running: boolean
 }
 
-function IoParts({ line, io, command, onAll, quiet }: PartsProps) {
+function IoParts({ line, io, command, onAll, quiet, running }: PartsProps) {
   const words = t.session.chat.tools.io
   const kind = toolKind(line.name)
   const output = io?.output
@@ -94,15 +105,17 @@ function IoParts({ line, io, command, onAll, quiet }: PartsProps) {
     return (
       <>
         {command !== null && <Part label={words.command}><Out text={command} /></Part>}
-        {io === undefined ? <Part label={words.output}><Skeleton /></Part> : output !== undefined && (
+        {output !== undefined ? (
           <Part label={words.output} count={output === '' ? undefined : words.lineCount(lineCount(output))} cut={cut} onAll={onAll}>
             <Out text={output} end />
           </Part>
+        ) : (io === undefined || running) && (
+          <Part label={words.output}>{io === undefined ? <Skeleton /> : <Waiting />}</Part>
         )}
       </>
     )
   if (io === undefined) return <Skeleton />
-  if (io === null || (io.input === undefined && output === undefined)) return quiet ? null : <p className="call-io__state">{words.none}</p>
+  if (io === null || (io.input === undefined && output === undefined)) return running ? <Waiting /> : quiet ? null : <p className="call-io__state">{words.none}</p>
   if (kind === 'read' && output !== undefined)
     return <Part cut={cut} onAll={onAll}><Numbered lines={numberedLines(output, line.range?.from ?? 1)} /></Part>
   if (kind === 'edit') {
@@ -118,9 +131,9 @@ function IoParts({ line, io, command, onAll, quiet }: PartsProps) {
   return (
     <>
       {params.length > 0 && <Part label={words.params}><Params entries={params} /></Part>}
-      {output !== undefined && (
+      {(output !== undefined || running) && (
         <Part label={kind === 'other' ? words.result : undefined} cut={cut} onAll={onAll}>
-          <Out text={output} />
+          {output !== undefined ? <Out text={output} /> : <Waiting />}
         </Part>
       )}
     </>
@@ -259,8 +272,8 @@ function LongValue({ text }: { text: string }) {
 }
 
 /**
- * A shimmering bar in a box exactly one line of output high (BTN-2081), while the output is read or not yet written:
- * a one-line output takes its place without moving the feed.
+ * A shimmering bar in a box exactly one line of output high (BTN-2081), while the output is read: a one-line output or
+ * `Waiting` takes its place without moving the feed.
  */
 function Skeleton() {
   return (
@@ -269,6 +282,9 @@ function Skeleton() {
     </div>
   )
 }
+
+/** A call that still runs has no output yet (BTN-2127): the same box, with calm words instead of the bar. */
+const Waiting = () => <p className="call-io__waiting">{t.session.chat.tools.io.waiting}</p>
 
 /** A file's path: its folder muted, its name plain; from the working folder when inside it. */
 export function shownPath(path: string, workdir: string | null) {

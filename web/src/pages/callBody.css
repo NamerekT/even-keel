@@ -3,7 +3,7 @@
    moves. It reaches left into the list's indent, never right: the group's fold clips anything past the feed's edge.
    Inside, `--call-pad` above and below keeps a thumbnail off the frame (BTN-2081). In a group the frames stand edge to
    edge, sharing one line between two opened calls, so the pad is the whole gap between rows; a lone call takes its
-   frame back into the feed's gap, which keeps its step. */
+   frame back into the feed's gap, which keeps its step: its list (`tools--lone`) has no line, indent or clip of its own. */
 .tools.tools--call {
   --call-pad: var(--space-4);
   gap: 0;
@@ -16,6 +16,16 @@
 
 .tools__calls > li > .tools--call {
   margin-block: 0;
+}
+
+.tools--lone .tools__calls {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tools--lone .tools__calls > li > .tools--call {
+  margin-block: calc(-1px - var(--call-pad));
 }
 
 .tools__calls > li + li > .tools--call {
@@ -49,6 +59,10 @@
 /* The group's fold clips without being a scroll box: with `hidden` the call's line would stick to it, not to the feed. */
 .tools:not(.tools--call) > .ui-fold__body > .ui-fold__clip {
   overflow: clip;
+}
+
+.tools.tools--lone > .ui-fold__body > .ui-fold__clip {
+  overflow: visible;
 }
 
 .tools--call > .tools__head {
@@ -306,16 +320,23 @@
   white-space: pre-wrap;
 }
 
-/* While the output is read: one line of the output box, by the box's own font, leading and padding (BTN-2081). */
-.call-io__skeleton {
+/* While the output is read, or the call runs and has none yet: one line of the output box, by the box's own font,
+   leading and padding (BTN-2081). */
+.call-io__skeleton,
+.call-io__waiting {
   display: flex;
   align-items: center;
   box-sizing: content-box;
   height: 1lh;
+  margin: 0;
   padding: var(--call-io-pad) var(--space-12);
   border-radius: var(--radius-control);
   background: var(--surface-muted);
   font: var(--text-13) / var(--call-io-leading) var(--mono);
+}
+
+.call-io__waiting {
+  color: var(--fg-muted);
 }
 
 .call-io__bar {

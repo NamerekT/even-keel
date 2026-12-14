@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import type { CallIo } from '../../../src/sessions/callIo.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
-import { CallSources } from './CallBody.js'
+import { CallSources, type CallSource } from './CallBody.js'
 import { ToolGroup } from './ToolCalls.js'
 import { ChecksContext, type FeedChecks } from './checkRuns.js'
 import type { Call } from './toolGroups.js'
@@ -51,7 +52,7 @@ describe('ToolGroup', () => {
   it("reads an opened call's input and output once, and shows a read's lines with their numbers", async () => {
     const read = call({ at: '2026-11-29T18:47:00Z', kind: 'tool', tool: 't3', name: 'Read', subject: 'C:\\repo\\web\\a.css', text: 'Read a.css', range: { from: 7, to: 8 } })
     const load = vi.fn(async () => ({ input: { file_path: 'C:\\repo\\web\\a.css' }, output: '     7→.a {\n     8→}' }))
-    await act(async () => root.render(createElement(CallSources.Provider, { value: { load, workdir: 'C:/repo' } }, createElement(ToolGroup, { calls: [read], media, onOpen: () => {} }))))
+    await act(async () => root.render(createElement(CallSources.Provider, { value: { load, workdir: 'C:/repo', live: true } }, createElement(ToolGroup, { calls: [read], media, onOpen: () => {} }))))
     expect(host.querySelector('.call-path__folder')?.textContent).toBe('web/')
     expect(host.querySelector('.tools__range')?.textContent).toBe('lines 7–8')
     expect(load).not.toHaveBeenCalled()
@@ -107,7 +108,7 @@ describe('call time (BTN-2080)', () => {
 
 describe('a picture read and the path of a file call (BTN-2081)', () => {
   const picture = call({ at: '2026-12-10T20:46:00Z', kind: 'tool', tool: 't5', name: 'Read', subject: 'C:/repo/.temp/inbox/paste.png', text: 'Read paste.png' })
-  const source = (load = vi.fn(async () => null)) => ({ load, workdir: 'C:/repo' })
+  const source = (load = vi.fn(async () => null)) => ({ load, workdir: 'C:/repo', live: true })
   const renderWith = (calls: Call[], value = source()) =>
     act(async () => root.render(createElement(CallSources.Provider, { value }, createElement(ToolGroup, { calls, media, onOpen: () => {} }))))
   const copyButton = () => host.querySelector<HTMLButtonElement>('.tools__copy button')
@@ -167,7 +168,7 @@ describe('a picture read and the path of a file call (BTN-2081)', () => {
 describe('loading an opened call (BTN-2081)', () => {
   const read = call({ at: '2026-12-10T20:46:00Z', kind: 'tool', tool: 't7', name: 'Read', subject: 'C:/repo/a.ts', text: 'Read a.ts' })
   const run = call({ ...commit.line, took: 1_000 })
-  const pending = () => ({ load: () => new Promise<null>(() => {}), workdir: 'C:/repo' })
+  const pending = () => ({ load: () => new Promise<null>(() => {}), workdir: 'C:/repo', live: true })
   const open = async (target: Call) => {
     await act(async () => root.render(createElement(CallSources.Provider, { value: pending() }, createElement(ToolGroup, { calls: [target], media, onOpen: () => {} }))))
     await click(toggles()[0]!)
@@ -182,6 +183,97 @@ describe('loading an opened call (BTN-2081)', () => {
     await open(run)
     const part = host.querySelector('.call-io__skeleton')!.closest('.call-io__part')
     expect(part?.querySelector('.call-io__label')?.textContent).toBe('Output')
+  })
+})
+
+describe('an opened call that is still running (BTN-2127)', () => {
+  const run = call({ ...commit.line, tool: 't9' })
+  const ended: Call = { ...run, line: { ...run.line, took: 4_000 } }
+  const input = { command: 'git commit -q' }
+  const labels = () => [...host.querySelectorAll('.call-io__label')].map((node) => node.firstChild?.textContent)
+  const waiting = () => host.querySelector('.call-io__waiting')?.textContent
+  let answers: ((io: CallIo | null) => void)[]
+  let load: Mock<CallSource['load']>
+  let value: CallSource
+  const show = (calls: Call[]) =>
+    act(async () => root.render(createElement(CallSources.Provider, { value }, createElement(ToolGroup, { calls, media, onOpen: () => {} }))))
+  const answer = (io: CallIo | null) => act(async () => answers.shift()!(io))
+
+  beforeEach(() => {
+    answers = []
+    load = vi.fn(() => new Promise<CallIo | null>((resolve) => answers.push(resolve)))
+    value = { load, workdir: null, live: true }
+  })
+
+  it('keeps its output block, saying there is no output yet, until the read after its end', async () => {
+    await show([run])
+    await click(toggles()[0]!)
+    expect(labels()).toEqual(['Command', 'Output'])
+    await answer({ input })
+    expect(labels()).toEqual(['Command', 'Output'])
+    expect(waiting()).toBe('No output yet')
+    expect(host.querySelector('.call-io__skeleton')).toBeNull()
+
+    await show([ended])
+    expect(waiting()).toBe('No output yet')
+    await answer({ input, output: 'done' })
+    expect(waiting()).toBeUndefined()
+    expect([...host.querySelectorAll('.call-io pre')].at(-1)?.textContent).toBe('done')
+  })
+
+  it('drops the block once the call ended without output', async () => {
+    await show([run])
+    await click(toggles()[0]!)
+    await answer({ input })
+    await show([ended])
+    await answer({ input })
+    expect(labels()).toEqual(['Command'])
+  })
+
+  it('waits for nothing in a session that has ended', async () => {
+    value = { ...value, live: false }
+    await show([run])
+    await click(toggles()[0]!)
+    await answer({ input })
+    expect(labels()).toEqual(['Command'])
+  })
+
+  it('waits for the output of a call of another kind too', async () => {
+    const mcp = call({ ...comment.line, tool: 't10' })
+    await show([mcp])
+    await click(toggles()[0]!)
+    await answer({ input: { key: 'ABC-5' } })
+    expect(labels()).toEqual(['Parameters', 'Result'])
+    expect(waiting()).toBe('No output yet')
+  })
+
+  it('stays the same block, read once and focused, when a second call joins it into a group', async () => {
+    await show([run])
+    await click(toggles()[0]!)
+    await answer({ input, output: 'line 1\nline 2' })
+    const body = host.querySelector('.call-io')!
+    const toggle = toggles()[0]!
+    toggle.focus()
+    await show([run, comment])
+    expect(toggles()).toHaveLength(3)
+    expect(host.querySelector('.call-io')).toBe(body)
+    expect(toggles()[1]).toBe(toggle)
+    expect(document.activeElement).toBe(toggle)
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('turns a closed lone call into a closed group at once, with no fold left to close', async () => {
+    const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'getAnimations')
+    Object.defineProperty(HTMLElement.prototype, 'getAnimations', { configurable: true, value: () => [{ finished: new Promise(() => {}) }] })
+    try {
+      await show([run])
+      await show([run, comment])
+      expect(toggles()).toHaveLength(1)
+      expect(host.querySelectorAll('[data-call]')).toHaveLength(0)
+    } finally {
+      if (own === undefined) delete (HTMLElement.prototype as { getAnimations?: unknown }).getAnimations
+      else Object.defineProperty(HTMLElement.prototype, 'getAnimations', own)
+    }
   })
 })
 
@@ -223,7 +315,7 @@ describe('an opened call glides to its loaded output (BTN-2101)', () => {
   it('glides from the skeleton line to the output read later instead of jumping', async () => {
     let answer: (io: { output: string }) => void = () => {}
     const load = () => new Promise<{ output: string }>((resolve) => (answer = resolve))
-    await act(async () => root.render(createElement(CallSources.Provider, { value: { load, workdir: 'C:/repo' } }, createElement(ToolGroup, { calls: [read], media, onOpen: () => {} }))))
+    await act(async () => root.render(createElement(CallSources.Provider, { value: { load, workdir: 'C:/repo', live: true } }, createElement(ToolGroup, { calls: [read], media, onOpen: () => {} }))))
     await click(toggles()[0]!)
     expect(body().querySelector('.call-io__skeleton')).not.toBeNull()
     expect(body().dataset.gliding).toBeUndefined()
@@ -241,14 +333,15 @@ describe('an opened call glides to its loaded output (BTN-2101)', () => {
 
 describe('the loading block and a line of output share one height (BTN-2081)', () => {
   const rule = (selector: string) => {
-    const at = sheet.indexOf(`${selector} {`)
+    const text = sheet.replaceAll('\r\n', '\n')
+    const at = text.indexOf(`${selector} {`)
     expect(at, selector).toBeGreaterThanOrEqual(0)
-    return sheet.slice(at, sheet.indexOf('}', at))
+    return text.slice(at, text.indexOf('}', at))
   }
 
   it('takes its font, leading and vertical padding from the same variables as the output box, one line high', () => {
     const box = rule('.ui-code.call-io__box .ui-code__text')
-    const skeleton = rule('.call-io__skeleton')
+    const skeleton = rule('.call-io__skeleton,\n.call-io__waiting')
     for (const each of [box, skeleton]) {
       expect(each).toMatch(/font: var\(--text-13\) \/ var\(--call-io-leading\) var\(--mono\)/)
       expect(each).toMatch(/padding-block: var\(--call-io-pad\)|padding: var\(--call-io-pad\) /)

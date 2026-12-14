@@ -80,7 +80,6 @@ function SharedMarkdown({ name, url }: { name: string; url: string }) {
           <SessionMarkdown text={text} />
         </FoldBody>
       ) : (
-        // No fold for a short text: one that mounts open grows from nothing, the height a far entry remembers (BTN-1935).
         <div className="share__body">
           <SessionMarkdown text={text} />
         </div>
