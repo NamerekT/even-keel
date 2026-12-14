@@ -4,6 +4,7 @@ import type { ChatPast } from '../chats/prompt.js'
 import type { Remote } from '../ci/remote.js'
 import type { CloneProgress } from '../git/clone-progress.js'
 import type { AccountControl } from '../server-control.js'
+import type { RootsView } from '../link/roots.js'
 import type { HubBuild, MachineFollow } from '../link/view.js'
 import type { LogbookQuery } from '../logbook/feed.js'
 import type { LeaksHere } from '../stats/leaks.js'
@@ -298,6 +299,16 @@ export interface MachineUpdate {
 }
 
 /**
+ * The folders of projects of a machine elsewhere (BTN-2126, `ProjectRoots`): the hub picks the main one and takes one
+ * off; adding is the machine's own command line alone. Each answers the list after it. Only a machine whose report has
+ * `roots` knows the commands.
+ */
+export interface MachineRoots {
+  setMain(folder: string): Promise<RootsView>
+  remove(folder: string): Promise<RootsView>
+}
+
+/**
  * What the hub's page, hooks and chat ask of a machine besides the chain's port (`docs/machines/seam.md`, "The seam"): each
  * member is the link's command `<group>.<member>` with `{args}`, its value in `command.done` as for `port.*`.
  */
@@ -311,6 +322,7 @@ export interface MachineServices {
   git: MachineGit
   branch: MachineBranch
   update: MachineUpdate
+  roots: MachineRoots
   history: MachineHistory
   leaks: MachineLeaks
 }
@@ -329,6 +341,7 @@ export const SERVICE_COMMANDS = {
   git: ['identity'],
   branch: ['move', 'back'],
   update: ['follow'],
+  roots: ['setMain', 'remove'],
   history: ['task'],
   leaks: ['here'],
 } as const satisfies { [G in keyof MachineServices]: ReadonlyArray<keyof MachineServices[G]> }

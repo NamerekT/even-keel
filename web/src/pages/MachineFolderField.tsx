@@ -5,7 +5,8 @@ import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import type { StripLine } from '../ui/fieldStripFit.js'
-import { machineFolder, separatorOf, type FolderPick } from './machinePicks.js'
+import { machineFolder, type FolderPick, type FolderPlace } from './machinePicks.js'
+import { AddFolderHelp, RootSelect } from './RootSelect.js'
 import './settings.css'
 import './folderField.css'
 
@@ -64,8 +65,8 @@ export function useFolderAnswers(asks: FolderAsk[]): FolderAnswers {
 export interface MachineFolderFieldProps {
   /** The fields' labels: the name's field and the full path's. */
   labels: { folder: string; path: string }
-  /** Its folder of projects; `null` — not reported, so only a full path can be named. */
-  root: string | null
+  /** Its folders of projects (BTN-2126); none — not reported, so only a full path can be named. */
+  place: FolderPlace
   pick: FolderPick
   /** The folder's name when none is typed: the hub's. */
   hubName: string
@@ -74,16 +75,19 @@ export interface MachineFolderFieldProps {
   onChange: (patch: Partial<FolderPick>) => void
   /** Adds the remotes a clone there lacks (BTN-1806); absent — no button, as for a project not made yet. */
   onAddRemotes?: () => void
+  /** Asks what the folder is once more: after a folder of projects was added on the machine itself (BTN-2126). */
+  onRecheck: () => void
 }
 
 /**
- * A project's folder on a machine elsewhere (BTN-1297, BTN-1298): the machine's folder of projects and a name in it,
- * or a full path behind "another folder…", and what is there now — free for a clone, the project's clone to take, or
- * taken with what to do. The folder decides between a clone and a clone already there; there is no switch.
+ * A project's folder on a machine elsewhere (BTN-1297, BTN-1298): the machine's folder of projects — a pick where it
+ * has several (BTN-2126) — and a name in it, or a full path behind "another folder…", and what is there now — free for
+ * a clone, the project's clone to take, or taken with what to do. The folder decides between a clone and a clone
+ * already there; there is no switch.
  */
-export function MachineFolderField({ labels, root, pick, hubName, probe, disabled = false, onChange, onAddRemotes }: MachineFolderFieldProps) {
-  const other = pick.other || root === null
-  const folder = machineFolder(pick, { root }, hubName)
+export function MachineFolderField({ labels, place, pick, hubName, probe, disabled = false, onChange, onAddRemotes, onRecheck }: MachineFolderFieldProps) {
+  const other = pick.other || place.root === null
+  const folder = machineFolder(pick, place, hubName)
   const invalid = probe?.state === 'taken' || undefined
   const lacking = folder !== null && probe?.state === 'clone' && (probe.missing?.length ?? 0) > 0
   return (
@@ -103,12 +107,7 @@ export function MachineFolderField({ labels, root, pick, hubName, probe, disable
         />
       ) : (
         <span className="project-add__folder">
-          <span className="project-add__dir" title={root}>
-            <bdi dir="ltr">
-              {root.replace(/[\\/]+$/, '')}
-              {separatorOf(root)}
-            </bdi>
-          </span>
+          <RootSelect place={place} picked={pick.root} disabled={disabled} onChange={(root) => onChange({ root })} />
           <input
             className="settings__text settings__text--mono project-add__name"
             aria-label={labels.folder}
@@ -123,12 +122,13 @@ export function MachineFolderField({ labels, root, pick, hubName, probe, disable
         </span>
       )}
       </FieldStrip>
+      {folder !== null && probe?.state === 'taken' && <AddFolderHelp notice={probe.notice} onRecheck={onRecheck} disabled={disabled} />}
       {lacking && onAddRemotes !== undefined && (
         <button type="button" className="link-button project-add__other" disabled={disabled} onClick={onAddRemotes}>
           {t.pool.wizard.addRemotes}
         </button>
       )}
-      {root !== null && (
+      {place.root !== null && (
         <button type="button" className="link-button project-add__other" disabled={disabled} onClick={() => onChange({ other: !pick.other })}>
           {pick.other ? t.pool.wizard.rootFolder : t.creation.other}
         </button>

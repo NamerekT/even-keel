@@ -8,6 +8,7 @@ import { HelpTip } from './settingsParts.js'
 import { Select, type SelectOption } from '../ui/Select.js'
 import { folderBlocked, lastFolder, machineFolder, NEW_FOLDER, type FolderPick } from './machinePicks.js'
 import { MachineFolderField, useFolderAnswers } from './MachineFolderField.js'
+import { AddFolderHelp } from './RootSelect.js'
 import '../tools/addPackage.css'
 import { CloseIcon } from '../ui/icons.js'
 import './projectMachines.css'
@@ -131,13 +132,14 @@ export function ConnectMachineDialog({
                   <div className="machine-folder">
                     <MachineFolderField
                       labels={{ folder: t.pool.wizard.folderOf(chosen.name), path: t.pool.wizard.pathOf(chosen.name) }}
-                      root={chosen.root}
+                      place={chosen}
                       pick={place}
                       hubName={hubName}
                       probe={probe}
                       disabled={sending}
                       onChange={(patch) => setPlace({ ...place, ...patch })}
                       onAddRemotes={() => void addRemotes()}
+                      onRecheck={() => folders.again(machine)}
                     />
                   </div>
                 )}
@@ -163,9 +165,10 @@ export function ConnectMachineDialog({
           )}
         </div>
         {failure !== null && (
-          <p role="alert" className="notice notice--error add-package__failure">
+          <div role="alert" className="notice notice--error add-package__failure">
             {say(failure)}
-          </p>
+            <AddFolderHelp notice={failure} />
+          </div>
         )}
         <footer className="add-package__foot">
           <span className="add-package__spacer" />

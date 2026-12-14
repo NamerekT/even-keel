@@ -6,7 +6,8 @@ import { FOLDER_STEPS, mainRemote, throwOf, type FolderProbe, type FolderSpec } 
 import { DRAFT_PROJECT } from '../machine/services.js'
 import type { DraftMachine } from '../projects/state.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
-import { folderUnder, insideRoot, type MachineNetwork, type PoolTarget } from './machine-network.js'
+import { folderUnder, type MachineNetwork, type PoolTarget } from './machine-network.js'
+import { outsideRoots } from './machine-roots.js'
 
 /** The job's kind: the page's window names its steps (`machine-<step>`). */
 export const CONNECT_KIND = 'machine'
@@ -50,7 +51,7 @@ export interface ConnectDeps {
 
 export interface ConnectRequest {
   machine: string
-  /** The folder on the machine; absent — the hub's folder name inside the machine's folder of projects. */
+  /** The folder on the machine; absent — the hub's folder name inside the machine's main folder of projects. */
   folder?: string
   /**
    * The folder is made by a clone of the project's remote first; `auto` — the folder decides (BTN-1297): a clone into
@@ -78,7 +79,7 @@ export function connectSteps(deps: ConnectDeps, project: () => string, target: P
     if (spec !== undefined) return spec
     facts = await deps.factsOf(project())
     const folder = request.folder?.trim() || folderUnder(target.root, facts.repo)
-    if (!insideRoot(folder, target.root)) throw fail('pool.outside', { folder, root: target.root })
+    throwOf(outsideRoots(folder, target) ?? null)
     spec = { project: project(), folder, remotes: facts.remotes, branch: facts.branch, claude: facts.claude }
     // The project's only folder needs no remote (BTN-2091): the hub has none and no other machine has one.
     if (facts.remotes === null && (facts.away ?? []).every((each) => each.id === target.id)) spec.lone = true
@@ -201,11 +202,12 @@ export async function onMachines(deps: ConnectDeps, plan: JobPlan, machines: Dra
 
 /**
  * What a folder on a machine elsewhere is to a project with the remote `remote` (BTN-1297), for the wizard before the
- * project is made: outside the machine's folder of projects it is refused here, never asked there.
+ * project is made: outside the machine's folders of projects it is refused here, never asked there.
  */
 export async function probeOn(network: Pick<PoolNetwork, 'target' | 'folders'>, machine: string, folder: string, remote: string | Remote[] | null, project = DRAFT_PROJECT): Promise<FolderProbe> {
   const target = await network.target(machine)
-  if (!insideRoot(folder, target.root)) return { state: 'taken', notice: notice('pool.outside', { folder, root: target.root }) }
+  const outside = outsideRoots(folder, target)
+  if (outside !== undefined) return { state: 'taken', notice: outside }
   // The wizard's one address: git's name for a clone's remote.
   return network.folders(target).probe({ project, folder, remotes: typeof remote === 'string' ? [{ name: 'origin', url: remote }] : remote })
 }
@@ -229,7 +231,7 @@ export async function probeProject(deps: Pick<ConnectDeps, 'network' | 'factsOf'
  */
 export async function addRemotesOn(deps: Pick<ConnectDeps, 'network' | 'factsOf'>, project: string, machine: string, folder: string): Promise<void> {
   const target = await deps.network.target(machine)
-  if (!insideRoot(folder, target.root)) throw fail('pool.outside', { folder, root: target.root })
+  throwOf(outsideRoots(folder, target) ?? null)
   const facts = await deps.factsOf(project)
   if (facts.remotes === null) throw new NoticeError(noHubRepository(facts, machine))
   await deps.network.folders(target).addRemotes({ project, folder, remotes: facts.remotes })

@@ -11,9 +11,9 @@ import { addRemotesOn, connectPlan, joinPlan, onMachines, probeOn, probeProject,
 const PROJECT = '11111111-1111-4111-8111-111111111111'
 const LAPTOP = '99999999-9999-4999-8999-999999999999'
 const OWN = '88888888-8888-4888-8888-888888888888'
-const TARGET: PoolTarget = { id: LAPTOP, name: 'Example laptop', root: '/home/example/projects' }
+const TARGET: PoolTarget = { id: LAPTOP, name: 'Example laptop', root: '/home/example/projects', roots: ['/home/example/projects'] }
 const MINI = '77777777-7777-4777-8777-777777777777'
-const MINI_TARGET: PoolTarget = { id: MINI, name: 'Example mini', root: '/Users/example/projects' }
+const MINI_TARGET: PoolTarget = { id: MINI, name: 'Example mini', root: '/Users/example/projects', roots: ['/Users/example/projects'] }
 
 const named = (remotes: Remote[] | null): string => remotes?.map((remote) => `${remote.name}=${remote.url}`).join(' ') ?? 'unknown'
 

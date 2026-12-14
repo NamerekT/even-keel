@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { hubUrlOf, MACHINES_PORT } from '../link/address.js'
+import { isRoots } from '../link/roots.js'
+import type { MachineRoot } from '../link/view.js'
 import { isRefusal, parseToken, type ConnectionToken, type MachineAbout, type Refusal } from '../link/protocol.js'
 
 /** What `even-keel status` reads (BTN-1242): written by `join`, and by the machine's service once it runs (BTN-1247). */
@@ -9,7 +11,10 @@ export const LINK_FILE = 'machine-link.json'
 export interface LinkFile {
   hub: string
   machine: string
+  /** The main folder of projects. */
   root: string
+  /** Every folder of projects (BTN-2126); absent — a file from before the list. */
+  roots?: MachineRoot[]
   joinedAt: number
   /** When the hub was last heard; absent — not since the join. */
   contactAt?: number
@@ -103,7 +108,7 @@ export async function joinAsMachine(line: string, rootArgument: string | undefin
   const answer = await reached(() => deps.exchange(exchanged, about))
   if (isRefusal(answer)) throw new JoinRefused(REFUSALS[answer.refused])
   await deps.keep(answer, root)
-  const file: LinkFile = { hub: token.hub, machine: token.machine, root, joinedAt: deps.now() }
+  const file: LinkFile = { hub: token.hub, machine: token.machine, root, roots: [{ folder: root }], joinedAt: deps.now() }
   writeLinkFile(deps.stateDir, file)
   return file
 }
@@ -121,7 +126,8 @@ export function readLinkFile(stateDir: string): LinkFile | undefined {
   try {
     const value = JSON.parse(readFileSync(path, 'utf8')) as Partial<LinkFile>
     if (typeof value.hub !== 'string' || typeof value.machine !== 'string' || typeof value.root !== 'string' || typeof value.joinedAt !== 'number') return undefined
-    return value as LinkFile
+    const { roots, ...file } = value as LinkFile
+    return isRoots(roots) ? { ...file, roots } : file
   } catch {
     return undefined
   }
@@ -150,7 +156,9 @@ export function statusLines(file: LinkFile | undefined, now: number): string[] {
   return [
     `a machine of the hub ${file.hub}`,
     `  machine id: ${file.machine}`,
-    `  folder of projects: ${file.root}`,
+    ...(file.roots === undefined
+      ? [`  folder of projects: ${file.root}`]
+      : ['  folders of projects:', ...file.roots.map(({ folder, missing }) => `    ${folder}${folder === file.root ? ' (main)' : ''}${missing === true ? ' (not on the disk now)' : ''}`)]),
     `  joined: ${new Date(file.joinedAt).toISOString()}`,
     `  last contact with the hub: ${file.contactAt === undefined ? 'none since the join' : `${new Date(file.contactAt).toISOString()} (${ago(file.contactAt)})`}`,
   ]

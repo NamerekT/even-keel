@@ -104,22 +104,59 @@ describe('a task pinned to machines (BTN-1623)', () => {
   })
 
   describe('refused by its machine (BTN-2120)', () => {
-    /** ABC-1 pinned to the server, whose lane paused on an account it does not have. */
-    async function refused(pause = notice('machines.accountAbsent', { account: 'john@example.com', machine: 'server', name: 'Server' })) {
+    const absent = notice('machines.accountAbsent', { account: 'john@example.com', machine: 'server', name: 'Server' })
+
+    /** ABC-1 pinned to the server, whose lane took it from the queue and paused on an account it does not have. */
+    async function refused() {
       const pins: Record<string, string[]> = { 'ABC-1': ['server'] }
-      const { machines, bound, online } = pinnedMachines(pins, 1, ['server'])
-      const run = setup({ machines, blocked: (_project, id, lane) => (id === 'ABC-1' && lane === 'server' ? notice('machines.accountAbsent', { account: 'john@example.com', machine: 'server', name: 'Server' }) : undefined) })
-      run.dispatcher.state.active.push({ ...newChain('ABC'), machine: 'server', paused: true, error: pause })
-      bound['ABC-1'] = 'server'
+      const lacking = ['server']
+      const runsUnread = new Set<string>()
+      const { machines, bound, online } = pinnedMachines(pins, 1, lacking)
+      const run = setup({ machines, runsUnread, blocked: (_project, id, lane) => (id === 'ABC-1' && lane === 'server' && lacking.includes('server') ? absent : undefined) })
+      run.dispatcher.state.queue.push('ABC')
       run.dispatcher.setTasks('ABC', [task('ABC-1')])
       await run.dispatcher.idle()
-      return { run, pins, bound, online }
+      return { run, pins, bound, online, lacking, runsUnread }
     }
 
     it('waits there, the lane paused, while no other machine may take it', async () => {
       const { run, bound } = await refused()
-      expect(run.dispatcher.state.active).toMatchObject([{ machine: 'server', paused: true, current: null }])
+      expect(run.dispatcher.state.active).toMatchObject([{ machine: 'server', paused: true, current: null, error: absent }])
       expect(bound).toEqual({ 'ABC-1': 'server' })
+    })
+
+    it.each([['names another machine', ['pc']], ['is cleared', []]])('goes on elsewhere though the machine has not read the run yet when its pin %s (BTN-2135)', async (_what, pin) => {
+      const { run, pins, runsUnread } = await refused()
+      pins['ABC-1'] = pin
+      runsUnread.add('ABC-1')
+      run.dispatcher.check()
+      await run.dispatcher.idle()
+      expect(lanesOf(run).map(([machine]) => machine)).toEqual(['pc'])
+      runsUnread.clear()
+      run.dispatcher.check()
+      await run.dispatcher.idle()
+      expect(run.launched).toEqual(['ABC/ABC-1'])
+    })
+
+    it('goes on elsewhere once its pin moves after the account came to the machine (BTN-2135)', async () => {
+      const { run, pins, lacking } = await refused()
+      lacking.length = 0
+      run.dispatcher.check()
+      await run.dispatcher.idle()
+      expect(run.dispatcher.state.active).toMatchObject([{ machine: 'server', paused: true }])
+      pins['ABC-1'] = ['pc']
+      run.dispatcher.check()
+      await run.dispatcher.idle()
+      expect(lanesOf(run)).toEqual([['pc', 'ABC-1']])
+    })
+
+    it('the lane ends though the task was let go before (BTN-2135)', async () => {
+      const { run, pins, bound } = await refused()
+      delete bound['ABC-1']
+      pins['ABC-1'] = ['pc']
+      run.dispatcher.check()
+      await run.dispatcher.idle()
+      expect(lanesOf(run)).toEqual([['pc', 'ABC-1']])
     })
 
     it.each([['names another machine', ['pc']], ['is cleared', []]])('goes on elsewhere by itself once its pin %s', async (_what, pin) => {
@@ -133,8 +170,12 @@ describe('a task pinned to machines (BTN-1623)', () => {
     })
 
     it('a lane paused for another reason stays paused, its task let go all the same', async () => {
-      const { run, pins, bound } = await refused(notice('chain.unknownProject', { project: 'ABC' }))
-      pins['ABC-1'] = ['pc']
+      const pins: Record<string, string[]> = { 'ABC-1': ['pc'] }
+      const { machines, bound } = pinnedMachines(pins, 1, ['server'])
+      const run = setup({ machines })
+      run.dispatcher.state.active.push({ ...newChain('ABC'), machine: 'server', paused: true, error: notice('chain.unknownProject', { project: 'ABC' }) })
+      bound['ABC-1'] = 'server'
+      run.dispatcher.setTasks('ABC', [task('ABC-1')])
       run.dispatcher.check()
       await run.dispatcher.idle()
       expect(run.dispatcher.state.active).toMatchObject([{ machine: 'server', paused: true, error: { code: 'chain.unknownProject' } }])

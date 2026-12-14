@@ -43,6 +43,8 @@ export interface MachineSideOptions {
   versionRefused?: (refusal: VersionRefusal) => void
   /** The hub of the same API asks for its build (BTN-1609): the installation's update process. */
   update?: MachineServices['update']
+  /** The folders of projects of a machine elsewhere (BTN-2126). */
+  roots?: MachineServices['roots']
   heartbeatMs?: number
   /** The hub's brief changed: what follows it (the memory folders, BTN-1648) applies it. */
   briefed?: () => void
@@ -173,6 +175,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     chats: wireMachineChats(machine),
     checkouts: () => void checkouts.check(),
     ...(options.update !== undefined && { update: options.update }),
+    ...(options.roots !== undefined && { roots: options.roots }),
   })
   const runner: MachineRunner = new MachineRunner(scopedDeps({
     local,

@@ -25,9 +25,9 @@ The command installs the package globally, joins the hub and installs the servic
 
 - **The connection string** is for a machine that cannot reach the hub by the address you picked, and for scripts, where no one is at the page: `npx even-keel@<the hub's version> install --machine <connection string>` joins at once, with no window on the hub. It is a secret: whoever runs it first within its 30 minutes joins as a machine, gets the tasks of the projects you connect it to, the tokens of their remotes and their trackers through the hub. Send it only over a private channel; **Issue again** takes back one sent by mistake.
 - **An installed Even Keel** joins the same way with `even-keel join <the hub's address>`.
-- **`--root <folder>`** names the folder the machine's projects go into (by default `projects` in its data folder); the hub puts each project in a folder of its own there and reaches nothing outside it.
+- **`--root <folder>`** names the folder the machine's projects go into (by default `projects` in its data folder); the hub puts each project in a folder of its own there and reaches nothing outside it. More folders are added later: [Projects folders of a machine](#projects-folders-of-a-machine).
 
-The tray icon of a machine is green while it hears the hub and red when it has not for three minutes; it has no page to open. `even-keel status` prints the hub, the folder of projects and the last contact.
+The tray icon of a machine is green while it hears the hub and red when it has not for three minutes; it has no page to open. `even-keel status` prints the hub, the folders of projects with the main one marked and the last contact.
 
 In the chain and the lists each machine has an icon: a circle for the hub, a rounded square for a machine, filled with its colour, with its system's sign inside and a thin frame when Even Keel runs there in Docker.
 
@@ -36,7 +36,7 @@ In the chain and the lists each machine has an icon: a circle for the hub, a rou
 The window waits for the machine; you can close it, and when the machine joins a notice opens it again. It then shows:
 
 1. **What it found there** — Node.js, git with its user name and e-mail, the agents' CLIs — and what fails without a missing one. A machine without a git name or e-mail takes no task: set them with **Set name and e-mail** on its page, filled with the hub's own.
-2. **The hub's projects to connect it to.** For each one ticked, its folder there: by default the project's folder name in the machine's folder of projects; **another folder…** takes a full path. Under it the window says what is there: a free folder gets a clone of the project with every remote of the hub's checkout, under the same names; a folder with its clone is taken as it is — when that clone lacks some of the hub's remotes, the line under the field turns amber, names them and offers **Add remotes**, which adds them there under the same names (work pushed from the machine reaches only the remotes it has); and a folder holding something else says what to do and keeps **Connect** off. **Connect** checks each folder in turn in a progress window (a git repository with one of the hub's remotes, the branch, the right to push); a failed check says what to fix and offers **Retry**. The same folder field is in **Connect a machine** on a project's **Machines** tab.
+2. **The hub's projects to connect it to.** For each one ticked, its folder there: by default the project's folder name in the machine's folder of projects (pick which one when it has [several](#projects-folders-of-a-machine)); **another folder…** takes a full path. Under it the window says what is there: a free folder gets a clone of the project with every remote of the hub's checkout, under the same names; a folder with its clone is taken as it is — when that clone lacks some of the hub's remotes, the line under the field turns amber, names them and offers **Add remotes**, which adds them there under the same names (work pushed from the machine reaches only the remotes it has); and a folder holding something else says what to do and keeps **Connect** off. **Connect** checks each folder in turn in a progress window (a git repository with one of the hub's remotes, the branch, the right to push); a failed check says what to fix and offers **Retry**. The same folder field is in **Connect a machine** on a project's **Machines** tab.
 3. **The hub's accounts to sign in to there**, with **Sign in on this machine** ([Accounts on a machine](#accounts-on-a-machine)).
 
 ### Machines in Docker or from a clone
@@ -60,11 +60,28 @@ A machine runs the hub's version. A machine of another version gets no new tasks
 
 When the link between the two versions changed and the hub refuses the machine outright, the machine updates itself — to the hub's version if it is a global npm install, to the hub's commit if it runs from a git checkout — and comes back. When it cannot, its page on the hub says why: local changes in its checkout, no service, or a failed update (not retried until the hub moves to another version).
 
+## Projects folders of a machine
+
+Even Keel touches projects on a machine only inside its projects folders. The first one is named when the machine joins; a project on another disk needs its folder added. Adding is done on the machine itself, never from the hub:
+
+```sh
+even-keel folders add /mnt/work
+```
+
+The folder has to exist already; it may hold many projects or be the folder of one. The machine stays connected, and the folder appears on the hub at once. The machine's page shows the command as that machine needs it, ready to copy: a machine from a clone and one in Docker have no `even-keel` in their terminal. In Docker the folder must be a volume mounted into the container first. The same command, with your path in it, stands under a refusal of a folder outside the list, with **Check again**.
+
+On the hub, the card **Projects folders** of the machine's page lists them with the projects in each. Behind a folder's **⋯**:
+
+- **Make main** — new projects are cloned into the main folder unless you pick another one. The projects already connected stay where they are.
+- **Remove** — Even Keel stops touching the folder; nothing is deleted from the disk. The main folder and one with connected projects cannot be removed.
+
+A folder marked **not on the disk** is one the machine does not find now, such as on a disk that is unplugged; it works again once the disk is back. A machine of an older version shows its one folder without these actions: update it.
+
 ## Projects and tasks on machines
 
 **A new project on several machines.** Once the hub has a machine, the wizard's **Repository** step starts with **Machine**, over the field **Folder or repository address**:
 
-- Pick the machine the project lives on; the hub is picked by default. The field under it is read on that machine: a path is a folder there, a new folder is made there, an address is cloned into its folder of projects. A machine off the link or without a folder of projects cannot be picked.
+- Pick the machine the project lives on; the hub is picked by default. The field under it is read on that machine: a path is a folder there, a new folder is made there, an address is cloned into its folder of projects, the main one unless you pick another. A machine off the link or without a folder of projects cannot be picked.
 - Once the project has a remote — an address typed, or a folder that has one — **Also on machines** shows under the field: tick each other machine the project runs on too. A ticked row opens its folder there — the machine's folder of projects and a name, or **another folder…** with a full path — and says whether the folder is free (the project is cloned there), already holds a clone of this repository (it is taken as it is) or holds something else (with what to do).
 - A clone, made or taken, is put on the project's main branch: a clean one standing elsewhere is switched, one with uncommitted changes is refused until you commit them or put them aside.
 - With another machine picked, the hub keeps a clone of its own but does not run the project's tasks unless you tick it under **Also on machines**.

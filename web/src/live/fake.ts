@@ -955,7 +955,7 @@ export function createFakeSource(search: string): LiveSource {
     checkProject: async (draft, askTracker = true) => {
       await answer()
       if (current.state === null) throw new Error('fake: no state yet')
-      const away = draft.git === false || draft.main === undefined ? undefined : network.placeOf(draft.main)
+      const away = draft.git === false || draft.main === undefined ? undefined : network.placeOf(draft.main, draft.mainRoot)
       const check = fakeCheck(current.state, draft, params.get('wizard'), away)
       return { ...check, tracker: askTracker ? check.tracker : null, service: asService }
     },

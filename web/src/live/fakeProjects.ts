@@ -1,4 +1,4 @@
-import { fail, notice, NoticeError } from '../../../src/notice/notice.js'
+import { fail, notice, NoticeError, type Notice } from '../../../src/notice/notice.js'
 import type { BranchChoice, EvenKeelState, FeedView, ProjectCheck, ProjectDraft, ProjectForm } from '../../../src/state.js'
 import { DEFAULT_RULES, type ChainRules } from '../../../src/chain/rules.js'
 import type { StatusMoves } from '../../../src/chain/moves.js'
@@ -18,6 +18,13 @@ const BRANCHES: BranchChoice[] = [
   { name: 'release/v1', remote: 'origin' },
 ]
 const KEY = /^[A-Z][A-Z0-9_]{0,4}$/
+
+/** The main machine elsewhere the wizard's field is read on: its system, the folder a name goes into, the refusal of a path in none of its folders. */
+export interface FakePlaceOf {
+  platform: NodeJS.Platform
+  dir: string
+  outside(folder: string): Notice
+}
 
 /** `?projects=none` — the config has no projects yet: the first start, before the wizard. */
 export function fakeNoProjects(state: EvenKeelState): EvenKeelState {
@@ -42,11 +49,14 @@ export function fakeNoProjects(state: EvenKeelState): EvenKeelState {
 /**
  * The wizard's check by the fake's rules: a path with `nope` is not a repository, one with `fresh` has no commits, one with `master` is on that branch,
  * a branch outside main/master/develop/release/v1 is created by adding, one with a space is no branch name; `?wizard=untrusted|off|failed` — the folder is not trusted,
- * the tracker has no variables, the tracker does not answer.
+ * the tracker has no variables, the tracker does not answer. On a machine elsewhere a path with `outside` is in none of its folders of projects (BTN-2126).
  */
-export function fakeCheck(state: EvenKeelState, draft: ProjectDraft, mode: string | null, away?: { platform: NodeJS.Platform; dir: string }): ProjectCheck {
+export function fakeCheck(state: EvenKeelState, draft: ProjectDraft, mode: string | null, away?: FakePlaceOf): ProjectCheck {
   const path = draft.repo.trim()
   const none = { root: null, current: null, suggested: null, branches: null }
+  if (away !== undefined && path.includes('outside')) {
+    return { repo: { ...none, notice: away.outside(path) }, entry: null, yields: [], tracker: null, trusted: null, platform: away.platform, user: 'EvenKeelSvc', service: true }
+  }
   // A main machine elsewhere reads the field itself (BTN-2091): its system and projects folder.
   const host = { platform: away?.platform ?? state.platform, user: 'EvenKeelSvc', service: true }
   const target = fakeTarget({ ...state, platform: host.platform }, draft)

@@ -1,14 +1,14 @@
 import { DEFAULT_BRANCH } from '../config.js'
 import type { JobPlan, StepDef } from '../jobs/runner.js'
 import { DRAFT_PROJECT } from '../machine/services.js'
-import { fail, notice, NoticeError } from '../notice/notice.js'
+import { fail, NoticeError } from '../notice/notice.js'
 import type { AwayCheck } from '../projects/check.js'
 import { creationPlan, type CreationDeps } from '../projects/creation.js'
 import type { ProjectDraft } from '../projects/state.js'
 import { pathsOf } from '../paths.js'
 import { freeName } from '../projects/target-read.js'
-import { insideRoot } from './machine-network-options.js'
 import { onMachines, type ConnectDeps } from './machine-pool.js'
+import { outsideRoots } from './machine-roots.js'
 
 /** What the hub reads and makes of a project whose main machine is a machine elsewhere (BTN-2091). */
 export interface AwayDeps {
@@ -28,19 +28,20 @@ export const awayMain = (deps: Pick<AwayDeps, 'connect'>, draft: ProjectDraft): 
 
 /**
  * The wizard's field read on the draft's main machine (`MachineFolders.read`), with the folder the project gets on
- * the hub; `null` — the hub is the main machine. A folder outside the machine's folder of projects is refused here.
+ * the hub; `null` — the hub is the main machine. A folder outside the machine's folders of projects is refused here.
  */
 export async function awayCheck(deps: AwayDeps, draft: ProjectDraft): Promise<AwayCheck | null> {
   const main = awayMain(deps, draft)
   if (main === undefined) return null
   const target = await deps.connect.network.target(main)
-  const { machines: _machines, here: _here, main: _main, ...asked } = draft
-  const read = await deps.connect.network.folders(target).read({ draft: asked, root: target.root, taken: await deps.taken(target.id) })
+  const { machines: _machines, here: _here, main: _main, mainRoot, ...asked } = draft
+  // A folder gone from the list since the page was opened: the main one, as with none picked.
+  const into = target.roots.find((each) => each === mainRoot) ?? target.root
+  const read = await deps.connect.network.folders(target).read({ draft: asked, root: into, taken: await deps.taken(target.id) })
   const root = read.repo.root
   if (root === null || read.repo.notice !== null) return { read, hub: null }
-  if (!insideRoot(root, target.root)) {
-    return { read: { ...read, source: null, remote: null, repo: { ...read.repo, notice: notice('pool.outside', { folder: root, root: target.root }) } }, hub: null }
-  }
+  const outside = outsideRoots(root, target)
+  if (outside !== undefined) return { read: { ...read, source: null, remote: null, repo: { ...read.repo, notice: outside } }, hub: null }
   return { read, hub: hubFolder(deps, root) }
 }
 
@@ -74,7 +75,7 @@ export async function awayPlan(deps: AwayPlanDeps, draft: ProjectDraft): Promise
   const folder = read.repo.root
   if (folder === null || hub === null) throw fail('request.required', { field: 'target' })
   const main = draft.main!
-  const { machines = [], here, main: _main, target: _target, source: _source, remote: _remote, folder: _folder, ...rest } = draft
+  const { machines = [], here, main: _main, mainRoot: _mainRoot, target: _target, source: _source, remote: _remote, folder: _folder, ...rest } = draft
   const branch = rest.branch.trim() || read.repo.current || ''
   if (read.remote !== null) {
     const name = pathsOf(deps.platform).basename(hub)

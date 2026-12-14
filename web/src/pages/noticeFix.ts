@@ -135,6 +135,20 @@ export function noticeFixOf(notice: Notice | null | undefined): NoticeFix | null
   return noticeFixOf(notice.cause)
 }
 
+/**
+ * The command that adds a folder outside the machine's folders of projects to them (BTN-2126), run on the machine
+ * itself; `null` — the notice and its reasons name none, as from a machine older than the list.
+ */
+export function addFolderOf(notice: Notice | null | undefined): string | null {
+  if (notice === null || notice === undefined) return null
+  if (notice.code === 'pool.outside') return notice.params.command ?? null
+  for (const item of notice.items ?? []) {
+    const command = addFolderOf(item)
+    if (command !== null) return command
+  }
+  return addFolderOf(notice.cause)
+}
+
 const PROJECT_TABS: Record<ProjectTab, readonly string[]> = {
   repo: ['repo', 'branch', 'mergeInto', 'carryAgent', 'slot', 'changelog', 'color'],
   tracker: ['tracker', 'trackerProject', 'fillMilestone', 'chain'],

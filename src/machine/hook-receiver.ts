@@ -3,6 +3,8 @@ import type { AddressInfo } from 'node:net'
 import { hookRouteOf } from '../link/hooks.js'
 import type { HookAnswer, HookRequest } from '../link/protocol.js'
 import type { ApprovalDecision } from '../sessions/approvals.js'
+import { CONTROL_HEADER, FOLDERS_ROUTE } from './control.js'
+import type { RootAdded } from './roots.js'
 
 /** A hook's body is a tool call's input at most; the hub's page takes 64 KiB of it. */
 const MAX_BODY_BYTES = 1024 * 1024
@@ -34,6 +36,11 @@ export interface HookReceiverOptions {
    * resolves once keep-warm pinged the caches that would go cold within `ms` and their records went to the hub.
    */
   warmAhead?(ms: number): Promise<void>
+  /**
+   * `even-keel folders add` on this machine (BTN-2126): a folder of projects widens what the hub may touch, so it is
+   * taken only with the key of this run, which the service keeps in its state folder (`control.ts`).
+   */
+  folders?: { key: string; add(folder: string): Promise<RootAdded> }
   log(line: string): void
 }
 
@@ -107,6 +114,7 @@ export class HookReceiver {
     const permission = method === 'POST' && this.options.permission !== undefined ? PERMISSION_ROUTE.exec(path.split('?')[0]!) : null
     if (permission !== null) return this.permission(request, response, permission[1]!)
     if (method === 'POST' && path.split('?')[0] === WARM_ROUTE) return this.warm(request, response)
+    if (method === 'POST' && path.split('?')[0] === FOLDERS_ROUTE) return this.addFolder(request, response)
     const route = hookRouteOf(method, path)
     if (route === undefined) return void response.writeHead(404).end()
     const body = await bodyOf(request)
@@ -158,6 +166,21 @@ export class HookReceiver {
     if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return void response.writeHead(400).end()
     await this.options.warmAhead(ms)
     response.writeHead(204).end()
+  }
+
+  private async addFolder(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const { folders } = this.options
+    if (folders === undefined) return void response.writeHead(404).end()
+    if (request.headers[CONTROL_HEADER] !== folders.key) return void response.writeHead(403).end()
+    const body = await bodyOf(request)
+    let folder: unknown
+    try {
+      folder = (JSON.parse(body ?? '') as { folder?: unknown } | null)?.folder
+    } catch {
+      return void response.writeHead(400).end()
+    }
+    if (typeof folder !== 'string' || folder === '') return void response.writeHead(400).end()
+    json(response, 200, JSON.stringify(await folders.add(folder)))
   }
 
   private async permission(request: IncomingMessage, response: ServerResponse, encoded: string): Promise<void> {

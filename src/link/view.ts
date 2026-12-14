@@ -28,8 +28,12 @@ export interface MachineAbout {
   gitName?: string
   /** Git's `user.email` there (BTN-1307); none — not set, or a machine older than the field. */
   gitEmail?: string
-  /** The folder of projects the machine agreed to (`docs/machines/link.md`, "What a command may touch"); `null` — none. */
+  /** The main folder of projects of the machine (`docs/machines/link.md`, "What a command may touch"); `null` — none. */
   root: string | null
+  /** Every folder of projects there, the main one among them (BTN-2126); none — a machine older than the list. */
+  roots?: MachineRoot[]
+  /** How Even Keel is run in a terminal there (BTN-2126): `even-keel`, a path to its file or a Docker command. */
+  cli?: string
   /** The commit of the checkout Even Keel runs from there (BTN-1275); none — a package of npm or an older machine. */
   commit?: string
   /** Why the machine did not move itself to the hub's version (BTN-1275); none — it had no need or is moving. */
@@ -41,6 +45,12 @@ export interface MachineAbout {
    * such a machine takes no work. None — a report kept before the field.
    */
   api?: number
+}
+
+/** A folder of projects of a machine (BTN-2126); `missing` — it is not on the machine's disk now, such as of a disk unplugged. */
+export interface MachineRoot {
+  folder: string
+  missing?: true
 }
 
 /**
@@ -245,10 +255,10 @@ export interface PoolServer {
 export interface ProjectPool {
   machines: PoolMachine[]
   /**
-   * Joined machines elsewhere not in the pool, with the folder a connection names by default and the machine's folder
-   * of projects (`null` for the own machine and one that did not report it).
+   * Joined machines elsewhere not in the pool, with the folder a connection names by default, the machine's main folder
+   * of projects (`null` for the own machine and one that did not report it) and every one of them (BTN-2126).
    */
-  others: Array<{ id: string; name: string; own: boolean; online: boolean; folder: string | null; root: string | null }>
+  others: Array<{ id: string; name: string; own: boolean; online: boolean; folder: string | null; root: string | null; roots?: MachineRoot[] }>
   /** The stdio servers of the project's packages a machine elsewhere may run with a command of its own. */
   servers: PoolServer[]
   /** The project's own command lists: what a machine with none of its own runs. */
@@ -347,6 +357,18 @@ export interface MachinePage {
   memory?: MemoryFolderView[]
   /** "Own configuration" (BTN-1745): its `settings.json` and `CLAUDE.md` stay out of the sync; none — no such switch. */
   ownConfig?: boolean
+  /** A machine elsewhere's folders of projects (BTN-2126); none on the own machine and before the first report. */
+  roots?: MachineRootView[]
+}
+
+/** A folder of projects as the machine's page shows it: the hub compares the paths, the page cannot. */
+export interface MachineRootView extends MachineRoot {
+  /** New projects are cloned here by default. */
+  main?: true
+  /** The ids of the machine's projects that lie in it, turned off too. */
+  projects: string[]
+  /** Those of them in no other folder of the list: while there is one, the folder cannot be removed. */
+  holds: string[]
 }
 
 /** A folder on a machine bound to a project's memory (BTN-1648): the project's id and the folder's path there. */

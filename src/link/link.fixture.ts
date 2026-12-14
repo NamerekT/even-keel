@@ -89,7 +89,7 @@ export class MemoryMachineStore implements MachineStore {
   next = 1
   readonly commands = new Map<number, { done: boolean }>()
   agreed: Consent[] = []
-  rootFolder: string | undefined
+  rootFolders: string[] = []
 
   async appendEvent(type: string, at: number, payload?: unknown) {
     const event: MachineEvent = { seq: this.next++, type, at, ...(payload === undefined ? {} : { payload }) }
@@ -129,8 +129,8 @@ export class MemoryMachineStore implements MachineStore {
     return [...this.agreed]
   }
 
-  async root() {
-    return this.rootFolder
+  async roots() {
+    return [...this.rootFolders]
   }
 
   async agree(project: string, folder: string) {

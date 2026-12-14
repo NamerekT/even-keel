@@ -112,7 +112,9 @@ export function sameSpelling(a: string, b: string, platform: NodeJS.Platform = p
 export function isInside(path: string, folder: string, platform: NodeJS.Platform = process.platform): boolean {
   const inner = pathKey(path, platform)
   const outer = pathKey(folder, platform)
-  return inner === outer || inner.startsWith(`${outer}${pathsOf(platform).sep}`)
+  const { sep } = pathsOf(platform)
+  // A drive's root and `/` end with a separator already.
+  return inner === outer || inner.startsWith(outer.endsWith(sep) ? outer : `${outer}${sep}`)
 }
 
 /** A real executable is megabytes; npm's placeholder `bin/claude.exe` or `bin/opencode.exe` is a few hundred bytes. */

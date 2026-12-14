@@ -21,6 +21,7 @@ export type CliCommand =
   | { command: 'help'; error?: string }
   /** `root: null` — none given: the machine's own folder of projects. */
   | { command: 'join'; line: string; root: string | null }
+  | { command: 'folders'; add: string }
   | { command: 'status' }
 
 /**
@@ -48,6 +49,11 @@ export function commandOf(argv: string[]): CliCommand {
   if (name === 'update') return rest.length <= 1 ? { command: 'update', version: rest[0] ?? null } : { command: 'help', error: 'update takes one version at most' }
   if (name === 'status') return rest.length === 0 ? { command: 'status' } : { command: 'help', error: 'status takes no arguments' }
   if (name === 'join') return joinOf(rest)
+  if (name === 'folders') {
+    const [action, folder] = rest
+    if (action === 'add' && folder !== undefined && folder !== '' && rest.length === 2) return { command: 'folders', add: folder }
+    return { command: 'help', error: 'folders takes: add <folder>; a path with spaces goes into quotes' }
+  }
   return { command: 'help', error: `unknown command ${name}` }
 }
 

@@ -46,7 +46,7 @@ import { checkMarks } from './wizard.js'
 import { StepDot, WizardFoot, WizardFrame } from './WizardFrame.js'
 import { RepoStep } from './WizardRepo.js'
 import { useFolderProbes, useWizardMachines } from './WizardMachines.js'
-import { blockShown, machinesDraft, machinesMissing, mainId, mainOf, remoteOf } from './machinePicks.js'
+import { blockShown, machinesDraft, machinesMissing, mainId, mainOf, mainRootOf, remoteOf } from './machinePicks.js'
 import { stepOf } from '../../../src/jobs/model.js'
 import { TrackerStep } from './WizardTracker.js'
 import { AddRefusal, WizardRefusal } from './WizardRefusal.js'
@@ -57,7 +57,7 @@ import './folderField.css'
 const CHECK_DELAY_MS = 600
 
 /** The draft's fields the folder's lines depend on: they hold while another field is checked again. */
-const repoFieldsOf = (draft: ProjectDraft) => JSON.stringify([draft.repo, draft.branch, draft.git, draft.target, draft.folder, draft.main])
+const repoFieldsOf = (draft: ProjectDraft) => JSON.stringify([draft.repo, draft.branch, draft.git, draft.target, draft.folder, draft.main, draft.mainRoot])
 
 /** The fields typed, kept while the page is left and come back to (BTN-310); a project added clears them. */
 let kept: Partial<WizardFields> = {}
@@ -101,7 +101,8 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
   // The machines the project runs on (BTN-1297): the main one reads the field (BTN-2092), the others take it through its remote.
   const machines = useWizardMachines(state)
   const main = mainOf(fields, machines)
-  const draft = draftOfFields({ ...fields, main: mainId(fields, machines), milestones: tableDraft.adding?.milestones?.value ?? fields.milestones }, profile?.isDefault === true)
+  const onMain = { main: mainId(fields, machines), mainRoot: mainRootOf(fields, machines) }
+  const draft = draftOfFields({ ...fields, ...onMain, milestones: tableDraft.adding?.milestones?.value ?? fields.milestones }, profile?.isDefault === true)
   const draftText = JSON.stringify(draft ?? null)
   const fresh = checked !== null && JSON.stringify(checked.draft) === draftText
   // The tracker's answer depends on its own fields only (`trackerBasis`, BTN-737): it holds while the key or the name is
@@ -217,7 +218,7 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
     if (made !== undefined) void navigate(projectPath(made))
   }
 
-  const machineGap = machinesMissing(fields, machines, remote, probes)
+  const machineGap = machinesMissing(fields, machines, remote, probes.answers)
   const ready = readyToAdd(check) && machineGap === null
   const missing = ready ? null : (missingOf(fields, shape, check) ?? machineGap)
   const branchShown = fields.git && (branchOpen || badBranch || moves || (root !== null && current === null))

@@ -386,6 +386,9 @@ export interface ServerDeps {
     capacity(machine: string, capacity: number): Promise<void>
     color(machine: string, color: string | null): Promise<void>
     gitIdentity(machine: string, name: string, email: string): Promise<void>
+    /** The main one of a machine elsewhere's folders of projects, or one taken off its list (BTN-2126). */
+    mainFolder(machine: string, folder: string): Promise<void>
+    removeFolder(machine: string, folder: string): Promise<void>
     /** "Update" to the hub's build (BTN-1609). */
     update(machine: string): Promise<void>
     /** The card "Other projects' memory" (BTN-1648): the machine's whole list of folders bound to projects' memory. */

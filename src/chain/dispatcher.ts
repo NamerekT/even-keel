@@ -16,6 +16,7 @@ import {
   newChain,
   type ActiveChain,
   type CarrySession,
+  type ChainMachines,
   type ChainState,
   type CurrentTask,
   type DispatcherDeps,
@@ -157,7 +158,7 @@ export class Dispatcher {
       waits: this.waits,
       pauses: this.pauses,
       placement: this.placement,
-      halt: (chain, error, keep) => this.halt(chain, error, keep),
+      halt: (chain, error, keep, refused) => this.halt(chain, error, keep, refused),
       release: (chain, reason, blockers) => this.release(chain, reason, blockers),
       letGo: (chain) => this.letGo(chain),
       take: (chain, current) => this.take(chain, current),
@@ -679,20 +680,25 @@ export class Dispatcher {
       for (const { task, machine } of unbindIdle(this.state, machines, project, tasks, off)) {
         const why = !away(machine) ? 'may not run it' : revoked(machine) ? 'is revoked' : 'is off the link'
         this.deps.log(`chain: ${task} leaves machine ${machine}: it never launched there and the machine ${why}`)
-        this.endRefused(project, task, machine)
       }
+      this.endRefused(machines, project, off)
     }
   }
 
-  /** Ends the lane paused on the launch block `task` has on the machine, so that the project goes on where the task went. */
-  private endRefused(project: string, task: string, machine: string): void {
-    const machines = this.deps.machines!
-    const lane = lanesOf(this.state, project).find((chain) => laneMachine(chain, machines) === machine)
-    if (lane === undefined || !lane.paused || lane.error === null || lane.fixOnly || laneTasks(lane).length > 0) return
-    if (this.pauses.block(project, task, machine)?.code !== lane.error.code) return
-    this.deps.log(`chain: the lane of ${project} on machine ${machine} ends: it was paused on the launch of ${task}`)
-    leaveLane(this.state, lane)
-    this.deps.save(this.state)
+  /**
+   * Ends the project's lanes paused on the launch of a task that has left their machine and may not go back, so that it
+   * goes on where the task went. Asked at every pass: the pause and the task's leaving come in any order (BTN-2135).
+   */
+  private endRefused(machines: ChainMachines, project: string, off: (machine: string, task: string) => boolean): void {
+    for (const lane of lanesOf(this.state, project)) {
+      const { refused } = lane
+      if (!lane.paused || refused === undefined || lane.fixOnly || laneTasks(lane).length > 0) continue
+      const machine = laneMachine(lane, machines)
+      if (machines.holder(project, refused) === machine || !off(machine, refused)) continue
+      this.deps.log(`chain: the lane of ${project} on machine ${machine} ends: it was paused on the launch of ${refused}`)
+      leaveLane(this.state, lane)
+      this.deps.save(this.state)
+    }
   }
 
   private async advance(): Promise<void> {
@@ -757,11 +763,16 @@ export class Dispatcher {
     return this.cleanups.finish(chain, task, this.lists.done.get(chain.project)?.has(task) === true, () => quietTooLong(this.state, this.deps, task))
   }
 
-  /** `keep` — the current task stays current, for the user to act on it (`ReviewHost.hold`). */
-  private halt(chain: ActiveChain, error: Notice, keep = false): void {
+  /**
+   * `keep` — the current task stays current, for the user to act on it (`ReviewHost.hold`); `refused` — the task whose
+   * launch block the pause is.
+   */
+  private halt(chain: ActiveChain, error: Notice, keep = false, refused?: string): void {
     if (!keep) this.letGo(chain)
     chain.paused = true
     chain.error = error
+    if (refused === undefined) delete chain.refused
+    else chain.refused = refused
     delete chain.limitUntil
     delete chain.modelWeek
     delete chain.slotWait

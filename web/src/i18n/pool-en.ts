@@ -29,7 +29,7 @@ export const poolEn: Messages['pool'] = {
     title: 'Connect a machine',
     machine: 'Machine',
     folder: "Project's folder",
-    pathHint: "Inside the machine's projects folder: Even Keel touches nothing on the machine outside it. An empty folder gets a clone of the project, one with its clone is taken as it is.",
+    pathHint: "Inside one of the machine's projects folders: Even Keel touches nothing on the machine outside them. An empty folder gets a clone of the project, one with its clone is taken as it is.",
     checks: "Before turning it on, Even Keel checks on the machine that this is the project's repository with its remote and main branch, Claude Code trusts the folder, the project's packages install and the machine may push.",
     copy: "The machine's settings in the project",
     copyNone: "The project's",
@@ -59,6 +59,8 @@ export const poolEn: Messages['pool'] = {
     pathOf: (name: string) => `Full path on ${name}`,
     pathPlaceholder: 'full path on the machine',
     rootFolder: "into the machine's projects folder",
+    rootPick: "The machine's projects folder",
+    rootMain: 'main',
     addRemotes: 'Add remotes',
     states: {
       free: 'free — the project will be cloned here',

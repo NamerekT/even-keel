@@ -27,6 +27,7 @@ import { RunLabelTag } from '../ui/RunLabelTag.js'
 import { Tipped } from '../ui/Tipped.js'
 import { IdentityButton } from './IdentityDialog.js'
 import { MachineMemoryCard } from './MachineMemoryCard.js'
+import { MachineRootsCard } from './MachineRootsCard.js'
 import { BranchDriftBand } from './BranchField.js'
 import { Field, SwitchField } from './settingsParts.js'
 import { TakeOverButton } from './TakeOverButton.js'
@@ -187,6 +188,7 @@ function MachineView({ state, page, reload }: { state: EvenKeelState; page: Mach
         <div className="machine-page__column">
           <SettingsCard page={page} reload={reload} show={setPainting} />
           <ReportCard state={state} page={page} now={now} reload={reload} />
+          <MachineRootsCard page={page} reload={reload} />
         </div>
         <div className="machine-page__column">
           <ProjectsCard page={page} />
@@ -354,7 +356,7 @@ function SettingsCard({ page, reload, show }: { page: MachinePageView; reload: (
 
 /**
  * What the machine reported, a fact each: its system, Even Keel, when it joined, Node, git with its name and e-mail,
- * the agents' CLIs as tags, and its folder of projects. What follows from a failed check is the tip of its value.
+ * the agents' CLIs as tags. What follows from a failed check is the tip of its value.
  * Under them, git's name and e-mail set there by the setup's dialog (BTN-1503), while the machine is on the link.
  */
 function ReportCard({ state, page, now, reload }: { state: EvenKeelState; page: MachinePageView; now: Date; reload: () => void }) {
@@ -399,7 +401,7 @@ function ReportCard({ state, page, now, reload }: { state: EvenKeelState; page: 
             <ValueFact key="git-email" label={text.gitEmail} value={about.gitEmail ?? text.gitUnset} effect={about.gitEmail === undefined ? text.gitUnsetTip : undefined} />,
           ]),
   ].filter((fact) => fact !== false)
-  // The agents fill the rest of their row, so the folder below starts a row of its own with no hole before it.
+  // The agents fill the rest of their row: no hole is left at its end.
   const rest = 3 - (facts.length % 3)
   return (
     <Card title={text.report} titleId="machine-report">
@@ -418,10 +420,10 @@ function ReportCard({ state, page, now, reload }: { state: EvenKeelState; page: 
             ))}
           </dd>
         </Fact>
-        {/* The own machine's projects are where each project's settings put them: it has no folder of projects. */}
-        {!(page.own && about.root === null) && (
-          <Fact label={text.root} tone={about.root === null ? 'warn' : 'ok'} wide>
-            <dd>{about.root === null ? text.rootNone : <bdi className="machine-page__path" dir="ltr">{about.root}</bdi>}</dd>
+        {/* The folders of projects of a machine elsewhere are a card of their own (`MachineRootsCard`). */}
+        {page.own && about.root !== null && (
+          <Fact label={text.root} tone="ok" wide>
+            <dd><bdi className="machine-page__path" dir="ltr">{about.root}</bdi></dd>
           </Fact>
         )}
       </FactList>

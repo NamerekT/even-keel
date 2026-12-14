@@ -1,6 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { notice } from '../../../src/notice/notice.js'
-import { fieldFixOf, noticeFixOf } from './noticeFix.js'
+import { addFolderOf, fieldFixOf, noticeFixOf } from './noticeFix.js'
+
+describe('addFolderOf (BTN-2126)', () => {
+  const command = 'even-keel folders add /srv/shop'
+  const outside = notice('pool.outside', { folder: '/srv/shop', root: '/home/example/projects', command })
+
+  it('takes the command that adds the folder, from the refusal, its reasons or its cause', () => {
+    expect(addFolderOf(outside)).toBe(command)
+    expect(addFolderOf({ code: 'machines.folderMain', params: { folder: '/srv' }, items: [outside] })).toBe(command)
+    expect(addFolderOf({ code: 'machines.folderMain', params: { folder: '/srv' }, cause: outside })).toBe(command)
+  })
+
+  it("has none from a machine older than the list, nor for another notice's command", () => {
+    expect(addFolderOf(notice('pool.outside', { folder: '/srv/shop', root: '/home/example/projects' }))).toBeNull()
+    expect(addFolderOf(notice('git.remoteHostKey', { remote: 'x', host: 'x', command: 'ssh -T x' }))).toBeNull()
+    expect(addFolderOf(null)).toBeNull()
+  })
+})
 
 describe('noticeFixOf', () => {
   it('turns on a turned-off profile and stops the chains that keep one on (BTN-830)', () => {

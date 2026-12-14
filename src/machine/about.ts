@@ -4,12 +4,18 @@ import { promisify } from 'node:util'
 import { readGitSetup } from '../git/setup.js'
 import type { Git } from '../git/types.js'
 import type { MachineAbout } from '../link/protocol.js'
+import type { MachineRoot } from '../link/view.js'
 import { installedClis } from './cli-report.js'
 
 export interface AboutSources {
   /** Even Keel's version on this machine. */
   evenKeel: string
+  /** The main folder of projects. */
   root: string | null
+  /** Every folder of projects there (BTN-2126); without it the main one alone. */
+  roots?: MachineRoot[]
+  /** How Even Keel is run in this machine's terminal (`cliOf`); absent — the hub's own machine, which has no such folders. */
+  cli?: string
   /** The commit of the checkout Even Keel runs from; none for a package of npm. */
   commit?: string | null
   /** Even Keel runs in a container (`inContainer`). */
@@ -60,6 +66,7 @@ export async function machineAbout(sources: AboutSources): Promise<MachineAbout>
     ...(git.name !== null && { gitName: git.name }),
     ...(git.email !== null && { gitEmail: git.email }),
     root: sources.root,
+    ...(sources.cli !== undefined && { roots: sources.roots ?? (sources.root === null ? [] : [{ folder: sources.root }]), cli: sources.cli }),
     ...(typeof sources.commit === 'string' && { commit: sources.commit }),
     ...(sources.container === true && { container: true as const }),
   }

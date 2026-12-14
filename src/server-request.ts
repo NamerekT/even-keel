@@ -99,7 +99,7 @@ export function draftOf(body: Record<string, unknown>): ProjectDraft {
   const { source } = body
   if (source !== undefined && source !== 'clone' && source !== 'new' && source !== 'existing') throw fail('request.required', { field: 'source' })
   // The one field of BTN-1093 is read by the service; a page from before it sends the source instead.
-  const optional = (field: 'remote' | 'folder' | 'target' | 'main') => (body[field] === undefined ? {} : { [field]: textOf(body[field], field) })
+  const optional = (field: 'remote' | 'folder' | 'target' | 'main' | 'mainRoot') => (body[field] === undefined ? {} : { [field]: textOf(body[field], field) })
   if (body.here !== undefined && typeof body.here !== 'boolean') throw fail('request.required', { field: 'here' })
   return {
     ...fields,
@@ -116,6 +116,7 @@ export function draftOf(body: Record<string, unknown>): ProjectDraft {
     // A main machine elsewhere leaves the hub off unless it is ticked (BTN-2091): `true` is kept, as `false` is.
     ...(typeof body.here === 'boolean' ? { here: body.here } : {}),
     ...optional('main'),
+    ...optional('mainRoot'),
   }
 }
 

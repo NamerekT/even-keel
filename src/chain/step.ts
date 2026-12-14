@@ -42,7 +42,7 @@ export interface StepHost {
   readonly waits: MainWait
   readonly pauses: LaunchPauses
   readonly placement: LanePlacement
-  halt(chain: ActiveChain, error: Notice, keep?: boolean): void
+  halt(chain: ActiveChain, error: Notice, keep?: boolean, refused?: string): void
   release(chain: ActiveChain, reason: ReleaseReason, blockers: string[]): void
   letGo(chain: ActiveChain): void
   take(chain: ActiveChain, current: CurrentTask): void
@@ -260,7 +260,7 @@ export async function launchNext(host: StepHost, chain: ActiveChain, tasks: Task
 
   const blocked = pauses.block(chain.project, task, machine)
   if (blocked !== undefined) {
-    host.halt(chain, blocked)
+    host.halt(chain, blocked, false, own === undefined ? task : undefined)
     return 'end'
   }
 

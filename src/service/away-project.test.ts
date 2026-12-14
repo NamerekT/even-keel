@@ -44,8 +44,8 @@ function depsOf(read: FolderRead) {
   const added: ProjectDraft[] = []
   let hubRemotes: Remote[] | null = null
   const targets: Record<string, PoolTarget> = {
-    [LAPTOP]: { id: LAPTOP, name: 'Example laptop', root: ROOT },
-    [MINI]: { id: MINI, name: 'Example mini', root: '/Users/example/projects' },
+    [LAPTOP]: { id: LAPTOP, name: 'Example laptop', root: ROOT, roots: [ROOT, '/mnt/disk'], cli: 'even-keel' },
+    [MINI]: { id: MINI, name: 'Example mini', root: '/Users/example/projects', roots: ['/Users/example/projects'] },
   }
   const network = {
     target: async (machine: string) => targets[machine]!,
@@ -126,11 +126,18 @@ describe('a project whose main machine is a machine elsewhere (BTN-2091)', () =>
     expect(await awayCheck(deps, { ...base, repo: 'solo', main: OWN })).toBeNull()
   })
 
-  it("refuses a folder outside the machine's folder of projects", async () => {
+  it('names a new folder inside the folder of projects picked on the machine, the main one when it is gone from the list (BTN-2126)', async () => {
+    const { deps, reads } = depsOf(readOf({}, { root: '/mnt/disk/solo' }))
+    expect((await awayCheck(deps, { ...base, main: LAPTOP, mainRoot: '/mnt/disk' }))?.read.repo.notice).toBeNull()
+    await awayCheck(deps, { ...base, main: LAPTOP, mainRoot: '/mnt/gone' })
+    expect(reads.map((spec) => [spec.root, 'mainRoot' in spec.draft])).toEqual([['/mnt/disk', false], [ROOT, false]])
+  })
+
+  it("refuses a folder outside the machine's folders of projects", async () => {
     const { deps } = depsOf(readOf({}, { root: '/srv/elsewhere' }))
     const checked = await awayCheck(deps, { ...base, repo: '/srv/elsewhere', main: LAPTOP })
     expect(checked?.hub).toBeNull()
-    expect(checked?.read.repo.notice).toMatchObject({ code: 'pool.outside', params: { folder: '/srv/elsewhere', root: ROOT } })
+    expect(checked?.read.repo.notice).toMatchObject({ code: 'pool.outside', params: { folder: '/srv/elsewhere', root: `${ROOT}, /mnt/disk`, command: 'even-keel folders add /srv/elsewhere' } })
     await expect(awayPlan(deps, { ...base, repo: '/srv/elsewhere', main: LAPTOP })).rejects.toMatchObject({ notice: { code: 'pool.outside' } })
   })
 

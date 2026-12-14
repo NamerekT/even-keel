@@ -3,11 +3,15 @@ import { join } from 'node:path'
 import { listenOf, mcpPortOf } from './config.js'
 import { stopOnSignals } from './diagnostics/stop.js'
 import { runGit } from './git/run.js'
-import { DatabaseMachineStore, MACHINE_DIR, openMachineDatabase, storedHub, storedRoot } from './link/machine-store.js'
+import { DatabaseMachineStore, MACHINE_DIR, openMachineDatabase, storedHub } from './link/machine-store.js'
 import type { MachineEnd } from './link/machine.js'
 import { httpsTransport } from './link/machine-transport.js'
 import { parseToken } from './link/protocol.js'
+import { ROOTS_EVENT } from './link/roots.js'
+import { newKey, removeControl, writeControl } from './machine/control.js'
+import { keepLinkRoots } from './machine/folders-cli.js'
 import { HookReceiver } from './machine/hook-receiver.js'
+import { cliOf, ProjectRoots, ROOTS_CHECK_MS } from './machine/roots.js'
 import { home, inContainer, loadEnv, root, source, stateDirOf } from './locations.js'
 import { machineAbout } from './machine/about.js'
 import { sweptClis } from './machine/cli-report.js'
@@ -54,7 +58,21 @@ if (token === undefined) {
   await held.release()
   process.exit(1)
 }
-const projectsRoot = (await storedRoot(machineDb)) ?? null
+// The hub names the machine at its invitation; the machine knows itself by its host, so a mark names that.
+const marks = folderMarks(() => ({ machine: token.machine, name: hostname() }), process.env)
+const roots = new ProjectRoots({
+  db: machineDb,
+  marks,
+  changed: (view) => {
+    try {
+      keepLinkRoots(stateDir, view)
+    } catch (error) {
+      log(`machine: the folders of projects were not written for even-keel status: ${String(error)}`)
+    }
+    // Before the link is made nothing is told: the handshake's report has the list.
+    void linked?.end.emit(ROOTS_EVENT, view).catch((error: unknown) => log(`machine: the folders of projects were not told to the hub: ${String(error)}`))
+  },
+})
 const version = installed(root).version
 const commit = source === 'git' ? await headOf(root) : null
 const writes = new Writes((text) => console.warn(text))
@@ -65,6 +83,8 @@ let accounts: (() => unknown) | undefined
 let inboxes: Inboxes | undefined
 let served: MachineHost | undefined
 let machineWrites: Writes | undefined
+await roots.check()
+const controlKey = newKey()
 const receiver = new HookReceiver({
   forward: async (request) => linked?.end.hook(request),
   account: () => accounts?.() ?? null,
@@ -78,9 +98,19 @@ const receiver = new HookReceiver({
     flushed: async () => linked?.end.flushed(),
     log,
   }),
+  // `even-keel folders add` here, with the key of this run (BTN-2126).
+  folders: {
+    key: controlKey,
+    add: async (folder) => {
+      const added = await roots.add(folder)
+      if ('added' in added) log(`machine: ${added.folder} is a folder of projects now, added on this machine`)
+      return added
+    },
+  },
   log,
 })
 const hooks = await receiver.start(listenOf(process.env).port)
+writeControl(stateDir, { port: hooks.port, key: controlKey })
 // At a refusal of its API version, or when the hub asks, the machine moves itself to the hub's commit or version (BTN-1275, BTN-1609).
 const follower = new HubFollower({
   root, home, stateDir, source, current: version, container: inContainer, control: () => serviceControl(root),
@@ -123,16 +153,19 @@ let wasOnline = false
 const side = wireMachineSide(machine, {
   transport: httpsTransport(token, { log }),
   store: new DatabaseMachineStore(machineDb),
-  // The hub names the machine at its invitation; the machine knows itself by its host, so a mark names that.
-  marks: folderMarks(() => ({ machine: token.machine, name: hostname() }), process.env),
+  marks,
   about: async () => {
     const clis = () => sweptClis(host.runtimes, host.cliVersions)
-    const about = await machineAbout({ evenKeel: version, root: projectsRoot, commit, container: inContainer, git: runGit, home: homedir(), clis })
+    const about = await machineAbout({ evenKeel: version, ...roots.view, cli: cliOf({ source, root, container: inContainer }), commit, container: inContainer, git: runGit, home: homedir(), clis })
     const follow = follower.view()
     return follow === undefined ? about : { ...about, follow }
   },
   versionRefused: (refusal) => void follower.refused(refusal).catch((error: unknown) => log(`link: the move to the hub's version failed: ${String(error)}`)),
   update: { follow: (build, force) => follower.asked(build, force) },
+  roots: {
+    setMain: (folder) => roots.setMain(folder),
+    remove: (folder) => roots.remove(folder),
+  },
   changed: (end) => {
     const online = end.status().state === 'online'
     keepContact(online, end.contact())
@@ -147,6 +180,7 @@ linked = side
 accounts = () => machine.account.view
 const contact = setInterval(() => keepContact(side.end.status().state === 'online', side.end.contact()), CONTACT_EVERY_MS)
 contact.unref()
+setInterval(() => void roots.check().catch((error: unknown) => log(`machine: the folders of projects were not checked: ${String(error)}`)), ROOTS_CHECK_MS).unref()
 
 // What the hub's own machine starts in `lifecycle.start` and `startTicks`, without the hub's parts.
 host.monitor.start()
@@ -190,6 +224,7 @@ stopOnSignals(async () => {
   await Promise.allSettled([host.packages.close(), machine.writes.settled(), writes.settled()])
   await side.end.flushed().catch(() => {})
   side.end.stop()
+  removeControl(stateDir)
   await receiver.close()
   await machineDb.close()
   await held.release()

@@ -64,6 +64,8 @@ export interface ActiveChain {
   current: CurrentTask | null
   paused: boolean
   error: Notice | null
+  /** The task whose launch block the pause is: the lane ends once the task has left its machine (BTN-2135). */
+  refused?: string
   limitUntil?: string
   /**
    * The model's own week is used up on the account the next task would start on (BTN-816): the chain holds the task

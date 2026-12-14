@@ -40,6 +40,7 @@ export class LaunchPauses {
     if (!chain.paused || chain.error !== error || !this.state.active.includes(chain)) return false
     chain.paused = false
     chain.error = null
+    delete chain.refused
     this.deps.log(`chain: ${chain.project} goes on: ${model ? `the account of ${task} has its model now` : 'its launch requirement is ready'}`)
     this.deps.save(this.state)
     return true
@@ -62,10 +63,13 @@ export class LaunchPauses {
    * is changed.
    */
   admit(chain: ActiveChain): void {
-    const reason = this.block(chain.project, this.firstOf(chain.project, chain), this.machineOf(chain))
+    const task = this.firstOf(chain.project, chain)
+    const reason = this.block(chain.project, task, this.machineOf(chain))
     if (reason !== undefined && ![...SELF_CLEARING, 'chain.opencodeCopilot'].includes(reason.code)) throw new NoticeError(reason)
     chain.paused = reason !== undefined
     chain.error = reason ?? null
+    if (reason === undefined || task === undefined) delete chain.refused
+    else chain.refused = task
     if (reason !== undefined) this.deps.log(`chain: ${chain.project} paused: ${englishOf(reason)}`)
   }
 

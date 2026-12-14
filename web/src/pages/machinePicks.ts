@@ -1,3 +1,5 @@
+import { rootsOf } from '../../../src/link/roots.js'
+import type { MachineRoot } from '../../../src/link/view.js'
 import type { DraftMachine, FolderProbe, MachineCard, MachineView, ProjectDraft, SourceRead } from '../../../src/state.js'
 import { cloneTyped, type WizardFields } from './projectWizard.js'
 
@@ -8,6 +10,8 @@ export interface FolderPick {
   /** "Another folder…": `path` is the folder's full path on the machine instead. */
   other: boolean
   path: string
+  /** The machine's folder of projects `folder` is in, where it has several (BTN-2126); absent — its main one. */
+  root?: string
 }
 
 export const NEW_FOLDER: FolderPick = { folder: '', other: false, path: '' }
@@ -29,8 +33,10 @@ export interface WizardMachine {
   offlineSince: number | null
   /** `process.platform` and its release; `null` — not reported. */
   os: string | null
-  /** The machine's folder of projects; the hub's is not asked: its folder is the wizard's own. */
+  /** The machine's main folder of projects; the hub's is not asked: its folder is the wizard's own. */
   root: string | null
+  /** All of them (BTN-2126); absent — a machine older than the list, or the hub. */
+  roots?: MachineRoot[]
   /** The agents it has a signed-in account of. */
   agents: string[]
 }
@@ -48,6 +54,7 @@ export function wizardMachines(cards: MachineCard[], views: MachineView[], platf
       offlineSince: card.offlineSince,
       os: card.own ? platform : (about?.os ?? null),
       root: about?.root ?? null,
+      ...(about?.roots !== undefined && { roots: about.roots }),
       agents: card.agents,
     }
   })
@@ -122,11 +129,34 @@ export function joinOnMachine(root: string, name: string): string {
   return [root.replace(/[\\/]+$/, ''), ...parts].join(separator)
 }
 
+/** A machine's folders of projects as it reported them: the main one and, from a machine that has the list, all of them. */
+export type FolderPlace = Pick<WizardMachine, 'root' | 'roots'>
+
+/** The folders of projects a project can be cloned into now (BTN-2126): those on the machine's disk. */
+export const presentRoots = (machine: FolderPlace): string[] => rootsOf(machine).flatMap((each) => (each.missing === true ? [] : [each.folder]))
+
+/** The folder of projects a clone goes into: the one picked, else the main one, else the first that is there. */
+export function pickedRoot(machine: FolderPlace, picked?: string): string | null {
+  const present = presentRoots(machine)
+  if (picked !== undefined && present.includes(picked)) return picked
+  if (machine.root !== null && present.includes(machine.root)) return machine.root
+  return present[0] ?? machine.root
+}
+
+/** The draft's `mainRoot`: the folder picked on a main machine elsewhere; blank — its main one, which it takes itself. */
+export function mainRootOf(fields: Pick<WizardFields, 'git' | 'main' | 'mainRoot'>, machines: WizardMachine[]): string {
+  const main = mainOf(fields, machines)
+  if (main === undefined || main.own) return ''
+  const root = pickedRoot(main, fields.mainRoot)
+  return root === main.root ? '' : (root ?? '')
+}
+
 /** The folder's full path on the machine; `null` — not known yet (another folder blank, or no name to take). */
-export function machineFolder(pick: FolderPick, machine: Pick<WizardMachine, 'root'>, hubName: string): string | null {
-  if (pick.other || machine.root === null) return pick.path.trim() || null
+export function machineFolder(pick: FolderPick, machine: FolderPlace, hubName: string): string | null {
+  const root = pickedRoot(machine, pick.root)
+  if (pick.other || root === null) return pick.path.trim() || null
   const name = pick.folder.trim() || hubName
-  return name === '' || machine.root === null ? null : joinOnMachine(machine.root, name)
+  return name === '' ? null : joinOnMachine(root, name)
 }
 
 /** The folder holds "Add" or "Connect": a full path asked for and left blank, or something else there. */

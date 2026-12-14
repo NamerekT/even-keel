@@ -58,6 +58,8 @@ export interface ProjectDraft {
    * off unless `here`; without one the hub has no folder of the project at all (`docs/machines/landings.md`).
    */
   main?: string
+  /** The folder of projects of the machine `main` a clone or a new folder goes into (BTN-2126); none — its main one. */
+  mainRoot?: string
 }
 
 /** A machine elsewhere of the wizard's project, with its folder there; none — the hub's folder name in the machine's folder of projects. */
