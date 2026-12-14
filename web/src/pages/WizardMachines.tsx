@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { EvenKeelState, FolderProbe, MachineCard } from '../../../src/state.js'
+import type { EvenKeelState, MachineCard } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
 import { AgentIcon } from '../layout/accountParts.js'
 import { useMachines } from '../layout/AddMachineDialog.js'
@@ -16,7 +16,7 @@ import { AddOnButton } from './FixButtons.js'
 import type { WizardFields } from './projectWizard.js'
 import { FieldHead } from './settingsParts.js'
 import { alsoMachines, machineFolder, NEW_PICK, pickedMachines, rowState, wizardMachines, type MachinePick, type WizardMachine } from './machinePicks.js'
-import { MachineFolderField, useFolderAnswers, type FolderAsk } from './MachineFolderField.js'
+import { MachineFolderField, useFolderAnswers, type FolderAnswers, type FolderAsk } from './MachineFolderField.js'
 import './wizardMachines.css'
 
 const REREAD_MS = 15_000
@@ -42,13 +42,13 @@ export function useWizardMachines(state: EvenKeelState): WizardMachine[] {
   return useMemo(() => wizardMachines(cards, views ?? [], state.platform), [cards, views, state.platform])
 }
 
-/** What each ticked machine's folder is now (BTN-1297), by machine; a machine absent from the answer is being asked. */
-export function useFolderProbes(fields: WizardFields, machines: WizardMachine[], remote: string | null, hubName: string): Record<string, FolderProbe | undefined> {
+/** What each ticked machine's folder is now (BTN-1297), by machine; a machine absent from the answers is being asked. */
+export function useFolderProbes(fields: WizardFields, machines: WizardMachine[], remote: string | null, hubName: string): FolderAnswers {
   const asks = pickedMachines(fields, machines, remote).flatMap((machine): FolderAsk[] => {
     const folder = machineFolder(fields.machines[machine.id]!, machine, hubName)
     return folder === null || remote === null ? [] : [{ id: machine.id, machine: machine.id, folder, remote }]
   })
-  return useFolderAnswers(asks).answers
+  return useFolderAnswers(asks)
 }
 
 export interface MachinesBlockProps {
@@ -61,7 +61,7 @@ export interface MachinesBlockProps {
   remote: string | null
   /** The main machine's folder name, a machine's folder name while its own is blank. */
   hubName: string
-  probes: Record<string, FolderProbe | undefined>
+  probes: FolderAnswers
 }
 
 const agentName = (agent: string): string => t.account.agents[agent as keyof typeof t.account.agents] ?? agent
@@ -117,7 +117,7 @@ export function MainMachineBlock({ state, fields, set, machines, main }: Pick<Ma
               checked={picked}
               disabled={why !== 'open'}
               aria-label={words.mainPick(machine.name)}
-              onChange={() => set({ main: machine.own ? '' : machine.id })}
+              onChange={() => set({ main: machine.own ? '' : machine.id, mainRoot: '' })}
             />
           )
           return (
@@ -171,7 +171,13 @@ export function AlsoMachinesBlock({ state, fields, set, machines, hubName, probe
                 <div className="wizard-machines__body">
                   <MachineFolderField
                     labels={{ folder: words.folderOf(machine.name), path: words.pathOf(machine.name) }}
-                    root={machine.root} pick={pick} hubName={hubName} probe={probes[machine.id]} onChange={(patch) => change(machine.id, patch)} />
+                    place={machine}
+                    pick={pick}
+                    hubName={hubName}
+                    probe={probes.answers[machine.id]}
+                    onChange={(patch) => change(machine.id, patch)}
+                    onRecheck={() => probes.again(machine.id)}
+                  />
                   {machine.agents.length === 0 && <SignInBand state={state} machine={machine} />}
                 </div>
               )}

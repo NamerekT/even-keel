@@ -12,8 +12,10 @@ import { BranchIcon, ClonesIcon, PlusIcon } from '../ui/icons.js'
 import { BranchField, branchStrip } from './BranchField.js'
 import { NoticeFixButton } from './FixButtons.js'
 import { cloneTyped, folderView, pathTyped, type WizardFields } from './projectWizard.js'
+import { presentRoots, separatorOf, type WizardMachine } from './machinePicks.js'
 import { RefusalWords } from './RefusalWords.js'
 import { isRemoteRefusal } from './remoteRefusal.js'
+import { AddFolderHelp, ProjectsDir, RootSelect } from './RootSelect.js'
 import { FieldHead, Row } from './settingsParts.js'
 import { AlsoMachinesBlock, MainMachineBlock, type MachinesBlockProps } from './WizardMachines.js'
 import { stepPath } from './setupSteps.js'
@@ -171,7 +173,7 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
         </div>
       )}
       {branchRow}
-      {(!fields.git || clone) && <FolderLine state={state} fields={fields} set={set} repo={repo} pending={repoPending} hideRefusal={fields.git && !folderRefusal} />}
+      {(!fields.git || clone) && <FolderLine state={state} fields={fields} set={set} repo={repo} pending={repoPending} hideRefusal={fields.git && !folderRefusal} away={away} onRecheck={onRecheck} />}
       {block !== null && block.remote !== null && <AlsoMachinesBlock state={state} fields={fields} set={set} machines={block.machines} hubName={block.hubName} probes={block.probes} />}
       {repoCheck?.trusted === false && <Status plain>{trustTexts().pending}</Status>}
       {repoCheck?.trusted === true && <Status ok>{t.wizard.trusted}</Status>}
@@ -287,28 +289,32 @@ function TargetRefusal({ refusal, set, onRecheck }: { refusal: Notice | null; se
       </span>
     )
   }
-  return <Refusal refusal={refusal} />
+  return <Refusal refusal={refusal} onRecheck={onRecheck} />
 }
 
-function Refusal({ refusal }: { refusal: ProjectCheck['repo']['notice'] }) {
+function Refusal({ refusal, onRecheck }: { refusal: ProjectCheck['repo']['notice']; onRecheck: () => void }) {
   if (refusal === null) return null
   const taken = refusal.code === 'wizard.repoTaken' || refusal.code === 'wizard.folderTaken'
   return (
-    <Status>
-      {say(refusal)}
-      {taken && (
-        <>
-          {' '}
-          <Link to={projectPath(refusal.params.project)}>{t.wizard.openProject}</Link>
-        </>
-      )}
-    </Status>
+    <>
+      <Status>
+        {say(refusal)}
+        {taken && (
+          <>
+            {' '}
+            <Link to={projectPath(refusal.params.project)}>{t.wizard.openProject}</Link>
+          </>
+        )}
+      </Status>
+      <AddFolderHelp notice={refusal} onRecheck={onRecheck} />
+    </>
   )
 }
 
 /**
  * The folder of a clone or a project without git: Even Keel's projects folder and a name in it, the suggested one while
- * it is blank, or a full path behind "another folder…"; under it what the folder is now.
+ * it is blank, or a full path behind "another folder…"; under it what the folder is now. On a main machine elsewhere
+ * (`away`) the folder of projects is that machine's, a pick where it has several (BTN-2126).
  */
 function FolderLine({
   state,
@@ -317,6 +323,8 @@ function FolderLine({
   repo,
   pending,
   hideRefusal,
+  away,
+  onRecheck,
 }: {
   state: EvenKeelState
   fields: WizardFields
@@ -324,6 +332,8 @@ function FolderLine({
   repo: ProjectCheck['repo'] | null
   pending: boolean
   hideRefusal: boolean
+  away: WizardMachine | undefined
+  onRecheck: () => void
 }) {
   const place = repo?.place
   const refusal = hideRefusal ? null : (repo?.notice ?? null)
@@ -352,7 +362,7 @@ function FolderLine({
             ? null
             : { tone: 'ok', text: t.creation.states[place.state] }
   const dir = typed ? null : (place?.dir ?? lastDir.current)
-  const separator = dir !== null && !dir.includes('\\') ? '/' : state.platform === 'win32' ? '\\' : '/'
+  const separator = away !== undefined && dir !== null ? separatorOf(dir) : dir !== null && !dir.includes('\\') ? '/' : state.platform === 'win32' ? '\\' : '/'
   return (
     <div className="settings__field">
       <FieldHead label={t.creation.folder} hint={hint} htmlFor="wizard-folder" />
@@ -370,13 +380,10 @@ function FolderLine({
         />
       ) : (
         <span className="project-add__folder">
-          {dir !== null && (
-            <span className="project-add__dir" title={dir}>
-              <bdi dir="ltr">
-                {dir}
-                {separator}
-              </bdi>
-            </span>
+          {away !== undefined && presentRoots(away).length > 1 ? (
+            <RootSelect place={away} picked={fields.mainRoot} onChange={(mainRoot) => set({ mainRoot })} />
+          ) : (
+            dir !== null && <ProjectsDir dir={dir} separator={separator} />
           )}
           <input
             id="wizard-folder"
@@ -400,7 +407,7 @@ function FolderLine({
           {t.creation.takeIt}
         </button>
       )}
-      <Refusal refusal={refusal} />
+      <Refusal refusal={refusal} onRecheck={onRecheck} />
     </div>
   )
 }

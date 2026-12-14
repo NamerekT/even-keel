@@ -333,7 +333,7 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     const folder = '/home/example/projects/example'
     const held = new Map<string, FolderOwner>([[folder, { machine: moved.machine, name: 'old-desktop' }]])
     const store = new MemoryMachineStore()
-    store.rootFolder = '/home/example/projects'
+    store.rootFolders = ['/home/example/projects']
     const end: MachineEnd = new MachineEnd({
       transport: httpsTransport(laptop, { log: () => {}, timeoutMs: 5_000 }),
       store,
@@ -539,14 +539,14 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     // The sample's machine that never joined is left out; the own one shows the project's repository.
     expect(await network.pool(ABC)).toEqual({
       machines: [{ id: OWN, name: 'Example server', own: true, online: true, folder: 'D:\\repos\\example', enabled: true, settings: {}, afterGreen: ['npm run deploy'] }],
-      others: [{ id: laptop, name: 'Example laptop', own: false, online: false, folder: '/home/example/projects/example', root: '/home/example/projects' }],
+      others: [{ id: laptop, name: 'Example laptop', own: false, online: false, folder: '/home/example/projects/example', root: '/home/example/projects', roots: [{ folder: '/home/example/projects' }] }],
       servers: [{ package: 'files', server: 'files', command: 'files-mcp', args: [] }],
       commands: { beforeStart: [], check: [], afterGreen: ['npm run deploy'] },
     })
     await expect(network.target(OWN)).rejects.toThrow(/hub's own machine/)
     await expect(network.target(pending)).rejects.toThrow(/has not joined yet/)
     const target = await network.target(laptop)
-    expect(target).toEqual({ id: laptop, name: 'Example laptop', root: '/home/example/projects' })
+    expect(target).toEqual({ id: laptop, name: 'Example laptop', root: '/home/example/projects', roots: ['/home/example/projects'] })
     expect(() => network.folders(target)).toThrow(/not connected to the hub now/)
 
     await expect(network.place(target, ABC, '/srv/elsewhere/abc')).rejects.toThrow(/outside the machine's folder of projects/)
@@ -559,7 +559,7 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
 
     const ran: NumberedCommand[] = []
     const store = new MemoryMachineStore()
-    store.rootFolder = '/home/example/projects'
+    store.rootFolders = ['/home/example/projects']
     const end: MachineEnd = new MachineEnd({
       transport: httpsTransport(joined, { log: () => {}, timeoutMs: 5_000 }),
       store,
@@ -646,7 +646,7 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     let large = false
     const facts = { sessionsRead: true, accountsRead: true, tasks: {}, projects: {}, ledger: {}, resets: {}, limits: {} }
     const store = new MemoryMachineStore()
-    store.rootFolder = '/home/example/projects'
+    store.rootFolders = ['/home/example/projects']
     // The machine takes the commands and answers none: a check of a folder waits for it.
     const end: MachineEnd = new MachineEnd({
       transport: httpsTransport(joined, { log: () => {}, timeoutMs: 5_000 }),

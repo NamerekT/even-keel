@@ -19,6 +19,20 @@ describe("the machine's report about itself", () => {
     expect(about.agents).toMatchObject({ claude: '2.1.303', codex: null })
   })
 
+  it('tells its folders of projects and how Even Keel is run there, and a report without them is still whole', async () => {
+    const sources = { evenKeel: '0.4.0', root: '/srv/projects', home: '/home/example', git: gitWith({}), clis: async () => ({}) }
+    const joining = await machineAbout({ ...sources, cli: 'even-keel' })
+    expect(joining).toMatchObject({ root: '/srv/projects', roots: [{ folder: '/srv/projects' }], cli: 'even-keel' })
+    const roots = [{ folder: '/srv/projects' }, { folder: '/mnt/example', missing: true as const }]
+    const about = await machineAbout({ ...sources, cli: 'even-keel', roots })
+    expect(about.roots).toEqual(roots)
+    expect(isAbout(about)).toBe(true)
+    expect(isAbout({ ...about, roots: [{ folder: 7 }] })).toBe(false)
+    const older = await machineAbout(sources)
+    expect(older).not.toHaveProperty('roots')
+    expect(isAbout(older)).toBe(true)
+  })
+
   it('reports a machine without git and without an identity for commits', async () => {
     const about = await machineAbout({ evenKeel: '0.4.0', root: null, home: '/home/example', git: gitWith({}), clis: async () => ({}) })
     expect(about).toMatchObject({ git: null, gitUser: false, root: null })

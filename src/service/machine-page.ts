@@ -6,6 +6,7 @@ import { API_VERSION } from '../link/protocol.js'
 import type { HubBuild, MachineAbout, MachineAccount, MachineBuildView, MachinePage, MemoryFolderView, StateTooLarge, TakenFolder } from '../link/view.js'
 import type { RemoteMachine } from '../machine/remote.js'
 import { fail } from '../notice/notice.js'
+import { rootsInside } from './machine-roots.js'
 import { buildGap, followTarget, type MachineUpdates } from './machine-updates.js'
 
 type PanelEntry = AccountView['accounts'][number]
@@ -84,6 +85,9 @@ export interface MachinePageDeps {
   ownIdentity: (name: string, email: string) => Promise<void>
   /** A machine elsewhere's: written there by `git.identity`, its report updated with what git read back. */
   setGitIdentity: (machine: string, name: string, email: string) => Promise<void>
+  /** A machine elsewhere's main folder of projects, and one taken off its list (`MachineNetwork`, BTN-2126). */
+  setMainFolder: (machine: string, folder: string) => Promise<void>
+  removeFolder: (machine: string, folder: string) => Promise<void>
   /** The hub's version of Even Keel, named beside a machine's. */
   version: string
   /** What the hub runs, its commit too (BTN-1609); absent — only `version` is compared. */
@@ -164,6 +168,7 @@ export function machinePageControl(deps: MachinePageDeps) {
       const tooLarge = own ? undefined : deps.tooLarge(record.id)
       const held = own ? undefined : deps.held(record.id)
       const build = own || record.about === null ? undefined : buildOf(deps, record.id, record.about, online)
+      const folders = await deps.folders(record.id)
       return {
         id: record.id,
         name: record.name,
@@ -177,7 +182,7 @@ export function machinePageControl(deps: MachinePageDeps) {
         palette: [...MACHINE_PALETTE],
         paletteColor: deps.paletteColors()[record.id] ?? MACHINE_PALETTE[0]!,
         capacity: own ? deps.parallel() : (record.capacity ?? 1),
-        projects: (await deps.folders(record.id)).map((row) => ({
+        projects: folders.map((row) => ({
           ...row,
           packagesBlocked: facts?.projects[row.project]?.packagesBlocked === true,
           packagesPause: facts?.projects[row.project]?.packagesPause ?? null,
@@ -192,6 +197,7 @@ export function machinePageControl(deps: MachinePageDeps) {
         ...(build !== undefined && { build }),
         ...(!own && deps.memory !== undefined && { memory: deps.memory.of(record.id) }),
         ...(deps.ownConfig !== undefined && { ownConfig: deps.ownConfig.has(record.id) }),
+        ...(!own && record.about !== null && { roots: rootsInside(record.about, folders) }),
       }
     },
     /**
@@ -219,6 +225,9 @@ export function machinePageControl(deps: MachinePageDeps) {
       if (record.id === deps.own()) return deps.ownIdentity(name, email)
       return deps.setGitIdentity(record.id, name, email)
     },
+    /** A machine elsewhere's folders of projects (BTN-2126): the page picks the main one and takes one off, never adds. */
+    mainFolder: (machine: string, folder: string) => deps.setMainFolder(machine, folder),
+    removeFolder: (machine: string, folder: string) => deps.removeFolder(machine, folder),
     /**
      * The machine's folders bound to projects' memory, the whole list (BTN-1648): it syncs them beyond its pool and gets
      * their repositories over the link. The own machine's folders are the hub's copies already.

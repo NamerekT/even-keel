@@ -179,6 +179,12 @@ describe('isInside', () => {
     expect(isInside('D:\\Repo\\Slot\\src', 'd:/repo/slot', 'win32')).toBe(true)
     expect(isInside('/home/john/Slot/src', '/home/john/slot', 'linux')).toBe(false)
   })
+
+  it('takes a folder of a whole drive and of the file system root', () => {
+    expect(isInside('D:\\repos\\example', 'D:\\', 'win32')).toBe(true)
+    expect(isInside('E:\\repos\\example', 'D:\\', 'win32')).toBe(false)
+    expect(isInside('/srv/example', '/', 'linux')).toBe(true)
+  })
 })
 
 describe('findBinary', () => {

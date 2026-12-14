@@ -32,7 +32,11 @@ const usage = `usage: even-keel [command]
               make this installation a machine of a hub: the hub's address for machines (the hub page lets the
               machine in, the terminal shows the code to compare) or its connection string; the folder the one
               its projects go into (by default projects/ in the data folder); stop the service first
-  status      whether this installation is a machine, of which hub, and when it last heard the hub
+  folders add <folder>
+              let the hub put projects into one more folder of this machine; the folder must exist, the service
+              may run
+  status      whether this installation is a machine, of which hub, its folders of projects, and when it last
+              heard the hub
 data folder: ${home}`
 
 const { name, version: installedVersion } = installed(root)
@@ -361,6 +365,14 @@ switch (command.command) {
     const joined = await joinFromCli(command.line, command.root, installedVersion)
     if (typeof joined === 'string') fail(joined)
     console.log(joined.join('\n'))
+    break
+  }
+  case 'folders': {
+    loadEnv()
+    const { addFolderFromCli } = await import('./machine/join-cli.js')
+    const added = await addFolderFromCli(command.add)
+    if (typeof added === 'string') fail(added)
+    console.log(added.join('\n'))
     break
   }
   case 'status': {

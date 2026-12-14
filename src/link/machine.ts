@@ -84,15 +84,15 @@ export interface MachineOptions {
 /**
  * Why the machine does not run a command: `project` — it never agreed to serve it, `folder` — the folder is outside
  * the ones agreed for the project, or named without a project. The folder a command touches is its `folder` field,
- * never something in its payload. Inside the machine's folder of projects (`root`) any project's folder is agreed to;
+ * never something in its payload. Inside a folder of projects of the machine (`roots`) any project's folder is agreed to;
  * a project the machine knows no folder of is still refused when the command names none.
  */
-export function refusalOf(command: Command, consents: Consent[], root?: string): 'project' | 'folder' | undefined {
+export function refusalOf(command: Command, consents: Consent[], roots: readonly string[] = []): 'project' | 'folder' | undefined {
   const { project, folder } = command
   if (project === undefined) return folder === undefined ? undefined : 'folder'
-  const inRoot = root !== undefined && folder !== undefined && isInside(folder, root)
+  const inRoot = folder !== undefined && roots.some((root) => isInside(folder, root))
   const agreed = consents.filter((consent) => consent.project === project)
-  if (agreed.length === 0) return root === undefined || folder === undefined ? 'project' : inRoot ? undefined : 'folder'
+  if (agreed.length === 0) return roots.length === 0 || folder === undefined ? 'project' : inRoot ? undefined : 'folder'
   if (folder === undefined || inRoot) return undefined
   return agreed.some((consent) => isInside(folder, consent.folder)) ? undefined : 'folder'
 }
@@ -464,7 +464,7 @@ export class MachineEnd {
     const assigned = type === ASSIGN_COMMAND
     const reason = assigned && (command.project === undefined || command.folder === undefined)
       ? 'folder'
-      : refusalOf(command, assigned ? [] : await store.consents(), await store.root())
+      : refusalOf(command, assigned ? [] : await store.consents(), await store.roots())
     const holder = !assigned && reason === 'project' && command.project !== undefined ? this.taken.get(command.project) : undefined
     if (holder !== undefined) {
       this.options.log(`link: command ${seq} (${type}) is refused: the project's folder is served by machine ${holder.machine} (${holder.name})`)

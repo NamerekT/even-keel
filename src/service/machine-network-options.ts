@@ -121,9 +121,12 @@ export function folderUnder(root: string, repo: string): string {
 
 const windowsRoot = (root: string): boolean => root.includes('\\') || /^[A-Za-z]:/.test(root)
 
-/** Whether `folder` is inside the machine's folder of projects, compared the way the machine writes paths. */
+/** How a machine's paths are compared, by the way it writes them. */
+export const platformOf = (root: string): NodeJS.Platform => (windowsRoot(root) ? 'win32' : 'linux')
+
+/** Whether `folder` is inside one folder of projects of a machine, compared the way the machine writes paths. */
 export function insideRoot(folder: string, root: string): boolean {
-  return isInside(folder, root, windowsRoot(root) ? 'win32' : 'linux')
+  return isInside(folder, root, platformOf(root))
 }
 
 /**
@@ -150,5 +153,10 @@ export interface NetworkHost {
 export interface PoolTarget {
   id: string
   name: string
+  /** The main folder of projects: a clone goes there by default. */
   root: string
+  /** Every folder of projects, the main one too: a project may lie in any of them (`outsideRoots`, BTN-2126). */
+  roots: string[]
+  /** How Even Keel is run there; none — a machine older than the list. */
+  cli?: string
 }

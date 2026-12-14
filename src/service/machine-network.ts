@@ -17,11 +17,12 @@ import type { RunLevel } from '../sessions/runs.js'
 import * as accounts from './machine-network-accounts.js'
 import * as briefing from './machine-network-briefs.js'
 import { HubDoor } from './machine-network-door.js'
-import { folderUnder, insideRoot, type MachineNetworkOptions, type NetworkHost, type NetworkPeers, type Peer, type PoolTarget } from './machine-network-options.js'
+import { folderUnder, type MachineNetworkOptions, type NetworkHost, type NetworkPeers, type Peer, type PoolTarget } from './machine-network-options.js'
 import * as pools from './machine-network-pool.js'
+import * as roots from './machine-network-roots.js'
 
 export type { AddressChoice, MachineView }
-export { folderUnder, insideRoot }
+export { folderUnder }
 export type { MachineNetworkOptions, NetworkPeers, PoolTarget }
 
 /**
@@ -339,6 +340,14 @@ export class MachineNetwork {
 
   gitIdentity(machine: string, name: string, email: string) {
     return accounts.gitIdentity(this.host, machine, name, email)
+  }
+
+  setMainFolder(machine: string, folder: string) {
+    return roots.setMainFolder(this.host, machine, folder)
+  }
+
+  removeFolder(machine: string, folder: string) {
+    return roots.removeFolder(this.host, machine, folder)
   }
 
   follow(machine: string, build: HubBuild, force: boolean) {

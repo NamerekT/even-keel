@@ -26,6 +26,36 @@
   flex: 1 0 12em;
 }
 
+/* Several folders of projects (BTN-2126): the pick and the name side by side, one under another where both do not fit. */
+.project-add__folder:has(.project-add__root) {
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.project-add__root {
+  flex: 1 1 14em;
+}
+
+.project-add__folder:has(.project-add__root) .project-add__name {
+  flex: 1 1 12em;
+}
+
+/* The command that adds a folder of projects on the machine, and the check after it (BTN-2126). */
+.add-folder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.notice > .add-folder {
+  margin-top: var(--space-8);
+}
+
+.add-folder__again {
+  align-self: flex-start;
+}
+
 .project-add__other {
   align-self: flex-start;
 }

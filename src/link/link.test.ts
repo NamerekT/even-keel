@@ -445,7 +445,7 @@ describe('the hub ↔ machine link', () => {
   it('agrees by itself to a project the hub puts inside its folder of projects, and to nothing outside it', async () => {
     const made = await bench()
     stopHub = () => made.hub.stop()
-    made.machineStore.rootFolder = '/home/example/projects'
+    made.machineStore.rootFolders = ['/home/example/projects', '/mnt/example/projects']
     const end = made.machine()
     running.push(end)
     await end.start()
@@ -458,9 +458,13 @@ describe('the hub ↔ machine link', () => {
     await hub.send(id, { type: 'example.after', project: PROJECT })
     await hub.send(id, { type: 'example.worktree', project: PROJECT, folder: '/home/example/projects/example/.claude/worktrees/abc-1' })
     await hub.send(id, { type: 'example.outside', project: PROJECT, folder: '/home/example/elsewhere' })
+    await hub.send(id, { type: ASSIGN_COMMAND, project: 'project-2', folder: '/mnt/example/projects/second' })
     await tick()
     expect(ran.map((command) => command.type)).toEqual(['example.after', 'example.worktree'])
-    expect(await machineStore.consents()).toEqual([{ project: PROJECT, folder: '/home/example/projects/example' }])
+    expect(await machineStore.consents()).toEqual([
+      { project: PROJECT, folder: '/home/example/projects/example' },
+      { project: 'project-2', folder: '/mnt/example/projects/second' },
+    ])
     expect(taken.map((event) => event.payload)).toEqual([
       { seq: 1, type: 'example.before', reason: 'project' },
       { seq: 3, type: ASSIGN_COMMAND, reason: 'folder' },
@@ -485,7 +489,7 @@ describe('the hub ↔ machine link', () => {
   it('marks the folder it is given; one another machine holds it refuses by that machine, until told to take it over', async () => {
     const made = await bench()
     stopHub = () => made.hub.stop()
-    made.machineStore.rootFolder = '/home/example/projects'
+    made.machineStore.rootFolders = ['/home/example/projects']
     const held = new Map<string, FolderOwner>([['/home/example/projects/taken', { machine: 'machine-other', name: 'Other desktop' }]])
     const end = made.machine({ marks: marksOf(made.token.machine, held) })
     running.push(end)

@@ -1,6 +1,7 @@
 import type { LaunchEntry } from '../chain/model.js'
 import type { HubHandlers } from '../link/hub.js'
 import { ASSIGN_COMMAND, SNAPSHOT_TOO_LARGE_EVENT, TAKEN_EVENT, megabytes, type AssignPayload, type FolderTaken, type SnapshotTooLarge } from '../link/protocol.js'
+import { ROOTS_EVENT } from '../link/roots.js'
 import type { MachineProjectSettings } from '../link/view.js'
 import { SELECTION_EVENT, type MachineSelection } from '../machine/config.js'
 import { RemoteMachine } from '../machine/remote.js'
@@ -14,6 +15,7 @@ import { loadSessionWindows } from '../storage/context-windows.js'
 import { KEPT_WRITE_EVENT, type KeptWrite } from '../taskmcp/machine.js'
 import { BriefSender } from './hub-brief.js'
 import type { NetworkHost, NetworkPeers, Peer } from './machine-network-options.js'
+import { rootsTold } from './machine-network-roots.js'
 import { settingsFromColumn } from './machine-settings.js'
 
 /** The monitor's word that the machine has read its sessions: the hub catches it up with its brief. */
@@ -68,6 +70,7 @@ export function hubHandlers(host: NetworkHost): HubHandlers {
         const selection = event.payload as MachineSelection
         log(`machines: machine ${machine} chose ${selection.kind} ${selection.value} for ${selection.provider}; the hub's settings are not changed by it`)
       } else if (event.type === TAKEN_EVENT) await refused(host, machine, event.payload as FolderTaken)
+      else if (event.type === ROOTS_EVENT) await rootsTold(host, machine, event.payload)
       else if (event.type === KEPT_WRITE_EVENT) await peers.write(machine, event.payload as KeptWrite)
       else if (event.type === SESSIONS_READ_EVENT) void host.brief(machine)
       else if (event.type === SNAPSHOT_TOO_LARGE_EVENT) await stateOverLimit(host, machine, event.payload as SnapshotTooLarge, peers)

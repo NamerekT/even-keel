@@ -179,6 +179,8 @@ export const COMMANDS: Record<string, Command> = {
   'machines/memory': ({ machinePage }, body) => machinePage?.memoryFolders(textOf(body.machine, 'machine'), memoryFoldersOf(body.folders)),
   'machines/ownConfig': ({ machinePage }, body) => machinePage?.ownConfig(textOf(body.machine, 'machine'), flagOf(body)),
   'machines/gitIdentity': ({ machinePage }, body) => machinePage?.gitIdentity(textOf(body.machine, 'machine'), textOf(body.name, 'name'), textOf(body.email, 'email')),
+  'machines/mainFolder': ({ machinePage }, body) => machinePage?.mainFolder(textOf(body.machine, 'machine'), textOf(body.folder, 'folder')),
+  'machines/removeFolder': ({ machinePage }, body) => machinePage?.removeFolder(textOf(body.machine, 'machine'), textOf(body.folder, 'folder')),
   'machines/takeOver': ({ machines }, body) => machines?.takeOver(typeof body.machine === 'string' ? body.machine : undefined, textOf(body.project, 'project'), textOf(body.owner, 'owner')),
   'machines/login': ({ machines }, body) => machines?.login(
     textOf(body.machine, 'machine'),

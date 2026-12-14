@@ -10,6 +10,11 @@ describe("the wizard's machines in a project draft (BTN-1297)", () => {
     expect(draft.here).toBe(false)
   })
 
+  it('reads the main machine with the folder of projects picked there (BTN-2126)', () => {
+    expect(draftOf({ ...BASE, main: 'm1', mainRoot: '/mnt/disk' })).toMatchObject({ main: 'm1', mainRoot: '/mnt/disk' })
+    expect(draftOf({ ...BASE, main: 'm1' })).not.toHaveProperty('mainRoot')
+  })
+
   it('reads none from a page that sends none, and refuses a malformed list', () => {
     const draft = draftOf(BASE)
     expect(draft.machines).toBeUndefined()

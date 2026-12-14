@@ -163,7 +163,7 @@ export async function accountsOf(host: NetworkHost, machine: string): Promise<Ma
   return (await servicesOf(host, machine)).account
 }
 
-async function servicesOf(host: NetworkHost, machine: string): Promise<MachineServices> {
+export async function servicesOf(host: NetworkHost, machine: string): Promise<MachineServices> {
   const record = await host.foreign(machine)
   const peer = host.peers.get(record.id)
   // Its answers come no sooner than its state: a call would wait for good (BTN-1560).

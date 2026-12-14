@@ -48,6 +48,8 @@ function deps(patch: Partial<MachinePageDeps> = {}): MachinePageDeps {
     setColor: vi.fn(async () => {}),
     ownIdentity: vi.fn(async () => {}),
     setGitIdentity: vi.fn(async () => {}),
+    setMainFolder: vi.fn(async () => {}),
+    removeFolder: vi.fn(async () => {}),
     log: () => {},
     ...patch,
   }
@@ -60,6 +62,12 @@ describe('the page of a machine (BTN-1272)', () => {
     expect(page.projects).toEqual([{ project: 'p1', folder: '/home/example/projects/p1', enabled: true, packagesBlocked: true, packagesPause: null }])
     expect(page).not.toHaveProperty('accounts')
     expect(page.sessions.map((each) => each.task)).toEqual(['ABC-1'])
+  })
+
+  it("shows a machine elsewhere's folders of projects with the projects in each, the one folder of an older machine too, and none of the own machine (BTN-2126)", async () => {
+    const control = machinePageControl(deps())
+    expect((await control.view('srv')).roots).toEqual([{ folder: '/home/example/projects', main: true, projects: ['p1'], holds: ['p1'] }])
+    expect(await control.view('own')).not.toHaveProperty('roots')
   })
 
   it("shows the own machine on the link, with `parallel` as its capacity, its report read here and the palette's colour", async () => {

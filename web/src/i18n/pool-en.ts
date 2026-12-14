@@ -59,6 +59,8 @@ export const poolEn: Messages['pool'] = {
     pathOf: (name: string) => `Full path on ${name}`,
     pathPlaceholder: 'full path on the machine',
     rootFolder: "into the machine's projects folder",
+    rootPick: "The machine's projects folder",
+    rootMain: 'main',
     addRemotes: 'Add remotes',
     states: {
       free: 'free — the project will be cloned here',

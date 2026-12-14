@@ -8,7 +8,8 @@ import { joinRequests, machineAccounts, machineChecks, osLabel, signInOf, type M
 import { gapCommand, machineLogin } from '../machineSignIn.js'
 import { JobWindow } from '../pages/JobWindow.js'
 import { MachineFolderField, useFolderAnswers } from '../pages/MachineFolderField.js'
-import { folderBlocked, lastFolder, machineFolder, NEW_FOLDER, type FolderPick } from '../pages/machinePicks.js'
+import { folderBlocked, lastFolder, machineFolder, NEW_FOLDER, type FolderPick, type FolderPlace } from '../pages/machinePicks.js'
+import { AddFolderHelp } from '../pages/RootSelect.js'
 import { projectLabel, projectName } from '../state.js'
 import { SectionLabel } from '../ui/blocks.js'
 import { BangIcon, CheckIcon } from '../ui/icons.js'
@@ -77,18 +78,18 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
   const [picks, setPicks] = useState<Record<string, FolderPick>>({})
   const hubAgents = [...new Set(state.account.accounts.map((entry) => entry.agent))]
   const about = machine.about
-  const root = about?.root ?? null
+  const place: FolderPlace = { root: about?.root ?? null, ...(about?.roots !== undefined && { roots: about.roots }) }
   const signIn = signInOf(machine, state.machineSignIns, hubAgents)
   const accounts = machineAccounts(state.account.accounts, signIn)
   const pickOf = (project: string): FolderPick => picks[project] ?? NEW_FOLDER
   const hubNameOf = (project: string): string => lastFolder(state.config.projects[project]?.repo ?? '')
   const unattached = state.projects.filter((project) => !machine.projects.includes(project))
-  const folders = Object.fromEntries(unattached.map((project) => [project, machineFolder(pickOf(project), { root }, hubNameOf(project))]))
+  const folders = Object.fromEntries(unattached.map((project) => [project, machineFolder(pickOf(project), place, hubNameOf(project))]))
   const fresh = joinRequests(unattached, chosen, folders)
   // The folder decides between a clone and a clone already there (BTN-1298): each picked one is asked what it is.
   const asked = useFolderAnswers(fresh.flatMap((each) => (each.folder === undefined ? [] : [{ id: each.project, machine: machine.id, folder: each.folder, project: each.project }])))
   const probes = asked.answers
-  const blocked = fresh.some((each) => folderBlocked(pickOf(each.project), { root }, probes[each.project]))
+  const blocked = fresh.some((each) => folderBlocked(pickOf(each.project), place,probes[each.project]))
   const busy = sending || machineLogin(state.machineSignIns) !== undefined
   const [token, setToken] = useState<MachineTokenTarget | null>(null)
   const job = state.jobs?.find((each) => each.kind === JOIN_KIND)
@@ -170,13 +171,14 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
                       <div className="machine-folder add-machine__place">
                         <MachineFolderField
                           labels={{ folder: t.machines.folderOf(key), path: t.machines.pathOf(key) }}
-                          root={root}
+                          place={place}
                           pick={pickOf(project)}
                           hubName={hubNameOf(project)}
                           probe={probes[project]}
                           disabled={sending}
                           onChange={(change) => pick(project, change)}
                           onAddRemotes={() => void addRemotes(project)}
+                          onRecheck={() => asked.again(project)}
                         />
                       </div>
                     )}
@@ -254,9 +256,10 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
         </section>
       </div>
       {failure !== null && (
-        <p role="alert" className="notice notice--error add-package__failure">
+        <div role="alert" className="notice notice--error add-package__failure">
           {say(failure)}
-        </p>
+          <AddFolderHelp notice={failure} />
+        </div>
       )}
       <footer className="add-package__foot add-package__foot--wrap">
         <span className="add-package__spacer" />

@@ -45,6 +45,8 @@ export interface WizardFields {
    * field is read there; the page sends it as the draft's `main` only while that machine can take it (`mainId`).
    */
   main: string
+  /** That machine's folder of projects the clone goes into, where it has several (BTN-2126); blank — its main one (`mainRootOf`). */
+  mainRoot: string
   /** The fields typed by hand: a suggestion no longer overwrites them. */
   typed: Record<Suggested, boolean>
 }
@@ -68,6 +70,7 @@ export const EMPTY_FIELDS: WizardFields = {
   provider: '',
   machines: {},
   main: '',
+  mainRoot: '',
   typed: { key: false, name: false, trackerProject: false },
 }
 
@@ -213,7 +216,7 @@ export function draftOfFields(fields: WizardFields, defaultProfile = false): Pro
     provider: fields.provider === '' ? null : fields.provider,
     ...(fields.git ? { target: fields.target } : { git: false }),
     ...(ownFolder && !typed ? { folder: fields.folder.trim() } : {}),
-    ...(fields.git && fields.main !== '' ? { main: fields.main } : {}),
+    ...(fields.git && fields.main !== '' ? { main: fields.main, ...(fields.mainRoot !== '' && { mainRoot: fields.mainRoot }) } : {}),
   }
 }
 

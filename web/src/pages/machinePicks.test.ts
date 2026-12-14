@@ -15,6 +15,9 @@ import {
   machinesMissing,
   mainId,
   mainOf,
+  mainRootOf,
+  pickedRoot,
+  presentRoots,
   remoteOf,
   rowState,
   wizardMachines,
@@ -148,6 +151,47 @@ describe("the wizard's machines (BTN-1297)", () => {
     expect(hubAlso(picked, [hub, laptop, mini], null)).toBe(false)
     expect(machinesDraft(picked, [hub, laptop, mini], 'https://example.com/a.git', 'shop')).toEqual({ machines: [{ machine: 'laptop', folder: 'C:\\Users\\dev\\projects\\shop' }], here: true })
     expect(machinesDraft(fields({}), [hub], 'https://example.com/a.git', 'shop')).toEqual({})
+  })
+
+  describe('a machine with several folders of projects (BTN-2126)', () => {
+    const many: WizardMachine = { ...mini, roots: [{ folder: '/mnt/work' }, { folder: '/home/dev/projects' }, { folder: '/mnt/usb', missing: true }] }
+
+    it("reads the machine's list", () => {
+      const seen = view('mini', 'linux 6.8', '/home/dev/projects')
+      const machines = wizardMachines([card('mini')], [{ ...seen, about: { ...seen.about!, roots: many.roots! } }], 'linux')
+      expect(machines[0]?.roots).toEqual(many.roots)
+    })
+
+    it('offers the folders that are there, the main one picked until another is', () => {
+      expect(presentRoots(many)).toEqual(['/mnt/work', '/home/dev/projects'])
+      expect(presentRoots(mini)).toEqual(['/home/dev/projects'])
+      expect(presentRoots({ root: null })).toEqual([])
+      expect(pickedRoot(many)).toBe('/home/dev/projects')
+      expect(pickedRoot(many, '/mnt/work')).toBe('/mnt/work')
+      expect(pickedRoot(many, '/mnt/usb')).toBe('/home/dev/projects')
+      expect(pickedRoot(many, '/gone')).toBe('/home/dev/projects')
+    })
+
+    it('takes the first one there while the main one is missing, and the main one when none is', () => {
+      const unplugged = { root: '/mnt/usb', roots: [{ folder: '/mnt/usb', missing: true as const }, { folder: '/mnt/work' }] }
+      expect(pickedRoot(unplugged)).toBe('/mnt/work')
+      expect(pickedRoot({ root: '/mnt/usb', roots: [{ folder: '/mnt/usb', missing: true }] })).toBe('/mnt/usb')
+      expect(pickedRoot({ root: null })).toBeNull()
+    })
+
+    it('puts the project into the folder picked', () => {
+      expect(machineFolder({ folder: '', other: false, path: '', root: '/mnt/work' }, many, 'shop')).toBe('/mnt/work/shop')
+      expect(machineFolder({ folder: '', other: true, path: '/srv/shop', root: '/mnt/work' }, many, 'shop')).toBe('/srv/shop')
+    })
+
+    it("names the main machine's folder in the draft only when it is not the one the machine takes itself", () => {
+      const picked = { main: 'mini', mainRoot: '/mnt/work' }
+      expect(mainRootOf(fields(picked), [hub, many])).toBe('/mnt/work')
+      expect(mainRootOf(fields({ main: 'mini' }), [hub, many])).toBe('')
+      expect(mainRootOf(fields({ ...picked, main: '' }), [hub, many])).toBe('')
+      const unplugged = { ...many, root: '/mnt/usb' }
+      expect(mainRootOf(fields({ main: 'mini' }), [hub, unplugged])).toBe('/mnt/work')
+    })
   })
 
   it('wants a ticked machine with a folder that is not taken', () => {

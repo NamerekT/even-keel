@@ -10,6 +10,8 @@ import { taskRun } from '../../../src/sessions/runs.js'
 import type { FolderProbe, StateTooLarge } from '../../../src/link/view.js'
 import type { EvenKeelState, JobStep, MachineAbout, MachineCard, MachineInvite, MachineKind, MachinePage, MachineProject, MachineRequest, MachineSignIn, MachineView, PoolMachine, ProjectPool, StepJob } from '../../../src/state.js'
 import { localDay } from '../stats/period.js'
+import type { FakePlaceOf } from './fakeProjects.js'
+import { fakeRootViews, laptopRoots, outsideRoots, rootsAfter, WORK_ROOT } from './fakeRoots.js'
 
 /** A string issued in `dev:fake` is joined with this much later (BTN-1056). */
 const JOIN_MS = 3_000
@@ -27,7 +29,11 @@ const LONG_ROOT = '/home/example/projects/a-rather-long-folder-for-the-example-l
 const about = (host: string, patch: Partial<MachineAbout> = {}): MachineAbout => ({
   host, os: 'linux 6.8.0', evenKeel: '0.4.0', node: '24.11.0', git: '2.47.0', agents: { claude: '2.1.322', codex: null, opencode: null, copilot: null }, gitUser: true,
   gitName: 'John Doe', gitEmail: 'john.doe@example.com', root: '/home/example/projects', ...patch,
+  ...(patch.root !== null && !('roots' in patch) && { roots: [{ folder: patch.root ?? '/home/example/projects' }], cli: patch.cli ?? 'even-keel' }),
 })
+
+/** A machine older than the list of folders (BTN-2126): it reports one, and no command that adds another. */
+const ONE_ROOT: Partial<MachineAbout> = { roots: undefined, cli: undefined }
 
 /**
  * The machines elsewhere of `dev:fake` for the window that adds one (BTN-1056): with `?machines=…` the two of
@@ -54,20 +60,21 @@ export class FakeNetwork {
     // (BTN-1275); `container`: the laptop runs in a container, an older image the hub refused (BTN-1440); `pooled`: the
     // laptop is in every project's pool, with a long commit author and folder (BTN-1564); `pooledOff`: the same, the
     // laptop off in the first project's pool (BTN-1562); `tooLarge`: the laptop's state is over the link's limit (BTN-1560);
-    // `streamHeld`: a proxy holds the laptop's stream back, so it is offline for work (BTN-1844).
+    // `streamHeld`: a proxy holds the laptop's stream back, so it is offline for work (BTN-1844). The laptop has three
+    // folders of projects (BTN-2126), one in a container, and in `version` and `protocol` it is older than the list.
     const laptop: Partial<MachineAbout> =
       mode === 'nocli' ? { agents: {} }
-      : mode === 'nocliBox' ? { agents: {}, container: true }
-      : this.pooled ? { gitName: LONG_GIT.name, gitEmail: LONG_GIT.email, root: LONG_ROOT }
-      : mode === 'version' ? { evenKeel: '0.3.9', api: FAKE_API }
-      : mode === 'protocol' ? { evenKeel: '0.3.9', api: FAKE_API - 1 }
+      : mode === 'nocliBox' ? { agents: {}, container: true, cli: 'docker compose exec machine even-keel' }
+      : this.pooled ? { gitName: LONG_GIT.name, gitEmail: LONG_GIT.email, root: LONG_ROOT, roots: laptopRoots(LONG_ROOT), cli: 'even-keel' }
+      : mode === 'version' ? { evenKeel: '0.3.9', api: FAKE_API, ...ONE_ROOT }
+      : mode === 'protocol' ? { evenKeel: '0.3.9', api: FAKE_API - 1, ...ONE_ROOT }
       : mode === 'container' ? { evenKeel: '0.3.9', api: FAKE_API - 1, container: true, root: '/home/node/.local/share/even-keel/projects', follow: { to: '0.4.0', stuck: 'manual' } }
       : mode === 'follow' ? { api: FAKE_API - 1, commit: '4b1d2c3e5f60718293a4b5c6d7e8f90123456789', follow: { to: FAKE_HUB_COMMIT, stuck: 'failed' } }
       : mode === 'tooLarge' || mode === 'streamHeld' ? {}
-      : { gitUser: false, gitName: undefined }
+      : { gitUser: false, gitName: undefined, roots: laptopRoots('/home/example/projects'), cli: 'even-keel' }
     this.machines = [
       joined('machine-1', 'Example laptop', about('example-laptop', laptop), !['offline', 'follow', 'container', 'protocol', 'streamHeld'].includes(mode)),
-      joined('machine-2', 'Example desktop', about('example-desktop', { os: 'win32 10.0.26200', agents: { claude: '2.1.322', codex: '0.98.0' }, root: 'D:/Projects' }), true),
+      joined('machine-2', 'Example desktop', about('example-desktop', { os: 'win32 10.0.26200', agents: { claude: '2.1.322', codex: '0.98.0' }, root: 'D:/Projects', cli: 'node "D:/even-keel/dist/src/cli.js"' }), true),
     ]
     // The wizard's block (BTN-1297) shows each state of a row: a third machine, off the link.
     if (mode === 'signIn') this.machines.push(joined('machine-3', 'Example mini', about('example-mini', { os: 'darwin 24.1.0' }), false))
@@ -82,7 +89,12 @@ export class FakeNetwork {
   query(name: string, body: Record<string, unknown>): unknown {
     if (name === 'machines/list') return this.machines.map((machine) => ({ ...machine }))
     if (name === 'machines/pool') return this.poolOf(String(body.project))
-    if (name === 'machines/folder') return folderProbe(String(body.folder), String(body.remote ?? body.project ?? ''), this.completed.has(String(body.folder)))
+    if (name === 'machines/folder') {
+      const folder = String(body.folder)
+      // A path with `outside` is in none of the machine's folders of projects (BTN-2126).
+      if (folder.includes('outside')) return { state: 'taken', notice: outsideRoots(folder, this.aboutOf(String(body.machine))) } satisfies FolderProbe
+      return folderProbe(folder, String(body.remote ?? body.project ?? ''), this.completed.has(folder))
+    }
     if (name !== 'machines/invite') return undefined
     const id = `machine-${this.machines.length + 1}`
     const given = String(body.name ?? '').trim()
@@ -116,9 +128,13 @@ export class FakeNetwork {
     return { state: { ...state, machineRequests: state.machineRequests!.filter((each) => each !== asked) }, machine: id }
   }
 
+  private aboutOf(id: string): MachineAbout | null {
+    return this.machines.find((machine) => machine.id === id)?.about ?? null
+  }
+
   private rows(project: string): PoolMachine[] {
     const own: PoolMachine = { id: OWN, name: OWN_NAME, own: true, online: true, folder: this.repoOf(project), enabled: true, settings: {}, afterGreen: [] }
-    const laptop: PoolMachine = { id: 'machine-1', name: 'Example laptop', own: false, online: true, folder: `${LONG_ROOT}/${folderName(this.repoOf(project))}`, enabled: true, settings: {}, afterGreen: [] }
+    const laptop: PoolMachine = { id: 'machine-1', name: 'Example laptop', own: false, online: true, folder: `${project === 'XYZ' ? WORK_ROOT : LONG_ROOT}/${folderName(this.repoOf(project))}`, enabled: true, settings: {}, afterGreen: [] }
     // `pooledCommands` (BTN-1553): the laptop runs its own commands after a green main, the desktop none.
     const desktop: PoolMachine = { id: 'machine-2', name: 'Example desktop', own: false, online: true, folder: `D:/Projects/${folderName(this.repoOf(project))}`, enabled: true, settings: { afterGreenOff: true }, afterGreen: [] }
     const commands: PoolMachine = { ...laptop, settings: { afterGreen: OWN_AFTER_GREEN } }
@@ -147,7 +163,8 @@ export class FakeNetwork {
       .filter((machine) => machine.joinedAt !== null && machine.revokedAt === null && !machines.some((row) => row.id === machine.id))
       .map((machine) => {
         const root = machine.about?.root ?? '/home/example/projects'
-        return { id: machine.id, name: machine.name, own: false, online: machine.online, folder: `${root}/${folderName(this.repoOf(project))}`, root }
+        const roots = machine.about?.roots
+        return { id: machine.id, name: machine.name, own: false, online: machine.online, folder: `${root}/${folderName(this.repoOf(project))}`, root, ...(roots !== undefined && { roots }) }
       })
     const rows = machines.map((row) => ({ ...row, afterGreen: row.settings.afterGreenOff === true ? [] : (row.settings.afterGreen ?? FAKE_COMMANDS.afterGreen) }))
     return { machines: rows, others, servers: FAKE_SERVERS, commands: FAKE_COMMANDS }
@@ -179,12 +196,15 @@ export class FakeNetwork {
     return machineColors(Object.keys(names).map((id) => ({ id, color: this.colors.get(id) ?? null })))
   }
 
-  /** Where the wizard's field is read on the machine elsewhere `id` (BTN-2092): its system and projects folder. */
-  placeOf(id: string): { platform: NodeJS.Platform; dir: string } | undefined {
-    const about = this.machines.find((machine) => machine.id === id)?.about
-    if (about === undefined || about === null) return undefined
+  /**
+   * Where the wizard's field is read on the machine elsewhere `id` (BTN-2092): its system and its projects folder, the
+   * one picked in the draft (`mainRoot`) or the main one; `outside` refuses a path in none of them (BTN-2126).
+   */
+  placeOf(id: string, mainRoot?: string): FakePlaceOf | undefined {
+    const about = this.aboutOf(id)
+    if (about === null) return undefined
     const platform = about.os.split(' ')[0] as NodeJS.Platform
-    return { platform, dir: about.root ?? (platform === 'win32' ? 'C:/Projects' : '/home/example/projects') }
+    return { platform, dir: mainRoot ?? about.root ?? (platform === 'win32' ? 'C:/Projects' : '/home/example/projects'), outside: (folder) => outsideRoots(folder, about) }
   }
 
   /**
@@ -297,7 +317,8 @@ export class FakeNetwork {
       const row = pools(project)?.find((each) => each.id === id)
       return {
         project,
-        folder: row?.folder ?? `${report.root ?? '/home/example/projects'}/${folderName(this.repoOf(project))}`,
+        // Another main folder moves no project: the first of the list is the one it was joined with.
+        folder: row?.folder ?? `${report.roots?.[0]?.folder ?? report.root ?? '/home/example/projects'}/${folderName(this.repoOf(project))}`,
         enabled: (row?.enabled ?? true) && !(this.mode === 'pooledOff' && id === 'machine-1' && index === 0),
         packagesBlocked: id === 'machine-1' && index === 0,
         packagesPause: null,
@@ -326,6 +347,7 @@ export class FakeNetwork {
       ...(!own && this.buildOf(report, view?.online === true, id)),
       ...(!own && { memory: this.memory.get(id) ?? (id === 'machine-1' && state.projects.length > 0 ? [{ project: state.projects.at(-1)!, folder: '/home/example/hand/notes' }] : []) }),
       ownConfig: this.ownConfigs.has(id),
+      ...(!own && { roots: fakeRootViews(report, projects) }),
     }
   }
 
@@ -372,6 +394,11 @@ export class FakeNetwork {
     }
     if (name === 'machines/memory') {
       this.memory.set(String(body.machine), body.folders as NonNullable<MachinePage['memory']>)
+      this.changed()
+      return true
+    }
+    if (name === 'machines/mainFolder' || name === 'machines/removeFolder') {
+      this.machines = this.machines.map((machine) => (machine.id === body.machine && machine.about !== null ? { ...machine, about: rootsAfter(machine.about, name, String(body.folder)) } : machine))
       this.changed()
       return true
     }

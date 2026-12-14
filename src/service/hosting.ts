@@ -338,6 +338,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       ctx.hub.broadcast('machines', { changedAt: Date.now() })
     },
     setGitIdentity: (machine, name, email) => network.gitIdentity(machine, name, email),
+    setMainFolder: (machine, folder) => network.setMainFolder(machine, folder),
+    removeFolder: (machine, folder) => network.removeFolder(machine, folder),
     version: installed(root).version,
     hubBuild: ctx.machineLink.hubBuild,
     updates: ctx.machineLink.updates,

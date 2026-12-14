@@ -198,7 +198,12 @@ export const en = {
   'machines.unknown': () => 'There is no such machine, or its connection string was revoked',
   'machines.requestGone': () => 'This request to join is no longer waiting: it expired, or another tab decided it. Run the join on the machine again if it still should join',
   'machines.notJoined': () => 'The machine has not joined yet: run the join command with its connection string on it first',
-  'machines.noRoot': () => 'The machine has no folder of projects: join it again with --root naming one',
+  'machines.noRoot': () => 'The machine has no folder of projects: add one on the machine itself, the command is on its page',
+  'machines.folderUnknown': (p: { folder: string }) => `${p.folder} is no longer among the machine's folders of projects`,
+  'machines.folderMissing': (p: { folder: string }) => `${p.folder} is not on the machine's disk now, so projects cannot be cloned into it: connect its disk first`,
+  'machines.folderMain': (p: { folder: string }) => `${p.folder} is the machine's main folder of projects: make another folder the main one first`,
+  'machines.folderHolds': (p: { folder: string; projects: string }) => `${p.folder} holds projects connected to the machine (${p.projects}): it stays in the list while they are there`,
+  'machines.foldersOld': (p: { name: string }) => `Machine ${p.name} runs an older Even Keel that keeps only one folder of projects: update it first`,
   'machines.unknownProject': () => 'There is no such project here',
   'machines.memoryOwn': () => "The hub's own machine keeps the hub's copies of every project's memory: there is no folder to bind on it",
   'machines.badSettings': () => "The machine's settings in the project are not commands and servers: reload the page and set them again",
@@ -264,7 +269,11 @@ export const en = {
   'pool.noPush': (p: { remote: string }) => `The machine may not push to ${p.remote}: give its git account the right to push to the repository, then Retry`,
   'pool.folderNotEmpty': (p: { folder: string }) => `${p.folder} on the machine is not empty: a clone goes only into an empty folder, so name another one`,
   'pool.foreignRepo': (p: { folder: string; remote: string }) => `${p.folder} on the machine holds another repository: none of its remotes is ${p.remote}, so name another folder`,
-  'pool.outside': (p: { folder: string; root: string }) => `${p.folder} is outside the machine's folder of projects ${p.root}: Even Keel touches nothing on the machine outside it, so name a folder inside it`,
+  // `root` names every folder of projects there; `command` adds this one, the page shows it to copy (`addFolderOf`).
+  'pool.outside': (p: { folder: string; root: string; command?: string }) =>
+    p.command === undefined
+      ? `${p.folder} is outside the machine's folder of projects ${p.root}: Even Keel touches nothing on the machine outside it, so name a folder inside it`
+      : `${p.folder} is in none of the machine's projects folders (${p.root}): name a folder inside one, or add this one with a command on the machine itself`,
   'pool.ownMachine': () => 'This is the hub\'s own machine: its folder of the project is the one on the Repository tab',
   'pool.notInPool': () => 'The machine is not in this project\'s pool: connect it first',
   'pool.offline': (p: { name: string }) => `Machine ${p.name} is not connected to the hub now: Retry once it is back`,

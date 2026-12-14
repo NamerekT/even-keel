@@ -14,6 +14,8 @@ describe('the routes of a machine page (BTN-1272)', () => {
         capacity: async (machine, capacity) => void calls.push(['capacity', machine, capacity]),
         color: async (machine, color) => void calls.push(['color', machine, color]),
         gitIdentity: async (machine, name, email) => void calls.push(['git', machine, name, email]),
+        mainFolder: async (machine, folder) => void calls.push(['main', machine, folder]),
+        removeFolder: async (machine, folder) => void calls.push(['remove', machine, folder]),
         update: async (machine) => void calls.push(['update', machine]),
         ownConfig: async (machine, on) => void calls.push(['ownConfig', machine, on]),
       },
@@ -27,6 +29,10 @@ describe('the routes of a machine page (BTN-1272)', () => {
       expect((await post('machines/color', { machine: 'srv' })).status).toBe(400)
       expect((await post('machines/gitIdentity', { machine: 'srv', name: 'John Doe', email: 'john@example.com' })).status).toBe(200)
       expect((await post('machines/gitIdentity', { machine: 'srv', name: 'John Doe' })).status).toBe(400)
+      // The machine's folders of projects (BTN-2126).
+      expect((await post('machines/mainFolder', { machine: 'srv', folder: '/mnt/disk' })).status).toBe(200)
+      expect((await post('machines/removeFolder', { machine: 'srv', folder: '/srv/old' })).status).toBe(200)
+      expect((await post('machines/removeFolder', { machine: 'srv' })).status).toBe(400)
       // "Update" to the hub's build (BTN-1609).
       expect((await post('machines/update', { machine: 'srv' })).status).toBe(200)
       expect((await post('machines/update', {})).status).toBe(400)
@@ -39,6 +45,8 @@ describe('the routes of a machine page (BTN-1272)', () => {
         ['color', 'srv', '#a08060'],
         ['color', 'srv', null],
         ['git', 'srv', 'John Doe', 'john@example.com'],
+        ['main', 'srv', '/mnt/disk'],
+        ['remove', 'srv', '/srv/old'],
         ['update', 'srv'],
         ['ownConfig', 'srv', true],
       ])

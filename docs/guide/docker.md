@@ -180,6 +180,7 @@ Then, from the hub's page:
 - **The agents' CLIs.** The image carries none, and on **Yours**, the default, the machine has none. A provider on **Checked** downloads its copy on the machine by itself once the hub's own copy is downloaded; until then the pause names the machine — download the copy on the hub, and the machine follows. **Latest** works the same way, except that each machine asks for the newest release itself, so for up to 15 minutes after a release it may run another version than the hub. In the machine's **Add account** window, the tile of an agent with no CLI offers **Switch to checked** and **Download the latest**, the same buttons as on the hub; either moves the hub's sessions of that agent too. **Switch to checked** asks to download the copy on the hub first, and **Cancel** changes nothing. A provider on **Yours** needs its CLI in an image of your own.
 - **The git author.** **Set name and e-mail** on the machine's page (under **On the machine**), or **Commit author** in the project's settings of that machine, opens a window filled with the hub's own.
 - **SSH keys** are mounted as for the hub [above](#git-author-and-remotes); accounts are signed in to from the hub's page.
+- **One more projects folder** is a volume mounted into the `machine` service, then `docker compose exec machine even-keel folders add <the folder in the container>` ([Projects folders of a machine](hub-machine.md#projects-folders-of-a-machine)).
 
 ### Hub and machine on one host
 

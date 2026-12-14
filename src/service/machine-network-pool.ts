@@ -1,11 +1,13 @@
 import type { CloneProgress } from '../git/clone-progress.js'
 import type { MachineRecord } from '../link/hub-store.js'
 import { ASSIGN_COMMAND } from '../link/protocol.js'
+import { rootsOf } from '../link/roots.js'
 import type { MachineProjectSettings, ProjectPool } from '../link/view.js'
 import type { MachineFolders } from '../machine/services.js'
-import { fail } from '../notice/notice.js'
+import { fail, NoticeError } from '../notice/notice.js'
 import type { RunLevel } from '../sessions/runs.js'
-import { insideRoot, type NetworkHost, type PoolTarget } from './machine-network-options.js'
+import type { NetworkHost, PoolTarget } from './machine-network-options.js'
+import { outsideRoots } from './machine-roots.js'
 import { afterGreenOn, settingsColumn, settingsFromColumn } from './machine-settings.js'
 
 /** The projects of the machine's pool, each with its folder there and whether the machine takes its tasks. */
@@ -23,8 +25,8 @@ export async function foldersOf(host: NetworkHost, machine: string): Promise<Arr
 }
 
 /**
- * Puts the machine into the pools of the projects and tells it the folder of each: inside its folder of projects,
- * named as on the hub. The machine agrees to it by itself; a folder outside its root it refuses.
+ * Puts the machine into the pools of the projects and tells it the folder of each: inside its main folder of projects,
+ * named as on the hub. The machine agrees to it by itself; a folder outside its folders of projects it refuses.
  */
 export async function attach(host: NetworkHost, machine: string, projects: string[]): Promise<void> {
   const record = await host.foreign(machine)
@@ -77,6 +79,7 @@ export async function pool(host: NetworkHost, project: string): Promise<ProjectP
         online: online(record),
         folder: folderIn(record, null),
         root: record.id === own ? null : (record.about?.root ?? null),
+        ...(record.id !== own && { roots: rootsOf(record.about) }),
       })),
     servers: host.options.servers?.(project) ?? [],
     ...(settings !== undefined && { commands: { beforeStart: settings.beforeStart, check: settings.check, afterGreen: settings.afterGreen } }),
@@ -161,14 +164,15 @@ export async function setEnabled(host: NetworkHost, project: string, machine: st
   await poolChanged(host, machine)
 }
 
-/** A machine elsewhere the project may be connected to: joined, with a folder of projects; the own one is refused. */
+/** A machine elsewhere the project may be connected to: joined, with its folders of projects; the own one is refused. */
 export async function target(host: NetworkHost, machine: string): Promise<PoolTarget> {
   if (machine === host.options.own()) throw fail('pool.ownMachine', {})
   const record = await host.foreign(machine)
   if (record.joinedAt === null) throw fail('machines.notJoined', {})
   const root = record.about?.root ?? null
   if (root === null) throw fail('machines.noRoot', {})
-  return { id: record.id, name: record.name, root }
+  const cli = record.about?.cli
+  return { id: record.id, name: record.name, root, roots: rootsOf(record.about).map((each) => each.folder), ...(cli !== undefined && { cli }) }
 }
 
 /** The folders group of a machine connected now. */
@@ -195,7 +199,8 @@ export function watchClone(host: NetworkHost, machine: string, project: string, 
  * `copyFrom` — a machine of the pool whose own values in the project this one takes (BTN-994).
  */
 export async function place(host: NetworkHost, target: PoolTarget, project: string, folder: string, copyFrom?: string): Promise<boolean> {
-  if (!insideRoot(folder, target.root)) throw fail('pool.outside', { folder, root: target.root })
+  const outside = outsideRoots(folder, target)
+  if (outside !== undefined) throw new NoticeError(outside)
   const { rows } = await host.options.db.query<{ enabled: boolean }>('select enabled from project_machines where project_id = $1 and machine_id = $2', [project, target.id])
   await host.options.db.query(
     `insert into project_machines (project_id, machine_id, enabled, folder) values ($1, $2, false, $3)

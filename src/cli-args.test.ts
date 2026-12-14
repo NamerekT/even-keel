@@ -30,6 +30,13 @@ describe('commandOf', () => {
     expect(commandOf(['status', 'now'])).toEqual({ command: 'help', error: 'status takes no arguments' })
   })
 
+  it('adds a folder of projects, one a run', () => {
+    expect(commandOf(['folders', 'add', 'D:\\My projects'])).toEqual({ command: 'folders', add: 'D:\\My projects' })
+    for (const rest of [[], ['add'], ['add', 'D:\\My', 'projects'], ['remove', '/srv']]) {
+      expect(commandOf(['folders', ...rest])).toEqual({ command: 'help', error: expect.stringContaining('folders takes: add <folder>') })
+    }
+  })
+
   it('installs a machine of a hub with its string, its folder of projects and, on Windows, as the service', () => {
     expect(commandOf(['install', '--machine', 'ekm1.abc'])).toEqual({ command: 'install', machine: { line: 'ekm1.abc', root: null }, service: false })
     expect(commandOf(['install', '--root', '/srv/projects', '--machine', 'ekm1.abc'])).toEqual({

@@ -69,6 +69,8 @@ export interface MachineServicesDeps {
   checkouts?: () => void
   /** The installation's update to the hub's build (BTN-1609); absent — the hub's own machine, which the hub never asks. */
   update?: MachineServices['update']
+  /** The machine's folders of projects (BTN-2126); absent — the hub's own machine, whose projects lie anywhere. */
+  roots?: MachineServices['roots']
 }
 
 /** What a chat message into a session's inbox needs on the machine (`tellMail`, BTN-1322). */
@@ -209,6 +211,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       moved: () => deps.checkouts?.(),
     }),
     update: deps.update ?? noUpdate,
+    roots: deps.roots ?? noRoots,
     history: {
       task: async (task, sessionIds) =>
         taskSessionsHere({ views: ctx.sessions, owners: (sessionId) => ctx.owners.of(sessionId), compactions: ctx.monitor.compactionCounts() }, task, sessionIds),
@@ -235,6 +238,11 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
 /** The hub's own machine runs the hub's build by definition: an ask is answered as an installation that cannot move. */
 const noUpdate: MachineServices['update'] = {
   follow: async (build) => ({ to: build.commit ?? build.evenKeel ?? '', stuck: 'manual' }),
+}
+
+const noRoots: MachineServices['roots'] = {
+  setMain: () => Promise.reject(new Error("the hub's own machine has no folders of projects")),
+  remove: () => Promise.reject(new Error("the hub's own machine has no folders of projects")),
 }
 
 const noChats: MachineServices['chats'] = {
