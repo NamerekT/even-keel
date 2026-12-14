@@ -23,7 +23,7 @@ This file holds only the rules and traps every session needs. How things are bui
 | `docs/web.md` | the interface, translation and message codes, live config, `dev:fake` |
 | `docs/design.md` | how the page looks: tokens, the CSS test, shared blocks, the check of a screen |
 | `docs/settings.md` | every setting and its levels (Even Keel, project, task label) |
-| `docs/stats.md` | the `/stats` page, its server and URLs |
+| `docs/stats.md` | the `/stats` page |
 | `docs/badge.md` | the README badge and its Worker |
 | `docs/notify.md` | notifications to outside channels: events, quiet hours, actions |
 | `docs/tally.md` | the Tally collector and its database: sources, schema, steps, views, rule versions |
