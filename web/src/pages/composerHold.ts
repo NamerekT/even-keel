@@ -24,17 +24,29 @@ export function answeredAsks(lines: readonly FeedLine[]): Set<string> {
   return new Set(lines.flatMap((line) => (line.answers?.ask === undefined ? [] : [line.answers.ask])))
 }
 
+/** A send shown in the feed before the server answered it. */
+export interface Echo {
+  /**
+   * Marks it as failed. `landing` — the service did not answer, so the message may have reached the session all the
+   * same: the copy still lands on its line, and then `landing` runs once (BTN-1847).
+   */
+  retract: (landing?: () => void) => void
+  /** The server took it: all the delivery a decision on a tool call has (BTN-2131). */
+  taken: () => void
+}
+
 /**
- * Sends a reply already shown: `show` puts it in place before the server answers and gives what takes it back on a
- * refusal; `landing` tells, after the refusal, what runs if the reply reaches the session all the same (BTN-1847).
+ * Sends a reply already shown: `show` puts it in place before the server answers; `landing` tells, after a refusal,
+ * what runs if the reply reaches the session all the same.
  */
 export async function sendAhead(
-  show: () => (landing?: () => void) => void,
+  show: () => Echo,
   send: () => Promise<boolean>,
   landing: () => (() => void) | undefined = () => undefined,
 ): Promise<boolean> {
-  const retract = show()
+  const echo = show()
   const ok = await send()
-  if (!ok) retract(landing())
+  if (ok) echo.taken()
+  else echo.retract(landing())
   return ok
 }

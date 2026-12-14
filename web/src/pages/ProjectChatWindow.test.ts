@@ -773,3 +773,32 @@ it('denies the call by its button', async () => {
     answers: { [ask.questions[0]!.question]: ask.questions[0]!.options[1]!.label },
   })))
 })
+
+it.each(['allow', 'deny'] as const)('shows what the session runs at once after %s, under a delivered mark: the turn goes on with no new line of it (BTN-2131)', async (press) => {
+  const { host, session, rerender } = await permission()
+  let take!: () => void
+  command.mockReturnValueOnce(new Promise<void>((done) => { take = done }))
+  await act(async () => button(host, t.session.chat.permission[press]).click())
+  const mark = () => host.querySelector('.transcript__entry--answer .delivery')?.classList
+  await vi.waitFor(() => expect(mark()).toContain('delivery--delivering'))
+  await act(async () => take())
+  expect(mark()).toContain('delivery--delivered')
+  Object.assign(session, { ask: null, asking: false, lamp: 'working', waitingFor: null })
+  transcript.mockResolvedValue({ lines: [], turn: { startedAt: card.lastAt, tool: 'Bash npm test', queued: [] } })
+  await act(async () => changed())
+  await rerender()
+  expect(host.querySelector('.transcript__turn-text')?.textContent).toBe(t.session.chat.running('Bash npm test'))
+})
+
+it('keeps the turn line off while an ordinary answer is on its way: it restarts the session (BTN-188)', async () => {
+  const { host, session, rerender } = await asked()
+  await act(async () => host.querySelector<HTMLInputElement>('.ask__option input')!.click())
+  command.mockResolvedValueOnce(undefined)
+  await act(async () => panelButton(host, t.session.chat.submit).click())
+  Object.assign(session, { ask: null, asking: false, lamp: 'working', waitingFor: null })
+  transcript.mockResolvedValue({ lines: [], turn: { startedAt: card.lastAt, tool: 'Bash npm test', queued: [] } })
+  await act(async () => changed())
+  await rerender()
+  expect(host.querySelector('.transcript__entry--answer .delivery')?.classList).toContain('delivery--delivering')
+  expect(host.querySelector('.transcript__turn-text')).toBeNull()
+})

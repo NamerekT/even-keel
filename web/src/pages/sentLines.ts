@@ -1,6 +1,7 @@
 import type { Mail, MailReason } from '../../../src/sessions/mail.js'
 import { promptText } from '../../../src/sessions/promptText.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
+import type { Decision } from './askPick.js'
 import { withUserMessage } from './chatHandover.js'
 import { fileName } from './feedLine.js'
 
@@ -11,6 +12,10 @@ export interface SentLine {
   /** Number of transcript lines already present at a local send. */
   after: number
   midTurn: boolean
+  /** It decides a tool call waiting to be approved: the turn goes on, and the transcript gets no line of it (BTN-2131). */
+  decision?: Decision
+  /** The service took that decision. */
+  taken?: boolean
   first?: boolean
   failed?: boolean
   returned?: MailReason
@@ -37,6 +42,10 @@ export interface SentLine {
 
 /** Whether a send can still find its line: not failed, or failed without an answer from the service. */
 export const mayLand = (each: SentLine): boolean => !each.failed || each.landing !== undefined
+
+/** Whether a decision is all there: words beside "Allow" go on to the session as a message of their own, beside "Deny" they are its reason. */
+const decided = (each: SentLine): boolean =>
+  each.taken === true && (each.decision === 'deny' || (each.line.text === '' && !each.line.files?.length))
 
 export type Delivery = 'delivering' | 'delivered' | 'failed'
 
@@ -129,7 +138,7 @@ export function sentFeed(lines: FeedLine[], sent: SentLine[]) {
   for (const each of unread) {
     const line = each.failed ? { ...each.line, answers: undefined } : each.line
     if (each.failed && !line.text && !line.files?.length) continue
-    marks.set(line, { key: 'sent-' + each.id, delivery: each.failed ? 'failed' : 'delivering', ...(each.returned && { reason: each.returned }) })
+    marks.set(line, { key: 'sent-' + each.id, delivery: each.failed ? 'failed' : decided(each) ? 'delivered' : 'delivering', ...(each.returned && { reason: each.returned }) })
     const later = shown.findIndex((other, index) => index >= afterOf(each) && other.at > line.at)
     const place = later < 0 ? shown.length : later
     const bucket = pending.get(place) ?? []

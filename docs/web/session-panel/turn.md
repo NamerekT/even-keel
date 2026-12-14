@@ -21,6 +21,7 @@ BTN-188. An answer stops the session and resumes it with the answer (7–10 s), 
 - **What the window knows**: the last reply sent from this window (browser clock), the chain's delivery in progress (`ChainBlock.answering`, the `starting` of a `CurrentTask` that is `answering`) and the journal's last answer to the session (`TaskSession.answeredAt`, also written for a session answered after its chain stopped, `deliverLoose`, and for a tracker comment's answer).
 - **Landed** once the transcript has a turn begun at or after the answer, or a prompt or an answer line written after it, or three minutes passed (the hold of `ResumeHolds`); while the chain still delivers it, it has not.
 - **The clock** runs from the send, and the turn the answer began goes on counting from it — "Thinking" with the same count, no jump back when the prompt lands; a turn begun more than three minutes after the answer counts from its own prompt.
+- **Allow and Deny are no such answer** (BTN-2131). A decision on a waiting tool call ([Permission dialogs](../../sessions/chat.md#permission-dialogs-btn-269)) neither stops nor resumes the session and leaves no reply in its transcript, so there is nothing to wait for: the window leaves it out of `answers` (`decisionOf`, `web/src/pages/askPick.ts`), the journal marks its entry `approval` and `answeredAt` does not move, so a window reopened or on another device does not wait either. The line tells the running command as soon as the session works again, its clock from the start of the turn.
 - **Codex** is the same: its answer is a new `codex exec resume`, the new turn begins at its `task_started`.
 - **dev:fake**: an answer from the chat stays in the delivery phase for three minutes, since the fake transcript gets no new prompt.
 
@@ -29,7 +30,7 @@ BTN-188. An answer stops the session and resumes it with the answer (7–10 s), 
 `DeliveryMark` in `web/src/pages/DeliveryMark.tsx`, `sentFeed` in `web/src/pages/sentLines.ts`, in the task's chat and the project chat alike. Under every user bubble, left of its time, an icon:
 
 - **a muted clock** while a sent or queued message is awaiting its transcript line ("Delivering"; its hands turn, and stand with reduced motion). The send itself — `deliver` of `useLive`, `web/src/live/actions.ts` — stays off the top bar, which a delivery of minutes would leave running (BTN-1393);
-- **two green checks** once the transcript holds it ("Delivered at HH:MM", the transcript line's time; every user line of the transcript shows them);
+- **two green checks** once the transcript holds it ("Delivered at HH:MM", the transcript line's time; every user line of the transcript shows them), or, for Allow and Deny, once the service took the decision: the transcript gets no line of it (BTN-2131). Words or files sent with Allow go on as a message of their own, so that bubble keeps the clock until they land; with Deny the words are its reason;
 - **a red sign** when the server refused it ("Not delivered").
 
 The words are the icon's tip (`Tipped`), never a `title`.

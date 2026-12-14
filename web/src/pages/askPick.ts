@@ -42,6 +42,15 @@ export function permissionAnswer(ask: Ask, label: string): AskAnswers {
   return { [ask.questions[0]!.question]: label }
 }
 
+export type Decision = 'allow' | 'deny'
+
+/** What `answers` decide about the tool call `ask` puts to the user, as `permissionMove` reads them; `undefined` — `ask` is no such call. */
+export function decisionOf(ask: Ask | null, answers: AskAnswers): Decision | undefined {
+  if (ask?.permission === undefined) return undefined
+  const question = ask.questions[0]!
+  return answers[question.question] === question.options[0]!.label ? 'allow' : 'deny'
+}
+
 /** The preview an option shows under its description: its own, and only while it is chosen (BTN-1962). */
 export function shownPreview(option: AskOption, pick: Pick): string | undefined {
   return pick.labels.includes(option.label) ? option.preview : undefined

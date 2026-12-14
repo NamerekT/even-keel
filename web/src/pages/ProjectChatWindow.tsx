@@ -14,7 +14,7 @@ import { ContinuedIcon } from '../ui/icons.js'
 import { MoreMenu, type MoreItem } from '../ui/MoreMenu.js'
 import { AskPanel } from './AskPanel.js'
 import type { AskAnswers } from '../../../src/sessions/ask.js'
-import { askAnswers, NO_PICK, permissionAnswer, pickAnswer, type Pick } from './askPick.js'
+import { askAnswers, decisionOf, NO_PICK, permissionAnswer, pickAnswer, type Pick } from './askPick.js'
 import { PackagesBanner } from './PackagesBanner.js'
 import { usePackagesClosed } from './packagesClosed.js'
 import { PermissionBanner } from './PermissionBanner.js'
@@ -217,14 +217,15 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const off = locked !== null || sending || !ready
   const submit = async (given?: AskAnswers) => {
     const answers = given ?? (ask === null ? {} : askAnswers(ask, picks))
-    const retract = parts.onSent(asking ? sentLine(ask.id, answers, '', []) : sentLine(ask?.id ?? null, answers, text, files), asking ? [] : files, midTurn)
+    const echo = parts.onSent(asking ? sentLine(ask.id, answers, '', []) : sentLine(ask?.id ?? null, answers, text, files), asking ? [] : files, midTurn, decisionOf(ask, answers))
     if (ask !== null) setPending(ask.id)
     const ok = await send(async (message, sendId) => deliver('chats/send', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), sendId }), mailing, asking)
     if (ok) {
+      echo.taken()
       if (!asking) command.current?.sent()
       onChanged()
     } else {
-      retract(landing())
+      echo.retract(landing())
       setPending(null)
     }
   }
@@ -237,7 +238,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   // A first message the session never got goes again in place of the reply, which the server decides (EKR-200).
   const goOn = async () => {
     const shown = chat.unsent === true && chat.last?.from === 'user' ? chat.last.text : CHAT_CUT_OFF_REPLY
-    const retract = parts.onSent(sentLine(null, {}, shown, []), [], false)
+    const { retract } = parts.onSent(sentLine(null, {}, shown, []), [], false)
     const ok = await send((_message, sendId) => deliver('chats/send', { id: chat.id, text: CHAT_CUT_OFF_REPLY, answers: {}, files: [], sendId, goOn: true }), false, true)
     if (ok) {
       setCutOffClosed(chat.sessionId)

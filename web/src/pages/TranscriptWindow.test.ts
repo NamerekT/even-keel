@@ -2,8 +2,10 @@
 import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { permissionAsk } from '../../../src/sessions/permission.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { SessionView } from '../../../src/state.js'
+import { t } from '../i18n/index.js'
 import { LOADER_MS } from '../ui/loaderPhase.js'
 import type { Draft } from './chatDraft.js'
 import { TranscriptWindow, type ChatTarget } from './TranscriptWindow.js'
@@ -168,6 +170,26 @@ it("a project chat's waiting question unfolds into the open card too: its sessio
   const line = [...feed.querySelectorAll('.tools__text')].find((each) => each.textContent === 'Asking: Order')
   await act(async () => line!.closest('button')!.click())
   expect(feed.querySelector('.ask-card--open')).not.toBeNull()
+})
+
+it.each(['allow', 'deny'] as const)("a task chat shows what the session runs at once after %s, under a delivered mark (BTN-2131)", async (press) => {
+  const ask = permissionAsk('tool-1', 'Bash', { command: 'npm test' }, 'en')
+  tick(50)
+  const window = (over: Partial<SessionView>) => {
+    const chat: ChatTarget = {
+      project: 'project-1', task: 'BTN-1', session: session(over), aside: false, renews: false,
+      scale: { warn: 50, danger: 90 }, answeredAt: null, delivering: false, handover: null,
+    }
+    return createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, chat, task: { key: 'BTN-1', title: 'Tests', project: 'project-1' }, onClose: () => {} })
+  }
+  await open(window({ lamp: 'waiting', asking: true, ask, waitingFor: 'permission prompt' }))
+  const pressed = [...host.querySelectorAll<HTMLButtonElement>('.permission button')].find((each) => each.textContent === t.session.chat.permission[press])!
+  await act(async () => pressed.click())
+  transcript.mockResolvedValue({ lines: [], turn: { startedAt: at, tool: 'Bash npm test', queued: [] } })
+  await act(async () => changed())
+  await draw(window({}))
+  expect(host.querySelector('.transcript__entry--answer .delivery')?.classList).toContain('delivery--delivered')
+  expect(host.querySelector('.transcript__turn-text')?.textContent).toBe(t.session.chat.running('Bash npm test'))
 })
 
 it('marks the feed as gone under the head only while it is scrolled off its top, for the head to cast its shadow (BTN-1956)', async () => {

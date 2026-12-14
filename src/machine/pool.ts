@@ -112,6 +112,7 @@ export function machinePool(deps: PoolDeps): MachinePort {
     midTurn: (task) => ofTask(task).midTurn(task),
     shell: (task) => ofTask(task).shell(task),
     asked: (task) => ofTask(task).asked(task),
+    ...(first.approving === undefined ? {} : { approving: (task: string) => ofTask(task).approving?.(task) === true }),
     ...(first.silentSince === undefined ? {} : { silentSince: (task: string) => ofTask(task).silentSince?.(task) ?? null }),
     limited: (task) => ofTask(task).limited(task),
     ...(first.overage === undefined ? {} : { overage: (task: string) => ofTask(task).overage?.(task) }),

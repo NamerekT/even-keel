@@ -65,7 +65,7 @@ describe('sendAhead', () => {
     const done = sendAhead(
       () => {
         order.push('shown')
-        return () => order.push('retracted')
+        return { retract: () => order.push('retracted'), taken: () => order.push('taken') }
       },
       () => {
         order.push('sent')
@@ -75,13 +75,13 @@ describe('sendAhead', () => {
     expect(order).toEqual(['shown', 'sent'])
     resolve(true)
     expect(await done).toBe(true)
-    expect(order).toEqual(['shown', 'sent'])
+    expect(order).toEqual(['shown', 'sent', 'taken'])
   })
 
   it('takes the reply back when the server refuses it, so the question returns', async () => {
     const order: string[] = []
     const ok = await sendAhead(
-      () => () => order.push('retracted'),
+      () => ({ retract: () => order.push('retracted'), taken: () => order.push('taken') }),
       async () => false,
     )
     expect(ok).toBe(false)

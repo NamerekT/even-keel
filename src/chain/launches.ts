@@ -36,7 +36,7 @@ export interface TaskSession {
   resumed: number
   /** The user's answers that resumed it. */
   answers: number
-  /** When the service began delivering the last of them. */
+  /** When the service began delivering the last of them that resumed it: a decision on a waiting tool call did not (BTN-2131). */
   answeredAt?: string
   left?: { at: string; reason: ReleaseReason; blockers: string[] }
   replaced?: { at: string; how: HandOver | 'relay'; cause?: RelayCause }
@@ -139,7 +139,7 @@ export function taskSessions(
       if (entry.reason === 'resume') known.resumed++
       if (entry.reason === 'answer') {
         known.answers++
-        known.answeredAt = entry.at
+        if (!entry.approval) known.answeredAt = entry.at
       }
       continue
     }

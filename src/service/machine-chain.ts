@@ -91,6 +91,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       return view !== undefined && agentOfSession(ctx.agents, view.sessionId)?.status === 'shell'
     },
     asked: (task) => ctx.liveView(task)?.ask?.id ?? null,
+    approving: (task) => ctx.liveView(task)?.ask?.permission !== undefined,
     limited: (task) => ctx.monitor.limited(task),
     overage: (task) => {
       const session = ctx.monitor.handoff(task)
