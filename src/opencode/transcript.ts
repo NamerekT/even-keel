@@ -306,7 +306,7 @@ class SessionFold {
   private pushError(at: string, error: Json): void {
     const brief = flatten(errorText(error), TEXT_LIMIT)
     const full = JSON.stringify(error)
-    const kind = MODEL_REFUSAL.test(full) ? 'model' : CREDIT_TEXT.test(brief) || CREDIT_TEXT.test(full) ? 'credit' : isSpendingLimit(brief) || isSpendingLimit(full) ? 'spend' : isTransientError(full) ? 'transient' : LIMIT_TEXT.test(brief) || limitError(error) ? 'limit' : 'error'
+    const kind = MODEL_REFUSAL.test(full) ? 'model' : !upstreamPool(full) && (CREDIT_TEXT.test(brief) || CREDIT_TEXT.test(full)) ? 'credit' : isSpendingLimit(brief) || isSpendingLimit(full) ? 'spend' : isTransientError(full) ? 'transient' : LIMIT_TEXT.test(brief) || limitError(error) ? 'limit' : 'error'
     const refused = /The '([^']+)' model is not supported/i.exec(full)?.[1]
     const diagnostic = kind === 'model' ? notice('chain.modelUnavailable', { model: this.model ?? (refused === undefined ? 'OpenAI' : `openai/${refused}`), agent: 'OpenCode' }) : error.evenKeelStreamError === true && kind === 'error' ? notice('opencode.streamError', {}) : undefined
     const text = diagnostic === undefined ? brief : englishOf(diagnostic)
@@ -369,6 +369,14 @@ function sizeOf(tool: string, input: Json): EditSize | undefined {
 /** A 429, or OpenCode Zen's spent free allowance (`FreeUsageLimitError`) named anywhere in the answer, worded as it may be. */
 function limitError(error: Json): boolean {
   return record(error.data)?.statusCode === 429 || LIMIT_TYPE.test(JSON.stringify(error))
+}
+
+/**
+ * OpenRouter's temporary refusal of a shared upstream pool: its response body carries the upstream provider's own
+ * answers (`metadata.previous_errors`), which may speak of a quota or billing that is not the key's.
+ */
+function upstreamPool(full: string): boolean {
+  return /upstream_provider_shared_pool/.test(full)
 }
 
 function errorText(error: Json): string {
