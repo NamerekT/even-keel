@@ -47,6 +47,9 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
   useEffect(() => {
     placed.current = true
   }, [])
+  // The draft the chat opened with does not rise on a phone either (BTN-2128): the row is in two tiers from the first frame.
+  const opened = useRef(text)
+  const asOpened = text !== '' && text === opened.current
   const attach = (more: File[]) => {
     if (!sending) onAttach(more)
   }
@@ -63,7 +66,7 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
       {files.length > 0 && (
         <FileStrip files={files} sending={sending} onRemove={(index) => onFiles((now) => now.filter((_, at) => at !== index))} />
       )}
-      <div className="chat__row">
+      <div className={`chat__row${asOpened ? ' chat__row--as-opened' : ''}`}>
         <AttachButton sending={sending} onAttach={attach} />
         {/* The slot narrows to nothing once the field holds text (BTN-2122): the field takes its place, the shut button is no Tab stop. */}
         {menu !== null && !narrow && (

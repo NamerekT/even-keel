@@ -1,5 +1,6 @@
 import type { MailRecovery } from './mailRecovery.js'
 import type { Notice } from '../../../src/notice/notice.js'
+import { keepDraftText, matchDraftTexts } from './draftText.js'
 
 /** What the composer keeps of an unsent reply; the picks of an open question are not part of it. */
 export interface Draft {
@@ -105,11 +106,14 @@ export async function readDraft(key: string, task: string, sessionId: string): P
 
 /** Keeps the draft, or forgets it once it is blank — after a send too. */
 export async function writeDraft(key: string, task: string, draft: Draft): Promise<void> {
+  const blank = isBlank(draft) && !draft.failure && !draft.recovery
+  keepDraftText(key, blank ? '' : draft.text)
   try {
-    if (isBlank(draft) && !draft.failure && !draft.recovery) await within(TASK_STORE, 'readwrite', (store) => store.delete(key))
+    if (blank) await within(TASK_STORE, 'readwrite', (store) => store.delete(key))
     else await within(TASK_STORE, 'readwrite', (store) => store.put({ key, task, ...draft, savedAt: Date.now() } satisfies TaskDraft))
   } catch {
     // Nowhere to keep it: the draft lives only while the window is open, as before.
+    keepDraftText(key, '')
   }
 }
 
@@ -119,8 +123,9 @@ export async function pruneDrafts(tasks: Set<string>, sessions: Set<string>): Pr
     const now = Date.now()
     const byTask = await within<TaskDraft[]>(TASK_STORE, 'readonly', (store) => store.getAll() as IDBRequest<TaskDraft[]>)
     const live = new Set(byTask.filter((draft) => tasks.has(draft.task)).map((draft) => draft.key))
-    for (const key of staleDrafts(byTask.map((draft) => ({ id: draft.key, savedAt: draft.savedAt })), live, now))
-      await within(TASK_STORE, 'readwrite', (store) => store.delete(key))
+    const stale = new Set(staleDrafts(byTask.map((draft) => ({ id: draft.key, savedAt: draft.savedAt })), live, now))
+    matchDraftTexts(byTask.filter((draft) => !stale.has(draft.key)))
+    for (const key of stale) await within(TASK_STORE, 'readwrite', (store) => store.delete(key))
     const bySession = await within<SessionDraft[]>(SESSION_STORE, 'readonly', (store) => store.getAll() as IDBRequest<SessionDraft[]>)
     for (const sessionId of staleDrafts(bySession.map((draft) => ({ id: draft.sessionId, savedAt: draft.savedAt })), sessions, now))
       await within(SESSION_STORE, 'readwrite', (store) => store.delete(sessionId))
