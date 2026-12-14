@@ -49,6 +49,12 @@ describe('messageText', () => {
     expect(messageText(push, 'none', 'en', label).body).toBe('Even Keel waits for you')
   })
 
+  it('says that a task unattended mode skipped is skipped (BTN-2139)', () => {
+    const skipped = event({ kind: 'ask', project: 'p1', task: 'SHOP-1', notice: notice('eventLog.skipped', { task: 'SHOP-1', session: 's1', text: 'Which way?' }), question: 'Which way?' })
+    expect(messageText(skipped, 'full', 'en', label).body).toBe('The task is skipped, its session waits for your answer: Which way?')
+    expect(messageText(skipped, 'event', 'ru', label).body).toBe('Задача пропущена, сессия ждёт ответа')
+  })
+
   it('names a project chat by its name, or as a chat while it has none, never by its id', () => {
     const asked = (name: string | null) => event({ kind: 'ask', project: 'p1', chat: { id: chat, name }, question: 'Which way?' })
     expect(messageText(asked('Review the log'), 'full', 'en', label)).toEqual({ title: 'Demo · Review the log', body: 'A session waits for your answer: Which way?' })

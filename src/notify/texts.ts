@@ -21,6 +21,8 @@ const TEXTS = {
       queueEmpty: 'The queue is empty',
       update: 'A new version of Even Keel',
     },
+    /** An `ask` of a task unattended mode skipped (BTN-2139). */
+    skipped: 'The task is skipped, its session waits for your answer',
     waiting: 'Even Keel waits for you',
     digest: (count: number) => `While it was quiet: ${count} ${count === 1 ? 'event' : 'events'}`,
     test: 'A test message: this channel works',
@@ -62,6 +64,7 @@ const TEXTS = {
       queueEmpty: 'Очередь пуста',
       update: 'Новая версия Even Keel',
     },
+    skipped: 'Задача пропущена, сессия ждёт ответа',
     waiting: 'Even Keel ждёт тебя',
     digest: (count: number) => `За тихие часы: событий — ${count}`,
     test: 'Пробное сообщение: канал работает',
@@ -181,7 +184,7 @@ export function messageText(event: NotifyEvent, preview: NotifyPreview, language
   const texts = textsOf(language)
   if (preview === 'none') return { title: 'Even Keel', body: texts.waiting }
   const project = event.project === null ? 'Even Keel' : label(event.project)
-  const name = texts.events[event.kind]
+  const name = event.notice.code === 'eventLog.skipped' ? texts.skipped : texts.events[event.kind]
   if (preview === 'event') return { title: project, body: name }
   const detail = detailOf(event)
   const subject = event.chat !== null ? (event.chat.name ?? texts.chat) : event.task

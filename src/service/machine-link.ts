@@ -325,7 +325,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       if (event.type === LAUNCH_EVENT) {
         const entry = event.payload as LaunchEntry
         ctx.launches.push(entry)
-        ctx.eventLog.launched(entry)
+        ctx.eventLog.launched(entry, ctx.machineLink.sessions.sessions().find((view) => view.sessionId === entry.sessionId))
         log(launchLine(entry))
       }
       ctx.hub.broadcastSoon('state', () => ctx.getState())

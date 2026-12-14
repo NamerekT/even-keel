@@ -280,6 +280,8 @@ export interface LaunchEntry {
   cause?: RelayCause
   /** Of an `answer`: it decided a tool call waiting to be approved, so the turn went on with no stop and no resume (BTN-2131). */
   approval?: true
+  /** Of a `skip`: unattended mode made it, the session had waited ten quiet minutes (BTN-2139); absent — a person pressed Skip. */
+  unanswered?: true
   previous?: string
   blockers?: string[]
   /**

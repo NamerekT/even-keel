@@ -116,6 +116,10 @@ export class Notifier {
       const { session, at } = event.notice.params as { session: string; at: string }
       return event.project === null ? null : { ask: null, action: null, hold: { kind: 'stop', project: event.project, session, at } }
     }
+    if (event.notice.code === 'eventLog.skipped') {
+      const { task, session, at } = event.notice.params as { task: string; session: string; at?: string }
+      return event.project === null || at === undefined ? null : { ask: null, action: null, hold: { kind: 'skip', project: event.project, task, session, at } }
+    }
     if (event.kind === 'ask') {
       const subject = event.task ?? event.chat?.id
       if (subject === undefined) return null

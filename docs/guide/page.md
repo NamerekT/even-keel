@@ -105,6 +105,7 @@ What waits for you also gets a notification in the corner while the page is open
 - a red `main`. CI failures give one notification per project and commit, naming the failed CIs and updating in place when another fails. A closed notification returns only if a newly failed CI now holds the chain; an optional CI failure alone does not bring it back;
 - a session's question;
 - a task's session that stopped and waits for you, with how its last message begins. It comes after about two minutes of rest. Codex, OpenCode and Copilot always ask this way in a project without the `tasks` package: answer in the session's chat;
+- a task skipped in [unattended mode](chain.md#unattended-mode) because its session waits for you;
 - a carry that hit a conflict. It goes away once an agent is assigned to resolve it, and a conflict assigned automatically gets none; if you **Skip** that session while the conflict remains, the notification returns;
 - a task that left the chain with its work not committed or not merged.
 
@@ -112,7 +113,7 @@ An error on a card says what to do, and where a setting, an access profile or an
 
 ## The event log
 
-**Log** in the header is the event log: launches, stops and settings changes, questions, sessions that stopped and wait for you, usage limits and accounts whose limits cannot be read, a red main, a carry conflict, work left in a folder, a chain paused on an error, a project's package problems, a CLI on a version Even Keel was not checked against.
+**Log** in the header is the event log: launches, stops and settings changes, questions, sessions that stopped and wait for you, tasks skipped in unattended mode, usage limits and accounts whose limits cannot be read, a red main, a carry conflict, work left in a folder, a chain paused on an error, a project's package problems, a CLI on a version Even Keel was not checked against.
 
 - Even Keel writes it also while no page is open and keeps the last 3000 entries. A warning that goes away and comes back later is a new entry.
 - A warning or an error that comes while the page is open shows in the corner for 12 seconds while the tab is in sight — a hidden tab holds it until you come back — and stays in the log.

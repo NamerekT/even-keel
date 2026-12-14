@@ -33,6 +33,15 @@ describe('classify', () => {
     expect(waits('')?.question).toBeNull()
   })
 
+  it('takes a task unattended mode skipped to "needs you", and leaves an open question card to its own notification (BTN-2139)', () => {
+    const at = '2026-12-14T10:00:10.000Z'
+    const place = { view: 'ask', project: 'p1', task: 'ABC-1' } as const
+    const skipped = notice('eventLog.skipped', { task: 'ABC-1', session: 's1', at, text: 'Which one?' })
+    expect(classify(entry(skipped, place), none)).toMatchObject({ kind: 'ask', key: `ask|p1|ABC-1|skip|${at}`, project: 'p1', task: 'ABC-1', question: 'Which one?', action: null })
+    const asking = { ...none, sessions: [{ task: 'ABC-1', sessionId: 's1', asking: true, ask: ask([question()]) }] } as unknown as ClassifyInput
+    expect(classify(entry(skipped, place), asking)).toBeNull()
+  })
+
   it("takes a session's push to its task, one key per text (BTN-2053)", () => {
     const place = { view: 'ask', project: 'p1', task: 'ABC-1' } as const
     const pushed = classify(entry(notice('eventLog.push', { task: 'ABC-1', text: 'Tests are green' }), place), none)

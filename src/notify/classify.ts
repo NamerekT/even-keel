@@ -85,6 +85,12 @@ export function classify(entry: EventEntry, input: ClassifyInput): NotifyEvent |
       const task = String(params.task)
       return event('ask', `${task}|stop|${String(params.at)}`, { task, question: params.text === '' ? null : String(params.text) })
     }
+    // Unattended mode skipped the task (BTN-2139). An open question card has a notification of its own already.
+    case 'eventLog.skipped': {
+      const task = String(params.task)
+      if (input.sessions.some((each) => each.sessionId === params.session && each.asking && each.ask !== null)) return null
+      return event('ask', `${task}|skip|${String(params.at ?? entry.at)}`, { task, question: params.text === '' ? null : String(params.text) })
+    }
     case 'eventLog.push': {
       const text = String(params.text)
       if (typeof params.chat === 'string') {

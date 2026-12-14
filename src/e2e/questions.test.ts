@@ -150,4 +150,32 @@ describe("a session's question end to end", { timeout: scaled(60_000) }, () => {
     expect(launches()).toHaveLength(1)
     expect(resumes()).toHaveLength(2)
   })
+
+  it('tells of a task unattended mode skipped, not of one skipped by hand, until its session is answered (BTN-2139)', async () => {
+    run.board.add('ABC-1')
+    run.board.add('ABC-2')
+    run.agent.script('ABC-1', ends({ say: 'Which one do I take?' }), commitAndMerge())
+    run.agent.script('ABC-2', ends({ say: 'And here?' }))
+    const state = () => run.service.getState()
+    const told = () => state().eventLog.filter((entry) => entry.notice.code === 'eventLog.skipped')
+    await run.start()
+    await run.post('chain/unattended', { on: true })
+    await run.startChain(PROJECT_ID)
+    // Unattended mode skips after ten quiet minutes.
+    await run.until(() => launches().some((call) => call.task === 'ABC-2'), 'ABC-2 launched after the skip', { step: 5_000, limitMs: 15 * 60_000 })
+    await run.until(() => told().length === 1, 'the skip in the event log')
+    const first = told()[0]!
+    expect(first).toMatchObject({ level: 'warning', notice: { params: { task: 'ABC-1', text: 'Which one do I take?' } } })
+    await run.until(() => run.agent.sessionsOf('ABC-2')[0]?.state === 'done', 'the turn of ABC-2 ended')
+    await run.post('chain/skip', { project: PROJECT_ID, task: 'ABC-2' })
+    await run.pass(60_000)
+    expect(told()).toHaveLength(1)
+
+    const { task, session, at } = first.notice.params as { task: string; session: string; at: string }
+    const closing = () => holdClosing({ kind: 'skip', project: PROJECT_ID, task, session, at }, holdsOf(state()), new Set([PROJECT_ID]))
+    expect(closing()).toBeNull()
+    await run.post('session/answer', { project: PROJECT_ID, task: 'ABC-1', sessionId: session, ask: null, answers: {}, text: 'The first one' })
+    await run.until(() => closing() !== null, 'the skip closed')
+    expect(closing()).toEqual({ how: 'answered' })
+  })
 })

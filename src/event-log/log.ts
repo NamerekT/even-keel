@@ -4,6 +4,7 @@ import { relativeUnder } from '../paths.js'
 import type { Queryable } from '../storage/database.js'
 import { setStateValue, stateValue } from '../storage/service-state.js'
 import type { EventDraft, EventEntry, EventLevel, EventPlace } from './model.js'
+import type { SkippedSession } from './stops.js'
 import { GRACE_MS, launchDraft, observe, settingsDrafts, stopDraft, watchedOf, type EventMemory, type Restored, type WatchInput } from './watch.js'
 
 /** The entries the log keeps, the newest; a new one over it pushes out the oldest, from the database too. */
@@ -103,8 +104,9 @@ export class EventLog {
     if (before !== null) for (const draft of settingsDrafts(before, raw)) this.add(draft)
   }
 
-  launched(entry: LaunchEntry): void {
-    const draft = launchDraft(entry)
+  /** `session` — the view of the entry's session, where the hub has one. */
+  launched(entry: LaunchEntry, session?: SkippedSession): void {
+    const draft = launchDraft(entry, session)
     if (draft !== null) this.add(draft)
   }
 

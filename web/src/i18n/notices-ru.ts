@@ -1056,6 +1056,7 @@ export const noticesRu: NoticeTexts = {
   'eventLog.ciRerunFailed': (p) => `упавшие задания ${p.commit} не перезапущены; починка — сразу`,
   'eventLog.ask': () => 'задаёт вопрос',
   'eventLog.waits': (p) => (p.text === '' ? 'сессия остановилась и ждёт вас' : `сессия остановилась и ждёт вас: «${p.text}»`),
+  'eventLog.skipped': (p) => (p.text === '' ? 'пропущена в режиме без присмотра: сессия ждёт вас' : `пропущена в режиме без присмотра: сессия ждёт вас: «${p.text}»`),
   'eventLog.push': (p) => (p.chat === undefined ? `просит внимания: «${p.text}»` : `${p.name === undefined ? 'чат' : `чат «${p.name}»`} просит внимания: «${p.text}»`),
   'eventLog.chatAsk': (p) => (p.name === undefined ? 'чат задаёт вопрос' : `чат «${p.name}» задаёт вопрос`),
   'eventLog.secret': (p) => (p.chat === undefined ? `ждёт секрет ${p.secret}` : `${p.chatName === undefined ? 'чат' : `чат «${p.chatName}»`} ждёт секрет ${p.secret}`),
