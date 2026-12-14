@@ -23,8 +23,8 @@ This file holds only the rules and traps every session needs. How things are bui
 | `docs/web.md` | the interface, translation and message codes, live config, `dev:fake` |
 | `docs/design.md` | how the page looks: tokens, the CSS test, shared blocks, the check of a screen |
 | `docs/settings.md` | every setting and its levels (Even Keel, project, task label) |
-| `docs/stats.md` | the `/stats` page, its server and URLs |
-| `docs/badge.md` | the README badge: state, drawing, pushes to the Worker |
+| `docs/stats.md` | the `/stats` page |
+| `docs/badge.md` | the README badge and its Worker |
 | `docs/notify.md` | notifications to outside channels: events, quiet hours, actions |
 | `docs/tally.md` | the Tally collector and its database: sources, schema, steps, views, rule versions |
 | `docs/service.md` | the service on Windows, Linux and macOS |
@@ -56,7 +56,7 @@ The public documentation is `README.md`, `docs/guide/` and `LICENSE` (MIT). A ch
 - `claude stop`/`claude agents` from a terminal do not reach the service's daemon (Windows session 0): `stop` prints "stopped" while the process lives on. Stop chain sessions through Even Keel or by killing the pid.
 - The CLI keeps several keys for one folder in `.claude.json` (`d:/…`, `D:/…`, `D:\…`): compare paths only through `src/paths.ts`.
 - A session inherits its daemon's environment, frozen at the daemon's start, with the `settings.json` `env` on top: a removed key stays until the daemon restarts (`docs/accounts.md`).
-- Do not poll `/usage` more often than once per 5 minutes: 429, and then the CLI does not query that token for ~45 min.
+- Do not poll `/usage` more often than once per 5 minutes: 429 (`docs/sessions/limits.md`).
 - Chain sessions get plugins and MCP only as packages (`docs/packages.md`): `.mcp.json` and plugins enabled in settings do not reach them, and keys stay behind the gateway, never in a session's environment.
 - A plugin change comes with a new `version` in its `plugin.json`, otherwise `claude plugin update` picks up nothing.
 - The Claude desktop app rewrites the profile in `~/.claude`: keep the same account there as in the app.
@@ -90,7 +90,7 @@ Even Keel prepares a task's worktree itself (`.claude/worktrees/<key>-<number>` 
 
 ## Invariants
 
-1. **The dispatcher does not touch a session that has stopped** — neither stops it nor writes to it. A question, an error: nothing happens; the user answers from the page's chat, a tracker comment or Remote Control. The exceptions are a closed list in `docs/chain/exceptions.md`, some of them mid-turn: each is the agent's stop, never deletion, besides two writes without a stop and the keep-warm fork that only reads. Read it before a change that stops, resumes or writes to a session; a new way to touch one is a new entry there. Not waiting for a session any more (skip, postpone, unattended idle) is not a touch.
+1. **The dispatcher does not touch a session that has stopped** — neither stops it nor writes to it. A question, an error: nothing happens; the user answers from the page's chat, a tracker comment or Remote Control. The exceptions are a closed list in `docs/chain/exceptions.md`, some of them mid-turn: each is the agent's stop, never deletion, besides the writes without a stop and the keep-warm fork that only reads. Read it before a change that stops, resumes or writes to a session; a new way to touch one is a new entry there. Not waiting for a session any more (skip, postpone, unattended idle) is not a touch.
 2. **The tracker is the source of truth for statuses**, the built-in one too: its statuses are tracker data, moved only by the actions any tracker gets. The dispatcher keeps only its own state, listed in `docs/chain/state.md`.
 3. **There are no secrets in the repository.** Addresses and credentials come from the environment or a local store outside git; the repository has only `.env.example` with fakes.
 4. **The dispatcher does not accept or store the Windows password.** The user enters the service account themselves.

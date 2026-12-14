@@ -27,10 +27,12 @@ async function main() {
   const input = readInput();
   if (!input || input.agent_id || !input.session_id) return;
   const hookEvent = input.hook_event_name;
-  if (hookEvent !== "PreToolUse" && hookEvent !== "PostToolUse" && hookEvent !== "Stop") return;
-  const event = hookEvent === "PreToolUse" && input.tool_name === "AskUserQuestion" ? "AskUserQuestion" : hookEvent;
+  if (hookEvent !== "PreToolUse" && hookEvent !== "PostToolUse" && hookEvent !== "PostToolUseFailure" && hookEvent !== "Stop") return;
+  // A failed call is an ended one for Even Keel: a command the user stopped fails, and the note on the stop goes with its result.
+  const ended = hookEvent === "PostToolUse" || hookEvent === "PostToolUseFailure";
+  const event = hookEvent === "PreToolUse" && input.tool_name === "AskUserQuestion" ? "AskUserQuestion" : ended ? "PostToolUse" : hookEvent;
   // After a call Even Keel learns the tool: a PushNotification gets a note that Even Keel carried it on (BTN-2059).
-  const tool = hookEvent === "PostToolUse" ? input.tool_name : undefined;
+  const tool = ended ? input.tool_name : undefined;
   const { message, context, inbox } = await hookMailOf(input.session_id, event, tool);
   // Even Keel's own note rides only with a tool call's context: it must neither keep a turn going nor turn a question down.
   const note = hookEvent === "Stop" || event === "AskUserQuestion" ? null : context;

@@ -42,6 +42,8 @@ export function lineText(line: FeedLine): string {
     case 'error':
     case 'failed':
       return `error: ${line.text}`
+    case 'stopped':
+      return 'you: stopped the command'
     case 'compact':
       return '— context compacted —'
   }

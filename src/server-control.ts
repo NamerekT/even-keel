@@ -187,6 +187,8 @@ export interface SessionControl {
   answer(request: AnswerRequest): Promise<void>
   /** The chat's "Dismiss": the session's returned messages leave the chat window. */
   dismissMail(sessionId: string): void
+  /** The chat's "Stop the command" (BTN-2129): the shell command of call `tool` ends, the session goes on. `title` — as the page shows it. */
+  stopCommand(sessionId: string, tool: string, title: string): Promise<void>
   /** The sign-in card's "Sign in" (BTN-2024): a sign-in into the session's folder, then its continue. */
   signIn(sessionId: string): Promise<void>
   /** The sign-in card's "Don't continue": the session is left as it is. */

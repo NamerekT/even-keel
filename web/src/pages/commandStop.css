@@ -1,0 +1,39 @@
+/* "Stop the command" (BTN-2129): as high as a line of the feed, so a command that starts or ends does not move the lines. */
+.command-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: none;
+  box-sizing: border-box;
+  height: 24px;
+  font-size: var(--text-12);
+  white-space: nowrap;
+}
+
+/* The gap parts the icon from the words, so on a phone the icon alone stands in the middle. */
+.command-stop.button > .icon:first-child {
+  margin-right: 0;
+}
+
+/* In the turn line it keeps the right end: the place of the press does not move with the command's text. */
+.transcript__turn > .command-stop {
+  margin-left: auto;
+}
+
+/* On a phone the words would leave the turn line no room for the command: the icon alone. After the press the call's row says "Stopping…", the turn line's icon only dims. */
+@media (max-width: 760px) {
+  .command-stop {
+    position: relative;
+  }
+
+  .command-stop::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+
+  .command-stop:not([aria-disabled]) .command-stop__label,
+  .transcript__turn > .command-stop .command-stop__label {
+    display: none;
+  }
+}

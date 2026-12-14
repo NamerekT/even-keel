@@ -21,9 +21,10 @@ export interface FeedLine {
   notice?: Notice
   /**
    * `image` and `failed` only in a whole transcript: the result of call `tool` holds pictures, or is an error.
+   * `stopped`, only in a whole transcript: the user stopped the command of call `tool` from the chat (BTN-2129).
    * `compact` — the context was compacted here, drawn as a divider; its summary stays out of the feed (BTN-1703).
    */
-  kind: 'text' | 'tool' | 'error' | 'prompt' | 'answer' | 'image' | 'failed' | 'compact'
+  kind: 'text' | 'tool' | 'error' | 'prompt' | 'answer' | 'image' | 'failed' | 'stopped' | 'compact'
   /** A compact line: the tokens the compaction took off the context, when the transcript tells them. */
   saved?: number
   /**
@@ -139,6 +140,14 @@ export interface Turn {
   queued?: FeedLine[]
 }
 
+/** A shell command of the main thread that runs now (BTN-2129). */
+export interface RunningCommand {
+  /** The id of its call. */
+  tool: string
+  /** The CLI's id of a command in the background; absent — the turn waits for it. */
+  background?: string
+}
+
 /** The lines of a whole transcript from some line on, and its last turn for the chat's turn line. */
 export interface Feed {
   lines: FeedLine[]
@@ -157,6 +166,11 @@ export interface Feed {
   took?: Record<string, number>
   /** `ended` of the same calls (`lateTook`), by call id. Absent — none. */
   ended?: Record<string, CallEnd>
+  /**
+   * The shell commands that run, in the order of their calls, whatever line the read starts from: the ones the page can
+   * stop. Absent — the agent's transcript is not read for them, so the page offers no stop.
+   */
+  commands?: RunningCommand[]
 }
 
 export interface TranscriptSummary {
@@ -207,6 +221,8 @@ export interface TranscriptSummary {
    * `null` — none; absent — the agent's transcript is not read for it (only Claude's `shell` status waits on one).
    */
   backgroundCommand?: string | null
+  /** `Feed.commands`, only of a whole transcript. */
+  commands?: RunningCommand[]
   /** The ids of the last calls whose approval the CLI stopped waiting for (EKR-140); absent — the agent's transcript is not read for them. */
   expiredApprovals?: string[]
   /**

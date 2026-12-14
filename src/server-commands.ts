@@ -83,6 +83,7 @@ export const COMMANDS: Record<string, Command> = {
   'session/answer': ({ sessions }, body) => sessions.answer(answerOf(body)),
   'session/mail/dismiss': ({ sessions }, body) => sessions.dismissMail(textOf(body.sessionId, 'sessionId')),
   'session/reconnect': ({ control }, body) => control.reconnect(projectOf(body), taskOf(body), textOf(body.sessionId, 'sessionId')),
+  'session/command/stop': ({ sessions }, body) => sessions.stopCommand(textOf(body.sessionId, 'sessionId'), textOf(body.tool, 'tool'), textOf(body.title, 'title')),
   'session/signin':({ sessions }, body) => sessions.signIn(textOf(body.sessionId, 'sessionId')),
   'session/signin/cancel': ({ sessions }, body) => sessions.cancelSignIn(textOf(body.sessionId, 'sessionId')),
   'project/settings': ({ settings }, body) => settings.save(projectOf(body), projectFormOf(body), projectFormOf(baseOf(body))),

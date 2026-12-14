@@ -75,6 +75,11 @@ export const en = {
   'session.cutOff': () => 'The turn broke off midway: its process ended, as a restart of Even Keel ends it. The session waits until it gets a message: press Continue or write in the chat.',
   'session.cutOffShort': () => 'turn broke off by a restart',
   'signIn.notOut': () => 'The session is no longer refused for its sign-in, so there is nothing to sign in to. Write to it in the chat.',
+  'command.noSession': () => 'The session is no longer running, so there is no command to stop.',
+  'command.unclear': () => 'The command was not stopped: its process cannot be told from another command of the session. Wait for it, or stop the session.',
+  'command.failed': () => 'The command was not stopped. Try again, or stop the session.',
+  'command.notSupported': () => 'Commands of this session cannot be stopped one by one. Stop the session instead.',
+  'command.oldMachine': () => 'The session’s machine runs an older Even Keel that cannot stop a command. Update it in Machines, then try again.',
   'chain.noSession': (p: { task: string }) => `chain: no session of ${p.task} is known`,
   'chain.profileAgent': (p: { task: string; agent: string; account: string; accountAgent: string }) =>
     `chain: ${p.task} waits: its profile is for ${p.agent}, and the account ${p.account} is of ${p.accountAgent}`,

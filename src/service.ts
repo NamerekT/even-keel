@@ -62,6 +62,7 @@ import { STATE_PARTS } from './service/state-tasks.js'
 import * as statsService from './service/stats.js'
 import * as trackersService from './service/trackers.js'
 import { type AgentEntry } from './sessions/agents.js'
+import { commandStops } from './sessions/stop-command.js'
 import { createChat } from './sessions/chat.js'
 import { settleMail } from './sessions/mailRelay.js'
 import { handoffNoteOf } from './sessions/note.js'
@@ -307,6 +308,7 @@ const context = {
   get slotsSeen() { return machine.slotsSeen },
   get spendsByKey() { return spendsByKey },
   get startedAt() { return startedAt },
+  get stopCommand() { return stopCommand },
   get stateDb() { return stateDb },
   get statusMover() { return statusMover },
   get stateDir() { return stateDir },
@@ -718,6 +720,15 @@ const { mailRelay, answerSession } = createChat({
   changed: stateChanged,
   log: (line) => console.log(line),
   now: () => new Date(),
+})
+/** The chat's "Stop the command" (BTN-2129): only the page's route calls it. */
+const stopCommand = commandStops({
+  session: (sessionId) => machineLink.sessions.sessions().find((view) => view.sessionId === sessionId && view.lamp !== 'finished'),
+  handoff: (task) => turnPort(task).handoff(task),
+  chatOf: (sessionId) => machineLink.chatOf(sessionId),
+  hooked: (sessionId) => mailbox.listens(sessionId),
+  language: (task) => promptLanguage(configuredProject(task)),
+  log: (line) => console.log(line),
 })
 function occupantsOf(slot: string, task: string): { idle: import("./sessions/occupants.js").Occupant[]; busy: import("./sessions/occupants.js").Occupant[]; } { return chainService.occupantsOf(machine, slot, task) }
 function slotUse(slot: string, task: string): SlotUse { return chainService.slotUse(machine, slot, task) }

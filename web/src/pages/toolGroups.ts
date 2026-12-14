@@ -42,6 +42,8 @@ export interface Call {
   interrupted?: true
   /** The CLI stopped waiting for its approval and refused it itself (EKR-140). */
   expired?: true
+  /** The user stopped the command from the page (BTN-2129): its error exit is no failure. */
+  stopped?: true
 }
 
 /** What the chat lays out: a line of its own, the calls between two texts, or a mark of the time after a pause. */
@@ -61,15 +63,19 @@ export interface GroupSummary {
 }
 
 /**
- * The lines of a transcript as the chat shows them: calls in a row are one group, and the image and failed lines of a
- * call go into it. A question stays a line of its own, as it shows as a card.
+ * The lines of a transcript as the chat shows them: calls in a row are one group, and the image, failed and stopped lines
+ * of a call go into it. A question stays a line of its own, as it shows as a card.
  */
 export function feedEntries(lines: FeedLine[]): FeedEntry[] {
   const calls = new Map<string, Call>()
   for (const line of lines) if (isCall(line) && line.tool !== undefined) calls.set(line.tool, { line, failure: null })
   for (const line of lines) {
-    const call = line.kind === 'failed' ? calls.get(line.tool ?? '') : undefined
+    const call = line.kind === 'failed' || line.kind === 'stopped' ? calls.get(line.tool ?? '') : undefined
     if (call === undefined) continue
+    if (line.kind === 'stopped') {
+      call.stopped = true
+      continue
+    }
     call.failure = line.text
     if (line.interrupted) call.interrupted = true
     if (line.expired) call.expired = true
@@ -87,7 +93,7 @@ export function feedEntries(lines: FeedLine[]): FeedEntry[] {
     if (!Number.isNaN(time)) last = time
   }
   for (const line of lines) {
-    if ((line.kind === 'image' || line.kind === 'failed') && calls.has(line.tool ?? '')) continue
+    if (line.kind === 'stopped' || ((line.kind === 'image' || line.kind === 'failed') && calls.has(line.tool ?? ''))) continue
     if (isCall(line)) {
       const call = (line.tool === undefined ? undefined : calls.get(line.tool)) ?? { line, failure: null }
       const open = entries.at(-1)
@@ -118,7 +124,7 @@ export function summarize(calls: Call[]): GroupSummary {
   }
   return {
     counts,
-    failed: calls.filter((call) => call.failure !== null && !call.interrupted).length,
+    failed: calls.filter((call) => call.failure !== null && !call.interrupted && !call.stopped).length,
     size: editTotals(calls.map((call) => call.line)),
   }
 }

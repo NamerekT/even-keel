@@ -41,6 +41,14 @@ describe('checkRuns', () => {
     expect(runs.map((run) => [run.outcome, run.tail])).toEqual([['failed', 'Exit code 1\nFAIL a.test.ts'], ['passed', undefined]])
   })
 
+  it('takes a run the user stopped for one with no outcome, not a failed one (BTN-2129)', () => {
+    const lines: FeedLine[] = [
+      call('a', 1, 'npm test', { took: 4_000, ended: { failed: true, tail: 'Exit code 1' } }),
+      { at: lines0(1), kind: 'stopped', text: '', tool: 'a' },
+    ]
+    expect(checkRuns(lines, checks, null).map((run) => run.outcome)).toEqual(['unknown'])
+  })
+
   it('reads a piped run by its summary line', () => {
     const lines = [call('a', 1, 'npx vitest run src/e2e 2>&1 | tail', { took: 9_000, ended: { failed: false, tail: 'Tests  2 failed' } })]
     expect(checkRuns(lines, checks, null)[0]!.outcome).toBe('failed')

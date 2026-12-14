@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { ReviewView } from '../../../src/chain/dispatcher.js'
 import type { Ask } from '../../../src/sessions/ask.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
+import type { RunningCommand } from '../../../src/sessions/feed.js'
 import type { FeedLine, Turn } from '../../../src/sessions/transcript.js'
 import { isOwnName } from '../../../src/chain/fix.js'
 import type { ContextScale, SessionView } from '../../../src/state.js'
@@ -50,6 +51,8 @@ import { ChatTaskRefs } from './ChatTaskRefs.js'
 import { runningCommand, UsualContext, useUsualTimes, withTook } from './usualTimes.js'
 import { checkBlocks, checkRuns, ChecksContext, useFeedChecks, withEnded } from './checkRuns.js'
 import { CheckChip, CheckSheetRow, ChecksList } from './ChatChecks.js'
+import { CommandStopContext, StopCommandButton, useCommandStops } from './CommandStop.js'
+import { keepCommands, turnCall, type StoppableCalls } from './commandStops.js'
 import { CallFocus } from './ToolCalls.js'
 import { CallSources, type CallSource } from './CallBody.js'
 import type { PanelTab } from './ChatTaskPanel.js'
@@ -183,6 +186,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // The session `lines` were read of: right after a handoff they are still the old session's for a render.
   const [readFor, setReadFor] = useState<string | null>(null)
   const [turn, setTurn] = useState<Turn | null>(null)
+  const [commands, setCommands] = useState<RunningCommand[] | undefined>(undefined)
   const [workdir, setWorkdir] = useState<string | null>(null)
   const calls = useMemo<CallSource>(() => ({ load: (tool, query) => urls.current.call(sessionId, tool, query), workdir }), [sessionId, workdir])
   const [error, setError] = useState<string | null>(null)
@@ -331,6 +335,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     setLines(undefined)
     setReadFor(null)
     setTurn(null)
+    setCommands(undefined)
     if (changedSession) {
       setSent(observeMessages([], mail?.mail ?? [], []))
       setViewing(null)
@@ -366,6 +371,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         if (!alive) return
         setError(null)
         setTurn(found?.turn ?? null)
+        setCommands((now) => keepCommands(now, found?.commands))
         if (found?.workdir !== undefined) setWorkdir(found.workdir)
         const queued = found?.turn?.queued
         if (queued?.length) setSent(now => observeMessages(now, [], queued))
@@ -457,9 +463,19 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const waitsInBackground = turning?.background != null
   const ends = useMemo(() => turnEnds(entries ?? [], turning), [entries, turning === null, waitsInBackground])
   const command = runningCommand(lines, turn?.tool, usual)
+  // Only a chat offers a stop: a window that reads a transcript alone changes nothing in its session.
+  const stops = useCommandStops(sessionId, commands, { live: live && handing.shown === null && (chat !== undefined || foot !== undefined), turning: turning !== null })
+  const stopFailure = stops.failure !== null && (
+    <p role="alert" className="notice notice--error">
+      {say(stops.failure)} <NoticeFixButton project={chat?.project ?? null} notice={stops.failure} />
+    </p>
+  )
   const turnLine = turning !== null && (
+    <CommandStopContext.Provider value={stops}>
     <TurnLine
       command={command}
+      lines={lines}
+      stoppable={stops.calls}
       facts={{
         working: true,
         turn,
@@ -469,6 +485,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         background: turning.background == null ? null : { command: turning.background.command, since: turning.lastActivityAt },
       }}
     />
+    </CommandStopContext.Provider>
   )
 
   return (
@@ -593,6 +610,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 <ChecksContext.Provider value={feedChecks}>
                 <CallFocus.Provider value={focus}>
                 <CallSources.Provider value={calls}>
+                <CommandStopContext.Provider value={stops}>
                 <TranscriptLines
                   entries={entries}
                   marks={marks}
@@ -606,6 +624,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                   onAccept={accepts ? accept : undefined}
                   signIn={signIn}
                 />
+                </CommandStopContext.Provider>
                 </CallSources.Provider>
                 </CallFocus.Provider>
                 </ChecksContext.Provider>
@@ -617,6 +636,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
           {blank !== undefined && entries?.length === 0 && loader === 'done' && <p className="placeholder transcript__blank">{blank}</p>}
           {foot !== undefined ? (
             <div className="transcript__foot">
+              {stopFailure}
               {turnLine}
               {foot({
                 status,
@@ -655,6 +675,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                   {say(handing.error)} <NoticeFixButton project={chat.project} notice={handing.error} />
                 </p>
               )}
+              {stopFailure}
               {turnLine}
               <ChatComposer
                 project={chat.project}
@@ -688,10 +709,11 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
 /**
  * The current action and its ticking clock. During delivery the mark under the message takes their place (BTN-1362).
  */
-function TurnLine({ facts, command }: { facts: TurnFacts; command: { since: string; usual: number } | null }) {
+function TurnLine({ facts, command, lines, stoppable }: { facts: TurnFacts; command: { since: string; usual: number } | null; lines: FeedLine[] | null | undefined; stoppable: StoppableCalls }) {
   const now = useNow(TICK_MS)
   const phase = turnPhase(facts, now.getTime())
   if (phase === null || phase.kind === 'delivering') return null
+  const call = turnCall(lines, stoppable, phase)
   const elapsed = phase.since === null ? null : formatElapsed(now.getTime() - Date.parse(phase.since))
   const doing =
     phase.kind === 'background'
@@ -703,14 +725,15 @@ function TurnLine({ facts, command }: { facts: TurnFacts; command: { since: stri
   const usual = phase.kind === 'running' && command !== null
     ? t.session.chat.tools.runningUsual(formatClock(now.getTime() - Date.parse(command.since)), formatClock(command.usual * 1000))
     : undefined
-  return <TurnRow doing={doing} elapsed={elapsed} since={phase.since} usual={usual} />
+  return <TurnRow doing={doing} elapsed={elapsed} since={phase.since} usual={usual} action={call !== null && <StopCommandButton line={call} />} />
 }
 
 /**
  * The lamp, the turn's clock as a grey pill of a fixed width, then what the session does: the action's text always starts
- * at one place, and a long one is cut, never the pill (BTN-1427). The pill's tip tells when the turn began.
+ * at one place, and a long one is cut, never the pill (BTN-1427). The pill's tip tells when the turn began. `action` —
+ * the button at the right end, the stop of the running command (BTN-2129).
  */
-export function TurnRow({ doing, elapsed, since, usual }: { doing: string; elapsed: string | null; since: string | null; usual?: string }) {
+export function TurnRow({ doing, elapsed, since, usual, action }: { doing: string; elapsed: string | null; since: string | null; usual?: string; action?: ReactNode }) {
   const pill = elapsed === null ? null : <span className="count-badge transcript__turn-time">{elapsed}</span>
   return (
     <span className="transcript__turn">
@@ -724,6 +747,7 @@ export function TurnRow({ doing, elapsed, since, usual }: { doing: string; elaps
       )}
       {usual !== undefined && <span className="transcript__turn-usual">{usual}</span>}
       <span className="transcript__turn-text">{doing}</span>
+      {action}
     </span>
   )
 }

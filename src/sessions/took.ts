@@ -20,8 +20,13 @@ export function feedFrom(lines: FeedLine[], after: number): Pick<Feed, 'lines' |
 }
 
 /** A whole summary's feed from line `after` on, with its last turn and the session's working folder. */
-export function summaryFeed(summary: Pick<TranscriptSummary, 'feed' | 'turn' | 'workdir'>, after: number): Feed {
-  return { ...feedFrom(summary.feed, after), turn: summary.turn, ...(summary.workdir === null || summary.workdir === '' ? {} : { workdir: summary.workdir }) }
+export function summaryFeed(summary: Pick<TranscriptSummary, 'feed' | 'turn' | 'workdir' | 'commands'>, after: number): Feed {
+  return {
+    ...feedFrom(summary.feed, after),
+    turn: summary.turn,
+    ...(summary.workdir === null || summary.workdir === '' ? {} : { workdir: summary.workdir }),
+    ...(summary.commands === undefined ? {} : { commands: summary.commands }),
+  }
 }
 
 /** `ended` of the late calls `took` names (BTN-1304): a call's end comes with its time. */

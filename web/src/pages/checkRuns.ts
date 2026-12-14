@@ -42,11 +42,12 @@ export function isCheckCall(checks: FeedChecks, line: FeedLine): boolean {
 /**
  * The check runs of a feed's shell calls. A call with no end yet runs while it is the turn's call (`running`, its line's
  * text); otherwise its end never came and its outcome is unknown. A call read before calls kept their end takes it from
- * its failed line, or from its time alone.
+ * its failed line, or from its time alone. A run the user stopped (BTN-2129) told nothing of what it checks.
  */
 export function checkRuns(lines: readonly FeedLine[], checks: FeedChecks, running: string | null): CheckRun[] {
   const lastCall = lines.findLast((line) => line.kind === 'tool')
   const failures = new Map(lines.flatMap((line) => (line.kind === 'failed' && line.tool !== undefined ? [[line.tool, line.text] as const] : [])))
+  const stopped = new Set(lines.flatMap((line) => (line.kind === 'stopped' ? [line.tool] : [])))
   return lines.flatMap((line) => {
     if (line.kind !== 'tool' || line.detail === undefined || line.tool === undefined) return []
     const check = checks[line.detail]
@@ -54,7 +55,7 @@ export function checkRuns(lines: readonly FeedLine[], checks: FeedChecks, runnin
     const failure = failures.get(line.tool)
     const ended: CallEnd | undefined = line.ended ?? (failure !== undefined ? { failed: true, tail: failure } : line.took === undefined ? undefined : { failed: false })
     let outcome = checkOutcome(line.detail, check, ended)
-    if (outcome === 'running' && (line !== lastCall || running !== line.text)) outcome = 'unknown'
+    if (stopped.has(line.tool) || (outcome === 'running' && (line !== lastCall || running !== line.text))) outcome = 'unknown'
     return check.kinds.map((kind): CheckRun => ({
       tool: line.tool!,
       at: line.at,

@@ -221,9 +221,21 @@ button.transcript__chat-key:focus-visible {
   display: block;
 }
 
-/* The menu at a selection of the feed holds one short item: no list's width (BTN-2028). */
+/* The menu at a selection of the feed holds one short item: no list's width (BTN-2028). It lies on the feed's own text,
+   so a tint of the accent parts it from the page; opaque, or the text would show through (BTN-2140). */
 .more-menu__list.selection-reply {
   min-width: 0;
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+
+.selection-reply .more-menu__item:hover,
+.selection-reply .more-menu__item:focus-visible {
+  background: color-mix(in srgb, var(--accent) 34%, var(--surface));
+}
+
+.selection-reply .more-menu__item:focus-visible {
+  outline: 2px solid var(--accent);
 }
 
 /* The scroll box runs to the window's edges, so the hover times have room on the left and the scrollbar sits at the edge. */

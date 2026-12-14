@@ -5,7 +5,7 @@ import { isSpendingLimit } from '../limits/spending.js'
 import { notice } from '../notice/notice.js'
 import { isTransientError } from './transient.js'
 import { questionsOf, replyParts, toolAnswers, type Ask } from './ask.js'
-import type { ApiErrorKind, CacheTtl, CacheWindow, Feed, FeedExtras, FeedLine, Stage, SubagentFeed, TokenTotals, TranscriptSummary, Turn } from './feed.js'
+import type { ApiErrorKind, CacheTtl, CacheWindow, Feed, FeedExtras, FeedLine, RunningCommand, Stage, SubagentFeed, TokenTotals, TranscriptSummary, Turn } from './feed.js'
 import { cliPrompt, isLocalOutput, typedCommand } from './cliCommand.js'
 import { typedText } from './commandPrompt.js'
 import { mailIn } from './mail.js'
@@ -28,6 +28,7 @@ import { pushOf, type SessionPush } from './push.js'
 import { remoteUrlOf } from './remote.js'
 import { SHARE_TOOL, shareOf, type Share } from './share.js'
 import { SIGN_IN_CONTINUE } from './signins.js'
+import { stoppedCall } from './stopped-note.js'
 import { withoutToolHint } from './tool-hint.js'
 import { tookOf } from './took.js'
 import { callEnd } from './checks.js'
@@ -74,6 +75,10 @@ const EXPIRED_APPROVAL = /\bthe permission prompt timed out\b/
 const EXPIRED_KEPT = 10
 const SHELLS =new Set(['Bash', 'PowerShell'])
 export const TTL_MS:Record<CacheTtl, number> ={ '5m': 5 * 60_000, '30m': 30 * 60_000, '1h': 60 * 60_000 }
+/** The tools that stop a background command at the model's own word. */
+const STOP_TOOLS = new Set(['TaskStop', 'KillShell'])
+/** A notice on a background command that ended; one on a command that waits for input has no status. */
+const ENDED_NOTICE = /<task-notification>(?:(?!<\/task-notification>)[\s\S])*?<tool-use-id>([^<]+)<\/tool-use-id>(?:(?!<\/task-notification>)[\s\S])*?<status>(?!running)/g
 const STAGE_RANK: Record<Stage, number> = { task: 0, recon: 1, edit: 2, test: 3, commit: 4, merge: 5 }
 
 export class TranscriptFold {
@@ -130,6 +135,8 @@ export class TranscriptFold {
   private entries = 0
   /** The tool lines of a whole transcript waiting for their call's result, by call id: its time, and its output with `results`. */
   private readonly callLines = new Map<string, FeedLine>()
+  /** The shell commands of a whole transcript that run, by call id (`Feed.commands`). */
+  private readonly commands = new Map<string, RunningCommand>()
 
   /**
    * `whole` keeps texts and prompts as written and adds shell commands to tool lines. `expand` gives the prompt a
@@ -262,6 +269,7 @@ export class TranscriptFold {
       push: this.lastPush,
       backgroundCommand: this.backgroundCommand,
       expiredApprovals: [...this.expiredApprovals],
+      ...(this.whole && { commands: [...this.commands.values()] }),
     }
   }
 
@@ -320,6 +328,7 @@ export class TranscriptFold {
         if (this.whole && typeof block.id === 'string') {
           line.tool = block.id
           this.callLines.set(block.id, line)
+          if (SHELLS.has(block.name)) this.commands.set(block.id, { tool: block.id })
           if (block.name === 'Read' && typeof input.file_path === 'string') this.readFiles.set(block.id, input.file_path.split(/[\\/]/).pop()!)
         }
         if (this.whole && block.name === SHARE_TOOL) line.share = shareOf(input, entry.cwd ?? '')
@@ -332,6 +341,7 @@ export class TranscriptFold {
           this.strayAsk = null
           if (this.whole) line.ask = this.openAsk
         }
+        if (STOP_TOOLS.has(block.name)) this.endBackground(String(input.task_id ?? input.shell_id ?? ''))
         const background = backgroundCommandOf(block.name, input)
         if (background !== null) this.backgroundCommand = background
         this.lastPush = pushOf(block.name, input, block.id, at) ?? this.lastPush
@@ -364,6 +374,7 @@ export class TranscriptFold {
         const hits = call.name === 'Grep' && block.is_error !== true ? hitsOf(resultText(block.content)) : undefined
         if (hits !== undefined) call.hits = hits
       }
+      if (this.commands.has(block.tool_use_id)) this.moveCommand(block.tool_use_id, entry.toolUseResult)
       this.runningTools.delete(block.tool_use_id)
       const name = this.callTools.get(block.tool_use_id)
       this.callTools.delete(block.tool_use_id)
@@ -387,6 +398,7 @@ export class TranscriptFold {
       else if (!declined) this.strayAsk = ask
     }
     const content = entry.message?.content
+    if (isPrompt(content)) this.endCommands(promptOf(content))
     if (typeof content === 'string' && isLocalOutput(content)) {
       this.endCommandTurn()
       return
@@ -410,6 +422,7 @@ export class TranscriptFold {
       this.openAsk = null
       this.strayAsk = null
       const prompt = withoutToolHint(this.expand(cliPrompt(promptOf(content)), entry.cwd))
+      if (this.pushStopped(entry.timestamp ?? '', prompt)) return
       const line = userLine(entry.timestamp ?? '', prompt, answered, (text) => this.textOf(text))
       if (line !== null) this.addFeed(line)
     }
@@ -426,6 +439,8 @@ export class TranscriptFold {
     this.statusAsked = false
     this.runningTools.clear()
     this.callTools.clear()
+    // A turn that was cut off leaves its calls without a result.
+    for (const [tool, command] of this.commands) if (command.background === undefined) this.commands.delete(tool)
   }
 
   // A line of its own after the tool line, not a mark on it: the page reads lines only once, and the result comes later.
@@ -449,9 +464,33 @@ export class TranscriptFold {
     for (const { id, prompt } of found) {
       if (this.mailSeen.has(id)) continue
       this.mailSeen.add(id)
-      this.addUserLine(userLine(at, prompt, null, (each) => this.textOf(each)), midTurn)
+      if (!this.pushStopped(at, prompt)) this.addUserLine(userLine(at, prompt, null, (each) => this.textOf(each)), midTurn)
     }
     return found.length > 0
+  }
+
+  /** The note on the user's stop of a command (BTN-2129) is no message: it only marks the call it names. */
+  private pushStopped(at: string, text: string): boolean {
+    const tool = stoppedCall(text)
+    if (tool === null) return false
+    if (this.whole) this.addFeed({ at, kind: 'stopped', text: '', tool })
+    return true
+  }
+
+  /** The result of a running command's call: it has ended, or goes on in the background under the CLI's id. */
+  private moveCommand(tool: string, result: unknown): void {
+    const id = (result as { backgroundTaskId?: unknown } | null | undefined)?.backgroundTaskId
+    if (typeof id === 'string') this.commands.set(tool, { tool, background: id })
+    else this.commands.delete(tool)
+  }
+
+  /** The commands the CLI's notices in `text` say have ended. */
+  private endCommands(text: string): void {
+    for (const [, tool] of text.matchAll(ENDED_NOTICE)) this.commands.delete(tool!.trim())
+  }
+
+  private endBackground(id: string): void {
+    for (const [tool, command] of this.commands) if (command.background === id) this.commands.delete(tool)
   }
 
   /**
@@ -460,7 +499,8 @@ export class TranscriptFold {
    */
   private pushQueued(at: string, attachment: NonNullable<Entry['attachment']>): void {
     const prompt = cliPrompt(promptOf(attachment.prompt))
-    if (this.pushMail(at, prompt, this.running())) return
+    this.endCommands(prompt)
+    if (this.pushMail(at, prompt, this.running()) || this.pushStopped(at, prompt)) return
     const kind = attachment.origin?.kind
     if (kind !== undefined && kind !== 'human') return
     // The notice the CLI queues after a resume about the last process's background command has no origin (BTN-1504).
@@ -488,8 +528,9 @@ export class TranscriptFold {
   private pushQueueOperation(entry: Entry): void {
     const content = typeof entry.content === 'string' ? entry.content : undefined
     if (entry.operation === 'enqueue') {
+      if (content !== undefined) this.endCommands(content)
       // A message through the inbox is the chat's, already shown there as delivered.
-      const user = content !== undefined && !isContextBlock(content) && mailIn(content).length === 0
+      const user = content !== undefined && !isContextBlock(content) && mailIn(content).length === 0 && stoppedCall(content) === null
       this.queue.push({ content, line: user ? userLine(entry.timestamp ?? '', cliPrompt(content), null, (text) => this.textOf(text)) : null })
       return
     }
