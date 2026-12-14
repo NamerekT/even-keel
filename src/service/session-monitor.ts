@@ -65,7 +65,7 @@ export function wireMonitor(ctx: MachineContext, sessionWindows: [string, number
     },
     sessionWindows,
     onSessionWindows: (windows) => ctx.writes.add(`the context windows of ${windows.length} sessions`, ctx.tell.record(WINDOWS_EVENT, { windows, at: Date.now() })),
-    approval: (sessionId) => ctx.approvals.ask(sessionId),
+    approval: (sessionId, waiting) => ctx.approvals.ask(sessionId, waiting),
     intervalMs: ctx.SESSION_POLL_MS,
     onAgents: (list) => {
       const before = JSON.stringify(ctx.account.view.loginBlock)

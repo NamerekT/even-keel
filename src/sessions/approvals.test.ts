@@ -127,6 +127,37 @@ describe('Approvals', () => {
     expect(registry.poll(SESSION, 'Bash', PUBLISH, 10_001)).toBeNull()
   })
 
+  it('tells of a new call once, and shows it before the session is seen waiting (BTN-2132)', () => {
+    const told: string[] = []
+    const registry = new Approvals({ language: () => 'en', unattended: () => false, now: () => 0, onCall: (sessionId) => told.push(sessionId) })
+    registry.poll(SESSION, 'Bash', PUBLISH, 0)
+    registry.poll(SESSION, 'Bash', PUBLISH, 0)
+    expect(told).toEqual([SESSION])
+    expect(registry.ask(SESSION, false)?.id).toBe(registry.ask(SESSION)!.id)
+  })
+
+  it('shows a call of a session not waiting no longer than the status may lag', () => {
+    const { registry, wait } = approvals()
+    registry.poll(SESSION, 'Bash', PUBLISH, 0)
+    registry.settle(new Set())
+    expect(registry.ask(SESSION, false)).not.toBeNull()
+    wait(9_000)
+    registry.poll(SESSION, 'Bash', PUBLISH, 0)
+    wait(1_000)
+    expect(registry.ask(SESSION, false)).toBeNull()
+  })
+
+  it('hides a call at once when its session, seen waiting on it, waits no longer: it was answered elsewhere', () => {
+    const { registry } = approvals()
+    registry.poll(SESSION, 'Bash', PUBLISH, 0)
+    registry.settle(new Set([SESSION]))
+    registry.settle(new Set())
+    expect(registry.ask(SESSION, false)).toBeNull()
+    // The answer would go to the oldest call, so a later one is not shown ahead of it.
+    registry.poll(SESSION, 'Edit', { file_path: 'a.ts' }, 1)
+    expect(registry.ask(SESSION, false)).toBeNull()
+  })
+
   it('refuses at once while the chain runs unattended', () => {
     const { registry } = approvals(true)
     expect(registry.poll(SESSION, 'Bash', PUBLISH, 0)).toEqual({ behavior: 'deny', message: NO_APPROVAL })

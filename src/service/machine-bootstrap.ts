@@ -123,8 +123,12 @@ export function assembleWarmable(ctx: Pick<ServiceContext, 'liveView' | 'session
   }
 }
 
-export function assembleApprovals(ctx: Pick<MachineContext, 'configStore' | 'promptLanguage'>) {
-  return new Approvals({ language: () => ctx.configStore.current.language ?? ctx.promptLanguage(), unattended: () => ctx.configStore.current.unattended })
+export function assembleApprovals(ctx: Pick<MachineContext, 'configStore' | 'promptLanguage' | 'monitor'>) {
+  return new Approvals({
+    language: () => ctx.configStore.current.language ?? ctx.promptLanguage(),
+    unattended: () => ctx.configStore.current.unattended,
+    onCall: () => ctx.monitor.refresh(),
+  })
 }
 
 /** A change of a watched transcript goes to the hub as the link's event: the page is the hub's (`TRANSCRIPT_EVENT`). */

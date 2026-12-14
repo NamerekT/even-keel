@@ -638,7 +638,9 @@ export function wireAgentStatus(ctx: MachineContext): (task: string) => import("
     const agent = agentOfSession(ctx.agents, view.sessionId)
     const handoff = ctx.monitor.handoff(task)
     const marked = view.checkpoint || (handoff?.sessionId === view.sessionId && (handoff.pullRequest ?? null) !== null)
-    return turnStatus(agent?.status, view.lastActivityAt, new Date(), view.lamp === 'limit', agent?.state === 'blocked', marked)
+    // A call to approve is shown ahead of the list that says the session waits, and is answered at once (BTN-2132).
+    const status = view.ask?.permission === undefined ? agent?.status : 'waiting'
+    return turnStatus(status, view.lastActivityAt, new Date(), view.lamp === 'limit', agent?.state === 'blocked', marked)
   }
 }
 

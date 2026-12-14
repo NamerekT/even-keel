@@ -33,8 +33,11 @@ export interface SessionMonitorOptions {
   sessionWindows?: [string, number][]
   /** Optional. The windows seen for the first time or changed in one poll, a session once, to keep through a restart. */
   onSessionWindows?: (windows: [string, number][]) => void
-  /** Optional. The tool call a waiting session's permission hook holds, as a question (BTN-269). */
-  approval?: (sessionId: string) => Ask | null
+  /**
+   * Optional. The tool call a session's permission hook holds, as a question (BTN-269); `waiting` — the last read found
+   * the session waiting. A call given without it makes the session a waiting one: its status lags the dialog (BTN-2132).
+   */
+  approval?: (sessionId: string, waiting: boolean) => Ask | null
   intervalMs: number
   onAgents: (agents: AgentEntry[]) => void
   onChange: (views: SessionView[]) => void
@@ -104,15 +107,27 @@ export class SessionMonitor {
       const enabled = this.remoteEnabled.has(account) ? this.remoteEnabled.get(account)! : false
       const remote = { enabled, apiKey: this.options.apiKey(account), longToken: this.options.longToken?.(account) === true }
       const windowOf = (model: string) => this.options.contextWindow?.(account, model, task, tracked.agent.settings) ?? null
-      const approval = tracked.present && tracked.agent.status === 'waiting' ? (this.options.approval?.(tracked.agent.sessionId) ?? null) : null
+      const waiting = tracked.agent.status === 'waiting'
+      const approval = tracked.present ? (this.options.approval?.(tracked.agent.sessionId, waiting) ?? null) : null
+      const shown = approval === null || waiting ? tracked : { ...tracked, agent: { ...tracked.agent, status: 'waiting' as const, waitingFor: 'permission prompt' } }
       const email = this.options.emailOf(account)
-      const told = toView(task, tracked, remote, email, now, windowOf, approval)
+      const told = toView(task, shown, remote, email, now, windowOf, approval)
       const refused = tracked.transcript.summary().apiError
       // The chat's sign-in card starts a sign-in into this folder and tells a later refusal by its time (BTN-2024).
       // With no e-mail to tell, the folder is what still names the session's account (BTN-2116).
       const view = refused?.kind === 'auth' ? { ...told, folder: account, apiErrorAt: refused.at } : email === null ? { ...told, folder: account } : told
       return view.lamp === 'finished' && this.holds.held(view.sessionId) ? { ...view, lamp: 'working' as const } : view
     })
+  }
+
+  /** Tells the views anew between two reads, as `approval` has changed; before the first read is over there are none to tell. */
+  refresh(): void {
+    if (this.stopped || this.lastSnapshot === '') return
+    try {
+      this.tellViews(this.views())
+    } catch (error) {
+      this.options.onError(error)
+    }
   }
 
   /** The context of a live session as of the last poll; `undefined` — its transcript is not followed. */
@@ -250,14 +265,17 @@ export class SessionMonitor {
         this.options.onSessionWindows?.([...changed])
         this.forgetWindows(new Set(views.map((view) => view.sessionId)))
       }
-      const snapshot = JSON.stringify([views, [...this.compactions]])
-      if (snapshot !== this.lastSnapshot) {
-        this.lastSnapshot = snapshot
-        this.options.onChange(views)
-      }
+      this.tellViews(views)
     } catch (error) {
       this.options.onError(error)
     }
+  }
+
+  private tellViews(views: SessionView[]): void {
+    const snapshot = JSON.stringify([views, [...this.compactions]])
+    if (snapshot === this.lastSnapshot) return
+    this.lastSnapshot = snapshot
+    this.options.onChange(views)
   }
 
   /** Drops the oldest windows past the limit; a session the page still shows keeps its own, or it would be written again every poll (BTN-951). */

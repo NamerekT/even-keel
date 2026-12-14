@@ -20,6 +20,8 @@ export interface ApprovalsOptions {
   language: () => Language
   /** Read at each poll: the chain runs unattended, and nobody approves a call. */
   unattended: () => boolean
+  /** Optional. A hook asks about a new call, already in `ask`: the page need not wait for the next read of the sessions (BTN-2132). */
+  onCall?: (sessionId: string) => void
   now?: () => number
 }
 
@@ -30,6 +32,8 @@ interface Pending {
   ask: Ask
   firstSeen: number
   seenAt: number
+  /** A read of the sessions has found its session waiting: from then on the status is no longer behind the dialog. */
+  dialogSeen?: true
   decision?: ApprovalDecision
 }
 
@@ -63,13 +67,22 @@ export class Approvals {
     }
     const now = this.now()
     if (known !== undefined) known.seenAt = now
-    else this.keep(sessionId, [...calls, { key, since, ask: permissionAsk(`perm:${sessionId}:${key}:${since}`, tool, input, this.options.language()), firstSeen: now, seenAt: now }])
+    else {
+      this.keep(sessionId, [...calls, { key, since, ask: permissionAsk(`perm:${sessionId}:${key}:${since}`, tool, input, this.options.language()), firstSeen: now, seenAt: now }])
+      this.options.onCall?.(sessionId)
+    }
     return null
   }
 
-  /** The call the session waits to have approved, the oldest one, as a question. */
-  ask(sessionId: string): Ask | null {
-    return this.waiting(sessionId)?.ask ?? null
+  /**
+   * The call the session waits to have approved, the oldest one, as a question. `waiting: false` — the last read of the
+   * sessions did not find it waiting: the call is still given while that status may only lag the dialog.
+   */
+  ask(sessionId: string, waiting = true): Ask | null {
+    const call = this.waiting(sessionId)
+    if (call === undefined) return null
+    const lags = call.dialogSeen !== true && this.now() - call.firstSeen < GRACE_MS
+    return waiting || lags ? call.ask : null
   }
 
   /** Decides the oldest waiting call by the user's reply; `null` — none waits. */
@@ -89,7 +102,10 @@ export class Approvals {
       if (closed.size === 0) this.closed.delete(sessionId)
     }
     for (const sessionId of [...this.pending.keys()]) {
-      if (waiting.has(sessionId)) continue
+      if (waiting.has(sessionId)) {
+        for (const call of this.live(sessionId)) call.dialogSeen = true
+        continue
+      }
       const [gone, kept] = partition(this.live(sessionId), (call) => now - call.firstSeen >= GRACE_MS)
       if (gone.length === 0) continue
       const closed = this.closed.get(sessionId) ?? new Map<string, number>()
