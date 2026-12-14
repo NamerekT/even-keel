@@ -44,3 +44,9 @@ Assumed: each of the three reads `~/.agents/skills` of the home folder outside t
 Seen on the bench hub on 2026-11-26 (`dev` `1a6e64a4`, [verified/packages.md](../verified/packages.md)): the link laid and removed with the skill, Codex listing and loading it, OpenCode's `opencode debug skill` listing it through `skills.paths`. A Copilot chat listed only the built-in skills, since under `COPILOT_HOME` the CLI does not read `~/.agents/skills`; BTN-1735 passes the folder in `COPILOT_SKILLS_DIRS`, seen with `dev` `9e7119c8` in a Copilot chat, which listed and loaded the skill. A skill deleted in one place stayed half-deleted: BTN-1736 made a deletion from `~/.claude/skills` the skill's deletion (the entry below).
 
 To check, on the bench hub: with a skill in `~/.claude/skills`, ask an OpenCode chat (on a plan with turns left) for the list of its skills and to load the skill, and see it there.
+
+## A live chat's tools through a package update (EKR-215)
+
+A project chat pins the installs its session starts on, and lets them go when it is stopped or archived (`docs/sessions/project-chats.md`, "The launch"). Checked by the scripted agent only (`src/e2e/chats.test.ts`, `src/e2e/elsewhere.test.ts`): its calls keep the address of the start. Assumed: a real `--bg` chat whose process comes up again after an update of Even Keel's own `tasks` plugin and the end of the last task on the old install keeps its tracker tools, with no `ENDPOINT_NOT_FOUND`; the old install's folder goes once the chat is archived.
+
+To check, on the bench hub: start a project chat and have it call `tasks_list`; publish a new `tasks` plugin version so the hub installs it; let the last task on the old install reach Done; have the chat call `tasks_list` again after its process came up again, and look in `state/packages.json` for its `chat-…` pin. Archive the chat and see the old install go from the file and from `state/packages/`.

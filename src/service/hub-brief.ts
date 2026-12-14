@@ -25,6 +25,8 @@ export interface BriefSources {
   closedOf?: (project: string) => string[]
   /** Whether the hub has read every tracker of the project (BTN-1994). */
   readOf?: (project: string) => boolean
+  /** The active project chats whose pins the machine's package file may hold (EKR-215); `undefined` — not read yet. */
+  chats?: () => string[] | undefined
   state: () => ChainState
   demoOwns: (project: string) => boolean
   reports: Pick<CheckReports, 'ofProject'>
@@ -70,6 +72,7 @@ export function hubBrief(sources: BriefSources): HubBrief {
   const settings = { ...config.settings }
   for (const project of projects) if (own[project] !== undefined && settings[project] !== undefined) settings[project] = settingsOnMachine(settings[project], own[project])
   const servers = Object.fromEntries(projects.flatMap((project) => (own[project]?.servers === undefined ? [] : [[project, own[project].servers]])))
+  const chats = sources.chats?.()
   const current: Record<string, string> = {}
   for (const chain of state.active) if (chain.current !== null && projects.includes(chain.project)) current[chain.current.task] = chain.project
   return {
@@ -87,6 +90,7 @@ export function hubBrief(sources: BriefSources): HubBrief {
     tasks: byProject(sources.tasksOf),
     ...(sources.closedOf === undefined ? {} : { closed: byProject(sources.closedOf) }),
     ...(sources.readOf === undefined ? {} : { read: projects.filter(sources.readOf) }),
+    ...(chats === undefined ? {} : { chats }),
     current,
     demo: projects.filter(sources.demoOwns),
     unattended: state.unattended,

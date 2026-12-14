@@ -379,6 +379,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 453 | [A long draft with files over an iPhone's keyboard](unverified/page.md#a-long-draft-with-files-over-an-iphones-keyboard-ekr-211) | anyone writing a long message in a chat on an iPhone | the send button is cut off by the window's edge, or the caret goes under the buttons; close the keyboard to send | — |
 | 454 | [The chat window standing still over an iPhone's keyboard](unverified/page.md#the-chat-window-standing-still-over-an-iphones-keyboard-ekr-212) | anyone typing in a chat on an iPhone | the whole window moves under a finger, the strip under Safari's bars is dark, or a selection's handle does not move; close the keyboard | — |
 | 455 | [The viewer's zoom under real fingers](unverified/page.md#the-viewers-zoom-under-real-fingers-ekr-213) | anyone opening a picture on a phone, Android or iPhone | the whole page zooms instead of the picture, a double tap does nothing, or a zoomed picture is blurred or jerks; use the magnifier button, or Open | — |
+| 458 | [A live chat's tools through a package update](unverified/packages.md#a-live-chats-tools-through-a-package-update-ekr-215) | anyone with a project chat open while a package updates | the chat loses its tracker or other package tools until a new chat (`ENDPOINT_NOT_FOUND`), or an archived chat's old install stays on disk | — |
 
 ### Waiting for the event / not checked by choice
 

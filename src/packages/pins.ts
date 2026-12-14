@@ -9,7 +9,10 @@ export interface PinsDeps {
   changed: () => void
 }
 
-/** The installs each task's sessions run on (`PackagesFile.pins`): an install a pin holds is never pruned. */
+/**
+ * The installs each task's sessions run on (`PackagesFile.pins`): an install a pin holds is never pruned. A project chat
+ * is pinned as a task is, under its id (EKR-215).
+ */
 export class Pins {
   constructor(private readonly deps: PinsDeps) {}
 
@@ -63,15 +66,20 @@ export class Pins {
     this.deps.changed()
   }
 
+  /** The chat's pins go, whatever project it is of: a machine stops a chat by its id alone (EKR-215). */
+  releaseChat(chat: string): void {
+    for (const project of Object.keys(this.deps.file().pins)) this.release(project, chat)
+  }
+
   /**
    * The pins of the tasks `dropped` names go (BTN-1994): a task cancelled or gone from the tracker gets no cleanup, so
-   * `release` never comes for it. The installs nothing holds any more go with them, as after Done.
+   * `release` never comes for it, nor for a chat archived without a stop (EKR-215). The installs nothing holds any more go with them, as after Done.
    */
   releaseDropped(dropped: (project: string, task: string) => boolean): void {
     const gone = Object.entries(this.deps.file().pins).flatMap(([project, tasks]) => Object.keys(tasks).filter((task) => dropped(project, task)).map((task) => ({ project, task })))
     if (gone.length === 0) return
     for (const { project, task } of gone) this.unpin(project, task)
-    this.deps.log(`packages: the pins of ${gone.map((each) => each.task).join(', ')} go: the tracker holds these tasks open no more`)
+    this.deps.log(`packages: the pins of ${gone.map((each) => each.task).join(', ')} go: the hub holds these tasks and chats open no more`)
     this.deps.changed()
   }
 

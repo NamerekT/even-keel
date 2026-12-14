@@ -178,6 +178,11 @@ export class ProjectChats {
     return this.deps.store.active().some((chat) => chat.sessionId === sessionId && this.sessionOf(chat.project, chat.id) === sessionId)
   }
 
+  /** The active chats of every project with their machines, `null` before a chat's first session: whose pins still count (EKR-215). */
+  placed(): { project: string; id: string; machine: string | null }[] {
+    return this.deps.store.active().map(({ project, id, machine }) => ({ project, id, machine }))
+  }
+
   /** A chat's own choice of packages over its project's set (BTN-1696), for its `/` menu (BTN-1716). */
   async packagesOf(id: string): Promise<Record<string, boolean>> {
     const chat = await this.deps.store.find(id)

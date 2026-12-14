@@ -401,9 +401,9 @@ export class Packages {
   }
 
   /**
-   * What a project chat's session gets (BTN-1694): the project's set as a chain session's, on the current installs and
-   * pinned to nothing — a chat has no end a pin would wait for, so its next start takes the installs current then.
-   * `own` — the chat's own choice over the set (BTN-1696); a package not in the catalog any more is simply not there.
+   * What a project chat's session gets (BTN-1694): the project's set as a chain session's, always on the current
+   * installs. Only worked out: the start it goes into holds them with `holdChat`, since a message that goes into the
+   * live session leaves it on the installs it has. `own` — the chat's own choice over the set (BTN-1696); a package not in the catalog any more is simply not there.
    * The chat's id goes into the logbook's address (BTN-1890).
    */
   chatStartOf(project: string, chat: string, agent: string, own: OwnPackages = {}): Pick<SessionStart, 'mcp' | 'plugins'> {
@@ -411,6 +411,24 @@ export class Packages {
     const found = sessionPackages(this.file, project, null, places, readsFileMemory(agent), own, chat)
     this.ready(project, found.installs)
     return { mcp: found.mcp, plugins: found.plugins }
+  }
+
+  /**
+   * The chat's session starts on the installs `chatStartOf` names now: pinned under the chat's id, they stay while the
+   * chat lives (EKR-215). A `--bg` process that comes up again takes the flags it was started with, so the addresses of
+   * its servers never change.
+   */
+  holdChat(project: string, chat: string, own: OwnPackages = {}): void {
+    const installs = installsFor(this.file, project, null, this.builtIn, own)
+    if (this.pins.same(project, chat, installs)) return
+    this.pins.set(project, chat, installs)
+    this.prune()
+    this.save()
+  }
+
+  /** The chat's session is stopped: its next start takes the installs current then. */
+  releaseChat(chat: string): void {
+    this.pins.releaseChat(chat)
   }
 
   /** Throws for an install whose files are gone here; writes a plugin's marketplace on its first session. */

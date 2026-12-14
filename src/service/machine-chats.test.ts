@@ -39,20 +39,64 @@ function setup(status: 'idle' | 'busy' | 'shell', question?: string, hung = fals
   const resumeIn = vi.fn().mockResolvedValue(session.sessionId)
   const launchIn = vi.fn().mockResolvedValue(session.sessionId)
   const chatStartOf = vi.fn((_project: string, _chat: string, _agent: string, _own: Record<string, boolean>) => set)
+  const holdChat = vi.fn()
+  const releaseChat = vi.fn()
   const chatSettingsFor = vi.fn((_project: string, _folder: string, _own: Record<string, boolean>) => CHAT_SETTINGS)
   const chatSessions = new ChatSessions()
   const chats = wireMachineChats({
     agents, monitor, liveView, agentStatus, stopIn, resumeIn, launchIn, toldInbox, typedIn, approved, mailbox, chatSessions,
     homeOf: () => ({ ...home, agent }), agentOf: () => ({ reply }), daemons: { prepare: vi.fn() },
     configStore: { current: { settings: {}, execution: {}, projects: {}, ...config } }, branchOf: () => 'dev',
-    packages: { chatStartOf }, chatSettingsFor,
+    packages: { chatStartOf, holdChat, releaseChat }, chatSettingsFor,
   } as unknown as MachineChatsContext)
   return {
     send: (prompt = start.prompt) => chats.send('project', chat, { ...start, prompt }),
     launch: () => chats.launch('project', '/project', chat, { ...start, account: session.account }),
-    chats, holds, reply, toldInbox, typedIn, approved, mailbox, stopIn, resumeIn, launchIn, chatStartOf, chatSettingsFor, chatSessions,
+    chats, holds, reply, toldInbox, typedIn, approved, mailbox, stopIn, resumeIn, launchIn, chatStartOf, holdChat, releaseChat, chatSettingsFor, chatSessions,
   }
 }
+
+describe("a project chat's installs (EKR-215)", () => {
+  const own = { 'lint@example': true }
+
+  it('are held from the launch, before the session starts', async () => {
+    const { chats, launchIn, holdChat } = setup('idle')
+    await chats.launch('project', '/project', chat, { ...start, account: session.account, packages: own })
+    expect(holdChat.mock.calls).toEqual([['project', chat, own]])
+    expect(holdChat.mock.invocationCallOrder[0]).toBeLessThan(launchIn.mock.invocationCallOrder[0]!)
+  })
+
+  it('are held anew at a resume, with the start worked out after the old session stopped', async () => {
+    const { chats, stopIn, resumeIn, chatStartOf, holdChat } = setup('idle')
+    await chats.send('project', chat, { ...start, packages: own })
+    expect(holdChat.mock.calls).toEqual([['project', chat, own]])
+    const order = [stopIn.mock, { invocationCallOrder: chatStartOf.mock.invocationCallOrder.slice(-1) }, holdChat.mock, resumeIn.mock].map((each) => each.invocationCallOrder[0]!)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
+
+  it('stay as they are when the message goes into the live session', async () => {
+    const replied = setup('idle')
+    replied.reply.mockResolvedValue(session.sessionId)
+    const typed = setup('idle')
+    typed.typedIn.mockResolvedValue(true)
+    const told = setup('busy')
+    told.toldInbox.mockResolvedValue(true)
+    for (const { send, holdChat, releaseChat } of [replied, typed, told]) {
+      await send()
+      expect(holdChat).not.toHaveBeenCalled()
+      expect(releaseChat).not.toHaveBeenCalled()
+    }
+  })
+
+  it('are let go once the session is stopped, not when the stop failed', async () => {
+    const { chats, stopIn, releaseChat } = setup('idle')
+    stopIn.mockRejectedValueOnce(new Error('still alive'))
+    await expect(chats.stop(chat)).rejects.toThrow('still alive')
+    expect(releaseChat).not.toHaveBeenCalled()
+    await chats.stop(chat)
+    expect(releaseChat.mock.calls).toEqual([[chat]])
+  })
+})
 
 // BTN-1772: under `-n` the CLI generates no title, so a Claude chat goes without one and the machine binds its sessions.
 describe("a project chat's sessions", () => {
@@ -207,7 +251,6 @@ describe('a message to an existing project chat', () => {
     const packages = expect.objectContaining(set)
     expect(launchIn).toHaveBeenCalledWith(expect.anything(), packages, 'project')
     expect(resumeIn).toHaveBeenCalledWith(expect.anything(), session, packages)
-    expect(chatStartOf).toHaveBeenCalledTimes(2)
     // The chat's id goes into the logbook's address (BTN-1890).
     expect(chatStartOf).toHaveBeenCalledWith('project', chat, agent, {})
     expect(launchIn.mock.calls[0]![1]).not.toHaveProperty('ownPlugins')
@@ -218,8 +261,9 @@ describe('a message to an existing project chat', () => {
     const { chats, chatStartOf, chatSettingsFor } = setup('idle')
     await chats.launch('project', '/project', chat, { ...start, account: session.account, packages: own })
     await chats.send('project', chat, { ...start, packages: own })
-    expect(chatStartOf.mock.calls).toEqual([['project', chat, CLAUDE, own], ['project', chat, CLAUDE, own]])
-    expect(chatSettingsFor.mock.calls).toEqual([['project', '/project', own], ['project', '/project', own]])
+    // The resume's start is worked out before the stop, for a live session to take, and after it.
+    expect(chatStartOf.mock.calls).toEqual(Array(3).fill(['project', chat, CLAUDE, own]))
+    expect(chatSettingsFor.mock.calls).toEqual(Array(3).fill(['project', '/project', own]))
   })
 
   it("starts and resumes a Claude chat with the chat's settings of its folder (BTN-1401, BTN-1694)", async () => {

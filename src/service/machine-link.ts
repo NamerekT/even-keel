@@ -168,7 +168,7 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
  * the local port runs behind `MachineRunner`, and the two talk through `HubEnd` and `MachineEnd` over a carrier that
  * is a call. Nothing is connected until `start`.
  */
-export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'runsOfProject' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'memory' | 'readerTasks'>, machine: MachineContext): Promise<LinkedMachine> {
+export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'runsOfProject' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'memory' | 'projectChats' | 'readerTasks'>, machine: MachineContext): Promise<LinkedMachine> {
   const log = (line: string): void => console.log(line)
   const { machineDb } = ctx
   const memoryFolders = new MemoryFolders(ctx.db)
@@ -276,6 +276,14 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     for (const [hub] of stale) delete links[hub]
     return links
   }
+  /** The active project chats (EKR-215); `undefined` — not wired yet: they come after the link has started. */
+  const activeChats = (): ReturnType<ServiceContext['projectChats']['placed']> | undefined => {
+    try {
+      return ctx.projectChats.placed()
+    } catch {
+      return undefined
+    }
+  }
   const briefOf = (folders: Record<string, string>, settings: Record<string, MachineProjectSettings> = {}, elsewhere?: string) => {
     const routes = ctx.packageHub.hubServers()
     return hubBrief({
@@ -286,6 +294,8 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       tasksOf: (project) => (ctx.tasksByProject.get(project) ?? []).map((task) => task.id),
       closedOf: (project) => (ctx.tasksByProject.get(project) ?? []).filter((task) => !isOpen(task.status)).map((task) => task.id),
       readOf: (project) => readerIds(ctx.configStore.current, project).every((reader) => ctx.readerTasks.has(reader)),
+      // The own machine's package file is the hub's, with the copies of the pins of chats elsewhere in it.
+      chats: () => activeChats()?.filter((chat) => elsewhere === undefined || chat.machine === null || chat.machine === elsewhere).map((chat) => chat.id),
       state: () => ctx.dispatcher.state,
       demoOwns: (project) => ctx.demo.owns(project),
       reports: ctx.checkReports,
@@ -351,11 +361,12 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       if (machine() !== own && (holder === undefined || holder === machine())) ctx.packages.release(project, task)
     },
     held: (named: ReadonlySet<string>, live: AssignedTask[]) => assignments.reconcile(machine(), named, live),
-    // A machine elsewhere's pins hold the hub's installs its tasks run on, and their routes (BTN-1992).
+    // A machine elsewhere's pins hold the hub's installs its tasks and chats run on, and their routes (BTN-1992, EKR-215).
     pins: (pins: Record<string, Record<string, Record<string, string>>>) => {
       if (machine() === own) return
       try {
-        ctx.packages.holdElsewhere(pins, assignments.of(machine()))
+        const chats = (activeChats() ?? []).filter((chat) => chat.machine === machine()).map((chat) => ({ project: chat.project, task: chat.id }))
+        ctx.packages.holdElsewhere(pins, [...assignments.of(machine()), ...chats])
       } catch (error) {
         log(`packages: the pins of machine ${machine()} were not taken: ${messageOf(error)}`)
       }

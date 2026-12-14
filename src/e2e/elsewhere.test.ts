@@ -1,6 +1,4 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { Turn, TurnContext } from '../agent/scripted.js'
@@ -8,6 +6,7 @@ import { BuiltinStore } from '../builtin/store.js'
 import type { DispatcherDeps } from '../chain/model.js'
 import { commitAndMerge, Gate } from './agent.fixture.js'
 import { Elsewhere, type JoinOptions } from './elsewhere.fixture.js'
+import { exampleInstalls, installExample, keyedServer, updateExample } from './keyed-server.fixture.js'
 import { ACCOUNT, Harness, PROJECT_ID } from './service.fixture.js'
 import { rowWatch } from './row-watch.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
@@ -613,14 +612,8 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     const answers: string[] = []
     const call = async (turn: TurnContext) => answers.push(await turn.tool('example', 'echo', {}))
     const turns: Turn[] = [async (turn) => (await call(turn), { ask: 'Go on?' }), async (turn) => (await call(turn), commitAndMerge('ABC-1.txt')(turn))]
-    const machine = await connected(undefined, false, async () => {
-      await run.post('packages/server', { name: 'example', server: { type: 'http', url: server.url, headers: { Authorization: 'Bearer ${EXAMPLE_TOKEN}' } }, project: PROJECT_ID })
-      await run.until(() => run.service.packages.view().packages.some((each) => each.name === 'example' && each.installed), 'the keyed server installed on the hub')
-      await run.post('packages/key', { name: 'EXAMPLE_TOKEN', value: 'token-1' })
-      await run.until(() => run.service.packages.unready(PROJECT_ID).length === 0, 'the keyed server ready on the hub')
-    }, undefined, turns)
-    const hubFile = join(run.dir, 'data', 'state', 'packages.json')
-    const installs = () => (JSON.parse(readFileSync(hubFile, 'utf8')) as { packages: Record<string, { installs: { id: string }[] }> }).packages.example!.installs.map((each) => each.id)
+    const machine = await connected(undefined, false, () => installExample(run, server.url), undefined, turns)
+    const installs = () => exampleInstalls(run)
     const [pinned] = installs()
     await run.startChain(PROJECT_ID)
     let session: ReturnType<typeof run.agent.sessionsOf>[number] | undefined
@@ -628,10 +621,7 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     expect(answers).toEqual(['pong'])
     await run.until(() => run.service.packages.pinsOf(PROJECT_ID)['ABC-1']?.example === pinned, 'the hub took the pin of the machine')
 
-    // A new install of the package on the hub, as a plugin's new version or Update brings.
-    const record = (run.service.packages as unknown as { file: { packages: Record<string, { server: { headers: Record<string, string> } }> } }).file.packages.example!
-    record.server = { ...record.server, headers: { ...record.server.headers, 'X-Revision': '2' } }
-    await run.post('packages/update', { name: 'example' })
+    await updateExample(run)
     expect(installs()).toEqual([pinned, expect.any(String)])
     const current = installs()[1]!
     await run.until(() => elsewhere.context.brief.hubServers().some((route) => route.includes(current)), "the machine holds the hub's routes of the new install")
@@ -647,6 +637,40 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     // Done: the pin goes, and with it the install nothing holds any more.
     await run.until(() => installs().length === 1, 'the old install pruned after Done')
     expect(installs()).toEqual([current])
+  })
+
+  it('keeps the installs a chat elsewhere runs on through an update, and lets them go on the machine and on the hub with the chat (EKR-215)', async () => {
+    const server = await keyedServer('token-1')
+    onTestFinished(() => new Promise<void>((resolve) => server.http.close(() => resolve())))
+    const machine = await connected(undefined, false, () => installExample(run, server.url))
+    const there = join(elsewhere.dir, 'state', 'packages.json')
+    const [first] = exampleInstalls(run)
+    const gate = new Gate()
+    const answers: string[] = []
+    const card = await run.answer<{ id: string }>('chats/create', { project: PROJECT_ID, account: ACCOUNT, machine })
+    run.agent.script(card.id, async (turn) => {
+      answers.push(await turn.tool('example', 'echo', {}))
+      await turn.park(gate)
+      answers.push(await turn.tool('example', 'echo', {}))
+      return { say: 'Both answered.' }
+    })
+    await run.answer('chats/send', { id: card.id, text: 'Call it twice.' })
+    await run.until(() => answers.length === 1, 'the first call answered')
+    await run.until(() => run.service.packages.pinsOf(PROJECT_ID)[card.id]?.example === first, 'the hub took the pins of the chat')
+
+    await updateExample(run)
+    const second = exampleInstalls(run).at(-1)!
+    expect(second).not.toBe(first)
+    await run.until(() => exampleInstalls(run, there).includes(second), 'the machine followed the update')
+    expect(exampleInstalls(run, there)).toEqual([first, second])
+    gate.open()
+    await run.until(() => answers.length === 2, 'the second call answered at the old address')
+    expect(answers).toEqual(['pong', 'pong'])
+
+    await run.answer('chats/hide', { id: card.id })
+    await run.until(() => exampleInstalls(run, there).length === 1, 'the machine let the old install go')
+    await run.until(() => exampleInstalls(run).length === 1, 'the hub let the old install go')
+    expect([exampleInstalls(run), exampleInstalls(run, there)]).toEqual([[second], [second]])
   })
 
   it('lets the pins of a task elsewhere cancelled after its session stopped go on the machine and on the hub (BTN-1994)', async () => {
@@ -686,25 +710,3 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     await run.until(() => run.service.packages.pinsOf(PROJECT_ID)['ABC-1'] === undefined, 'the hub let the pins go', { limitMs: 10 * 60_000 })
   })
 })
-
-/** A remote MCP server with one tool, `echo`, that answers only the bearer `token`, 401 otherwise. */
-async function keyedServer(token: string): Promise<{ http: Server; url: string }> {
-  const http = createServer((req, res) => {
-    let body = ''
-    req.on('data', (chunk: Buffer) => (body += chunk.toString()))
-    req.on('end', () => {
-      if (req.method !== 'POST') return void res.writeHead(405).end()
-      if (req.headers.authorization !== `Bearer ${token}`) return void res.writeHead(401, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'invalid_token' }))
-      const { id, method } = JSON.parse(body) as { id?: number; method: string }
-      if (id === undefined) return void res.writeHead(202).end()
-      const result = method === 'initialize'
-        ? { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'example', version: '1' } }
-        : method === 'tools/list'
-          ? { tools: [{ name: 'echo', inputSchema: { type: 'object' } }] }
-          : { content: [{ type: 'text', text: 'pong' }] }
-      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id, result }))
-    })
-  })
-  await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
-  return { http, url: `http://127.0.0.1:${(http.address() as AddressInfo).port}/mcp` }
-}
