@@ -56,6 +56,8 @@ html:has(.task-card[open]) {
 }
 
 .task-card__key {
+  flex: none;
+  white-space: nowrap;
   color: var(--fg-muted);
   font-family: var(--mono);
   font-size: var(--text-13);
@@ -68,6 +70,7 @@ html:has(.task-card[open]) {
 }
 
 .task-card__link {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
