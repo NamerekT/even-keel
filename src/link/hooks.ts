@@ -18,6 +18,11 @@ const SESSION_ROUTES = new Map<string, readonly string[]>([
   ['permission', ['POST']],
 ])
 
+/** The session of a mail hook's route, encoded as in the path; `undefined` — another route. */
+export function mailRouteOf(path: string): string | undefined {
+  return /^\/api\/sessions\/([^/]+)\/mail$/.exec(path.split('?')[0]!)?.[1]
+}
+
 /** `undefined` — no route of the hooks. */
 export function hookRouteOf(method: string, path: string): HookRoute | undefined {
   if (!path.startsWith('/') || path.startsWith('//')) return undefined

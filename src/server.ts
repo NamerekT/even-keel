@@ -21,6 +21,7 @@ import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeO
 import { eventWriter, readJsonBody, sendFailure, sendFile, sendJson, serveStatic } from './server-response.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import { HOOK_EVENTS, type MailEvent } from './sessions/mail.js'
+import { mailAskOf, mailReceiptOf } from './sessions/mailHandouts.js'
 import type { HookMail } from './sessions/mailRelay.js'
 import { restartConfirmation } from './sessions/silence.js'
 import type { EvenKeelState, ProjectCheck } from './state.js'
@@ -606,11 +607,16 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     let delivery: HookMail | null | undefined
     let context: string | null = null
     let inboxWanted = false
+    let ask: string | undefined
     try {
       const body = await readJsonBody(request, MAX_BODY_BYTES)
+      const receipt = mailReceiptOf(body)
+      const known = receipt !== undefined && deps.mailReceipt?.(decodeURIComponent(mail[1]!), receipt) === true
+      if (receipt !== undefined && body.event === undefined) return void response.writeHead(known ? 204 : 404).end()
       if (!HOOK_EVENTS.includes(body.event as MailEvent)) throw fail('request.required', { field: 'event' })
       const sessionId = decodeURIComponent(mail[1]!)
-      delivery = await deps.mail(sessionId, body.event as MailEvent)
+      ask = mailAskOf(body)
+      delivery = await deps.mail(sessionId, body.event as MailEvent, ask)
       if (delivery !== undefined) {
         context = deps.mailContext?.(sessionId, body.event as MailEvent) ?? null
         inboxWanted = deps.inboxWanted?.(sessionId) === true
@@ -635,7 +641,7 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
       if (response.destroyed) closed()
       else {
         try {
-          sendJson(response, 200, { message: delivery?.message ?? null, ...(context === null ? {} : { context }), ...(inboxWanted ? { inbox: true } : {}) })
+          sendJson(response, 200, { message: delivery?.message ?? null, ...(ask === undefined || delivery === null ? {} : { mail: delivery!.ids }), ...(context === null ? {} : { context }), ...(inboxWanted ? { inbox: true } : {}) })
         } catch (error) {
           closed()
           throw error

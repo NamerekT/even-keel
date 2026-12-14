@@ -17,7 +17,7 @@ The same answer may carry `context`, a note of the service's own that the hook a
 
 A subagent's call (`agent_id` in the hook's input) is left alone, so the message waits for the main thread. With no service or no answer in time (5 s for every event, within the hook's 10 s budget) the hook prints nothing and the tool call goes on.
 
-The HTTP handler reserves mail in memory (`Mailbox.take`, BTN-522) while the stored rows remain `waiting`, excluded from other hooks and settlement timers. It marks them `delivered` and publishes the change only on the response's `finish`. A connection closed or failed before `finish` releases the reservation for the next hook or resume; a service restart also releases it. This acknowledges sending the HTTP response, not the CLI applying its contents. Checked live ([verified.md](../verified/sessions.md)).
+The HTTP handler reserves mail in memory (`Mailbox.take`, BTN-522) while the stored rows remain `waiting`, excluded from other hooks and settlement timers. It marks them `delivered` and publishes the change only on the response's `finish`. A connection closed or failed before `finish` releases the reservation for the next hook or resume; a service restart also releases it. This acknowledges sending the HTTP response, not the CLI applying its contents. For a session on another machine the mail stays reserved until that machine says its hook got it (EKR-216, `docs/machines/link.md`, "The chat's mail"). Checked live ([verified.md](../verified/sessions.md)).
 
 ### The message's text and number
 

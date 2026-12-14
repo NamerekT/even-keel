@@ -2,6 +2,7 @@ import { request, type IncomingMessage } from 'node:http'
 import { connect, type TLSSocket } from 'node:tls'
 import { partsOf } from './body-size.js'
 import { fingerprintOf } from './cert.js'
+import { mailRouteOf } from './hooks.js'
 import { joinCodeOf, newNonce } from './join-code.js'
 import type { HubTransport, StreamSink } from './machine.js'
 import {
@@ -20,8 +21,12 @@ export interface TransportOptions {
 const TIMEOUT_MS = 15_000
 /** An MCP call waits as long as the gateway waits for a server of its own. */
 const MCP_TIMEOUT_MS = 10 * 60_000
-/** A hook gives up on Even Keel in 2 s (5 s for its mail and note): the connection and the answer each fit in it. */
+/** A hook gives up on Even Keel in 2 s: the connection and the answer each fit in it. */
 export const HOOK_TIMEOUT_MS = 1_800
+/** The mail hook gives up in 5 s: the connection and the answer fit in it together (EKR-216). */
+export const MAIL_TIMEOUT_MS = 4_500
+export const hookTimeoutOf = (path: string): number => (mailRouteOf(path) === undefined ? HOOK_TIMEOUT_MS : MAIL_TIMEOUT_MS)
+
 /** A post of Tally rows is up to 2 MB the hub writes into its database before it answers. */
 const TALLY_TIMEOUT_MS = 2 * 60_000
 
@@ -107,12 +112,15 @@ function sendTo(token: ConnectionToken, socket: TLSSocket, path: string, body: u
 /**
  * One post on a connection of its own: the hub's answer when `whole` takes it, its refusal, or a throw — `TooLarge`
  * for a body over the hub's limit, not sent at all (the hub would cut the connection mid-body), or one it answered 413.
+ * `answerIn` — the wait for the answer, given what the connection took.
  */
-async function postTo<T>(token: ConnectionToken, path: string, body: unknown, whole: (value: object) => boolean, timeoutMs: number, answerMs = timeoutMs): Promise<T | Refusal> {
+async function postTo<T>(token: ConnectionToken, path: string, body: unknown, whole: (value: object) => boolean, timeoutMs: number, answerIn: number | ((connectedMs: number) => number) = timeoutMs): Promise<T | Refusal> {
   const text = JSON.stringify(body)
   const bytes = Buffer.byteLength(text)
   if (path !== MCP_PATH && bytes > MAX_BODY_BYTES) throw new TooLarge(path, bytes, partsOf(body))
+  const started = performance.now()
   const socket = await connectPinned(token, timeoutMs)
+  const answerMs = typeof answerIn === 'number' ? answerIn : answerIn(Math.round(performance.now() - started))
   try {
     const response = await new Promise<IncomingMessage>((resolve, reject) => {
       const sent = sendTo(token, socket, path, body, text)
@@ -275,8 +283,9 @@ export function httpsTransport(token: ConnectionToken, options: TransportOptions
     credentials: (body) => post<CredentialsAnswer>(CREDENTIALS_PATH, body, (value) => Array.isArray((value as CredentialsAnswer).credentials)),
     git: (body) => post<GitAnswer>(GIT_PATH, body, (value) => typeof (value as GitAnswer).status === 'number' && typeof (value as GitAnswer).body === 'string'),
     hook: (body) => {
-      const limit = Math.min(timeoutMs, HOOK_TIMEOUT_MS)
-      return postTo<HookAnswer>(token, HOOK_PATH, body, (value) => typeof (value as HookAnswer).status === 'number' && typeof (value as HookAnswer).body === 'string', limit, limit)
+      const limit = Math.min(timeoutMs, hookTimeoutOf(body.request.path))
+      const answerIn = mailRouteOf(body.request.path) === undefined ? limit : (connectedMs: number) => Math.max(1, limit - connectedMs)
+      return postTo<HookAnswer>(token, HOOK_PATH, body, (value) => typeof (value as HookAnswer).status === 'number' && typeof (value as HookAnswer).body === 'string', limit, answerIn)
     },
   }
 }

@@ -25,6 +25,7 @@ import type { ProfilesControl } from './profiles/routes.js'
 import type { RepoBranches } from './projects/branch.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import type { MailEvent } from './sessions/mail.js'
+import type { MailReceipt } from './sessions/mailHandouts.js'
 import type { HookMail } from './sessions/mailRelay.js'
 import type { ChangelogOp, ChangelogView, FeedDraft, ProjectCheck, ProjectDraft, ProjectForm, ProjectTrust, SharedForm, Standard } from './state.js'
 import type { Calibration } from './stats/calibration.js'
@@ -444,8 +445,11 @@ export interface ServerDeps {
   /**
    * For the mailbox hook: reserves the chat's messages until the response finishes, as one text;
    * `null` — none wait, or the task is over (BTN-558); `undefined` for a session the chain did not start (BTN-181).
+   * `ask` — the request of another machine, which tells with `mailReceipt` whether the hook got the answer (EKR-216).
    */
-  mail: (sessionId: string, event: MailEvent) => Promise<HookMail | null> | undefined
+  mail: (sessionId: string, event: MailEvent, ask?: string) => Promise<HookMail | null> | undefined
+  /** What became of the mail another machine's hooks asked for; `false` for a session the chain did not start. */
+  mailReceipt?: (sessionId: string, receipt: MailReceipt) => boolean
   /**
    * What else the mailbox hook puts into the context at a tool call, asked only for a session `mail` knows: the
    * request for the README badge's status line (BTN-932); `null` — nothing.
