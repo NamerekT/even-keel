@@ -89,7 +89,7 @@ export function toolSpecs(withProject: boolean, fields: ToolFields = { component
     {
       name: 'tasks_create',
       description:
-        'Creates tasks with every field at once. Links inside the call go by #N and stay within one tracker. Unknown labels and milestones are refused, never created. Pass retry: a repeat with the same retry returns the tasks already created.',
+        "Creates tasks with every field at once and answers with each one's status; without status it is the tracker's default, which may be in the chain already. Links inside the call go by #N and stay within one tracker. Unknown labels and milestones are refused, never created. Pass retry: a repeat with the same retry returns the tasks already created.",
       inputSchema: {
         type: 'object',
         properties: scoped({

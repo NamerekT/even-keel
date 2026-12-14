@@ -90,7 +90,7 @@ describe('the built-in tracker end to end', { timeout: scaled(120_000) }, () => 
       return last === 'Done'
     }, 'ABC-2 done')
 
-    expect(created).toBe('ABC-2 Subtask\nABC-3 Blocker')
+    expect(created).toBe('ABC-2 · Todo (in the chain) · Subtask\nABC-3 · Todo (in the chain) · Blocker')
     const launches = run.agent.calls.filter((call) => call.kind === 'launch').map((call) => call.task)
     expect(launches).toEqual(['ABC-1', 'ABC-3', 'ABC-2'])
     // The set brings the tasks server, so with `brief` on auto only the key is in the prompt (BTN-1680).
@@ -155,7 +155,7 @@ describe('the built-in tracker end to end', { timeout: scaled(120_000) }, () => 
 
     expect(said.comment).toBe('GHI-1: comment added')
     expect((await store.comments({ project: FEED_ID, number: 1 })).map((each) => each.body)).toContain('Feed work done')
-    expect(said.blocker).toBe('GHI-2 Feed blocker')
+    expect(said.blocker).toBe('GHI-2 · Todo (in the chain) · Feed blocker')
     const blocker = await store.get({ project: FEED_ID, number: 2 })
     expect(blocker?.title).toBe('Feed blocker')
     expect(await store.get({ project: PROJECT_ID, number: 2 })).toBeUndefined()
