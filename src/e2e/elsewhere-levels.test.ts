@@ -96,4 +96,32 @@ describe('the launch levels of a machine elsewhere', { timeout: scaled(180_000) 
     await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done', { limitMs: 10 * 60_000 })
     expect(launches().map((call) => [call.task, call.account])).toEqual([['ABC-1', ACCOUNT]])
   })
+
+  it.each<{ what: string; pin: 'hub' | 'none'; resume: boolean }>([
+    { what: 'a pin moved to the hub', pin: 'hub', resume: false },
+    { what: 'the pin cleared', pin: 'none', resume: false },
+    { what: 'a pin moved to the hub, resumed at once', pin: 'hub', resume: true },
+  ])('lets go of a task it refused to start: $what, the hub runs it (BTN-2120)', async ({ pin, resume }) => {
+    for (const task of ['ABC-1', 'ABC-2']) {
+      run.board.add(task)
+      run.agent.script(task, commitAndMerge(`${task}.txt`))
+    }
+    const machine = await connectedOnly()
+    const { machines } = await run.answer<{ machines: { id: string; own: boolean }[] }>('machines/pool', { project: PROJECT_ID })
+    const own = machines.find((row) => row.own)!.id
+    await run.post('machines/enable', { project: PROJECT_ID, machine: own, enabled: true })
+    await run.post('machines/run', { machine, profile: null, account: { provider: 'claude', key: SPARE_ACCOUNT } })
+    await run.post('task/run', { task: 'ABC-1', machines: [own] })
+    await run.post('task/run', { task: 'ABC-2', machines: [machine] })
+    await run.startChain(PROJECT_ID)
+    await run.until(() => chain()?.paused === true, 'the lane on the machine paused', { limitMs: 10 * 60_000 })
+    expect(chain()).toMatchObject({ machine, current: null, error: { code: 'machines.accountAbsent', params: { machine, name: 'Elsewhere' } } })
+    expect(run.board.status('ABC-1')).toBe('Done')
+
+    await run.post('task/run', { task: 'ABC-2', machines: pin === 'hub' ? [own] : [] })
+    if (resume) await run.post('chain/resume', { project: PROJECT_ID })
+    await run.until(() => run.board.status('ABC-2') === 'Done', 'ABC-2 done on the hub', { limitMs: 10 * 60_000 })
+    expect(launches().map((call) => [call.task, call.cwd.startsWith(elsewhere.checkout)])).toEqual([['ABC-1', false], ['ABC-2', false]])
+    expect(run.log.join('\n')).toContain(`chain: ABC-2 leaves machine ${machine}: it never launched there and the machine may not run it`)
+  })
 })

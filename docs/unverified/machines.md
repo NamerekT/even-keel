@@ -490,6 +490,14 @@ Assumed: a launch that reached the machine always leaves either a journal entry 
 
 To check, on the benches: a chain on a machine elsewhere waiting for a limit reset or for main; take the machine off the link: the hub's log has `leaves machine … it never launched there`, and the task launches on the hub's own machine. A row in `docs/verified/machines.md`.
 
+## A task a machine refused to start goes to another (BTN-2120)
+
+`docs/machines/landings.md`, "A machine gone" ("The lane that refused it"). A task bound to a machine on the link that never launched there leaves it once the machine may not run it: its pin names others, or its account is absent there and another machine can run the task. The lane paused on that refusal ends. `src/e2e/elsewhere-levels.test.ts` covers the pin moved to the hub and cleared, with and without Resume; `src/chain/pinned.test.ts` the rule. The bug was seen live with a hub and two machines (BTN-2108), the fix was not.
+
+Assumed: as for a machine gone (BTN-1974), a launch that reached the machine always leaves a journal entry on the hub, the lane's current task or a session in the machine's facts; here the machine is on the link, so its facts are fresh. If not, a pin changed right after a launch starts the task a second time on another machine.
+
+To check, on the benches, with a hub and two machines: on `machine-2`'s level choose an account it does not have, pin a task to `machine-2` and start the chain: its lane there pauses on the absent account. Move the pin to `machine-1`: the hub's log has `leaves machine … the machine may not run it`, the row's "on another machine" goes, and the task launches on `machine-1` with nothing pressed. Once more with the pin cleared. A row in `docs/verified/machines.md`.
+
 ## A machine's own download of the hub's copy, on the page (BTN-2012)
 
 `docs/machines/elsewhere.md`, "The checked CLI" ("The progress"). A machine elsewhere puts its copies' downloads into its panel (`AccountView.copies`), and the CLI step of "A new account on …" shows them as the hub's own download line, or the failure. `src/agent/copy.test.ts` covers the downloads, `web/src/layout/MachineCliInstall.test.ts` the step.

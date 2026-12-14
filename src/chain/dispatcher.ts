@@ -23,7 +23,7 @@ import {
   type ProjectOrder,
   type ReleaseReason,
 } from './model.js'
-import { goneLanes, laneMachine, laneOf, lanesOf, leaveLane, unbindIdle } from './lanes.js'
+import { goneLanes, laneMachine, laneOf, lanesOf, laneTasks, leaveLane, unbindIdle } from './lanes.js'
 import { byNumber } from './order.js'
 import { LaunchPauses } from './pauses.js'
 import { LanePlacement } from './placement.js'
@@ -664,20 +664,35 @@ export class Dispatcher {
   }
 
   /**
-   * A task bound to a machine elsewhere that is off the link or revoked and never launched there goes (BTN-1974): there
-   * is nothing of it to lose, and kept, it would hold the project until the machine is back. A machine moving to the
-   * hub's build is back in a moment and keeps its tasks.
+   * A task never launched on the machine it is bound to goes, there being nothing of it to lose: off a machine elsewhere
+   * that is off the link or revoked (BTN-1974), where it would hold the project until the machine is back — one moving to
+   * the hub's build is back in a moment and keeps its tasks — and off one that may not run it, its pin moved or its
+   * account missing there while another machine has it (BTN-2120). The lane that refused its launch ends with it.
    */
-  private unbindAway(): void {
+  private unbindIdle(): void {
     const machines = this.deps.machines
     if (machines?.unbind === undefined) return
     const revoked = (id: string) => machines.gone?.(id) === true
-    const off = (id: string) => id !== machines.own() && machines.updating?.(id) !== true && (revoked(id) || machines.online?.(id) === false)
+    const away = (id: string) => id !== machines.own() && machines.updating?.(id) !== true && (revoked(id) || machines.online?.(id) === false)
     for (const [project, tasks] of this.lists.tasks) {
+      const off = (id: string, task: string) => away(id) || !machines.runs(project, task, id)
       for (const { task, machine } of unbindIdle(this.state, machines, project, tasks, off)) {
-        this.deps.log(`chain: ${task} leaves machine ${machine}: it never launched there and the machine is ${revoked(machine) ? 'revoked' : 'off the link'}`)
+        const why = !away(machine) ? 'may not run it' : revoked(machine) ? 'is revoked' : 'is off the link'
+        this.deps.log(`chain: ${task} leaves machine ${machine}: it never launched there and the machine ${why}`)
+        this.endRefused(project, task, machine)
       }
     }
+  }
+
+  /** Ends the lane paused on the launch block `task` has on the machine, so that the project goes on where the task went. */
+  private endRefused(project: string, task: string, machine: string): void {
+    const machines = this.deps.machines!
+    const lane = lanesOf(this.state, project).find((chain) => laneMachine(chain, machines) === machine)
+    if (lane === undefined || !lane.paused || lane.error === null || lane.fixOnly || laneTasks(lane).length > 0) return
+    if (this.pauses.block(project, task, machine)?.code !== lane.error.code) return
+    this.deps.log(`chain: the lane of ${project} on machine ${machine} ends: it was paused on the launch of ${task}`)
+    leaveLane(this.state, lane)
+    this.deps.save(this.state)
   }
 
   private async advance(): Promise<void> {
@@ -689,7 +704,7 @@ export class Dispatcher {
       leaveLane(this.state, lane)
     }
     if (gone.length > 0) this.deps.save(this.state)
-    this.unbindAway()
+    this.unbindIdle()
     await this.cleanups.sweep()
     await this.reviews.sweep()
     await this.waits.settle()
