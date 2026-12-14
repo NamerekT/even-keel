@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import { Steps } from '../diagnostics/steps.js'
 import { commandProcesses, type CommandOutput, type CommandProcess, type CommandSnapshot, type CommandTarget } from './command-processes.js'
 import { isAlive } from './tree.js'
 
@@ -17,35 +18,40 @@ const OUTPUT = '.output'
 export interface CommandStop {
   /** `ended` — the command was over before the stop; `unclear` — its processes cannot be told apart, nothing was killed. */
   outcome: 'stopped' | 'ended' | 'unclear'
-  /** Whatever of the command outlived the first kill, killed after it; never rejects. */
+  /** The end of what the shell started, and the kill of whatever outlived the first one; never rejects. */
   swept: Promise<void>
 }
 
 /**
  * Stops one shell command of the live session whose CLI is `pid`, the session going on (BTN-2129,
- * `docs/chain/background.md`, "Stopping one command"). Throws when the processes cannot be listed or the command's shell
- * survives the kill.
+ * `docs/chain/background.md`, "Stopping one command"). Answers once the command's shell is gone: the CLI goes on from
+ * there, and the rest ends in `swept` (BTN-2146). Throws when the processes cannot be listed or the shell survives the
+ * kill. `steps` takes the time of what the answer waited for.
  */
 export async function stopCommand(
   session: { sessionId: string; pid: number },
   target: CommandTarget,
   log: (line: string) => void,
+  steps = new Steps(),
   base = tmpdir(),
 ): Promise<CommandStop> {
   const nothing = { swept: Promise.resolve() }
-  const snapshot = await snapshotOf(await outputsOf(session.sessionId, base))
+  const snapshot = await steps.time('the processes', async () => snapshotOf(await outputsOf(session.sessionId, base)))
   const found = commandProcesses(snapshot, session.pid, target)
   if (found === 'ended' || found === 'unclear') return { outcome: found, ...nothing }
   const output = snapshot.outputs.find(({ holders }) => holders.includes(found.root))!
-  await kill(found.pids)
+  const after = new Steps()
+  const killing = kill(found.pids, after)
+  await steps.time("the shell's end", () => goneOrGivenUp(found.root, killing))
   if (isAlive(found.root)) throw new Error(`the command's shell ${found.root} is still running`)
-  return { outcome: 'stopped', swept: sweep(session, base, output.id, found.pids, log) }
+  return { outcome: 'stopped', swept: killing.then(() => sweep(session, base, output.id, found.pids, log, after)) }
 }
 
 /** What the command started between the listing and the kill, and what ignored SIGTERM. */
-async function sweep(session: { sessionId: string; pid: number }, base: string, id: string, killed: number[], log: (line: string) => void): Promise<void> {
+async function sweep(session: { sessionId: string; pid: number }, base: string, id: string, killed: number[], log: (line: string) => void, steps: Steps): Promise<void> {
   try {
-    const { processes, outputs } = await snapshotOf(await outputsOf(session.sessionId, base))
+    const { processes, outputs } = await steps.time('the second look', async () => snapshotOf(await outputsOf(session.sessionId, base)))
+    log(`sessions: ${session.sessionId}: after the stopped command ${id}: ${steps}`)
     const elsewhere = new Set(outputs.filter((each) => each.id !== id).flatMap(({ holders }) => holders))
     const left = new Set((outputs.find((each) => each.id === id)?.holders ?? []).filter((pid) => !elsewhere.has(pid)))
     // A pid on the killed list that lives again belongs to someone else's new process.
@@ -62,17 +68,24 @@ async function sweep(session: { sessionId: string; pid: number }, base: string, 
 }
 
 /** The shells first, all in one go; resolves once they are gone or had their time. */
-async function kill(pids: number[]): Promise<void> {
-  if (process.platform === 'win32') {
+async function kill(pids: number[], steps = new Steps()): Promise<void> {
+  await steps.time('the kill', async () => {
+    if (process.platform !== 'win32') return signal(pids, 'SIGTERM')
     // A pid that is gone already makes taskkill exit with an error while it kills the rest.
     await run('taskkill', ['/F', ...pids.flatMap((pid) => ['/PID', String(pid)])], { windowsHide: true }).catch(() => {})
+  })
+  await steps.time('the end of the rest', async () => {
+    if ((await gone(pids)) || process.platform === 'win32') return
+    signal(pids, 'SIGKILL')
     await gone(pids)
-    return
-  }
-  signal(pids, 'SIGTERM')
-  if (await gone(pids)) return
-  signal(pids, 'SIGKILL')
-  await gone(pids)
+  })
+}
+
+/** Waits for one of the processes being killed, no longer than the whole kill takes. */
+async function goneOrGivenUp(pid: number, killing: Promise<void>): Promise<void> {
+  let over = false
+  void killing.then(() => (over = true))
+  while (!over && isAlive(pid)) await delay(50)
 }
 
 function signal(pids: number[], name: NodeJS.Signals): void {

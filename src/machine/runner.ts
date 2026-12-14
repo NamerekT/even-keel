@@ -36,6 +36,12 @@ const QUERIES = new Set([
   'account.readApiKey',
 ])
 
+/**
+ * The commands whose result goes before the facts (BTN-2146): the person waits for it, and the hub acts on nothing of
+ * its mirror by it.
+ */
+const RESULT_FIRST: ReadonlySet<string> = new Set(['chat.stopCommand'])
+
 /** The machine's events of the chain: a command's result, the facts that changed, a handoff snapshot for the hub's database. */
 export const DONE_EVENT = 'command.done'
 export const FACTS_EVENT = 'facts'
@@ -127,7 +133,7 @@ const isPortCommand = (name: string): name is PortCommand => (PORT_COMMANDS as r
 /**
  * The machine's side of the port (`docs/machines/seam.md`, "The chain over the link"): runs the hub's commands on the local
  * port and tells the hub what they gave and what the machine holds. The facts go before a command's result, so the
- * hub's mirror is never older than a result it acts on.
+ * hub's mirror is never older than a result it acts on (`RESULT_FIRST` aside).
  */
 export class MachineRunner {
   private rev = 0
@@ -211,8 +217,10 @@ export class MachineRunner {
       const under = error instanceof Error && error.cause instanceof Error ? error.cause.message : undefined
       done = { seq: command.seq, notice: noticeOf(error), ...(under === undefined ? {} : { cause: under }) }
     }
+    const resultFirst = RESULT_FIRST.has(command.type)
+    if (resultFirst) await this.deps.emit(DONE_EVENT, done)
     await (QUERIES.has(command.type) ? this.refresh() : this.publish()).catch((error: unknown) => this.deps.log(`machine: the facts after command ${command.seq} were not posted: ${error instanceof Error ? error.message : String(error)}`))
-    await this.deps.emit(DONE_EVENT, done)
+    if (!resultFirst) await this.deps.emit(DONE_EVENT, done)
   }
 
   /** A port member or a move of a task's session; what the machine does not know or serve throws. */

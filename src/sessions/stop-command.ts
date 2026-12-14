@@ -1,6 +1,7 @@
 import type { HandoffSession } from '../chain/relay.js'
 import type { CommandTarget } from '../claude/command-processes.js'
 import type { CommandStop } from '../claude/command-stop.js'
+import { Steps } from '../diagnostics/steps.js'
 import type { Language } from '../language.js'
 import type { MachineChat } from '../machine/services.js'
 import { fail, NoticeError } from '../notice/notice.js'
@@ -52,31 +53,35 @@ export function commandStops(deps: StopCommandDeps): (sessionId: string, tool: s
     const chat = deps.chatOf(sessionId)
     const note = stoppedNote(tool, title, deps.language(task))
     const hooked = deps.hooked(sessionId)
-    if (hooked) await chat.post(task, sessionId, note, [])
+    const steps = new Steps()
+    deps.log(`sessions: ${task}: the user pressed "Stop the command" for ${tool} of the session ${sessionId}`)
+    if (hooked) await steps.time('the note', () => chat.post(task, sessionId, note, []))
     let outcome: CommandOutcome | undefined
     try {
-      outcome = await chat.stopCommand(sessionId, tool)
+      outcome = await steps.time('the machine', () => chat.stopCommand(sessionId, tool))
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error)
-      deps.log(`sessions: ${task}: the command ${tool} of the session ${sessionId} was not stopped: ${detail}`)
+      deps.log(`sessions: ${task}: the command ${tool} of the session ${sessionId} was not stopped: ${detail} (${steps})`)
       if (NOT_KNOWN.test(detail)) throw fail('command.oldMachine', {}, {}, { cause: error })
       if (error instanceof NoticeError && error.notice.code.startsWith('command.')) throw error
       throw fail('command.failed', {}, { detail }, { cause: error })
     } finally {
       if (hooked && outcome !== 'stopped') {
-        await chat.withdraw(sessionId, note).catch((error: unknown) => deps.log(`sessions: ${task}: the note on the command ${tool} stays in the mailbox: ${(error as Error).message}`))
+        // Awaited: the note of the next press has the same text, and a late withdrawal would take that one.
+        await steps.time('the note back', () => chat.withdraw(sessionId, note)).catch((error: unknown) => deps.log(`sessions: ${task}: the note on the command ${tool} stays in the mailbox: ${(error as Error).message}`))
       }
     }
-    deps.log(`sessions: ${task}: the user's stop of the command ${tool} of the session ${sessionId}: ${outcome}`)
+    deps.log(`sessions: ${task}: the user's stop of the command ${tool} of the session ${sessionId}: ${outcome} (${steps})`)
     if (outcome === 'unclear') throw fail('command.unclear', {})
-    if (outcome === 'stopped' && !hooked) await tell(chat, task, sessionId, note)
+    if (outcome === 'stopped' && !hooked) void tell(chat, task, sessionId, note)
   }
-  /** The stop is done by now: a note that does not go in is a line in the log. */
+  /** The stop is done by now, and its answer does not wait for this: a note that does not go in is a line in the log. */
   const tell = async (chat: MachineChat, task: string, sessionId: string, note: string): Promise<void> => {
+    const steps = new Steps()
     try {
       const session = deps.handoff(task)
-      if (session?.sessionId === sessionId && ((await chat.steer(task, session, note)) || (await chat.tell(task, session, note)))) return
-      deps.log(`sessions: ${task}: the session ${sessionId} was not told that the user stopped its command`)
+      const told = session?.sessionId === sessionId && (await steps.time('the note', async () => (await chat.steer(task, session, note)) || (await chat.tell(task, session, note))))
+      deps.log(`sessions: ${task}: the session ${sessionId} was ${told ? `told that the user stopped its command (${steps})` : 'not told that the user stopped its command'}`)
     } catch (error) {
       deps.log(`sessions: ${task}: the session ${sessionId} was not told that the user stopped its command: ${(error as Error).message}`)
     }

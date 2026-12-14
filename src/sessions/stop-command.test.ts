@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { HandoffSession } from '../chain/relay.js'
 import type { MachineChat } from '../machine/services.js'
 import { fail } from '../notice/notice.js'
@@ -94,9 +94,11 @@ describe('commandStops', () => {
   it('tells a session without hooks after the stop, the way its chat messages go', async () => {
     const steered = rig(async () => 'stopped', { hooked: () => false, steered: true })
     await steered.stop()
+    await vi.waitFor(() => expect(steered.log.at(-1)).toContain('was told'))
     expect(steered.calls).toEqual(['stop toolu_1, 0 waiting', 'steer toolu_1'])
     const told = rig(async () => 'stopped', { hooked: () => false, told: true })
     await told.stop()
+    await vi.waitFor(() => expect(told.log.at(-1)).toContain('was told'))
     expect(told.calls).toEqual(['stop toolu_1, 0 waiting', 'steer toolu_1', 'tell toolu_1'])
     const ended = rig(async () => 'ended', { hooked: () => false })
     await ended.stop()
@@ -106,7 +108,28 @@ describe('commandStops', () => {
   it('only logs a note that did not go in: the command is stopped by then', async () => {
     const { stop, log } = rig(async () => 'stopped', { hooked: () => false })
     await stop()
-    expect(log.at(-1)).toContain('was not told')
+    await vi.waitFor(() => expect(log.at(-1)).toContain('was not told'))
+  })
+
+  it('answers once the command is stopped, not once the session is told (BTN-2146)', async () => {
+    const chat = { stopCommand: async () => 'stopped', steer: () => new Promise<boolean>(() => {}) } as unknown as MachineChat
+    const { stop } = rig(async () => 'stopped', { hooked: () => false, chatOf: () => chat })
+    await stop()
+  })
+
+  it('logs the press at once, and how long each step took with the outcome (BTN-2146)', async () => {
+    let answer!: (outcome: CommandOutcome) => void
+    const stopped = rig(() => new Promise((done) => (answer = done)))
+    const stopping = stopped.stop()
+    expect(stopped.log).toEqual([expect.stringMatching(/ABC-1: the user pressed "Stop the command" for toolu_1 /)])
+    await vi.waitFor(() => expect(stopped.calls).toHaveLength(1))
+    answer('stopped')
+    await stopping
+    expect(stopped.log[1]).toMatch(/: stopped \(the note \d+ ms, the machine \d+ ms\)$/)
+
+    const failed = rig(async () => Promise.reject(new Error('taskkill')))
+    await expect(failed.stop()).rejects.toThrow()
+    expect(failed.log[1]).toMatch(/was not stopped: taskkill \(the note \d+ ms, the machine \d+ ms\)$/)
   })
 
   it('makes one stop of a double press, and another once it is over', async () => {

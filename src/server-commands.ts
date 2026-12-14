@@ -29,10 +29,11 @@ function takeOf(raw: unknown): 'kept' | 'other' {
 /**
  * How a command catches the hub's mirror of its machine up before it runs (BTN-2068). `whole` by default: the machine
  * reads its facts anew, since a command refuses by what the mirror says of a session. `none` — the command writes only
- * the hub's own settings and reads nothing of the machine, or catches up whole itself (a reply, `createChat`).
+ * the hub's own settings and reads nothing of the machine, or catches up whole itself (a reply, `createChat`), or is the
+ * stop of a command (BTN-2146): the machine itself looks whether the command runs, and the person waits for the stop.
  */
 export function catchUpOf(command: string): 'whole' | 'none' {
-  return HUB_ONLY.has(command) || (command.startsWith('notify/') && command !== 'notify/act') ? 'none' : 'whole'
+  return HUB_ONLY.has(command) || command === 'session/command/stop' || (command.startsWith('notify/') && command !== 'notify/act') ? 'none' : 'whole'
 }
 
 const HUB_ONLY: ReadonlySet<string> = new Set([

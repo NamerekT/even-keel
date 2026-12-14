@@ -109,7 +109,7 @@ describe('Even Keel HTTP server', () => {
     expect(order.filter((name) => name === 'catchUp')).toHaveLength(2)
   })
 
-  it("catches up whole before a command that reads the mirror, and not at all before one of the hub's own settings (BTN-2068)", async () => {
+  it("catches up whole before a command that reads the mirror, and not at all before one of the hub's own settings (BTN-2068) or a stop of a command (BTN-2146)", async () => {
     await close()
     rmSync(publicDir, { recursive: true, force: true })
     const wholes: (boolean | undefined)[] = []
@@ -117,6 +117,7 @@ describe('Even Keel HTTP server', () => {
     const post = (path: string, body: object) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     expect((await post('/api/chain/unattended', { on: true })).status).toBe(200)
     expect((await post('/api/notify/quiet', { quiet: null })).status).not.toBe(404)
+    expect((await post('/api/session/command/stop', { sessionId: '0a1b2c3d', tool: 'toolu_1', title: 'Wait for the log' })).status).toBe(200)
     expect(wholes).toEqual([])
     expect((await post('/api/chain/start', { project: 'ABC' })).status).toBe(200)
     expect(wholes).toEqual([true])

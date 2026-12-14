@@ -738,4 +738,14 @@ describe('MachineRunner reads (BTN-1475)', () => {
     await runner.command({ seq: 3, type: 'port.launch', payload: { args: [PROJECT, 'ABC-2'] } })
     expect(scopes).toHaveBeenCalledTimes(2)
   })
+
+  it('gives the result of a stopped command first, the facts after it (BTN-2146)', async () => {
+    const services = { chat: { stopCommand: async () => 'stopped' } } as unknown as NonNullable<ConstructorParameters<typeof MachineRunner>[0]['services']>
+    const { state, runner, emitted } = runnerOf(services)
+    state.live['ABC-1'] = 'session-1'
+    runner.changed()
+    await runner.command({ seq: 1, type: 'chat.stopCommand', payload: { args: ['session-1', 'toolu_1'] } })
+    expect(emitted.map(([type]) => type)).toEqual([DONE_EVENT, FACTS_EVENT])
+    expect(emitted[0]![1]).toEqual({ seq: 1, value: 'stopped' })
+  })
 })
