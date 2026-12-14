@@ -33,7 +33,8 @@ import type { DraftOwner } from './useChatDraft.js'
 import { ChatStatus, ChatUsageButton, useStatusFacts, type StatusFacts } from './ChatStatus.js'
 import { chatEdits } from './chatEdits.js'
 import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
-import { answeredAsks } from './composerHold.js'
+import type { Decision } from './askPick.js'
+import { answeredAsks, type Echo } from './composerHold.js'
 import { MediaViewer } from './MediaViewer.js'
 import { useLocalPictures } from './localPictures.js'
 import { isReply, observeMessages, sentFeed, shownLines, type FeedMark, type SentLine } from './sentLines.js'
@@ -105,15 +106,9 @@ export interface WindowFoot {
   handle: Ref<ComposerHandle>
   /** Questions the feed holds answers to: their panel is never offered again. */
   answered: ReadonlySet<string>
-  /** Shows a sent message and its chosen `files` in the feed until the transcript has it; gives what takes it back. */
-  onSent: (line: FeedLine, files: File[], midTurn: boolean) => Retract
+  /** Shows a sent message and its chosen `files` in the feed until the transcript has it. */
+  onSent: (line: FeedLine, files: File[], midTurn: boolean, decision?: Decision) => Echo
 }
-
-/**
- * Marks a shown send as failed. `landing` — the service did not answer, so the message may have reached the session
- * all the same: the copy still lands on its line, and then `landing` runs once (BTN-1847).
- */
-export type Retract = (landing?: () => void) => void
 
 interface Props {
   /** `null` — a project chat before its first message: no session to read yet. */
@@ -437,16 +432,20 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   }, [listed])
 
   // A new send takes the refused lines out of the feed: their text is back in the field, sent again or dropped.
-  const addSent = (line: FeedLine, files: File[], midTurn: boolean, first = false): Retract => {
+  const addSent = (line: FeedLine, files: File[], midTurn: boolean, decision?: Decision, first = false): Echo => {
     pinned.current = true
     for (const each of sent) if (each.failed && !each.hidden) each.release?.()
     const entry: SentLine = {
-      id: sentCount.current++, line, after: count.current, midTurn, first,
+      id: sentCount.current++, line, after: count.current, midTurn, decision, first,
       seenMail: (mail?.mail ?? []).map(letter => letter.id),
       release: localPictures.add(files),
     }
     setSent(now => [...now.flatMap(each => !each.failed ? [each] : each.mailId === undefined ? [] : [{ ...each, hidden: true }]), entry])
-    return (landing) => setSent(now => now.map(each => each.id === entry.id ? { ...each, failed: true, landing } : each))
+    const change = (fields: Partial<SentLine>) => setSent(now => now.map(each => each.id === entry.id ? { ...each, ...fields } : each))
+    return {
+      retract: (landing) => change({ failed: true, landing }),
+      taken: () => { if (decision !== undefined) change({ taken: true }) },
+    }
   }
 
   // A send the service did not answer that found its line, queue line or letter after all: one delivered copy, and its
@@ -481,7 +480,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         working: true,
         turn,
         lastReplyAt: lines?.findLast(isReply)?.at ?? null,
-        answers: [chat?.answeredAt ?? null, delivered.findLast((each) => !each.midTurn)?.line.at ?? null].filter((at) => at !== null),
+        answers: [chat?.answeredAt ?? null, delivered.findLast((each) => !each.midTurn && each.decision === undefined)?.line.at ?? null].filter((at) => at !== null),
         delivering: chat?.delivering ?? false,
         background: turning.background == null ? null : { command: turning.background.command, since: turning.lastActivityAt },
       }}
@@ -644,7 +643,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 awaitingFirstPrompt,
                 handle: composerRef,
                 answered,
-                onSent: (line, files, midTurn) => addSent(line, files, midTurn, session === null),
+                onSent: (line, files, midTurn, decision) => addSent(line, files, midTurn, decision, session === null),
               })}
             </div>
           ) : chat === undefined ? (

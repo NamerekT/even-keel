@@ -79,6 +79,8 @@ export interface SetupOptions {
   shell?: Set<string>
   /** The open `AskUserQuestion` of a task's session, by task. */
   asked?: Record<string, string>
+  /** Tasks whose open question is a tool call waiting to be approved. */
+  approving?: Set<string>
   unattended?: boolean
   located?: Partial<HandoffSession>
   finish?: (task: string) => FinishOutcome
@@ -215,6 +217,7 @@ export function setup(options: SetupOptions = {}) {
       midTurn: (id) => (busy.has(id) || shell.has(id)) && !waiting.has(id),
       shell: (id) => shell.has(id),
       asked: (id) => options.asked?.[id] ?? null,
+      approving: (id) => options.approving?.has(id) === true,
       limited: (id) => limited[id],
       overage: options.overage,
       handoff: (id) => handoffs[id],

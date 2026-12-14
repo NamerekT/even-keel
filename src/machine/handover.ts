@@ -282,10 +282,11 @@ export class Handovers {
     // The answer carries the session on: the turn a restart broke off is dealt with before the transcript shows it.
     if (session.cutOff !== undefined) current.cutOff = session.cutOff
     this.deps.save()
+    const approval = this.approves(current.task, user)
     try {
       const sessionId = await this.deps.machine.reply(current.task, session, prompt, user)
       if (user === 'reconnect') this.moved(chain, current, 'resume', sessionId, session.sessionId, current.starting, 'packages')
-      else this.moved(chain, current, move, sessionId, session.sessionId)
+      else this.moved(chain, current, move, sessionId, session.sessionId, current.starting, undefined, approval)
       return true
     } catch (error) {
       if (move === 'answer') {
@@ -301,14 +302,20 @@ export class Handovers {
     if (this.deps.machine.handoff(task)?.sessionId !== session.sessionId) return this.undelivered(task, session, 'the session changed before delivery')
     if (this.state.active.some((chain) => chain.project === project)) return this.undelivered(task, session, 'a chain started before delivery')
     const at = this.deps.now().toISOString()
+    const approval = this.approves(task, user)
     try {
       const sessionId = await this.deps.machine.reply(task, session, prompt, user)
-      const how = user === 'reconnect' ? { reason: 'resume' as const, cause: 'packages' as const } : { reason: 'answer' as const }
+      const how = user === 'reconnect' ? { reason: 'resume' as const, cause: 'packages' as const } : { reason: 'answer' as const, ...(approval && { approval }) }
       this.deps.journal({ at, project, task, sessionId, ...how, previous: session.sessionId })
       return true
     } catch (error) {
       return this.undelivered(task, session, englishOf(noticeOf(error)))
     }
+  }
+
+  /** Whether a reply decides a tool call the session waits to have approved: read before it, since the call is gone after. */
+  private approves(task: string, user: ReplyFrom): boolean {
+    return user !== 'reconnect' && this.deps.machine.approving?.(task) === true
   }
 
   private undelivered(task: string, session: HandoffSession, reason: string): false {
@@ -383,7 +390,7 @@ export class Handovers {
   }
 
   /** Returned tasks are relays with their own cause, like a handover after a cold limit. */
-  private moved(chain: ActiveChain, current: CurrentTask, move: Move, sessionId: string, previous: string, at = current.starting!, given?: RelayCause): void {
+  private moved(chain: ActiveChain, current: CurrentTask, move: Move, sessionId: string, previous: string, at = current.starting!, given?: RelayCause, approval = false): void {
     const returned = move === 'returned' || move === 'unblocked' || move === 'unskipped'
     const reason = returned ? 'relay' : move === 'message' ? 'restart' : move
     const cause = given ??
@@ -392,7 +399,7 @@ export class Handovers {
           : returned || move === 'message' ? move
             : move === 'review' && sessionId !== previous ? 'review'
               : undefined)
-    this.deps.journal({ at, project: chain.project, task: current.task, sessionId, reason, ...(cause === undefined ? {} : { cause }), previous })
+    this.deps.journal({ at, project: chain.project, task: current.task, sessionId, reason, ...(cause === undefined ? {} : { cause }), ...(approval && { approval }), previous })
     current.sessionId = sessionId
     current.resumedAt = at
     if (move === 'answer' || move === 'review') {

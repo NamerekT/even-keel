@@ -11,10 +11,10 @@ import { FoldPresence } from '../ui/Fold.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AskPanel } from './AskPanel.js'
 import type { Ask, AskAnswers } from '../../../src/sessions/ask.js'
-import { askAnswers, carriedPicks, NO_PICK, permissionAnswer, pickAnswer, questionsKey, type Pick } from './askPick.js'
+import { askAnswers, carriedPicks, decisionOf, NO_PICK, permissionAnswer, pickAnswer, questionsKey, type Decision, type Pick } from './askPick.js'
 import { PermissionBanner } from './PermissionBanner.js'
 import { SecretBanner } from './SecretBanner.js'
-import { holdKey, sendAhead, shownAsk } from './composerHold.js'
+import { holdKey, sendAhead, shownAsk, type Echo } from './composerHold.js'
 import { lockReason } from './composerLock.js'
 import { useAcceptClosed } from './acceptClosed.js'
 import { ComposerBanner } from './ComposerBanner.js'
@@ -58,7 +58,7 @@ interface Props {
   /** Questions the feed holds answers to: their panel is never offered again. */
   answered: ReadonlySet<string>
   /** Echo the send before the request starts. */
-  onSent: (line: FeedLine, files: File[], midTurn: boolean) => (landing?: () => void) => void
+  onSent: (line: FeedLine, files: File[], midTurn: boolean, decision?: Decision) => Echo
   /** A new session is taking the message over (BTN-1281): the field is shut until it is up. */
   handing: boolean
   /** "New session with this message" is pressed; called before the server answers, it gives what takes the press back. */
@@ -152,10 +152,15 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
     const show = () => {
       if (ask !== null) setPending(ask.id)
       const words = fixed ?? (asking ? '' : text)
-      const retract = renew ? onRenew(words.trim()) : onSent(sentLine(ask?.id ?? null, answers, words, keep ? [] : files), keep ? [] : files, midTurn)
-      return (landing?: () => void) => {
-        setPending(null)
-        retract(landing)
+      const echo: Echo = renew
+        ? { retract: onRenew(words.trim()), taken: () => {} }
+        : onSent(sentLine(ask?.id ?? null, answers, words, keep ? [] : files), keep ? [] : files, midTurn, decisionOf(ask, answers))
+      return {
+        ...echo,
+        retract: (landing?: () => void) => {
+          setPending(null)
+          echo.retract(landing)
+        },
       }
     }
     const ok = await sendAhead(show, () => draft.send(async (message) => post('session/answer', {

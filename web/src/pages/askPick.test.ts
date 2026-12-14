@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { permissionAsk } from '../../../src/sessions/permission.js'
 import type { Ask, AskQuestion } from '../../../src/sessions/ask.js'
-import { NO_PICK, answersOnTap, carriedPicks, chooseLabel, pickAnswer, pickedCount, shownPreview, tapOption, toggleOther, typeFreeOther, typeOther } from './askPick.js'
+import { NO_PICK, answersOnTap, carriedPicks, chooseLabel, decisionOf, permissionAnswer, pickAnswer, pickedCount, shownPreview, tapOption, toggleOther, typeFreeOther, typeOther } from './askPick.js'
 
 describe('the picks of a question seen again (BTN-1778)', () => {
   const first = { ...single, question: 'First?' }
@@ -117,5 +118,21 @@ describe('the count of a multi-select', () => {
     pick = toggleOther(many, pick, true)
     expect(pickedCount(pick)).toBe(2)
     expect(pickedCount(typeOther(pick, 'extra'))).toBe(3)
+  })
+})
+
+describe('the decision on a waiting tool call (BTN-2131)', () => {
+  const ask = permissionAsk('tool-1', 'Bash', { command: 'npm test' }, 'en')
+  const [allow, deny] = ask.questions[0]!.options.map((option) => option.label) as [string, string]
+
+  it('tells Allow from Deny, and no label at all is a denial', () => {
+    expect(decisionOf(ask, permissionAnswer(ask, allow))).toBe('allow')
+    expect(decisionOf(ask, permissionAnswer(ask, deny))).toBe('deny')
+    expect(decisionOf(ask, {})).toBe('deny')
+  })
+
+  it('is none for a question of the transcript or a plain message', () => {
+    expect(decisionOf({ id: 'toolu_1', questions: [plain] }, { [plain.question]: 'A' })).toBeUndefined()
+    expect(decisionOf(null, {})).toBeUndefined()
   })
 })

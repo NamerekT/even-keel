@@ -77,6 +77,17 @@ describe('Dispatcher on an answer', () => {
     expect(journal.at(-1)).toEqual({ at: '2026-09-26T13:00:00.000Z', project: 'ABC', task: 'ABC-1', sessionId: 'old-session', reason: 'answer', previous: 'old-session' })
   })
 
+  it('journals the decision on a waiting tool call as an approval, with a chain and without one (BTN-2131)', async () => {
+    const approval = { sessionId: 'old-session', reason: 'answer', approval: true }
+    const { dispatcher, journal } = await running({ approving: new Set(['ABC-1']) })
+    await dispatcher.answer('ABC', 'ABC-1', 'old-session', 'toolu_1', 'Answer: Allow')
+    expect(journal.at(-1)).toMatchObject(approval)
+
+    const loose = await running({ approving: new Set(['ABC-1']), state: emptyChainState() })
+    await loose.dispatcher.answer('ABC', 'ABC-1', 'old-session', 'toolu_1', 'Answer: Allow')
+    expect(loose.journal.at(-1)).toMatchObject(approval)
+  })
+
   it('marks the delivery as an answer to the same session, so the page shows no new session starting', async () => {
     const { dispatcher, saved } = await running()
     dispatcher.answer('ABC', 'ABC-1', 'old-session', 'toolu_1', 'Answer: Blue')

@@ -173,6 +173,18 @@ describe('taskSessions', () => {
     ])
   })
 
+  it('counts an approved call as an answer but keeps the moment of the last answer that resumed the session (BTN-2131)', () => {
+    const list = taskSessions(
+      [
+        entry('2026-09-27T10:00:00.000Z', 'ABC-1', 's1'),
+        entry('2026-09-27T11:00:00.000Z', 'ABC-1', 's1', { reason: 'answer', previous: 's1' }),
+        entry('2026-09-27T12:00:00.000Z', 'ABC-1', 's1', { reason: 'answer', approval: true, previous: 's1' }),
+      ],
+      [],
+    )
+    expect(list['ABC-1']![0]).toMatchObject({ answers: 2, answeredAt: '2026-09-27T11:00:00.000Z' })
+  })
+
   it('names the account of each session as of its start', () => {
     const list = taskSessions(
       [entry('2026-09-27T10:00:00.000Z', 'ABC-1', 's1'), entry('2026-09-27T11:00:00.000Z', 'ABC-1', 's2')],

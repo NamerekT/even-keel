@@ -55,6 +55,20 @@ describe('sentFeed', () => {
     expect(feed.marks.get(mine)?.delivery).toBe('delivering')
   })
 
+  it('marks the decision on a tool call delivered once it is taken, with no transcript line to land on (BTN-2131)', () => {
+    const decided = (decision: 'allow' | 'deny', taken: boolean, words = '') => {
+      const line: FeedLine = { kind: 'answer', at: '10:02', text: words, answers: { ask: 'perm:s1:a1', answers: { 'Allow?': decision } } }
+      const feed = sentFeed([prompt('10:00', 'Start')], [sent(1, line, 1, { decision, taken })])
+      expect(feed.all).toEqual([prompt('10:00', 'Start'), line])
+      return feed.marks.get(line)?.delivery
+    }
+    expect(decided('allow', false)).toBe('delivering')
+    expect(decided('allow', true)).toBe('delivered')
+    expect(decided('deny', true, 'Use the script')).toBe('delivered')
+    // The words beside "Allow" are a message of their own, still on its way.
+    expect(decided('allow', true, 'Then list the folder')).toBe('delivering')
+  })
+
   it('claims one transcript reply per sent line, in order', () => {
     const lines = [prompt('10:00', 'One'), prompt('10:01', 'Two')]
     const feed = sentFeed(lines, [sent(1, prompt('10:00', 'One'), 0), sent(2, prompt('10:01', 'Two'), 0)])
