@@ -17,6 +17,7 @@ import { taskSessionsHere } from '../machine/scope.js'
 import { readLeaksHere } from '../leaks/here.js'
 import { stopCommand } from '../claude/command-stop.js'
 import { CLAUDE } from '../claude/name.js'
+import { Steps } from '../diagnostics/steps.js'
 import { answerOf, extrasOf } from '../logbook/feed.js'
 import { fail } from '../notice/notice.js'
 import { readJson } from '../packages/plugins.js'
@@ -165,11 +166,17 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       stopCommand: async (sessionId, tool) => {
         const pid = agentOfSession(ctx.agents, sessionId)?.pid
         if (pid === undefined) return 'ended'
-        const feed = await feedOf(sessionId)
-        if (feed?.commands === undefined) throw fail('command.notSupported', {})
-        const target = commandTarget(feed, tool)
-        if (target === undefined) return 'ended'
-        return (await (deps.stopCommand ?? stopCommand)({ sessionId, pid }, target, (line) => console.log(line))).outcome
+        const steps = new Steps()
+        let outcome = 'failed'
+        try {
+          const feed = await steps.time('the transcript', () => feedOf(sessionId))
+          if (feed?.commands === undefined) throw fail('command.notSupported', {})
+          const target = commandTarget(feed, tool)
+          const stop = target === undefined ? ({ outcome: 'ended' } as const) : await (deps.stopCommand ?? stopCommand)({ sessionId, pid }, target, (line) => console.log(line), steps)
+          return (outcome = stop.outcome)
+        } finally {
+          console.log(`sessions: ${sessionId}: the stop of the command ${tool} here: ${outcome} (${steps})`)
+        }
       },
       withdraw: async (sessionId, text) => ctx.mailbox.withdraw(sessionId, text),
       saveInbox: (_project, workdir, files) => saveInbox(workdir, files.map((file) => ({ name: file.name, data: fromCarried(file) }))),
