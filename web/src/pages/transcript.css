@@ -750,6 +750,12 @@ button.tools__toggle:hover {
     .chat__row:not(.chat__row--readonly):is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))) > .chat__field {
       animation: composer-rise-clip calc(var(--motion-fold) * 0.75);
     }
+
+    /* A draft there as the chat opens stands at its full height at once. Over in no time, not `none`: an edit then starts no rise. */
+    .chat__row.chat__row--as-opened:not(.chat__row--readonly):is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))),
+    .chat__row.chat__row--as-opened:not(.chat__row--readonly):is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))) > .chat__field {
+      animation-duration: 0s;
+    }
   }
 
   /* A finger's target. */

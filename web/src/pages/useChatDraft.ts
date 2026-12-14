@@ -5,6 +5,7 @@ import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { draftKey, readDraft, writeDraft, type Draft } from './chatDraft.js'
 import { inMemory, unreadable } from './fileCopy.js'
 import { distinctNames } from './chatFiles.js'
+import { draftTextOf, keepDraftText } from './draftText.js'
 
 export interface DraftOwner {
   project: string
@@ -31,7 +32,11 @@ class ChatDraft {
   /** The last send the service did not answer, and the notice it put over the field. */
   private unsure?: { message: Draft; failure: Notice; sendId: string }
 
-  constructor(private key: string, private task: string, private session: string) {}
+  constructor(private key: string, private task: string, private session: string) {
+    // The first frame already holds the text, so nothing in the composer moves once the draft is read (BTN-2128).
+    const text = draftTextOf(key)
+    if (text !== '') this.state = { draft: { ...empty, text }, sending: false }
+  }
 
   snapshot = () => this.state
 
@@ -40,8 +45,11 @@ class ChatDraft {
     this.listeners.add(listener)
     this.loading ??= readDraft(this.key, this.task, this.session).then(found => {
       this.loaded = true
-      if (found && !this.dirty) this.update(found)
       if (this.dirty) this.flush()
+      else {
+        if (found || this.state.draft !== empty) this.update(found ?? empty)
+        keepDraftText(this.key, found?.text ?? '')
+      }
       this.release()
     })
     return () => {
