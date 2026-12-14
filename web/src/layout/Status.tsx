@@ -1,57 +1,15 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, NavLink, useLocation } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import { HotkeysDialog } from '../hotkeys/HotkeysDialog.js'
-import type { Task } from '../../../src/tracker/model.js'
-import type { SessionView } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
-import { projectPath, taskProject, waitingSessions } from '../state.js'
-import { quietTasks } from '../completion.js'
-import { QuestionIcon } from '../ui/icons.js'
 import { ThemeSwitch } from '../ui/ThemeSwitch.js'
 import { systemChecks, systemInput, worstLevel, type Level } from './system.js'
 import { ReportItem, ReportRows } from './Report.js'
 import { UnattendedRow } from './UnattendedRow.js'
 import { VersionRow } from './Updates.js'
 import { usePopover } from './usePopover.js'
-
-/** The header's questions block; `row` is the burger's row: the word at the left, the sign and the count at the right (BTN-1162). */
-export function Waiting({ sessions, tasks, row = false }: { sessions: SessionView[]; tasks: Task[]; row?: boolean }) {
-  const { state } = useLive()
-  const waiting = waitingSessions(sessions, tasks, quietTasks(state))
-  const first = waiting[0]
-  if (first === undefined) return null
-
-  return (
-    <Link
-      to={`${projectPath(taskProject(state, first.task))}#${first.task}`}
-      className={row ? 'gear__item waiting-row' : 'waiting'}
-      title={t.status.waitingTitle(t.common.taskKeys(waiting.map((view) => view.task)))}
-      aria-label={t.status.waitingTitle(t.common.taskKeys(waiting.map((view) => view.task)))}
-    >
-      {row ? (
-        <>
-          {t.status.waitingRow}
-          <span className="gear__level">
-            <WaitingContents count={waiting.length} />
-          </span>
-        </>
-      ) : (
-        <WaitingContents count={waiting.length} />
-      )}
-    </Link>
-  )
-}
-
-export function WaitingContents({ count }: { count: number }) {
-  return (
-    <>
-      <QuestionIcon />
-      <span className="waiting__count">{count}</span>
-    </>
-  )
-}
 
 export function useChecks(now: Date) {
   const { state, link, retryNow } = useLive()

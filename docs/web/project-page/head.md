@@ -134,7 +134,7 @@ A message to a chat whose cache went cold or whose account is at its limit (`cha
 
 The "?" tab (`web/src/pages/HelpPanel.tsx`, samples in `HelpSamples.tsx`) groups marks by location: top header, project row, side panel tabs, task card and session strip.
 
-- **Shared parts.** QueueContents, WaitingContents and AccountName are shared with the actual header, using the current chain count, names and account colours. CacheRing, priority numbers and the remaining icons use their page components and styles.
+- **Shared parts.** QueueContents and AccountName are shared with the actual header, using the current chain count, names and account colours. CacheRing, priority numbers and the remaining icons use their page components and styles.
 - **Lamps and counters.** Task state lamps are separate from priority numbers; the lock counters (blockers), key counters (dependents) and lock replacing a lamp (blocker outside the chain) have separate explanations.
 - **What shows.** All state lamps and priorities are explained even on an empty chain; rework, the question label's amber corner and family rails appear when the chain has them.
 - The panel leaves the chain visible for comparison. Samples are inert; Escape closes the panel.

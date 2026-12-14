@@ -28,7 +28,6 @@ export const helpEn = {
     limit: 'How much of a limit window is used, five hours or the week: amber from 80%, red at 100%; the time beside it is left until it resets.',
     others: 'Other accounts used by projects. Each ring shows its most-used limit window. Point at the header block for their names and limits.',
     gear: 'Settings, tools and the state of the service; its dot is amber or red when a check warns or fails.',
-    waiting: 'The number is how many sessions wait for a reply. Opens the first of them; point at it for the tasks.',
     menu: 'Stats, the queue, the accounts, settings, tools and the state of the service; its dot is amber or red when a check warns or fails or the account needs a sign-in.',
     bars: 'The two lines along the bottom of the header: the five-hour limit at the left, the weekly one at the right; amber from 80%, red at 100%.',
     read: "Reads the project's tasks from the tracker now; it is read every 30 seconds anyway. Its tip says when it was last read; beside it, in amber, only when reading fails or is late.",

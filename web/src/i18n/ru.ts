@@ -277,8 +277,6 @@ export const ru = {
   },
   status: {
     levels: { ok: 'всё работает', warn: 'есть предупреждения', error: 'есть сбои', off: 'нет данных' },
-    waitingTitle: (tasks: string) => `Ждут ответа: ${tasks}`,
-    waitingRow: 'Вопросы',
     heading: 'Состояние',
     trim: 'Убрать лишние инструменты',
     trimHint:
