@@ -346,6 +346,16 @@ describe('Notifier: a closed state', () => {
     expect((await closing('fixRed', entry, { before: red('red'), after: red('green'), fixes })).bodies).toEqual(['dev is green again'])
   })
 
+  it('sends how the last message of a stopped session begins, and says "Answered" once it goes on (BTN-2137)', async () => {
+    const stop = { session: 's1', at }
+    const entry = said(notice('eventLog.waits', { task: 'ABC-1', ...stop, text: 'Which one?' }), { view: 'ask', project: 'p1', task: 'ABC-1' })
+    const resting = (now: Holds['stops'][string]): Holds => ({ ...lanes({ held: false, limit: false, going: true }), stops: { s1: now } })
+    const { record, bodies, kept } = await closing('ask', entry, { before: resting({ at }), after: resting('going') })
+    expect(record).toMatchObject({ path: '/p/p1#ABC-1', ask: null, action: null, hold: { kind: 'stop', project: 'p1', ...stop } })
+    expect(bodies).toEqual(['Answered'])
+    expect(kept).toEqual([])
+  })
+
   it('says "Signed in again" once the sign-in ends later than it told', async () => {
     const entry = said(notice('eventLog.signInEnds', signIn), { view: 'accounts' })
     const { record, bodies } = await closing('signInEnds', entry, { before: NO_HOLDS, after: NO_HOLDS, later: accounts('2027-01-09T00:00:00.000Z') })

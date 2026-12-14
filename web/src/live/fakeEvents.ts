@@ -76,6 +76,14 @@ export function fakeEventLog(projects: string[]): EventEntry[] {
     [180, { level: 'warning', notice: notice('eventLog.usageUnread', { account: 'global' }), place: { view: 'accounts' } }],
     [120, { level: 'warning', notice: notice('eventLog.ask', { task: `${second}-4` }), place: { view: 'ask', project: second, task: `${second}-4` } }],
     [
+      80,
+      {
+        level: 'warning',
+        notice: notice('eventLog.waits', { task: `${second}-4`, session: 'fake', at: ago(80).toISOString(), text: 'Two ways are open: keep the old endpoint or drop it. Which one do I take?' }),
+        place: { view: 'ask', project: second, task: `${second}-4` },
+      },
+    ],
+    [
       45,
       {
         level: 'error',

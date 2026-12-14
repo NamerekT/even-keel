@@ -32,6 +32,8 @@ export class EventLog {
   private readonly listeners: ((entry: EventEntry) => void)[] = []
   /** The projects whose chain ran out of tasks, by when (ms): their next "stopped" entry is that end. */
   private readonly ended = new Map<string, number>()
+  /** Asks for the next look when a session's quiet minutes are over: nothing else changes the state by then (BTN-2137). */
+  private look: NodeJS.Timeout | undefined
 
   constructor(
     loaded: { entries: EventEntry[]; memory: EventMemory | null },
@@ -68,8 +70,11 @@ export class EventLog {
 
   observe(state: WatchInput): void {
     const now = this.now()
-    const step = observe(this.memory, watchedOf(state, relativeUnder, now), now, this.restored)
+    const watched = watchedOf(state, relativeUnder, now)
+    const step = observe(this.memory, watched, now, this.restored)
     this.memory = step.memory
+    clearTimeout(this.look)
+    if (watched.due !== null) this.look = setTimeout(this.changed, Math.max(0, watched.due - now.getTime())).unref()
     if (step.changed) this.store.remember(step.memory)
     for (const draft of step.drafts) {
       if (this.endedBefore(draft, now)) continue

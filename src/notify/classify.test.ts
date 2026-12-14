@@ -25,6 +25,14 @@ describe('classify', () => {
     }
   })
 
+  it('takes a session that stopped and waits to "needs you" with its words and no action, one key a stop (BTN-2137)', () => {
+    const at = '2026-12-14T10:00:10.000Z'
+    const place = { view: 'ask', project: 'p1', task: 'ABC-1' } as const
+    const waits = (text: string) => classify(entry(notice('eventLog.waits', { task: 'ABC-1', session: 's1', at, text }), place), none)
+    expect(waits('Which one?')).toMatchObject({ kind: 'ask', key: `ask|p1|ABC-1|stop|${at}`, project: 'p1', task: 'ABC-1', chat: null, question: 'Which one?', action: null })
+    expect(waits('')?.question).toBeNull()
+  })
+
   it("takes a session's push to its task, one key per text (BTN-2053)", () => {
     const place = { view: 'ask', project: 'p1', task: 'ABC-1' } as const
     const pushed = classify(entry(notice('eventLog.push', { task: 'ABC-1', text: 'Tests are green' }), place), none)

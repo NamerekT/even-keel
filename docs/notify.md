@@ -16,7 +16,7 @@ The source is the event log (`EventLog.add`, `docs/web/event-log.md`): the notif
 
 | Kind | Group | Entry of the event log | Action |
 | --- | --- | --- | --- |
-| `ask` | need | `eventLog.ask`; the question is the session's `ask`. Also `eventLog.secret`, a session waiting for a secret ([below](#a-secret-request)) | answer by an option; none for a secret |
+| `ask` | need | `eventLog.ask`; the question is the session's `ask`. Also `eventLog.secret`, a session waiting for a secret ([below](#a-secret-request)), and `eventLog.waits`, a session that stopped ([below](#a-stopped-session)) | answer by an option; none for a secret or a stop |
 | `push` | need | `eventLog.push`: a session's `PushNotification` call ([below](#a-sessions-push)) | — |
 | `chainHeld` | need | `eventLog.chainHeld`, the cause in its text | — |
 | `limitSwitch` | need | `eventLog.limit` while another account can take over (below) | switch to it (`AccountControl.switchTo`) |
@@ -32,6 +32,14 @@ The source is the event log (`EventLog.add`, `docs/web/event-log.md`): the notif
 
 A new channel gets the groups "need" and "important" (`DEFAULT_CHANNEL_EVENTS`). A channel made before an event was
 added keeps its column as it was: the new row is off there until the person turns it on.
+
+### A stopped session
+
+BTN-2137. A task's session that ended its turn with text and waits (`eventLog.waits`; when one is written is in
+`docs/web/event-log.md`, "A stopped session") is an `ask` too: on Codex, OpenCode and Copilot it is how every question
+comes. The message's body is how the session's last message begins, a tap opens the task's chat, and there is no button:
+the words have no options to press. It has no row of its own on purpose: a new row is off on the channels made before
+it, and their people would get nothing. Its glue key holds the stop's time, so two stops are two messages.
 
 ### A session's push
 
@@ -292,7 +300,8 @@ history, not a notification waiting.
   event it took, for the events that close — a question (`ask`, a project chat's too, with no action), the account
   switch it offered, and a state (BTN-2074, `hold`, `Hold` in `src/notify/holds.ts`): the chain held (its project), a
   limit with no other account (its project and the account active when it was sent), a red main and its fix (the
-  project), a sign-in ending (the account's folder key and the end told). A question's record goes after a day
+  project), a sign-in ending (the account's folder key and the end told), a stopped session (its project, id and the
+  stop's time, BTN-2137). A question's record goes after a day
   (`ACTION_TTL_MS`, the push's TTL); a switch's stays until it closes, at the latest when its action goes after a day;
   a state's stays until it ends. The newest 200 are kept, a removed channel's go with it.
 - **When it is closed** (`Notifier.review`, each time the state is built anew, before Telegram's; `closingOf`). First
@@ -320,6 +329,10 @@ history, not a notification waiting.
   | the same | a push being judged, or running | — the record waits |
   | A sign-in ending | the account's `loginExpiresAt` is later than the one told, and it need not sign in | Signed in again / Вход обновлён |
   | the same | the account is gone | No longer current / Уже не актуально |
+  | A stopped session | it went on, or rests at a later stop (that one is a new push) | Answered / Отвечено |
+  | the same | the session has ended | Session ended / Сессия завершена |
+  | the same | no lane's current task has this session any more (closed, skipped, handed over), or the chain the state showed is gone | No longer current / Уже не актуально |
+  | the same | the session is not read yet (the hub just restarted) | — the record waits |
   | A state of any kind | its project removed from the config | No longer current / Уже не актуально |
 
   X is the account as the page names it (`accountNameOf`, `src/account/name.ts`; the page's `accountName` wraps it,

@@ -36,7 +36,7 @@ export interface NotifyEvent {
   chat: { id: string; name: string | null } | null
   /** The entry's text and its params: the commit, the cause, the version. */
   notice: Notice
-  /** For an `ask`, the question asked; `null` — none known. */
+  /** For an `ask`, the question asked, or how the last message of a session that stopped begins; `null` — none known. */
   question: string | null
   action: NotifyAction | null
   at: string
@@ -79,6 +79,11 @@ export function classify(entry: EventEntry, input: ClassifyInput): NotifyEvent |
           ? { kind: 'answer', project, task, sessionId: session!.sessionId, ask: ask.id, question: first.question, options: first.options.map((option) => option.label) }
           : null
       return event('ask', `${task}|${ask?.id ?? ''}`, { task, question: first?.question ?? null, action })
+    }
+    // A session that asks in words has no options to press (BTN-2137): its chat is where it is answered.
+    case 'eventLog.waits': {
+      const task = String(params.task)
+      return event('ask', `${task}|stop|${String(params.at)}`, { task, question: params.text === '' ? null : String(params.text) })
     }
     case 'eventLog.push': {
       const text = String(params.text)

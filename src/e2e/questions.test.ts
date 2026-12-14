@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { holdClosing, holdsOf } from '../notify/holds.js'
 import { commitAndMerge, ends } from './agent.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
@@ -86,5 +87,41 @@ describe("a session's question end to end", { timeout: scaled(60_000) }, () => {
     expect(resumes()).toHaveLength(1)
     expect(resumes()[0]!.prompt).toContain('"Keep the old format?"')
     expect(resumes()[0]!.prompt).toContain('- "Rename the file?"')
+  })
+
+  it('tells once of each stop of a session that asks in words, and the answer from the chat closes it (BTN-2137)', async () => {
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', ends({ say: 'Two ways are open. Which one do I take?' }), ends({ say: 'And the name?' }), commitAndMerge())
+    const state = () => run.service.getState()
+    const told = () => state().eventLog.filter((entry) => entry.notice.code === 'eventLog.waits')
+    const closing = (stop: ReturnType<typeof told>[number]) => {
+      const { session, at } = stop.notice.params as { session: string; at: string }
+      return holdClosing({ kind: 'stop', project: PROJECT_ID, session, at }, holdsOf(state()), new Set())
+    }
+    const answer = (text: string) =>
+      run.post('session/answer', { project: PROJECT_ID, task: 'ABC-1', sessionId: launches()[0]!.sessionId, ask: null, answers: {}, text })
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.service.sessions.some((view) => view.lamp === 'waiting'), 'the session at rest')
+    await run.pass(60_000)
+    expect(told()).toEqual([])
+
+    await run.until(() => told().length === 1, 'the stop in the event log')
+    const first = told()[0]!
+    expect(first).toMatchObject({ level: 'warning', notice: { params: { task: 'ABC-1', text: 'Two ways are open. Which one do I take?' } } })
+    expect(closing(first)).toBeNull()
+
+    await answer('The first one')
+    await run.until(() => closing(first) !== null, 'the first stop closed')
+    expect(closing(first)).toEqual({ how: 'answered' })
+    await run.until(() => told().length === 2, 'the second stop in the event log')
+    expect(told().map((entry) => entry.notice.params)).toContainEqual(expect.objectContaining({ text: 'And the name?' }))
+
+    await answer('Any')
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+    await run.pass(3 * 60_000, 10_000)
+    expect(told()).toHaveLength(2)
+    expect(launches()).toHaveLength(1)
+    expect(resumes()).toHaveLength(2)
   })
 })

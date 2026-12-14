@@ -1088,6 +1088,8 @@ export const en = {
   'eventLog.ciRerunRed': (p: { project: string; commit: string }) => `main is red again at ${p.commit} on a rerun of its failed jobs`,
   'eventLog.ciRerunFailed': (p: { project: string; commit: string }) => `the failed jobs of ${p.commit} were not rerun; a fix follows at once`,
   'eventLog.ask': (_: { task: string }) => 'asks a question',
+  /** A task's session ended its turn and waits (BTN-2137): `session` and `at` tell the stop, `text` is how its last message begins. */
+  'eventLog.waits': (p: { task: string; session: string; at: string; text: string }) => (p.text === '' ? 'stopped and waits for you' : `stopped and waits for you: “${p.text}”`),
   'eventLog.chatAsk': (p: { project: string; chat: string; name?: string }) => (p.name === undefined ? 'a chat asks a question' : `the chat “${p.name}” asks a question`),
   /** A task session's push names its `task`; a project chat's its `project`, `chat` and the chat's `name` if it has one. */
   'eventLog.push': (p: { task?: string; project?: string; chat?: string; name?: string; text: string }) =>

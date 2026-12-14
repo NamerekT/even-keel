@@ -69,6 +69,32 @@ describe('holdClosing: the chain held', () => {
   })
 })
 
+describe('holdClosing: a session that stopped and waits (BTN-2137)', () => {
+  const at = '2026-12-14T10:00:10.000Z'
+  const hold: Hold = { kind: 'stop', project: 'p1', session: 's1', at }
+  const current = { task: 'ABC-1', sessionId: 's1', since: at }
+  const session = (over: object = {}) => ({ task: 'ABC-1', sessionId: 's1', lamp: 'waiting', apiError: null, feed: [{ at, kind: 'text', text: 'Which one?' }], ...over })
+  const now = (lanes: object[], sessions: object[]) => holdClosing(hold, holdsOf(input({ lanes, sessions } as never)), p1)
+
+  it('stays while the session rests at the same stop, its chain paused too, and before the session is read', () => {
+    expect(now([lane({ current })], [session()])).toBeNull()
+    expect(now([lane({ current, paused: true })], [session()])).toBeNull()
+    expect(now([lane({ current })], [])).toBeNull()
+  })
+
+  it('says answered once the session goes on or stopped anew', () => {
+    expect(now([lane({ current })], [session({ lamp: 'working' })])).toEqual({ how: 'answered' })
+    expect(now([lane({ current })], [session({ feed: [{ at: '2026-12-14T10:30:00.000Z', kind: 'text', text: 'Next?' }] })])).toEqual({ how: 'answered' })
+  })
+
+  it('says ended for a session gone, no longer current for a task closed, skipped or handed to a new session', () => {
+    expect(now([lane({ current })], [session({ lamp: 'finished' })])).toEqual({ how: 'ended' })
+    expect(now([lane({ current: null })], [session()])).toEqual({ how: 'stale' })
+    expect(now([lane({ current: { ...current, sessionId: 's2' } })], [session()])).toEqual({ how: 'stale' })
+    expect(now([], [session()])).toEqual({ how: 'stale' })
+  })
+})
+
 describe('holdClosing: the limit with no other account', () => {
   const hold: Hold = { kind: 'limit', project: 'p1', account: 'one' }
   const going = { p1: { held: false, limit: false, going: true } }

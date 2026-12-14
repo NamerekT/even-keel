@@ -31,7 +31,7 @@ Even Keel runs the chain: it starts a session on the first open task, closes it 
 ## 3. While working
 
 - **Decisions go into the description** as soon as they are settled: `task_update(key, append: "## Decisions\n…")`, or `replace: [{old, new}]` for a section already there. `old` must occur exactly once — take a longer piece when it is refused. Never resend the whole description to add a line; a whole `description` needs `rev` from `task_read`. Keep the user's text as it is.
-- **A blocking question** — no sensible way on without the answer: ask it before any code, with options, and fold the answer into the description.
+- **A blocking question** — no sensible way on without the answer: ask it before any code, with options, and fold the answer into the description. Ask with your question tool if you have one, otherwise as the last message of the turn: the question first, its options under it, then end the turn. The user is notified either way, and the notification shows how that message begins.
 - **A question found mid-work** — do not stop: take the option cheapest to undo, finish, and file a question task (`tasks_create` with the "into it" status and the "question" label of the `chain:` line) with what was done and the alternatives. This task is merged either way.
 - **Blocked by other work** — find or create the blocker (the "into it" status of the `chain:` line), link it in the same call (`blocks: ["<this task>"]`), comment here why it stopped, end the turn. Even Keel runs the blocker first.
 - **An unrelated bug or idea** — a new task (§5), not a change in this one.
