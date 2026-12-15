@@ -1,24 +1,19 @@
-import { execFile } from 'node:child_process'
 import { pathFolders, pathKey } from './paths.js'
+import { type RegistryValue, readRegistryValueAsync } from './windows-registry.js'
 
 export const MACHINE_ENVIRONMENT = 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment'
 export const USER_ENVIRONMENT = 'HKCU\\Environment'
 
 const QUERY_TIMEOUT_MS = 10_000
 
-/** The answer of `reg query <key> /v Path`; `null` — no such value or no `reg.exe`. */
-export type RegistryQuery = (key: string) => Promise<string | null>
+/** The `Path` value of `key`; `null` — no such value or no `reg.exe`. */
+export type RegistryQuery = (key: string) => Promise<RegistryValue | null>
 
-const regQuery: RegistryQuery = (key) =>
-  new Promise((resolve) => {
-    execFile('reg.exe', ['query', key, '/v', 'Path'], { encoding: 'utf8', windowsHide: true, timeout: QUERY_TIMEOUT_MS }, (error, stdout) => resolve(error === null ? stdout : null))
-  })
+const regQuery: RegistryQuery = (key) => readRegistryValueAsync(key, 'Path', QUERY_TIMEOUT_MS)
 
-/** The folders of a `reg query` answer's `Path`; a `REG_EXPAND_SZ` has its `%VAR%`s expanded from `env`, an unknown one kept. */
-export function registryPathOf(query: string, env: NodeJS.ProcessEnv): string[] {
-  const match = /^\s*Path\s+(REG_EXPAND_SZ|REG_SZ)(?:[ \t]+(.*))?$/im.exec(query)
-  const value = match?.[2]?.trim() ?? ''
-  const expanded = match?.[1] === 'REG_EXPAND_SZ' ? value.replace(/%([^%;]+)%/g, (whole, name: string) => valueOf(env, name) ?? whole) : value
+/** The folders of a `Path` value; a `REG_EXPAND_SZ` has its `%VAR%`s expanded from `env`, an unknown one kept. */
+export function registryPathOf({ expand, value }: RegistryValue, env: NodeJS.ProcessEnv): string[] {
+  const expanded = expand ? value.replace(/%([^%;]+)%/g, (whole, name: string) => valueOf(env, name) ?? whole) : value
   return expanded
     .split(';')
     .map((entry) => entry.trim())

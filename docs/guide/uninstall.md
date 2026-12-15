@@ -18,7 +18,7 @@ On Linux and macOS:
 service/uninstall.sh
 ```
 
-On Windows it removes the start at sign-in with its host. A Windows service `EvenKeel`, if there is one, is removed too, which needs PowerShell 7 as administrator (a clone: `service\uninstall.ps1`).
+On Windows it removes the start at sign-in with its host. If the host's program is gone from its folder while Even Keel still runs, it stops and says so: quit Even Keel from its tray icon and run it again. A Windows service `EvenKeel`, if there is one, is removed too, which needs PowerShell 7 as administrator (a clone: `service\uninstall.ps1`).
 
 Sessions it started keep running: they belong to the CLI's daemon, so finish or stop them first (`claude agents` lists them). The rest stays where it is, for you to remove by hand.
 

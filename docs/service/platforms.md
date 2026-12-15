@@ -16,7 +16,8 @@ What both share:
 
 - **The host** is compiled by `src/autostart.ts` as `EvenKeel.exe` with `-target:winexe`, so no console window: into `<data>\service` for a package, `service\bin` for a checkout (`hostDirOf`).
 - **Install** (`installAutostart`): end a running host first (it holds the exe) and remove the exe once its process lets go of it — `--quit` returns when the host frees its mutex, before the process ends, so `removeHostExe` retries `EPERM`/`EBUSY` for up to 10 s (EKR-93); compile; write `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` → `EvenKeel` = `"<exe>" "<root>" "<node>" ["<data>"] --tray` with `reg.exe`; start it. A value, not a Startup shortcut: a shortcut needs COM through PowerShell, and Settings → Apps → Startup turns either off. From a checkout `even-keel install` runs `npm install` and `npm run build` first, as `install.ps1` does.
-- **Uninstall** ends the host, deletes the value and the exe with the same retry, and the folder once empty (the service's host may share it).
+- **Uninstall** ends the host, deletes the value and the exe with the same retry, and the folder once empty (the service's host may share it). It refuses while the value's exe is missing and an `EvenKeel.exe` runs (`checkHostGone`): there is nothing to send `--quit` with, and a host left running must not pass for an uninstall (EKR-214).
+- **Reading the value** (`registeredAutostart`) goes through `reg export` into a temporary file (`src/windows-registry.ts`), not `reg query`: the latter prints in the console's code page, and under 437 a Cyrillic user folder comes out as `????` (EKR-214).
 
 **Modes**, the last argument:
 
