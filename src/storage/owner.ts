@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import pg from 'pg'
+import { queryStats } from '../diagnostics/query-stats.js'
 import { notice, NoticeError } from '../notice/notice.js'
 import { claim, type Claim, removeOwner, writeOwner } from './claim.js'
 import { checkVersion, DATABASE_DIR, openDatabase, type BeforeSteps, type Queryable } from './database.js'
@@ -53,6 +54,7 @@ async function served(dir: string, open: () => Promise<PGlite>): Promise<StateDa
   let db: PGlite | undefined
   try {
     db = await open()
+    queryStats.watch(db)
     const server = new PGLiteSocketServer({ db: wholeTransactions(db), host: '127.0.0.1', port: 0, maxConnections: MAX_CONNECTIONS })
     await server.start()
     writeOwner(dir, { pid: process.pid, port: Number(server.getServerConn().split(':').at(-1)) })
@@ -74,10 +76,16 @@ async function served(dir: string, open: () => Promise<PGlite>): Promise<StateDa
 
 // The socket server runs a client's query under PGlite's query lock only, which a transaction of this process lets go
 // of between its statements: a reader would see the chain state half rewritten. Under the transaction lock it waits.
+// Its messages are counted by `queryStats` (BTN-2159).
 function wholeTransactions(db: PGlite): PGlite {
   return new Proxy(db, {
     get(target, key) {
       if (key === 'runExclusive') return <T>(body: () => Promise<T>) => target._runExclusiveTransaction(() => target.runExclusive(body))
+      if (key === 'execProtocolRawStream') {
+        return (message: Uint8Array, options: Parameters<PGlite['execProtocolRawStream']>[1]) =>
+          queryStats.socket(message, (counted) =>
+            target.execProtocolRawStream(message, { ...options, onRawData: (bytes) => { counted(bytes); options.onRawData(bytes) } }))
+      }
       const value: unknown = Reflect.get(target, key, target)
       return typeof value === 'function' ? value.bind(target) : value
     },
