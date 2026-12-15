@@ -66,7 +66,9 @@ BTN-1363, `MessageMenu` in `web/src/pages/MessageMenu.tsx`, the look of `MoreMen
 
 ## Following the feed's end
 
-The chat and the Activity feed follow their end through `useFeedPin` (BTN-1372). A resize observer keeps a pinned chat at its end through new messages, composer changes and image loads; typing in a field of the same window puts it back at once, since a delete that leaves an empty last line makes Chrome clamp the feed a line up for a frame (BTN-1967). A wheel, touch, scrollbar or keyboard scroll lets the reader move away. A folded message that was never opened does not scroll its toggle into view as it mounts.
+The chat and the Activity feed follow their end through `useFeedPin` (BTN-1372). A resize observer (`watchFeed`) watches the scroll box and each of its blocks, so the lines are heard below a "Continued from" block too, and keeps a pinned chat at its end through new messages, composer changes and image loads; typing in a field of the same window puts it back at once, since a delete that leaves an empty last line makes Chrome clamp the feed a line up for a frame (BTN-1967). A wheel, touch, scrollbar or keyboard scroll lets the reader move away. A folded message that was never opened does not scroll its toggle into view as it mounts.
+
+Opening a fold in the feed (a tool group or call, a long message, any `aria-expanded` toggle that opens no popup; a click, Enter or space alike) lets the feed go (EKR-217): the opened line stays where it is while the body loads and new lines come, and only the fold's own `revealBelow` moves it during the opening, as far as the body's end needs and never past the top. Such a feed is pinned again only by the reader: scrolling back to the end, sending a message, or closing a fold that leaves the end in view (within the slack, with or without a scroll event). A scroll the reader did not make (the browser clamping a shrunk body) leaves it free, until the reader's own first scroll; the press that opened the fold does not count as one.
 
 ## How a live transcript window reads
 

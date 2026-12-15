@@ -2,12 +2,13 @@
 import { act, createElement, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useFeedPin } from './feedPin.js'
+import { useFeedPin, watchFeed } from './feedPin.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
-const HEIGHT = 2568
+const START = 2568
 const BOX = 500
+let height = START
 let host: HTMLElement
 let root: Root
 let feed: ReturnType<typeof useFeedPin>
@@ -15,22 +16,54 @@ let feed: ReturnType<typeof useFeedPin>
 function Window() {
   const ref = useRef<HTMLDivElement>(null)
   feed = useFeedPin(ref)
-  return createElement('dialog', null, createElement('div', { ref, className: 'list', ...feed.handlers }), createElement('textarea'))
+  return createElement('dialog', null,
+    createElement('div', { ref, className: 'list', ...feed.handlers },
+      createElement('button', { type: 'button', className: 'fold', 'aria-expanded': 'false' }),
+      createElement('button', { type: 'button', className: 'menu', 'aria-expanded': 'false', 'aria-haspopup': 'menu' })),
+    createElement('textarea'))
 }
 
-/** A box with a fixed content height whose scrollTop the browser clamps, as layout does. */
+/** A box with a content height the test sets and a scrollTop the browser clamps, as layout does. */
 function scrollBox(list: HTMLElement) {
   let top = 0
-  Object.defineProperty(list, 'scrollHeight', { get: () => HEIGHT })
+  const clamp = (value: number) => Math.max(0, Math.min(value, height - BOX))
+  Object.defineProperty(list, 'scrollHeight', { get: () => height })
   Object.defineProperty(list, 'clientHeight', { get: () => BOX })
-  Object.defineProperty(list, 'scrollTop', { get: () => top, set: (value: number) => (top = Math.max(0, Math.min(value, HEIGHT - BOX))) })
+  Object.defineProperty(list, 'scrollTop', { get: () => (top = clamp(top)), set: (value: number) => (top = clamp(value)) })
 }
 
-const end = HEIGHT - BOX
+const end = START - BOX
 const list = () => host.querySelector<HTMLElement>('.list')!
 const typeIn = (field: HTMLElement) => field.dispatchEvent(new Event('input', { bubbles: true }))
+const fold = () => host.querySelector<HTMLButtonElement>('.fold')!
+const scrolled = () => list().dispatchEvent(new Event('scroll', { bubbles: true }))
+
+/** The reader opens or closes the fold; the browser then lays the feed out `by` px taller and the observer calls `pin`. */
+function toggle(button: HTMLElement, by: number) {
+  const opening = button.getAttribute('aria-expanded') === 'false'
+  button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+  window.dispatchEvent(new PointerEvent('pointerup'))
+  button.click()
+  button.setAttribute('aria-expanded', String(opening))
+  grow(by)
+}
+
+/** Content changes size; a clamped position raises a scroll event, and the observer calls `pin`. */
+function grow(by: number) {
+  const before = list().scrollTop
+  height += by
+  if (list().scrollTop !== before) scrolled()
+  feed.pin()
+}
+
+/** Time moves past the reader's last input. */
+function later() {
+  const now = performance.now() + 5000
+  vi.spyOn(performance, 'now').mockReturnValue(now)
+}
 
 beforeEach(async () => {
+  height = START
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -40,6 +73,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   await act(async () => root.unmount())
   host.remove()
 })
@@ -57,11 +91,10 @@ describe('useFeedPin on the field\'s input', () => {
     vi.spyOn(performance, 'now').mockReturnValue(now)
     list().dispatchEvent(new Event('wheel', { bubbles: true }))
     list().scrollTop = 1000
-    list().dispatchEvent(new Event('scroll', { bubbles: true }))
+    scrolled()
     expect(feed.pinned.current).toBe(false)
     typeIn(host.querySelector('textarea')!)
     expect(list().scrollTop).toBe(1000)
-    vi.restoreAllMocks()
   })
 
   it('leaves the feed alone on input in another window', () => {
@@ -73,5 +106,101 @@ describe('useFeedPin on the field\'s input', () => {
     typeIn(field)
     expect(list().scrollTop).toBe(end - 21)
     other.remove()
+  })
+})
+
+describe('useFeedPin on a fold the reader opens (EKR-217)', () => {
+  it('keeps the feed where it was while the fold opens and new lines come', () => {
+    toggle(fold(), 66)
+    later()
+    grow(103)
+    grow(40)
+    expect(list().scrollTop).toBe(end)
+    expect(feed.pinned.current).toBe(false)
+  })
+
+  it('stays put when the browser clamps the opened feed to its end with no input of the reader', () => {
+    toggle(fold(), 66)
+    later()
+    list().scrollTop = height
+    grow(-66)
+    grow(80)
+    expect(list().scrollTop).toBe(end)
+  })
+
+  it('stays put when the opened fold shrinks back right after the press', () => {
+    // The press is fresh input, yet no scroll of the reader's: a clamp now must not pin the feed.
+    toggle(fold(), 66)
+    list().scrollTop = height
+    grow(-30)
+    grow(80)
+    expect(feed.pinned.current).toBe(false)
+    expect(list().scrollTop).toBe(height - 80 - BOX)
+  })
+
+  it('pins again once the reader scrolls back to the end', () => {
+    toggle(fold(), 66)
+    later()
+    vi.restoreAllMocks()
+    list().dispatchEvent(new Event('wheel', { bubbles: true }))
+    list().scrollTop = height
+    scrolled()
+    grow(103)
+    expect(list().scrollTop).toBe(height - BOX)
+  })
+
+  it('pins again when the reader closes the fold and the feed is at its end', () => {
+    toggle(fold(), 66)
+    later()
+    vi.restoreAllMocks()
+    toggle(fold(), -66)
+    expect(feed.pinned.current).toBe(true)
+    grow(103)
+    expect(list().scrollTop).toBe(height - BOX)
+  })
+
+  it('pins again when the closed fold leaves the end in view with no scroll', () => {
+    list().dispatchEvent(new Event('wheel', { bubbles: true }))
+    list().scrollTop = end - 60
+    scrolled()
+    toggle(fold(), 66)
+    later()
+    vi.restoreAllMocks()
+    // The feed stood 126 px short of its end; closing takes 110 px away and leaves 16, inside the slack.
+    toggle(fold(), -110)
+    expect(feed.pinned.current).toBe(true)
+  })
+
+  it('pins again on a send', () => {
+    toggle(fold(), 66)
+    feed.pinned.current = true
+    grow(103)
+    expect(list().scrollTop).toBe(height - BOX)
+  })
+
+  it('stays pinned when the reader opens a menu in the feed', () => {
+    toggle(host.querySelector('.menu')!, 0)
+    grow(103)
+    expect(list().scrollTop).toBe(height - BOX)
+  })
+})
+
+describe('watchFeed', () => {
+  it('watches the lines of a feed whose top holds the "continued from" block', () => {
+    const watched: Element[] = []
+    vi.stubGlobal('ResizeObserver', class {
+      observe(target: Element) {
+        watched.push(target)
+      }
+      disconnect() {}
+    })
+    const box = document.createElement('div')
+    const top = document.createElement('div')
+    const lines = document.createElement('ol')
+    box.append(top, lines)
+    watchFeed(box, () => {})
+    expect(watched).toEqual([box, top, lines])
+    vi.unstubAllGlobals()
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   })
 })
