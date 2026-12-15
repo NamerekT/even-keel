@@ -27,6 +27,7 @@ import { Tipped } from '../ui/Tipped.js'
 import { ChatComposer, type ComposerHandle } from './ChatComposer.js'
 import { ChatKey, ChatTitle } from './ChatHead.js'
 import { useChatViewport } from './useChatViewport.js'
+import { FeedEnd, useFeedNews } from './FeedEnd.js'
 import { useFeedPin } from './feedPin.js'
 import { ShutComposer } from './ComposerBox.js'
 import type { DraftOwner } from './useChatDraft.js'
@@ -180,7 +181,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const listRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const composerRef = useRef<ComposerHandle>(null)
-  const { pinned, pin, handlers: pinHandlers, raised, under } = useFeedPin(listRef)
+  const { pinned, pin, handlers: pinHandlers, raised, under, away, toEnd, release } = useFeedPin(listRef)
   /** How many lines of the session's transcript are read. */
   const count = useRef(0)
   const [recorded, setLines] = useState<FeedLine[] | null | undefined>(undefined)
@@ -197,6 +198,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const [viewing, setViewing] = useState<string | null>(null)
   const localPictures = useLocalPictures(sessionId)
   const { lines, awaitingFirstPrompt, starting } = useMemo(() => shownLines(session, recorded, sent), [session, recorded, sent])
+  const news = useFeedNews(lines, away)
   const handing = useHandover(chat?.handover ?? null, sessionId, readFor === sessionId ? lines : undefined)
   // Everything the feed is built of is kept between renders: a live state event that leaves the feed alone must not
   // rebuild it, its cost grows with the chat (BTN-1919).
@@ -408,11 +410,11 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // and brings the call to the middle, marked for a moment.
   useEffect(() => {
     if (focus === null) return
-    pinned.current = false
+    release()
     const timer = setTimeout(() => {
       const row = listRef.current?.querySelector(`[data-call="${CSS.escape(focus.tool)}"]`)
       if (!(row instanceof HTMLElement)) return
-      pinned.current = false
+      release()
       row.scrollIntoView({ block: 'center', behavior: stillMotion() ? 'auto' : 'smooth' })
       row.classList.remove('tools--focus')
       void row.offsetWidth
@@ -632,6 +634,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
               </ChatTaskRefs>
             </div>
           ) : null}
+          {listed && away && <FeedEnd news={news} onPress={toEnd} />}
           {listed && <SelectionReply root={listRef} target={() => composerRef.current?.quote} />}
           {blank !== undefined && entries?.length === 0 && loader === 'done' && <p className="placeholder transcript__blank">{blank}</p>}
           {foot !== undefined ? (

@@ -1,0 +1,84 @@
+/* The button back to the feed's end (BTN-2147): a line of no height between the feed and what is under it, as wide as the
+   feed, so the button stands beside the feed's text in its side field. The margin takes back the body's gap. */
+.feed-end {
+  flex: none;
+  height: 0;
+  margin: calc(-1 * var(--body-gap)) -16px 0;
+  padding: 0 var(--time-field);
+}
+
+.feed-end__column {
+  position: relative;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.feed-end__place {
+  position: absolute;
+  bottom: var(--space-8);
+  left: calc(100% + var(--space-12));
+  animation: feed-end-in var(--motion-fast);
+}
+
+.feed-end__button {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-muted);
+  box-shadow: var(--shadow-popover);
+  color: var(--fg);
+}
+
+/* Opaque: the feed's text passes under it on a phone. */
+.feed-end__button:hover {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-muted));
+}
+
+.feed-end__button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* A finger's 44 px target. */
+.feed-end__button::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+
+.feed-end__mark {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+@keyframes feed-end-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .feed-end {
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
+  }
+
+  .feed-end__place {
+    right: 0;
+    left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-end__place {
+    animation: none;
+  }
+}

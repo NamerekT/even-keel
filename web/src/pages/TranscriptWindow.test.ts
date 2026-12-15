@@ -209,6 +209,70 @@ it('marks the feed as gone under the head only while it is scrolled off its top,
   expect(body.hasAttribute('data-feed-under')).toBe(false)
 })
 
+describe('the button to the end of the feed (BTN-2147)', () => {
+  const HEIGHT = 3000
+  const BOX = 500
+  const button = () => host.querySelector<HTMLButtonElement>('.feed-end__button')
+  const scrollTo = (top: number) => act(async () => {
+    const scroll = host.querySelector<HTMLElement>('.transcript__scroll')!
+    scroll.dispatchEvent(new Event('wheel', { bubbles: true }))
+    scroll.scrollTop = top
+    scroll.dispatchEvent(new Event('scroll'))
+  })
+  const comes = async (line: Partial<FeedLine>) => {
+    transcript.mockResolvedValue({ lines: [{ at, kind: 'text', text: 'New.', ...line }], turn: null })
+    await act(async () => changed())
+  }
+  const begin = async () => {
+    tick(50)
+    await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, onClose: () => {} }))
+    let top = HEIGHT - BOX
+    Object.defineProperties(host.querySelector('.transcript__scroll')!, {
+      scrollHeight: { get: () => HEIGHT },
+      clientHeight: { get: () => BOX },
+      scrollTop: { get: () => top, set: (value: number) => (top = Math.max(0, Math.min(value, HEIGHT - BOX))) },
+    })
+    await act(async () => host.querySelector('.transcript__scroll')!.dispatchEvent(new Event('scroll')))
+  }
+
+  it('is there only while the feed is off its end', async () => {
+    await begin()
+    expect(button()).toBeNull()
+    await scrollTo(800)
+    expect(button()?.getAttribute('aria-label')).toBe(t.session.chat.toEnd.label)
+    await scrollTo(HEIGHT - BOX)
+    expect(button()).toBeNull()
+  })
+
+  it('is marked after an answer or a question below, not after a call alone', async () => {
+    await begin()
+    await scrollTo(800)
+    const marked = () => button()!.querySelector('.feed-end__mark') !== null
+    await comes({ kind: 'tool', text: 'npm test', tool: 'call-2', name: 'Bash' })
+    expect(marked()).toBe(false)
+    await comes({})
+    expect(marked()).toBe(true)
+    expect(button()!.getAttribute('aria-label')).toBe(t.session.chat.toEnd.news)
+    await scrollTo(HEIGHT - BOX)
+    await scrollTo(800)
+    expect(marked()).toBe(false)
+    await comes({ kind: 'tool', text: 'AskUserQuestion', tool: 'call-3', ask: { id: 'call-3', questions: [{ question: 'Where?', header: 'Place', multiSelect: false, options: [] }] } })
+    expect(marked()).toBe(true)
+  })
+
+  it('a press takes the feed to its end and holds it there', async () => {
+    await begin()
+    await scrollTo(800)
+    const scroll = host.querySelector<HTMLElement>('.transcript__scroll')!
+    scroll.scrollTo = (({ top }: ScrollToOptions) => { scroll.scrollTop = top!; scroll.dispatchEvent(new Event('scroll')) }) as never
+    await act(async () => button()!.click())
+    expect(button()).toBeNull()
+    scroll.scrollTop = 2000
+    await comes({})
+    expect(scroll.scrollTop).toBe(HEIGHT - BOX)
+  })
+})
+
 it("puts the feed's opening line inside the scroll box, ahead of the lines (BTN-1956)", async () => {
   tick(50)
   await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, onClose: () => {}, feedTop: createElement('p', { className: 'opening' }, 'Continued') }))

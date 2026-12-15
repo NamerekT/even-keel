@@ -12,7 +12,10 @@
 .transcript .session-window__body {
   --head-left: 16px;
   --head-right: 16px;
-  gap: 10px;
+  --body-gap: 10px;
+  /* The side field holds a mid-turn step's time in any language: "59 мин назад" and the 14 px beside it (BTN-1958). */
+  --time-field: 92px;
+  gap: var(--body-gap);
   overflow: hidden;
   scrollbar-gutter: auto;
   padding-top: 0;
@@ -242,8 +245,6 @@ button.transcript__chat-key:focus-visible {
 .transcript__scroll {
   flex: 1;
   min-height: 0;
-  /* The side field holds a mid-turn step's time in any language: "59 мин назад" and the 14 px beside it (BTN-1958). */
-  --time-field: 92px;
   margin: 0 -16px;
   padding: 0 var(--time-field);
   overflow-y: auto;
@@ -661,7 +662,7 @@ button.tools__toggle:hover {
   .transcript .session-window__body {
     --head-left: max(var(--gutter), env(safe-area-inset-left));
     --head-right: max(var(--gutter), env(safe-area-inset-right));
-    gap: var(--space-4);
+    --body-gap: var(--space-4);
     padding-block: 0 max(var(--space-4), env(safe-area-inset-bottom));
   }
 

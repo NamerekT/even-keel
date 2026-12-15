@@ -66,6 +66,10 @@ export const composerEn = {
     menu: 'Selected text',
     reply: 'Reply',
   },
+  toEnd: {
+    label: 'To the end',
+    news: 'To the end: there are new messages',
+  },
   unsaved: 'Claude Code saves the message with this question only once it is answered. A reply from here resumes the session without it, with the question and your answer; a reply through Remote Control keeps it.',
   sent: 'The reply is sent — the session goes on with it.',
   handing: {

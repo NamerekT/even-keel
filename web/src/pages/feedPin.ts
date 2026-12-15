@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { stillMotion } from '../ui/landing.js'
 
 /** How far from its end, px, a feed still counts as at its end. */
 const PINNED_SLACK = 24
@@ -35,12 +36,20 @@ export function feedRaised(raised: boolean, pinned: boolean, gap: number): boole
   return raised || gap > RAISE_MARGIN
 }
 
-const editable =(target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+/** How far the feed must be from its end, px, for its button there: its last line has left the view, so the button covers none of it. */
+const AWAY_GAP = 56
+/** With no scroll for this long, ms, a glide to the end is over, wherever it stopped. */
+const GLIDE_STOP_MS = 250
+
+const gapOf = (list: HTMLElement) => list.scrollHeight - list.scrollTop - list.clientHeight
+
+const editable = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
 
 /**
  * A feed that keeps to its end until the reader scrolls up: `pin` after a change, `handlers` on the scroll box. A press
  * on the box (its scrollbar too) counts as the reader's until it is let go. `raised` — see `feedRaised`; `under` — the
- * feed is scrolled off its top, so its lines pass under the window's head (BTN-1956).
+ * feed is scrolled off its top, so its lines pass under the window's head (BTN-1956). `away` — the feed is off its end
+ * (BTN-2147): `toEnd` glides there and pins it, unless the reader scrolls on the way; `release` lets go of the end.
  */
 export function useFeedPin(ref: RefObject<HTMLElement | null>) {
   const pinned = useRef(true)
@@ -49,25 +58,70 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>) {
   const pressed = useRef(false)
   const [raised, setRaised] = useState(false)
   const [under, setUnder] = useState(false)
+  const [away, setAway] = useState(false)
+  /** The timer that ends a glide to the end; `null` — no glide. */
+  const glide = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const stopGlide = () => {
+    if (glide.current !== null) clearTimeout(glide.current)
+    glide.current = null
+  }
   const touched = () => {
     inputAt.current = performance.now()
+    stopGlide()
   }
   const pin = () => {
     const list = ref.current
-    if (list === null || !pinned.current) return
+    if (list === null) return
+    if (!pinned.current) {
+      if (glide.current !== null) glideOn(list)
+      else setAway(gapOf(list) > AWAY_GAP)
+      return
+    }
+    stopGlide()
     list.scrollTop = list.scrollHeight
     placed.current = list.scrollTop
+    setAway(false)
+  }
+  const holdEnd = () => {
+    pinned.current = true
+    pin()
+  }
+  const watchGlide = () => {
+    stopGlide()
+    glide.current = setTimeout(holdEnd, GLIDE_STOP_MS)
+  }
+  const glideOn = (list: HTMLElement) => {
+    watchGlide()
+    list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
+  }
+  const toEnd = () => {
+    const list = ref.current
+    if (list === null) return
+    if (stillMotion()) holdEnd()
+    else glideOn(list)
+  }
+  const release = () => {
+    stopGlide()
+    pinned.current = false
   }
   const onScroll = () => {
     const list = ref.current
     if (list === null) return
+    const gap = gapOf(list)
+    // A glide is left to finish: pinned within the slack, the feed would jump its last pixels.
+    if (glide.current !== null && !pinned.current && gap >= 1) {
+      watchGlide()
+      setUnder(list.scrollTop > 0)
+      return
+    }
+    stopGlide()
     const reader = pressed.current || performance.now() - inputAt.current < INPUT_MS
-    const gap = list.scrollHeight - list.scrollTop - list.clientHeight
     const now = afterScroll(pinned.current, reader, list.scrollTop, placed.current, gap)
     pinned.current = now !== 'free'
     placed.current = list.scrollTop
     setRaised((was) => feedRaised(was, pinned.current, gap))
     setUnder(list.scrollTop > 0)
+    setAway(now === 'free' && gap > AWAY_GAP)
     if (now === 'end') pin()
   }
 
@@ -96,6 +150,7 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>) {
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('pointerup', onRelease, true)
       window.removeEventListener('pointercancel', onRelease, true)
+      stopGlide()
     }
   }, [])
 
@@ -108,5 +163,5 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>) {
       touched()
     },
   }
-  return { pinned, pin, handlers, raised, under }
+  return { pinned, pin, handlers, raised, under, away, toEnd, release }
 }

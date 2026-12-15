@@ -337,6 +337,15 @@ export function ChevronIcon() {
   )
 }
 
+/** Down to the end of a feed: an arrow down. */
+export function DownIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 3v10M3.75 8.75 8 13l4.25-4.25" />
+    </svg>
+  )
+}
+
 /** The previous one: a chevron to the left. */
 export function PrevIcon() {
   return (
