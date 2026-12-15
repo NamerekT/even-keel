@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { AccountHome } from '../account/homes.js'
 import type { Git } from '../git/types.js'
 import { fromCarried } from '../machine/services.js'
@@ -92,18 +92,26 @@ describe('inboxFile', () => {
   })
 })
 
-describe('folders.clone (BTN-1566)', () => {
+// Each test spawns git a few times: about a second alone, past vitest's 5 s under a full parallel run (EKR-220).
+describe('folders.clone (BTN-1566)', { timeout: 30_000 }, () => {
   const sh = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, LANG: 'C', LC_ALL: 'C' } }).trim()
 
-  /** A repository whose default branch is main, with a dev branch beside it. */
-  function upstream(): { root: string; source: string } {
-    const root = mkdtempSync(join(tmpdir(), 'machine-clone-'))
-    dirs.push(root)
-    const source = join(root, 'source')
+  /** A repository whose default branch is main, with a dev branch beside it; the clones only read it, so the tests share it. */
+  let source = ''
+  let shared = ''
+  beforeAll(() => {
+    shared = mkdtempSync(join(tmpdir(), 'machine-clone-source-'))
+    source = join(shared, 'source')
     mkdirSync(source)
     sh(source, 'init', '-q', '-b', 'main')
     sh(source, '-c', 'user.name=John Doe', '-c', 'user.email=john@example.com', 'commit', '-q', '--allow-empty', '-m', 'first')
     sh(source, 'branch', 'dev')
+  })
+  afterAll(() => rmSync(shared, { recursive: true, force: true }))
+
+  function upstream(): { root: string; source: string } {
+    const root = mkdtempSync(join(tmpdir(), 'machine-clone-'))
+    dirs.push(root)
     return { root, source }
   }
 
