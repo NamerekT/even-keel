@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Git, GitResult } from '../git/types.js'
-import { checkoutRemotes, localRemotePath, ProjectRemotes, remotePeers, remoteRef, repositoryIds, repositoryRemotes, sameRepository } from './remotes.js'
+import { checkoutRemotes, localRemotePath, ProjectRemotes, remotePeers, remoteRef, repositoryIds, repositoryRemotes, sameRepository, sharedRemote } from './remotes.js'
 
 describe('remotePeers', () => {
   const ref = (id: string) => ({ id, path: id.split('/').slice(-2).join('/') })
@@ -111,6 +111,23 @@ describe('sameRepository', () => {
   it('refuses checkouts of other repositories', () => {
     expect(sameRepository(ids('D:\\work\\app', 'https://github.com/octo-org/app.git'), ids('D:\\work\\shop', 'https://github.com/octo-org/shop.git'))).toBe(false)
     expect(sameRepository(ids('D:\\work\\app'), ids('D:\\work\\shop'))).toBe(false)
+  })
+})
+
+describe('sharedRemote', () => {
+  const release = [remoteRef('git@github.com:Octo-Org/app', 'D:\\work\\app-release', 'win32')!]
+
+  it('names the remote of the checkout that points at a repository of the other one, however each names it', () => {
+    const remotes = [
+      { name: 'mirror', url: 'https://git.example.com/octo-org/app-old.git' },
+      { name: 'origin', url: 'https://github.com/octo-org/app.git' },
+    ]
+    expect(sharedRemote(remotes, 'D:\\work\\app', release, 'win32')).toBe('origin')
+  })
+
+  it('names none when no remote is shared', () => {
+    expect(sharedRemote([{ name: 'origin', url: 'https://github.com/octo-org/shop.git' }], 'D:\\work\\shop', release, 'win32')).toBeNull()
+    expect(sharedRemote([], 'D:\\work\\app', release, 'win32')).toBeNull()
   })
 })
 

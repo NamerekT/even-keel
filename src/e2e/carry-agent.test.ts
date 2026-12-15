@@ -21,7 +21,7 @@ describe('a carry conflict given to a session end to end', { timeout: scaled(90_
     await run.stop()
   })
 
-  const { view, launches, carry, subjects, commitIn, conflicting, clean } = carryOf(() => run)
+  const { view, launches, carry, subjects, releaseFix, conflicting, clean } = carryOf(() => run)
 
   /** The carry session: merges the release commit in its worktree, takes `text` for the conflicted line and merges into main. */
   function resolves(text: string): Turn {
@@ -113,7 +113,7 @@ describe('a carry conflict given to a session end to end', { timeout: scaled(90_
     // A new fix on the release branch moves its head: the merge is tried again and its conflict asks for a session.
     // The skipped session still lives under the same name; a new one starts in its place, the old one untouched.
     const [skipped] = run.agent.sessionsOf(CARRY)
-    commitIn(run.releaseRepo, 'more.txt', 'more\n', 'Another release fix')
+    releaseFix('more.txt', 'more\n', 'Another release fix')
     const head = run.gitIn(run.releaseRepo, 'rev-parse', RELEASE_BRANCH)
     await run.until(() => carry()?.commit === head, 'a carry asked for the new release commit')
     expect(carry()).toMatchObject({ task: CARRY, into: PROJECT_ID, commits: 2 })

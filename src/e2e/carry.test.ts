@@ -29,6 +29,19 @@ describe('a release project carried forward end to end', { timeout: scaled(90_00
     expect(subjects(run.remote)[0]).toBe('Release fix')
   })
 
+  // EKR-221: a machine of the pool landed the release fix in the remote; the release project's folder never got it.
+  it('carries a release fix that reached only the remote, the release folder staying behind', async () => {
+    await run.start(() => {
+      fixed()
+      run.gitIn(run.releaseRepo, 'reset', '-q', '--hard', 'HEAD~1')
+    })
+
+    await run.until(() => view()?.last !== undefined, 'the release branch carried')
+    expect(view()).toMatchObject({ behind: 0, held: false, last: { commits: 1, push: null } })
+    expect(subjects(run.remote)[0]).toBe('Release fix')
+    expect(subjects(run.releaseRepo, RELEASE_BRANCH)[0]).not.toBe('Release fix')
+  })
+
   it('makes a merge commit when main has commits of its own and pushes it', async () => {
     await run.start(diverged)
 

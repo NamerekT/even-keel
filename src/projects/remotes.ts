@@ -107,6 +107,15 @@ export function sameRepository(a: readonly string[], b: readonly string[]): bool
   return a.some((id) => b.includes(id))
 }
 
+/** The name of the first remote of a checkout at `repo` that points at one of `refs`' repositories; `null` — none does. */
+export function sharedRemote(remotes: readonly Remote[], repo: string, refs: readonly RemoteRef[], platform: NodeJS.Platform = process.platform): string | null {
+  const ids = new Set(refs.map((ref) => ref.id))
+  return remotes.find(({ url }) => {
+    const ref = remoteRef(url, repo, platform)
+    return ref !== null && ids.has(ref.id)
+  })?.name ?? null
+}
+
 /** The remotes of each project's checkout, read again when the config changes and on the CI's interval. */
 export class ProjectRemotes {
   /** For the page. */
