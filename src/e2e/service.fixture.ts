@@ -418,7 +418,9 @@ export class Harness {
     await Promise.allSettled([service.packages.close(), service.packageHub.close(), new Promise((resolve) => service.server.close(resolve)), service.tally.stop()])
     service.server.closeAllConnections()
     await service.writes.settled()
-    await service.machineLink.close()
+    // As `shutdown` does: a copy left running has the folder removed under its thread's native copy, which aborts
+    // the whole worker process (SIGABRT on macOS).
+    await Promise.allSettled([service.backups.stop(), service.machineLink.close()])
     await service.stateDb.close()
   }
 }
