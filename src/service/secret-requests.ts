@@ -13,8 +13,9 @@ type SecretsContext = Pick<ServiceContext, 'configStore' | 'keptSecrets' | 'pack
 export function wireSecretRequests(ctx: SecretsContext): SecretRequests {
   return new SecretRequests({
     unattended: () => ctx.configStore.current.unattended,
-    keep: async (card, name, value, scope) => {
-      const bound = card.package === undefined || card.key === undefined ? undefined : { package: card.package, key: card.key }
+    keep: async (card, field, value, scope) => {
+      const { name } = field
+      const bound = card.package === undefined || field.key === undefined ? undefined : { package: card.package, key: field.key }
       await ctx.keptSecrets.put(card.project, name, value, scope, card.chat ?? card.task, new Date().toISOString(), bound)
       if (bound === undefined) return
       console.log(`secrets: ${name} is the key ${bound.key} of the package ${bound.package} in ${projectLabel(ctx.configStore.current, card.project)}`)
@@ -29,7 +30,7 @@ export function wireSecretRequests(ctx: SecretsContext): SecretRequests {
 export function askedSecretsControl(ctx: SecretsContext & Pick<ServiceContext, 'secretRequests'>): AskedSecretsControl {
   const label = (project: string) => projectLabel(ctx.configStore.current, project)
   return {
-    give: (id, value, forProject) => ctx.secretRequests.give(id, value, forProject),
+    give: (id, values, forProject) => ctx.secretRequests.give(id, values, forProject),
     decline: (id) => ctx.secretRequests.decline(id),
     replace: async (project, name, value) => {
       if (!(await ctx.keptSecrets.replace(project, name, value, new Date().toISOString()))) throw fail('askedSecret.unknown', { name })

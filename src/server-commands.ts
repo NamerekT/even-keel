@@ -10,7 +10,7 @@ import { isNotifyEventKind, type NotifyEventKind } from './notify/model.js'
 import { notifySettingsOf } from './notify/settings.js'
 import type { PushSubscriptionJson } from './notify/webpush/devices.js'
 import type { ServerDeps } from './server-control.js'
-import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, draftOf, editChoiceOf, feedDraftOf, flagOf, hotkeysOf, joinRequestsOf, labelList, leakNormValuesOf, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, profileRulesOf, projectFormOf, projectOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
+import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, draftOf, editChoiceOf, feedDraftOf, flagOf, hotkeysOf, joinRequestsOf, labelList, leakNormValuesOf, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, profileRulesOf, projectFormOf, givenValuesOf, projectOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
 import { cleanMachineSettings } from './service/machine-settings.js'
 import { restartConfirmation } from './sessions/silence.js'
 
@@ -283,7 +283,7 @@ export const COMMANDS: Record<string, Command> = {
   'secrets/set': ({ secrets }, body) => secrets.set(nameOf(body), textOf(body.value, 'value')),
   'secrets/remove': ({ secrets }, body) => secrets.remove(nameOf(body)),
   'secrets/update': ({ secrets }, body) => secrets.update(secretValuesOf(body.values)),
-  'secret/give': ({ askedSecrets }, body) => askedSecrets.give(textOf(body.id, 'id'), textOf(body.value, 'value'), body.forProject === true),
+  'secret/give': ({ askedSecrets }, body) => askedSecrets.give(textOf(body.id, 'id'), givenValuesOf(body.values), body.forProject === true),
   'secret/decline': ({ askedSecrets }, body) => askedSecrets.decline(textOf(body.id, 'id')),
   'secret/replace': ({ askedSecrets }, body) => askedSecrets.replace(projectOf(body), nameOf(body), textOf(body.value, 'value')),
   'secret/remove': ({ askedSecrets }, body) => askedSecrets.remove(projectOf(body), nameOf(body)),

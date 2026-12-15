@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TranscriptFold } from '../sessions/transcript.js'
-import { outcomeText, secretLineOf, type SecretOutcome } from './outcome.js'
+import { outcomesText, outcomeText, secretLineOf, type SecretOutcome } from './outcome.js'
 
 const TOOL = 'mcp__plugin_secrets_secrets__secret_request'
 const OUTCOMES: SecretOutcome[] = ['given', 'declined', 'unattended', 'waiting']
@@ -17,6 +17,18 @@ describe('secretLineOf (BTN-2075)', () => {
     expect(secretLineOf(TOOL, { name: 'a' }, 'name is required')).toBeUndefined()
     expect(secretLineOf('mcp__x__other_request', { name: 'a' }, outcomeText('a', 'given'))).toBeUndefined()
     expect(secretLineOf(TOOL, {}, outcomeText('a', 'given'))).toBeUndefined()
+  })
+
+  it('reads back a request of several fields: one outcome for all, or the given ones and the declined ones (BTN-2155)', () => {
+    const names = ['mail-login', 'mail-password']
+    const input = { fields: names.map((name) => ({ name })) }
+    for (const outcome of OUTCOMES) {
+      expect(secretLineOf(TOOL, input, outcomesText(names.map((name) => ({ name, outcome }))))).toEqual({ name: 'mail-login, mail-password', outcome })
+    }
+    expect(secretLineOf(TOOL, input)).toEqual({ name: 'mail-login, mail-password', outcome: 'waiting' })
+    const mixed = outcomesText([{ name: 'mail-login', outcome: 'given' }, { name: 'mail-password', outcome: 'declined' }])
+    expect(mixed.split('\n')).toHaveLength(2)
+    expect(secretLineOf(TOOL, input, mixed)).toEqual({ name: 'mail-login', outcome: 'given', declined: 'mail-password' })
   })
 
   it('tells the model how to put a given secret into a command (BTN-2077)', () => {

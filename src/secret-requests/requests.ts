@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { fail } from '../notice/notice.js'
-import type { SecretOutcome } from './outcome.js'
+import { secretNames, type SecretOutcome, type SecretResult } from './outcome.js'
 import type { SecretScope } from './store.js'
 
 /** How long one `secret_request` call holds before it answers "still waiting": under the link's 10 minutes for MCP. */
@@ -16,15 +16,26 @@ export interface SecretCaller {
 }
 
 /**
- * What the session asks for. `package` and `key` name a package's key the secret is for (BTN-2076): the catalog's name
- * and the pool's variable, as `packageKeyOf` checked them before the card.
+ * One secret of a request: its name, the person's label for its field and whether the field hides what is typed
+ * (BTN-2155; the model sets it: a password, a key or a code hides, an e-mail or a login need not). `key` names the
+ * package's key the secret is for (BTN-2076): the pool's variable, as `packageKeyOf` checked it before the card.
+ */
+export interface SecretField {
+  name: string
+  label?: string
+  mask: boolean
+  key?: string
+}
+
+/**
+ * What the session asks for: one or more fields (a login with its password) with a `why` and a `service` they share.
+ * `package` is the catalog's name of the package whose keys the fields are; every field then has its own `key`.
  */
 export interface SecretAsk {
-  name: string
   why: string
   service: string
+  fields: SecretField[]
   package?: string
-  key?: string
 }
 
 /** An open request as the page shows it over the chat's field. */
@@ -40,8 +51,8 @@ export interface SecretRequestCard extends SecretAsk {
 export interface SecretRequestsDeps {
   /** The chain runs unattended: a task's session has nobody to ask. */
   unattended: () => boolean
-  /** `card` — the request given: its caller, and the package key it is for, if any. */
-  keep: (card: SecretRequestCard, name: string, value: string, scope: SecretScope) => Promise<void>
+  /** `card` — the request given: its caller and package, if any; `field` — the secret kept, with its package key. */
+  keep: (card: SecretRequestCard, field: SecretField, value: string, scope: SecretScope) => Promise<void>
   changed: () => void
   log: (line: string) => void
   now?: () => number
@@ -50,17 +61,19 @@ export interface SecretRequestsDeps {
 
 interface Request {
   card: SecretRequestCard
-  outcome?: 'given' | 'declined'
+  /** The answer: each field given or declined. */
+  outcomes?: Map<string, 'given' | 'declined'>
   at: number
   wake: Set<() => void>
 }
 
 const sameCaller = (card: SecretRequestCard, caller: SecretCaller) => card.project === caller.project && card.task === caller.task && card.chat === caller.chat
+const sameFields = (card: SecretRequestCard, ask: SecretAsk) => card.fields.length === ask.fields.length && ask.fields.every((field) => card.fields.some((each) => each.name === field.name))
 
 /**
  * The secrets sessions wait for (BTN-2075, `docs/sessions/secrets.md`): the `secret_request` tool's call holds here
  * until the person gives or declines it on the page, at most `SECRET_WAIT_MS`, then answers "still waiting" and the
- * session calls again with the same name, which waits on the same request. An answer given between two calls is the
+ * session calls again with the same names, which waits on the same request. An answer given between two calls is the
  * next call's. In memory: after a restart a call that comes again opens its request anew.
  */
 export class SecretRequests {
@@ -68,43 +81,50 @@ export class SecretRequests {
 
   constructor(private readonly deps: SecretRequestsDeps) {}
 
-  async ask(caller: SecretCaller, ask: SecretAsk, signal?: AbortSignal): Promise<SecretOutcome> {
+  async ask(caller: SecretCaller, ask: SecretAsk, signal?: AbortSignal): Promise<SecretResult[]> {
     this.prune()
+    const all = (outcome: SecretOutcome): SecretResult[] => ask.fields.map(({ name }) => ({ name, outcome }))
     if (caller.task !== null && this.deps.unattended()) {
-      this.deps.log(`secrets: ${whoOf(caller)} asked for ${ask.name} while the chain runs unattended: declined`)
-      return 'unattended'
+      this.deps.log(`secrets: ${whoOf(caller)} asked for ${secretNames(ask.fields)} while the chain runs unattended: declined`)
+      return all('unattended')
     }
-    let request = [...this.requests.values()].find((each) => sameCaller(each.card, caller) && each.card.name === ask.name)
+    let request = [...this.requests.values()].find((each) => sameCaller(each.card, caller) && sameFields(each.card, ask))
     if (request === undefined) {
       const card: SecretRequestCard = { id: randomUUID(), project: caller.project, task: caller.task, chat: caller.chat, ...ask, since: new Date(this.now()).toISOString() }
       request = { card, at: this.now(), wake: new Set() }
       this.requests.set(card.id, request)
-      this.deps.log(`secrets: ${whoOf(caller)} asks for ${ask.name}`)
+      this.deps.log(`secrets: ${whoOf(caller)} asks for ${secretNames(ask.fields)}`)
       this.deps.changed()
     }
-    if (request.outcome === undefined) await this.until(request, signal)
-    if (request.outcome === undefined) return 'waiting'
+    if (request.outcomes === undefined) await this.until(request, signal)
+    const { outcomes } = request
+    if (outcomes === undefined) return all('waiting')
     this.requests.delete(request.card.id)
-    return request.outcome
+    return ask.fields.map(({ name }) => ({ name, outcome: outcomes.get(name) ?? 'declined' }))
   }
 
   /** The requests not answered yet, oldest first. */
   cards(): SecretRequestCard[] {
-    return [...this.requests.values()].filter((each) => each.outcome === undefined).map((each) => each.card)
+    return [...this.requests.values()].filter((each) => each.outcomes === undefined).map((each) => each.card)
   }
 
-  /** "Give" of the chat's banner: the value is kept for the chat or the task, or for the project with `forProject`. */
-  async give(id: string, value: string, forProject: boolean): Promise<void> {
+  /**
+   * "Give" of the chat's banner: each field with a value is kept for the chat or the task, or for the project with
+   * `forProject`; a field left empty is declined. At least one value is needed.
+   */
+  async give(id: string, values: Record<string, string>, forProject: boolean): Promise<void> {
     const request = this.open(id)
-    if (value === '') throw fail('request.required', { field: 'value' })
     const { card } = request
+    const given = card.fields.filter((field) => (values[field.name] ?? '') !== '')
+    if (given.length === 0) throw fail('request.required', { field: 'value' })
     const scope: SecretScope = forProject ? 'project' : card.chat !== null ? 'chat' : 'task'
-    await this.deps.keep(card, card.name, value, scope)
-    this.answer(request, 'given')
+    for (const field of given) await this.deps.keep(card, field, values[field.name]!, scope)
+    this.answer(request, new Map(card.fields.map((field) => [field.name, given.includes(field) ? 'given' : 'declined'])))
   }
 
   decline(id: string): void {
-    this.answer(this.open(id), 'declined')
+    const request = this.open(id)
+    this.answer(request, new Map(request.card.fields.map((field) => [field.name, 'declined'])))
   }
 
   /** The requests of a chat archived or a task done: nobody will call for them again. */
@@ -121,14 +141,14 @@ export class SecretRequests {
 
   private open(id: string): Request {
     const request = this.requests.get(id)
-    if (request === undefined || request.outcome !== undefined) throw fail('askedSecret.requestGone', {})
+    if (request === undefined || request.outcomes !== undefined) throw fail('askedSecret.requestGone', {})
     return request
   }
 
-  private answer(request: Request, outcome: 'given' | 'declined'): void {
-    request.outcome = outcome
+  private answer(request: Request, outcomes: Map<string, 'given' | 'declined'>): void {
+    request.outcomes = outcomes
     request.at = this.now()
-    this.deps.log(`secrets: ${request.card.name} for ${whoOf(request.card)} ${outcome}`)
+    for (const [name, outcome] of outcomes) this.deps.log(`secrets: ${name} for ${whoOf(request.card)} ${outcome}`)
     for (const wake of request.wake) wake()
     this.deps.changed()
   }

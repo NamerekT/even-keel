@@ -26,10 +26,11 @@ export const composerEn = {
   },
   secret: {
     title: (name: string) => `The session asks for the secret ${name}`,
+    titleMany: (names: string) => `The session asks for the secrets ${names}`,
     service: 'For',
     why: 'Why',
     value: 'Value',
-    valueTip: 'Even Keel keeps the value; the session learns only that it was given, never the value itself.',
+    valueTip: 'Even Keel keeps each value; the session learns only which were given, never a value itself. A field left empty is declined.',
     keep: 'Keep for the project',
     keepTip: 'Every session of the project may use it until you remove it in the project settings. Without this the secret goes when the chat or the task ends.',
     give: 'Give',
@@ -53,6 +54,7 @@ export const composerEn = {
     declined: (name: string) => `Secret ${name} declined`,
     waiting: (name: string) => `Secret ${name} awaits your answer`,
     unattended: (name: string) => `Secret ${name} declined: nobody to ask`,
+    partly: (given: string, declined: string) => `Secret ${given} given, ${declined} declined`,
   },
   banner: {
     close: 'Close',

@@ -1,5 +1,5 @@
 import type { SecretOutcome } from '../../../src/secret-requests/outcome.js'
-import type { SecretRequestCard } from '../../../src/secret-requests/requests.js'
+import type { SecretField, SecretRequestCard } from '../../../src/secret-requests/requests.js'
 import type { FeedLine } from '../../../src/sessions/feed.js'
 import type { KeptSecretView } from '../../../src/secret-requests/store.js'
 import type { EvenKeelState } from '../../../src/state.js'
@@ -8,17 +8,21 @@ import { waitingChatId } from './fakeChats.js'
 const PROJECT = 'ABC'
 
 /**
- * `?asked=chat|task` (BTN-2075): a secret request over the waiting chat's field or ABC-5's, and project ABC's kept
- * secrets in its settings, one of each lifetime.
+ * `?asked=chat|task|login` (BTN-2075): a secret request over the waiting chat's field or ABC-5's, and project ABC's kept
+ * secrets in its settings, one of each lifetime. `login` — a request of two fields, a visible login and a hidden password (BTN-2155).
  */
 export function withAskedSecrets(state: EvenKeelState, mode: string | null): EvenKeelState {
   const now = Date.now()
+  const fields: SecretField[] =
+    mode === 'login'
+      ? [{ name: 'sentry-login', label: 'Login', mask: false }, { name: 'sentry-password', label: 'Password', mask: true }]
+      : [{ name: 'SENTRY_AUTH_TOKEN', mask: true }]
   const card: SecretRequestCard = {
     id: 'secret-1',
     project: PROJECT,
     task: mode === 'task' ? 'ABC-5' : null,
     chat: mode === 'task' ? null : waitingChatId(PROJECT),
-    name: 'SENTRY_AUTH_TOKEN',
+    fields,
     why: "To read the stack traces of last night's crash reports and find which release brought the error.",
     service: 'Sentry',
     since: new Date(now - 40_000).toISOString(),
@@ -55,9 +59,11 @@ export function fakeAskedSecretCommand(state: EvenKeelState, name: string, body:
     const rest = requests.filter((each) => each.id !== body.id)
     if (card === undefined || name === 'secret/decline') return { ...state, secretRequests: rest }
     const scope = body.forProject === true ? 'project' : card.chat !== null ? 'chat' : 'task'
-    const entry: KeptSecretView = { name: card.name, scope, owner: scope === 'project' ? null : (card.chat ?? card.task), createdAt: new Date().toISOString() }
-    const list = (kept[card.project] ?? []).filter((each) => each.name !== card.name)
-    return { ...state, secretRequests: rest, keptSecrets: { ...kept, [card.project]: [...list, entry] } }
+    const values = (typeof body.values === 'object' && body.values !== null ? body.values : {}) as Record<string, unknown>
+    const given = card.fields.filter((field) => values[field.name] !== undefined && values[field.name] !== '')
+    const entries: KeptSecretView[] = given.map((field) => ({ name: field.name, scope, owner: scope === 'project' ? null : (card.chat ?? card.task), createdAt: new Date().toISOString() }))
+    const list = (kept[card.project] ?? []).filter((each) => !given.some((field) => field.name === each.name))
+    return { ...state, secretRequests: rest, keptSecrets: { ...kept, [card.project]: [...list, ...entries] } }
   }
   const project = String(body.project)
   const list = kept[project] ?? []

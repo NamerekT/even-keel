@@ -423,6 +423,11 @@ export function secretValuesOf(raw: unknown): Record<string, string | null> {
   return raw as Record<string, string | null>
 }
 
+/** The values of a secret request's fields: a name and its text; a missing or empty one is left out. */
+export function givenValuesOf(raw: unknown): Record<string, string> {
+  return Object.fromEntries(Object.entries(secretValuesOf(raw)).filter((entry): entry is [string, string] => entry[1] !== null && entry[1] !== ''))
+}
+
 export function noticeKindOf(raw: unknown): NoticeKind {
   if (!isNoticeKind(raw)) throw fail('request.required', { field: 'kind' })
   return raw

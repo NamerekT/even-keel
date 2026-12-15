@@ -26,10 +26,11 @@ export const composerRu = {
   },
   secret: {
     title: (name: string) => `Сессия просит секрет ${name}`,
+    titleMany: (names: string) => `Сессия просит секреты ${names}`,
     service: 'Для чего',
     why: 'Зачем',
     value: 'Значение',
-    valueTip: 'Значение хранит Even Keel; сессия узнаёт только, что секрет передан, но не само значение.',
+    valueTip: 'Значения хранит Even Keel; сессия узнаёт только, какие секреты переданы, но не сами значения. Пустое поле — отказ по этому секрету.',
     keep: 'Хранить для проекта',
     keepTip: 'Секретом смогут пользоваться все сессии проекта, пока вы не удалите его в настройках проекта. Без отметки секрет удалится, когда закончится чат или задача.',
     give: 'Передать',
@@ -53,6 +54,7 @@ export const composerRu = {
     declined: (name: string) => `Секрет ${name} отклонён`,
     waiting: (name: string) => `Секрет ${name} ждёт ответа`,
     unattended: (name: string) => `Секрет ${name} отклонён: спросить некого`,
+    partly: (given: string, declined: string) => `Секрет ${given} передан, ${declined} отклонён`,
   },
   banner: {
     close: 'Закрыть',

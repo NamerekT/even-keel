@@ -55,8 +55,8 @@ describe('holdsOf', () => {
 
 describe('holdsOf: secret requests (BTN-2156)', () => {
   it("keys each open request by its chat or task and the secret's name", () => {
-    const requests = [{ task: 'ABC-1', chat: null, name: 'MAIL' }, { task: null, chat: 'c1', name: 'KEY' }]
-    expect([...holdsOf(input({ secretRequests: requests })).secrets]).toEqual(['ABC-1|MAIL', 'c1|KEY'])
+    const requests = [{ task: 'ABC-1', chat: null, fields: [{ name: 'MAIL' }] }, { task: null, chat: 'c1', fields: [{ name: 'KEY' }, { name: 'PIN' }] }]
+    expect([...holdsOf(input({ secretRequests: requests })).secrets]).toEqual(['ABC-1|MAIL', 'c1|KEY, PIN'])
     expect(holdsOf(input()).secrets.size).toBe(0)
   })
 })

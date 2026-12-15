@@ -308,7 +308,8 @@ export interface SecretsControl {
 
 /** The secrets sessions ask for (BTN-2075): the chat's banner answers a request, the project settings keep the given ones. */
 export interface AskedSecretsControl {
-  give(id: string, value: string, forProject: boolean): Promise<void>
+  /** `values` — the typed value of each field by its name; an empty or absent one declines that field. */
+  give(id: string, values: Record<string, string>, forProject: boolean): Promise<void>
   decline(id: string): void
   replace(project: string, name: string, value: string): Promise<void>
   remove(project: string, name: string): Promise<void>

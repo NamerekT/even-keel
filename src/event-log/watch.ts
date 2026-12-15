@@ -2,6 +2,7 @@ import { isCarryName, isFixName } from '../chain/fix.js'
 import { isLaunch } from '../chain/launches.js'
 import type { LaunchEntry } from '../chain/model.js'
 import type { ContinuedWhy, LoggedPackageProblem } from '../notice/en.js'
+import { secretNames } from '../secret-requests/outcome.js'
 import { notice, withoutDetails, type Notice } from '../notice/notice.js'
 import type { EvenKeelState, FeedView, PackageProblem, ProjectPackages } from '../state.js'
 import type { TrackerView } from '../tracker/health.js'
@@ -157,10 +158,10 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
     const key = `secret|${card.id}`
     if (card.chat !== null) {
       const name = state.chats?.find((each) => each.id === card.chat)?.name ?? null
-      const params = { project: card.project, chat: card.chat, ...(name !== null && { chatName: name }), secret: card.name }
+      const params = { project: card.project, chat: card.chat, ...(name !== null && { chatName: name }), secret: secretNames(card.fields) }
       conditions.set(key, { level: 'warning', notice: notice('eventLog.secret', params), place: { view: 'chat', project: card.project, chat: card.chat } })
     } else if (card.task !== null) {
-      conditions.set(key, { level: 'warning', notice: notice('eventLog.secret', { task: card.task, secret: card.name }), place: { view: 'ask', project: card.project, task: card.task } })
+      conditions.set(key, { level: 'warning', notice: notice('eventLog.secret', { task: card.task, secret: secretNames(card.fields) }), place: { view: 'ask', project: card.project, task: card.task } })
     }
   }
   const stops = stopsOf(state, now)

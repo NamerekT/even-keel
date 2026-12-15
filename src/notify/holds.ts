@@ -4,6 +4,7 @@ import { pushStatus } from '../ci/model.js'
 import { pageEvents, type EventsInput } from '../event-log/page-events.js'
 import { stopOf } from '../event-log/stops.js'
 import { DEFAULT_BRANCH } from '../settings/defaults.js'
+import { secretNames } from '../secret-requests/outcome.js'
 import type { SecretRequestCard } from '../secret-requests/requests.js'
 import type { Closing } from './closing.js'
 
@@ -43,7 +44,7 @@ export interface Holds {
 }
 
 export type HoldsInput = EventsInput & {
-  secretRequests?: readonly Pick<SecretRequestCard, 'task' | 'chat' | 'name'>[]
+  secretRequests?: readonly (Pick<SecretRequestCard, 'task' | 'chat'> & { fields: readonly { name: string }[] })[]
   account: AccountView
   config: { projects: Record<string, { branch: string }> }
 }
@@ -84,7 +85,7 @@ export function holdsOf(state: HoldsInput): Holds {
   const skipped = state.chain.skipped
   const away = new Set(Object.values(skipped).flat())
   const left = Object.fromEntries(state.sessions.filter((each) => away.has(each.task)).map((each) => [each.sessionId, restOf(each)]))
-  const secrets = new Set((state.secretRequests ?? []).flatMap((card) => (card.chat ?? card.task) === null ? [] : [secretKey((card.chat ?? card.task)!, card.name)]))
+  const secrets = new Set((state.secretRequests ?? []).flatMap((card) => (card.chat ?? card.task) === null ? [] : [secretKey((card.chat ?? card.task)!, secretNames(card.fields))]))
   return { projects: new Set(Object.keys(state.config.projects)), chains, main, branches, stops, secrets, skipped, left, account: state.account }
 }
 
