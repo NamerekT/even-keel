@@ -125,24 +125,44 @@ describe('real texts', () => {
     expect(previewLoss(text)).toBeNull()
   })
 
-  it('every document of docs/ is either kept or refused with a reason, never broken', () => {
-    const files = Object.entries(
-      markdownFiles({
-        ...import.meta.glob<string>('../../../docs/**/*.md', { query: '?raw', import: 'default', eager: true }),
-        ...import.meta.glob<string>(['../../../README.md', '../../../CHANGELOG.md'], { query: '?raw', import: 'default', eager: true }),
-      }),
-    )
-    let kept = 0
-    let pictured = 0
-    for (const [path, text] of files) {
+  const files = Object.entries(
+    markdownFiles({
+      ...import.meta.glob<string>('../../../docs/**/*.md', { query: '?raw', import: 'default', eager: true }),
+      ...import.meta.glob<string>(['../../../README.md', '../../../CHANGELOG.md'], { query: '?raw', import: 'default', eager: true }),
+    }),
+  )
+  // One test per folder keeps each under its own timeout as docs/ grows; the share below reuses these results.
+  const groupOf = (path: string): string => path.match(/\/docs\/([^/]+)\//)?.[1] ?? '(top level)'
+  const groups = new Map<string, [string, string][]>()
+  for (const file of files) groups.set(groupOf(file[0]), [...(groups.get(groupOf(file[0])) ?? []), file])
+
+  const checked = new Map<string, ReturnType<typeof previewCheck>>()
+  const check = (path: string, text: string): ReturnType<typeof previewCheck> => {
+    let result = checked.get(path)
+    if (!result) {
       // The journal's audit marks (`unverified-audit` skill) are HTML comments by design; the share measures the rest.
       const unmarked = text.replace(/^<!--\s*checked against:[^\n]*-->\r?\n/gm, '')
       // The check's own two writes, not two more: a document's round trips and parses are this test's whole time.
-      const { loss, back, again } = previewCheck(unmarked)
+      result = previewCheck(unmarked)
+      checked.set(path, result)
+    }
+    return result
+  }
+
+  it.each([...groups])('documents of docs/ %s are either kept or refused with a reason, never broken', (_, group) => {
+    for (const [path, text] of group) {
+      const { loss, back, again } = check(path, text)
+      if (loss === null) expect(again, path).toBe(back)
+    }
+  }, 60_000)
+
+  it('most documents of docs/ are kept', () => {
+    let kept = 0
+    let pictured = 0
+    for (const [path, text] of files) {
+      const { loss } = check(path, text)
       if (loss === 'image') pictured += 1
-      if (loss !== null) continue
-      kept += 1
-      expect(again, path).toBe(back)
+      if (loss === null) kept += 1
     }
     // Most of the documents are plain Markdown; a drop here means the editor stopped holding something it held. A picture
     // is refused by design, and the guide's pages gain frames (BTN-1749), so those pages are left out of the share.
