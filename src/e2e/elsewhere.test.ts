@@ -403,6 +403,7 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     await run.until(() => got.length === 2, 'the hook asked again')
     expect(decided).toEqual([{ behavior: 'allow' }])
     expect(got).toEqual([null, expect.stringContaining('Only the build folder.')])
+    await run.until(() => run.service.getState().mailbox[sessionId]?.mail[0]?.fate === 'delivered', 'the machine said its hook got the message')
     expect(run.service.getState().mailbox[sessionId]?.mail).toEqual([expect.objectContaining({ fate: 'delivered', event: 'PostToolUse' })])
     await done()
   })
@@ -435,6 +436,7 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     await run.until(() => got.length === 2, 'the hook asked again')
     expect(decided).toEqual([{ behavior: 'allow' }])
     expect(got).toEqual([null, expect.stringContaining('Only the build folder.')])
+    await run.until(() => run.service.getState().mailbox[sessionId]?.mail[0]?.fate === 'delivered', 'the machine said its hook got the message')
     expect(run.service.getState().mailbox[sessionId]?.mail).toEqual([expect.objectContaining({ fate: 'delivered', event: 'PostToolUse' })])
   })
 
