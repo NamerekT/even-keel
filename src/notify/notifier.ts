@@ -4,7 +4,7 @@ import { fail, noticeOf, type NoticeError } from '../notice/notice.js'
 import { ACTION_TTL_MS, type NotifyActions } from './actions.js'
 import { classify, type ClassifyInput, type NotifyEvent } from './classify.js'
 import type { ChatRef } from '../chats/model.js'
-import { askClosing, closingOf, PUSHED_KEPT, type ClosedMessage, type Closing, type PushedRecord } from './closing.js'
+import { askClosing, closingOf, eventTag, PUSHED_KEPT, type ClosedMessage, type Closing, type PushedRecord } from './closing.js'
 import type { Hold, Holds } from './holds.js'
 import type { ChannelKinds } from './kinds.js'
 import { NOTIFY_EVENTS, type ChannelHealth, type NotifyChannel, type NotifySettings, type NotifyView } from './model.js'
@@ -58,6 +58,8 @@ export class Notifier {
   /** The tasks and chats whose sessions the state has shown since the start, the active chats and the chains seen. */
   private readonly seen = { sessions: new Set<string>(), chats: new Set<string>(), projects: new Set<string>(), secrets: new Set<string>() }
   private chats: readonly ChatRef[] = []
+  /** The tags of the events closed, by when (BTN-2157): the page takes their notifications off the shade. */
+  private readonly closedTags = new Map<string, number>()
 
   constructor(held: HeldEvent[], private readonly deps: NotifierDeps) {
     this.held = [...held]
@@ -73,7 +75,21 @@ export class Notifier {
   }
 
   view(): Omit<NotifyView, 'push' | 'telegram'> {
-    return { kinds: Object.keys(this.kinds), health: { ...this.health } }
+    return { kinds: Object.keys(this.kinds), health: { ...this.health }, closed: [...this.closedTags.keys()] }
+  }
+
+  /**
+   * A browser's notification of `tag` was swiped away or tapped (BTN-2157): the replacement once its event closes is
+   * not sent to `device`, where it would only come back.
+   */
+  dismissed(tag: string, device: string): void {
+    let changed = false
+    this.pushed = this.pushed.map((record) => {
+      if (eventTag(record.key) !== tag || record.dismissed?.includes(device) === true) return record
+      changed = true
+      return { ...record, dismissed: [...(record.dismissed ?? []), device] }
+    })
+    if (changed) this.deps.keep(this.pushed)
   }
 
   /** A channel reports its own health between messages (a bot whose poll fails, `null` — works again). */
@@ -183,6 +199,7 @@ export class Notifier {
     for (const key of holds.secrets) this.seen.secrets.add(key)
     this.chats = chats
     this.deps.actions.settle()
+    this.pruneClosedTags()
     if (this.pushed.length === 0) return
     const before = this.pushed
     this.prune()
@@ -197,8 +214,21 @@ export class Notifier {
     const channels = this.deps.settings().channels
     for (const { record, closing } of closed) {
       const channel = channels.find((each) => each.id === record.channel)
-      if (channel !== undefined) void this.close(channel, { key: record.key, title: record.title, body: closingText(closing, language), path: record.path })
+      const dismissed = record.dismissed === undefined ? {} : { dismissed: record.dismissed }
+      if (channel !== undefined) void this.close(channel, { key: record.key, title: record.title, body: closingText(closing, language), path: record.path, ...dismissed })
+      this.closedTags.delete(eventTag(record.key))
+      this.closedTags.set(eventTag(record.key), this.now().getTime())
     }
+    if (closed.length > 0) this.deps.changed()
+  }
+
+  /** A closed tag is told for a day, the push's TTL: no notification of its event can arrive later. */
+  private pruneClosedTags(): void {
+    const oldest = this.now().getTime() - ACTION_TTL_MS
+    const before = this.closedTags.size
+    for (const [tag, at] of this.closedTags) if (at < oldest) this.closedTags.delete(tag)
+    while (this.closedTags.size > PUSHED_KEPT) this.closedTags.delete(this.closedTags.keys().next().value!)
+    if (this.closedTags.size !== before) this.deps.changed()
   }
 
   /** How a question of a task or a chat closed, as of the last `review` (`askClosing`); Telegram's messages ask too. */

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ActionOutcome } from './actions.js'
 import { notifyControl } from './control.js'
 import { DEFAULT_NOTIFY, type NotifySettings } from './model.js'
+import { deviceIdOf } from './webpush/devices.js'
 
 function setup(outcome: ActionOutcome = 'done') {
   let settings: NotifySettings = { ...DEFAULT_NOTIFY, channels: [{ id: 'c1', kind: 'ntfy', name: 'Phone', address: '', events: ['ask'] }] }
@@ -25,11 +26,13 @@ function setup(outcome: ActionOutcome = 'done') {
       cancel: () => void telegram.push('cancel'),
     },
     oneway: async (kind) => `new-${kind}`,
+    dismissed: (tag, device) => dismissed.push([tag, device]),
     log: () => {},
   })
   const pushed: string[] = []
   const telegram: string[] = []
-  return { control, settings: () => settings, forgot, projects, pushed, telegram }
+  const dismissed: [string, string][] = []
+  return { control, settings: () => settings, forgot, projects, pushed, telegram, dismissed }
 }
 
 describe('notifyControl', () => {
@@ -73,6 +76,12 @@ describe('notifyControl', () => {
     control.pushAdd({ endpoint: 'https://push.example.com/a', keys: { p256dh: 'p', auth: 'a' } }, undefined)
     control.pushRemove('d1')
     expect(pushed).toEqual(['https://push.example.com/a', '-d1'])
+  })
+
+  it('tells the notifier which browser swiped a notification away, by its device id (BTN-2157)', () => {
+    const { control, dismissed } = setup()
+    control.pushDismissed('tag-1', 'https://push.example.com/a')
+    expect(dismissed).toEqual([['tag-1', deviceIdOf('https://push.example.com/a')]])
   })
 
   it('hands the three steps of connecting a Telegram bot to its channels', async () => {

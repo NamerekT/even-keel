@@ -97,6 +97,33 @@ const realBrowser: PushBrowser = {
   },
 }
 
+/**
+ * The notifications the open page takes off the shade (BTN-2157): those of the events closed (`notify.closed`) and
+ * every replacement saying how one closed (`data.closed`, `web/public/sw.js`).
+ */
+export function shadeToClear<T extends Pick<Notification, 'tag' | 'data'>>(shown: readonly T[], closed: readonly string[]): T[] {
+  const tags = new Set(closed)
+  return shown.filter((each) => (each.tag !== '' && tags.has(each.tag)) || (each.data as { closed?: unknown } | null)?.closed === true)
+}
+
+async function clearShade(closed: readonly string[]): Promise<void> {
+  if (document.visibilityState !== 'visible' || !('serviceWorker' in navigator)) return
+  const shown = (await (await registration())?.getNotifications()) ?? []
+  for (const each of shadeToClear(shown, closed)) each.close()
+}
+
+/** While the page is in sight it keeps the shade of this device clear of closed events, also once it comes back in sight. */
+export function useShadeClear(closed: readonly string[] | undefined): void {
+  const key = (closed ?? []).join(' ')
+  useEffect(() => {
+    const tags = key === '' ? [] : key.split(' ')
+    const clear = () => void clearShade(tags).catch(() => {})
+    clear()
+    document.addEventListener('visibilitychange', clear)
+    return () => document.removeEventListener('visibilitychange', clear)
+  }, [key])
+}
+
 let browser = realBrowser
 
 /** The person did not allow notifications in the browser's prompt. */

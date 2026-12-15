@@ -138,6 +138,7 @@ export const COMMANDS: Record<string, Command> = {
   'notify/push/add': ({ notify }, body) =>
     notify?.pushAdd(body.subscription as PushSubscriptionJson, typeof body.agent === 'string' ? body.agent : undefined),
   'notify/push/remove': ({ notify }, body) => notify?.pushRemove(textOf(body.device, 'device')),
+  'notify/push/dismissed': ({ notify }, body) => notify?.pushDismissed(textOf(body.tag, 'tag'), textOf(body.endpoint, 'endpoint')),
   'notify/telegram/start': ({ notify }, body) => notify?.telegramStart(textOf(body.token, 'token')),
   'notify/telegram/connect': ({ notify }) => notify?.telegramConnect(),
   'notify/telegram/cancel': ({ notify }) => notify?.telegramCancel(),

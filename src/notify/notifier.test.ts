@@ -5,7 +5,7 @@ import { fail, notice, type Notice } from '../notice/notice.js'
 import { DEFAULT_NOTIFY, type NotifyChannel, type NotifySettings } from './model.js'
 import { GLUE_MS, Notifier, type HeldEvent } from './notifier.js'
 import type { ClassifyInput } from './classify.js'
-import type { ClosedMessage, PushedRecord } from './closing.js'
+import { eventTag, type ClosedMessage, type PushedRecord } from './closing.js'
 import { NO_HOLDS, type Holds } from './holds.js'
 import { ACTION_TTL_MS, NotifyActions } from './actions.js'
 import type { NotifyMessage } from './texts.js'
@@ -31,6 +31,7 @@ function setup(settings: Partial<NotifySettings>, options: Options = {}) {
   const closed: { channel: string; closed: ClosedMessage }[] = []
   const held: HeldEvent[][] = []
   const kept: PushedRecord[][] = []
+  let changed = 0
   const state = { sessions: options.sessions ?? [], account: options.account ?? ({ active: '', accounts: [] } as unknown as AccountView), holds: NO_HOLDS as Holds }
   const input = () => ({ sessions: state.sessions, fixes: options.fixes ?? {}, account: state.account })
   const actions = new NotifyActions([], {
@@ -61,13 +62,13 @@ function setup(settings: Partial<NotifySettings>, options: Options = {}) {
     hold: (list) => held.push(list),
     pushed: options.pushed ?? [],
     keep: (list) => kept.push(list),
-    changed: () => {},
+    changed: () => void changed++,
     log: () => {},
     kinds,
     now: () => now,
   })
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
-  return { notifier, actions, sent, closed, held, kept, state, flush, at: (iso: string) => (now = new Date(iso)) }
+  return { notifier, actions, sent, closed, held, kept, state, flush, changes: () => changed, at: (iso: string) => (now = new Date(iso)) }
 }
 
 const asking = (task: string, ask: string | null): Sessions[number] => ({ task, sessionId: `s-${task}`, asking: ask !== null, ask: ask === null ? null : ({ id: ask, questions: [{ question: 'Left or right?', multiSelect: false, options: [] }] } as never) })
@@ -228,6 +229,38 @@ describe('Notifier: a closed event', () => {
     await flush()
     expect(closed).toEqual([])
     expect(kept.at(-1)).toEqual([])
+  })
+
+  it('sends no replacement to the browsers that swiped the notification away or tapped it (BTN-2157)', async () => {
+    const { notifier, closed, kept, state, flush } = setup({ channels: [channel('c1', ['ask'], 'phone')] }, { sessions: [asking('SHOP-1', 'q1')] })
+    notifier.entry(ask())
+    await flush()
+    notifier.review()
+    const tag = eventTag('ask|p1|SHOP-1|q1')
+    notifier.dismissed(tag, 'pc')
+    notifier.dismissed(tag, 'pc')
+    notifier.dismissed('another', 'phone')
+    expect(kept.at(-1)?.[0]?.dismissed).toEqual(['pc'])
+    state.sessions = [asking('SHOP-1', null)]
+    notifier.review()
+    await flush()
+    expect(closed.map((each) => each.closed.dismissed)).toEqual([['pc']])
+  })
+
+  it('gives the page the tags of the events closed within a day, to take off the shade (BTN-2157)', async () => {
+    const { notifier, state, flush, changes, at } = setup({ channels: [channel('c1', ['ask'], 'phone')] }, { sessions: [asking('SHOP-1', 'q1')] })
+    notifier.entry(ask())
+    await flush()
+    notifier.review()
+    expect(notifier.view().closed).toEqual([])
+    const before = changes()
+    state.sessions = [asking('SHOP-1', null)]
+    notifier.review()
+    expect(notifier.view().closed).toEqual([eventTag('ask|p1|SHOP-1|q1')])
+    expect(changes()).toBeGreaterThan(before)
+    at('2026-12-09T10:00:01Z')
+    notifier.review()
+    expect(notifier.view().closed).toEqual([])
   })
 })
 

@@ -116,6 +116,18 @@ describe('webPushKind', () => {
     })
   })
 
+  it('sends no replacement to a browser whose notification was swiped away or tapped, and none at all when every one was', async () => {
+    const a = new TestReceiver()
+    const b = new TestReceiver()
+    const { kind, posts } = setup(() => 201)
+    const secret = { vapid: newVapidKeys(), devices: [device('a', a), device('b', b)] }
+    const closed = { key: stamp.key, title: 'shop-app · SHOP-142', body: 'Отвечено', path: '/p/x#SHOP-142' }
+    await kind.close!(channel, secret, { ...closed, dismissed: ['a'] })
+    expect(posts.map((each) => each.url)).toEqual(['https://push.example.com/b'])
+    await kind.close!(channel, secret, { ...closed, dismissed: ['a', 'b'] })
+    expect(posts).toHaveLength(1)
+  })
+
   it('fails with no browser turned on, also when the last one was dropped', async () => {
     const { kind } = setup(() => 404)
     await expect(kind.send(channel, undefined, message())).rejects.toMatchObject({ notice: { code: 'notify.pushNoDevices' } })

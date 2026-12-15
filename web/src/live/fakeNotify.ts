@@ -71,6 +71,7 @@ export function fakeNotify(param: string | null, push: string | null = null, tel
         [PUSH_CHANNEL]: { state: 'ok', error: null, at: '2026-12-08T08:00:00.000Z' },
         'c0ffee00-0000-4000-8000-000000000003': { state: 'failing', error: notice('notify.hookFailed', { kind: 'ntfy', reason: 'HTTP 401: unauthorized' }), at: '2026-12-08T08:00:00.000Z' },
       },
+      closed: [],
       push: empty ? {} : { [PUSH_CHANNEL]: { key: PUSH_KEY, devices: push === null ? FAKE_DEVICES : FAKE_DEVICES.slice(1) } },
     },
   }
@@ -78,7 +79,7 @@ export function fakeNotify(param: string | null, push: string | null = null, tel
 
 const withView = (state: EvenKeelState, change: Partial<NotifyView>): EvenKeelState => ({
   ...state,
-  notify: { kinds: state.notify?.kinds ?? [], health: state.notify?.health ?? {}, push: state.notify?.push ?? {}, telegram: state.notify?.telegram ?? null, ...change },
+  notify: { kinds: state.notify?.kinds ?? [], health: state.notify?.health ?? {}, closed: state.notify?.closed ?? [], push: state.notify?.push ?? {}, telegram: state.notify?.telegram ?? null, ...change },
 })
 
 /** `notify/push/key` in `dev:fake`: the channel, made on the first call as the service does. */

@@ -150,7 +150,8 @@ No schema step was needed.
 `notify/channel/rename` (`channel`, `name`), `notify/channel/remove` (`channel`; its secrets and lamp go too),
 `notify/channel/test` (`channel`: a test message, the card's lamp from its answer), `notify/act` (`id`, `choice`,
 `via`), `notify/project` (`project`, `on`), `notify/push/add` (`subscription` — the browser's
-`PushSubscription.toJSON()`, `agent` — its user agent), `notify/push/remove` (`device`). The query `notify/push/key`
+`PushSubscription.toJSON()`, `agent` — its user agent), `notify/push/remove` (`device`), `notify/push/dismissed`
+(`tag`, `endpoint` — the service worker's, BTN-2157). The query `notify/push/key`
 answers `{ channel, key }` and makes the Web Push channel on its first call. `notify/telegram/start` (`token`),
 `notify/telegram/connect`, `notify/telegram/cancel` — the steps of connecting a bot ([Telegram](#telegram)).
 `notify/oneway/add` (`kind` — `ntfy`, `discord`, `slack` or `webhook`; `server`, `topic`, `token` for ntfy, `url` for
@@ -190,6 +191,19 @@ from its own page; the channel sends to every device it holds.
 - **The service worker** `web/public/sw.js` (served at `/sw.js`, scope `/`, `no-cache`): `push` shows the notification
   (`requireInteraction` when urgent and not silent, `timestamp` from `at`, `tag` with `renotify` unless silent); a choice's button posts `/api/notify/act` with the page's cookie and opens the
   page only when refused; a tap or "Open the chat" focuses a window of the page and navigates it to `path`, or opens one.
+- **The page in front** (BTN-2157): a window of the page focused and visible, the push shows nothing — the page's own
+  toast tells the event, and a replacement only closes the notification of its tag. Chrome asks a push to show
+  something only while no tab of the site is in front. The other devices and channels get theirs as usual.
+- **Swiped away or tapped** (BTN-2157): `notificationclose` and `notificationclick` post `notify/push/dismissed`
+  (`tag`, the subscription's `endpoint`); the hub keeps the device on the event's record (`PushedRecord.dismissed`),
+  and the replacement goes to the channel's other devices only — none left, nothing is sent. A replacement or a
+  digest posts nothing. A notification that went into Windows' notification centre unanswered gives no event: it gets
+  the replacement.
+- **The shade** (BTN-2157, `useShadeClear` in `webPush.ts`): while the page is visible, at each state and when it comes
+  back in sight, it closes through `registration.getNotifications()` the notifications of the events closed
+  (`state.notify.closed`: the tags the notifier closed within the day, kept in memory, so none after a hub restart) and
+  every replacement (`data.closed`). iOS Safari's support of it is not known
+  ([unverified](unverified/notify.md#no-push-while-the-page-is-in-front-a-swiped-notification-stays-gone-btn-2157)).
 - **The page** (`web/src/pages/webPush.ts`, `NotifyPush.tsx`): `pushSupportOf` says whether this browser can —
   `insecure` (not HTTPS and not localhost), `iosBrowser` (an iPhone or iPad tab: only the Home Screen app gets pushes),
   `unsupported`, `blocked` (refused in the browser). Turning it on asks the permission first (Safari grants it only
@@ -359,7 +373,9 @@ history, not a notification waiting.
   sent — there a message is the chat's history.
 - **Web Push** sends a replacement with the same `tag` and `Topic`: the old title, the closing word, no buttons,
   `silent`, no `renotify`, urgency normal. Removing it without showing anything is not possible: Chrome wants each
-  push to show something and shows its own "updated in the background" otherwise.
+  push to show something and shows its own "updated in the background" otherwise. So the hub decides who gets one:
+  not a device that swiped the notification away or tapped it; and a device with the page in front shows none
+  ([Browser and phone](#browser-and-phone-web-push), BTN-2157).
 - **ntfy** gets `PUT /<topic>/<tag>/clear` with the channel's token: the notification leaves the drawer as read.
   Sequence ids came with ntfy server 2.16.0 and the Android app 1.22.2 (January 2026); an older server ignores the
   header, and its refusal of `clear` is only a log line, never the card's lamp.

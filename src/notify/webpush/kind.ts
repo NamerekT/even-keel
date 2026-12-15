@@ -87,13 +87,18 @@ export function webPushKind(deps: WebPushDeps): ChannelKind {
       return { kind: 'failed', reason: error instanceof Error ? error.message : String(error) }
     }
   }
-  /** To every browser of the channel; delivered once one took it. A tagged push names its topic: one not delivered yet is replaced. */
-  async function pushAll(channel: NotifyChannel, secret: unknown, payload: PushPayload, urgent: boolean): Promise<void> {
+  /**
+   * To every browser of the channel but `skip`; delivered once one took it. A tagged push names its topic: one not
+   * delivered yet is replaced.
+   */
+  async function pushAll(channel: NotifyChannel, secret: unknown, payload: PushPayload, urgent: boolean, skip: readonly string[] = []): Promise<void> {
     const push = pushSecretOf(secret)
     if (push === null || push.devices.length === 0) throw fail('notify.pushNoDevices', {})
+    const devices = push.devices.filter((device) => !skip.includes(device.id))
+    if (devices.length === 0) return
     const body = Buffer.from(JSON.stringify(payload))
     const headers: Record<string, string> = { urgency: urgent ? 'high' : 'normal', ...(payload.tag === null ? {} : { topic: payload.tag }) }
-    const outcomes = await Promise.all(push.devices.map((device) => pushTo(device, body, vapidAuthorization(device.endpoint, push.vapid, now()), headers)))
+    const outcomes = await Promise.all(devices.map((device) => pushTo(device, body, vapidAuthorization(device.endpoint, push.vapid, now()), headers)))
     const gone = outcomes.flatMap((each) => (each.kind === 'gone' ? [each.device] : []))
     if (gone.length > 0) deps.dropDevices(channel.id, gone)
     if (outcomes.some((each) => each.kind === 'sent')) return
@@ -103,7 +108,8 @@ export function webPushKind(deps: WebPushDeps): ChannelKind {
   }
   return {
     send: (channel, secret, message) => pushAll(channel, secret, pushPayload(message, channel, deps.language(), now()), message.urgent),
-    // A push must show something (Chrome shows its own "updated in the background" otherwise): a replacement, never a removal.
-    close: (channel, secret, closed) => pushAll(channel, secret, closedPayload(closed, now()), false),
+    // A push must show something (Chrome shows its own "updated in the background" otherwise): a replacement, never a
+    // removal. A browser whose notification is gone already gets none: it would come back as "Answered" (BTN-2157).
+    close: (channel, secret, closed) => pushAll(channel, secret, closedPayload(closed, now()), false, closed.dismissed),
   }
 }

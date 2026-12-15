@@ -121,6 +121,8 @@ export interface TelegramPendingView {
 export interface NotifyView {
   kinds: string[]
   health: Record<string, ChannelHealth>
+  /** The tags (`eventTag`) of the events closed within a day (BTN-2157): the page takes their notifications off the shade. */
+  closed: string[]
   /** The Web Push channels by id. */
   push: Record<string, PushChannelView>
   /** The Telegram channel being connected; `null` — none. */

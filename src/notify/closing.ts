@@ -17,12 +17,16 @@ const TAG_LENGTH = 32
 /** The tag of an event's notifications: the event's key hashed, the same for the same key. */
 export const eventTag = (key: string): string => createHash('sha256').update(key).digest('base64url').slice(0, TAG_LENGTH)
 
-/** What a channel replaces a closed event's notification with: the event's key, its title, the closing word. */
+/**
+ * What a channel replaces a closed event's notification with: the event's key, its title, the closing word.
+ * `dismissed` — the devices whose notification is gone already (swiped away or tapped, BTN-2157): they get none.
+ */
 export interface ClosedMessage {
   key: string
   title: string
   body: string
   path: string
+  dismissed?: string[]
 }
 
 /**
@@ -30,7 +34,7 @@ export interface ClosedMessage {
  * session's task or project chat it asks in and the ask's id (`null` — not known when it was sent; `secret` — the
  * name of the secret it waits for instead of an ask, BTN-2156); `action` — the
  * id of the switch it offered; `hold` — the state an event with no question told of (BTN-2074), absent on a record of
- * an older version.
+ * an older version; `dismissed` — the devices that swiped its notification away or tapped it (BTN-2157).
  */
 export interface PushedRecord {
   channel: string
@@ -41,6 +45,7 @@ export interface PushedRecord {
   ask: { subject: string; ask: string | null; secret?: string } | null
   action: string | null
   hold?: Hold
+  dismissed?: string[]
 }
 
 export const PUSHED_KEPT = 200

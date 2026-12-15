@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deviceIdOf } from '../../../src/notify/webpush/devices.js'
-import { browserDeviceId, keyMatches, pushSupportOf, type PushEnvironment } from './webPush.js'
+import { browserDeviceId, keyMatches, pushSupportOf, shadeToClear, type PushEnvironment } from './webPush.js'
 
 const CHROME_WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 const SAFARI_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
@@ -53,5 +53,17 @@ describe('keyMatches', () => {
     expect(keyMatches(new Uint8Array([4, 1, 2, 3, 4]).buffer, key)).toBe(true)
     expect(keyMatches(new Uint8Array([4, 1, 2, 3, 5]).buffer, key)).toBe(false)
     expect(keyMatches(null, key)).toBe(false)
+  })
+})
+
+describe('shadeToClear', () => {
+  it('takes the notifications of closed events and every "Answered" replacement, leaving news and open questions', () => {
+    const shown = [
+      { tag: 'closed-1', data: {} },
+      { tag: 'open-1', data: {} },
+      { tag: 'replaced', data: { closed: true } },
+      { tag: '', data: null },
+    ]
+    expect(shadeToClear(shown, ['closed-1', 'gone']).map((each) => each.tag)).toEqual(['closed-1', 'replaced'])
   })
 })

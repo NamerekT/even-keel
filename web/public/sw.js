@@ -7,8 +7,24 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 self.addEventListener('push', (event) => {
   const payload = readPayload(event)
   if (payload === null) return
-  event.waitUntil(self.registration.showNotification(payload.title, optionsOf(payload)))
+  event.waitUntil(show(payload))
 })
+
+/**
+ * A page of Even Keel in front shows the event in its own toast (BTN-2157): the system shows nothing then, and the
+ * replacement of a closed event only takes its notification off the shade. Chrome asks a push to show something only
+ * while no tab of the site is in front.
+ */
+async function show(payload) {
+  if (!(await pageInFront())) return self.registration.showNotification(payload.title, optionsOf(payload))
+  if (payload.silent !== true || typeof payload.tag !== 'string' || payload.tag === '') return
+  for (const each of await self.registration.getNotifications({ tag: payload.tag })) each.close()
+}
+
+async function pageInFront() {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  return windows.some((each) => each.focused && each.visibilityState === 'visible' && new URL(each.url).origin === self.location.origin)
+}
 
 /**
  * A tagged push replaces its event's notification (BTN-2060): an event again sounds again (`renotify`), the
@@ -20,7 +36,8 @@ function optionsOf(payload) {
     body: payload.body,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    data: { path: payload.path, act: payload.act },
+    // `closed` — a replacement saying how its event closed: the open page takes it off the shade (BTN-2157).
+    data: { path: payload.path, act: payload.act, closed: silent },
     actions: payload.buttons,
     requireInteraction: payload.urgent === true && !silent,
     silent,
@@ -36,8 +53,26 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const { path = '/', act = null } = event.notification.data ?? {}
   const choice = event.action
-  event.waitUntil(choice !== '' && choice !== 'open' && act !== null ? answer(act, choice, path) : openPage(path))
+  event.waitUntil(Promise.all([choice !== '' && choice !== 'open' && act !== null ? answer(act, choice, path) : openPage(path), dismissed(event.notification)]))
 })
+
+self.addEventListener('notificationclose', (event) => event.waitUntil(dismissed(event.notification)))
+
+/**
+ * The person swiped the notification away or tapped it (BTN-2157): the hub sends this browser no "Answered" for it
+ * once its event closes, which would only bring it back. A replacement or a digest tells nothing.
+ */
+async function dismissed(notification) {
+  if (notification.tag === '' || notification.data?.closed === true) return
+  const subscription = await self.registration.pushManager.getSubscription().catch(() => null)
+  if (subscription === null) return
+  await fetch('/api/notify/push/dismissed', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ tag: notification.tag, endpoint: subscription.endpoint }),
+  }).catch(() => null)
+}
 
 function readPayload(event) {
   try {

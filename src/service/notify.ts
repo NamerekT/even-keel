@@ -124,6 +124,7 @@ export async function wireNotify(ctx: NotifyContext) {
         kind,
         fields,
       ),
+    dismissed: (tag, device) => notifier.dismissed(tag, device),
     log: (line) => console.log(line),
   })
   return {

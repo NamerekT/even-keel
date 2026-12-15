@@ -29,6 +29,7 @@ import { CliConsent } from './layout/CliCopies.js'
 import { AccountsPage } from './pages/Accounts.js'
 import { EventLogPage } from './pages/EventLogPage.js'
 import { knownSessions, knownTasks, pruneDrafts } from './pages/chatDraft.js'
+import { useShadeClear } from './pages/webPush.js'
 import { Home } from './pages/Home.js'
 import { MachinePage } from './pages/MachinePage.js'
 import { NotFound } from './pages/NotFound.js'
@@ -75,6 +76,7 @@ export function App() {
     pruned.current = true
     void pruneDrafts(knownTasks(state), knownSessions(state))
   }, [state])
+  useShadeClear(state?.notify?.closed)
 
   if (blocked !== undefined) {
     // The command that gets out of stored state from a newer version (BTN-2019), under the text to copy.

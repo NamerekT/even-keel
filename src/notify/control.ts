@@ -4,7 +4,7 @@ import { isNotifyEventKind, NOTIFY_PREVIEWS, type NotifyEventKind, type NotifyPr
 import type { OnewayInput } from './oneway/fields.js'
 import { isTimeZone } from './settings.js'
 import type { TelegramChannels } from './telegram/channels.js'
-import type { PushDevices, PushSubscriptionJson } from './webpush/devices.js'
+import { deviceIdOf, type PushDevices, type PushSubscriptionJson } from './webpush/devices.js'
 
 /** What the page's "Notifications" group does (BTN-123): every change is written at once, no form and no save bar. */
 export interface NotifyControl {
@@ -27,6 +27,8 @@ export interface NotifyControl {
   pushAdd(subscription: PushSubscriptionJson, userAgent: string | undefined): void
   /** "Turn off here" or "Remove" of a browser. */
   pushRemove(device: string): void
+  /** The service worker of the browser subscribed as `endpoint`: its notification of `tag` is swiped away or tapped (BTN-2157). */
+  pushDismissed(tag: string, endpoint: string): void
   /** Connecting a Telegram bot (BTN-2034): the token, "Connect" once its chat pressed "Start", or the dialog closed. */
   telegramStart(token: string): Promise<void>
   telegramConnect(): void
@@ -46,6 +48,8 @@ export interface NotifyControlDeps {
   push: Pick<PushDevices, 'key' | 'add' | 'remove'>
   telegram: Pick<TelegramChannels, 'start' | 'connect' | 'cancel'>
   oneway: (kind: string, input: OnewayInput) => Promise<string>
+  /** The notifier's `dismissed`. */
+  dismissed: (tag: string, device: string) => void
   log: (line: string) => void
 }
 
@@ -101,6 +105,7 @@ export function notifyControl(deps: NotifyControlDeps): NotifyControl {
       deps.push.remove(device)
       deps.log(`page: the browser ${device} gets no more Web Push notifications`)
     },
+    pushDismissed: (tag, endpoint) => deps.dismissed(tag, deviceIdOf(endpoint)),
     async telegramStart(token) {
       await deps.telegram.start(token)
       deps.log('page: a Telegram bot is being connected')
