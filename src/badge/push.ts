@@ -2,6 +2,8 @@ import type { BadgeSettings, BadgeState } from './model.js'
 
 /** No more often than this on a change: the free Cloudflare KV takes 1000 writes a day. */
 export const BADGE_MIN_GAP_MS = 2 * 60_000
+/** How often a state change ticks the pusher at most: each tick builds every badge's state (BTN-2153). */
+export const BADGE_WATCH_MS = 15_000
 /** A push without a change, so the Worker sees the service alive. */
 export const BADGE_PULSE_MS = 15 * 60_000
 const TIMEOUT_MS = 10_000

@@ -18,32 +18,129 @@ export interface TaskFolders {
   diffs: Record<string, BranchDiff>
 }
 
+/** What a folder's last read gave, by the commits it was counted at: `diff` only of a clean folder. */
+interface FolderRead {
+  /** The folder's head and the commit it was counted against. */
+  at: string
+  ahead: number
+  diff?: BranchDiff
+}
+
+/**
+ * The counts of each folder by its path, kept between reads of a project (BTN-2153): a clean folder whose head and main
+ * have not moved has the same commits ahead and the same lines, so only its status is asked again.
+ */
+export class FolderCache {
+  readonly folders = new Map<string, FolderRead>()
+}
+
 /**
  * The work of each task that has a worktree or a slot of its own, whatever its status (BTN-298): a folder is the task's
  * by its branch, `<task>/…`, as Even Keel and a session started by hand name it. The main checkout is nobody's task: it
- * gives only its count of lines, and a folder git cannot read is left out rather than failing the rest.
+ * gives only its count of lines, and a folder git cannot read is left out rather than failing the rest. With `cache`,
+ * what did not change since the last read is not asked of git again.
  */
-export async function worksOf(git: Git, repo: string, main: string, tasks: string[]): Promise<TaskFolders> {
+export async function worksOf(git: Git, repo: string, main: string, tasks: string[], cache?: FolderCache): Promise<TaskFolders> {
   const trees = parseWorktrees((await must(git, repo, ['worktree', 'list', '--porcelain'], 'listWorktrees')).out)
+  const tips = cache === undefined ? { main: null, upstream: null } : await tipsOf(git, repo, main)
   const folders: TaskFolders = { works: {}, diffs: {} }
+  const read = new Set<string>()
   for (const tree of trees) {
     if (tree.branch === null || samePath(tree.path, repo)) continue
     const task = tasks.find((id) => tree.branch!.toLowerCase().startsWith(`${id.toLowerCase()}/`))
     if (task === undefined) continue
-    const changes = await changesOf(git, tree.path, main).catch(() => null)
-    if (changes === null) continue
-    if (changes.files === 0 && changes.ahead === 0) {
+    read.add(tree.path)
+    const folder = cache === undefined ? await uncachedOf(git, tree.path, main) : await folderOf(git, tree.path, main, tips.main, cache)
+    if (folder === null) continue
+    const { ahead, files } = folder
+    if (files === 0 && ahead === 0) {
       folders.diffs[task] = { added: 0, removed: 0 }
       continue
     }
-    folders.works[task] = { path: spelledUnder(tree.path, repo), branch: tree.branch, ...changes }
-    const diff = await branchDiffOf(git, tree.path, main).catch(() => null)
-    if (diff !== null) folders.diffs[task] = diff
+    folders.works[task] = { path: spelledUnder(tree.path, repo), branch: tree.branch, ahead, files }
+    if (folder.diff !== null) folders.diffs[task] = folder.diff
   }
   // A branch with no upstream, a detached head: no count of the checkout.
-  const checkout = await branchDiffOf(git, repo, '@{upstream}').catch(() => null)
+  const checkout =
+    cache === undefined
+      ? await branchDiffOf(git, repo, '@{upstream}').catch(() => null)
+      : tips.upstream === null
+        ? null
+        : await checkoutOf(git, repo, tips.upstream, cache)
   if (checkout !== null) folders.diffs[CHECKOUT_KEY] = checkout
+  if (cache !== undefined) for (const path of [...cache.folders.keys()]) if (path !== repo && !read.has(path)) cache.folders.delete(path)
   return folders
+}
+
+interface FolderCounts {
+  ahead: number
+  files: number
+  /** `null` — git could not count it. */
+  diff: BranchDiff | null
+}
+
+async function uncachedOf(git: Git, workdir: string, main: string): Promise<FolderCounts | null> {
+  const changes = await changesOf(git, workdir, main).catch(() => null)
+  if (changes === null) return null
+  if (changes.files === 0 && changes.ahead === 0) return { ...changes, diff: null }
+  return { ...changes, diff: await branchDiffOf(git, workdir, main).catch(() => null) }
+}
+
+/** The commits of the main branch and of the checkout's upstream; `null` — git does not know it. */
+async function tipsOf(git: Git, repo: string, main: string): Promise<{ main: string | null; upstream: string | null }> {
+  const both = await git(repo, ['rev-parse', main, '@{upstream}'])
+  const [mainAt, upstreamAt] = both.out.split('\n').map((line) => line.trim())
+  if (both.code === 0 && mainAt && upstreamAt) return { main: mainAt, upstream: upstreamAt }
+  const alone = await git(repo, ['rev-parse', '--verify', '--quiet', main])
+  return { main: alone.code === 0 && alone.out.trim() !== '' ? alone.out.trim() : null, upstream: null }
+}
+
+/** The head and the number of changed paths, from one `git status`; `head` `null` — no commit yet. */
+async function statusOf(git: Git, workdir: string): Promise<{ head: string | null; files: number }> {
+  const status = await must(git, workdir, ['status', '--porcelain=v2', '--branch', '--untracked-files=all'], 'readStatus')
+  const lines = status.out.split('\n').filter((line) => line.trim() !== '')
+  const head = lines.find((line) => line.startsWith('# branch.oid '))?.slice('# branch.oid '.length).trim()
+  return { head: head === undefined || head === '(initial)' ? null : head, files: lines.filter((line) => !line.startsWith('#')).length }
+}
+
+/** A task folder's counts: the commits ahead kept while its head and the main stay, the lines too while it is clean. */
+async function folderOf(git: Git, workdir: string, main: string, mainAt: string | null, cache: FolderCache): Promise<FolderCounts | null> {
+  try {
+    const { head, files } = await statusOf(git, workdir)
+    const at = head === null || mainAt === null ? null : `${head} ${mainAt}`
+    const known = at === null ? undefined : cache.folders.get(workdir)
+    const same = known !== undefined && known.at === at
+    const ahead = same ? known.ahead : Number((await must(git, workdir, ['rev-list', '--count', `${main}..HEAD`], 'countCommits', main)).out)
+    const diff =
+      files === 0 && ahead === 0
+        ? null
+        : files === 0 && same && known.diff !== undefined
+          ? known.diff
+          : await branchDiffOf(git, workdir, main).catch(() => null)
+    if (at === null) cache.folders.delete(workdir)
+    else cache.folders.set(workdir, { at, ahead, ...(files === 0 && diff !== null ? { diff } : {}) })
+    return { ahead, files, diff }
+  } catch {
+    cache.folders.delete(workdir)
+    return null
+  }
+}
+
+/** The main checkout's count against its upstream, kept while it is clean and neither its head nor the upstream moved. */
+async function checkoutOf(git: Git, repo: string, upstreamAt: string, cache: FolderCache): Promise<BranchDiff | null> {
+  try {
+    const { head, files } = await statusOf(git, repo)
+    const at = head === null ? null : `${head} ${upstreamAt}`
+    const known = at === null ? undefined : cache.folders.get(repo)
+    if (files === 0 && known !== undefined && known.at === at && known.diff !== undefined) return known.diff
+    const diff = await branchDiffOf(git, repo, '@{upstream}')
+    if (at === null || files > 0) cache.folders.delete(repo)
+    else cache.folders.set(repo, { at, ahead: 0, diff })
+    return diff
+  } catch {
+    cache.folders.delete(repo)
+    return null
+  }
 }
 
 export interface TaskWorksDeps {

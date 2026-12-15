@@ -22,7 +22,7 @@ import { finishSlot, heldSlot, prepareSlot, slotPaths, type SlotUse } from '../g
 import { DEFAULT_SLOT_CLEANUP } from '../settings/defaults.js'
 import { samePath, shownUnder } from '../paths.js'
 import { fastForwardMain, fastForwardTo, syncMain, type MergeCheck } from '../git/sync.js'
-import { TaskWorks, worksOf } from '../git/work.js'
+import { FolderCache, TaskWorks, worksOf } from '../git/work.js'
 import { ensureIgnored, finishWorktree, prepareWorktree, requireBranch, requireCheckedOut } from '../git/worktree.js'
 import { exhaustedReset, limitReopenedAt, spentModelWeek } from '../limits/model.js'
 import { overageSession } from '../limits/overage-session.js'
@@ -394,11 +394,14 @@ export function wireKeepWarm(ctx: MachineContext): KeepWarm {
 }
 
 export function wireWorks(ctx: MachineContext): TaskWorks {
+  /** By project and folder: a project removed from the config leaves a few entries behind until the restart. */
+  const caches = new Map<string, FolderCache>()
+  const cacheOf = (project: string) => caches.get(project) ?? caches.set(project, new FolderCache()).get(project)!
   return new TaskWorks({
     read: async (project) =>
       isPlain(ctx.configStore.current, project)
         ? { works: {}, diffs: {} }
-        : worksOf(ctx.git, ctx.configStore.current.projects[project]!, ctx.branchOf(project), ctx.brief.tasksOf(project)),
+        : worksOf(ctx.git, ctx.configStore.current.projects[project]!, ctx.branchOf(project), ctx.brief.tasksOf(project), cacheOf(project)),
     ttlMs: ctx.WORK_TTL_MS,
     now: () => Date.now(),
     activity: (task) => {

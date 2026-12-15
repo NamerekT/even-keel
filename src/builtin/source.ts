@@ -115,7 +115,7 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
 
   return {
     async chainTasks(project, open) {
-      const all = await store.list([project])
+      const all = await store.listHeads([project])
       const live = all.filter((task) => open(task.status))
       const milestones = new Set(live.flatMap((task) => (task.milestone === null ? [] : [task.milestone.name.toLocaleLowerCase()])))
       const closed = all.filter((task) => !open(task.status) && task.milestone !== null && milestones.has(task.milestone.name.toLocaleLowerCase()))

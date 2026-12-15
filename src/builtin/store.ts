@@ -20,7 +20,7 @@ import {
 } from './milestones.js'
 
 import {
-  estimateOf, FILE_COLUMNS, fileOf, normal, priorityOf, readClosed, readTaskHeads, readTasks, shown, statusOf, TASK_COLUMNS, titleOf,
+  estimateOf, FILE_COLUMNS, fileOf, normal, priorityOf, readClosed, readProjectHeads, readTaskHeads, readTasks, shown, statusOf, TASK_COLUMNS, titleOf,
   type BuiltinComment, type ClosedRows, type BuiltinFile, type BuiltinTask, type BuiltinTaskHead, type FieldEdit, type NewBuiltinTask, type TaskKey, type TaskRow,
 } from './task-rows.js'
 
@@ -119,6 +119,14 @@ export class BuiltinStore {
   /** Every task of the projects, by project and number. */
   list(projects: readonly string[]): Promise<BuiltinTask[]> {
     return this.read(projects)
+  }
+
+  /**
+   * Every task of the projects without its description, by project and number: the chain's poll reads the whole project,
+   * and decoding a thousand descriptions each time held the hub's main thread (BTN-2153).
+   */
+  listHeads(projects: readonly string[]): Promise<BuiltinTaskHead[]> {
+    return readProjectHeads(this.db, projects)
   }
 
   /** The direct subtasks of the task. */

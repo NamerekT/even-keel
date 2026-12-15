@@ -8,7 +8,7 @@ import { runGit } from './run.js'
 import { slotPaths } from './slot.js'
 import { copyRepository } from './template.fixture.js'
 import { taskPlace } from './worktree.js'
-import { TaskWorks, worksOf, type TaskFolders } from './work.js'
+import { FolderCache, TaskWorks, worksOf, type TaskFolders } from './work.js'
 
 let repo: string
 
@@ -111,6 +111,50 @@ describe('worksOf', { timeout: 30_000 }, () => {
       })
     } finally {
       rmSync(link, { force: true })
+    }
+  })
+
+  it('asks git for the count of a clean folder only once its head or the main moved, and counts a dirty one at every read (BTN-2153)', async () => {
+    const origin = mkdtempSync(join(tmpdir(), 'even-keel-work-origin-'))
+    try {
+      await git(origin, 'init', '-q', '--bare', '--template=')
+      await git(repo, 'remote', 'add', 'origin', origin)
+      await git(repo, 'push', '-q', '-u', 'origin', 'trunk')
+      await commit(repo, 'local.ts')
+      const [slot] = slotPaths(repo, 1)
+      await git(repo, 'worktree', 'add', '-q', '-b', 'abc-2/task', slot!, 'trunk')
+      await commit(slot!, 'one')
+      const dirty = taskPlace(repo, 'ABC-3')
+      await git(repo, 'worktree', 'add', '-q', '-b', dirty.branch, dirty.path, 'trunk')
+      writeFileSync(join(dirty.path, 'a.ts'), 'a')
+
+      const asked: string[] = []
+      const counted: typeof runGit = (cwd, args, ...rest) => {
+        if (['rev-list', 'merge-base', 'diff', 'ls-files'].includes(args[0]!)) asked.push(args[0]!)
+        return runGit(cwd, args, ...rest)
+      }
+      const cache = new FolderCache()
+      const first = await worksOf(counted, repo, 'trunk', ['ABC-2', 'ABC-3'], cache)
+      expect(first.diffs).toEqual({ 'ABC-2': { added: 1, removed: 0 }, 'ABC-3': { added: 1, removed: 0 }, [CHECKOUT_KEY]: { added: 1, removed: 0 } })
+      asked.length = 0
+
+      writeFileSync(join(dirty.path, 'a.ts'), 'a\nb\n')
+      const again = await worksOf(counted, repo, 'trunk', ['ABC-2', 'ABC-3'], cache)
+      expect(again.works).toEqual(first.works)
+      expect(again.diffs).toEqual({ ...first.diffs, 'ABC-3': { added: 2, removed: 0 } })
+      // Only the dirty folder is counted again, its commits ahead not.
+      expect(asked).toEqual(['merge-base', 'diff', 'ls-files'])
+
+      asked.length = 0
+      await commit(slot!, 'two')
+      await commit(repo, 'more.ts')
+      const moved = await worksOf(counted, repo, 'trunk', ['ABC-2', 'ABC-3'], cache)
+      expect(moved.works['ABC-2']).toMatchObject({ ahead: 2 })
+      expect(moved.diffs['ABC-2']).toEqual({ added: 2, removed: 0 })
+      expect(moved.diffs[CHECKOUT_KEY]).toEqual({ added: 2, removed: 0 })
+      expect(moved).toEqual(await worksOf(runGit, repo, 'trunk', ['ABC-2', 'ABC-3']))
+    } finally {
+      rmSync(origin, { recursive: true, force: true })
     }
   })
 

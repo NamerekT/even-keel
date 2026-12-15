@@ -17,6 +17,8 @@ export const WANT_MS = 2 * 60_000
 export const HISTORY = 20
 /** A run's tasks come from at most this many commits since the previous run. */
 const TASK_COMMITS = 50
+/** A range git could not read is asked again after this long, if the remote main has not moved before (BTN-2153). */
+export const RANGE_RETRY_MS = 10 * 60_000
 
 export interface CiWatchDeps {
   target: CiTarget
@@ -50,6 +52,11 @@ export class CiWatch {
   private wantedAt = -Infinity
   /** What each push brought, by its `git log` range, kept for the ranges of the last poll's history. */
   private brought = new Map<string, PushBrought>()
+  /**
+   * The ranges git could not read — a repository without those commits, often one whose folder is on another machine —
+   * with the remote main and the time of the read: each poll asking again would fork git for nothing (BTN-2153).
+   */
+  private unreadRanges = new Map<string, { head: string | null | undefined; at: number }>()
   /**
    * The jobs of each finished run, read once, by `failedKey`: of a failed run to tell one no runner took (BTN-761), of a
    * run that went to the end for the usual length of one going (BTN-1869).
@@ -132,6 +139,7 @@ export class CiWatch {
         this.head = undefined
         this.polledAt = -Infinity
         this.brought.clear()
+        this.unreadRanges.clear()
         this.finishedJobs.clear()
         this.push = null
         this.view = { ...this.view, checkedAt: null, current: null, history: [], brought: {}, pushed: null }
@@ -231,7 +239,7 @@ export class CiWatch {
     try {
       const read = await source.runs(HISTORY, branch)
       const run = currentRunOf(read)
-      const brought = await this.readBrought(read)
+      const brought = await this.readBrought(read, now)
       const current = run === null ? null : await this.currentOf(source, run, read, brought)
       // A run of the push its jobs showed at work (BTN-1576) is at work in the history too.
       const taken = read.map((each) => current?.runs.find((other) => other.run.id === each.id)?.run ?? each)
@@ -341,21 +349,26 @@ export class CiWatch {
    * What each push of the history brought since the previous push of another commit, by the push's commit: a run by hand
    * is no push and brings nothing. Each range is read from git once; the oldest push has only its own commit's tasks.
    */
-  private async readBrought(runs: CiRun[]): Promise<Map<string, PushBrought>> {
+  private async readBrought(runs: CiRun[], now: Date): Promise<Map<string, PushBrought>> {
     const pushes = pushesOf(runs).filter((push) => !push.manual)
     const read = new Map<string, PushBrought>()
     const ranges = new Map<string, PushBrought>()
+    const unread = new Map<string, { head: string | null | undefined; at: number }>()
     for (const [index, push] of pushes.entries()) {
       if (read.has(push.commit)) continue
       const previous = pushes.slice(index + 1).find((each) => each.commit !== push.commit)
       const range = previous === undefined ? ['-1', push.commit] : [`-${TASK_COMMITS}`, `${previous.commit}..${push.commit}`]
       const key = range.join(' ')
-      const brought = this.brought.get(key) ?? (await this.readRange(range, previous !== undefined))
-      // A range git could not read is asked again at the next poll: the commits may be fetched by then.
+      // A range git could not read is asked again once a fetch moved the remote main, else after RANGE_RETRY_MS.
+      const failed = this.unreadRanges.get(key)
+      const waits = failed !== undefined && failed.head === this.head && now.getTime() - failed.at < RANGE_RETRY_MS ? failed : undefined
+      const brought = this.brought.get(key) ?? (waits !== undefined ? null : await this.readRange(range, previous !== undefined))
       if (brought !== null) ranges.set(key, brought)
+      else unread.set(key, waits ?? { head: this.head, at: now.getTime() })
       read.set(push.commit, brought ?? { tasks: [], subjects: null })
     }
     this.brought = ranges
+    this.unreadRanges = unread
     return read
   }
 

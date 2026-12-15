@@ -151,6 +151,20 @@ export async function readTasks(db: Db, projects: readonly string[], number?: nu
   return heads.map((head, index) => ({ ...head, description: rows[index]!.description }))
 }
 
+/** The tasks of the projects without descriptions, by project and number (BTN-2153). */
+export async function readProjectHeads(db: Db, projects: readonly string[]): Promise<BuiltinTaskHead[]> {
+  if (projects.length === 0) return []
+  const { rows } = await db.query<HeadRow>(
+    `${HEAD_SELECT}
+       from builtin_tasks t
+       ${HEAD_JOINS}
+      where t.project_id = any($1)
+      order by t.project_id, t.number`,
+    [projects],
+  )
+  return withRelations(db, rows)
+}
+
 /**
  * The tasks of these keys, without descriptions, by project and number: three queries for the whole list (BTN-1473), as
  * the tracker's poll reads a thousand tasks at a time. A key of no task is left out.

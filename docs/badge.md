@@ -326,7 +326,9 @@ python scripts/badge-fonts.py <Inter-Regular.ttf> <Inter-SemiBold.ttf> <JetBrain
 - a badge turned off or removed gets one last state with `chain.state: 'stopped'`;
 - a failure is logged once per reason and retried after the same 2 min; without the secret — one log line, no push.
 
-The service ticks on a state change (at most every 2 s) and every 30 s.
+The service ticks on a state change (at most every 15 s, `BADGE_WATCH_MS`) and every 30 s. Each tick builds each
+badge's state anew, and a change cannot go out more often than every 2 min anyway: a tick every 2 s took about 3 % of
+the hub's main thread (BTN-2153).
 
 ### The warm-up after a start (BTN-973)
 

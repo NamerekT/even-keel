@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Git } from '../git/types.js'
 import { fail } from '../notice/notice.js'
 import type { CiJob, CiRun, CiSource } from './model.js'
-import { CiWatch, ERROR_RETRY_MS, POLL_MS, PUSH_WINDOW_MS, WANT_MS } from './watcher.js'
+import { CiWatch, ERROR_RETRY_MS, POLL_MS, PUSH_WINDOW_MS, RANGE_RETRY_MS, WANT_MS } from './watcher.js'
 import type { CiTarget } from './remote.js'
 import { verdictOf } from './verdict.js'
 
@@ -41,6 +41,7 @@ function setup(
   const logs: string[] = []
   let changes = 0
   let recovered = 0
+  let logCode = 0
   const jobs: CiJob[] = options.jobs ?? [{ id: 1, name: 'test', status: 'success', startedAt: null, stoppedAt: null, steps: null }]
   const source: CiSource = {
     ...(options.log === undefined ? {} : { log: options.log }),
@@ -63,6 +64,7 @@ function setup(
     }
     if (args[0] === 'log') {
       calls.log.push(args.slice(1).join(' '))
+      if (logCode !== 0) return { code: logCode, out: 'fatal: bad revision' }
       return { code: 0, out: args.includes('sha1..sha2') ? "p1\t[ABC-2] Second\np2 p3\t[ABC-1] Merged in\np4 p5\tMerge branch 'dev'" : 'p0\t[ABC-9] Other' }
     }
     return { code: 1, out: '' }
@@ -93,6 +95,7 @@ function setup(
     push: (sha: string) => (head = sha),
     setRuns: (next: CiRun[]) => (runs = next),
     fail: (error: Error | null) => (failure = error),
+    setLogCode: (code: number) => (logCode = code),
   }
 }
 
@@ -149,6 +152,43 @@ describe('CiWatch', () => {
     expect(t.calls.log.slice(2)).toEqual(['--format=%P%x09%s -50 sha2..sha3'])
     expect(t.watch.view.brought).toEqual({ sha3: ['[ABC-9] Other'], sha2: ['[ABC-2] Second'] })
     expect(t.watch.view.current?.tasks).toEqual(['ABC-9'])
+  })
+
+  it('asks git again for a range it could not read only once the remote main moved or a while later (BTN-2153)', async () => {
+    const t = setup({ runs: [run(2, { status: 'running' }), run(1)] })
+    t.setLogCode(128)
+    await t.watch.tick()
+    expect(t.calls.log).toHaveLength(2)
+    expect(t.watch.view.brought).toEqual({})
+
+    // Polled for the run going: the same commits, still not fetched, are not asked for again.
+    t.advance(POLL_MS)
+    await t.watch.tick()
+    expect(t.calls.runs).toBe(2)
+    expect(t.calls.log).toHaveLength(2)
+
+    // A fetch moved the remote main: the commits may be there now.
+    t.setLogCode(0)
+    t.push('sha3')
+    t.advance(POLL_MS)
+    await t.watch.tick()
+    expect(t.calls.log).toHaveLength(4)
+    expect(t.watch.view.brought).toEqual({ sha2: ['[ABC-2] Second'] })
+  })
+
+  it('asks git again for a range it could not read after RANGE_RETRY_MS without a move of the main', async () => {
+    const t = setup({ runs: [run(2, { status: 'running' }), run(1)] })
+    t.setLogCode(128)
+    await t.watch.tick()
+    t.setLogCode(0)
+    for (let at = POLL_MS; at < RANGE_RETRY_MS; at += POLL_MS) {
+      t.advance(POLL_MS)
+      await t.watch.tick()
+    }
+    expect(t.calls.log).toHaveLength(2)
+    t.advance(POLL_MS)
+    await t.watch.tick()
+    expect(t.calls.log).toHaveLength(4)
   })
 
   it('takes the previous push past a run by hand, and gives a run by hand nothing it brought', async () => {

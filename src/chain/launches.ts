@@ -212,19 +212,48 @@ export function withLaunchMachine(entry: LaunchEntry, machine: string): LaunchEn
   return entry.machine !== undefined || machine === '' ? entry : { ...entry, machine }
 }
 
+interface HandoffIndex {
+  length: number
+  first: LaunchEntry | undefined
+  last: LaunchEntry | undefined
+  runs: Map<string, TaskRun>
+}
+
+/**
+ * The index of each journal by the array: the page and the machine's facts ask once per session at every pass (BTN-2153).
+ * A journal only grows by `push` or is replaced whole by `splice` (`MachineRecords.restore`), and its entries are never
+ * changed in place, so its length and its first and last entries tell whether the index still holds.
+ */
+const handoffIndexes = new WeakMap<LaunchEntry[], HandoffIndex>()
+
 /** The task of a session the chain started and how many handoffs it had had by then; `undefined` for any other session. */
 export function handoffsOf(entries: LaunchEntry[], sessionId: string): TaskRun | undefined {
-  const own = entries.find((entry) => entry.sessionId === sessionId && isLaunch(entry))
-  if (own === undefined) return undefined
-  const seen = new Set<string>()
-  let handoffs = 0
-  for (const entry of entries) {
-    if (entry.task !== own.task || !isLaunch(entry) || seen.has(entry.sessionId)) continue
-    seen.add(entry.sessionId)
-    if (entry.reason === 'relay' || entry.reason === 'restart' || entry.reason === 'checkpoint') handoffs++
-    if (entry === own) break
+  let index = handoffIndexes.get(entries)
+  if (index === undefined || index.length !== entries.length || index.first !== entries[0] || index.last !== entries.at(-1)) {
+    index = { length: entries.length, first: entries[0], last: entries.at(-1), runs: handoffRuns(entries) }
+    handoffIndexes.set(entries, index)
   }
-  return { project: own.project, task: own.task, handoffs }
+  const run = index.runs.get(sessionId)
+  return run === undefined ? undefined : { ...run }
+}
+
+/**
+ * Each launched session's run: its first launch entry's task, and the handoffs among that task's sessions up to it,
+ * each session counted by its first launch entry.
+ */
+function handoffRuns(entries: LaunchEntry[]): Map<string, TaskRun> {
+  const runs = new Map<string, TaskRun>()
+  const tasks = new Map<string, { seen: Set<string>; handoffs: number }>()
+  for (const entry of entries) {
+    if (!isLaunch(entry)) continue
+    let task = tasks.get(entry.task)
+    if (task === undefined) tasks.set(entry.task, (task = { seen: new Set(), handoffs: 0 }))
+    if (task.seen.has(entry.sessionId)) continue
+    task.seen.add(entry.sessionId)
+    if (entry.reason === 'relay' || entry.reason === 'restart' || entry.reason === 'checkpoint') task.handoffs++
+    if (!runs.has(entry.sessionId)) runs.set(entry.sessionId, { project: entry.project, task: entry.task, handoffs: task.handoffs })
+  }
+  return runs
 }
 
 /** The tasks of a project the chain started a session on since `since`, each once, in launch order; fix sessions of main are not tasks. */

@@ -379,6 +379,24 @@ describe('handoffsOf', () => {
   it('knows nothing about a session the chain did not start', () => {
     expect(handoffsOf(journal, 'manual')).toBeUndefined()
   })
+
+  it('answers from its index as a pass over the journal would, after an entry is added or the journal replaced in place (BTN-2153)', () => {
+    const live = [...journal]
+    const ids = ['s1', 's2', 's3', 's4', 's5', 's6', 'other', 'manual']
+    const each = () => Object.fromEntries(ids.map((id) => [id, handoffsOf(live, id)]))
+    // A copy is a journal never indexed: what a pass over it gives.
+    const passed = () => Object.fromEntries(ids.map((id) => [id, handoffsOf([...live], id)]))
+    expect(each()).toEqual(passed())
+
+    live.push(entry('2026-09-27T15:00:00.000Z', 'ABC-1', 's6', { reason: 'relay', previous: 's5' }))
+    expect(handoffsOf(live, 's6')).toEqual({ project: 'ABC', task: 'ABC-1', handoffs: 4 })
+    expect(each()).toEqual(passed())
+
+    // A machine's journal restored from the hub's (`MachineRecords.restore`): the same array and length, other entries.
+    live.splice(0, 2, entry('2026-09-28T10:00:00.000Z', 'ABC-7', 's1'), entry('2026-09-28T11:00:00.000Z', 'ABC-7', 's2', { reason: 'relay', previous: 's1' }))
+    expect(handoffsOf(live, 's2')).toEqual({ project: 'ABC', task: 'ABC-7', handoffs: 1 })
+    expect(each()).toEqual(passed())
+  })
 })
 
 describe('ranSince', () => {

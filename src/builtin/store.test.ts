@@ -231,6 +231,14 @@ describe('labels and links', () => {
     expect((await store.get(abc(2)))!.blockedBy).toEqual([{ project: XYZ, number: 1 }])
   })
 
+  it('lists the heads of a project as the whole tasks, without descriptions (BTN-2153)', async () => {
+    await store.relate(abc(1), abc(2), 'blocks')
+    await store.create({ project: ABC, title: 'd', description: 'A long text.' })
+    const whole = await store.list([ABC])
+    expect(await store.listHeads([ABC])).toEqual(whole.map(({ description: _, ...head }) => head))
+    expect(await store.listHeads([])).toEqual([])
+  })
+
   it('labels changed by one editor keep the labels and links another added meanwhile', async () => {
     // The person saw [Bug] and swaps it for Later; an agent added Question and a link in between.
     await store.relabel(abc(1), { add: ['Question'], remove: [] })

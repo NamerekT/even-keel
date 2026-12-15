@@ -13,6 +13,7 @@ import { RateLimit } from './access/rate.js'
 import { OPEN_CALLS, type AccessControl } from './access/routes.js'
 import { type AccountHome } from './account/homes.js'
 import type { SessionStart } from './agent/contract.js'
+import { BADGE_WATCH_MS } from './badge/push.js'
 import { attachBuiltin } from './builtin/adapter.js'
 import { attachmentsDirOf,SWEEP_EVERY_MS,sweepAttachments } from './builtin/files.js'
 import { BuiltinStore } from './builtin/store.js'
@@ -745,7 +746,7 @@ const getState = hostingService.wireGetState(context)
 
 // The README badge (BTN-915): pushed on a state change, and on a timer for its delayed change and its pulse.
 const badges = hubBootstrap.assembleBadges(context)
-hub.watch('state', () => void badges.tick(), 2_000)
+hub.watch('state', () => void badges.tick(), BADGE_WATCH_MS)
 setInterval(() => void badges.tick(), 30_000).unref()
 // The state's watchers are all wired: a change reported during the start goes now (BTN-1285).
 stateBroadcast.ready(() => getState())
