@@ -201,6 +201,17 @@ describe('the chain through a restart end to end', { timeout: scaled(60_000) }, 
     expect(launches()).toHaveLength(1)
   })
 
+  // A copy left running past the stop had its folder removed under the thread's native copy, which aborted the process.
+  it('ends the copy of the state database under way before the service is down', async () => {
+    await run.start()
+    const backups = run.service.backups
+    backups.copyNow()
+    expect(backups.view().running).toBe(true)
+
+    await run.restart()
+    expect(backups.view().running).toBe(false)
+  })
+
   describe('with "Continue a broken-off turn" on (BTN-1970)', () => {
     /** ABC-1's first turn dies with the service; its second commits and merges. */
     const cutOff = async (): Promise<string> => {
