@@ -40,7 +40,7 @@ const TOOL: ToolSpec = {
   description:
     "Asks the user for a secret (an API key, a password, a code) without it passing through you: the user types it on Even Keel's page and Even Keel keeps it. " +
     'Never ask for a secret in chat. Ask for a login and its password in one call: fields takes several secrets, one card, and each is a secret of its own. ' +
-    'The call waits for the answer up to 5 minutes; "still waiting" means call it again with the same arguments. ' +
+    'The call waits for the answer up to 10 minutes; "still waiting" means call it again with the same arguments. ' +
     "You get only whether each secret was given or declined, never the value; a given secret that is not a package's key goes into a shell command as {{secret:<name>}} through node \"$EVEN_KEEL_EXEC\" exec -- <command>.",
   inputSchema: {
     type: 'object',

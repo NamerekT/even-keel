@@ -110,7 +110,13 @@ export function sessionPackages(
       const named = ci || isTasksUrl(entry.entry.url) || isMemoryUrl(entry.entry.url) || byChat
       const caller = task !== null && named ? `?task=${encodeURIComponent(task)}` : chat !== null && byChat ? `?chat=${encodeURIComponent(chat)}` : ''
       const asks = places.asks === true && isTasksUrl(entry.entry.url) ? `${caller === '' ? '?' : '&'}${ASK_PARAM}=1` : ''
-      mcp.push({ name: server, plugin: record.plugin?.name ?? null, url: `${places.gateway}${routeOf(places.projectId, name, id, server)}${caller}${asks}` })
+      const timeout = entry.entry.timeout
+      mcp.push({
+        name: server,
+        plugin: record.plugin?.name ?? null,
+        url: `${places.gateway}${routeOf(places.projectId, name, id, server)}${caller}${asks}`,
+        ...(typeof timeout === 'number' && timeout > 0 && { timeout }),
+      })
     }
   }
   return { mcp, plugins, installs }

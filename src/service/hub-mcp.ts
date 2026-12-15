@@ -17,7 +17,8 @@ import type { Feed } from '../sessions/transcript.js'
 import { projectOfFolder } from './git-credentials.js'
 import type { MachineContext } from './machine-context.js'
 
-const RELAY_TIMEOUT_MS = 10 * 60_000
+/** Above the longest call a gateway server holds: a secret request waits 10 minutes (BTN-2154). */
+export const RELAY_TIMEOUT_MS = 12 * 60_000
 const FORWARD = ['accept', 'content-type', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id']
 const BACK = ['content-type', 'mcp-session-id']
 

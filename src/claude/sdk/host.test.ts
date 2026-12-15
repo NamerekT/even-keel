@@ -137,6 +137,12 @@ describe('sessionOptions', () => {
     })
     expect(sessionOptions(start, () => undefined)).not.toHaveProperty('mcpServersDelivery')
   })
+
+  it("hands a server's own call timeout over in its entry (BTN-2154)", () => {
+    const start = { name: 'ABC-1', cwd: tmpdir(), prompt: 'ABC-1', model: null }
+    const mcp = [{ name: 'secrets', plugin: 'secrets', url: 'http://127.0.0.1:4000/mcp/p/secrets@1/secrets?task=ABC-1', timeout: 720_000 }]
+    expect(sessionOptions({ ...start, mcp }, () => undefined).mcpServers).toEqual({ plugin_secrets_secrets: { type: 'http', url: mcp[0].url, timeout: 720_000 } })
+  })
 })
 
 describe('sessionTitle', () => {

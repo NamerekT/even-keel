@@ -4,7 +4,7 @@ import { secretNames, type SecretOutcome, type SecretResult } from './outcome.js
 import type { SecretScope } from './store.js'
 
 /** How long one `secret_request` call holds before it answers "still waiting": under the link's 10 minutes for MCP. */
-export const SECRET_WAIT_MS = 5 * 60_000
+export const SECRET_WAIT_MS = 10 * 60_000
 /** A request nobody answered, or an answer no call took, is dropped after this. */
 const FORGET_MS = 24 * 3600_000
 

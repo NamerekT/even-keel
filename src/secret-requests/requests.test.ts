@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
+import { MCP_TIMEOUT_MS } from '../link/machine-transport.js'
+import { RELAY_TIMEOUT_MS } from '../service/hub-mcp.js'
 import { SecretsMcp } from './mcp.js'
 import { outcomeText } from './outcome.js'
-import { SecretRequests, type SecretCaller, type SecretRequestsDeps } from './requests.js'
+import { SECRET_WAIT_MS, SecretRequests, type SecretCaller, type SecretRequestsDeps } from './requests.js'
 
 const P = '11111111-1111-4111-8111-111111111111'
 const chat: SecretCaller = { project: P, task: null, chat: 'chat-1' }
@@ -137,5 +140,13 @@ describe('SecretsMcp (BTN-2075)', () => {
     expect(textOf(bad)).toContain('name takes letters')
     const half = await mcp.handle(call({ why: ask.why, service: ask.service, name: 'photos-api-key', package: 'photos' }), { project: P, task: 'ABC-7' })
     expect(textOf(half)).toContain('package and key go together')
+  })
+})
+
+describe('the wait of a secret request (BTN-2154)', () => {
+  it("is 10 minutes, and the agent's call, the hub's relay and the link each outlast it", () => {
+    expect(SECRET_WAIT_MS).toBe(10 * 60_000)
+    const entry = JSON.parse(readFileSync(new URL('../../plugins/secrets/.mcp.json', import.meta.url), 'utf8')).mcpServers.secrets
+    for (const ceiling of [entry.timeout, RELAY_TIMEOUT_MS, MCP_TIMEOUT_MS]) expect(ceiling).toBeGreaterThanOrEqual(SECRET_WAIT_MS + 60_000)
   })
 })

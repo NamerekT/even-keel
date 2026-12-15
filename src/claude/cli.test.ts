@@ -178,6 +178,12 @@ describe('sessionArgs', () => {
     expect(sessionArgs('ABC-1', null, { mcp: [] }).slice(0, 4)).toEqual(['--bg', '--mcp-config', '{"mcpServers":{}}', '--strict-mcp-config'])
   })
 
+  it("passes a server's own call timeout in its entry, which lifts the CLI's 60 s and 300 s cuts (BTN-2154)", () => {
+    const mcp = [{ name: 'secrets', plugin: 'secrets', url: 'http://127.0.0.1:4748/mcp/p/secrets@a/secrets', timeout: 720_000 }]
+    const args = sessionArgs('ABC-1', null, { mcp })
+    expect(JSON.parse(args[2]!)).toEqual({ mcpServers: { plugin_secrets_secrets: { type: 'http', url: mcp[0]!.url, timeout: 720_000 } } })
+  })
+
   it('passes no --model without a chosen model, so the CLI takes its configured one', () => {
     expect(sessionArgs('ABC-1', null)).toEqual(['--bg', '--permission-mode', 'auto', '-n', 'ABC-1'])
   })

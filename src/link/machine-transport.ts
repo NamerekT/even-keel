@@ -18,8 +18,8 @@ export interface TransportOptions {
 }
 
 const TIMEOUT_MS = 15_000
-/** An MCP call waits as long as the gateway waits for a server of its own. */
-const MCP_TIMEOUT_MS = 10 * 60_000
+/** An MCP call outlasts the longest call a gateway server holds: a secret request waits 10 minutes (BTN-2154). */
+export const MCP_TIMEOUT_MS = 12 * 60_000
 /** A hook gives up on Even Keel in 2 s (5 s for its mail and note): the connection and the answer each fit in it. */
 export const HOOK_TIMEOUT_MS = 1_800
 /** A post of Tally rows is up to 2 MB the hub writes into its database before it answers. */

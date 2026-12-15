@@ -168,6 +168,11 @@ export interface SessionMcp {
   /** The plugin it comes with: Claude Code names its tools after the plugin, and the plugin's hooks match them so. */
   plugin: string | null
   url: string
+  /**
+   * Optional. The server entry's own `timeout` (ms), for a call held long, as the secrets server holds one (BTN-2154):
+   * Claude Code takes it in the entry, Codex as `tool_timeout_sec`. Absent — the agent's default.
+   */
+  timeout?: number
 }
 
 /** A plugin package's install: its copy, and the marketplace of that copy alone for an agent that installs from one. */

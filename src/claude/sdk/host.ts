@@ -12,7 +12,7 @@ import type { AgentEntry } from '../../sessions/agents.js'
 import { questionsOf, replyParts, type Ask, type AskAnswers } from '../../sessions/ask.js'
 import { NO_APPROVAL, permissionAsk, permissionMove } from '../../sessions/permission.js'
 import type { TurnSpend } from '../../state.js'
-import { hooksOff, SESSION_MODE, WARM_MODE, warmSpend } from '../cli.js'
+import { hooksOff, httpEntry, SESSION_MODE, WARM_MODE, warmSpend } from '../cli.js'
 import { agentsFallback } from '../instructions.js'
 import type { ExecutorHello } from './executor.js'
 import { ExecutorProcess, newPipe, probe, startExecutor, type ExecutorRequest } from './pipe.js'
@@ -463,7 +463,7 @@ export function sessionOptions(start: SessionStart, fallback: (cwd: string) => s
     systemPrompt: { type: 'preset' as const, preset: 'claude_code' as const, ...(instructions !== undefined && { append: readFileSync(instructions, 'utf8') }) },
     ...(settings !== undefined && { settings }),
     ...(mcp !== undefined && {
-      mcpServers: Object.fromEntries(mcp.map((server) => [gatewayName(server), { type: 'http' as const, url: server.url }])),
+      mcpServers: Object.fromEntries(mcp.map((server) => [gatewayName(server), httpEntry(server)])),
       // An SDK session runs only on Even Keel's copy of the CLI the SDK is released with (`sdkVersionOf`, `viaSdk`),
       // which reads the servers from the initialize request; set, it also stops the SDK's deprecation warning (BTN-1859).
       mcpServersDelivery: 'initialize' as const,

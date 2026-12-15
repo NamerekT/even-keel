@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import type { AccountHome } from '../account/homes.js'
 import { parseAuthStatus, type AccountStatus } from '../account/model.js'
-import { gatewayName, type OneTurn, type OneTurnAnswer, type SessionStart } from '../agent/contract.js'
+import { gatewayName, type OneTurn, type OneTurnAnswer, type SessionMcp, type SessionStart } from '../agent/contract.js'
 import { execFailure } from '../agent/exec-failure.js'
 import { npmCliBinary, thisMachine, type BinaryMachine, type NpmCli } from '../agent/npm-global.js'
 import { runWithInput, stdoutOf } from '../agent/oneturn.js'
@@ -399,11 +399,16 @@ export function sessionArgs(task: string, model: string | null, extras: SessionE
 }
 
 function packageArgs({ mcp, plugins = [] }: SessionExtras): string[] {
-  const servers = Object.fromEntries((mcp ?? []).map((each) => [gatewayName(each), { type: 'http', url: each.url }]))
+  const servers = Object.fromEntries((mcp ?? []).map((each) => [gatewayName(each), httpEntry(each)]))
   return [
     ...(mcp === undefined ? [] : ['--mcp-config', JSON.stringify({ mcpServers: servers }), '--strict-mcp-config']),
     ...plugins.flatMap(({ dir }) => ['--plugin-dir', dir]),
   ]
+}
+
+/** A gateway server's entry, its own `timeout` lifting the CLI's 60 s cut of a call and 300 s of silence (BTN-2154). */
+export function httpEntry(server: SessionMcp): { type: 'http'; url: string; timeout?: number } {
+  return { type: 'http', url: server.url, ...(server.timeout !== undefined && { timeout: server.timeout }) }
 }
 
 /** The permission mode of a keep-warm fork: whatever is not allowed already is refused, with nobody asked. */

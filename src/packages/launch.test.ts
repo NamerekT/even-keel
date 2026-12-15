@@ -92,6 +92,20 @@ describe('sessionPackages', () => {
     expect(chat.filter((each) => each.url.includes('chat='))).toHaveLength(1)
   })
 
+  it("carries a server's own call timeout from its entry, and none from an entry without a positive number (BTN-2154)", () => {
+    const file = catalog()
+    const servers = {
+      secrets: { entry: { type: 'http', url: 'http://127.0.0.1:4748/secrets', timeout: 720_000 }, npm: null },
+      odd: { entry: { type: 'http', url: 'http://127.0.0.1:4748/odd', timeout: '720000' }, npm: null },
+    }
+    file.packages['secrets@even-keel'] = { kind: 'plugin', plugin: { name: 'secrets', marketplace: 'even-keel' }, default: false, settings: {}, installs: [{ ...install('x1', []), servers }] }
+    file.projects.ABC!.on.push('secrets@even-keel')
+    const mcp = sessionPackages(file, 'ABC', 'ABC-1', places).mcp
+    expect(mcp.find((each) => each.name === 'secrets')?.timeout).toBe(720_000)
+    expect(mcp.find((each) => each.name === 'odd')).not.toHaveProperty('timeout')
+    expect(mcp.find((each) => each.name === 'huly')).not.toHaveProperty('timeout')
+  })
+
   it("leaves Even Keel's memory server out for an agent that reads the memory folder itself, its plugin in (BTN-1647)", () => {
     const file = catalog()
     const bridge = { ...install('m1', []), servers: { memory: { entry: { type: 'http', url: 'http://127.0.0.1:4748/memory' }, npm: null } } }
