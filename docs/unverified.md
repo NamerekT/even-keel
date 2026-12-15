@@ -416,6 +416,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 456 | [A skipped task's notification](unverified/notify.md#a-skipped-tasks-notification-btn-2139) | unattended mode with a session that asks in words | the skip is seen only in the queue and the launch log, as before | — |
 | 459 | [The stored prices and limit shares on the live Tally server](unverified/sessions.md#the-stored-prices-and-limit-shares-on-the-live-tally-server-btn-2150) | installations with stats on, after Tally's step 29 | the refresh takes seconds again or a stored share differs from `limit_shares`; the `/stats` limit shares of an interval are off until a refresh touches it | — |
 | 460 | [No push while the page is in front; a swiped notification stays gone](unverified/notify.md#no-push-while-the-page-is-in-front-a-swiped-notification-stays-gone-btn-2157) | "Browser and phone" in Chrome or Edge on a PC, Chrome on Android, the iPhone Home Screen app | Chrome shows its own "updated in the background", a swiped notification comes back as "Answered", or a closed one stays in the shade; answer on the page as before | — |
+| 461 | [The stored attribution refreshed in part on the live Tally server](unverified/sessions.md#the-stored-attribution-refreshed-in-part-on-the-live-tally-server-btn-2152) | installations with stats on, after Tally's step 30 | a response's `/stats` project differs from live `BASE`'s until the config changes; or the refresh takes seconds again | — |
 
 ### Waiting for the event / not checked by choice
 

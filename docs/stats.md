@@ -257,7 +257,12 @@ The `/stats` page, its server and rule changes. The collector and the database t
 - **The stored attribution** (BTN-2039, `src/stats/attribution.ts`): a filter by the computed project was estimated
   at one row, which gave nested loops (BTN-1357, BTN-2037). Reads take `message_projects` (`ATTRIBUTED_BASE`) while
   `tally_meta.attribution` matches their config (re-read every 10 s); otherwise live `BASE` and a refresh. It lags
-  until the end of the run or post that brought the rows, like the limit shares.
+  until the end of the run or post that brought the rows: a new response is missing from the reads until then, so the
+  refresh does not wait out the limit shares' 5-minute pause; calls during a refresh ask for one more after it. Under
+  the same mark a refresh takes only the responses Tally's triggers queued since the last one (BTN-2152, step 30,
+  `docs/tally/schema.md`); another mark goes over all of them. On a copy of the live database (313 thousand responses,
+  Postgres 18 on the server) the whole refresh is 4.6–5.5 s, one after ~100 new responses 0.45 s, half of it the
+  `analyze` of the table, and its rows equal live `BASE`'s.
 
 ### How sessions are laid out by project
 

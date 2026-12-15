@@ -50,7 +50,7 @@ describe('stored attribution', () => {
   })
 
   it("gives every message BASE's project and task and marks the inputs", async () => {
-    expect(await refreshAttribution(client, INPUTS)).toBe(6)
+    expect(await refreshAttribution(client, INPUTS)).toEqual({ whole: true, changed: 6 })
     const live = await rows(`${BASE} ${READ}`)
     expect(live.map((row) => (row as { project: string }).project)).toEqual(['BTN', 'BTN', 'BTN', 'BTN', 'App', 'App'])
     expect(await rows(`${ATTRIBUTED_BASE} ${READ}`)).toEqual(live)
@@ -60,18 +60,18 @@ describe('stored attribution', () => {
 
   it('rewrites only what changed and drops the rows of responses gone', async () => {
     await refreshAttribution(client, INPUTS)
-    expect(await refreshAttribution(client, INPUTS)).toBe(0)
+    expect((await refreshAttribution(client, INPUTS)).changed).toBe(0)
     // The session's task moves with its message, h1 with it: three rows.
     await db.exec(`update messages set task = 'GHT-3' where message_id = 'h2'; delete from messages where message_id = 'w2'`)
     await syncPrices(db)
-    expect(await refreshAttribution(client, INPUTS)).toBe(3)
+    expect(await refreshAttribution(client, INPUTS)).toEqual({ whole: false, changed: 3 })
     expect(await rows(`${ATTRIBUTED_BASE} ${READ}`)).toEqual(await rows(`${BASE} ${READ}`))
     expect((await db.query(`select 1 from message_projects where message_id = 'w2'`)).rows).toEqual([])
   })
 
   it('follows other inputs and marks them instead', async () => {
     const other = { ...INPUTS, keys: ['BTN', 'GHT'], dirs: ['/projects/even-keel', '/nowhere'] }
-    expect(await refreshAttribution(client, other)).toBeGreaterThan(0)
+    expect((await refreshAttribution(client, other)).changed).toBeGreaterThan(0)
     expect(await rows(`${ATTRIBUTED_BASE} ${READ}`, other)).toEqual(await rows(`${BASE} ${READ}`, other))
     expect(attributionKey(other)).not.toBe(attributionKey(INPUTS))
     const mark = await db.query('select value from tally_meta where name = $1', [ATTRIBUTION_MARK])
