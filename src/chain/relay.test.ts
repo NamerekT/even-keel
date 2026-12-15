@@ -280,6 +280,21 @@ describe('handoffPrompt', () => {
     expect(prompt).toContain('Bash npm test')
   })
 
+  it('puts a note given as the last message into the prompt whole, past the last message cut (BTN-2124)', () => {
+    const note = `# Handoff note\n${'Done: the parser. '.repeat(600)}\nNext: npm test.`
+    const prompt = handoffPrompt('ABC-1', session({ lastMessage: `${note}\nCHECKPOINT:`, checkpoint: '', note }), 'checkpoint', 'en', 'main', false, [], true, note)
+    expect(note.length).toBeGreaterThan(6000)
+    expect(prompt).toContain(note)
+    expect(prompt.split('# Handoff note')).toHaveLength(2)
+  })
+
+  it('does not repeat a message note as the last message when the session went on talking without a checkpoint', () => {
+    const note = '# Handoff note\nDone: the parser.'
+    const prompt = handoffPrompt('ABC-1', session({ recent: [line('Bash npm test')], lastMessage: note, note }), 'limit', 'en', 'main', false, [], true, note)
+    expect(prompt.split('Done: the parser.')).toHaveLength(2)
+    expect(prompt).toContain('Bash npm test')
+  })
+
   it('says nothing of a handoff note when there is none', () => {
     expect(handoff('ABC-1', session())).not.toContain('handoff')
   })

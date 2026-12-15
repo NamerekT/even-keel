@@ -11,6 +11,17 @@ export const KEPT = "handoff_write";
 const OWN_NOTE = /^\.temp\/handoff(?:-[A-Za-z0-9._-]+)?\.md$/;
 const NOTE_PATH = /(^|\/)\.temp\/handoff(?:-[A-Za-z0-9._-]+)?\.md$/;
 
+// The first line of a note given as the turn's last message (BTN-2124), as `NOTE_HEAD` in src/sessions/transcript.ts.
+export const NOTE_HEAD = "# Handoff note";
+const NOTE_HEAD_LINE = /^(?:#{1,6}[ \t]*|[*_]{1,3})Handoff note(?![A-Za-z])/i;
+const STATUS_LINE = /^[ \t]*status:[ \t]*\S/i;
+
+/** Whether a message is a handoff note under its head (`messageNoteOf` in src/sessions/transcript.ts). */
+export function isMessageNote(text) {
+  const head = (text ?? "").split("\n").find((line) => line.trim() !== "" && !STATUS_LINE.test(line));
+  return head !== undefined && NOTE_HEAD_LINE.test(head.trim());
+}
+
 export function hasMark(text) {
   const last = (text ?? "").trimEnd().split("\n").pop() ?? "";
   return MARK.test(last.trim());

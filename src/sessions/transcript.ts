@@ -64,6 +64,11 @@ const WRAP_UP_TEXT = 'Usage limit reached: Claude Code told the session to wrap 
 const REMOTE_DROPPED = 'Remote Control disconnected'
 // The path is optional (BTN-1046): a note kept through `handoff_write` has none.
 const CHECKPOINT_LINE = /^[`*_]*CHECKPOINT:[`*_]*(?:\s*[`*_]*([^`*\s][^`*]*?))?[`*_]*$/
+/** The first line of a handoff note given as the turn's last message (BTN-2124), as the checkpoint request names it. */
+export const NOTE_HEAD = '# Handoff note'
+const NOTE_HEAD_LINE = /^(?:#{1,6}[ \t]*|[*_]{1,3})Handoff note(?![A-Za-z])/i
+/** As much of a note as the hub keeps (`HANDOFF_NOTE_LIMIT`). */
+const NOTE_LIMIT = 512 * 1024
 const PULL_REQUEST_LINE = /^[`*_]*PULL REQUEST:[`*_]*\s*[`*_]*([^`*\s][^`*]*?)[`*_]*$/
 const NO_CHANGES_LINE = /^([`*_]*)NO CHANGES:([`*_]*)(.*)$/
 // The mark of a project without git (BTN-883); what follows it is optional.
@@ -97,6 +102,7 @@ export class TranscriptFold {
   private wrapUp: TranscriptSummary['apiError'] = null
   private lastMessage: string | null = null
   private checkpoint: string | null = null
+  private note: string | null = null
   private pullRequest: string | null = null
   private noChanges: string | null = null
   /** The `AskUserQuestion` call that has no result yet. */
@@ -254,6 +260,7 @@ export class TranscriptFold {
       apiError: this.apiError ?? this.wrapUp,
       lastMessage: this.lastMessage,
       checkpoint: this.checkpoint,
+      ...(this.note !== null && { note: this.note }),
       pullRequest: this.pullRequest,
       noChanges: this.noChanges,
       asking: this.openAsk !== null,
@@ -314,10 +321,12 @@ export class TranscriptFold {
         this.addAction({ at, kind: 'text', text })
         this.lastMessage = (block.text ?? '').trim().slice(0, MESSAGE_LIMIT)
         this.checkpoint = checkpointOf(block.text ?? '')
+        this.note = messageNoteOf(block.text ?? '') ?? this.note
         this.pullRequest = pullRequestOf(block.text ?? '')
         this.noChanges = noChangesOf(block.text ?? '')
       } else if (block.type === 'tool_use' && typeof block.name === 'string') {
         this.checkpoint = null
+        this.note = null
         this.pullRequest = null
         this.noChanges = null
         const input = block.input ?? {}
@@ -650,6 +659,19 @@ function writtenTtl(usage: Usage): CacheTtl | null {
 export function checkpointOf(text: string): string | null {
   const found = CHECKPOINT_LINE.exec(lastLine(text))
   return found === null ? null : (found[1] ?? '')
+}
+
+/**
+ * The handoff note a response gives as its text (BTN-2124): its first line, a `status: …` line aside, is the head
+ * `NOTE_HEAD` in any markdown, and the closing `CHECKPOINT` line is not part of it. Null — not a note, or only the head.
+ * Not cut to `MESSAGE_LIMIT`: the whole note goes into the next session's prompt.
+ */
+export function messageNoteOf(text: string): string | null {
+  const lines = text.trim().split('\n')
+  const head = lines.findIndex((line) => line.trim() !== '' && statusLineIn(line) === null)
+  if (head < 0 || !NOTE_HEAD_LINE.test(lines[head]!.trim())) return null
+  const body = lines.slice(head, checkpointOf(text) === null ? lines.length : -1)
+  return body.length < 2 || body.slice(1).join('').trim() === '' ? null : body.join('\n').trim().slice(0, NOTE_LIMIT)
 }
 
 /** The path a response's last line `PULL REQUEST: <path>` names. */

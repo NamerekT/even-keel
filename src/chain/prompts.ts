@@ -1,8 +1,7 @@
 import type { Language } from '../language.js'
 import { SESSION_MARK } from '../review/model.js'
 import { fill } from '../sessions/prompt.js'
-import { MESSAGE_LIMIT } from '../sessions/transcript.js'
-import { HANDOFF_TOOL } from '../taskmcp/tools.js'
+import { MESSAGE_LIMIT, NOTE_HEAD } from '../sessions/transcript.js'
 import { closeFence } from './fence.js'
 import type { ReturnReason } from './model.js'
 import { USER_MESSAGE_HEAD } from './user-message.js'
@@ -154,10 +153,10 @@ export interface PromptTexts {
   /** The rules of the session that resolves a carry. */
   carryRules: (main: string) => string
   /**
-   * What the chat's `/handoff` asks the session for (BTN-557); `extra` — the user's words after the command, `note` —
-   * the task's note (`noteFileOf`, BTN-964), or `HANDOFF_TOOL` when the session keeps it with Even Keel (BTN-1046).
+   * What the chat's `/handoff` asks the session for (BTN-557): the note as the turn's last message under `NOTE_HEAD`
+   * (BTN-2124), whatever note the task has; `extra` — the user's words after the command.
    */
-  handoff: (extra: string | null, note: string) => string
+  handoff: (extra: string | null) => string
 }
 
 /** A release project's carry git could not merge, as its session is told (BTN-369). */
@@ -328,12 +327,9 @@ export const PROMPTS: Record<Language, PromptTexts> = {
     moved: (machine, branch) =>
       fill`Продолжение: задачу перенесли сюда с машины ${machine}, которая пропала. Рабочее дерево восстановлено из отправленной ветки ${branch}: в нём всё, что та машина успела отправить, а несохранённое после последней передачи потеряно. Сверься с git log и описанием задачи.`,
     begin: (main) => fill`- Начни с git status, git log ${main}..HEAD и описания задачи.`,
-    handoff: (extra, note) => {
+    handoff: (extra) => {
       const what = 'что сделано, что осталось, текущие гипотезы, что уже пробовали и отбросили, важные файлы и символы, точная следующая команда'
-      const ask =
-        note === HANDOFF_TOOL
-          ? fill`Пользователь из чата Even Keel просит передать задачу новой сессии. Оставь рабочее дерево как есть (коммитить не нужно), передай записку инструментом задач \`${HANDOFF_TOOL}\` — ${what} — и закончи ход последней строкой \`CHECKPOINT:\` без пути. Новая сессия продолжит работу по этой записке.`
-          : fill`Пользователь из чата Even Keel просит передать задачу новой сессии. Оставь рабочее дерево как есть (коммитить не нужно), запиши \`${note}\` в корне рабочего дерева — ${what} — и закончи ход последней строкой \`CHECKPOINT: ${note}\`. Новая сессия продолжит работу по этой записке.`
+      const ask = fill`Пользователь из чата Even Keel просит передать задачу новой сессии. Оставь рабочее дерево как есть (коммитить не нужно) и закончи ход запиской о передаче последним сообщением: первая строка \`${NOTE_HEAD}\`, затем ${what}, последняя строка — \`CHECKPOINT:\` одна. Инструмент для неё не вызывай и отдельный отчёт не пиши: Even Keel отдаст это сообщение новой сессии целиком.`
       return extra === null ? ask : fill`${ask}\n\nК просьбе пользователь добавил — учти это в записке и в том, что делаешь до неё:\n${extra}`
     },
     recentSteps: 'Последние шаги прошлой сессии:',
@@ -523,12 +519,9 @@ export const PROMPTS: Record<Language, PromptTexts> = {
     moved: (machine, branch) =>
       fill`Continuation: the task was moved here from machine ${machine}, which is gone. The worktree was restored from the pushed branch ${branch}: it has what that machine managed to push, and whatever was left unpushed after the last handoff is lost. Check git log and the task description.`,
     begin: (main) => fill`- Start with git status, git log ${main}..HEAD and the task description.`,
-    handoff: (extra, note) => {
+    handoff: (extra) => {
       const what = 'what is done, what is left, the current hypotheses, what was already tried and ruled out, the files and symbols that matter, the exact next command'
-      const ask =
-        note === HANDOFF_TOOL
-          ? fill`The user asks from Even Keel's chat to hand the task over to a fresh session. Leave the working tree as it is (no commit needed), give the note to the tasks tool \`${HANDOFF_TOOL}\` — ${what} — and end your turn with a final line \`CHECKPOINT:\` alone, without a path. A fresh session picks the work up from that note.`
-          : fill`The user asks from Even Keel's chat to hand the task over to a fresh session. Leave the working tree as it is (no commit needed), write \`${note}\` at the root of the working tree — ${what} — and end your turn with a final line \`CHECKPOINT: ${note}\`. A fresh session picks the work up from that note.`
+      const ask = fill`The user asks from Even Keel's chat to hand the task over to a fresh session. Leave the working tree as it is (no commit needed) and end your turn with the handoff note as your last message: its first line \`${NOTE_HEAD}\`, then ${what}, and its last line \`CHECKPOINT:\` alone. Call no tool for it and write no report besides it: Even Keel gives that message whole to a fresh session.`
       return extra === null ? ask : fill`${ask}\n\nThe user adds to the request — take it into account in the note and in what you do before it:\n${extra}`
     },
     recentSteps: 'Last steps of the previous session:',

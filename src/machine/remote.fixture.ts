@@ -31,6 +31,8 @@ export function machineOf() {
     live: {} as Record<string, string>,
     /** Tasks whose session stopped: the machine still knows them, by session id. */
     stopped: {} as Record<string, string>,
+    /** By task, the stopped session's checkpoint and message note (BTN-2124). */
+    marks: {} as Record<string, { checkpoint: string | null; note: string | null }>,
     launches: [] as string[],
     gate: Promise.resolve() as Promise<void>,
     read: true,
@@ -69,7 +71,7 @@ export function machineOf() {
     shell: () => false,
     asked: () => null,
     limited: () => undefined,
-    handoff: (task: string) => (task in state.stopped ? { sessionId: state.stopped[task] } : undefined),
+    handoff: (task: string) => (task in state.stopped ? { sessionId: state.stopped[task], ...state.marks[task] } : undefined),
     sessionsRead: () => state.read,
     accountsRead: () => true,
     reportedTree: () => null,
@@ -94,6 +96,8 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
   await machineStore.agree(PROJECT, REPO)
   const log: string[] = []
   const snapshots: HandoffSnapshot[] = []
+  /** The message notes the hub kept: the task, the session and the note (BTN-2124). */
+  const notes: Array<[string, string, string | null | undefined]> = []
   /** What the hub's mailbox took from the machine: the task, the session, the text and the files. */
   const hubMail: Array<[string, string, string, string[]]> = []
   const journal: LaunchEntry[] = []
@@ -123,6 +127,7 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
     ...(note === undefined ? {} : { note }),
     ...(runsOf === undefined ? {} : { runsOf }),
     saveSnapshot: (snapshot) => void snapshots.push(snapshot),
+    keepNote: async (task, session) => void notes.push([task, session.sessionId, session.note]),
     mail: (task, sessionId, text, files) => void hubMail.push([task, sessionId, text, files]),
     assigned: (project, task) => assignments.assign(project, task, id),
     released: (project, task) => assignments.release(project, task),
@@ -199,5 +204,5 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
     })
     return { runner, end, moves }
   }
-  return { hub, hubStore, machineStore, wire, remote, port: remote.port(), state, local, log, snapshots, hubMail, journal, ran, boot, id, assignments, moved, liveElsewhere, queries, held: () => kept }
+  return { hub, hubStore, machineStore, wire, remote, port: remote.port(), state, local, log, snapshots, notes, hubMail, journal, ran, boot, id, assignments, moved, liveElsewhere, queries, held: () => kept }
 }

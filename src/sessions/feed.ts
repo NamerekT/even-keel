@@ -190,6 +190,11 @@ export interface TranscriptSummary {
   apiError: { kind: ApiErrorKind; text: string; at: string; notice?: Notice } | null
   lastMessage: string | null
   checkpoint: string | null
+  /**
+   * The handoff note the session gave as a message (`messageNoteOf`, BTN-2124): the latest one with no tool call after
+   * it, so a note followed only by a bare `CHECKPOINT:` reply is still found; absent — none.
+   */
+  note?: string
   /** The path of the last response's `PULL REQUEST: <path>` line: PR mode's mark of a task done (BTN-205). */
   pullRequest: string | null
   /** The reason of the last response's `NO CHANGES: <why>` line: a task done with nothing to merge (EKR-10); `''` — none given. */

@@ -1,5 +1,6 @@
 import type { Db, Queryable } from '../storage/database.js'
 import type { HandoffNote, NoteRefusal } from './handoff-note.js'
+import type { HandoffSession } from './relay.js'
 import type { HandoffSnapshot } from './snapshots.js'
 
 export { noteFrom, type HandoffNote, type NoteRefusal, type NoteText } from './handoff-note.js'
@@ -36,6 +37,27 @@ export async function keepHandoffNote(db: Db, note: HandoffNote): Promise<void> 
     'insert into handoff_notes (project_id, task, session_id, branch, machine_id, at, note) values ($1, $2, $3, $4, $5, $6, $7)',
     [note.project, note.task, note.sessionId, note.branch, note.machine, note.at, text],
   )
+}
+
+/**
+ * The note a session gave as its turn's last message, closed by the `CHECKPOINT` line (BTN-2124), as the hub keeps it;
+ * `undefined` — the turn did not end so.
+ */
+export function messageNote(session: HandoffSession, project: string, task: string, machine: string | null): HandoffNote | undefined {
+  const { sessionId, branch, note, checkpoint, lastReplyAt } = session
+  if (checkpoint === null || note == null || lastReplyAt === null) return undefined
+  return { project, task, sessionId, branch, machine, at: lastReplyAt, note }
+}
+
+/**
+ * Keeps a message note as `writeHandoffNote` does, unless the task's newest note is already this one: the machine's
+ * facts carry it again at every connection.
+ */
+export async function keepMessageNote(db: Db, note: HandoffNote): Promise<NoteRefusal | null> {
+  const last = await lastHandoffNote(db, note.project, note.task)
+  const text = note.note.slice(0, HANDOFF_NOTE_LIMIT)
+  if (last?.sessionId === note.sessionId && last.note === text) return null
+  return writeHandoffNote(db, note)
 }
 
 /** The task's newest note; `undefined` — none was written. */

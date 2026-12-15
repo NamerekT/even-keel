@@ -46,11 +46,13 @@ describe('a skill the session expands', () => {
 })
 
 describe('commandPrompt', () => {
-  it('turns /handoff into the request for a note and the CHECKPOINT line, in both languages', () => {
+  it('turns /handoff into the request for the note as the last message and the bare CHECKPOINT line, in both languages (BTN-2124)', () => {
     for (const language of ['en', 'ru'] as const) {
       const prompt = commandPrompt('/handoff', language)
-      expect(prompt).toContain('`.temp/handoff.md`')
-      expect(prompt).toContain('`CHECKPOINT: .temp/handoff.md`')
+      expect(prompt).toContain('`# Handoff note`')
+      expect(prompt).toContain('`CHECKPOINT:`')
+      expect(prompt).not.toContain('.temp/handoff.md')
+      expect(prompt).not.toContain('handoff_write')
       expect(prompt).not.toMatch(/^\/handoff/)
     }
     expect(commandPrompt('/handoff', 'ru')).toMatch(/^Пользователь из чата/)
@@ -66,12 +68,9 @@ describe('commandPrompt', () => {
     expect(en.endsWith('\npick option 1')).toBe(true)
   })
 
-  it('names the note of the task it is given, in both languages (BTN-964)', () => {
+  it('asks for the same message note whatever note file the task has', () => {
     for (const language of ['en', 'ru'] as const) {
-      const prompt = commandPrompt('/handoff', language, '.temp/handoff-ABC-12.md')
-      expect(prompt).toContain('`.temp/handoff-ABC-12.md`')
-      expect(prompt).toContain('`CHECKPOINT: .temp/handoff-ABC-12.md`')
-      expect(prompt).not.toContain('.temp/handoff.md')
+      expect(commandPrompt('/handoff', language, '.temp/handoff-ABC-12.md')).toBe(commandPrompt('/handoff', language))
     }
   })
 
@@ -99,7 +98,7 @@ describe('typedText', () => {
 describe('a chat command on its way', () => {
   it('reaches the session expanded and shows in the feed as typed', () => {
     const prompt = replyPrompt({ from: 'page', answers: {}, text: '/handoff выбираю вариант 1.', files: ['C:/w/.temp/inbox/a.png'] }, null, 'ru')
-    expect(prompt).toContain('CHECKPOINT: .temp/handoff.md')
+    expect(prompt).toContain('# Handoff note')
     expect(userLine('2026-10-30T10:00:00Z', prompt, null, (text) => text)).toEqual({
       at: '2026-10-30T10:00:00Z',
       kind: 'prompt',
@@ -108,9 +107,10 @@ describe('a chat command on its way', () => {
     })
   })
 
-  it('carries the note of the task the reply goes to', () => {
+  it('asks the reply to a task with its own note file for the message note too', () => {
     const prompt = replyPrompt({ from: 'page', answers: {}, text: '/handoff', files: [] }, null, 'en', '.temp/handoff-ABC-12.md')
-    expect(prompt).toContain('CHECKPOINT: .temp/handoff-ABC-12.md')
+    expect(prompt).toContain('# Handoff note')
+    expect(prompt).not.toContain('.temp/handoff-ABC-12.md')
   })
 
   it('stays as written in a tracker comment', () => {

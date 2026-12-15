@@ -418,6 +418,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 460 | [No push while the page is in front; a swiped notification stays gone](unverified/notify.md#no-push-while-the-page-is-in-front-a-swiped-notification-stays-gone-btn-2157) | "Browser and phone" in Chrome or Edge on a PC, Chrome on Android, the iPhone Home Screen app | Chrome shows its own "updated in the background", a swiped notification comes back as "Answered", or a closed one stays in the shade; answer on the page as before | — |
 | 461 | [The stored attribution refreshed in part on the live Tally server](unverified/sessions.md#the-stored-attribution-refreshed-in-part-on-the-live-tally-server-btn-2152) | installations with stats on, after Tally's step 30 | a response's `/stats` project differs from live `BASE`'s until the config changes; or the refresh takes seconds again | — |
 | 462 | [The hub's idle main thread after BTN-2153](unverified/platforms.md#the-hubs-idle-main-thread-after-btn-2153) | every hub, most of all one with many projects, task folders and built-in tasks | the event loop still blocks for a second every half minute and machines see the hub late; profile it again and compare | — |
+| 463 | [The handoff note as the session's last message](unverified/sessions.md#the-handoff-note-as-the-sessions-last-message-btn-2124) | every chain session asked for a checkpoint | the session keeps the note through the tool or a file and the extra request stays; a note without its line waits for a reply | — |
 
 ### Waiting for the event / not checked by choice
 

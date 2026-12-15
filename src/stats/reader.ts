@@ -338,7 +338,8 @@ const ARCHIVED = `select l.at, r.raw from lines l join line_raws r on r.uuid = l
 // $1 project keys. Requests are those of the main thread, numbered within the session; a successor is a
 // session started from a checkpoint note. The note is whatever a session spent from writing it to its end,
 // the recovery is what a successor spent before its first edit. A note is a write of the note file or a call of the
-// tasks server's handoff_write under any agent name of it (BTN-1240), as `isKept` in src/sessions/note.ts.
+// tasks server's handoff_write under any agent name of it (BTN-1240), as `isKept` in src/sessions/note.ts, or a text
+// under the note's head (BTN-2124, `messageNoteOf`), as `session_activity` keeps its start, flattened to one line.
 const CHECKPOINT = `
 with own as (
   select s.session_id, coalesce(s.launch_reason = 'checkpoint', false) as handed, split_part(st.task, '-', 1) as key
@@ -362,17 +363,28 @@ with own as (
   join reqs r on r.message_id = t.message_id
   where t.kept or t.name in ('Edit', 'Write', 'MultiEdit', 'NotebookEdit')
   group by r.session_id
+), said as (
+  select r.session_id, min(r.n) as note_n
+  from session_activity a
+  join reqs r on r.session_id = a.session_id and r.message_id = a.event->'message'->>'id'
+  where a.event->>'type' = 'assistant' and jsonb_typeof(a.event->'message'->'content') = 'array'
+    and exists (
+      select 1 from jsonb_array_elements(a.event->'message'->'content') b
+      where b->>'type' = 'text' and b->>'text' ~* '^(status:.*?)?(#{1,6} ?|[*_]{1,3})Handoff note([^a-z]|$)'
+    )
+  group by r.session_id
 ), per as (
   select o.session_id, o.key, o.handed,
     max(r.ctx) as peak,
     max(r.ctx) filter (where r.n = 15) as ctx15,
     sum(r.cost) filter (where r.n < m.edit_n) as recovery,
-    sum(r.cost) filter (where r.n >= m.note_n) as note,
+    sum(r.cost) filter (where r.n >= least(m.note_n, s.note_n)) as note,
     (array_agg(r.model order by r.n))[1] as model,
     (array_agg(r.price_model order by r.n))[1] as price_model
   from own o
   join reqs r on r.session_id = o.session_id
   left join marks m on m.session_id = o.session_id
+  left join said s on s.session_id = o.session_id
   group by o.session_id, o.key, o.handed
 ), total as (
   select key,

@@ -14,9 +14,9 @@
 // subagent runs in a session of its own, which Even Keel does not know, so it is left alone. Only `server` is
 // exported: OpenCode takes the module's exports for plugins.
 import { addressRefusal } from "../hooks/addressban.mjs";
-import { checkOf, checkpointNote, mailOf, noteAtEnd, outsiderHeld, reportCheck, STATE_DIR, standardsOf } from "../hooks/evenkeel.mjs";
+import { chainSession, checkOf, checkpointNote, mailOf, noteAtEnd, outsiderHeld, reportCheck, STATE_DIR, standardsOf } from "../hooks/evenkeel.mjs";
 import { gitRefusal } from "../hooks/gitban.mjs";
-import { hasMark, isKeptCall, isNotePath, markOf } from "../hooks/handoff.mjs";
+import { hasMark, isKeptCall, isMessageNote, isNotePath, markOf } from "../hooks/handoff.mjs";
 import { mailPost } from "../hooks/mailpost.mjs";
 import { mergeRefusal } from "../hooks/merges.mjs";
 import { callOf, clearGiven, due, givenStore, standardsAt } from "../hooks/standards.mjs";
@@ -84,7 +84,13 @@ export const server = async ({ client, directory }) => {
     },
     // Fires for every text part, also one followed by more tool calls: the line it adds there is not the turn's last.
     "experimental.text.complete": async (input, output) => {
-      if (!sinceNote.has(input?.sessionID) || typeof output?.text !== "string" || hasMark(output.text)) return;
+      if (typeof input?.sessionID !== "string" || typeof output?.text !== "string" || hasMark(output.text)) return;
+      // A note given as the message itself (BTN-2124): its line is the bare one.
+      if (isMessageNote(output.text)) {
+        if (await chainSession(input.sessionID).catch(() => false)) output.text = `${output.text.trimEnd()}\n\nCHECKPOINT:`;
+        return;
+      }
+      if (!sinceNote.has(input.sessionID)) return;
       const note = await noteAtEnd(input.sessionID).catch(() => null);
       if (note === null) return;
       output.text = `${output.text.trimEnd()}\n\n${markOf(note)}`;

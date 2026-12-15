@@ -174,6 +174,7 @@ export class SessionMonitor {
       recent: summary.feed,
       lastMessage: summary.lastMessage,
       checkpoint: summary.checkpoint,
+      ...(summary.note !== undefined && { note: summary.note }),
       pullRequest: summary.pullRequest,
       noChanges: summary.noChanges,
       warmMs: tracked.warmMs?.(summary.cache, this.options.apiKey(account)) ?? WARM_CACHE_MS,

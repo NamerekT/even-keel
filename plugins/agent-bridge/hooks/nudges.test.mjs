@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NOTE_HEAD } from "./handoff.mjs";
 import { markOf, nudge, planOf } from "./nudges.mjs";
 
 const marksOf = (plan, sizes) => sizes.map((size) => markOf(size, plan));
@@ -15,7 +16,6 @@ describe("planOf", () => {
       handoffs: 0,
       held: false,
       off: false,
-      note: ".temp/handoff.md",
     });
   });
 
@@ -107,25 +107,17 @@ describe("nudge", () => {
     expect(nudge(326_000, 300_000, plan)).toMatch(/You were already asked/);
   });
 
-  it("names the note Even Keel gives for the task, the shared one otherwise (BTN-964)", () => {
-    const own = planOf({}, { first: 200_000, source: "default", handoffs: 0, note: ".temp/handoff-ABC-12.md" });
-    for (const last of [0, 200_000]) {
-      const text = nudge(251_000, last, own);
-      expect(text).toContain("write `.temp/handoff-ABC-12.md`");
-      expect(text).toContain("`CHECKPOINT: .temp/handoff-ABC-12.md`");
-      expect(text).not.toContain(".temp/handoff.md");
-    }
-    expect(nudge(201_000, 0, planOf({}, null))).toContain("`CHECKPOINT: .temp/handoff.md`");
-    expect(planOf({}, { first: 200_000, source: "default", handoffs: 0, note: "../../secrets.md" }).note).toBe(".temp/handoff.md");
-  });
-
-  it("asks for the note through the tasks tool and a bare CHECKPOINT line when Even Keel names it (BTN-1046)", () => {
-    const kept = planOf({}, { first: 200_000, source: "default", handoffs: 0, note: "handoff_write" });
-    for (const last of [0, 200_000]) {
-      const text = nudge(251_000, last, kept);
-      expect(text).toContain("tasks tool `handoff_write`");
-      expect(text).toContain("`CHECKPOINT:` alone");
-      expect(text).not.toContain(".temp/handoff");
+  it("asks for the note as the turn's last message under its head, whatever note Even Keel names (BTN-2124)", () => {
+    for (const note of [undefined, ".temp/handoff-ABC-12.md", "handoff_write"]) {
+      const plan = planOf({}, { first: 200_000, source: "default", handoffs: 0, note });
+      for (const last of [0, 200_000]) {
+        const text = nudge(251_000, last, plan);
+        expect(text).toContain(`first line \`${NOTE_HEAD}\``);
+        expect(text).toContain("`CHECKPOINT:` alone");
+        expect(text).toContain("Call no tool for it");
+        expect(text).not.toContain(".temp/handoff");
+        expect(text).not.toContain("handoff_write");
+      }
     }
   });
 });

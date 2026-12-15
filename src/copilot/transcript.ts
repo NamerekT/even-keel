@@ -8,6 +8,7 @@ import { isTransientError } from '../sessions/transient.js'
 import {
   callFacts,
   checkpointOf,
+  messageNoteOf,
   failureText,
   MESSAGE_LIMIT,
   noChangesOf,
@@ -146,6 +147,7 @@ export class CopilotFold {
   private apiError: TranscriptSummary['apiError'] = null
   private lastMessage: string | null = null
   private checkpoint: string | null = null
+  private note: string | null = null
   private pullRequest: string | null = null
   private noChanges: string | null = null
   private firstActivityAt: string | null = null
@@ -254,6 +256,7 @@ export class CopilotFold {
       apiError: this.asks.open === null ? this.apiError : null,
       lastMessage: this.lastMessage,
       checkpoint: this.checkpoint,
+      ...(this.note !== null && { note: this.note }),
       pullRequest: this.pullRequest,
       noChanges: this.noChanges,
       asking: this.asks.open !== null,
@@ -327,6 +330,7 @@ export class CopilotFold {
     this.addAction({ at, kind: 'text', text })
     this.lastMessage = content.trim().slice(0, MESSAGE_LIMIT)
     this.checkpoint = checkpointOf(content)
+    this.note = messageNoteOf(content) ?? this.note
     this.pullRequest = pullRequestOf(content)
     this.noChanges = noChangesOf(content)
   }
@@ -337,9 +341,10 @@ export class CopilotFold {
     this.lastReplyAt = at
     this.apiError = null
     this.checkpoint = null
+    this.note = null
     this.pullRequest = null
     this.noChanges = null
-    const id = typeof call.toolCallId === 'string' ? call.toolCallId : undefined
+    const id =typeof call.toolCallId === 'string' ? call.toolCallId : undefined
     const lines = tool === 'apply_patch' ? patchCalls(call.arguments) : [claudeCall(tool, record(call.arguments) ?? {})]
     for (const { name, input, size } of lines) {
       const line: FeedLine = { at, kind: 'tool', text: describeTool(name, input, this.workdir ?? undefined) }

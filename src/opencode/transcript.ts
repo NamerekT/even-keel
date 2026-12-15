@@ -8,6 +8,7 @@ import { englishOf, notice } from '../notice/notice.js'
 import {
   callFacts,
   checkpointOf,
+  messageNoteOf,
   failureText,
   MESSAGE_LIMIT,
   noChangesOf,
@@ -109,6 +110,7 @@ class SessionFold {
   private apiError: TranscriptSummary['apiError'] = null
   private lastMessage: string | null = null
   private checkpoint: string | null = null
+  private note: string | null = null
   private pullRequest: string | null = null
   private noChanges: string | null = null
   private firstActivityAt: string | null = null
@@ -165,6 +167,7 @@ class SessionFold {
       apiError: this.asks.open === null ? this.apiError : null,
       lastMessage: this.lastMessage,
       checkpoint: this.checkpoint,
+      ...(this.note !== null && { note: this.note }),
       pullRequest: this.pullRequest,
       noChanges: this.noChanges,
       asking: this.asks.open !== null,
@@ -253,6 +256,7 @@ class SessionFold {
       this.addAction({ at, kind: 'text', text })
       this.lastMessage = part.text.trim().slice(0, MESSAGE_LIMIT)
       this.checkpoint = checkpointOf(part.text)
+      this.note = messageNoteOf(part.text) ?? this.note
       this.pullRequest = pullRequestOf(part.text)
       this.noChanges = noChangesOf(part.text)
       return
@@ -262,9 +266,10 @@ class SessionFold {
     this.lastReplyAt = at
     this.apiError = null
     this.checkpoint = null
+    this.note = null
     this.pullRequest = null
     this.noChanges = null
-    const state = record(part.state) ?? {}
+    const state =record(part.state) ?? {}
     const { name, input } = claudeCall(part.tool, record(state.input) ?? {})
     const line: FeedLine = { at, kind: 'tool', text: describeTool(name, input, this.workdir ?? undefined) }
     if (name === SHELL && typeof input.command === 'string') {

@@ -422,9 +422,10 @@ export class Handovers {
     // A project without git: its folder may sit inside another repository, whose worktree is not the session's.
     const located = this.deps.plain?.(task) === true ? session : await this.deps.machine.locate(session)
     const { source, failed } = this.sourceOf(task, located)
-    const { transcript, recent, lastMessage, checkpoint } = source
-    const from = source === located ? located : { ...located, transcript, recent, lastMessage, checkpoint }
-    const kept = noteFrom(this.deps.note?.(task), source.sessionId)
+    const { transcript, recent, lastMessage, checkpoint, note } = source
+    const from = source === located ? located : { ...located, transcript, recent, lastMessage, checkpoint, note }
+    // The note of the turn's last message is the session's latest; a `handoff_write` after it has cleared it (BTN-2124).
+    const kept = note ?? noteFrom(this.deps.note?.(task), source.sessionId)
     const machine = this.deps.logbook?.(task, source.sessionId)
     const logbook = machine === undefined ? null : { sessionId: source.sessionId, machine }
     const prompt = handoffPrompt(task, from, reason, this.deps.promptLanguage(task), this.deps.mainBranch(task), this.deps.pullRequests?.(task) ?? false, failed, this.deps.plain?.(task) !== true, kept, logbook)

@@ -111,7 +111,7 @@ Switching the account in the header does not move a task that runs on another pr
 
 ### On a full context, or when you ask
 
-The same handoff happens when you press **New session** on the page, and when a session ends its turn with a `CHECKPOINT: <path to a note>` line. Even Keel's plugin asks for that note once the context grows past the handoff threshold (**Checkpoint threshold** on the page): 200k tokens until the project's statistics give a better one. A task already handed over three times is asked only from 300k.
+The same handoff happens when you press **New session** on the page, and when a session ends its turn with a handoff note and a `CHECKPOINT:` line: the note is the session's last message, headed `# Handoff note`, and the fresh session gets it whole in its prompt. Even Keel's plugin asks for that note once the context grows past the handoff threshold (**Checkpoint threshold** on the page): 200k tokens until the project's statistics give a better one. A task already handed over three times is asked only from 300k.
 
 **Checkpoint thresholds, % of the window** cap these numbers for a session with a small context window: the first ask comes at most at 72% of the window, later asks at 85%, the hard limit of a task with many handoffs at 95%. A share only lowers a threshold, never raises it. For Claude Code the later asks also stay before the point where it would compact its context by itself, about 32k tokens short of the window. A threshold set in tokens by hand ignores the shares.
 

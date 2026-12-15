@@ -7,7 +7,8 @@ import type { CliSourceName } from '../agent/cli-state.js'
 import type { LaunchEntry } from '../chain/dispatcher.js'
 import { launchLine } from '../chain/log.js'
 import { sessionLaunchMachine, withLaunchMachine } from '../chain/launches.js'
-import { fileNote, keepHandoffNote, lastHandoffNote } from '../chain/handoff-notes.js'
+import { fileNote, keepHandoffNote, keepMessageNote, lastHandoffNote, messageNote } from '../chain/handoff-notes.js'
+import type { HandoffSession } from '../chain/relay.js'
 import { saveSnapshot } from '../chain/snapshots.js'
 import { AccountPolls } from '../limits/polls.js'
 import { AccountIdentities } from '../limits/identity.js'
@@ -312,6 +313,12 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     },
     audit: (project: string) => ctx.protectionAudit.check(project),
     note: (project: string, task: string) => lastHandoffNote(ctx.db, project, task),
+    keepNote: async (task: string, session: HandoffSession) => {
+      const project = ctx.launches.findLast((entry) => entry.sessionId === session.sessionId)?.project ?? ctx.projectOf(task)
+      const note = project === undefined ? undefined : messageNote(session, project, task, machine())
+      const refused = note === undefined ? null : await keepMessageNote(ctx.db, note)
+      if (refused !== null) log(`machine: the handoff note of ${task} from session ${session.sessionId} is not kept: ${refused}`)
+    },
     saveSnapshot: async (snapshot: HandoffSnapshot) => {
       await saveSnapshot(ctx.db, snapshot)
       const note = fileNote(snapshot, ctx.projectOf(snapshot.task), machine())

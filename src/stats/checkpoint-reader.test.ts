@@ -7,7 +7,7 @@ import type { CheckpointMeasure } from './checkpoint.js'
 import type { StatsAnswer } from './model.js'
 import { StatsReader } from './reader.js'
 
-// The calibration's `note` starts at the session's first note, a file or a `handoff_write` call (BTN-1240).
+// The calibration's `note` starts at the session's first note: a file, a `handoff_write` call (BTN-1240) or a note message (BTN-2124).
 
 const proxy = vi.hoisted(() => ({ query: null as null | ((sql: string, params?: unknown[]) => Promise<unknown>) }))
 vi.mock('pg', () => ({ default: { Client: class {}, Pool: class {
@@ -39,6 +39,12 @@ const session = async (id: string, dollars: [number, number, number], tool: stri
     [`${id}-tool`, id, `${id}-1`, tool, brief])
 }
 
+/** A text the session gave in its response `message`, as `session_activity` keeps its start (BTN-2124). */
+const said = async (id: string, message: string, text: string) => {
+  const event = { type: 'assistant', message: { id: message, content: [{ type: 'text', text }] } }
+  await db.query(`insert into session_activity (uuid, session_id, at, event) values ($1, $2, '2026-11-03T12:02:00Z', $3)`, [`${message}-text`, id, JSON.stringify(event)])
+}
+
 beforeAll(async () => {
   db = await PGlite.create()
   await migrate(pgliteDb(db))
@@ -49,14 +55,18 @@ beforeAll(async () => {
   await session('dotted', [1, 3, 4], 'tasks.handoff_write', '')
   await session('underscored', [1, 5, 3], 'tasks_handoff_write', '')
   await session('other', [1, 9, 9], 'mcp__tasks__handoff_write_old', '')
+  await session('said', [1, 9, 6], 'Read', 'src/a.ts')
+  await said('said', 'said-2', 'status: handing over # Handoff note Done: the parser. CHECKPOINT:')
+  await session('chatted', [1, 9, 9], 'Read', 'src/a.ts')
+  await said('chatted', 'chatted-2', 'The handoff note is not needed yet.')
   await syncPrices(db)
 }, 30_000)
 
 afterAll(async () => { await db?.close() })
 
-it('measures the note from a handoff_write call under any agent name of it, as from the note file', async () => {
-  // Notes of $5, $6, $7 and $8; the tool of another name keeps no note.
-  expect((await measure()).note).toBeCloseTo(6.5)
+it('measures the note from a handoff_write call under any agent name of it, as from the note file and a note message', async () => {
+  // Notes of $5, $6, $6, $7 and $8; the tool of another name and a text not under the head keep no note.
+  expect((await measure()).note).toBeCloseTo(6)
 })
 
 it('takes no handoff_write call for the first edit of the recovery', async () => {

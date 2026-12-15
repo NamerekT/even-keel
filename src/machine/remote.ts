@@ -37,6 +37,8 @@ export interface RemoteDeps {
   audit?: (project: string) => Promise<void>
   /** The task's newest handoff note (`lastHandoffNote`, BTN-1046): sent with a move that may hand the task over. */
   note?: (project: string, task: string) => Promise<NoteText | undefined>
+  /** Keeps the note a session of the task gave as its turn's last message (`HandoffSession.note`, BTN-2124). */
+  keepNote?: (task: string, session: HandoffSession) => Promise<void>
   /** Keeps a handoff snapshot the machine sent; a throw leaves the event with the machine, which sends it again. */
   saveSnapshot: (snapshot: HandoffSnapshot) => Promise<void> | void
   record?: (event: MachineEvent) => Promise<void>
@@ -110,6 +112,8 @@ export class RemoteMachine {
   private gate: { opened: Promise<void>; open: () => void } | undefined
   /** Told each time a call stops waiting for its result (`idle`). */
   private readonly eased = new Set<() => void>()
+  /** By task, the message note last handed to `keepNote`: a post that repeats it hands nothing. */
+  private readonly notesKept = new Map<string, { sessionId: string; note: string }>()
 
   constructor(private readonly deps: RemoteDeps) {}
 
@@ -328,6 +332,7 @@ export class RemoteMachine {
         this.unsquared = true
         this.square()
         this.tellPins()
+        this.keepNotes()
         this.deps.changed?.()
       },
       event: (machine, event) => (this.mine(machine) ? this.event(event) : undefined),
@@ -354,6 +359,27 @@ export class RemoteMachine {
       log(from === undefined
         ? `machine: ${task} has a live session on machine ${machine} and no row in machine_tasks, it is added`
         : `machine: ${task} has a live session on machine ${machine} and was ${from}'s in machine_tasks, it is ${machine}'s now`)
+    }
+  }
+
+  /**
+   * A turn that ended with its note as the last message and the `CHECKPOINT` line (BTN-2124): the hub keeps the note at
+   * once, not at the handoff, so a machine that dies before it does not take the note along.
+   */
+  private keepNotes(): void {
+    const { keepNote, log } = this.deps
+    const tasks = this.mirror?.facts?.tasks
+    if (keepNote === undefined || tasks === undefined) return
+    for (const [task, facts] of Object.entries(tasks)) {
+      const session = facts.handoff
+      if (session === undefined || session.checkpoint === null || session.note == null) continue
+      const kept = this.notesKept.get(task)
+      if (kept?.sessionId === session.sessionId && kept.note === session.note) continue
+      this.notesKept.set(task, { sessionId: session.sessionId, note: session.note })
+      keepNote(task, session).catch((error: unknown) => {
+        this.notesKept.delete(task)
+        log(`machine: the handoff note of ${task} from session ${session.sessionId} was not kept: ${String(error)}`)
+      })
     }
   }
 
@@ -427,6 +453,7 @@ export class RemoteMachine {
       this.mirror = { boot, rev, facts: applyPatch(this.mirror.facts, patch) }
       this.square()
       this.tellPins()
+      this.keepNotes()
       this.deps.changed?.()
     } else if (event.type === DONE_EVENT) {
       const done = payload as unknown as CommandDone

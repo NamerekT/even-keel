@@ -34,13 +34,22 @@ function saveMark(sessionId, mark) {
   writeFileSync(join(STATE_DIR, `${sessionId}.json`), JSON.stringify({ mark }));
 }
 
-/** null — Even Keel did not start this session, or does not know its context yet. */
-async function askCheckpoint(sessionId) {
+/** Even Keel's checkpoint answer for the session; null — Even Keel did not start it (404) or is not there. */
+async function checkpointAnswer(sessionId) {
   const url = `${base()}/api/sessions/${encodeURIComponent(sessionId)}/checkpoint`;
   const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
-  if (!response.ok) return null;
-  const answer = await response.json();
+  return response.ok ? response.json() : null;
+}
+
+/** null — Even Keel did not start this session, or does not know its context yet. */
+async function askCheckpoint(sessionId) {
+  const answer = await checkpointAnswer(sessionId);
   return typeof answer?.context === "number" ? answer : null;
+}
+
+/** Whether Even Keel started the session: only its chain hands a task over by the CHECKPOINT line. */
+export async function chainSession(sessionId) {
+  return (await checkpointAnswer(sessionId)) !== null;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite'
 import { describe, expect, it } from 'vitest'
-import { keepHandoffNote, lastHandoffNote, noteFrom, writeHandoffNote, type HandoffNote } from '../chain/handoff-notes.js'
+import { keepHandoffNote, keepMessageNote, lastHandoffNote, messageNote, noteFrom, writeHandoffNote, type HandoffNote } from '../chain/handoff-notes.js'
 import { forgetProjectRows } from '../chain/store.js'
 import { insertRows, rowsOf } from './copy.js'
 import { ABC, fixture, readsWhole, schemaOf } from './database.fixture.js'
@@ -65,6 +65,29 @@ describe('handoff notes', { timeout: 120_000 }, () => {
       expect((await lastHandoffNote(db, ABC, 'ABC-2'))?.sessionId).toBe(OLDER)
       await forgetProjectRows(db, ABC)
       expect(await lastHandoffNote(db, ABC, 'ABC-2')).toBeUndefined()
+    } finally {
+      await Promise.all([frozen.close(), db.close()])
+    }
+  })
+
+  it('keeps a note given as the last message once, however often the machine reports it (BTN-2124)', async () => {
+    const frozen = await PGlite.create()
+    const db = await openDatabase(undefined)
+    try {
+      await frozen.exec(fixture(53))
+      for (const step of STEPS.slice(51)) await frozen.exec(step)
+      await insertRows(db, await rowsOf(frozen))
+      const count = async () => (await db.query<{ n: number }>('select count(*)::int as n from handoff_notes')).rows[0]!.n
+      const before = await count()
+      const session = { sessionId: CURRENT, branch: 'abc-2/parser', note: '# Handoff note\nNext: npm test', checkpoint: '', lastReplyAt: '2026-10-01T12:00:00.000Z' }
+      const given = messageNote({ ...session, workdir: '', transcript: null, recent: [], lastMessage: null } as never, ABC, 'ABC-2', MACHINE)!
+      expect(given).toMatchObject({ project: ABC, task: 'ABC-2', at: '2026-10-01T12:00:00.000Z', note: '# Handoff note\nNext: npm test' })
+      expect(await keepMessageNote(db, given)).toBeNull()
+      expect(await keepMessageNote(db, given)).toBeNull()
+      expect(await count()).toBe(before + 1)
+      expect((await lastHandoffNote(db, ABC, 'ABC-2'))?.note).toBe('# Handoff note\nNext: npm test')
+      expect(messageNote({ ...session, checkpoint: null } as never, ABC, 'ABC-2', MACHINE)).toBeUndefined()
+      expect(messageNote({ ...session, note: null } as never, ABC, 'ABC-2', MACHINE)).toBeUndefined()
     } finally {
       await Promise.all([frozen.close(), db.close()])
     }

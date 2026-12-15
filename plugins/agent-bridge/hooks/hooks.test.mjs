@@ -132,6 +132,17 @@ describe.each(Object.entries(agents))("hooks on %s input", (_agent, input) => {
     expect((await run("checkpoint-mark.mjs", stop(session, "Kept.\n\nCHECKPOINT:"))).stdout).toBe("");
   });
 
+  it("asks for the bare CHECKPOINT line after a note given as the last message, only in Even Keel's session (BTN-2124)", async () => {
+    const session = sessionOf();
+    const note = "status: handing over\n# Handoff note\n\nDone: the parser.\nNext: npm test.";
+    expect(await run("checkpoint-mark.mjs", stop(session, note))).toEqual({ code: 0, stdout: "" });
+    answers.set(`/api/sessions/${session}/checkpoint`, checkpoint(205_000));
+    const blocked = JSON.parse((await run("checkpoint-mark.mjs", stop(session, note))).stdout);
+    expect(blocked).toMatchObject({ decision: "block", reason: expect.stringMatching(/handoff note.*the line `CHECKPOINT:`,/s) });
+    expect((await run("checkpoint-mark.mjs", stop(session, `${note}\n\nCHECKPOINT:`))).stdout).toBe("");
+    expect((await run("checkpoint-mark.mjs", stop(session, "Handoff note: nothing yet."))).stdout).toBe("");
+  });
+
   it("lets a turn stop that wrote no note, and any turn without Even Keel", async () => {
     const session = sessionOf();
     expect(await run("checkpoint-mark.mjs", stop(session, "Done."))).toEqual({ code: 0, stdout: "" });
@@ -548,6 +559,15 @@ describe("the OpenCode plugin", () => {
     const output = { title: filePath, output: "Wrote file successfully.", metadata: {} };
     return after({ tool: "write", sessionID: session, callID: "call_4", args: { filePath, content: "# Handoff" } }, output);
   };
+
+  it("ends a note given as the text with the bare CHECKPOINT line, only in Even Keel's session (BTN-2124)", async () => {
+    const session = sessionOf();
+    const note = "# Handoff note\n\nDone: the parser.";
+    expect(await text(session, note)).toBe(note);
+    answers.set(`/api/sessions/${session}/checkpoint`, checkpoint(205_000));
+    expect(await text(session, note)).toBe(`${note}\n\nCHECKPOINT:`);
+    expect(await text(session, `${note}\n\nCHECKPOINT:`)).toBe(`${note}\n\nCHECKPOINT:`);
+  });
 
   it("ends a turn's text with the CHECKPOINT line once the session wrote the note and Even Keel sees it at the end", async () => {
     const session = sessionOf();

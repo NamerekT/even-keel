@@ -11,6 +11,7 @@ import { isTransientError } from '../sessions/transient.js'
 import {
   callFacts,
   checkpointOf,
+  messageNoteOf,
   failureText,
   MESSAGE_LIMIT,
   noChangesOf,
@@ -64,6 +65,7 @@ export class RolloutFold {
   private apiError: TranscriptSummary['apiError'] = null
   private lastMessage: string | null = null
   private checkpoint: string | null = null
+  private note: string | null = null
   private pullRequest: string | null = null
   private noChanges: string | null = null
   private firstActivityAt: string | null = null
@@ -153,6 +155,7 @@ export class RolloutFold {
       apiError: this.asks.open === null ? this.apiError : null,
       lastMessage: this.lastMessage,
       checkpoint: this.checkpoint,
+      ...(this.note !== null && { note: this.note }),
       pullRequest: this.pullRequest,
       noChanges: this.noChanges,
       asking: this.asks.open !== null,
@@ -255,12 +258,14 @@ export class RolloutFold {
       this.addAction({ at, kind: 'text', text })
       this.lastMessage = message.trim().slice(0, MESSAGE_LIMIT)
       this.checkpoint = checkpointOf(message)
+      this.note = messageNoteOf(message) ?? this.note
       this.pullRequest = pullRequestOf(message)
       this.noChanges = noChangesOf(message)
       return
     }
     if (!tail) {
       this.checkpoint = null
+      this.note = null
       this.pullRequest = null
       this.noChanges = null
     }

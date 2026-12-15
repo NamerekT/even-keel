@@ -4,7 +4,7 @@ import { resetTimeOf } from '../limits/reset.js'
 import { fail } from '../notice/notice.js'
 import { WARM_CACHE_MS } from '../sessions/cache.js'
 import { fill } from '../sessions/prompt.js'
-import type { FeedLine } from '../sessions/transcript.js'
+import { messageNoteOf, type FeedLine } from '../sessions/transcript.js'
 import type { TaskBrief } from '../tracker/source.js'
 import { PROMPTS, type HandoffReason } from './prompts.js'
 
@@ -154,6 +154,8 @@ export interface HandoffSession {
   recent: FeedLine[]
   lastMessage: string | null
   checkpoint: string | null
+  /** The handoff note the session gave as a message (`TranscriptSummary.note`, BTN-2124); absent or `null` — none. */
+  note?: string | null
   /** The pull request description the last response's `PULL REQUEST: <path>` line names (BTN-205); absent or `null` — none. */
   pullRequest?: string | null
   /** The reason the last response's `NO CHANGES: <why>` line gives (EKR-10); absent or `null` — no mark. */
@@ -267,7 +269,7 @@ export function failedOf(session: HandoffSession): FailedSession {
 
 /**
  * `failed` — the sessions after `session` that failed before their first answer, oldest first; `kept` — the text of the
- * note `session` kept with Even Keel (BTN-1046, `noteFrom`): it goes into the prompt whole, and after a checkpoint it
+ * note `session` gave as its message (BTN-2124) or kept with Even Keel (BTN-1046, `noteFrom`): it goes into the prompt whole, and after a checkpoint it
  * stands alone, otherwise the session's last steps follow it. Without one a note file the checkpoint names is pointed at.
  * `logbook` — the session to read and its machine, when the project brings the logbook package (BTN-1781): the prompt
  * names it for `session_find`/`session_read` instead of the transcripts' paths, which hold only on that machine.
@@ -298,7 +300,8 @@ export function handoffPrompt(
   if (note !== null || (kept !== null && session.checkpoint !== null)) return lines.join('\n') + '\n'
   const steps = session.recent.filter(isStep).slice(-HANDOFF_STEPS)
   if (steps.length > 0) lines.push('', text.recentSteps, ...steps.map((line) => fill`- ${line.text}`))
-  if (session.lastMessage !== null) lines.push('', text.lastMessage, '', fill`${session.lastMessage.slice(0, HANDOFF_MESSAGE)}`)
+  const repeated = kept !== null && session.lastMessage !== null && messageNoteOf(session.lastMessage) === kept.trim()
+  if (session.lastMessage !== null && !repeated) lines.push('', text.lastMessage, '', fill`${session.lastMessage.slice(0, HANDOFF_MESSAGE)}`)
   return lines.join('\n') + '\n'
 }
 

@@ -294,6 +294,30 @@ describe('the machine port over the link', () => {
     expect(port.liveSession('ABC-3')).toBe('session-3')
   })
 
+  it('keeps the note a stopped session gave as its last message once, at the facts that bring it (BTN-2124)', async () => {
+    const { state, end, runner, notes } = await started()
+    state.stopped['ABC-1'] = 'session-1'
+    state.marks['ABC-1'] = { checkpoint: null, note: '# Handoff note\nNext: npm test' }
+    state.stopped['ABC-2'] = 'session-2'
+    state.marks['ABC-2'] = { checkpoint: '', note: null }
+    await runner.publish()
+    await tick()
+    expect(notes).toEqual([])
+    state.marks['ABC-1'] = { checkpoint: '', note: '# Handoff note\nNext: npm test' }
+    await runner.publish()
+    await tick()
+    state.live['ABC-3'] = 'session-3'
+    await runner.publish()
+    end.stop()
+    await end.start()
+    await tick()
+    expect(notes).toEqual([['ABC-1', 'session-1', '# Handoff note\nNext: npm test']])
+    state.marks['ABC-1'] = { checkpoint: '', note: '# Handoff note\nNext: the docs' }
+    await runner.publish()
+    await tick()
+    expect(notes.map(([, , note]) => note)).toEqual(['# Handoff note\nNext: npm test', '# Handoff note\nNext: the docs'])
+  })
+
   it('squares the tasks of the machine with its snapshot: a row of a task it no longer knows goes, a live session gets one', async () => {
     const { id, assignments, queries, state, end, log } = await started()
     end.stop()

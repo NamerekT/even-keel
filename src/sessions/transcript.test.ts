@@ -4,7 +4,7 @@ import { mailMessage } from './mail.js'
 import { shareOf } from './share.js'
 import { SIGN_IN_CONTINUE } from './signins.js'
 import { withToolHint } from './tool-hint.js'
-import { noChangesOf, TranscriptFold, withoutMark } from './transcript.js'
+import { MESSAGE_LIMIT, messageNoteOf, noChangesOf, TranscriptFold, withoutMark } from './transcript.js'
 
 const CWD = 'C:\\repos\\example-project'
 let clock = 0
@@ -822,6 +822,51 @@ describe('TranscriptFold', () => {
       expect(fold([assistant('m1', [text('**CHECKPOINT:**')])]).summary().checkpoint).toBe('')
       expect(fold([assistant('m1', [text('`CHECKPOINT:`')])]).summary().checkpoint).toBe('')
       expect(fold([assistant('m1', [text('CHECKPOINT:\nmore')])]).summary().checkpoint).toBeNull()
+    })
+  })
+
+  describe('handoff note as the last message (BTN-2124)', () => {
+    const prompt = (content: string) => JSON.stringify({ type: 'user', timestamp: at(), message: { role: 'user', content } })
+    const NOTE = '# Handoff note\n\n## Done\n- parser\n\n## Left\n- docs'
+
+    it('takes the note without its closing bare line, the line still marks the checkpoint', () => {
+      const summary = fold([assistant('m1', [text(`${NOTE}\n\nCHECKPOINT:`)])]).summary()
+      expect(summary.note).toBe(NOTE)
+      expect(summary.checkpoint).toBe('')
+    })
+
+    it('reads the head in any markdown and after a status line', () => {
+      expect(messageNoteOf('status: handing over\n**Handoff note**\nDone: all.\nCHECKPOINT:')).toBe('**Handoff note**\nDone: all.')
+      expect(messageNoteOf('## handoff note — BTN-1\nLeft: docs')).toBe('## handoff note — BTN-1\nLeft: docs')
+    })
+
+    it('knows no note without the head as the first line, or with the head alone', () => {
+      expect(messageNoteOf('Note kept.\n# Handoff note\nDone.\nCHECKPOINT:')).toBeNull()
+      expect(messageNoteOf('# Handoff notes of the week\nDone.')).toBeNull()
+      expect(messageNoteOf('# Handoff note\n\nCHECKPOINT:')).toBeNull()
+    })
+
+    it('keeps the note when the Stop hook makes the session add the forgotten bare line', () => {
+      const summary = fold([
+        assistant('m1', [text(NOTE)]),
+        prompt('Stop hook feedback: end the note with the line CHECKPOINT: alone'),
+        assistant('m2', [text('CHECKPOINT:')]),
+      ]).summary()
+      expect(summary.note).toBe(NOTE)
+      expect(summary.checkpoint).toBe('')
+    })
+
+    it('forgets the note once the session calls a tool after it', () => {
+      const summary = fold([assistant('m1', [text(NOTE), tool('mcp__tasks__handoff_write', { text: 'other' })]), assistant('m2', [text('CHECKPOINT:')])]).summary()
+      expect(summary.note).toBeUndefined()
+      expect(summary.checkpoint).toBe('')
+    })
+
+    it('keeps a note longer than the last message limit whole', () => {
+      const long = `# Handoff note\n${'x'.repeat(MESSAGE_LIMIT + 5000)}`
+      const summary = fold([assistant('m1', [text(`${long}\nCHECKPOINT:`)])]).summary()
+      expect(summary.note).toBe(long)
+      expect(summary.lastMessage?.length).toBe(MESSAGE_LIMIT)
     })
   })
 
