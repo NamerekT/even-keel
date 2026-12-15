@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { TALLY_DISABLED, TALLY_UNCHOSEN } from '../../../src/stats/mode.js'
 import type { StatsAnswer } from '../../../src/stats/model.js'
 import { t } from '../i18n/index.js'
-import { every } from '../live/background.js'
+import { every, whenInView } from '../live/background.js'
 import { openTab, SHARED_SCOPE } from '../pages/settingsStore.js'
 import { stepPath } from '../pages/setupSteps.js'
 import { issueLink } from '../state.js'
@@ -17,7 +17,7 @@ const REFRESH_MS = 5 * 60_000
 export type Loaded<T> = { key: string; answer: StatsAnswer<T> } | { key: string; failure: string }
 
 /**
- * A Tally answer for `key`, read again every 5 minutes. It is a background read and stays off the top bar (BTN-1257):
+ * A Tally answer for `key`, read again every 5 minutes while the tab is in view, on any device (BTN-2151). It is a background read and stays off the top bar (BTN-1257):
  * where it is shown says it is reading — a skeleton, the strip's own, a placeholder at the header's numbers.
  */
 export function useStatsAnswer<T>(key: string | null, load: () => Promise<StatsAnswer<T>>, refresh = true): Loaded<T> | null {
@@ -31,11 +31,15 @@ export function useStatsAnswer<T>(key: string | null, load: () => Promise<StatsA
         (answer) => alive && setLoaded({ key, answer }),
         (reason: unknown) => alive && setLoaded({ key, failure: reason instanceof Error ? reason.message : String(reason) }),
       )
-    void run()
-    const stop = refresh ? every(() => void run(), REFRESH_MS) : undefined
+    let poll: (() => void) | undefined
+    const first = whenInView(() => {
+      void run()
+      if (refresh) poll = every(() => void run(), REFRESH_MS, true)
+    })
     return () => {
       alive = false
-      stop?.()
+      first()
+      poll?.()
     }
   }, [key])
 

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { every, followView, later } from './background.js'
+import { every, followView, later, whenInView } from './background.js'
 
 let phone: boolean
 let shown: boolean
@@ -113,5 +113,64 @@ describe('later and every', () => {
     show(false)
     vi.advanceTimersByTime(15_000)
     expect(run).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps a quiet poll off in the background of a computer, reads once on a return past the due time', () => {
+    phone = false
+    const run = vi.fn()
+    stops.push(every(run, 5_000, true))
+    show(false)
+    vi.advanceTimersByTime(60_000)
+    expect(run).not.toHaveBeenCalled()
+    show(true)
+    expect(run).toHaveBeenCalledOnce()
+    vi.advanceTimersByTime(5_000)
+    expect(run).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves a quiet poll to its own time on an earlier return', () => {
+    phone = false
+    const run = vi.fn()
+    stops.push(every(run, 5_000, true))
+    show(false)
+    vi.advanceTimersByTime(2_000)
+    show(true)
+    expect(run).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(3_000)
+    expect(run).toHaveBeenCalledOnce()
+  })
+
+  it('leaves a plain poll of a computer as it was', () => {
+    phone = false
+    const run = vi.fn()
+    stops.push(every(run, 5_000))
+    show(false)
+    vi.advanceTimersByTime(5_000)
+    expect(run).toHaveBeenCalledOnce()
+  })
+})
+
+describe('whenInView', () => {
+  it('runs at once in view and at the first showing otherwise, one time', () => {
+    const run = vi.fn()
+    stops.push(whenInView(run))
+    expect(run).toHaveBeenCalledOnce()
+    run.mockClear()
+    show(false)
+    stops.push(whenInView(run))
+    expect(run).not.toHaveBeenCalled()
+    show(true)
+    expect(run).toHaveBeenCalledOnce()
+    show(false)
+    show(true)
+    expect(run).toHaveBeenCalledOnce()
+  })
+
+  it('does not run once cancelled', () => {
+    show(false)
+    const run = vi.fn()
+    whenInView(run)()
+    show(true)
+    expect(run).not.toHaveBeenCalled()
   })
 })

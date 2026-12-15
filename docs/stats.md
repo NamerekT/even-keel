@@ -228,6 +228,11 @@ The `/stats` page, its server and rule changes. The collector and the database t
 - **The cache.** A response is cached for 60 s, an error for 5 s; the page refreshes it every 5 minutes. A second call
   with the same key while the first is read waits for its answer instead of sending its own queries, so the badge and
   the page share one `period` (BTN-1178).
+- **A tab in the background does not read** (BTN-2151). `useStatsAnswer` reads again every 5 minutes only while the
+  tab is in view, on a computer too (the title's question count and the rest of the polls go on as they were): a read
+  due in the background runs at once on the return when 5 minutes have passed since the last one, otherwise in its own
+  time, and the old numbers stay up until the answer. A tab opened in the background makes its first read when first
+  shown. A window another window covers may count as visible to the browser; that is left as it is.
 - **The reader's pool** (`readerPool` in `src/stats/reader.ts`, BTN-1178): 8 clients, 5 s to open a connection, 20 s
   `statement_timeout`, 30 s for a query to wait for a free client.
   - `pg-pool` has one `connectionTimeoutMillis` for both the connect and the queue wait, so the pool's value is the
