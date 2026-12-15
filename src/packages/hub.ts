@@ -3,16 +3,17 @@ import { isMemoryUrl } from '../memory/mcp.js'
 import { isSecretsUrl } from '../secret-requests/mcp.js'
 import { isTasksUrl } from '../taskmcp/server.js'
 import { hubOwned, McpGateway, withoutAuthorization, type GatewayTarget, type LocalMcp } from './gateway.js'
-import { applySettings, keysOf, substitute } from './keys.js'
+import { applySettings, keysOf, substitute, substituteText } from './keys.js'
 import { routeOf } from './launch.js'
-import type { PackagesFile } from './model.js'
+import type { PackagesFile, ServerEntry } from './model.js'
 import type { PackagesDeps } from './service.js'
 import { withOverride } from './stdio.js'
 
 type TargetDeps = Pick<PackagesDeps, 'rules' | 'poolOf' | 'oauth' | 'refuseDeletes' | 'serverOverride'>
 type Route = { project: string; name: string; install: string; server: string }
 
-export function packageTarget(file: PackagesFile, deps: TargetDeps, route: Route): GatewayTarget | null {
+/** The route's target with its entry's placeholders still in it: `entry` is the target's entry before `substitute`. */
+function unfilledTarget(file: PackagesFile, deps: TargetDeps, route: Route): (Omit<GatewayTarget, 'entry'> & { entry: ServerEntry; values: Record<string, string> }) | null {
   const project = route.project
   const record = file.packages[route.name]
   const server = record?.installs.find((each) => each.id === route.install)?.servers[route.server]
@@ -23,7 +24,14 @@ export function packageTarget(file: PackagesFile, deps: TargetDeps, route: Route
   if (oauth) entry = withoutAuthorization(entry)
   const keys = keysOf(route.server, entry, deps.rules, deps.poolOf(project))
   const refuseDeletes = deps.refuseDeletes?.(project, route.server)
-  return { entry: substitute(entry, keys.values), npm: server.npm?.name ?? null, env: keys.env, secrets: Object.values(keys.values), ...(oauth === undefined ? {} : { oauth }), ...(refuseDeletes === undefined ? {} : { refuseDeletes }) }
+  return { entry, values: keys.values, npm: server.npm?.name ?? null, env: keys.env, secrets: Object.values(keys.values), ...(oauth === undefined ? {} : { oauth }), ...(refuseDeletes === undefined ? {} : { refuseDeletes }) }
+}
+
+export function packageTarget(file: PackagesFile, deps: TargetDeps, route: Route): GatewayTarget | null {
+  const target = unfilledTarget(file, deps, route)
+  if (target === null) return null
+  const { values, entry, ...rest } = target
+  return { entry: substitute(entry, values), ...rest }
 }
 
 /**
@@ -44,10 +52,13 @@ export function hubRoutes(file: PackagesFile, deps: TargetDeps, projects: string
     for (const [name, record] of Object.entries(file.packages)) {
       for (const install of record.installs) {
         for (const server of Object.keys(install.servers)) {
-          const target = packageTarget(file, kept, { project, name, install: install.id, server })
+          // Only the address is filled in: copying the whole entry with its keys is most of a route's cost (BTN-2158).
+          const target = unfilledTarget(file, kept, { project, name, install: install.id, server })
+          if (target === null) continue
+          const url = typeof target.entry.url === 'string' ? substituteText(target.entry.url, target.values) : target.entry.url
           // The memory server is the hub's records, never a machine's (BTN-1029); the CI server its CI watches (BTN-2043).
-          const hubOnly = target !== null && (isMemoryUrl(target.entry.url) || isCiUrl(target.entry.url) || isSecretsUrl(target.entry.url))
-          if (target !== null && (hubOnly || (!isTasksUrl(target.entry.url) && hubOwned(target)))) routes.push(routeOf(project, name, install.id, server))
+          const hubOnly = isMemoryUrl(url) || isCiUrl(url) || isSecretsUrl(url)
+          if (hubOnly || (!isTasksUrl(url) && hubOwned(target))) routes.push(routeOf(project, name, install.id, server))
         }
       }
     }

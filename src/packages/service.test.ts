@@ -381,6 +381,22 @@ describe('one pass of reads (BTN-1254)', () => {
   })
 })
 
+describe('the key names of the packages (BTN-2158)', () => {
+  it('are read once in a synchronous run, anew after a change saved in it and in the next run', async () => {
+    const { packages, plugin } = fixture()
+    plugin('1.0.0', 'workitems', { url: 'https://example.com/mcp', headers: { Authorization: 'Bearer ${EXAMPLE_TOKEN}' } })
+    await packages.install('tools@example')
+    const names = packages.keyNames()
+    expect(names).toEqual(['EXAMPLE_TOKEN'])
+    expect(packages.keyNames()).toBe(names)
+    packages.remove('tools@example')
+    expect(packages.keyNames()).toEqual([])
+    await Promise.resolve()
+    expect(packages.keyNames()).toEqual([])
+    await packages.close()
+  })
+})
+
 describe('Check all and the Update a row shows (EKR-127)', () => {
   function remote(home: string, version: string) {
     const put = (path: string, value: unknown) => {

@@ -5,6 +5,7 @@ import { keyPrint } from '../account/key-print.js'
 import type { LongToken } from '../account/model.js'
 import type { AccountIdentities } from '../limits/identity.js'
 import type { FolderHere } from '../machine/account-here.js'
+import { RunMemo } from '../pass-memo.js'
 
 export interface FoldersHereContext {
   homes: {
@@ -55,4 +56,16 @@ export function foldersHere(ctx: FoldersHereContext, identities: AccountIdentiti
       ...(mark?.account !== undefined && { cloudAccount: mark.account }),
     }
   })
+}
+
+/**
+ * `foldersHere` kept until the current synchronous run ends (BTN-2158): a choice asks for the folder of each account key it
+ * meets, and each answer read every folder's files. Another salt, or a folder made or gone in the run, reads them anew.
+ */
+export function keptFoldersHere(ctx: FoldersHereContext, identities: AccountIdentities): (salt?: string) => FolderHere[] {
+  const memo = new RunMemo()
+  return (salt) => {
+    const homes = ctx.homes.list().map((home) => [home.key, home.dir])
+    return memo.of(JSON.stringify([salt ?? null, homes]), () => foldersHere(ctx, identities, salt))
+  }
 }

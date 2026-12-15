@@ -7,7 +7,7 @@ import { readsFileMemory } from '../memory/mcp.js'
 import { asksThroughTasks } from '../taskmcp/asks.js'
 import type { KeyView, PackagesHeld, PackagesView, PackageView, ProjectPackages } from '../state.js'
 import { TASKS_SERVER } from '../taskmcp/server.js'
-import { PassMemo } from '../pass-memo.js'
+import { PassMemo, RunMemo } from '../pass-memo.js'
 import { bringsServer, NEEDS_USER, Probes, projectPackages } from './check.js'
 import { hubOwned, McpGateway, withoutAuthorization, type GatewayHub, type GatewayOAuth, type GatewayTarget, type LocalMcp } from './gateway.js'
 import { applySettings, keysOf, substitute, upsertEnv, type KeyRules } from './keys.js'
@@ -96,6 +96,7 @@ export class Packages {
   private plugins: { at: number; list: PackagesView['available']; marketplace: PackagesView['marketplace'] } | undefined
   private offers: { at: number; byName: Map<string, Offer> } | undefined
   private readonly checks = new PassMemo()
+  private readonly runs = new RunMemo()
 
   /** The package every project has (BTN-986); `undefined` when the checkout's marketplace lacks the plugin. */
   private readonly builtIn: string | undefined
@@ -291,9 +292,12 @@ export class Packages {
     return this.offers.byName.get(name)
   }
 
-  /** Every pool variable a package reads: sessions do not get them in their environment. */
-  keyNames(): string[] {
-    return this.keys().map((key) => key.name)
+  /**
+   * Every pool variable a package reads: sessions do not get them in their environment. Read once a synchronous run
+   * (BTN-2158): each agent's environment asks for them; a change saved in the run reads them anew.
+   */
+  keyNames(): readonly string[] {
+    return this.runs.of('keyNames', () => this.keys().map((key) => key.name))
   }
 
   /** Whether a package the project's sessions get brings the server; `own` — a chat's own choice over the project's set. */
@@ -823,6 +827,7 @@ export class Packages {
   }
 
   private save(): void {
+    this.runs.forget()
     savePackages(this.deps.file, this.file)
     this.deps.onChange()
   }

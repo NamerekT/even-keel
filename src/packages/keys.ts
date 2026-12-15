@@ -76,9 +76,12 @@ export function keysOf(name: string, entry: ServerEntry, rules: KeyRules, env: N
 }
 
 export function substitute(entry: ServerEntry, values: Record<string, string>): ServerEntry {
-  return JSON.parse(JSON.stringify(entry), (_key, value: unknown) =>
-    typeof value === 'string' ? value.replace(PLACEHOLDER, (whole, name: string, fallback?: string) => values[name] ?? fallback ?? whole) : value,
-  ) as ServerEntry
+  return JSON.parse(JSON.stringify(entry), (_key, value: unknown) => (typeof value === 'string' ? substituteText(value, values) : value)) as ServerEntry
+}
+
+/** One string of an entry with the values in its placeholders, as `substitute` fills the whole entry. */
+export function substituteText(text: string, values: Record<string, string>): string {
+  return text.replace(PLACEHOLDER, (whole, name: string, fallback?: string) => values[name] ?? fallback ?? whole)
 }
 
 /** `.env` with the variable's line replaced, or added at the end; every other line stays as it is. */

@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { AccountHome } from '../account/homes.js'
 import type { CloudMark } from '../account/cloud-account.js'
 import { keyPrint } from '../account/key-print.js'
 import { AccountIdentities } from '../limits/identity.js'
-import { foldersHere, type FoldersHereContext } from './folders-here.js'
+import { foldersHere, keptFoldersHere, type FoldersHereContext } from './folders-here.js'
 
 const TOKEN = 'github_pat_0000fake0example'
 
@@ -64,6 +64,26 @@ describe('the account folders here (BTN-1311)', () => {
       { key: 'aws', agent: 'claude', email: null, cloud: 'bedrock', cloudAccount: 'bedrock:123456789012:us-east-1' },
       { key: 'gcp', agent: 'claude', email: null, cloud: 'vertex' },
     ])
+  })
+
+  it('reads the folders once in a synchronous run, anew in the next, with another salt or another set of folders (BTN-2158)', async () => {
+    const homes = [{ key: 'copilot', agent: 'copilot', dir: '/copilot' }] as AccountHome[]
+    const ctx = contextOf(homes, { copilot: TOKEN })
+    const apiKeyOf = vi.spyOn(ctx.homes, 'apiKeyOf')
+    const kept = keptFoldersHere(ctx, new AccountIdentities())
+    const first = kept('salt-1')
+    expect(kept('salt-1')).toBe(first)
+    expect(apiKeyOf).toHaveBeenCalledTimes(1)
+
+    expect(kept('salt-2')[0]).toHaveProperty('keyPrint', keyPrint('salt-2', TOKEN))
+    expect(apiKeyOf).toHaveBeenCalledTimes(2)
+    homes.push({ key: 'zen', agent: 'opencode', dir: '/zen' } as AccountHome)
+    expect(kept('salt-1').map((folder) => folder.key)).toEqual(['copilot', 'zen'])
+
+    await Promise.resolve()
+    const calls = apiKeyOf.mock.calls.length
+    expect(kept('salt-1')).not.toBe(first)
+    expect(apiKeyOf.mock.calls.length).toBeGreaterThan(calls)
   })
 
   it("names a GitHub sign-in's folder by its user, not by its key's print (EKR-171)", () => {

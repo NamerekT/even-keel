@@ -27,7 +27,7 @@ import { CLAUDE } from '../claude/name.js'
 import { chainWindow, wireAgentExtras, wireChoiceFor, wirePlanFor } from './accounts.js'
 import { launchBriefs, wireWithProject } from './chain-prompts.js'
 import { stopTaskSessions } from './cleanup.js'
-import { foldersHere } from './folders-here.js'
+import { keptFoldersHere } from './folders-here.js'
 import * as chain from './machine-chain.js'
 import type { MachineHost } from './machine-host.js'
 
@@ -184,7 +184,8 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
     typedIn: (task, session, prompt) => chain.typedIn(ctx, task, session, prompt),
     goOnWith: (home: AccountHome, task: string, session: HandoffSession, prompt: string) => chain.goOnWith(ctx, home, task, session, prompt),
   } as MachineOwn
-  const identities = new AccountIdentities()
+  // One choice asks for the folder of each account key it meets: every folder's files are read once a run (BTN-2158).
+  const folders = keptFoldersHere(host, new AccountIdentities())
   const choosing = {
     get homes() { return host.homes },
     get hasAccount() { return host.hasAccount },
@@ -194,7 +195,7 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
     demo: { owns: (project: string | undefined) => brief.demoOwns(project) },
     levelsOf: (project: string | undefined) => brief.levelsOf(project),
     get modelNames() { return host.modelNames },
-    folderOf: (key: string) => folderHere(brief.accountOf(key), key, foldersHere(host, identities, brief.keySalt()), brief.links()[key]),
+    folderOf: (key: string) => folderHere(brief.accountOf(key), key, folders(brief.keySalt()), brief.links()[key]),
   }
   // Made at their first read: the host's homes and packages are opened after this context is.
   lazy(own, 'choiceFor', () => wireChoiceFor(choosing))
