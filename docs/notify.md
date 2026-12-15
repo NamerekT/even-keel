@@ -125,6 +125,8 @@ A session waiting for a secret (BTN-2075, [secret requests](sessions/secrets.md)
 written by `watchedOf` for each open request: the secret's name and the task, or the project, chat and its title. In
 the channels it is an `ask` event with no action (`classify`), its glue key the chat or task with the secret's name; a
 tap opens that chat. The message carries only the name: a value is given on the page alone, never through a channel.
+Its notification closes by the request itself, not by the session's `ask` ([A closed event on the
+phone](#a-closed-event-on-the-phone)): a session in a `secret_request` call is not asking.
 
 ## Where it is kept
 
@@ -301,7 +303,8 @@ history, not a notification waiting.
   `X-Sequence-ID`, so a repeat updates the message. The system shows the event's time (`timestamp`), so a late push
   says how old it is.
 - **What is kept**: a kind with `close` (`ChannelKind`; Web Push and ntfy only) gets a `PushedRecord` per channel and
-  event it took, for the events that close — a question (`ask`, a project chat's too, with no action), the account
+  event it took, for the events that close — a question (`ask`, a project chat's too, with no action; a secret
+  request's has the secret's name in `ask.secret`, BTN-2156), the account
   switch it offered, and a state (BTN-2074, `hold`, `Hold` in `src/notify/holds.ts`): the chain held (its project), a
   limit with no other account (its project and the account active when it was sent), a red main and its fix (the
   project), a sign-in ending (the account's folder key and the end told), a stopped session (its project, id and the
@@ -320,6 +323,10 @@ history, not a notification waiting.
   | the same | a chat seen active since the start is no longer among the active ones | Chat archived / Чат в архиве |
   | the same | the session is gone otherwise (stopped, the task closed) | Session ended / Сессия завершена |
   | the same | the session not shown since the start (the hub just restarted) | — the record waits |
+  | A secret request | the request is open (`SecretRequests.cards`, the state's `secretRequests`) | — the record stays |
+  | the same | the request was shown open since the hub started and is gone (given, declined) | Answered / Отвечено |
+  | the same | the request was not shown open since the hub started (requests live in memory, so a restart loses them) | — the record waits until the session calls again or leaves |
+  | the same | the session is gone | as a question: Session ended, Chat archived, Continued in a new chat |
   | A limit's account switch | its button pressed on a notification (Web Push, Telegram) | Switched to X / Переключено на X |
   | the same | the active account changed another way (the page, the automatic switch): X is the one active now | Switched to X / Переключено на X |
   | the same | the spent account's limits are read and no longer spent | Limit reset / Лимит сбросился |

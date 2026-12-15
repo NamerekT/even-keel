@@ -7,7 +7,7 @@ import { closingText } from './texts.js'
 
 const record = (fields: Partial<PushedRecord>): PushedRecord => ({ channel: 'c1', key: 'ask|p1|SHOP-1|q1', title: 'P1 · SHOP-1', path: '/p/p1#SHOP-1', at: '2026-12-08T10:00:00.000Z', ask: null, action: null, ...fields })
 const session = (task: string, ask: string | null) => ({ task, sessionId: `s-${task}`, asking: ask !== null, ask: ask === null ? null : ({ id: ask, questions: [] } as never) })
-const seen = (sessions: string[], chats: string[] = []): Seen => ({ sessions: new Set(sessions), chats: new Set(chats), projects: new Set() })
+const seen = (sessions: string[], chats: string[] = [], secrets: string[] = []): Seen => ({ sessions: new Set(sessions), chats: new Set(chats), projects: new Set(), secrets: new Set(secrets) })
 /** A question's or a switch's record: the holds say nothing of it. */
 const closingOf = (each: PushedRecord, sessions: Parameters<typeof closingOfRecord>[1], chats: Parameters<typeof closingOfRecord>[2], known: Seen, ending: (action: string) => Closing | null) =>
   closingOfRecord(each, sessions, chats, known, ending, NO_HOLDS)
@@ -60,6 +60,27 @@ describe('closingOf: a switch', () => {
     expect(closingOf(offered, [], [], seen([]), open)).toBeNull()
     expect(closingOf(offered, [], [], seen([]), () => ({ how: 'switched', name: 'john.doe@example.com' }))).toEqual({ how: 'switched', name: 'john.doe@example.com' })
     expect(closingOf(offered, [], [], seen([]), () => STALE)).toEqual({ how: 'stale' })
+  })
+})
+
+describe('closingOf: a secret request (BTN-2156)', () => {
+  const asked = record({ key: 'ask|p1|SHOP-1|secret|MAIL_PASSWORD', ask: { subject: 'SHOP-1', ask: null, secret: 'MAIL_PASSWORD' } })
+  const key = 'SHOP-1|MAIL_PASSWORD'
+  const within = (sessions: Parameters<typeof closingOfRecord>[1], known: Seen, secrets: string[]) =>
+    closingOfRecord(asked, sessions, [], known, open, { ...NO_HOLDS, secrets: new Set(secrets) })
+
+  it('holds while the request is open, though the session does not ask', () => {
+    expect(within([session('SHOP-1', null)], seen(['SHOP-1'], [], [key]), [key])).toBeNull()
+  })
+
+  it('says answered once a request shown open is gone, and waits for one never shown since the start', () => {
+    expect(within([session('SHOP-1', null)], seen(['SHOP-1'], [], [key]), [])).toEqual({ how: 'answered' })
+    expect(within([session('SHOP-1', null)], seen(['SHOP-1']), [])).toBeNull()
+  })
+
+  it('closes with the session gone, as a question does', () => {
+    expect(within([], seen(['SHOP-1']), [])).toEqual({ how: 'ended' })
+    expect(within([], seen([]), [])).toBeNull()
   })
 })
 

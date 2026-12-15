@@ -322,6 +322,23 @@ describe('Notifier: a closed state', () => {
     return { record, bodies: closed.map((each) => each.closed.body), kept: kept.at(-1) }
   }
 
+  it('keeps a secret request\'s notification while the request is open and says "Answered" once it is given (BTN-2156)', async () => {
+    const entry = said(notice('eventLog.secret', { task: 'ABC-1', secret: 'MAIL' }), { view: 'ask', project: 'p1', task: 'ABC-1' })
+    const { notifier, closed, kept, state, flush } = setup({ channels: [channel('c1', ['ask'], 'phone')] }, { sessions: [asking('ABC-1', null)] })
+    state.holds = { ...NO_HOLDS, secrets: new Set(['ABC-1|MAIL']) }
+    notifier.review()
+    notifier.entry(entry)
+    await flush()
+    expect(kept.at(-1)?.[0]?.ask).toEqual({ subject: 'ABC-1', ask: null, secret: 'MAIL' })
+    notifier.review()
+    await flush()
+    expect(closed).toEqual([])
+    state.holds = NO_HOLDS
+    notifier.review()
+    await flush()
+    expect(closed.map((each) => each.closed.body)).toEqual(['Answered'])
+  })
+
   it('says "Chain resumed" once the held chain goes again', async () => {
     const { record, bodies, kept } = await closing('chainHeld', said(chainHeld(), place), { before: lanes({ held: true, limit: false, going: false }), after: lanes({ held: false, limit: false, going: true }) })
     expect(record?.hold).toEqual({ kind: 'chain', project: 'p1' })

@@ -56,7 +56,7 @@ export class Notifier {
   private readonly health: Record<string, ChannelHealth> = {}
   private pushed: PushedRecord[]
   /** The tasks and chats whose sessions the state has shown since the start, the active chats and the chains seen. */
-  private readonly seen = { sessions: new Set<string>(), chats: new Set<string>(), projects: new Set<string>() }
+  private readonly seen = { sessions: new Set<string>(), chats: new Set<string>(), projects: new Set<string>(), secrets: new Set<string>() }
   private chats: readonly ChatRef[] = []
 
   constructor(held: HeldEvent[], private readonly deps: NotifierDeps) {
@@ -120,6 +120,10 @@ export class Notifier {
       const { task, session, at } = event.notice.params as { task: string; session: string; at?: string }
       return event.project === null || at === undefined ? null : { ask: null, action: null, hold: { kind: 'skip', project: event.project, task, session, at } }
     }
+    if (event.notice.code === 'eventLog.secret') {
+      const subject = event.task ?? event.chat?.id
+      return subject === undefined ? null : { ask: { subject, ask: null, secret: String((event.notice.params as { secret: string }).secret) }, action: null }
+    }
     if (event.kind === 'ask') {
       const subject = event.task ?? event.chat?.id
       if (subject === undefined) return null
@@ -176,6 +180,7 @@ export class Notifier {
     for (const session of sessions) this.seen.sessions.add(session.task)
     for (const chat of chats) this.seen.chats.add(chat.id)
     for (const project of Object.keys(holds.chains)) this.seen.projects.add(project)
+    for (const key of holds.secrets) this.seen.secrets.add(key)
     this.chats = chats
     this.deps.actions.settle()
     if (this.pushed.length === 0) return

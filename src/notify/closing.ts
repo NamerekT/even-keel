@@ -4,7 +4,7 @@ import { accountNameOf } from '../account/name.js'
 import type { ChatRef } from '../chats/model.js'
 import { exhaustedReset } from '../limits/model.js'
 import type { ClassifyInput, SwitchAction } from './classify.js'
-import { holdClosing, type Hold, type Holds } from './holds.js'
+import { holdClosing, secretKey, type Hold, type Holds } from './holds.js'
 
 /**
  * An event's notification hanging on a phone (BTN-2060, `docs/notify.md`): its tag lets a repeat replace it, and once
@@ -27,7 +27,8 @@ export interface ClosedMessage {
 
 /**
  * An event's notification sent to a channel that can close it, kept over a restart (`notify.pushed`). `ask` — the
- * session's task or project chat it asks in and the ask's id (`null` — not known when it was sent); `action` — the
+ * session's task or project chat it asks in and the ask's id (`null` — not known when it was sent; `secret` — the
+ * name of the secret it waits for instead of an ask, BTN-2156); `action` — the
  * id of the switch it offered; `hold` — the state an event with no question told of (BTN-2074), absent on a record of
  * an older version.
  */
@@ -37,7 +38,7 @@ export interface PushedRecord {
   title: string
   path: string
   at: string
-  ask: { subject: string; ask: string | null } | null
+  ask: { subject: string; ask: string | null; secret?: string } | null
   action: string | null
   hold?: Hold
 }
@@ -72,6 +73,8 @@ export interface Seen {
   sessions: ReadonlySet<string>
   chats: ReadonlySet<string>
   projects: ReadonlySet<string>
+  /** The secret requests (`secretKey`) the state has shown open since the hub started. */
+  secrets: ReadonlySet<string>
 }
 
 /** How the question `ask` of `subject` (a task or a chat) closed; `null` — still open, or it cannot be told yet. */
@@ -83,6 +86,18 @@ export function askClosing(subject: string, ask: string | null, sessions: Classi
   if (chats.some((chat) => chat.previous === subject)) return { how: 'continued' }
   if (seen.chats.has(subject) && !chats.some((chat) => chat.id === subject)) return { how: 'archived' }
   return { how: 'ended' }
+}
+
+/**
+ * How the notification of a secret request closed (BTN-2156): the session of a secret request is not asking, it is in
+ * a call, so the request itself says. Open — it holds; gone after the state showed it open — given or declined; never
+ * shown since the hub started (requests live in memory) — it waits for the session to call again or to leave.
+ */
+function secretClosing(subject: string, name: string, sessions: ClassifyInput['sessions'], chats: readonly ChatRef[], seen: Seen, open: ReadonlySet<string>): Closing | null {
+  const key = secretKey(subject, name)
+  if (open.has(key)) return null
+  if (!sessions.some((session) => session.task === subject)) return askClosing(subject, null, sessions, chats, seen)
+  return seen.secrets.has(key) ? { how: 'answered' } : null
 }
 
 /**
@@ -112,6 +127,7 @@ export function closingOf(
   ending: (action: string) => Closing | null,
   holds: Holds,
 ): Closing | null {
+  if (record.ask?.secret !== undefined) return secretClosing(record.ask.subject, record.ask.secret, sessions, chats, seen, holds.secrets)
   if (record.ask !== null) return askClosing(record.ask.subject, record.ask.ask, sessions, chats, seen)
   if (record.action !== null) return ending(record.action)
   if (record.hold !== undefined) return holdClosing(record.hold, holds, seen.projects)
