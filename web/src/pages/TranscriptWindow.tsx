@@ -181,7 +181,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const listRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const composerRef = useRef<ComposerHandle>(null)
-  const { pinned, pin, handlers: pinHandlers, raised, under, away, toEnd, release } = useFeedPin(listRef)
+  const { pinned, pin, follow, refill, hush, handlers: pinHandlers, raised, under, away, toEnd, release } = useFeedPin(listRef, '.transcript__lines')
   /** How many lines of the session's transcript are read. */
   const count = useRef(0)
   const [recorded, setLines] = useState<FeedLine[] | null | undefined>(undefined)
@@ -334,7 +334,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     const changedSession = shownSession.current !== '' && shownSession.current !== sessionId
     shownSession.current = sessionId
     count.current = 0
-    pinned.current = true
+    refill()
     setLines(undefined)
     setReadFor(null)
     setTurn(null)
@@ -361,6 +361,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     let cancel = () => {}
     let reading = false
     let again = false
+    // The first read after a failed one catches up on what the broken link missed: no news to glide in.
+    let down = false
     const read = async () => {
       if (reading) {
         again = true
@@ -372,6 +374,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       try {
         const found = await transcript(sessionId, from)
         if (!alive) return
+        if (down) hush()
+        down = false
         setError(null)
         setTurn(found?.turn ?? null)
         setCommands((now) => keepCommands(now, found?.commands))
@@ -386,6 +390,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         }
         setReadFor(sessionId)
       } catch (reason) {
+        down = true
         if (alive) setError(reason instanceof Error ? reason.message : String(reason))
       }
       reading = false
@@ -404,7 +409,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     }
   }, [sessionId, live])
 
-  useLayoutEffect(pin, [lines, sent, listed])
+  useLayoutEffect(follow, [lines, sent, listed])
 
   // A jump from the checks: the call's group opens (`CallFocus`); once its fold has grown, the feed lets go of its end
   // and brings the call to the middle, marked for a moment.

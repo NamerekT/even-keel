@@ -269,6 +269,8 @@ describe('the button to the end of the feed (BTN-2147)', () => {
     expect(button()).toBeNull()
     scroll.scrollTop = 2000
     await comes({})
+    // The pinned feed glides the new line's height (BTN-2148) for `--motion-appear`, 200 ms without the page's styles.
+    await act(async () => { await new Promise((done) => setTimeout(done, 300)) })
     expect(scroll.scrollTop).toBe(HEIGHT - BOX)
   })
 })

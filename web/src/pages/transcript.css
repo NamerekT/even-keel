@@ -308,6 +308,18 @@ button.transcript__chat-key:focus-visible {
   content-visibility: auto;
 }
 
+/* A line that came while the reader watched fades in as the feed glides its height (BTN-2148, `feedFollow.ts`): by
+   opacity alone, so its box and the height remembered for the skip stay as laid out. */
+.transcript__lines > [data-fresh] {
+  animation: fade-in var(--motion-appear) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transcript__lines > [data-fresh] {
+    animation: none;
+  }
+}
+
 .transcript__entry--prompt,
 .transcript__entry--answer {
   display: flex;

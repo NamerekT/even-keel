@@ -98,6 +98,35 @@ function growingLines(poll: number): FeedLine[] {
   return []
 }
 
+const LONG_ANSWER = [
+  'Done: the chain now takes its order from the blocks links.',
+  '## What changed',
+  ...Array.from({ length: 14 }, (_, index) => `${index + 1}. The order is read once per pass and kept until a link changes, so a long project no longer walks its links on every tick. The task that blocks another comes first, a task with no links keeps its place.`),
+  '## Checks',
+  'The type check and the unit tests pass; the e2e files of the chain pass too.',
+  'One thing is left for you: the old order setting is still on the page, it does nothing now. Say if it should go.',
+].join('\n\n')
+
+/**
+ * `?grow=answers` (BTN-2148): what the live transcript's `poll`-th read after the first adds — a short answer, then a
+ * batch of a call, a text and a call at once, then an answer taller than the chat's view, then a call after it; the
+ * cycle repeats every four reads.
+ */
+export function fakeGrowingAnswers(poll: number): FeedLine[] {
+  const step = poll % 4
+  const id = `answers-${Math.floor(poll / 4)}`
+  if (step === 0) return [{ at: ago(0), kind: 'text', text: 'Reading the chain order first.' }]
+  if (step === 1) {
+    return [
+      { at: ago(0), kind: 'tool', tool: `${id}-read`, name: 'Read', text: 'Read src/chain/order.ts' },
+      { at: ago(0), kind: 'text', text: 'The order walks every link on each tick; caching it.' },
+      { at: ago(0), kind: 'tool', tool: `${id}-edit`, name: 'Edit', text: 'Edit src/chain/order.ts' },
+    ]
+  }
+  if (step === 2) return [{ at: ago(0), kind: 'text', text: LONG_ANSWER }]
+  return [{ at: ago(0), kind: 'tool', tool: `${id}-test`, name: 'Bash', text: 'Bash Run the chain tests' }]
+}
+
 /** The user's messages with pictures at the chat's end (BTN-1504): a long text with four, a short one with one, a picture alone. */
 function fakeSentBubbles(at: (minutes: number) => string): FeedLine[] {
   const inbox = (name: string) => `C:\\repos\\example-project\\.temp\\inbox\\${name}.png`

@@ -18,6 +18,7 @@ import { SentFiles, Thumbs } from './Thumbs.js'
 import { isReply, type FeedMark } from './sentLines.js'
 import { ToolGroup } from './ToolCalls.js'
 import type { FeedEntry } from './toolGroups.js'
+import { isAgentText } from './turnEnds.js'
 import { quoteParts } from './chatQuote.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
 
@@ -80,7 +81,7 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
         const line = <Line line={entry.line} pending={pending} asks={asks} media={media} onOpen={onOpen} sharedUrl={sharedUrl} />
         const end = ends.has(index)
         return (
-          <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`}>
+          <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`} data-answer={isAgentText(entry) ? '' : undefined}>
             {isReply(entry.line) ? (
               <span className="transcript__stamp">
                 <CopyMessage text={entry.line.text} fade />

@@ -64,11 +64,11 @@ import { GROUP_STEP_MS, GROUP_STEPS, withGroupBase } from './fakeGroup.js'
 import { fakeBranchCommand, fakeBranchDrift, fakeMachineDrift, fakeRepoBranches } from './fakeBranches.js'
 import { ago, FEED_STEPS, minutes, session, task, turnStartedAt } from './fakeSessions.js'
 import { closeCurrent, failedRenew, fakeCommand, finishCurrent, setPaused, startChain, startStages, takeNext } from './fakeCommands.js'
-import { fakeCheckpoint, fakeGrowingFeed, fakeGrowingIo, fakeHandedTranscript, fakeLongTranscript, fakeRecord, fakeTranscript } from './fakeTranscript.js'
+import { fakeCheckpoint, fakeGrowingAnswers, fakeGrowingFeed, fakeGrowingIo, fakeHandedTranscript, fakeLongTranscript, fakeRecord, fakeTranscript } from './fakeTranscript.js'
 import { withTrustPause } from './fakeTrust.js'
 import { fakeSignInCommand, signInFeed, withSignIn } from './fakeSignIn.js'
 
-/** How many live reads `?grow=calls` has answered: what the next one adds. */
+/** How many live reads `?grow=calls` or `?grow=answers` has answered: what the next one adds. */
 let growPolls = 0
 import { fakeTaskHistory, withHistoryLeft } from './fakeHistory.js'
 import { fakeArchiveCount, fakeArchivePage, withClosedParents, withFakeArchive } from './fakeArchive.js'
@@ -918,6 +918,7 @@ export function createFakeSource(search: string): LiveSource {
       if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...(params.has('asked') ? fakeSecretLines() : []), ...checked, ...(running ? fakeRunningCall(ago) : [])]), turn, workdir: FAKE_WORKDIR }
       if (running) return { lines: [], turn }
       if (params.get('grow') === 'calls') return { ...fakeGrowingFeed(growPolls++), turn }
+      if (params.get('grow') === 'answers') return { lines: fakeGrowingAnswers(growPolls++), turn }
       return { lines: [{ at: ago(0), kind: 'tool', text: `Read src/example-${Date.now() % 1000}.ts` }], turn }
     },
     onTranscript: () => () => {},
