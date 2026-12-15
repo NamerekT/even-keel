@@ -43,6 +43,8 @@ it('asks the catalogue only for models no config price covers, and keeps each so
     await db.syncCataloguePrices([price('openrouter/qwen-9', 2), price('claude-opus-9', 50)])
     await db.syncPrices([price('claude-opus-9', 3)])
     await db.syncCataloguePrices([price('openrouter/qwen-9', 4)])
+    // A run stores the prices before it asks for the unpriced models (BTN-2150).
+    expect((await db.syncStoredPrices()).full).toBe(true)
     const rows = await db.unpricedModels()
     expect(rows).toEqual(['copilot-9', 'gpt-reserve', 'qwen-9'])
     const client = new pg.Client(local.settings)

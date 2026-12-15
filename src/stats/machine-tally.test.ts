@@ -48,7 +48,7 @@ it('writes the rows once the database is of this build’s schema, and not befor
   }
 }, 60_000)
 
-it("refreshes the stored limit shares after a post with responses, once the posts so far are written", async () => {
+it('stores the prices of a post with responses and leaves the limit shares to the one refresh', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'tally-machine-'))
   const local = await openLocalTally(join(dir, 'db'), () => {})
   const written = vi.fn()
@@ -60,6 +60,7 @@ it("refreshes the stored limit shares after a post with responses, once the post
     cacheRead: 0, output: 0, provider: null,
   }
   const stored = async () => (await client.query<{ message_id: string; share: number }>('select message_id, share from limit_shares_stored')).rows
+  const prices = async () => (await client.query<{ message_id: string; cost: number }>('select message_id, cost::float8 as cost from message_prices')).rows
   try {
     const db = await TallyDb.connect(local.settings)
     await db.migrate()
@@ -74,13 +75,22 @@ it("refreshes the stored limit shares after a post with responses, once the post
     )
     expect(await tally.take('machine-1', rows)).toEqual({ taken: true })
     await tally.settled()
-    expect(await stored()).toEqual([])
+    expect(await prices()).toEqual([])
     expect(written).not.toHaveBeenCalled()
     expect(await tally.take('machine-1', { ...rows, messages: [response] })).toEqual({ taken: true })
     await tally.settled()
-    expect(await stored()).toEqual([{ message_id: 'm1', share: 2 }])
-    // The stored attribution is the reader's to refresh (BTN-2039): the post only calls for it.
+    expect(await prices()).toEqual([{ message_id: 'm1', cost: 1 }])
+    // The stored attribution and shares are the reader's to refresh (BTN-2039, BTN-2150): the post only calls for them.
+    expect(await stored()).toEqual([])
     expect(written).toHaveBeenCalledTimes(1)
+    // The same response again changes no price and calls for nothing.
+    expect(await tally.take('machine-1', { ...rows, messages: [response] })).toEqual({ taken: true })
+    await tally.settled()
+    expect(written).toHaveBeenCalledTimes(1)
+    const db2 = await TallyDb.connect(local.settings)
+    await db2.refreshStored()
+    await db2.close()
+    expect(await stored()).toEqual([{ message_id: 'm1', share: 2 }])
   } finally {
     await client.end().catch(() => {})
     await local.close()

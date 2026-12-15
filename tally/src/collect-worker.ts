@@ -18,7 +18,8 @@ const run = async () => {
   }
   const server = settings ?? dbSettings(process.env)
   if (server === null) throw new Error('no database: neither a local one nor TALLY_DB_HOST')
-  return collect(server, root, home, log, huly, trackers)
+  // The service refreshes the stored limit shares once for the run and the machines' posts alike (BTN-2150).
+  return collect(server, root, home, log, huly, trackers, false)
 }
 const code = await run().catch((error: unknown) => {
   log(`tally: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`)

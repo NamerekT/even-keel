@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
+import { syncPrices } from '../../tally/src/stored.js'
 import { parseConfig } from '../config.js'
 import type { CheckpointMeasure } from './checkpoint.js'
 import type { StatsAnswer } from './model.js'
@@ -48,6 +49,7 @@ beforeAll(async () => {
   await session('dotted', [1, 3, 4], 'tasks.handoff_write', '')
   await session('underscored', [1, 5, 3], 'tasks_handoff_write', '')
   await session('other', [1, 9, 9], 'mcp__tasks__handoff_write_old', '')
+  await syncPrices(db)
 }, 30_000)
 
 afterAll(async () => { await db?.close() })

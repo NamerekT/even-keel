@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { SESSION_FOLDERS } from '../../tally/src/db.js'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
+import { syncPrices } from '../../tally/src/stored.js'
 import { parseConfig } from '../config.js'
 import { StatsReader } from './reader.js'
 import type { StatsAnswer } from './model.js'
@@ -54,6 +55,7 @@ beforeAll(async () => {
       row('w3', 't', 'w', '2026-11-03T12:00:00Z', 100, 0, 1000),
     ].join(',\n')}`)
   await db.exec(SESSION_FOLDERS)
+  await syncPrices(db)
   reader = new StatsReader({ host: 'localhost', port: 1, database: 'tally', user: 'reader', password: 'fake' },
     () => ({ ABC: 'C:/abc' }), () => parseConfig({ projects: [] }).stats)
 }, 30_000)

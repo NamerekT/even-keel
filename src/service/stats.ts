@@ -55,7 +55,10 @@ export function wireNewTally(ctx: StatsContext): () => TallyService {
       trackers: () => timeTrackers(ctx.readers(), ctx.profiles.current(), ADAPTERS),
       log: (message) => console.log(message),
       changed: () => ctx.hub.broadcastSoon('state', ctx.getState),
-      ran: () => ctx.stats.attributeAfterRun(),
+      ran: () => {
+        ctx.stats.attributeAfterRun()
+        ctx.stats.sharesSoon()
+      },
     })
 }
 

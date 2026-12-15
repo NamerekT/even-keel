@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
+import { syncPrices } from '../../tally/src/stored.js'
 import { parseConfig } from '../config.js'
 import { StatsReader } from './reader.js'
 
@@ -49,6 +50,7 @@ beforeAll(async () => {
   for (const seconds of [1, 2]) await run('one', 'npm run typecheck', seconds)
   await run('other', 'npm run typecheck', 3)
   for (const seconds of [10, 12, 14]) await run('two', `npm run lint ${'x'.repeat(400)}`.slice(0, 300), seconds)
+  await syncPrices(db)
 }, 30_000)
 
 afterAll(async () => { await db?.close() })

@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { REFRESH_LIMIT_SHARES } from './limit-shares-stored.js'
 import { migrate, pgliteDb } from './migrations.js'
 
 // limit_shares in one pass (BTN-1351) against its first body in schema.sql, the join of every response with every
@@ -139,52 +138,5 @@ describe('limit_shares in one pass', () => {
       'task text',
       'share double precision',
     ])
-  })
-})
-
-// The shares stored (BTN-1658): a materialized view of limit_shares that a run refreshes whole after writing rows.
-describe('limit_shares_stored', () => {
-  let db: PGlite
-
-  beforeAll(async () => {
-    db = await migrated()
-    await fill(db, snapshots, messages)
-  }, 30_000)
-
-  afterAll(async () => {
-    await db?.close()
-  })
-
-  it('keeps the rows it was refreshed with until the next refresh, then those of limit_shares row for row', async () => {
-    expect(await sharesOf(db, 'limit_shares_stored')).toEqual([])
-    await db.exec(REFRESH_LIMIT_SHARES)
-    const stored = await sharesOf(db, 'limit_shares_stored')
-    expect(stored).toEqual(await sharesOf(db, 'limit_shares'))
-    expect(new Set(stored.map((row) => row.key.split(' ').slice(1, 3).join(' ')))).toEqual(new Set(['a 5h', 'a 7d', 'b 5h']))
-  })
-
-  it('takes a late response and a new snapshot in at the next refresh', async () => {
-    // b, 7d: a response inside (10:00, 10:20] that came late, and a's 5h window grows by 2 more by 17:30.
-    await fill(db, [['a', '5h', `${day}17:30:00Z`, 6, `${day}20:00:00Z`]], [['b-late', 'b', 'priced', 2, `${day}10:10:00Z`]])
-    const before = await sharesOf(db, 'limit_shares_stored')
-    expect(before.some((row) => row.key.startsWith('b-late') || row.key.startsWith('a-after'))).toBe(false)
-    await db.exec(REFRESH_LIMIT_SHARES)
-    const stored = await sharesOf(db, 'limit_shares_stored')
-    expect(stored).toEqual(await sharesOf(db, 'limit_shares'))
-    const late = stored.filter((row) => row.key.startsWith('b-late') || row.key.startsWith('a-after'))
-    expect(late.map((row) => [row.key.split(' ').slice(0, 3).join(' '), row.share])).toEqual([
-      ['a-after a 5h', (2).toFixed(9)],
-      ['b-late b 5h', (1).toFixed(9)],
-      ['b-late b 7d', (1).toFixed(9)],
-    ])
-  })
-
-  it('has the columns of limit_shares in their order and types', async () => {
-    const columns = async (table: string) =>
-      (await db.query<{ attname: string; type: string }>(
-        `select attname, format_type(atttypid, atttypmod) as type from pg_attribute where attrelid = $1::regclass and attnum > 0 order by attnum`,
-        [table],
-      )).rows
-    expect(await columns('limit_shares_stored')).toEqual(await columns('limit_shares'))
   })
 })

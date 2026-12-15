@@ -3,6 +3,7 @@ import type { AccountSpend, AccountTokens, PeriodQuery, ReaderSettings, StatsAns
 import { BASE, attributed, excludingProjects, familyOf, onMachine } from './base-sql.js'
 import { ATTRIBUTION_MARK, Attribution, attributionKey, type AttributionInputs } from './attribution.js'
 import { mapCalibration, type Calibration } from './calibration.js'
+import { SharesRefresh } from './shares-refresh.js'
 import { checkpointThreshold, type CheckpointMeasure, type CheckpointThreshold } from './checkpoint.js'
 import { folderGroups, repoTail } from './model.js'
 import { iso, mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } from './reader-maps.js'
@@ -75,7 +76,7 @@ const SPEND = `
 select account,
   coalesce(sum(paid) filter (where at >= (now() at time zone $1::text)::date::timestamp at time zone $1::text), 0) as day,
   coalesce(sum(paid), 0) as month
-from message_paid
+from message_paid_stored
 where at >= now() - interval '30 days'
 group by account`
 
@@ -109,7 +110,7 @@ order by account, resets_at`
 const FOLDERS = `
 select lower(regexp_replace(replace(project_dir, '\\', '/'), '^[a-zA-Z]:', '')) as dir, min(project_dir) as raw,
   coalesce(sum(cost), 0) as cost
-from (select project_dir, sum(cost) as cost from message_costs where project_dir is not null group by 1) f
+from (select project_dir, sum(cost) as cost from message_costs_stored where project_dir is not null group by 1) f
 group by 1`
 
 // $8 first day, $9 last day, both local and inclusive; $10 project labels or null for all.
@@ -197,7 +198,7 @@ const TASKS = `${PERIOD}, cur as (
   group by t.task
 ), paid as (
   -- The real spend on the key where Even Keel read one (BTN-860): only those sessions, so the view prices no other.
-  select p.message_id, p.paid from message_paid p where p.session_id in (select session_id from key_spends where not shared)
+  select p.message_id, p.paid from message_paid_stored p where p.session_id in (select session_id from key_spends where not shared)
   order by p.message_id
 ), warm as (
   -- The keep-warm pings of the period (BTN-1413) of the sessions the period's filters left, with their weekly share.
@@ -254,7 +255,7 @@ order by cost desc, p.task`
 
 // Project chats (BTN-1233): sessions without a task, counted per project of their folder next to the tasks.
 const CHATS = `${PERIOD}, paid as (
-  select p.message_id, p.paid from message_paid p where p.session_id in (select session_id from key_spends where not shared)
+  select p.message_id, p.paid from message_paid_stored p where p.session_id in (select session_id from key_spends where not shared)
 )
 select c.project, count(distinct cs.chat) as chats, count(distinct c.session_id) as sessions,
   coalesce(sum(coalesce(pd.paid, c.cost)), 0) as cost, sum(sv.share) as limit_share
@@ -295,7 +296,7 @@ select c.session_id, coalesce(s.custom_title, s.ai_title) as title, s.launch_rea
   max(w.cost) as warm_cost, coalesce(max(w.pings), 0) as warm_pings,
   max(am.cost) as agent_miss_cost, coalesce(max(am.misses), 0) as agent_misses,
   mode() within group (order by c.account) as account
-from message_paid c
+from message_paid_stored c
 left join sessions s on s.session_id = c.session_id
 left join key_spends k on k.session_id = c.session_id and not k.shared
 -- The session's keep-warm pings (BTN-1413), of all time as its responses are.
@@ -304,7 +305,7 @@ left join (
 ) w on w.session_id = c.session_id
 left join (
   select session_id, count(*) as misses, sum(cost) as cost
-  from (${agentRequests(`message_costs m where m.task = $1::text and m.agent_id is not null`, 'm', 'm.session_id')}) a
+  from (${agentRequests(`message_costs_stored m where m.task = $1::text and m.agent_id is not null`, 'm', 'm.session_id')}) a
   where ${AGENT_MISS}
   group by session_id
 ) am on am.session_id = c.session_id
@@ -315,13 +316,13 @@ order by first_at`
 const TASK_SPANS = `
 select sp.id, sp.task, null as project, sp.session_id, sp.from_at, sp.to_at, sp.kinds, sp.reason, sp.note
 from stuck_spans sp
-where sp.session_id in (select session_id from message_costs where task = $1::text)
+where sp.session_id in (select session_id from message_costs_stored where task = $1::text)
 order by sp.from_at`
 
 const TASK_COMPACTIONS = `
 select k.session_id, k.at, k.trigger, k.pre_tokens, k.post_tokens
 from compactions k
-where k.agent_id is null and k.session_id in (select session_id from message_costs where task = $1::text)
+where k.agent_id is null and k.session_id in (select session_id from message_costs_stored where task = $1::text)
 order by k.at`
 
 const CALIBRATION = `
@@ -348,7 +349,7 @@ with own as (
   select c.session_id, c.message_id, c.cost, c.model, c.price_model,
     c.input + c.cache_write_5m + c.cache_write_1h + c.cache_read as ctx,
     row_number() over (partition by c.session_id order by c.at, c.message_id) as n
-  from message_costs c
+  from message_costs_stored c
   join own o on o.session_id = c.session_id
   where c.agent_id is null and c.entrypoint is distinct from 'tally-classify'
 ), marks as (
@@ -414,6 +415,7 @@ export class StatsReader {
   private readonly flying = new Map<string, Promise<StatsAnswer<unknown>>>()
   private folders: { at: number; key: string; groups: Promise<Folders> } | null = null
   private readonly attribution: Attribution | null
+  private readonly shares: SharesRefresh | null
   /** The stored attribution's mark as last read; `null` value — none stored. */
   private mark: { at: number; value: Promise<string | null> } | null = null
   /** The checkpoint measures of the last read that came, for the hook while the next one is slow. */
@@ -435,7 +437,10 @@ export class StatsReader {
      * items (BTN-2032); `null` — no such project.
      */
     private readonly leakTarget: (project: string) => { key: string; norms: LeakNorms; choices?: LeakChoice[] } | null = () => null,
-    /** Who refreshes the stored attribution (BTN-2039): the hub's writer; absent — this reader only reads it. */
+    /**
+     * Who refreshes the stored attribution (BTN-2039) and limit shares (BTN-2150): the hub's writer; absent — this
+     * reader only reads them.
+     */
     writer?: { writer: () => Promise<ReaderSettings | null>; log: (line: string) => void },
   ) {
     this.attribution = writer === undefined ? null : new Attribution({
@@ -446,12 +451,18 @@ export class StatsReader {
       },
       done: (key) => (this.mark = { at: Date.now(), value: Promise.resolve(key) }),
     })
+    this.shares = writer === undefined ? null : new SharesRefresh(writer)
     this.setReader(settings)
   }
 
   /** Rows came (a machine's post): the stored attribution is refreshed. */
   attributeSoon(): void {
     this.attribution?.soon()
+  }
+
+  /** Rows came (a run or a machine's post): the stored limit shares are refreshed, one refresh per pause (BTN-2150). */
+  sharesSoon(): void {
+    this.shares?.soon()
   }
 
   /** A collector run ended: new folders may make new groups, which the refresh takes, and the reads after it with it. */

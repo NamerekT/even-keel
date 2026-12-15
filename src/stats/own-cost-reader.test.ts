@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { SESSION_FOLDERS } from '../../tally/src/db.js'
-import { REFRESH_LIMIT_SHARES } from '../../tally/src/limit-shares-stored.js'
+import { refreshStored } from '../../tally/src/stored.js'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
 import { parseConfig } from '../config.js'
 import { StatsReader } from './reader.js'
@@ -35,7 +35,7 @@ beforeAll(async () => {
       values ($1, $1, 'a', 'C:/abc', $2, '2026-11-03T12:00:00Z', 'example', $3, 0, 0, 0, 0)`, [`s${index}`, task, (index + 1) * 1_000_000])
   }
   await db.exec(SESSION_FOLDERS)
-  await db.exec(REFRESH_LIMIT_SHARES)
+  await refreshStored(db)
 }, 30_000)
 
 afterAll(async () => { await db?.close() })

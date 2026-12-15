@@ -8,19 +8,21 @@ export interface MachineTallyOptions {
   /** The database the hub collects into, read at each post: the service is made anew when stats are switched. */
   writer: () => Promise<ReaderSettings | null>
   log: (line: string) => void
-  /** A post with responses was written: the stored attribution is refreshed (BTN-2039). */
+  /**
+   * A post changed stored prices: the stored attribution (BTN-2039) and the limit shares (BTN-2150) are the reader's to
+   * refresh.
+   */
   written?: () => void
 }
 
 /**
  * The hub's end of a machine's Tally rows (BTN-1280, `docs/tally.md`, "Machines elsewhere"): written one post at a
  * time, outside the collector's lock, since the rows go by their keys. Not taken while the hub collects nothing or
- * its database is of another schema than this build's: the hub's own run migrates it first.
+ * its database is of another schema than this build's: the hub's own run migrates it first. The prices of the rows
+ * are stored at once (cheap: only the queued rows); the limit shares wait for the service's one refresh.
  */
 export class MachineTally {
   private queue: Promise<unknown> = Promise.resolve()
-  private stale = false
-  private refreshing: Promise<void> | undefined
 
   constructor(private readonly options: MachineTallyOptions) {}
 
@@ -30,41 +32,9 @@ export class MachineTally {
     return next
   }
 
-  /** Resolves once the posts taken so far are written and the limit shares they called for refreshed. */
+  /** Resolves once the posts taken so far are written. */
   async settled(): Promise<void> {
     await this.queue
-    await this.refreshing
-  }
-
-  /**
-   * The stored limit shares refreshed after a post with responses (BTN-1658), past its answer: a refresh takes seconds
-   * and a machine's catch-up sends post after post. Posts during a refresh call for one more after it, not one each.
-   */
-  private refreshSoon(): void {
-    this.stale = true
-    this.refreshing ??= this.refreshWhileStale()
-  }
-
-  private async refreshWhileStale(): Promise<void> {
-    while (this.stale) {
-      this.stale = false
-      await this.refreshOnce()
-    }
-    this.refreshing = undefined
-  }
-
-  private async refreshOnce(): Promise<void> {
-    let db: TallyDb | undefined
-    try {
-      const settings = await this.options.writer()
-      if (settings === null) return
-      db = await TallyDb.connect(settings)
-      await db.refreshLimitShares()
-    } catch (error) {
-      this.options.log(`tally: the limit shares were not refreshed after a machine's rows: ${(error as Error).message}`)
-    } finally {
-      await db?.close().catch(() => {})
-    }
   }
 
   private async write(machine: string, rows: unknown): Promise<TallyAnswer> {
@@ -81,10 +51,13 @@ export class MachineTally {
       const version = await db.version()
       if (version !== TALLY_SCHEMA_VERSION) return { taken: false }
       await db.writeMachine(machine, rows)
-      if (rows.messages.length > 0) {
-        this.refreshSoon()
-        this.options.written?.()
+      let changed = rows.messages.length > 0
+      try {
+        changed = (await db.syncStoredPrices()).changed > 0
+      } catch (error) {
+        log(`tally: the prices of machine ${machine}'s rows were not stored: ${(error as Error).message}`)
       }
+      if (changed) this.options.written?.()
       return { taken: true }
     } catch (error) {
       log(`tally: the rows of machine ${machine} were not written: ${(error as Error).message}`)

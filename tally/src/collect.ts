@@ -21,7 +21,7 @@ import { closedStates } from './closed-tasks.js'
 import { parseConfig, unpricedToLog, type DbSettings } from './config.js'
 import { TallyDb } from './db.js'
 import { refreshHandoffs } from './handoffs.js'
-import { refreshShares } from './limit-shares-stored.js'
+import { pricesWords, refreshWords } from './stored.js'
 import { taskMoves, type TaskMove } from './task-moves.js'
 import { chatSessions, type ChatSession } from './chat-sessions.js'
 import { pingsOnEpisodes, warmPings } from './warm-pings.js'
@@ -51,7 +51,11 @@ export type Log = (message: string) => void
 // One collector run: the exit code is 1 when a file failed to load, everything else is written anyway.
 // `root` — Even Keel's code, `home` — its data (the same folder in a checkout, BTN-265).
 // `trackers` — the GitLab and Jira profiles the time of their tasks is written through (EKR-35).
-export async function collect(settings: DbSettings, root: string, home: string, log: Log, huly: HulyProfiles, trackers: TimeTracker[] = []): Promise<number> {
+// `shares` — the run refreshes the stored limit shares itself; inside the service it only prices its rows and leaves
+// the shares to the service's one refresh for every writer (`SharesRefresh`, BTN-2150).
+export async function collect(
+  settings: DbSettings, root: string, home: string, log: Log, huly: HulyProfiles, trackers: TimeTracker[] = [], shares = true,
+): Promise<number> {
   const started = Date.now()
   const config = parseConfig(JSON.parse(readFileSync(process.env.TALLY_CONFIG ?? join(root, 'tally', 'tally.config.json'), 'utf8')))
   const stateDir = process.env.EVEN_KEEL_STATE_DIR ?? join(home, 'state')
@@ -161,19 +165,20 @@ export async function collect(settings: DbSettings, root: string, home: string, 
     const tasks = await refreshTasks(db, hulyOf, log)
     const reports = await reportTaskTimes(db, config.reportsSince, hulyOf, trackers, log, tasked.owned)
     const classified = await classifySpans(db, config.classify, log)
+    const storing = Date.now()
+    const kept = shares ? refreshWords(await db.refreshStored(), (Date.now() - storing) / 1000) : pricesWords(await db.syncStoredPrices())
     const unpriced = unpricedToLog(await db.unpricedModels(), config.unpriced)
     if (unpriced.length > 0) {
       const where = catalogue === undefined ? 'no OpenCode account holds a models.dev catalogue' : "OpenCode's models.dev catalogue has none either"
       log(`tally: no price for ${unpriced.join(', ')} — add them to tally.config.json (${where})`)
     }
-    const shares = await refreshShares(db, { lines, snapshots, pings: pinged })
 
     const seconds = ((Date.now() - started) / 1000).toFixed(1)
     log(
       `tally: ${paths.length} files (${rollouts.length} Codex, ${openCode.length} OpenCode, ${copilot.length} Copilot),${files} read, ${lines} lines, ${failed} failed, ${forgotten} forgotten, ` +
         `${relabeled} sessions relabeled, ${cataloguePriced.length} catalogue prices, ${keySpends?.length ?? 'no'} key spends, ${pings?.length ?? 'no'} keep-warm pings,${prompted} prompts, ${handoffs} handoffs, ${snapshots} limit snapshots,` +
         `${ruleFiles.length} rule files (${versions} new versions, ${history} from git, ${changes} new changes), ${imported} imported rule sets, ` +
-        `${signed.sessions} sessions signed (${signed.spans} spans), ${turned} sessions split into turns, ${stepped} into steps, ${tasks} Huly tasks, ${builtin.length} built-in tasks, ${moves.length} moved tasks, ${chats.length} chat sessions, ${reports} time reports, ${classified} spans classified, ${shares}, ${seconds} s`,
+        `${signed.sessions} sessions signed (${signed.spans} spans), ${turned} sessions split into turns, ${stepped} into steps, ${tasks} Huly tasks, ${builtin.length} built-in tasks, ${moves.length} moved tasks, ${chats.length} chat sessions, ${reports} time reports, ${classified} spans classified, ${kept}, ${seconds} s`,
     )
     return failed > 0 ? 1 : 0
   } finally {

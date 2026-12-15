@@ -77,10 +77,7 @@ export interface AttributionOptions {
   log: (line: string) => void
 }
 
-/**
- * The refresh, one at a time: calls during one ask for one more after it, not one each, as the limit shares after a
- * machine's posts (`MachineTally`).
- */
+/** The refresh, one at a time: calls during one ask for one more after it, not one each. */
 export class Attribution {
   private stale = false
   private running: Promise<void> | undefined

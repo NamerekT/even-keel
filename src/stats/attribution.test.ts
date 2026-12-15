@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { SESSION_FOLDERS } from '../../tally/src/db.js'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
+import { syncPrices } from '../../tally/src/stored.js'
 import { ATTRIBUTION_MARK, attributionKey, refreshAttribution, type AttributionInputs } from './attribution.js'
 import { ATTRIBUTED_BASE, BASE, attributed, excludingProjects, onMachine } from './base-sql.js'
 
@@ -41,6 +42,7 @@ describe('stored attribution', () => {
     await message('h1', 'hand', 'D:\\Projects\\even-keel\\web', null)
     await message('h2', 'hand', 'D:\\Projects\\even-keel\\web', 'BTN-7')
     await db.exec(SESSION_FOLDERS)
+    await syncPrices(db)
   }, 30_000)
 
   afterAll(async () => {
@@ -61,6 +63,7 @@ describe('stored attribution', () => {
     expect(await refreshAttribution(client, INPUTS)).toBe(0)
     // The session's task moves with its message, h1 with it: three rows.
     await db.exec(`update messages set task = 'GHT-3' where message_id = 'h2'; delete from messages where message_id = 'w2'`)
+    await syncPrices(db)
     expect(await refreshAttribution(client, INPUTS)).toBe(3)
     expect(await rows(`${ATTRIBUTED_BASE} ${READ}`)).toEqual(await rows(`${BASE} ${READ}`))
     expect((await db.query(`select 1 from message_projects where message_id = 'w2'`)).rows).toEqual([])

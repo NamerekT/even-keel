@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { migrate, pgliteDb, STEPS } from '../../tally/src/migrations.js'
+import { syncPrices } from '../../tally/src/stored.js'
 import { parseConfig } from '../config.js'
 import type { StatsAnswer } from './model.js'
 import { StatsReader } from './reader.js'
@@ -50,6 +51,7 @@ beforeAll(async () => {
     }
   }
   await migrate(pgliteDb(db))
+  await syncPrices(db)
   proxy.query = (sql, params) => db.query(sql, params)
 }, 30_000)
 
@@ -130,7 +132,7 @@ it('counts unclassified spans with the classifier absent and keeps an empty peri
 })
 
 it('matches each response to its own stream when main and subagent spans overlap', async () => {
-  await db.exec('begin')
+  // No transaction around it: the price sync takes its own (BTN-2150), so the rows are deleted by hand.
   try {
     await db.exec(`insert into messages (message_id, session_id, agent_id, account, model, at, input,
       cache_write_5m, cache_write_1h, cache_read, output) values
@@ -143,12 +145,15 @@ it('matches each response to its own stream when main and subagent spans overlap
         select id, session_id, agent_id, from_at, to_at, kinds,
           case when id = 'sub-normal' then 'normal' else 'debug_loop' end, 'Example', 1
         from spans where agent_id = 'sub'`)
+    await syncPrices(db)
     expect((await db.query(`select cost::float, stuck_cost::float from audit_sessions where session_id = 'after'`)).rows)
       .toEqual([{ cost: 15, stuck_cost: 9 }])
     const result = data(await reader().period(query))
     expect(result.current).toMatchObject({ cost: 15, stuckCost: 9 })
     expect(result.tasks[0]?.spans).toBe(3)
   } finally {
-    await db.exec('rollback')
+    await db.exec(`delete from span_reasons where agent_id = 'sub'; delete from spans where agent_id = 'sub';
+      delete from messages where agent_id = 'sub'`)
+    await syncPrices(db)
   }
 })

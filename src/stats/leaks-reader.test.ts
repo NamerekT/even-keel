@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { SESSION_FOLDERS } from '../../tally/src/db.js'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
+import { syncPrices } from '../../tally/src/stored.js'
 import { parseConfig } from '../config.js'
 import { DEFAULT_LEAK_NORMS, overCount, type LeakChoice, type LeakNorms, type StatsLeaks } from './leaks.js'
 import type { StatsAnswer } from './model.js'
@@ -118,6 +119,7 @@ beforeAll(async () => {
       call('mc4', 's4', 'm4a', '13:00:01', 'mcp__plugin_tasks_tasks__task_read', 'hm', 'mcp__plugin_tasks_tasks__task_read'),
       call('mcc', 'chat', 'mc', '14:00:01', 'mcp__docs__search', 'hd', 'mcp__docs__search'),
     ].join(',\n')}`)
+  await syncPrices(db)
   reader = new StatsReader({ host: 'localhost', port: 1, database: 'tally', user: 'reader', password: 'fake' },
     () => ({ ABC: 'C:/abc', XYZ: 'C:/xyz' }), () => parseConfig({ projects: [] }).stats,
     undefined, undefined, undefined, () => 'hub',

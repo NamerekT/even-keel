@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
+import { refreshStored } from '../../tally/src/stored.js'
 import { excludingProjects, onMachine } from './base-sql.js'
 import { DEFAULT_LEAK_NORMS } from './leaks.js'
 import { BIG_MODEL, REREAD, SCOPED, readLeaks, type LeaksDb } from './leaks-reader.js'
@@ -144,7 +145,7 @@ beforeAll(async () => {
     ('a', '7d', '2026-11-02T12:00:00Z', 3, '2026-11-05T10:00:00Z', 'statusline'),
     ('a', '5h', '2026-11-02T10:00:00Z', 1, '2026-11-02T14:00:00Z', 'statusline'),
     ('a', '5h', '2026-11-02T12:00:00Z', 5, '2026-11-02T14:00:00Z', 'statusline')`)
-  await db.exec('refresh materialized view limit_shares_stored')
+  await refreshStored(db)
 }, 30_000)
 
 afterAll(async () => { await db?.close() })

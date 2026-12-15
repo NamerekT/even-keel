@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { SESSION_FOLDERS } from '../../tally/src/db.js'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
+import { syncPrices } from '../../tally/src/stored.js'
 import { parseConfig } from '../config.js'
 import { StatsReader } from './reader.js'
 import type { StatsAnswer } from './model.js'
@@ -53,6 +54,7 @@ beforeAll(async () => {
   await db.exec(`insert into key_spends (session_id, account, usd, shared, first_at, last_at) values
     ('today-priced', 'card', 3, false, now(), now()), ('today-unpriced', 'card', 0.5, false, now(), now())`)
   await db.exec(SESSION_FOLDERS)
+  await syncPrices(db)
   reader = new StatsReader({ host: 'localhost', port: 1, database: 'tally', user: 'reader', password: 'fake' },
     () => ({ ABC: 'C:/abc' }), () => parseConfig({ projects: [] }).stats)
 }, 30_000)

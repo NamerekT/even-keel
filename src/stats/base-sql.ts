@@ -62,7 +62,7 @@ with folders as materialized (
       c.project,
       '?'
     ) as project
-  from message_costs c
+  from message_costs_stored c
   left join sessions s on s.session_id = c.session_id
   left join places pl on pl.project_dir = coalesce(s.project_dir, c.project_dir)
   cross join lateral (select coalesce(pl.task, c.task) as task) t
@@ -81,7 +81,7 @@ with typed as (
   select c.message_id, c.session_id, coalesce(c.agent_id, '') as agent_id, a.task, c.at, c.cost, c.model, c.entrypoint,
     s.launch_reason, a.project
   from message_projects a
-  join message_costs c on c.message_id = a.message_id
+  join message_costs_stored c on c.message_id = a.message_id
   left join sessions s on s.session_id = c.session_id
   ${SCOPE}
 ${TAIL}`

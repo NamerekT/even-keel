@@ -393,7 +393,10 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     }
   }
   const hubMcp = new HubMcp({ db: ctx.db, origin: () => ctx.packageHub.hubOrigin, own: () => own, projects:() => Object.keys(ctx.configStore.current.projects), log })
-  const machineTally = new MachineTally({ writer: () => ctx.tally.writer(), log, written: () => ctx.stats.attributeSoon() })
+  const machineTally = new MachineTally({ writer: () => ctx.tally.writer(), log, written: () => {
+    ctx.stats.attributeSoon()
+    ctx.stats.sharesSoon()
+  } })
   const hubHooks = new HubHooks({
     origin: () => localUrlOf(machine.listen),
     holder: (session): string | undefined => (remote.page.sessions().some((view) => view.sessionId === session) ? own : network.holderOf(session)),

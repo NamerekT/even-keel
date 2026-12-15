@@ -24,7 +24,7 @@ import type { TranscriptEntry } from './stream.js'
 import type { Turn } from './turns.js'
 import { cleanText } from './compact.js'
 import type { HandoffRow } from './handoffs.js'
-import { REFRESH_LIMIT_SHARES } from './limit-shares-stored.js'
+import { refreshStored, syncPrices, type PricesSynced, type StoredRefresh } from './stored.js'
 import { migrate, pgDb, type Migration } from './migrations.js'
 import { TASK_MOVES, type TaskMove } from './task-moves.js'
 import { CHAT_SESSIONS, type ChatSession } from './chat-sessions.js'
@@ -397,9 +397,14 @@ export class TallyDb extends RuleStore implements Store {
     return result.rowCount ?? 0
   }
 
-  /** The stored limit shares computed anew from every row (BTN-1658); reads go on over the previous ones meanwhile. */
-  async refreshLimitShares(): Promise<void> {
-    await this.client.query(REFRESH_LIMIT_SHARES)
+  /** The stored prices of the rows that changed since the last sync (BTN-2150): what /stats reads costs from. */
+  syncStoredPrices(): Promise<PricesSynced> {
+    return syncPrices(this.client)
+  }
+
+  /** The stored prices, then the stored limit shares of the intervals that changed; reads go on over the previous rows. */
+  refreshStored(): Promise<StoredRefresh> {
+    return refreshStored(this.client)
   }
 
   /** The catalogue's prices, each of one exact `<provider>/<model>`: they replace the catalogue's earlier rows. */
@@ -463,7 +468,7 @@ export class TallyDb extends RuleStore implements Store {
 
   async unpricedModels(): Promise<string[]> {
     const result = await this.client.query<{ model: string }>(
-      `select distinct model from message_costs where price_model is null and model is not null order by model`,
+      `select distinct model from message_costs_stored where price_model is null and model is not null order by model`,
     )
     return result.rows.map((row) => row.model)
   }

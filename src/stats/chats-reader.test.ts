@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { CHAT_SESSIONS } from '../../tally/src/chat-sessions.js'
 import { SESSION_FOLDERS } from '../../tally/src/db.js'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
+import { syncPrices } from '../../tally/src/stored.js'
 import { parseConfig } from '../config.js'
 import { StatsReader } from './reader.js'
 import type { StatsAnswer } from './model.js'
@@ -50,6 +51,7 @@ beforeAll(async () => {
     { session: 'older', chat: 'chat-000000000003' },
   ])])
   await db.exec(SESSION_FOLDERS)
+  await syncPrices(db)
   reader = new StatsReader({ host: 'localhost', port: 1, database: 'tally', user: 'reader', password: 'fake' },
     () => ({ ABC: 'C:/abc', DEF: 'C:/def' }), () => parseConfig({ projects: [] }).stats)
 }, 30_000)

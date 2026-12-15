@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
+import { syncPrices } from '../../tally/src/stored.js'
 import { parseConfig } from '../config.js'
 import { parseStatsFilter, type StatsAnswer } from './model.js'
 import { StatsReader } from './reader.js'
@@ -31,6 +32,7 @@ beforeAll(async () => {
     await db.query(`insert into messages (message_id, session_id, account, project_dir, at, model, input, cache_write_5m, cache_write_1h, cache_read, output, machine)
       values ($1, $1, $2, 'C:/abc', '2026-11-03T12:00:00Z', 'claude-sonnet-4-5', 1000, 0, 0, 0, 100, $3)`, [id, account, machine])
   }
+  await syncPrices(db)
   reader = new StatsReader({ host: 'localhost', port: 1, database: 'tally', user: 'reader', password: 'fake' },
     () => ({ ABC: 'C:/abc' }), () => parseConfig({ projects: [] }).stats, undefined, undefined, undefined, () => 'machine-hub')
 }, 30_000)

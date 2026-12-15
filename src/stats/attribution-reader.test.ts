@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
+import { syncPrices } from '../../tally/src/stored.js'
 import { parseConfig } from '../config.js'
 import type { PeriodQuery } from './model.js'
 import { StatsReader } from './reader.js'
@@ -43,6 +44,7 @@ beforeAll(async () => {
     await db.query(`insert into messages (message_id, session_id, account, project_dir, at, model, input, cache_write_5m, cache_write_1h, cache_read, output)
       values ($1, $1, 'global', $2, '2026-11-15T12:00:00Z', 'claude-sonnet-4-5', 100000, 0, 0, 0, 1000)`, [id, dir])
   }
+  await syncPrices(db)
   reader = new StatsReader(SETTINGS, () => projects, () => parseConfig({ projects: [] }).stats,
     undefined, undefined, undefined, undefined, undefined, { writer: async () => SETTINGS, log: (line) => { throw new Error(line) } })
 }, 30_000)
@@ -77,6 +79,8 @@ it('goes back to the live attribution when the projects change and asks for a re
 it('takes the groups of new folders after a run, and the reads with them', async () => {
   await db.query(`insert into messages (message_id, session_id, account, project_dir, at, model, input, cache_write_5m, cache_write_1h, cache_read, output)
     values ('s3', 's3', 'global', 'C:/fresh', '2026-11-15T12:00:00Z', 'claude-sonnet-4-5', 100, 0, 0, 0, 10)`)
+  // The run prices its rows before it ends (BTN-2150).
+  await syncPrices(db)
   reader.attributeAfterRun()
   await reader.attributed()
   const { rows } = await db.query(`select project from message_projects where message_id = 's3'`)

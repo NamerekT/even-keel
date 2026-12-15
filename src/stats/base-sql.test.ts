@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { SESSION_FOLDERS } from '../../tally/src/db.js'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
+import { syncPrices } from '../../tally/src/stored.js'
 import { BASE, excludingProjects, familyOf } from './base-sql.js'
 
 // The project and task of a message on the whole schema in an in-memory PGlite.
@@ -33,6 +34,7 @@ describe('stats base SQL', () => {
       )
     }
     await db.exec(SESSION_FOLDERS)
+    await syncPrices(db)
   }, 30_000)
 
   afterAll(async () => {
