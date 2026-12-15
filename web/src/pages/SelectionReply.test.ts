@@ -32,7 +32,11 @@ beforeEach(() => {
   vi.spyOn(Range.prototype, 'getClientRects').mockImplementation(() => selected as unknown as DOMRectList)
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(MENU.width)
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(MENU.height)
-  Object.assign(HTMLElement.prototype, { showPopover() {}, hidePopover() {} })
+  // Not `Object.assign`: another file of a shared worker may have left these read-only, and assigning to one throws.
+  Object.defineProperties(HTMLElement.prototype, {
+    showPopover: { configurable: true, writable: true, value() {} },
+    hidePopover: { configurable: true, writable: true, value() {} },
+  })
   feed = document.body.appendChild(document.createElement('div'))
   feed.textContent = 'Run the tests first'
   feed.getBoundingClientRect = () => FEED
