@@ -5,6 +5,7 @@ import type { MachinePort } from '../machine/port.js'
 import { RECHECK_MS } from './landings.js'
 import { fakeMachines, setup, task } from './dispatcher.fixture.js'
 import { emptyChainState, type ChainState } from './dispatcher.js'
+import type { ChainMachines } from './model.js'
 import type { HandoffSession } from './relay.js'
 
 const COMMIT = 'c'.repeat(40)
@@ -48,14 +49,14 @@ function lander() {
   return { land, calls, settle }
 }
 
-function pool(offline = new Set<string>(), merged?: MachinePort['merged']) {
+function pool(offline = new Set<string>(), merged?: MachinePort['merged'], serves?: ChainMachines['serves']) {
   const landing = lander()
   const forwards: string[] = []
   const forward = async (project: string, commit: string, machine?: string): Promise<ForwardOutcome> => {
     forwards.push(`${project} ${machine} ${commit.slice(0, 7)}`)
     return 'forwarded'
   }
-  const { machines } = fakeMachines({ pc: 1, server: 1 }, { width: { ABC: 2 }, held: { 'ABC-1': 'pc', 'ABC-2': 'server' }, offline })
+  const { machines } = fakeMachines({ pc: 1, server: 1, laptop: 1 }, { width: { ABC: 2 }, held: { 'ABC-1': 'pc', 'ABC-2': 'server' }, offline, serves: serves ?? ((_project, machine) => machine !== 'laptop') })
   const context = setup({ state: twoLanes(), live: { 'ABC-1': 's1', 'ABC-2': 's2' }, machines, land: landing.land, forward, landingWaitMs: 0, ...(merged !== undefined && { merged }) })
   context.handoffs['ABC-1'] = handoff('ABC-1', 's1')
   context.handoffs['ABC-2'] = handoff('ABC-2', 's2')
@@ -123,6 +124,17 @@ describe('The landing turn of a project across machines (BTN-1583)', () => {
     await settled(context)
     expect(context.log).toContain('chain: ABC-2 landed in main of the remote')
     expect(context.calls.filter((id) => id === 'ABC-2')).toHaveLength(1)
+    expect(context.forwards).toEqual(['ABC pc ccccccc'])
+  })
+
+  it("brings the hub's own checkout up to a landing from a machine elsewhere when the project's pool has not the hub (EKR-224)", async () => {
+    const context = pool(new Set(), undefined, (_project, machine) => machine === 'server')
+    context.dispatcher.state.active = context.dispatcher.state.active.filter((chain) => chain.machine === 'server')
+    await step(context)
+    expect(context.calls).toEqual(['ABC-2'])
+
+    context.settle('ABC-2', { state: 'landed', commit: COMMIT })
+    await settled(context)
     expect(context.forwards).toEqual(['ABC pc ccccccc'])
   })
 
