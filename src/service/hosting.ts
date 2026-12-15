@@ -50,6 +50,7 @@ import { installed } from '../updates/watcher.js'
 import { createEvenKeelServer } from '../server.js'
 import { answerComment, type AskAnswers } from '../sessions/ask.js'
 import { fromCarried, type CarriedFile } from '../machine/services.js'
+import { takeMailReceipt } from '../sessions/mailHandouts.js'
 import { mailFor } from '../sessions/mailRelay.js'
 import { pushNoteOf } from '../sessions/push.js'
 import { handoffNoteOf } from '../sessions/note.js'
@@ -383,6 +384,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       return git === undefined ? null : { name: git.name, email: git.email }
     },
     linked: (machine, folder) => ctx.machineLink.accountLinks.hubOf(machine, folder),
+    outgrown: (machine, folder) => ctx.machineLink.accountLinks.outgrownOf(machine, folder),
     version: installed(root).version,
     now: () => Date.now(),
   })
@@ -697,7 +699,12 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       return { ...run, ...threshold, ...(off ? { source: 'off' as const } : {}), context, note }
     },
     handoffNote: async (sessionId) => (handoffsOf(ctx.launches, sessionId) === undefined ? undefined : transcripts.note(sessionId)),
-    mail: (sessionId, event) => (servedSession(ctx.launches, ctx.machineLink.sessions.sessions(), sessionId) ? mailFor(ctx.mailRelay, sessionId, event) : undefined),
+    mail: (sessionId, event, ask) => (servedSession(ctx.launches, ctx.machineLink.sessions.sessions(), sessionId) ? mailFor(ctx.mailRelay, sessionId, event, ask) : undefined),
+    mailReceipt: (sessionId, receipt) => {
+      if (!servedSession(ctx.launches, ctx.machineLink.sessions.sessions(), sessionId)) return false
+      takeMailReceipt(ctx.mailRelay, sessionId, receipt)
+      return true
+    },
     // Only on a tool call, mid-turn by its nature: a machine a logbook read missed is told there too (BTN-1782).
     mailContext: (sessionId, event, tool) => {
       if (event !== 'PreToolUse' && event !== 'PostToolUse') return null

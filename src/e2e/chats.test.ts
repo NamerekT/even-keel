@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { Gate, parked, type Turn } from './agent.fixture.js'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import { commitAndMerge, Gate, parked, type Turn } from './agent.fixture.js'
+import { exampleInstalls, installExample, keyedServer, updateExample } from './keyed-server.fixture.js'
 import { ACCOUNT, Harness, PROJECT_ID } from './service.fixture.js'
 import type { ChatCard } from '../chats/model.js'
 import { CHAT_CUT_OFF_REPLY } from '../sessions/cutoff.js'
@@ -96,6 +97,40 @@ describe('idle project chats end to end', { timeout: scaled(60_000) }, () => {
     expect(callsOf(newer, 'stop')).toEqual([])
     expect((await list()).map((chat) => chat.id).sort()).toEqual([working, oldest, newer, fourth].sort())
     gate.open()
+  })
+
+  it('keeps the installs a chat runs on after an update and the end of the last task on them, and lets them go with the chat (EKR-215)', async () => {
+    const server = await keyedServer('token-1')
+    onTestFinished(() => new Promise<void>((resolve) => server.http.close(() => resolve())))
+    const [task, again] = [new Gate(), new Gate()]
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', parked(task, commitAndMerge()))
+    await run.start()
+    await installExample(run, server.url)
+    const [first] = exampleInstalls(run)
+    const answers: string[] = []
+    const id = await chatted('Call it twice.', async (turn) => {
+      answers.push(await turn.tool('example', 'echo', {}))
+      await turn.park(again)
+      answers.push(await turn.tool('example', 'echo', {}))
+      return { say: 'Both answered.' }
+    })
+    await run.startChain(PROJECT_ID)
+    await run.until(() => callsOf('ABC-1', 'launch').length === 1 && answers.length === 1, 'the task launched and the first call answered')
+
+    await updateExample(run)
+    const second = exampleInstalls(run).at(-1)!
+    expect(second).not.toBe(first)
+    task.open()
+    await run.until(() => run.board.status('ABC-1') === 'Done' && run.service.packages.pinsOf(PROJECT_ID)['ABC-1'] === undefined, 'ABC-1 done, its pins gone')
+    expect(exampleInstalls(run)).toEqual([first, second])
+    again.open()
+    await run.until(() => answers.length === 2, 'the second call answered at the old address')
+    expect(answers).toEqual(['pong', 'pong'])
+
+    await run.answer('chats/hide', { id })
+    await run.until(() => exampleInstalls(run).length === 1, 'the old install gone with the chat')
+    expect(exampleInstalls(run)).toEqual([second])
   })
 
   it('shows a chat whose turn the restart killed as waiting with the mark, never stops it as cold, and Continue answers in it (EKR-192)', async () => {

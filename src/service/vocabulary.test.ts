@@ -23,8 +23,8 @@ describe('promptTrackers', () => {
     expect(trackers.map((each) => [each.prefix, each.title])).toEqual([['BTN', 'Huly'], ['BTNGH', 'GitHub']])
     expect(promptLines(trackers, 'BTN')).toEqual([
       'trackers: BTN — Huly (this task), BTNGH — GitHub',
-      'BTN chain: into it — Ready; skip — Manual; question — Question; milestones v1; priority: yes; estimate: no; attachments: no',
-      'BTNGH chain: into it — Backlog; skip — Manual; question — Question; priority: yes; estimate: no; attachments: no',
+      'BTN chain: into it — Ready; skip — Manual; question — Question; bug — none; rework — none; milestones v1; priority: yes; estimate: no; attachments: no',
+      'BTNGH chain: into it — Backlog; skip — Manual; question — Question; bug — none; rework — none; priority: yes; estimate: no; attachments: no',
     ])
   })
 
@@ -34,6 +34,6 @@ describe('promptTrackers', () => {
     expect(trackers[0]!.terms).toBeNull()
     expect(errors).toHaveBeenCalledWith('prompt: the BTN chain line is left out: down')
     errors.mockRestore()
-    expect(promptLines(trackers, 'BTN')).toEqual(['trackers: BTN — Huly (this task), BTNGH — GitHub', 'BTNGH chain: into it — Backlog; skip — Manual; question — Question; priority: yes; estimate: no; attachments: no'])
+    expect(promptLines(trackers, 'BTN')).toEqual(['trackers: BTN — Huly (this task), BTNGH — GitHub', 'BTNGH chain: into it — Backlog; skip — Manual; question — Question; bug — none; rework — none; priority: yes; estimate: no; attachments: no'])
   })
 })

@@ -309,14 +309,16 @@ export class Landings {
 
   /**
    * Main of the project's remotes is at `commit` now: each other machine of its pool on the link brings its main up to it
-   * by fast-forward, so its sessions merge into a fresh main (BTN-1583). Nobody waits for it; each end is a line in the log.
+   * by fast-forward, so its sessions merge into a fresh main (BTN-1583). The hub's own checkout follows too when its pool
+   * has not the hub (EKR-224): the page reads its history. Nobody waits for it; each end is a line in the log.
    */
   private spread(project: string, task: string, commit: string | undefined): void {
     const { machines, machine } = this.deps
     if (machines === undefined || machine.forward === undefined || commit === undefined) return
     const from = this.machineOf(project, task)
+    const own = machines.own()
     for (const { id } of machines.list()) {
-      if (id === from || !machines.serves(project, id) || !this.online(id)) continue
+      if (id === from || (id !== own && !machines.serves(project, id)) || !this.online(id)) continue
       machine.forward(project, commit, id).then(
         (outcome) => this.deps.log(`chain: ${project}: machine ${id} after the landing of ${task}: main ${FORWARD_LINES[outcome]} ${commit.slice(0, 7)}`),
         (error: unknown) => this.deps.log(`chain: ${project}: machine ${id} did not bring main up to ${commit.slice(0, 7)}: ${englishOf(noticeOf(error))}`),

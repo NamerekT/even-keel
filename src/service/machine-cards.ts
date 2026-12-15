@@ -27,6 +27,8 @@ export interface MachineCardsDeps {
   ownGit: () => { name: string | null; email: string | null } | null
   /** The hub's folder a machine elsewhere's folder is linked to by hand (`AccountLinks.hubOf`, EKR-170). */
   linked?: (machine: string, folder: string) => string | undefined
+  /** The hub's folder whose link a machine elsewhere's folder outgrew (`AccountLinks.outgrownOf`, EKR-202). */
+  outgrown?: (machine: string, folder: string) => string | undefined
   /** The hub's version of Even Keel. */
   version: string
   now: () => number
@@ -54,6 +56,7 @@ export async function machineCards(deps: MachineCardsDeps): Promise<MachineCard[
       ...machineAccountOf(entry),
       ...(hubKeysOf(entry.key).length > 0 && { hubKeys: hubKeysOf(entry.key) }),
       ...(!isOwn && deps.linked?.(record.id, entry.key) !== undefined && { linked: deps.linked(record.id, entry.key)! }),
+      ...(!isOwn && deps.outgrown?.(record.id, entry.key) !== undefined && { outgrown: deps.outgrown(record.id, entry.key)! }),
       name: entry.name ?? null,
       limits: isOwn ? entry.limits : mirror!.page.limits(entry.key),
       ...(entry.sessions !== undefined && entry.sessions.length > 0 && { sessions: entry.sessions }),

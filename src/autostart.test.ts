@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { autostartOf, hostDirOf, removeHostExe, runCommandOf } from './autostart.js'
+import { autostartOf, checkHostGone, hostDirOf, removeHostExe, runCommandOf } from './autostart.js'
 
 const failure = (code: string) => Object.assign(new Error(`${code}, Permission denied`), { code })
 
@@ -25,18 +25,37 @@ describe('runCommandOf', () => {
 })
 
 describe('autostartOf', () => {
-  const query = (value: string) => `\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    EvenKeel    REG_SZ    ${value}\r\n\r\n`
-
   it('reads back the value runCommandOf wrote', () => {
-    expect(autostartOf(query(runCommandOf(PACKAGE)))).toEqual(PACKAGE)
-    expect(autostartOf(query(runCommandOf({ ...PACKAGE, data: null })))).toEqual({ ...PACKAGE, data: null })
+    expect(autostartOf(runCommandOf(PACKAGE))).toEqual(PACKAGE)
+    expect(autostartOf(runCommandOf({ ...PACKAGE, data: null }))).toEqual({ ...PACKAGE, data: null })
   })
 
-  it('finds none in a value it did not write or in no answer', () => {
-    expect(autostartOf(query('"C:\\Tools\\Other.exe" --minimized'))).toBeNull()
-    expect(autostartOf(query(`"${PACKAGE.exe}" "${PACKAGE.root}"`))).toBeNull()
-    expect(autostartOf('ERROR: The system was unable to find the specified registry key or value.\r\n')).toBeNull()
+  it('keeps the letters of a user folder that is not in Latin', () => {
+    const home = 'C:\\Users\\Джон Доу\\AppData\\Local\\even-keel'
+    const cyrillic = { ...PACKAGE, exe: `${home}\\service\\EvenKeel.exe`, data: home }
+    expect(autostartOf(runCommandOf(cyrillic))).toEqual(cyrillic)
+  })
+
+  it('finds none in a value it did not write', () => {
+    expect(autostartOf('"C:\\Tools\\Other.exe" --minimized')).toBeNull()
+    expect(autostartOf(`"${PACKAGE.exe}" "${PACKAGE.root}"`)).toBeNull()
     expect(autostartOf('')).toBeNull()
+  })
+})
+
+describe('checkHostGone', () => {
+  it('lets an uninstall go on while the host exe is in place: its --quit says whether the host ended', () => {
+    const running = vi.fn(() => true)
+    expect(() => checkHostGone(PACKAGE.exe, () => true, running)).not.toThrow()
+    expect(running).not.toHaveBeenCalled()
+  })
+
+  it('lets it go on with no exe and no host running', () => {
+    expect(() => checkHostGone(PACKAGE.exe, () => false, () => false)).not.toThrow()
+  })
+
+  it('refuses with no exe to quit the running host with', () => {
+    expect(() => checkHostGone(PACKAGE.exe, () => false, () => true)).toThrow(/is missing.*still runs.*tray icon/)
   })
 })
 

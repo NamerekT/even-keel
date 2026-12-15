@@ -2,6 +2,7 @@ import type { Language } from '../language.js'
 import type { UnansweredMail } from '../state.js'
 import { mailIn, mailMessage, mailPrompt, type Mail, type MailEvent, type NoteOf } from './mail.js'
 import { mailOutcome, type Mailbox } from './mailbox.js'
+import { expireHandouts, handOut, takeBack } from './mailHandouts.js'
 import { stoppedCall } from './stopped-note.js'
 
 /** What the service gives the mailbox to settle messages and answer the hooks. */
@@ -39,6 +40,7 @@ export interface MailRelay {
  * a resume, or back to the chat when the session asked a question meanwhile or is gone (BTN-181).
  */
 export async function settleMail(relay: MailRelay): Promise<void> {
+  expireHandouts(relay)
   const deliveries: Promise<void>[] = []
   const bySession = new Map<string, Mail[]>()
   for (const mail of relay.mailbox.waiting()) bySession.set(mail.sessionId, [...(bySession.get(mail.sessionId) ?? []), mail])
@@ -158,6 +160,8 @@ async function resumed(relay: MailRelay, task: string, sessionId: string, waitin
 
 export interface HookMail {
   message: string
+  /** The numbers of the messages in it. */
+  ids: number[]
   /** Called once the HTTP response finishes, or fails before it finishes. */
   finish: (delivered: boolean) => void
 }
@@ -174,18 +178,27 @@ async function closedFor(relay: MailRelay, task: string, sessionId: string, mail
   return true
 }
 
-/** Reserves the hook's text until the HTTP response is sent; `null` when nothing waits, or the task is over. */
-export async function mailFor(relay: MailRelay, sessionId: string, event: MailEvent): Promise<HookMail | null> {
+/**
+ * Reserves the hook's text until the HTTP response is sent; `null` when nothing waits, or the task is over. `ask` —
+ * the request of a session on another machine: its mail stays reserved until that machine says whether the hook got it
+ * (`takeMailReceipt`, EKR-216), since the response ends at the hub's side of the link.
+ */
+export async function mailFor(relay: MailRelay, sessionId: string, event: MailEvent, ask?: string): Promise<HookMail | null> {
+  expireHandouts(relay)
   const taken = relay.mailbox.take(sessionId)
   if (taken.length === 0) return null
   if (await closedFor(relay, taken[0]!.task, sessionId, taken)) return null
+  if (ask !== undefined && !handOut(relay, sessionId, ask, taken)) return null
   let finished = false
   return {
     message: mailMessage(taken, event, relay.language(), relay.note),
+    ids: taken.map((mail) => mail.id),
     finish: (delivered) => {
       if (finished) return
       finished = true
-      if (delivered) {
+      if (ask !== undefined) {
+        if (!delivered) takeBack(relay, sessionId, ask)
+      } else if (delivered) {
         relay.mailbox.settle(taken, 'delivered', event)
         relay.log(`chain: ${taken[0]!.task}: the hook of the session ${sessionId} took ${taken.length} message(s) from the page on ${event}`)
         relay.changed()

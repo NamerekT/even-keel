@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { CheckReport } from '../chain/checkreports.js'
 import { isCarryName, isFixName, projectOfCarry, projectOfFix } from '../chain/fix.js'
+import { isChatName } from '../chats/model.js'
 import { parseConfig, type EvenKeelConfig } from '../config.js'
 import type { ServerOverride } from '../link/view.js'
 import type { MemoryFolder } from '../memory/git/folders.js'
@@ -67,6 +68,11 @@ export interface HubBrief {
    * project even before, empty. A hub before it sends none.
    */
   read?: string[]
+  /**
+   * The project chats not archived whose pins the machine's package file may hold (EKR-215): its own; for the hub's own
+   * machine, which shares the hub's file, every one. None from a hub before it or one that has not read its chats yet.
+   */
+  chats?: string[]
   /** The current task of each running chain, with its project: a task the lists no longer have. */
   current: Record<string, string>
   /** The projects of the demo (BTN-776), which run on its own model. */
@@ -211,10 +217,11 @@ export class BriefCopy {
   /**
    * Whether the hub's trackers no longer hold the task open (BTN-1994): closed, or not listed at all, and no chain's
    * current one. `false` for a fix or a carry, for a project the hub has not read every tracker of, and from a hub
-   * before BTN-1994.
+   * before BTN-1994. A project chat is dropped once the hub's active chats are told without it (EKR-215).
    */
   dropped(project: string, task: string): boolean {
-    const { read, closed, tasks, current } = this.brief
+    const { read, closed, tasks, current, chats } = this.brief
+    if (isChatName(task)) return chats !== undefined && !chats.includes(task)
     if (read === undefined || closed === undefined || !read.includes(project)) return false
     if (isFixName(task) || isCarryName(task) || current[task] !== undefined) return false
     return !(tasks[project] ?? []).includes(task) || (closed[project] ?? []).includes(task)

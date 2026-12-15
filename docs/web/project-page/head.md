@@ -45,7 +45,7 @@ BTN-142, BTN-209, `web/src/pages/ChangelogDialog.tsx`. The server side and the f
 
 ### The button
 
-A milestone head of the chain ends with a sheet-and-pen button (its tip says what it is) — not "no milestone", not the archive, not of a project without git (BTN-963: no branch to commit the file to, and its tasks change no code). Once the milestone's section has been written to the file it adds "+N since written": the done tasks of the milestone in `state.tasks` that the last written version does not account for (`state.changelogs`, counted by the page in `web/src/changelog.ts`). Where the tracker lacks `milestoneTasks` or the agent lacks `write` the button still shows and the window says so (`docs/sessions/chat.md`, "One-off turns").
+A milestone head of the chain ends with a sheet-and-pen button (its tip says what it is) — not "no milestone", not the archive, not of a project without git (BTN-963: no branch to commit the file to, and its tasks change no code). Once the milestone's section has been written to the file it adds "+N since written": the done tasks of the milestone in `state.tasks` that the last written version does not account for (`state.changelogs`, counted by the page in `web/src/changelog.ts`). Where the tracker lacks `milestoneTasks` or the agent lacks `write` the button still shows and the window says so (`docs/sessions/one-off-turns.md`).
 
 ### Opening
 

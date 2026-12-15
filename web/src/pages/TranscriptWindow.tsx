@@ -28,7 +28,7 @@ import { ChatComposer, type ComposerHandle } from './ChatComposer.js'
 import { ChatKey, ChatTitle } from './ChatHead.js'
 import { useChatViewport } from './useChatViewport.js'
 import { FeedEnd, useFeedNews } from './FeedEnd.js'
-import { useFeedPin } from './feedPin.js'
+import { useFeedPin, watchFeed } from './feedPin.js'
 import { ShutComposer } from './ComposerBox.js'
 import type { DraftOwner } from './useChatDraft.js'
 import { ChatStatus, ChatUsageButton, useStatusFacts, type StatusFacts } from './ChatStatus.js'
@@ -432,11 +432,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // stretch the content after the first scroll: keep a pinned feed at its end.
   useEffect(() => {
     const list = listRef.current
-    if (list === null) return
-    const observer = new ResizeObserver(pin)
-    observer.observe(list)
-    if (list.firstElementChild !== null) observer.observe(list.firstElementChild)
-    return () => observer.disconnect()
+    return list === null ? undefined : watchFeed(list, pin)
   }, [listed])
 
   // A new send takes the refused lines out of the feed: their text is back in the field, sent again or dropped.

@@ -16,10 +16,11 @@ function limits(updatedAt: string, used = 12): RateLimits {
   return { fiveHour: { usedPercentage: used, resetsAt: later(2 * HOUR_MS) }, sevenDay: null, updatedAt, source: 'usage' }
 }
 
-function watcherOf(planFirst = false) {
+function watcherOf(planFirst = false, renewDue: (home: AccountHome) => boolean = () => false) {
   const asked: string[] = []
   const watcher = new LimitsWatcher({
     planFirst,
+    renewDue,
     file: '/nonexistent/limits.json',
     intervalMs: 60_000,
     homes: () => [WORK, OWN],
@@ -60,6 +61,19 @@ describe('LimitsWatcher and the hub plan (BTN-991)', () => {
     expect(asked).toEqual(['own'])
     expect(watcher.skipped('work')).toBe(true)
     expect(watcher.unread('work')).toBe(false)
+    expect(watcher.usage('work').state).toBe('ok')
+  })
+
+  it('polls a folder another machine polls once its access token is due for renewal, and still shows it as the hub tells (EKR-203)', async () => {
+    let due = false
+    const { watcher, asked, poll } = watcherOf(false, (home) => due && home.key === 'work')
+    watcher.plan({ skip: ['work'] })
+    await poll()
+    expect(asked).toEqual(['own'])
+    due = true
+    await poll()
+    expect(asked).toEqual(['own', 'work', 'own'])
+    expect(watcher.skipped('work')).toBe(true)
     expect(watcher.usage('work').state).toBe('ok')
   })
 

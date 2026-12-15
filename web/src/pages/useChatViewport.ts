@@ -1,4 +1,5 @@
 import { useLayoutEffect, type RefObject } from 'react'
+import { holdPan } from './holdPan.js'
 
 /** A field that brings up a phone's keyboard; `transcript.css` hides the page under the chat for the same fields. */
 export const TYPING = 'textarea:focus, input:focus, [contenteditable]:focus'
@@ -9,6 +10,7 @@ export const KEYBOARD_SETTLE_MS = [50, 150, 300, 500, 800]
  * A mobile keyboard can pan and shrink the visible part of the page while the layout viewport stays full height.
  * The window follows the visual viewport only while a field has the focus; without one it is full screen, since iOS
  * may leave the last numbers mid-animation, and the page scroll Safari moved to show the field is put back.
+ * Over the keyboard a finger moves only what scrolls in the window, never the window itself (`holdPan`).
  */
 export function useChatViewport(ref: RefObject<HTMLDialogElement | null>, narrow: boolean) {
   useLayoutEffect(() => {
@@ -61,7 +63,15 @@ export function useChatViewport(ref: RefObject<HTMLDialogElement | null>, narrow
       timers.forEach(clearTimeout)
       timers = [setTimeout(() => (sync(), settle()), 0)]
     }
+    // A phone that slept with the chat open may wake with other numbers and no event.
+    const wake = () => {
+      if (document.visibilityState === 'hidden') return
+      sync()
+      settle()
+    }
+    const releasePan = holdPan(() => keyboardUp() && viewport.scale === 1 && dialog.querySelector(TYPING) !== null)
     sync()
+    document.addEventListener('visibilitychange', wake)
     dialog.addEventListener('focusin', focusIn)
     dialog.addEventListener('focusout', focusOut)
     viewport.addEventListener('resize', sync)
@@ -69,6 +79,8 @@ export function useChatViewport(ref: RefObject<HTMLDialogElement | null>, narrow
     window.addEventListener('scroll', sync)
     return () => {
       timers.forEach(clearTimeout)
+      releasePan()
+      document.removeEventListener('visibilitychange', wake)
       viewport.removeEventListener('resize', sync)
       viewport.removeEventListener('scroll', sync)
       window.removeEventListener('scroll', sync)

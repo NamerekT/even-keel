@@ -19,7 +19,7 @@ The chain, the page, the accounts and the limits reach an agent only through `Ag
   | `contextWindow` | the window asked of the agent ([`models.md`](models.md), "Context window"); Codex and Copilot have it in the transcript | yes | | yes | |
   | `windowStamp` | when `contextWindow` must be asked again | yes | | | |
   | `models` | the model list ([`models.md`](models.md), "Model lists") | yes | yes | yes | |
-  | `write` | a one-off turn ([`chat.md`](chat.md), "One-off turns") | yes | yes | yes | |
+  | `write` | a one-off turn ([`one-off-turns.md`](one-off-turns.md)) | yes | yes | yes | |
   | `warm` | the keep-warm ping ([`cache.md`](cache.md), "Keep-warm") | yes | yes | | |
   | `image` | a picture of a tool result | yes | yes | yes | |
   | `stopDaemon`, `liveRecords`, `remote` | the daemon, the apps panel, Remote Control | yes | | | |

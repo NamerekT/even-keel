@@ -172,6 +172,19 @@ describe('the link of a hub folder (EKR-170)', () => {
     expect(folderHere(CLAUDE_ACCOUNT, 'main', folders, 'removed')).toBe('main')
     expect(folderHere({ agent: 'codex', email: null }, 'cx', folders, 'vertex')).toBeNull()
   })
+
+  it('passes over a linked folder signed in to another account since, going by the matching (EKR-202)', () => {
+    const resigned: FolderHere[] = [...folders, { key: 'other', agent: 'claude', signed: 'account-2', email: 'jane.doe@example.com' }]
+    expect(folderHere(CLAUDE_ACCOUNT, 'main', resigned, 'other')).toBe('main')
+    expect(folderHere({ agent: 'claude', email: 'john.doe@example.com' }, 'main', resigned, 'other')).toBe('main')
+    expect(accountsHere({ main: CLAUDE_ACCOUNT }, resigned, { main: 'other' })).toEqual({ main: 'main' })
+  })
+
+  it('keeps a link where either side knows no account, or both know the same one (EKR-202)', () => {
+    const tokened: FolderHere[] = [...folders, { key: 'token', agent: 'claude', token: 'account-1', email: null }]
+    expect(folderHere({ agent: 'claude', email: null }, 'main', folders, 'vertex')).toBe('vertex')
+    expect(folderHere(CLAUDE_ACCOUNT, 'cloud', tokened, 'token')).toBe('token')
+  })
 })
 
 describe('the free OpenCode folder (EKR-170)', () => {

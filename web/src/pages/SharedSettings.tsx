@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useDraftKeys } from '../hotkeys/draftKeys.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { ProtectionSettings } from './ProtectionSettings.js'
@@ -12,6 +12,7 @@ import type { CliSource } from '../layout/cliLock.js'
 import { cliText } from '../layout/cliText.js'
 import { DEFAULT_RULES } from '../../../src/chain/rules.js'
 import { CI_KINDS, type CiKind } from '../../../src/ci/model.js'
+import { CLAUDE } from '../../../src/claude/name.js'
 import { LANGUAGES } from '../../../src/language.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { profileOf } from '../../../src/sessions/profiles.js'
@@ -22,6 +23,7 @@ import { say, sayAtField, t } from '../i18n/index.js'
 import { useCommand, useLanding } from '../live/useCommand.js'
 import { useOptimistic } from '../live/useOptimistic.js'
 import { Select } from '../ui/Select.js'
+import { checkpointCuts, liveClaudeWindow } from './checkpointCuts.js'
 import { changed, edited, reverted, sent, type Value } from './settingsDraft.js'
 import {
   ErrorStrip,
@@ -38,6 +40,8 @@ import {
   Section,
   SHARE_KEYS,
   shareOf,
+  ShareStrip,
+  sharesOf,
   shown,
   SwitchField,
   unplaced,
@@ -175,10 +179,10 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
   )
   const tokensNote = (key: string, empty: string) => marks.note(key, (value) => ((value as string).trim() === '' ? empty : tokensShown(value as string)))
   // A number among others of one setting: its name above it.
-  const number = (key: string, label: string, invalid: boolean, disabled = false) => (
+  const number = (key: string, label: string, invalid: boolean) => (
     <div className={marks.box(key)}>
       <FieldHead label={label} htmlFor={fieldId(key)} mark={marks.note(key)} />
-      {numberInput(key, invalid, { disabled })}
+      {numberInput(key, invalid)}
     </div>
   )
   const numberField = (key: string, label: string, invalid: boolean, hint?: string) => (
@@ -240,6 +244,15 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
   const launchError = keysOf('launch').map(errorOf).find((error) => error !== null) ?? null
   const launchShown = (value: Value, key: string) =>
     key === 'provider' ? providerName(String(value)) : key === 'profile' ? (profileOf(config.profiles, String(value))?.name ?? t.launch.noProfile) : folderLabel(state.account, String(value))
+  // The threshold in force under each share (EKR-206): Claude's compaction comes by the launch profile's window, or by
+  // the largest of the live sessions of the projects on the shared launch where the profile names none.
+  const sharedRun = launchSettings(config.profiles, launchForm)
+  const ownLaunch = (project: string) => {
+    const form = config.projects[project]
+    return form !== undefined && (form.profile !== null || form.provider !== null)
+  }
+  const claudeWindow = sharedRun.profile.window ?? liveClaudeWindow(state.sessions, state.tasks, (project) => !ownLaunch(project))
+  const cuts = checkpointCuts(handoffsOff || text('checkpointTokens').trim() !== '' || sharedRun.provider !== CLAUDE ? null : claudeWindow, sharesOf(draft.edit))
   const languages = LANGUAGES.map((language) => ({ value: language, label: t.shared.languages[language] }))
 
   const modesFailure = modes.failure !== null && <p className="notice notice--error">{say(modes.failure)}</p>
@@ -492,7 +505,10 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
               <FieldHead label={t.shared.checkpointShares} hint={t.shared.checkpointSharesHint} />
               <div className="settings__row">
                 {SHARE_KEYS.map((key) => (
-                  <Fragment key={key}>{number(key, t.shared[key], shareOf(text(key)) === undefined, handoffsOff)}</Fragment>
+                  <div key={key} className={marks.box(key)}>
+                    <FieldHead label={t.shared[key]} htmlFor={fieldId(key)} mark={marks.note(key)} />
+                    <ShareStrip cut={cuts[key]}>{numberInput(key, shareOf(text(key)) === undefined, { disabled: handoffsOff })}</ShareStrip>
+                  </div>
                 ))}
               </div>
               <FieldNote error={errorOf('checkpointShares')} />

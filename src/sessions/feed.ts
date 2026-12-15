@@ -175,6 +175,11 @@ export interface Feed {
 
 export interface TranscriptSummary {
   contextTokens: number
+  /**
+   * `contextTokens` is an estimate: Claude compacted the context and no answer after it is read yet (EKR-206). The page
+   * shows it, a checkpoint is never asked by it; absent — the size the last answer reported.
+   */
+  contextEstimated?: true
   /** The model's context window as the transcript gives it (Codex); `null` — it does not, the agent is asked (`docs/sessions/models.md`). */
   contextWindow: number | null
   /** How many times the session's context was compacted: Claude's `compact_boundary`, Codex's `compacted` line. */

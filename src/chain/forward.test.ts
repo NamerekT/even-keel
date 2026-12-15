@@ -29,6 +29,8 @@ function setup(
     changes: 0,
     syncs: 0,
     same: true as boolean | undefined,
+    /** The remote of the dev checkout the release project shares (EKR-221); `null` — none, its folder is fetched. */
+    remote: null as string | null,
     agent: null as string | null,
     /** The conflict the carry session keeps (EKR-135). */
     kept: undefined as ConflictFile[] | undefined,
@@ -37,6 +39,10 @@ function setup(
   const merger = new ForwardMerger({
     pairs: () => state.pairs,
     sameRepository: () => state.same,
+    remote: (from, into) => {
+      expect([from, into]).toEqual(['EKR', 'BTN'])
+      return state.remote
+    },
     repo: (project) => (project === 'BTN' ? dev : release),
     branch: (project) => (project === 'BTN' ? 'dev' : 'release/v0.1'),
     label: (project) => `${project} (release)`,
@@ -233,6 +239,25 @@ describe('ForwardMerger', () => {
     state.pairs = []
     await merger.tick()
     expect(merger.view()).toEqual({})
+  })
+
+  // EKR-221: a release task landed by a machine of the pool reaches the remote, not the release project's folder.
+  it('fetches the release branch from the remote the two projects share, so commits landed elsewhere are carried', async () => {
+    const fromRemote = `fetch --quiet --no-tags origin +refs/heads/release/v0.1:${ref}`
+    const { merger, calls, state } = setup({ [count]: { out: '4\n' }, ...onDev })
+    state.remote = 'origin'
+    await merger.tick()
+    expect(calls).toEqual([fromRemote, count, 'symbolic-ref --quiet --short HEAD', 'status --porcelain --untracked-files=no', merge, carried])
+    expect(merger.view().EKR?.last?.commits).toBe(4)
+  })
+
+  it('falls back to the release folder when the shared remote cannot be fetched', async () => {
+    const fromRemote = `fetch --quiet --no-tags origin +refs/heads/release/v0.1:${ref}`
+    const { merger, calls, state } = setup({ [fromRemote]: { code: 128, out: 'fatal: unable to access' }, [count]: { out: '0\n' } })
+    state.remote = 'origin'
+    await merger.tick()
+    expect(calls).toEqual([fromRemote, fetch, count])
+    expect(merger.view().EKR).toEqual({ into: 'BTN', behind: 0, hold: null, held: false })
   })
 
   it('fetches nothing from a checkout of another repository, and waits for the remotes to be read', async () => {

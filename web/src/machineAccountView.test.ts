@@ -92,6 +92,13 @@ describe('machineAccountView', () => {
     expect(view.here.get('solo')).toBe('opencode:free')
   })
 
+  it('marks a folder there whose link by hand it outgrew (EKR-202)', () => {
+    const accounts = [account('resigned', { outgrown: 'team' }), account('folder')]
+    const view = machineAccountView(hub([entry('team'), entry('folder')]), card({ accounts }), signIn(accounts))
+    expect([...view.outgrown]).toEqual([['claude:resigned', 'team']])
+    expect(view.linked.size).toBe(0)
+  })
+
   it("names a key folder the machine told no hub folder of by the hub's folder of the same print, a nameless signed-out one by its folder (EKR-155)", () => {
     const held = (print: string) => ({ kind: 'openai' as const, tail: 'a1f3', print })
     const accounts = [

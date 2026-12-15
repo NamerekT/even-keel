@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { win32 } from 'node:path'
 import type { InstallSource } from './updates/model.js'
 import { LAUNCHER_EXE } from './updates/control.js'
+import { readRegistryValue } from './windows-registry.js'
 
 export const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
 export const RUN_VALUE = 'EvenKeel'
@@ -34,10 +35,10 @@ export function runCommandOf(autostart: Autostart): string {
   return [autostart.exe, ...hostArgsOf(autostart)].map((arg) => `"${arg}"`).join(' ') + ' --tray'
 }
 
-/** The value of `reg query <Run> /v EvenKeel`; `null` — none, or one this did not write. */
-export function autostartOf(query: string): Autostart | null {
-  const value = new RegExp(`^\\s*${RUN_VALUE}\\s+REG_(?:EXPAND_)?SZ\\s+(.*)$`, 'm').exec(query)?.[1]?.trim()
-  if (value === undefined || !value.endsWith(' --tray')) return null
+/** The `Run` value `EvenKeel`; `null` — one this did not write. */
+export function autostartOf(run: string): Autostart | null {
+  const value = run.trim()
+  if (!value.endsWith(' --tray')) return null
   const args = [...value.matchAll(/"([^"]*)"/g)].map((match) => match[1]!)
   const [exe, root, node, data] = args
   if (exe === undefined || root === undefined || node === undefined || args.length > 4) return null
@@ -53,13 +54,28 @@ function attempt([program, ...args]: string[], what: string, quiet = false): voi
 
 /** The autostart the user's `Run` key holds; `null` — none. */
 export function registeredAutostart(): Autostart | null {
-  const query = spawnSync('reg.exe', ['query', RUN_KEY, '/v', RUN_VALUE], { encoding: 'utf8', windowsHide: true })
-  return query.status === 0 ? autostartOf(query.stdout) : null
+  const run = readRegistryValue(RUN_KEY, RUN_VALUE)
+  return run === null ? null : autostartOf(run.value)
 }
 
 /** Ends a running host and its node; none running is no error. */
 export function quitHost(exe: string): void {
   if (existsSync(exe)) attempt([exe, '--quit'], `${LAUNCHER_EXE} --quit`)
+}
+
+/** Whether any `EvenKeel.exe` runs; `tasklist`'s CSV names an image in quotes, its "none" line is in the system's language. */
+function hostRunning(): boolean {
+  const list = spawnSync('tasklist', ['/fi', `IMAGENAME eq ${LAUNCHER_EXE}`, '/fo', 'csv', '/nh'], { encoding: 'utf8', windowsHide: true })
+  return list.stdout?.toLowerCase().includes(`"${LAUNCHER_EXE.toLowerCase()}"`) ?? false
+}
+
+/**
+ * Refuses an uninstall that cannot end the host: with its exe gone there is nothing to send `--quit` with, and a host
+ * still running would outlive an uninstall that reported success (EKR-214).
+ */
+export function checkHostGone(exe: string, exists: (file: string) => boolean = existsSync, running: () => boolean = hostRunning): void {
+  if (exists(exe) || !running()) return
+  throw new Error(`${exe} is missing, and ${LAUNCHER_EXE} still runs: quit Even Keel from its tray icon and run the command again`)
 }
 
 const HELD_CODES = ['EPERM', 'EACCES', 'EBUSY']
@@ -117,6 +133,7 @@ export function installAutostart(root: string, node: string, data: string | null
 
 /** Ends the host, removes the `Run` value and the host's exe; the folder too once nothing else is in it (`install.ps1` puts the service's host there). */
 export function uninstallAutostart(autostart: Autostart): void {
+  checkHostGone(autostart.exe)
   quitHost(autostart.exe)
   attempt(['reg.exe', 'delete', RUN_KEY, '/v', RUN_VALUE, '/f'], 'reg delete', true)
   removeHostExe(autostart.exe)

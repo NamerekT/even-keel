@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AccountEntry } from '../../../src/account/model.js'
+import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import type { MachineCard } from '../../../src/state.js'
 import type { MachineAccounts } from '../machineAccountView.js'
-import { machineSend, machineSwitchOff } from './machineRows.js'
+import { linkOutgrown, machineSend, machineSwitchOff } from './machineRows.js'
 
 describe('machineSend', () => {
   const folders = new Map([['view-john', 'john-folder']])
@@ -56,5 +56,26 @@ describe('machineSwitchOff', () => {
     expect(machineSwitchOff(accounts(new Map()), taking)('view-john')?.params).toEqual({ name: 'Office PC', account: 'john@example.com', project: 'on' })
     const resting = { ...card, projects: [project('off', false)] }
     expect(machineSwitchOff(accounts(new Map()), resting)('view-john')?.params).toEqual({ name: 'Office PC', account: 'john@example.com', project: 'off' })
+  })
+})
+
+describe('linkOutgrown (EKR-202)', () => {
+  const entry = (key: string, email: string | null, name: string | null = null): AccountEntry =>
+    ({ key, agent: 'claude', name, status: email === null ? null : { email } }) as unknown as AccountEntry
+  const accounts = {
+    view: { accounts: [entry('view-john', 'john@example.com'), entry('view-key', null)] },
+    folders: new Map([['view-john', 'john-folder'], ['view-key', 'key-folder']]),
+    outgrown: new Map([['view-john', 'hub-jane'], ['view-key', 'hub-gone']]),
+  } as unknown as MachineAccounts
+  const hub = { active: '', accounts: [entry('hub-jane', 'jane@example.com', 'Jane')] } as unknown as AccountView
+  const card = { id: 'pc', name: 'Office PC' } as MachineCard
+
+  it("names the folder by its e-mail and the hub's account by its name, else by their keys", () => {
+    expect(linkOutgrown(accounts, card, hub, 'view-john')).toEqual({ code: 'machines.linkOutgrown', params: { name: 'Office PC', account: 'john@example.com', hub: 'Jane' } })
+    expect(linkOutgrown(accounts, card, hub, 'view-key')?.params).toEqual({ name: 'Office PC', account: 'key-folder', hub: 'hub-gone' })
+  })
+
+  it('says nothing of a folder whose link was never outgrown', () => {
+    expect(linkOutgrown(accounts, card, hub, 'view-other')).toBeUndefined()
   })
 })

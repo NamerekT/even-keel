@@ -18,4 +18,10 @@ describe('under the phone chat while the keyboard is up (BTN-1979)', () => {
     expect(rule(`${typing} body`)).toMatch(/visibility: hidden;/)
     expect(rule('.session-window.transcript[open]')).toMatch(/visibility: visible;/)
   })
+
+  it("paints the window's backdrop as the chat: Safari draws it under its bars too (EKR-212)", () => {
+    const backdrop = rule(`.transcript:not([data-keyboard-closed]):has(:is(${fields}):focus)::backdrop`)
+    expect(backdrop).toMatch(/background: var\(--surface\);/)
+    expect(backdrop).toMatch(/backdrop-filter: none;/)
+  })
 })

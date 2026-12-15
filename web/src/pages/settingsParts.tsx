@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react'
 import type { ChainRules } from '../../../src/chain/rules.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import type { CheckpointShares, ConfigView } from '../../../src/state.js'
+import { formatTokens } from '../format.js'
 import { sayAtField, t } from '../i18n/index.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import { CheckIcon, InheritIcon, QuestionIcon, UndoIcon } from '../ui/icons.js'
@@ -339,6 +340,15 @@ export function FieldNote({ error }: { error: Notice | null }) {
 export function ErrorStrip({ error, wide = false, children }: { error: Notice | null; wide?: boolean; children: ReactNode }) {
   return (
     <FieldStrip line={error === null ? null : { tone: 'error', text: sayAtField(error) }} fold wide={wide}>
+      {children}
+    </FieldStrip>
+  )
+}
+
+/** A share of the checkpoint thresholds with the threshold in force under it where the compaction brings the share down (`checkpointCuts`). */
+export function ShareStrip({ cut, children }: { cut: number | null; children: ReactNode }) {
+  return (
+    <FieldStrip line={cut === null ? null : { tone: 'plain', text: t.shared.shareInForce(formatTokens(cut)) }} fold>
       {children}
     </FieldStrip>
   )

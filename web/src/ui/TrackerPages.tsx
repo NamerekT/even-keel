@@ -1,29 +1,9 @@
 import type { TrackerPage } from '../state.js'
 import { t } from '../i18n/index.js'
 import { ChevronIcon, TrackerIcon } from './icons.js'
+import { placeEnd } from './MoreMenu.js'
 import { usePopoverMenu } from './usePopoverMenu.js'
 import './trackerPages.css'
-
-const EDGE = 8
-const GAP = 4
-
-/**
- * Under the button, its right edge at the button's, so at a card's right corner it opens inwards; above it when there is
- * more room there. A list taller than either room is cut to it and scrolls inside.
- */
-function placeEnd(element: HTMLElement, at: DOMRect) {
-  element.style.maxHeight = ''
-  const width = element.offsetWidth
-  const height = element.offsetHeight
-  const left = Math.min(Math.max(EDGE, at.right - width), window.innerWidth - width - EDGE)
-  const below = window.innerHeight - EDGE - (at.bottom + GAP)
-  const above = at.top - GAP - EDGE
-  const down = height <= below || below >= above
-  const room = down ? below : above
-  if (height > room) element.style.maxHeight = `${room}px`
-  element.style.left = `${left}px`
-  element.style.top = `${down ? at.bottom + GAP : at.top - GAP - Math.min(height, room)}px`
-}
 
 /**
  * Where a project's tasks are filed (`projectPages`): one tracker is a plain "Open in Huly" button, two and more are one

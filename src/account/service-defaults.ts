@@ -23,4 +23,6 @@ export const CREDIT_CHECKS = {
 export const CLOUD_CHECK_TIMEOUT_MS = 120_000
 export const CLOUD_CHECK_PROMPT = 'This is a connection check. Reply with the single word OK and use no tools.'
 export const APP_POLL_MS = 5_000
+/** The Claude CLI renews an access token in a call that uses it from this long before it expires (EKR-203). */
+export const RENEW_AHEAD_MS = 5 * 60_000
 export const LOGIN_TIMEOUT_MS = 10 * 60_000

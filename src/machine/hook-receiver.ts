@@ -1,9 +1,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { hookRouteOf } from '../link/hooks.js'
+import { hookRouteOf, mailRouteOf } from '../link/hooks.js'
 import type { HookAnswer, HookRequest } from '../link/protocol.js'
 import type { ApprovalDecision } from '../sessions/approvals.js'
 import { CONTROL_HEADER, FOLDERS_ROUTE } from './control.js'
+import { MailReceipts } from './mail-receipts.js'
 import type { RootAdded } from './roots.js'
 
 /** A hook's body is a tool call's input at most; the hub's page takes 64 KiB of it. */
@@ -42,11 +43,12 @@ export interface HookReceiverOptions {
    */
   folders?: { key: string; add(folder: string): Promise<RootAdded> }
   log(line: string): void
+  /** The first pause before the hub is told again what became of its mail; a test's. */
+  receiptRetryMs?: number
 }
 
 const INBOX_ROUTE = /^\/api\/sessions\/([^/]+)\/inbox$/
 const PERMISSION_ROUTE = /^\/api\/sessions\/([^/]+)\/permission$/
-const MAIL_ROUTE = /^\/api\/sessions\/([^/]+)\/mail$/
 const WARM_ROUTE = '/api/updates/warm'
 
 /**
@@ -59,7 +61,11 @@ export class HookReceiver {
   private server: Server | undefined
   private bound: { host: string; port: number } | undefined
 
-  constructor(private readonly options: HookReceiverOptions) {}
+  private readonly mails: MailReceipts
+
+  constructor(private readonly options: HookReceiverOptions) {
+    this.mails = new MailReceipts((request) => options.forward(request), options.receiptRetryMs)
+  }
 
   /** The address the sessions are given as `EVEN_KEEL_URL`. */
   get address(): { host: string; port: number } {
@@ -80,6 +86,7 @@ export class HookReceiver {
   }
 
   async close(): Promise<void> {
+    this.mails.close()
     const server = this.server
     this.server = undefined
     if (server !== undefined) await new Promise((resolve) => server.close(resolve))
@@ -119,15 +126,29 @@ export class HookReceiver {
     if (route === undefined) return void response.writeHead(404).end()
     const body = await bodyOf(request)
     if (body === null) return void response.writeHead(413).end()
-    const answer = await this.options.forward({ method, path: route.path, ...(method === 'POST' ? { body } : {}) })
-    if (answer === undefined) return json(response, 503, JSON.stringify({ error: 'the hub is not reachable' }))
-    if (answer.body === '') return void response.writeHead(answer.status).end()
-    json(response, answer.status, this.withInbox(route.path, answer))
+    if (mailRouteOf(route.path) !== undefined) return this.mail(response, route.path, body)
+    carried(response, await this.options.forward({ method, path: route.path, ...(method === 'POST' ? { body } : {}) }))
+  }
+
+  /** The hub's answer to a mail hook, and its word back on whether the hook got it (EKR-216). */
+  private async mail(response: ServerResponse, path: string, body: string): Promise<void> {
+    const { answer, finish } = await this.mails.ask(path, body)
+    const over = (delivered: boolean) => {
+      response.off('finish', sent)
+      response.off('close', cut)
+      finish(delivered)
+    }
+    const sent = () => over(true)
+    const cut = () => over(false)
+    response.once('finish', sent)
+    response.once('close', cut)
+    if (response.destroyed) return cut()
+    carried(response, answer === undefined ? undefined : { ...answer, body: this.withInbox(path, answer) })
   }
 
   private withInbox(path: string, answer: HookAnswer): string {
-    const mail = answer.status === 200 ? MAIL_ROUTE.exec(path.split('?')[0]!) : null
-    if (mail === null) return answer.body
+    const session = answer.status === 200 ? mailRouteOf(path) : undefined
+    if (session === undefined) return answer.body
     let body: Record<string, unknown>
     try {
       body = JSON.parse(answer.body) as Record<string, unknown>
@@ -135,7 +156,7 @@ export class HookReceiver {
       return answer.body
     }
     const { inbox: _hub, ...rest } = body
-    return JSON.stringify(this.options.inboxWanted?.(decodeURIComponent(mail[1]!)) === true ? { ...rest, inbox: true } : rest)
+    return JSON.stringify(this.options.inboxWanted?.(decodeURIComponent(session)) === true ? { ...rest, inbox: true } : rest)
   }
 
   private async inbox(request: IncomingMessage, response: ServerResponse, encoded: string): Promise<void> {
@@ -200,6 +221,13 @@ export class HookReceiver {
     if (decision === undefined) response.writeHead(404).end()
     else json(response, 200, JSON.stringify({ decision }))
   }
+}
+
+/** The hub's answer as the hook gets it; `undefined` — the hub is not reachable now. */
+function carried(response: ServerResponse, answer: HookAnswer | undefined): void {
+  if (answer === undefined) return json(response, 503, JSON.stringify({ error: 'the hub is not reachable' }))
+  if (answer.body === '') return void response.writeHead(answer.status).end()
+  json(response, answer.status, answer.body)
 }
 
 function json(response: ServerResponse, status: number, text: string): void {

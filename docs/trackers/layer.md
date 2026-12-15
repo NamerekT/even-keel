@@ -150,7 +150,7 @@ They come only as a pair (`trackerOf` drops one without the other): the mileston
 
 ### `milestoneTasks`
 
-`milestoneTasks(project, milestone)` (BTN-142) gives every task of a milestone named by its label, open and closed, each with the Markdown of its last comment (`MilestoneTask.lastComment`, as a rule the closing comment of its session); `[]` when the project has no such milestone. It feeds the changelog draft of a milestone (`src/changelog/`, `docs/sessions/chat.md`, "One-off turns"); without it the draft is `changelog.cannotList`.
+`milestoneTasks(project, milestone)` (BTN-142) gives every task of a milestone named by its label, open and closed, each with the Markdown of its last comment (`MilestoneTask.lastComment`, as a rule the closing comment of its session); `[]` when the project has no such milestone. It feeds the changelog draft of a milestone (`src/changelog/`, `docs/sessions/one-off-turns.md`); without it the draft is `changelog.cannotList`.
 
 - Huly: the project's milestones with that label, their issues and the newest `ChatMessage` of each (`latestMessages`), markup turned into Markdown.
 - GitHub: the milestone's number by `milestones(query:)` over open and closed ones, then an exact title match; its issues with `comments(last: 10)`, of which the newest by a trusted author ([`github.md`](github.md#outsiders-on-public-repositories)).

@@ -90,6 +90,14 @@ describe("markOf", () => {
     const held = planOf({}, { first: 180_000, source: "window", late: 212_000, hard: 237_000, handoffs: 3 });
     expect(marksOf(held, [236_999, 237_000])).toEqual([0, 237_000]);
   });
+
+  it("asks before a 250k window compacts at 218k, a held task too (EKR-206)", () => {
+    const answer = { first: 173_000, source: "window", late: 173_000, hard: 173_000 };
+    expect(marksOf(planOf({}, { ...answer, handoffs: 0 }), [172_999, 173_000, 197_999, 198_000, 217_000])).toEqual([0, 173_000, 173_000, 198_000, 198_000]);
+    const held = planOf({}, { ...answer, handoffs: 3 });
+    expect(held).toMatchObject({ first: 173_000, held: true });
+    expect(marksOf(held, [172_999, 190_000])).toEqual([0, 173_000]);
+  });
 });
 
 describe("nudge", () => {

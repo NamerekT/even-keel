@@ -93,6 +93,10 @@ export class TranscriptFold {
   private lastRequestAt: string | null = null
   private cacheTtl: CacheTtl | null = null
   private compactions = 0
+  /** The context of the session's first answer: the system prompt, the tools and the task, which a compaction keeps. */
+  private baseContext: number | undefined
+  /** The messages' tokens a compaction left, until the next answer tells the whole context; `undefined` — none is waited for. */
+  private compactedTo: number | undefined
   private feed: FeedLine[] = []
   private action: FeedLine | null = null
   private stage: Stage | null = null
@@ -176,6 +180,8 @@ export class TranscriptFold {
     }
     if (entry.type === 'system' && entry.subtype === 'compact_boundary') {
       this.compactions++
+      const left = entry.compactMetadata?.postTokens
+      this.compactedTo = typeof left === 'number' ? left : 0
       const saved = savedOf(entry.compactMetadata)
       this.addFeed({ at: entry.timestamp ?? '', kind: 'compact', text: '', ...(saved !== undefined && { saved }) })
       return
@@ -231,14 +237,14 @@ export class TranscriptFold {
       tokens.cacheRead += usage.cache_read_input_tokens ?? 0
       tokens.cacheWrite += usage.cache_creation_input_tokens ?? 0
     }
-    const last = this.lastUsage
+    const answered = contextOf(this.lastUsage)
     const cache =
       this.cacheTtl === null || this.lastRequestAt === null
         ? null
         : { ttl: this.cacheTtl, until: new Date(Date.parse(this.lastRequestAt) + TTL_MS[this.cacheTtl]).toISOString() }
     return {
-      contextTokens:
-        (last?.input_tokens ?? 0) + (last?.cache_read_input_tokens ?? 0) + (last?.cache_creation_input_tokens ?? 0),
+      contextTokens: this.compactedTo === undefined ? answered : Math.min(answered, (this.baseContext ?? 0) + this.compactedTo),
+      ...(this.compactedTo !== undefined && { contextEstimated: true as const }),
       contextWindow: null,
       compactions: this.compactions,
       cache,
@@ -303,6 +309,8 @@ export class TranscriptFold {
     const usage = entry.message?.usage
     if (usage !== undefined) {
       this.lastUsage = usage
+      this.baseContext ??= contextOf(usage)
+      this.compactedTo = undefined
       this.cacheTtl = writtenTtl(usage) ?? this.cacheTtl
       const id = entry.message?.id
       if (typeof id === 'string') {
@@ -584,6 +592,9 @@ export class TranscriptFold {
     }
   }
 }
+
+const contextOf = (usage: Usage | undefined): number =>
+  (usage?.input_tokens ?? 0) + (usage?.cache_read_input_tokens ?? 0) + (usage?.cache_creation_input_tokens ?? 0)
 
 /** The tokens a `compact_boundary` took off the context: `preTokens − postTokens`; unknown without both. */
 function savedOf(metadata: Entry['compactMetadata']): number | undefined {

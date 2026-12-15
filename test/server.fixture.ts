@@ -166,7 +166,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       calls.push(['outsiderFiles', id, files])
       return files.filter((file) => file.startsWith('.github/'))
     },
-    mail: (id, event) => (id !== 'chain-session' ? undefined : Promise.resolve(event === 'PostToolUse' ? { message: `mail on ${event}`, finish: () => {} } : null)),
+    mail: (id, event) => (id !== 'chain-session' ? undefined : Promise.resolve(event === 'PostToolUse' ? { message: `mail on ${event}`, ids: [2], finish: () => {} } : null)),
     tools: async (project) => (project === 'ABC' ? { project } : undefined),
     vocabulary: async (id) => {
       if (id === 'down') throw new Error('github: HTTP 502')

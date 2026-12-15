@@ -44,7 +44,8 @@ export interface ChangedDeps {
 /**
  * How the project's packages differ from those the session started with; `undefined` — they do not, or the session is
  * none of a task's here. After a restart the task's pin stands in for the record, as for the mail (BTN-1506); a
- * project chat has no pin, so its session started before the restart shows no change until its next resume.
+ * project chat's session has no task in the launch journal, so one started before the restart shows no change until
+ * its next resume.
  */
 export function changedPackages(deps: ChangedDeps, sessionId: string): PackagesChange | undefined {
   const known = deps.started.of(sessionId)

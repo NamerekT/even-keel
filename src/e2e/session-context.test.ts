@@ -48,7 +48,7 @@ describe('a finished session context window', { timeout: scaled(60_000) }, () =>
       windowReady.open()
     }
     await run.until(() => run.service.sessions.some((view) => view.contextWindow === 250_000), 'the session window observed')
-    expect(await checkpoint()).toMatchObject({ first: 180_000, late: 188_000, hard: 203_000 })
+    expect(await checkpoint()).toMatchObject({ first: 173_000, late: 173_000, hard: 173_000 })
     gate.open()
     await run.until(() => run.board.status('ABC-1') === 'Done', 'the task done')
     await run.until(() => run.agent.isGone(sessionId), 'the session finished')

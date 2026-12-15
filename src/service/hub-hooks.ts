@@ -1,6 +1,6 @@
 import { errorReason } from '../error-reason.js'
 import { hookRouteOf } from '../link/hooks.js'
-import { HOOK_TIMEOUT_MS } from '../link/machine-transport.js'
+import { hookTimeoutOf } from '../link/machine-transport.js'
 import type { HookAnswer, HookRequest } from '../link/protocol.js'
 
 export interface HubHooksDeps {
@@ -40,7 +40,7 @@ export class HubHooks {
         method: request.method,
         ...(request.body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: request.body }),
         redirect: 'error',
-        signal: AbortSignal.timeout(HOOK_TIMEOUT_MS),
+        signal: AbortSignal.timeout(hookTimeoutOf(route.path)),
       })
       return { status: response.status, body: await response.text() }
     } catch (error) {

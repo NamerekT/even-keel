@@ -36,6 +36,15 @@ describe('afterScroll', () => {
     expect(afterScroll(false, true, 2000, 1500, 300)).toBe('free')
     expect(afterScroll(false, false, 2000, 1500, 300)).toBe('free')
   })
+
+  it('keeps a feed let go by an opened fold free when the scroll at its end was not the reader\'s', () => {
+    // Loaded output shrank the opened call and the browser clamped the feed to its end (EKR-217).
+    expect(afterScroll(false, false, 2300, 2300, 0, true)).toBe('free')
+  })
+
+  it('pins a feed let go by an opened fold once the reader brings it back to its end', () => {
+    expect(afterScroll(false, true, 2300, 2200, 0, true)).toBe('pinned')
+  })
 })
 
 describe('feedRaised', () => {

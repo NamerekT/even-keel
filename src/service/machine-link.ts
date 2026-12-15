@@ -13,7 +13,7 @@ import { saveSnapshot } from '../chain/snapshots.js'
 import { AccountPolls } from '../limits/polls.js'
 import { AccountIdentities } from '../limits/identity.js'
 import { briefAccounts, type BriefAccount } from '../machine/account-here.js'
-import { AccountLinks } from '../link/account-links.js'
+import { AccountLinks, outgrown } from '../link/account-links.js'
 import { RunLevelStore } from '../link/run-levels.js'
 import { foldersHere } from './folders-here.js'
 import { listenOf, localUrlOf, projectLabel, readerIds, runSettings } from '../config.js'
@@ -176,7 +176,7 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
  * the local port runs behind `MachineRunner`, and the two talk through `HubEnd` and `MachineEnd` over a carrier that
  * is a call. Nothing is connected until `start`.
  */
-export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'runsOfProject' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'stats' | 'memory' | 'readerTasks' | 'runKeySecret'>, machine: MachineContext): Promise<LinkedMachine> {
+export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'runsOfProject' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'stats' | 'memory' | 'projectChats' | 'readerTasks' | 'runKeySecret'>, machine: MachineContext): Promise<LinkedMachine> {
   const log = (line: string): void => console.log(line)
   const { machineDb } = ctx
   const memoryFolders = new MemoryFolders(ctx.db)
@@ -262,16 +262,37 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
    */
   const hubIdentities = new AccountIdentities()
   const hubAccounts = () => briefAccounts(foldersHere(ctx, hubIdentities, keySalt))
-  // A folder gone from the machine's accounts takes its link along (EKR-170); until the machine has read them, none goes.
+  // A folder gone from the machine's accounts takes its link along (EKR-170), one signed in to another account than the
+  // hub folder's drops it too (EKR-202); until the machine has read them, none goes.
   const linksOf = (machine: string): Record<string, string> => {
     const facts = network.remote(machine)?.facts()
-    if (facts?.accountsRead === true && facts.panel !== undefined) {
-      void accountLinks.keep(machine, facts.panel.accounts.map((each) => each.key)).then(
-        (dropped) => { for (const folder of dropped) log(`machines: the account folder ${folder} on machine ${machine} is gone, and its link to the hub's folder with it`) },
-        (error: unknown) => log(`machines: the links of machine ${machine} were not written: ${messageOf(error)}`),
-      )
+    const links = accountLinks.of(machine)
+    if (facts?.accountsRead !== true || facts.panel === undefined) return links
+    const there = Object.fromEntries(facts.panel.accounts.map((entry) => {
+      const account = facts.identities?.[entry.key]?.account
+      return [entry.key, { agent: entry.agent, ...(account !== undefined && { account }), email: entry.status?.email ?? entry.longToken?.account?.email ?? null }]
+    }))
+    const stale = Object.entries(outgrown(links, hubAccounts(), there))
+    const write = async () => {
+      for (const folder of await accountLinks.keep(machine, Object.keys(there))) {
+        log(`machines: the account folder ${folder} on machine ${machine} is gone, and its link to the hub's folder with it`)
+      }
+      for (const [hub, folder] of stale) {
+        await accountLinks.outgrow(machine, folder)
+        log(`machines: the account folder ${folder} on machine ${machine} is signed in to another account than the hub's folder ${hub} now, and its link to it is dropped`)
+      }
     }
-    return accountLinks.of(machine)
+    void write().catch((error: unknown) => log(`machines: the links of machine ${machine} were not written: ${messageOf(error)}`))
+    for (const [hub] of stale) delete links[hub]
+    return links
+  }
+  /** The active project chats (EKR-215); `undefined` — not wired yet: they come after the link has started. */
+  const activeChats = (): ReturnType<ServiceContext['projectChats']['placed']> | undefined => {
+    try {
+      return ctx.projectChats.placed()
+    } catch {
+      return undefined
+    }
   }
   const briefOf = (folders: Record<string, string>, settings: Record<string, MachineProjectSettings> = {}, elsewhere?: string) => {
     const routes = ctx.packageHub.hubServers()
@@ -283,6 +304,8 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       tasksOf: (project) => (ctx.tasksByProject.get(project) ?? []).map((task) => task.id),
       closedOf: (project) => (ctx.tasksByProject.get(project) ?? []).filter((task) => !isOpen(task.status)).map((task) => task.id),
       readOf: (project) => readerIds(ctx.configStore.current, project).every((reader) => ctx.readerTasks.has(reader)),
+      // The own machine's package file is the hub's, with the copies of the pins of chats elsewhere in it.
+      chats: () => activeChats()?.filter((chat) => elsewhere === undefined || chat.machine === null || chat.machine === elsewhere).map((chat) => chat.id),
       state: () => ctx.dispatcher.state,
       demoOwns: (project) => ctx.demo.owns(project),
       reports: ctx.checkReports,
@@ -355,11 +378,12 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       if (machine() !== own && (holder === undefined || holder === machine())) ctx.packages.release(project, task)
     },
     held: (named: ReadonlySet<string>, live: AssignedTask[]) => assignments.reconcile(machine(), named, live),
-    // A machine elsewhere's pins hold the hub's installs its tasks run on, and their routes (BTN-1992).
+    // A machine elsewhere's pins hold the hub's installs its tasks and chats run on, and their routes (BTN-1992, EKR-215).
     pins: (pins: Record<string, Record<string, Record<string, string>>>) => {
       if (machine() === own) return
       try {
-        ctx.packages.holdElsewhere(pins, assignments.of(machine()))
+        const chats = (activeChats() ?? []).filter((chat) => chat.machine === machine()).map((chat) => ({ project: chat.project, task: chat.id }))
+        ctx.packages.holdElsewhere(pins, [...assignments.of(machine()), ...chats])
       } catch (error) {
         log(`packages: the pins of machine ${machine()} were not taken: ${messageOf(error)}`)
       }

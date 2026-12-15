@@ -91,10 +91,10 @@ export function MachineLoginDialog() {
     dialog.current.querySelector<HTMLElement>(LOGIN_FOCUS)?.focus()
   })
 
-  if (machine?.login == null) return null
+  if (state === null || machine?.login == null) return null
   const { login } = machine
   const remote = machineSend(machine.machine, send)
-  const facts = machineLoginFacts(machine, state?.account.accounts ?? [])
+  const facts = machineLoginFacts(machine, state)
   const cancel = () => void remote('account/cancel')
 
   return (
@@ -123,7 +123,7 @@ export function MachineLoginDialog() {
                 <Fact label={t.account.machineLoginFolder}><dd>{facts.folder ?? t.account.machineLoginNewFolder}</dd></Fact>
                 {facts.email !== null && facts.email !== facts.folder && <Fact label={t.account.machineLoginEmail}><dd>{facts.email}</dd></Fact>}
               </FactList>
-              <p className="add-package__lead">{facts.used ? t.account.machineLoginUsed(machine.name) : t.account.machineLoginUnused(machine.name)}</p>
+              {facts.used !== null && <p className="add-package__lead">{facts.used ? t.account.machineLoginUsed(machine.name) : t.account.machineLoginUnused(machine.name)}</p>}
             </>
           )}
           <p className="login-rows__aside">{t.account.machineLoginNote}</p>

@@ -661,14 +661,19 @@ button.tools__toggle:hover {
     visibility: visible;
   }
 
-  /* Safari's bars over the keyboard show what lies under the window, and the dialog's backdrop is not drawn there
-     (BTN-1979): while a field of the chat is typed in, the canvas is the chat's colour and the page on it is not drawn. */
+  /* Safari's bars over the keyboard show what lies under the window: while a field of the chat is typed in, the canvas
+     and the window's backdrop are the chat's colour and the page is not drawn (BTN-1979, EKR-212). */
   html:has(.transcript:not([data-keyboard-closed]) :is(textarea, input, [contenteditable]):focus) {
     background: var(--surface);
   }
 
   html:has(.transcript:not([data-keyboard-closed]) :is(textarea, input, [contenteditable]):focus) body {
     visibility: hidden;
+  }
+
+  .transcript:not([data-keyboard-closed]):has(:is(textarea, input, [contenteditable]):focus)::backdrop {
+    background: var(--surface);
+    backdrop-filter: none;
   }
 
   .transcript .session-window__body {
@@ -703,6 +708,16 @@ button.tools__toggle:hover {
 
   .transcript__foot {
     gap: var(--space-4);
+  }
+
+  /* Over the keyboard the draft's text gives way and scrolls, so the buttons' row stays in the window (EKR-211). */
+  .transcript__foot, .transcript__foot > .chat, .chat__box, .chat__row:not(.chat__row--readonly) {
+    flex-shrink: 1;
+    min-height: 0;
+  }
+
+  .transcript__foot > :not(.chat), .chat > :not(.chat__box) {
+    flex-shrink: 0;
   }
 
   .chat__box {
@@ -805,6 +820,7 @@ button.tools__toggle:hover {
   .chat__text {
     min-height: calc(1lh + 2 * var(--space-4));
     max-height: calc(8lh + 2 * var(--space-4));
+    overscroll-behavior: contain;
     transition: max-height var(--motion-fold) ease-out;
   }
 
@@ -836,9 +852,17 @@ button.tools__toggle:hover {
     }
   }
 
+  /* Two lines over the fade stay above a long draft (EKR-211). The 290 px are the head, the turn's line, the files and
+     two lines of the field with its buttons: in a lower window the feed yields to them. */
   .transcript__scroll {
+    min-height: clamp(0px, calc(var(--chat-visible-height, 100dvh) - 290px - env(safe-area-inset-top)), calc(2lh + 32px));
     margin: 0 calc(-1 * var(--gutter));
     padding: 0 var(--gutter);
+  }
+
+  /* A question's card does not shrink: over it the feed yields first. */
+  .transcript__scroll:has(~ .transcript__foot .chat__ask :is(.ask, .permission)) {
+    min-height: 0;
   }
 
   .transcript__time--hover {

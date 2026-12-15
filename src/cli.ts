@@ -18,6 +18,7 @@ import { autostartControl, launchdControl, systemdControl, windowsControl, type 
 import { fromNpxCache, globalPrefixOf } from './updates/prefix.js'
 import { npm } from './updates/runner.js'
 import { installed } from './updates/watcher.js'
+import { serviceRootOf, windowsService } from './windows-service.js'
 
 const usage = `usage: even-keel [command]
   (none)      run Even Keel in this terminal; from npx: install it globally and install the service
@@ -225,12 +226,6 @@ async function uninstall(): Promise<void> {
   if (source === 'npm') console.log(`The package stays: npm uninstall --global ${name}. The data stays in ${home}.`)
 }
 
-/** `sc.exe qc` of the Windows service `install.ps1` registers; `null` — not installed. */
-function windowsService(): string | null {
-  const query = spawnSync('sc.exe', ['qc', 'EvenKeel', '5000'], { encoding: 'utf8', windowsHide: true })
-  return query.status === 0 ? query.stdout : null
-}
-
 /** One Even Keel per machine: the service of `install.ps1` would take the same port. */
 async function autostart(machine: MachineJoin | null): Promise<void> {
   if (windowsService() !== null) fail('the Windows service EvenKeel is installed: remove it first with service\\uninstall.ps1 from PowerShell 7 as administrator')
@@ -274,8 +269,9 @@ function installedService(): ServiceControl | null {
   if (process.platform === 'win32') {
     const registered = registeredAutostart()
     if (registered !== null && samePath(registered.root, root)) return autostartControl(registered.exe, hostArgsOf(registered))
-    const query = windowsService()
-    return query !== null && query.includes(root) ? windowsControl('EvenKeel') : null
+    const service = windowsService()
+    const serviceRoot = service === null ? null : serviceRootOf(service)
+    return serviceRoot !== null && samePath(serviceRoot, root) ? windowsControl('EvenKeel') : null
   }
   const registered = (file: string) => existsSync(file) && readFileSync(file, 'utf8').includes(root)
   if (process.platform === 'linux') {

@@ -1,4 +1,4 @@
-import type { Git } from '../git/types.js'
+import type { Git, GitResult } from '../git/types.js'
 import { englishOf, fail, notice, type Notice, type NoticeError } from '../notice/notice.js'
 import type { ConflictFile, ForwardView } from '../state.js'
 import { readConflict } from './conflict.js'
@@ -14,6 +14,12 @@ export interface ForwardDeps {
   pairs: () => ForwardPair[]
   /** Whether the two projects' checkouts are of one repository (`sameRepository`); `undefined` — not read yet. */
   sameRepository: (from: string, into: string) => boolean | undefined
+  /**
+   * The name of a remote of `into`'s checkout that `from`'s checkout has too (EKR-221): the release branch is fetched
+   * from it, since a machine of the pool lands release tasks there and not in `from`'s folder; `null` — none, the
+   * folder is fetched.
+   */
+  remote: (from: string, into: string) => string | null
   /** The project's main checkout. */
   repo: (project: string) => string
   /** The project's main branch. */
@@ -170,7 +176,7 @@ export class ForwardMerger {
     if (!same) return wait(view, notice('forward.foreign', { from, into }))
     await this.checkPush(view, from, repo, branch)
     const ref = refOf(from)
-    const fetched = await git(repo, ['fetch', '--quiet', this.deps.repo(from), `+refs/heads/${this.deps.branch(from)}:${ref}`])
+    const fetched = await this.fetchRelease(repo, from, into, ref)
     if (fetched.code !== 0) return wait(view, notice('forward.fetch', { from }, { detail: fetched.out }))
     const counted = await git(repo, ['rev-list', '--count', `refs/heads/${branch}..${ref}`])
     const behind = Number.parseInt(counted.out.trim(), 10)
@@ -218,6 +224,17 @@ export class ForwardMerger {
     if (push !== null && read.code === 0 && commit !== '') this.pendingPush.set(from, { into, repo, branch, commit })
     this.deps.log(`forward: ${from} carried ${behind} commit(s) into ${branch} of ${into}${push === null ? '' : `; the push failed: ${englishOf(push)}`}`)
     Object.assign(view, { behind: 0, hold: null, held: false, last: { at: this.deps.now().toISOString(), commits: behind, push } })
+  }
+
+  /** The release branch into `ref`: from the shared remote, or from the release folder when there is none or it fails. */
+  private async fetchRelease(repo: string, from: string, into: string, ref: string): Promise<GitResult> {
+    const spec = `+refs/heads/${this.deps.branch(from)}:${ref}`
+    const remote = this.deps.remote(from, into)
+    if (remote !== null) {
+      const fetched = await this.deps.git(repo, ['fetch', '--quiet', '--no-tags', remote, spec])
+      if (fetched.code === 0) return fetched
+    }
+    return this.deps.git(repo, ['fetch', '--quiet', this.deps.repo(from), spec])
   }
 
   private async checkPush(view: ForwardView, from: string, repo: string, branch: string): Promise<void> {

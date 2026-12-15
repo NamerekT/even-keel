@@ -517,6 +517,8 @@ export const cardEN: Messages['card'] = {
       original: 'Open the file in a new tab',
       open: 'Open',
       copyName: 'Click to copy the file name',
+      zoom: 'Zoom in',
+      whole: 'Fit',
     },
     run: {
       save: 'Save',

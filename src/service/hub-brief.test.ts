@@ -130,6 +130,18 @@ describe('the hub brief', () => {
     expect(copy.runKey()).toBe('signing-secret')
   })
 
+  it('drops a project chat only once the hub says which chats are active and leaves it out (EKR-215)', () => {
+    const [active, closed] = ['chat-123456abcdef', 'chat-abcdef123456']
+    const copy = new BriefCopy()
+    copy.take(hubBrief(sources({ closedOf: () => [], readOf: () => true })))
+    expect(copy.dropped('project-1', active)).toBe(false)
+    expect(hubBrief(sources({ chats: () => undefined }))).not.toHaveProperty('chats')
+    // A chat is no tracker's: whether the hub has read the project's trackers does not matter.
+    copy.take(hubBrief(sources({ chats: () => [active] })))
+    expect(copy.dropped('project-1', active)).toBe(false)
+    expect(copy.dropped('project-1', closed)).toBe(true)
+  })
+
   it('reads a brief kept from before without counting it as the hub own, and gives way to the hub own (BTN-1226)', () => {
     const state = emptyChainState()
     state.active.push({ project: 'project-1', current: { task: 'ABC-9' }, paused: false } as unknown as ChainState['active'][number])

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { keepBeside, standBeside } from './keepBeside.js'
 
 const CLOSE_DELAY_MS = 150
 /** How long the pointer rests on an anchor before its tip opens, so a pass of the mouse over a row opens nothing. */
@@ -21,9 +22,8 @@ export function openDelay(now: number, open: number, closedAt: number): number {
 export type TipAlign = 'start' | 'end'
 
 /**
- * A tip in the top layer under its anchor, closed by Escape, a press elsewhere, outside scrolling or window resizing.
- * A scroll is caught by a capture listener on `document` while the tip is shown, so a scroll of any box outside the tip
- * closes it and one inside the tip or its descendants does not; both listeners are removed when it closes.
+ * A tip in the top layer under its anchor, closed by Escape, a press elsewhere, a scroll that moves the anchor or a new
+ * width of the window; a phone's keyboard that comes or goes only moves it along with the anchor (`keepBeside`).
  * `point` opens it after the pointer rests on the anchor (`OPEN_DELAY_MS`), `show` — at once, for focus and a press; `toggle` — for a tip opened only by pressing.
  */
 export function useTip<Anchor extends HTMLElement, Tip extends HTMLElement>(enabled = true, align: TipAlign = 'end') {
@@ -48,27 +48,20 @@ export function useTip<Anchor extends HTMLElement, Tip extends HTMLElement>(enab
     if (!shown || element === null || owner === null) return
     openTips += 1
     element.showPopover()
-    place(element, owner.getBoundingClientRect(), align)
+    const stand = () => place(element, owner.getBoundingClientRect(), align)
+    stand()
+    const leave = keepBeside(owner, element, stand, () => setOpen(false))
     // The tip may sit inside a chain block: a press on it must not start dragging the block.
     const hold = (event: PointerEvent) => event.stopPropagation()
     const away = (event: PointerEvent) => {
       if (!(event.target instanceof Node && owner.contains(event.target))) setOpen(false)
     }
-    const scroll = (event: Event) => {
-      if (!(event.target instanceof Node && element.contains(event.target))) setOpen(false)
-    }
-    const resize = () => setOpen(false)
-    // An options object, not a bare `true`: Node's EventTarget before 26 ignores a boolean capture on removal.
-    const capture = { capture: true }
     element.addEventListener('pointerdown', hold)
     document.addEventListener('pointerdown', away)
-    document.addEventListener('scroll', scroll, capture)
-    window.addEventListener('resize', resize)
     return () => {
       element.removeEventListener('pointerdown', hold)
       document.removeEventListener('pointerdown', away)
-      document.removeEventListener('scroll', scroll, capture)
-      window.removeEventListener('resize', resize)
+      leave()
       if (element.matches(':popover-open')) element.hidePopover()
       openTips -= 1
       lastClosed = performance.now()
@@ -105,13 +98,9 @@ export function useTip<Anchor extends HTMLElement, Tip extends HTMLElement>(enab
   return { shown, anchor, tip, show, point, hide, close, toggle }
 }
 
-/** Below the anchor, lined up with its edge; above it when the viewport ends first. */
+/** Below the anchor, lined up with its edge; above it when the room in view ends first. */
 function place(element: HTMLElement, at: DOMRect, align: TipAlign) {
   const width = element.offsetWidth
-  const height = element.offsetHeight
-  const left = Math.min(Math.max(EDGE, align === 'end' ? at.right - width : at.left), window.innerWidth - width - EDGE)
-  const below = at.bottom + GAP
-  const top = below + height <= window.innerHeight - EDGE ? below : Math.max(EDGE, at.top - GAP - height)
-  element.style.left = `${left}px`
-  element.style.top = `${top}px`
+  element.style.left = `${Math.min(Math.max(EDGE, align === 'end' ? at.right - width : at.left), window.innerWidth - width - EDGE)}px`
+  standBeside(element, at, GAP, true)
 }

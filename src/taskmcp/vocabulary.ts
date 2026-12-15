@@ -1,6 +1,6 @@
 import { isActive, sameName, type ChainRules } from '../chain/rules.js'
 import { EditRefused, type TaskEditor } from '../tracker/editor.js'
-import { QUESTION_LABELS } from '../tracker/model.js'
+import { BUG_LABELS, QUESTION_LABELS, REWORK_LABELS } from '../tracker/model.js'
 import type { Tracker, TrackerVocabulary } from '../tracker/source.js'
 
 /**
@@ -47,8 +47,8 @@ const list = (names: string[]) => (names.length === 0 ? 'none' : names.join(', '
 const spelled = (names: string[], labels: string[]) => names.flatMap((name) => labels.find((each) => sameName(each, name)) ?? [])
 
 /**
- * The line of the chain's roles, e.g. `chain: into it — Todo; skip — Manual; question — Question; milestones v0.3;
- * priority: yes; estimate: no`, then `blocking links: no` where the tracker keeps none, the components where it keeps
+ * The line of the chain's roles, e.g. `chain: into it — Todo; skip — Manual; question — Question; bug — Bug; rework —
+ * Rework; milestones v0.3; priority: yes; estimate: no`, then `blocking links: no` where the tracker keeps none, the components where it keeps
  * them and `attachments: no` where it takes no files. `full: false` leaves the milestones out: the line of another tracker than the task's.
  */
 export function rolesLine(terms: TrackerTerms, full = true): string {
@@ -63,6 +63,8 @@ export function rolesLine(terms: TrackerTerms, full = true): string {
     `chain: into it — ${intoText}`,
     `skip — ${list(spelled(rules.excludedLabels, known.labels))}`,
     `question — ${list(spelled(QUESTION_LABELS, known.labels))}`,
+    `bug — ${list(spelled(BUG_LABELS, known.labels))}`,
+    `rework — ${list(spelled(REWORK_LABELS, known.labels))}`,
   ]
   if (full) {
     const milestones = known.milestones ?? []

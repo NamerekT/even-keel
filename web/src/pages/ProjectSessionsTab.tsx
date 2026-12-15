@@ -1,4 +1,5 @@
 import { linkedNames } from '../../../src/agent/model-links.js'
+import { CLAUDE } from '../../../src/claude/name.js'
 import { DEFAULT_PROTECTION } from '../../../src/sessions/protection.js'
 import type { EvenKeelState, ProjectForm, SharedForm } from '../../../src/state.js'
 import { LANGUAGES } from '../../../src/language.js'
@@ -8,6 +9,7 @@ import { sayAtField, t } from '../i18n/index.js'
 import { LeakChoices } from '../leaks/LeakChoices.js'
 import { TokensInput } from '../ui/TokensInput.js'
 import { tokensShown } from '../ui/tokens.js'
+import { checkpointCuts, liveClaudeWindow } from './checkpointCuts.js'
 import { KeptSecrets } from './KeptSecrets.js'
 import { PackagesButton } from './PackagesButton.js'
 import { ProjectStandards } from './ProjectStandards.js'
@@ -19,7 +21,7 @@ import type { PanelFields } from './projectSettingsFields.js'
 import { standardsShown, ttlLabel } from './projectSettingsDraft.js'
 import { protectionText } from './protectionDraft.js'
 import type { Value } from './settingsDraft.js'
-import { Field, FieldHead, fieldId, FieldNote, Section, SHARE_KEYS, shareOf, sharesText, SwitchField } from './settingsParts.js'
+import { Field, FieldHead, fieldId, FieldNote, Section, SHARE_KEYS, shareOf, ShareStrip, sharesOf, sharesText, SwitchField } from './settingsParts.js'
 import { SectionLabel } from '../ui/blocks.js'
 import { providerKeys, providerMap, providerName } from './settingsRun.js'
 import { LaunchPick, waitLine } from './LaunchPick.js'
@@ -59,6 +61,12 @@ export function ProjectSessionsTab({
     value === '' ? t.settings.asShared(sharedLaunch) : key === 'provider' ? providerName(String(value)) : key === 'profile' ? nameOf(String(value)) : folderLabel(state?.account, String(value))
   const cleared = launchKeys.map((key): [string, Value] => [key, ''])
   const now = new Date()
+  // The threshold in force under each share (EKR-206): Claude's compaction comes by the launch profile's window, or by
+  // the largest of the project's live sessions where the profile names none.
+  const run = launchSettings(profiles, shared, own)
+  const claudeWindow = run.profile.window ?? (state === null ? null : liveClaudeWindow(state.sessions, state.tasks, (each) => each === project))
+  const pinned = (on('ownCheckpoint') ? text('checkpointTokens') : sharedCheckpoint).trim() !== ''
+  const cuts = checkpointCuts(handoffsOff || pinned || run.provider !== CLAUDE ? null : claudeWindow, sharesOf(on('ownShares') ? draft.edit : sharedShares))
 
   return (
     <>
@@ -192,9 +200,11 @@ export function ProjectSessionsTab({
               {SHARE_KEYS.map((key) => (
                 <div key={key} className={marks.box(key)}>
                   <FieldHead label={t.shared[key]} htmlFor={fieldId(key)} mark={sharesTurned ? null : marks.note(key)} />
-                  {number(key, on('ownShares') ? text(key) : sharedShares[key], on('ownShares') && shareOf(text(key)) === undefined, (value) => ownEdit('ownShares', sharedShares)(key, value), {
-                    disabled: handoffsOff,
-                  })}
+                  <ShareStrip cut={cuts[key]}>
+                    {number(key, on('ownShares') ? text(key) : sharedShares[key], on('ownShares') && shareOf(text(key)) === undefined, (value) => ownEdit('ownShares', sharedShares)(key, value), {
+                      disabled: handoffsOff,
+                    })}
+                  </ShareStrip>
                 </div>
               ))}
             </div>

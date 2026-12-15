@@ -22,7 +22,7 @@ import { fail, notice } from '../notice/notice.js'
 import { isInside } from '../paths.js'
 import { profileFor } from '../profiles/model.js'
 import { BranchControl } from '../projects/branch-control.js'
-import { checkoutRemotes, remotePeers, repositoryIds, sameRepository } from '../projects/remotes.js'
+import { checkoutRemotes, remotePeers, repositoryIds, sameRepository, sharedRemote } from '../projects/remotes.js'
 import { type RemovalFacts } from '../projects/removal.js'
 import { reviewDeps } from '../review/wiring.js'
 import type { ServiceContext } from '../service.js'
@@ -312,6 +312,7 @@ export function wireForwards(ctx: ChainContext): ForwardMerger {
   return new ForwardMerger({
     pairs: () => Object.entries(ctx.configStore.current.settings).flatMap(([from, { mergeInto: into }]) => (into === null ? [] : [{ from, into }])),
     sameRepository: ctx.sameRepositoryOf,
+    remote: (from, into) => sharedRemote(ctx.remotes.urls[into] ?? [], ctx.configStore.current.projects[into]!, ctx.remotes.view[from] ?? []),
     repo: (project) => ctx.configStore.current.projects[project]!,
     branch: ctx.branchOf,
     label: (project) => projectLabel(ctx.configStore.current, project),

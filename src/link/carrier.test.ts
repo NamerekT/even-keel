@@ -206,6 +206,15 @@ describe('the link over HTTPS', { timeout: 30_000 }, () => {
     expect(await machine.hook(request)).toEqual({ status: 200, body: JSON.stringify(request) })
   })
 
+  it('waits for the chat’s mail past the other hooks’ limit (EKR-216)', async () => {
+    const made = await started(20_000, HOOK_TIMEOUT_MS + 700)
+    const machine = made.machine()
+    await machine.start()
+    await until(() => machine.status().state === 'online', 'the machine online')
+    const request = { path: '/api/sessions/s-1/mail', method: 'POST', body: '{"event":"PreToolUse"}' }
+    expect(await machine.hook(request)).toEqual({ status: 200, body: JSON.stringify(request) })
+  })
+
   it('gives up on a hook the hub answers too late and says so, not "socket hang up" (BTN-1634)', async () => {
     const made = await started(20_000, HOOK_TIMEOUT_MS + 700)
     const machine = made.machine()

@@ -1,6 +1,6 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { type Harness, RELEASE_ID } from './service.fixture.js'
+import { type Harness, RELEASE_BRANCH, RELEASE_ID } from './service.fixture.js'
 
 /** A release project carried forward, for `carry.test.ts` and `carry-agent.test.ts`. */
 
@@ -20,8 +20,13 @@ export function carryOf(bench: () => Harness) {
     bench().gitIn(repo, 'add', file)
     bench().gitIn(repo, 'commit', '-q', '-m', subject)
   }
+  /** A commit of the release branch pushed to the remote, where the carry fetches it from (EKR-221). */
+  const releaseFix = (file: string, text: string, subject: string) => {
+    commitIn(bench().releaseRepo, file, text, subject)
+    bench().gitIn(bench().releaseRepo, 'push', '-q', 'origin', RELEASE_BRANCH)
+  }
   /** A fix of the release branch. */
-  const fixed = () => commitIn(bench().releaseRepo, 'fix.txt', 'fixed\n', 'Release fix')
+  const fixed = () => releaseFix('fix.txt', 'fixed\n', 'Release fix')
   /** A fix of the release branch and a commit of `main` of its own: the carry is a merge commit. */
   const diverged = () => {
     fixed()
@@ -29,10 +34,10 @@ export function carryOf(bench: () => Harness) {
   }
   /** A fix of the release branch and a change of `main` to the same line: the carry conflicts in `README.md`. */
   const conflicting = () => {
-    commitIn(bench().releaseRepo, 'README.md', '# Example (release)\n', 'Release fix')
+    releaseFix('README.md', '# Example (release)\n', 'Release fix')
     commitIn(bench().repo, 'README.md', '# Example (main)\n', 'Main change')
   }
   /** The checkout is on its branch with nothing staged, changed or half-merged. */
   const clean = (repo: string) => bench().gitIn(repo, 'status', '--porcelain', '--untracked-files=no') === '' && !existsSync(join(repo, '.git', 'MERGE_HEAD'))
-  return { view, launches, carry, subjects, commitIn, fixed, diverged, conflicting, clean }
+  return { view, launches, carry, subjects, commitIn, releaseFix, fixed, diverged, conflicting, clean }
 }

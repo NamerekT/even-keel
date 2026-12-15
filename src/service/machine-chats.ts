@@ -44,7 +44,8 @@ export type MachineChatsContext = Pick<MachineContext,
  * plugins and servers, the chat's own choice over the set (BTN-1696), and a Claude chat's own `--settings`
  * (`chatSettingsFor`). Every start takes the set current then. A Claude chat starts without a name, so the CLI titles it
  * (BTN-1772), and its session is bound to the chat (`chatSessions`) at its launch and every resume.
- * The hub sends the whole choice with every call; of a chat the machine keeps only that binding.
+ * The hub sends the whole choice with every call; of a chat the machine keeps only that binding and the pins of the
+ * installs its session runs on (`Packages.holdChat`, EKR-215).
  */
 export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
   const startOf = (project: string, chat: string, folder: string, start: Omit<ChatStart, 'account'>, agent: string): SessionStart => {
@@ -67,6 +68,12 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
       ...(isPlain(config, project) ? { outsideRepo: true } : {}),
     }
   }
+  /** The start of a session about to run on it: its installs stay until the chat is stopped or archived (EKR-215). */
+  const heldStart = (project: string, chat: string, folder: string, start: Omit<ChatStart, 'account'>, agent: string): SessionStart => {
+    const made = startOf(project, chat, folder, start, agent)
+    ctx.packages.holdChat(project, chat, start.packages ?? {})
+    return made
+  }
   /** Binds the new session to the chat and remembers the packages it got, for the chat's "Reconnect" (BTN-2044). */
   const bound = (project: string, chat: string, own: Record<string, boolean> | undefined, sessionId: string) => {
     ctx.chatSessions.bind(chat, sessionId)
@@ -84,7 +91,7 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
     launch: async (project, folder, chat, start) => {
       const home = ctx.homeOf(start.account)
       await ctx.daemons.prepare(home)
-      return bound(project, chat, start.packages, await ctx.launchIn(home, startOf(project, chat, folder, start, home.agent), project))
+      return bound(project, chat, start.packages, await ctx.launchIn(home, heldStart(project, chat, folder, start, home.agent), project))
     },
     send: async (project, chat, start) => {
       const session = sessionOf(chat)
@@ -101,7 +108,8 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
         ctx.monitor.holds.during(session.sessionId, async () => {
           await ctx.stopIn(home, session)
           await ctx.daemons.prepare(home)
-          return bound(project, chat, start.packages, await ctx.resumeIn(home, session, next))
+          // Worked out anew: an install `next` names may be gone since, when an update came during the stop.
+          return bound(project, chat, start.packages, await ctx.resumeIn(home, session, heldStart(project, chat, session.cwd, start, home.agent)))
         }, ctx.liveView(chat)?.ask?.id ?? null)
       // Never into the live session, which keeps the packages it started with.
       if (reconnect) return resumed()
@@ -144,6 +152,7 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
       const session = ctx.monitor.handoff(chat)
       if (session === undefined) return
       await ctx.stopIn(ctx.homeOf(session.account), session)
+      ctx.packages.releaseChat(chat)
     },
     title: async (account, sessionId, chat) => {
       const home = ctx.homeOf(account)

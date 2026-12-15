@@ -346,6 +346,26 @@ export function DownIcon() {
   )
 }
 
+/** Closer: a magnifier with a plus. */
+export function ZoomInIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="7" cy="7" r="4.25" />
+      <path d="m10.25 10.25 3.5 3.5M7 5.25v3.5M5.25 7h3.5" />
+    </svg>
+  )
+}
+
+/** Back to the whole: a magnifier with a minus. */
+export function ZoomOutIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="7" cy="7" r="4.25" />
+      <path d="m10.25 10.25 3.5 3.5M5.25 7h3.5" />
+    </svg>
+  )
+}
+
 /** The previous one: a chevron to the left. */
 export function PrevIcon() {
   return (

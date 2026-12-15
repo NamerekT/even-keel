@@ -16,6 +16,7 @@ import { catalogFor, followCatalog, type CatalogBrief } from './follow.js'
 import { Installs } from './installs.js'
 import { current, defaultsOf, installsFor, keepBuiltIn, OWN_SKILLS_PACKAGE, packageSettings, pluginKey, retireCheckpoint, retireOwnSkills, unpinned, type OwnPackages, type PackagesFile, type ServerEntry, type SessionReach } from './model.js'
 import { repoImports, seedCatalog, SERVER_NAME } from './repo-reads.js'
+import { Pins } from './pins.js'
 import { pageSettings } from './settings.js'
 import { availablePlugins, builtInPackage, FETCHED, knowsMarketplace, locatePlugin, ownMarketplace, ownPackage, pluginOffer, readJson, serversIn, TASKS_PLUGIN } from './plugins.js'
 import { loadPackages, savePackages } from './store.js'
@@ -86,6 +87,7 @@ export interface PackagesDeps {
 export class Packages {
   private file: PackagesFile
   private readonly installs: Installs
+  private readonly pins: Pins
   /** The outcome of each package's last update. */
   private readonly notes = new Map<string, Notice>()
   /** The machine's gateway: sessions and probes reach their servers here. */
@@ -116,6 +118,14 @@ export class Packages {
     if (loaded === undefined || retired !== undefined || repaired.length > 0 || ownSkills) savePackages(deps.file, this.file)
     rmSync(join(deps.cache, OWN_SKILLS_PACKAGE), { recursive: true, force: true })
     rmSync(deps.skillsDir, { recursive: true, force: true })
+    this.pins = new Pins({
+      file: () => this.file,
+      log: deps.log,
+      changed: () => {
+        this.prune()
+        this.save()
+      },
+    })
     this.installs = new Installs({
       deps,
       file: () => this.file,
@@ -389,9 +399,8 @@ export class Packages {
     const places = { gateway: this.gateway.origin, cache: this.deps.cache, projectId: project, builtIn: this.builtIn, asks: asksThroughTasks(agent) }
     const moved = this.unpinLost(project, task)
     const found = sessionPackages(this.file, project, task, places, readsFileMemory(agent))
-    if (moved || !sameInstalls(this.file.pins[project]?.[task] ?? {}, found.installs)) {
-      if (Object.keys(found.installs).length > 0) (this.file.pins[project] ??= {})[task] = found.installs
-      else this.unpin(project, task)
+    if (moved || !this.pins.same(project, task, found.installs)) {
+      this.pins.set(project, task, found.installs)
       this.prune()
       this.save()
     }
@@ -400,9 +409,9 @@ export class Packages {
   }
 
   /**
-   * What a project chat's session gets (BTN-1694): the project's set as a chain session's, on the current installs and
-   * pinned to nothing — a chat has no end a pin would wait for, so its next start takes the installs current then.
-   * `own` — the chat's own choice over the set (BTN-1696); a package not in the catalog any more is simply not there.
+   * What a project chat's session gets (BTN-1694): the project's set as a chain session's, always on the current
+   * installs. Only worked out: the start it goes into holds them with `holdChat`, since a message that goes into the
+   * live session leaves it on the installs it has. `own` — the chat's own choice over the set (BTN-1696); a package not in the catalog any more is simply not there.
    * The chat's id goes into the logbook's address (BTN-1890).
    */
   chatStartOf(project: string, chat: string, agent: string, own: OwnPackages = {}): Pick<SessionStart, 'mcp' | 'plugins'> {
@@ -410,6 +419,24 @@ export class Packages {
     const found = sessionPackages(this.file, project, null, places, readsFileMemory(agent), own, chat)
     this.ready(project, found.installs)
     return { mcp: found.mcp, plugins: found.plugins }
+  }
+
+  /**
+   * The chat's session starts on the installs `chatStartOf` names now: pinned under the chat's id, they stay while the
+   * chat lives (EKR-215). A `--bg` process that comes up again takes the flags it was started with, so the addresses of
+   * its servers never change.
+   */
+  holdChat(project: string, chat: string, own: OwnPackages = {}): void {
+    const installs = installsFor(this.file, project, null, this.builtIn, own)
+    if (this.pins.same(project, chat, installs)) return
+    this.pins.set(project, chat, installs)
+    this.prune()
+    this.save()
+  }
+
+  /** The chat's session is stopped: its next start takes the installs current then. */
+  releaseChat(chat: string): void {
+    this.pins.releaseChat(chat)
   }
 
   /** Throws for an install whose files are gone here; writes a plugin's marketplace on its first session. */
@@ -448,7 +475,7 @@ export class Packages {
 
   /** Whether the task's session started with the built-in plugin, by the pin its last start left (BTN-1506). */
   pinsMail(project: string, task: string): boolean {
-    return this.builtIn !== undefined && this.file.pins[project]?.[task]?.[this.builtIn] !== undefined
+    return this.builtIn !== undefined && this.pins.of(project, task)?.[this.builtIn] !== undefined
   }
 
   /** Whether a project chat starts with the built-in plugin: it is in every project's set while it has an install. */
@@ -491,60 +518,27 @@ export class Packages {
 
   /** By task, the installs the project's tasks are pinned to here: a machine elsewhere tells its hub (BTN-1992). */
   pinsOf(project: string): Record<string, Record<string, string>> {
-    return structuredClone(this.file.pins[project] ?? {})
+    return this.pins.ofProject(project)
   }
 
-  /**
-   * The hub takes a machine elsewhere's pins as its own (BTN-1992), so an update here keeps the install a task there
-   * runs on, and with it the install's route: `pins` — the machine's, by project and task; `theirs` — the tasks the hub
-   * gives that machine. A project the machine tells no pins of is left as it is; a task it pins no more is unpinned
-   * here too, and an install the hub no longer has is not taken. `release` lets them go after the task.
-   */
+  /** The hub takes a machine elsewhere's pins of `theirs`, the tasks the hub gives it (`Pins.holdElsewhere`, BTN-1992). */
   holdElsewhere(pins: Record<string, Record<string, Record<string, string>>>, theirs: readonly { project: string; task: string }[]): void {
-    let changed = false
-    for (const { project, task } of theirs) {
-      const told = pins[project]
-      if (told === undefined) continue
-      const kept = Object.fromEntries(Object.entries(told[task] ?? {}).filter(([name, id]) => this.file.packages[name]?.installs.some((each) => each.id === id) === true))
-      if (sameInstalls(this.file.pins[project]?.[task] ?? {}, kept)) continue
-      changed = true
-      if (Object.keys(kept).length > 0) {
-        (this.file.pins[project] ??= {})[task] = kept
-        this.deps.log(`packages: ${task} on a machine elsewhere is pinned to ${JSON.stringify(kept)}: the hub keeps these installs`)
-      } else {
-        this.unpin(project, task)
-        this.deps.log(`packages: ${task} on a machine elsewhere pins nothing any more: the hub lets its installs go`)
-      }
-    }
-    if (!changed) return
-    this.prune()
-    this.save()
+    this.pins.holdElsewhere(pins, theirs)
   }
 
   /** The task is done: its pins go, and with them the installs nothing holds any more. */
   release(project: string, task: string): void {
-    if (this.file.pins[project]?.[task] === undefined) return
-    this.unpin(project, task)
-    this.prune()
-    this.save()
+    this.pins.release(project, task)
   }
 
-  /**
-   * The pins of the tasks `dropped` names go (BTN-1994): a task cancelled or gone from the tracker gets no cleanup, so
-   * `release` never comes for it. The installs nothing holds any more go with them, as after Done.
-   */
+  /** The pins of the tasks `dropped` names go, as after Done (`Pins.releaseDropped`, BTN-1994). */
   releaseDropped(dropped: (project: string, task: string) => boolean): void {
-    const gone = Object.entries(this.file.pins).flatMap(([project, tasks]) => Object.keys(tasks).filter((task) => dropped(project, task)).map((task) => ({ project, task })))
-    if (gone.length === 0) return
-    for (const { project, task } of gone) this.unpin(project, task)
-    this.deps.log(`packages: the pins of ${gone.map((each) => each.task).join(', ')} go: the tracker holds these tasks open no more`)
-    this.prune()
-    this.save()
+    this.pins.releaseDropped(dropped)
   }
 
   /** The task's pins on installs whose files are gone here and that are not current go: it takes the current ones. */
   private unpinLost(project: string, task: string): boolean {
-    const pinned = this.file.pins[project]?.[task]
+    const pinned = this.pins.of(project, task)
     let moved = false
     for (const [name, id] of Object.entries(pinned ?? {})) {
       const record = this.file.packages[name]
@@ -556,13 +550,6 @@ export class Packages {
       this.deps.log(`packages: ${task} was pinned to ${name} ${id}, whose files are gone: moved to ${now.id}`)
     }
     return moved
-  }
-
-  private unpin(project: string, task: string): void {
-    const tasks = this.file.pins[project]
-    if (tasks === undefined) return
-    delete tasks[task]
-    if (Object.keys(tasks).length === 0) delete this.file.pins[project]
   }
 
   async install(name: string): Promise<void> {
@@ -831,9 +818,4 @@ export class Packages {
     savePackages(this.deps.file, this.file)
     this.deps.onChange()
   }
-}
-
-function sameInstalls(a: Record<string, string>, b: Record<string, string>): boolean {
-  const names = Object.keys(a)
-  return names.length === Object.keys(b).length && names.every((name) => a[name] === b[name])
 }
