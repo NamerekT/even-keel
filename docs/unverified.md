@@ -414,6 +414,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 454 | [A stopped session's notification](unverified/notify.md#a-stopped-sessions-notification-btn-2137) | everyone running a chain, above all on Codex, OpenCode or Copilot | a session that asks in words waits with no notification, or one comes for a session nobody has to answer; the chat shows the question either way | — |
 | 455 | [Stop one command from the chat](unverified/sessions.md#stop-one-command-from-the-chat-btn-2129) | anyone pressing "Stop the command" in a Claude session's chat (the stop of the process itself seen on Windows) | the command goes on and the page says why, something it started stays alive, or the session runs the same command again; stop the session instead | — |
 | 456 | [A skipped task's notification](unverified/notify.md#a-skipped-tasks-notification-btn-2139) | unattended mode with a session that asks in words | the skip is seen only in the queue and the launch log, as before | — |
+| 459 | [The stored prices and limit shares on the live Tally server](unverified/sessions.md#the-stored-prices-and-limit-shares-on-the-live-tally-server-btn-2150) | installations with stats on, after Tally's step 29 | the refresh takes seconds again or a stored share differs from `limit_shares`; the `/stats` limit shares of an interval are off until a refresh touches it | — |
 
 ### Waiting for the event / not checked by choice
 

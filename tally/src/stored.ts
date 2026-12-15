@@ -118,12 +118,16 @@ join q on q.account = i.account and (q.span is null or q.span = i.span)
 where (q.onward and i.till >= q.at) or (not q.onward and i.since < q.at and q.at <= i.till)`
 
 // The stored rows of those intervals, and of every interval an `onward` moment reaches: a new or gone snapshot moves
-// the ends of the intervals after it.
-const DROP = `
-with q as (select * from jsonb_to_recordset($1::jsonb) as x(account text, span text, at timestamptz, onward boolean))
+// the ends of the intervals after it. Two joins, not one `exists … or exists`: the `or` checked every stored row (1.2 s
+// on 313 thousand), each join walks `limit_shares_stored_interval`.
+const DROP_KEYS = `
+delete from limit_shares_stored s using stored_keys k
+where k.account = s.account and k.span = s.span and k.till = s.till`
+
+const DROP_ONWARD = `
 delete from limit_shares_stored s
-where exists (select 1 from stored_keys k where k.account = s.account and k.span = s.span and k.till = s.till)
-  or exists (select 1 from q where q.onward and q.account = s.account and (q.span is null or q.span = s.span) and s.till >= q.at)`
+using jsonb_to_recordset($1::jsonb) as q(account text, span text, at timestamptz, onward boolean)
+where q.onward and q.account = s.account and (q.span is null or q.span = s.span) and s.till >= q.at`
 
 // limit_shares of those intervals: each one's increase shared by its responses and pings in proportion to their cost.
 const PUT = `
@@ -167,7 +171,10 @@ export function refreshStored(db: Queryable): Promise<StoredRefresh> {
     const json = JSON.stringify(moments)
     await db.query(KEYS, [accounts, json])
     const { rows } = await db.query<{ count: string }>('select count(*) as count from stored_keys')
-    await db.query(DROP, [json])
+    // A temp table has no statistics: without them the planner guesses hundreds of intervals and scans every response.
+    await db.query('analyze stored_keys')
+    await db.query(DROP_KEYS)
+    if (moments.some((moment) => moment.onward)) await db.query(DROP_ONWARD, [json])
     await db.query(PUT)
     await db.query('drop table stored_keys')
     return { prices, intervals: Number(rows[0]?.count ?? 0) }

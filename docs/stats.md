@@ -239,7 +239,10 @@ The `/stats` page, its server and rule changes. The collector and the database t
   - The local Tally's socket server allows 16 connections and runs their queries one by one.
 - **What already ate time:** the server's JIT (the planner re-estimates `limit_shares` 60 times and compiles the query
   — 2.4 s of 3.3; the reader runs with `jit=off`), `limit_shares` itself in every query of a read (since BTN-1658 the
-  reads take the stored rows, `limit_shares_stored`, refreshed by the writers, `docs/tally/migrations.md`, step 24) and
+  reads take the stored rows, `limit_shares_stored`, `docs/tally/migrations.md`, step 24), `message_costs` over the
+  whole history in every query (1–1.4 s each; since BTN-2150 the reads take `message_costs_stored`, the price of each
+  response kept by step 29, and the shares are recomputed only in the intervals new rows touched,
+  `docs/tally/cost.md`, "The stored shares": a `period` read on a copy of the live database 10.3 s → 1.6 s) and
   parsing the folder for every message (`places` in `base-sql.ts` parses each folder once). Each step of `places` is
   a materialized CTE holding the normalized folder as a column: inlined, Postgres parsed the folder again for every
   `sessions` row of the temp-folder lookup and every folder group it was compared with, ~1.4 s of every read query

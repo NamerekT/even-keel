@@ -61,7 +61,7 @@ The audit is the skill `tally:session-audit` of the plugin `plugins/tally` (BTN-
 ## Tests
 
 - **Pure logic** is tested by vitest next to the code (`src/*.test.ts`), on synthetic transcripts and in-memory stores.
-- **Views** run on in-memory PGlite with the whole schema (`migrate`): the tasks, `limit_shares` against its first body from `schema.sql`, `limit_shares_stored` against `limit_shares` row for row; migrations with test steps (`src/migrations.test.ts`).
+- **Views** run on in-memory PGlite with the whole schema (`migrate`): the tasks, `limit_shares` against its first body from `schema.sql`, `limit_shares_stored` and `message_prices` against `limit_shares` and `message_costs` row for row after each kind of change (`src/stored.test.ts`); migrations with test steps (`src/migrations.test.ts`).
 - **`src/limit-views.test.ts`** substitutes the bodies of `limit_steps`, `limit_intervals` and `limit_windows` from `schema.sql` as CTEs over test snapshots that shadow `limit_snapshots`. Without `TALLY_DB_HOST`/`TALLY_READER_PASSWORD` it runs on in-memory PGlite; with them, on the live database with the `tally_reader` role, read-only (from a worktree: `node --env-file=<main checkout>/.env node_modules/vitest/vitest.mjs run tally/src/limit-views.test.ts`).
 - **The GitLab and Jira time reports**: `src/tracker-times.test.ts` on a faked tracker, their API calls in the adapters' `source.test.ts`, and a live run (EKR-36, [`../verified/trackers.md`](../verified/trackers.md)).
 - **Only a live run checks**: the cost, `limit_shares` on real data, `task_repeats`, `session_times`, `task_times`, the time reports to Huly and the requests to LiteLLM.
