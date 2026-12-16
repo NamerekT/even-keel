@@ -29,16 +29,20 @@ function Chat() {
 let root: Root
 let viewport: FakeViewport
 let scrollY: number
+let innerHeight: number
 let scrollTo: ReturnType<typeof vi.fn>
 
 beforeEach(async () => {
   vi.useFakeTimers()
   viewport = new FakeViewport()
   scrollY = 0
+  innerHeight = SCREEN
   scrollTo = vi.fn((_x: number, y: number) => (scrollY = y))
   vi.stubGlobal('visualViewport', viewport)
-  Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => SCREEN })
+  Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => innerHeight })
   Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollY })
+  // An open chat holds the page to the screen's height.
+  Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, get: () => SCREEN })
   window.scrollTo = scrollTo as unknown as typeof window.scrollTo
   const host = document.createElement('div')
   document.body.append(host)
@@ -104,6 +108,51 @@ describe('useChatViewport', () => {
     field().blur()
     act(() => vi.advanceTimersByTime(1000))
     expect(scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('leaves the scroll Safari made to show the field while the keyboard is up', () => {
+    openKeyboard()
+    act(() => vi.advanceTimersByTime(1000))
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(scrollY).toBe(250)
+  })
+
+  describe('iOS 26, where the keyboard shrinks the layout viewport too', () => {
+    const KEYBOARD_TOP = 420
+    const SHIFT = SCREEN - KEYBOARD_TOP
+    /** The keyboard slides up: `innerHeight` falls with the visual viewport and the page scrolls by the keyboard's height. */
+    const keyboardUp = () => {
+      innerHeight = KEYBOARD_TOP
+      scrollY = SHIFT
+      viewport.move(KEYBOARD_TOP, SHIFT, 'resize')
+    }
+    /** The keyboard goes and Safari leaves the page scrolled past its end (EKR-226). */
+    const keyboardDown = () => {
+      innerHeight = SCREEN
+      viewport.move(SCREEN, SHIFT, 'resize')
+    }
+
+    it('brings the page back to its end when ✓ closes the keyboard and the field keeps the focus', () => {
+      field().focus()
+      keyboardUp()
+      act(() => vi.advanceTimersByTime(1000))
+      expect(scrollTo).not.toHaveBeenCalled()
+      keyboardDown()
+      act(() => vi.advanceTimersByTime(1000))
+      expect(scrollY).toBe(0)
+    })
+
+    it('does not take the keyboard\'s scroll for the page\'s own when the focus leaves the field for a sheet', () => {
+      // The field had the focus before: a tap on it brings the keyboard back with no focusin.
+      keyboardUp()
+      document.querySelector('button')!.focus()
+      // The keyboard is gone some 230 ms after the focus left the field.
+      act(() => vi.advanceTimersByTime(230))
+      keyboardDown()
+      act(() => vi.advanceTimersByTime(1000))
+      expect(scrollY).toBe(0)
+      expect(scrollTo).not.toHaveBeenCalledWith(0, SHIFT)
+    })
   })
 
   it('catches the keyboard settling after it opened without another event', () => {

@@ -381,6 +381,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 455 | [The viewer's zoom under real fingers](unverified/page.md#the-viewers-zoom-under-real-fingers-ekr-213) | anyone opening a picture on a phone, Android or iPhone | the whole page zooms instead of the picture, a double tap does nothing, or a zoomed picture is blurred or jerks; use the magnifier button, or Open | — |
 | 458 | [A live chat's tools through a package update](unverified/packages.md#a-live-chats-tools-through-a-package-update-ekr-215) | anyone with a project chat open while a package updates | the chat loses its tracker or other package tools until a new chat (`ENDPOINT_NOT_FOUND`), or an archived chat's old install stays on disk | — |
 | 459 | [A Windows user folder with non-Latin letters](unverified/platforms.md#a-windows-user-folder-with-non-latin-letters-ekr-214) | Windows users whose user folder has non-Latin letters | `uninstall` leaves Even Keel running, `update` finds no autostart, or a git installed meanwhile is not seen until a restart | — |
+| 460 | [The page held to its end after an iPhone's keyboard closes](unverified/page.md#the-page-held-to-its-end-after-an-iphones-keyboard-closes-ekr-226) | anyone typing in a chat on an iPhone with iOS 26 | the chat stands shifted up after the keyboard closes and no tap lands, on the window or the attach sheet; reload the page | — |
 
 ### Waiting for the event / not checked by choice
 
