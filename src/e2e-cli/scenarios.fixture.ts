@@ -25,7 +25,8 @@ const CHECKPOINT_AT = 100_000
 const FULL_CONTEXT = 120_000
 /** How the agent-bridge hook's nudge opens (`plugins/agent-bridge/hooks/nudges.mjs`, `nudge`) and what it asks for. */
 const NUDGED = `Context is now ~${FULL_CONTEXT / 1000}k tokens`
-const CHECKPOINT_LINE = 'CHECKPOINT: .temp/handoff.md'
+/** The note as the turn's last message, closed by a bare mark (BTN-2124): no note file any more. */
+const CHECKPOINT_LINE = 'its last line `CHECKPOINT:` alone'
 /** The real time a scripted turn keeps working while it waits for a hook's word. */
 const WAIT_MS = 3 * 60_000
 /** A project's check that passes once the branch's last commit is a fix: committed in the bench's checkout. */
