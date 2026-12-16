@@ -24,7 +24,7 @@ import { LeakRow } from './LeakRow.js'
 import { NormsModal } from './NormsModal.js'
 import { PostponedCard } from './PostponedCard.js'
 import { UnusedModal } from './UnusedModal.js'
-import { leaksKey, leaksQuery, sharedInventory, sharedLeaks, storeProject, testProjects, useStoredProject } from './useLeaks.js'
+import { leaksKey, leaksQuery, storeProject, testProjects, useStoredProject } from './useLeaks.js'
 import './leaks.css'
 
 /** "All time" without a history to start from: Tally keeps nothing older. */
@@ -51,9 +51,9 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
   const range = resolvePeriod(view.period, today, EARLIEST)
   const query = project === null ? null : leaksQuery(project, range, includeTests, view.machine)
   const key = query === null ? null : leaksKey(state, query)
-  const loaded = useStatsAnswer(key, () => sharedLeaks(statsLeaks, query!, key!))
+  const loaded = useStatsAnswer(key, () => statsLeaks(query!))
   const leaks = loadedData(loaded)
-  const inventory = loadedData(useStatsAnswer(key === null ? null : `inventory|${key}`, () => sharedInventory(leaksInventory, query!, key!)))
+  const inventory = loadedData(useStatsAnswer(key === null ? null : `inventory|${key}`, () => leaksInventory(query!)))
 
   const [advice, setAdvice] = useState<LeakId | null>(null)
   const [norms, setNorms] = useState<{ focus?: LeakNormKey } | null>(null)

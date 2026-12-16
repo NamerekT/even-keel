@@ -217,7 +217,7 @@ export function findingRows(leaks: StatsLeaks | null, inventory: LeaksInventory 
   )
 }
 
-/** The project the page and the header's count look at: the one last picked, while it is there and shown; else the first shown. */
+/** The project the page looks at: the one last picked, while it is there and shown; else the first shown. */
 export function pickProject(projects: readonly string[], tests: ReadonlySet<string>, includeTests: boolean, stored: string | null): string | null {
   const shown = projects.filter((id) => includeTests || !tests.has(id))
   return stored !== null && shown.includes(stored) ? stored : (shown[0] ?? null)

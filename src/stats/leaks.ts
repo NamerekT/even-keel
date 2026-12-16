@@ -316,17 +316,6 @@ export const LEAK_SECTIONS: ReadonlyArray<{ id: LeakSection; leaks: LeakId[] }> 
 
 export const isInventoryLeak = (id: LeakId): id is InventoryLeakId => (INVENTORY_LEAKS as readonly string[]).includes(id)
 
-/**
- * The findings above their norms: the Leaks page's count in the header. Without Tally only the inventory's count, and
- * the start of the newest session judged against its norm (`startOver`).
- */
-export function overCount(leaks: StatsLeaks | null, inventory: LeaksInventory | null): number {
-  const tally = leaks === null ? 0 : LEAK_SECTIONS.flatMap((section) => section.leaks).filter((id) => !isInventoryLeak(id) && leaks[id].over).length
-  if (inventory === null) return tally
-  const own = INVENTORY_LEAKS.filter((id) => inventory[id].over).length
-  return tally + own + (leaks === null && startOver(inventory) ? 1 : 0)
-}
-
 /** Without Tally the start is the newest session's, judged against the same norm as the median. */
 export const startOver = (inventory: LeaksInventory): boolean => inventory.start !== null && inventory.start.tokens > inventory.norms.startTokens
 

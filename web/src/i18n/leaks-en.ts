@@ -14,7 +14,6 @@ const hooks = forms('hook', 'hooks')
 
 export const leaksEn: typeof leaksRu = {
   nav: 'Leaks',
-  navCount: (count: number) => `Findings over the norm: ${count}`,
   title: 'Leaks',
   lead: 'Where sessions spend context, limit and money over the norm.',
   help: "Counted over one project's sessions in the period: the chain's and those started by hand; project chats are left out. The page shows only what is over the project's norm.",

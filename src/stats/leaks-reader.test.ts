@@ -4,7 +4,7 @@ import { SESSION_FOLDERS } from '../../tally/src/db.js'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
 import { syncPrices } from '../../tally/src/stored.js'
 import { parseConfig } from '../config.js'
-import { DEFAULT_LEAK_NORMS, overCount, type LeakChoice, type LeakNorms, type StatsLeaks } from './leaks.js'
+import { DEFAULT_LEAK_NORMS, type LeakChoice, type LeakNorms, type StatsLeaks } from './leaks.js'
 import type { StatsAnswer } from './model.js'
 import { StatsReader } from './reader.js'
 import { cutsOf, mapBigModel, mapHooks, mapOverEstimate, mapUnused } from './leaks-reader.js'
@@ -175,7 +175,6 @@ it("counts a small task's main thread on the top model with high effort, not a l
   expect(leaks.bigModel.rows.map((row) => row.task)).toEqual(['ABC-1'])
   expect(leaks.bigModel.cost).toBeCloseTo(0.15)
   expect(leaks.bigModel.rows[0]).toMatchObject({ estimateMin: 6, model: 'claude-opus-5-5', effort: 'high' })
-  expect(overCount(leaks, null)).toBe(9)
 })
 
 it("counts the period's reads of the files asked, with their answers' size, and skips a file nobody read", async () => {

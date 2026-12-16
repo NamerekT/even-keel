@@ -6,13 +6,12 @@ the frame, layout and texts of the whole feature are in BTN-2026, whose subtasks
 
 ## The page
 
-- **The header.** "Leaks" comes after "Statistics" in the header and the mobile menu (`LeaksLink.tsx`), with the
-  number of findings over their norms in the amber `log-count` badge, as the Log has. The count is of the project the
-  page last showed (`localStorage` `even-keel.leaks.project`; none yet — the first shown project, `pickProject`) over
-  the last 30 days.
+- **The header.** "Leaks" comes after "Statistics" in the header and the mobile menu (`LeaksLink.tsx`): a plain link,
+  with no count, and the header reads no leaks. The page opens on the project it last showed (`localStorage`
+  `even-keel.leaks.project`; none yet — the first shown project, `pickProject`).
 - **Filters.** The period (the `/stats` `PeriodPicker` and its URL parameters, `web/src/stats/search.ts`), "Test
   projects" (the same stored switch `statsShowTests` as `/stats`, `view/tests`), one project (`?project=<id>`, a
-  pick is stored for the header too) and the machine when there is more than one. The gear right of them opens the
+  pick is stored for the next visit) and the machine when there is more than one. The gear right of them opens the
   Norms.
 - **Sections.** "Session start", "While working" and "Tasks" (`LEAK_SECTIONS` in `src/stats/leaks.ts`), each a card of
   the findings over their norms (`LeakRow.tsx`); a section with none says everything is within the norm. The "Within
@@ -22,13 +21,11 @@ the frame, layout and texts of the whole feature are in BTN-2026, whose subtasks
   worst rows, and a small "Change the norm" link that opens the Norms on that finding's line.
 - **Without Tally.** Stats off or unchosen, the answer's `state: 'off'` gives one note with a button: Tally never
   chosen — the setup step `stats`; else Settings → Even Keel → Statistics. Below it the page still shows the
-  findings Even Keel counts itself ([below](#findings-without-tally-btn-2031)) in the same sections, and the
-  header's count is theirs alone.
+  findings Even Keel counts itself ([below](#findings-without-tally-btn-2031)) in the same sections.
 - **Machines that did not answer.** A machine of the project's pool off the link, failing or late is named in a band
   above the sections ("No answer from …"): its files are not counted.
-- **One read for two.** The page and the header's count ask the same query and share one answer for 60 s
-  (`sharedLeaks`, `leaksKey` in `useLeaks.ts`). The key holds the norms the project ends up with, so a saved norm
-  reads again at once; the server's stats cache is keyed by them too (`StatsReader.leaks`).
+- **The read.** `leaksKey` in `useLeaks.ts` holds the query, the norms the project ends up with and the project's
+  choices, so a saved norm reads again at once; the server's stats cache is keyed by them too (`StatsReader.leaks`).
 
 ## Norms (`src/stats/leaks.ts`)
 
@@ -91,8 +88,7 @@ Both count tokens from characters at four a token (`CHARS_PER_TOKEN`): Tally kee
 those numbers with "≈". Only Claude transcripts have `tool_calls` and `hook_texts`, so Codex, OpenCode and Copilot
 sessions add nothing to these two.
 
-`readLeaks` runs them for one project's key over the period and returns `StatsLeaks`; `overCount` is the header's
-number. The nine queries go at once, and one that fails does not blank the page (BTN-2037): its finding reads as
+`readLeaks` runs them for one project's key over the period and returns `StatsLeaks`. The nine queries go at once, and one that fails does not blank the page (BTN-2037): its finding reads as
 empty and `StatsLeaks.failed[id]` holds the notice `leaks.unread` (`timeout: true` for Postgres's `57014`, the
 reader's `statement_timeout`; otherwise the error's text in `detail`). The page shows such a finding as "no data" with
 the notice's text for its line. Only when every query fails is the whole answer an error, as any read.
@@ -182,8 +178,7 @@ share of them below the norm `unusedShare`.
   days, `project` the project's id; the service finds its key and norms (`wireStats`). Answers like the other stats
   routes: `StatsAnswer` with `state: 'off'` while stats are off.
 - `GET /api/leaks/inventory` with the same query → `LeaksInventory` ([above](#findings-without-tally-btn-2031));
-  answers with stats off too, an unknown project is `chain.unknownProject`. The page and the header share it as the
-  findings' answer (`sharedInventory`).
+  answers with stats off too, an unknown project is `chain.unknownProject`.
 - Command `leaks/norms` `{ project, values: { <key>: number | null } }` — writes the project's own norms, `null`
   drops one back to the shared value (`SettingsControl.leakNorms`). No settings form writes them.
 - Command `leaks/apply` `{ project, items: [{ kind: 'mcp' | 'skill', name, action: 'off' | 'postpone' | 'keep' }] }`
