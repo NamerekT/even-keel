@@ -5,16 +5,20 @@ import { holdPan } from './holdPan.js'
 export const TYPING = 'textarea:focus, input:focus, [contenteditable]:focus'
 /** iOS animates the keyboard and may send no event with the final numbers: read them again until it has surely settled. */
 const SETTLE_MS = [50, 150, 300, 500, 800]
-/** Less of the screen than this hidden is the browser's bars coming and going, not a keyboard. */
-const KEYBOARD_MIN = 150
+/** Less than any phone keyboard and more than a browser's bars coming and going. */
+const KEYBOARD_MIN = 120
 
 /**
  * A mobile keyboard can pan and shrink the visible part of the page while the layout viewport stays full height.
  * The window follows the visual viewport only while a field has the focus; without one it is full screen, since iOS
  * may leave the last numbers mid-animation, and the page scroll Safari moved to show the field is put back.
- * iOS 26 shrinks the layout viewport with the keyboard and scrolls the page by its height; closing it may leave the
- * page scrolled past its end, where taps miss what is drawn (EKR-226): once the keyboard is gone the scroll is held
- * to the end, focus or not. Over the keyboard a finger moves only what scrolls in the window (`holdPan`).
+ * Over the keyboard a finger moves only what scrolls in the window, never the window itself (`holdPan`).
+ *
+ * Safari on iOS 26 shrinks the layout viewport with the keyboard too, so `innerHeight` alone does not tell the keyboard
+ * is up: the height without it is kept from a moment no field had the focus. There `scrollY` is the visible part's
+ * own offset and moves a few frames before `visualViewport` does, so the window goes by it (EKR-225). Closing the
+ * keyboard may leave the page scrolled past its end, where taps miss what is drawn: once the keyboard is gone the
+ * scroll is held to the end, focus or not (EKR-226).
  */
 export function useChatViewport(ref: RefObject<HTMLDialogElement | null>, narrow: boolean) {
   useLayoutEffect(() => {
@@ -24,22 +28,24 @@ export function useChatViewport(ref: RefObject<HTMLDialogElement | null>, narrow
     let covered = false
     let scrollBefore: number | null = null
     let timers: ReturnType<typeof setTimeout>[] = []
-    // The layout viewport's height without a keyboard, which iOS 26 takes away from innerHeight while it is up.
-    let width = window.innerWidth
-    let tallest = window.innerHeight
-    const measure = () => {
-      if (window.innerWidth !== width) {
-        width = window.innerWidth
-        tallest = 0
-      }
-      tallest = Math.max(tallest, window.innerHeight)
-    }
-    const keyboardUp = () => window.innerHeight - viewport.height > 1
-    const keyboardGone = () => viewport.scale === 1 && tallest - viewport.height < KEYBOARD_MIN
-    const pageEnd = () => Math.max(0, document.documentElement.scrollHeight - tallest)
+    let full = { width: window.innerWidth, height: window.innerHeight }
+    const typing = () => dialog.querySelector(TYPING) !== null
+    /** The layout viewport's height without a keyboard; once the screen turned, only the current one is known. */
+    const fullHeight = () => (full.width === window.innerWidth ? full.height : window.innerHeight)
+    const keyboardUp = () =>
+      window.innerHeight - viewport.height > 1 || fullHeight() - viewport.height > KEYBOARD_MIN
+    /**
+     * The visible part's top in the window's terms. Where the layout viewport does not scroll with the page (iOS 26)
+     * the page scroll is that top, fresher than `visualViewport`; elsewhere it gives 0, and only a field's keyboard
+     * shifts the visible part.
+     */
+    const pageShift = () => window.scrollY - (viewport.pageTop - viewport.offsetTop)
+    const visibleTop = (focused: boolean) =>
+      !focused || fullHeight() - window.innerHeight > KEYBOARD_MIN ? pageShift() : viewport.offsetTop
+    /** The page's last scroll position without a keyboard. */
+    const pageEnd = () => Math.max(0, document.documentElement.scrollHeight - fullHeight())
     const unstick = () => {
-      measure()
-      if (!keyboardGone()) return
+      if (viewport.scale !== 1 || keyboardUp()) return
       const end = pageEnd()
       if (window.scrollY > end + 1) window.scrollTo(0, end)
     }
@@ -48,12 +54,20 @@ export function useChatViewport(ref: RefObject<HTMLDialogElement | null>, narrow
       dialog.style.removeProperty('--chat-visible-top')
     }
     const sync = () => {
-      measure()
-      const typing = dialog.querySelector(TYPING) !== null
-      if (!typing && scrollBefore !== null && window.scrollY !== scrollBefore) window.scrollTo(0, scrollBefore)
-      if (viewport.scale !== 1 || !typing) return clear()
-      dialog.style.setProperty('--chat-visible-height', `${viewport.height}px`)
-      dialog.style.setProperty('--chat-visible-top', `${viewport.offsetTop}px`)
+      const focused = typing()
+      // Unfocused the keyboard may still be going away, so a smaller height is not taken over a known one.
+      if (!focused) full = { width: window.innerWidth, height: Math.max(window.innerHeight, fullHeight()) }
+      if (!focused && scrollBefore !== null && window.scrollY !== scrollBefore) window.scrollTo(0, scrollBefore)
+      if (viewport.scale !== 1) return clear()
+      const top = visibleTop(focused)
+      if (!focused) {
+        // Full height, but on the visible part while Safari scrolls it back on its own after the keyboard.
+        clear()
+        if (Math.abs(top) > 1) dialog.style.setProperty('--chat-visible-top', `${top}px`)
+        return
+      }
+      dialog.style.setProperty('--chat-visible-height', `${Math.min(viewport.height, window.innerHeight)}px`)
+      dialog.style.setProperty('--chat-visible-top', `${top}px`)
       // Android's Back can dismiss the keyboard while leaving the field focused.
       if (dialog.querySelector('textarea:focus')) {
         if (keyboardUp()) {
@@ -75,14 +89,13 @@ export function useChatViewport(ref: RefObject<HTMLDialogElement | null>, narrow
       timers = SETTLE_MS.map((ms, i) =>
         setTimeout(() => {
           resettle()
-          if (i === SETTLE_MS.length - 1 && dialog.querySelector(TYPING) === null) scrollBefore = null
+          if (i === SETTLE_MS.length - 1 && !typing()) scrollBefore = null
         }, ms),
       )
     }
     const focusIn = () => {
-      measure()
-      // With iOS 26's keyboard up keyboardUp() is false, and the scroll is the keyboard's, not the page's.
-      if (scrollBefore === null && !keyboardUp() && keyboardGone()) scrollBefore = Math.min(window.scrollY, pageEnd())
+      // With iOS 26's keyboard up the page is scrolled by the keyboard's height: never past the page's own end.
+      if (scrollBefore === null && !keyboardUp()) scrollBefore = Math.min(window.scrollY, pageEnd())
       covered = false
       delete dialog.dataset.keyboardClosed
       resettle()
@@ -99,7 +112,13 @@ export function useChatViewport(ref: RefObject<HTMLDialogElement | null>, narrow
       resettle()
       settle()
     }
-    const releasePan = holdPan(() => keyboardUp() && viewport.scale === 1 && dialog.querySelector(TYPING) !== null)
+    // Without the keyboard the page under the window must not move either: on iOS 26 the window goes with it. A viewport
+    // iOS left shifted stays the finger's, to be panned back.
+    const releasePan = holdPan(
+      () =>
+        viewport.scale === 1 &&
+        (typing() ? keyboardUp() : Math.abs(viewport.offsetTop) <= 1 && Math.abs(pageShift()) <= 1),
+    )
     resettle()
     document.addEventListener('visibilitychange', wake)
     dialog.addEventListener('focusin', focusIn)
