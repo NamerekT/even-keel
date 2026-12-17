@@ -136,6 +136,25 @@ describe('Updater', () => {
     await expect(subject.update(RELEASE)).rejects.toMatchObject({ notice: { code: 'updates.running' } })
   })
 
+  it('restarts the same code, a developer copy too, through the update process (BTN-2163)', async () => {
+    const { updater: subject, plans } = updater({ checkout: async () => ({ ...ON_TAG, tags: [], dirty: true }) })
+    await subject.start()
+    expect(subject.canRestart()).toBe(true)
+    await subject.restart()
+    await launched(plans)
+    expect(plans[0]).toMatchObject({ mode: 'restart', target: { version: '0.1.0', tag: 'a1b2c3d' }, from: { commit: 'a1b2c3d', tag: null } })
+    expect(subject.view().progress).toEqual({ mode: 'restart', target: '0.1.0', phase: 'running', waiting: [] })
+    await expect(subject.restart()).rejects.toMatchObject({ notice: { code: 'updates.running' } })
+  })
+
+  it.each([{ control: async () => null }, { container: true }])('cannot restart without a service manager or in a container', async (extra) => {
+    const { updater: subject, plans } = updater(extra)
+    await subject.start()
+    expect(subject.canRestart()).toBe(false)
+    await expect(subject.restart()).rejects.toMatchObject({ notice: { code: 'storage.moveNoRestart' } })
+    expect(plans).toEqual([])
+  })
+
   it('starts the update without waiting for a chain held on a distant limit', async () => {
     const held: ActiveChain = { project: 'ABC', current: null, paused: false, error: null, limitUntil: new Date(Date.now() + 600_000).toISOString() }
     const { updater: subject, plans } = updater({

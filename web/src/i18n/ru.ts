@@ -151,9 +151,10 @@ export const ru = {
     revertHint: (version: string) => `Возвращает ${version} — версию, с которой обновились, — тем же способом, что и обновление.`,
     revertStorage: (version: string) =>
       `Кнопки нет: эта версия перевела хранилище на новый формат, и ${version} его не прочитает. Вернуться можно только из копий .bak, и всё записанное после обновления пропадёт — порядок в docs/guide/setup.md, раздел «Going back». Лучше дождаться релиза-отката.`,
-    progressSettling: (mode: 'update' | 'revert', version: string, projects: string[]) =>
-      `${mode === 'update' ? 'Обновление до' : 'Возврат на'} ${version}: ждём ${projects.join(', ')}`,
-    progressRunning: (mode: 'update' | 'revert', version: string) => `${mode === 'update' ? 'Обновление до' : 'Возврат на'} ${version}…`,
+    progressSettling: (mode: 'update' | 'revert' | 'restart', version: string, projects: string[]) =>
+      `${mode === 'restart' ? 'Перезапуск' : `${mode === 'update' ? 'Обновление до' : 'Возврат на'} ${version}`}: ждём ${projects.join(', ')}`,
+    progressRunning: (mode: 'update' | 'revert' | 'restart', version: string) =>
+      mode === 'restart' ? 'Перезапуск…' : `${mode === 'update' ? 'Обновление до' : 'Возврат на'} ${version}…`,
     progressBody: 'Служба перезапускается, страница перезагрузится сама.',
     resultDone: (mode: 'update' | 'revert', version: string) => `${mode === 'update' ? 'Обновлено до' : 'Возвращена'} ${version}`,
     resultFailed: (mode: 'update' | 'revert', version: string) => `${mode === 'update' ? 'Обновление до' : 'Возврат на'} ${version} не удался`,

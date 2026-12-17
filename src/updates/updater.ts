@@ -172,6 +172,27 @@ export class Updater {
     await this.begin('revert', previous.version, this.record.from.tag)
   }
 
+  /** A service manager runs this service outside a container, so `restart` can bring it back. */
+  canRestart(): boolean {
+    return !this.options.container && this.control != null
+  }
+
+  /**
+   * Stops this service and starts it again through the update process, with the same wait for the chains and keep-warm
+   * ahead of the stop (BTN-2163): a variable read only at the start changed. The code stays as it is, a developer's
+   * copy too.
+   */
+  async restart(): Promise<void> {
+    if (!this.canRestart()) throw fail('storage.moveNoRestart', {})
+    if (this.progress !== null) throw fail('updates.running', {})
+    const { current, source } = this.options
+    const checkout = source === 'npm' ? null : (this.checkout ?? null)
+    this.progress = { mode: 'restart', target: current, phase: 'settling', waiting: busyChains(this.options.active(), new Date()) }
+    this.options.log('updates: a restart asked from the page')
+    this.options.onChange()
+    void this.settleAndLaunch({ mode: 'restart', version: current, tag: checkout?.commit ?? `v${current}`, checkout, control: this.control! })
+  }
+
   /** The page closed the result. */
   seen(): void {
     if (this.record === null || this.record.seen) return
@@ -194,7 +215,7 @@ export class Updater {
   }
 
   /** `checkout` — `null` for a package of npm. */
-  private async settleAndLaunch(target: { mode: 'update' | 'revert'; version: string; tag: string; checkout: Checkout | null; control: ServiceControl }): Promise<void> {
+  private async settleAndLaunch(target: { mode: UpdateProgress['mode']; version: string; tag: string; checkout: Checkout | null; control: ServiceControl }): Promise<void> {
     const { options } = this
     const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
     const deadline = Date.now() + (options.settleMs ?? SETTLE_MS)

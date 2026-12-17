@@ -20,8 +20,9 @@ export interface NpmPackage {
 /**
  * `rebuild` — `service/rebuild.ps1` after a green push: the checkout is already where it should be. `follow` — a
  * machine of a hub moves itself to the hub's commit or version after the hub refused its API version (BTN-1275).
+ * `restart` — the same service stopped and started again, for a variable read only at the start (BTN-2163).
  */
-export type UpdateMode = 'update' | 'revert' | 'rebuild' | 'follow'
+export type UpdateMode = 'update' | 'revert' | 'rebuild' | 'follow' | 'restart'
 
 export const UPDATE_STEPS = ['settle', 'stop', 'fetch', 'checkout', 'restore', 'install', 'build', 'start', 'answer', 'launch'] as const
 /**
@@ -89,7 +90,7 @@ export interface PreviousView {
 }
 
 export interface UpdateProgress {
-  mode: 'update' | 'revert'
+  mode: 'update' | 'revert' | 'restart'
   target: string
   /** `settling` — waiting for the chains to settle; `running` — the update process has it. */
   phase: 'settling' | 'running'
@@ -138,7 +139,7 @@ export function sameStorage(a: StorageVersions | null, b: StorageVersions): bool
 
 /** "Revert to <version>": only after an update that went through to the installed version from an older release tag. */
 export function previousOf(record: UpdateRecord | null, current: string, storage: StorageVersions, block: UpdateBlock | null): PreviousView | null {
-  if (record === null || record.mode === 'rebuild' || record.mode === 'follow' || record.failed !== null || record.to === null || record.from.tag === null) return null
+  if (record === null || (record.mode !== 'update' && record.mode !== 'revert') || record.failed !== null || record.to === null || record.from.tag === null) return null
   if (compareVersions(record.to.version, current) !== 0) return null
   const order = compareVersions(record.from.version, current)
   if (order === null || order >= 0) return null
@@ -151,14 +152,15 @@ export function previousOf(record: UpdateRecord | null, current: string, storage
  * a `git pull` by hand moved the install since (BTN-315).
  */
 export function leftRunning(record: UpdateRecord, current: string): boolean {
-  if (record.mode === 'rebuild' || record.mode === 'follow') return true
+  if (record.mode !== 'update' && record.mode !== 'revert') return true
   const on = (version: string | undefined) => version !== undefined && compareVersions(version, current) === 0
   if (record.failed === null) return on(record.to?.version)
   return on(record.from.version) || (record.rollback?.failed != null && on(record.to?.version))
 }
 
 export function resultView(record: UpdateRecord | null): UpdateResultView | null {
-  if (record === null || record.seen || record.mode === 'follow') return null
+  // A restart's outcome is the event log's (BTN-2163): a failed one leaves no page to show it on.
+  if (record === null || record.seen || record.mode === 'follow' || record.mode === 'restart') return null
   const { failed, rollback } = record
   const rebuild = record.mode === 'rebuild'
   if (rebuild && (record.to === null || (failed?.step !== 'start' && failed?.step !== 'answer'))) return null
@@ -205,7 +207,7 @@ function rollbackOf(raw: unknown): UpdateRecord['rollback'] {
 export function recordOf(raw: unknown): UpdateRecord | null {
   if (!isObject(raw) || !isObject(raw.from)) return null
   const mode = raw.mode
-  if (mode !== 'update' && mode !== 'revert' && mode !== 'rebuild' && mode !== 'follow') return null
+  if (mode !== 'update' && mode !== 'revert' && mode !== 'rebuild' && mode !== 'follow' && mode !== 'restart') return null
   const { from, to, rollback } = raw
   const version = text(from.version)
   const commit = text(from.commit)

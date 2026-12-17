@@ -25,6 +25,7 @@ export interface StepPlan {
  * its install is the whole move.
  */
 export function stepsOf(plan: StepPlan): UpdateStep[] {
+  if (plan.mode === 'restart') return ['stop', 'start', 'answer']
   if (plan.package !== undefined) return ['stop', 'install', 'start', 'answer']
   if (plan.mode === 'rebuild') {
     return plan.install === null ? ['build', 'settle', 'stop', 'start', 'answer'] : ['settle', 'stop', 'install', 'build', 'start', 'answer']
@@ -37,9 +38,10 @@ export function stepsOf(plan: StepPlan): UpdateStep[] {
  * What undoes a failure at `failed`: before the checkout only the service is started again; from it on the commit that
  * ran before comes back with its dependencies and build, for a package its version. A rebuild restores that commit
  * when the new service fails to start or answer. A follow that has not stopped the service (`down`) only puts its code
- * back and builds it, the service still up.
+ * back and builds it, the service still up. A restart moved no code: only a failed stop starts the service again.
  */
 export function rollbackOf(mode: UpdateMode, failed: UpdateStep, npm = false, down = true): UpdateStep[] {
+  if (mode === 'restart') return failed === 'stop' ? ['start', 'answer'] : []
   if (mode === 'rebuild' && failed !== 'start' && failed !== 'answer') return ['start']
   if (mode === 'follow' && !npm) {
     if (!down) return failed === 'fetch' ? [] : ['restore', 'build']

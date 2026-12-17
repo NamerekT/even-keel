@@ -19,6 +19,15 @@ describe('stepsOf', () => {
     for (const step of ['stop', 'install', 'build', 'start', 'answer'] as const) expect(rollbackOf('follow', step, false, true)).toEqual(back)
   })
 
+  it('restarts the service as it is, a package too, and starts it again only if the stop failed', () => {
+    const npm = { name: 'even-keel', prefix: '/usr/local' }
+    expect(stepsOf({ mode: 'restart', install: null })).toEqual(['stop', 'start', 'answer'])
+    expect(stepsOf({ mode: 'restart', install: null, package: npm })).toEqual(['stop', 'start', 'answer'])
+    expect(rollbackOf('restart', 'stop')).toEqual(['start', 'answer'])
+    expect(rollbackOf('restart', 'start', true)).toEqual([])
+    expect(rollbackOf('restart', 'answer')).toEqual([])
+  })
+
   it('reverts to a tag the checkout already has, without a fetch', () => {
     expect(stepsOf({ mode: 'revert', install: 'ci' })).toEqual(['stop', 'checkout', 'install', 'build', 'start', 'answer'])
   })
