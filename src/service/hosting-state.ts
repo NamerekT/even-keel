@@ -171,6 +171,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     updates: { ...ctx.releasesView(), ...ctx.updater.view() },
     backup: ctx.backups.view(),
     databaseLost: lostNotice(ctx.stateDb.link?.view()),
+    stateDb: ctx.stateDb.link === undefined ? 'local' : 'server',
     memoryMirror: ctx.memory.mirrorView(),
     configConflicts: ctx.memory.configConflicts((id) => ctx.machineLink.network.names()[id]),
     noticesDismissed: ctx.dismissedNotices,

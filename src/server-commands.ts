@@ -12,6 +12,7 @@ import type { PushSubscriptionJson } from './notify/webpush/devices.js'
 import type { ServerDeps } from './server-control.js'
 import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, draftOf, editChoiceOf, feedDraftOf, flagOf, hotkeysOf, joinRequestsOf, labelList, leakNormValuesOf, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, profileRulesOf, projectFormOf, givenValuesOf, projectOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
 import { cleanMachineSettings } from './service/machine-settings.js'
+import { formOf } from './storage/move.js'
 import { restartConfirmation } from './sessions/silence.js'
 
 type Command = (deps: ServerDeps, body: Record<string, unknown>) => void | Promise<void>
@@ -289,6 +290,8 @@ export const COMMANDS: Record<string, Command> = {
   'secret/replace': ({ askedSecrets }, body) => askedSecrets.replace(projectOf(body), nameOf(body), textOf(body.value, 'value')),
   'secret/remove': ({ askedSecrets }, body) => askedSecrets.remove(projectOf(body), nameOf(body)),
   'stats/tally': ({ tally }, body) => tally.set(tallyModeOf(body.mode), tallyDraftOf(body.server)),
+  'storage/server': ({ stateDb }, body) => stateDb?.server(formOf(body.server)),
+  'storage/local': ({ stateDb }) => stateDb?.local(),
   'launch/remove': ({ launchProfiles }, body) => launchProfiles.remove(textOf(body.id, 'id'), body.by == null ? null : textOf(body.by, 'by')),
   'profiles/remove': ({ profiles }, body) => profiles.remove(textOf(body.id, 'id')),
   'profiles/default': ({ profiles }, body) => profiles.setDefault(textOf(body.id, 'id')),

@@ -22,6 +22,7 @@ import type { HotkeyBindings } from './hotkeys.js'
 import type { Language } from './language.js'
 import type { NoticeKind } from './notice/kinds.js'
 import type { LaunchProfilesControl } from './service/launch-profiles.js'
+import type { StateDbControl } from './service/state-db.js'
 import type { ProfilesControl } from './profiles/routes.js'
 import type { RepoBranches } from './projects/branch.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
@@ -426,6 +427,8 @@ export interface ServerDeps {
   secrets: SecretsControl
   askedSecrets: AskedSecretsControl
   tally: TallyControl
+  /** The "State database" settings (BTN-2163); a machine's page has none. */
+  stateDb?: StateDbControl
   profiles: ProfilesControl
   /** The launch profiles (BTN-2104): their check, save and delete. */
   launchProfiles: LaunchProfilesControl

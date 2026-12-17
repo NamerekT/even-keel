@@ -177,6 +177,11 @@ export class Updater {
     return !this.options.container && this.control != null
   }
 
+  /** An update, a revert or a restart is under way. */
+  running(): boolean {
+    return this.progress !== null
+  }
+
   /**
    * Stops this service and starts it again through the update process, with the same wait for the chains and keep-warm
    * ahead of the stop (BTN-2163): a variable read only at the start changed. The code stays as it is, a developer's

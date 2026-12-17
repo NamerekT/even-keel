@@ -90,6 +90,7 @@ import { commandChecks } from '../sessions/check-scripts.js'
 import { runOf } from './demo.js'
 import { hubRunSettings, saveRunLevel } from './run-levels.js'
 import { checkWidth } from './width-cap.js'
+import { stateDbOf } from './state-db.js'
 
 export type HostingContext = Pick<ServiceContext,
   | 'CONFIG_POLL_MS'
@@ -662,6 +663,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         await ctx.applyTally()
       },
     },
+    stateDb: stateDbOf(ctx),
     launchProfiles: ctx.launchProfiles,
     profiles: profilesControl(ctx.profiles, (project) => {
       if (!Object.hasOwn(ctx.configStore.current.projects, project)) throw fail('config.unknownProject', { key: project })
