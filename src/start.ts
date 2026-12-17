@@ -18,7 +18,11 @@ import { prepareSettings } from './settings/import.js'
 import { copyBeforeSteps } from './storage/backup-schedule.js'
 import { upgradeStorage } from './storage/migrations.js'
 import { DatabaseHeldError, keepDatabase, keptDatabase } from './storage/owner.js'
+import { noteMove, writeEnvValues } from './storage/move.js'
+import { blockedStorage } from './storage/move-blocked.js'
 import { stateDbSettings } from './storage/postgres-client.js'
+import { MoveFailedError } from './storage/postgres-open.js'
+import { dropStateValue } from './storage/service-state.js'
 import { startWithStorageRetry, type BlockedPage } from './storage/startup.js'
 import { IMPORTED_SUFFIX, prepareDatabase } from './storage/state-files.js'
 import { compactDatabase } from './storage/vacuum.js'
@@ -42,7 +46,17 @@ const ready = joinedHub(stateDirOf()) ? (await import('./machine-service.js'), f
     const log = (line: string) => console.log(line)
     const settings = stateDbSettings(process.env)
     const server = settings === null ? null : { settings, fenced: leaveDatabase }
-    const database = await prepareDatabase({ stateDir: stateDirOf(), log, beforeSteps: copyBeforeSteps(stateDirOf(), log), server })
+    const prepared = (to: typeof server) => prepareDatabase({ stateDir: stateDirOf(), log, beforeSteps: copyBeforeSteps(stateDirOf(), log), server: to })
+    const database = await prepared(server).catch(async (error: unknown) => {
+      if (!(error instanceof MoveFailedError)) throw error
+      // The page's move failed: the service runs on the folder as before, and the next start does not try again.
+      console.error(`${englishOf(noticeWithCause(error))}; EVEN_KEEL_DB_HOST is removed from .env`)
+      writeEnvValues(join(home, '.env'), process.env, { EVEN_KEEL_DB_HOST: null })
+      const local = await prepared(null)
+      await dropStateValue(local.db, 'storage.moveTo')
+      noteMove(error.notice)
+      return local
+    })
     keepDatabase(database)
     await compactDatabase(database.db, (line) => console.log(line))
     await prepareSettings({ db: database.db, file: configPath(), log: (line) => console.log(line) })
@@ -75,7 +89,7 @@ function holdGatewayPortOf(env: NodeJS.ProcessEnv): void {
   }
 }
 
-async function serveBlocked(error: unknown): Promise<BlockedPage> {
+async function serveBlocked(error: unknown, retry: () => void): Promise<BlockedPage> {
   await releaseHeldPort()
   const logBlocked = (error: unknown) => {
     console.error(`${englishOf(noticeWithCause(error))}. The service started nothing and wrote nothing; it serves the page only`)
@@ -94,7 +108,9 @@ async function serveBlocked(error: unknown): Promise<BlockedPage> {
   const current = installed(root).version
   const shownOf = (reason: Notice) => shownReason(reason, readRecord(recordFile), current, source)
   const reason = noticeWithCause(error)
-  const deps = { guard: () => ({ hosts, token, keyTries }), publicDir: join(root, 'dist', 'web'), reason, shown: shownOf(reason) }
+  const envFile = loadEnv()
+  const storage = blockedStorage({ stateDir: stateDirOf(), envFile: join(home, '.env'), env: process.env, outer: (name) => envFile.isOuter(name), reason: () => deps.reason, retry })
+  const deps = { guard: () => ({ hosts, token, keyTries }), publicDir: join(root, 'dist', 'web'), reason, shown: shownOf(reason), storage }
   const server = createBlockedServer(deps)
   // A rollback that brought this version back writes its outcome up to two minutes after this start (BTN-2019).
   const reshow = () => {

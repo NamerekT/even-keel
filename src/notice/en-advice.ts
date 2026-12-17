@@ -47,7 +47,12 @@ export const ADVICE = {
   'storage.notTransferred': () =>
     "run npm run storage -- to-postgres in Even Keel's folder, or remove EVEN_KEEL_DB_HOST from .env to stay on the old one",
   'storage.serverLost': () => 'check that Postgres runs; do not stop Even Keel until then, or the waiting changes are gone',
-  'storage.serverNotEmpty': () => 'name an empty database in .env',
+  'storage.serverNotEmpty': () => 'name an empty database',
+  'storage.moveFailed': () => 'see why below, fix it and press "Switch" in Settings → Database again',
+  'storage.moveNoRestart': () => 'move the state by hand, as the guide\'s page "The state in your own Postgres" says',
+  'storage.otherServer': () => 'change only the address, the user or the password of the same database; another database takes the state by hand',
+  'storage.backByHand': () => 'make a copy with npm run storage -- backup, put it in place of state/even-keel and remove EVEN_KEEL_DB_HOST from .env, as the guide says',
+  'storage.backAfterMove': () => 'fix the address of the database instead, or go back through a copy as the guide says',
   'storage.newerRolledBack': (p) =>
     p.checkout ? `bring ${p.to} back: run the commands below in Even Keel's folder, then start the service` : `bring ${p.to} back from a terminal with the command below`,
   'storage.newerShown': (p) => {

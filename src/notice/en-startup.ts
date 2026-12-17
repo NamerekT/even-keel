@@ -44,4 +44,11 @@ export const STARTUP_NOTICES = {
     `The connection to the database ${p.server} is lost; new changes wait in memory until it is back`,
   'storage.serverNotEmpty': (p: { server: string }) => `storage: the database ${p.server} already has tables; the state goes only into an empty one`,
   'storage.nothingToTransfer': (p: { file: string }) => `storage: there is no database in ${p.file}, nothing to move`,
+  // The page's move into a Postgres (BTN-2163).
+  'storage.moved': (p: { server: string }) => `The state is moved into the database ${p.server}; the old database on disk is kept and not read`,
+  'storage.moveFailed': (p: { server: string }) => `storage: the state was not moved into the database ${p.server}; Even Keel runs on the database in its folder`,
+  'storage.moveNoRestart': () => 'storage: Even Keel cannot restart itself here: no service manager runs it',
+  'storage.otherServer': (p: { server: string }) => `storage: ${p.server} is another database than the one Even Keel runs on`,
+  'storage.backByHand': () => 'storage: Even Keel goes back to its built-in database only by hand',
+  'storage.backAfterMove': (p: { server: string }) => `storage: the state was moved into the database ${p.server}; the database on disk holds it as it was on the day of the move`,
 }

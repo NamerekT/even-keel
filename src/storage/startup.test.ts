@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { notice } from '../notice/notice.js'
+import { fail, notice } from '../notice/notice.js'
 import { DatabaseHeldError } from './owner.js'
 import { ServerWaitError } from './postgres-client.js'
 import { startWithStorageRetry } from './startup.js'
@@ -32,7 +32,7 @@ describe('storage startup recovery', () => {
     expect(shown.update).toHaveBeenCalledWith(second)
     await vi.advanceTimersByTimeAsync(3_000)
     expect(await started).toBe(true)
-    expect(blocked).toHaveBeenCalledExactlyOnceWith(first)
+    expect(blocked).toHaveBeenCalledExactlyOnceWith(first, expect.any(Function))
     expect(shown.close).toHaveBeenCalledOnce()
     expect(log).toHaveBeenCalledExactlyOnceWith('storage: database opened after waiting; starting the service')
     await vi.advanceTimersByTimeAsync(60_000)
@@ -48,7 +48,28 @@ describe('storage startup recovery', () => {
     const started = startWithStorageRetry({ prepare, blocked, log: vi.fn() })
     await vi.advanceTimersByTimeAsync(3_000)
     expect(await started).toBe(true)
-    expect(blocked).toHaveBeenCalledExactlyOnceWith(error)
+    expect(blocked).toHaveBeenCalledExactlyOnceWith(error, expect.any(Function))
+    expect(shown.close).toHaveBeenCalledOnce()
+  })
+
+  it('tries again at once when the page fixes the database, and waits for it after a wrong setting', async () => {
+    vi.useFakeTimers()
+    const server = 'db.example.com:5432/even_keel'
+    const unreachable = new ServerWaitError(notice('storage.serverUnreachable', { server }))
+    const foreign = fail('storage.serverForeign', { server, table: 'cost' })
+    const prepare = vi.fn().mockRejectedValueOnce(unreachable).mockRejectedValueOnce(foreign).mockResolvedValue(undefined)
+    let retry = () => {}
+    const shown = page()
+    const started = startWithStorageRetry({ prepare, blocked: async (_error, again) => ((retry = again), shown), log: vi.fn() })
+    await vi.advanceTimersByTimeAsync(10)
+    retry()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(prepare).toHaveBeenCalledTimes(2)
+    expect(shown.update).toHaveBeenCalledWith(foreign)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(prepare).toHaveBeenCalledTimes(2)
+    retry()
+    expect(await started).toBe(true)
     expect(shown.close).toHaveBeenCalledOnce()
   })
 
@@ -61,7 +82,7 @@ describe('storage startup recovery', () => {
     expect(await startWithStorageRetry({ prepare, blocked, log: vi.fn() })).toBe(false)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(prepare).toHaveBeenCalledOnce()
-    expect(blocked).toHaveBeenCalledExactlyOnceWith(error)
+    expect(blocked).toHaveBeenCalledExactlyOnceWith(error, expect.any(Function))
     expect(shown.close).not.toHaveBeenCalled()
   })
 

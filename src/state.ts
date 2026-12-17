@@ -486,6 +486,8 @@ export interface EvenKeelState {
   showTests: { home: boolean; stats: boolean }
   /** Where Tally writes (BTN-247); `null` — not chosen yet: the page offers the stats setup before anything else. */
   tally: TallyMode | null
+  /** Where the state database of this run is (BTN-2163): its folder, or the Postgres of `EVEN_KEEL_DB_*`. Absent — an older service. */
+  stateDb?: 'local' | 'server'
   /** The collector's last run, for `/status` (BTN-66). */
   tallyHealth: TallyHealth
   /**

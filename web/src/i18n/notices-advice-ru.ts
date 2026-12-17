@@ -42,7 +42,12 @@ export const adviceRu = {
   'storage.notTransferred': () =>
     'выполните npm run storage -- to-postgres в папке Even Keel или уберите EVEN_KEEL_DB_HOST из .env, чтобы остаться на прежней базе',
   'storage.serverLost': () => 'проверьте, что Postgres запущен; до этого не останавливайте Even Keel, иначе ждущие изменения пропадут',
-  'storage.serverNotEmpty': () => 'укажите в .env пустую базу',
+  'storage.serverNotEmpty': () => 'укажите пустую базу',
+  'storage.moveFailed': () => 'причина ниже; исправьте её и снова нажмите «Переключить» в Настройки → База',
+  'storage.moveNoRestart': () => 'перенесите состояние вручную, как сказано на странице гайда «Состояние в своём Postgres»',
+  'storage.otherServer': () => 'меняйте только адрес, пользователя или пароль той же базы; в другую базу состояние переносится вручную',
+  'storage.backByHand': () => 'сделайте копию командой npm run storage -- backup, положите её на место state/even-keel и уберите EVEN_KEEL_DB_HOST из .env, как сказано в гайде',
+  'storage.backAfterMove': () => 'лучше исправьте адрес базы или вернитесь через копию, как сказано в гайде',
   'storage.newerRolledBack': (p) =>
     p.checkout ? `верните ${p.to}: выполните команды ниже в папке Even Keel, затем запустите службу` : `верните ${p.to} из терминала командой ниже`,
   'storage.newerShown': (p) => {

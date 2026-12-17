@@ -73,6 +73,7 @@ import { type SetupRun } from './sessions/setup.js'
 import type { EvenKeelState,ProjectForm } from './state.js'
 import { tallyKey } from './stats/mode.js'
 import { takeStartFailure } from './storage/backup-schedule.js'
+import { takeMoveOutcome } from './storage/move.js'
 import { loadBrowserHotkeys } from './storage/browser-hotkeys.js'
 import { Writes } from './storage/database.js'
 import { keptDatabase } from './storage/owner.js'
@@ -364,6 +365,8 @@ const writes = new Writes((line) => console.warn(line))
 const eventLog = await hubBootstrap.assembleEventLog(context)
 const configStore = await hostingService.wireConfigStore(context)
 eventLog.settingsSeen(configStore.raw())
+const movedAtStart = takeMoveOutcome()
+if (movedAtStart !== null) eventLog.add({ level: movedAtStart.code === 'storage.moved' ? 'info' : 'error', notice: movedAtStart, place: { view: 'settings', project: null } })
 /** Notifications to outside channels (BTN-123): what of the event log goes to the person's channels. */
 const notify = await notifyService.wireNotify(context)
 const backups = hubBootstrap.assembleBackups(context)

@@ -9,8 +9,8 @@ import { rowsOf } from './copy.js'
 import { ABC, fixture, schemaOf } from './database.fixture.js'
 import { DATABASE_VERSION, databaseVersion, openDatabase, STEPS, type Database } from './database.js'
 import { databaseDirOf, dataDirOf, openStateDatabase, readStateDatabase, type StateDatabase } from './owner.js'
-import { ServerWaitError } from './postgres-client.js'
-import { openServerDatabase, transferToServer, type ServerOpenOptions } from './postgres-open.js'
+import { serverName, ServerWaitError } from './postgres-client.js'
+import { folderValue, MoveFailedError, openServerDatabase, transferToServer, type ServerOpenOptions } from './postgres-open.js'
 import { PostgresDatabase } from './postgres.js'
 import { setStateValue, stateValue } from './service-state.js'
 import { prepareDatabase, STATE_FILES } from './state-files.js'
@@ -106,6 +106,53 @@ describe.skipIf(TEST_POSTGRES === undefined)('the state database opened in a Pos
     expect(log).toEqual([expect.stringMatching(/pgdata is kept and not read/)])
   })
 
+  /** The page's mark in the folder, with a write made right before the stop. */
+  const markFolder = async (server = serverName(base.settings)) => {
+    const local = await openStateDatabase(databaseDirOf(stateDir))
+    await setStateValue(local.db, 'storage.moveTo', server)
+    await setStateValue(local.db, 'updates.dismissed', '9.9.9')
+    await local.close()
+  }
+
+  it('moves the folder at the start the page asked for, with the last write, and marks the folder moved', async () => {
+    await folderState()
+    await markFolder()
+    const { db } = await open()
+    expect(await stateValue(db, 'updates.dismissed')).toBe('9.9.9')
+    expect((await loadChainState(db)).active.map(({ project }) => project)).toEqual([ABC])
+    expect(await stateValue(db, 'storage.moveTo')).toBeUndefined()
+    expect(await stateValue(db, 'storage.movedTo')).toBeUndefined()
+    expect(log).toContainEqual(expect.stringMatching(/moved the state into .* as the page asked/))
+    await Promise.all(opened.splice(0).map((database) => database.close()))
+    expect(await folderValue(databaseDirOf(stateDir), 'storage.moveTo')).toBeUndefined()
+    expect(await folderValue(databaseDirOf(stateDir), 'storage.movedTo')).toBe(serverName(base.settings))
+    // The next start opens the database as it is.
+    expect(await stateValue((await open()).db, 'updates.dismissed')).toBe('9.9.9')
+  })
+
+  it('does not move into another database than the page asked for', async () => {
+    await folderState()
+    await markFolder('elsewhere:5432/other')
+    expect(await codeOf(open())).toBe('storage.notTransferred')
+  })
+
+  it('sends the start back to the folder when the asked database is not empty or not there', async () => {
+    await folderState()
+    await markFolder()
+    await onDatabase('create table cost (id integer)')
+    const foreign = await refusal(open())
+    expect(foreign).toBeInstanceOf(MoveFailedError)
+    expect(noticeOf(foreign)).toMatchObject({ code: 'storage.moveFailed', cause: { code: 'storage.serverForeign' } })
+    await onDatabase('drop table cost')
+    mkdirSync(join(dir, 'other'))
+    await (await openServerDatabase({ stateDir: join(dir, 'other'), settings: base.settings, oldFiles: [], log: note, fenced: () => {} })).close()
+    expect(noticeOf(await refusal(open())).cause).toMatchObject({ code: 'storage.serverNotEmpty' })
+    const gone = { ...base.settings, port: 1 }
+    await markFolder(serverName(gone))
+    expect(await codeOf(open({ settings: gone }))).toBe('storage.moveFailed')
+    expect(await folderValue(databaseDirOf(stateDir), 'storage.movedTo')).toBeUndefined()
+  })
+
   it('waits with an empty database next to a state file of v0.1', async () => {
     writeFileSync(join(stateDir, STATE_FILES.chain), '{}')
     expect(await codeOf(open())).toBe('storage.notTransferred')
@@ -176,7 +223,7 @@ describe.skipIf(TEST_POSTGRES === undefined)('the state database opened in a Pos
     await relay.close()
   })
 
-  it('moves every row of the folder into an empty database, and leaves the folder as it is', async () => {
+  it('moves every row of the folder into an empty database, and leaves the folder as it is but for the mark', async () => {
     const before = await folderState()
     const moved = await transferToServer({ stateDir, settings: base.settings, log: note })
     expect(moved.version).toBe(DATABASE_VERSION)
@@ -185,7 +232,11 @@ describe.skipIf(TEST_POSTGRES === undefined)('the state database opened in a Pos
     expect(await rowsOf(reader.db)).toEqual(before)
     await reader.close()
     const kept = await openStateDatabase(databaseDirOf(stateDir))
-    expect(await rowsOf(kept.db)).toEqual(before)
+    const { service_state: state, ...rest } = await rowsOf(kept.db)
+    expect(state!.filter((row) => row.name !== 'storage.movedTo')).toEqual(before.service_state)
+    const { service_state: _, ...others } = before
+    expect(rest).toEqual(others)
+    expect(await stateValue(kept.db, 'storage.movedTo')).toBe(moved.server)
     await kept.close()
     // The counters of the id columns go on from the moved rows.
     const { db } = await open()

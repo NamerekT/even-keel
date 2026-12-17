@@ -56,6 +56,10 @@ export type StateName =
   | 'notify.pushed'
   /** A random id of the process that last opened the database in a Postgres: a reconnection finds out whether another one wrote (BTN-2161). */
   | 'storage.owner'
+  /** In the folder's database: the server (`host:port/name`) the page asked to move the state into at the next start (BTN-2163). */
+  | 'storage.moveTo'
+  /** In the folder's database: the server the state was moved into, so the folder is stale from then on (BTN-2163). */
+  | 'storage.movedTo'
 
 /** `undefined` — never written. */
 export async function stateValue(db: Queryable, name: StateName): Promise<unknown> {

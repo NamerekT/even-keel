@@ -23,6 +23,8 @@ import { mailAskOf, mailReceiptOf } from './sessions/mailHandouts.js'
 import type { HookMail } from './sessions/mailRelay.js'
 import type { EvenKeelState, ProjectCheck } from './state.js'
 import { serveStatic } from './static-files.js'
+import { blockedChangeOf } from './storage/move.js'
+import type { BlockedStateDb, BlockedStateDbChange } from './storage/move-model.js'
 import { isTaskId, parsePeriodQuery, parseStatsFilter, type StatsAnswer } from './stats/model.js'
 import { parseChangeIds, parseCompareQuery, parseRulesQuery } from './stats/rules.js'
 import { parseLeaksQuery } from './stats/leaks.js'
@@ -115,6 +117,12 @@ const BODY_LIMITS: Record<string, number> = {
   ...CHATS_BODY_LIMITS,
 }
 
+/** The blocked page's form of the state database's Postgres; `view` is `null` while the reason is something else. */
+export interface BlockedStorage {
+  view(): Promise<BlockedStateDb | null>
+  change(body: BlockedStateDbChange): Promise<void>
+}
+
 export function createEvenKeelServer(deps: ServerDeps): Server {
   return guardedServer(deps.guard, (request, response, visitor) => route(deps, request, response, visitor))
 }
@@ -123,15 +131,25 @@ export function createEvenKeelServer(deps: ServerDeps): Server {
  * The page alone, for a service that started nothing — its storage is from a newer Even Keel or cannot be migrated:
  * `/api/events` sends the reason as the event `blocked`, the other API calls get 503 with it. `shown` is the page's own
  * wording of it, without a path and with the command that gets out (BTN-2019); the update process reads the 503's code.
+ * While the reason is the Postgres of the state database, `/api/storage` is its form (BTN-2163).
  */
-export function createBlockedServer(deps: { guard: () => GuardSettings; publicDir: string; reason: Notice; shown?: Notice }): Server {
+export function createBlockedServer(deps: { guard: () => GuardSettings; publicDir: string; reason: Notice; shown?: Notice; storage?: BlockedStorage }): Server {
   return guardedServer(deps.guard, async (request, response) => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname
     if (request.method === 'GET' && path === '/api/events') {
       eventWriter(response).write(formatEvent('blocked', deps.shown ?? deps.reason))
       return
     }
-    if (path.startsWith('/api/')) sendJson(response, 503, { error: englishOf(deps.reason), notice: deps.reason })
+    const storage = path === '/api/storage' ? await deps.storage?.view() : null
+    if (storage && request.method === 'GET') sendJson(response, 200, storage)
+    else if (storage && request.method === 'POST') {
+      try {
+        await deps.storage!.change(blockedChangeOf(await readJsonBody(request, MAX_BODY_BYTES)))
+        sendJson(response, 200, { ok: true })
+      } catch (error) {
+        sendFailure(response, error)
+      }
+    } else if (path.startsWith('/api/')) sendJson(response, 503, { error: englishOf(deps.reason), notice: deps.reason })
     else if (request.method === 'GET') await serveStatic(deps.publicDir, path, response)
     else response.writeHead(405).end()
   })
