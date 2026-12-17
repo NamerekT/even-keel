@@ -37,6 +37,17 @@ export const ADVICE = {
   'storage.newer': () => 'put back its *.bak copy or update Even Keel',
   'storage.held': () => 'wait for it to finish or close the other Even Keel instance',
   'storage.newerDatabase': () => 'update Even Keel',
+  'storage.serverSettings': () => 'set it there, or remove EVEN_KEEL_DB_HOST to keep the state on disk, then restart Even Keel',
+  'storage.serverHeld': () => 'stop the other one; this one starts by itself after that',
+  'storage.serverUnreachable': () => 'check that Postgres runs and the address in .env is right; Even Keel keeps trying, a changed .env needs its restart',
+  'storage.serverRefused': () => 'check the name of the database, the user and the password in .env; Even Keel keeps trying, a changed .env needs its restart',
+  'storage.serverOld': () => 'update Postgres or name another server in .env',
+  'storage.serverEncoding': () => 'create the database with the encoding UTF8',
+  'storage.serverForeign': () => 'create an empty database for Even Keel and name it in .env',
+  'storage.notTransferred': () =>
+    "run npm run storage -- to-postgres in Even Keel's folder, or remove EVEN_KEEL_DB_HOST from .env to stay on the old one",
+  'storage.serverLost': () => 'check that Postgres runs; do not stop Even Keel until then, or the waiting changes are gone',
+  'storage.serverNotEmpty': () => 'name an empty database in .env',
   'storage.newerRolledBack': (p) =>
     p.checkout ? `bring ${p.to} back: run the commands below in Even Keel's folder, then start the service` : `bring ${p.to} back from a terminal with the command below`,
   'storage.newerShown': (p) => {

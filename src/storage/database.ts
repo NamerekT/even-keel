@@ -1,17 +1,34 @@
 import { mkdirSync } from 'node:fs'
-import { PGlite, type Transaction } from '@electric-sql/pglite'
+import { PGlite } from '@electric-sql/pglite'
 import { fail } from '../notice/notice.js'
 import { STEPS } from './database-steps.js'
 
-/** Even Keel's state database: a PGlite folder in the state folder (BTN-198), `pgdata/` and `owner.json` inside. */
+/**
+ * Even Keel's state database: a PGlite folder in the state folder (BTN-198), `pgdata/` and `owner.json` inside. With
+ * `EVEN_KEEL_DB_HOST` the rows live in a Postgres instead (BTN-2161, `src/storage/postgres.ts`), the folder keeps the rest.
+ */
 export const DATABASE_DIR = 'even-keel'
 
 /** Versions 1 and 2 were the `node:sqlite` file `even-keel.db` of the state folder, imported once (`src/storage/copy.ts`). */
 export const SQLITE_FILE = 'even-keel.db'
 export const SQLITE_VERSIONS = 2
 
+/** A transaction: what both engines give, PGlite and Postgres (BTN-2161). */
+export interface Tx {
+  query<R>(sql: string, params?: unknown[]): Promise<{ rows: R[]; affectedRows?: number }>
+  /** Several statements in one text, without parameters. */
+  exec(sql: string): Promise<unknown>
+}
+
+/** The state database of either engine. Queries and transactions run one at a time, in the order they were called. */
+export interface Database extends Tx {
+  transaction<T>(body: (tx: Tx) => Promise<T>): Promise<T>
+  close(): Promise<void>
+  readonly closed: boolean
+}
+
 /** A database or one of its transactions: what writes take. */
-export type Db = PGlite | Transaction
+export type Db = Database | Tx
 
 /** What reads take: the service's own database, a transaction, or a client of its socket (`src/storage/owner.ts`). */
 export interface Queryable {
@@ -55,24 +72,32 @@ export async function openDatabase(dataDir: string | undefined, steps: readonly 
   }
 }
 
-export type BeforeSteps = (db: PGlite, from: number) => Promise<void>
+export type BeforeSteps = (db: Database, from: number) => Promise<void>
 
-async function migrateDatabase(db: PGlite, where: string, steps: readonly string[], before?: BeforeSteps): Promise<void> {
+/** Brings the database to the version `steps` end at, each step in a transaction of its own; `where` names it in a refusal. */
+export async function migrateDatabase(db: Database, where: string, steps: readonly string[] = STEPS, before?: BeforeSteps): Promise<void> {
   const known = SQLITE_VERSIONS + steps.length
   const from = await databaseVersion(db)
   refuseNewer(where, from, known)
   if (before !== undefined && from > SQLITE_VERSIONS && from < known) await before(db, from)
   for (let version = Math.max(from, SQLITE_VERSIONS); version < known; version++) {
-    await db.transaction(async (tx) => {
-      await tx.query("select set_config('even_keel.migration_from', $1, true)", [String(from)])
-      if (version === SQLITE_VERSIONS && from === 0) {
-        await tx.exec(VERSION_TABLE)
-        await tx.query('insert into schema_version (version) values (0)')
-      }
-      await tx.exec(steps[version - SQLITE_VERSIONS]!)
-      await tx.query('update schema_version set version = $1, migrated_at = now()', [version + 1])
-    })
+    await db.transaction((tx) => applyStep(tx, from, version, steps))
   }
+}
+
+async function applyStep(tx: Tx, from: number, version: number, steps: readonly string[]): Promise<void> {
+  await tx.query("select set_config('even_keel.migration_from', $1, true)", [String(from)])
+  if (version === SQLITE_VERSIONS && from === 0) {
+    await tx.exec(VERSION_TABLE)
+    await tx.query('insert into schema_version (version) values (0)')
+  }
+  await tx.exec(steps[version - SQLITE_VERSIONS]!)
+  await tx.query('update schema_version set version = $1, migrated_at = now()', [version + 1])
+}
+
+/** Makes the schema of `steps` in an empty database inside the caller's transaction: all of it or none. */
+export async function createSchema(tx: Tx, steps: readonly string[]): Promise<void> {
+  for (let version = SQLITE_VERSIONS; version < SQLITE_VERSIONS + steps.length; version++) await applyStep(tx, 0, version, steps)
 }
 
 /** A reader outside the service neither migrates nor reads a database of another version than this code's. */
@@ -111,13 +136,13 @@ export async function replaceRows(db: Db, table: string, keys: string[], values:
 }
 
 /** Runs `body` in one transaction: all of its writes or none. A call inside another one joins it. */
-export function inTransaction<T>(db: Db, body: (tx: Transaction) => Promise<T>): Promise<T> {
+export function inTransaction<T>(db: Db, body: (tx: Tx) => Promise<T>): Promise<T> {
   return 'transaction' in db ? db.transaction(body) : body(db)
 }
 
 /**
- * The writes the service does not wait for. PGlite runs queries and transactions in the order they were called, so a
- * write must start its first query at the call, with no `await` before it; a failure is logged, `settled` waits for all.
+ * The writes the service does not wait for. The database runs queries and transactions in the order they were called, so
+ * a write must start its first query at the call, with no `await` before it; a failure is logged, `settled` waits for all.
  */
 export class Writes {
   private readonly pending = new Set<Promise<void>>()

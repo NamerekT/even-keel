@@ -10,6 +10,15 @@ Tests use `memoryDatabase()` (`src/storage/memory.ts`): an independent copy of a
 
 How the frozen samples of the steps are tested is in [`steps.md`](steps.md).
 
+## The tests on a Postgres (BTN-2161)
+
+`EVEN_KEEL_TEST_POSTGRES=postgres://user:password@host:port/postgres`, a user that may create databases, runs `npm test` on that server; without it everything runs on PGlite and the tests that need a server are skipped (`test/postgres-server.ts`).
+
+- **Every test that opens a new database in memory** (`memoryDatabase()`, `openDatabase(undefined)`) gets a database of its own there, copied from one migrated once per run (`postgresTemplate`). Databases in a folder stay PGlite.
+- **Only with a server** run `src/storage/postgres.test.ts` and `postgres-open.test.ts`: the order, the lock, the reconnection, the start, the move. `relayTo` is a relay before the server that cuts, freezes or refuses connections.
+- **The databases** are named `ek_test_<run>_…` and dropped at the run's end; an interrupted run leaves its own.
+- **In CI** the job `test (Postgres)` does it on Postgres 15, the oldest supported. By hand: `docker run -d --rm -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:15`.
+
 ## The run's temp folder (BTN-1316)
 
 A vitest run has a temp folder of its own, so tests that never delete what they create in `os.tmpdir()` leave nothing in the OS one.

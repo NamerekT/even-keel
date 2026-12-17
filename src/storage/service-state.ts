@@ -54,6 +54,8 @@ export type StateName =
   | 'notify.actions'
   | 'notify.telegram'
   | 'notify.pushed'
+  /** A random id of the process that last opened the database in a Postgres: a reconnection finds out whether another one wrote (BTN-2161). */
+  | 'storage.owner'
 
 /** `undefined` — never written. */
 export async function stateValue(db: Queryable, name: StateName): Promise<unknown> {

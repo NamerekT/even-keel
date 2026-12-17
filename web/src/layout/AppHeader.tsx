@@ -6,6 +6,7 @@ import { CliCheckBanner } from './CliCheckBanner.js'
 import { CliCopiesBanner } from './CliCopies.js'
 import { ConfigBanner } from './ConfigBanner.js'
 import { ConfigConflictBanner } from './ConfigConflictBanner.js'
+import { DatabaseBanner } from './DatabaseBanner.js'
 import { Header } from './Header.js'
 import { MachineStrip } from './MachinePanel.js'
 import { MemoryMirrorBanner } from './MemoryMirrorBanner.js'
@@ -41,6 +42,7 @@ export function AppHeader() {
           <CliCheckBanner />
           <CliCopiesBanner />
         </>}
+        <DatabaseBanner />
         <ConfigBanner />
         <PackagesBanner />
         <BackupBanner />

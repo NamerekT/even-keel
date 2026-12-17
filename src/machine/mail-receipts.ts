@@ -33,8 +33,8 @@ export interface MailAnswer {
 }
 
 /**
- * The machine's word on the chat's mail the hub hands its sessions' hooks (EKR-216, `docs/machines/link.md`, "The
- * chat's mail"). Each mail request carries a name (`ask`); the hub's answer lists the messages in it (`mail`). What
+ * The machine's word on the chat's mail the hub hands its sessions' hooks (EKR-216, `docs/machines/link-hooks.md`,
+ * "The chat's mail"). Each mail request carries a name (`ask`); the hub's answer lists the messages in it (`mail`). What
  * became of them — got by the hook, or the request given up on — goes to the hub at once, again until it answers, and
  * with the session's next mail request, so that one finds the lost mail free and the delivered mail settled.
  */

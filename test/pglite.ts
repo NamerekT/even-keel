@@ -2,15 +2,30 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PGlite, type PGliteOptions } from '@electric-sql/pglite'
 import { inject, vi } from 'vitest'
+import type { Database } from '../src/storage/database.js'
 import { copyTemplate } from './copy-template.js'
+import { newTestDatabase } from './postgres-server.js'
 
 vi.mock('../src/storage/database.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/storage/database.js')>()
   const templates = inject('databaseTemplates')
+  const postgresTemplate = inject('postgresTemplate')
   const dumps = new Map<string, Blob>()
+  // With `EVEN_KEEL_TEST_POSTGRES` every database a test makes in memory is one on that server (BTN-2161).
+  const onPostgres = async (steps: readonly string[], before?: Parameters<typeof actual.openDatabase>[2]): Promise<PGlite> => {
+    const { PostgresDatabase } = await import('../src/storage/postgres.js')
+    const current = steps.length === actual.STEPS.length && steps.every((step, index) => step === actual.STEPS[index])
+    const { settings, drop } = await newTestDatabase(current ? postgresTemplate! : undefined)
+    const db = await PostgresDatabase.open(settings, { log: console.error, fenced: () => {} })
+    const close = db.close.bind(db)
+    db.close = () => close().then(drop)
+    if (!current) await actual.migrateDatabase(db, db.server, steps, before)
+    return db satisfies Database as unknown as PGlite
+  }
   return {
     ...actual,
     openDatabase: async (dataDir: string | undefined, steps: readonly string[] = actual.STEPS, before?: Parameters<typeof actual.openDatabase>[2]) => {
+      if (dataDir === undefined && postgresTemplate !== null) return onPostgres(steps, before)
       const known = steps.every((step, index) => step === actual.STEPS[index])
       const template = !known ? undefined
         : steps.length === 1 ? templates.sqlite

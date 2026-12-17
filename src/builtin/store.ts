@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Transaction } from '@electric-sql/pglite'
-import { inTransaction, type Db } from '../storage/database.js'
+import { inTransaction, type Db, type Tx } from '../storage/database.js'
 import { fail } from '../notice/notice.js'
 import type { LabelChange } from '../tracker/labels.js'
 import { compareBuiltinMilestones, labelColor, uniqueNames, TODO, type BuiltinMilestone, type CommentAuthor, type RelationKind } from './model.js'
@@ -561,22 +560,22 @@ export class BuiltinStore {
     return { at: this.stamp(), writer: writerOf(this.author) }
   }
 
-  private log(tx: Transaction, row: Pick<TaskRow, 'id' | 'project_id'>, changes: HistoryRow[]): Promise<void> {
+  private log(tx: Tx, row: Pick<TaskRow, 'id' | 'project_id'>, changes: HistoryRow[]): Promise<void> {
     return logTask(tx, this.stamp(), writerOf(this.author), row, changes)
   }
 
-  private logMilestone(tx: Transaction, project: string, milestone: string, field: MilestoneChange['field'], before: string | null, after: string | null): Promise<void> {
+  private logMilestone(tx: Tx, project: string, milestone: string, field: MilestoneChange['field'], before: string | null, after: string | null): Promise<void> {
     return logMilestone(tx, this.stamp(), writerOf(this.author), project, milestone, field, before, after)
   }
 
   /** Sets the description and records its difference, never the two texts. */
-  private async describeAs(tx: Transaction, row: TaskRow, text: string): Promise<void> {
+  private async describeAs(tx: Tx, row: TaskRow, text: string): Promise<void> {
     await tx.query('update builtin_tasks set description = $2, description_rev = description_rev + 1 where id = $1', [row.id, text])
     await this.log(tx, row, [{ field: 'description', before: null, after: JSON.stringify(lineDiff(row.description, text)) }])
   }
 
   /** Runs `body` on the task's row; when it says it changed something, the task's version and time move. */
-  private async change(key: TaskKey, body: (tx: Transaction, row: TaskRow) => Promise<boolean>): Promise<BuiltinTask> {
+  private async change(key: TaskKey, body: (tx: Tx, row: TaskRow) => Promise<boolean>): Promise<BuiltinTask> {
     await inTransaction(this.db, async (tx) => {
       const row = await this.row(tx, key)
       if (row === undefined) throw fail('builtin.noTask', { task: this.nameOf(key) })
@@ -585,7 +584,7 @@ export class BuiltinStore {
     return (await this.get(key))!
   }
 
-  private async touch(tx: Transaction, ids: string[]): Promise<void> {
+  private async touch(tx: Tx, ids: string[]): Promise<void> {
     await tx.query('update builtin_tasks set version = version + 1, updated_at = $2 where id = any($1)', [ids, this.stamp()])
   }
 
@@ -594,7 +593,7 @@ export class BuiltinStore {
     return rows[0]
   }
 
-  private async fieldOf(tx: Transaction, row: TaskRow, field: FieldEdit['field']): Promise<string | number | null> {
+  private async fieldOf(tx: Tx, row: TaskRow, field: FieldEdit['field']): Promise<string | number | null> {
     switch (field) {
       case 'title':
         return row.title
@@ -621,12 +620,12 @@ export class BuiltinStore {
     }
   }
 
-  private milestoneId(tx: Transaction, project: string, name: string): Promise<string> {
+  private milestoneId(tx: Tx, project: string, name: string): Promise<string> {
     return milestoneIdOf(tx, this.stamped(), project, name)
   }
 
   /** `true` — the task had no such label; `logged` — the history records it. */
-  private async attach(tx: Transaction, task: string, project: string, name: string, logged = true): Promise<boolean> {
+  private async attach(tx: Tx, task: string, project: string, name: string, logged = true): Promise<boolean> {
     const trimmed = name.trim()
     const found = await tx.query<{ id: string }>('select id from builtin_labels where project_id = $1 and lower(name) = lower($2)', [project, trimmed])
     let label = found.rows[0]?.id
@@ -647,7 +646,7 @@ export class BuiltinStore {
    * Sets the parent; the old and the new parent record the subtask they lost or got, and the task records its new parent
    * when `logged` (a new task records only its creation).
    */
-  private async setParent(tx: Transaction, row: Pick<TaskRow, 'id' | 'project_id' | 'number'>, parent: number | null, logged: boolean): Promise<void> {
+  private async setParent(tx: Tx, row: Pick<TaskRow, 'id' | 'project_id' | 'number'>, parent: number | null, logged: boolean): Promise<void> {
     const task = this.nameOf({ project: row.project_id, number: row.number })
     const { rows: was } = await tx.query<{ id: string; number: number }>(
       'select p.id, p.number from builtin_tasks t join builtin_tasks p on p.id = t.parent_id where t.id = $1',
@@ -682,7 +681,7 @@ export class BuiltinStore {
   }
 
   /** Refuses `left` blocking `right` when the chain could not order it: a loop, or a blocker of a later milestone. */
-  private async checkBlock(tx: Transaction, left: TaskRow, right: TaskRow): Promise<void> {
+  private async checkBlock(tx: Tx, left: TaskRow, right: TaskRow): Promise<void> {
     const names = { task: this.nameOf({ project: left.project_id, number: left.number }), other: this.nameOf({ project: right.project_id, number: right.number }) }
     const { rows } = await tx.query<{ from_id: string; to_id: string }>(`select from_id, to_id from builtin_relations where kind = 'blocks'`)
     if (closesLoop(rows.map((row) => ({ from: row.from_id, to: row.to_id })), left.id, right.id)) throw fail('builtin.blockLoop', names)

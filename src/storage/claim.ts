@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { connect } from 'node:net'
+import { connect, createServer, type AddressInfo } from 'node:net'
 import { join } from 'node:path'
 
 // A PGlite folder has one session in one process: the process that opened it owns it, serves it to pg clients on a
@@ -77,6 +77,40 @@ export async function claim(dir: string): Promise<Claim | null> {
     if (found.raw !== undefined) removeUnchanged(dir, found.raw)
   }
   throw new Error(`could not claim the database in ${dir}: its owner.json keeps changing`)
+}
+
+/** The folder held by this process; `release` lets it go. */
+export interface Held {
+  release(): Promise<void>
+}
+
+/**
+ * Holds the folder with no database of it open: a machine's process (BTN-1242) and a hub whose state is in a Postgres
+ * (BTN-2161). The claim names a loopback port that only proves the process lives. `Claim` — the live process that holds
+ * it already.
+ */
+export async function holdFolder(dir: string): Promise<Held | Claim> {
+  const claimant = await claim(dir)
+  if (claimant !== null) return claimant
+  const server = createServer((socket) => socket.end())
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', () => resolve())
+    })
+    server.unref()
+    writeOwner(dir, { pid: process.pid, port: (server.address() as AddressInfo).port })
+  } catch (error) {
+    removeOwner(dir)
+    server.close()
+    throw error
+  }
+  return {
+    release: async () => {
+      removeOwner(dir)
+      await new Promise((resolve) => server.close(resolve))
+    },
+  }
 }
 
 function placed(dir: string): boolean {

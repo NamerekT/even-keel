@@ -1,6 +1,5 @@
-import { createServer, type AddressInfo } from 'node:net'
 import { readLinkFile, writeLinkFile } from '../machine/join.js'
-import { claim, removeOwner, writeOwner, type Claim } from '../storage/claim.js'
+import { holdFolder, type Claim, type Held } from '../storage/claim.js'
 import { databaseDirOf } from '../storage/owner.js'
 import type { KeepWarm } from '../sessions/keepwarm.js'
 
@@ -55,40 +54,11 @@ export async function waitForJoin(stateDir: string, wait: { sleep?: (ms: number)
   while (!joinedHub(stateDir)) await sleep(JOIN_POLL_MS)
 }
 
-/** The installation held by this process; `release` lets it go. */
-export interface Held {
-  release(): Promise<void>
-}
-
 /**
- * Holds the installation's state folder the way the hub's process does (`src/storage/claim.ts`), with no state database
- * in it: one service per installation, and `join` sees that it runs. The claim names a loopback port that only proves
- * the process lives. `Claim` — the live process that holds it already.
+ * Holds the installation's state folder the way the hub's process does (`holdFolder`): one service per installation, and
+ * `join` sees that it runs.
  */
-export async function holdInstallation(stateDir: string): Promise<Held | Claim> {
-  const dir = databaseDirOf(stateDir)
-  const claimant = await claim(dir)
-  if (claimant !== null) return claimant
-  const server = createServer((socket) => socket.end())
-  try {
-    await new Promise<void>((resolve, reject) => {
-      server.once('error', reject)
-      server.listen(0, '127.0.0.1', () => resolve())
-    })
-    server.unref()
-    writeOwner(dir, { pid: process.pid, port: (server.address() as AddressInfo).port })
-  } catch (error) {
-    removeOwner(dir)
-    server.close()
-    throw error
-  }
-  return {
-    release: async () => {
-      removeOwner(dir)
-      await new Promise((resolve) => server.close(resolve))
-    },
-  }
-}
+export const holdInstallation = (stateDir: string): Promise<Held | Claim> => holdFolder(databaseDirOf(stateDir))
 
 /**
  * Writes when the hub was last heard into the link file `even-keel status` reads: at once when the link comes up, then

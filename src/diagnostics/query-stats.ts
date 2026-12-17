@@ -60,6 +60,7 @@ export class QueryStats {
   private readonly current = new AsyncLocalStorage<string>()
   private costs = new Map<string, Cost>()
   private socketLabel = OTHER
+  private where = 'inside PGlite'
   private since: number
 
   constructor(private readonly enabled: () => boolean, private readonly now: () => number = () => performance.now()) {
@@ -107,6 +108,22 @@ export class QueryStats {
     return this.current.run(this.socketLabel, () => run((bytes) => (cost.bytes += bytes.length)))
   }
 
+  /**
+   * A query sent to the Postgres of the state database (BTN-2161): its time is the wait for the answer, network and
+   * server together, without its place in the queue; the main thread is free meanwhile.
+   */
+  async waiting<T>(sql: string, run: () => Promise<T>): Promise<T> {
+    if (!this.enabled()) return run()
+    this.where = 'waiting for Postgres'
+    const cost = this.costOf(queryLabel(sql))
+    const started = this.now()
+    try {
+      return await this.call(sql, run)
+    } finally {
+      cost.ms += this.now() - started
+    }
+  }
+
   /** The window's most expensive query texts as log lines, then a new window; nothing when no query was counted. */
   report(): string[] {
     const seconds = Math.round((this.now() - this.since) / 1000)
@@ -118,7 +135,7 @@ export class QueryStats {
     const kb = (bytes: number) => (bytes >= 10_240 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024).toFixed(1)} KB`)
     const top = costs.sort(([, a], [, b]) => b.ms - a.ms).slice(0, TOP)
     return [
-      `query stats: ${total.calls} queries in the last ${seconds} s, ${Math.round(total.ms)} ms inside PGlite; the most expensive:`,
+      `query stats: ${total.calls} queries in the last ${seconds} s, ${Math.round(total.ms)} ms ${this.where}; the most expensive:`,
       ...top.map(([label, cost]) => `query stats:   ${Math.round(cost.ms)} ms, ${cost.calls}×, ${cost.rows} rows, ≈${kb(cost.bytes)}: ${label}`),
     ]
   }

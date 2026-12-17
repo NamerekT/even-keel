@@ -35,15 +35,17 @@ const TALLY = [
   // The chat microphone's model on the same connection (BTN-1391), read by the service itself.
   'TALLY_LLM_DICTATION_MODEL',
 ]
+/** The Postgres of the state database (BTN-2161), read by the service at its start. */
+export const STATE_DB = ['EVEN_KEEL_DB_HOST', 'EVEN_KEEL_DB_PORT', 'EVEN_KEEL_DB_NAME', 'EVEN_KEEL_DB_USER', 'EVEN_KEEL_DB_PASSWORD']
 export const PAGE_TOKEN = 'EVEN_KEEL_TOKEN'
-const PLAIN = /_(URL|WORKSPACE|EMAIL|HOST|PORT|NAME|MODEL)$/
+const PLAIN = /_(URL|WORKSPACE|EMAIL|HOST|PORT|NAME|USER|MODEL)$/
 
 /** A name that does not say it holds an address or a login is taken for a secret. */
 export const isSecret = (name: string): boolean => !PLAIN.test(name)
 
 /**
- * The `.env` credentials the page's "Access" tab offers: Tally's, the page token and the README badge's push secret
- * (BTN-915, read by the service itself), each once with all its readers. The
+ * The `.env` credentials the page's "Access" tab offers: Tally's, the state database's, the page token and the README
+ * badge's push secret (BTN-915, read by the service itself), each once with all its readers. The
  * trackers' and the CIs' credentials are their profiles' (`src/profiles/`), not variables.
  */
 export function secretCatalog(): SecretSpec[] {
@@ -55,6 +57,7 @@ export function secretCatalog(): SecretSpec[] {
     return spec.readers
   }
   for (const name of TALLY) add(name, ['env']).tally = true
+  for (const name of STATE_DB) add(name, ['env'])
   add(PAGE_TOKEN, ['env']).page = true
   add(BADGE_SECRET, ['env'])
   return [...specs.values()]

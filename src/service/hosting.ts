@@ -182,6 +182,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'secretRequests'
   | 'keptSecrets'
   | 'runKeySecret'
+  | 'stateDb'
   | 'stateChanged'
   | 'server'
   | 'sessionAccount'

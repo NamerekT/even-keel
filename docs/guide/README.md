@@ -17,6 +17,7 @@ The pages in the order a new installation meets them.
 | [Several trackers](tracker-several.md) | one project reading several trackers, CI, token permissions |
 | [The page on other devices](remote.md) | answering from the phone, reaching the page from another machine, signing in |
 | [The service](service.md) | npm, a clone, Windows, Linux and macOS; [a machine of a hub](hub-machine.md) |
+| [The state in your own Postgres](postgres.md) | for those who run a Postgres server: the state database on it instead of the embedded one |
 | [Updating](updating.md) | from the page or by hand, plugins, stored state, going back; [uninstalling](uninstall.md) |
 | [The CLIs it depends on](clis.md) | what Even Keel relies on in each agent's CLI, and the checked versions |
 | [The chain](chain.md) | which tasks the chain takes, in what order and why one at a time, what happens to a task from its start to Done, unattended mode, projects without git, slots |

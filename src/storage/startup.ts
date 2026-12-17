@@ -1,11 +1,17 @@
 import { DatabaseHeldError } from './owner.js'
+import { ServerWaitError } from './postgres-client.js'
 
 export interface BlockedPage {
   update(error: unknown): void
   close(): Promise<void>
 }
 
-/** Only ownership refusals are transient; a failed migration keeps the page blocked until a restart. */
+const passes = (error: unknown) => error instanceof DatabaseHeldError || error instanceof ServerWaitError
+
+/**
+ * Only a held database and a Postgres that does not let in yet are transient; a failed migration keeps the page blocked
+ * until a restart.
+ */
 export async function startWithStorageRetry(deps: {
   prepare(): Promise<void>
   blocked(error: unknown): Promise<BlockedPage>
@@ -19,7 +25,7 @@ export async function startWithStorageRetry(deps: {
     } catch (error) {
       if (page === undefined) page = await deps.blocked(error)
       else page.update(error)
-      if (!(error instanceof DatabaseHeldError)) return false
+      if (!passes(error)) return false
       await new Promise<void>((resolve) => setTimeout(resolve, 3_000))
     }
   }

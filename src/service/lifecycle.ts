@@ -45,6 +45,7 @@ type LifecycleContext = Pick<ServiceContext,
  * launchd (`AbandonProcessGroup`) they would outlive node with the tracker credentials of their start (BTN-720).
  */
 export function shutdown(ctx: Pick<LifecycleContext, 'backups' | 'cliChecks' | 'machineLink' | 'memory' | 'packages' | 'packageHub' | 'stateDb' | 'tally' | 'writes'>): Promise<unknown> {
+  ctx.stateDb.stopping?.()
   ctx.cliChecks.stop()
   ctx.memory.stop()
   // The hub's end of the link writes to the state database: both ends stop before it closes.

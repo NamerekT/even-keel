@@ -3,12 +3,11 @@ import { createRequire } from 'node:module'
 import { isAbsolute, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
-import type { PGlite } from '@electric-sql/pglite'
 import { fail, notice, type Notice } from '../notice/notice.js'
 import { BackupError, backupDirOf, lastChecked, makeCopy, ownName, rotate, type CopyCheck, type CopyJob } from './backup.js'
 import { DEFAULT_BACKUP_KEEP, MAX_BACKUP_KEEP, type BackupView } from './backup-model.js'
 import { rowsTextOf } from './copy.js'
-import { databaseVersion, type BeforeSteps } from './database.js'
+import { databaseVersion, type BeforeSteps, type Database } from './database.js'
 import { databaseDirOf, filesDirOf, memoryDirOf } from './owner.js'
 
 // The service's daily copy of the state database (BTN-1083): the rows are read here, the copy is written and checked
@@ -29,7 +28,7 @@ export interface BackupSettings {
 }
 
 export interface BackupsOptions {
-  db: PGlite
+  db: Database
   /** The attachments' folder of the database. */
   files: string
   /** The memory repositories' folder of the database. */
@@ -184,7 +183,7 @@ export function copyBeforeSteps(stateDir: string, log: (line: string) => void): 
   }
 }
 
-async function storedSettings(db: PGlite, stateDir: string): Promise<BackupSettings> {
+async function storedSettings(db: Database, stateDir: string): Promise<BackupSettings> {
   const values = new Map<string, unknown>()
   try {
     const { rows } = await db.query<{ key: string; value: string }>(

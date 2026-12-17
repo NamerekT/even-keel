@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { TEST_POSTGRES } from '../../test/postgres-server.js'
 import { memoryDatabase } from './memory.js'
 import { compactDatabase, vacuumDatabase } from './vacuum.js'
 
@@ -13,7 +14,10 @@ const churn = async (db: Awaited<ReturnType<typeof memoryDatabase>>, times: numb
   }
 }
 
-it('the vacuum lets a rewritten table reuse its dead rows', { timeout: 60_000 }, async () => {
+// The vacuum is PGlite's own: a Postgres server does it itself, and these run nothing there.
+const onPglite = it.skipIf(TEST_POSTGRES !== undefined)
+
+onPglite('the vacuum lets a rewritten table reuse its dead rows', { timeout: 60_000 }, async () => {
   const db = await memoryDatabase()
   await churn(db, 20)
   await vacuumDatabase(db)
@@ -22,7 +26,7 @@ it('the vacuum lets a rewritten table reuse its dead rows', { timeout: 60_000 },
   expect(await sizeOf(db)).toBe(vacuumed)
 })
 
-it('compacting gives the dead rows back and counts the live ones', { timeout: 60_000 }, async () => {
+onPglite('compacting gives the dead rows back and counts the live ones', { timeout: 60_000 }, async () => {
   const db = await memoryDatabase()
   await churn(db, 20)
   const bloated = await sizeOf(db)
@@ -33,7 +37,7 @@ it('compacting gives the dead rows back and counts the live ones', { timeout: 60
   expect((await db.query<{ reltuples: number }>("select reltuples from pg_class where relname = 'chain_lists'")).rows[0]!.reltuples).toBe(40)
 })
 
-it('a vacuum that fails is logged, never thrown', { timeout: 60_000 }, async () => {
+onPglite('a vacuum that fails is logged, never thrown', { timeout: 60_000 }, async () => {
   const db = await memoryDatabase()
   await db.close()
   const lines: string[] = []
@@ -41,4 +45,12 @@ it('a vacuum that fails is logged, never thrown', { timeout: 60_000 }, async () 
   await compactDatabase(db, (line) => lines.push(line))
   expect(lines).toHaveLength(2)
   expect(lines[0]).toMatch(/^storage: the vacuum failed: /)
+})
+
+it.skipIf(TEST_POSTGRES === undefined)('runs nothing on a Postgres server', async () => {
+  const db = await memoryDatabase()
+  const lines: string[] = []
+  await vacuumDatabase(db, (line) => lines.push(line))
+  await compactDatabase(db, (line) => lines.push(line))
+  expect(lines).toEqual([])
 })

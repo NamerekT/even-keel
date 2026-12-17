@@ -32,6 +32,17 @@ export const adviceRu = {
   'storage.newer': () => 'верните его копию *.bak или обновите Even Keel',
   'storage.held': () => 'дождитесь его завершения или закройте другой экземпляр Even Keel',
   'storage.newerDatabase': () => 'обновите Even Keel',
+  'storage.serverSettings': () => 'задайте её там или уберите EVEN_KEEL_DB_HOST, чтобы хранить состояние на диске, затем перезапустите Even Keel',
+  'storage.serverHeld': () => 'остановите другой экземпляр; этот после этого запустится сам',
+  'storage.serverUnreachable': () => 'проверьте, что Postgres запущен и адрес в .env верный; Even Keel продолжает попытки, а после правки .env его нужно перезапустить',
+  'storage.serverRefused': () => 'проверьте имя базы, пользователя и пароль в .env; Even Keel продолжает попытки, а после правки .env его нужно перезапустить',
+  'storage.serverOld': () => 'обновите Postgres или укажите в .env другой сервер',
+  'storage.serverEncoding': () => 'создайте базу в кодировке UTF8',
+  'storage.serverForeign': () => 'создайте для Even Keel пустую базу и укажите её в .env',
+  'storage.notTransferred': () =>
+    'выполните npm run storage -- to-postgres в папке Even Keel или уберите EVEN_KEEL_DB_HOST из .env, чтобы остаться на прежней базе',
+  'storage.serverLost': () => 'проверьте, что Postgres запущен; до этого не останавливайте Even Keel, иначе ждущие изменения пропадут',
+  'storage.serverNotEmpty': () => 'укажите в .env пустую базу',
   'storage.newerRolledBack': (p) =>
     p.checkout ? `верните ${p.to}: выполните команды ниже в папке Even Keel, затем запустите службу` : `верните ${p.to} из терминала командой ниже`,
   'storage.newerShown': (p) => {

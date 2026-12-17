@@ -117,7 +117,7 @@ For sessions you start by hand, a marketplace added from the local path of Even 
 
 ## Stored state
 
-The projects, the settings, the chain's state, the questions posted to the tracker, the launch log and the handoff snapshots live in one database, the folder `state/even-keel/`. Its `memory/` subfolder holds the git repositories of the projects' memory; the backups copy it with the database.
+The projects, the settings, the chain's state, the questions posted to the tracker, the launch log and the handoff snapshots live in one database, the folder `state/even-keel/`. Its `memory/` subfolder holds the git repositories of the projects' memory; the backups copy it with the database. The database can also be in [your own Postgres](postgres.md); the folder is needed then too.
 
 Next to it, `state/machine/` holds what the part that runs sessions keeps: account registrations, management keys, account limits and transferred settings, CLI choices, and pending messages to the hub. Keep this folder when moving the installation: the database backups below do not include it. Stop Even Keel before copying it. If it is lost, Even Keel recreates it from what the database still holds of it; account changes made since and pending messages are lost.
 

@@ -500,6 +500,8 @@ export interface EvenKeelState {
   notify?: import('./notify/model.js').NotifyView
   /** The automatic copies of the state database (BTN-1083). */
   backup?: BackupView
+  /** The state database is in a Postgres and its connection is lost now (BTN-2161); `null` or absent — it is not. */
+  databaseLost?: Notice | null
   /** The warning that the memory mirror must be private, while one is set (BTN-1649); `null` or absent — no mirror. */
   memoryMirror?: Notice | null
   /**

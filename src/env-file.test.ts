@@ -86,6 +86,15 @@ describe('EnvFile', () => {
     expect(changes).toEqual([['GITHUB_TOKEN', 'HULY_TOKEN', 'LINEAR_TOKEN']])
   })
 
+  it('leaves the Postgres of the state database to the next start', () => {
+    writeFileSync(file, 'EVEN_KEEL_DB_HOST=one.example.com\n')
+    const envFile = open()
+    writeFileSync(file, 'EVEN_KEEL_DB_HOST=two.example.com\nEVEN_KEEL_DB_PASSWORD=fake\n')
+    envFile.reload()
+    expect(env).toEqual({ PATH: 'C:\\bin', EVEN_KEEL_DB_HOST: 'one.example.com' })
+    expect(changes).toEqual([])
+  })
+
   it('reports a key the service itself wrote into the file and the environment, so its readers take it', () => {
     writeFileSync(file, '')
     const envFile = open()

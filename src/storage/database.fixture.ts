@@ -79,15 +79,16 @@ export async function mailboxOf(db: PGlite) {
   }
 }
 
+/** The same on every server: sorted whatever its collation, without NOT NULL as a constraint, which only Postgres 18 lists (`is_nullable` has it). */
 export async function schemaOf(db: Queryable) {
   const columns = await db.query(
     `select table_name, column_name, data_type, is_nullable, column_default, is_identity
-       from information_schema.columns where table_schema = 'public' order by table_name, ordinal_position`,
+       from information_schema.columns where table_schema = 'public' order by table_name::text collate "C", ordinal_position`,
   )
-  const indexes = await db.query("select indexname, indexdef from pg_indexes where schemaname = 'public' order by indexname")
+  const indexes = await db.query("select indexname, indexdef from pg_indexes where schemaname = 'public' order by indexname::text collate \"C\"")
   const constraints = await db.query(
     `select conrelid::regclass::text as on_table, conname, pg_get_constraintdef(oid) as def
-       from pg_constraint where connamespace = 'public'::regnamespace order by 1, 2`,
+       from pg_constraint where connamespace = 'public'::regnamespace and contype <> 'n' order by conrelid::regclass::text collate "C", conname::text collate "C"`,
   )
   return { columns: columns.rows, indexes: indexes.rows, constraints: constraints.rows }
 }

@@ -64,6 +64,45 @@ jobs:
       - if: steps.changes.outputs.code == 'true'
         run: npm test
 
+  # The same unit tests with the state database in a Postgres (docs/storage/postgres.md), on the oldest version it takes.
+  test-postgres:
+    name: test (Postgres)
+    needs: already-green
+    if: needs.already-green.outputs.green != 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: changes
+        run: sh scripts/ci-code-changed.sh "${{ github.event_name }}" "${{ github.event.before }}" "${{ github.sha }}"
+
+      - if: steps.changes.outputs.code == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - if: steps.changes.outputs.code == 'true'
+        run: npm ci
+
+      - if: steps.changes.outputs.code == 'true'
+        run: npm test
+        env:
+          EVEN_KEEL_TEST_POSTGRES: postgres://postgres:test@127.0.0.1:5432/postgres
+
   # The end-to-end scenarios (src/e2e/, docs/chain/e2e.md) beside the unit tests, split over runners by file: Vitest runs
   # files in parallel, not the scenarios inside one, so the longest file is the floor of a shard.
   e2e:

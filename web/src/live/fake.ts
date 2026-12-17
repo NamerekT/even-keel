@@ -222,6 +222,9 @@ export function createFakeSource(search: string): LiveSource {
   }
   if (current.state !== null) current.state.updates = fakeUpdates(params)
   if (current.state !== null) current.state.backup = fakeBackup(params.get('backup'))
+  if (params.get('database') === 'lost' && current.state !== null) {
+    current.state.databaseLost = notice('storage.serverLost', { server: 'db.example.com:5432/even_keel' })
+  }
   if (current.state !== null) {
     const notify = fakeNotify(params.get('notify'), params.get('push'), params.get('telegram'))
     current.state.notify = notify.view

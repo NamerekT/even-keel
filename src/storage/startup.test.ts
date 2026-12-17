@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { notice } from '../notice/notice.js'
 import { DatabaseHeldError } from './owner.js'
+import { ServerWaitError } from './postgres-client.js'
 import { startWithStorageRetry } from './startup.js'
 
 afterEach(() => vi.useRealTimers())
@@ -35,6 +37,19 @@ describe('storage startup recovery', () => {
     expect(log).toHaveBeenCalledExactlyOnceWith('storage: database opened after waiting; starting the service')
     await vi.advanceTimersByTimeAsync(60_000)
     expect(prepare).toHaveBeenCalledTimes(3)
+  })
+
+  it('waits for a Postgres that does not let in yet', async () => {
+    vi.useFakeTimers()
+    const error = new ServerWaitError(notice('storage.serverUnreachable', { server: 'db.example.com:5432/even_keel' }))
+    const prepare = vi.fn().mockRejectedValueOnce(error).mockResolvedValue(undefined)
+    const shown = page()
+    const blocked = vi.fn(async () => shown)
+    const started = startWithStorageRetry({ prepare, blocked, log: vi.fn() })
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(await started).toBe(true)
+    expect(blocked).toHaveBeenCalledExactlyOnceWith(error)
+    expect(shown.close).toHaveBeenCalledOnce()
   })
 
   it('does not retry a non-ownership failure', async () => {

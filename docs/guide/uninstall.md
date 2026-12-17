@@ -32,7 +32,7 @@ npm uninstall --global even-keel
 
 **A clone:** delete its folder. It holds the code, `.env` with the tracker credentials, the config, `logs/` (Windows and macOS; on Linux the log is the journal), and `state/` (`EVEN_KEEL_STATE_DIR`) with:
 
-- the state database, `state/even-keel/`: the chain, the launch log, closed tasks;
+- the state database, `state/even-keel/`: the chain, the launch log, closed tasks. With `EVEN_KEEL_DB_HOST` set, the database is on [your own Postgres](postgres.md): drop it there;
 - the installed packages, `state/packages`;
 - the embedded statistics database, `state/tally/pgdata`. On your own Postgres the statistics stay in that database.
 

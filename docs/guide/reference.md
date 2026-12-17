@@ -30,6 +30,7 @@ Each table row gives a name, its default and what it does. Where the page has th
 | `EVEN_KEEL_MACHINES_PORT` | `4749` | port the hub listens on, on all interfaces, for other machines while `machinesAddress` is set ([Hub and machines](hub-machine.md)). Read at startup |
 | `EVEN_KEEL_DATA` | the clone's own folder, or the platform's one of an npm install | the data folder — `.env`, `state/`, `logs/`. Set in the environment of the service or the terminal, not in `.env`, which is in it |
 | `EVEN_KEEL_STATE_DIR` | `state/` of the data folder | where state lives (the state database with the chain and the launch log, accounts, packages, statistics database). Read at startup |
+| `EVEN_KEEL_DB_HOST`, `EVEN_KEEL_DB_PORT`, `EVEN_KEEL_DB_NAME`, `EVEN_KEEL_DB_USER`, `EVEN_KEEL_DB_PASSWORD` | — | a Postgres server of yours for the state database; without the host it is embedded, in `state/even-keel/` ([The state in your own Postgres](postgres.md)). Read at startup |
 | `EVEN_KEEL_CONFIG` | `even-keel.config.json` in the data folder | path to the config file of an older install, imported into the database at the first start. Read at startup |
 
 ### Agents and their accounts

@@ -29,4 +29,19 @@ export const STARTUP_NOTICES = {
   'storage.newerShown': (p: { version: number; known: number; to?: string; command?: string; checkout: boolean }) =>
     `storage: the stored state is from a newer version of Even Keel (schema ${p.version}, this one knows up to ${p.known})`,
   'storage.importFailed': (p: { file: string }) => `storage: could not move the state files into ${p.file}; no database was made and the files are as they were`,
+  // The state database in a Postgres (BTN-2161); `server` is `host:port/name`.
+  'storage.serverSettings': (p: { names: string }) => `storage: EVEN_KEEL_DB_HOST is set, but ${p.names} in .env is missing or wrong`,
+  'storage.serverHeld': (p: { server: string }) => `storage: another Even Keel holds the database ${p.server}`,
+  'storage.serverUnreachable': (p: { server: string }) => `storage: the database ${p.server} does not answer`,
+  'storage.serverRefused': (p: { server: string }) => `storage: the server did not let Even Keel into the database ${p.server}`,
+  'storage.serverOld': (p: { server: string; version: string; needed: string }) =>
+    `storage: ${p.server} runs on Postgres ${p.version}, Even Keel needs ${p.needed} or newer`,
+  'storage.serverEncoding': (p: { server: string; encoding: string }) => `storage: the database ${p.server} keeps text in ${p.encoding}, not in UTF8`,
+  'storage.serverForeign': (p: { server: string; table: string }) =>
+    `storage: the database ${p.server} is not Even Keel's: it has the table ${p.table}. Nothing was written to it`,
+  'storage.notTransferred': (p: { server: string; file: string }) => `storage: the database ${p.server} is empty, and the state is still in ${p.file}`,
+  'storage.serverLost': (p: { server: string }) =>
+    `The connection to the database ${p.server} is lost; new changes wait in memory until it is back`,
+  'storage.serverNotEmpty': (p: { server: string }) => `storage: the database ${p.server} already has tables; the state goes only into an empty one`,
+  'storage.nothingToTransfer': (p: { file: string }) => `storage: there is no database in ${p.file}, nothing to move`,
 }

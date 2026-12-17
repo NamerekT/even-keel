@@ -7,7 +7,10 @@ import pg from 'pg'
 import { queryStats } from '../diagnostics/query-stats.js'
 import { notice, NoticeError } from '../notice/notice.js'
 import { claim, type Claim, removeOwner, writeOwner } from './claim.js'
-import { checkVersion, DATABASE_DIR, openDatabase, type BeforeSteps, type Queryable } from './database.js'
+import { checkVersion, DATABASE_DIR, openDatabase, type BeforeSteps, type Database, type Queryable } from './database.js'
+import { stateDbSettings } from './postgres-client.js'
+import { readServerDatabase } from './postgres-read.js'
+import type { ServerLink } from './postgres.js'
 
 export { type Owner, readOwner, removeOwner, writeOwner } from './claim.js'
 
@@ -33,9 +36,13 @@ export class DatabaseHeldError extends NoticeError {
   }
 }
 
-/** The state database held by this process. */
+/** The state database held by this process, in its folder or in a Postgres (`src/storage/postgres-open.ts`). */
 export interface StateDatabase {
-  db: PGlite
+  db: Database
+  /** The connection to the Postgres; absent — the database is in the folder. */
+  link?: { view(): ServerLink; onChange(listener: () => void): void }
+  /** The service begins to stop: a lost connection is not waited for long any more. */
+  stopping?(): void
   close(): Promise<void>
 }
 
@@ -101,9 +108,12 @@ export interface StateReader {
 /**
  * Reads the state database of the state folder without migrating it: through its owner's port while one runs (the
  * service), otherwise opened here and served the same way until closed. A process still opening it is waited for.
- * `undefined` — there is no database yet.
+ * `undefined` — there is no database yet. With `EVEN_KEEL_DB_HOST` it is the Postgres of `EVEN_KEEL_DB_*`, read straight
+ * from the server.
  */
-export async function readStateDatabase(stateDir: string): Promise<StateReader | undefined> {
+export async function readStateDatabase(stateDir: string, env: NodeJS.ProcessEnv = process.env): Promise<StateReader | undefined> {
+  const server = stateDbSettings(env)
+  if (server !== null) return readServerDatabase(server)
   const dir = databaseDirOf(stateDir)
   if (!databaseExists(dir)) return undefined
   const reader = await reached(dir)

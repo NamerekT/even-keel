@@ -8,12 +8,15 @@ For a move also keep `state/machine/` with the service stopped, and the agent ac
 
 ## The commands
 
-`npm run storage -- <command>` reads the database of `EVEN_KEEL_STATE_DIR` (the checkout's `state/` by default; `.env` is loaded) through `readStateDatabase`.
+`npm run storage -- <command>` reads the database of `EVEN_KEEL_STATE_DIR` (the checkout's `state/` by default; `.env` is loaded), or the Postgres of `EVEN_KEEL_DB_*` when they are set, through `readStateDatabase`.
 
 - `backup <dir>` — a copy into a new folder laid out like `state/even-keel` (`<dir>/pgdata`), also while the service runs: all tables are read in one statement (`rowsOf`), so the copy is consistent, and written into a fresh database (`backupDatabase`, `src/storage/copy.ts`); then `files/` and `memory/`. To restore, stop the service and put the folder in place of `state/even-keel`.
 - `export <dir>` — the state as the v0.1 files, into an empty folder. A v0.1 Even Keel reads them, and so does the import. To roll back: stop the service, export, put the files into `state/` of the old version and the settings as its `even-keel.config.json` (`config-export`).
 - `config-export <file>` — the settings and projects in the config's format, into a new file (`exportConfig`). No profile and no secret goes into it.
 - `config-import <file>` — such a file, of any schema version, in place of the settings and projects, whole: a key it lacks goes back to its default, a project it lacks goes with its setting rows (`importConfig`, writer `hand`); the profiles and `projects.profile_id` stay as they are. The file is read and checked before anything is written. It goes through the port of a running service, which picks it up at its next look (`ConfigStore`, every 2 s). It is the way to edit the settings by hand: export, edit, import.
+- `to-postgres` — the folder's database into the empty Postgres of `EVEN_KEEL_DB_*`, with the service stopped; the folder stays as it was ([`postgres.md`](postgres.md#the-move)).
+
+A copy of a database in a Postgres is the same PGlite folder: restored in place of `state/even-keel`, it is opened once `EVEN_KEEL_DB_HOST` is removed, or moved into another empty Postgres with `to-postgres`.
 
 ## The automatic copies (BTN-1083, `src/storage/backup.ts`, `backup-schedule.ts`)
 

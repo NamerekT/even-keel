@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import type { Transaction } from '@electric-sql/pglite'
 import { fail } from '../notice/notice.js'
-import type { Db } from '../storage/database.js'
+import type { Db, Tx } from '../storage/database.js'
 import { isOpen } from '../tracker/model.js'
 import { lineDiff } from './diff.js'
 import { logComponent, logTask, type Writer } from './history-log.js'
@@ -50,7 +49,7 @@ export async function listComponents(db: Db, project: string): Promise<BuiltinCo
 }
 
 /** Creates the component (`id` `null`) or changes its name and description; returns its id. */
-export async function saveComponent(tx: Transaction, stamp: Stamp, project: string, id: string | null, fields: ComponentFields): Promise<string> {
+export async function saveComponent(tx: Tx, stamp: Stamp, project: string, id: string | null, fields: ComponentFields): Promise<string> {
   const name = nameOf(fields.name)
   const { rows: same } = await tx.query<{ id: string }>('select id from builtin_components where project_id = $1 and lower(name) = lower($2)', [project, name])
   if (same.some((each) => each.id !== id)) throw fail('builtin.componentTaken', { name })
@@ -70,7 +69,7 @@ export async function saveComponent(tx: Transaction, stamp: Stamp, project: stri
 }
 
 /** The id of the project's component of this name, ignoring case; `create` makes a new one, otherwise it is refused. */
-export async function componentIdOf(tx: Transaction, stamp: Stamp, project: string, name: string, create = false): Promise<string> {
+export async function componentIdOf(tx: Tx, stamp: Stamp, project: string, name: string, create = false): Promise<string> {
   const trimmed = nameOf(name)
   const { rows } = await tx.query<{ id: string }>('select id from builtin_components where project_id = $1 and lower(name) = lower($2)', [project, trimmed])
   if (rows[0] !== undefined) return rows[0].id
@@ -79,7 +78,7 @@ export async function componentIdOf(tx: Transaction, stamp: Stamp, project: stri
 }
 
 /** The name of the component of this id; `null` — none. */
-export async function componentName(tx: Transaction, id: string | null): Promise<string | null> {
+export async function componentName(tx: Tx, id: string | null): Promise<string | null> {
   if (id === null) return null
   const { rows } = await tx.query<{ name: string }>('select name from builtin_components where id = $1', [id])
   return rows[0]?.name ?? null
@@ -89,7 +88,7 @@ export async function componentName(tx: Transaction, id: string | null): Promise
  * Deletes the component; its tasks, closed ones too, go to the component `to` or to none, each recording the move. The
  * component's own history stays, its deletion last. Returns the moved tasks' row ids.
  */
-export async function removeComponent(tx: Transaction, stamp: Stamp, project: string, id: string, to: string | null): Promise<string[]> {
+export async function removeComponent(tx: Tx, stamp: Stamp, project: string, id: string, to: string | null): Promise<string[]> {
   const was = await rowOf(tx, project, id)
   const target = to === null ? null : to === id ? null : await rowOf(tx, project, to).catch(() => null)
   if (to !== null && target === null) throw fail('builtin.noComponent', {})
@@ -102,7 +101,7 @@ export async function removeComponent(tx: Transaction, stamp: Stamp, project: st
   return moved
 }
 
-async function rowOf(tx: Transaction, project: string, id: string): Promise<{ name: string; description: string }> {
+async function rowOf(tx: Tx, project: string, id: string): Promise<{ name: string; description: string }> {
   const { rows } = await tx.query<{ name: string; description: string }>('select name, description from builtin_components where id = $1 and project_id = $2', [id, project])
   if (rows[0] === undefined) throw fail('builtin.noComponent', {})
   return rows[0]

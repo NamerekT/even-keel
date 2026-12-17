@@ -242,6 +242,8 @@ export class HubEnd {
       await store.seen(machine, hello.host, hello.api, this.now())
       if (hello.about !== undefined) await store.described(machine, withApi(hello.about, hello.api))
       await store.dropCommands(machine, hello.lastCommand)
+      // The hub's database may be an older copy than the machine's: a number the machine has had would never be answered.
+      await store.numberPast(machine, hello.lastCommand)
       this.heldOn(machine, hello.held === true)
       if (gone) return
       this.opening.delete(live)

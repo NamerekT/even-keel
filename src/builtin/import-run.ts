@@ -1,5 +1,4 @@
-import type { Transaction } from '@electric-sql/pglite'
-import { inTransaction, type Db } from '../storage/database.js'
+import { inTransaction, type Db, type Tx } from '../storage/database.js'
 import type { ChangeAuthor } from '../tracker/history.js'
 import { sameName } from '../chain/rules.js'
 import { withBefore, type ImportComment, type ImportGone, type ImportImage, type ImportLink, type ImportMilestone, type ImportSource, type ImportTask } from '../tracker/import.js'
@@ -364,7 +363,7 @@ async function writeChanges(db: Db, project: string, number: number, changes: re
 /** The last pass's fields: the source's values over the imported ones, with no history (its change log brings it). */
 async function setFields(db: Db, project: string, task: ImportTask, parent: number | null, store: BuiltinStore): Promise<void> {
   const stamp = { at: new Date().toISOString(), writer: writerOf(SERVICE_AUTHOR) }
-  await inTransaction(db, async (tx: Transaction) => {
+  await inTransaction(db, async (tx: Tx) => {
     const milestone = task.milestone === null || task.milestone.trim() === '' ? null : await milestoneIdOf(tx, stamp, project, task.milestone)
     const component = task.component === null || task.component.trim() === '' ? null : await componentIdOf(tx, stamp, project, task.component, true)
     await tx.query(

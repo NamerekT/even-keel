@@ -465,6 +465,11 @@ const profileStatuses = hubBootstrap.assembleProfileStatuses(context)
 // The state goes to the page whole once, then by its changed parts, the sessions one by one (BTN-695); a tracker's
 // last read moves only its own entry (BTN-1256), a CI poll only its project's CI (BTN-1326).
 const hub = new EventHub(STATE_PARTS)
+/**
+ * Sends the page the new state soon. Handlers wired above `getState`'s declaration may fire while this module still
+ * starts — the Huly client's install does at once (EKR-52) — so a change before it waits for `ready` below (BTN-1285).
+ */
+const stateBroadcast = readyBroadcast(hub, 'state')
 // The page's sign-in (BTN-1619): a device signed out loses its event stream; a key changed while the service was
 // down signs out the devices that came in with the old one. A token issued or revoked and a passkey made, used or
 // removed make the pages read "Sign-in and devices" anew (BTN-1662).
@@ -492,12 +497,8 @@ hub.watch('state', (state) => {
   notify.seen(state as EvenKeelState, chats)
   eventLog.observe({ ...(state as EvenKeelState), chats })
 }, 2_000)
-/**
- * Sends the page the new state soon. Handlers wired above `getState`'s declaration may fire while this module still
- * starts — the Huly client's install does at once (EKR-52) — so a change before it waits for `ready` below (BTN-1285).
- */
-const stateBroadcast = readyBroadcast(hub, 'state')
 const stateChanged = stateBroadcast.changed
+stateDb.link?.onChange(stateChanged)
 let machineLinked: LinkedMachine | undefined
 /**
  * Something of the own machine the page shows changed (accounts, limits, a CLI): the machine posts it to the hub's mirror,

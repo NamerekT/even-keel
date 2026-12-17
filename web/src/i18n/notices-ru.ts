@@ -721,6 +721,18 @@ export const noticesRu: NoticeTexts = {
   'storage.newerShown': (p) =>
     `сохранённое состояние записано более новой версией Even Keel (схема ${p.version}, эта знает до ${p.known})`,
   'storage.importFailed': (p) => `не удалось перенести файлы состояния в ${p.file}; база не создана, файлы остались как были`,
+  'storage.serverSettings': (p) => `EVEN_KEEL_DB_HOST задана, но ${p.names} в .env не задана или неверна`,
+  'storage.serverHeld': (p) => `базу ${p.server} держит другой Even Keel`,
+  'storage.serverUnreachable': (p) => `база ${p.server} не отвечает`,
+  'storage.serverRefused': (p) => `сервер не пустил Even Keel в базу ${p.server}`,
+  'storage.serverOld': (p) => `${p.server} работает на Postgres ${p.version}, а Even Keel нужен ${p.needed} или новее`,
+  'storage.serverEncoding': (p) => `база ${p.server} хранит текст в кодировке ${p.encoding}, а не в UTF8`,
+  'storage.serverForeign': (p) => `база ${p.server} не принадлежит Even Keel: в ней есть таблица ${p.table}. В неё ничего не записано`,
+  'storage.notTransferred': (p) => `база ${p.server} пуста, а состояние всё ещё лежит в ${p.file}`,
+  'storage.serverLost': (p) =>
+    `Связь с базой ${p.server} потеряна; новые изменения ждут в памяти, пока она не вернётся`,
+  'storage.serverNotEmpty': (p) => `в базе ${p.server} уже есть таблицы; состояние переносится только в пустую`,
+  'storage.nothingToTransfer': (p) => `в ${p.file} нет базы, переносить нечего`,
   'link.buffered': () => 'соединение с хабом открывается, но по нему ничего не приходит: похоже, прокси по пути буферизует поток',
   'link.token': () => 'хаб не принимает токен подключения этой машины: он отозван или выдан другим хабом',
   'link.version': () => 'у хаба и этой машины разные версии Even Keel, они не разговаривают друг с другом',

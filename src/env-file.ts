@@ -21,11 +21,17 @@ export interface EnvTargets {
 }
 
 const LISTEN = ['EVEN_KEEL_HOST', 'EVEN_KEEL_PORT']
+/**
+ * The Postgres of the state database is the start's alone (BTN-2161): applied live, the service's own readers of the
+ * state (`readStateDatabase`: the stats' collector) would look into another database than the one it writes.
+ */
+const START_ONLY = /^EVEN_KEEL_DB_/
 const ACCOUNTS = ['EVEN_KEEL_ACCOUNTS_DIR', 'EVEN_KEEL_CODEX_ACCOUNTS_DIR', 'EVEN_KEEL_OPENCODE_ACCOUNTS_DIR', 'EVEN_KEEL_COPILOT_ACCOUNTS_DIR']
 
 /**
  * Even Keel's `.env`, watched like the config: a change goes into the environment at once. As `process.loadEnvFile` at
- * the start, a variable the process got from outside stays as it was, whatever the file says.
+ * the start, a variable the process got from outside stays as it was, whatever the file says; `START_ONLY` ones wait for
+ * the next start.
  */
 export class EnvFile {
   /** The file's variables as last read. */
@@ -68,7 +74,7 @@ export class EnvFile {
       this.options.warn(`env: ${this.options.file} is not applied: ${(error as Error).message}`)
       return
     }
-    const changed = envChanges(this.current, next, this.outer)
+    const changed = envChanges(this.current, next, this.outer).filter((name) => !START_ONLY.test(name))
     this.current = next
     if (changed.length === 0) return
     for (const name of changed) {

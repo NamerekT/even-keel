@@ -48,6 +48,8 @@ export class EventHub {
   private readonly calls = new Map<string, number>()
   /** The latest call of `settleNow` per event whose build no page was told of yet. */
   private readonly awaited = new Map<string, number>()
+  /** The events held until `release`, and whether a change of each waits for it. */
+  private readonly held = new Map<string, boolean>()
 
   /** `parted` — the events whose object data goes in parts after the first frame, with their keyed parts. */
   constructor(private readonly parted: Record<string, KeyedParts> = {}) {}
@@ -161,6 +163,7 @@ export class EventHub {
    * only the last producer once. With no page listening nothing is built.
    */
   broadcastSoon(event: string, produce: () => unknown): void {
+    if (this.keptBack(event)) return
     this.calls.set(event, (this.calls.get(event) ?? 0) + 1)
     this.watchSoon(event, produce)
     const pending = this.soon.get(event)
@@ -187,6 +190,7 @@ export class EventHub {
    * person waits for it. Its build serves the window's pending call, and the window restarts from it.
    */
   broadcastNow(event: string, produce: () => unknown): void {
+    if (this.keptBack(event)) return
     this.calls.set(event, (this.calls.get(event) ?? 0) + 1)
     this.buildNow(event, produce)
   }
@@ -282,6 +286,24 @@ export class EventHub {
     }, Math.max(0, watcher.at + watcher.windowMs - Date.now())).unref?.()
   }
 
+  /** Until `release`, `broadcastSoon` and `broadcastNow` of the event only mark that a change waits. */
+  hold(event: string): void {
+    this.held.set(event, false)
+  }
+
+  /** Ends `hold`; changes that waited are sent as one. */
+  release(event: string, produce: () => unknown): void {
+    const waiting = this.held.get(event) === true
+    this.held.delete(event)
+    if (waiting) this.broadcastSoon(event, produce)
+  }
+
+  private keptBack(event: string): boolean {
+    if (!this.held.has(event)) return false
+    this.held.set(event, true)
+    return true
+  }
+
   /** Sends the event every time, unlike `broadcast`: it says something happened, not what the data is now. */
   signal(event: string, data: unknown): void {
     this.send(formatEvent(event, data))
@@ -290,20 +312,18 @@ export class EventHub {
 
 /**
  * `broadcastSoon` of a producer declared after the code that reports its changes (BTN-1285). A change reported before
- * `ready` only marks that one waits: its watchers' timers would reach the producer before its declaration while the
- * service still starts. `ready` sends that change once, and every change after it goes as usual.
+ * `ready`, here or to the hub itself, only marks that one waits: its watchers' timers would reach the producer before
+ * its declaration while the service still starts, and on a Postgres each of the start's queries lets timers run
+ * (BTN-2161). `ready` sends that change once, and every change after it goes as usual.
  */
 export function readyBroadcast(hub: EventHub, event: string): { changed: () => void; ready: (produce: () => unknown) => void } {
-  let produce: (() => unknown) | undefined
-  let waiting = false
+  let produce: () => unknown = () => undefined
+  hub.hold(event)
   return {
-    changed: () => {
-      if (produce === undefined) waiting = true
-      else hub.broadcastSoon(event, produce)
-    },
+    changed: () => hub.broadcastSoon(event, () => produce()),
     ready: (given) => {
       produce = given
-      if (waiting) hub.broadcastSoon(event, given)
+      hub.release(event, given)
     },
   }
 }

@@ -58,6 +58,10 @@ describe('sessionSecrets', () => {
     expect(names).toEqual(expect.arrayContaining(['GITHUB_PERSONAL_ACCESS_TOKEN', 'LINEAR_API_KEY', 'GITLAB_PERSONAL_ACCESS_TOKEN', 'JIRA_BASIC_AUTH', 'EVEN_KEEL_TOKEN', 'TALLY_LLM_KEY', 'EVEN_KEEL_BADGE_SECRET']))
     expect(names).not.toContain('TALLY_DB_HOST')
   })
+
+  it('names the whole Postgres of the state database', () => {
+    expect(sessionSecrets()).toEqual(expect.arrayContaining(['EVEN_KEEL_DB_HOST', 'EVEN_KEEL_DB_PORT', 'EVEN_KEEL_DB_NAME', 'EVEN_KEEL_DB_USER', 'EVEN_KEEL_DB_PASSWORD']))
+  })
 })
 
 describe('settingsSecrets', () => {

@@ -18,6 +18,7 @@ import { prepareSettings } from './settings/import.js'
 import { copyBeforeSteps } from './storage/backup-schedule.js'
 import { upgradeStorage } from './storage/migrations.js'
 import { DatabaseHeldError, keepDatabase, keptDatabase } from './storage/owner.js'
+import { stateDbSettings } from './storage/postgres-client.js'
 import { startWithStorageRetry, type BlockedPage } from './storage/startup.js'
 import { IMPORTED_SUFFIX, prepareDatabase } from './storage/state-files.js'
 import { compactDatabase } from './storage/vacuum.js'
@@ -39,7 +40,9 @@ const ready = joinedHub(stateDirOf()) ? (await import('./machine-service.js'), f
   prepare: async () => {
     upgradeStorage({ configFile: configPath(), stateDir: stateDirOf(), log: (line) => console.log(line) })
     const log = (line: string) => console.log(line)
-    const database = await prepareDatabase({ stateDir: stateDirOf(), log, beforeSteps: copyBeforeSteps(stateDirOf(), log) })
+    const settings = stateDbSettings(process.env)
+    const server = settings === null ? null : { settings, fenced: leaveDatabase }
+    const database = await prepareDatabase({ stateDir: stateDirOf(), log, beforeSteps: copyBeforeSteps(stateDirOf(), log), server })
     keepDatabase(database)
     await compactDatabase(database.db, (line) => console.log(line))
     await prepareSettings({ db: database.db, file: configPath(), log: (line) => console.log(line) })
@@ -57,6 +60,12 @@ if (ready) {
 }
 // The gateway took the port as the service started; a hold still here (another port in `.env` by now) waits for nothing.
 await releaseHeldPort()
+
+/** Another Even Keel has the Postgres now: what this one remembers is stale. Started again, it waits like any second one. */
+function leaveDatabase(error: Error): void {
+  console.error(`${error.message}. This Even Keel exits; started again, it waits until the database is free`)
+  process.exit(1)
+}
 
 function holdGatewayPortOf(env: NodeJS.ProcessEnv): void {
   try {

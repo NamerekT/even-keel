@@ -65,6 +65,17 @@ describe('query stats of a PGlite database', () => {
   })
 })
 
+it('counts the wait for a Postgres by the query text, with the rows of the answer', async () => {
+  const stats = new QueryStats(() => true, ticking())
+  const answer = { rows: [{ id: 1 }, { id: 2 }] }
+  expect(await stats.waiting('select id\n from task', async () => answer)).toBe(answer)
+  await expect(stats.waiting('select broken', () => Promise.reject(new Error('no')))).rejects.toThrow('no')
+  const lines = stats.report()
+  expect(lines[0]).toMatch(/^query stats: 2 queries in the last \d+ s, \d+ ms waiting for Postgres; the most expensive:$/)
+  expect(lines.find((line) => line.endsWith(': select id from task'))).toMatch(/ [1-9]\d* ms, 1×, 2 rows, /)
+  expect(lines.find((line) => line.endsWith(': select broken'))).toMatch(/ [1-9]\d* ms, 1×, 0 rows/)
+})
+
 describe('query texts', () => {
   const message = (type: string, ...parts: string[]) => {
     const body = new TextEncoder().encode(parts.map((part) => `${part}\0`).join(''))

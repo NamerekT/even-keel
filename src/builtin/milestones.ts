@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import type { Transaction } from '@electric-sql/pglite'
 import { fail } from '../notice/notice.js'
-import type { Db } from '../storage/database.js'
+import type { Db, Tx } from '../storage/database.js'
 import { isOpen } from '../tracker/model.js'
 import type { Stamp } from './components.js'
 import { lineDiff } from './diff.js'
@@ -79,7 +78,7 @@ export async function listMilestones(db: Db, project: string): Promise<BuiltinMi
 }
 
 /** Creates the milestone (`id` `null`) or changes it; returns its id. A new name goes to `renamed` inside the write. */
-export async function saveMilestone(tx: Transaction, stamp: Stamp, project: string, id: string | null, fields: MilestoneFields, renamed?: MilestoneRenamed): Promise<string> {
+export async function saveMilestone(tx: Tx, stamp: Stamp, project: string, id: string | null, fields: MilestoneFields, renamed?: MilestoneRenamed): Promise<string> {
   const name = nameOf(fields.name)
   const { rows: same } = await tx.query<{ id: string }>('select id from builtin_milestones where project_id = $1 and lower(name) = lower($2)', [project, name])
   if (same.some((each) => each.id !== id)) throw fail('builtin.milestoneTaken', { name })
@@ -108,7 +107,7 @@ export async function saveMilestone(tx: Transaction, stamp: Stamp, project: stri
 }
 
 /** The id of the project's milestone of this name, ignoring case; a name it lacks makes a new planned one. */
-export async function milestoneIdOf(tx: Transaction, stamp: Stamp, project: string, name: string): Promise<string> {
+export async function milestoneIdOf(tx: Tx, stamp: Stamp, project: string, name: string): Promise<string> {
   const trimmed = nameOf(name)
   const { rows } = await tx.query<{ id: string }>('select id from builtin_milestones where project_id = $1 and lower(name) = lower($2)', [project, trimmed])
   if (rows[0] !== undefined) return rows[0].id
@@ -119,7 +118,7 @@ export async function milestoneIdOf(tx: Transaction, stamp: Stamp, project: stri
  * A milestone the import brings (BTN-1436): made with the source's fields, or with `update` — the last pass — the one of
  * its name set to them; one already there is otherwise left. A closed one takes `closedAt` (ISO) when it is given.
  */
-export async function importMilestone(tx: Transaction, stamp: Stamp, project: string, fields: MilestoneFields & { closedAt: string | null }, update: boolean): Promise<void> {
+export async function importMilestone(tx: Tx, stamp: Stamp, project: string, fields: MilestoneFields & { closedAt: string | null }, update: boolean): Promise<void> {
   const { rows } = await tx.query<{ id: string }>('select id from builtin_milestones where project_id = $1 and lower(name) = lower($2)', [project, nameOf(fields.name)])
   const id = rows[0]?.id ?? null
   if (id !== null && !update) return
@@ -133,7 +132,7 @@ export async function importMilestone(tx: Transaction, stamp: Stamp, project: st
  * closed task: those keep what they were done in, so such a milestone is canceled instead. Its own history stays, its
  * deletion last; `renamed` gets its name inside the write. Returns the moved tasks' row ids.
  */
-export async function removeMilestone(tx: Transaction, stamp: Stamp, project: string, id: string, to: string | null, renamed?: MilestoneRenamed): Promise<string[]> {
+export async function removeMilestone(tx: Tx, stamp: Stamp, project: string, id: string, to: string | null, renamed?: MilestoneRenamed): Promise<string[]> {
   const was = await rowOf(tx, project, id)
   const target = to === null ? null : to === id ? null : await rowOf(tx, project, to).catch(() => null)
   if (to !== null && target === null) throw fail('builtin.noMilestone', {})
@@ -159,7 +158,7 @@ async function logChanges(log: Log, was: MilestoneFields, now: MilestoneFields):
 
 const dateText = (date: number | null) => (date === null ? null : String(date))
 
-async function rowOf(tx: Transaction, project: string, id: string): Promise<MilestoneDbRow> {
+async function rowOf(tx: Tx, project: string, id: string): Promise<MilestoneDbRow> {
   const { rows } = await tx.query<MilestoneDbRow>(`select ${COLUMNS} from builtin_milestones where id = $1 and project_id = $2`, [id, project])
   if (rows[0] === undefined) throw fail('builtin.noMilestone', {})
   return rows[0]

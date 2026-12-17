@@ -33,4 +33,5 @@ The area is split by subtopic, a file each in `docs/machines/`: read this table,
 | [`limits.md`](machines/limits.md) | Account limits across machines: one poller per claude.ai account, the plan, long tokens' limits |
 | [`elsewhere.md`](machines/elsewhere.md) | Machines elsewhere: the door and the setting, the connection string and the request by the address, `even-keel join`, the installer and Docker, projects, mirror and brief, another build and coming to the hub's build, what a machine tells, the checked CLI, the page's API and the window "Add a machine" |
 | [`machine-side.md`](machines/machine-side.md) | Signing in on a machine (the machine's accounts page, "Add account", installing a CLI, long tokens, API keys), the folder's mark (on the own machine too), the machine's process |
-| [`link.md`](machines/link.md) | The link: two directions and the API version, MCP and hooks through the hub, numbers, pulse, proxy, token, what a command may touch, the hub's stores, tests |
+| [`link.md`](machines/link.md) | The link: two directions and the API version, MCP through the hub, numbers, pulse, proxy, token, what a command may touch, the hub's stores, tests |
+| [`link-hooks.md`](machines/link-hooks.md) | Hooks through the hub: the machine's receiver, the hub away, the hub's side, the chat's mail and its receipts |

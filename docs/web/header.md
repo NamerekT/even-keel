@@ -37,6 +37,8 @@ While unattended mode is on (`EvenKeelState.unattended`, [`docs/chain/unattended
 - **The kinds.** A project's bands are the project kinds (`PROJECT_KINDS`: `protection.noRules`, `protection.remote`, `branch.drift`), which a project may hold over Even Keel's; Even Keel's also holds the shared ones (`cli.check`, `usage.unread`, `config.conflict`). `unattended` was one until its banner went (BTN-1883): a stored row of it is dropped on read, not refused (`RETIRED_NOTICE_KINDS`). `cli.versions` is still accepted but turns nothing off: it has no banner since BTN-780 and is not listed. Any other key is `config.noticeKind`.
 - **Settings → Notices** (`NoticeSettings.tsx`) lists the kinds: on `/settings` a switch each, the project kinds as every project's default; in a project's panel "As shared", Show or Hide per project kind.
 - **Alike bands are one band**: a project's remotes with protection warnings are lines of one band, each with its "Open branch rules"; the agents without rules one line; the accounts with unread limits for one reason one banner, each named with its detail in a tip (`usageGroups`).
+- **The state database on a server is lost** (`DatabaseBanner.tsx`, `EvenKeelState.databaseLost`): red, with neither "Got it" nor "Don't show again" — until the connection is back, the writes wait in memory and a stop of the service loses them (`docs/storage/postgres.md`).
+
 ## The tab badge
 
 `web/src/layout/tabBadge.ts`: a red dot — a check of `/status` fails (a lost connection to the service included); a yellow one — sessions wait for a reply, their count in the title, `(2) Even Keel`. The badge without a dot is `web/public/favicon.svg`; the dot is drawn onto it in a data URL.

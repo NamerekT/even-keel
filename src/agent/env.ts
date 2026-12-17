@@ -1,16 +1,17 @@
 import { ciVariables } from '../ci/adapters.js'
-import { secretCatalog } from '../secrets/catalog.js'
+import { secretCatalog, STATE_DB } from '../secrets/catalog.js'
 import { trackerKeyRules, trackerVariables } from '../tracker/adapters.js'
 
 /**
  * The names no session gets: the trackers' and CIs' credentials, the placeholders the MCP gateway also reads a tracker's
  * key under (`GITHUB_PERSONAL_ACCESS_TOKEN`, `JIRA_BASIC_AUTH`), Even Keel's own secrets (the page token, Tally's, the
- * badge's) and the keys of the packages (`keys`).
+ * badge's), the Postgres of the state database whole — without its password the rest would only make a tool of this
+ * repository fail there — and the keys of the packages (`keys`).
  */
 export function sessionSecrets(keys: readonly string[] = []): string[] {
   const rules = trackerKeyRules()
   const own = secretCatalog().filter((spec) => spec.secret).map((spec) => spec.name)
-  return [...new Set([...trackerVariables(), ...ciVariables(), ...Object.keys(rules.aliases), ...Object.keys(rules.derived ?? {}), ...own, ...keys])]
+  return [...new Set([...trackerVariables(), ...ciVariables(), ...Object.keys(rules.aliases), ...Object.keys(rules.derived ?? {}), ...own, ...STATE_DB, ...keys])]
 }
 
 /**

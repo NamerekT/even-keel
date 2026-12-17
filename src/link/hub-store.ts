@@ -43,6 +43,8 @@ export interface HubStore {
   addCommand(id: string, command: Command, at: number): Promise<number>
   commandsAfter(id: string, seq: number): Promise<NumberedCommand[]>
   dropCommands(id: string, upTo: number): Promise<void>
+  /** The next command gets a number above `seq`: a machine drops one at or below the last it took as a repeat. */
+  numberPast(id: string, seq: number): Promise<void>
   eventTaken(id: string, seq: number): Promise<void>
 }
 
@@ -152,6 +154,10 @@ export class DatabaseHubStore implements HubStore {
 
   async dropCommands(id: string, upTo: number): Promise<void> {
     await this.db.query('delete from machine_commands where machine_id = $1 and seq <= $2', [id, upTo])
+  }
+
+  async numberPast(id: string, seq: number): Promise<void> {
+    await this.db.query('update machines set last_command = $2 where id = $1 and last_command < $2', [id, seq])
   }
 
   async eventTaken(id: string, seq: number): Promise<void> {

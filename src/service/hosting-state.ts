@@ -16,6 +16,7 @@ import { gitSetup } from '../git/setup.js'
 import { hulyClient } from '../huly/client.js'
 import { stepJobs } from '../jobs/runner.js'
 import type { ArchivePage, EvenKeelState, OutsideTask, SessionView, TaskHistory } from '../state.js'
+import { lostNotice } from '../storage/postgres-read.js'
 import { isOpen, type Task } from '../tracker/model.js'
 import { RAN_SHOWN_MS } from '../tracker/start.js'
 import { runOf } from './demo.js'
@@ -169,6 +170,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     hulyClient: hulyClient.view(),
     updates: { ...ctx.releasesView(), ...ctx.updater.view() },
     backup: ctx.backups.view(),
+    databaseLost: lostNotice(ctx.stateDb.link?.view()),
     memoryMirror: ctx.memory.mirrorView(),
     configConflicts: ctx.memory.configConflicts((id) => ctx.machineLink.network.names()[id]),
     noticesDismissed: ctx.dismissedNotices,

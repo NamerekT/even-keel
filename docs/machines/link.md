@@ -27,7 +27,7 @@ The machine opens every connection, so a machine behind NAT needs no open port.
 | `/link/snapshot` | what the machine holds right now | "Numbers and what is kept" |
 | `/link/events` | the machine's numbered events | an empty one is the machine's pulse |
 | `/link/mcp` | `{connection, request}` → `{status, headers, body}` | a session's request to an MCP server of the hub; counts as the pulse, and its failure leaves the connection alone ("MCP through the hub") |
-| `/link/hook` | `{connection, request: {method, path, body?}}` → `{status, body}` | a session's hook asking the hub's page ("Hooks through the hub") |
+| `/link/hook` | `{connection, request: {method, path, body?}}` → `{status, body}` | a session's hook asking the hub's page ([`link-hooks.md`](link-hooks.md)) |
 | `/link/tally` | `{connection, rows}` → `{taken}` | the rows of the machine's Tally collector; the receipt is the machine's read mark (`docs/tally/collector.md`, "Machines elsewhere") |
 | `/link/credentials` | `{connection, project, urls}` → `{credentials}` | the tokens of a project's HTTPS remotes for one git call (BTN-1541, `docs/ci/layer.md`, "Git over HTTPS") |
 | `/link/git` | `{connection, project, request}` → `{status, contentType, body}`, bodies base64 | one smart-HTTP request of the machine's memory relay to the hub's `git http-backend` (BTN-1648, `docs/sessions/memory.md`, "The machines' copies") |
@@ -71,28 +71,6 @@ BTN-990 keeps the keys on the hub. A server that holds a key runs only in the hu
 
 The brief a launch carries is in `seam.md`, "The launch brief".
 
-## Hooks through the hub
-
-BTN-1260. A session's hooks (`plugins/agent-bridge/hooks/evenkeel.mjs`, the trackers' calibration hooks) ask Even Keel's page at `EVEN_KEEL_URL`: the checkpoint and the note, the checks, the standards, the chat's mail, the permission requests and a project's calibration. A machine elsewhere has no page, so its process answers them with the hub's.
-
-- **The receiver.** `HookReceiver` (`src/machine/hook-receiver.ts`) listens on 127.0.0.1 at the page's port (`EVEN_KEEL_PORT`), or on a free port when another process holds it (the log says which); `assembleMachineHost` gets its address as `listen`, so the sessions are given it. It:
-  - turns away a request with an `Origin` or a `Host` that is not loopback (403);
-  - answers `GET /api/state` itself with the machine's own accounts panel (the settings guard of its account folders reads it);
-  - keeps `POST /api/sessions/<id>/inbox` on the machine (`MachineHost.inboxes`, BTN-1322): the inbox socket's token never goes over the link, and the hub's page takes the route from this machine only (`docs/sessions/chat.md`);
-  - sets the mail hook's `inbox` flag on the hub's answer by the machine's own `Inboxes` (BTN-1506);
-  - answers `POST /api/sessions/<id>/permission` by the machine's own `Approvals` (BTN-1769): its monitor puts the call to the user as the session's ask, so a call held on the hub would never show; 400 for a bad body, 404 for a session or call the machine does not serve;
-  - answers `POST /api/updates/warm` {ms} for the machine's own update process ahead of its stop (BTN-1888, `docs/service/updates.md`, "Keep-warm ahead of the stop"): 204 once the pings are answered and their records flushed to the hub, 400 for a bad body;
-  - carries only a route of `hookRouteOf` (`src/link/hooks.ts`) through `MachineEnd.hook`; any other path is 404, a body over 1 MiB is 413.
-- **The hub away.** No connection, a failed or refused post: the receiver answers 503 at once, and each hook does what it does when Even Keel does not answer (nothing; the permission hook keeps asking). `HOOK_TIMEOUT_MS` (1.8 s) bounds the post's connection and answer, under the hooks' own 2 s; the mail, whose hook waits 5 s, has `MAIL_TIMEOUT_MS` (4.5 s) for both together (EKR-216); a late answer is logged as `no answer from the hub in 1800 ms` (BTN-1634: over TLS the request's own error said only "socket hang up").
-- **The hub's side.** `HubHooks` (`src/service/hub-hooks.ts`, `peers.hook` in `machine-link.ts`) checks the route again and refuses (403) a session another machine holds: the hub's own machine by its page's sessions, a machine elsewhere by its mirror (`MachineNetwork.holderOf`). A session no mirror shows yet is let through, since the mirror lags the launch. It asks the hub's own page (`localUrlOf(listen)`) the path as a session of the hub's machine would; no page is 503, a failed request 502.
-- **Not kept.** As `/link/mcp`, a hook's request is not numbered and not kept, and it counts as the machine's pulse.
-- **The chat's mail** (EKR-216) is delivered only on the machine's word, since the hub's page ends its response at the hub's side of the link: an answer the link dropped once left a message marked delivered that no session had.
-  - The receiver (`MailReceipts`, `src/machine/mail-receipts.ts`) adds `ask`, a name of its own, to each mail request; the page's answer then carries `mail`, the numbers of the messages in it, which the receiver takes out before the hook sees it.
-  - What became of them goes back on the same route: `got` (`{ event, ids }`, the answer was written to the hook) or `lost` (the `ask` of a request that failed, timed out or whose hook was gone). It is posted at once without an `event` (204), again after 2, 4 … 30 s until the hub answers, and with every next mail request of the session, which the hub reads before it looks for mail.
-  - The hub (`src/sessions/mailHandouts.ts`) keeps the mail `waiting` and reserved meanwhile, so no other hook, resume or return takes it. `got` makes it `delivered`; `lost` frees it for the next hook, and a request named lost before the hub got to it gets no mail. A machine silent for 60 s frees it too.
-  - Both ends keep this in memory: a message whose machine's service stopped between the hook's answer and the hub's hearing of it comes a second time. A machine of an older version sends no `ask`, and its mail is delivered on the page's answer as before.
-- **A fallback port.** On a free port instead of `EVEN_KEEL_PORT` the sessions get the right address, but the settings guard of the account folders (`src/account/share.ts`) still names the port of the environment.
-
 ## Numbers and what is kept
 
 - **Commands** are numbered per machine by the hub (`machines.last_command`) and kept in `machine_commands` until the machine names their number as taken: in `lastCommand` of its handshake and of every post. At a connection the hub sends, after `hello`, every kept command above the machine's `lastCommand`. All of one machine's work on the hub runs in the order it was called (`queued`), so a command sent during a reconnect never overtakes the ones sent again. The handshake alone does not wait (BTN-1913): `open` answers the stream with its headers, `hello` and the pulse at once, and only in the machine's turn makes the connection the machine's own (the older one closed, `held` read, `handlers.online`) and sends the kept commands. A post with the new connection is queued behind that turn, so it finds the connection; a command sent meanwhile is queued after it or, from inside a busy turn, goes to the older stream and comes again with the resent ones. A command sent from inside the machine's own turn — a handler of its event or snapshot, such as the take-over of a folder marked by a revoked machine — is part of that turn and is not queued again (an `AsyncLocalStorage` of the turn): queued behind the post that waits for it, it stood the machine's queue for good, every later post and `open` with it (BTN-1555). Work a turn leaves running past its end is queued as usual. A handler still must not await a command's result: that comes in a later post.
@@ -105,6 +83,8 @@ BTN-1260. A session's hooks (`plugins/agent-bridge/hooks/evenkeel.mjs`, the trac
 - One machine has one connection. A new stream of the same machine closes the older one, whose posts are then refused with `connection`.
 
 The machine's store belongs to its connection token. If the hub has taken more events than the store ever numbered (the store was made anew under an old token), the numbering jumps past the hub's `lastEvent`; events written before that first handshake are lost, so a machine set up anew takes a new token.
+
+The other way round, a hub whose database went back to an older copy — a backup put back, a state moved to a Postgres again from the old folder — numbers on from the machine's `lastCommand` (`HubStore.numberPast`, at the handshake, BTN-2161). Before that its commands got numbers the machine had already had: the machine dropped them as repeats, nobody answered, and the hub's own machine held the start for good after `database opened after waiting`. A command kept under such a number before the handshake is dropped with the taken ones.
 
 ## Pulse and reconnect
 

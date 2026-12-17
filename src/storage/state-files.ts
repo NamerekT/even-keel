@@ -1,6 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Transaction } from '@electric-sql/pglite'
 import type { LaunchEntry } from '../chain/model.js'
 import { readSnapshots, saveSnapshot, type HandoffSnapshot } from '../chain/snapshots.js'
 import { appendLaunch, chainStateOf, loadChainState, loadQuestions, readLaunches, saveQuestions, writeChainRecord } from '../chain/store.js'
@@ -9,8 +8,10 @@ import type { PostedQuestion } from '../tracker/questions.js'
 import { renameOver, writeAtomic } from './atomic.js'
 import { insertRows, sqliteRows, type Rows } from './copy.js'
 import { mirrorDefinitions, putSettings } from '../settings/store.js'
-import { inTransaction, openDatabase, SQLITE_FILE, STEPS, type BeforeSteps, type Db, type Queryable } from './database.js'
+import { inTransaction, openDatabase, SQLITE_FILE, STEPS, type BeforeSteps, type Db, type Queryable, type Tx } from './database.js'
 import { databaseDirOf, databaseExists, dataDirOf, openStateDatabase, type StateDatabase } from './owner.js'
+import type { ServerSettings } from './postgres-client.js'
+import { openServerDatabase } from './postgres-open.js'
 import { isRecord } from './projects.js'
 import { isVersionLine, refuseNewer, SCHEMA_VERSION, versionOf } from './schema.js'
 
@@ -24,9 +25,11 @@ export interface PrepareOptions {
   stateDir: string
   log: (line: string) => void
   /** Runs inside the import's transaction after the last insert; a test throws there to break it midway. */
-  beforeCommit?: (db: Transaction) => Promise<void>
+  beforeCommit?: (db: Tx) => Promise<void>
   /** Runs before an existing database takes new schema steps (the backup's copy); never for one just imported. */
   beforeSteps?: BeforeSteps
+  /** The Postgres the state is in instead of the folder (BTN-2161); `fenced` — as `PostgresOptions` takes it. */
+  server?: { settings: ServerSettings; fenced: (error: Error) => void } | null
 }
 
 /**
@@ -37,7 +40,8 @@ export interface PrepareOptions {
  * there next to an existing database is not read, and the log says so once per start.
  */
 export async function prepareDatabase(options: PrepareOptions): Promise<StateDatabase> {
-  const { stateDir, log } = options
+  const { stateDir, log, beforeSteps, server } = options
+  if (server) return openServerDatabase({ stateDir, log, beforeSteps, ...server, oldFiles: [SQLITE_FILE, ...Object.values(STATE_FILES)] })
   const dir = databaseDirOf(stateDir)
   const legacy = join(stateDir, SQLITE_FILE)
   if (databaseExists(dir)) {
@@ -73,7 +77,7 @@ export async function prepareDatabase(options: PrepareOptions): Promise<StateDat
 }
 
 /** A new database in `dir`, filled in one transaction and moved into place only once complete. */
-async function importInto(dir: string, fill: (tx: Transaction) => Promise<void>, options: PrepareOptions, steps: readonly string[] = STEPS): Promise<void> {
+async function importInto(dir: string, fill: (tx: Tx) => Promise<void>, options: PrepareOptions, steps: readonly string[] = STEPS): Promise<void> {
   const temp = `${dir}.import`
   rmSync(temp, { recursive: true, force: true })
   try {

@@ -78,6 +78,11 @@ export class MemoryHubStore implements HubStore {
     this.commands.set(id, (this.commands.get(id) ?? []).filter((command) => command.seq > upTo))
   }
 
+  async numberPast(id: string, seq: number) {
+    const found = this.machines.get(id)
+    if (found !== undefined && found.lastCommand < seq) found.lastCommand = seq
+  }
+
   async eventTaken(id: string, seq: number) {
     const found = this.machines.get(id)
     if (found !== undefined && found.lastEvent < seq) found.lastEvent = seq

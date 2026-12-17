@@ -169,6 +169,21 @@ describe('the hub ↔ machine link', () => {
     expect(made.ran).toHaveLength(1)
   })
 
+  it('numbers on from the machine after the hub\'s database went back to an older copy (BTN-2161)', async () => {
+    const made = await started()
+    for (const type of ['example.first', 'example.second', 'example.third']) await made.hub.send(made.id, { type })
+    await tick()
+    made.end.stop()
+    made.hubStore.machines.get(made.id)!.lastCommand = 1
+    const again = made.machine()
+    running.push(again)
+    await again.start()
+    await tick()
+    expect(await made.hub.send(made.id, { type: 'example.fourth' })).toBe(4)
+    await tick()
+    expect(made.ran.map((command) => command.type)).toEqual(['example.first', 'example.second', 'example.third', 'example.fourth'])
+  })
+
   it('keeps the events while the hub is away and sends them in order after the snapshot', async () => {
     const { wire, end, taken } = await started()
     wire.down = true

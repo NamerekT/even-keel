@@ -54,6 +54,19 @@ describe("step 51: the hub's machines and their commands (BTN-988)", { timeout: 
     }
   })
 
+  it('moves the number of the last command past the one a machine took, never back (BTN-2161)', async () => {
+    const db = await PGlite.create()
+    try {
+      await db.exec(fixture(51))
+      const store = new DatabaseHubStore(db)
+      await store.numberPast(MACHINE, 20)
+      await store.numberPast(MACHINE, 7)
+      expect(await store.addCommand(MACHINE, { type: 'example.stop' }, 1)).toBe(21)
+    } finally {
+      await db.close()
+    }
+  })
+
   it('keeps the last event taken and never moves it back, and a revoked machine stays revoked', async () => {
     const db = await PGlite.create()
     try {

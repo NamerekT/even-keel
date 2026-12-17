@@ -1,5 +1,5 @@
 import type { PGlite } from '@electric-sql/pglite'
-import { inTransaction, openDatabase } from '../storage/database.js'
+import { inTransaction, openDatabase, type Queryable } from '../storage/database.js'
 import type { MachineEvent } from './protocol.js'
 
 /** A project the machine agreed to serve and a folder of it: a command is run only inside these. */
@@ -120,7 +120,7 @@ async function identityValue(db: PGlite, key: IdentityKey): Promise<string | und
   return rows[0]?.value
 }
 
-const setIdentity = async (db: Pick<PGlite, 'query'>, key: IdentityKey, value: string): Promise<void> => {
+const setIdentity = async (db: Queryable,key: IdentityKey, value: string): Promise<void> => {
   await db.query('insert into identity (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value', [key, value])
 }
 

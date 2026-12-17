@@ -51,7 +51,8 @@ type Handler = (call: Call) => Promise<void>
 /** Open to a visitor: what a browser needs to sign in. */
 const OPEN: Record<string, Handler> = {
   'GET state': async ({ access, response, visitor, host }) => {
-    const passkeyHere = (await access.passkeys.list()).some((passkey) => passkey.host === host)
+    // The page asks this before its first frame: one already in must open while the database's connection is lost (BTN-2161).
+    const passkeyHere = !visitor.signedIn && (await access.passkeys.list()).some((passkey) => passkey.host === host)
     const keySet = access.key() !== null
     const unasked = visitor.signedIn && visitor.device === undefined && !keySet && !access.book.signInOn() && !isLoopbackHost(host)
     const state: AuthState = { signedIn: visitor.signedIn, keySet, passkeyHere, device: visitor.device?.device ?? null, takesInvite: !visitor.signedIn || unasked }

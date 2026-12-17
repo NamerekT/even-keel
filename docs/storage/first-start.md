@@ -2,6 +2,8 @@
 
 ## Import at the first start (`src/storage/state-files.ts`)
 
+For a state in the folder; with `EVEN_KEEL_DB_HOST` nothing is imported into the Postgres, and older files are first taken into the folder by a start without it ([`postgres.md`](postgres.md#the-start)).
+
 `src/start.ts` runs `upgradeStorage` (the files to their current schema, `docs/chain/state.md`) and then `prepareDatabase`:
 
 - **With a database**: it is opened as its owner and brought to the current step. A v0.1 state file (`chain.json`, `questions.json`, `launches.jsonl`, `handoffs/`) or `even-keel.db` still next to it is not read; the log says so once per start.
@@ -30,6 +32,8 @@ Later starts never read the file: one found there is logged as not read. `upgrad
 ## Readers outside the service
 
 `readStateDatabase` (`src/storage/owner.ts`) neither migrates nor reads a database of another version (`checkVersion`).
+
+With `EVEN_KEEL_DB_HOST` it connects to that Postgres, with neither an owner nor a port ([`postgres.md`](postgres.md#readers-outside-the-service)). For the folder:
 
 - **With a live owner** it connects to its port. A live owner always means "connect", even with the reader's own pid, because Tally's collector runs in a worker thread of the service.
 - **With no owner** it opens the folder itself and, while open, owns it the same way: `owner.json` and a port, so a second reader connects to it.

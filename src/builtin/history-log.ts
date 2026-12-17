@@ -1,5 +1,4 @@
-import type { Transaction } from '@electric-sql/pglite'
-import type { Db } from '../storage/database.js'
+import type { Db, Tx } from '../storage/database.js'
 import { writingAuthor } from '../tracker/author.js'
 import type { ChangeAuthor, ChangeField, DiffLine, TaskChange } from '../tracker/history.js'
 
@@ -47,7 +46,7 @@ export function writerOf(fallback: ChangeAuthor): Writer {
   return [author.by, author.by === 'agent' ? author.model : null, author.name ?? null]
 }
 
-export async function logTask(tx: Transaction, at: string, writer: Writer, row: { id: string; project_id: string }, changes: HistoryRow[]): Promise<void> {
+export async function logTask(tx: Tx, at: string, writer: Writer, row: { id: string; project_id: string }, changes: HistoryRow[]): Promise<void> {
   for (const change of changes) {
     await tx.query(
       'insert into builtin_history (project_id, task_id, at, author, model, author_name, field, before, after) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
@@ -56,14 +55,14 @@ export async function logTask(tx: Transaction, at: string, writer: Writer, row: 
   }
 }
 
-export async function logMilestone(tx: Transaction, at: string, writer: Writer, project: string, milestone: string, field: MilestoneChange['field'], before: string | null, after: string | null): Promise<void> {
+export async function logMilestone(tx: Tx, at: string, writer: Writer, project: string, milestone: string, field: MilestoneChange['field'], before: string | null, after: string | null): Promise<void> {
   await tx.query(
     'insert into builtin_history (project_id, milestone_id, at, author, model, author_name, field, before, after) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
     [project, milestone, at, ...writer, field, before, after],
   )
 }
 
-export async function logComponent(tx: Transaction, at: string, writer: Writer, project: string, component: string, change: Omit<ComponentChange, 'at' | 'by' | 'model'>): Promise<void> {
+export async function logComponent(tx: Tx, at: string, writer: Writer, project: string, component: string, change: Omit<ComponentChange, 'at' | 'by' | 'model'>): Promise<void> {
   await tx.query(
     'insert into builtin_history (project_id, component_id, at, author, model, author_name, field, before, after) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
     [project, component, at, ...writer, change.field, change.from, change.to],

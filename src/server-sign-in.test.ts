@@ -1,7 +1,7 @@
 import { request, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { networkInterfaces } from 'node:os'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FakeAuthenticator } from './access/authenticator.fixture.js'
 import { AccessBook } from './access/book.js'
 import { InviteDesk } from './access/invites.js'
@@ -102,6 +102,15 @@ describe('the sign-in through a proxy on this machine', () => {
     expect(view.devices).toMatchObject([{ device: 'Safari on iPhone', seenFrom: '100.64.0.9', byKey: true }])
     expect(view.current).toBe(view.devices[0]!.id)
     expect(view.signedOutIdle).toEqual([])
+  })
+
+  it('tells a browser already in so without the database, whose connection may be lost (BTN-2161)', async () => {
+    const { send, db } = await hubOf()
+    const cookie = cookieOf(await send('/api/auth/key', { body: { key: KEY } }))
+    const query = vi.spyOn(db, 'query').mockReturnValue(new Promise(() => {}))
+    expect(JSON.parse((await send('/api/auth/state', { cookie })).body)).toMatchObject({ signedIn: true, device: 'Safari on iPhone' })
+    expect(JSON.parse((await send('/api/auth/state', { host: '127.0.0.1' })).body)).toMatchObject({ signedIn: true, device: null })
+    query.mockRestore()
   })
 
   it('lists a device signed out after the idle limit apart from the live ones, never one signed out by hand (BTN-1891)', async () => {

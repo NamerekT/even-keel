@@ -340,6 +340,25 @@ describe('EventHub', () => {
       error.mockRestore()
     })
 
+    it('holds what others report of the event themselves, until the producer is ready (BTN-2161)', () => {
+      vi.useFakeTimers()
+      const hub = new EventHub()
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const seen: unknown[] = []
+      hub.watch('state', (data) => seen.push(data), 2000)
+      const state = readyBroadcast(hub, 'state')
+      const early = vi.fn(() => { throw new ReferenceError('not declared yet') })
+      hub.broadcastSoon('state', early)
+      hub.broadcastNow('state', early)
+      vi.advanceTimersByTime(10_000)
+      expect(early).not.toHaveBeenCalled()
+      expect(error).not.toHaveBeenCalled()
+      state.ready(() => 'a')
+      vi.advanceTimersByTime(0)
+      expect(seen).toEqual(['a'])
+      error.mockRestore()
+    })
+
     it('sends nothing on ready without a change before it, and each change after it', () => {
       vi.useFakeTimers()
       const hub = new EventHub()

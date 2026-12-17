@@ -78,3 +78,15 @@ A CPU profile of the production hub without sessions, 150 s on 2026-12-15 (taken
 The same profile had the own machine's facts and the reads around them at about 6 % (`machine/runner.ts` `facts`, 9.5 s of 150): the account folders here (`foldersHere`, 2.4 s) were read whole once for every account key a choice met, mostly from the page's packages view, which has no pass around it; the hub's routes (`hubRoutes`, 1.7 s) copied every server's entry with its keys filled in to read one address; the package key names (`keyNames`) were read once for each agent's environment. BTN-2158 keeps the folders and the key names until the synchronous run ends (`RunMemo`, `keptFoldersHere`; a saved package change, another salt or another set of folders reads them anew) and fills in only the address in `hubRoutes`. Where the input is files of other processes (account folders, AWS profiles), nothing is kept past the run. Not measured: the share of `facts`, `foldersHere` and `hubRoutes` in a new profile of the same hub.
 
 If it is wrong: the log still says `event loop: blocked up to ~1000 ms` every half minute on an idle hub, and machines see the hub's answers late. Take a profile again the same way and compare the hottest frames.
+
+## The state database in a Postgres (BTN-2161)
+
+Checked live on Linux with a Postgres 18 in Docker on the same computer (`docs/verified/platforms.md`): the waiting start, the move, a stopped and started server. Not checked:
+
+- **a server on another computer**: a vanished machine, a cut network, a firewall that drops an idle connection. The service should notice the silence within about half a minute (`probe`) and the server free the lock of a vanished hub within about a minute (`docs/storage/postgres.md`); only a test with a connection made silent shows the first;
+- **the hub on Windows and macOS** with such a database;
+- **the Docker image** with the variables passed through `compose.override.yaml`, and the move of a container's state from its unpacked archive, as `docs/guide/postgres.md` describes both;
+- **a hub with real chains** for days: the load, the length of the queue on its one connection, the automatic copies of a large database;
+- **the job `test-postgres`** of `.github/workflows/test.yml`: the same tests passed by hand against a Postgres 15.
+
+If it is wrong: the red banner about the lost connection stays although the server answers, or never shows and the pages stop following; a second hub waits on `storage.serverHeld` with no other hub alive. `logs/even-keel.log` has a `storage:` line for each loss, reason and return; a restart of the service takes a new connection, and the changes waiting in memory are named there as `not saved`. The way back to the folder is in `docs/guide/postgres.md`.
