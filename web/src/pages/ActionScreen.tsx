@@ -25,7 +25,7 @@ export function ActionScreen({ line, delay = 0, still = false }: { line: FeedLin
           {textOf(shown.previous)}
         </p>
       )}
-      <Typed key={key} parts={[text]} pace={ACTION_PACE} className={quiet ? 'screen__line screen__line--still' : 'screen__line'} delay={shown.previous === null ? delay : 0} still={quiet} />
+      <Typed key={key} parts={[text]} pace={ACTION_PACE} className={quiet ? 'screen__line screen__line--still' : 'screen__line'} delay={shown.previous === null ? delay : 0} still={quiet} unqueued />
     </div>
   )
 }

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement } from 'react'
+import { act, createElement, Fragment, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,6 +19,7 @@ vi.mock('../live/useCommand.js', () => ({ useCommand: () => ({ send, sending: fa
 vi.mock('./FixButtons.js', () => ({ NoticeFixButton: () => createElement('button', { type: 'button', className: 'notice-fix' }, 'Fix') }))
 
 const { HomeTable } = await import('./HomeTable.js')
+const { Typed, Typists } = await import('../ui/Typed.js')
 
 const OPEN = { name: 'Todo', category: 'ToDo' }
 const task = (id: string, status: object = OPEN) => ({ id, project: 'p-1', title: `Task ${id}`, status, labels: [], blockedBy: [], priority: 'medium' })
@@ -27,9 +28,10 @@ interface Chain {
   order?: string[]
   backlog?: string[]
   active?: object[]
+  sessions?: object[]
 }
 
-function stateWith({ order = [], backlog = [], active = [] }: Chain): EvenKeelState {
+function stateWith({ order = [], backlog = [], active = [], sessions = [] }: Chain): EvenKeelState {
   return {
     projects: ['p-1'],
     projectKeys: { 'p-1': 'ABC' },
@@ -38,7 +40,7 @@ function stateWith({ order = [], backlog = [], active = [] }: Chain): EvenKeelSt
     config: { projects: { 'p-1': { color: 1 } }, shared: {}, trackers: [] },
     chain: { active, queue: [], parallel: 1, skipped: {}, projects: { 'p-1': { order, waiting: [], backlog, error: null } } },
     tasks: [...order, ...backlog].map((id) => task(id)),
-    sessions: [],
+    sessions,
     taskSessions: {},
     trackers: [{ tracker: 'Huly', kind: 'huly', projects: ['p-1'], profile: null }],
     launches: [{ day: '2026-01-01', counts: { 'p-1': 3 } }],
@@ -56,12 +58,12 @@ function Probe() {
   return null
 }
 
-async function render(chain: Chain) {
+async function render(chain: Chain, page: (table: ReactNode) => ReactNode = (table) => table) {
   const state = stateWith(chain)
   live.state = state
   const blocks = [{ title: null, count: 1, sections: [{ title: null, cards: ['p-1'] }] }]
   const table = createElement(HomeTable, { state, blocks, framed: false, turnOf: new Map() } as unknown as Parameters<typeof HomeTable>[0])
-  await act(async () => root.render(createElement(MemoryRouter, null, createElement(Probe), table)))
+  await act(async () => root.render(createElement(MemoryRouter, null, createElement(Probe), page(table))))
 }
 
 async function press(selector: string) {
@@ -117,5 +119,34 @@ describe("a press on a project's row (BTN-2110)", () => {
     await render({ order: ['ABC-1'], active: [paused] })
     await press('.notice-fix')
     expect(path).toBe('/')
+  })
+})
+
+describe("a running task's action line (BTN-2165)", () => {
+  const MEME = 'A long line about the harbour'
+  const acting = (at: string, text: string): Chain => ({
+    order: ['ABC-1'],
+    active: [{ project: 'p-1', current: { task: 'ABC-1' }, paused: false, error: null }],
+    sessions: [{ task: 'ABC-1', project: 'p-1', lamp: 'working', background: null, account: null, contextTokens: 1000, contextWindow: null, action: { at, kind: 'tool', text } }],
+  })
+  const printed = (selector: string) => {
+    const line = host.querySelector(`${selector} [aria-hidden]`)!
+    const rest = line.querySelector('.typed__rest')?.textContent ?? ''
+    return line.textContent!.slice(0, line.textContent!.length - rest.length)
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("types at once while the page's only typist is busy with the line under the title", async () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+    const meme = createElement(Typed, { parts: [MEME], pace: { charMs: 1000, pauseMs: 0 }, className: 'meme' })
+    const page = (table: ReactNode) => createElement(Typists, { count: 1, children: createElement(Fragment, null, meme, table) })
+    await render(acting('1', 'Read src/index.ts'), page)
+    await render(acting('2', 'Run the tests'), page)
+    await act(async () => vi.advanceTimersByTime(2500))
+    expect(printed('.meme')).toBe(MEME.slice(0, 2))
+    expect(printed('.screen__line:not(.screen__line--out)')).toBe('Run the tests')
   })
 })

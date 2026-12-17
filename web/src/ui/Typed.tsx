@@ -19,7 +19,8 @@ export function Typists({ count, children }: { count: number; children: ReactNod
 /**
  * A line typed part by part with a hold between parts. Typing runs once per mount — key the component to type
  * a new line; a changed number in the same line is taken over as it is. With `to` the line is a link; `delay` holds
- * the first character back by that many ms; `still` at mount shows the line whole, untyped.
+ * the first character back by that many ms; `still` at mount shows the line whole, untyped; `unqueued` takes no turn
+ * in the `Typists` around it, for a live line that the next one replaces within seconds.
  */
 export function Typed({
   parts,
@@ -28,6 +29,7 @@ export function Typed({
   to,
   delay = 0,
   still = false,
+  unqueued = false,
 }: {
   parts: string[]
   pace: Pace
@@ -35,8 +37,10 @@ export function Typed({
   to?: string | null
   delay?: number
   still?: boolean
+  unqueued?: boolean
 }) {
-  const queue = useContext(TypingQueue)
+  const typists = useContext(TypingQueue)
+  const queue = unqueued ? null : typists
   const latest = useRef(parts)
   latest.current = parts
   // The delay is read on every frame: a motion mark may set it a render after the line mounted.
