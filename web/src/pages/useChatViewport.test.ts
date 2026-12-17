@@ -8,11 +8,19 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 const SCREEN = 844
 
-/** The visual viewport as Safari on iOS reports it: a keyboard shrinks it and pans it down, the layout viewport stays. */
+/**
+ * The visual viewport as Safari on iOS reports it: a keyboard shrinks it and pans it down, the layout viewport stays and
+ * scrolls with the page. On iOS 26 (`layoutTop: 0`) the layout viewport stays at the page's top and shrinks too, and
+ * `scrollY` is the visible part's offset.
+ */
 class FakeViewport extends EventTarget {
   height = SCREEN
   offsetTop = 0
   scale = 1
+  layoutTop: number | null = null
+  get pageTop() {
+    return (this.layoutTop ?? scrollY) + this.offsetTop
+  }
   move(height: number, offsetTop: number, event?: 'resize' | 'scroll') {
     this.height = height
     this.offsetTop = offsetTop
@@ -29,16 +37,20 @@ function Chat() {
 let root: Root
 let viewport: FakeViewport
 let scrollY: number
+let innerHeight: number
 let scrollTo: ReturnType<typeof vi.fn>
 
 beforeEach(async () => {
   vi.useFakeTimers()
   viewport = new FakeViewport()
   scrollY = 0
+  innerHeight = SCREEN
   scrollTo = vi.fn((_x: number, y: number) => (scrollY = y))
   vi.stubGlobal('visualViewport', viewport)
-  Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => SCREEN })
+  Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => innerHeight })
   Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollY })
+  // An open chat holds the page to the screen's height.
+  Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, get: () => SCREEN })
   window.scrollTo = scrollTo as unknown as typeof window.scrollTo
   const host = document.createElement('div')
   document.body.append(host)
@@ -64,6 +76,20 @@ const FULL = { height: '', top: '' }
 function openKeyboard() {
   field().focus()
   scrollY = 250
+  viewport.move(420, 300, 'resize')
+}
+
+/** The same on iOS 26: `innerHeight` shrinks with the visual viewport, and `scrollY` is its offset. */
+function openKeyboard26() {
+  field().focus()
+  raiseKeyboard26()
+}
+
+/** iOS 26's keyboard coming up with no focus event: a tap on a field that kept the focus after ✓. */
+function raiseKeyboard26() {
+  viewport.layoutTop = 0
+  innerHeight = 420
+  scrollY = 300
   viewport.move(420, 300, 'resize')
 }
 
@@ -106,6 +132,13 @@ describe('useChatViewport', () => {
     expect(scrollTo).not.toHaveBeenCalled()
   })
 
+  it('leaves the scroll Safari made to show the field while the keyboard is up', () => {
+    openKeyboard()
+    act(() => vi.advanceTimersByTime(1000))
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(scrollY).toBe(250)
+  })
+
   it('catches the keyboard settling after it opened without another event', () => {
     field().focus()
     viewport.move(600, 100, 'resize')
@@ -146,14 +179,83 @@ describe('useChatViewport', () => {
       expect(drag()).toBe(true)
     })
 
-    it('is the browser\'s without a keyboard, zoomed in, and with the focus gone while the viewport is still shifted', () => {
-      expect(drag()).toBe(false)
+    it('does not pan it on the first drag after the keyboard came up on iOS 26', () => {
+      openKeyboard26()
+      expect(drag()).toBe(true)
+    })
+
+    it('does not move the page under the window without a keyboard either', () => {
+      expect(drag()).toBe(true)
+    })
+
+    it("is the browser's zoomed in, and with the focus gone while the viewport is still shifted", () => {
       openKeyboard()
       viewport.scale = 2
       expect(drag()).toBe(false)
       viewport.scale = 1
       field().blur()
       expect(drag()).toBe(false)
+    })
+  })
+
+  describe('on iOS 26, where the keyboard shrinks the layout viewport too', () => {
+    it('knows the keyboard is up when innerHeight shrank with the visual viewport', () => {
+      openKeyboard26()
+      // The first drag lets the layout viewport grow back for a while, and it shrinks again.
+      innerHeight = 600
+      scrollY = 120
+      window.dispatchEvent(new Event('scroll'))
+      innerHeight = 420
+      scrollY = 300
+      window.dispatchEvent(new Event('scroll'))
+      expect(dialog().dataset.keyboardClosed).toBeUndefined()
+    })
+
+    it('goes by the page scroll while the visual viewport still reports the old numbers', () => {
+      openKeyboard26()
+      innerHeight = 320
+      scrollY = 400
+      window.dispatchEvent(new Event('scroll'))
+      expect(visible()).toEqual({ height: '320px', top: '400px' })
+    })
+
+    it('stays on the visible part while Safari scrolls it back after the keyboard closed', () => {
+      openKeyboard26()
+      scrollTo.mockImplementation(() => {})
+      field().blur()
+      innerHeight = SCREEN
+      scrollY = 149
+      viewport.move(SCREEN, 149, 'resize')
+      expect(visible()).toEqual({ height: '', top: '149px' })
+      scrollY = 0
+      viewport.move(SCREEN, 0, 'scroll')
+      expect(visible()).toEqual(FULL)
+    })
+
+    /** The keyboard goes and Safari leaves the page scrolled past its end (EKR-226). */
+    const closeKeyboard26 = () => {
+      innerHeight = SCREEN
+      viewport.move(SCREEN, 300, 'resize')
+    }
+
+    it('brings the page back to its end when ✓ closes the keyboard and the field keeps the focus', () => {
+      openKeyboard26()
+      act(() => vi.advanceTimersByTime(1000))
+      expect(scrollTo).not.toHaveBeenCalled()
+      closeKeyboard26()
+      act(() => vi.advanceTimersByTime(1000))
+      expect(scrollY).toBe(0)
+    })
+
+    it("does not take the keyboard's scroll for the page's own when the focus leaves the field for a sheet", () => {
+      raiseKeyboard26()
+      document.querySelector('button')!.focus()
+      // The keyboard is gone some 230 ms after the focus left the field.
+      act(() => vi.advanceTimersByTime(230))
+      closeKeyboard26()
+      act(() => vi.advanceTimersByTime(1000))
+      expect(scrollY).toBe(0)
+      expect(scrollTo).not.toHaveBeenCalledWith(0, 300)
     })
   })
 

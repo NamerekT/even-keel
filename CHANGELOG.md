@@ -4,6 +4,28 @@ All notable changes to Even Keel are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3] - 2026-12-16
+
+A patch of 0.4: the chat on a phone holds still over the keyboard, project chats keep their tools through a package update, and messages to sessions on other machines are not lost.
+
+### Changed
+
+- **The checkpoint ask comes 45k tokens before Claude's compaction**, never earlier by the context's size, and the settings show the threshold in force under the shares.
+- **A picture in the viewer zooms and drags as in a photo viewer**: a pinch, a double tap and one finger, over the whole room above the dock, with no scrollbars.
+- A machine's sign-in window counts the sessions running there and the open tasks set to run on it, and says nothing where it cannot know.
+- Checked against Claude Code 2.1.350, codex-cli 0.178.0 and Copilot CLI 1.0.128.
+
+### Fixed
+
+- **The chat on a phone over the keyboard**: the window no longer moves under a finger or lags the keyboard opening and closing, in Safari on iOS 26 too; a long draft with files scrolls so the row of buttons stays whole; the page no longer stays scrolled past its end after the keyboard closes, so the chat and its sheets take taps; the strip under Safari's bars is the chat's colour.
+- **An open list, menu or tip on a phone** stays beside its field as the keyboard comes or goes.
+- **A project chat keeps its tools** through a package update and after the last task on the old install ends; its stop or archive lets the old install go, on the hub and on machines.
+- **A chat message to a session on another machine** is delivered once that machine's hook got it; one the hub answered too late waits for the next hook instead of being lost.
+- **A Claude folder that another machine polls** has its sign-in renewed before the access runs out, instead of losing it.
+- **Windows with non-Latin letters in the user folder**: `even-keel uninstall` stops the host and finds the service, and the `EvenKeel` service is no longer lost to the console's code page.
+- A release project's tasks that a machine of the pool landed are carried forward from the shared remote, and the hub's own checkout follows such a landing even when the hub is not in the project's pool.
+- An opened tool group at the end of a chat stays in place while it loads and new lines come.
+
 ## [0.4.2] - 2026-12-08
 
 A patch of 0.4: sessions and chats that a restart broke off go on where they stopped, sign-ins take only the account they are for, and a new project gets its tasks server.
