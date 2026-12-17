@@ -90,3 +90,11 @@ Checked live on Linux with a Postgres 18 in Docker on the same computer (`docs/v
 - **the job `test-postgres`** of `.github/workflows/test.yml`: the same tests passed by hand against a Postgres 15.
 
 If it is wrong: the red banner about the lost connection stays although the server answers, or never shows and the pages stop following; a second hub waits on `storage.serverHeld` with no other hub alive. `logs/even-keel.log` has a `storage:` line for each loss, reason and return; a restart of the service takes a new connection, and the changes waiting in memory are named there as `not saved`. The way back to the folder is in `docs/guide/postgres.md`.
+
+## The move into a Postgres from the page (BTN-2163)
+
+Settings → State database checks the server, marks the folder, writes `.env` and restarts the service through the update process; the start after it moves the folder into the server (`docs/storage/postgres.md`, "From the page"). Unit tests cover the check's refusals leaving `.env` as it was, the move at the start with no write lost, a failed move sending the hub back to the folder with `EVEN_KEEL_DB_HOST` removed, and the blocked page's form waking the retry (`src/service/state-db.test.ts`, `src/storage/`); the restart mode's steps and rollback are unit tests too (`src/updates/`). Not run live: the restart itself under each service manager (the Windows sign-in start and service, systemd, launchd), the page coming back on the server after it, and the blocked page's form fixing a wrong password on a real start.
+
+**Check:** on a bench hub under its service manager with a Postgres in Docker, press "Check and move", watch the log's `page: the state moves into … at the restart`, the update log's stop, start and answer and `storage: moved the state into …`; then type a wrong password in `.env` by hand, restart, and fix it in the blocked page's form.
+
+If it is wrong: the hub stays stopped after the button (start it by hand: the folder still has the state and `storage.moveTo`, so the start moves it), or comes back on the folder with `storage.moveFailed` in the event log. The form under the blocked page that does not wake the start: fix `.env` by hand and restart.

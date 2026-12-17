@@ -123,7 +123,7 @@ feed's profile in `feed_profiles`. `version` is the schema version of a file of 
   set by the Compose templates' `machine` service: an installation that joined no hub waits for the join instead of
   starting a hub (BTN-1440, `docs/machines/elsewhere.md`, "Machines elsewhere").
 - **The state database's connection** — `EVEN_KEEL_DB_*` (BTN-2161, `docs/storage/postgres.md`): the settings are in that
-  database, so its address cannot be one of them.
+  database, so its address cannot be one of them; the page's State database form writes them into `.env` (BTN-2163).
 - **Tally's connection** — `TALLY_DB_*`, `TALLY_*_USER`, `TALLY_LLM_URL`, `TALLY_LLM_MODEL`, `TALLY_CONFIG`,
   `TALLY_LLM_DICTATION_MODEL` (the chat microphone's model, BTN-1391; read by the service on each recording),
   `EVEN_KEEL_URL`: the collector's, which can run against an external Postgres. Tally's own file stays its own; its

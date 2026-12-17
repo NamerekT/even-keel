@@ -47,6 +47,7 @@ import { fakeCallIo } from './fakeCallIo.js'
 import { fakeTools } from './fakeTools.js'
 import { fakePackages } from './fakePackages.js'
 import { fakeSecrets } from './fakeSecrets.js'
+import { withFakeStateDb } from './fakeStateDb.js'
 import { fakeChangelog } from './fakeChangelog.js'
 import { fakeAuthQuery, fakeDevicesChanged } from './fakeAuth.js'
 import { PAGE_TOKEN } from '../../../src/secrets/catalog.js'
@@ -290,6 +291,7 @@ export function createFakeSource(search: string): LiveSource {
   }
   if (params.has('packages') && current.state !== null) current.state.packages = fakePackages(current.state.projects, params.get('packages'))
   if (params.has('secrets') && current.state !== null) current.state.secrets = fakeSecrets(params.get('secrets'))
+  if (params.has('stateDb') && current.state !== null) current.state = withFakeStateDb(current.state, params.get('stateDb')!)
   if (params.has('profiles') && current.state !== null) current.state.profiles = fakeProfiles(params.get('profiles'))
   if (current.state !== null && (params.get('ci')?.startsWith('gitlab') || params.get('profiles') === 'gitlab-ci')) {
     current.state.remotes = { ...current.state.remotes, ABC: [{ id: 'gitlab.example.com/group/subgroup/app', path: 'subgroup/app' }] }

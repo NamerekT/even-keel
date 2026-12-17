@@ -190,6 +190,7 @@ goes into a group's draft; an empty field is not a removal ("Remove" is, or a cl
 | a tracker's or a CI's credentials (Forgejo's among them, BTN-201) | a profile's row and "Add profile" on "Trackers and CI" (BTN-200, `docs/trackers/profiles.md`), each with its on/off switch (`profiles/disable`, BTN-830) | the profile in the state database; the default profile of each tracker also into the `env` of the global `settings.json`, for hand sessions and their tracker plugin, unless "Hide from hand sessions" is on (BTN-1498); a Forgejo profile never |
 | the page token `EVEN_KEEL_TOKEN` (the owner key, BTN-1619) | "Sign-in by key" on Sign-in and devices (`PageToken`, `web/src/pages/SettingsSecrets.tsx`) | `.env` |
 | Tally's Postgres (`TALLY_DB_*`, `TALLY_*_PASSWORD`) | "Your own Postgres" on Stats (`stats/tally`, `docs/stats.md`) | `.env` |
+| the state database's Postgres (`EVEN_KEEL_DB_*`, BTN-2163) | "Your own Postgres" on State database (`storage/server`), and the blocked page's form (`/api/storage`, `docs/storage/postgres.md`) | `.env`, applied at the restart the button makes |
 | Tally's classifier (`TALLY_LLM_URL`, `_KEY`, `_MODEL`, `_DICTATION_MODEL`) | "Span classifier" on Stats (`ClassifierSettings`, one "Save", `secrets/update`; a blank key keeps the saved one) | `.env` |
 | the badge's push secret `EVEN_KEEL_BADGE_SECRET` (BTN-915) | the badge's dialog (BTN-917) | `.env` |
 

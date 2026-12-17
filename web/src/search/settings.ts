@@ -125,6 +125,7 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('page', 'attachmentLimit', () => t.shared.attachmentLimit, () => t.shared.attachmentLimitHint),
   entry('signIn', 'allowedHosts', () => t.shared.allowedHosts, () => t.shared.allowedHostsHint),
   entry('signIn', 'ownerKey', () => t.secrets.token, () => t.secrets.tokenHint),
+  entry('database', 'stateDb', () => t.stateDb.where, () => t.stateDb.whereHint, { parts: () => [t.stateDb.modes.local, t.stateDb.modes.server] }),
   entry('backup', 'backupDir', () => t.shared.backupDir, () => t.shared.backupDirHint),
   entry('backup', 'backupKeep', () => t.shared.backupKeep, () => t.shared.backupKeepHint),
   entry('backup', 'memoryMirror', () => t.shared.memoryMirror, () => t.shared.memoryMirrorHint),

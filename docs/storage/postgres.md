@@ -35,7 +35,7 @@ Why: queries run outside the service's event loop, and the server shows them (`p
 `prepareDatabase` (`src/storage/state-files.ts`) with the settings calls `openServerDatabase`:
 
 1. Connect and take the lock. No answer is `storage.serverUnreachable`, a refused sign-in `storage.serverRefused`: both are a `ServerWaitError`, so the page shows them and the start tries again every 3 seconds (`src/storage/startup.ts`).
-2. `serverVersion`: a server older than 15 (`storage.serverOld`), another encoding than UTF8 (`storage.serverEncoding`) or tables of something else (`storage.serverForeign`) block the start until a restart. Tables of extensions do not count.
+2. `serverVersion`: a server older than 15 (`storage.serverOld`), another encoding than UTF8 (`storage.serverEncoding`) or tables of something else (`storage.serverForeign`) block the start; as with a wrong variable (`storage.serverSettings`), the start waits without a timer for the blocked page's form ("From the page" below), which wakes it (`FIXED_BY_FORM`, `src/storage/startup.ts`). Tables of extensions do not count.
 3. An empty database while the folder has a state — `pgdata/` or the files of v0.1 — is `storage.notTransferred`, also waited on: the hub never starts as a new one next to an existing state, and goes on by itself once `to-postgres` has run.
 4. The steps, each in its transaction, with the checked copy before them as in the folder ([`backup.md`](backup.md#before-schema-steps)).
 
@@ -53,9 +53,28 @@ Why: queries run outside the service's event loop, and the server shows them (`p
 
 ## The move
 
-`npm run storage -- to-postgres` (`transferToServer`) reads the rows of the PGlite folder as the backup does, makes the schema of the same version in the empty database and inserts them, all in one transaction, and counts each table. The folder must be free: the service is stopped or waits on `storage.notTransferred`. A database with any table is refused (`storage.serverNotEmpty`, `storage.serverForeign`); the folder is not changed. `fillServer` is the half that the page's move will call (BTN-2163).
+`npm run storage -- to-postgres` (`transferToServer`) reads the rows of the PGlite folder as the backup does, makes the schema of the same version in the empty database and inserts them, all in one transaction, and counts each table. The folder must be free: the service is stopped or waits on `storage.notTransferred`. A database with any table is refused (`storage.serverNotEmpty`, `storage.serverForeign`); the folder's rows are not changed, only its mark `storage.movedTo` = the server is written after the commit (the folder's own marks `storage.moveTo`/`movedTo` are never copied, `withoutMarks`). The page's move runs the same `transferToServer` at the start ("From the page").
 
 Back: `npm run storage -- backup <dir>` writes the server's rows into a PGlite folder with `files/` and `memory/`.
+
+## From the page (BTN-2163)
+
+Settings → State database (`web/src/pages/StateDbSettings.tsx`, group `database` under Hub) shows where this run's state is (`stateDb: 'local' | 'server'` of the state, `src/service/hosting-state.ts`) and the form of `EVEN_KEEL_DB_*`, filled from `state.secrets` without the password; a blank password keeps the one set (`stateDbValues`, `src/storage/move.ts`).
+
+**The move is at the next start, not in the running service.** `storage/server` (`stateDbControl`, `src/service/state-db.ts`) on the folder's database:
+
+1. Connects with the form's values, as the start would (`connectServer`, `serverVersion`): no answer, a refused password, a server older than 15, another encoding or someone else's tables are the start's own codes, and a database of Even Keel is `storage.serverNotEmpty`.
+2. Refuses without a service manager (`canRestart`, `storage.moveNoRestart`) or with an update under way (`updates.running`).
+3. Writes `storage.moveTo` = the server's name into the folder's database, then the five variables through the secrets service; a failed write of `.env` drops the mark.
+4. `Updater.restart()` ([`docs/service/updates.md`](../service/updates.md#restart-mode-btn-2163)): the chains settle, the stop flushes every waiting write.
+
+Any refusal up to step 3 leaves `.env` and the hub as they were. At the start `openServerDatabase` (`src/storage/postgres-open.ts`) sees the empty database next to the folder and, when the folder's `storage.moveTo` names the server of `.env`, moves it with `transferToServer` before anything runs, so no write falls between the copy and the switch; it logs the rows and tables and puts `storage.moved` into the event log. Without the mark an empty database next to a folder is still `storage.notTransferred`.
+
+**A failed move at the start** — no answer, a refused password, a database no longer empty, a failed copy — is a `MoveFailedError` (`storage.moveFailed` with the cause): `src/start.ts` removes `EVEN_KEEL_DB_HOST` from `.env`, opens the folder, drops its `storage.moveTo` and notes the notice for the event log, so the next start does not try again.
+
+**On the server already**, the same command checks the database is the same one (its `storage.owner` equals the running hub's; another or an empty one is `storage.otherServer`), writes only the variables that changed and restarts; nothing changed — nothing happens. `storage/local` is always `storage.backByHand`: the folder is as old as the move, and going back is the guide's copy by `backup`.
+
+**The blocked page's form.** A start blocked on its Postgres (`storage.server*` or `storage.notTransferred`, `ON_SERVER` in `src/storage/move-blocked.ts`) answers `GET /api/storage` with the fields and `back`, and `POST /api/storage` writes `.env` and the process's environment and wakes the start's retry (`src/server.ts`); the page draws the form under the banner (`BlockedStateDbForm`). `mode: 'local'` removes `EVEN_KEEL_DB_HOST`, allowed only while the folder has a database without `storage.movedTo` (`storage.backAfterMove` names the server it went to, no folder is `storage.backByHand`). A variable set outside `.env` is `secrets.outer`. The banner's button of `storage.serverLost` and `storage.moveFailed` leads to the settings group (`noticeFix.ts`).
 
 ## What else differs
 

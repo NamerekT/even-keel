@@ -16,6 +16,7 @@ import { withoutLanding } from './fakeLandings.js'
 import { fakeAnswer, fakeDismissMail } from './fakeChat.js'
 import { fakePackagesCommand } from './fakePackages.js'
 import { fakeSecretsCommand, fakeTally } from './fakeSecrets.js'
+import { fakeStateDbCommand } from './fakeStateDb.js'
 import { fakeProfilesCommand } from './fakeProfiles.js'
 import { fakeGitIdentity, fakeJobCommand } from './fakeCreation.js'
 import { fakeProjectCommand } from './fakeProjects.js'
@@ -352,6 +353,7 @@ export function fakeCommand(state: EvenKeelState, name: string, body: Record<str
     fakeUpdatesCommand(state, name) ??
     fakePackagesCommand(state, name, body) ??
     fakeSecretsCommand(state, name, body) ??
+    fakeStateDbCommand(state, name, body) ??
     fakeProfilesCommand(state, name, body) ??
     fakeNoticesCommand(state, name, body) ??
     fakeNotifyCommand(state, name, body) ??

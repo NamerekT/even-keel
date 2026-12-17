@@ -106,6 +106,10 @@ After a revert the newer release is offered again as "Update": the button is an 
 - `logs/update.json` records both commits and any failure of the rollback. The page shows which rebuild failed and which commit came back, the one a rollback went on to, or that the moved checkout stopped the rollback (`rebuildMoved`), never that the rollback failed.
 - The next green push tries again: the commands after a green main run once per commit ([`docs/ci/layer.md`](../ci/layer.md), "Once per commit"), so a new commit runs them anew.
 
+## Restart mode (BTN-2163)
+
+`Updater.restart()` stops the service and starts the same code again, for a variable read only at the start: the page's state database form (`src/service/state-db.ts`, [`docs/storage/postgres.md`](../storage/postgres.md#from-the-page-btn-2163)) calls it after writing `.env`. It settles the chains as an update does (progress `mode: 'restart'`), then the process runs stop, start, answer (`stepsOf`) with keep-warm ahead of the stop; the target is the running version and commit, a developer's checkout or a package as it is, so none of "Who may" applies but the service manager: `canRestart()` is false in a container or without `serviceControl`, and the form then refuses with `storage.moveNoRestart`. Only a failed stop is rolled back, by start and answer (`rollbackOf`): no code moved. Its record never reaches the page's result (`resultView`) and offers no revert (`previousOf`); what came of it is the event log's, since a failed start leaves no page to show it on.
+
 ## Follow mode (BTN-1275)
 
 A machine elsewhere refused for another API version starts the process itself with the hub's commit as the target (`HubFollower`, `docs/machines/elsewhere.md`, "Catching up after a refusal"), by the steps of the table above. Its answer is the hub's contact in `machine-link.json`, not `/api/state`, and a failure is recorded so the same commit is not tried again.
