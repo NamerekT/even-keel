@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { EXPERIMENTS_VERSION } from './experiments.js'
 import type { FileState } from './load.js'
 import type { MachineRows } from './machine-rows.js'
 import { shipToHub, slices, type MarkStore } from './ship.js'
@@ -18,6 +19,13 @@ class MemoryMarks implements MarkStore {
     const gone = [...this.states.keys()].filter((path) => !paths.includes(path))
     for (const path of gone) this.states.delete(path)
     return gone.length
+  }
+  experiments: string | null = EXPERIMENTS_VERSION
+  async experimentsDone() {
+    return this.experiments
+  }
+  async finishExperiments(version: string) {
+    this.experiments = version
   }
 }
 
@@ -72,6 +80,26 @@ describe('shipToHub', () => {
 
     await shipToHub(homes(), marks, taking, log)
     expect(sent.flatMap((rows) => rows.lines.map((row) => row.uuid))).toEqual(['a'])
+  })
+
+  it('sends the experiment ids of transcripts read before once, alone, and marks it only once the hub took them', async () => {
+    const latch = JSON.stringify({ type: 'atis-latch', atis: 'c924c2659fbf878d', sessionId: 's1' }) + '\n'
+    appendFileSync(file, latch + line('a'))
+    await shipToHub(homes(), marks, taking, log)
+    expect(sent.flatMap((rows) => rows.experiments ?? [])).toEqual([{ sessionId: 's1', agentId: '', atis: 'c924c2659fbf878d', firstSeen: '2026-11-17T10:00:00.000Z' }])
+
+    marks.experiments = null
+    sent = []
+    expect(await shipToHub(homes(), marks, async () => false, log)).toMatchObject({ state: 'away' })
+    expect(marks.experiments).toBeNull()
+
+    expect(await shipToHub(homes(), marks, taking, log)).toMatchObject({ state: 'done', files: 0 })
+    expect(sent.map((rows) => [rows.lines.length, rows.experiments?.length])).toEqual([[0, 1]])
+    expect(marks.experiments).toBe(EXPERIMENTS_VERSION)
+
+    sent = []
+    await shipToHub(homes(), marks, taking, log)
+    expect(sent).toEqual([])
   })
 
   it('drops the marks of transcripts gone from the folders', async () => {

@@ -61,6 +61,8 @@ export interface Entry {
   bridgeSessionId?: string
   customTitle?: string
   aiTitle?: string
+  /** Of an `atis-latch`: the A/B experiment id the CLI put the session into, '' outside any. */
+  atis?: unknown
   content?: unknown
   /** Of a `queue-operation` line: `enqueue`, `dequeue` or `remove`. */
   operation?: string

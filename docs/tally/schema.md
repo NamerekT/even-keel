@@ -4,7 +4,8 @@
 
 ## Tables
 
-- `lines` — rows with a `uuid`: session, agent, type, time. Service rows without a `uuid` (`ai-title`, `custom-title`, `queue-operation`, `file-history-*` …) are not stored; only session titles are taken from them.
+- `lines` — rows with a `uuid`: session, agent, type, time. Service rows without a `uuid` (`ai-title`, `custom-title`, `queue-operation`, `file-history-*` …) are not stored; only session titles and experiment ids (`atis-latch`) are taken from them.
+- `session_experiments` (migration step 31) — the CLI's A/B experiment id of each session, one row a value ([below](#experiment-ids-btn-2166)).
 - `line_raws` — the compressed raw row `raw jsonb` of each `lines` row, by its `uuid` (migration step 22; how it is compressed: [`collector.md`](collector.md#compressing-raw-rows-srccompactts)). It is apart so that a read of the narrow columns does not pull the JSON into the cache, and Postgres does with 512 MB of `shared_buffers` (`tally/deploy/README.md`). Only reparsing reads it: the one-time backfills (`MESSAGE_EFFORTS`, the `session_activity` projection, `backfillLeakInputs`) and the audit's deeper queries, joined by `uuid`. A batch writes both tables in one statement, the raw only for a row `lines` took; a machine's batch keeps `raw` in `LineRow`, and the hub splits it.
 - `session_activity` (migration step 21) — the ordered inputs of Claude's signs, turns, steps and classifier excerpts: prompt candidates, short text, tool commands, result outcomes, background job ids. A batch writes them only for newly inserted `uuid`s, in the transaction that writes `lines`. `compaction_nodes`, filled by an insert trigger on `line_raws`, keeps boundary counters, summary lengths and attachment parents, so a summary and its boundary may come in different batches or out of order.
 - `messages` — one API response (`message.id`). The CLI writes a response as several `assistant` rows, one block per row with a repeated `usage`, and the final `output_tokens` is in the last; merging takes the larger value of each kind of token and the earlier time. Columns:
@@ -66,3 +67,28 @@ A response's own task comes from its branch `<key>-<number>/…`, else from its 
 3. **Its responses' tasks.** A task counts when a response's branch named it, when it is the task of the session's first response, or when more than half of the responses have it (migration step 23); the earliest such task is the session's. So a folder alone gives its task only to a session that started there or spent most of its responses there: a manual session in the main checkout that ran a few commands in a task's worktree gets no task from it, and its responses there count for no task either.
 4. **A task named in the titles** replaces that one when the session's custom title, generated title or `prompt` (looked at in that order) names tasks of the same project but not that task: the first one named wins. A manual session in a checkout left on a task branch often works on another task (CBL-157 had 23 sessions of ten other tasks, $406, on its branch).
 5. **A moved task**: an old id of `task_moves` gives the new one.
+
+## Experiment ids (BTN-2166)
+
+The Claude CLI writes `{"type":"atis-latch","atis":"<16 hex>","sessionId":…}` before every prompt: the A/B experiment the session is in, `''` outside any. The line has neither `uuid` nor time, so `session_experiments` keeps one row a value of a session (`session_id`, `agent_id` — `''` for the main thread, `atis`) with `first_seen`, the earliest moment it was seen: the time of the next row of the same read chunk, else of the row before the latch, else null.
+
+- `''` is a session outside any experiment; no row at all is a session of a CLI too old to write the line.
+- A value that changes mid-session is a new row; a return to an earlier value keeps the earlier `first_seen`, so the latest row by `first_seen` is a response's value except after such a return.
+- Machines send the rows with the rest (`MachineRows.experiments`); a machine of older code sends none, and the hub takes its posts as before.
+
+Opus 5.5 by experiment over the last 30 days, each response under the latest value its session had seen by then:
+
+```sql
+select coalesce(nullif(e.atis, ''), '(none)') as atis, count(*) as responses, count(distinct m.session_id) as sessions,
+       round(avg(m.output)) as output_per_response
+from messages m
+join lateral (
+  select x.atis from session_experiments x
+  where x.session_id = m.session_id and (x.first_seen is null or x.first_seen <= m.at)
+  order by x.first_seen desc nulls last limit 1
+) e on true
+where m.model like 'claude-opus-5-5%' and m.at >= now() - interval '30 days'
+group by 1 order by responses desc;
+```
+
+A session without a row drops out of the `join`; a `left join lateral … on true` keeps it under null.

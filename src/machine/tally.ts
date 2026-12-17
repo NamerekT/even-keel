@@ -2,6 +2,7 @@ import type { PGlite } from '@electric-sql/pglite'
 import type { AccountHome } from '../account/homes.js'
 import type { FileState } from '../../tally/src/load.js'
 import { shipToHub, type MarkStore, type SendRows, type ShipResult } from '../../tally/src/ship.js'
+import { machineValue, setMachineValue } from './state.js'
 
 // The Tally collector of a machine elsewhere (BTN-1280, `docs/tally.md`, "Machines elsewhere"): it reads the machine's
 // transcripts and sends the rows to the hub, which writes them; the read marks stay here, in the machine's database.
@@ -34,6 +35,11 @@ export function machineMarks(db: PGlite): MarkStore {
       const result = await db.query('delete from tally_files where not (path = any($1::text[]))', [paths])
       return result.affectedRows ?? 0
     },
+    experimentsDone: async () => {
+      const value = await machineValue(db, 'tally.experiments')
+      return typeof value === 'string' ? value : null
+    },
+    finishExperiments: (version) => setMachineValue(db, 'tally.experiments', version),
   }
 }
 

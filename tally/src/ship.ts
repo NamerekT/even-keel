@@ -1,5 +1,6 @@
 import type { AccountHome } from '../../src/account/homes.js'
 import { copilotSources, loadCopilot } from './copilot.js'
+import { backfillExperiments } from './experiments.js'
 import { loadFile, loadRollout, type FileState, type Source, type Store } from './load.js'
 import { noRows, rowsOf, type MachineRows } from './machine-rows.js'
 import { loadOpenCode, openCodeSources } from './opencode.js'
@@ -19,6 +20,9 @@ export interface MarkStore {
   mark(file: FileState): Promise<void>
   /** Drops the marks of every other path; the number dropped. */
   forgetExcept(paths: string[]): Promise<number>
+  /** The version the experiment ids' backfill finished at (BTN-2166), null before any. */
+  experimentsDone(): Promise<string | null>
+  finishExperiments(version: string): Promise<void>
 }
 
 /** `true` — the hub wrote the rows; `false` — it did not take them now (no link, Tally off there, a failed write). */
@@ -69,6 +73,20 @@ export async function shipToHub(homes: AccountHome[], marks: MarkStore, send: Se
     }
   }
   const forgotten = await marks.forgetExcept(loads.map(([path]) => path))
+  try {
+    await backfillExperiments(sources, {
+      done: () => marks.experimentsDone(),
+      finish: (version) => marks.finishExperiments(version),
+      write: async (batch) => {
+        for (const part of slices({ ...empty(), experiments: [...batch.experiments.values()] }, SHIP_POST_BYTES)) {
+          if (!(await send(part))) throw new HubAway()
+        }
+      },
+    }, chunkBytes, log)
+  } catch (error) {
+    if (error instanceof HubAway) return { state: 'away', files, lines }
+    throw error
+  }
   return { state: 'done', files, lines, failed, forgotten }
 }
 
@@ -78,15 +96,15 @@ export function slices(rows: MachineRows, limit: number): MachineRows[] {
   const parts: MachineRows[] = []
   let part = empty()
   let size = 0
-  for (const name of ['sessions', 'messages', 'lines', 'calls', 'results'] as const) {
-    for (const row of rows[name]) {
+  for (const name of ['sessions', 'messages', 'lines', 'calls', 'results', 'experiments'] as const) {
+    for (const row of rows[name] ?? []) {
       const length = JSON.stringify(row).length
       if (size > 0 && size + length > limit) {
         parts.push(part)
         part = empty()
         size = 0
       }
-      ;(part[name] as object[]).push(row)
+      ;(part[name] as object[] | undefined)!.push(row)
       size += length
     }
   }
@@ -94,4 +112,4 @@ export function slices(rows: MachineRows, limit: number): MachineRows[] {
   return parts
 }
 
-const empty = (): MachineRows => ({ lines: [], messages: [], calls: [], results: [], sessions: [] })
+const empty = (): MachineRows => ({ lines: [], messages: [], calls: [], results: [], sessions: [], experiments: [] })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BatchBuilder, errorKindOf, launchMap } from './parse.js'
+import { BatchBuilder, batchSize, emptyBatch, errorKindOf, launchMap } from './parse.js'
 
 const base = {
   sessionId: 's1',
@@ -218,5 +218,58 @@ describe('BatchBuilder sessions', () => {
   it('ignores broken lines', () => {
     const batch = build(['{"type":"assistant"', '', '[1,2]'])
     expect(batch.lines.size + batch.messages.size + batch.sessions.size).toBe(0)
+  })
+})
+
+describe('BatchBuilder experiments', () => {
+  const latch = (atis: unknown, sessionId = 's1') => JSON.stringify({ type: 'atis-latch', atis, sessionId })
+  const user = (uuid: string, at: string) => JSON.stringify({ ...base, type: 'user', uuid, timestamp: at, message: { role: 'user', content: 'hi' } })
+
+  it('keeps each value of a session once, at the time of the row after its first latch', () => {
+    const batch = build([
+      latch('c924c2659fbf878d'),
+      user('u1', '2026-12-11T10:00:00.000Z'),
+      latch('c924c2659fbf878d'),
+      user('u2', '2026-12-11T11:00:00.000Z'),
+      latch('079c63a00e36ef83'),
+      user('u3', '2026-12-11T12:00:00.000Z'),
+    ])
+    expect([...batch.experiments.values()]).toEqual([
+      { sessionId: 's1', agentId: '', atis: 'c924c2659fbf878d', firstSeen: '2026-12-11T10:00:00.000Z' },
+      { sessionId: 's1', agentId: '', atis: '079c63a00e36ef83', firstSeen: '2026-12-11T12:00:00.000Z' },
+    ])
+    expect(batch.lines.size).toBe(3)
+  })
+
+  it('keeps an empty id: the session is outside any experiment', () => {
+    const batch = build([latch(''), user('u1', '2026-12-11T10:00:00.000Z')])
+    expect([...batch.experiments.values()]).toEqual([{ sessionId: 's1', agentId: '', atis: '', firstSeen: '2026-12-11T10:00:00.000Z' }])
+  })
+
+  it('takes the time of the row before a latch that ends the batch, and none without one', () => {
+    expect([...build([user('u1', '2026-12-11T10:00:00.000Z'), latch('c924c2659fbf878d')]).experiments.values()][0]!.firstSeen).toBe('2026-12-11T10:00:00.000Z')
+    expect([...build([latch('c924c2659fbf878d')]).experiments.values()][0]!.firstSeen).toBeNull()
+  })
+
+  it('never moves a value of an earlier batch to a later time', () => {
+    const builder = new BatchBuilder({ account: 'global', launches: launchMap([]) })
+    builder.push(latch('c924c2659fbf878d'))
+    const first = builder.batch
+    builder.batch = emptyBatch()
+    builder.push(user('u1', '2026-12-11T10:00:00.000Z'))
+    expect([...first.experiments.values()][0]!.firstSeen).toBeNull()
+    expect(builder.batch.experiments.size).toBe(0)
+  })
+
+  it('skips a latch without a session or a string id', () => {
+    const batch = build([latch(42), JSON.stringify({ type: 'atis-latch', atis: 'c924c2659fbf878d' })])
+    expect(batch.experiments.size).toBe(0)
+  })
+
+  it('reads only experiments for the backfill', () => {
+    const builder = new BatchBuilder({ account: 'global', launches: launchMap([]), experimentsOnly: true })
+    for (const line of [latch('c924c2659fbf878d'), user('u1', '2026-12-11T10:00:00.000Z'), assistant('u2', '2026-12-11T10:00:01.000Z', [], usage)]) builder.push(line)
+    expect([...builder.batch.experiments.values()]).toEqual([{ sessionId: 's1', agentId: '', atis: 'c924c2659fbf878d', firstSeen: '2026-12-11T10:00:00.000Z' }])
+    expect(batchSize(builder.batch)).toBe(1)
   })
 })

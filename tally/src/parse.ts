@@ -82,12 +82,24 @@ export interface SessionRow {
   lastAt: string | null
 }
 
+/**
+ * A value of the CLI's A/B experiment id of a session (`atis-latch`, BTN-2166): '' is outside any experiment.
+ * `firstSeen` — the time of the row after the latch, or of the row before it when the batch ends first.
+ */
+export interface ExperimentRow {
+  sessionId: string
+  agentId: string
+  atis: string
+  firstSeen: string | null
+}
+
 export interface Batch extends RuleRows {
   lines: Map<string, LineRow>
   messages: Map<string, MessageRow>
   calls: Map<string, CallRow>
   results: Map<string, ResultRow>
   sessions: Map<string, SessionRow>
+  experiments: Map<string, ExperimentRow>
 }
 
 export interface Launch {
@@ -100,6 +112,8 @@ export interface ParseContext {
   launches: ReadonlyMap<string, Launch>
   rules?: RuleContext
   rulesOnly?: boolean
+  /** Only the experiment ids: the one-time backfill of transcripts read before they were parsed. */
+  experimentsOnly?: boolean
 }
 
 /** A fix or carry session is named by its episode (`ABC-FIX.3`), the row the chain shows it in (BTN-1955). */
@@ -114,12 +128,12 @@ export function launchMap(entries: LaunchEntry[]): Map<string, Launch> {
 }
 
 export function emptyBatch(): Batch {
-  return { lines: new Map(), messages: new Map(), calls: new Map(), results: new Map(), sessions: new Map(), ...emptyRuleRows() }
+  return { lines: new Map(), messages: new Map(), calls: new Map(), results: new Map(), sessions: new Map(), experiments: new Map(), ...emptyRuleRows() }
 }
 
 export function batchSize(batch: Batch): number {
   return (
-    batch.lines.size + batch.messages.size + batch.calls.size + batch.results.size + batch.sessions.size +
+    batch.lines.size + batch.messages.size + batch.calls.size + batch.results.size + batch.sessions.size + batch.experiments.size +
     batch.ruleTexts.size + batch.ruleSeen.size + batch.ruleEdits.size + batch.ruleVersions.size
   )
 }
@@ -127,6 +141,10 @@ export function batchSize(batch: Batch): number {
 export class BatchBuilder {
   batch = emptyBatch()
   private readonly rules: RuleCollector | null
+  private lastAt: string | null = null
+  // Latches of the current batch still waiting for the time of the next row.
+  private waiting: ExperimentRow[] = []
+  private waitingIn: Batch | null = null
 
   constructor(private readonly context: ParseContext) {
     this.rules = context.rules === undefined ? null : new RuleCollector(context.rules)
@@ -135,6 +153,8 @@ export class BatchBuilder {
   push(text: string): void {
     const entry = parseEntry(text)
     if (entry === undefined) return
+    this.noteExperiment(entry)
+    if (this.context.experimentsOnly === true) return
     this.rules?.push(this.batch, entry)
     if (this.context.rulesOnly === true) return
     const sessionId = str(entry.sessionId)
@@ -250,6 +270,28 @@ export class BatchBuilder {
       if (row.firstAt === null || at < row.firstAt) row.firstAt = at
       if (row.lastAt === null || at > row.lastAt) row.lastAt = at
     }
+  }
+
+  // The line has no time of its own: it comes right before a prompt, so the row after it gives the moment.
+  private noteExperiment(entry: Entry): void {
+    if (this.waitingIn !== this.batch) {
+      this.waiting = []
+      this.waitingIn = this.batch
+    }
+    const at = str(entry.timestamp)
+    if (at !== null) {
+      for (const row of this.waiting) row.firstSeen = at
+      this.waiting = []
+      this.lastAt = at
+    }
+    const sessionId = str(entry.sessionId)
+    if (entry.type !== 'atis-latch' || sessionId === null || typeof entry.atis !== 'string') return
+    const agentId = str(entry.agentId) ?? ''
+    const key = `${sessionId}\u0000${agentId}\u0000${entry.atis}`
+    if (this.batch.experiments.has(key)) return
+    const row: ExperimentRow = { sessionId, agentId, atis: entry.atis, firstSeen: this.lastAt }
+    this.batch.experiments.set(key, row)
+    this.waiting.push(row)
   }
 
   private taskOf(entry: Entry, sessionId: string | null): string | null {

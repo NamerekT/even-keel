@@ -15,7 +15,7 @@ import type { Snapshot } from './limits.js'
 import type { FileState, Store } from './load.js'
 import { machineAccount, type MachineRows } from './machine-rows.js'
 import type { TaskRecord, TimeReport } from './huly.js'
-import type { Batch, Launch, MessageRow } from './parse.js'
+import type { Batch, ExperimentRow, Launch, MessageRow } from './parse.js'
 import { snake } from './db-base.js'
 import { RuleStore } from './db-rules.js'
 import type { Sign, SignKind, Span } from './signs.js'
@@ -118,7 +118,7 @@ export class TallyDb extends RuleStore implements Store {
   }
 
   /** `machine` is a column of the row: empty on the hub's own rows, which never carry it. */
-  private async writeRows(batch: Pick<Batch, 'lines' | 'messages' | 'calls' | 'results' | 'sessions'> | MachineRows): Promise<void> {
+  private async writeRows(batch: Pick<Batch, 'lines' | 'messages' | 'calls' | 'results' | 'sessions' | 'experiments'> | MachineRows): Promise<void> {
     const lines = [...batch.lines.values()]
     if (lines.length > 0) {
       const inserted = await this.client.query<{ uuid: string }>(
@@ -189,6 +189,17 @@ export class TallyDb extends RuleStore implements Store {
          first_at = least(sessions.first_at, excluded.first_at),
          last_at = greatest(sessions.last_at, excluded.last_at)`,
       batch.sessions,
+    )
+    await this.writeExperiments(batch.experiments ?? [])
+  }
+
+  /** The experiment ids of sessions (BTN-2166): a value seen again keeps its earliest moment. */
+  async writeExperiments(rows: Map<string, ExperimentRow> | ExperimentRow[]): Promise<void> {
+    await this.upsert(
+      `insert into session_experiments (session_id, agent_id, atis, first_seen)
+       select * from jsonb_to_recordset($1::jsonb) as x(session_id text, agent_id text, atis text, first_seen timestamptz)
+       on conflict (session_id, agent_id, atis) do update set first_seen = least(session_experiments.first_seen, excluded.first_seen)`,
+      rows,
     )
   }
 
