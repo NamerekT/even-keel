@@ -89,6 +89,7 @@ export const sharedRu = {
   page: 'Интерфейс',
   signIn: 'Вход и устройства',
   machines: 'Машины',
+  database: 'База состояния',
   backup: 'Резервные копии',
   backupCopies: 'Копии',
   backupDir: 'Папка копий',

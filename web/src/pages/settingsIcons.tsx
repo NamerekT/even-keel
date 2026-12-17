@@ -6,6 +6,7 @@ import {
   ChecklistIcon,
   ChipIcon,
   ColumnsIcon,
+  DatabaseIcon,
   KeyIcon,
   OrderIcon,
   PageBannerIcon,
@@ -46,6 +47,7 @@ export const SHARED_ICONS: Record<SharedGroupId, Icon> = {
   notices: PageBannerIcon,
   page: SystemThemeIcon,
   signIn: KeyIcon,
+  database: DatabaseIcon,
   backup: ArchiveIcon,
   stats: StatsChartIcon,
 }

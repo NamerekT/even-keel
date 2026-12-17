@@ -191,6 +191,16 @@ export function ArchiveIcon() {
   )
 }
 
+/** A database: a cylinder of two layers (BTN-2163). */
+export function DatabaseIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <ellipse cx="8" cy="4" rx="5" ry="1.75" />
+      <path d="M3 4v8c0 .97 2.24 1.75 5 1.75s5-.78 5-1.75V4M3 8c0 .97 2.24 1.75 5 1.75S13 8.97 13 8" />
+    </svg>
+  )
+}
+
 /** Search: a magnifier. */
 export function SearchIcon() {
   return (

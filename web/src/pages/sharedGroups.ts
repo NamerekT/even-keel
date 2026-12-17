@@ -26,6 +26,8 @@ export const GROUPS = [
   { id: 'page', keys: ['language', 'attachmentLimit', 'updatesCheck', 'updatesNotify'] },
   // The page's names go through the draft; passkeys, devices and the owner key (BTN-1619) are each sent at once.
   { id: 'signIn', keys: ['allowedHosts'] },
+  // Where the state database is (BTN-2163): checked and applied with a restart on its own, no draft.
+  { id: 'database', keys: [] },
   { id: 'backup', keys: ['backupDir', 'backupKeep', 'memoryMirror'] },
   { id: 'stats', keys: ['minTasks', 'minSessions', 'days', 'otherBelow', 'moves'] },
 ] as const
@@ -37,6 +39,6 @@ export const SECTIONS = [
   { id: 'connections', groups: ['trackers', 'models', 'launch', 'packages', 'machines'] },
   { id: 'work', groups: ['chain', 'rules', 'sessions', 'ci'] },
   { id: 'alerts', groups: ['notify', 'notices'] },
-  { id: 'hub', groups: ['page', 'signIn', 'backup', 'stats'] },
+  { id: 'hub', groups: ['page', 'signIn', 'database', 'backup', 'stats'] },
 ] as const satisfies readonly { id: string; groups: readonly GroupId[] }[]
 export type SectionId = (typeof SECTIONS)[number]['id']

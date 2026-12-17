@@ -10,6 +10,7 @@ import { sessionRu } from './session-ru.js'
 import { ciRu, ciKindsRu } from './ci-ru.js'
 import { chatsRu } from './chats-ru.js'
 import { badgeRu } from './badge-ru.js'
+import { stateDbRu } from './state-db-ru.js'
 import { leaksRu } from './leaks-ru.js'
 import { profilesRu } from './profiles-ru.js'
 import { demoRu } from './demo-ru.js'
@@ -389,6 +390,7 @@ export const ru = {
   ci: ciRu,
   chats: chatsRu,
   badge: badgeRu,
+  stateDb: stateDbRu,
   leaks: leaksRu,
   cache: {
     ttl: { '5m': '5 мин', '30m': '30 мин', '1h': '1 ч' },

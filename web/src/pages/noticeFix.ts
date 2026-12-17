@@ -4,7 +4,7 @@ import type { EvenKeelState } from '../../../src/state.js'
 import { fieldOf, type FieldError } from './settingsField.js'
 
 type ProjectTab = 'repo' | 'tracker' | 'sessions' | 'machines' | 'ci'
-type SharedTab = 'chain' | 'trackers' | 'models' | 'launch' |'sessions' | 'ci' | 'page' | 'signIn' | 'machines' | 'backup' | 'stats'
+type SharedTab = 'chain' | 'trackers' | 'models' | 'launch' |'sessions' | 'ci' | 'page' | 'signIn' | 'machines' | 'database' | 'backup' | 'stats'
 
 /**
  * Where the page fixes what a notice reports: a tab of a project's settings (`project` — the project a config error
@@ -47,6 +47,9 @@ const SIGN_IN: NoticeFix = { to: 'shared', tab: 'signIn' }
 const ACCOUNTS: NoticeFix = { to: 'accounts' }
 
 const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
+  // The state database's Postgres (BTN-2163): its address and password are fixed in its settings.
+  'storage.serverLost': { to: 'shared', tab: 'database' },
+  'storage.moveFailed': { to: 'shared', tab: 'database' },
   'storage.backupFailed': { to: 'shared', tab: 'backup' },
   'storage.backupCheckFailed': { to: 'shared', tab: 'backup' },
   'memory.mirrorPrivate': { to: 'shared', tab: 'backup' },
@@ -166,6 +169,7 @@ const SHARED_TABS: Record<Exclude<SharedTab, 'trackers'>, readonly string[]> = {
   page: ['language', 'attachmentLimit'],
   signIn: ['allowedHosts'],
   machines: ['machinesAddress'],
+  database: [],
   backup: ['backupDir', 'backupKeep', 'backup', 'memoryMirror'],
   stats: ['stats'],
 }

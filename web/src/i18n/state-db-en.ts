@@ -1,0 +1,32 @@
+import type { stateDbRu } from './state-db-ru.js'
+
+export const stateDbEn: typeof stateDbRu = {
+  where: 'Where the state is kept',
+  whereHint: 'The chains\' queue, the sessions, the settings and the tracker keys live in this database.',
+  modes: { local: 'Built-in', server: 'Your own Postgres' },
+  modeHints: {
+    local: 'A database in Even Keel\'s state folder. Nothing to set up.',
+    server: 'PostgreSQL 15 or newer, an empty UTF8 database. Even Keel moves its state there at a restart.',
+  },
+  current: 'in use',
+  host: 'Host',
+  port: 'Port',
+  database: 'Database',
+  user: 'User',
+  password: 'Password',
+  passwordKept: 'keep the one set',
+  warning: 'The tracker keys and tokens lie in this database in plain text: let only a closed network reach it.',
+  moveNote: 'Even Keel checks the database, waits for the chains as an update does, restarts and moves its state there at the start.',
+  changeNote: 'Only the address, the user or the password of the same database. Even Keel checks it and restarts.',
+  move: 'Check and move',
+  change: 'Check and restart',
+  checking: 'Checking…',
+  backNote: 'Going back to the built-in database is done by hand: the copy in the folder is as old as the move.',
+  backGuide: 'How to go back',
+  cancel: 'Cancel',
+  blockedTitle: 'State database',
+  blockedSave: 'Save and try again',
+  blockedBack: 'Back to the built-in database',
+  blockedBackHint: 'The state in the folder was never moved out, so Even Keel can go back to it.',
+  blockedSaved: 'Saved; Even Keel tries again.',
+}

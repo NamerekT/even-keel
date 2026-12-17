@@ -89,6 +89,7 @@ export const sharedEn = {
   page: 'Interface',
   signIn: 'Sign-in and devices',
   machines: 'Machines',
+  database: 'State database',
   backup: 'Backups',
   backupCopies: 'Copies',
   backupDir: 'Copies folder',

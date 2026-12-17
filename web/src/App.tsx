@@ -41,6 +41,7 @@ import { StatusPage } from './pages/StatusPage.js'
 import { StatsPage } from './stats/StatsPage.js'
 import { LeaksPage } from './leaks/LeaksPage.js'
 import { ToolsPage } from './tools/ToolsPage.js'
+import { BlockedStateDbForm } from './pages/StateDbSettings.js'
 import { ROUTES, type RouteId } from './routes.js'
 
 /** The page of each route of `ROUTES`; a new route without one here does not compile. */
@@ -89,6 +90,8 @@ export function App() {
             {command !== undefined && <CommandBlock command={command} className="banner__command" />}
           </div>
         </div>
+        {/* The state database's Postgres refused or is unreachable (BTN-2163): its fields are fixed here. */}
+        {blocked.code.startsWith('storage.') && <BlockedStateDbForm key={JSON.stringify(blocked)} />}
       </div>
     )
   }

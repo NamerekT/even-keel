@@ -1,0 +1,63 @@
+/* The state database's Postgres (BTN-2163): host and port on one line, the rest each on its own. */
+.state-db {
+  display: grid;
+  grid-template-columns: 1fr 7em;
+  gap: var(--space-12);
+  max-width: 560px;
+}
+
+.state-db__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.state-db__warning,
+.state-db__field--name,
+.state-db__field--user,
+.state-db__field--password,
+.state-db__actions,
+.state-db__failure {
+  grid-column: 1 / -1;
+}
+
+.state-db__warning {
+  font-size: var(--text-13);
+}
+
+.state-db__label {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.state-db__failure {
+  margin: 0;
+}
+
+/* The way back to the built-in database: what it takes, and its button beside. */
+.state-db__back {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  max-width: 560px;
+}
+
+.state-db__state {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.state-db__saved {
+  max-width: 560px;
+  background: var(--surface-muted);
+  font-size: var(--text-13);
+}
+
+/* Under the banner of the page blocked on its database: one card in the middle of the page. */
+.state-db-blocked {
+  width: min(640px, 100% - 2 * var(--space-16));
+  margin: var(--space-24) auto;
+}

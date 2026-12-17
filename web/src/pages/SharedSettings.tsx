@@ -76,6 +76,7 @@ import { SettingsProfiles } from './SettingsProfiles.js'
 import { ClassifierSettings } from './SettingsSecrets.js'
 import { SignInSettings } from './SignInSettings.js'
 import { TallySettings } from './TallyChoice.js'
+import { StateDbSettings } from './StateDbSettings.js'
 import { NoticeSettings } from './NoticeSettings.js'
 import { BackupStatus } from './BackupStatus.js'
 import { PackageCatalog } from '../tools/PackageCatalog.js'
@@ -635,6 +636,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
         </Section>
       </>
     ),
+    database: () => <StateDbSettings state={state} />,
     backup: () => (
       <>
         <BackupStatus state={state} />
@@ -752,8 +754,8 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             {ruled.length > 0 && <RuleScopes ruled={ruled} value={ruledOpen === undefined ? 'rules' : tab} dirty={dirty('rules')} onOpen={setOpen} />}
             {ruledOpen !== undefined ? <ProfileRules key={ruledOpen.id} state={state} profile={ruledOpen} /> : draftForm(false)}
           </section>
-        ) : open === 'trackers' || open === 'notify' || open === 'notices' || open === 'packages' || open === 'signIn' || open === 'stats' ? (
-          // Every profile, notification, notice switch and package change is applied on its own, so the tab is not a form; Tally's place and its classifier, a passkey or a device are applied on their own, beside the draft.
+        ) : open === 'trackers' || open === 'notify' || open === 'notices' || open === 'packages' || open === 'signIn' || open === 'database' || open === 'stats' ? (
+          // Every profile, notification, notice switch and package change is applied on its own, so the tab is not a form; Tally's place and its classifier, a passkey or a device, the state database's place are applied on their own, beside the draft.
           <section key={open} className="settings__form settings-page__form" aria-labelledby="settings-group">
             {groupTitle(open)}
             {open === 'stats' ? (
