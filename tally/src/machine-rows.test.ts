@@ -78,6 +78,7 @@ it('refuses rows of another shape whole', () => {
   expect(isMachineRows({ ...rows(), messages: [1] })).toBe(false)
   expect(isMachineRows(null)).toBe(false)
   expect(isMachineRows({ ...rows(), experiments: 'nope' })).toBe(false)
+  expect(isMachineRows({ ...rows(), promptShapes: [1] })).toBe(false)
 })
 
 it('takes the rows of a machine of older code, without experiment ids', async () => {

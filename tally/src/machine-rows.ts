@@ -1,9 +1,10 @@
 import type { Batch, CallRow, ExperimentRow, LineRow, MessageRow, ResultRow, SessionRow } from './parse.js'
+import type { PromptBlockRow, PromptShapeRow, SessionShapeRow } from './shapes.js'
 
 /**
  * What a machine elsewhere sends its hub of one read chunk (BTN-1280, `docs/tally.md`, "Machines elsewhere"): the rows
  * its loaders parsed. No rule rows: a machine's own environment is its administrator's, not the hub's rule history.
- * `experiments` (BTN-2166) is absent from a machine of older code.
+ * `experiments` (BTN-2166) and the prompt shapes (BTN-2167) are absent from a machine of older code.
  */
 export interface MachineRows {
   lines: LineRow[]
@@ -12,6 +13,9 @@ export interface MachineRows {
   results: ResultRow[]
   sessions: SessionRow[]
   experiments?: ExperimentRow[]
+  promptBlocks?: PromptBlockRow[]
+  promptShapes?: PromptShapeRow[]
+  sessionShapes?: SessionShapeRow[]
 }
 
 export function rowsOf(batch: Batch): MachineRows {
@@ -21,12 +25,22 @@ export function rowsOf(batch: Batch): MachineRows {
     calls: [...batch.calls.values()],
     results: [...batch.results.values()],
     sessions: [...batch.sessions.values()],
+    ...serviceRowsOf(batch),
+  }
+}
+
+/** Only the service rows of a batch: what the backfill sends. */
+export function serviceRowsOf(batch: Batch): Pick<MachineRows, (typeof OPTIONAL)[number]> {
+  return {
     experiments: [...batch.experiments.values()],
+    promptBlocks: [...batch.promptBlocks.values()],
+    promptShapes: [...batch.promptShapes.values()],
+    sessionShapes: [...batch.sessionShapes.values()],
   }
 }
 
 export const noRows = (rows: MachineRows): boolean =>
-  rows.lines.length + rows.messages.length + rows.calls.length + rows.results.length + rows.sessions.length + (rows.experiments?.length ?? 0) === 0
+  [...LISTS, ...OPTIONAL].every((name) => (rows[name]?.length ?? 0) === 0)
 
 /**
  * The account of a machine's row in the hub's database: `global` there is another folder than the hub's `global`, and
@@ -35,7 +49,8 @@ export const noRows = (rows: MachineRows): boolean =>
 export const machineAccount = (account: string, machine: string): string => `${account}@${machine}`
 
 const LISTS = ['lines', 'messages', 'calls', 'results', 'sessions'] as const
-const OPTIONAL = ['experiments'] as const
+/** In the order a post carries them: a shape's blocks before the shape, the shape before a session's use of it. */
+export const OPTIONAL = ['experiments', 'promptBlocks', 'promptShapes', 'sessionShapes'] as const
 
 /** The rows as they came over the wire: every list an array of objects; anything else is refused whole. */
 export function isMachineRows(value: unknown): value is MachineRows {

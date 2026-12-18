@@ -87,9 +87,9 @@ export async function loadRules(path: string, write: (batch: Batch) => Promise<v
 }
 
 // Re-reads a whole transcript for experiment ids only (BTN-2166), without touching its read state.
-export async function loadExperiments(path: string, write: (batch: Batch) => Promise<void>, context: ParseContext, chunkBytes: number): Promise<number> {
+export async function loadServiceRows(path: string, write: (batch: Batch) => Promise<void>, context: ParseContext, chunkBytes: number): Promise<number> {
   const { size } = await stat(path)
-  return readChunks(path, 0, size, chunkBytes, { ...context, experimentsOnly: true }, (batch) => write(batch))
+  return readChunks(path, 0, size, chunkBytes, { ...context, serviceOnly: true }, (batch) => write(batch))
 }
 
 async function readChunks(

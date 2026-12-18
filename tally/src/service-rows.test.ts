@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { backfillExperiments, EXPERIMENTS_VERSION, type ExperimentsBackfill } from './experiments.js'
+import { backfillServiceRows, SERVICE_ROWS_VERSION, type ServiceRowsBackfill } from './service-rows.js'
 import type { ExperimentRow } from './parse.js'
 
 let dir: string
@@ -20,7 +20,7 @@ const transcript = (name: string, atis: string) => {
   return { path, account: 'global' }
 }
 
-function memory(done: string | null = null): ExperimentsBackfill & { rows: ExperimentRow[]; mark: string | null } {
+function memory(done: string | null = null): ServiceRowsBackfill & { rows: ExperimentRow[]; mark: string | null } {
   const store = {
     rows: [] as ExperimentRow[],
     mark: done,
@@ -39,15 +39,15 @@ it('reads every transcript once for its experiment ids, skipping a file it canno
   const store = memory()
   const logged: string[] = []
   const sources = [transcript('s1', 'c924c2659fbf878d'), { path: join(dir, 'gone.jsonl'), account: 'global' }, transcript('s2', '')]
-  expect(await backfillExperiments(sources, store, 1024, (line) => logged.push(line))).toBe(true)
+  expect(await backfillServiceRows(sources, store, 1024, (line) => logged.push(line))).toBe(true)
   expect(store.rows.map((row) => [row.sessionId, row.atis, row.firstSeen])).toEqual([
     ['s1', 'c924c2659fbf878d', '2026-12-11T10:00:00.000Z'],
     ['s2', '', '2026-12-11T10:00:00.000Z'],
   ])
-  expect(store.mark).toBe(EXPERIMENTS_VERSION)
+  expect(store.mark).toBe(SERVICE_ROWS_VERSION)
   expect(logged.some((line) => line.includes('gone.jsonl'))).toBe(true)
 
-  expect(await backfillExperiments(sources, store, 1024, () => {})).toBe(false)
+  expect(await backfillServiceRows(sources, store, 1024, () => {})).toBe(false)
   expect(store.rows).toHaveLength(2)
 })
 
@@ -56,6 +56,6 @@ it('stops before the mark when a write fails, for the next run', async () => {
   store.write = async () => {
     throw new Error('the hub is away')
   }
-  await expect(backfillExperiments([transcript('s1', 'c924c2659fbf878d')], store, 1024, () => {})).rejects.toThrow('the hub is away')
+  await expect(backfillServiceRows([transcript('s1', 'c924c2659fbf878d')], store, 1024, () => {})).rejects.toThrow('the hub is away')
   expect(store.mark).toBeNull()
 })

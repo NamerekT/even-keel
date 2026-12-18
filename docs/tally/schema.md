@@ -4,8 +4,9 @@
 
 ## Tables
 
-- `lines` — rows with a `uuid`: session, agent, type, time. Service rows without a `uuid` (`ai-title`, `custom-title`, `queue-operation`, `file-history-*` …) are not stored; only session titles and experiment ids (`atis-latch`) are taken from them.
+- `lines` — rows with a `uuid`: session, agent, type, time. Service rows without a `uuid` (`ai-title`, `custom-title`, `queue-operation`, `file-history-*` …) are not stored; only session titles, experiment ids (`atis-latch`) and prompt shapes (`api-request-shape`) are taken from them.
 - `session_experiments` (migration step 31) — the CLI's A/B experiment id of each session, one row a value ([below](#experiment-ids-btn-2166)).
+- `prompt_blocks`, `prompt_shapes`, `session_shapes` (migration step 32) — the system prompt and tool definitions each request sent, every block kept once ([below](#prompt-shapes-btn-2167)).
 - `line_raws` — the compressed raw row `raw jsonb` of each `lines` row, by its `uuid` (migration step 22; how it is compressed: [`collector.md`](collector.md#compressing-raw-rows-srccompactts)). It is apart so that a read of the narrow columns does not pull the JSON into the cache, and Postgres does with 512 MB of `shared_buffers` (`tally/deploy/README.md`). Only reparsing reads it: the one-time backfills (`MESSAGE_EFFORTS`, the `session_activity` projection, `backfillLeakInputs`) and the audit's deeper queries, joined by `uuid`. A batch writes both tables in one statement, the raw only for a row `lines` took; a machine's batch keeps `raw` in `LineRow`, and the hub splits it.
 - `session_activity` (migration step 21) — the ordered inputs of Claude's signs, turns, steps and classifier excerpts: prompt candidates, short text, tool commands, result outcomes, background job ids. A batch writes them only for newly inserted `uuid`s, in the transaction that writes `lines`. `compaction_nodes`, filled by an insert trigger on `line_raws`, keeps boundary counters, summary lengths and attachment parents, so a summary and its boundary may come in different batches or out of order.
 - `messages` — one API response (`message.id`). The CLI writes a response as several `assistant` rows, one block per row with a repeated `usage`, and the final `output_tokens` is in the last; merging takes the larger value of each kind of token and the earlier time. Columns:
@@ -92,3 +93,31 @@ group by 1 order by responses desc;
 ```
 
 A session without a row drops out of the `join`; a `left join lateral … on true` keeps it under null.
+
+## Prompt shapes (BTN-2167)
+
+The Claude CLI writes `{"type":"api-request-shape","sessionId":…,"shapeHash":…,"version":…,"timestamp":…,"shape":{"system":[{type,text}…],"tools":[{name,description,input_schema…}…]}}` when what it sends the API changes: the whole system prompt and every tool definition, about 50 KB a line. Whole shapes barely repeat, as each carries its own environment block (470 unique of 478 on the PC, 16.12), so the parts are kept apart (`tally/src/shapes.ts`):
+
+- `prompt_blocks` — every system text and every tool definition once, by the SHA-256 of its kind and text (`hash`): `kind` (`system`, `tool`), `name` (the tool's), `deferred` (a tool sent with `defer_loading`: the model sees it only after a tool search), `chars`, `text` (a system block's text, a tool's definition as JSON). 1.6 MB for 200 sessions instead of 23 MB.
+- `prompt_shapes` — the CLI's `shape_hash` → `blocks`, the ordered `text[]` of block hashes, with `version` (the CLI's) and `first_seen`.
+- `session_shapes` — which shapes a session (`session_id`, `agent_id`) sent, with `first_seen` and `last_seen`.
+
+The views estimate tokens as Leaks does, 4 characters a token (`CHARS_PER_TOKEN`), and leave deferred tools out of the tokens:
+
+- `prompt_shape_parts` — every block of a shape in its `position`, with `mcp_server` (`mcp__<server>__<tool>`, null for a built-in tool) and `tokens`.
+- `prompt_shape_weights` — a shape's `system_tokens`, `tool_tokens`, `mcp_tokens`, `system_blocks`, `tools` and `deferred_tools`.
+- `session_prompt_weights` — the same for each shape of a session, with its moments; `session_mcp_weights` — a session's shape by MCP server: `tools`, `deferred_tools`, `tokens`.
+
+Machines send the rows with the rest (`MachineRows.promptBlocks`, `promptShapes`, `sessionShapes`), a shape's blocks before the shape in a post. The blocks only one of two groups of an experiment sent (each session's environment block shows up too):
+
+```sql
+select min(e.atis) as only_in, b.kind, b.name, b.chars, left(b.text, 80) as starts
+from session_experiments e
+join session_shapes s using (session_id, agent_id)
+join prompt_shape_parts p using (shape_hash)
+join prompt_blocks b using (hash)
+where e.atis in ('<group a>', '<group b>')
+group by b.hash, b.kind, b.name, b.chars, b.text
+having count(distinct e.atis) = 1
+order by only_in, b.kind, b.chars desc;
+```

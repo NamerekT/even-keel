@@ -63,6 +63,10 @@ export interface Entry {
   aiTitle?: string
   /** Of an `atis-latch`: the A/B experiment id the CLI put the session into, '' outside any. */
   atis?: unknown
+  /** Of an `api-request-shape`: the CLI version, the hash of the shape and the system prompt and tools it sent. */
+  version?: unknown
+  shapeHash?: unknown
+  shape?: unknown
   content?: unknown
   /** Of a `queue-operation` line: `enqueue`, `dequeue` or `remove`. */
   operation?: string

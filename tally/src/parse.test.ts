@@ -266,10 +266,25 @@ describe('BatchBuilder experiments', () => {
     expect(batch.experiments.size).toBe(0)
   })
 
-  it('reads only experiments for the backfill', () => {
-    const builder = new BatchBuilder({ account: 'global', launches: launchMap([]), experimentsOnly: true })
-    for (const line of [latch('c924c2659fbf878d'), user('u1', '2026-12-11T10:00:00.000Z'), assistant('u2', '2026-12-11T10:00:01.000Z', [], usage)]) builder.push(line)
+  it('reads only the service rows for the backfill', () => {
+    const builder = new BatchBuilder({ account: 'global', launches: launchMap([]), serviceOnly: true })
+    for (const line of [shape, latch('c924c2659fbf878d'), user('u1', '2026-12-11T10:00:00.000Z'), assistant('u2', '2026-12-11T10:00:01.000Z', [], usage)]) builder.push(line)
     expect([...builder.batch.experiments.values()]).toEqual([{ sessionId: 's1', agentId: '', atis: 'c924c2659fbf878d', firstSeen: '2026-12-11T10:00:00.000Z' }])
-    expect(batchSize(builder.batch)).toBe(1)
+    expect([...builder.batch.promptShapes.keys()]).toEqual(['h1'])
+    expect(batchSize(builder.batch)).toBe(1 + 3)
+  })
+})
+
+const shape = JSON.stringify({
+  type: 'api-request-shape', sessionId: 's1', shapeHash: 'h1', timestamp: '2026-12-11T09:59:59.000Z', version: '2.1.352',
+  shape: { system: [{ type: 'text', text: 'You are a CLI.' }], tools: [] },
+})
+
+describe('BatchBuilder prompt shapes', () => {
+  it('keeps the shape of a request beside the ordinary rows, never as a line', () => {
+    const batch = build([shape, assistant('u1', '2026-12-11T10:00:00.000Z', [], usage)])
+    expect(batch.promptBlocks.size).toBe(1)
+    expect([...batch.sessionShapes.values()].map((row) => row.shapeHash)).toEqual(['h1'])
+    expect([...batch.lines.keys()]).toEqual(['u1'])
   })
 })

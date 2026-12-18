@@ -35,11 +35,11 @@ export function machineMarks(db: PGlite): MarkStore {
       const result = await db.query('delete from tally_files where not (path = any($1::text[]))', [paths])
       return result.affectedRows ?? 0
     },
-    experimentsDone: async () => {
+    serviceRowsDone: async () => {
       const value = await machineValue(db, 'tally.experiments')
       return typeof value === 'string' ? value : null
     },
-    finishExperiments: (version) => setMachineValue(db, 'tally.experiments', version),
+    finishServiceRows: (version) => setMachineValue(db, 'tally.experiments', version),
   }
 }
 

@@ -16,9 +16,9 @@ it("keeps the machine's read marks in its database and forgets those of gone fil
     expect([...(await marks.marks()).values()]).toEqual(expect.arrayContaining([file('/work/a.jsonl', 20), file('/work/b.jsonl', 5)]))
     expect(await marks.forgetExcept(['/work/a.jsonl'])).toBe(1)
     expect([...(await marks.marks()).keys()]).toEqual(['/work/a.jsonl'])
-    expect(await marks.experimentsDone()).toBeNull()
-    await marks.finishExperiments('1')
-    expect(await marks.experimentsDone()).toBe('1')
+    expect(await marks.serviceRowsDone()).toBeNull()
+    await marks.finishServiceRows('1')
+    expect(await marks.serviceRowsDone()).toBe('1')
   } finally {
     await db.close()
   }

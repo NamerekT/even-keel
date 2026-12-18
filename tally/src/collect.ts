@@ -37,7 +37,7 @@ import { readBackup, ruleSources, skillsOf } from './rule-scan.js'
 import { backfillRules, collectRuleHistory, importRuleHistory, refreshRuleChanges, snapshotRules } from './rule-steps.js'
 import { copilotSources, loadCopilot } from './copilot.js'
 import { copilotTurnSources } from './copilot-turns.js'
-import { backfillExperiments, EXPERIMENTS_MARK } from './experiments.js'
+import { backfillServiceRows, SERVICE_ROWS_MARK } from './service-rows.js'
 import { loadOpenCode, openCodeSources } from './opencode.js'
 import { openCodeTurnSources } from './opencode-turns.js'
 import { rolloutTurnSources } from './rollout-turns.js'
@@ -103,10 +103,10 @@ export async function collect(
     }
     const sources = await transcriptFiles(homes)
     await backfillRules(db, sources, contextOf, CHUNK_BYTES, log)
-    await backfillExperiments(sources, {
-      done: () => db.meta(EXPERIMENTS_MARK),
-      finish: (version) => db.setMeta(EXPERIMENTS_MARK, version),
-      write: (batch) => db.writeExperiments(batch.experiments),
+    await backfillServiceRows(sources, {
+      done: () => db.meta(SERVICE_ROWS_MARK),
+      finish: (version) => db.setMeta(SERVICE_ROWS_MARK, version),
+      write: (batch) => db.writeServiceRows(batch),
     }, CHUNK_BYTES, log)
     const stored = await db.files()
     let files = 0

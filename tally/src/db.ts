@@ -16,6 +16,7 @@ import type { FileState, Store } from './load.js'
 import { machineAccount, type MachineRows } from './machine-rows.js'
 import type { TaskRecord, TimeReport } from './huly.js'
 import type { Batch, ExperimentRow, Launch, MessageRow } from './parse.js'
+import type { PromptBlockRow, PromptShapeRow, SessionShapeRow } from './shapes.js'
 import { snake } from './db-base.js'
 import { RuleStore } from './db-rules.js'
 import type { Sign, SignKind, Span } from './signs.js'
@@ -32,6 +33,16 @@ import { pendingSpans, writeLlmCosts, writeReason, type PendingSpan, type SpanRe
 export type { PendingSpan, SpanReason } from './db-classify.js'
 
 const LEAK_INPUTS_BUDGET_MS = 60_000
+
+type Rows<T> = Map<string, T> | T[]
+
+/** The rows of the CLI's service lines without a uuid, of a hub's batch or a machine's post. */
+export interface ServiceRows {
+  experiments?: Rows<ExperimentRow>
+  promptBlocks?: Rows<PromptBlockRow>
+  promptShapes?: Rows<PromptShapeRow>
+  sessionShapes?: Rows<SessionShapeRow>
+}
 
 export interface SignState {
   sessionId: string
@@ -118,7 +129,7 @@ export class TallyDb extends RuleStore implements Store {
   }
 
   /** `machine` is a column of the row: empty on the hub's own rows, which never carry it. */
-  private async writeRows(batch: Pick<Batch, 'lines' | 'messages' | 'calls' | 'results' | 'sessions' | 'experiments'> | MachineRows): Promise<void> {
+  private async writeRows(batch: Pick<Batch, 'lines' | 'messages' | 'calls' | 'results' | 'sessions' | keyof ServiceRows> | MachineRows): Promise<void> {
     const lines = [...batch.lines.values()]
     if (lines.length > 0) {
       const inserted = await this.client.query<{ uuid: string }>(
@@ -190,16 +201,39 @@ export class TallyDb extends RuleStore implements Store {
          last_at = greatest(sessions.last_at, excluded.last_at)`,
       batch.sessions,
     )
-    await this.writeExperiments(batch.experiments ?? [])
+    await this.writeServiceRows(batch)
   }
 
-  /** The experiment ids of sessions (BTN-2166): a value seen again keeps its earliest moment. */
-  async writeExperiments(rows: Map<string, ExperimentRow> | ExperimentRow[]): Promise<void> {
+  /**
+   * The rows of the CLI's service lines without a uuid: experiment ids (BTN-2166) and prompt shapes (BTN-2167). A value
+   * seen again keeps its earliest moment, a session's shape its latest too; a block or a shape is written once.
+   */
+  async writeServiceRows(rows: ServiceRows): Promise<void> {
     await this.upsert(
       `insert into session_experiments (session_id, agent_id, atis, first_seen)
        select * from jsonb_to_recordset($1::jsonb) as x(session_id text, agent_id text, atis text, first_seen timestamptz)
        on conflict (session_id, agent_id, atis) do update set first_seen = least(session_experiments.first_seen, excluded.first_seen)`,
-      rows,
+      rows.experiments ?? [],
+    )
+    await this.upsert(
+      `insert into prompt_blocks (hash, kind, name, deferred, chars, text)
+       select * from jsonb_to_recordset($1::jsonb) as x(hash text, kind text, name text, deferred boolean, chars integer, text text)
+       on conflict (hash) do nothing`,
+      rows.promptBlocks ?? [],
+    )
+    await this.upsert(
+      `insert into prompt_shapes (shape_hash, version, blocks, first_seen)
+       select * from jsonb_to_recordset($1::jsonb) as x(shape_hash text, version text, blocks text[], first_seen timestamptz)
+       on conflict (shape_hash) do update set first_seen = least(prompt_shapes.first_seen, excluded.first_seen)`,
+      rows.promptShapes ?? [],
+    )
+    await this.upsert(
+      `insert into session_shapes (session_id, agent_id, shape_hash, first_seen, last_seen)
+       select * from jsonb_to_recordset($1::jsonb) as x(session_id text, agent_id text, shape_hash text, first_seen timestamptz, last_seen timestamptz)
+       on conflict (session_id, agent_id, shape_hash) do update set
+         first_seen = least(session_shapes.first_seen, excluded.first_seen),
+         last_seen = greatest(session_shapes.last_seen, excluded.last_seen)`,
+      rows.sessionShapes ?? [],
     )
   }
 

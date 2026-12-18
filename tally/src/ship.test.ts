@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { EXPERIMENTS_VERSION } from './experiments.js'
+import { SERVICE_ROWS_VERSION } from './service-rows.js'
 import type { FileState } from './load.js'
 import type { MachineRows } from './machine-rows.js'
 import { shipToHub, slices, type MarkStore } from './ship.js'
@@ -20,11 +20,11 @@ class MemoryMarks implements MarkStore {
     for (const path of gone) this.states.delete(path)
     return gone.length
   }
-  experiments: string | null = EXPERIMENTS_VERSION
-  async experimentsDone() {
+  experiments: string | null = SERVICE_ROWS_VERSION
+  async serviceRowsDone() {
     return this.experiments
   }
-  async finishExperiments(version: string) {
+  async finishServiceRows(version: string) {
     this.experiments = version
   }
 }
@@ -82,11 +82,13 @@ describe('shipToHub', () => {
     expect(sent.flatMap((rows) => rows.lines.map((row) => row.uuid))).toEqual(['a'])
   })
 
-  it('sends the experiment ids of transcripts read before once, alone, and marks it only once the hub took them', async () => {
+  it('sends the service rows of transcripts read before once, alone, and marks it only once the hub took them', async () => {
+    const shape = JSON.stringify({ type: 'api-request-shape', sessionId: 's1', shapeHash: 'h1', timestamp: '2026-11-17T09:59:00.000Z', shape: { system: [{ type: 'text', text: 'You are a CLI.' }], tools: [] } }) + '\n'
     const latch = JSON.stringify({ type: 'atis-latch', atis: 'c924c2659fbf878d', sessionId: 's1' }) + '\n'
-    appendFileSync(file, latch + line('a'))
+    appendFileSync(file, shape + latch + line('a'))
     await shipToHub(homes(), marks, taking, log)
     expect(sent.flatMap((rows) => rows.experiments ?? [])).toEqual([{ sessionId: 's1', agentId: '', atis: 'c924c2659fbf878d', firstSeen: '2026-11-17T10:00:00.000Z' }])
+    expect(sent.flatMap((rows) => rows.promptShapes ?? []).map((row) => row.shapeHash)).toEqual(['h1'])
 
     marks.experiments = null
     sent = []
@@ -94,8 +96,8 @@ describe('shipToHub', () => {
     expect(marks.experiments).toBeNull()
 
     expect(await shipToHub(homes(), marks, taking, log)).toMatchObject({ state: 'done', files: 0 })
-    expect(sent.map((rows) => [rows.lines.length, rows.experiments?.length])).toEqual([[0, 1]])
-    expect(marks.experiments).toBe(EXPERIMENTS_VERSION)
+    expect(sent.map((rows) => [rows.lines.length, rows.experiments?.length, rows.promptBlocks?.length, rows.promptShapes?.length, rows.sessionShapes?.length])).toEqual([[0, 1, 1, 1, 1]])
+    expect(marks.experiments).toBe(SERVICE_ROWS_VERSION)
 
     sent = []
     await shipToHub(homes(), marks, taking, log)
