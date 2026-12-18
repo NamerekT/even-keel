@@ -16,6 +16,7 @@ import type { FileState, Store } from './load.js'
 import { machineAccount, type MachineRows } from './machine-rows.js'
 import type { TaskRecord, TimeReport } from './huly.js'
 import type { Batch, ExperimentRow, Launch, MessageRow } from './parse.js'
+import type { ApiRequestRow, RequestBetasRow } from './requests.js'
 import type { PromptBlockRow, PromptShapeRow, SessionShapeRow } from './shapes.js'
 import { snake } from './db-base.js'
 import { RuleStore } from './db-rules.js'
@@ -42,6 +43,8 @@ export interface ServiceRows {
   promptBlocks?: Rows<PromptBlockRow>
   promptShapes?: Rows<PromptShapeRow>
   sessionShapes?: Rows<SessionShapeRow>
+  requestBetas?: Rows<RequestBetasRow>
+  apiRequests?: Rows<ApiRequestRow>
 }
 
 export interface SignState {
@@ -205,8 +208,9 @@ export class TallyDb extends RuleStore implements Store {
   }
 
   /**
-   * The rows of the CLI's service lines without a uuid: experiment ids (BTN-2166) and prompt shapes (BTN-2167). A value
-   * seen again keeps its earliest moment, a session's shape its latest too; a block or a shape is written once.
+   * The rows of the CLI's service lines without a uuid: experiment ids (BTN-2166), prompt shapes (BTN-2167) and request
+   * parameters (BTN-2168). A value seen again keeps its earliest moment, a session's shape its latest too; a block, a
+   * shape, a betas list or a request is written once.
    */
   async writeServiceRows(rows: ServiceRows): Promise<void> {
     await this.upsert(
@@ -234,6 +238,21 @@ export class TallyDb extends RuleStore implements Store {
          first_seen = least(session_shapes.first_seen, excluded.first_seen),
          last_seen = greatest(session_shapes.last_seen, excluded.last_seen)`,
       rows.sessionShapes ?? [],
+    )
+    await this.upsert(
+      `insert into request_betas (hash, betas)
+       select * from jsonb_to_recordset($1::jsonb) as x(hash text, betas text[])
+       on conflict (hash) do nothing`,
+      rows.requestBetas ?? [],
+    )
+    await this.upsert(
+      `insert into api_requests (id, session_id, agent_id, at, version, query_source, shape_hash, model, max_tokens, thinking,
+         thinking_display, effort, betas_hash, context_edits, cache_places, thread, base, previous_message_id)
+       select * from jsonb_to_recordset($1::jsonb) as x(id text, session_id text, agent_id text, at timestamptz, version text,
+         query_source text, shape_hash text, model text, max_tokens integer, thinking text, thinking_display text, effort text,
+         betas_hash text, context_edits text[], cache_places text[], thread text, base text, previous_message_id text)
+       on conflict (id) do nothing`,
+      rows.apiRequests ?? [],
     )
   }
 
