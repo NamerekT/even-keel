@@ -4,6 +4,7 @@ import { fixEpisodes, isLaunch } from '../../src/chain/launches.js'
 import { blocksOf, describeTool, parseEntry, type ContentBlock, type Entry, type Usage } from '../../src/sessions/entry.js'
 import { cleanText, compact } from './compact.js'
 import { emptyRuleRows, RuleCollector, type RuleContext, type RuleRows } from './rule-parse.js'
+import { emptyRequestRows, noteRequest, type RequestRows } from './requests.js'
 import { emptyShapeRows, noteShape, type ShapeRows } from './shapes.js'
 import { placeOf, taskOf } from './task.js'
 
@@ -94,7 +95,7 @@ export interface ExperimentRow {
   firstSeen: string | null
 }
 
-export interface Batch extends RuleRows, ShapeRows {
+export interface Batch extends RuleRows, ShapeRows, RequestRows {
   lines: Map<string, LineRow>
   messages: Map<string, MessageRow>
   calls: Map<string, CallRow>
@@ -113,7 +114,7 @@ export interface ParseContext {
   launches: ReadonlyMap<string, Launch>
   rules?: RuleContext
   rulesOnly?: boolean
-  /** Only the service rows without a uuid (experiment ids, prompt shapes): the one-time backfill of transcripts read before they were parsed. */
+  /** Only the service rows without a uuid (experiment ids, prompt shapes, request parameters): the one-time backfill of transcripts read before they were parsed. */
   serviceOnly?: boolean
 }
 
@@ -129,13 +130,13 @@ export function launchMap(entries: LaunchEntry[]): Map<string, Launch> {
 }
 
 export function emptyBatch(): Batch {
-  return { lines: new Map(), messages: new Map(), calls: new Map(), results: new Map(), sessions: new Map(), experiments: new Map(), ...emptyShapeRows(), ...emptyRuleRows() }
+  return { lines: new Map(), messages: new Map(), calls: new Map(), results: new Map(), sessions: new Map(), experiments: new Map(), ...emptyShapeRows(), ...emptyRequestRows(), ...emptyRuleRows() }
 }
 
 export function batchSize(batch: Batch): number {
   return (
     batch.lines.size + batch.messages.size + batch.calls.size + batch.results.size + batch.sessions.size + batch.experiments.size +
-    batch.promptBlocks.size + batch.promptShapes.size + batch.sessionShapes.size +
+    batch.promptBlocks.size + batch.promptShapes.size + batch.sessionShapes.size + batch.apiRequests.size + batch.requestBetas.size +
     batch.ruleTexts.size + batch.ruleSeen.size + batch.ruleEdits.size + batch.ruleVersions.size
   )
 }
@@ -157,6 +158,7 @@ export class BatchBuilder {
     if (entry === undefined) return
     this.noteExperiment(entry)
     noteShape(this.batch, entry)
+    noteRequest(this.batch, entry)
     if (this.context.serviceOnly === true) return
     this.rules?.push(this.batch, entry)
     if (this.context.rulesOnly === true) return

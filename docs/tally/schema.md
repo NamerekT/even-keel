@@ -4,9 +4,10 @@
 
 ## Tables
 
-- `lines` — rows with a `uuid`: session, agent, type, time. Service rows without a `uuid` (`ai-title`, `custom-title`, `queue-operation`, `file-history-*` …) are not stored; only session titles, experiment ids (`atis-latch`) and prompt shapes (`api-request-shape`) are taken from them.
+- `lines` — rows with a `uuid`: session, agent, type, time. Service rows without a `uuid` (`ai-title`, `custom-title`, `queue-operation`, `file-history-*` …) are not stored; only session titles, experiment ids (`atis-latch`), prompt shapes (`api-request-shape`) and request parameters (`api-request`) are taken from them.
 - `session_experiments` (migration step 31) — the CLI's A/B experiment id of each session, one row a value ([below](#experiment-ids-btn-2166)).
 - `prompt_blocks`, `prompt_shapes`, `session_shapes` (migration step 32) — the system prompt and tool definitions each request sent, every block kept once ([below](#prompt-shapes-btn-2167)).
+- `api_requests`, `request_betas` (migration step 33) — the parameters of each request and the view `request_messages` of the response each one got ([below](#request-parameters-btn-2168)).
 - `line_raws` — the compressed raw row `raw jsonb` of each `lines` row, by its `uuid` (migration step 22; how it is compressed: [`collector.md`](collector.md#compressing-raw-rows-srccompactts)). It is apart so that a read of the narrow columns does not pull the JSON into the cache, and Postgres does with 512 MB of `shared_buffers` (`tally/deploy/README.md`). Only reparsing reads it: the one-time backfills (`MESSAGE_EFFORTS`, the `session_activity` projection, `backfillLeakInputs`) and the audit's deeper queries, joined by `uuid`. A batch writes both tables in one statement, the raw only for a row `lines` took; a machine's batch keeps `raw` in `LineRow`, and the hub splits it.
 - `session_activity` (migration step 21) — the ordered inputs of Claude's signs, turns, steps and classifier excerpts: prompt candidates, short text, tool commands, result outcomes, background job ids. A batch writes them only for newly inserted `uuid`s, in the transaction that writes `lines`. `compaction_nodes`, filled by an insert trigger on `line_raws`, keeps boundary counters, summary lengths and attachment parents, so a summary and its boundary may come in different batches or out of order.
 - `messages` — one API response (`message.id`). The CLI writes a response as several `assistant` rows, one block per row with a repeated `usage`, and the final `output_tokens` is in the last; merging takes the larger value of each kind of token and the earlier time. Columns:
@@ -120,4 +121,23 @@ where e.atis in ('<group a>', '<group b>')
 group by b.hash, b.kind, b.name, b.chars, b.text
 having count(distinct e.atis) = 1
 order by only_in, b.kind, b.chars desc;
+```
+
+## Request parameters (BTN-2168)
+
+Before each request the Claude CLI writes `{"type":"api-request","sessionId":…,"id":…,"timestamp":…,"version":…,"querySource":…,"shapeHash":…,"params":{model,betas,max_tokens,thinking,context_management,output_config},"thread":{type,previous_message_id},"base":…,"cacheControl":[{path,value}…],…}` (`tally/src/requests.ts`). Only the main thread writes it (`querySource` `repl_main_thread` in every row of 30 days on the Linux machine, none in subagents' files), so a subagent's responses have no request.
+
+- `api_requests` — one row a request by its `id`: `session_id`, `agent_id`, `at`, `version`, `query_source`, `shape_hash` (a shape of `prompt_shapes`, [above](#prompt-shapes-btn-2167)), `model`, `max_tokens`, `thinking` and `thinking_display` (`thinking.type`, `.display`), `effort` (`output_config.effort`), `betas_hash`, `context_edits` (the types of `context_management.edits`), `cache_places` (each cache mark as path:ttl, with :scope where it has one, such as `system.1:1h:global` or `messages.4.content.0:5m`, a mark without a ttl as `5m`; `cardinality(cache_places)` is the number of marks), and the thread: `thread` (`create`, `continue`), `base` (the request this one follows) and `previous_message_id` (that request's response). `keep`, `tail`, `requestDigest`, `account` and the raw row are not kept.
+- `request_betas` — each betas list once by `hash`, the SHA-256 of the list in the order sent; 4 lists over 11 thousand requests.
+- `request_messages` — the response of each request: `request_id`, `session_id`, `agent_id`, `at`, `message_id`, `linked_by`. `thread` where the next request of the thread names it (its `base` is this request, its `previous_message_id` the response): exact, 95 % of requests over 10 days on the Linux machine. Otherwise `time`: the session's first response at or after the request and before the session's next request — the session's last request and one before a new thread (`thread.type` `create`). Over 30 days time agreed with the thread in 20,211 of 20,212 requests that had both; the order of rows in the file did not, since a response's rows are sometimes written after the next request. A request with no response before the next one (a failed one) gets `null`. Every main-thread response of those 10 days got a request. The view links at read time, as a response and the next request come in different chunks and the backfill has no responses: 0.4 s for 11 thousand requests on PGlite.
+
+Machines send the rows with the rest (`MachineRows.requestBetas`, `apiRequests`). The thinking mode, effort and betas each response went with:
+
+```sql
+select r.thinking, r.effort, b.betas, count(*) as responses, sum(m.output) as output
+from request_messages rm
+join api_requests r on r.id = rm.request_id
+join messages m using (message_id)
+left join request_betas b on b.hash = r.betas_hash
+group by 1, 2, 3 order by responses desc;
 ```
