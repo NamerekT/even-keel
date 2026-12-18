@@ -79,6 +79,8 @@ describe('forgejoEditor', () => {
     recent.issues.push({ number: 6, body: `Text\n\n<!-- even-keel:${marker} -->` })
     expect(await editor.markers!.find('P1', marker, 7)).toBe('APP-6')
     expect(reads).toEqual([`${BASE}?state=all&type=issues&sort=latest&limit=25`, `${BASE}?state=all&type=issues&sort=latest&limit=7`])
+    recent.issues.push({ number: 2, body: `<!-- even-keel:${marker} -->` })
+    expect(await editor.markers!.all!('P1', marker, 50)).toEqual(['APP-6', 'APP-2'])
     recent.issues = []
     expect(await editor.markers!.find('P1', marker)).toBeNull()
     recent.error = new Error('offline')

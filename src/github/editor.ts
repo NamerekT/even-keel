@@ -157,6 +157,16 @@ export function githubEditor(deps: GithubEditorDeps): TaskEditor {
     await graphql(UPDATE_ISSUE, { input: { id: issue.id, ...input } })
     return true
   }
+  /** The project's issues with the marker among the newest `limit` by creation, newest first. */
+  const marked = async (project: string, marker: string, limit: number): Promise<string[]> => {
+    const repo = repos.repoOf(project)
+    const key = repos.projectKey(project)
+    if (repo === undefined || key === undefined) throw new EditRefused(`project ${project} has no GitHub repository`)
+    const issues = await deps.rest<{ number: number; body?: string | null; pull_request?: unknown }[]>(
+      `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/issues?state=all&sort=created&direction=desc&per_page=${limit}`,
+    )
+    return issues.filter((each) => each.pull_request == null && each.body?.includes(markerComment(marker))).map((each) => `${key}-${each.number}`)
+  }
 
   return {
     list: (project) => deps.list(project),
@@ -184,16 +194,8 @@ export function githubEditor(deps: GithubEditorDeps): TaskEditor {
     },
     markers: {
       make: () => randomUUID(),
-      async find(project, marker, limit = MARKER_LIMIT) {
-        const repo = repos.repoOf(project)
-        const key = repos.projectKey(project)
-        if (repo === undefined || key === undefined) throw new EditRefused(`project ${project} has no GitHub repository`)
-        const issues = await deps.rest<{ number: number; body?: string | null; pull_request?: unknown }[]>(
-          `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/issues?state=all&sort=created&direction=desc&per_page=${limit}`,
-        )
-        const found = issues.find((each) => each.pull_request == null && each.body?.includes(markerComment(marker)))
-        return found === undefined ? null : `${key}-${found.number}`
-      },
+      find: async (project, marker, limit = MARKER_LIMIT) => (await marked(project, marker, limit))[0] ?? null,
+      all: (project, marker, limit = MARKER_LIMIT) => marked(project, marker, limit),
     },
     async set(id, field) {
       const issue = await issueOf(id)

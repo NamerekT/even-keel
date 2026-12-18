@@ -63,6 +63,16 @@ export function jiraEditor(deps: JiraEditorDeps): TaskEditor {
     await rest(path(id), 'PUT', { fields })
     return true
   }
+  /** The project's issues with the marker among the newest `limit` by creation, newest first. */
+  const marked = async (project: string, marker: string, limit: number): Promise<string[]> => {
+    const { issues } = await rest<{ issues: { key: string; properties?: Record<string, unknown> }[] }>('/search/jql', 'POST', {
+      jql: `project = ${JSON.stringify(deps.keyOf(project))} ORDER BY created DESC`,
+      fields: [],
+      maxResults: limit,
+      properties: [MARKER_PROPERTY],
+    })
+    return issues.filter((each) => each.properties?.[MARKER_PROPERTY] === marker).map((each) => each.key)
+  }
   const priorityOf = async (level: TaskPriority) => {
     if (level === 'none') throw new EditRefused('Jira keeps a priority on every issue; set another level instead of none')
     const found = priorityFor(level, await deps.priorities())
@@ -163,16 +173,8 @@ export function jiraEditor(deps: JiraEditorDeps): TaskEditor {
     },
     markers: {
       make: () => randomUUID(),
-      async find(project, marker, limit = MARKER_LIMIT) {
-        const key = deps.keyOf(project)
-        const { issues } = await rest<{ issues: { key: string; properties?: Record<string, unknown> }[] }>('/search/jql', 'POST', {
-          jql: `project = ${JSON.stringify(key)} ORDER BY created DESC`,
-          fields: [],
-          maxResults: limit,
-          properties: [MARKER_PROPERTY],
-        })
-        return issues.find((each) => each.properties?.[MARKER_PROPERTY] === marker)?.key ?? null
-      },
+      find: async (project, marker, limit = MARKER_LIMIT) => (await marked(project, marker, limit))[0] ?? null,
+      all: (project, marker, limit = MARKER_LIMIT) => marked(project, marker, limit),
     },
     async set(id, field) {
       const issue = await issueOf(id)

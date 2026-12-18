@@ -90,6 +90,8 @@ describe('jiraEditor', () => {
     recent.issues.push({ key: 'ABC-7', properties: { 'even-keel': marker } })
     expect(await editor.markers!.find('P1', marker, 7)).toBe('ABC-7')
     expect(searches).toEqual([{ jql: 'project = "ABC" ORDER BY created DESC', fields: [], maxResults: 25, properties: ['even-keel'] }, { jql: 'project = "ABC" ORDER BY created DESC', fields: [], maxResults: 7, properties: ['even-keel'] }])
+    recent.issues.push({ key: 'ABC-5', properties: { 'even-keel': marker } })
+    expect(await editor.markers!.all!('P1', marker, 50)).toEqual(['ABC-7', 'ABC-5'])
     recent.issues = []
     expect(await editor.markers!.find('P1', marker)).toBeNull()
     recent.error = new Error('offline')

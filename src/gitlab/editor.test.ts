@@ -107,6 +107,8 @@ describe('gitlabEditor', () => {
     recent.issues.push({ iid: 7, description: `Text\n\n<!-- even-keel:${marker} -->` })
     expect(await editor.markers!.find('P1', marker, 7)).toBe('APP-7')
     expect(reads).toEqual([`${BASE}?state=all&scope=all&order_by=created_at&sort=desc&per_page=25`, `${BASE}?state=all&scope=all&order_by=created_at&sort=desc&per_page=7`])
+    recent.issues.push({ iid: 3, description: `<!-- even-keel:${marker} -->` })
+    expect(await editor.markers!.all!('P1', marker, 50)).toEqual(['APP-7', 'APP-3'])
     recent.issues = []
     expect(await editor.markers!.find('P1', marker)).toBeNull()
     recent.error = new Error('offline')

@@ -265,6 +265,92 @@ describe('tasks_create', () => {
     expect(await tracker.editor.markers!.find(ABC, markers[2]!)).toBe('ABC-3')
   })
 
+  describe('a possible duplicate after a repeated create on a tracker whose marker is no id (BTN-2171)', () => {
+    let logged: string[]
+    let checks: { ms: number; check: () => Promise<void> }[]
+    /** The tasks each marker went with, as a tracker that keeps it in the description would hold them. */
+    let marked: Map<string, string[]>
+    /** The tracker's search has not caught up: `find` sees nothing. */
+    let lagging: boolean
+    /** How the next create breaks off: after the tracker took the task, or before it got there. */
+    let breaks: 'after' | 'before' | null
+
+    beforeEach(() => {
+      logged = []
+      checks = []
+      marked = new Map()
+      lagging = false
+      breaks = 'after'
+      const editor = tracker.editor!
+      tracker.editor = {
+        ...editor,
+        create: async (project, draft, notes, marker) => {
+          const broken = breaks
+          breaks = null
+          if (broken === 'before') throw new Error('process killed')
+          const id = await editor.create(project, draft, notes)
+          if (marker !== undefined) marked.set(marker, [...(marked.get(marker) ?? []), id])
+          if (broken === 'after') throw new Error('create got no answer for 15000 ms')
+          return id
+        },
+        markers: {
+          make: () => `marker-${marked.size + 1}`,
+          find: async (_project, marker) => (lagging ? null : (marked.get(marker)?.at(-1) ?? null)),
+          all: async (_project, marker) => [...(marked.get(marker) ?? [])].reverse(),
+        },
+      }
+      tools = new TasksTools({ ...deps(), log: (line: string) => void logged.push(line), later: (ms: number, check: () => Promise<void>) => void checks.push({ ms, check }) })
+    })
+
+    const comments = async (key: string) => (await call('task_read', { key, comments: true })).split('## Comments')[1]
+
+    it('a repeat that does not find the first create logs the fact, and a confirmed duplicate gets a comment on each task', async () => {
+      const batch = { tasks: [{ title: 'One' }], retry: 'lag' }
+      await refusal(call('tasks_create', batch))
+      lagging = true
+      expect(await call('tasks_create', batch)).toBe('ABC-3 · Todo (in the chain) · One')
+      expect(logged).toEqual([`tasks: the create of "One" (retry "lag") broke off and its marker was not found in ${ABC}; created ABC-3 again, a second task with the marker may exist`])
+      expect(checks.map((each) => each.ms)).toEqual([60_000])
+      await checks[0]!.check()
+      expect(logged[1]).toBe(`tasks: ABC-3 has a duplicate with the same marker in ${ABC}: ABC-2; commented on each, closed none`)
+      expect(await comments('ABC-3')).toContain('ABC-2 is likely the same task')
+      expect(await comments('ABC-2')).toContain('ABC-3 is likely the same task')
+    })
+
+    it('a check that finds no second task logs it and comments nowhere', async () => {
+      breaks = 'before'
+      const batch = { tasks: [{ title: 'One' }], retry: 'never' }
+      await refusal(call('tasks_create', batch))
+      expect(await call('tasks_create', batch)).toBe('ABC-2 · Todo (in the chain) · One')
+      await checks[0]!.check()
+      expect(logged[1]).toBe(`tasks: ABC-2 has no duplicate with the same marker in ${ABC}`)
+      expect(await comments('ABC-2')).toBe('\n\nnone')
+    })
+
+    it('a failed check is only logged', async () => {
+      const batch = { tasks: [{ title: 'One' }], retry: 'broken' }
+      await refusal(call('tasks_create', batch))
+      lagging = true
+      await call('tasks_create', batch)
+      tracker.editor = { ...tracker.editor!, markers: { ...tracker.editor!.markers!, all: async () => { throw new Error('tracker answered 502') } } }
+      await checks[0]!.check()
+      expect(logged[1]).toBe(`tasks: the duplicate check of ABC-3 in ${ABC} failed: tracker answered 502`)
+    })
+
+    it('a found task and a tracker whose marker is the id are never checked', async () => {
+      const batch = { tasks: [{ title: 'One' }], retry: 'found' }
+      await refusal(call('tasks_create', batch))
+      expect(await call('tasks_create', batch)).toBe('ABC-2 · Todo (in the chain) · One (found in the tracker after an interrupted call)')
+      tracker.editor = { ...tracker.editor!, markers: { ...tracker.editor!.markers!, all: undefined } }
+      breaks = 'before'
+      const other = { tasks: [{ title: 'Two' }], retry: 'unique' }
+      await refusal(call('tasks_create', other))
+      expect(await call('tasks_create', other)).toBe('ABC-3 · Todo (in the chain) · Two')
+      expect(logged).toEqual([])
+      expect(checks).toEqual([])
+    })
+  })
+
   it('an editor without markers creates with none and journals no started position', async () => {
     const editor = tracker.editor!
     const markers: (string | undefined)[] = []

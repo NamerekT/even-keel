@@ -133,7 +133,14 @@ The roles line says `estimate: yes` where the editor has `estimate` and the voca
   - GitHub: REST `state=all&sort=created&direction=desc&per_page=<limit>`, `pull_request` rows excluded; GitLab: `state=all&scope=all&order_by=created_at&sort=desc&per_page=<limit>`; Forgejo: `state=all&type=issues&sort=latest&limit=<limit>`, pull requests excluded.
 - **Jira** stores the UUID in an issue property `even-keel`, sent atomically with `POST /issue` as `properties: [{key, value}]`; the description stays unchanged. `find` uses `POST /search/jql`, `project = "<key>" ORDER BY created DESC`, `fields: []`, `properties: ["even-keel"]`, `maxResults: <limit>` (25 by default), and compares the property value exactly. No app is needed to index the property for JQL, since JQL filters only the project.
 
-On those four trackers a missing marker in the first page means `null`; an API failure throws and stops the retry. Their marker is not a uniqueness constraint: a task outside that page, a removed marker or a Jira search result that has not caught up can still lead to a duplicate.
+On those four trackers a missing marker in the first page means `null`; an API failure throws and stops the retry. Their marker is not a uniqueness constraint: a task outside that page, a removed marker, a first create the tracker is still working on or a Jira search result that has not caught up can still lead to a duplicate.
+
+**A possible duplicate is told, never closed** (BTN-2171, `src/taskmcp/duplicates.ts`). Only on these four, whose editor has `markers.all` (every task with the marker among the newest, newest first):
+
+- A repeat that creates a started position again writes a log line at once: the title, the retry key, the tracker and the new ID. It names facts only; an equal title is no sign of a duplicate.
+- A minute later (`DUPLICATE_CHECK_MS`) every task with the marker among the newest 50 is read again. A task besides the new one is a confirmed duplicate: each of them gets a comment naming the others, as people in the tracker never see Even Keel's log, and the log says so; none — only the log line.
+- Nothing is closed or deleted: either copy may be in work by then. The chain may take both in that minute; holding the new one back is not done.
+- The check lives only in memory: a restart within the minute leaves the first log line alone. Its failure is logged and never touches the answer `tasks_create` gave.
 
 A task found by its marker gets every field of its draft again (`restoreFields` in `src/tracker/editor.ts`, BTN-922): labels, priority, milestone, parent, component, estimate, then status, each through the editor's idempotent `set`/`estimate`/`relabel`, then the batch links. This covers what the adapters write after the create (priority labels and status on GitHub/Forgejo, also parent and estimate on GitLab, status on Jira); a value changed by hand between the crash and the repeat is overwritten by the batch's. Live marker behaviour: [unverified](../unverified/trackers.md#operation-markers-on-github-gitlab-forgejo-and-jira-btn-907).
 

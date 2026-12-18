@@ -12,6 +12,7 @@ import { RunChange, type RunChangeDeps } from './run-change.js'
 import { missingModelLine, runLine, type PoolMachine, type RunNames } from './run-machines.js'
 import { Args, checkToolArgs } from './args.js'
 import { TaskRetries, unsavedRetry, type Retry } from './retries.js'
+import { Duplicates } from './duplicates.js'
 import { rolesLine, termsOf, type TrackerTerms } from './vocabulary.js'
 import type { SessionFiles } from './files.js'
 import { attachmentLines } from './downloads.js'
@@ -107,6 +108,10 @@ export interface TasksDeps extends RunChangeDeps {
    * project that a machine carried; absent — every project.
    */
   inPool?(machine: string, project: string): Promise<boolean>
+  /** A line of the service's log; absent — nothing is written (tests). */
+  log?(line: string): void
+  /** Runs a check later, the duplicate check of a repeated create (BTN-2171); absent — an unref'd timer. */
+  later?(ms: number, check: () => Promise<void>): void
 }
 
 const LIST_LIMIT = 200
@@ -123,9 +128,15 @@ const LINK_WORDS: Record<TaskLink, string> = { blocks: 'blocks', blockedBy: 'blo
  */
 export class TasksTools {
   private readonly retries: TaskRetries
+  private readonly duplicates: Duplicates
 
   constructor(private readonly deps: TasksDeps) {
     this.retries = new TaskRetries(deps.db)
+    this.duplicates = new Duplicates({
+      run: (reader, call, write) => deps.run(reader, call, write),
+      log: (line) => deps.log?.(line),
+      later: deps.later ?? ((ms, check) => void setTimeout(() => void check(), ms).unref()),
+    })
   }
 
   async call(name: string, raw: Record<string, unknown>, scope: TasksScope): Promise<string> {
@@ -281,6 +292,9 @@ export class TasksTools {
               if (found === null) {
                 retry.ids[index] = await editor.create(project, draft, notes[index], marker)
                 fresh = true
+                if (started !== undefined && editor.markers?.all !== undefined) {
+                  this.duplicates.recreated({ reader: project, id: retry.ids[index], marker: started, title: draft.title, retry: retryKey! })
+                }
               } else {
                 await restoreFields(editor, found, draft)
                 notes[index]!.push('found in the tracker after an interrupted call')

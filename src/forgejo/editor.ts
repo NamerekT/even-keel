@@ -52,6 +52,16 @@ export function forgejoEditor(deps: ForgejoEditorDeps): TaskEditor {
     await rest(addressOf(id).base, 'PATCH', fields)
     return true
   }
+  /** The project's issues with the marker among the newest `limit`, newest first. */
+  const marked = async (project: string, marker: string, limit: number): Promise<string[]> => {
+    const repo = repos.repoOf(project)
+    const key = repos.projectKey(project)
+    if (repo === undefined || key === undefined) throw new EditRefused(`project ${project} has no Forgejo repository`)
+    const issues = await rest<Pick<ForgejoIssue, 'number' | 'body' | 'pull_request'>[]>(
+      `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/issues?state=all&type=issues&sort=latest&limit=${limit}`,
+    )
+    return issues.filter((each) => each.pull_request == null && each.body?.includes(markerComment(marker))).map((each) => `${key}-${each.number}`)
+  }
   const statusOf = (name: string) => {
     const found = FORGEJO_STATUSES.find((each) => sameName(each.name, name))
     if (found === undefined) throw new EditRefused(`there is no status "${name}"; the statuses are ${FORGEJO_STATUSES.map((each) => each.name).join(', ')}`)
@@ -120,16 +130,8 @@ export function forgejoEditor(deps: ForgejoEditorDeps): TaskEditor {
     },
     markers: {
       make: () => randomUUID(),
-      async find(project, marker, limit = MARKER_LIMIT) {
-        const repo = repos.repoOf(project)
-        const key = repos.projectKey(project)
-        if (repo === undefined || key === undefined) throw new EditRefused(`project ${project} has no Forgejo repository`)
-        const issues = await rest<Pick<ForgejoIssue, 'number' | 'body' | 'pull_request'>[]>(
-          `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/issues?state=all&type=issues&sort=latest&limit=${limit}`,
-        )
-        const found = issues.find((each) => each.pull_request == null && each.body?.includes(markerComment(marker)))
-        return found === undefined ? null : `${key}-${found.number}`
-      },
+      find: async (project, marker, limit = MARKER_LIMIT) => (await marked(project, marker, limit))[0] ?? null,
+      all: (project, marker, limit = MARKER_LIMIT) => marked(project, marker, limit),
     },
     async set(id, field) {
       const issue = await issueOf(id)

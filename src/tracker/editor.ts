@@ -151,6 +151,11 @@ export interface TaskMarkers {
   make(): string
   /** The id of the project's task with the marker; `null` — not found. Some adapters search only the newest `limit`. */
   find(project: string, marker: string, limit?: number): Promise<string | null>
+  /**
+   * Where the marker is not the task's own id, so the tracker may hold two tasks with it (GitHub, GitLab, Forgejo, Jira;
+   * BTN-2171): the ids of every task with it among the newest `limit`, newest first. Absent — the tracker refuses a second.
+   */
+  all?(project: string, marker: string, limit?: number): Promise<string[]>
 }
 
 /**

@@ -213,6 +213,7 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
         editedOf: (reader, task) => ctx.readerTasks.get(reader)?.find((each) => each.id === task)?.edited,
         writeNote: (note) => writeHandoffNote(ctx.db, note),
         unattended: () => ctx.configStore.current.unattended,
+        log: (line) => console.log(line),
         // The machine link is wired after the packages; a machine's call comes only over it.
         inPool: (machine, project) => ctx.machineLink.inPool(machine, project),
       },

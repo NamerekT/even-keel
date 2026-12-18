@@ -82,6 +82,9 @@ describe('githubEditor', () => {
     recent.issues.push({ number: 6, body: `Text\n\n<!-- even-keel:${marker} -->` })
     expect(await editor.markers!.find('P1', marker, 7)).toBe('ABC-6')
     expect(reads).toEqual(['/repos/octo-org/abc/issues?state=all&sort=created&direction=desc&per_page=25', '/repos/octo-org/abc/issues?state=all&sort=created&direction=desc&per_page=7'])
+    recent.issues.push({ number: 4, body: `<!-- even-keel:${marker} -->` })
+    expect(await editor.markers!.all!('P1', marker, 50)).toEqual(['ABC-6', 'ABC-4'])
+    expect(reads.at(-1)).toBe('/repos/octo-org/abc/issues?state=all&sort=created&direction=desc&per_page=50')
     recent.issues = []
     expect(await editor.markers!.find('P1', marker)).toBeNull()
     recent.error = new Error('offline')

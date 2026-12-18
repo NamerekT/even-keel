@@ -61,6 +61,16 @@ export function gitlabEditor(deps: GitlabEditorDeps): TaskEditor {
     await rest(addressOf(id).base, 'PUT', fields)
     return true
   }
+  /** The project's issues with the marker among the newest `limit` by creation, newest first. */
+  const marked = async (project: string, marker: string, limit: number): Promise<string[]> => {
+    const path = projects.pathOf(project)
+    const key = projects.keyOf(project)
+    if (path === undefined || key === undefined) throw new EditRefused(`project ${project} has no GitLab path`)
+    const issues = await rest<Pick<GitlabIssue, 'iid' | 'description'>[]>(
+      `${projectBase(path)}/issues?state=all&scope=all&order_by=created_at&sort=desc&per_page=${limit}`,
+    )
+    return issues.filter((each) => each.description?.includes(markerComment(marker))).map((each) => `${key}-${each.iid}`)
+  }
   const statusOf = (name: string) => {
     const found = GITLAB_STATUSES.find((each) => sameName(each.name, name))
     if (found === undefined) throw new EditRefused(`there is no status "${name}"; the statuses are ${GITLAB_STATUSES.map((each) => each.name).join(', ')}`)
@@ -150,16 +160,8 @@ export function gitlabEditor(deps: GitlabEditorDeps): TaskEditor {
     },
     markers: {
       make: () => randomUUID(),
-      async find(project, marker, limit = MARKER_LIMIT) {
-        const path = projects.pathOf(project)
-        const key = projects.keyOf(project)
-        if (path === undefined || key === undefined) throw new EditRefused(`project ${project} has no GitLab path`)
-        const issues = await rest<Pick<GitlabIssue, 'iid' | 'description'>[]>(
-          `${projectBase(path)}/issues?state=all&scope=all&order_by=created_at&sort=desc&per_page=${limit}`,
-        )
-        const found = issues.find((each) => each.description?.includes(markerComment(marker)))
-        return found === undefined ? null : `${key}-${found.iid}`
-      },
+      find: async (project, marker, limit = MARKER_LIMIT) => (await marked(project, marker, limit))[0] ?? null,
+      all: (project, marker, limit = MARKER_LIMIT) => marked(project, marker, limit),
     },
     async set(id, field) {
       const issue = await issueOf(id)
