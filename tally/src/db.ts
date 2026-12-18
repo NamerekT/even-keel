@@ -17,6 +17,7 @@ import { machineAccount, type MachineRows } from './machine-rows.js'
 import type { TaskRecord, TimeReport } from './huly.js'
 import type { Batch, ExperimentRow, Launch, MessageRow } from './parse.js'
 import type { ApiRequestRow, RequestBetasRow } from './requests.js'
+import type { SessionCostModelRow, SessionCostRow } from './cost-state.js'
 import type { PromptBlockRow, PromptShapeRow, SessionShapeRow } from './shapes.js'
 import { snake } from './db-base.js'
 import { RuleStore } from './db-rules.js'
@@ -45,6 +46,8 @@ export interface ServiceRows {
   sessionShapes?: Rows<SessionShapeRow>
   requestBetas?: Rows<RequestBetasRow>
   apiRequests?: Rows<ApiRequestRow>
+  sessionCosts?: Rows<SessionCostRow>
+  sessionCostModels?: Rows<SessionCostModelRow>
 }
 
 export interface SignState {
@@ -208,9 +211,9 @@ export class TallyDb extends RuleStore implements Store {
   }
 
   /**
-   * The rows of the CLI's service lines without a uuid: experiment ids (BTN-2166), prompt shapes (BTN-2167) and request
-   * parameters (BTN-2168). A value seen again keeps its earliest moment, a session's shape its latest too; a block, a
-   * shape, a betas list or a request is written once.
+   * The rows of the CLI's service lines without a uuid: experiment ids (BTN-2166), prompt shapes (BTN-2167), request
+   * parameters (BTN-2168) and the CLI's session totals (BTN-2169). A value seen again keeps its earliest moment, a
+   * session's shape its latest too; a block, a shape, a betas list or a request is written once; totals keep the largest.
    */
   async writeServiceRows(rows: ServiceRows): Promise<void> {
     await this.upsert(
@@ -253,6 +256,33 @@ export class TallyDb extends RuleStore implements Store {
          betas_hash text, context_edits text[], cache_places text[], thread text, base text, previous_message_id text)
        on conflict (id) do nothing`,
       rows.apiRequests ?? [],
+    )
+    // Running totals: a row replaces the held one only when it is not smaller, the order `noteCostState` keeps.
+    await this.upsert(
+      `insert into session_costs (session_id, started, cost_usd, api_ms, api_ms_without_retries, tool_ms, duration_ms,
+         lines_added, lines_removed, unknown_model_cost)
+       select * from jsonb_to_recordset($1::jsonb) as x(session_id text, started timestamptz, cost_usd double precision,
+         api_ms bigint, api_ms_without_retries bigint, tool_ms bigint, duration_ms bigint, lines_added integer,
+         lines_removed integer, unknown_model_cost boolean)
+       on conflict (session_id) do update set
+         started = excluded.started, cost_usd = excluded.cost_usd, api_ms = excluded.api_ms,
+         api_ms_without_retries = excluded.api_ms_without_retries, tool_ms = excluded.tool_ms, duration_ms = excluded.duration_ms,
+         lines_added = excluded.lines_added, lines_removed = excluded.lines_removed, unknown_model_cost = excluded.unknown_model_cost
+       where (excluded.cost_usd, excluded.duration_ms) >= (session_costs.cost_usd, session_costs.duration_ms)`,
+      rows.sessionCosts ?? [],
+    )
+    await this.upsert(
+      `insert into session_cost_models (session_id, model, input, output, thinking, cache_read, cache_write, cache_write_5m,
+         cache_write_1h, web_searches, cost_usd)
+       select * from jsonb_to_recordset($1::jsonb) as x(session_id text, model text, input bigint, output bigint,
+         thinking bigint, cache_read bigint, cache_write bigint, cache_write_5m bigint, cache_write_1h bigint,
+         web_searches integer, cost_usd double precision)
+       on conflict (session_id, model) do update set
+         input = excluded.input, output = excluded.output, thinking = excluded.thinking, cache_read = excluded.cache_read,
+         cache_write = excluded.cache_write, cache_write_5m = excluded.cache_write_5m, cache_write_1h = excluded.cache_write_1h,
+         web_searches = excluded.web_searches, cost_usd = excluded.cost_usd
+       where (excluded.cost_usd, excluded.output) >= (session_cost_models.cost_usd, session_cost_models.output)`,
+      rows.sessionCostModels ?? [],
     )
   }
 

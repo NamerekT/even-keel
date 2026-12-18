@@ -50,6 +50,8 @@ The cost above is an estimate by price; an OpenRouter key tells what it has real
 
 `task_costs` — per task: responses, sessions, tokens, cost, limit shares, and the keep-warm pings. `milestone_costs` — per project and milestone (`tasks.milestone`): tasks, done ones, sessions, responses, cost, limit shares. The project is the key of the task id, so a release clone sharing a tracker project counts under it and the milestone tells the release apart (BTN-172); a task the trackers do not know, or without a milestone, is the row with an empty milestone.
 
+`task_cli_costs` sets a task's cost by the CLI's own totals beside Tally's, with the lines its sessions changed; `session_cli_model_costs` shows by model where Tally's prices and the CLI's part ([`schema.md`](schema.md#the-clis-session-totals-btn-2169)).
+
 An independent count from the transcripts matched `task_costs` and `message_costs` in every token kind and to the cent, and the page's `history` and `period` matched direct SQL ([`../verified/page.md`](../verified/page.md)). A response the CLI copies into a resumed session's file stays with the session that made it; responses of deleted account folders live only in the database.
 
 ## Limit share

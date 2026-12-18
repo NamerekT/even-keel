@@ -4,10 +4,11 @@
 
 ## Tables
 
-- `lines` — rows with a `uuid`: session, agent, type, time. Service rows without a `uuid` (`ai-title`, `custom-title`, `queue-operation`, `file-history-*` …) are not stored; only session titles, experiment ids (`atis-latch`), prompt shapes (`api-request-shape`) and request parameters (`api-request`) are taken from them.
+- `lines` — rows with a `uuid`: session, agent, type, time. Service rows without a `uuid` (`ai-title`, `custom-title`, `queue-operation`, `file-history-*` …) are not stored; only session titles, experiment ids (`atis-latch`), prompt shapes (`api-request-shape`), request parameters (`api-request`) and the CLI's session totals (`cost-state`) are taken from them.
 - `session_experiments` (migration step 31) — the CLI's A/B experiment id of each session, one row a value ([below](#experiment-ids-btn-2166)).
 - `prompt_blocks`, `prompt_shapes`, `session_shapes` (migration step 32) — the system prompt and tool definitions each request sent, every block kept once ([below](#prompt-shapes-btn-2167)).
 - `api_requests`, `request_betas` (migration step 33) — the parameters of each request and the view `request_messages` of the response each one got ([below](#request-parameters-btn-2168)).
+- `session_costs`, `session_cost_models` (migration step 34) — the CLI's own totals of each session: cost, API and tool time, lines changed, each model's tokens; the views `session_cli_costs`, `session_cli_model_costs`, `task_cli_costs` set them beside Tally's prices ([below](#the-clis-session-totals-btn-2169)).
 - `line_raws` — the compressed raw row `raw jsonb` of each `lines` row, by its `uuid` (migration step 22; how it is compressed: [`collector.md`](collector.md#compressing-raw-rows-srccompactts)). It is apart so that a read of the narrow columns does not pull the JSON into the cache, and Postgres does with 512 MB of `shared_buffers` (`tally/deploy/README.md`). Only reparsing reads it: the one-time backfills (`MESSAGE_EFFORTS`, the `session_activity` projection, `backfillLeakInputs`) and the audit's deeper queries, joined by `uuid`. A batch writes both tables in one statement, the raw only for a row `lines` took; a machine's batch keeps `raw` in `LineRow`, and the hub splits it.
 - `session_activity` (migration step 21) — the ordered inputs of Claude's signs, turns, steps and classifier excerpts: prompt candidates, short text, tool commands, result outcomes, background job ids. A batch writes them only for newly inserted `uuid`s, in the transaction that writes `lines`. `compaction_nodes`, filled by an insert trigger on `line_raws`, keeps boundary counters, summary lengths and attachment parents, so a summary and its boundary may come in different batches or out of order.
 - `messages` — one API response (`message.id`). The CLI writes a response as several `assistant` rows, one block per row with a repeated `usage`, and the final `output_tokens` is in the last; merging takes the larger value of each kind of token and the earlier time. Columns:
@@ -140,4 +141,32 @@ join api_requests r on r.id = rm.request_id
 join messages m using (message_id)
 left join request_betas b on b.hash = r.betas_hash
 group by 1, 2, 3 order by responses desc;
+```
+
+## The CLI's session totals (BTN-2169)
+
+As its process exits, the Claude CLI writes `{"type":"cost-state","sessionId":…,"totalCostUSD":…,"totalAPIDuration":…,"totalAPIDurationWithoutRetries":…,"totalToolDuration":…,"totalDuration":…,"totalLinesAdded":…,"totalLinesRemoved":…,"startTime":…,"modelUsage":{<model>:{inputTokens,outputTokens,thinkingTokens,cacheReadInputTokens,cacheCreationInputTokens,cacheCreationEphemeral5mInputTokens,cacheCreationEphemeral1hInputTokens,webSearchRequests,costUSD}},"hasUnknownModelCost":…}` (`tally/src/cost-state.ts`), usually twice a few rows apart; it has no timestamp. What the transcripts of the Linux machine showed (480 sessions, 2026-12-18):
+
+- **Running totals of the whole session.** A resumed process starts from the last row: `startTime` stays, every counter grows, and `totalDuration` leaves out the time the session lay stopped. No session's counters ever went down, 19 resumed ones included, so a session keeps its largest row: by cost, then wall time (`noteCostState` and the upsert keep the same order). Only the main file has the row, never a subagent's, and only a process that exits writes it: of the 229 transcripts of 10 days, the one without it was a session still running. A killed process leaves the totals of its previous exit.
+- **More than the transcript.** Subagents count in, and so do calls with no response in any file: titles, side questions on Haiku (17 sessions had a Haiku model no transcript names). Against the responses of the session's files, subagents' included, the CLI's output tokens were never lower: equal in the median, 9 % higher at the 90th percentile.
+- **The price.** The CLI's tokens priced by `tally.config.json` matched its own cost to the cent for `claude-opus-5-5` ($1,147.78). It priced `claude-sonnet-5-5` cache reads at $0.10 a million against the config's $0.20, and a Haiku web search at $0.01 that Tally does not price.
+
+Tables:
+
+- `session_costs` — one row a session: `started` (`startTime`), `cost_usd`, `api_ms`, `api_ms_without_retries`, `tool_ms`, `duration_ms`, `lines_added`, `lines_removed`, `unknown_model_cost`.
+- `session_cost_models` — one row a session and model: `input`, `output`, `thinking`, `cache_read`, `cache_write` and its `cache_write_5m`/`cache_write_1h`, `web_searches`, `cost_usd`; each keeps its own largest.
+
+Views, Tally's side from `message_costs_stored` (subagents included, as the CLI counts them):
+
+- `session_cli_costs` — per session: `task` (the session's, as the stored prices keep it; none for a session without responses), `started`, `cli_cost`, `tally_cost`, `cost_gap` (CLI less Tally), `responses`, `unpriced`, `unknown_model_cost`, `api_ms`, `api_ms_without_retries`, `retry_ms` (their difference), `tool_ms`, `duration_ms`, `lines_added`, `lines_removed`.
+- `session_cli_model_costs` — per session and model: the CLI's tokens and cost (`cli_*`) against Tally's `responses`, tokens and `tally_cost` of that model, and `cost_gap`. A model only the CLI has gets `responses` 0.
+- `task_cli_costs` — per task over its sessions with totals: `sessions`, `lines_added`, `lines_removed` (the CLI's count of its own edits, not git's net diff), `cli_cost`, `tally_cost`, `cost_gap`, `api_ms`, `retry_ms`, `tool_ms`, `duration_ms`, `unknown_model_cost`. Compare `sessions` with `task_costs` to see how many sessions wrote none.
+
+Machines send the rows with the rest (`MachineRows.sessionCosts`, `sessionCostModels`). Where Tally's price and the CLI's part:
+
+```sql
+select model, count(*) as sessions, sum(cli_cost) as cli, sum(tally_cost) as tally, sum(cost_gap) as gap
+from session_cli_model_costs
+where responses > 0
+group by model order by abs(sum(cost_gap)) desc;
 ```

@@ -1,12 +1,13 @@
 import type { Batch, CallRow, ExperimentRow, LineRow, MessageRow, ResultRow, SessionRow } from './parse.js'
+import type { SessionCostModelRow, SessionCostRow } from './cost-state.js'
 import type { ApiRequestRow, RequestBetasRow } from './requests.js'
 import type { PromptBlockRow, PromptShapeRow, SessionShapeRow } from './shapes.js'
 
 /**
  * What a machine elsewhere sends its hub of one read chunk (BTN-1280, `docs/tally.md`, "Machines elsewhere"): the rows
  * its loaders parsed. No rule rows: a machine's own environment is its administrator's, not the hub's rule history.
- * `experiments` (BTN-2166), the prompt shapes (BTN-2167) and the request parameters (BTN-2168) are absent from a
- * machine of older code.
+ * `experiments` (BTN-2166), the prompt shapes (BTN-2167), the request parameters (BTN-2168) and the CLI's session
+ * totals (BTN-2169) are absent from a machine of older code.
  */
 export interface MachineRows {
   lines: LineRow[]
@@ -20,6 +21,8 @@ export interface MachineRows {
   sessionShapes?: SessionShapeRow[]
   requestBetas?: RequestBetasRow[]
   apiRequests?: ApiRequestRow[]
+  sessionCosts?: SessionCostRow[]
+  sessionCostModels?: SessionCostModelRow[]
 }
 
 export function rowsOf(batch: Batch): MachineRows {
@@ -42,6 +45,8 @@ export function serviceRowsOf(batch: Batch): Pick<MachineRows, (typeof OPTIONAL)
     sessionShapes: [...batch.sessionShapes.values()],
     requestBetas: [...batch.requestBetas.values()],
     apiRequests: [...batch.apiRequests.values()],
+    sessionCosts: [...batch.sessionCosts.values()],
+    sessionCostModels: [...batch.sessionCostModels.values()],
   }
 }
 
@@ -56,7 +61,7 @@ export const machineAccount = (account: string, machine: string): string => `${a
 
 const LISTS = ['lines', 'messages', 'calls', 'results', 'sessions'] as const
 /** In the order a post carries them: a shape's blocks before the shape, the shape before a session's use of it. */
-export const OPTIONAL = ['experiments', 'promptBlocks', 'promptShapes', 'sessionShapes', 'requestBetas', 'apiRequests'] as const
+export const OPTIONAL = ['experiments', 'promptBlocks', 'promptShapes', 'sessionShapes', 'requestBetas', 'apiRequests', 'sessionCosts', 'sessionCostModels'] as const
 
 /** The rows as they came over the wire: every list an array of objects; anything else is refused whole. */
 export function isMachineRows(value: unknown): value is MachineRows {

@@ -268,12 +268,18 @@ describe('BatchBuilder experiments', () => {
 
   it('reads only the service rows for the backfill', () => {
     const builder = new BatchBuilder({ account: 'global', launches: launchMap([]), serviceOnly: true })
-    for (const line of [shape, request, latch('c924c2659fbf878d'), user('u1', '2026-12-11T10:00:00.000Z'), assistant('u2', '2026-12-11T10:00:01.000Z', [], usage)]) builder.push(line)
+    for (const line of [shape, request, costState, latch('c924c2659fbf878d'), user('u1', '2026-12-11T10:00:00.000Z'), assistant('u2', '2026-12-11T10:00:01.000Z', [], usage)]) builder.push(line)
     expect([...builder.batch.experiments.values()]).toEqual([{ sessionId: 's1', agentId: '', atis: 'c924c2659fbf878d', firstSeen: '2026-12-11T10:00:00.000Z' }])
     expect([...builder.batch.promptShapes.keys()]).toEqual(['h1'])
     expect([...builder.batch.apiRequests.keys()]).toEqual(['r1'])
-    expect(batchSize(builder.batch)).toBe(1 + 3 + 2)
+    expect([...builder.batch.sessionCosts.keys()]).toEqual(['s1'])
+    expect(batchSize(builder.batch)).toBe(1 + 3 + 2 + 2)
   })
+})
+
+const costState = JSON.stringify({
+  type: 'cost-state', sessionId: 's1', totalCostUSD: 0.5, totalDuration: 9000, totalLinesAdded: 4,
+  modelUsage: { 'claude-opus-5-5': { outputTokens: 20, costUSD: 0.5 } },
 })
 
 const request = JSON.stringify({
@@ -288,9 +294,10 @@ const shape = JSON.stringify({
 
 describe('BatchBuilder prompt shapes', () => {
   it('keeps the shape of a request beside the ordinary rows, never as a line', () => {
-    const batch = build([shape, request, assistant('u1', '2026-12-11T10:00:00.000Z', [], usage)])
+    const batch = build([shape, request, assistant('u1', '2026-12-11T10:00:00.000Z', [], usage), costState])
     expect(batch.promptBlocks.size).toBe(1)
     expect(batch.apiRequests.get('r1')?.model).toBe('claude-opus-5-5')
+    expect(batch.sessionCosts.get('s1')?.linesAdded).toBe(4)
     expect([...batch.sessionShapes.values()].map((row) => row.shapeHash)).toEqual(['h1'])
     expect([...batch.lines.keys()]).toEqual(['u1'])
   })
