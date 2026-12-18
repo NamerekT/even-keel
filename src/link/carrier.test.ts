@@ -406,9 +406,11 @@ describe('the link over HTTPS', { timeout: 30_000 }, () => {
       const target = { hub: address, fingerprint: certificate.fingerprint }
       let seen = 0
       server!.on('request', () => void (seen += 1))
-      const held = [...Array(MAX_ASKING_READS).keys()].map(() => connectPinned(target))
-      const sockets = await Promise.all(held)
-      for (const socket of sockets) {
+      // One at a time: Node 24.24.0 on Linux loses the request of one of several sockets whose TLS handshakes end together.
+      const sockets: Awaited<ReturnType<typeof connectPinned>>[] = []
+      for (let opened = 0; opened < MAX_ASKING_READS; opened += 1) {
+        const socket = await connectPinned(target)
+        sockets.push(socket)
         request({ createConnection: () => socket, method: 'POST', path: REQUEST_PATH, headers: { Host: '127.0.0.1', 'Content-Length': 60_000 } }).on('error', () => {}).write('{')
       }
       await until(() => seen === MAX_ASKING_READS, 'the held requests at the door')
