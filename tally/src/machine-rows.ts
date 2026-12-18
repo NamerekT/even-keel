@@ -2,12 +2,13 @@ import type { Batch, CallRow, ExperimentRow, LineRow, MessageRow, ResultRow, Ses
 import type { SessionCostModelRow, SessionCostRow } from './cost-state.js'
 import type { ApiRequestRow, RequestBetasRow } from './requests.js'
 import type { PromptBlockRow, PromptShapeRow, SessionShapeRow } from './shapes.js'
+import type { WebSearchRow } from './web-searches.js'
 
 /**
  * What a machine elsewhere sends its hub of one read chunk (BTN-1280, `docs/tally.md`, "Machines elsewhere"): the rows
  * its loaders parsed. No rule rows: a machine's own environment is its administrator's, not the hub's rule history.
  * `experiments` (BTN-2166), the prompt shapes (BTN-2167), the request parameters (BTN-2168) and the CLI's session
- * totals (BTN-2169) are absent from a machine of older code.
+ * totals (BTN-2169) and the web searches (BTN-2173) are absent from a machine of older code.
  */
 export interface MachineRows {
   lines: LineRow[]
@@ -23,6 +24,7 @@ export interface MachineRows {
   apiRequests?: ApiRequestRow[]
   sessionCosts?: SessionCostRow[]
   sessionCostModels?: SessionCostModelRow[]
+  webSearches?: WebSearchRow[]
 }
 
 export function rowsOf(batch: Batch): MachineRows {
@@ -47,6 +49,7 @@ export function serviceRowsOf(batch: Batch): Pick<MachineRows, (typeof OPTIONAL)
     apiRequests: [...batch.apiRequests.values()],
     sessionCosts: [...batch.sessionCosts.values()],
     sessionCostModels: [...batch.sessionCostModels.values()],
+    webSearches: [...batch.webSearches.values()],
   }
 }
 
@@ -61,7 +64,7 @@ export const machineAccount = (account: string, machine: string): string => `${a
 
 const LISTS = ['lines', 'messages', 'calls', 'results', 'sessions'] as const
 /** In the order a post carries them: a shape's blocks before the shape, the shape before a session's use of it. */
-export const OPTIONAL = ['experiments', 'promptBlocks', 'promptShapes', 'sessionShapes', 'requestBetas', 'apiRequests', 'sessionCosts', 'sessionCostModels'] as const
+export const OPTIONAL = ['experiments', 'promptBlocks', 'promptShapes', 'sessionShapes', 'requestBetas', 'apiRequests', 'sessionCosts', 'sessionCostModels', 'webSearches'] as const
 
 /** The rows as they came over the wire: every list an array of objects; anything else is refused whole. */
 export function isMachineRows(value: unknown): value is MachineRows {

@@ -39,6 +39,13 @@ describe('parseConfig', () => {
     expect(() => parseConfig({ prices: { 'claude-opus-5-5': { ...price, output: -1 } } })).toThrow(/output/)
   })
 
+  it('reads the price of a web search when given and rejects a bad one', () => {
+    expect(parseConfig({ prices: { m: { ...price, webSearch: 0.01 } } }).prices[0]?.webSearch).toBe(0.01)
+    expect(parseConfig({ prices: { m: price } }).prices[0]).not.toHaveProperty('webSearch')
+    expect(() => parseConfig({ prices: { m: { ...price, webSearch: -1 } } })).toThrow(/prices.m.webSearch/)
+    expect(() => parseConfig({ prices: { m: { ...price, webSearch: '0.01' } } })).toThrow(/prices.m.webSearch/)
+  })
+
   it('reads the price of a long prompt with its threshold', () => {
     const longPrompt = { over: 100000, input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite5m: 0.625, cacheWrite1h: 1 }
     expect(parseConfig({ prices: { 'claude-haiku-5-5': { ...price, longPrompt } } }).prices).toEqual([
@@ -137,8 +144,12 @@ describe('the shipped tally.config.json', () => {
     expect(priceOf('claude-fable-5-2')).toEqual({
       model: 'claude-fable-5-2',
       input: 8, output: 40, cacheRead: 0.2, cacheWrite5m: 10, cacheWrite1h: 16,
-      longPrompt: null,
+      longPrompt: null, webSearch: 0.01,
     })
+  })
+
+  it('prices a web search of every Claude model at $10 per thousand', () => {
+    for (const price of shipped.prices.filter((entry) => entry.model.startsWith('claude-'))) expect(price.webSearch, price.model).toBe(0.01)
   })
 
   it('prices paid and free DeepSeek V4.1 Flash at the same off-peak API rates', () => {

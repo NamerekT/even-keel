@@ -2,11 +2,12 @@ import { loadServiceRows, type Source } from './load.js'
 import type { Batch } from './parse.js'
 
 // The CLI's service rows without a uuid: A/B experiment ids (`atis-latch`, BTN-2166, version 1), prompt shapes
-// (`api-request-shape`, BTN-2167, version 2), request parameters (`api-request`, BTN-2168, version 3) and the CLI's
-// session totals (`cost-state`, BTN-2169, version 4). New reads parse them with everything else; transcripts read
-// before that are read once more for them alone. Bump to read every transcript again after their parsing changes. The
-// mark keeps the name it got with the experiment ids.
-export const SERVICE_ROWS_VERSION = '4'
+// (`api-request-shape`, BTN-2167, version 2), request parameters (`api-request`, BTN-2168, version 3), the CLI's
+// session totals (`cost-state`, BTN-2169, version 4) and, though they come from tool results, the web searches
+// (`searchCount`, BTN-2173, version 5). New reads parse them with everything else; transcripts read before that are
+// read once more for them alone. Bump to read every transcript again after their parsing changes. The mark keeps the
+// name it got with the experiment ids.
+export const SERVICE_ROWS_VERSION = '5'
 export const SERVICE_ROWS_MARK = 'experiments_backfill'
 
 export interface ServiceRowsBackfill {

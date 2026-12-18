@@ -8,6 +8,7 @@ import { emptyRuleRows, RuleCollector, type RuleContext, type RuleRows } from '.
 import { emptyRequestRows, noteRequest, type RequestRows } from './requests.js'
 import { emptyShapeRows, noteShape, type ShapeRows } from './shapes.js'
 import { placeOf, taskOf } from './task.js'
+import { emptyWebSearchRows, noteWebSearches, type WebSearchRows } from './web-searches.js'
 
 const ERROR_TEXT_LIMIT = 500
 const DENIED = [/^The user doesn't want to proceed with this tool use/, /^Permission for this action was denied/, /permission .*denied/i]
@@ -96,7 +97,7 @@ export interface ExperimentRow {
   firstSeen: string | null
 }
 
-export interface Batch extends RuleRows, ShapeRows, RequestRows, CostStateRows {
+export interface Batch extends RuleRows, ShapeRows, RequestRows, CostStateRows, WebSearchRows {
   lines: Map<string, LineRow>
   messages: Map<string, MessageRow>
   calls: Map<string, CallRow>
@@ -115,7 +116,7 @@ export interface ParseContext {
   launches: ReadonlyMap<string, Launch>
   rules?: RuleContext
   rulesOnly?: boolean
-  /** Only the service rows without a uuid (experiment ids, prompt shapes, request parameters, the CLI's session totals): the one-time backfill of transcripts read before they were parsed. */
+  /** Only the service rows without a uuid (experiment ids, prompt shapes, request parameters, the CLI's session totals) and the web searches of tool results: the one-time backfill of transcripts read before they were parsed. */
   serviceOnly?: boolean
 }
 
@@ -131,14 +132,14 @@ export function launchMap(entries: LaunchEntry[]): Map<string, Launch> {
 }
 
 export function emptyBatch(): Batch {
-  return { lines: new Map(), messages: new Map(), calls: new Map(), results: new Map(), sessions: new Map(), experiments: new Map(), ...emptyShapeRows(), ...emptyRequestRows(), ...emptyCostStateRows(), ...emptyRuleRows() }
+  return { lines: new Map(), messages: new Map(), calls: new Map(), results: new Map(), sessions: new Map(), experiments: new Map(), ...emptyShapeRows(), ...emptyRequestRows(), ...emptyCostStateRows(), ...emptyWebSearchRows(), ...emptyRuleRows() }
 }
 
 export function batchSize(batch: Batch): number {
   return (
     batch.lines.size + batch.messages.size + batch.calls.size + batch.results.size + batch.sessions.size + batch.experiments.size +
     batch.promptBlocks.size + batch.promptShapes.size + batch.sessionShapes.size + batch.apiRequests.size + batch.requestBetas.size +
-    batch.sessionCosts.size + batch.sessionCostModels.size +
+    batch.sessionCosts.size + batch.sessionCostModels.size + batch.webSearches.size +
     batch.ruleTexts.size + batch.ruleSeen.size + batch.ruleEdits.size + batch.ruleVersions.size
   )
 }
@@ -162,6 +163,7 @@ export class BatchBuilder {
     noteShape(this.batch, entry)
     noteRequest(this.batch, entry)
     noteCostState(this.batch, entry)
+    noteWebSearches(this.batch, entry)
     if (this.context.serviceOnly === true) return
     this.rules?.push(this.batch, entry)
     if (this.context.rulesOnly === true) return

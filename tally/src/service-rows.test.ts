@@ -59,3 +59,19 @@ it('stops before the mark when a write fails, for the next run', async () => {
   await expect(backfillServiceRows([transcript('s1', 'c924c2659fbf878d')], store, 1024, () => {})).rejects.toThrow('the hub is away')
   expect(store.mark).toBeNull()
 })
+
+it('reads the web searches of tool results too, though they have a uuid', async () => {
+  const path = join(dir, 's3')
+  writeFileSync(path, JSON.stringify({
+    type: 'user', uuid: 's3-u2', sessionId: 's3', timestamp: '2026-12-11T10:00:00.000Z',
+    message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'Web search results' }] },
+    toolUseResult: { query: 'q', results: [], searchCount: 1 },
+  }) + '\n')
+  const searches: unknown[] = []
+  const store = { ...memory(), write: async (batch: { webSearches: Map<string, unknown>; lines: Map<string, unknown> }) => {
+    expect(batch.lines.size).toBe(0)
+    searches.push(...batch.webSearches.values())
+  } }
+  await backfillServiceRows([{ path, account: 'global' }], store, 1024, () => {})
+  expect(searches).toEqual([{ toolUseId: 'toolu_1', searches: 1 }])
+})

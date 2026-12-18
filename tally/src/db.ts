@@ -19,6 +19,7 @@ import type { Batch, ExperimentRow, Launch, MessageRow } from './parse.js'
 import type { ApiRequestRow, RequestBetasRow } from './requests.js'
 import type { SessionCostModelRow, SessionCostRow } from './cost-state.js'
 import type { PromptBlockRow, PromptShapeRow, SessionShapeRow } from './shapes.js'
+import type { WebSearchRow } from './web-searches.js'
 import { snake } from './db-base.js'
 import { RuleStore } from './db-rules.js'
 import type { Sign, SignKind, Span } from './signs.js'
@@ -48,6 +49,7 @@ export interface ServiceRows {
   apiRequests?: Rows<ApiRequestRow>
   sessionCosts?: Rows<SessionCostRow>
   sessionCostModels?: Rows<SessionCostModelRow>
+  webSearches?: Rows<WebSearchRow>
 }
 
 export interface SignState {
@@ -212,8 +214,9 @@ export class TallyDb extends RuleStore implements Store {
 
   /**
    * The rows of the CLI's service lines without a uuid: experiment ids (BTN-2166), prompt shapes (BTN-2167), request
-   * parameters (BTN-2168) and the CLI's session totals (BTN-2169). A value seen again keeps its earliest moment, a
-   * session's shape its latest too; a block, a shape, a betas list or a request is written once; totals keep the largest.
+   * parameters (BTN-2168), the CLI's session totals (BTN-2169), and the web searches of tool results (BTN-2173). A value
+   * seen again keeps its earliest moment, a session's shape its latest too; a block, a shape, a betas list or a request is
+   * written once; totals keep the largest. A tool call's searches may come before its call: the call's row fills in later.
    */
   async writeServiceRows(rows: ServiceRows): Promise<void> {
     await this.upsert(
@@ -283,6 +286,13 @@ export class TallyDb extends RuleStore implements Store {
          web_searches = excluded.web_searches, cost_usd = excluded.cost_usd
        where (excluded.cost_usd, excluded.output) >= (session_cost_models.cost_usd, session_cost_models.output)`,
       rows.sessionCostModels ?? [],
+    )
+    await this.upsert(
+      `insert into tool_calls (tool_use_id, web_searches)
+       select * from jsonb_to_recordset($1::jsonb) as x(tool_use_id text, searches integer)
+       on conflict (tool_use_id) do update set web_searches = excluded.web_searches
+       where tool_calls.web_searches is distinct from excluded.web_searches`,
+      rows.webSearches ?? [],
     )
   }
 
@@ -524,19 +534,20 @@ export class TallyDb extends RuleStore implements Store {
   private async insertPrices(prices: Price[], source: 'config' | 'catalogue'): Promise<void> {
     await this.upsert(
       `insert into model_prices (model, input, output, cache_read, cache_write_5m, cache_write_1h,
-         long_over, long_input, long_output, long_cache_read, long_cache_write_5m, long_cache_write_1h, source)
+         long_over, long_input, long_output, long_cache_read, long_cache_write_5m, long_cache_write_1h, web_search, source)
        select * from jsonb_to_recordset($1::jsonb) as x(
          model text, input numeric, output numeric, cache_read numeric, cache_write_5m numeric, cache_write_1h numeric,
          long_over bigint, long_input numeric, long_output numeric, long_cache_read numeric,
-         long_cache_write_5m numeric, long_cache_write_1h numeric, source text)
+         long_cache_write_5m numeric, long_cache_write_1h numeric, web_search numeric, source text)
        on conflict (source, model) do update set
          input = excluded.input, output = excluded.output, cache_read = excluded.cache_read,
          cache_write_5m = excluded.cache_write_5m, cache_write_1h = excluded.cache_write_1h,
          long_over = excluded.long_over, long_input = excluded.long_input, long_output = excluded.long_output,
          long_cache_read = excluded.long_cache_read, long_cache_write_5m = excluded.long_cache_write_5m,
-         long_cache_write_1h = excluded.long_cache_write_1h`,
-      prices.map(({ longPrompt, ...price }) => ({
+         long_cache_write_1h = excluded.long_cache_write_1h, web_search = excluded.web_search`,
+      prices.map(({ longPrompt, webSearch, ...price }) => ({
         ...price,
+        webSearch: webSearch ?? 0,
         longOver: longPrompt?.over ?? null,
         longInput: longPrompt?.input ?? null,
         longOutput: longPrompt?.output ?? null,

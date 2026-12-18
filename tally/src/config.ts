@@ -10,10 +10,12 @@ export interface Rates {
 }
 
 // longPrompt — the rates of a request whose prompt (input, cache read and cache writes) is over `over` tokens;
-// they apply to all of its tokens (Haiku 5.5 over 100k).
+// they apply to all of its tokens (Haiku 5.5 over 100k). webSearch — USD per web search of the CLI's WebSearch tool,
+// added to the response that called it (BTN-2173); absent — 0.
 export interface Price extends Rates {
   model: string
   longPrompt: (Rates & { over: number }) | null
+  webSearch?: number
 }
 
 export interface ClassifySettings {
@@ -82,6 +84,7 @@ export function parseConfig(raw: unknown): TallyConfig {
       model,
       ...rates(`prices.${model}`, value),
       longPrompt: value?.longPrompt === undefined ? null : longPrompt(`prices.${model}.longPrompt`, value.longPrompt),
+      ...(value?.webSearch === undefined ? {} : { webSearch: webSearch(`prices.${model}.webSearch`, value.webSearch) }),
     })),
     signs: integers('signs', record.signs, DEFAULT_SIGN_RULES, 1),
     classify: integers('classify', record.classify, DEFAULT_CLASSIFY, 0),
@@ -106,6 +109,11 @@ function rates(name: string, raw: Record<string, unknown> | undefined): Rates {
     result[key] = amount
   }
   return result
+}
+
+function webSearch(name: string, raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) throw new Error(`tally: ${name} must be a non-negative number (USD per search)`)
+  return raw
 }
 
 function longPrompt(name: string, raw: unknown): Rates & { over: number } {
