@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { isOwnName } from '../../../src/chain/fix.js'
 import type { ContextScale } from '../../../src/state.js'
@@ -8,10 +8,11 @@ import { chainRefusal } from '../chainRefusal.js'
 import { blockMetered, type ChainBlock, type Ghost, type ReadyButton, type TaskLinks } from '../state.js'
 import { ARCHIVE_PAGE, archiveView } from '../ui/archive.js'
 import { inOrder, underWayFirst, withOrder } from '../ui/chainOrder.js'
+import { isStopName, isTaskRow, placeAfter, regrouped, stopGaps, stopIdOf, stopMoves } from '../ui/chainStops.js'
 import { ChevronIcon } from '../ui/icons.js'
 import { Lamp } from '../ui/Lamp.js'
 import { landingIndex, revealElement } from '../ui/landing.js'
-import { railsOf, tiersOf, type Tier } from '../ui/look.js'
+import { railsOf, tiersOf, type Rail, type Tier } from '../ui/look.js'
 import { rowLinkSearch } from '../parents.js'
 import { milestoneView, type EmptyMilestones, type Section } from '../ui/milestones.js'
 import { chainPlace, looseGhost, takesGhost, type MilestoneRules } from '../ui/addGhost.js'
@@ -25,17 +26,24 @@ import './chain.css'
 import { ChangelogButton } from './ChangelogDialog.js'
 import { ChainArchive } from './ChainArchive.js'
 import { Block, type Relation } from './ChainRow.js'
+import { AddAction, StopChooser, StopGap, StopRow } from './ChainStop.js'
 import { Divider, HiddenCount } from './ChainDivider.js'
 import type { Arrival } from './useArrival.js'
 import { useLockedEntry } from './useLockedEntry.js'
 import { useChainDrag, type ChainDrag, type Landing } from './useChainDrag.js'
 import { useChainMotion, useSwitched } from './useChainMotion.js'
+import { useStopChoice } from './useStopChoice.js'
 import type { ArchivePages } from './useArchivePages.js'
 import { Bracket } from '../ui/Bracket.js'
 
 /** How long the ghost takes to grow open or fold shut. */
 const GHOST_MS = 250
 const NO_MEMBERS: readonly string[] = []
+const NO_GAPS: ReturnType<typeof stopGaps> = new Map()
+
+/** Where the choice of a new stop is open: the gap above a row, or the end of a section. */
+const gapKey = (row: string) => `gap:${row}`
+const endKey = (section: number) => `end:${section}`
 
 interface Props {
   project: string
@@ -56,6 +64,8 @@ interface Props {
   onCard: (task: string) => void
   /** The built-in tracker's add ghosts (BTN-770); `null` — the project is on another tracker. */
   adding?: Adding | null
+  /** Stop blocks can be put into this chain (BTN-980); those it has are rows of `chain` (`withStops`). */
+  stoppable?: boolean
   /** The feed's view switch, at the right of its top row (BTN-1041). */
   switcher?: ReactNode
   /** The address search a row's link keeps, so a row of the parents view opens its panel there. */
@@ -91,7 +101,7 @@ interface Relatives {
 }
 
 export function ChainList(props: Props) {
-  const { project, chain, scale, focus, ghost: aimed, arrival, incoming, links, ready, entry, unready, onCard, adding = null, switcher, rowSearch, past, machine } = props
+  const { project, chain, scale, focus, ghost: aimed, arrival, incoming, links, ready, entry, unready, onCard, adding = null, stoppable = false, switcher, rowSearch, past, machine } = props
   const { ghost, leaving } = useLingering(aimed, chain)
   /** The ghost is a locked blocker's: its row stays in the chain beside it and its button is under the cursor. */
   const lockedAim = aimed !== null && chain.some((block) => block.id === aimed.id && block.locked)
@@ -116,7 +126,9 @@ export function ChainList(props: Props) {
   const served = openIds(chain).join(',')
   useEffect(() => setPending(null), [served])
 
-  const ordered = pending === null ? underWayFirst(chain) : withOrder(chain, pending)
+  const milestones = new Map(chain.map((block) => [block.id, block.milestone]))
+  const milestoneOf = (row: string) => milestones.get(row) ?? null
+  const ordered = pending === null ? underWayFirst(chain) : regrouped(withOrder(chain, pending), milestoneOf)
   const target = ghost?.id ?? arrival?.id ?? focus
   const archive = archiveView(withGhost(ordered, ghost), asked, target, past?.older)
   /** Opens sixteen more rows of the archive, asking the server first for those the page does not have (BTN-1445). */
@@ -140,13 +152,13 @@ export function ChainList(props: Props) {
   const settled = milestoneView(archive.visible, revealed, arrival?.id ?? focus, empty).sections.length
   // A ghost or an arrival behind a milestone's button stays there: only the address's focus opens the page (BTN-1188).
   const pages = view.sections.map((section) =>
-    milestonePage(section.blocks, more.get(pageKey(section)) ?? 0, { keeps: staysInView, counts: (block) => !stands(block), focus }),
+    milestonePage(section.blocks, more.get(pageKey(section)) ?? 0, { keeps: (block) => block.stop !== undefined || staysInView(block), counts: (block) => !stands(block), focus }),
   )
   const rows = pages.map((page) => [...page.head, ...page.kept])
   const blocks = rows.flat()
   const shown = new Set([...archive.archived, ...blocks].map((block) => block.id))
   const open = new Set(linkedIds(ordered))
-  const numbers = new Map(openIds(view.sections.flatMap((section) => section.blocks)).map((id, index) => [id, index + 1]))
+  const numbers = new Map(view.sections.flatMap((section) => section.blocks).filter(isTaskRow).map((block, index) => [block.id, index + 1]))
   const [hovered, setHovered] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   // Each view of the feed and each machine's keeps its own last frame: a switch of the view is no motion of the chain.
@@ -159,12 +171,12 @@ export function ChainList(props: Props) {
   if (group !== null) lastTone.current = group.tone
   const frameRef = useRef<HTMLDivElement>(null)
   const glide = useRef<(motion: Motion<ChainBlock>) => void>(() => {})
-  const motion = useChainMotion(chainView, ordered, shown, incoming, grouped, (each) => glide.current(each))
+  const motion = useChainMotion(chainView, tasksOf(ordered), new Set([...shown].filter((id) => !isStopName(id))), incoming, grouped, (each) => glide.current(each))
   const switched = useSwitched(chainView)
   const real = blocks.filter((block) => !stands(block))
-  const tiers = tiersOf(real.map((block) => ({ ...block, live: blockMetered(block) })))
+  const tiers = tiersOf(tasksOf(real).map((block) => ({ ...block, live: blockMetered(block) })))
   // The ghost takes the size the task will have where it lands, so the swap for the real block does not jump.
-  const ghostTier = ghost === null ? 'far' : (tiersOf(blocks.map((block) => ({ ...block, live: blockMetered(block) }))).get(ghost.id) ?? 'far')
+  const ghostTier = ghost === null ? 'far' : (tiersOf(tasksOf(blocks).map((block) => ({ ...block, live: blockMetered(block) }))).get(ghost.id) ?? 'far')
   const rails = railsOf(real)
   const kin = real.find((block) => block.id === hovered)?.parent ?? null
   const slots = placeLeaving(rows, motion.leaving)
@@ -217,10 +229,18 @@ export function ChainList(props: Props) {
     disabled: sending,
     onDrop: (order, moved) => {
       const full = droppedOrder(openIds(ordered), order, moved)
+      const tasks = full.filter((id) => !isStopName(id))
+      const stops = stopMoves(openIds(ordered), full, milestoneOf)
+      const kept = tasks.join() === openIds(ordered).filter((id) => !isStopName(id)).join()
+      // Two stops that swapped with no task between them: nothing the chain would see.
+      if (kept && stops.length === 0) return
       setPending(full)
-      dropped.current = moved
+      dropped.current = isStopName(moved) ? t.chain.stops.stop : moved
       chainRefusal.set(null)
-      void ordering.send('chain/order', { project, order: full }).then((ok) => ok || afterDrop(() => setPending(null)))
+      const sent = kept
+        ? ordering.send('chain/stop/move', { project, ...stops[0] })
+        : ordering.send('chain/order', { project, order: tasks, ...(stops.length > 0 && { stops }) })
+      void sent.then((ok) => ok || afterDrop(() => setPending(null)))
     },
   })
   useEffect(() => {
@@ -228,11 +248,20 @@ export function ChainList(props: Props) {
   }, [ordering.failure])
   useRowGlide(listRef, frameRef, members, glide, chainView, held)
 
+  const gaps = stoppable ? stopGaps(ordered) : NO_GAPS
+  const choice = useStopChoice(project, chain, shown)
+  const chooser = (lines: Rail[], stop?: ChainBlock) => (
+    <StopChooser key="stop-choice" row={stop?.id} rails={lines} until={stop?.stop!.until} onPut={choice.put} onCancel={choice.close} />
+  )
+  // The family lines that run on past a row's edge, for the choice standing there.
+  const linesPast = (row: string | undefined, edge: 'start' | 'end'): Rail[] =>
+    (rails.get(row ?? '') ?? []).flatMap((rail) => (rail.part === edge ? [] : [{ ...rail, part: 'pass' }]))
+
   const selected = relativesOf(blocks, focus)
   const pointed = relativesOf(blocks, hovered)
 
   return (
-    <div className="chain" style={{ '--key-chars': keyChars([...ordered, ...archive.archived]) } as CSSProperties}>
+    <div className="chain" style={{ '--key-chars': keyChars([...tasksOf(ordered), ...archive.archived]) } as CSSProperties}>
       <ChainArchive
         archive={archive}
         switcher={switcher}
@@ -249,7 +278,7 @@ export function ChainList(props: Props) {
           {t.chain.away(motion.quiet)}
         </p>
       )}
-      <div ref={listRef} className={listClass(drag, landing, settling)} style={{ '--group-edge': `var(--lamp-${lastTone.current})` } as CSSProperties}>
+      <div ref={listRef} className={listClass(drag, landing, settling, choice.at !== null)} style={{ '--group-edge': `var(--lamp-${lastTone.current})` } as CSSProperties}>
         <div ref={frameRef} className="chain__group" aria-hidden="true">
           <span className="chain__group-caption">{t.chain.underWay}</span>
         </div>
@@ -271,7 +300,23 @@ export function ChainList(props: Props) {
               {withButton(slots[index]!, pages[index]!).map((slot) => {
                 if (slot === 'more') return <MoreRows key="more" page={pages[index]!} onMore={() => setMore((current) => pressed(current, section))} />
                 const { block } = slot
-                return slot.leaving ? (
+                if (block.stop !== undefined) {
+                  if (choice.at === block.id) return chooser(rails.get(block.id) ?? [], block)
+                  return (
+                    <StopRow
+                      key={block.id}
+                      block={block}
+                      rails={rails.get(block.id) ?? []}
+                      movable={stoppable && movable(block)}
+                      dragged={drag?.id === block.id}
+                      dropped={block.id === justDropped}
+                      offset={landing?.id === block.id ? landing.offset : drag?.offsets.get(block.id)}
+                      onTime={sending ? undefined : () => choice.time(block)}
+                      onRemove={sending ? undefined : () => void send('chain/stop/remove', { project, id: stopIdOf(block.id) })}
+                    />
+                  )
+                }
+                const row = slot.leaving ? (
                   <LeavingBlock
                     key={`leaving:${block.id}`}
                     block={block}
@@ -323,16 +368,33 @@ export function ChainList(props: Props) {
                     onCard={onCard}
                   />
                 )
+                const gap = slot.leaving ? undefined : gaps.get(block.id)
+                if (gap === undefined) return row
+                return (
+                  <Fragment key={block.id}>
+                    {choice.at === gapKey(block.id) ? chooser(linesPast(block.id, 'start')) : <StopGap onOpen={() => choice.open(gapKey(block.id), gap)} />}
+                    {row}
+                  </Fragment>
+                )
               })}
-              {adding !== null && index < settled && takesGhost(section, adding.rules) && (
+              {choice.at === endKey(index) && chooser(linesPast(section.blocks.at(-1)?.id, 'end'))}
+              {index < settled && (ghostOf(section, adding) || (stoppable && endsInTask(section))) && (
                 <li className="chain__add">
-                  <AddGhost
-                    project={project}
-                    place={chainPlace(section.milestone)}
-                    label={section.milestone === null ? t.chain.add.task : t.chain.add.toMilestone(section.milestone)}
-                    tip={adding.running ? t.chain.add.queued : null}
-                    onCard={onCard}
-                  />
+                  {ghostOf(section, adding) && (
+                    <AddGhost
+                      project={project}
+                      place={chainPlace(section.milestone)}
+                      label={section.milestone === null ? t.chain.add.task : t.chain.add.toMilestone(section.milestone)}
+                      tip={adding?.running === true ? t.chain.add.queued : null}
+                      onCard={onCard}
+                    />
+                  )}
+                  {stoppable && endsInTask(section) && (
+                    <AddAction
+                      alone={!ghostOf(section, adding)}
+                      onOpen={() => choice.open(endKey(index), placeAfter(openIds(ordered), section.blocks.findLast(isTaskRow)!.id, milestoneOf))}
+                    />
+                  )}
                 </li>
               )}
               {section.blocks.some((block) => block.locked) && (
@@ -399,7 +461,22 @@ function MoreRows({ page, onMore }: { page: MilestonePage<ChainBlock>; onMore: (
 }
 
 function openCount(section: Section<ChainBlock>, ghost: Ghost | null): number {
-  return section.blocks.filter((block) => !block.locked && block.id !== ghost?.id && !isOwnName(block.id)).length
+  return section.blocks.filter((block) => !block.locked && block.id !== ghost?.id && !isOwnName(block.id) && block.stop === undefined).length
+}
+
+/** The rows without the stop blocks: what is counted, sized and moved as tasks. */
+function tasksOf(blocks: ChainBlock[]): ChainBlock[] {
+  return blocks.filter((block) => block.stop === undefined)
+}
+
+/** A stop can go to the section's end: it has an open task, and no stop after the last one already. */
+function endsInTask(section: Section<ChainBlock>): boolean {
+  const last = section.blocks.findLast((block) => isTaskRow(block) || block.stop !== undefined)
+  return last !== undefined && last.stop === undefined
+}
+
+function ghostOf(section:Section<ChainBlock>, adding: Adding | null): boolean {
+  return adding !== null && takesGhost({ ...section, blocks: tasksOf(section.blocks) }, adding.rules)
 }
 
 /** The chain with a stand-in for the ghost at its landing place, unless the task is in the chain already other than as a locked blocker. */
@@ -429,7 +506,9 @@ function withGhost(blocks: ChainBlock[], ghost: Ghost | null): ChainBlock[] {
     limit: null,
     start: null,
   }
-  const index = landingIndex(blocks, ghost.before, ghost.id)
+  let index = landingIndex(blocks, ghost.before, ghost.id)
+  // A task that comes into a stop's milestone goes above the stop.
+  while (blocks[index - 1]?.stop !== undefined && blocks[index - 1]!.milestone === ghost.milestone) index--
   // A locked blocker's stand joins the section of the task it stands before, as the locked rows do: its own milestone would split that section.
   if (blocks.some((block) => block.id === ghost.id)) stand.milestone = blocks[index]?.milestone ?? ghost.milestone
   return [...blocks.slice(0, index), stand, ...blocks.slice(index)]
@@ -529,7 +608,8 @@ function blockersOf(blocks: ChainBlock[]): Map<string, string[]> {
   return new Map(blocks.map((block) => [block.id, block.blockedBy]))
 }
 
-function listClass(drag: ChainDrag | null, landing: Landing | null, settling: boolean): string {
-  if (drag !== null) return 'chain__list chain__list--dragging'
-  return landing !== null || settling ? 'chain__list chain__list--settling' : 'chain__list'
+function listClass(drag: ChainDrag | null, landing: Landing | null, settling: boolean, choosing: boolean): string {
+  const list = choosing ? 'chain__list chain__list--choosing' : 'chain__list'
+  if (drag !== null) return `${list} chain__list--dragging`
+  return landing !== null || settling ? `${list} chain__list--settling` : list
 }

@@ -122,6 +122,8 @@ export function machineChain(blocks: readonly ChainBlock[], state: Pick<EvenKeel
   const pooled = pool.some((each) => each.id === machine)
   const own = cards.find((each) => each.own)?.id
   return blocks.flatMap((block) => {
+    // A stop holds the whole chain, so every machine's view has it (BTN-980).
+    if (block.stop !== undefined) return [block]
     // A session without a machine ran on the hub's own one: `taskMachines` tags only the others.
     // A pinned block's tags are its pin (BTN-1623), not where it ran.
     const last = (block.pinned === true ? undefined : block.machines?.at(-1)?.id) ?? (block.current || block.sessions.length > 0 ? own : undefined)

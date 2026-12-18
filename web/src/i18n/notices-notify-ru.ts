@@ -6,6 +6,7 @@ const HOOK_NAMES: Record<string, string> = { ntfy: 'ntfy', discord: 'Discord', s
 
 export const NOTIFY_NOTICES_RU = {
   'eventLog.chainEnded': () => 'у цепочки кончились задачи',
+  'eventLog.chainAtStop': () => 'цепочка дошла до стопа',
   'eventLog.signInEnds': (p) => `вход истекает ${day(p.at)}: войдите заново до этого`,
   'eventLog.update': (p) => `вышел Even Keel ${p.version}`,
   'eventLog.notifyAction': (p) =>

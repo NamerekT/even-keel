@@ -122,6 +122,8 @@ export interface ChainBlock {
   leftovers?: Notice[]
   /** A row of the "Parents" view (BTN-1041): how many of its subtasks are closed, of how many. */
   subtasks?: { closed: number; total: number }
+  /** The row is a stop block of the chain (BTN-980, `withStops`): its time, `null` — a plain one; `held` — the chain stands at it. */
+  stop?: { until: string | null; held: boolean }
 }
 
 export type ContextLevel = 'ok' | 'warn' | 'danger'

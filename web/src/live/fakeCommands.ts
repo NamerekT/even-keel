@@ -13,6 +13,7 @@ import { fakeCliCommand, syncFakeCliSources } from './fakeCliCopies.js'
 import { fakeMoveMilestone, fakeReady, fakeRelabel, fakeSetRun, fakeUnready } from './fakeCards.js'
 import { fakeResolve } from './fakeCarry.js'
 import { withoutLanding } from './fakeLandings.js'
+import { fakeMoveStops, fakeStopsCommand } from './fakeStops.js'
 import { fakeAnswer, fakeDismissMail } from './fakeChat.js'
 import { fakePackagesCommand } from './fakePackages.js'
 import { fakeSecretsCommand, fakeTally } from './fakeSecrets.js'
@@ -315,7 +316,12 @@ export function fakeCommand(state: EvenKeelState, name: string, body: Record<str
   if (name === 'chain/stopAfter') return setStopAfter(state, String(body.project), body.on === true)
   if (name === 'chain/queue') return requeue(state, body.order as string[])
   if (name === 'chain/dequeue') return dequeue(state, String(body.project))
-  if (name === 'chain/order') return reorder(state, String(body.project), body.order as string[])
+  if (name === 'chain/order') {
+    const moved = reorder(state, String(body.project), body.order as string[])
+    return body.stops === undefined ? moved : fakeMoveStops(moved, String(body.project), body.stops as Record<string, unknown>[])
+  }
+  const stops = fakeStopsCommand(state, name, body)
+  if (stops !== undefined) return stops
   if (name === 'chain/skip') return skip(state, String(body.project), String(body.task))
   if (name === 'chain/unskip') return unskip(state, String(body.project), String(body.task))
   if (name === 'chain/dismiss') return dismiss(state, String(body.project), String(body.task))

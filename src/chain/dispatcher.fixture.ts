@@ -1,3 +1,4 @@
+import type { EventDraft } from '../event-log/model.js'
 import type { FinishOutcome } from '../git/types.js'
 import type { MachineMainPort, MachinePort } from '../machine/port.js'
 import { textNotice, type Notice } from '../notice/notice.js'
@@ -189,6 +190,7 @@ export function setup(options: SetupOptions = {}) {
   const extras: Record<string, string> = {}
   const saved: ChainState[] = []
   const journal: LaunchEntry[] = []
+  const events: EventDraft[] = []
   /** The status moves asked for, `<when>/<task>`. */
   const moves: string[] = []
   /** What a read of the tracker out of turn (`refresh`) hands over, by project; none — the tracker does not answer. */
@@ -304,6 +306,7 @@ export function setup(options: SetupOptions = {}) {
     },
     save: (state) => saved.push(structuredClone(state)),
     journal: (entry) => journal.push(entry),
+    event: (draft) => events.push(draft),
     moveStatus: async (_project, id, when) => {
       moves.push(`${when}/${id}`)
       if (options.failMove) throw new Error(`tracker: could not move ${id}`)
@@ -345,6 +348,7 @@ export function setup(options: SetupOptions = {}) {
     extras,
     saved,
     journal,
+    events,
     moves,
     clock,
     account,

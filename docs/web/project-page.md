@@ -7,6 +7,7 @@ The area is split by subtopic, a file each in `docs/web/project-page/`: read thi
 | File | What is in it |
 | --- | --- |
 | [`chain-and-backlog.md`](project-page/chain-and-backlog.md) | A chain row (tiers, the number, the lamp, links, metrics, rails and blockers), folding and the archive, long milestones, into the chain and back, the drag, the backlog, the parents and "Outside the chain" views |
+| [`stops.md`](project-page/stops.md) | Action blocks in the chain: the row of a stop, putting one, its drag |
 | [`motion.md`](project-page/motion.md) | Motion of changes and its beats, the glide of a new order, the running group "Under way", the flight from the backlog |
 | [`task-card.md`](project-page/task-card.md) | The task card: opening, the panel and "Launch", task numbers in text, editing (fields, relations, delete, conflicts), subtasks, the journal, the description editor, drafts, attachments, adding tasks |
 | [`notices.md`](project-page/notices.md) | The error bands, a session's limit band, work left in a folder (the chip and the callout), the carry band |

@@ -7,6 +7,7 @@ The tracker is the source of truth for statuses; the dispatcher keeps no status 
 **The order and its tasks**
 
 - the chain order, the pause, the list of skipped tasks;
+- the stop blocks a person put into the chain, and when it came to a timed one (`stops`, BTN-980, [Action blocks](stops.md));
 - released tasks awaiting cleanup and their resting sessions eligible for a handover on return (`released`, `shelved`, with the release reason and blockers; [Released tasks](entry.md#released-tasks));
 - cleanup warnings and the worktree folders a cleanup after Done left held, until removed or warned about (`leftovers`, `left_folders`, BTN-925, [cleanup](cleanup.md));
 - the tasks it closed by a merge, with the commits `main` had of their branches then (`merge_closes`, [cleanup](cleanup.md));
@@ -53,7 +54,7 @@ The built-in tracker (BTN-767, `docs/trackers.md`) keeps its tasks in the same s
 
 ### Switching a built-in project to another tracker
 
-- When a built-in project switches to the tracker its tasks were copied into (BTN-1074), only the saved order, the skips and the tasks' runs move to the new ids (`Dispatcher.rename`, `TaskRuns.rename`).
+- When a built-in project switches to the tracker its tasks were copied into (BTN-1074), only the saved order, the skips, the stop blocks and the tasks' runs move to the new ids (`Dispatcher.rename`, `TaskRuns.rename`).
 - With no saved order, the computed one is saved (BTN-1195), ranking the backlog and the own waiting blockers with the chain after a manual order (BTN-1199: a target without Backlog puts them into the chain, where unranked they would be new and go first).
 - The switch is refused while the chain runs or holds a task of the project (the current one, a released or shelved one, an open pull request).
 - Everything else that names a task by id — launches, `closed_tasks`, `merge_closes`, handoffs, questions — keeps the old id, linked to the new one by `tracker_export_tasks`.

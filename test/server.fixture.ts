@@ -27,6 +27,13 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
     stopAfter: record('stopAfter'),
     dequeue: record('dequeue'),
     reorder: record('reorder'),
+    addStop: (...args: unknown[]) => {
+      record('addStop')(...args)
+      return 'stop-1'
+    },
+    moveStop: record('moveStop'),
+    timeStop: record('timeStop'),
+    removeStop: record('removeStop'),
     requeue: record('requeue'),
     skip: record('skip'),
     unskip: record('unskip'),

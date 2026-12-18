@@ -11,6 +11,7 @@ const HOOK_NAMES: Record<string, string> = { ntfy: 'ntfy', discord: 'Discord', s
 export const NOTIFY_NOTICES = {
   // Entries of the event log the notifications need that no other entry tells.
   'eventLog.chainEnded': (_: { project: string }) => 'the chain ran out of tasks',
+  'eventLog.chainAtStop': (_: { project: string }) => 'the chain came to its stop',
   'eventLog.signInEnds': (p: { key: string; at: string }) => `the sign-in ends on ${day(p.at)}: sign in again before then`,
   'eventLog.update': (p: { version: string }) => `Even Keel ${p.version} is out`,
   // `via` — the channel's name; `closed` — the question was answered elsewhere or the account cannot be switched to now.

@@ -1,6 +1,7 @@
 import { megabytes } from '../../../src/notice/en.js'
 import { plural } from './plural.js'
 import type { ContextResets } from '../state.js'
+import type { StopLeft } from '../ui/stopTime.js'
 const forms = (one: string, other: string) => (count: number) => plural('en', count, { one, other })
 const counted = (one: string, other: string) => (count: number) => `${count} ${forms(one, other)(count)}`
 const fixOf = (red: string | null) => (red === null ? 'Fix of main' : `Fix of main: ${red}`)
@@ -354,6 +355,32 @@ export const chainEN: Messages['chain'] = {
       placeholder: 'Task title: Enter adds it, Ctrl+Enter opens its card, Esc closes',
       empty: 'Type a title first',
       queued: 'The chain is running: it takes the new task in its turn.',
+    },
+    stops: {
+      stop: 'Stop the chain',
+      stopUntil: 'Stop until…',
+      stopUntilField: 'Stop the chain until',
+      held: 'The chain stands',
+      until: (when: string) => `until ${when}`,
+      tomorrowAt: (time: string) => `tomorrow, ${time}`,
+      left: ({ days, hours, minutes }: StopLeft) => `${days > 0 ? `${days} d ${hours} h` : hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min`} left`,
+      today: 'Today',
+      tomorrow: 'Tomorrow',
+      day: 'Day',
+      time: 'Time',
+      put: 'Set',
+      save: 'Save',
+      timeFormat: 'Type the time as 09:00',
+      past: 'This time has passed',
+      editTime: 'Change the time',
+      remove: 'Remove the stop',
+      cancel: 'Cancel',
+      add: 'Add action',
+      addShort: 'Action',
+      gap: 'Action',
+      gapLabel: 'Put an action here',
+      stands: (when: string) => `stands until ${when}`,
+      standsTip: 'The chain reached a stop and starts by itself at this time. Start runs it sooner.',
     },
     resets: (count: number) => `context resets: ${count}`,
     resetsOf: (resets: ContextResets) => {

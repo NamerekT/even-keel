@@ -19,6 +19,7 @@ The source is the event log (`EventLog.add`, `docs/web/event-log.md`): the notif
 | `ask` | need | `eventLog.ask`; the question is the session's `ask`. Also `eventLog.secret`, a session waiting for a secret ([below](#a-secret-request)), and `eventLog.waits`, a session that stopped, with `eventLog.skipped`, its task skipped in unattended mode ([below](#a-stopped-session)) | answer by an option; none for a secret, a stop or a skip |
 | `push` | need | `eventLog.push`: a session's `PushNotification` call ([below](#a-sessions-push)) | — |
 | `chainHeld` | need | `eventLog.chainHeld`, the cause in its text | — |
+| `chainAtStop` | need | `eventLog.chainAtStop`: the chain came to a stop block (`docs/chain/stops.md`) | — |
 | `limitSwitch` | need | `eventLog.limit` while another account can take over (below) | switch to it (`AccountControl.switchTo`) |
 | `limitWait` | need | `eventLog.limit` with no such account | — |
 | `red` | important | `eventLog.red` | — |

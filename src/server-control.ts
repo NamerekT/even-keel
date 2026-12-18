@@ -11,6 +11,7 @@ import type { BuiltinImports } from './builtin/import.js'
 import type { CheckReport } from './chain/checkreports.js'
 import type { StatusMoves } from './chain/moves.js'
 import type { ChainRules } from './chain/rules.js'
+import type { StopPlace } from './chain/stops.js'
 import type { EventHub } from './events.js'
 import type { GuardSettings } from './guard.js'
 import type { Invite } from './link/hub.js'
@@ -71,7 +72,13 @@ export interface ChainControl {
   /** "Stop after this task": on — the chain stops once its current task is done and cleaned up instead of taking the next. */
   stopAfter(project: string, on: boolean): void
   dequeue(project: string): void
-  reorder(project: string, order: string[]): void
+  /** `stops` — the stop blocks the drop moved along (BTN-980). */
+  reorder(project: string, order: string[], stops?: (Omit<StopPlace, 'until'> & { id: string })[]): void
+  /** A stop block of the chain (BTN-980): put, moved, timed anew (`null` — a plain one) or taken away. */
+  addStop(project: string, place: StopPlace): string
+  moveStop(project: string, id: string, place: Omit<StopPlace, 'until'>): void
+  timeStop(project: string, id: string, until: string | null): void
+  removeStop(project: string, id: string): void
   requeue(order: string[]): void
   skip(project: string, task: string): void
   unskip(project: string, task: string): void

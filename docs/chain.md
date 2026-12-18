@@ -10,6 +10,7 @@ The area is split by subtopic, a file each in `docs/chain/`: read this page, the
 | --- | --- |
 | [`entry.md`](chain/entry.md) | Entry into the chain; the backlog and the archive on the page; Order; Task feeds; Status moves; Released tasks |
 | [`launch.md`](chain/launch.md) | Pauses and waits before a launch; what a running chain waits for |
+| [`stops.md`](chain/stops.md) | Action blocks a person puts into the chain: a stop, and a stop with a resume at a date and time |
 | [`background.md`](chain/background.md) | A turn that ended on a background command (`shell`): when it holds the chain and when not |
 | [`worktrees.md`](chain/worktrees.md) | Task worktree; Task branches on the remote; Landing; "Slot" mode |
 | [`cleanup.md`](chain/cleanup.md) | Cleanup after Done: closing the task, stopping its sessions, removing its folder, `git sync`, work left behind |

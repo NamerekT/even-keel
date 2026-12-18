@@ -1,6 +1,7 @@
 import { megabytes } from '../../../src/notice/en.js'
 import { plural } from './plural.js'
 import type { ContextResets } from '../state.js'
+import type { StopLeft } from '../ui/stopTime.js'
 const forms = (one: string, few: string, many: string) => (count: number) => plural('ru', count, { one, few, many, other: few })
 const counted = (one: string, few: string, many: string) => (count: number) => `${count} ${forms(one, few, many)(count)}`
 const fixOf = (red: string | null) => (red === null ? 'Починка main' : `Починка main: ${red}`)
@@ -355,6 +356,32 @@ export const chainRU = {
       placeholder: 'Заголовок задачи: Enter добавит, Ctrl+Enter откроет карточку, Esc закроет',
       empty: 'Сначала введите заголовок',
       queued: 'Цепочка запущена: новую задачу она возьмёт в свою очередь.',
+    },
+    stops: {
+      stop: 'Остановить цепочку',
+      stopUntil: 'Остановить до…',
+      stopUntilField: 'Остановить цепочку до',
+      held: 'Цепочка стоит',
+      until: (when: string) => `до ${when}`,
+      tomorrowAt: (time: string) => `завтра, ${time}`,
+      left: ({ days, hours, minutes }: StopLeft) => `ещё ${days > 0 ? `${days} д ${hours} ч` : hours > 0 ? `${hours} ч ${minutes} мин` : `${minutes} мин`}`,
+      today: 'Сегодня',
+      tomorrow: 'Завтра',
+      day: 'День',
+      time: 'Время',
+      put: 'Поставить',
+      save: 'Сохранить',
+      timeFormat: 'Время — как 09:00',
+      past: 'Это время уже прошло',
+      editTime: 'Изменить время',
+      remove: 'Убрать стоп',
+      cancel: 'Отменить',
+      add: 'Добавить действие',
+      addShort: 'Действие',
+      gap: 'Действие',
+      gapLabel: 'Поставить действие сюда',
+      stands: (when: string) => `стоит до ${when}`,
+      standsTip: 'Цепочка дошла до стопа и сама запустится в это время. «Запустить» запустит её раньше.',
     },
     resets: (count: number) => `сбросов контекста: ${count}`,
     resetsOf: (resets: ContextResets) => {

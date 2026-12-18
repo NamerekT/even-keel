@@ -54,6 +54,8 @@ import { chainCalls, feedView, parentBlocks, parentsTo } from '../parents.js'
 import { BUILTIN } from '../../../src/builtin/model.js'
 import { DEFAULT_RULES } from '../../../src/chain/rules.js'
 import { emptyMilestones } from '../ui/addGhost.js'
+import { withStops } from '../ui/chainStops.js'
+import { stopStrip } from './ChainStop.js'
 import { useProjectMilestones } from './useProjectMilestones.js'
 import { ChainWaits, WaitLine } from './ChainWaits.js'
 import { SEG_CLASS, type ChipLook } from './chipLook.js'
@@ -101,7 +103,9 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const blocks = useMemo(() => chainBlocks(state, key), [state, key])
   const machines = useMachineFilter()
   const machine = machines.selected?.id
-  const machineBlocks = useMemo(() => (machine === undefined ? blocks : machineChain(blocks, state, machines.cards, key, machine)), [blocks, state, machines.cards, key, machine])
+  // The stop blocks are rows of the chain's list alone: nothing else on the page takes them for tasks (BTN-980).
+  const stopped = useMemo(() => withStops(blocks, state.chain.projects[key]?.stops), [blocks, state, key])
+  const machineBlocks = useMemo(() => (machine === undefined ? stopped : machineChain(stopped, state, machines.cards, key, machine)), [stopped, state, machines.cards, key, machine])
   const parents = useMemo(() => parentBlocks(state, key), [state, key])
   // The feed shows the chain or, by the address, the project's parents (BTN-1041) or the tasks outside the chain and the
   // backlog (BTN-1428); the panel follows the parents where they are shown, the chain otherwise.
@@ -312,6 +316,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
                 unready={(block) => block.open && !block.locked && canUnready(state, key, block)}
                 onCard={openCard}
                 adding={adding}
+                stoppable={order !== undefined && order.error === null}
                 switcher={feedSwitcher}
                 past={past}
                 machine={machine}
@@ -584,7 +589,8 @@ function ChainControls({
   const stopsOn = chain?.current?.task ?? chain?.closing ?? null
   // What only says how the chain runs lives in the strip and its tip, so a press or a passing wait moves nothing under
   // the head; a wait with a fix of its own keeps its line and button (BTN-1162).
-  const line = runLine(status, waits[0], stopsAfter ? stopsOn : undefined, after === null ? null : projectLabel(state, after))
+  const standing = status.kind === 'idle' ? state.chain.projects[project]?.stops?.find((each) => each.reached !== undefined && each.until !== undefined) : undefined
+  const line: ReturnType<typeof runLine> & { short?: string } = standing === undefined ? runLine(status, waits[0], stopsAfter ? stopsOn : undefined, after === null ? null : projectLabel(state, after)) : stopStrip(standing.until!)
   const loud = waits.filter((wait) => ((wait.kind === 'packages' || wait.kind === 'machinePackages') && !wait.passing) || wait.kind === 'slot' || wait.kind === 'folder' || wait.kind === 'remote')
   return (
     <>
@@ -600,7 +606,12 @@ function ChainControls({
           <div className="field-strip__room">
             <Tipped tip={line.tip} off={line.tip === null} focusable={line.tip !== null} align="end" className={`chip chip--${line.kind} field-strip__line project__state`}>
               <Morph id={`${line.text}:${line.count ?? ''}`}>
-                {line.text}
+                {line.short === undefined ? line.text : (
+                  <>
+                    <span className="project__state-long">{line.text}</span>
+                    <span className="project__state-short">{line.short}</span>
+                  </>
+                )}
                 {line.count !== null && <span className="count-badge">{line.count}</span>}
               </Morph>
             </Tipped>

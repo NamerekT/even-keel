@@ -140,6 +140,9 @@ export const en = {
   'chain.queueHeldAway': (p: { name: string; machine: string; tasks: string[] }) =>
     `A place is free, but the chain waits: ${list(p.tasks)} stay with machine ${p.name}, which is off the link. Bring it back, or Reassign the tasks in the list below.`,
   'chain.currentFirst': (p: { task: string }) => `chain: ${p.task} is running and stays first`,
+  'chain.stopPast': () => 'This time has passed. Pick a later one.',
+  'chain.stopAboveRunning': (p: { task: string }) => `${p.task} is running: a stop goes only below the running tasks.`,
+  'chain.stopGone': () => 'This stop is gone already.',
   'chain.fixReportMissing': (p: { task: string }) => `chain: the report of ${p.task} is gone, so a new session cannot be told what to fix; check main and resume`,
   'chain.briefMissing': (p: { task: string }) => `chain: the machine got no brief of ${p.task} from the hub, so a new session would start without the task; resume the chain for the hub to send it again`,
   'chain.interrupted':(p: { task: string }) => `chain: launch of ${p.task} was interrupted by a restart; check its session, then resume`,

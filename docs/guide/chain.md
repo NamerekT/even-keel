@@ -43,6 +43,17 @@ Order: open blockers first, then the order you set by dragging on the page, then
 
 A task with an open blocker waits, and the blocker may be a task of another project in the same tracker: a client change blocked by its API change starts only once the API task is closed, against the merged API, while the client's chain runs its other tasks meanwhile.
 
+### A stop in the chain
+
+You can put a stop between two tasks: the chain finishes what is above it and takes nothing below. Point at the gap between two rows and press **+ Action**, or press **Add action** under a milestone's last task (on a phone, **Action**):
+
+- **Stop the chain** — it stops there until you press **Start**; the stop is gone once the chain reaches it.
+- **Stop until…** — pick a day and a time, tomorrow 09:00 by default. The chain stands there, with the time left on the stop, and starts again by itself. **Start** runs it sooner. If it gets there after that time, it does not stop.
+
+A stop never interrupts a running session. Drag it as you drag a task, press its time to change it, remove it with the **×** at its right end. Removing a stop the chain already stands at does not start the chain. When the chain reaches a stop you get a notification, **The chain reached a stop** under **Settings → Notifications**; on a channel you added before this version, turn its row on yourself.
+
+Stops are Even Keel's own: your tracker does not show them.
+
 ### Tasks with subtasks
 
 A task with subtasks never runs itself — its subtasks do, and Even Keel closes it once they are all closed and at least one is done; one whose subtasks were all cancelled is left to you. When a session splits its task, Even Keel stops that session once its turn is over, unless it asked a question: the transcript and the worktree stay until the parent is done, and the session can be resumed by hand.

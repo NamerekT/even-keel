@@ -1,0 +1,571 @@
+/* A stop block in the chain (BTN-980, ChainStop.tsx): a wire across the list with a small label, never a card, so it
+   does not read as a task or a milestone's line. Neutral; yellow only when the chain stands at it. */
+
+.chain .act {
+  --act-line: color-mix(in srgb, var(--fg-muted) 55%, var(--border));
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  /* The label's icon stands in the lamps' column. */
+  padding-left: calc(2.5ch + 16px);
+  font-size: var(--text-14);
+  list-style: none;
+}
+
+.chain .act::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: calc(2.5ch + 16px);
+  height: 2px;
+  margin-top: -1px;
+  border-radius: var(--radius-pill);
+  background: var(--act-line);
+  pointer-events: none;
+}
+
+.chain .act--movable {
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.chain .act__box {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 28px;
+  box-sizing: border-box;
+  border: 1px solid var(--act-line);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  color: var(--fg);
+  font-size: var(--text-13);
+  white-space: nowrap;
+}
+
+.chain .act__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 0 var(--space-12) 0 var(--space-8);
+}
+
+.chain .act .icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chain .act__name > .icon {
+  color: var(--fg-muted);
+}
+
+/* The parts of one label: the short centred divider of a segmented box (BTN-600). */
+.chain .act__part {
+  background: linear-gradient(var(--act-line), var(--act-line)) left center / 1px 16px no-repeat;
+}
+
+.chain .act__time {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-12);
+  border: 0;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background-color: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--motion-fast);
+}
+
+.chain .act__time:hover:not(:disabled),
+.chain .act__time:focus-visible {
+  background-color: color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: none;
+}
+
+.chain .act__time:not(:last-child) {
+  border-radius: 0;
+}
+
+.chain .act__left {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-12);
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chain .act__spring {
+  flex: 1;
+  align-self: center;
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--act-line);
+}
+
+/* As "To the backlog": no room of its own until the row is pointed at, then it slides out and the wire gives way. */
+.chain .act__remove {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 0;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0 solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  color: var(--fg-muted);
+  opacity: 0;
+  cursor: pointer;
+  transition:
+    width var(--motion-fast) ease-out,
+    margin var(--motion-fast) ease-out,
+    opacity var(--motion-fast),
+    color var(--motion-fast),
+    border-color var(--motion-fast);
+}
+
+.chain .act__remove::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+}
+
+.chain .act:hover .act__remove,
+.chain .act:focus-within .act__remove,
+.chain .act--open .act__remove {
+  width: 22px;
+  margin: 0 var(--space-12) 0 var(--space-8);
+  border-width: 1px;
+  opacity: 1;
+}
+
+@starting-style {
+  .chain .act--open .act__remove {
+    width: 0;
+    margin: 0;
+    opacity: 0;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .chain .act__remove {
+    width: 22px;
+    margin: 0 var(--space-8);
+    border-width: 1px;
+    opacity: 1;
+  }
+}
+
+.chain .act__remove:hover:not(:disabled),
+.chain .act__remove:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  outline: none;
+}
+
+.chain .act__remove .icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* The chain stands on it. */
+.chain .act--held {
+  --act-line: var(--lamp-waiting);
+}
+
+.chain .act--held .act__box {
+  background: color-mix(in srgb, var(--lamp-waiting) 14%, var(--surface));
+}
+
+.chain .act--held .act__name > .icon {
+  color: var(--lamp-waiting);
+}
+
+/* Dragged as a task is: lifted above the rows. */
+.chain__list--dragging .act,
+.chain__list--settling .act {
+  transition: transform var(--motion-fast) ease;
+}
+
+.chain__list--dragging .act--dragged {
+  z-index: 2;
+  transition: none;
+  cursor: grabbing;
+}
+
+.chain__list--dragging .act--dragged .act__box {
+  border-color: var(--accent);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--fg) 18%, transparent);
+}
+
+.chain .act--dragged > .block__rail,
+.chain .act--dropped > .block__rail {
+  opacity: 0;
+}
+
+/* Choosing: the same wire, the label holds the choice. */
+.chain .act--open {
+  --act-line: var(--accent);
+  min-height: 38px;
+  animation: act-in var(--motion-fold) ease-out;
+}
+
+.chain .act--open .act__box {
+  height: 38px;
+  margin-left: calc(-1 * var(--space-4));
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+  background: var(--surface);
+}
+
+@keyframes act-in {
+  from {
+    min-height: 0;
+    opacity: 0;
+  }
+}
+
+.chain .act__pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: 28px;
+  padding: 0 var(--space-12) 0 var(--space-8);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.chain .act__pick > .icon {
+  color: var(--fg-muted);
+}
+
+.chain .act__pick:hover,
+.chain .act__pick:focus-visible {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: none;
+}
+
+.chain .act__pick:hover > .icon,
+.chain .act__pick:focus-visible > .icon {
+  color: var(--accent);
+}
+
+.chain .act__form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.chain .act__form .act__name {
+  padding-right: 0;
+}
+
+/* The fields' text sits on the middle line with the label and the button beside them. */
+.chain .act__field {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  margin: 0;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-13);
+  line-height: 1;
+}
+
+.chain .act__field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.chain button.act__day {
+  min-width: 128px;
+}
+
+.chain input.act__clock {
+  width: 58px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.chain .act__field[aria-invalid='true'] {
+  border-color: var(--lamp-error);
+}
+
+.act__date {
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+.chain .act__error {
+  position: absolute;
+  top: 100%;
+  left: var(--space-8);
+  z-index: 3;
+  padding: var(--space-2) var(--space-8);
+  border-radius: 0 0 var(--radius-strip) var(--radius-strip);
+  background: var(--error-bg);
+  color: var(--error-fg);
+  font-size: var(--text-12);
+}
+
+.chain .act:has(.act__error) {
+  margin-bottom: 18px;
+}
+
+/* The gap between two rows: the pointer resting in it draws the wire a press would put there. */
+.chain .stop-gap {
+  position: relative;
+  height: 0;
+  margin: calc(-1 * var(--space-4)) 0;
+  list-style: none;
+}
+
+.chain .stop-gap__button {
+  position: absolute;
+  z-index: 2;
+  top: -7px;
+  right: 0;
+  left: 0;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--motion-fast);
+}
+
+.chain .stop-gap__button::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 0;
+  left: 0;
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.chain .stop-gap__label {
+  position: absolute;
+  top: -2px;
+  left: calc(2.5ch + 16px);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 18px;
+  padding: 0 var(--space-8) 0 var(--space-6);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-fill);
+  font-size: var(--text-12);
+  font-weight: 600;
+}
+
+.chain .stop-gap .icon {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.chain .stop-gap__button:hover,
+.chain .stop-gap__button:focus-visible {
+  opacity: 1;
+  outline: none;
+}
+
+.chain .stop-gap__button:hover {
+  transition-delay: 0.12s;
+}
+
+/* No gap while a row is dragged, an action is chosen, or on a touch screen: there the milestone's button is the way in. */
+.chain__list--dragging .stop-gap,
+.chain__list--settling .stop-gap,
+.chain__list--choosing .stop-gap {
+  display: none;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .chain .stop-gap {
+    display: none;
+  }
+}
+
+/* A milestone's bottom row: "Add task" and "Add action" side by side. */
+.chain .chain__add {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.chain .chain__add > :not(.add-ghost--action) {
+  flex: 1;
+  min-width: 0;
+}
+
+.chain .add-ghost--action {
+  flex: none;
+  width: auto;
+  padding-inline: var(--space-16);
+}
+
+.chain .add-ghost--alone {
+  flex: 1;
+}
+
+.chain .add-ghost__label--short {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .chain .add-ghost--action .add-ghost__label--long {
+    display: none;
+  }
+
+  .chain .add-ghost--action .add-ghost__label--short {
+    display: inline;
+  }
+
+  .chain .act {
+    padding-left: 34px;
+  }
+
+  .chain .act::before {
+    width: 34px;
+  }
+
+  /* Two lines of one label: what it does, then until when, under the words and not under the icon. */
+  .chain .act--placed .act__box {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    min-width: 0;
+    height: auto;
+    min-height: 28px;
+  }
+
+  .chain .act--placed .act__name {
+    grid-column: 1 / -1;
+    min-height: 26px;
+  }
+
+  .chain .act--placed .act__name:not(:last-child) {
+    min-height: 24px;
+    padding-top: var(--space-2);
+  }
+
+  .chain .act--placed .act__time {
+    height: 28px;
+    padding: 0 var(--space-8) var(--space-4) 30px;
+    border-radius: 0 0 var(--radius-control) var(--radius-control);
+    background-image: none;
+  }
+
+  .chain .act--placed .act__left {
+    display: block;
+    overflow: hidden;
+    padding: 0 var(--space-8) var(--space-4);
+    line-height: 24px;
+    text-overflow: ellipsis;
+    background-position: left calc(50% - 2px);
+  }
+
+  .chain .act--open {
+    padding-left: 0;
+  }
+
+  .chain .act--open .act__box {
+    flex: 1;
+    flex-wrap: wrap;
+    height: auto;
+    margin-left: 0;
+    padding: var(--space-4);
+  }
+
+  .chain .act--open .act__pick {
+    flex: 1 1 100%;
+    height: 36px;
+  }
+
+  .chain .act--open .act__spring {
+    display: none;
+  }
+
+  .chain .act--open .act__remove {
+    position: absolute;
+    top: 12px;
+    right: 8px;
+    margin: 0;
+  }
+
+  .chain .act__form {
+    flex: 1;
+    flex-wrap: wrap;
+    padding: var(--space-4) 0;
+  }
+
+  .chain .act__form .act__name {
+    flex: 1 1 100%;
+    height: 28px;
+    padding: 0 var(--space-8);
+  }
+
+  /* The day gives way, so the button stays on the fields' row whatever day is picked. */
+  .chain .act__form button.act__day {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 220px;
+  }
+
+  .chain .act__form .act__field {
+    height: 34px;
+    font-size: var(--text-16);
+  }
+
+  .chain .act__form input.act__clock {
+    width: 64px;
+  }
+
+  .chain .act__form .button {
+    margin-left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chain .act--open {
+    animation: none;
+  }
+
+  .chain .act__remove,
+  .chain .stop-gap__button {
+    transition: none;
+  }
+}

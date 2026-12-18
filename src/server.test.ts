@@ -402,6 +402,12 @@ describe('Even Keel HTTP server', () => {
     await post('/api/chain/dequeue', { project: 'XYZ' })
     await post('/api/chain/order', { project: 'ABC', order: ['ABC-2', 'ABC-1'] })
     await post('/api/chain/queue', { order: ['XYZ', 'OPS'] })
+    await post('/api/chain/order', { project: 'ABC', order: ['ABC-1', 'ABC-2'], stops: [{ id: 'stop-1', before: 'ABC-2', milestone: null }] })
+    await post('/api/chain/stop/add', { project: 'ABC', before: 'ABC-2', milestone: null })
+    await post('/api/chain/stop/add', { project: 'ABC', before: null, milestone: 'v1', until: '2026-12-19T09:00:00.000Z' })
+    await post('/api/chain/stop/move', { project: 'ABC', id: 'stop-1', before: 'ABC-3', milestone: 'v1' })
+    await post('/api/chain/stop/time', { project: 'ABC', id: 'stop-1', until: null })
+    await post('/api/chain/stop/remove', { project: 'ABC', id: 'stop-1' })
     await post('/api/chain/skip', { project: 'ABC', task: 'ABC-1' })
     await post('/api/chain/unskip', { project: 'ABC', task: 'ABC-1' })
     await post('/api/chain/restart', { project: 'ABC', task: 'ABC-1' })
@@ -418,6 +424,12 @@ describe('Even Keel HTTP server', () => {
       ['dequeue', 'XYZ'],
       ['reorder', 'ABC', ['ABC-2', 'ABC-1']],
       ['requeue', ['XYZ', 'OPS']],
+      ['reorder', 'ABC', ['ABC-1', 'ABC-2'], [{ id: 'stop-1', before: 'ABC-2', milestone: null }]],
+      ['addStop', 'ABC', { before: 'ABC-2', milestone: null }],
+      ['addStop', 'ABC', { before: null, milestone: 'v1', until: '2026-12-19T09:00:00.000Z' }],
+      ['moveStop', 'ABC', 'stop-1', { before: 'ABC-3', milestone: 'v1' }],
+      ['timeStop', 'ABC', 'stop-1', null],
+      ['removeStop', 'ABC', 'stop-1'],
       ['skip', 'ABC', 'ABC-1'],
       ['unskip', 'ABC', 'ABC-1'],
       ['restart', 'ABC', 'ABC-1', undefined],

@@ -37,6 +37,7 @@ import { excludes, isDone, isTerminal } from './rules.js'
 import { shelve } from './shelved.js'
 import { inTurn } from './start.js'
 import { followCurrent, launchNext, stopAfterTurn, type StepHost } from './step.js'
+import { ChainStops, type StopPlace } from './stops.js'
 import { Talks, USER_HOLDS } from './talk.js'
 import { Unchanged } from './unchanged.js'
 
@@ -70,6 +71,7 @@ export class Dispatcher {
   private readonly talks: Talks
   private readonly arrange: Arrangement
   private readonly placement: LanePlacement
+  private readonly stops: ChainStops
   private readonly steps: StepHost
 
   constructor(
@@ -143,7 +145,8 @@ export class Dispatcher {
       release: (chain, reason, blockers) => this.release(chain, reason, blockers),
       changed: () => this.changed(),
     })
-    this.placement = new LanePlacement(state, deps, this.lists, this.main, this.reviews)
+    this.stops = new ChainStops(state, deps, (project) => this.lists.tasks.get(project) ?? [], (project) => this.runningOf(project))
+    this.placement = new LanePlacement(state, deps, this.lists, this.main, this.reviews, this.stops)
     this.steps = {
       state,
       deps,
@@ -158,6 +161,7 @@ export class Dispatcher {
       waits: this.waits,
       pauses: this.pauses,
       placement: this.placement,
+      stops: this.stops,
       halt: (chain, error, keep, refused) => this.halt(chain, error, keep, refused),
       release: (chain, reason, blockers, unanswered) => this.release(chain, reason, blockers, unanswered),
       letGo: (chain) => this.letGo(chain),
@@ -171,6 +175,7 @@ export class Dispatcher {
 
   setTasks(project: string, read: Task[]): void {
     const tasks = withMilestoneOrder(read, this.deps.milestoneOrder?.(project) ?? [])
+    const before = this.placement.orderOf(project, this.lists.tasks.get(project) ?? [])
     this.lists.listed.set(project, tasks)
     const rules = (task: Task) => this.deps.rules(project, task.id)
     const { chain, waiting } = this.lists.sorted(project, tasks)
@@ -182,7 +187,8 @@ export class Dispatcher {
     this.lists.backlog.set(project, backlog.sort((a, b) => byNumber(a.id, b.id)))
     this.lists.done.set(project, new Set(tasks.filter((task) => isDone(rules(task), task.status)).map((task) => task.id)))
     const placed = this.lists.placeNew(project)
-    if (this.arrange.forgetClosed(project) || placed) this.deps.save(this.state)
+    const stopsMoved = this.stops.follow(project, before, this.placement.orderOf(project, chain))
+    if (this.arrange.forgetClosed(project) || placed || stopsMoved) this.deps.save(this.state)
     this.kick()
   }
 
@@ -265,6 +271,9 @@ export class Dispatcher {
     const chain = this.chainOf(project)
     if (chain?.paused && chain.error?.code === 'review.notOpened') return this.resume(project)
     if (this.going(project)) return
+    const tasks = this.lists.tasks.get(project) ?? []
+    const blocks = () => this.placement.nextOf(project, tasks) === undefined && this.placement.nextOf(project, tasks, undefined, undefined, true) !== undefined
+    if (this.stops.passOnStart(project, this.placement.orderOf(project, tasks), blocks)) this.deps.save(this.state)
     if (!this.hasWork(project) || this.deps.listBlock?.(project) !== undefined) {
       await this.deps.refresh(project)
       if (this.going(project)) return
@@ -503,6 +512,7 @@ export class Dispatcher {
 
   /** The project's tasks got new ids (BTN-1074, its tracker switched): the saved order and the skips follow. */
   rename(project: string, names: ReadonlyMap<string, string>): void {
+    this.stops.rename(project, names)
     this.arrange.rename(project, names)
   }
 
@@ -510,12 +520,49 @@ export class Dispatcher {
     this.arrange.requeue(order)
   }
 
-  reorder(project: string, order: string[]): void {
-    this.arrange.reorder(project, order)
+  /** Puts a stop block into the project's chain (BTN-980); its id. */
+  addStop(project: string, place: StopPlace): string {
+    this.requireProject(project)
+    const id = this.stops.add(project, place)
+    this.changed()
+    return id
+  }
+
+  moveStop(project: string, id: string, place: Omit<StopPlace, 'until'>): void {
+    this.stops.move(project, id, place)
+    this.changed()
+  }
+
+  /** A new time of a stop, `null` — a plain one; a chain stopped at it stays stopped until then. */
+  timeStop(project: string, id: string, until: string | null): void {
+    this.stops.time(project, id, until)
+    this.changed()
+  }
+
+  removeStop(project: string, id: string): void {
+    this.stops.remove(project, id)
+    this.changed()
+  }
+
+  /** A drop on the page: the tasks' new order with the stops it moved, both or neither. */
+  reorder(project: string, order: string[], stops: readonly (Omit<StopPlace, 'until'> & { id: string })[] = []): void {
+    const kept = this.state.stops[project]
+    try {
+      for (const { id, ...place } of stops) this.stops.move(project, id, place)
+      this.arrange.reorder(project, order)
+    } catch (error) {
+      if (kept !== undefined) this.state.stops[project] = kept
+      throw error
+    }
   }
 
   orders(): Record<string, ProjectOrder> {
-    return this.lists.orders()
+    const orders = this.lists.orders()
+    for (const [project, order] of Object.entries(orders)) {
+      const stops = this.stops.views(project, order.order)
+      if (stops !== undefined) order.stops = stops
+    }
+    return orders
   }
 
   /** The page's `chain.landings`: each project's landings, those under way included (BTN-1779). */
@@ -711,6 +758,10 @@ export class Dispatcher {
       leaveLane(this.state, lane)
     }
     if (gone.length > 0) this.deps.save(this.state)
+    for (const project of this.stops.due()) {
+      if (this.deps.projects().includes(project) && !this.going(project)) this.enqueue(project)
+      else this.deps.save(this.state)
+    }
     this.unbindIdle()
     await this.cleanups.sweep()
     await this.reviews.sweep()

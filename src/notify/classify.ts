@@ -119,6 +119,8 @@ export function classify(entry: EventEntry, input: ClassifyInput): NotifyEvent |
     }
     case 'eventLog.chainHeld':
       return event('chainHeld', String(params.project))
+    case 'eventLog.chainAtStop':
+      return event('chainAtStop', String(params.project))
     case 'eventLog.limit': {
       const other = switchable(input.account)
       return event(other === null ? 'limitWait' : 'limitSwitch', String(params.project), { action: other })

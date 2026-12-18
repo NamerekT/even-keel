@@ -10,7 +10,7 @@ import { isNotifyEventKind, type NotifyEventKind } from './notify/model.js'
 import { notifySettingsOf } from './notify/settings.js'
 import type { PushSubscriptionJson } from './notify/webpush/devices.js'
 import type { ServerDeps } from './server-control.js'
-import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, draftOf, editChoiceOf, feedDraftOf, flagOf, hotkeysOf, joinRequestsOf, labelList, leakNormValuesOf, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, profileRulesOf, projectFormOf, givenValuesOf, projectOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
+import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, draftOf, editChoiceOf, feedDraftOf, flagOf, hotkeysOf, joinRequestsOf, labelList, leakNormValuesOf, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, optionalText, profileRulesOf, projectFormOf, givenValuesOf, projectOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
 import { cleanMachineSettings } from './service/machine-settings.js'
 import { formOf } from './storage/move.js'
 import { restartConfirmation } from './sessions/silence.js'
@@ -20,6 +20,23 @@ type Command = (deps: ServerDeps, body: Record<string, unknown>) => void | Promi
 function eventsOf(raw: unknown): NotifyEventKind[] {
   if (!Array.isArray(raw) || !raw.every(isNotifyEventKind)) throw fail('request.required', { field: 'events' })
   return raw
+}
+
+/** Where a stop block goes (BTN-980): the task right below it or `null` for the end of `milestone`. */
+function stopPlaceOf(body: Record<string, unknown>): { before: string | null; milestone: string | null } {
+  return { before: optionalText(body.before, 'before'), milestone: optionalText(body.milestone, 'milestone') }
+}
+
+/** The stop blocks a drop of a task moved along; none — the order alone. */
+function stopMovesOf(body: Record<string, unknown>): [] | [(ReturnType<typeof stopPlaceOf> & { id: string })[]] {
+  if (body.stops === undefined) return []
+  if (!Array.isArray(body.stops)) throw fail('request.required', { field: 'stops' })
+  return [body.stops.map((stop: Record<string, unknown> | null) => ({ id: textOf(stop?.id, 'id'), ...stopPlaceOf(stop ?? {}) }))]
+}
+
+function untilOf(body: Record<string, unknown>): { until?: string } {
+  const until = optionalText(body.until, 'until')
+  return until === null ? {} : { until }
 }
 
 function takeOf(raw: unknown): 'kept' | 'other' {
@@ -40,6 +57,10 @@ export function catchUpOf(command: string): 'whole' | 'none' {
 const HUB_ONLY: ReadonlySet<string> = new Set([
   'chain/unattended',
   'chain/trim',
+  'chain/stop/add',
+  'chain/stop/move',
+  'chain/stop/time',
+  'chain/stop/remove',
   'project/moves',
   'project/milestone-order',
   'project/badge',
@@ -65,8 +86,12 @@ export const COMMANDS: Record<string, Command> = {
   'chain/stop': ({ control }, body) => control.stop(projectOf(body)),
   'chain/stopAfter': ({ control }, body) => control.stopAfter(projectOf(body), flagOf(body)),
   'chain/dequeue': ({ control }, body) => control.dequeue(projectOf(body)),
-  'chain/order': ({ control }, body) => control.reorder(projectOf(body), listOf(body, 'request.taskList')),
+  'chain/order': ({ control }, body) => control.reorder(projectOf(body), listOf(body, 'request.taskList'), ...stopMovesOf(body)),
   'chain/queue': ({ control }, body) => control.requeue(listOf(body, 'request.projectList')),
+  'chain/stop/add': ({ control }, body) => void control.addStop(projectOf(body), { ...stopPlaceOf(body), ...untilOf(body) }),
+  'chain/stop/move': ({ control }, body) => control.moveStop(projectOf(body), textOf(body.id, 'id'), stopPlaceOf(body)),
+  'chain/stop/time': ({ control }, body) => control.timeStop(projectOf(body), textOf(body.id, 'id'), optionalText(body.until, 'until')),
+  'chain/stop/remove': ({ control }, body) => control.removeStop(projectOf(body), textOf(body.id, 'id')),
   'chain/skip': ({ control }, body) => control.skip(projectOf(body), taskOf(body)),
   'chain/unskip': ({ control }, body) => control.unskip(projectOf(body), taskOf(body)),
   'chain/restart': ({ control }, body) => control.restart(projectOf(body), taskOf(body), restartConfirmation(body.confirmed)),

@@ -20,6 +20,7 @@ import type { Reviews } from './reviews.js'
 import { returned as returnedSession, shelve } from './shelved.js'
 import { wasSkipped } from './skippedown.js'
 import { inTurn, startTask } from './start.js'
+import type { ChainStops } from './stops.js'
 import type { Unchanged } from './unchanged.js'
 
 const SLOT_RETRY_MS = 30_000
@@ -42,6 +43,7 @@ export interface StepHost {
   readonly waits: MainWait
   readonly pauses: LaunchPauses
   readonly placement: LanePlacement
+  readonly stops: ChainStops
   halt(chain: ActiveChain, error: Notice, keep?: boolean, refused?: string): void
   release(chain: ActiveChain, reason: ReleaseReason, blockers: string[], unanswered?: boolean): void
   letGo(chain: ActiveChain): void
@@ -215,6 +217,10 @@ export async function launchNext(host: StepHost, chain: ActiveChain, tasks: Task
   const listed = tasks.map((open) => open.id)
   const task = own?.task ?? next
   if (task === undefined) {
+    if (host.stops.passDue(chain.project, placement.orderOf(chain.project, tasks))) {
+      deps.save(state)
+      return 'again'
+    }
     endLane(host, chain, tasks)
     return 'end'
   }
@@ -341,6 +347,9 @@ function endLane(host: StepHost, chain: ActiveChain, tasks: Task[]): void {
   host.drop(chain)
   if (lanesOf(state, chain.project).length > 0) {
     deps.log(`chain: a lane of ${chain.project} on machine ${machine} ends, no task left for it`)
+  } else if (host.stops.reach(chain.project, placement.orderOf(chain.project, tasks))) {
+    // A stop block is the person's Stop put ahead: feedback on a pull request waits for Start.
+    host.reviews.stopped(chain.project)
   } else if (machine !== undefined && placement.nextOf(chain.project, tasks) !== undefined) {
     deps.log(`chain: ${chain.project} waits for a machine that may take its next task`)
     state.queue.unshift(chain.project)

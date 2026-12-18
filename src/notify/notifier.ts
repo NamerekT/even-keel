@@ -161,7 +161,7 @@ export class Notifier {
       return entry === undefined ? null : { kind: 'signIn', account: entry.key, at: entry.loginExpiresAt! }
     }
     if (project === null) return null
-    if (event.kind === 'chainHeld') return { kind: 'chain', project }
+    if (event.kind === 'chainHeld' || event.kind === 'chainAtStop') return { kind: 'chain', project }
     if (event.kind === 'red' || event.kind === 'fixRed') return { kind: 'red', project }
     const active = this.deps.input().account.active
     if (event.kind === 'limitWait' && active !== '') return { kind: 'limit', project, account: active }

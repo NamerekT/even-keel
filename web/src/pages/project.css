@@ -317,7 +317,19 @@
   color: var(--warn-fg);
 }
 
+.project__state-short {
+  display: none;
+}
+
 @media (max-width: 760px) {
+  .project__state-long {
+    display: none;
+  }
+
+  .project__state-short {
+    display: inline;
+  }
+
   .project__tools,
   .project__buttons,
   .project__head .feed-switch {

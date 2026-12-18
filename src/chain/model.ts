@@ -12,6 +12,7 @@ import type { SequencedMilestone } from './milestone-sequence.js'
 import type { MoveWhen } from './moves.js'
 import type { HandoffSession, LimitHold, RelayAction } from './relay.js'
 import type { ChainRules } from './rules.js'
+import type { ChainStop } from './stops.js'
 
 export interface CurrentTask {
   task: string
@@ -148,6 +149,8 @@ export interface ChainState {
   reviews: Record<string, PullRequest[]>
   /** The landings of the project's tasks into the main of its remotes that have not gone through yet (BTN-1581). */
   landings: Record<string, Landing[]>
+  /** The stop blocks the person put into the project's chain (BTN-980), in the order they were put. */
+  stops: Record<string, ChainStop[]>
 }
 
 /** A task, a fix or a carry whose merge did not land at once: returned to its session, or waiting for the remote. */
@@ -347,6 +350,11 @@ export interface ProjectOrder {
    * `fresh` for a milestone it lacks, else the automatic one. Set when there are any.
    */
   milestones?: SequencedMilestone[]
+  /**
+   * The stop blocks of the chain (BTN-980), highest first, each with the task it stands right above in `order` now, `null`
+   * — at the end of its milestone. Set when there are any.
+   */
+  stops?: ChainStop[]
   error: Notice | null
 }
 
@@ -622,7 +630,7 @@ export interface RedReport {
 }
 
 export function emptyChainState(): ChainState {
-  return { active: [], queue: [], orders: {}, skipped: {}, leftovers: {}, released: {}, shelved: {}, unattended: false, trimTools: true, ci: {}, reviews: {}, landings: {} }
+  return { active: [], queue: [], orders: {}, skipped: {}, leftovers: {}, released: {}, shelved: {}, unattended: false, trimTools: true, ci: {}, reviews: {}, landings: {}, stops: {} }
 }
 
 export function newChain(project: string): ActiveChain {

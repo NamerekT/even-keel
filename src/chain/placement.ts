@@ -5,6 +5,7 @@ import type { MainCheck } from './maincheck.js'
 import { newChain, type ActiveChain, type ChainMachines, type ChainState, type DispatcherDeps } from './model.js'
 import { chainOrder, nextTask } from './order.js'
 import type { Reviews } from './reviews.js'
+import type { ChainStops } from './stops.js'
 
 // Which task a lane takes next and on which machine a new lane goes (BTN-993): the dispatcher's fill of the queue.
 export class LanePlacement {
@@ -14,15 +15,27 @@ export class LanePlacement {
     private readonly lists: TaskLists,
     private readonly main: MainCheck | null,
     private readonly reviews: Reviews,
+    private readonly stops: ChainStops,
   ) {}
+
+  /** The project's order by its saved one, the one `nextOf` goes by; empty when it does not build. */
+  orderOf(project: string, tasks: Task[]): string[] {
+    try {
+      return chainOrder(tasks, this.state.orders[project])
+    } catch {
+      return []
+    }
+  }
 
   /**
    * The task the chain takes next by its list, the fix of a red main first; `undefined` — none. Throws on a broken order.
    * With `machine` — what a lane on it may take (BTN-993): no task another lane or machine holds, none it cannot run,
    * and the fix of main only in the project's head lane.
    */
-  nextOf(project: string, tasks: Task[], machine?: string, lane?: ActiveChain): string | undefined {
+  nextOf(project: string, tasks: Task[], machine?: string, lane?: ActiveChain, pastStops = false): string | undefined {
     const order = chainOrder(tasks, this.state.orders[project])
+    // Nothing below a stop block is taken (BTN-980); the fix of main and a pull request's feedback are work under way.
+    const above = pastStops ? order : order.slice(0, this.stops.cut(project, order, tasks))
     const skipped = this.state.skipped[project] ?? []
     const machines = this.deps.machines
     const listed = tasks.map((task) => task.id)
@@ -30,7 +43,7 @@ export class LanePlacement {
     const open = listed.filter((id) => !skipped.includes(id) && !held.includes(id))
     const lanes = lanesOf(this.state, project)
     const head = machine === undefined || lanes.length === 0 || lanes[0] === lane
-    return (head ? this.main?.fixOf(project, open) : undefined) ?? this.reviews.next(project, open) ?? nextTask(tasks, order, [...skipped, ...this.lists.waitingIds(project), ...held])
+    return (head ? this.main?.fixOf(project, open) : undefined) ?? this.reviews.next(project, open) ?? nextTask(tasks, above, [...skipped, ...this.lists.waitingIds(project), ...held])
   }
 
   /** The machine whose capacity the lane takes; `undefined` — no machines, only `parallel` counts. */

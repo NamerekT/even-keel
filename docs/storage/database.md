@@ -29,7 +29,7 @@ The meaning of a column is written here; a step's entry in [`steps.md`](steps.md
 | `service_state` | the service's own values by name, listed below | `src/storage/service-state.ts` |
 | `chains` | the active chains in order: `project_id` and the rest of `ActiveChain` as JSON | `src/chain/store.ts` |
 | `chain_queue` | projects waiting for a chain slot, in order | same |
-| `chain_lists` | per project and `list`: `orders`, `skipped`, `leftovers`, `released`, `shelved`, `ci`, `reviews`, `landings` (JSON values, `docs/chain/state.md`) | same |
+| `chain_lists` | per project and `list`: `orders`, `skipped`, `leftovers`, `released`, `shelved`, `ci`, `reviews`, `landings`, `stops` (JSON values, `docs/chain/state.md`) | same |
 | `questions` | questions posted to the tracker (`docs/trackers.md`) | same |
 | `launches` | the launch log: `at`, `project_id`, `task`, `session_id`, `reason`, the other fields of `LaunchEntry` as JSON in `extra` — among them the task's `profile` (the profile it was read through), `url` and `title` at the launch, and `machine` (entries before step 56 have none, and the page names no machine for them) | same |
 | `handoffs` | a snapshot per handoff for Tally, keyed by the new session | `src/chain/snapshots.ts` |

@@ -97,6 +97,7 @@ describe('classify', () => {
 
   it('maps the other entries and leaves the rest out', () => {
     expect(kindOf(notice('eventLog.chainHeld', { project: 'p1' }))).toBe('chainHeld')
+    expect(kindOf(notice('eventLog.chainAtStop', { project: 'p1' }))).toBe('chainAtStop')
     expect(kindOf(notice('eventLog.signInEnds', { key: 'a', at: '2026-12-10T00:00:00Z' }))).toBe('signInEnds')
     expect(kindOf(notice('eventLog.chainEnded', { project: 'p1' }))).toBe('queueEmpty')
     expect(kindOf(notice('eventLog.update', { version: '0.6.0' }))).toBe('update')

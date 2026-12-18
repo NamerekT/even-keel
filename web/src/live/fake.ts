@@ -42,6 +42,7 @@ import { addFakeReport, fakeExportQuery, withMovedRefs } from './fakeExport.js'
 import { fakeImportQuery } from './fakeImport.js'
 import { fakeBadgeCheck, fakeBadgeUrl, withFakeBadge } from './fakeBadge.js'
 import { fakeStop } from './fakeStop.js'
+import { withStopsPlaced } from './fakeStops.js'
 import { fakeDeliverMail,fakeImageUrl, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, fakeRunningCall, fakeChecks, fakeCheckCalls, FAKE_UNSAVED_ASK, FAKE_USUAL, FAKE_WORKDIR } from './fakeChat.js'
 import { fakeCallIo } from './fakeCallIo.js'
 import { fakeTools } from './fakeTools.js'
@@ -450,6 +451,9 @@ export function createFakeSource(search: string): LiveSource {
     current.state = startChain({ ...current.state, chain: { ...current.state.chain, parallel, queue: current.state.chain.queue.slice(1) } }, 'DEMO', launches)
   }
   if (params.get('chain') === 'drag' && current.state !== null) current.state = withDragPreview(current.state)
+  if ((params.get('chain') === 'stops' || params.get('chain') === 'stopHeld') && current.state !== null) {
+    current.state = withStopsPlaced(current.state, params.get('chain') === 'stopHeld', Number(params.get('left') ?? 10.4))
+  }
   if (params.get('backlog') === 'many' && current.state !== null) current.state = withLongBacklog(current.state)
   if (params.get('chain') === 'long' && current.state !== null) current.state = withLongChain(current.state)
   if (params.get('backlog') === 'changed' && current.state !== null) current.state = withChangedText(current.state)

@@ -76,3 +76,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
   - **What it makes.** Every session starts as before: the model, the window and the matching prompts that Even Keel and each project ended up with become a named profile, each combination once, and so does each other model of the shared settings. A project names a profile and an account only where they differ from the shared ones; a task's run keeps its fields as an unnamed profile, with the account its agent had in the project. One thing changes: a task whose agent has no account waits (`chain.noAccount`) instead of running on the project's agent.
   - **The names** (`movedNames`, BTN-2114): the agent and the model without its route, `OpenCode | deepseek-v4.1-flash-free`. Profiles that would share a name get after ` · ` what tells them apart: the model's route, then the window (`300k`, `1M`), then the first words of the prompt; what is still the same gets a number. Names given by an earlier version stay.
   - Samples `database-v95/` and `schema-v42/`; tests `database-profiles.test.ts`, `profiles-move.test.ts` and `src/service/launch-profiles.test.ts`.
+
+### The chain's lists
+
+- **Step 96** (BTN-980): `chain_lists` takes the list `stops`, a project's stop blocks (`docs/chain/stops.md`). Test `database-stops.test.ts`.

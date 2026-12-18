@@ -23,6 +23,7 @@ const categories = {
   'eventLog.chainHeld': 'chain',
   'eventLog.conflict': 'chain',
   'eventLog.chainEnded': 'chain',
+  'eventLog.chainAtStop': 'chain',
   'eventLog.ask': 'questions',
   'eventLog.waits': 'questions',
   'eventLog.skipped': 'questions',

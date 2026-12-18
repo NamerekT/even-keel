@@ -524,4 +524,9 @@ export const STEPS: readonly string[] = [
   alter table task_runs add column account_provider text;
   alter table task_runs add column account text;
   `,
+  // The stop blocks a person put into a project's chain (BTN-980, `docs/chain/stops.md`): a JSON list per project.
+  `
+  alter table chain_lists drop constraint chain_lists_list_check;
+  alter table chain_lists add constraint chain_lists_list_check check (list in ('orders', 'skipped', 'leftovers', 'released', 'shelved', 'ci', 'reviews', 'landings', 'stops'));
+  `,
 ]

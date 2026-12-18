@@ -8,7 +8,7 @@ A session runs before its merge only the files of the area it touched; the whole
 
 | Area | Files |
 | --- | --- |
-| the order, handoffs, cleanup after Done, restarts | `chain`, `restarts`, `returns`, `turns`, `cleanup`, `plain`, `continuation-prompt`, `push` |
+| the order, handoffs, cleanup after Done, restarts | `chain`, `restarts`, `returns`, `turns`, `cleanup`, `plain`, `continuation-prompt`, `push`, `stops` |
 | the service's start, `src/service.ts` wiring | `huly-client`, `restarts` |
 | rebuilding a hub and restoring its running commit | `rebuild` |
 | a machine's update after its hub (`follow`): the build before the stop, its rollback | `follow-update` |
