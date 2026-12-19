@@ -54,6 +54,7 @@ import { ThemeSwitch } from '../ui/ThemeSwitch.js'
 import { TokensInput } from '../ui/TokensInput.js'
 import { countFrom, tokensShown } from '../ui/tokens.js'
 import { knownStatuses, originsAt } from './ruleRows.js'
+import { SharedRuleFiles } from './RuleFiles.js'
 import { MilestoneFields, RuleForm, ruleText } from './RuleForm.js'
 import { lineOf, linesText, pairOf, ruleChoicesOf, rowsOf } from './settingsRows.js'
 import { providerMap, providerName } from './settingsRun.js'
@@ -477,6 +478,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             <FieldNote error={errorOf('hiddenSkills')} />
           </div>
         </Section>
+        <SharedRuleFiles />
         <ProtectionSettings value={text('protection')} onChange={value => edit('protection', value)} error={errorOf('protection')} />
         <Section title={t.shared.sections.context}>
           <div className="settings__field">

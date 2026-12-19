@@ -54,7 +54,9 @@ const protectionParts = () => {
   const text = protectionMessages()
   return [text.inherit, ...PROTECTION_GROUPS.map((group) => text.groups[group]), text.allTrackers, text.limitsLabel]
 }
-const shareParts = () => SHARE_KEYS.map((key) => t.shared[key])
+/** The switches of each rules file, the same on both pages. */
+const ruleFileParts = () => [t.settings.ruleFiles.on, t.settings.ruleFiles.strict, t.settings.standards.shots, t.settings.ruleFiles.except]
+const shareParts =() => SHARE_KEYS.map((key) => t.shared[key])
 /** The project's place in each tracker, its label naming the tracker. */
 const trackerParts = (state: EvenKeelState) => [
   t.profiles.field,
@@ -99,6 +101,7 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('machines', 'addMachine', () => t.machines.title, () => t.machines.addHint, { when: (state) => !severalMachines(state) }),
   entry('sessions', 'trim', () => t.status.trim, () => t.status.trimHint),
   entry('sessions', 'hiddenSkills', () => t.shared.hiddenSkills, () => t.shared.hiddenSkillsHint),
+  entry('sessions', 'ruleFiles', () => t.settings.ruleFiles.title, () => t.settings.ruleFiles.hint, { parts: ruleFileParts }),
   entry('sessions', 'protection', () => protectionMessages().title, () => protectionMessages().hint, { parts: protectionParts }),
   entry('sessions', 'context', () => t.shared.context, () => t.shared.contextHint, { parts: () => [t.shared.contextWarn, t.shared.contextDanger] }),
   entry('sessions', 'contextHandoffs', () => t.shared.contextHandoffs, () => t.shared.contextHandoffsHint),
@@ -159,6 +162,7 @@ export const PROJECT_ENTRIES: readonly SettingEntry<ProjectGroup>[] = [
   entry('sessions', 'prompt', () => t.settings.prompt, () => t.settings.promptHint),
   entry('sessions', 'promptLanguage', () => t.shared.promptLanguage),
   entry('sessions', 'beforeStart', () => t.settings.beforeStart, () => t.settings.beforeStartHint),
+  entry('sessions', 'ruleFiles', () => t.settings.ruleFiles.title, () => t.settings.ruleFiles.hint, { parts: ruleFileParts }),
   entry('sessions', 'standards', () => t.settings.standards.title, () => t.settings.standards.hint, {
     parts: () => [t.settings.standards.doc, t.settings.standards.files, t.settings.standards.except, t.settings.standards.shots],
   }),

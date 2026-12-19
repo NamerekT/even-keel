@@ -26,7 +26,7 @@ import type { LaunchProfilesControl } from './service/launch-profiles.js'
 import type { StateDbControl } from './service/state-db.js'
 import type { ProfilesControl } from './profiles/routes.js'
 import type { RepoBranches } from './projects/branch.js'
-import type { HeldRule, RuleFilePatch, RuleRef } from './projects/ruleFiles.js'
+import type { HeldRule, RuleFile, RuleFilePatch, RuleRef } from './projects/ruleFiles.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import type { CallIo, CallIoQuery } from './sessions/callIo.js'
 import type { Check } from './sessions/checks.js'
@@ -537,6 +537,8 @@ export interface ServerDeps {
   permission: (sessionId: string, tool: string, input: Record<string, unknown>, since: number) => ApprovalDecision | null | undefined
   /** `undefined` for a project the config does not know. */
   tools: (project: string) => Promise<unknown>
+  /** The rules files every project inherits (`~/.claude/rules`), for the general settings (BTN-2184). */
+  sharedRules: () => RuleFile[]
   /** By the project's id; `undefined` when the config does not know it or its tracker is off or names nothing. */
   vocabulary: (projectId: string) => Promise<TrackerVocabulary | undefined>
   /** The statuses of a tracker profile (BTN-554); `undefined` — no such profile, its kind moves none, or the tracker named none. */

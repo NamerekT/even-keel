@@ -1,4 +1,5 @@
 import { fallbackPassed, instructionsFor, pluginReach, skillFoldersFor, type InstructionFile, type RepoRules, type SkillFolder } from '../../../src/agent/projectRules.js'
+import { CLAUDE } from '../../../src/claude/name.js'
 import type { PackagesView } from '../../../src/state.js'
 
 /** What a new session of the project gets on the agent, for "What the session gets" on the project's settings (BTN-340). */
@@ -16,11 +17,27 @@ export interface SessionGets {
   missed: { folder: SkillFolder; names: string[] }[]
   /** The plugin packages whose skills it gets; `hooks` — with their hooks. */
   packages: { name: string; hooks: boolean }[]
-  /** No instruction file, prompt or skill of the project reaches it. */
+  /** The rules files turned on (BTN-2184); `null` — an agent other than Claude Code, which reads none. */
+  ruleFiles: RuleFilesOn | null
+  /** No instruction file, prompt, skill or rules file of the project reaches it. */
   none: boolean
 }
 
-export function sessionGets(agent: string, rules: RepoRules, prompts: SessionGets['prompts'], packages: PackagesView | null, project: string): SessionGets {
+/** The rules files turned on in the project: the shared ones and its own. */
+export interface RuleFilesOn {
+  shared: string[]
+  project: string[]
+}
+
+export function sessionGets(
+  agent: string,
+  rules: RepoRules,
+  prompts: SessionGets['prompts'],
+  packages: PackagesView | null,
+  project: string,
+  turnedOn: RuleFilesOn = { shared: [], project: [] },
+): SessionGets {
+  const ruleFiles = agent === CLAUDE ? turnedOn : null
   const files = instructionsFor(agent, rules.files)
   const folders: readonly SkillFolder[] = skillFoldersFor(agent)
   const read = rules.skills.filter((each) => folders.includes(each.folder))
@@ -37,6 +54,7 @@ export function sessionGets(agent: string, rules: RepoRules, prompts: SessionGet
     skills,
     missed: rules.skills.filter((each) => !folders.includes(each.folder)),
     packages: plugins.map((each) => ({ name: each.name, hooks: reach === 'all' })),
-    none: files.length === 0 && !prompts.shared && !prompts.project && skills.length === 0,
+    ruleFiles,
+    none: files.length === 0 && !prompts.shared && !prompts.project && skills.length === 0 && !ruleFiles?.shared.length && !ruleFiles?.project.length,
   }
 }

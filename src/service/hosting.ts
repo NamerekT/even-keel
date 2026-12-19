@@ -73,6 +73,7 @@ import { taskCheckpoint } from '../stats/task-checkpoint.js'
 import { setStateValue } from '../storage/service-state.js'
 import { checkServer, serverValues } from '../stats/connect.js'
 import { readToolsView } from '../tools/panel.js'
+import { readFolderRules } from '../tools/ruleFiles.js'
 import { ADAPTERS } from '../tracker/adapters.js'
 import { hulyClient } from '../huly/client.js'
 import { taskControl } from '../tracker/control.js'
@@ -791,6 +792,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       const received = view.received
       return received === null ? view : { ...view, received: { ...received, account: ctx.sessionAccount(received.sessionId, received.at) } }
     },
+    sharedRules: () => readFolderRules(join(ctx.homes.global.dir, 'rules')),
     vocabulary: (id) => {
       if (!Object.hasOwn(ctx.readers().projects, id)) return Promise.resolve(undefined)
       const off = disabledNotice(ctx.profiles.disabledFor(id))

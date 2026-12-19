@@ -177,6 +177,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
     },
     mail: (id, event) => (id !== 'chain-session' ? undefined : Promise.resolve(event === 'PostToolUse' ? { message: `mail on ${event}`, ids: [2], finish: () => {} } : null)),
     tools: async (project) => (project === 'ABC' ? { project } : undefined),
+    sharedRules: () => [{ file: 'comments.md', paths: ['**/*.ts'] }, { file: 'language.md', paths: [] }],
     vocabulary: async (id) => {
       if (id === 'down') throw new Error('github: HTTP 502')
       return id === '0b1c2d3e' ? { statuses: [{ name: 'Open', category: 'ToDo' }], labels: ['bug'] } : undefined

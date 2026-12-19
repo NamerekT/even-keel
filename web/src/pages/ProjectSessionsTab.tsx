@@ -14,6 +14,8 @@ import { KeptSecrets } from './KeptSecrets.js'
 import { PackagesButton } from './PackagesButton.js'
 import { ProjectStandards } from './ProjectStandards.js'
 import { ProtectionSettings } from './ProtectionSettings.js'
+import { ProjectRuleFiles } from './RuleFiles.js'
+import { useToolsViews } from '../tools/useToolsViews.js'
 import { SessionGets } from './SessionGets.js'
 import { TrackerPackageButton } from './ToolsLink.js'
 import { checkpointOf, CLI_TTL, standardRows, switchOf } from './projectForm.js'
@@ -27,7 +29,7 @@ import { providerKeys, providerMap, providerName } from './settingsRun.js'
 import { LaunchPick, waitLine } from './LaunchPick.js'
 import { launchSettings, variedLevels, waitOf } from './launchChoice.js'
 
-/** The "Sessions" tab of the project settings panel: the project's packages, the launch, the prompt, the standards, protection and context. */
+/** The "Sessions" tab of the project settings panel: the project's packages, the launch, the prompt, the rules files, the standards, protection and context. */
 export function ProjectSessionsTab({
   fields,
   project,
@@ -42,6 +44,7 @@ export function ProjectSessionsTab({
   shared: SharedForm
 }) {
   const { draft, text, on, edit, editAll, editInherited, marks, errorOf, notes, pick, inheritedSwitch, lines, ownEdit, ownInherit, flagNote, number } = fields
+  const tools = useToolsViews([project], state?.trimTools ?? false).get(project)
   const sharedCheckpoint = shared.stats.checkpointTokens === null ? '' : String(shared.stats.checkpointTokens)
   const sharedShares = sharesText(shared.stats.checkpointShares)
   // The shares turned own or shared: one undo in the group's head; while they stay own, each share has its own.
@@ -131,12 +134,12 @@ export function ProjectSessionsTab({
           { value: shared.promptLanguage, label: t.shared.languages[shared.promptLanguage] },
         )}
       </Section>
+      <ProjectRuleFiles project={project} loaded={tools} plain={!form.git} />
       <Section title={t.settings.standards.title} hint={t.settings.standards.hint}>
         <ProjectStandards
           className={marks.box('standards')}
-          project={project}
+          loaded={tools}
           branch={form.git ? text('branch').trim() || form.branch : null}
-          trim={state?.trimTools ?? false}
           value={text('standards')}
           onChange={(value) => edit('standards', value)}
           mark={marks.note('standards', standardsShown)}
@@ -146,12 +149,13 @@ export function ProjectSessionsTab({
       </Section>
       <Section title={t.settings.gets.title} hint={(form.git ? t.settings.gets.hint : t.settings.gets.hintPlain)(providerName(agent))}>
         <SessionGets
+          loaded={tools}
           plain={!form.git}
           project={project}
           agent={agent}
           prompts={{ shared: (shared.prompt ?? '').trim() !== '', project: text('prompt').trim() !== '' }}
           packages={state?.packages ?? null}
-          trim={state?.trimTools ?? false}
+          ruleFiles={state?.config.projects[project]?.ruleFiles}
           standards={standardRows(text('standards')).map((row) => row.doc).filter((doc) => doc !== '')}
         />
       </Section>

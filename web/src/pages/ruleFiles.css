@@ -1,0 +1,68 @@
+.file-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.file-rules__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.file-rules__empty {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+/* A rules file: an inner box as a standard's, its name and masks at the top, its switches under them. */
+.file-rule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.file-rule__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.file-rule__name {
+  font: 600 var(--text-14) / 1.4 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.file-rule__always {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.file-rule__masks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+/* No `.tag`, a short label that never splits: a long mask wraps, since a touch screen has no tip to read the rest in. */
+.file-rule__mask {
+  max-width: 100%;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--fg-muted);
+  font: var(--text-12) / 1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.file-rule__except {
+  width: 100%;
+  margin-top: 0;
+  resize: none;
+}

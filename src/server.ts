@@ -53,6 +53,7 @@ const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, 
     changelog(projectOf(body), textOf(body.milestone, 'milestone'), { op: 'edit', instruction: textOf(body.instruction, 'instruction') }),
   'changelog/write': ({ changelog }, body) => changelog(projectOf(body), textOf(body.milestone, 'milestone'), { op: 'write' }),
   'models/list': ({ models }, body) => models(textOf(body.account, 'account')),
+  'rules/list': async ({ sharedRules }) => sharedRules(),
   'notify/push/key': async ({ notify }) => {
     if (notify === undefined) throw fail('notify.unknownChannel', { id: 'webpush' })
     return notify.pushKey()

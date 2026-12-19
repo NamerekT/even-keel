@@ -2,7 +2,7 @@
 
 The rest of the settings by key, as on [Configuration](config.md): the bold name in a row is where the page has the same setting.
 
-A project can set its own value of the `ci` keys, its commands, `pullRequests`, `profile`, `provider`, `accounts`, `brief`, `prompt`, `promptLanguage`, `standards`, `protection`, `contextHandoffs`, `stats.checkpointTokens`, `stats.checkpointShares` and `cacheTtl`, as `projects[].<key>` in the file and under the same name in its settings; the project's value wins. The other keys are shared only. A project's `null` for a key is its own value, not "as shared". A change applies to new sessions; running ones keep what they started with, unless the row says otherwise.
+A project can set its own value of the `ci` keys, its commands, `pullRequests`, `profile`, `provider`, `accounts`, `brief`, `prompt`, `promptLanguage`, `standards`, `ruleFiles`, `protection`, `contextHandoffs`, `stats.checkpointTokens`, `stats.checkpointShares` and `cacheTtl`, as `projects[].<key>` in the file and under the same name in its settings; the project's value wins. The other keys are shared only. A project's `null` for a key is its own value, not "as shared". A change applies to new sessions; running ones keep what they started with, unless the row says otherwise.
 
 ## CI, checks and pull requests
 
@@ -39,6 +39,7 @@ The first four are in **Settings** → **Launch profiles**, most of the others i
 | `prompt` | none | **Prompt**: text added to every new session's prompt, whatever agent runs it ([Prompts](sessions.md#prompts)); a project's own `prompt` comes after the shared one |
 | `promptLanguage` | `language`, then `en` | **Language of session prompts**: the language of the prompts Even Keel sends to sessions |
 | `projects[].standards` | `[]` | **Standards** on the project's **Sessions** tab ([Standards](sessions.md#standards)): each `{ "doc": "docs/design.md", "files": ["**/*.tsx"], "except": ["**/*.test.*"], "shots": true }` — a document in the repository, the masks of the files it guards and of those it leaves alone, and whether a branch that changed them waits for screenshots and answers before its merge; each document once |
+| `ruleFiles` | `{}` | **Rules files** in **Settings** → **Sessions** and on the project's **Sessions** tab ([Rules files](sessions.md#rules-files)): the switches of Claude Code's rules files by file, `user:` for `~/.claude/rules` and, in a project, `project:` for its `.claude/rules`: `{ "user:comments.md": { "on": true, "strict": true, "shots": false, "except": ["**/*.test.*"] } }`. Each switch may be left out: in a project it is then the shared one, otherwise the rule is in force and nothing more. A project's value wins switch by switch |
 | `protection` | every built-in group on | **Protection** in **Settings** → **Sessions** ([Protection setting](reference.md#protection-setting)) |
 | `trimTools` | `true` | **Trim the tools** in **Settings** → **Sessions**: chain sessions start without claude.ai's skills and plugins, and get the hidden skills only when named ([Lean sessions](sessions.md#lean-sessions)) |
 | `hiddenSkills` | `update-config`, `loop`, `schedule`, `init` and other built-in skills a chain session has no use for | **Hidden skills**: bundled skills that sessions under **Trim the tools** get only by `/name` |

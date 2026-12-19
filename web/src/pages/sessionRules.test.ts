@@ -56,6 +56,7 @@ describe('sessionGets', () => {
       skills: ['review'],
       missed: [],
       packages: [{ name: 'agent-bridge', hooks: true }],
+      ruleFiles: { shared: [], project: [] },
       none: false,
     })
   })
@@ -78,5 +79,14 @@ describe('sessionGets', () => {
   it('says there are no rules when nothing of the project reaches the session', () => {
     expect(sessionGets('codex', { files: [], skills: [{ folder: '.claude/skills', names: ['review'] }] }, noPrompts, null, 'ABC').none).toBe(true)
     expect(sessionGets('codex', { files: [], skills: [] }, { shared: false, project: true }, null, 'ABC').none).toBe(false)
+  })
+
+  it('gives the rules files to Claude alone and counts them as rules (BTN-2184)', () => {
+    const ruleFiles = { shared: ['comments.md'], project: ['api.md'] }
+    const bare = { files: [], skills: [] }
+    const claude = sessionGets('claude', bare, noPrompts, null, 'ABC', ruleFiles)
+    expect([claude.ruleFiles, claude.none]).toEqual([ruleFiles, false])
+    const codex = sessionGets('codex', bare, noPrompts, null, 'ABC', ruleFiles)
+    expect([codex.ruleFiles, codex.none]).toEqual([null, true])
   })
 })

@@ -45,6 +45,7 @@ import { fakeStop } from './fakeStop.js'
 import { withStopsPlaced } from './fakeStops.js'
 import { fakeDeliverMail,fakeImageUrl, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, fakeRunningCall, fakeChecks, fakeCheckCalls, FAKE_UNSAVED_ASK, FAKE_USUAL, FAKE_WORKDIR } from './fakeChat.js'
 import { fakeCallIo } from './fakeCallIo.js'
+import { fakeSharedRules } from './fakeRuleFiles.js'
 import { fakeTools } from './fakeTools.js'
 import { fakePackages } from './fakePackages.js'
 import { fakeSecrets } from './fakeSecrets.js'
@@ -1017,6 +1018,7 @@ export function createFakeSource(search: string): LiveSource {
       if (name === 'archive/has') return fakeArchiveHas(body.tasks as string[]) as T
       if (name === 'outside/tasks') return (await fakeOutside(current.state, body, params.get('outside'))) as T
       if (name === 'outside/archive') return (await fakeOutsideArchive(current.state, body, params.get('outside'))) as T
+      if (name === 'rules/list') return fakeSharedRules(params.get('tools')) as T
       if (name === 'machines/cards') return network.cards(current.state) as T
       if (name === 'machines/view') {
         const page = network.page(String(body.machine), current.state)

@@ -6,7 +6,8 @@
 
 .gets__list {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  /* A long label wraps on a phone: the file names beside it would break inside a word. */
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
   gap: 6px 16px;
   margin: 0;
 }

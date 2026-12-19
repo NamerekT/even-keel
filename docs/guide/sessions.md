@@ -5,6 +5,7 @@ A session is one run of an agent on one task, in the task's own folder. This pag
 - [What a session runs on](#what-a-session-runs-on)
 - [Prompts](#prompts)
 - [The project's instructions and skills](#the-projects-instructions-and-skills)
+- [Rules files](#rules-files)
 - [Standards](#standards)
 - [Handoffs](#handoffs)
 - [A turn that writes nothing](#a-turn-that-writes-nothing)
@@ -70,9 +71,26 @@ A project written for one agent keeps its rules when its tasks move to another: 
 
 To keep one set of rules for every agent, write them in `AGENTS.md` and make `CLAUDE.md` the single line `@AGENTS.md`: Claude Code reads the file it names, the others read `AGENTS.md`. Codex cannot see skills in `.claude/skills`; keep the ones it should see in `.agents/skills`, which Claude Code in turn does not read. Only what is committed on the main branch reaches a session.
 
-A project's **Settings** → **Sessions** starts with a summary of what a session of its agent gets: the instruction file, the shared and the project's prompt, the project's skills (and the ones the agent misses because of their folder), and the skills of the project's packages. When none of it is there, it says the project has no rules. The project's session settings follow below it.
+A project's **Settings** → **Sessions** starts with a summary of what a session of its agent gets: the instruction file, the shared and the project's prompt, the project's skills (and the ones the agent misses because of their folder), the skills of the project's packages, and the [rules files](#rules-files) in force. When none of it is there, it says the project has no rules. The project's session settings follow below it.
+
+## Rules files
+
+Claude Code has rules of its own: Markdown files it loads by itself, from `~/.claude/rules` for every project and from `.claude/rules` in the repository for one. A file that names masks in its `paths` comes when the session reads a file they fit, one without masks comes with every session.
+
+Even Keel shows these files and holds a few switches for each. The shared ones are in the general **Settings** → **Sessions** → **Rules files**; a project's **Sessions** tab lists the same files, where it can change any switch for itself, and then its own ones. A changed switch is marked **own**, and a press of the mark takes the shared value back. Changes apply at once.
+
+- **In force** — off, the sessions do not get the rule.
+- **Strict** — the first edit of a file under the masks is refused with the rule when the session has not had it yet; the next one goes through.
+- **Shots and answers before the merge** — the same check as a [standard's](#standards), with the questions of the rule's own section "The check".
+- **Except** — masks of the files **Strict** and the check pass over, such as tests.
+
+A rule without masks has only **In force**. The text and the masks are changed in the file itself; to add a rule, put a file into one of the two folders, and commit it to the main branch when it is the project's.
+
+The switches act only on the Claude Code sessions Even Keel starts. A session you start by hand gets every rule, and other agents do not read these files.
 
 ## Standards
+
+A standard does for any document of the repository, and for every agent, what a [rules file](#rules-files) does for a file in Claude Code's own folders.
 
 A rule that matters only for some files — how the screens look, how the API is written — need not sit in every session's instructions. Make it a standard: **Settings** → **Sessions** → **Standards** of a project ties a document of the repository to the files it guards, as masks from the repository's root (`**/*.tsx, web/**/*.css`), with exceptions (`**/*.test.*`).
 

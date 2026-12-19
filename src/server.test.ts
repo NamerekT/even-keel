@@ -485,6 +485,11 @@ describe('Even Keel HTTP server', () => {
     expect(await none.json()).toBeNull()
   })
 
+  it('answers the shared rules files with their masks, whatever the projects are', async () => {
+    const rules = await fetch(base + '/api/rules/list', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+    expect(await rules.json()).toEqual([{ file: 'comments.md', paths: ['**/*.ts'] }, { file: 'language.md', paths: [] }])
+  })
+
   it("saves a profile's and a source's status moves, refusing a move that is no status name", async () => {
     const moves = { start: 'In Progress', review: null, done: 'Done' }
     expect((await fetch(base + '/api/profiles/moves', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'p-huly', moves }) })).status).toBe(200)

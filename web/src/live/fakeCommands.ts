@@ -28,6 +28,7 @@ import { fakeLeaksCommand } from './fakeLeaks.js'
 import { fakeAskedSecretCommand } from './fakeAskedSecrets.js'
 import { fakeNoticesCommand } from './fakeNotices.js'
 import { fakeNotifyCommand } from './fakeNotify.js'
+import { fakeRuleFilesCommand } from './fakeRuleFiles.js'
 import { fakeBackupCommand } from './fakeBackup.js'
 import { ago, minutes, session, task } from './fakeSessions.js'
 
@@ -362,6 +363,7 @@ export function fakeCommand(state: EvenKeelState, name: string, body: Record<str
     fakeStateDbCommand(state, name, body) ??
     fakeProfilesCommand(state, name, body) ??
     fakeNoticesCommand(state, name, body) ??
+    fakeRuleFilesCommand(state, name, body) ??
     fakeNotifyCommand(state, name, body) ??
     fakeBackupCommand(state, name)
   if (settings !== null) return name === 'settings' ? syncFakeCliSources(settings) : settings

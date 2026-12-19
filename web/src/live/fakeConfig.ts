@@ -7,6 +7,7 @@ import { DEFAULT_SHARES } from '../../../src/stats/checkpoint.js'
 import { DEFAULT_LEAK_NORMS } from '../../../src/stats/leaks.js'
 import type { TrackerVocabulary } from '../../../src/tracker/source.js'
 import { GITHUB_PROFILE } from './fakeProfiles.js'
+import { FAKE_SHARED_SWITCHES, fakeRuled } from './fakeRuleFiles.js'
 
 /** The fake projects; the id of each is its key, so the fakes need no map between them. */
 export const FAKE_PROJECTS = ['ABC', 'DEMO', 'XYZ', 'OPS']
@@ -102,9 +103,10 @@ export const FAKE_SHARED: SharedForm = {
   ci: CI_ALL,
   fillMilestone: false,
   landingHold: true,
+  ruleFiles: FAKE_SHARED_SWITCHES,
 }
 
-const project = (repo: string, change: Partial<ProjectForm>): ProjectForm => ({
+const project =(repo: string, change: Partial<ProjectForm>): ProjectForm => ({
   testProject: false,
   name: null,
   repo,
@@ -140,6 +142,7 @@ const project = (repo: string, change: Partial<ProjectForm>): ProjectForm => ({
   checkpointTokens: null,
   checkpointShares: DEFAULT_SHARES,
   own: {},
+  ...fakeRuled({}),
   ...change,
 })
 
@@ -149,6 +152,7 @@ export function fakeConfig(account?: string | null): ConfigView {
     profiles: FAKE_LAUNCH_PROFILES,
     projects: {
       ABC: project('D:/Projects/abc', { color: 1, name: 'Storefront', brief: false, prompt: 'Run npm test before merging.', beforeStart: ['npm ci'], fillMilestone: true, own: { fillMilestone: true },
+        ...fakeRuled({ 'user:comments.md': { strict: false }, 'user:language.md': { on: false } }),
         standards: [{ doc: 'docs/design.md', files: INTERFACE_FILES, except: DEFAULT_EXCEPT, shots: true }, { doc: 'docs/api-style.md', files: ['src/api/**/*.ts'], except: [], shots: false }] }),
       DEMO: project('D:/Projects/demo', {
         testProject: true,
@@ -160,6 +164,7 @@ export function fakeConfig(account?: string | null): ConfigView {
         ci: { guard: true, kinds: ['github'], waitMinutes: 15, recheckMain: true, fixTask: true, rerunFailed: true },
         promptLanguage: 'ru',
         checkpointTokens: 180_000,
+        ...fakeRuled({ 'user:comments.md': { shots: true }, 'project:api.md': { strict: true, except: ['src/api/generated/**'] } }),
         own: { 'ci.kinds': ['github'], 'ci.waitMinutes': 15, 'ci.fixTask': true, promptLanguage: 'ru', 'stats.checkpointTokens': 180_000 },
       }),
       XYZ: project('D:/Projects/xyz', {
@@ -206,7 +211,7 @@ export function fakeSettingsCommand(state: EvenKeelState, name: string, body: Re
   const { base: _base, ...sent } = body
   if (name === 'settings') {
     // The page's language follows the setting at once, as the service's state does.
-    const shared = sent as unknown as SharedForm
+    const shared: SharedForm = { ruleFiles: state.config.shared.ruleFiles, ...(sent as unknown as SharedForm) }
     return { ...state, language: shared.language, config: { ...state.config, shared } }
   }
   if (name !== 'project/settings') return null
@@ -214,7 +219,10 @@ export function fakeSettingsCommand(state: EvenKeelState, name: string, body: Re
   if (form.repo.trim() === '') throw fail('config.repoEmpty', { key })
   const prompt = form.prompt?.trim() ?? ''
   const title = form.name?.trim() ?? ''
+  const { ruleFiles, ownRuleFiles } = state.config.projects[key] ?? {}
   const saved: ProjectForm = {
+    ruleFiles,
+    ownRuleFiles,
     ...form,
     name: title === '' ? null : title,
     prompt: prompt === '' ? null : prompt,

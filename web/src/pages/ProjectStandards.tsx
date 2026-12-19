@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import { DEFAULT_EXCEPT, INTERFACE_FILES } from '../../../src/projects/standards.js'
 import { t } from '../i18n/index.js'
-import { useToolsViews } from '../tools/useToolsViews.js'
+import type { Loaded } from '../tools/useToolsViews.js'
 import { TrashIcon } from '../ui/icons.js'
 import { Select } from '../ui/Select.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -17,19 +17,17 @@ const DESIGN_DOC = 'docs/design.md'
  * documents picked from the Markdown files of the project's branch. `value` is the rows as JSON (`standardRows`).
  */
 export function ProjectStandards({
-  project,
+  loaded,
   branch,
-  trim,
   value,
   onChange,
   className,
   mark,
   children,
 }: {
-  project: string
+  loaded: Loaded | undefined
   /** `null` — a project without git: the documents are its folder's files, and there is no merge to hold for shots. */
   branch: string | null
-  trim: boolean
   value: string
   onChange: (value: string) => void
   className: string
@@ -39,7 +37,6 @@ export function ProjectStandards({
   children: ReactNode
 }) {
   const text = t.settings.standards
-  const loaded = useToolsViews([project], trim).get(project)
   const docs = loaded?.state === 'ready' ? (loaded.view?.docs ?? null) : null
   const rows = standardRows(value)
   const set = (next: StandardRow[]) => onChange(rowsText(next))

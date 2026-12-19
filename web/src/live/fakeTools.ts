@@ -1,6 +1,7 @@
 import type { ReceivedView, SettingRow, ToolsView } from '../../../src/tools/model.js'
 import { strictest, type CodexDecision } from '../../../src/codex/rules.js'
 import { forPackageOff } from '../../../src/tools/settings.js'
+import { fakeSharedRules } from './fakeRuleFiles.js'
 
 const HIDDEN = 'user-invocable-only'
 /** The packages the fake projects have on: the design plugin and `strata` set only in `local` are left out, as the service does. */
@@ -62,13 +63,10 @@ export function fakeTools(project: string, trim: boolean, mode: string | null, p
           : { files: ['CLAUDE.md', 'AGENTS.md'], skills: [{ folder: '.claude/skills', names: ['migrate', 'review'] }] },
     // `docs/api-style.md`, a standard of ABC, is not among them: the editor warns about it.
     docs: mode === 'empty' ? [] : ['AGENTS.md', 'CLAUDE.md', 'README.md', 'docs/design.md', 'docs/setup.md'],
-    ruleFiles:
-      mode === 'empty'
-        ? { user: [], project: [] }
-        : {
-            user: [{ file: 'comments.md', paths: ['*.{ts,tsx}'] }, { file: 'language.md', paths: [] }],
-            project: odd ? [] : [{ file: 'api.md', paths: ['src/api/**/*.ts'] }, { file: 'web/style.md', paths: ['web/**/*.css', 'web/**/*.tsx'] }],
-          },
+    ruleFiles: {
+      user: fakeSharedRules(mode),
+      project: odd || mode === 'empty' ? [] : [{ file: 'api.md', paths: ['src/api/**/*.ts'] }, { file: 'web/style.md', paths: ['web/**/*.css', 'web/**/*.tsx'] }],
+    },
     ...(bloated && !plain && { settingsDrift: odd ? ('ignored' as const) : ('edited' as const) }),
     ...(plain ? { plain: true as const } : {}),
   }

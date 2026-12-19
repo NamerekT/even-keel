@@ -1,10 +1,12 @@
 import { Fold } from '../ui/Fold.js'
 import type { ReactNode } from 'react'
 import { fallbackPassed, instructionsFor, skillFoldersFor, type InstructionFile } from '../../../src/agent/projectRules.js'
+import type { RuleFileMap } from '../../../src/projects/ruleFiles.js'
 import type { PackagesView } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
-import { useToolsViews, type Loaded } from '../tools/useToolsViews.js'
+import type { Loaded } from '../tools/useToolsViews.js'
 import { Loading } from '../ui/Loader.js'
+import { rulesOn } from './ruleFileRows.js'
 import { HelpTip } from './settingsParts.js'
 import { sessionGets } from './sessionRules.js'
 import { providerName } from './settingsRun.js'
@@ -14,28 +16,32 @@ const AGENTS = ['claude', 'codex', 'opencode', 'copilot']
 
 /** "What the session gets" on the project's settings: for the agent the form names, read from the project's branch (BTN-340). */
 export function SessionGets({
+  loaded,
   project,
   agent,
   prompts,
   packages,
-  trim,
+  ruleFiles,
   standards,
   plain,
 }: {
+  loaded: Loaded | undefined
   project: string
   agent: string
   prompts: { shared: boolean; project: boolean }
   packages: PackagesView | null
-  trim: boolean
+  /** The switches of the rules files in force in the project (BTN-2184). */
+  ruleFiles: RuleFileMap | undefined
   /** The documents of the project's standards (BTN-359), as the form holds them. */
   standards: string[]
   /** A project without git: read from its folder, not a branch. */
   plain: boolean
 }) {
-  const loaded = useToolsViews([project], trim).get(project)
   return (
     <Loading busy={loaded === undefined || loaded.state === 'loading'} label={plain ? t.settings.gets.loadingPlain : t.settings.gets.loading}>
-      {loaded !== undefined && loaded.state !== 'loading' && <Gets loaded={loaded} agent={agent} prompts={prompts} packages={packages} project={project} standards={standards} />}
+      {loaded !== undefined && loaded.state !== 'loading' && (
+        <Gets loaded={loaded} agent={agent} prompts={prompts} packages={packages} project={project} ruleFiles={ruleFiles} standards={standards} />
+      )}
     </Loading>
   )
 }
@@ -46,6 +52,7 @@ function Gets({
   prompts,
   packages,
   project,
+  ruleFiles,
   standards,
 }: {
   loaded: Exclude<Loaded, { state: 'loading' }>
@@ -53,11 +60,16 @@ function Gets({
   prompts: { shared: boolean; project: boolean }
   packages: PackagesView | null
   project: string
+  ruleFiles: RuleFileMap | undefined
   standards: string[]
 }) {
-  const rules = loaded.state === 'ready' ? (loaded.view?.rules ?? null) : null
-  if (rules === null) return <p className="gets__state">{t.settings.gets.unknown}</p>
-  const gets = sessionGets(agent, rules, prompts, packages, project)
+  const view = loaded.state === 'ready' ? loaded.view : null
+  const rules = view?.rules ?? null
+  if (view === null || rules === null) return <p className="gets__state">{t.settings.gets.unknown}</p>
+  const gets = sessionGets(agent, rules, prompts, packages, project, {
+    shared: rulesOn('user', view.ruleFiles.user, ruleFiles),
+    project: rulesOn('project', view.ruleFiles.project ?? [], ruleFiles),
+  })
   const text = t.settings.gets
   const presence = (on: boolean) => (on ? text.present : text.absent)
   const names = (list: string[], empty: string) => (list.length === 0 ? <span>{empty}</span> : <span className="gets__mono">{list.join(', ')}</span>)
@@ -83,6 +95,18 @@ function Gets({
             text.absent,
           )}
         </Fact>
+        {(['shared', 'project'] as const).map((level) => {
+          const files = gets.ruleFiles?.[level] ?? []
+          return (
+            <Fact
+              key={level}
+              label={level === 'shared' ? text.sharedRuleFiles : text.projectRuleFiles}
+              tips={[gets.ruleFiles === null && text.ruleFilesClaude, files.length > 0 && text.ruleFilesHow]}
+            >
+              {names(files, text.absent)}
+            </Fact>
+          )
+        })}
         <Fact label={text.standards} tips={[standards.length > 0 && text.standardsHow]}>
           {names(standards, text.absent)}
         </Fact>
