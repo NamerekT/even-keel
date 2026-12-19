@@ -8,6 +8,8 @@ import type { MachineServices } from '../machine/services.js'
 import { replyParts } from '../sessions/ask.js'
 import { typedText } from '../sessions/commandPrompt.js'
 import type { ServiceContext } from '../service.js'
+import { asksThroughTasks } from '../taskmcp/asks.js'
+import { TASKS_SERVER } from '../taskmcp/server.js'
 import type { LinkedMachine } from './machine-link.js'
 import { chatArchived } from './secret-requests.js'
 
@@ -75,6 +77,7 @@ export async function wireProjectChats(ctx: ChatsContext): Promise<ProjectChats>
     sessions: (machine) => link.mirror(machine)?.page.sessions() ?? [],
     machineName: (machine) => link.network.names()[machine] ?? machine,
     logbook: (project, packages) => ctx.packages.bringsServer(project, LOGBOOK_SERVER, packages),
+    asks: (project, agent, packages) => asksThroughTasks(agent) && ctx.packages.bringsServer(project, TASKS_SERVER, packages),
     accounts: (machine) => link.mirror(machine)?.page.panel()?.accounts.map((entry) => ({ key: entry.key, agent: entry.agent })),
     language: (project) => ctx.promptLanguage(project),
     changed: () => ctx.stateChanged(),

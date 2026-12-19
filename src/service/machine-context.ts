@@ -20,6 +20,7 @@ import { handoffNoteOf } from '../sessions/note.js'
 import type { Occupant } from '../sessions/occupants.js'
 import type { SetupRun } from '../sessions/setup.js'
 import { Writes } from '../storage/database.js'
+import { asksThroughTasks } from '../taskmcp/asks.js'
 import { TASKS_SERVER } from '../taskmcp/server.js'
 import { createChatSettings, createSessionSettings } from '../tools/sessionSettings.js'
 import { parseTaskId } from '../tracker/model.js'
@@ -199,7 +200,8 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
   }
   // Made at their first read: the host's homes and packages are opened after this context is.
   lazy(own, 'choiceFor', () => wireChoiceFor(choosing))
-  lazy(own, 'planFor', () => wirePlanFor({ ...choosing, homes: host.homes, hasAccount: host.hasAccount, modelNames: host.modelNames, unattended: () => brief.unattended, promptLanguage: own.promptLanguage }))
+  const asks = (project: string, agent: string) => asksThroughTasks(agent) && host.packages.bringsServer(project, TASKS_SERVER)
+  lazy(own, 'planFor', () => wirePlanFor({ ...choosing, homes: host.homes, hasAccount: host.hasAccount, modelNames: host.modelNames, unattended: () => brief.unattended, promptLanguage: own.promptLanguage, asks }))
   lazy(own, 'agentExtras', () => wireAgentExtras({ configStore, choiceFor: own.choiceFor, branchOf: own.branchOf, packages: host.packages, globalDir: host.homes.global.dir, runKey: () => brief.runKey() }))
   lazy(own, 'settingsFor', () => createSessionSettings({ config, packages: host.packages, globalDir: host.homes.global.dir, trim: () => brief.trimTools, projectOf: own.projectOf, git: runGit, branchOf: own.branchOf, windowOf: (project, task) => chainWindow(own.choiceFor(project, task), CLAUDE) }))
   lazy(own, 'chatSettingsFor', () => createChatSettings({ config, packages: host.packages, globalDir: host.homes.global.dir }))

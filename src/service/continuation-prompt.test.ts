@@ -3,8 +3,11 @@ import type { AccountHome } from '../account/homes.js'
 import { PROMPTS } from '../chain/prompts.js'
 import { resumePrompt, type HandoffSession } from '../chain/relay.js'
 import { NO_PROFILE } from '../sessions/profiles.js'
+import { asksThroughTasks } from '../taskmcp/asks.js'
 import { wirePlanFor } from './accounts.js'
 import { goOnWith, resumeWith, steer } from './chain.js'
+
+type Planning = Parameters<typeof wirePlanFor>[0]
 
 const instructions = 'Model-specific instructions.'
 
@@ -48,6 +51,35 @@ describe('continuation prompts', () => {
     const plan = ctx.planFor('ABC-1', 'Start', 'project-1')
     expect(plan.prompt).toContain(PROMPTS.en.plain.unattended)
     expect(plan.prompt).not.toContain(PROMPTS.en.unattended)
+  })
+
+  describe('the line about ask_user (BTN-2179)', () => {
+    const withTasks = { unattended: () => false, asks: (_project: string, agent: string) => asksThroughTasks(agent) }
+    const on = (agent: string, over: Partial<Planning> = withTasks, project: string | undefined = 'project-1') => {
+      const { planning } = setup()
+      Object.assign(planning.configStore.current, { provider: agent, accounts: { [agent]: 'test' } })
+      planning.configStore.current.profiles[0]!.provider = agent
+      const plan = wirePlanFor({ ...planning, ...over })('ABC-1', 'Start', project)
+      expect(plan.provider).toBe(agent)
+      return plan.prompt
+    }
+
+    it.each(['codex', 'copilot', 'opencode'])('is in the first prompt of a %s session, before the profile\'s text', (agent) => {
+      const prompt = on(agent)
+      expect(prompt).toContain(PROMPTS.en.askUser)
+      expect(prompt.indexOf(PROMPTS.en.askUser)).toBeLessThan(prompt.indexOf(instructions))
+    })
+
+    it('is not there for Claude, which has its own tool', () => {
+      expect(on('claude')).not.toContain('ask_user')
+    })
+
+    it('is not there without the tasks server, in unattended mode and with no project', () => {
+      expect(on('codex', { ...withTasks, asks: () => false })).not.toContain('ask_user')
+      expect(on('codex', { ...withTasks, unattended: () => true })).not.toContain(PROMPTS.en.askUser)
+      const { planning } = setup()
+      expect(wirePlanFor({ ...planning, ...withTasks })('ABC-1', 'Start').prompt).not.toContain('ask_user')
+    })
   })
 
   it.each(['готово', '  Keep the spacing.\n\n', resumePrompt('en')])('resumes with the exact continuation %j', async (prompt) => {

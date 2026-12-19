@@ -60,14 +60,6 @@ const TEXTS = {
 } satisfies Record<Language, unknown>
 
 /**
- * The first prompt of a chat that goes on from another in a new session (BTN-1232): the old chat's last turns and its
- * transcript, then the user's message under `USER_MESSAGE_HEAD`, last, so the page shows it apart (BTN-1281).
- */
-export function renewPrompt(message: string, past: ChatPast | null, language: Language, where: PastWhere = {}): string {
-  return withHandover(handoverOf(past, language, where), message, language)
-}
-
-/**
  * Where the old chat's transcript is for the new session. `stayedOn` — the name of the old chat's machine, whose
  * transcript the new one could not get a copy of (BTN-1711); `logbook` — the old session's machine when the new chat
  * brings the logbook package (BTN-1781): the session is named for its tools, no path and no copy.
@@ -77,7 +69,10 @@ export interface PastWhere {
   logbook?: string
 }
 
-/** The head of `renewPrompt` without the message: what a chat continued early keeps until its first message (BTN-1776). */
+/**
+ * What a chat that goes on from another in a new session tells it (BTN-1232): the old chat's last turns and its
+ * transcript. A chat continued early keeps it until its first message (BTN-1776).
+ */
 export function handoverOf(past: ChatPast | null, language: Language, where: PastWhere = {}): string {
   const text = TEXTS[language]
   const lines = [text.lead]
@@ -89,7 +84,7 @@ export function handoverOf(past: ChatPast | null, language: Language, where: Pas
   return lines.join('\n')
 }
 
-/** A hand-over followed by the user's message under `USER_MESSAGE_HEAD`. */
+/** Even Keel's words followed by the user's message under `USER_MESSAGE_HEAD`, last, so the page shows it apart (BTN-1281). */
 export function withHandover(handover: string, message: string, language: Language): string {
   return `${handover}\n\n${USER_MESSAGE_HEAD[language]}\n\n${message.trimEnd()}\n`
 }

@@ -28,7 +28,7 @@ import { CLAUDE } from '../claude/name.js'
 import { untrustedStart } from '../claude/trust.js'
 import { installForProfiles } from '../huly/client.js'
 import { handoffsOf } from '../chain/launches.js'
-import { withUnattended } from '../chain/relay.js'
+import { withAskUser, withUnattended } from '../chain/relay.js'
 import { isChatSession } from '../chats/model.js'
 import { isPlain, localUrlOf, type EvenKeelConfig, ownerOf, poolEntries, projectLabel, projectsByAccount, providersInUse, readerIds, runSettings } from '../config.js'
 import { saveLimits } from '../limits/saved.js'
@@ -712,11 +712,22 @@ export function wireChoiceFor(ctx: ChoiceContext): ChoiceFor {
   return Object.assign(choiceFor, { pass: <T>(body: () => T): T => memo.run(body) })
 }
 
-export function wirePlanFor(ctx: ChoiceContext & { unattended: () => boolean; promptLanguage: AccountsContext['promptLanguage'] }): (task: string, prompt: string, project?: string | undefined) => LaunchPlan {
+export type PlanContext = ChoiceContext & {
+  unattended: () => boolean
+  promptLanguage: AccountsContext['promptLanguage']
+  /** Whether a session of the agent in the project asks its user through the tasks server (BTN-2179); absent — none does. */
+  asks?: (project: string, agent: string) => boolean
+}
+
+/** The plan of a new session; unattended mode refuses a question, so its rules go in place of the line about `ask_user`. */
+export function wirePlanFor(ctx: PlanContext): (task: string, prompt: string, project?: string | undefined) => LaunchPlan {
   return (task: string, prompt: string, project = ctx.projectOf(task)): LaunchPlan => {
     const git = project === undefined || !isPlain(ctx.configStore.current, project)
-    const full = withUnattended(prompt, ctx.unattended(), ctx.promptLanguage(project), git)
-    return planOf(choiceHere(ctx, ctx.runOfTask(project, task), runOf(ctx, project)), full)
+    const choice = choiceHere(ctx, ctx.runOfTask(project, task), runOf(ctx, project))
+    const language = ctx.promptLanguage(project)
+    const unattended = ctx.unattended()
+    const asks = !unattended && project !== undefined && ctx.asks?.(project, choice.provider) === true
+    return planOf(choice, withAskUser(withUnattended(prompt, unattended, language, git), asks, language))
   }
 }
 

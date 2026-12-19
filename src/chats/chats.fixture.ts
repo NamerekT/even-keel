@@ -51,6 +51,8 @@ export interface SetupOptions {
   ceiling?: number
   /** `ProjectChatsDeps.logbook`; absent — no chat brings the logbook package. */
   logbook?: ProjectChatsDeps['logbook']
+  /** `ProjectChatsDeps.asks`; absent — no chat asks through the tasks server. */
+  asks?: ProjectChatsDeps['asks']
   archived?: ProjectChatsDeps['archived']
 }
 
@@ -138,6 +140,7 @@ export async function setup(options: SetupOptions = {}) {
     newId: () => `chat-${String((ids += 1)).padStart(12, '0')}`,
     hubMail: { elsewhere: (machine) => machine !== OWN, post: (chat, sessionId, prompt) => void hubMail.push([chat, sessionId, prompt]) },
     ...(options.logbook === undefined ? {} : { logbook: options.logbook }),
+    ...(options.asks === undefined ? {} : { asks: options.asks }),
     ...(options.archived === undefined ? {} : { archived: options.archived }),
   }
   const chats = new ProjectChats(deps)

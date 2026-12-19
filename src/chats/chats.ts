@@ -31,7 +31,7 @@ import {
   type ChatRef,
 } from './model.js'
 import type { ChatPlace } from './places.js'
-import { handoverOf, renewPrompt, withHandover, type ChatPast, type PastWhere } from './prompt.js'
+import { handoverOf, withHandover, type ChatPast, type PastWhere } from './prompt.js'
 import type { ChatStore } from './store.js'
 
 export type { ChatPlace } from './places.js'
@@ -57,6 +57,11 @@ export interface ProjectChatsDeps {
    * names the old session for its tools and carries no transcript. Absent — none does.
    */
   logbook?: (project: string, packages: Record<string, boolean>) => boolean
+  /**
+   * Whether a chat of the agent with its own package choice asks the user through the tasks server's `ask_user`: its
+   * first prompt then says so (BTN-2179), in unattended mode too, which is not for chats. Absent — none does.
+   */
+  asks?: (project: string, agent: string, packages: Record<string, boolean>) => boolean
   /** The account folders of the machine with their agents; `undefined` — not read yet. */
   accounts: (machine: string) => Array<{ key: string; agent: string }> | undefined
   language: (project: string) => Language
@@ -261,7 +266,7 @@ export class ProjectChats {
     const unsent = message.goOn === true ? unsentOf(chat, view) : null
     const said = replyPrompt({ from: 'page', answers: message.answers ?? {}, text: message.text, files }, view?.ask ?? null, language)
     // A chat continued early sends the old one's hand-over with its first message (BTN-1776).
-    const prompt = unsent ?? (chat.sessionId === null && chat.handover !== null ? withHandover(chat.handover, said, language) : said)
+    const prompt = unsent ?? (chat.sessionId === null ? this.firstPrompt(chat, chat.handover, said, language) : said)
     if (!this.running(chat)) await this.makeRoom(chat, machine)
     this.idled.delete(id)
     let sessionId: string
@@ -449,14 +454,15 @@ export class ProjectChats {
       const { carried, where } = await this.release(old, target, past, choice)
       const at = this.deps.now().toISOString()
       const text = message.text.trim() === '' ? files.join('\n') : message.text
+      const record = this.newRecord(old.project, target.agent, choice, place.machine, at)
       const next: ChatRecord = {
-        ...this.newRecord(old.project, target.agent, choice, place.machine, at),
+        ...record,
         name: old.name,
         first: cut(text),
         said: withSaid('', text),
         last: { from: 'user', text: cut(text), at },
         previous: old.id,
-        pending: renewPrompt(said, carried, language, where),
+        pending: this.firstPrompt(record, handoverOf(carried, language, where), said, language),
       }
       this.passOn(old, next, choice)
       return await this.launchPending(next, services, place.folder)
@@ -592,6 +598,13 @@ export class ProjectChats {
       this.deps.store.put({ ...(this.deps.store.get(chat.id) ?? chat), title, last, lastAt, pending })
       this.deps.changed()
     }
+  }
+
+  /** The first prompt of the chat's session: how to ask (`ProjectChatsDeps.asks`), the hand-over, the user's words last. */
+  private firstPrompt(chat: Pick<ChatRecord, 'project' | 'agent' | 'packages'>, handover: string | null, said: string, language: Language): string {
+    const asking = this.deps.asks?.(chat.project, chat.agent, chat.packages) === true ? PROMPTS[language].askUser : null
+    const before = [asking, handover].filter((part) => part !== null)
+    return before.length === 0 ? said : withHandover(before.join('\n\n'), said, language)
   }
 
   private newRecord(project: string, agent: string, choice: ChatChoice, machine: string, at: string): ChatRecord {

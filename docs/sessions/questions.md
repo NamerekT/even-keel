@@ -18,6 +18,11 @@ A session has one question tool at most. A session of a project whose set has no
 - **The model that goes on after the call.** The monitor holds the question back while the turn runs (`toView`, `src/sessions/monitor.ts`), so an answer never stops a working turn. Several calls of one turn make one card. A session that merges after all closes its task as usual.
 - **A turn cut off after the call** by a limit or an error is not retried: the question is out, so the fold gives no `apiError` while one is open.
 - **Who sees the tool.** The launch adds `ask=1` to the tasks server's address for every agent but Claude (`asksThroughTasks`, `LaunchPlaces.asks`), and the server lists and takes `ask_user` only there (`TasksScope.asks`). A project chat gets it the same way, without `?task=`.
+- **How the session learns of it** (BTN-2179). `codex exec` puts MCP tools among the deferred ones and shows the model only the server's name, so it asked in text. The first prompt of a session that has the tool therefore says to ask by it, to look it up by name and to end the turn after the call (`PROMPTS[lang].askUser`).
+  - *Who gets the line:* an agent of `asksThroughTasks` whose packages bring the tasks server: `PlanContext.asks` for a chain session, `ProjectChatsDeps.asks` for a chat, by the chat's own package choice. Claude never does.
+  - *Where it stands:* in a chain session's launch and handoff prompts after the project's instructions (`withAskUser`, [`models.md`](models.md), "Prompts"); in a chat before the hand-over and the user's words (`ProjectChats.firstPrompt`). A resumed session has it already and is not told again.
+  - *Unattended:* a chain session gets that mode's rules instead. A chat gets the line all the same, since it may ask.
+  - *Why not the server's `instructions`:* Codex shows the model only their first line, Copilot nothing ([verified](../verified/sessions.md)).
 - **Unattended mode** refuses the call of a chain session and names the prompt's rule. A project chat may ask: its person is at the page.
 - **The hub away.** A machine checks the question itself and answers as the hub does, adding that the answer may take longer: there is nothing to send, the question reaches the hub with the session's facts.
 

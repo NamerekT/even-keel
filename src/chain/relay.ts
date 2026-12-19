@@ -137,6 +137,11 @@ export function withUnattended(prompt: string, on: boolean, language: Language, 
   return `${prompt}\n${git ? text.unattended : text.plain.unattended}\n`
 }
 
+/** Told to a session whose agent asks through the tasks server's `ask_user` (BTN-2179). */
+export function withAskUser(prompt: string, on: boolean, language: Language): string {
+  return on ? `${prompt}\n${PROMPTS[language].askUser}\n` : prompt
+}
+
 export type RelayAction = 'resume' | 'relay'
 export type RelayStep = 'wait' | RelayAction
 

@@ -1,3 +1,4 @@
+import { splitUserMessage } from '../chain/user-message.js'
 import { BOOT_WAIT_MS } from '../sessions/boot.js'
 import type { SessionView } from '../state.js'
 
@@ -241,7 +242,7 @@ export function lastMessageOf(view: Pick<SessionView, 'feed' | 'ask' | 'lastActi
     const line = view.feed[index]!
     if (line.text.trim() === '') continue
     if (line.kind === 'text') return { from: 'agent', text: cut(line.text), at: line.at }
-    if (line.kind === 'prompt' || line.kind === 'answer') return { from: 'user', text: cut(line.text), at: line.at }
+    if (line.kind === 'prompt' || line.kind === 'answer') return { from: 'user', text: cut(splitUserMessage(line.text)?.message ?? line.text), at: line.at }
   }
   return null
 }

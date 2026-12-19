@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { splitUserMessage, USER_MESSAGE_HEAD } from '../chain/user-message.js'
 import type { FeedLine } from '../sessions/transcript.js'
-import { renewPrompt, RENEW_TURNS, turnsOf } from './prompt.js'
+import type { Language } from '../language.js'
+import { handoverOf, RENEW_TURNS, turnsOf, withHandover, type ChatPast, type PastWhere } from './prompt.js'
 
 const at = '2026-11-18T10:00:00.000Z'
 const line = (kind: FeedLine['kind'], text: string): FeedLine => ({ at, kind, text })
+const renewPrompt = (message: string, past: ChatPast | null, language: Language, where?: PastWhere) => withHandover(handoverOf(past, language, where), message, language)
 
 describe('the prompt of a chat going on in a new session (BTN-1232)', () => {
   it('takes the user\'s words and the agent\'s text, not the tools, the last ones only', () => {
