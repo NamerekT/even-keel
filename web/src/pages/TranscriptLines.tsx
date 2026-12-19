@@ -182,11 +182,13 @@ const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl 
     return <ShareCard tool={tool} share={line.share} url={(index) => sharedUrl(tool, index)} media={media} onOpen={onOpen} />
   }
   if (line.secret !== undefined) {
-    const { name, outcome, declined } = line.secret
+    const { name, outcome, declined, kept } = line.secret
+    const words = t.session.chat.secretLine
     return (
       <span className={`transcript__secret transcript__secret--${outcome}`}>
         <KeyIcon />
-        {declined === undefined ? t.session.chat.secretLine[outcome](name) : t.session.chat.secretLine.partly(name, declined)}
+        {declined === undefined ? words[outcome](name) : words.partly(name, declined)}
+        {kept !== undefined && words.besides(kept)}
       </span>
     )
   }

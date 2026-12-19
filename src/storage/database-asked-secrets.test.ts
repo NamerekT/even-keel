@@ -78,13 +78,63 @@ it('step 94 keeps the package key a secret is for, none on the rows before it (B
     await upgraded.exec(fixture(93))
     await upgraded.exec(STEPS[91]!)
     expect(await schemaOf(upgraded)).toEqual(await schemaOf(made))
-    for (const step of STEPS.slice(92)) await frozen.exec(step)
+    for (const step of STEPS.slice(92)) await Promise.all([frozen.exec(step), upgraded.exec(step)])
     const kept = await KeptSecrets.load(frozen)
     expect(kept.of(ABC).find((each) => each.name === 'photos-api-key')).toMatchObject({ package: 'photos', key: 'PHOTOS_API_KEY' })
     expect(kept.poolKeys(ABC)).toEqual({ PHOTOS_API_KEY: 'fake-photos-key' })
     expect((await KeptSecrets.load(upgraded)).poolKeys(ABC)).toEqual({})
   } finally {
     await Promise.all([frozen.close(), made.close(), upgraded.close()])
+  }
+})
+
+it('step 97 keeps what a secret is called and what it is for, none on the rows before it (BTN-2190)', { timeout: 120_000 }, async () => {
+  const frozen = await PGlite.create()
+  const made = await openDatabase(undefined, STEPS.slice(0, 95))
+  const upgraded = await PGlite.create()
+  try {
+    await frozen.exec(fixture(97))
+    expect(await databaseVersion(frozen)).toBe(97)
+    expect(await schemaOf(made)).toEqual(await schemaOf(frozen))
+    await readsWhole(frozen, 97, 97)
+    await insertRows(made, await rowsOf(frozen))
+    expect(await rowsOf(made)).toEqual(await rowsOf(frozen))
+    await upgraded.exec(fixture(96))
+    await upgraded.exec(STEPS[94]!)
+    expect(await schemaOf(upgraded)).toEqual(await schemaOf(made))
+    for (const step of STEPS.slice(95)) await Promise.all([frozen.exec(step), upgraded.exec(step)])
+    const named = (kept: KeptSecrets) => kept.of(ABC).map(({ name, label, service }) => [name, label, service])
+    expect(named(await KeptSecrets.load(frozen))).toEqual([
+      ['example-token', undefined, undefined],
+      ['mail-app-password', 'App password', 'mail.example.com'],
+      ['photos-api-key', undefined, 'photos.example.com'],
+    ])
+    expect(named(await KeptSecrets.load(upgraded)).every(([, label, service]) => label === undefined && service === undefined)).toBe(true)
+  } finally {
+    await Promise.all([frozen.close(), made.close(), upgraded.close()])
+  }
+})
+
+it("names a session the secrets within its reach, with a description that a replaced value keeps (BTN-2190)", async () => {
+  const db = await openDatabase(undefined)
+  try {
+    const kept = await KeptSecrets.load(db)
+    const at = '2026-12-10T08:00:00.000Z'
+    const facts = { label: 'API key', service: 'photos.example.com' }
+    await kept.put(ABC, 'shared', 'one', 'project', null, at, facts)
+    await kept.put(ABC, 'of-chat', 'two', 'chat', 'chat-1', at)
+    await kept.put(ABC, 'of-task', 'three', 'task', 'ABC-1', at, { package: 'photos', key: 'PHOTOS_API_KEY', service: 'photos.example.com' })
+    await kept.put('other', 'elsewhere', 'four', 'project', null, at)
+    const names = (caller: { task: string | null; chat: string | null }) => kept.available({ project: ABC, ...caller }).map((each) => each.name)
+    expect(names({ task: null, chat: 'chat-1' })).toEqual(['of-chat', 'shared'])
+    expect(names({ task: 'ABC-1', chat: null })).toEqual(['of-task', 'shared'])
+    expect(names({ task: 'ABC-2', chat: null })).toEqual(['shared'])
+    await kept.replace(ABC, 'shared', 'five', '2026-12-11T08:00:00.000Z')
+    for (const each of [kept, await KeptSecrets.load(db)]) {
+      expect(each.of(ABC).find(({ name }) => name === 'shared')).toEqual({ name: 'shared', scope: 'project', owner: null, createdAt: '2026-12-11T08:00:00.000Z', ...facts })
+    }
+  } finally {
+    await db.close()
   }
 })
 

@@ -148,7 +148,11 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
     ci: new CiMcp({ shown: (project) => ctx.ciWatches.shown(project), branchOf: (project) => ctx.branchOf(project) }, installed(root).version),
     logbook: new LogbookMcp(wireHubLogbook(ctx), installed(root).version),
     secrets: new SecretsMcp(
-      { ask: (caller, ask) => ctx.secretRequests.ask(caller, ask), packageKey: (project, pkg, key) => packageKeyOf(catalog(), rules, project, pkg, key) },
+      {
+        ask: (caller, ask) => ctx.secretRequests.ask(caller, ask),
+        kept: (caller) => ctx.keptSecrets.available(caller),
+        packageKey: (project, pkg, key) => packageKeyOf(catalog(), rules, project, pkg, key),
+      },
       installed(root).version,
     ),
     catalog,

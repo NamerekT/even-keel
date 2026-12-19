@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { fail } from '../notice/notice.js'
+import { sameService } from './kept.js'
 import { secretNames, type SecretOutcome, type SecretResult } from './outcome.js'
-import type { SecretScope } from './store.js'
+import type { KeptSecretView, SecretScope } from './store.js'
 
 /** How long one `secret_request` call holds before it answers "still waiting": under the link's 10 minutes for MCP. */
 export const SECRET_WAIT_MS = 10 * 60_000
@@ -38,19 +39,30 @@ export interface SecretAsk {
   package?: string
 }
 
-/** An open request as the page shows it over the chat's field. */
+/**
+ * A `secret_request` call. `again` — why the session asks although secrets are kept (BTN-2190): `new` — none of the
+ * service's kept ones will do, `replace` — the kept one no longer works.
+ */
+export interface SecretCall extends SecretAsk {
+  again?: 'new' | 'replace'
+}
+
+/** An open request as the page shows it over the chat's field; its fields are those not kept yet. */
 export interface SecretRequestCard extends SecretAsk {
   id: string
   project: string
   task: string | null
   chat: string | null
   since: string
+  /** It replaces a secret kept for the project: "Keep for the project" starts on, so the new value lives as long. */
+  forProject?: true
 }
-
 
 export interface SecretRequestsDeps {
   /** The chain runs unattended: a task's session has nobody to ask. */
   unattended: () => boolean
+  /** The kept secrets within the caller's reach (`KeptSecrets.available`). */
+  available: (caller: SecretCaller) => KeptSecretView[]
   /** `card` — the request given: its caller and package, if any; `field` — the secret kept, with its package key. */
   keep: (card: SecretRequestCard, field: SecretField, value: string, scope: SecretScope) => Promise<void>
   changed: () => void
@@ -61,14 +73,23 @@ export interface SecretRequestsDeps {
 
 interface Request {
   card: SecretRequestCard
-  /** The answer: each field given or declined. */
-  outcomes?: Map<string, 'given' | 'declined'>
+  /** The names the session asked for, with those kept already. */
+  names: string[]
+  /** The rows of the names kept already, which the card leaves out. */
+  kept: SecretResult[]
+  /** The answer: each field of the card given or declined. */
+  outcomes?: Map<string, SecretResult>
   at: number
   wake: Set<() => void>
 }
 
 const sameCaller = (card: SecretRequestCard, caller: SecretCaller) => card.project === caller.project && card.task === caller.task && card.chat === caller.chat
-const sameFields = (card: SecretRequestCard, ask: SecretAsk) => card.fields.length === ask.fields.length && ask.fields.every((field) => card.fields.some((each) => each.name === field.name))
+const namesOf = (ask: SecretAsk): string[] => ask.fields.map((field) => field.name)
+const sameNames = (a: string[], b: string[]) => a.length === b.length && b.every((name) => a.includes(name))
+
+/** The kept secret that is what the field asks for: a package's key by its package and key, any other by its name. */
+const keptAs = (available: KeptSecretView[], ask: SecretAsk, field: SecretField): KeptSecretView | undefined =>
+  available.find((each) => (ask.package === undefined ? each.package === undefined && each.name === field.name : each.package === ask.package && each.key === field.key))
 
 /**
  * The secrets sessions wait for (BTN-2075, `docs/sessions/secrets.md`): the `secret_request` tool's call holds here
@@ -81,26 +102,63 @@ export class SecretRequests {
 
   constructor(private readonly deps: SecretRequestsDeps) {}
 
-  async ask(caller: SecretCaller, ask: SecretAsk, signal?: AbortSignal): Promise<SecretResult[]> {
+  /**
+   * The session's own request of these names goes first, open or answered, whatever its mark: a repeat after "still
+   * waiting" never opens a second card. Then the kept secrets (BTN-2190), before the refusal of an unattended chain.
+   */
+  async ask(caller: SecretCaller, { again, ...ask }: SecretCall, signal?: AbortSignal): Promise<SecretResult[]> {
     this.prune()
-    const all = (outcome: SecretOutcome): SecretResult[] => ask.fields.map(({ name }) => ({ name, outcome }))
-    if (caller.task !== null && this.deps.unattended()) {
-      this.deps.log(`secrets: ${whoOf(caller)} asked for ${secretNames(ask.fields)} while the chain runs unattended: declined`)
+    const names = namesOf(ask)
+    let request = [...this.requests.values()].find((each) => sameCaller(each.card, caller) && (sameNames(each.names, names) || sameNames(namesOf(each.card), names)))
+    const available = request === undefined ? this.deps.available(caller) : []
+    const kept = request?.kept ?? (again === 'replace' ? [] : this.keptOf(available, ask))
+    const rows = (rest: (name: string) => SecretResult): SecretResult[] => names.map((name) => kept.find((each) => each.name === name) ?? rest(name))
+    const all = (outcome: SecretOutcome): SecretResult[] => rows((name) => ({ name, outcome }))
+    const missing = ask.fields.filter((field) => !kept.some((each) => each.name === field.name))
+    if (missing.length === 0) {
+      this.deps.log(`secrets: ${whoOf(caller)} asked for ${secretNames(ask.fields)}, kept already`)
+      return all('kept')
+    }
+    if (request === undefined && again === undefined && ask.package === undefined) {
+      const similar = available.filter((each) => each.package === undefined && !names.includes(each.name) && sameService(each.service, ask.service))
+      if (similar.length > 0) {
+        this.deps.log(`secrets: ${whoOf(caller)} asked for ${secretNames(missing)}, told of ${secretNames(similar)} of the same service`)
+        return rows((name) => ({ name, outcome: 'similar', similar }))
+      }
+    }
+    if (request?.outcomes === undefined && caller.task !== null && this.deps.unattended()) {
+      this.deps.log(`secrets: ${whoOf(caller)} asked for ${secretNames(missing)} while the chain runs unattended: declined`)
       return all('unattended')
     }
-    let request = [...this.requests.values()].find((each) => sameCaller(each.card, caller) && sameFields(each.card, ask))
     if (request === undefined) {
-      const card: SecretRequestCard = { id: randomUUID(), project: caller.project, task: caller.task, chat: caller.chat, ...ask, since: new Date(this.now()).toISOString() }
-      request = { card, at: this.now(), wake: new Set() }
+      const longLived = again === 'replace' && ask.fields.some((field) => keptAs(available, ask, field)?.scope === 'project')
+      const card: SecretRequestCard = {
+        id: randomUUID(),
+        project: caller.project,
+        task: caller.task,
+        chat: caller.chat,
+        ...ask,
+        fields: missing,
+        since: new Date(this.now()).toISOString(),
+        ...(longLived ? { forProject: true } : {}),
+      }
+      request = { card, names, kept, at: this.now(), wake: new Set() }
       this.requests.set(card.id, request)
-      this.deps.log(`secrets: ${whoOf(caller)} asks for ${secretNames(ask.fields)}`)
+      this.deps.log(`secrets: ${whoOf(caller)} asks for ${secretNames(missing)}${again === 'replace' ? ' again, to replace it' : ''}`)
       this.deps.changed()
     }
     if (request.outcomes === undefined) await this.until(request, signal)
     const { outcomes } = request
     if (outcomes === undefined) return all('waiting')
     this.requests.delete(request.card.id)
-    return ask.fields.map(({ name }) => ({ name, outcome: outcomes.get(name) ?? 'declined' }))
+    return rows((name) => outcomes.get(name) ?? { name, outcome: 'declined' })
+  }
+
+  private keptOf(available: KeptSecretView[], ask: SecretAsk): SecretResult[] {
+    return ask.fields.flatMap((field): SecretResult[] => {
+      const known = keptAs(available, ask, field)
+      return known === undefined ? [] : [{ name: field.name, outcome: 'kept', scope: known.scope, ...(known.name === field.name ? {} : { as: known.name }) }]
+    })
   }
 
   /** The requests not answered yet, oldest first. */
@@ -119,12 +177,12 @@ export class SecretRequests {
     if (given.length === 0) throw fail('request.required', { field: 'value' })
     const scope: SecretScope = forProject ? 'project' : card.chat !== null ? 'chat' : 'task'
     for (const field of given) await this.deps.keep(card, field, values[field.name]!, scope)
-    this.answer(request, new Map(card.fields.map((field) => [field.name, given.includes(field) ? 'given' : 'declined'])))
+    this.answer(request, card.fields.map(({ name }, index) => (given.includes(card.fields[index]!) ? { name, outcome: 'given', scope } : { name, outcome: 'declined' })))
   }
 
   decline(id: string): void {
     const request = this.open(id)
-    this.answer(request, new Map(request.card.fields.map((field) => [field.name, 'declined'])))
+    this.answer(request, request.card.fields.map(({ name }) => ({ name, outcome: 'declined' })))
   }
 
   /** The requests of a chat archived or a task done: nobody will call for them again. */
@@ -145,10 +203,10 @@ export class SecretRequests {
     return request
   }
 
-  private answer(request: Request, outcomes: Map<string, 'given' | 'declined'>): void {
-    request.outcomes = outcomes
+  private answer(request: Request, results: SecretResult[]): void {
+    request.outcomes = new Map(results.map((each) => [each.name, each]))
     request.at = this.now()
-    for (const [name, outcome] of outcomes) this.deps.log(`secrets: ${name} for ${whoOf(request.card)} ${outcome}`)
+    for (const { name, outcome } of results) this.deps.log(`secrets: ${name} for ${whoOf(request.card)} ${outcome}`)
     for (const wake of request.wake) wake()
     this.deps.changed()
   }

@@ -4,6 +4,7 @@ import { createServer, type Server } from 'node:http'
 import { connect } from 'node:net'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { McpRequest } from '../link/protocol.js'
+import { SecretsMcp } from '../secret-requests/mcp.js'
 import { awayReplies, hubOwned, McpGateway, refusal, shellQuoted, stopProcess, type BridgeTiming, type GatewayTarget } from './gateway.js'
 import { routeOf } from './launch.js'
 
@@ -553,6 +554,25 @@ server.listen(Number(process.env.MCP_HTTP_PORT), '127.0.0.1', () => setTimeout((
       gateway!.throughHub({ servers: () => [], relay: async (request) => (relayed.push(request), { status: 200, headers: {}, body: '{"from":"hub"}' }), tasks: { handle: async () => null } })
       expect(await (await post(`${url}?task=ABC-FIX`, { jsonrpc: '2.0', id: 1, method: 'initialize' })).json()).toEqual({ from: 'hub' })
       expect(relayed.map((each) => each.path)).toEqual([`${routeOf('p-1', 'echo', 'i1', 'echo')}?task=ABC-FIX`])
+    })
+
+    it('gives a machine’s session the list of kept secrets the hub’s secrets server opens with (BTN-2190)', async () => {
+      const url = await start({ entry: { type: 'http', url: 'http://127.0.0.1:4748/secrets' }, npm: null, env: {} })
+      const kept = [{ name: 'photos-api-key', scope: 'project' as const, owner: null, createdAt: '2026-12-10T08:00:00.000Z' }]
+      const secrets = new SecretsMcp({ ask: async () => [], kept: ({ chat }) => (chat === 'c1' ? kept : []) }, '1.0.0')
+      const hub = new McpGateway({ resolve: () => ({ entry: { type: 'http', url: 'http://127.0.0.1:4748/secrets' }, npm: null, env: {} }), baseEnv: () => ({ ...TEMP }), log: () => {}, secrets })
+      await hub.listen(0)
+      try {
+        const relay = async ({ path, method, headers, body }: McpRequest) => {
+          const answer = await fetch(`${hub.origin}${path}`, { method, headers, body })
+          return { status: answer.status, headers: Object.fromEntries(answer.headers), body: await answer.text() }
+        }
+        gateway!.throughHub({ servers: () => [], relay, tasks: { handle: async () => null } })
+        const answer = (await (await post(`${url}?chat=c1`, { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })).json()) as { result: { instructions?: string } }
+        expect(answer.result.instructions).toContain('- photos-api-key: kept for the project')
+      } finally {
+        await hub.close()
+      }
     })
 
     it('answers the logbook with the machine’s own, which gets the route to send a call on by (BTN-1781)', async () => {

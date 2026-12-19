@@ -5,6 +5,7 @@ import { RELAY_TIMEOUT_MS } from '../service/hub-mcp.js'
 import { SecretsMcp } from './mcp.js'
 import { outcomeText } from './outcome.js'
 import { SECRET_WAIT_MS, SecretRequests, type SecretCaller, type SecretRequestsDeps } from './requests.js'
+import type { KeptSecretView } from './store.js'
 
 const P = '11111111-1111-4111-8111-111111111111'
 const chat: SecretCaller = { project: P, task: null, chat: 'chat-1' }
@@ -17,6 +18,7 @@ function requests(over: Partial<SecretRequestsDeps> = {}) {
   const kept: unknown[] = []
   const deps: SecretRequestsDeps = {
     unattended: () => false,
+    available: () => [],
     keep: async (caller, field, value, scope) => void kept.push({ caller: { ...caller }, name: field.name, key: field.key, value, scope }),
     changed: vi.fn(),
     log: vi.fn(),
@@ -36,7 +38,7 @@ describe('SecretRequests (BTN-2075)', () => {
     const [card] = r.cards()
     expect(card).toMatchObject({ project: P, chat: 'chat-1', task: null, service: 'photos.example.com', fields: [{ name: 'photos-api-key', mask: true }] })
     await r.give(card!.id, { 'photos-api-key': 'fake-value' }, false)
-    expect(await call).toEqual(one('photos-api-key', 'given'))
+    expect(await call).toEqual([{ name: 'photos-api-key', outcome: 'given', scope: 'chat' }])
     expect(kept).toEqual([{ caller: expect.objectContaining({ project: P, chat: 'chat-1' }), name: 'photos-api-key', key: undefined, value: 'fake-value', scope: 'chat' }])
     expect(r.cards()).toEqual([])
     expect(JSON.stringify((deps.log as ReturnType<typeof vi.fn>).mock.calls)).not.toContain('fake-value')
@@ -107,7 +109,7 @@ describe('SecretRequests (BTN-2075)', () => {
     await expect(r.give(id, { 'mail-login': '', other: 'x' }, false)).rejects.toMatchObject({ notice: { code: 'request.required' } })
     await r.give(id, { 'mail-login': 'me@example.com' }, false)
     expect(kept).toMatchObject([{ name: 'mail-login', value: 'me@example.com', scope: 'chat' }])
-    expect(await r.ask(chat, login)).toEqual([{ name: 'mail-login', outcome: 'given' }, { name: 'mail-password', outcome: 'declined' }])
+    expect(await r.ask(chat, login)).toEqual([{ name: 'mail-login', outcome: 'given', scope: 'chat' }, { name: 'mail-password', outcome: 'declined' }])
   })
 
   it('declines every field of a card at once', async () => {
@@ -119,6 +121,81 @@ describe('SecretRequests (BTN-2075)', () => {
   })
 })
 
+const held = (name: string, over: Partial<KeptSecretView> = {}): KeptSecretView => ({ name, scope: 'project', owner: null, createdAt: '2026-12-10T08:00:00.000Z', ...over })
+
+describe('SecretRequests with secrets kept already (BTN-2190)', () => {
+  const photos = held('photos-api-key', { service: 'photos.example.com' })
+  const keptRow = { name: 'photos-api-key', outcome: 'kept', scope: 'project' }
+
+  it('answers a kept name at once, without a card, also while the chain runs unattended', async () => {
+    const { requests: r, deps } = requests({ available: () => [photos], unattended: () => true })
+    expect(await r.ask(chat, ask)).toEqual([keptRow])
+    expect(await r.ask(task, ask)).toEqual([keptRow])
+    expect(await r.ask(task, { ...ask, again: 'new' })).toEqual([keptRow])
+    expect(r.cards()).toEqual([])
+    expect(deps.changed).not.toHaveBeenCalled()
+  })
+
+  it('asks for a kept one again only to replace it, the switch on when it is the project\'s; the repeat takes the answer whatever its mark', async () => {
+    let available = [photos]
+    const { requests: r } = requests({ available: () => available })
+    expect(await r.ask(chat, { ...ask, again: 'replace' })).toEqual(one('photos-api-key', 'waiting'))
+    expect(r.cards()).toHaveLength(1)
+    expect(r.cards()[0]).toMatchObject({ forProject: true })
+    expect(r.cards()[0]).not.toHaveProperty('again')
+    expect(await r.ask(chat, ask)).toEqual(one('photos-api-key', 'waiting'))
+    await r.give(r.cards()[0]!.id, { 'photos-api-key': 'v' }, true)
+    expect(await r.ask(chat, { ...ask, again: 'replace' })).toEqual([{ name: 'photos-api-key', outcome: 'given', scope: 'project' }])
+    expect(r.cards()).toEqual([])
+    available = [held('photos-api-key', { scope: 'chat', owner: 'chat-1' })]
+    await r.ask(chat, { ...ask, again: 'replace' })
+    expect(r.cards()[0]).not.toHaveProperty('forProject')
+  })
+
+  it('names the kept secrets of the same service instead of a card, until the session says it needs another', async () => {
+    const other = held('photos-admin', { service: 'https://Photos.example.com/admin', label: 'Admin key' })
+    const { requests: r } = requests({ available: () => [other, held('mail', { service: 'mail.example.com' }), held('old'), held('bound', { service: ask.service, package: 'photos', key: 'K' })] })
+    expect(await r.ask(chat, ask)).toEqual([{ name: 'photos-api-key', outcome: 'similar', similar: [other] }])
+    expect(r.cards()).toEqual([])
+    expect(await r.ask(chat, { ...ask, again: 'new' })).toEqual(one('photos-api-key', 'waiting'))
+    expect(r.cards()).toHaveLength(1)
+    // The session's own open request goes before the kept ones.
+    expect(await r.ask(chat, ask)).toEqual(one('photos-api-key', 'waiting'))
+  })
+
+  it('asks in the card only for the fields not kept yet and answers for every name, on the repeat too', async () => {
+    const { requests: r } = requests({ available: () => [held('mail-login', { service: login.service })] })
+    const loginRow = { name: 'mail-login', outcome: 'kept', scope: 'project' }
+    expect(await r.ask(chat, login)).toEqual([loginRow, { name: 'mail-password', outcome: 'waiting' }])
+    expect(r.cards().map((card) => card.fields.map((field) => field.name))).toEqual([['mail-password']])
+    expect(await r.ask(chat, login)).toEqual([loginRow, { name: 'mail-password', outcome: 'waiting' }])
+    expect(await r.ask(chat, { ...login, fields: [login.fields[1]!] })).toEqual(one('mail-password', 'waiting'))
+    expect(r.cards()).toHaveLength(1)
+    await r.give(r.cards()[0]!.id, { 'mail-password': 'v' }, false)
+    expect(await r.ask(chat, login)).toEqual([loginRow, { name: 'mail-password', outcome: 'given', scope: 'chat' }])
+  })
+
+  it("knows a package's key by its package and key, and never takes it for a plain secret of the name", async () => {
+    const bound = held('photos', { package: 'photos@market', key: 'PHOTOS_API_KEY', service: 'photos.example.com' })
+    const { requests: r } = requests({ available: () => [bound] })
+    const keyAsk = { ...ask, package: 'photos@market', fields: [{ name: 'photos-api-key', mask: true, key: 'PHOTOS_API_KEY' }] }
+    expect(await r.ask(chat, keyAsk)).toEqual([{ ...keptRow, as: 'photos' }])
+    expect(await r.ask(chat, { ...keyAsk, fields: [{ name: 'other', mask: true, key: 'PHOTOS_SECRET' }] })).toEqual(one('other', 'waiting'))
+    expect(await r.ask(chat, { ...ask, fields: [{ name: 'photos', mask: true }] })).toEqual(one('photos', 'waiting'))
+    expect(r.cards()).toHaveLength(2)
+  })
+
+  it('gives an answer that came before the chain went unattended, and declines what is still open', async () => {
+    let unattended = false
+    const { requests: r } = requests({ unattended: () => unattended })
+    await r.ask(task, ask)
+    unattended = true
+    expect(await r.ask(task, ask)).toEqual(one('photos-api-key', 'unattended'))
+    await r.give(r.cards()[0]!.id, { 'photos-api-key': 'v' }, false)
+    expect(await r.ask(task, ask)).toEqual([{ name: 'photos-api-key', outcome: 'given', scope: 'task' }])
+  })
+})
+
 describe('SecretsMcp (BTN-2075)', () => {
   const call = (args: Record<string, unknown>) => ({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'secret_request', arguments: args } })
   const textOf = (reply: Record<string, unknown> | null) => ((reply!.result as { content: { text: string }[] }).content[0]!.text)
@@ -127,7 +204,7 @@ describe('SecretsMcp (BTN-2075)', () => {
     const seen: SecretCaller[] = []
     const mcp = new SecretsMcp({ ask: async (caller) => (seen.push(caller), one('photos-api-key', 'given') as never) }, '1.0.0')
     const reply = await mcp.handle(call({ name: 'photos-api-key', why: ask.why, service: ask.service }), { project: P, task: null, chat: 'chat-1' })
-    expect(textOf(reply)).toBe(outcomeText('photos-api-key', 'given'))
+    expect(textOf(reply)).toBe(outcomeText({ name: 'photos-api-key', outcome: 'given' }))
     expect(textOf(reply)).toMatch(/^The user gave the secret "photos-api-key"\. Even Keel keeps its value; it is not shown to you\./)
     expect(seen).toEqual([{ project: P, task: null, chat: 'chat-1' }])
   })

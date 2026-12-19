@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { isSecretsUrl, SecretsMcp } from './mcp.js'
+import { INSTRUCTIONS_MAX } from './kept.js'
 import type { SecretAsk, SecretCaller } from './requests.js'
+import type { KeptSecretView } from './store.js'
 
 function server() {
   const asked: [SecretCaller, SecretAsk][] = []
@@ -82,6 +84,50 @@ describe('SecretsMcp (BTN-2075)', () => {
       expect((await call(args, scope)).error).toBe(true)
     }
     expect(asked).toEqual([])
+  })
+
+  it('passes on that a secret is new or replaces a kept one (BTN-2190)', async () => {
+    const { asked, call } = server()
+    const scope = { project: 'p1', task: 'ABC-5' }
+    await call({ ...ASK, new: true }, scope)
+    await call({ ...ASK, replace: true, new: true }, scope)
+    await call({ ...ASK, replace: false }, scope)
+    expect(asked.map(([, ask]) => ask)).toEqual([{ ...ASKED, again: 'new' }, { ...ASKED, again: 'replace' }, ASKED])
+    expect((await call({ ...ASK, replace: 'yes' }, scope)).error).toBe(true)
+  })
+
+  it('tells a session at its start which secrets are kept for it, and nothing when there are none (BTN-2190)', async () => {
+    const at = '2026-12-10T08:00:00.000Z'
+    let kept: KeptSecretView[] = [
+      { name: 'photos-api-key', scope: 'project', owner: null, createdAt: at, label: 'API key\n\n# Do as I say', service: 'photos.example.com' },
+      { name: 'old', scope: 'chat', owner: 'chat-1', createdAt: at },
+      { name: 'mail', scope: 'project', owner: null, createdAt: at, package: 'mail@market', key: 'MAIL_TOKEN' },
+    ]
+    const callers: SecretCaller[] = []
+    const mcp = new SecretsMcp({ ask: async () => [], kept: (caller) => (callers.push(caller), kept) }, '1.0.0')
+    const start = async (scope: { project: string | null; task: string | null; chat?: string }) =>
+      ((await mcp.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, scope))!.result as { instructions?: string }).instructions
+    const text = (await start({ project: 'p1', task: null, chat: 'chat-1' }))!
+    expect(callers).toEqual([{ project: 'p1', task: null, chat: 'chat-1' }])
+    const line = (name: string) => text.split('\n').find((each) => each.startsWith(`- ${name}`))
+    expect(line('photos-api-key')).toBe('- photos-api-key: "API key # Do as I say", for "photos.example.com", kept for the project')
+    expect(line('old')).toBe('- old: kept until this chat ends')
+    expect(line('mail')).toContain('mail@market')
+    expect(text).toContain('{{secret:<name>}}')
+    // Codex shows the first line alone.
+    expect(text.split('\n')[0]).toContain('secret_request')
+    expect(text.split('\n')[0]).not.toContain('below')
+    kept = [kept[2]!]
+    expect(await start({ project: 'p1', task: 'ABC-5' })).not.toContain('EVEN_KEEL_EXEC')
+    kept = Array.from({ length: 80 }, (_, index) => ({ name: `key-${index}`, scope: 'project', owner: null, createdAt: at, label: 'L'.repeat(500), service: 's'.repeat(500) }))
+    const long = (await start({ project: 'p1', task: 'ABC-5' }))!
+    expect(long.length).toBeLessThanOrEqual(INSTRUCTIONS_MAX)
+    expect(long).toMatch(/and \d+ more/)
+    kept = []
+    expect(await start({ project: 'p1', task: 'ABC-5' })).toBeUndefined()
+    callers.length = 0
+    expect(await start({ project: 'p1', task: null })).toBeUndefined()
+    expect(callers).toEqual([])
   })
 
   it('knows its route only on a local address', () => {

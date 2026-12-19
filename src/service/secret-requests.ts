@@ -13,10 +13,12 @@ type SecretsContext = Pick<ServiceContext, 'configStore' | 'keptSecrets' | 'pack
 export function wireSecretRequests(ctx: SecretsContext): SecretRequests {
   return new SecretRequests({
     unattended: () => ctx.configStore.current.unattended,
+    available: (caller) => ctx.keptSecrets.available(caller),
     keep: async (card, field, value, scope) => {
       const { name } = field
       const bound = card.package === undefined || field.key === undefined ? undefined : { package: card.package, key: field.key }
-      await ctx.keptSecrets.put(card.project, name, value, scope, card.chat ?? card.task, new Date().toISOString(), bound)
+      const facts = { ...bound, ...(field.label === undefined ? {} : { label: field.label }), service: card.service }
+      await ctx.keptSecrets.put(card.project, name, value, scope, card.chat ?? card.task, new Date().toISOString(), facts)
       if (bound === undefined) return
       console.log(`secrets: ${name} is the key ${bound.key} of the package ${bound.package} in ${projectLabel(ctx.configStore.current, card.project)}`)
       ctx.packages.retryProbes()

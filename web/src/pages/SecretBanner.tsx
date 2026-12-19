@@ -12,12 +12,12 @@ import './secretBanner.css'
  * A secret the session waits for, over the chat's field (BTN-2075): its name, what for and why, a field the browser never
  * offers to save, "Keep for the project", Decline and Give. A request of several secrets (BTN-2155) is one card with a field
  * for each; a field the session marked as no secret to hide shows what is typed. The values go only to the service; the
- * session learns which were given, never a value.
+ * session learns which were given, never a value. A request to replace the project's secret starts with the switch on.
  */
 export function SecretBanner({ card }: { card: SecretRequestCard }) {
   const { send, sending, failure } = useCommand()
   const [values, setValues] = useState<Record<string, string>>({})
-  const [forProject, setForProject] = useState(false)
+  const [forProject, setForProject] = useState(card.forProject === true)
   const idBase = useId()
   const keepId = `${idBase}-keep`
   const words = t.session.chat.secret

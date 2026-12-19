@@ -529,4 +529,10 @@ export const STEPS: readonly string[] = [
   alter table chain_lists drop constraint chain_lists_list_check;
   alter table chain_lists add constraint chain_lists_list_check check (list in ('orders', 'skipped', 'leftovers', 'released', 'shelved', 'ci', 'reviews', 'landings', 'stops'));
   `,
+  // What a kept secret is (BTN-2190, `docs/sessions/secrets.md`, "Kept already"): the session's `label` and `service` of
+  // its request, so a later session knows it. Null on a secret given before.
+  `
+  alter table asked_secrets add column label text;
+  alter table asked_secrets add column service text;
+  `,
 ]

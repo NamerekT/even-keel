@@ -8,8 +8,9 @@ import { waitingChatId } from './fakeChats.js'
 const PROJECT = 'ABC'
 
 /**
- * `?asked=chat|task|login` (BTN-2075): a secret request over the waiting chat's field or ABC-5's, and project ABC's kept
- * secrets in its settings, one of each lifetime. `login` — a request of two fields, a visible login and a hidden password (BTN-2155).
+ * `?asked=chat|task|login|replace` (BTN-2075): a secret request over the waiting chat's field or ABC-5's, and project ABC's
+ * kept secrets in its settings, one of each lifetime. `login` — a request of two fields, a visible login and a hidden
+ * password (BTN-2155); `replace` — of a new value for the project's secret, the switch on (BTN-2190).
  */
 export function withAskedSecrets(state: EvenKeelState, mode: string | null): EvenKeelState {
   const now = Date.now()
@@ -26,10 +27,11 @@ export function withAskedSecrets(state: EvenKeelState, mode: string | null): Eve
     why: "To read the stack traces of last night's crash reports and find which release brought the error.",
     service: 'Sentry',
     since: new Date(now - 40_000).toISOString(),
+    ...(mode === 'replace' ? { forProject: true } : {}),
   }
   const kept: KeptSecretView[] = [
-    { name: 'NPM_TOKEN', scope: 'project', owner: null, createdAt: new Date(now - 9 * 86_400_000).toISOString() },
-    { name: 'STAGING_DB_PASSWORD', scope: 'task', owner: 'ABC-3', createdAt: new Date(now - 2 * 3_600_000).toISOString() },
+    { name: 'NPM_TOKEN', scope: 'project', owner: null, createdAt: new Date(now - 9 * 86_400_000).toISOString(), label: 'Access token with publish rights', service: 'registry.npmjs.org' },
+    { name: 'STAGING_DB_PASSWORD', scope: 'task', owner: 'ABC-3', createdAt: new Date(now - 2 * 3_600_000).toISOString(), service: 'https://staging-db.example.com/projects/example-project/databases/orders-replica' },
     { name: 'EXAMPLE_API_KEY', scope: 'chat', owner: waitingChatId(PROJECT), createdAt: new Date(now - 25 * 60_000).toISOString() },
   ]
   return { ...state, secretRequests: [card], keptSecrets: { [PROJECT]: kept } }
@@ -38,9 +40,9 @@ export function withAskedSecrets(state: EvenKeelState, mode: string | null): Eve
 /** The feed's `secret_request` lines under `?asked=`, one of each outcome. */
 export function fakeSecretLines(): FeedLine[] {
   const tool = 'mcp__plugin_secrets_secrets__secret_request'
-  const outcomes: SecretOutcome[] = ['given', 'declined', 'unattended', 'waiting']
+  const outcomes: SecretOutcome[] = ['given', 'declined', 'unattended', 'kept', 'similar', 'waiting']
   return outcomes.map((outcome, index) => ({
-    at: new Date(Date.now() - (4 - index) * 20_000).toISOString(),
+    at: new Date(Date.now() - (outcomes.length - index) * 20_000).toISOString(),
     kind: 'tool',
     text: `${tool} SENTRY_AUTH_TOKEN`,
     name: tool,
@@ -61,7 +63,7 @@ export function fakeAskedSecretCommand(state: EvenKeelState, name: string, body:
     const scope = body.forProject === true ? 'project' : card.chat !== null ? 'chat' : 'task'
     const values = (typeof body.values === 'object' && body.values !== null ? body.values : {}) as Record<string, unknown>
     const given = card.fields.filter((field) => values[field.name] !== undefined && values[field.name] !== '')
-    const entries: KeptSecretView[] = given.map((field) => ({ name: field.name, scope, owner: scope === 'project' ? null : (card.chat ?? card.task), createdAt: new Date().toISOString() }))
+    const entries: KeptSecretView[] = given.map((field) => ({ name: field.name, scope, owner: scope === 'project' ? null : (card.chat ?? card.task), createdAt: new Date().toISOString(), ...(field.label === undefined ? {} : { label: field.label }), service: card.service }))
     const list = (kept[card.project] ?? []).filter((each) => !given.some((field) => field.name === each.name))
     return { ...state, secretRequests: rest, keptSecrets: { ...kept, [card.project]: [...list, ...entries] } }
   }

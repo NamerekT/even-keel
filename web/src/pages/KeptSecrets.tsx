@@ -9,8 +9,8 @@ import { Tipped } from '../ui/Tipped.js'
 import './secretBanner.css'
 
 /**
- * The secrets sessions of the project were given (BTN-2075): a name, how long it lives, when it was given, "Replace" and
- * "Remove". The values never reach the page; a new one goes to the service and is not shown back.
+ * The secrets sessions of the project were given (BTN-2075): a name, how long it lives, what it is for (BTN-2190),
+ * when it was given, "Replace" and "Remove". The values never reach the page; a new one goes to the service and is not shown back.
  */
 export function KeptSecrets({ project, secrets }: { project: string; secrets: readonly KeptSecretView[] }) {
   const { send, sending, failure } = useCommand()
@@ -37,6 +37,12 @@ export function KeptSecrets({ project, secrets }: { project: string; secrets: re
                   <span className="tag">{words.scopes[secret.scope]}</span>
                 </Tipped>
               </span>
+              {(secret.label !== undefined || secret.service !== undefined) && (
+                <span className="kept-secrets__about">
+                  {secret.label !== undefined && <span>{secret.label}</span>}
+                  {secret.service !== undefined && <span>{secret.service}</span>}
+                </span>
+              )}
               <Tipped inline align="start" tip={formatFullTime(secret.createdAt)}>
                 <span className="kept-secrets__when">{words.given(formatStamp(secret.createdAt, now))}</span>
               </Tipped>

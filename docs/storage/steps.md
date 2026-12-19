@@ -80,3 +80,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 ### The chain's lists
 
 - **Step 96** (BTN-980): `chain_lists` takes the list `stops`, a project's stop blocks (`docs/chain/stops.md`). Test `database-stops.test.ts`.
+
+### What a kept secret is
+
+- **Step 97** (BTN-2190): `asked_secrets.label` and `service`, what the session called the secret and the service it is for (`docs/sessions/secrets.md`, "Kept already"); null on a secret given before the step. Sample `database-v97/`: the task's secret of 93 with both, the chat's with a service alone, the project's with neither. Test `database-asked-secrets.test.ts`.

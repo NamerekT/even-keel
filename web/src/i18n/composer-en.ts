@@ -54,7 +54,10 @@ export const composerEn = {
     declined: (name: string) => `Secret ${name} declined`,
     waiting: (name: string) => `Secret ${name} awaits your answer`,
     unattended: (name: string) => `Secret ${name} declined: nobody to ask`,
+    kept: (name: string) => `Secret ${name} is kept already: not asked again`,
+    similar: (name: string) => `Secret ${name} not asked: others of the same service are kept`,
     partly: (given: string, declined: string) => `Secret ${given} given, ${declined} declined`,
+    besides: (kept: string) => `; ${kept} kept already`,
   },
   banner: {
     close: 'Close',

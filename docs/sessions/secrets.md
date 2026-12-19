@@ -12,18 +12,47 @@ It guards against an accidental leak — into the transcript, Tally, the log, a 
 
 ## The tool
 
-`secret_request(name, label?, mask?, why, service, package?, key?)` for one secret, or `secret_request(fields, why, service, package?)` for several (BTN-2155):
+`secret_request(name, label?, mask?, why, service, package?, key?, new?, replace?)` for one secret, or `secret_request(fields, why, service, package?, new?, replace?)` for several (BTN-2155):
 
 - `name` — letters, digits, `.`, `_`, `-`, up to 64 (`photos-api-key`); `why` and `service` — one line each the person reads, up to 500 characters, shared by the whole request. `label` — what the field is called for the person (the name by default). `package` and `key` come together and name a package's key the secret is for ("A package's key" below).
 - **`mask`** — whether the field hides what is typed; `true` by default, `false` is a plain text field, for an e-mail, a login or an address. The model sets it, the tool's description says a password, a key or a code stays hidden. It changes only the field on the page: the value of an unmasked secret is not shown to the model either.
 - **`fields`** — 1 to 8 secrets in one card, instead of a top-level `name`, `label`, `mask` and `key` (both at once is refused). Each has its own `name` (the same rule, no repeats), `label`, `mask` and, with `package`, its own `key`; every field of a package request needs one. Each is a secret of its own: kept, replaced, removed, put into a command and listed in the settings by its name, as a single call's. A single call is a request of one field.
-- The call holds up to 10 minutes (`SECRET_WAIT_MS`) and answers with one JSON at the end. Every hop outlasts it (BTN-2154): the plugin's `.mcp.json` gives the `secrets` entry `"timeout": 720000`, which the packages carry as `SessionMcp.timeout` into Claude's `--mcp-config` and the SDK's `mcpServers` (without it Claude Code cuts a call at 60 s and a silent one at 300 s) and into Codex's `tool_timeout_sec`; the link's MCP call (`MCP_TIMEOUT_MS`) and the hub's relay (`RELAY_TIMEOUT_MS`) wait 12 minutes. The call answers with one of four texts per field (`outcomeText`, `src/secret-requests/outcome.ts`); a request of several fields is answered by `outcomesText`: "waiting" and "unattended" are one line naming every field, "given" and "declined" a line for each, so the model learns every name's outcome:
-  - **given** — "The user gave the secret …; it is not shown to you";
+- The call holds up to 10 minutes (`SECRET_WAIT_MS`) and answers with one JSON at the end. Every hop outlasts it (BTN-2154): the plugin's `.mcp.json` gives the `secrets` entry `"timeout": 720000`, which the packages carry as `SessionMcp.timeout` into Claude's `--mcp-config` and the SDK's `mcpServers` (without it Claude Code cuts a call at 60 s and a silent one at 300 s) and into Codex's `tool_timeout_sec`; the link's MCP call (`MCP_TIMEOUT_MS`) and the hub's relay (`RELAY_TIMEOUT_MS`) wait 12 minutes. The call answers with one of six texts per field (`outcomeText`, `src/secret-requests/outcome.ts`); a request of several fields is answered by `outcomesText`: "kept", "given" and "declined" are a line for each field, "waiting", "unattended" and "similar" one answer naming every field left, so the model learns every name's outcome:
+  - **kept** and **similar** — at once and without a card: Even Keel has this secret, or others of the same service ("Kept already" below);
+  - **given** — "The user gave the secret …", how long Even Keel keeps it (for the project, until this chat ends, until this task is done) and how to use it; "it is not shown to you";
   - **declined** — do not ask again unless the user says so;
   - **unattended** — the chain runs unattended and nobody can be asked: go on without it or name it in the final message;
   - **waiting** — "still waiting", call again with the same arguments.
 - A repeated call of the same names (in any order) by the same caller waits on the same request; an answer that came between two calls is the next call's. Requests live in the hub's memory (`SecretRequests`, `src/secret-requests/requests.ts`): after a restart a call that comes again opens its request anew, and a request nobody called for or answered is dropped after 24 hours.
-- **Unattended** refuses only a task's session, at once and without a card; a project chat always asks, since the person started it.
+- **Unattended** refuses only a task's session, at once and without a card; a project chat always asks, since the person started it. A secret kept already is answered before this refusal, so an unattended session still uses it.
+
+## Kept already
+
+BTN-2190. A session does not ask for what Even Keel keeps. It is told only of the secrets within its reach (`KeptSecrets.available`, the same rule as the wrapper's `valueFor`): the project's and those of its own chat or task. Another chat's or task's secret is named nowhere, neither in the list nor in an answer.
+
+**What a secret is.** The request's `label` and `service` are kept with the value (`asked_secrets.label`, `service`, step 97) and shown beside the name in the project settings. "Replace" there keeps them; a secret given before the step has only its name. Both are a model's own text, so in what a session reads each is one quoted line of up to 80 characters, called a description and not an instruction.
+
+**At the call** (`SecretRequests.ask`), in this order:
+
+- **Its own request first.** The session's own request of these names, open or answered since the last call, whatever the marks: a repeat after "still waiting" never opens a second card.
+- **kept** — a field Even Keel has: the same name, or for a package request the same package and key, whatever name it is kept under. A plain request does not match a package's key of that name: a session cannot use that one. The answer says how long it stays and how to use it; the card asks only for the fields left, and with none left there is no card and no notification.
+- **similar** — for the fields left, the session has other secrets of the same service: the answer lists them. Services are compared without case, scheme, `www.` and a path (`sameService`, `src/secret-requests/kept.ts`). A package request skips this step.
+- **unattended**, where the chain runs so, and only then the card.
+
+`new: true` skips "similar": none of the listed secrets will do. `replace: true` skips "kept" and "similar": the kept value was revoked or has expired, and the card asks for every field of the call. The card of a secret kept for the project opens with "Keep for the project" on (`SecretRequestCard.forProject`), so a new value does not shorten its life unless the person turns the switch off.
+
+**At the start** the server's `initialize` answer holds `instructions` (`keptInstructions`): what is kept, a line for each secret with its label, service and lifetime, and how to use one. A package's key is marked as only its server's, without the wrapper. Never a value; nothing kept — no field. The text stays under 2,000 characters, since Claude Code cuts it at 2,048: a longer list ends with how many are left out. There is no tool that lists the secrets: a model would have to think of calling it, and the answers above work for an agent that shows no `instructions`.
+
+What the model sees of them, tried on the real CLIs against a local stand-in for the provider (2026-12-19, [verified](../verified/sessions.md)):
+
+| Agent | What the model sees | A resume after the list changed |
+| --- | --- | --- |
+| Claude Code 2.1.353 (`-p`) | the whole list, in a message after the system prompt | the old list stays and the new one does not come; the prompt cache holds |
+| Codex 0.169.0 | only the first line, in the list of deferred tools; so that line makes sense alone | the new first line is added at the end, what was before it stays |
+| OpenCode 1.19.5 | the whole list, in the system prompt | the system prompt changes, so the context is read once without the cache |
+| Copilot 1.0.128 (`-p`) | nothing, though it has the tool | not tried |
+
+A secret given after the start reaches a running session through the answer of `secret_request`.
 
 ## A package's key
 
@@ -38,13 +67,13 @@ BTN-2076. A secret asked with `package` and `key` becomes a key of that package'
 ## The page
 
 - **The card.** An open request stands over the field of its chat's window, a task's or a project chat's, by the pattern of the permission card: "The session asks for the secret …", what it is for and why, a value field, the switch "Keep for the project", **Decline** and **Give** (`SecretBanner.tsx`). One card at a time, the oldest first, with a field for each secret of the request, labelled by its `label` or name. A masked field is never shown back and is not in a `<form>`, so a browser does not offer to save it as a password (as in BTN-633); an unmasked one is plain text. Enter gives. **Give** keeps each non-empty field and declines an empty one (at least one value is needed), **Decline** declines all; "Keep for the project" is one switch for the card. `secret/give {id, values: {name: value}, forProject}` and `secret/decline {id}`; a request already answered or ended is `askedSecret.requestGone`. The fake page shows a card of two fields under `?asked=login`.
-- **The feed line.** A `secret_request` call is the line "Secret … given / declined / awaits your answer / declined: nobody to ask" with a key icon, naming every field of the call and, for a request answered in part, "given, … declined" (`FeedLine.secret`, read back from the call's answer by `secretLineOf`), never folded into a group of calls. It is built from Claude's and Codex's transcripts; another agent's call stays a plain tool line. The value is never in the call or its answer, so neither the transcript nor Tally holds it.
+- **The feed line.** A `secret_request` call is the line "Secret … given / declined / awaits your answer / declined: nobody to ask / is kept already: not asked again / not asked: others of the same service are kept" with a key icon, naming every field of the call and, for a request answered in part, "given, … declined" and "… kept already" (`FeedLine.secret`, read back from the call's answer by `secretLineOf`), never folded into a group of calls. It is built from Claude's and Codex's transcripts; another agent's call stays a plain tool line. The value is never in the call or its answer, so neither the transcript nor Tally holds it.
 - **The notification.** A waiting request is the event log's `eventLog.secret` (`src/event-log/watch.ts`): the secret's name (a request of several — their names, comma-separated) and the chat or task, placed in that chat. In the channels it is the `ask` event ("Needs you", [notify](../notify.md)) with no action: a tap opens the chat, a value is never taken through a channel.
-- **Project settings → Sessions** lists the project's kept secrets, name only, with its lifetime as a tag and "given …" under it (`KeptSecrets.tsx`), shown only when there is one. **Replace** turns the row into a value field (`secret/replace {project, name, value}`, the lifetime kept), **Remove** drops it (`secret/remove`); a secret already gone is `askedSecret.unknown`.
+- **Project settings → Sessions** lists the project's kept secrets (`KeptSecrets.tsx`), shown only when there is one: the name with its lifetime as a tag, under it the label and the service, then "given …". Never a value. **Replace** turns the row into a value field (`secret/replace {project, name, value}`, the lifetime and the description kept), **Remove** drops it (`secret/remove`); a secret already gone is `askedSecret.unknown`.
 
 ## Lifetime
 
-One value per name in a project, in the state database's `asked_secrets` (steps 93 and 94, [database](../storage/database.md)), `KeptSecrets` in `src/secret-requests/store.ts`. A new value of the same name replaces the old one with its lifetime. `scope`:
+One value per name in a project, in the state database's `asked_secrets` (steps 93, 94 and 97, [database](../storage/database.md)), `KeptSecrets` in `src/secret-requests/store.ts`. A new value of the same name replaces the old one with its lifetime. `scope`:
 
 - `chat` — given in a project chat without the switch; goes when the chat is archived. A chat that goes on in a new session hands its secrets to the successor (`KeptSecrets.carry`, `chatArchived` in `src/service/secret-requests.ts`).
 - `task` — given in a task's chat without the switch; goes when the task is done (`archiveClosed` → `endSecretsOf`).
@@ -66,4 +95,4 @@ Not covered: the value is in the command's arguments, so another process of the 
 
 ## Where a value is not
 
-The value is only in `asked_secrets` and the state database's backups ([backup](../storage/backup.md)); a package's key also in the hub's memory and its server's environment or request; any other secret also passes through the wrapper's command while it runs ("In a command"). The log names a secret, its project and its chat or task, never a value; the page's state carries names, lifetimes and dates (`keptSecrets`, `secretRequests`), never a value; `config-export` exports no table of it.
+The value is only in `asked_secrets` and the state database's backups ([backup](../storage/backup.md)); a package's key also in the hub's memory and its server's environment or request; any other secret also passes through the wrapper's command while it runs ("In a command"). The log names a secret, its project and its chat or task, never a value; the page's state carries names, descriptions, lifetimes and dates (`keptSecrets`, `secretRequests`), never a value; `config-export` exports no table of it.

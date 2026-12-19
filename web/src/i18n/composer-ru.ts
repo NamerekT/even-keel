@@ -54,7 +54,10 @@ export const composerRu = {
     declined: (name: string) => `Секрет ${name} отклонён`,
     waiting: (name: string) => `Секрет ${name} ждёт ответа`,
     unattended: (name: string) => `Секрет ${name} отклонён: спросить некого`,
+    kept: (name: string) => `Секрет ${name} уже сохранён, повторно не запрошен`,
+    similar: (name: string) => `Секрет ${name} не запрошен: есть другие секреты этого сервиса`,
     partly: (given: string, declined: string) => `Секрет ${given} передан, ${declined} отклонён`,
+    besides: (kept: string) => `; уже сохранён: ${kept}`,
   },
   banner: {
     close: 'Закрыть',

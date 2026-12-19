@@ -1,9 +1,11 @@
 import { englishOf, noticeOf } from '../notice/notice.js'
 import type { TasksScope } from '../taskmcp/calls.js'
 import type { ToolSpec } from '../taskmcp/tools.js'
+import { keptInstructions } from './kept.js'
 import { outcomesText, SECRET_TOOL, type SecretResult } from './outcome.js'
 import type { PackageKey } from './package-key.js'
-import type { SecretAsk, SecretCaller, SecretField } from './requests.js'
+import type { SecretCall, SecretCaller, SecretField } from './requests.js'
+import type { KeptSecretView } from './store.js'
 
 /** The server of the `secrets` plugin: its name in the plugin's `.mcp.json`. */
 export const SECRETS_SERVER = 'secrets'
@@ -26,7 +28,9 @@ export function isSecretsUrl(url: unknown): boolean {
 }
 
 export interface SecretsMcpDeps {
-  ask(caller: SecretCaller, ask: SecretAsk): Promise<SecretResult[]>
+  ask(caller: SecretCaller, ask: SecretCall): Promise<SecretResult[]>
+  /** The kept secrets within the caller's reach, for the server's `instructions` (BTN-2190). Absent — none named. */
+  kept?(caller: SecretCaller): KeptSecretView[]
   /** The package key a request's field names, as `packageKeyOf` checks it; a string — why it is refused. Absent — none checked. */
   packageKey?(project: string, pkg: string, key: string): PackageKey | string
 }
@@ -40,6 +44,7 @@ const TOOL: ToolSpec = {
   description:
     "Asks the user for a secret (an API key, a password, a code) without it passing through you: the user types it on Even Keel's page and Even Keel keeps it. " +
     'Never ask for a secret in chat. Ask for a login and its password in one call: fields takes several secrets, one card, and each is a secret of its own. ' +
+    'A secret Even Keel keeps already is not asked for again: the answer says so and how to use it; new and replace say why you ask all the same. ' +
     'The call waits for the answer up to 10 minutes; "still waiting" means call it again with the same arguments. ' +
     "You get only whether each secret was given or declined, never the value; a given secret that is not a package's key goes into a shell command as {{secret:<name>}} through node \"$EVEN_KEEL_EXEC\" exec -- <command>.",
   inputSchema: {
@@ -76,6 +81,8 @@ const TOOL: ToolSpec = {
           "an Even Keel package, on in this project, whose MCP server takes the secrets as keys; with key of each secret. Its server gets the value behind Even Keel's gateway, for every session of the project, while the secret is kept; you never see it",
       },
       key: { type: 'string', description: "the key (variable) of the package's server the secret is for, e.g. PHOTOS_API_KEY; with package and name" },
+      new: { type: 'boolean', description: 'true: none of the kept secrets of this service will do, this is another one; only after an answer that listed them' },
+      replace: { type: 'boolean', description: 'true: the kept secret of this name no longer works (revoked, expired) and the user should give a new value; asks for every secret of the call' },
     },
     required: ['why', 'service'],
     additionalProperties: false,
@@ -99,12 +106,16 @@ export class SecretsMcp {
     const params = typeof message.params === 'object' && message.params !== null ? (message.params as Message) : {}
     const result = (value: unknown): Message => ({ jsonrpc: '2.0', id, result: value })
     switch (method) {
-      case 'initialize':
+      case 'initialize': {
+        const caller = callerOf(scope)
+        const instructions = caller === null ? undefined : keptInstructions(this.deps.kept?.(caller) ?? [])
         return result({
           protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : '2025-06-18',
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'even-keel-secrets', version: this.version },
+          ...(instructions === undefined ? {} : { instructions }),
         })
+      }
       case 'ping':
         return result({})
       case 'tools/list':
@@ -126,8 +137,8 @@ export class SecretsMcp {
   }
 
   private async request(args: Message, scope: TasksScope): Promise<string> {
-    const chat = scope.chat ?? null
-    if (scope.project === null || (scope.task === null && chat === null)) {
+    const caller = callerOf(scope)
+    if (caller === null) {
       throw new Refused('Even Keel cannot tell which session asks: only a session Even Keel started (a chain task or a project chat) can request a secret.')
     }
     let ask = askOf(args)
@@ -135,19 +146,26 @@ export class SecretsMcp {
       let pool: string | undefined
       const fields: SecretField[] = []
       for (const field of ask.fields) {
-        const bound = this.deps.packageKey(scope.project, ask.package, field.key!)
+        const bound = this.deps.packageKey(caller.project, ask.package, field.key!)
         if (typeof bound === 'string') throw new Refused(bound)
         pool = bound.package
         fields.push({ ...field, key: bound.key })
       }
       ask = { ...ask, package: pool!, fields }
     }
-    const results = await this.deps.ask({ project: scope.project, task: chat === null ? scope.task : null, chat }, ask)
+    const results = await this.deps.ask(caller, ask)
     return outcomesText(results, ask.package !== undefined)
   }
 }
 
-function askOf(args: Message): SecretAsk {
+/** The session of the server's address; `null` — not one Even Keel started. */
+function callerOf(scope: TasksScope): SecretCaller | null {
+  const chat = scope.chat ?? null
+  if (scope.project === null || (scope.task === null && chat === null)) return null
+  return { project: scope.project, task: chat === null ? scope.task : null, chat }
+}
+
+function askOf(args: Message): SecretCall {
   const text = (source: Message, field: string, required: boolean): string | undefined => {
     const value = source[field]
     if (value === undefined && !required) return undefined
@@ -181,5 +199,7 @@ function askOf(args: Message): SecretAsk {
   }
   const pkg = text(args, 'package', false)
   if (fields.some((field) => (field.key === undefined) !== (pkg === undefined))) throw new Refused('package and key go together: a key for each secret when there is a package')
-  return { why: text(args, 'why', true)!, service: text(args, 'service', true)!, fields, ...(pkg === undefined ? {} : { package: pkg }) }
+  for (const mark of ['new', 'replace']) if (args[mark] !== undefined && typeof args[mark] !== 'boolean') throw new Refused(`${mark} is true or false`)
+  const again = args.replace === true ? 'replace' : args.new === true ? 'new' : undefined
+  return { why: text(args, 'why', true)!, service: text(args, 'service', true)!, fields, ...(pkg === undefined ? {} : { package: pkg }), ...(again === undefined ? {} : { again }) }
 }
