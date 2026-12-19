@@ -293,6 +293,6 @@ In Safari on an iPhone with iOS 26 (2026-12-16, a probe's log), the keyboard clo
 
 ## A stop block in a live chain and on a phone (BTN-980)
 
-A stop between the tasks of a chain and one with a resume at a time ([`docs/chain/stops.md`](../chain/stops.md)) are covered by unit tests and by two scenarios on the scripted agent, one through a restart; the page was seen on `dev:fake` in Chromium, the phone as an emulated touch screen. Not seen yet: a chain of real sessions that stands at a timed stop overnight and starts by itself, its notification on a channel, and on a real phone the drag of a stop by a long press, the day's list and the time's field over the keyboard.
+A stop between the tasks of a chain and one with a resume at a time ([`docs/chain/stops.md`](../chain/stops.md)) are covered by unit tests and by two scenarios on the scripted agent, one through a restart; the page was seen on `dev:fake` in Chromium, the phone as an emulated touch screen. A chain of real sessions stood at a timed stop for minutes, sent its notification and started by itself ([verified](../verified/page.md)). Not seen yet: the same over a night, and on a real phone the drag of a stop by a long press, the day's list and the time's field over the keyboard.
 
 **What to check:** put "Stop until…" a few minutes ahead between two tasks of a bench project, see the chain stop, the notification and the start at the time; on a phone put a stop, drag it, change its time, remove it. **If it is wrong:** press Start, the chain goes past the stop; remove the stop with its ×.
