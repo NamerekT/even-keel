@@ -109,6 +109,11 @@ describe('sessionConfig', () => {
     expect(config.plugin).toHaveLength(2)
   })
 
+  it('names the rules files without masks, which OpenCode does not read itself (BTN-2185)', () => {
+    expect(JSON.parse(sessionConfig({}, [], [], [], undefined, ['/home/john/.claude/rules/a.md'])).instructions).toEqual(['/home/john/.claude/rules/a.md'])
+    expect(JSON.parse(sessionConfig({}, [], []))).not.toHaveProperty('instructions')
+  })
+
   it("loads the plugin packages' OpenCode plugins", () => {
     const config = JSON.parse(sessionConfig({}, [], [], ['file:///packages/agent-bridge/opencode/agent-bridge.mjs']))
     expect(config.plugin[0]).toBe('file:///packages/agent-bridge/opencode/agent-bridge.mjs')

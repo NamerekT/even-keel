@@ -4,6 +4,7 @@ import type { AccountStatus } from '../account/model.js'
 import type { Language } from '../language.js'
 import type { SessionLimits } from '../limits/model.js'
 import type { UsageAnswer } from '../limits/usage.js'
+import type { StartRuleFiles } from '../projects/ruleFiles.js'
 import type { AgentEntry, SessionRecord as LiveRecord } from '../sessions/agents.js'
 import type { TranscriptImage } from '../sessions/entry.js'
 import type { DeliveredMail } from '../sessions/mail.js'
@@ -118,6 +119,11 @@ export interface SessionStart {
    * its daemon's environment being frozen.
    */
   env?: Record<string, string>
+  /**
+   * Optional. The rules files (`.claude/rules`) with their switches, for an agent that does not load them itself: those
+   * without masks go with every launch and resume (BTN-2185). Claude's are in `settings`.
+   */
+  ruleFiles?: StartRuleFiles
   /** Optional. The project's plugin packages, for an agent that reads Claude Code plugins. */
   plugins?: SessionPlugin[]
   /**

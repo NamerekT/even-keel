@@ -137,21 +137,22 @@ function standardsIn(body) {
   return body.standards.filter((standard) => typeof standard?.doc === "string" && standard.doc !== "" && Array.isArray(standard.files));
 }
 
-/** The rules files with a switch the hooks hold (./rule-gate.mjs), only for a Claude session; an older Even Keel names none. */
+/**
+ * The rules files with switches (./rule-gate.mjs): of a Claude session those the hooks hold, of another agent's every
+ * one switched, with `on: false` for one turned off. An older Even Keel names none of the latter.
+ */
 function rulesNamed(body) {
   if (!Array.isArray(body?.rules)) return [];
   return body.rules.filter((rule) => typeof rule?.file === "string" && rule.file !== "" && (rule.place === "user" || rule.place === "project"));
 }
 
-/** The project's standards and its rules files; empty — none, or Even Keel did not start this session. */
+/** The project's standards and the switches of its rules files; null — Even Keel did not start this session. */
 export async function gatesOf(sessionId) {
   const response = await fetch(`${base()}/api/sessions/${encodeURIComponent(sessionId)}/standards`, { signal: AbortSignal.timeout(2000) });
-  const body = response.ok ? await response.json() : null;
+  if (!response.ok) return null;
+  const body = await response.json();
   return { standards: standardsIn(body), rules: rulesNamed(body) };
 }
-
-/** The project's standards alone. */
-export const standardsOf = async (sessionId) => (await gatesOf(sessionId)).standards;
 
 /**
  * The note the session's turn wrote among its last tool calls, as `.temp/handoff….md`, or null: none, or no Even Keel.

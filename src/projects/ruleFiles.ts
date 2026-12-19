@@ -82,13 +82,29 @@ export function rulePatched(own: Partial<RuleFileSwitches> | undefined, patch: R
   return ruleSwitchesOf(Object.fromEntries(Object.entries(named).filter(([field, value]) => inherits || !same(field, value)))) ?? undefined
 }
 
-/** What the `agent-bridge` hook holds at edits and merges (`hooks/rule-gate.mjs`): the rules on, strict or with shots. */
-export interface HeldRule extends RuleRef, Pick<RuleFileSwitches, 'strict' | 'shots' | 'except'> {}
+/** A rules file as the `agent-bridge` hook takes it (`hooks/rule-gate.mjs`). */
+export interface HeldRule extends RuleRef, Pick<RuleFileSwitches, 'strict' | 'shots' | 'except'> {
+  /** Turned off: the hook gives its text to no session. */
+  on?: false
+}
 
-export function heldRules(switches: RuleFileMap): HeldRule[] {
+/**
+ * Every rule with switches of its own. A Claude Code session is held only to the strict ones and those with shots; to an
+ * agent that loads no rules the hook brings every rule on the disk, so it must know of one turned off.
+ */
+export function ruleRows(switches: RuleFileMap): HeldRule[] {
   return Object.entries(switches).flatMap(([key, own]) => {
     const { on, strict, shots, except } = { ...DEFAULT_RULE_SWITCHES, ...own }
     const rule = ruleOfKey(key)
-    return rule === undefined || !on || !(strict || shots) ? [] : [{ ...rule, strict, shots, except }]
+    if (rule === undefined) return []
+    return [on ? { ...rule, strict, shots, except } : { ...rule, on, strict: false, shots: false, except }]
   })
+}
+
+/** The rules files a session of an agent other than Claude Code starts with (`SessionStart.ruleFiles`, BTN-2185). */
+export interface StartRuleFiles {
+  /** The machine's folder of the user's rules. */
+  user: string
+  /** The project's switches over the shared ones. */
+  switches: RuleFileMap
 }

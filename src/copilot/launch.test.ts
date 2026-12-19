@@ -6,12 +6,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TurnRegistry } from '../codex/turns.js'
 import { CopilotCli } from './cli.js'
 
-const cliOutput = vi.hoisted(() => ({ text: '', args: [] as string[] }))
+const cliOutput = vi.hoisted(() => ({ text: '', args: [] as string[], env: {} as NodeJS.ProcessEnv }))
 
 vi.mock('node:child_process', async (original) => ({
   ...await original<typeof import('node:child_process')>(),
-  spawn: (_bin: string, args: string[], options: { stdio: [string, number, number] }) => {
+  spawn: (_bin: string, args: string[], options: { stdio: [string, number, number]; env: NodeJS.ProcessEnv }) => {
     cliOutput.args = args
+    cliOutput.env = options.env
     writeSync(options.stdio[1], cliOutput.text)
     const stdin = Object.assign(new EventEmitter(), { end: () => {} })
     const child = Object.assign(new EventEmitter(), { pid: 2147483647, stdin, unref: () => {} })
@@ -67,5 +68,16 @@ describe('Copilot launch without a transcript', () => {
     cliOutput.text = 'Error: Model "missing-model" from --model flag is not available.\n'
     await expect(cli.launch({ key: 'copilot', dir, global: false, agent: 'copilot' }, { name: 'DEMO-1', cwd: dir, model: null, prompt: 'DEMO-1' })).rejects.toBeDefined()
     expect(cliOutput.args).not.toContain('--add-dir')
+  })
+
+  it("points the CLI at the user's rules files (BTN-2185)", async () => {
+    dir = mkdtempSync(join(tmpdir(), 'copilot-launch-'))
+    writeFileSync(join(dir, 'a.md'), 'Text.\n')
+    const cli = new CopilotCli(() => 'copilot', 1000, () => ({}), new TurnRegistry(dir))
+    cliOutput.text = 'Error: Model "missing-model" from --model flag is not available.\n'
+    const start = { name: 'DEMO-1', cwd: dir, model: null, prompt: 'DEMO-1', ruleFiles: { user: dir, switches: {} }, env: { EVEN_KEEL_RULES_DIR: dir } }
+    await expect(cli.launch({ key: 'copilot', dir: join(dir, 'home'), global: false, agent: 'copilot' }, start)).rejects.toBeDefined()
+    expect(cliOutput.env.EVEN_KEEL_RULES_DIR).toBe(dir)
+    expect(readFileSync(join(cliOutput.env.COPILOT_CUSTOM_INSTRUCTIONS_DIRS!, '.claude', 'rules', 'a.md'), 'utf8')).toBe('Text.\n')
   })
 })

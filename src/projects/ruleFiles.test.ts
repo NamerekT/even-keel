@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { heldRules, mergeRuleSwitches, ruleKey, ruleOfKey, rulePatched, ruleSwitchesOf } from './ruleFiles.js'
+import { mergeRuleSwitches, ruleKey, ruleOfKey, rulePatched, ruleRows, ruleSwitchesOf } from './ruleFiles.js'
 
 describe('ruleOfKey', () => {
   it('names the place and the path, and back', () => {
@@ -52,12 +52,13 @@ describe('rulePatched', () => {
   })
 })
 
-describe('heldRules', () => {
-  it('names the rules that are on and strict or with shots', () => {
-    const switches = { 'user:a.md': { strict: true }, 'project:b.md': { shots: true, except: ['x'] }, 'user:off.md': { on: false, strict: true }, 'user:idle.md': { except: ['x'] } }
-    expect(heldRules(switches)).toEqual([
+describe('ruleRows', () => {
+  it('names every rule with a row, one turned off as off and held by nothing (BTN-2185)', () => {
+    const switches = { 'user:a.md': { strict: true }, 'user:off.md': { on: false, strict: true, shots: true }, 'user:idle.md': { except: ['x'] }, 'wrong.md': { strict: true } }
+    expect(ruleRows(switches)).toEqual([
       { place: 'user', file: 'a.md', strict: true, shots: false, except: [] },
-      { place: 'project', file: 'b.md', strict: false, shots: true, except: ['x'] },
+      { place: 'user', file: 'off.md', on: false, strict: false, shots: false, except: [] },
+      { place: 'user', file: 'idle.md', strict: false, shots: false, except: ['x'] },
     ])
   })
 })

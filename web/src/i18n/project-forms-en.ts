@@ -379,12 +379,12 @@ export const settingsEN: Messages['settings'] = {
       standardsHow: 'at the first read of a file it guards',
       sharedRuleFiles: 'Shared rules files',
       projectRuleFiles: "Project's rules files",
-      ruleFilesHow: 'one with masks comes when the session reads such a file, the rest from the start',
-      ruleFilesClaude: 'not read: only Claude Code reads rules files',
+      ruleFilesHow: 'one with masks comes when the session first reads or edits such a file, the rest from the start',
+      ruleFilesOff: (files: string) => `turned off, but Copilot reads it by itself: ${files}`,
     },
     ruleFiles: {
       title: 'Rules files',
-      hint: "Claude Code's own rules: Markdown files it loads by itself, one with masks when a session reads a file they fit, one without them in every session. The text and the masks are changed in the file. The switches act only on the Claude Code sessions Even Keel starts: a session you start by hand gets every rule. For a document from elsewhere in the repository there are the standards of a project.",
+      hint: "Markdown files in Claude Code's format that a session of any agent gets: one with masks when it first reads or edits a file they fit, one without them from the start. The text and the masks are changed in the file. The switches act only on the sessions Even Keel starts: a session you start by hand gets what its agent reads by itself. A project's rule turned off still reaches Copilot, which reads it by itself. For a document from elsewhere in the repository there are the standards of a project.",
       shared: 'From the general settings',
       own: "The project's own",
       sharedEmpty: 'No shared rules. Put a Markdown file into ~/.claude/rules, and every project gets it.',
@@ -397,7 +397,7 @@ export const settingsEN: Messages['settings'] = {
       on: 'In force',
       onHint: 'Off: the sessions Even Keel starts do not get the rule.',
       strict: 'Strict',
-      strictHint: 'The first edit of a file under the masks is refused with the rule while the session has not had it yet; the next one goes through. Off: the rule comes only when the session reads such a file.',
+      strictHint: 'The first edit of a file under the masks is refused with the rule while the session has not had it yet; the next one goes through. Off: no edit is refused.',
       shotsHint:
         'A branch that changed files under the masks is merged (in pull request mode, pushed) only once .temp/shot/ has shots newer than the change and .temp/<rule>-check.md answers each question of the rule\'s section "The check".',
       except: 'Except',
@@ -405,7 +405,7 @@ export const settingsEN: Messages['settings'] = {
     },
     standards: {
       title: 'Standards',
-      hint: 'For a document from any place of the repository: rules in .claude/rules Claude Code loads by itself, and their switches are under "Rules files". A standard guards some of the files. A session gets it at its first read of such a file, and its first edit of one before that is refused with the document; after a compaction it comes again. Sessions of Claude Code, Codex, Copilot and OpenCode get it through the agent-bridge package.',
+      hint: 'For a document from any place of the repository: the files of .claude/rules come by themselves, and their switches are under "Rules files". A standard guards some of the files. A session gets it at its first read of such a file, and its first edit of one before that is refused with the document; after a compaction it comes again. Sessions of Claude Code, Codex, Copilot and OpenCode get it through the agent-bridge package.',
       doc: 'Document',
       docHint: "A Markdown file committed on the project's branch.",
       docHintPlain: "A Markdown file of the project's folder.",

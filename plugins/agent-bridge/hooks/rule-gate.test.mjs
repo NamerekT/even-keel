@@ -33,7 +33,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
 
 const style = (fields = {}) => ({ place: "project", file: "style.md", strict: true, shots: false, except: [], ...fields });
 const shared = (fields = {}) => ({ place: "user", file: "ts/shared.md", strict: true, shots: false, except: [], ...fields });
-const edit = (file, rules, marks = rulesHad(join(dir, "marks"), "s-1")) => rulesAt("Edit", { file_path: join(root, file) }, root, rules, marks, home);
+const edit = (file, rules, marks = rulesHad(join(dir, "marks"), "s-1")) => rulesAt("Edit", { file_path: join(root, file) }, root, rules, marks, join(home, "rules"));
 
 describe("rulesAt", () => {
   it("refuses the first edit of a file under a strict rule with the rule's text, then lets it pass", () => {
@@ -53,9 +53,9 @@ describe("rulesAt", () => {
 
   it("passes a read, a file outside the masks, the folder or under an exception, and a rule that is not strict", () => {
     const marks = rulesHad(join(dir, "marks"), "s-1");
-    expect(rulesAt("Read", { file_path: join(root, "src/a.ts") }, root, [style()], marks, home)).toBeNull();
+    expect(rulesAt("Read", { file_path: join(root, "src/a.ts") }, root, [style()], marks, join(home, "rules"))).toBeNull();
     expect(edit("docs/a.md", [style()])).toBeNull();
-    expect(rulesAt("Edit", { file_path: join(dir, "src/a.ts") }, root, [style()], marks, home)).toBeNull();
+    expect(rulesAt("Edit", { file_path: join(dir, "src/a.ts") }, root, [style()], marks, join(home, "rules"))).toBeNull();
     expect(edit("src/a.test.ts", [style({ except: ["*.test.ts"] })])).toBeNull();
     expect(edit("src/a.ts", [style({ strict: false, shots: true })])).toBeNull();
     expect(edit("src/a.ts", [style({ except: ["*.test.ts"] })])).not.toBeNull();
@@ -95,7 +95,7 @@ describe("shots of a rule", () => {
     put(root, "src/a.ts", "export const a = 1\n");
     git("add", ".");
     git("commit", "-qm", "work");
-    const refusal = (fields) => standardsRefusal(root, "main", ruleStandards(root, [style({ strict: false, ...fields })], home));
+    const refusal = (fields) => standardsRefusal(root, "main", ruleStandards(root, [style({ strict: false, ...fields })], join(home, "rules")));
     expect(await refusal({ shots: false })).toBeNull();
     expect(await refusal({ shots: true, except: ["src/**"] })).toBeNull();
     expect(await refusal({ shots: true })).toMatch(/`\.claude\/rules\/style\.md`: no shots in/);

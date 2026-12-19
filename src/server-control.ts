@@ -494,7 +494,8 @@ export interface ServerDeps {
    * `git: false` — a project without git: the `agent-bridge` hook refuses its sessions' calls of git (BTN-1052).
    * `ownAddress: true` — the project's Protection group is on: the same hook refuses requests to Even Keel's address (BTN-1127).
    * `outsider: true` — the task came from an outsider's issue: the hook sends the branch's files to `outsiderFiles` (BTN-1207).
-   * `rules` — the rules files with "Strict" or "Shots" (BTN-2183), only for a Claude session: no other agent reads them.
+   * `rules` — the rules files with switches of their own (BTN-2183), one turned off too: to a session of an agent that
+   * does not load them the hook gives every other one on the disk (BTN-2185).
    */
   mergeCheck: (sessionId: string) => { commands: string[]; branch: string; standards: Standard[]; rules?: HeldRule[]; git?: false; ownAddress?: true; outsider?: true } | undefined
   /**

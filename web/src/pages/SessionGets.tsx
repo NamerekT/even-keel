@@ -6,7 +6,7 @@ import type { PackagesView } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
 import type { Loaded } from '../tools/useToolsViews.js'
 import { Loading } from '../ui/Loader.js'
-import { rulesOn } from './ruleFileRows.js'
+import { rulesOff, rulesOn } from './ruleFileRows.js'
 import { HelpTip } from './settingsParts.js'
 import { sessionGets } from './sessionRules.js'
 import { providerName } from './settingsRun.js'
@@ -69,6 +69,7 @@ function Gets({
   const gets = sessionGets(agent, rules, prompts, packages, project, {
     shared: rulesOn('user', view.ruleFiles.user, ruleFiles),
     project: rulesOn('project', view.ruleFiles.project ?? [], ruleFiles),
+    projectOff: rulesOff('project', view.ruleFiles.project ?? [], ruleFiles),
   })
   const text = t.settings.gets
   const presence = (on: boolean) => (on ? text.present : text.absent)
@@ -96,12 +97,12 @@ function Gets({
           )}
         </Fact>
         {(['shared', 'project'] as const).map((level) => {
-          const files = gets.ruleFiles?.[level] ?? []
+          const files = gets.ruleFiles[level]
           return (
             <Fact
               key={level}
               label={level === 'shared' ? text.sharedRuleFiles : text.projectRuleFiles}
-              tips={[gets.ruleFiles === null && text.ruleFilesClaude, files.length > 0 && text.ruleFilesHow]}
+              tips={[files.length > 0 && text.ruleFilesHow, level === 'project' && gets.stillRead.length > 0 && text.ruleFilesOff(gets.stillRead.join(', '))]}
             >
               {names(files, text.absent)}
             </Fact>

@@ -130,7 +130,11 @@ async function tellLimits(home: AccountHome, limits: RateLimits, onLimits: NonNu
   if (reported !== undefined) onLimits(home.key, reported, limits.updatedAt)
 }
 
-/** The folder of a Codex account other than the default `~/.codex` is reached through `CODEX_HOME`. */
+/**
+ * The folder of a Codex account other than the default `~/.codex` is reached through `CODEX_HOME`. By `EVEN_KEEL_AGENT`
+ * the agent-bridge package's hooks know whose session they serve (BTN-2185).
+ */
 export function codexEnv(base: NodeJS.ProcessEnv, home: AccountHome): NodeJS.ProcessEnv {
-  return home.dir === join(homedir(), '.codex') ? { ...base } : { ...base, CODEX_HOME: home.dir }
+  const env = { ...base, EVEN_KEEL_AGENT: CODEX }
+  return home.dir === join(homedir(), '.codex') ? env : { ...env, CODEX_HOME: home.dir }
 }

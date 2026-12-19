@@ -58,6 +58,7 @@ import { stateUrlOf, Updater } from '../updates/updater.js'
 import { runsAsService } from '../updates/control.js'
 import { UpdateWatcher } from '../updates/watcher.js'
 import { firstRun } from '../setup.js'
+import { ruleStart } from '../tools/ruleDelivery.js'
 import { PassMemo } from '../pass-memo.js'
 import type { ServiceContext } from '../service.js'
 import { runKeyEnv } from '../secret-requests/run-key.js'
@@ -719,29 +720,33 @@ export function wirePlanFor(ctx: ChoiceContext & { unattended: () => boolean; pr
   }
 }
 
-type AgentExtras = Pick<SessionStart, 'bypassSandbox' | 'mcp' | 'plugins' | 'protection' | 'mainBranch' | 'contextWindow' | 'outsideRepo' | 'effort' | 'env'>
+type AgentExtras = Pick<SessionStart, 'bypassSandbox' | 'mcp' | 'plugins' | 'protection' | 'mainBranch' | 'contextWindow' | 'outsideRepo' | 'effort' | 'env' | 'ruleFiles'>
 
 /** The choice's window for a chain session of the agent; a session resumed on another agent than the choice's gets none. */
 export const chainWindow = (choice: RunChoice, agent: string): number | null => (choice.provider === agent ? choice.window : null)
 
 /**
  * Claude's window goes in its settings (`createSessionSettings`), the other agents' through `contextWindow`. `runKey` —
- * what the launch keys of `ek-secret` are signed with, from the hub's brief (BTN-2077).
+ * what the launch keys of `ek-secret` are signed with, from the hub's brief (BTN-2077). `globalDir` — this machine's
+ * `~/.claude`, by which the user's rules files are found (`ruleStart`).
  */
-export function wireAgentExtras(ctx: Pick<ChoiceContext, 'configStore'> & { choiceFor: ChoiceFor } & Pick<AccountsContext, 'branchOf' | 'packages'> & { runKey?: () => string | undefined }): (home: AccountHome, project: string | undefined, task: string) => AgentExtras {
+export function wireAgentExtras(ctx: Pick<ChoiceContext, 'configStore'> & { choiceFor: ChoiceFor } & Pick<AccountsContext, 'branchOf' | 'packages'> & { globalDir: string; runKey?: () => string | undefined }): (home: AccountHome, project: string | undefined, task: string) => AgentExtras {
   return (home: AccountHome, project: string | undefined, task: string): AgentExtras => {
     const choice = ctx.choiceFor(project, task)
     const window = home.agent === CLAUDE ? null : chainWindow(choice, home.agent)
     const effort = choice.provider === home.agent ? choice.effort : null
     const packages = project === undefined ? undefined : ctx.packages.startOf(project, task, home.agent)
-    const env = project === undefined ? undefined : runKeyEnv(packages?.mcp, { project, task, chat: null }, ctx.runKey?.())
+    const keys = project === undefined ? undefined : runKeyEnv(packages?.mcp, { project, task, chat: null }, ctx.runKey?.())
+    const rules = project === undefined ? {} : ruleStart(home.agent, ctx.globalDir, ctx.configStore.current.settings[project]?.ruleFiles ?? {})
+    const env = { ...keys, ...rules.env }
     return {
       ...(effort === null ? {} : { effort }),
       protection: (project === undefined ? undefined : ctx.configStore.current.settings[project]?.protection) ?? ctx.configStore.current.protection,
       ...(project === undefined ? {} : { mainBranch: ctx.branchOf(project) }),
       ...(home.agent !== CLAUDE && ctx.configStore.current.execution[home.agent] === 'bypass' ? { bypassSandbox: true } : {}),
       ...packages,
-      ...(env === undefined ? {} : { env }),
+      ...rules,
+      ...(Object.keys(env).length === 0 ? {} : { env }),
       ...(window === null ? {} : { contextWindow: window }),
       ...(project !== undefined && isPlain(ctx.configStore.current, project) ? { outsideRepo: true } : {}),
     }

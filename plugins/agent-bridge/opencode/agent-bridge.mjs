@@ -9,17 +9,20 @@
 // address while the project's Protection refuses it (../hooks/addressban.mjs).
 // The project's standards (../hooks/standards.mjs) work as in the hook commands: a read of a guarded file gets the
 // document after its output, a first edit before it is refused by an error, and a compaction forgets what was given.
+// OpenCode loads no rules file (../hooks/rule-gate.mjs, BTN-2185), so one with masks comes the same way, also after a
+// shell call that names such a file and, when it is not strict, after the edit itself.
 // `opencode run` has no Stop to block, so a turn that wrote the handoff note and ends without the CHECKPOINT line gets
 // the line added to its text as it completes; for the same reason PR mode's mark is not held for the standards. A
 // subagent runs in a session of its own, which Even Keel does not know, so it is left alone. Only `server` is
 // exported: OpenCode takes the module's exports for plugins.
 import { addressRefusal } from "../hooks/addressban.mjs";
-import { chainSession, checkOf, checkpointNote, mailOf, noteAtEnd, outsiderHeld, reportCheck, STATE_DIR, standardsOf } from "../hooks/evenkeel.mjs";
+import { chainSession, checkOf, checkpointNote, gatesOf, mailOf, noteAtEnd, outsiderHeld, reportCheck, STATE_DIR } from "../hooks/evenkeel.mjs";
 import { gitRefusal } from "../hooks/gitban.mjs";
 import { hasMark, isKeptCall, isMessageNote, isNotePath, markOf } from "../hooks/handoff.mjs";
 import { mailPost } from "../hooks/mailpost.mjs";
 import { mergeRefusal } from "../hooks/merges.mjs";
-import { callOf, clearGiven, due, givenStore, standardsAt } from "../hooks/standards.mjs";
+import { clearRulesHad, rulesHad, rulesOn } from "../hooks/rule-gate.mjs";
+import { callOf, clearGiven, due, givenStore, shellCall, standardsOn } from "../hooks/standards.mjs";
 
 const WRITES = new Set(["write", "edit", "multiedit"]);
 // Even Keel counts the note when it is among the turn's last three tool calls (`noteWritten` in src/sessions/note.ts).
@@ -40,20 +43,26 @@ export const server = async ({ client, directory }) => {
     }
   };
 
-  // What a read or an edit gets from the project's standards; Even Keel not answering leaves the call alone.
-  const standard = async (moment, input, args) => {
-    if (!due(moment, callOf(input.tool, args))) return null;
-    const standards = await standardsOf(input.sessionID).catch(() => []);
-    if (standards.length === 0) return null;
-    return standardsAt(moment, input.tool, args, directory, standards, givenStore(STATE_DIR, input.sessionID));
+  // What a call gets from the project's standards and the rules files; Even Keel not answering leaves the call alone.
+  // No text goes before a call, only a refusal: a rule an edit brings without one comes after it.
+  const gate = async (moment, input, args) => {
+    const call = input.tool === "bash" ? shellCall(args?.command, args?.workdir ?? directory) : callOf(input.tool, args);
+    if (call === null || (moment === "before" && !due(moment, call))) return null;
+    const gates = await gatesOf(input.sessionID).catch(() => null);
+    if (gates === null) return null;
+    const standard = input.tool === "bash" ? null : standardsOn(moment, call, directory, gates.standards, givenStore(STATE_DIR, input.sessionID));
+    const marks = rulesHad(STATE_DIR, input.sessionID);
+    const rule = moment === "before" ? rulesOn(call, directory, gates.rules, marks, { held: true }) : rulesOn({ ...call, kind: "read" }, directory, gates.rules, marks);
+    const texts = [standard?.deny ?? standard?.give, rule?.deny ?? rule?.give].filter((text) => typeof text === "string");
+    return texts.length === 0 ? null : texts.join("\n\n");
   };
 
   return {
     "tool.execute.before": async (input, output) => {
       if (typeof input?.sessionID !== "string") return;
       if (input.tool !== "bash") {
-        const found = await standard("before", input, output?.args).catch(() => null);
-        if (found?.deny !== undefined) throw new Error(found.deny);
+        const refusal = await gate("before", input, output?.args).catch(() => null);
+        if (refusal !== null) throw new Error(refusal);
         return;
       }
       const check = () => checkOf(input.sessionID);
@@ -76,10 +85,10 @@ export const server = async ({ client, directory }) => {
       // No Even Keel, or no answer in time, must never break the tool call.
       const [note, found] = await Promise.all([
         checkpointNote(input.sessionID).catch(() => null),
-        standard("after", input, input.args).catch(() => null),
+        gate("after", input, input.args).catch(() => null),
         mail.afterTool(input.sessionID),
       ]);
-      if (found?.give !== undefined) output.output += reminder(found.give);
+      if (found !== null) output.output += reminder(found);
       if (note !== null) output.output += reminder(note);
     },
     // Fires for every text part, also one followed by more tool calls: the line it adds there is not the turn's last.
@@ -98,8 +107,10 @@ export const server = async ({ client, directory }) => {
     event: async ({ event }) => {
       const session = event?.properties?.sessionID;
       if (typeof session !== "string") return;
-      if (event.type === "session.compacted") clearGiven(STATE_DIR, session);
-      else if (event.type === "session.status") mail.status(session, event.properties.status?.type);
+      if (event.type === "session.compacted") {
+        clearGiven(STATE_DIR, session);
+        clearRulesHad(STATE_DIR, session);
+      } else if (event.type === "session.status") mail.status(session, event.properties.status?.type);
       else if (event.type === "session.idle") mail.status(session, "idle");
     },
   };

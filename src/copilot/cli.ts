@@ -18,6 +18,7 @@ import type { AgentEntry } from '../sessions/agents.js'
 import { eventsFile, LOGIN_ARGS, loginCommand, parseAuth, tokenFile, tokenOf, trustFolder } from './home.js'
 import { machineSignedIn } from './machine.js'
 import { COPILOT } from './name.js'
+import { rulesEnv } from './rules.js'
 import { pathFolders } from '../paths.js'
 import { turnEnv } from '../sessions/orphans.js'
 import { protectionRules } from '../sessions/protection.js'
@@ -269,8 +270,10 @@ export class CopilotCli {
     const main = await mainCheckout(cwd)
     // Only the main checkout a merge goes into: a built-in task's attachments are copies in `cwd` (BTN-1538).
     const dirs = main === null ? [] : [main]
+    const env = turnEnv(this.envOf(home), start)
     try {
       trustFolder(home.dir, main ?? cwd)
+      Object.assign(env, rulesEnv(env, home.dir, start.ruleFiles))
     } catch (error) {
       throw new NoticeError({ ...failure, detail: (error as Error).message }, { cause: error })
     }
@@ -285,7 +288,7 @@ export class CopilotCli {
     let spawnError: NodeJS.ErrnoException | undefined
     let child
     try {
-      child = spawn(bin, turnArgs(start, place, session), { cwd, env: turnEnv(this.envOf(home), start), detached: true, stdio: ['pipe', fd, fd], windowsHide: true })
+      child = spawn(bin, turnArgs(start, place, session), { cwd, env, detached: true, stdio: ['pipe', fd, fd], windowsHide: true })
       child.on('error', (error) => {
         spawnError = error
         exited = true

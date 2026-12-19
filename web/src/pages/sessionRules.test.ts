@@ -57,6 +57,7 @@ describe('sessionGets', () => {
       missed: [],
       packages: [{ name: 'agent-bridge', hooks: true }],
       ruleFiles: { shared: [], project: [] },
+      stillRead: [],
       none: false,
     })
   })
@@ -81,12 +82,17 @@ describe('sessionGets', () => {
     expect(sessionGets('codex', { files: [], skills: [] }, { shared: false, project: true }, null, 'ABC').none).toBe(false)
   })
 
-  it('gives the rules files to Claude alone and counts them as rules (BTN-2184)', () => {
-    const ruleFiles = { shared: ['comments.md'], project: ['api.md'] }
-    const bare = { files: [], skills: [] }
-    const claude = sessionGets('claude', bare, noPrompts, null, 'ABC', ruleFiles)
-    expect([claude.ruleFiles, claude.none]).toEqual([ruleFiles, false])
-    const codex = sessionGets('codex', bare, noPrompts, null, 'ABC', ruleFiles)
-    expect([codex.ruleFiles, codex.none]).toEqual([null, true])
+  it.each(['claude', 'codex', 'opencode', 'copilot'])('gives the rules files to %s and counts them as rules (BTN-2184, BTN-2185)', (agent) => {
+    const ruleFiles = { shared: ['comments.md'], project: ['api.md'], projectOff: [] }
+    const gets = sessionGets(agent, { files: [], skills: [] }, noPrompts, null, 'ABC', ruleFiles)
+    expect([gets.ruleFiles, gets.none]).toEqual([{ shared: ['comments.md'], project: ['api.md'] }, false])
+  })
+
+  it("names the project's rules turned off that Copilot still reads by itself (BTN-2185)", () => {
+    const ruleFiles = { shared: [], project: [], projectOff: ['api.md'] }
+    const of = (agent: string) => sessionGets(agent, { files: [], skills: [] }, noPrompts, null, 'ABC', ruleFiles)
+    expect([of('copilot').stillRead, of('copilot').none]).toEqual([['api.md'], false])
+    expect([of('codex').stillRead, of('codex').none]).toEqual([[], true])
+    expect([of('claude').stillRead, of('claude').none]).toEqual([[], true])
   })
 })

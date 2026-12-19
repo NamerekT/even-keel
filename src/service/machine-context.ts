@@ -200,7 +200,7 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
   // Made at their first read: the host's homes and packages are opened after this context is.
   lazy(own, 'choiceFor', () => wireChoiceFor(choosing))
   lazy(own, 'planFor', () => wirePlanFor({ ...choosing, homes: host.homes, hasAccount: host.hasAccount, modelNames: host.modelNames, unattended: () => brief.unattended, promptLanguage: own.promptLanguage }))
-  lazy(own, 'agentExtras', () => wireAgentExtras({ configStore, choiceFor: own.choiceFor, branchOf: own.branchOf, packages: host.packages, runKey: () => brief.runKey() }))
+  lazy(own, 'agentExtras', () => wireAgentExtras({ configStore, choiceFor: own.choiceFor, branchOf: own.branchOf, packages: host.packages, globalDir: host.homes.global.dir, runKey: () => brief.runKey() }))
   lazy(own, 'settingsFor', () => createSessionSettings({ config, packages: host.packages, globalDir: host.homes.global.dir, trim: () => brief.trimTools, projectOf: own.projectOf, git: runGit, branchOf: own.branchOf, windowOf: (project, task) => chainWindow(own.choiceFor(project, task), CLAUDE) }))
   lazy(own, 'chatSettingsFor', () => createChatSettings({ config, packages: host.packages, globalDir: host.homes.global.dir }))
   lazy(own, 'withProject', () => wireWithProject({ configStore, promptLanguage: own.promptLanguage }))

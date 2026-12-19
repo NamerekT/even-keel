@@ -90,7 +90,7 @@ BTN-554, `MoveFields.tsx`, the option logic pure in `statusMoves.ts` with tests.
 
 ## Rules files
 
-BTN-2184, `web/src/pages/RuleFiles.tsx`, `ruleFiles.css`, the values pure in `ruleFileRows.ts` with tests. The switches of Claude Code's rules files on both levels; what they do to a session is `docs/sessions/protection.md`, "Rules files".
+BTN-2184, `web/src/pages/RuleFiles.tsx`, `ruleFiles.css`, the values pure in `ruleFileRows.ts` with tests. The switches of the rules files on both levels; what they do to a session is `docs/sessions/protection.md`, "Rules files".
 
 - **Where:** `SharedRuleFiles` in the Sessions group of `/settings` lists the files of `~/.claude/rules`, read by the query `rules/list` when the section opens (a hub without projects has no tools view to take them from). `ProjectRuleFiles` on a project's Sessions tab, right before "Standards", takes both lists from `ToolsView.ruleFiles`: "From the general settings", then "The project's own".
 - **A rule** is a box: its path, its masks (read only, they are in the file; a long one wraps), then "In force", "Strict", "Shots and answers before the merge" and "Except". A rule without masks has only "In force" and the line "Comes with every session". Off, the rest is disabled; "Except" also while neither of the two before it is on. A project without git has no shots switch.
@@ -104,7 +104,7 @@ BTN-2184, `web/src/pages/RuleFiles.tsx`, `ruleFiles.css`, the values pure in `ru
 BTN-340, `web/src/pages/SessionGets.tsx`, the facts pure in `sessionRules.ts` with tests. A section of the Sessions tab after `prompt`, for the agent the form names (the project's `provider`, else the shared one, unsaved edits included).
 
 - It lists the instruction files a session of it reads (a note when Even Keel passes the lone one, when it reads both, or which file it leaves unread), whether the shared and the project's `prompt` are set, the project's skills it reads and those it misses with their folder, and the skills of the project's enabled plugin packages (a note when the agent takes no hooks, `pluginReach`).
-- The rules files in force follow as two facts, the shared ones and the project's (BTN-2184, `rulesOn`); for an agent other than Claude Code both are "none" with a "?" saying why.
+- The rules files in force follow as two facts, the shared ones and the project's (BTN-2184, `rulesOn`), the same for every agent (BTN-2185). The "?" says when they come, and for Copilot names the project's rules turned off that it reads all the same (`stillRead`).
 - The section, "Rules files" and "Standards" share one read of the tools view: `ProjectSessionsTab` calls `useToolsViews` and passes it down.
 - With no instruction file, prompt, skill or rules file it reached, a warning says the project has no rules. Under it a `<details>` holds the table of every agent from `src/agent/projectRules.ts`, the same as in the guide.
 - The rules come from `ToolsView.rules` of `GET /api/projects/<id>/tools` (`useToolsViews`): `git ls-tree` of the project's branch, so an uncommitted file does not count (`docs/sessions/protection.md`, "Project rules for every agent"); `null` there — git could not read the branch — gives a line saying it is unknown.

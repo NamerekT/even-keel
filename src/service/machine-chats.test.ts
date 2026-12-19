@@ -48,7 +48,7 @@ function setup(status: 'idle' | 'busy' | 'shell', question?: string, hung = fals
   const startedPackages = new StartedPackages()
   const chats = wireMachineChats({
     agents, monitor, liveView, agentStatus, stopIn, resumeIn, launchIn, toldInbox, typedIn, approved, mailbox, chatSessions, startedPackages,
-    homeOf: () => ({ ...home, agent }), agentOf: () => ({ reply }), daemons: { prepare: vi.fn() },
+    homeOf: () => ({ ...home, agent }), homes: { global: { dir: '/home/john/.claude' } }, agentOf: () => ({ reply }), daemons: { prepare: vi.fn() },
     configStore: { current: { settings: {}, execution: {}, projects: {}, ...config } }, branchOf: () => 'dev',
     packages: { chatStartOf, chatNamesFor, holdChat, releaseChat }, chatSettingsFor, brief: { runKey: () => undefined },
   } as unknown as MachineChatsContext)
@@ -99,6 +99,20 @@ describe("a project chat's installs (EKR-215)", () => {
     await chats.stop(chat)
     expect(releaseChat.mock.calls).toEqual([[chat]])
   })
+})
+
+it("starts a chat of an agent other than Claude Code with the project's rules files (BTN-2185)", async () => {
+  const switches = { 'user:a.md': { on: false } }
+  const config = { settings: { project: { ruleFiles: switches } } }
+  const codex = setup('idle', undefined, false, 'codex', config)
+  await codex.launch()
+  const { ruleFiles, env } = codex.launchIn.mock.calls[0]![1]
+  expect(ruleFiles.switches).toEqual(switches)
+  expect(env).toEqual({ EVEN_KEEL_RULES_DIR: ruleFiles.user })
+  const claude = setup('idle', undefined, false, CLAUDE, config)
+  await claude.launch()
+  expect(claude.launchIn.mock.calls[0]![1]).not.toHaveProperty('ruleFiles')
+  expect(claude.launchIn.mock.calls[0]![1]).not.toHaveProperty('env')
 })
 
 // BTN-1772: under `-n` the CLI generates no title, so a Claude chat goes without one and the machine binds its sessions.

@@ -7,7 +7,7 @@
 // masks relative to the repository's root.
 import { execFile } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, extname, isAbsolute, join, relative } from "node:path";
+import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
 
 const READS = new Set(["Read", "read", "view", "read_file"]);
 const EDITS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit", "edit", "write", "multiedit", "create", "str_replace", "apply_patch", "patch"]);
@@ -45,6 +45,34 @@ export function guards(standard, file) {
 }
 
 const isPatch = (value) => typeof value === "string" && value.includes("*** Begin Patch");
+const patchPaths = (patch) => [...patch.matchAll(PATCH_FILE)].map((match) => match[1].trim());
+
+const COMMAND_CHARS = 20_000;
+const WORD = /[^\s"'`|;&<>()=,]+/g;
+const QUOTED = /"([^"\n]+)"|'([^'\n]+)'/g;
+const REDIRECT = /(?:^|[^>&\d])>{1,2}\s*["']?([^\s"'`|;&<>()$]+)/g;
+
+/**
+ * A shell command as a call, its paths from `cwd`: a patch in it (Codex's `apply_patch <<'EOF'`) is an edit of the
+ * patch's files; otherwise the existing files it names and those it writes by `>` count as read. Null — it names none.
+ */
+export function shellCall(command, cwd) {
+  if (typeof command !== "string") return null;
+  if (isPatch(command)) return { kind: "edit", paths: patchPaths(command).map((path) => resolve(cwd, path)) };
+  const text = command.slice(0, COMMAND_CHARS);
+  const written = [...text.matchAll(REDIRECT)].map((match) => resolve(cwd, match[1]));
+  const named = [...(text.match(WORD) ?? []), ...[...text.matchAll(QUOTED)].map((match) => match[1] ?? match[2])].map((word) => resolve(cwd, word));
+  const paths = [...new Set([...written, ...[...new Set(named)].filter(isFile)])];
+  return paths.length === 0 ? null : { kind: "read", paths };
+}
+
+function isFile(path) {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
 
 /**
  * `{ kind: "read" | "edit", paths }` of a tool call of any agent, or null for any other call. Copilot sends its
@@ -53,7 +81,7 @@ const isPatch = (value) => typeof value === "string" && value.includes("*** Begi
 export function callOf(tool, input) {
   const kind = READS.has(tool) ? "read" : EDITS.has(tool) ? "edit" : null;
   if (kind === null) return null;
-  const patchCall = (patch) => ({ kind, paths: [...patch.matchAll(PATCH_FILE)].map((match) => match[1].trim()) });
+  const patchCall = (patch) => ({ kind, paths: patchPaths(patch) });
   if (isPatch(input)) return patchCall(input);
   if (typeof input !== "object" || input === null) return null;
   const path = PATH_FIELDS.map((field) => input[field]).find((value) => typeof value === "string" && value !== "");
@@ -97,8 +125,10 @@ export function mergeNote(standard) {
  * What a tool call gets from the project's standards: `{ give }` — the text to add after a read, `{ deny }` — the
  * reason to refuse an edit, or null. `moment` is "after" or "before" the call; `marks` has `has(doc)` and `add(doc)`.
  */
-export function standardsAt(moment, tool, input, root, standards, marks) {
-  const call = callOf(tool, input);
+export const standardsAt = (moment, tool, input, root, standards, marks) => standardsOn(moment, callOf(tool, input), root, standards, marks);
+
+/** `standardsAt` of a call already read (`callOf`, `shellCall`). */
+export function standardsOn(moment, call, root, standards, marks) {
   if (!due(moment, call)) return null;
   const owed = new Map();
   for (const path of call.paths) {

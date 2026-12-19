@@ -1,16 +1,26 @@
 // The switches of Claude Code's rules files (BTN-2183): "Strict" refuses an edit of a file under a rule's masks, with
 // the rule's text as the reason, while the session has not had it; "Shots" holds the merge, as a standard's does
 // (standards.mjs). Claude Code loads a rule itself at a read of such a file and says so to the `InstructionsLoaded` hook,
-// which leaves a mark here, so the text is not given twice. Even Keel names the rules as `{ place, file, strict, shots,
-// except }`: `place` — `user` (the account folder's `rules/`) or `project` (`.claude/rules` of the session's folder).
+// which leaves a mark here, so the text is not given twice. Even Keel names the rules as `{ place, file, on, strict,
+// shots, except }`: `place` — `user` (the machine's own `rules/`) or `project` (`.claude/rules` of the session's folder).
 // The text and the masks come from the file itself; a rule without masks is loaded with the session and has no gate.
-import { appendFileSync, mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
+// Codex and OpenCode load no rules, and Copilot only the repository's, after a `view` (BTN-2185): there the hooks bring
+// the text themselves (`rulesOn`), of every rule on disk but those Even Keel names as turned off.
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { masksCover, ruleBody, rulePaths } from "./rules.mjs";
+import { masksCover, ruleBody, rulePaths, rulesIn } from "./rules.mjs";
 import { callOf, inRoot, markFile, mergeNote } from "./standards.mjs";
 
-const accountDir = () => process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
+/** The user's rules: the folder Even Keel names to an agent other than Claude Code, else the account folder's. */
+function userRules() {
+  if (process.env.EVEN_KEEL_RULES_DIR) return process.env.EVEN_KEEL_RULES_DIR;
+  if (process.env.CLAUDE_CONFIG_DIR) return join(process.env.CLAUDE_CONFIG_DIR, "rules");
+  const own = join(homedir(), ".claude", "rules");
+  return existsSync(own) ? own : join(homedir(), ".claude-config", "rules");
+}
+
+const projectRules = (root) => join(root, ".claude", "rules");
 
 function readText(file) {
   try {
@@ -34,34 +44,74 @@ function keyOf(file) {
 
 /**
  * The rules on disk as the checks take them: a standard of `standardsRefusal`, whose `doc` is the name a message gives
- * the rule, `path` its file and `guards` its masks less the exceptions. A rule gone, empty or without masks is left out.
+ * the rule, `path` its file, `covers` its masks and `guards` the masks less the exceptions, for "Strict" and "Shots".
+ * A rule gone, empty, turned off or without masks is left out.
  */
-export function ruleStandards(root, rules, home = accountDir()) {
+export function ruleStandards(root, rules, userDir = userRules()) {
   return (rules ?? []).flatMap((rule) => {
-    const path = rule.place === "user" ? join(home, "rules", rule.file) : join(root, ".claude", "rules", rule.file);
+    if (rule.on === false) return [];
+    const path = join(rule.place === "user" ? userDir : projectRules(root), rule.file);
     const raw = readText(path);
     const text = raw === null ? "" : ruleBody(raw);
     const masks = text === "" ? [] : rulePaths(raw);
     if (masks.length === 0) return [];
-    const guards = (file) => masksCover(masks, file) && !masksCover(rule.except ?? [], file);
-    return [{ doc: `${rule.place === "user" ? "~/.claude/rules" : ".claude/rules"}/${rule.file}`, path, text, guards, strict: rule.strict === true, shots: rule.shots === true }];
+    const covers = (file) => masksCover(masks, file);
+    const guards = (file) => covers(file) && !masksCover(rule.except ?? [], file);
+    return [{ doc: `${rule.place === "user" ? "~/.claude/rules" : ".claude/rules"}/${rule.file}`, path, text, covers, guards, strict: rule.strict === true, shots: rule.shots === true }];
   });
 }
 
+/** `ruleStandards` of every rules file of the user and the project: one Even Keel does not name is on, with no switch. */
+export function rulesOnDisk(root, named, userDir = userRules()) {
+  const keyed = new Map((named ?? []).map((rule) => [`${rule.place}:${rule.file}`, rule]));
+  const listed = (place, dir) => rulesIn(dir).map((file) => keyed.get(`${place}:${file}`) ?? { place, file });
+  return ruleStandards(root, [...listed("user", userDir), ...listed("project", projectRules(root))], userDir);
+}
+
+const filesOf = (call, root) => call.paths.map((path) => inRoot(root, path)).filter((file) => file !== null);
+const block = (rule, lead) => `${lead}${mergeNote(rule)}\n\n<rule path="${rule.doc}">\n${rule.text}\n</rule>`;
+const refused = (rule, file) =>
+  block(rule, `Not yet: \`${file}\` falls under the rule \`${rule.doc}\`, which this session has not had. Read it below, plan the change by it, then make the edit again.`);
+const given = (rule, file) =>
+  block(rule, `\`${file}\` falls under the rule \`${rule.doc}\`. Follow it in any change of such files; it is below, so there is no need to read it again.`);
+
 /** The reason to refuse the edit `tool` is about to make, or null; the rules it gives are marked as had. */
-export function rulesAt(tool, input, root, rules, marks, home) {
+export function rulesAt(tool, input, root, rules, marks, userDir) {
   const call = callOf(tool, input);
   if (call?.kind !== "edit") return null;
-  const files = call.paths.map((path) => inRoot(root, path)).filter((file) => file !== null);
+  const files = filesOf(call, root);
   if (files.length === 0) return null;
-  const parts = ruleStandards(root, rules, home).flatMap((rule) => {
+  const parts = ruleStandards(root, rules, userDir).flatMap((rule) => {
     const file = rule.strict ? files.find(rule.guards) : undefined;
     if (file === undefined || marks.has(rule.path)) return [];
     marks.add(rule.path);
-    const lead = `Not yet: \`${file}\` falls under the rule \`${rule.doc}\`, which this session has not had. Read it below, plan the change by it, then make the edit again.`;
-    return [`${lead}${mergeNote(rule)}\n\n<rule path="${rule.doc}">\n${rule.text}\n</rule>`];
+    return [refused(rule, file)];
   });
   return parts.length === 0 ? null : parts.join("\n\n");
+}
+
+/**
+ * What a call (`callOf`, `shellCall`) gets from the rules of an agent that does not load them: `{ give }` — the text for
+ * the context, `{ deny }` — the reason to refuse an edit of a file a strict rule guards, with every rule due; null —
+ * none is due. What is given is marked as had. `named` — the switches Even Keel gave.
+ * `held` — only a refusal: OpenCode takes no text before a call, so the rest comes after it. `loads` — the CLI brings
+ * the rule with this call itself, once a session: the text is given only of a rule a compaction dropped.
+ */
+export function rulesOn(call, root, named, marks, { held = false, loads = false, userDir } = {}) {
+  const files = call === null ? [] : filesOf(call, root);
+  if (files.length === 0) return null;
+  const due = rulesOnDisk(root, named, userDir).flatMap((rule) => {
+    const file = files.find(rule.covers);
+    if (file === undefined || marks.has(rule.path)) return [];
+    return [{ rule, file, guarded: call.kind === "edit" && rule.strict ? files.find(rule.guards) : undefined }];
+  });
+  const deny = due.some(({ guarded }) => guarded !== undefined);
+  if (due.length === 0 || (held && !deny)) return null;
+  const told = loads ? due.filter(({ rule }) => marks.dropped(rule.path)) : due;
+  for (const { rule } of due) marks.add(rule.path);
+  if (told.length === 0) return null;
+  const text = told.map(({ rule, file, guarded }) => (guarded === undefined ? given(rule, file) : refused(rule, guarded))).join("\n\n");
+  return deny ? { deny: text } : { give: text };
 }
 
 /**
@@ -70,8 +120,11 @@ export function rulesAt(tool, input, root, rules, marks, home) {
  */
 export function rulesHad(dir, session, agent) {
   const file = markFile(dir, session, agent, "rules.txt");
+  const marked = (line) => (readText(file) ?? "").split("\n").includes(line);
   return {
-    has: (path) => (readText(file) ?? "").split("\n").includes(keyOf(path)),
+    has: (path) => marked(keyOf(path)),
+    /** Had before a compaction (`dropRulesHad`). */
+    dropped: (path) => marked(DROPPED + keyOf(path)),
     add: (path) => {
       mkdirSync(dir, { recursive: true });
       appendFileSync(file, `${keyOf(path)}\n`);
@@ -82,4 +135,14 @@ export function rulesHad(dir, session, agent) {
 /** A compaction drops the rules from the context: the CLI loads them again at the next read. */
 export function clearRulesHad(dir, session) {
   rmSync(markFile(dir, session, undefined, "rules.txt"), { force: true });
+}
+
+const DROPPED = "dropped ";
+
+/** The same for a CLI that does not load them again (Copilot): the rules count as not had, but stay known as dropped. */
+export function dropRulesHad(dir, session) {
+  const file = markFile(dir, session, undefined, "rules.txt");
+  const lines = (readText(file) ?? "").split("\n").filter((line) => line !== "");
+  if (lines.length === 0) return;
+  writeFileSync(file, [...new Set(lines.map((line) => (line.startsWith(DROPPED) ? line : DROPPED + line)))].join("\n") + "\n");
 }

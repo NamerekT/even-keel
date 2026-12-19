@@ -30,16 +30,32 @@ interface Reads {
   passed: readonly SkillFolder[]
   /** Copilot takes a plugin's folder as Claude Code does; OpenCode its skills folder only. */
   plugins: PluginReach
+  /** What of the rules files (`~/.claude/rules`, `.claude/rules`) the agent reads by itself; Even Keel brings it the rest (`src/tools/ruleDelivery.ts`). */
+  rules: 'all' | 'project' | 'none'
 }
 
+// Rules files (BTN-2185, checked on codex-cli 0.169.0, OpenCode 1.19.5 and Copilot CLI 1.0.128): Copilot reads the
+// repository's and nothing can keep a single one from it; Claude Code reads both and takes `claudeMdExcludes`.
 // A lone file reaches every agent: Codex and OpenCode take CLAUDE.md without an AGENTS.md (Codex by Even Keel's
 // `project_doc_fallback_filenames`); Claude Code reads a lone AGENTS.md by itself (CLI 2.1.309 and up, 2026-11-08),
 // and Even Keel passes it only where a CLAUDE.md above the folder keeps the CLI from it (`agentsFallback`, BTN-869).
 const READS: Record<string, Reads> = {
-  [CLAUDE]: { own: 'CLAUDE.md', fallbackPassed: false, skills: ['.claude/skills'], passed: [], plugins: 'all' },
-  [CODEX]: { own: 'AGENTS.md', fallbackPassed: true, skills: ['.agents/skills', '.codex/skills'], passed: [], plugins: 'all' },
-  [OPENCODE]: { own: 'AGENTS.md', fallbackPassed: false, skills: ['.opencode/skills'], passed: ['.claude/skills', '.agents/skills'], plugins: 'skills' },
-  [COPILOT]: { own: null, fallbackPassed: false, skills: ['.github/skills', '.agents/skills', '.claude/skills'], passed: [], plugins: 'all' },
+  [CLAUDE]: { own: 'CLAUDE.md', fallbackPassed: false, skills: ['.claude/skills'], passed: [], plugins: 'all', rules: 'all' },
+  [CODEX]: { own: 'AGENTS.md', fallbackPassed: true, skills: ['.agents/skills', '.codex/skills'], passed: [], plugins: 'all', rules: 'none' },
+  [OPENCODE]: {
+    own: 'AGENTS.md',
+    fallbackPassed: false,
+    skills: ['.opencode/skills'],
+    passed: ['.claude/skills', '.agents/skills'],
+    plugins: 'skills',
+    rules: 'none',
+  },
+  [COPILOT]: { own: null, fallbackPassed: false, skills: ['.github/skills', '.agents/skills', '.claude/skills'], passed: [], plugins: 'all', rules: 'project' },
+}
+
+/** Whether a project's rules file turned off on the page still reaches the agent's sessions. */
+export function readsRulesOff(agent: string): boolean {
+  return READS[agent]?.rules === 'project'
 }
 
 /** What of a plugin package the agent's sessions get; an agent outside the table — its servers only. */

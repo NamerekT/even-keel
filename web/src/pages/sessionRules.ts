@@ -1,5 +1,13 @@
-import { fallbackPassed, instructionsFor, pluginReach, skillFoldersFor, type InstructionFile, type RepoRules, type SkillFolder } from '../../../src/agent/projectRules.js'
-import { CLAUDE } from '../../../src/claude/name.js'
+import {
+  fallbackPassed,
+  instructionsFor,
+  pluginReach,
+  readsRulesOff,
+  skillFoldersFor,
+  type InstructionFile,
+  type RepoRules,
+  type SkillFolder,
+} from '../../../src/agent/projectRules.js'
 import type { PackagesView } from '../../../src/state.js'
 
 /** What a new session of the project gets on the agent, for "What the session gets" on the project's settings (BTN-340). */
@@ -17,16 +25,19 @@ export interface SessionGets {
   missed: { folder: SkillFolder; names: string[] }[]
   /** The plugin packages whose skills it gets; `hooks` — with their hooks. */
   packages: { name: string; hooks: boolean }[]
-  /** The rules files turned on (BTN-2184); `null` — an agent other than Claude Code, which reads none. */
-  ruleFiles: RuleFilesOn | null
+  /** The rules files turned on (BTN-2184), the shared ones and the project's: every agent gets them (BTN-2185). */
+  ruleFiles: { shared: string[]; project: string[] }
+  /** The project's rules files turned off that the agent reads by itself all the same. */
+  stillRead: string[]
   /** No instruction file, prompt, skill or rules file of the project reaches it. */
   none: boolean
 }
 
-/** The rules files turned on in the project: the shared ones and its own. */
-export interface RuleFilesOn {
+/** The rules files by the switches in force in the project: the shared ones turned on, its own turned on and off. */
+export interface RuleFilesHeld {
   shared: string[]
   project: string[]
+  projectOff: string[]
 }
 
 export function sessionGets(
@@ -35,9 +46,9 @@ export function sessionGets(
   prompts: SessionGets['prompts'],
   packages: PackagesView | null,
   project: string,
-  turnedOn: RuleFilesOn = { shared: [], project: [] },
+  { shared, project: own, projectOff }: RuleFilesHeld = { shared: [], project: [], projectOff: [] },
 ): SessionGets {
-  const ruleFiles = agent === CLAUDE ? turnedOn : null
+  const stillRead = readsRulesOff(agent) ? projectOff : []
   const files = instructionsFor(agent, rules.files)
   const folders: readonly SkillFolder[] = skillFoldersFor(agent)
   const read = rules.skills.filter((each) => folders.includes(each.folder))
@@ -54,7 +65,8 @@ export function sessionGets(
     skills,
     missed: rules.skills.filter((each) => !folders.includes(each.folder)),
     packages: plugins.map((each) => ({ name: each.name, hooks: reach === 'all' })),
-    ruleFiles,
-    none: files.length === 0 && !prompts.shared && !prompts.project && skills.length === 0 && !ruleFiles?.shared.length && !ruleFiles?.project.length,
+    ruleFiles: { shared, project: own },
+    stillRead,
+    none: [files, skills, shared, own, stillRead].every((each) => each.length === 0) && !prompts.shared && !prompts.project,
   }
 }

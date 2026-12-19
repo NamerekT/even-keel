@@ -4,12 +4,13 @@
 // reason; a compaction forgets what was given, so the document comes again. In PR mode a turn that ends with the
 // PULL REQUEST mark is sent back while the standard's check is not done, as the merge is refused (merges.mjs). A
 // subagent keeps marks of its own. A session Even Keel did not start, or a project without standards, is left alone.
-// The strict rules files of a Claude session (rule-gate.mjs) are held at the same edits; `InstructionsLoaded` marks
-// those the CLI loaded itself.
+// The rules files (rule-gate.mjs) go with the same calls (gates.mjs); `InstructionsLoaded` marks those Claude Code
+// loaded itself. Codex's shell calls get theirs from git-ban.mjs, which already starts at each.
 import { readFileSync } from "node:fs";
-import { checkOf, contextOutput, gatesOf, STATE_DIR } from "./evenkeel.mjs";
-import { clearRulesHad, rulesAt, rulesHad, ruleStandards } from "./rule-gate.mjs";
-import { callOf, clearGiven, due, givenStore, standardsAt, standardsRefusal, wantsPullRequest } from "./standards.mjs";
+import { checkOf, STATE_DIR } from "./evenkeel.mjs";
+import { toolAnswer } from "./gates.mjs";
+import { clearRulesHad, dropRulesHad, rulesHad, ruleStandards } from "./rule-gate.mjs";
+import { clearGiven, standardsRefusal, wantsPullRequest } from "./standards.mjs";
 
 function readInput() {
   try {
@@ -17,19 +18,6 @@ function readInput() {
   } catch {
     return null;
   }
-}
-
-async function onTool(input, root) {
-  const moment = input.hook_event_name === "PostToolUse" ? "after" : "before";
-  if (!due(moment, callOf(input.tool_name, input.tool_input))) return null;
-  const { standards, rules } = await gatesOf(input.session_id);
-  if (standards.length === 0 && rules.length === 0) return null;
-  const found = standardsAt(moment, input.tool_name, input.tool_input, root, standards, givenStore(STATE_DIR, input.session_id, input.agent_id));
-  if (found?.give !== undefined) return contextOutput("PostToolUse", found.give);
-  const ruled = rulesAt(input.tool_name, input.tool_input, root, rules, rulesHad(STATE_DIR, input.session_id, input.agent_id));
-  const reasons = [found?.deny, ruled].filter((text) => typeof text === "string");
-  if (reasons.length === 0) return null;
-  return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reasons.join("\n\n") } };
 }
 
 async function onStop(input, root) {
@@ -54,7 +42,14 @@ async function main() {
     clearRulesHad(STATE_DIR, input.session_id);
     return;
   }
-  const output = event === "Stop" ? await onStop(input, root) : event === "PreToolUse" || event === "PostToolUse" ? await onTool(input, root) : null;
+  // Copilot's only event of a compaction: it starts no session after one (BTN-2185).
+  if (event === "PreCompact") {
+    if (process.env.EVEN_KEEL_AGENT !== "copilot") return;
+    clearGiven(STATE_DIR, input.session_id);
+    dropRulesHad(STATE_DIR, input.session_id);
+    return;
+  }
+  const output = event === "Stop" ? await onStop(input, root) : event === "PreToolUse" || event === "PostToolUse" ? await toolAnswer(input, root) : null;
   if (output !== null) process.stdout.write(JSON.stringify(output));
 }
 

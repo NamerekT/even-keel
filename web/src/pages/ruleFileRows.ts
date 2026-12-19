@@ -36,6 +36,11 @@ export const sameHeld = (a: HeldValue, b: HeldValue) => JSON.stringify(a) === JS
 export const choiceOf = (rule: RuleRef, field: RuleField, value: RuleValue, levels: RuleLevels): HeldValue =>
   inherits(rule, levels) && sameHeld(value, baseOf(rule, levels)[field]) ? null : value
 
+const rulesBy = (on: boolean) => (place: RulePlace, files: readonly RuleFile[], switches: RuleFileMap | undefined): string[] =>
+  files.filter(({ file }) => (switches?.[ruleKey({ place, file })]?.on !== false) === on).map(({ file }) => file)
+
 /** The rules files of a place a session gets, by the switches in force in its project. */
-export const rulesOn = (place: RulePlace, files: readonly RuleFile[], switches: RuleFileMap | undefined): string[] =>
-  files.filter(({ file }) => switches?.[ruleKey({ place, file })]?.on !== false).map(({ file }) => file)
+export const rulesOn = rulesBy(true)
+
+/** Its rules files turned off there. */
+export const rulesOff = rulesBy(false)

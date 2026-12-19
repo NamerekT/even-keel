@@ -10,6 +10,7 @@ import { replyParts } from '../sessions/ask.js'
 import { typedText } from '../sessions/commandPrompt.js'
 import { FEED_SIZE } from '../sessions/transcript.js'
 import { agentOfSession } from '../sessions/view-index.js'
+import { ruleStart } from '../tools/ruleDelivery.js'
 import type { MachineContext } from './machine-context.js'
 
 export type MachineChatsContext = Pick<MachineContext,
@@ -25,6 +26,7 @@ export type MachineChatsContext = Pick<MachineContext,
   | 'configStore'
   | 'daemons'
   | 'homeOf'
+  | 'homes'
   | 'inHomes'
   | 'launchIn'
   | 'liveView'
@@ -51,7 +53,8 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
   const startOf = (project: string, chat: string, folder: string, start: Omit<ChatStart, 'account'>, agent: string): SessionStart => {
     const config = ctx.configStore.current
     const packages = ctx.packages.chatStartOf(project, chat, agent, start.packages ?? {})
-    const env = runKeyEnv(packages.mcp, { project, task: null, chat }, ctx.brief.runKey())
+    const rules = ruleStart(agent, ctx.homes.global.dir, config.settings[project]?.ruleFiles ?? {})
+    const env = { ...runKeyEnv(packages.mcp, { project, task: null, chat }, ctx.brief.runKey()), ...rules.env }
     return {
       name: chat,
       ...(agent === CLAUDE && { autoTitle: true }),
@@ -64,7 +67,8 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
       ...(agent !== CLAUDE && config.execution[agent] === 'bypass' ? { bypassSandbox: true } : {}),
       ...(agent === CLAUDE ? { settings: ctx.chatSettingsFor(project, folder, start.packages ?? {}) } : {}),
       ...packages,
-      ...(env === undefined ? {} : { env }),
+      ...rules,
+      ...(Object.keys(env).length === 0 ? {} : { env }),
       ...(isPlain(config, project) ? { outsideRepo: true } : {}),
     }
   }

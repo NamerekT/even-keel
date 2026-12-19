@@ -28,6 +28,7 @@ import { answerOnQuestion, COPILOT_QUESTION } from './login.js'
 import { OPENCODE } from './name.js'
 import { turnEnv } from '../sessions/orphans.js'
 import { protectionRules } from '../sessions/protection.js'
+import { plainRules } from '../tools/ruleDelivery.js'
 import { clearDeadLocks } from './locks.js'
 import { OpenCodeLog } from './log.js'
 import { foldSession } from './transcript.js'
@@ -118,9 +119,10 @@ export function turnArgs(start: Pick<SessionStart, 'name' | 'model' | 'effort'>,
  * packages, `external_directory` allowed, which a merge into the main checkout from a worktree needs, and the
  * session's window, if Even Keel sets one (`windowConfig`). The built-in config hook reapplies Protection after
  * agent-specific permissions have been merged; the built-in `user-env-plugin` gives the session's commands the user's
- * XDG folders back.
+ * XDG folders back. `instructions` — the rules files without masks (BTN-2185): OpenCode reads none itself, adds them to
+ * the account's own list and puts their text into the system prompt of every request, so a compaction loses none.
  */
-export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'protection' | 'outsideRepo'>, projectServers: string[], skillDirs: string[], plugins: string[] = [], window?: SessionWindow): string {
+export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'protection' | 'outsideRepo'>, projectServers: string[], skillDirs: string[], plugins: string[] = [], window?: SessionWindow, instructions: string[] = []): string {
   const huly = start.mcp?.filter(server => server.plugin === 'huly' || server.name === 'huly').map(gatewayName)
   const rules = protectionRules(start.protection, [], undefined, huly, start.outsideRepo === true).opencode
   const permission = {
@@ -135,6 +137,7 @@ export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'pro
     config.mcp = { ...own, ...gateway }
   }
   if (skillDirs.length > 0) config.skills = { paths: skillDirs }
+  if (instructions.length > 0) config.instructions = instructions
   const overlay = rules.bash.length > 0 || rules.tools.length > 0 ? [[ownPlugin('protection-plugin'), rules]] : []
   config.plugin = [...plugins, ownPlugin('user-env-plugin'), ...overlay]
   if (window !== undefined) Object.assign(config, windowConfig(window))
@@ -475,7 +478,7 @@ export class OpenCodeCli {
   private async startTurn(home: AccountHome, start: SessionStart, args: string[], cwd: string, failure: Notice, window: SessionWindow | undefined): Promise<StartedTurn> {
     keepOwnInstructions(home.dir)
     clearDeadLocks(home.dir)
-    const config = sessionConfig(start, projectServers(cwd), skillDirs(start, cwd), pluginFiles(start), window)
+    const config = sessionConfig(start, projectServers(cwd), skillDirs(start, cwd), pluginFiles(start), window, plainRules(start.ruleFiles, cwd).map((rule) => rule.path))
     const at = Date.now()
     const out = this.registry.turnFile(start.name, at)
     const fd = openSync(out, 'a')

@@ -2,10 +2,12 @@
 // PreToolUse guard on a shell call: a session of a project whose git is off in Even Keel is refused any call of git,
 // also one the agent's own deny rules miss (a compound command, a wrapper, another shell). Even Keel is asked only
 // when the command calls git. The same hook refuses a request to Even Keel's own address while the project's
-// Protection group `ownAddress` is on (./addressban.mjs, BTN-1127).
+// Protection group `ownAddress` is on (./addressban.mjs, BTN-1127). Codex reads its files by the shell and may patch
+// them there, so its rules files and standards come from here too (./gates.mjs, BTN-2185): no second process a call.
 import { readFileSync } from "node:fs";
 import { addressRefusal } from "./addressban.mjs";
 import { checkOf } from "./evenkeel.mjs";
+import { shellAnswer } from "./gates.mjs";
 import { gitRefusal } from "./gitban.mjs";
 
 function readInput() {
@@ -22,9 +24,10 @@ async function main() {
   const command = typeof input.tool_input === "string" ? input.tool_input : input.tool_input?.command;
   const check = () => checkOf(input.session_id);
   const text = (await gitRefusal(command, check)) ?? (await addressRefusal(command, check));
-  if (text === null) return;
   // An explicit denial: Codex ignores exit code 2 alone for the nested shell calls of code mode.
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: text } }));
+  const denial = text === null ? null : { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: text } };
+  const output = denial ?? (await shellAnswer(input, command, process.env.CLAUDE_PROJECT_DIR || input.cwd || "."));
+  if (output !== null) process.stdout.write(JSON.stringify(output));
 }
 
 // Even Keel not answering leaves the call to the agent's own rules.

@@ -1,6 +1,6 @@
 # agent-bridge
 
-A bridge between an agent session and Even Keel: context handoffs, chat messages mid-turn, permission questions, the check before a merge, project standards, badge status and MCP schema hints.
+A bridge between an agent session and Even Keel: context handoffs, chat messages mid-turn, permission questions, the check before a merge, project standards, rules files for the agents that do not load them, badge status and MCP schema hints.
 
 Context handoffs keep long sessions cheap. Every turn re-reads the whole context, so a session that goes through a loop of checks (test runs, debugging, screenshots) or the wrap-up (docs, review, merge) with a big context pays for it again and again. A fresh session that starts from a short note costs a fraction of that.
 

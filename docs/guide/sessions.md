@@ -75,7 +75,7 @@ A project's **Settings** → **Sessions** starts with a summary of what a sessio
 
 ## Rules files
 
-Claude Code has rules of its own: Markdown files it loads by itself, from `~/.claude/rules` for every project and from `.claude/rules` in the repository for one. A file that names masks in its `paths` comes when the session reads a file they fit, one without masks comes with every session.
+Rules files are Markdown files in Claude Code's format: from `~/.claude/rules` for every project and from `.claude/rules` in the repository for one. Claude Code loads them by itself; Codex, Copilot and OpenCode sessions get from Even Keel the ones their agent does not read. A file that names masks in its `paths` comes when the session first reads or edits a file they fit, one without masks comes with every session.
 
 Even Keel shows these files and holds a few switches for each. The shared ones are in the general **Settings** → **Sessions** → **Rules files**; a project's **Sessions** tab lists the same files, where it can change any switch for itself, and then its own ones. A changed switch is marked **own**, and a press of the mark takes the shared value back. Changes apply at once.
 
@@ -86,11 +86,13 @@ Even Keel shows these files and holds a few switches for each. The shared ones a
 
 A rule without masks has only **In force**. The text and the masks are changed in the file itself; to add a rule, put a file into one of the two folders, and commit it to the main branch when it is the project's.
 
-The switches act only on the Claude Code sessions Even Keel starts. A session you start by hand gets every rule, and other agents do not read these files.
+The switches act only on the sessions Even Keel starts, of any agent; a session you start by hand gets what its agent reads by itself. The shared rules come from the machine the session runs on. After a compaction of the context no rule is lost: those without masks stay, the others come again with the next such file.
+
+One exception: a project's own rule turned off still reaches Copilot, which reads `.claude/rules` by itself and cannot leave out a single file. To keep it from Copilot, move the file out of that folder.
 
 ## Standards
 
-A standard does for any document of the repository, and for every agent, what a [rules file](#rules-files) does for a file in Claude Code's own folders.
+A standard does for any document of the repository what a [rules file](#rules-files) does for a file in the `rules` folders.
 
 A rule that matters only for some files — how the screens look, how the API is written — need not sit in every session's instructions. Make it a standard: **Settings** → **Sessions** → **Standards** of a project ties a document of the repository to the files it guards, as masks from the repository's root (`**/*.tsx, web/**/*.css`), with exceptions (`**/*.test.*`).
 

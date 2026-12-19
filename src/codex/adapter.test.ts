@@ -104,7 +104,7 @@ describe('Codex usage', () => {
     const answers = await Promise.all([agent.usage!(home, AT), agent.usage!(home, AT)])
     expect(answers[0]).toMatchObject({ kind: 'limits', limits: { source: 'api', fiveHour: { usedPercentage: 12 } } })
     expect(answers[1]).toEqual(answers[0])
-    expect(refresh).toHaveBeenCalledExactlyOnceWith(expect.any(String), [], dir, { CODEX_HOME: dir }, [['account/read', { refreshToken: true }]])
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(expect.any(String), [], dir, { CODEX_HOME: dir, EVEN_KEEL_AGENT: 'codex' }, [['account/read', { refreshToken: true }]])
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     expect(fetchImpl.mock.calls[1]).toEqual(['https://chatgpt.com/backend-api/wham/usage', expect.objectContaining({
       headers: expect.objectContaining({ Authorization: 'Bearer renewed-access' }),
