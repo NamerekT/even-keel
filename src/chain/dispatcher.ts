@@ -2,6 +2,7 @@ import { taskMoves, type TaskMoves } from '../machine/tasks.js'
 import { englishOf, fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import type { SilentRestart } from '../sessions/silence.js'
 import { type Task } from '../tracker/model.js'
+import type { Answerable } from './answers.js'
 import { Arrangement } from './arrange.js'
 import { MainCarry } from './carry.js'
 import { Cleanups } from './cleanup.js'
@@ -34,6 +35,7 @@ import type { LandingFacts } from './landing-hold.js'
 import { Landings } from './landings.js'
 import { Reviews } from './reviews.js'
 import { excludes, isDone, isTerminal } from './rules.js'
+import { heldFacts, type AnswerWords } from './held.js'
 import { shelve } from './shelved.js'
 import { inTurn } from './start.js'
 import { followCurrent, launchNext, stopAfterTurn, type StepHost } from './step.js'
@@ -108,6 +110,10 @@ export class Dispatcher {
       work: () => this.work,
       setWork: (next) => {
         this.work = next
+      },
+      unskip: (project, task) => {
+        this.arrange.unskip(project, task)
+        this.changed()
       },
     })
     this.lists = new TaskLists(
@@ -416,7 +422,7 @@ export class Dispatcher {
     ask: string | null,
     takes = false,
     fresh = false,
-  ): { chain: ActiveChain | null; current: CurrentTask | null; session: HandoffSession; midTurn: boolean } {
+  ): Answerable {
     return this.talks.answerable(project, task, sessionId, ask, takes, fresh)
   }
 
@@ -429,9 +435,14 @@ export class Dispatcher {
     return (await this.main?.merged(project, task)) ?? false
   }
 
-  /** Invariant 1, exception 6: queues the user's answer and resolves to whether it reached the session. */
-  answer(project: string, task: string, sessionId: string, ask: string | null, prompt: string): Promise<boolean> {
-    return this.talks.answer(project, task, sessionId, ask, prompt)
+  /** Invariant 1, exception 6: queues the user's answer and resolves to whether it reached the session; `words` — `Talks.answer`. */
+  answer(project: string, task: string, sessionId: string, ask: string | null, prompt: string, words?: AnswerWords): Promise<boolean> {
+    return this.talks.answer(project, task, sessionId, ask, prompt, words)
+  }
+
+  /** By project and task, the answers kept for skipped tasks until the chain is back at them (BTN-2187). */
+  heldAnswers(): ReturnType<typeof heldFacts> {
+    return heldFacts(this.state)
   }
 
   /** Invariant 1, exception 16 (BTN-2024): the continue after a sign-in from the chat's card; `restart` — in a new process. */

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import type { EvenKeelState } from '../../../src/state.js'
 import { useLive } from '../live/context.js'
 import { waitingSessions } from '../state.js'
 import { quietTasks } from '../completion.js'
@@ -14,6 +15,12 @@ export interface TabBadge {
 const NAME = 'Even Keel'
 const ICON = '/favicon.svg'
 const DOT_FILL: Record<Dot, string> = { waiting: '#f0bd3c', error: '#ff5a4f' }
+
+/** The sessions that wait for the user; one whose answer is kept until its task's turn (BTN-2187) has it already. */
+export function waitingCount(state: EvenKeelState): number {
+  const answered = new Set(Object.values(state.chain.answers ?? {}).flatMap((tasks) => Object.keys(tasks)))
+  return waitingSessions(state.sessions, state.tasks, quietTasks(state)).filter((view) => !answered.has(view.task)).length
+}
 
 export function tabBadge(level: Level, waiting: number): TabBadge {
   const dot = level === 'error' ? 'error' : waiting > 0 ? 'waiting' : null
@@ -46,7 +53,7 @@ async function loadIcon(): Promise<string | null> {
 export function useTabBadge(now: Date): void {
   const { state, link } = useLive()
   const level = worstLevel(systemChecks(systemInput(state, link), now))
-  const { dot, title } = tabBadge(level, state === null ? 0 : waitingSessions(state.sessions, state.tasks, quietTasks(state)).length)
+  const { dot, title } = tabBadge(level, state === null ? 0 : waitingCount(state))
 
   useEffect(() => {
     document.title = title

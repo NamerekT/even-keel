@@ -79,7 +79,7 @@ export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatt
   const remoteUrl = block.session?.remoteUrl ?? null
   const account = block.session?.account == null ? '' : t.session.onlyIn(block.session.account)
   // The current session is read and answered in the chat window, opened from the actions.
-  const chat = (block.current || block.aside === true || block.loose === true) && block.session !== null
+  const chat = (block.current || block.aside === true || block.loose === true || block.held !== undefined) && block.session !== null
   const [chatting, setChat] = useState(false)
   const setChatting = (open: boolean) => {
     setChat(open)
@@ -216,8 +216,9 @@ function Actions({ block, task, scale, ci, chatting, onChat: setChatting, onCard
   const live = block.current ? session : null
   // A task that made way for the fix of main keeps its chat, shut until the chain takes it again.
   const aside = block.aside === true
-  // Once the chain stopped, the session that lives on is still answered from the chat.
-  const talking = live ?? (aside || block.loose === true ? session : null)
+  // Once the chain stopped, the session that lives on is still answered from the chat; a skipped one is too, and the
+  // answer waits for the chain to come back to the task (BTN-2187).
+  const talking = live ?? (aside || block.loose === true || block.held !== undefined ? session : null)
   // The task's close keeps the chat open on the last session, shut (`chatSessionOf`).
   const lastTalking = useRef(talking)
   if (talking !== null) lastTalking.current = talking
@@ -239,7 +240,8 @@ function Actions({ block, task, scale, ci, chatting, onChat: setChatting, onCard
   const offersRemote = !remoteOnNow && session?.remoteOff === 'disabled' && remoteAccount?.remoteOff === true
   const replacing = useHold(`${block.current}|${session?.sessionId ?? ''}`, REPLACE_WAIT_MS)
   const starting = replacing.on || (block.current && block.start !== null)
-  const waiting = !aside && talking?.lamp === 'waiting' && (!quietTasks(state).has(talking.task) || needsReply(talking))
+  const kept = block.held?.answer ?? null
+  const waiting = !aside && kept === null && talking?.lamp === 'waiting' && (!quietTasks(state).has(talking.task) || needsReply(talking))
   // Why "New session" and "Skip" cannot be pressed now and when they can, for their tips.
   const wait =
     replacing.on || block.start?.phase === 'handover'
@@ -276,7 +278,7 @@ function Actions({ block, task, scale, ci, chatting, onChat: setChatting, onCard
           <button
             type="button"
             className={`button button--primary${waiting ? ' panel__chat--waiting' : ''}`}
-            title={aside ? t.session.chat.aside : waiting ? t.session.chat.waiting : t.session.chat.idle}
+            title={aside ? t.session.chat.aside : kept !== null ? t.session.chat.kept : waiting ? t.session.chat.waiting : t.session.chat.idle}
             onClick={() => setChatting(true)}
           >
             {t.session.chat.open}
@@ -369,6 +371,7 @@ function Actions({ block, task, scale, ci, chatting, onChat: setChatting, onCard
               task: body.task,
               session: chatSession,
               aside,
+              ...(block.held !== undefined && { held: block.held }),
               renews: live !== null,
               accepts,
               scale,

@@ -7,6 +7,7 @@ export { chatHandover, sessionStart, type ChatHandover, type SessionStart, type 
 export { accountBadge, entryBadge, headerAccounts, loginLeft, loginEndsFrom, loginWindowTip, limitedUntil, canWork, accountOrder, type AccountBadge } from './account-state.js'
 import type { ActiveChain, CurrentTask, ProjectOrder, ReviewView } from '../../src/chain/dispatcher.js'
 import { fixNameOf, fixTaskOf, isCarryName, isFixName, isOwnName, liveFixId, projectOfFix, releaseOfCarry } from '../../src/chain/fix.js'
+import type { HeldFacts } from '../../src/chain/held.js'
 import type { FixEpisode, TaskSession } from '../../src/chain/launches.js'
 import { ancestorsOf, chainOrder, nextTask, precedence, withWaiting } from '../../src/chain/order.js'
 import type { LimitSpent } from '../../src/chain/limitNotice.js'
@@ -109,6 +110,11 @@ export interface ChainBlock {
   aside?: true
   /** The chain is stopped and the task's session lives on: the chat still answers it. */
   loose?: true
+  /**
+   * The chain runs another task while this skipped one's session lives (BTN-2187): the chat takes its answer, kept until
+   * the chain is back at the task. `answer` — what it keeps already.
+   */
+  held?: { answer: HeldFacts | null }
   /** The row of a fix of a red main that is over. */
   fix?: FixEpisode
   /** The task is out of the chain, waiting on its pull request. */
@@ -567,6 +573,8 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
     const pinWait = state.pinWaits?.[project]?.[id]
     const stranded = lane === undefined ? state.stranded?.[project]?.[id] : undefined
     const lamp = taskLamp(task, session, refused.has(id), limitHeld(lanes, id), landing.has(id))
+    const answer = state.chain.answers?.[project]?.[id]
+    const held = active !== undefined && lane === undefined && session !== null && session.lamp !== 'finished' && (skipped.has(id) || answer !== undefined)
     const left = (state.chain.leftovers[project] ?? []).filter((each) => each.task === id)
     const work = shownWork(state, project, id)
     // The settings may have changed since: a task under way or closed ran on its session's agent (BTN-2114).
@@ -604,7 +612,7 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
       ...(id === active?.interrupted?.task && { interrupted: true as const }),
       ...(lane?.paused === true && lamp === 'stopped' && { halted: true as const }),
       ...(landing.has(id) && { landing: true as const }),
-      ...(id === next && session !== null && session.lamp !== 'finished' && { aside: true as const }),
+      ...(held ? { held: { answer: answer ?? null } } : id === next && session !== null && session.lamp !== 'finished' && { aside: true as const }),
       ...(active === undefined && session !== null && session.lamp !== 'finished' && { loose: true as const }),
       ...(reviews.has(id) && { review: reviews.get(id)! }),
       ...(work !== null && { work, ...(isClosedLamp(lamp) && { leftovers: left.map((each) => each.notice) }) }),

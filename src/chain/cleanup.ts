@@ -2,6 +2,7 @@ import { isOwnName } from './fix.js'
 import { transientFailure } from '../git/sync.js'
 import type { FinishOutcome } from '../git/types.js'
 import { englishOf, notice, noticeOf, type Notice } from '../notice/notice.js'
+import { takeHeld } from './held.js'
 import { dropLanding } from './landings.js'
 import type { MainCheck } from './maincheck.js'
 import type { ActiveChain, ChainState, DispatcherDeps, PullCleanup } from './model.js'
@@ -78,13 +79,18 @@ export class Cleanups {
   keepReleased(project: string, released: string[]): void {
     if (released.length === 0) delete this.state.released[project]
     else this.state.released[project] = released
-    const shelved = this.state.shelved[project]?.filter((each) => released.includes(each.task)) ?? []
+    // A kept answer outlives its task's turn as the current one: it goes with its delivery or the cleanup (BTN-2187).
+    const shelved = this.state.shelved[project]?.filter((each) => each.answer !== undefined || released.includes(each.task)) ?? []
     if (shelved.length === 0) delete this.state.shelved[project]
     else this.state.shelved[project] = shelved
     for (const map of [this.done, this.parents]) {
       const ids = map.get(project)
       for (const id of ids ?? []) if (!released.includes(id)) ids!.delete(id)
     }
+  }
+
+  private dropAnswer(project: string, task: string): void {
+    if (takeHeld(this.state, project, task) !== undefined) this.deps.log(`chain: ${task} is over: the kept answer of the user goes to no session`)
   }
 
   async sweep(): Promise<void> {
@@ -151,6 +157,7 @@ export class Cleanups {
     const outcome = await this.cleanUp(project, task, this.reviews.cleanupOf(project, task))
     if (outcome === 'away') return false
     this.reviews.closedUp(project, task)
+    this.dropAnswer(project, task)
     dropLanding(this.state, project, task)
     this.syncRetries.delete(retryKey(project, outcome.machine))
     if (outcome.syncError !== null && retryable(outcome.syncError)) {
@@ -222,6 +229,7 @@ export class Cleanups {
     const outcome = await this.cleanUp(project, task, pull)
     if (outcome === 'away') return false
     this.keepOutcome(project, task, outcome)
+    this.dropAnswer(project, task)
     this.keepReleased(project, this.released(project).filter((id) => id !== task))
     return true
   }

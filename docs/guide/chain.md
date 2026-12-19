@@ -169,7 +169,7 @@ For when nobody will answer — the **Unattended** switch right under **Theme** 
 
 - Sessions are told to ask nothing and do all that does not depend on an answer. A task that cannot go on without one is parked: committed on its branch, unmerged, the question left in the task, the task moved to Backlog. In a [project without git](#a-project-without-git) a parked task leaves the folder's files as they are.
 - A session that sits 10 minutes without the task done is skipped, and the session of a done task that stays busy for 10 quiet minutes is no longer waited for, so one stuck session does not stop the whole run.
-- A task skipped this way is in the [event log](page.md#the-event-log) with how its session's last message begins, and your [notification channels](remote.md) get it too; during quiet hours it waits for their digest. The session stays as it is: answer it in its chat.
+- A task skipped this way is in the [event log](page.md#the-event-log) with how its session's last message begins, and your [notification channels](remote.md) get it too; during quiet hours it waits for their digest. The session stays as it is: answer it in its chat. While the chain is on another task, the answer is kept, the task goes back into the chain, and the session gets the answer when its turn comes.
 
 ## A project without git
 

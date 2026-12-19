@@ -11,6 +11,7 @@ import type { MainFix } from './mainfix.js'
 import type { MainWait } from './mainwait.js'
 import type { ActiveChain, ChainState, CurrentTask, DispatcherDeps, ReleaseReason } from './model.js'
 import { openBlockers } from './order.js'
+import { answerForNew, followHeld, heldAnswer, takeHeld } from './held.js'
 import { resolvingLanding } from './landing-hold.js'
 import { dropLanding, type Landings } from './landings.js'
 import type { LaunchPauses } from './pauses.js'
@@ -142,6 +143,8 @@ export async function followCurrent(host: StepHost, chain: ActiveChain, current:
   const blockers = openBlockers([...tasks, ...(lists.waiting.get(chain.project) ?? [])], task)
   if (blockers.length > 0 && !deps.machine.busy(task)) {
     host.release(chain, 'postpone', blockers)
+  } else if (await followHeld(state, deps, handovers, chain, current)) {
+    return moved() ? 'again' : 'end'
   } else if (
     (await landings.follow(chain, current)) ||
     moved() ||
@@ -238,22 +241,28 @@ export async function launchNext(host: StepHost, chain: ActiveChain, tasks: Task
   const found = deps.machine.liveSession(task)
   // A fix or carry session the user skipped lives on under the name of the next one, which starts a session of its own.
   const live = own !== undefined && found !== undefined && wasSkipped(state, chain.project, task, found) ? undefined : found
-  const returned = own === undefined && live !== undefined ? returnedSession(state, deps, chain.project, task, live) : undefined
-  if (live !== undefined && returned === undefined) {
+  const answer = own === undefined ? heldAnswer(state, chain.project, task) : undefined
+  const returned = own === undefined && live !== undefined && answer === undefined ? returnedSession(state, deps, chain.project, task, live) : undefined
+  // The answer kept for the session resumes it (BTN-2187): as a handover, only once its account may work.
+  const resumes = answer !== undefined && live !== undefined && !deps.machine.midTurn(task)
+  const adopt = () => {
     delete chain.limitUntil
     delete chain.modelWeek
     delete chain.slotWait
     delete chain.packagesWait
     delete chain.ciWait
     delete chain.limitsWait
-    host.take(chain, { task, sessionId: live, since })
+    host.take(chain, { task, sessionId: live!, since })
     deps.save(state)
+  }
+  if (live !== undefined && returned === undefined && !resumes) {
+    adopt()
     // The feedback on the task's pull request goes to the session at once.
     if (own === undefined && reviews.feedbackOf(chain.project, task) !== undefined) return 'again'
     return 'end'
   }
 
-  const left = own === undefined && live === undefined ? unchanged.left(chain.project, task) : undefined
+  const left = own === undefined && live === undefined && answer === undefined ? unchanged.left(chain.project, task) : undefined
   if (left !== undefined) {
     deps.log(`chain: ${task} is not started again: its session ${left} is over and its last turn ended with the mark`)
     host.take(chain, { task, sessionId: left, since })
@@ -262,7 +271,7 @@ export async function launchNext(host: StepHost, chain: ActiveChain, tasks: Task
   }
 
   // A handover keeps the task's place and branch: like a relay after a limit, it does not wait for main.
-  if (fix === undefined && returned === undefined && waits.heldByMain(chain, task, listed)) return 'end'
+  if (fix === undefined && returned === undefined && !resumes && waits.heldByMain(chain, task, listed)) return 'end'
 
   const blocked = pauses.block(chain.project, task, machine)
   if (blocked !== undefined) {
@@ -278,8 +287,13 @@ export async function launchNext(host: StepHost, chain: ActiveChain, tasks: Task
   }
   runsWaits.delete(chain)
 
-  if (own === undefined && returned === undefined && moveOffLimit(state, deps, chain, task)) return 'again'
+  if (own === undefined && returned === undefined && !resumes && moveOffLimit(state, deps, chain, task)) return 'again'
   if (pauses.waits(chain, task, fix !== undefined)) return 'end'
+
+  if (resumes) {
+    adopt()
+    return 'again'
+  }
 
   if (returned !== undefined) {
     delete chain.limitUntil
@@ -310,8 +324,11 @@ export async function launchNext(host: StepHost, chain: ActiveChain, tasks: Task
   host.take(chain, starting)
   deps.save(state)
   const feedback = own === undefined ? (reviews.feedbackOf(chain.project, task) ?? reviews.closedNoteOf(chain.project, task)) : undefined
-  await startTask(state, deps, chain, starting, fix, carry, feedback,
-    () => reviews.delivered(chain.project, task), (failure) => host.halt(chain, failure))
+  const told = answer === undefined ? undefined : answerForNew(deps, task, answer)
+  await startTask(state, deps, chain, starting, { fix, carry, feedback, answer: told }, (failure) => host.halt(chain, failure), () => {
+    if (feedback !== undefined) reviews.delivered(chain.project, task)
+    if (told !== undefined) takeHeld(state, chain.project, task)
+  })
   return 'end'
 }
 

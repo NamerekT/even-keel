@@ -188,6 +188,7 @@ const context = {
   get forwards() { return forwards },
   // Not a getter: a handler wired before `getState` is declared may pass it on during the start (EKR-52).
   getState: () => getState(),
+  get giveBackAnswer() { return giveBackAnswer },
   get goOnWith() { return goOnWith },
   get hasAccount() { return hasAccount },
   get homeOf() { return homeOf },
@@ -702,7 +703,7 @@ const turnPort = turnPortOf<TurnReads>({
   sessionMachine: (sessionId) => machineLink.sessionMachine(sessionId),
   own: () => machineLink.own(),
 })
-const { mailRelay, answerSession } = createChat({
+const { mailRelay, answerSession, giveBack: giveBackAnswer } = createChat({
   dispatcher,
   // A reply acts on what the session is doing now: read whole, never a fresh enough mirror.
   catchUp: async () => machineLink.port.catchUp?.(true),

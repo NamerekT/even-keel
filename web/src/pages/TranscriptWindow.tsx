@@ -20,6 +20,7 @@ import { Loader } from '../ui/Loader.js'
 import { stillMotion } from '../ui/landing.js'
 import { useLoader, type LoaderPhase } from '../ui/loaderPhase.js'
 import type { ChatHandover } from '../sessionStart.js'
+import type { ChainBlock } from '../state.js'
 import { useHandover } from './useHandover.js'
 import { PullButton } from '../ui/PullChip.js'
 import { CloseIcon, OpenOutIcon, SidebarIcon } from '../ui/icons.js'
@@ -72,6 +73,8 @@ export interface ChatTarget {
   session: SessionView
   /** The task made way for the fix of a red main: the chat shows its question and takes no answer until the chain is back. */
   aside: boolean
+  /** The task is skipped while the chain runs another one: the answer is kept for its turn (BTN-2187, `ChainBlock.held`). */
+  held?: ChainBlock['held']
   /** The session is the current one of a running chain: a reply to it may go to a new session instead (BTN-757). */
   renews: boolean
   /** "Accept as answer" is offered under the field (BTN-885, `offersAccept`). */
@@ -688,6 +691,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 closed={task?.closed === true}
                 session={chat.session}
                 aside={chat.aside}
+                held={chat.held}
                 renews={chat.renews}
                 accepts={chat.accepts === true}
                 mail={chat.mail}

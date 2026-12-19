@@ -1,3 +1,4 @@
+import { heldAnswer } from './held.js'
 import type { ChainState, CurrentTask, DispatcherDeps, ReleaseReason, ReturnReason } from './model.js'
 import type { HandoffSession } from './relay.js'
 import { PROMPTS } from './prompts.js'
@@ -10,9 +11,10 @@ type ShelfDeps = Pick<DispatcherDeps, 'machine' | 'now' | 'promptLanguage'>
 export function shelve(state: ChainState, deps: ShelfDeps, project: string, current: CurrentTask, reason?: ReleaseReason, blockers: string[] = []): void {
   const { task, sessionId } = current
   if (sessionId === null || deps.machine.asked(task) !== null) return
+  const answer = heldAnswer(state, project, task)
   const shelved = (state.shelved[project] ?? []).filter((each) => each.task !== task)
   state.shelved[project] = [...shelved, { task, sessionId, at: deps.now().toISOString(),
-    ...(reason === undefined ? {} : { reason }), ...(blockers.length === 0 ? {} : { blockers: [...blockers] }),
+    ...(reason === undefined ? {} : { reason }), ...(blockers.length === 0 ? {} : { blockers: [...blockers] }), ...(answer === undefined ? {} : { answer }),
   }]
 }
 

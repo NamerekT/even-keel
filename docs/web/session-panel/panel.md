@@ -37,6 +37,7 @@ BTN-101; invariant 1, exception 6. The chat is `TranscriptWindow` with a `chat` 
 - **The button.** The session panel of the chain's current task has a "Chat" button instead of "Open"; it is amber (`panel__chat--waiting`, the colour of `--lamp-waiting`) while the session waits for a reply. A press on the Activity feed opens the chat too.
 - **Where there is no chat.** The read-only whole transcript is what the feed opens only where there is no chat: past sessions (`SessionWindow`) and blocks other than the current one — writing to a past session would fork the work.
 - **During a fix of main.** While the fix session of a red main leads the chain (BTN-119), the task the chain takes next keeps the "Chat" button for its live session (`ChainBlock.aside`, `chainBlocks`), not amber, and the chat is locked with the hint that the reply waits for the fix: `Dispatcher.answerable` takes answers only for the current task, and the session is not answered from the page before the chain is back to it.
+- **A skipped task.** While the chain runs another task, a skipped one keeps the button for its live session too (`ChainBlock.held`, BTN-2187), amber until an answer is kept; the tip then says so. The chat takes the answer for the task's turn ([A kept answer](../../chain/unattended.md#a-kept-answer-btn-2187)), and the tab's count of waiting sessions leaves it out (`waitingCount`).
 
 ### The feed
 

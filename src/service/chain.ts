@@ -71,6 +71,7 @@ export type ChainContext = Pick<ServiceContext,
   | 'dispatcher'
   | 'eventLog'
   | 'getState'
+  | 'giveBackAnswer'
   | 'goOnWith'
   | 'homeOf'
   | 'homes'
@@ -252,6 +253,7 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
       return project !== undefined && ctx.configStore.current.settings[project]?.continueCutOff === true
     },
     refresh: async (project) => void (await ctx.refreshProject(project)),
+    giveBack: (project, task, sessionId, { text, files }) => void ctx.giveBackAnswer(project, task, sessionId, text, files),
     log: (message) => console.log(message),
     reviews: reviewDeps({
       gitlabUrls: () => gitlabUrls(ctx.profiles.current().profiles),

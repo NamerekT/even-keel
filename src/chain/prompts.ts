@@ -127,6 +127,8 @@ export interface PromptTexts {
   project: (text: string) => string
   why: Record<HandoffReason, string>
   blockersClosed: (blockers: string[]) => string
+  /** The user's answer to a session that is gone by the time the chain is back at its task (BTN-2187). */
+  heldAnswer: (question: string | null, answer: string) => string
   workdir: (path: string) => string
   transcript: (path: string) => string
   /** The previous session by its id for the logbook package's tools (BTN-1781), in place of its transcript's path. */
@@ -316,6 +318,10 @@ export const PROMPTS: Record<Language, PromptTexts> = {
       unskipped: 'Продолжение: задачу отпустили через «Пропустить», теперь вернули в цепочку. Прошлая сессия закончила ход и остановлена; продолжи её работу с передачей.',
     },
     blockersClosed: (blockers) => fill`Закрытые блокеры: ${blockers.join(', ')}. Прочитай описание задачи и результаты этих блокеров перед продолжением.`,
+    heldAnswer: (question, answer) =>
+      question === null
+        ? fill`Прошлая сессия по этой задаче ждала ответа пользователя, её больше нет. Ответ пользователя — работай с ним, заново не спрашивай:\n${answer}`
+        : fill`Прошлая сессия по этой задаче ждала ответа пользователя, её больше нет. Её последнее сообщение:\n${question}\n\nОтвет пользователя — работай с ним, заново не спрашивай:\n${answer}`,
     workdir: (path) => fill`- Рабочая папка: ${path} — работай в ней, новый worktree не создавай.`,
     transcript: (path) => fill`- Транскрипт прошлой сессии: ${path} — целиком не читай, ищи в нём grep, если чего-то не хватает.`,
     logbook: (sessionId, machine) =>
@@ -508,6 +514,10 @@ export const PROMPTS: Record<Language, PromptTexts> = {
       unskipped: 'Continuation: the task was released with Skip and has now been returned to the chain. The previous session ended its turn and is stopped; continue its work from the handoff.',
     },
     blockersClosed: (blockers) => fill`Closed blockers: ${blockers.join(', ')}. Read the task description and these blockers\' results before continuing.`,
+    heldAnswer: (question, answer) =>
+      question === null
+        ? fill`The previous session on this task waited for the user's answer and is gone. The user's answer — work by it, do not ask again:\n${answer}`
+        : fill`The previous session on this task waited for the user's answer and is gone. Its last message:\n${question}\n\nThe user's answer — work by it, do not ask again:\n${answer}`,
     workdir: (path) => fill`- Working folder: ${path} — work in it, do not create a new worktree.`,
     transcript: (path) => fill`- Transcript of the previous session: ${path} — do not read it whole; grep it if something is missing.`,
     logbook: (sessionId, machine) =>

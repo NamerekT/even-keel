@@ -549,6 +549,13 @@ export function createFakeSource(search: string): LiveSource {
       },
     ]
   }
+  if ((params.get('chain') === 'held' || params.get('chain') === 'heldAnswer') && current.state !== null) {
+    const asking = { ...session('ABC-9', 64_000, 'waiting'), waitingFor: null, asking: true, lastActivityAt: ago(80), cache: { ttl: '5m' as const, until: ago(70) } }
+    current.state.sessions = [...current.state.sessions.filter((each) => each.task !== 'ABC-9'), asking]
+    current.state.taskSessions['ABC-9'] = [{ sessionId: asking.sessionId, at: ago(120), how: 'launch', resumed: 0, answers: 0 }]
+    if (params.get('chain') === 'held') current.state.chain.skipped = { ABC: ['ABC-9'] }
+    else current.state.chain.answers = { ABC: { 'ABC-9': { at: ago(12), text: 'Возьми планировщик задач: служба Windows нужна только на сервере.' } } }
+  }
   if (params.get('chain') === 'leftover' && current.state !== null) {
     current.state.chain.leftovers = {
       ABC: [

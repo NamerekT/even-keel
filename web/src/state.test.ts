@@ -1074,6 +1074,34 @@ describe('chainBlocks', () => {
     expect(loose(stateOf({ tasks, sessions, chain: chain({ active: running('ABC-1', true), projects }) }))).toEqual([])
   })
 
+  describe('a skipped task while the chain runs another one (BTN-2187)', () => {
+    const tasks = [task('ABC-1', 'Active'), task('ABC-2', 'ToDo'), task('ABC-3', 'ToDo')]
+    const projects = { ABC: { order: ['ABC-1', 'ABC-2', 'ABC-3'], waiting: [], backlog: [], error: null } }
+    const sessions = [view('ABC-1', 'working', null), view('ABC-2', 'waiting', null), view('ABC-3', 'finished', null)]
+    const skipped = { ABC: ['ABC-2', 'ABC-3'] }
+    const heldOf = (patch: Parameters<typeof chain>[0]) =>
+      Object.fromEntries(chainBlocks(stateOf({ tasks, sessions, chain: chain({ projects, ...patch }) }), 'ABC').flatMap((block) => (block.held === undefined ? [] : [[block.id, block.held]])))
+
+    it('is answered from the chat while its session lives', () => {
+      expect(heldOf({ active: running('ABC-1'), skipped })).toEqual({ 'ABC-2': { answer: null } })
+      expect(heldOf({ skipped })).toEqual({})
+      expect(heldOf({ active: running('ABC-1') })).toEqual({})
+    })
+
+    it('carries the answer kept for it, skipped or not', () => {
+      const answer = { at: '2026-01-01T10:00:00.000Z', text: 'Take the first' }
+      expect(heldOf({ active: running('ABC-1'), answers: { ABC: { 'ABC-2': answer } } })).toEqual({ 'ABC-2': { answer } })
+      expect(heldOf({ active: running('ABC-2'), answers: { ABC: { 'ABC-2': answer } } })).toEqual({})
+    })
+
+    it('takes an addition to its answer while the fix of main leads the chain', () => {
+      const answer = { at: '2026-01-01T10:00:00.000Z', text: 'Take the first' }
+      const blocks = chainBlocks(stateOf({ tasks: tasks.slice(1), sessions, chain: chain({ projects, active: running('ABC-FIX'), answers: { ABC: { 'ABC-2': answer } } }) }), 'ABC')
+      expect(blocks.find((block) => block.id === 'ABC-2')).toMatchObject({ held: { answer } })
+      expect(blocks.find((block) => block.id === 'ABC-2')?.aside).toBeUndefined()
+    })
+  })
+
   it('shows the session at work while the answer goes to it, not stopped by the delivery', () => {
     const tasks = [task('ABC-1', 'Active')]
     const projects = { ABC: { order: ['ABC-1'], waiting: [], backlog: [], error: null } }

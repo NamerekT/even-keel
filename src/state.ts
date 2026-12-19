@@ -4,6 +4,7 @@ import type { AccountView } from './account/model.js'
 import type { LinkedNames, ModelLacks } from './agent/model-links.js'
 import type { BadgeStatus } from './badge/status.js'
 import type { ActiveChain, Leftover, ProjectOrder } from './chain/dispatcher.js'
+import type { HeldFacts } from './chain/held.js'
 import type { LandingFacts } from './chain/landing-hold.js'
 import type { LimitSpent } from './chain/limitNotice.js'
 import type { FixEpisode, LaunchDay, TaskSession } from './chain/launches.js'
@@ -406,6 +407,8 @@ export interface EvenKeelState {
     leftovers: Record<string, Leftover[]>
     /** By project, its landings not gone through yet (BTN-1582), without the message for the session; none — no key. */
     landings?: Record<string, LandingFacts[]>
+    /** By project and task, the user's answers kept until the chain is back at the task (BTN-2187); none — absent. */
+    answers?: Record<string, Record<string, HeldFacts>>
   }
   /** The tasks of every project with its project: a task of a tracker project two projects share is here for each. */
   tasks: ProjectTask[]

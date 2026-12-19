@@ -1,6 +1,7 @@
 import { englishOf, fail, noticeOf } from '../notice/notice.js'
 import type { SilentRestart } from '../sessions/silence.js'
-import { acceptable, answerable } from './answers.js'
+import { acceptable, answerable, type Answerable } from './answers.js'
+import { holdAnswer, restoreHeld, takeHeld, withHeld, type AnswerWords } from './held.js'
 import type { TaskMoves as Handovers } from '../machine/tasks.js'
 import type { ReplyFrom } from '../machine/port.js'
 import { PROMPTS } from './prompts.js'
@@ -8,7 +9,6 @@ import { answeredLanding } from './landings.js'
 import { requireLimit } from './limitNotice.js'
 import type { ActiveChain, ChainState, CurrentTask, DispatcherDeps } from './model.js'
 import type { LaunchPauses } from './pauses.js'
-import type { HandoffSession } from './relay.js'
 import { guardRestart } from './restartGuard.js'
 import type { Unchanged } from './unchanged.js'
 
@@ -29,6 +29,8 @@ export interface TalkHost {
   /** The dispatcher's work in turn: what the user asks for runs after the step under way. */
   work: () => Promise<void>
   setWork: (next: Promise<void>) => void
+  /** Takes the skip off the task, saves the state and steps the chains. */
+  unskip: (project: string, task: string) => void
 }
 
 /** What the user does to the session of a chain's task from the page: a new session, an answer, "Accept as answer". */
@@ -72,7 +74,7 @@ export class Talks {
    * (`null` — on none, the turn ended in plain text). With `takes` — the session takes a message mid-turn, by its
    * mailbox (BTN-181) or straight in (BTN-291) — a plain message to a working session passes as `midTurn`: nothing is
    * launched. `fresh` — the answer goes to a new session: the account selected for the task must take it, not the
-   * session's own (BTN-1396).
+   * session's own (BTN-1396). A skipped task whose chain runs another one passes as `held` (BTN-2187).
    */
   answerable(
     project: string,
@@ -81,12 +83,23 @@ export class Talks {
     ask: string | null,
     takes = false,
     fresh = false,
-  ): { chain: ActiveChain | null; current: CurrentTask | null; session: HandoffSession; midTurn: boolean } {
+  ): Answerable {
     return answerable(this.state, this.deps, project, task, sessionId, ask, takes, fresh)
   }
 
-  /** Invariant 1, exception 6: queues the user's answer and resolves to whether it reached the session. */
-  answer(project: string, task: string, sessionId: string, ask: string | null, prompt: string): Promise<boolean> {
+  /**
+   * Invariant 1, exception 6: queues the user's answer and resolves to whether it reached the session. With `words` the
+   * answer to a skipped task whose chain runs another one is kept for the task's turn (BTN-2187), `true` at once.
+   */
+  answer(project: string, task: string, sessionId: string, ask: string | null, prompt: string, words?: AnswerWords): Promise<boolean> {
+    const { held, session } = this.answerable(project, task, sessionId, ask)
+    if (held && words !== undefined) {
+      const question = ask === null ? (session.lastMessage?.trim() ?? null) : null
+      holdAnswer(this.state, project, task, { sessionId, ask, prompt, text: words.text, files: words.files, question, at: this.deps.now().toISOString() })
+      this.deps.log(`chain: ${task}: the user's answer is kept until the chain is back at the task`)
+      this.host.unskip(project, task)
+      return Promise.resolve(true)
+    }
     return this.reply(project, task, sessionId, ask, prompt, true)
   }
 
@@ -110,17 +123,27 @@ export class Talks {
   }
 
   private reply(project: string, task: string, sessionId: string, ask: string | null, prompt: string, user: ReplyFrom, shell = false): Promise<boolean> {
-    const { chain, current, session } = this.answerable(project, task, sessionId, ask, shell)
+    const { chain, current, session, held } = this.answerable(project, task, sessionId, ask, shell)
+    if (held) throw fail('chain.notCurrent', { task })
     const delivery = this.host.work().then(async () => {
       // The step it waited behind may have closed the task, whose cleanup takes the folder the session resumes in (BTN-1331).
       if (await this.host.closed(project, task)) {
         this.deps.log(`chain: ${task}: the answer did not reach the session ${sessionId}: the task is over for the chain`)
         return false
       }
-      if (chain === null || current === null) return this.handovers.deliverLoose(project, task, session, prompt, user)
-      answeredLanding(this.state, project, task)
-      this.unhold(chain)
-      return this.handovers.deliver(chain, current, session, prompt, ask, 'answer', user)
+      const kept = user === true ? takeHeld(this.state, project, task) : undefined
+      const whole = withHeld(kept, prompt)
+      const reached = await (() => {
+        if (chain === null || current === null) return this.handovers.deliverLoose(project, task, session, whole, user)
+        answeredLanding(this.state, project, task)
+        this.unhold(chain)
+        return this.handovers.deliver(chain, current, session, whole, ask, 'answer', user)
+      })()
+      if (kept !== undefined) {
+        if (!reached) restoreHeld(this.state, project, task, kept)
+        this.deps.save(this.state)
+      }
+      return reached
     })
     this.host.setWork(delivery.then(() => {}))
     return delivery

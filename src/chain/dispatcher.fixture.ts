@@ -196,6 +196,8 @@ export function setup(options: SetupOptions = {}) {
   /** What a read of the tracker out of turn (`refresh`) hands over, by project; none — the tracker does not answer. */
   const tracker: Record<string, Task[]> = {}
   const refreshed: string[] = []
+  /** The kept answers given back to the chat. */
+  const returned: { project: string; task: string; sessionId: string; text: string; files: string[] }[] = []
   let counter = 0
   const capacity = { parallel: options.parallel ?? 1 }
   const state = options.state ?? emptyChainState()
@@ -321,6 +323,7 @@ export function setup(options: SetupOptions = {}) {
       const tasks = tracker[project]
       if (tasks !== undefined) dispatcher.setTasks(project, tasks)
     },
+    giveBack: (project, id, sessionId, { text, files }) => returned.push({ project, task: id, sessionId, text, files }),
     log: (message) => log.push(message),
     ...(options.main === undefined ? {} : { main: options.main }),
     ...(options.reviews === undefined ? {} : { reviews: options.reviews, pullRequests: () => true }),
@@ -361,5 +364,6 @@ export function setup(options: SetupOptions = {}) {
     capacity,
     tracker,
     refreshed,
+    returned,
   }
 }

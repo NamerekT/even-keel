@@ -178,4 +178,32 @@ describe("a session's question end to end", { timeout: scaled(60_000) }, () => {
     await run.until(() => closing() !== null, 'the skip closed')
     expect(closing()).toEqual({ how: 'answered' })
   })
+
+  it('keeps the answer to a skipped task while another one runs and gives it to the same session after that (BTN-2187)', async () => {
+    run.board.add('ABC-1')
+    run.board.add('ABC-2')
+    run.agent.script('ABC-1', ends({ say: 'Which one do I take?' }), commitAndMerge('first.txt'))
+    run.agent.script('ABC-2', ends({ say: 'And here?' }), commitAndMerge('second.txt'))
+    const kept = () => run.service.getState().chain.answers?.[PROJECT_ID]?.['ABC-1']
+    const answer = (task: string, text: string) =>
+      run.post('session/answer', { project: PROJECT_ID, task, sessionId: run.agent.sessionsOf(task)[0]!.sessionId, ask: null, answers: {}, text })
+    await run.start()
+    await run.post('chain/unattended', { on: true })
+    await run.startChain(PROJECT_ID)
+    await run.until(() => launches().some((call) => call.task === 'ABC-2'), 'ABC-2 launched after the skip', { step: 5_000, limitMs: 15 * 60_000 })
+    await run.until(() => run.agent.sessionsOf('ABC-2')[0]?.state === 'done', 'the turn of ABC-2 ended')
+
+    await answer('ABC-1', 'The first one')
+    expect(kept()).toMatchObject({ text: 'The first one' })
+    await run.pass(60_000)
+    expect(resumes()).toEqual([])
+
+    await answer('ABC-2', 'Any')
+    await run.until(() => run.board.status('ABC-2') === 'Done', 'ABC-2 done')
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+    expect(kept()).toBeUndefined()
+    expect(resumes().map((call) => call.task)).toEqual(['ABC-2', 'ABC-1'])
+    expect(resumes()[1]).toMatchObject({ sessionId: run.agent.sessionsOf('ABC-1')[0]!.sessionId, prompt: expect.stringContaining('The first one') })
+    expect(launches().map((call) => call.task)).toEqual(['ABC-1', 'ABC-2'])
+  })
 })

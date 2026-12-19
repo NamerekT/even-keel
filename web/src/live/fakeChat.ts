@@ -309,6 +309,9 @@ export function fakeAnswer(state: EvenKeelState, body: Record<string, unknown>):
     return { ...state, mailbox: { ...state.mailbox, [view.sessionId]: { ...box, mail: [...box.mail, mail] } } }
   }
   if (view.lamp === 'working') throw fail('answer.busy', { task })
+  const project = String(body.project)
+  const chain = state.chain.active.find((each) => each.project === project)
+  if (chain !== undefined && chain.current?.task !== task) return keepAnswer(state, project, task, String(body.text))
   const working = { ...view, lamp: 'working' as const, asking: false, ask: null, waitingFor: null, apiError: null, apiErrorKind: null }
   const dismissed = withMail(state, view.sessionId, (each) => (each.fate === 'returned' ? { ...each, fate: 'dismissed' } : each))
   const active = dismissed.chain.active.map((chain) => {
@@ -317,6 +320,16 @@ export function fakeAnswer(state: EvenKeelState, body: Record<string, unknown>):
     return { ...chain, current }
   })
   return { ...dismissed, chain: { ...dismissed.chain, active }, sessions: state.sessions.map((each) => (each === view ? working : each)) }
+}
+
+/** The chain runs another task: the answer is kept for this one's turn, which takes its skip off (BTN-2187). */
+function keepAnswer(state: EvenKeelState, project: string, task: string, text: string): EvenKeelState {
+  const { [project]: skipped = [], ...rest } = state.chain.skipped
+  const left = skipped.filter((id) => id !== task)
+  const kept = state.chain.answers?.[project]
+  const whole = [kept?.[task]?.text, text].filter((each) => each !== undefined && each !== '').join('\n\n')
+  const answers = { ...state.chain.answers, [project]: { ...kept, [task]: { at: new Date().toISOString(), text: whole } } }
+  return { ...state, chain: { ...state.chain, skipped: left.length === 0 ? rest : { ...rest, [project]: left }, answers } }
 }
 
 /** The fake hook: every message that waits is taken after a tool call. */

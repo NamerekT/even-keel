@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { badgedIcon, iconUrl, tabBadge } from './tabBadge.js'
+import { createFakeSource } from '../live/fake.js'
+import { badgedIcon, iconUrl, tabBadge, waitingCount } from './tabBadge.js'
+
+describe('waitingCount', () => {
+  it('leaves out a session whose answer is kept until its task’s turn (BTN-2187)', () => {
+    const count = (search: string) => waitingCount(createFakeSource(search).snapshot().state!)
+    expect(count('?chain=held') - count('?chain=heldAnswer')).toBe(1)
+  })
+})
 
 describe('tabBadge', () => {
   it('shows nothing when all is well and nobody waits', () => {

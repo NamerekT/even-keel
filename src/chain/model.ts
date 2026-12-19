@@ -247,6 +247,24 @@ export interface Shelved {
   /** Absent for a task that left for an inactive status, including older records. */
   reason?: ReleaseReason
   blockers?: string[]
+  /** The user's answer to the session, kept until the chain is back at the task (BTN-2187). */
+  answer?: HeldAnswer
+}
+
+/** The user's answer to a skipped task, given while its chain ran another one. */
+export interface HeldAnswer {
+  /** The session the user answered. */
+  sessionId: string
+  /** Its open question the answer is for; `null` — it asked in words. */
+  ask: string | null
+  /** What the session gets. */
+  prompt: string
+  /** The user's own words, and the files they sent along. */
+  text: string
+  files: string[]
+  /** What the session asked in words, for a new session if this one is gone; `null` — `prompt` names the question. */
+  question: string | null
+  at: string
 }
 
 export type ReleaseReason = 'postpone' | 'skip'
@@ -475,6 +493,8 @@ export interface DispatcherDeps {
   continueCutOff?: (task: string) => boolean
   /** Reads the project's tasks from its tracker anew and hands them over (`setTasks`); resolves once done or failed. */
   refresh: (project: string) => Promise<void>
+  /** Puts an answer the chain kept and could not deliver back into the chat of its session (BTN-2187); absent — only the log has it. */
+  giveBack?: (project: string, task: string, sessionId: string, words: Pick<HeldAnswer, 'text' | 'files'>) => void
   log: (message: string) => void
   /** Without it the chain neither waits for the CI after a push of main nor reacts to a red one. */
   main?: MainCheckDeps

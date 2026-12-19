@@ -4,6 +4,7 @@ import { CUT_OFF_REPLY } from '../../../src/sessions/cutoff.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { SessionView } from '../../../src/state.js'
+import type { ChainBlock } from '../state.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand, useHold } from '../live/useCommand.js'
 import { useLive } from '../live/context.js'
@@ -49,6 +50,8 @@ interface Props {
   closed: boolean
   session: SessionView
   aside: boolean
+  /** The chain runs another task: the answer is kept for this one's turn (BTN-2187); `answer` — what is kept already. */
+  held?: ChainBlock['held']
   /** The chain runs the task, so a reply may go to a new session instead (BTN-757); `false` — a session left after its chain stopped. */
   renews: boolean
   /** "Accept as answer" is offered (BTN-885): the session's last message may close the task. */
@@ -75,7 +78,7 @@ interface Props {
  * card hides the field until it is answered or skipped, and the draft outlives it unsent. A reply is sent while the
  * session waits, or mid-turn straight in when it steers and into its mailbox when its hooks listen.
  */
-export function ChatComposer({ project, task, owner, closed, session, aside, renews, accepts, mail, answered, onSent, handing, onRenew, restore, handle, status }: Props) {
+export function ChatComposer({ project, task, owner, closed, session, aside, held, renews, accepts, mail, answered, onSent, handing, onRenew, restore, handle, status }: Props) {
   const command = useRef<CommandTextHandle>(null)
   const menu = useChatMenu(project, task, session.agent)
   const accept = useCommand()
@@ -107,7 +110,10 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
     setPending(null)
     setCold(null)
   }
-  const ask = shownAsk(session.ask, pending === null ? answered : new Set([...answered, pending]))
+  const kept = held?.answer ?? null
+  const [keptClosed, setKeptClosed] = useState<string | null>(null)
+  // The session still asks the question a kept answer is for; what is written next is added to that answer.
+  const ask = kept !== null ? null : shownAsk(session.ask, pending === null ? answered : new Set([...answered, pending]))
   // The last question the session had: a moment without one (a restart) keeps the picks, an answered one passes none on.
   const [asked, setAsked] = useState<Ask | null>(session.ask)
   const [picks, setPicks] = useState<Pick[]>(() => session.ask?.questions.map(() => NO_PICK) ?? [])
@@ -130,6 +136,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
   const midTurn = !closed && session.lamp === 'working' && mail?.listens === true
   const steering = midTurn && mail.steers
   const mailing = midTurn && !steering
+  const keeps = held !== undefined && !midTurn
   const locked = handing ? t.session.chat.handingHint : closed ? t.session.chat.closed : midTurn ? (aside ? t.session.chat.aside : null) : lockReason(session, aside)
   const disabled = locked !== null || sending || sent.on
   // The question's card stands in for the field until it is answered or skipped; the draft waits unsent (BTN-1949).
@@ -141,19 +148,22 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
   const ready = (!asking && (text.trim() !== '' || files.length > 0)) || (ask !== null && left < ask.questions.length)
   const sendOff = disabled || !ready
   const reason = locked ?? (sending ? t.session.chat.sending : sent.on ? t.session.chat.sent : null)
-  const sendTip = mailing ? t.session.chat.mailbox : steering ? t.session.chat.steers : session.lamp === 'error' ? t.session.chat.error : undefined
+  const sendTip = mailing ? t.session.chat.mailbox : steering ? t.session.chat.steers : keeps ? t.session.chat.held : session.lamp === 'error' ? t.session.chat.error : undefined
 
   /** `fixed` — words sent instead of the draft, which stays in the field: "Continue" of a turn that broke off. */
   const submit = async (renew = false, given?: AskAnswers, fixed?: string) => {
     const answers = given ?? (ask === null ? {} : askAnswers(ask, picks))
     const keep = asking || fixed !== undefined
     // The reply's card stands in the feed before the server answers, so the question's panel and card never come back
-    // in between; on `renew` the window shows the handover with the message instead (BTN-1281).
+    // in between; on `renew` the window shows the handover with the message instead (BTN-1281), and a kept answer stands
+    // over the field, not in the feed: the session has not got it (BTN-2187).
     const show = () => {
       if (ask !== null) setPending(ask.id)
       const words = fixed ?? (asking ? '' : text)
       const echo: Echo = renew
         ? { retract: onRenew(words.trim()), taken: () => {} }
+        : keeps
+        ? { retract: () => {}, taken: () => {} }
         : onSent(sentLine(ask?.id ?? null, answers, words, keep ? [] : files), keep ? [] : files, midTurn, decisionOf(ask, answers))
       return {
         ...echo,
@@ -164,13 +174,13 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
       }
     }
     const ok = await sendAhead(show, () => draft.send(async (message) => post('session/answer', {
-      project, task, sessionId: session.sessionId, ask: ask?.id ?? null, answers, renew,
+      project, task, sessionId: session.sessionId, ask: (kept === null ? ask : session.ask)?.id ?? null, answers, renew,
       text: fixed ?? message.text, files: fixed === undefined ? await Promise.all(message.files.map(encoded)) : [],
     }), mailing, keep), draft.landing)
     if (!ok) return
     setPicks((now) => now.map(() => NO_PICK))
     if (!keep) command.current?.sent()
-    if (!midTurn && !renew) sent.begin()
+    if (!midTurn && !renew && !keeps) sent.begin()
   }
 
   return (
@@ -179,7 +189,8 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
       onSubmit={(event) => {
         event.preventDefault()
         if (!ready || disabled) return
-        const found = midTurn ? null : coldReply(session, new Date())
+        // A kept answer resumes nothing now, and the cache at the task's turn is anyone's guess.
+        const found = midTurn || keeps ? null : coldReply(session, new Date())
         if (found === null) void submit()
         else setCold(found)
       }}
@@ -236,6 +247,13 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
         )}
       </FoldPresence>
       <FoldPresence className="chat__banner">
+        {kept !== null && !closed && keptClosed !== kept.at && (
+          <ComposerBanner tip={<span className="chat__kept">{t.session.chat.keptTip(kept.text)}</span>} onClose={() => setKeptClosed(kept.at)}>
+            {t.session.chat.kept}
+          </ComposerBanner>
+        )}
+      </FoldPresence>
+      <FoldPresence className="chat__banner">
         {ask?.unsaved && unsavedClosed !== ask.id && (
           <ComposerBanner tone="warn" tip={t.session.chat.unsaved} onClose={() => setUnsavedClosed(ask.id)}>
             {t.session.chat.unsavedTitle}
@@ -260,7 +278,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
         )}
       </FoldPresence>
       <FoldPresence className="chat__banner">
-        {session.cutOff === true && !closed && !handing && !sent.on && cutOffClosed !== session.sessionId && (
+        {session.cutOff === true && kept === null && !closed && !handing && !sent.on && cutOffClosed !== session.sessionId && (
           <ComposerBanner
             tone="warn"
             tip={say(notice('session.cutOff', {}))}
@@ -277,7 +295,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
         )}
       </FoldPresence>
       <FoldPresence className="chat__banner">
-        {session.packagesChanged !== undefined && !closed && !handing && !packagesClosed && (
+        {session.packagesChanged !== undefined && held === undefined && !closed && !handing && !packagesClosed && (
           <PackagesBanner command="session/reconnect" body={{ project, task }} session={session} change={session.packagesChanged} onClose={closePackages} />
         )}
       </FoldPresence>

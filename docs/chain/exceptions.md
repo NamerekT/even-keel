@@ -42,7 +42,7 @@ Invariant 1: the dispatcher does not touch a session that has stopped. Below is 
    - A pending `AskUserQuestion` cannot be closed from outside, so the dispatcher stops the session and resumes it with the answer (`Dispatcher.answer` → `deliver`, the path of exception 1; `answer` in the launch log; `resumedAt` reset). The stop loses the session's last message, which the CLI had not written yet, so the prompt repeats the question (`replyPrompt`, `docs/sessions.md`).
    - Files are saved first into `.temp/inbox/` of the task's folder (`src/sessions/inbox.ts`).
    - `Dispatcher.answerable` refuses unless all of these hold:
-     - the task is its chain's current one (`chain.notCurrent`) and is not being launched (`chain.launching`) — or its chain is stopped and its session is loose: `Handovers.deliverLoose` resumes it and logs `answer`, a failure goes only to the log;
+     - the task is its chain's current one (`chain.notCurrent`) and is not being launched (`chain.launching`) — or its chain is stopped and its session is loose: `Handovers.deliverLoose` resumes it and logs `answer`, a failure goes only to the log. A skipped task passes while its chain runs another one: the answer is kept, the skip comes off, and the delivery waits for the task's turn (BTN-2187, [A kept answer](unattended.md#a-kept-answer-btn-2187));
      - the session is the one the user answered, and it waits on the same open question (`ask` id, or none for a question in plain text) — else `answer.moved` (the user answered through Remote Control, say);
      - it is not mid-turn (`answer.busy`; a plain message to a working session is the second write below);
      - launches are allowed and the limit is not spent (`chain.limitSpent`).
@@ -60,6 +60,7 @@ Invariant 1: the dispatcher does not touch a session that has stopped. Below is 
    - The handoff waits for the account's limit and the project's packages like a launch, and not for the CI of main, like a handoff after a limit.
    - `shelved` goes with `released`: taking the task again or cleaning it up forgets it.
 10. **A task back after a blocker or "Skip"** (BTN-547): a release with `postpone` or `skip` shelves the session with the time, the reason and the blockers, unless it waits on its own `AskUserQuestion`. The release itself only stops waiting for the session.
+    - With a kept answer the old session is resumed with it instead, as exception 6 does: no handoff.
     - When the task can run again and the chain takes it, the safeguards of exception 9 apply: no turn under way, no open question, no prompt or answer since the release; otherwise the old session is taken on.
     - An idle session is stopped and replaced by a handoff on the same branch and worktree; `relay` with cause `unblocked` or `unskipped` in the launch log and the snapshot.
     - An unblocked prompt names the closed blockers; an unskipped one says "Skip" was undone, assuming no question in Backlog.

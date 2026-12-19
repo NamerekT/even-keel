@@ -23,3 +23,15 @@ Both work only in unattended mode; neither touches the session.
 - **`quietTooLong`.** The chain does not wait for a task in Done (`closing`) longer than 10 quiet minutes from the session's last response: the task goes to `released`, the released-task sweep cleans it up once its session is not mid-turn ([`cleanup.md`](cleanup.md), "Released tasks"), and the chain goes on.
 
 A turn that ended on a background command (`shell`) is mid-turn for both: [`background.md`](background.md).
+
+## A kept answer (BTN-2187)
+
+A skipped task's session can be answered from the chat while its chain runs another task, whoever skipped it. Giving the answer at once would put two tasks to work and to merge side by side, so it is kept for the task's turn (`src/chain/held.ts`):
+
+- **Kept.** `Talks.answer` stores it in `Shelved.answer` (its prompt, the words and files for the page, the session, the question) and takes the skip off; the task stays in `released` and returns to its place in the order. A second answer joins the first. Only a skipped task, or one that keeps an answer already, takes one: any other task beside the current one is refused with `chain.notCurrent` as before, and so is "New session" with a message.
+- **Given.** When the chain is back at the task, `followHeld` resumes the same session with it (exception 6 of [`exceptions.md`](exceptions.md)) once the session is not mid-turn and its account and limit take a resume. The answer leaves the state before the delivery, so a restart in its midst does not give it twice. With the session gone, the new one gets the question and the answer at the end of its first prompt (`PROMPTS.heldAnswer`).
+- **Given back.** If the session asks another question by then or did not take the answer, the words and files go back to the chat as an undelivered message (`giveBack`).
+- **Dropped.** The cleanup of a task that is over drops its answer with a line in the log.
+- **A reply in the tracker** is not kept: its question is read again once the chain takes the task back ([trackers](../trackers/layer.md#reading-the-answer)).
+
+The page has the kept answers in `chain.answers` ([the banner](../web/session-panel/composer.md#banners-over-the-field)).

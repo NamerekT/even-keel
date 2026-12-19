@@ -23,19 +23,29 @@ export function inTurn(deps: Pick<DispatcherDeps, 'machine' | 'now'>, current: C
   return session === undefined || session.sessionId !== current.sessionId || session.lastReplyAt === null
 }
 
+/** A fix of main or a carry instead of a task, or what the task's first prompt ends with. */
+interface StartWith {
+  fix?: SessionFix | undefined
+  carry?: CarrySession | undefined
+  /** The feedback on the task's pull request. */
+  feedback?: string | undefined
+  /** The user's answer to the task's gone session (BTN-2187). */
+  answer?: string | undefined
+}
+
 /** Starts the prepared task and records its session, or leaves an unattended chain waiting for a slot. */
 export async function startTask(
   state: ChainState,
   deps: StartDeps,
   chain: ActiveChain,
   current: CurrentTask,
-  fix: SessionFix | undefined,
-  carry: CarrySession | undefined,
-  feedback: string | undefined,
-  delivered: () => void,
+  what: StartWith,
   halt: (failure: Notice) => void,
+  launched: () => void,
 ): Promise<void> {
   const { task, since } = current
+  const { fix, carry, feedback, answer } = what
+  const extra = [feedback, answer].filter((each) => each !== undefined).join('\n\n')
   const own = fix ?? carry
   try {
     const { sessionId } =
@@ -43,10 +53,10 @@ export async function startTask(
         ? { sessionId: await deps.machine.launchFix(chain.project, task, fix.report, fix.reran === true) }
         : carry !== undefined
           ? { sessionId: await deps.machine.launchCarry(chain.project, task, carry.report) }
-          : feedback !== undefined
-            ? await deps.machine.launch(chain.project, task, feedback)
+          : extra !== ''
+            ? await deps.machine.launch(chain.project, task, extra)
             : await deps.machine.launch(chain.project, task)
-    if (feedback !== undefined) delivered()
+    launched()
     deps.journal({
       at: since,
       project: chain.project,

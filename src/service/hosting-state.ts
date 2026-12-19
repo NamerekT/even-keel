@@ -50,13 +50,14 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
       views: part('trackers', () => ctx.trackers.views()),
       readers: ctx.readers(),
       shared: runSettings(ctx.configStore.current, undefined),
+      answers: ctx.dispatcher.heldAnswers(),
     }
   }
   const view = (
     part: Part,
     orders: ReturnType<HostingContext['dispatcher']['orders']>,
     accounts: AccountView,
-    { projects, shown, runs, views, readers, shared }: ReturnType<typeof read>,
+    { projects, shown, runs, views, readers, shared, answers }: ReturnType<typeof read>,
   ): EvenKeelState => ({
     protection: ctx.protectionAudit.view,
     intakeTemplates: ctx.intakeTemplateHits,
@@ -83,6 +84,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
       skipped: ctx.dispatcher.state.skipped,
       leftovers: ctx.dispatcher.state.leftovers,
       landings: ctx.dispatcher.landingFacts(),
+      ...(Object.keys(answers).length > 0 && { answers }),
     },
     tasks: stateTasks(projects, shown),
     archiveMore: part('archiveMore', () => archiveMore(ctx, views, shown)),

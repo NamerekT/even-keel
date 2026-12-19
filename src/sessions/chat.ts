@@ -142,7 +142,7 @@ export function createChat(deps: ChatDeps) {
     await deps.catchUp?.()
     const chat = chatOf(sessionId)
     const takes = reply.from === 'page' && listens(sessionId)
-    const { session, midTurn } = dispatcher.answerable(project, task, sessionId, ask, takes, renew)
+    const { session, midTurn, held } = dispatcher.answerable(project, task, sessionId, ask, takes, renew)
     // What the message asks would land in the worktree of a closed task: it is a new task (BTN-558).
     if (await dispatcher.closed(project, task)) throw fail('answer.closed', { task })
     const question = ask === null ? null : (deps.liveView(task)?.ask ?? null)
@@ -179,9 +179,10 @@ export function createChat(deps: ChatDeps) {
       deps.log(`chain: ${task}: the user's answer from the ${reply.from}${withFiles} goes to a new session instead of ${sessionId}, whose cache went cold`)
       return
     }
-    const delivery = dispatcher.answer(project, task, sessionId, ask, prompt)
+    const delivery = dispatcher.answer(project, task, sessionId, ask, prompt, { text: reply.text, files })
     dismiss()
-    deps.log(`chain: ${task}: the user's answer from the ${reply.from} goes to the session ${sessionId}${withFiles}`)
+    // A kept answer (BTN-2187) is the dispatcher's to log: it goes to the session when the chain is back at the task.
+    if (!held) deps.log(`chain: ${task}: the user's answer from the ${reply.from} goes to the session ${sessionId}${withFiles}`)
     void delivery.catch(() => false).then((delivered) => (delivered ? undefined : giveBack(project, task, sessionId, reply.text, files)))
   }
 
@@ -197,5 +198,5 @@ export function createChat(deps: ChatDeps) {
     }
   }
 
-  return { mailRelay, answerSession }
+  return { mailRelay, answerSession, giveBack }
 }
