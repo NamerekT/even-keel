@@ -81,19 +81,19 @@ If it is wrong: the log still says `event loop: blocked up to ~1000 ms` every ha
 
 ## The state database in a Postgres (BTN-2161)
 
-Checked live on Linux with a Postgres 18 in Docker on the same computer (`docs/verified/platforms.md`): the waiting start, the move, a stopped and started server. Not checked:
+Checked live with a Postgres 18 in Docker on the same computer, the hub on Linux and in Docker (`docs/verified/platforms.md`): the waiting start, the move, also of a container's state from its archive, tasks to Done, a stopped, a frozen and a cut off server, a second hub, the copy from the page and the way back from it. Not checked:
 
-- **a server on another computer**: a vanished machine, a cut network, a firewall that drops an idle connection. The service should notice the silence within about half a minute (`probe`) and the server free the lock of a vanished hub within about a minute (`docs/storage/postgres.md`); only a test with a connection made silent shows the first;
+- **a server on another computer**: a firewall that drops an idle connection, and a vanished hub, whose lock the server should free within about a minute (`docs/storage/postgres.md`);
 - **the hub on Windows and macOS** with such a database;
-- **the Docker image** with the variables passed through `compose.override.yaml`, and the move of a container's state from its unpacked archive, as `docs/guide/postgres.md` describes both;
 - **a hub with real chains** for days: the load, the length of the queue on its one connection, the automatic copies of a large database;
+- **`npm run storage -- backup` and Tally's collector** reading the server;
 - **the job `test-postgres`** of `.github/workflows/test.yml`: the same tests passed by hand against a Postgres 15.
 
 If it is wrong: the red banner about the lost connection stays although the server answers, or never shows and the pages stop following; a second hub waits on `storage.serverHeld` with no other hub alive. `logs/even-keel.log` has a `storage:` line for each loss, reason and return; a restart of the service takes a new connection, and the changes waiting in memory are named there as `not saved`. The way back to the folder is in `docs/guide/postgres.md`.
 
 ## The move into a Postgres from the page (BTN-2163)
 
-Settings → State database checks the server, marks the folder, writes `.env` and restarts the service through the update process; the start after it moves the folder into the server (`docs/storage/postgres.md`, "From the page"). Unit tests cover the check's refusals leaving `.env` as it was, the move at the start with no write lost, a failed move sending the hub back to the folder with `EVEN_KEEL_DB_HOST` removed, and the blocked page's form waking the retry (`src/service/state-db.test.ts`, `src/storage/`); the restart mode's steps and rollback are unit tests too (`src/updates/`). Not run live: the restart itself under each service manager (the Windows sign-in start and service, systemd, launchd), the page coming back on the server after it, and the blocked page's form fixing a wrong password on a real start.
+Settings → State database checks the server, marks the folder, writes `.env` and restarts the service through the update process; the start after it moves the folder into the server (`docs/storage/postgres.md`, "From the page"). Unit tests cover the check's refusals leaving `.env` as it was, the move at the start with no write lost, a failed move sending the hub back to the folder with `EVEN_KEEL_DB_HOST` removed, and the blocked page's form waking the retry (`src/service/state-db.test.ts`, `src/storage/`); the restart mode's steps and rollback are unit tests too (`src/updates/`). Not run live: the restart itself under each service manager (the Windows sign-in start and service, systemd, launchd), the page coming back on the server after it, and the blocked page's form fixing a wrong password on a real start. In a container, where the variables come from Compose, both forms refuse with the reason ([verified](../verified/platforms.md)).
 
 **Check:** on a bench hub under its service manager with a Postgres in Docker, press "Check and move", watch the log's `page: the state moves into … at the restart`, the update log's stop, start and answer and `storage: moved the state into …`; then type a wrong password in `.env` by hand, restart, and fix it in the blocked page's form.
 
