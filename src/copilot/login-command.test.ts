@@ -3,7 +3,12 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
+import { scaled } from '../../test/slow-runner.js'
 import { loginCommand, TOKEN_KEYS } from './home.js'
+
+// The shell starts four Node processes in a row: under a full run on Windows that passes vitest's default 5 s.
+const SHELL_TIMEOUT = scaled(10_000)
+const TEST_TIMEOUT = SHELL_TIMEOUT + scaled(5_000)
 
 const dirs: string[] = []
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })))
@@ -13,7 +18,7 @@ const shells = process.platform === 'win32'
   : [{ bin: '/bin/sh', platform: process.platform }]
 
 for (const shell of shells) {
-  it.each([[0, true], [7, true], [0, false], [7, false]] as const)(`${shell.bin}: preserves the parent environment after exit %i (tokens present: %s) and a repeat`, (exit, present) => {
+  it.each([[0, true], [7, true], [0, false], [7, false]] as const)(`${shell.bin}: preserves the parent environment after exit %i (tokens present: %s) and a repeat`, { timeout: TEST_TIMEOUT }, (exit, present) => {
     const dir = mkdtempSync(join(tmpdir(), "copilot command & it's-"))
     dirs.push(dir)
     const home = join(dir, 'account & folder')
@@ -35,7 +40,7 @@ for (const shell of shells) {
     const env: NodeJS.ProcessEnv = { ...process.env, COPILOT_HOME: 'original-home', COPILOT_GITHUB_TOKEN: 'fake-first', GH_TOKEN: 'fake-second', GITHUB_TOKEN: 'fake-third' }
     if (!present) for (const key of TOKEN_KEYS) delete env[key]
     const result = spawnSync(shell.bin, shell.platform === 'win32' ? ['/d', '/v:off', '/q'] : [], {
-      cwd: dir, env, input, encoding: 'utf8', timeout: 10_000, windowsHide: true,
+      cwd: dir, env, input, encoding: 'utf8', timeout: SHELL_TIMEOUT, windowsHide: true,
     })
     expect(result.error).toBeUndefined()
     const probes = [...result.stdout.matchAll(/PROBE:(\{[^\r\n]+\})/g)].map((match) => JSON.parse(match[1]!))
