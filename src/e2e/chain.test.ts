@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AccountHome } from '../account/homes.js'
+import { lastHandoffNote } from '../chain/handoff-notes.js'
 import { checkpoint, commitAndMerge, ends, Gate, parked } from './agent.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
@@ -111,6 +112,24 @@ describe('the chain end to end', { timeout: scaled(60_000) }, () => {
     expect(first!.prompt).toContain('Carry this task brief through the hub')
     expect(second!.prompt).toContain('Carry this task brief through the hub')
     expect(run.agent.calls.filter((call) => call.kind === 'stop').map((call) => call.sessionId)).toContain(first!.sessionId)
+  })
+
+  it('hands a task over with the note a session gave after an intro, its forgotten mark added by the next turn (BTN-2180)', async () => {
+    const note = '# Handoff note\nCompleted the parser.\nNext: npm test.'
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', ends({ say: `The parser is committed. I'm checkpointing here.\n\n${note}` }), ends({ say: 'CHECKPOINT:' }), commitAndMerge())
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.agent.sessionsOf('ABC-1')[0]?.resting === true, 'the note given')
+    await run.pass(60_000)
+    expect(launches()).toHaveLength(1)
+    await run.post('session/answer', { project: PROJECT_ID, task: 'ABC-1', sessionId: launches()[0]!.sessionId, ask: null, answers: {}, text: 'End with the CHECKPOINT: line alone.' })
+
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+    expect(launches()).toHaveLength(2)
+    expect(launches()[1]!.prompt).toContain(note)
+    expect(launches()[1]!.prompt).not.toContain('checkpointing here')
+    expect((await lastHandoffNote(run.service.db, PROJECT_ID, 'ABC-1'))?.note).toBe(note)
   })
 
   it('hands over past a session that failed before its first answer to what the one before it left', async () => {

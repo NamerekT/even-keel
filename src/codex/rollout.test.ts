@@ -359,6 +359,13 @@ describe('RolloutFold', () => {
     }
   })
 
+  it('keeps the note of a last message with an intro before its head, the forgotten mark given in the next one (BTN-2180)', () => {
+    const note = '# Handoff note\nCompleted `05.md`.\nNext: `06.md`.'
+    const summary = fold([user('TSK-1'), agent(`\`05.md\` is committed as \`f9a2225\`. I’m checkpointing here.\n\n${note}`), user('End with the line.'), agent('CHECKPOINT:')]).summary()
+    expect(summary.note).toBe(note)
+    expect(summary.checkpoint).toBe('')
+  })
+
   it('clears the API error on an item of a later turn', () => {
     const limited = event({ type: 'task_complete', turn_id: TURN, last_agent_message: null, error: { message: "You've hit your usage limit." } })
     expect(fold([limited, killed('01a174ce-e6ff-7fc2-b68e-000000000002')]).summary().apiError).toBeNull()

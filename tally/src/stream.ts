@@ -3,7 +3,8 @@ import { callResult, type CallResult } from './activity-result.js'
 
 export type TranscriptEntry = Entry & { parentUuid?: string | null; isCompactSummary?: boolean }
 
-export type ActivityBlock = ContentBlock & { brief?: string; result?: CallResult }
+/** `note` — the text is a handoff note (`messageNoteOf`), told before it is cut to its start (BTN-2180). */
+export type ActivityBlock = ContentBlock & { brief?: string; result?: CallResult; note?: boolean }
 
 export interface Call {
   uuid: string

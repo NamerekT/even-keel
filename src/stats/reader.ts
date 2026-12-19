@@ -339,7 +339,8 @@ const ARCHIVED = `select l.at, r.raw from lines l join line_raws r on r.uuid = l
 // session started from a checkpoint note. The note is whatever a session spent from writing it to its end,
 // the recovery is what a successor spent before its first edit. A note is a write of the note file or a call of the
 // tasks server's handoff_write under any agent name of it (BTN-1240), as `isKept` in src/sessions/note.ts, or a text
-// under the note's head (BTN-2124, `messageNoteOf`), as `session_activity` keeps its start, flattened to one line.
+// that is a note (BTN-2124): `note` of its block in `session_activity`, set by the collector through `messageNoteOf`, or,
+// in a row kept before it did (BTN-2180), the head at the start of the text, which is flattened to one line there.
 const CHECKPOINT = `
 with own as (
   select s.session_id, coalesce(s.launch_reason = 'checkpoint', false) as handed, split_part(st.task, '-', 1) as key
@@ -370,7 +371,8 @@ with own as (
   where a.event->>'type' = 'assistant' and jsonb_typeof(a.event->'message'->'content') = 'array'
     and exists (
       select 1 from jsonb_array_elements(a.event->'message'->'content') b
-      where b->>'type' = 'text' and b->>'text' ~* '^(status:.*?)?(#{1,6} ?|[*_]{1,3})Handoff note([^a-z]|$)'
+      where b->>'type' = 'text'
+        and (b->>'note' = 'true' or b->>'text' ~* '^(status:.*?)?(#{1,6} ?|[*_]{1,3})Handoff note([^a-z]|$)')
     )
   group by r.session_id
 ), per as (

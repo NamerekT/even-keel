@@ -8,7 +8,7 @@ import type { AgentEntry } from '../sessions/agents.js'
 import type { ApprovalDecision } from '../sessions/approvals.js'
 import type { MailEvent } from '../sessions/mail.js'
 import { hungEntry } from '../sessions/silence.js'
-import { type CacheTtl, type FeedLine, type Stage, TranscriptFold, type TranscriptSummary, TTL_MS, userLine } from '../sessions/transcript.js'
+import { type CacheTtl, checkpointOf, type FeedLine, messageNoteOf, type Stage, TranscriptFold, type TranscriptSummary, TTL_MS, userLine } from '../sessions/transcript.js'
 import type { SessionRecord } from '../state.js'
 import type { Agent, AgentAdapter, AgentOptions, SessionHandle, SessionMcp, SessionStart } from './contract.js'
 
@@ -511,7 +511,9 @@ export class ScriptedAgent implements Agent {
       session.summary = { ...said(`PULL REQUEST: ${end.pullRequest}`), pullRequest: end.pullRequest }
     } else {
       session.entry = resting
-      session.summary = said(end.say)
+      // A text may be a handoff note with its mark (BTN-2124), read as a real transcript's fold reads it.
+      const note = messageNoteOf(end.say)
+      session.summary = { ...said(end.say), checkpoint: checkpointOf(end.say), ...(note === null ? {} : { note }) }
     }
   }
 }

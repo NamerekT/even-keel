@@ -15,11 +15,35 @@ const NOTE_PATH = /(^|\/)\.temp\/handoff(?:-[A-Za-z0-9._-]+)?\.md$/;
 export const NOTE_HEAD = "# Handoff note";
 const NOTE_HEAD_LINE = /^(?:#{1,6}[ \t]*|[*_]{1,3})Handoff note(?![A-Za-z])/i;
 const STATUS_LINE = /^[ \t]*status:[ \t]*\S/i;
+// The head after a short intro (BTN-2180): the whole line, outside code blocks.
+const NOTE_HEAD_ALONE =
+  /^ {0,3}(?:#{1,6}[ \t]*Handoff note(?:[ \t]*[:(—–].*|[ \t]+-.*)?|([*_]{1,3})Handoff note:?\1:?)\s*$/i;
+const NOTE_INTRO_LIMIT = 1000;
+const FENCE_OPEN = /^ {0,3}(`{3,}(?!.*`)|~{3,})/;
+const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})\s*$/;
 
-/** Whether a message is a handoff note under its head (`messageNoteOf` in src/sessions/transcript.ts). */
+/** Whether a message is a handoff note under its head: the rule of `messageNoteOf` in src/sessions/transcript.ts. */
 export function isMessageNote(text) {
-  const head = (text ?? "").split("\n").find((line) => line.trim() !== "" && !STATUS_LINE.test(line));
-  return head !== undefined && NOTE_HEAD_LINE.test(head.trim());
+  const lines = (text ?? "").trim().split("\n");
+  const head = noteHeadAt(lines);
+  if (head < 0) return false;
+  return lines.slice(head + 1, hasMark(text) ? -1 : lines.length).join("").trim() !== "";
+}
+
+function noteHeadAt(lines) {
+  const first = lines.findIndex((line) => line.trim() !== "" && !STATUS_LINE.test(line));
+  if (first >= 0 && NOTE_HEAD_LINE.test(lines[first].trim())) return first;
+  let fence = null;
+  let intro = 0;
+  for (const [i, line] of lines.entries()) {
+    if (fence !== null) {
+      if (FENCE_CLOSE.exec(line)?.[1].startsWith(fence)) fence = null;
+    } else if (NOTE_HEAD_ALONE.test(line)) return i;
+    else fence = FENCE_OPEN.exec(line)?.[1] ?? null;
+    intro += line.length + 1;
+    if (intro > NOTE_INTRO_LIMIT) return -1;
+  }
+  return -1;
 }
 
 export function hasMark(text) {

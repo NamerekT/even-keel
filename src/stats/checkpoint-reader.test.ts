@@ -1,7 +1,9 @@
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { activityOf } from '../../tally/src/activity.js'
 import { migrate, pgliteDb } from '../../tally/src/migrations.js'
 import { syncPrices } from '../../tally/src/stored.js'
+import type { TurnEntry } from '../../tally/src/turns.js'
 import { parseConfig } from '../config.js'
 import type { CheckpointMeasure } from './checkpoint.js'
 import type { StatsAnswer } from './model.js'
@@ -39,9 +41,9 @@ const session = async (id: string, dollars: [number, number, number], tool: stri
     [`${id}-tool`, id, `${id}-1`, tool, brief])
 }
 
-/** A text the session gave in its response `message`, as `session_activity` keeps its start (BTN-2124). */
+/** A text the session gave in its response `message`, as the collector keeps it in `session_activity` (BTN-2124). */
 const said = async (id: string, message: string, text: string) => {
-  const event = { type: 'assistant', message: { id: message, content: [{ type: 'text', text }] } }
+  const { event } = activityOf({ type: 'assistant', message: { id: message, content: [{ type: 'text', text }] } } as TurnEntry)!
   await db.query(`insert into session_activity (uuid, session_id, at, event) values ($1, $2, '2026-11-03T12:02:00Z', $3)`, [`${message}-text`, id, JSON.stringify(event)])
 }
 
@@ -56,17 +58,26 @@ beforeAll(async () => {
   await session('underscored', [1, 5, 3], 'tasks_handoff_write', '')
   await session('other', [1, 9, 9], 'mcp__tasks__handoff_write_old', '')
   await session('said', [1, 9, 6], 'Read', 'src/a.ts')
-  await said('said', 'said-2', 'status: handing over # Handoff note Done: the parser. CHECKPOINT:')
+  await said('said', 'said-2', 'status: handing over\n# Handoff note\nDone: the parser.\nCHECKPOINT:')
+  await session('introduced', [1, 9, 7], 'Read', 'src/a.ts')
+  await said('introduced', 'introduced-2', `${'The parser is committed. '.repeat(15)}\n\n# Handoff note\nDone: the parser.\nCHECKPOINT:`)
   await session('chatted', [1, 9, 9], 'Read', 'src/a.ts')
   await said('chatted', 'chatted-2', 'The handoff note is not needed yet.')
+  await session('quoted', [1, 9, 9], 'Read', 'src/a.ts')
+  await said('quoted', 'quoted-2', 'The format:\n```\n# Handoff note\nDone: the parser.\n```')
   await syncPrices(db)
 }, 30_000)
 
 afterAll(async () => { await db?.close() })
 
 it('measures the note from a handoff_write call under any agent name of it, as from the note file and a note message', async () => {
-  // Notes of $5, $6, $6, $7 and $8; the tool of another name and a text not under the head keep no note.
-  expect((await measure()).note).toBeCloseTo(6)
+  // Notes of $5, $6, $6, $7, $7 and $8; the tool of another name and a text that only names the head keep no note.
+  expect((await measure()).note).toBeCloseTo(6.5)
+})
+
+it('counts a note message kept before the collector marked one, by its start', async () => {
+  await db.query(`update session_activity set event = event #- '{message,content,0,note}' where session_id = 'said'`)
+  expect((await measure()).note).toBeCloseTo(6.5)
 })
 
 it('takes no handoff_write call for the first edit of the recovery', async () => {
