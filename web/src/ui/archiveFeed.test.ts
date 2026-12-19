@@ -12,7 +12,7 @@ interface Asked {
 }
 
 let asked: Asked[]
-let kept: { ids: string[]; give: (ids: string[]) => void; fail: () => void }[]
+let kept: { ids: string[]; give: (tasks: Task[]) => void; fail: () => void }[]
 let feed: ArchiveFeed
 let warn: ReturnType<typeof vi.spyOn>
 
@@ -271,7 +271,7 @@ describe('depart', () => {
     expect(ids(feed.tasks)).toEqual(['T-9', 'T-7', 'T-5'])
     await settle()
     expect(kept[0]!.ids).toEqual(['T-7'])
-    kept[0]!.give(['T-7'])
+    kept[0]!.give([task(7, '2026-12-07T10:00:00Z')])
     await settle()
     expect(ids(feed.tasks)).toEqual(['T-9', 'T-7', 'T-5'])
   })
@@ -286,7 +286,7 @@ describe('depart', () => {
     await opened()
     feed.depart([task(400), task(401)])
     await settle()
-    kept[0]!.give(['T-401'])
+    kept[0]!.give([task(401)])
     await settle()
     expect(feed.tasks).toHaveLength(65)
     expect(feed.tasks[0]!.id).toBe('T-401')
@@ -305,7 +305,7 @@ describe('depart', () => {
     await opened()
     feed.depart([task(300), task(230)])
     await settle()
-    kept[0]!.give(['T-300', 'T-230'])
+    kept[0]!.give([task(300), task(230)])
     feed.ahead()
     await settle()
     await answer(1, { tasks: tasks(236, 64), next: 'b' })
@@ -348,6 +348,56 @@ describe('depart', () => {
     kept[0]!.give([])
     await settle()
     expect([ids(feed.tasks), feed.spare]).toEqual([['T-9', 'T-5', 'T-3'], 2])
+  })
+
+  describe('of a task the state last had open (BTN-2189)', () => {
+    const dated = async () => {
+      void feed.press(2, 'open')
+      await settle()
+      await answer(0, { tasks: [task(9, '2026-12-09T10:00:00Z'), task(5, '2026-12-05T10:00:00Z')], next: null })
+    }
+
+    it('shows it only as the server gives it, by its close time', async () => {
+      await dated()
+      feed.depart([], ['T-7'])
+      await settle()
+      expect([ids(feed.tasks), kept[0]!.ids]).toEqual([['T-9', 'T-5'], ['T-7']])
+      kept[0]!.give([task(7, '2026-12-07T10:00:00Z')])
+      await settle()
+      expect(ids(feed.tasks)).toEqual(['T-9', 'T-7', 'T-5'])
+      expect(feed.tasks[1]!.status).toEqual(done)
+    })
+
+    it('never shows one that is not of the archive, its row from before a reopening neither', async () => {
+      await dated()
+      feed.depart([], ['T-7', 'T-5'])
+      expect(ids(feed.tasks)).toEqual(['T-9'])
+      await settle()
+      kept[0]!.give([])
+      await settle()
+      expect(ids(feed.tasks)).toEqual(['T-9'])
+    })
+
+    it('asks of the closed and the open in one request', async () => {
+      await dated()
+      feed.depart([task(10, '2026-12-10T10:00:00Z')], ['T-11'])
+      await settle()
+      expect(kept.map((each) => each.ids)).toEqual([['T-10', 'T-11']])
+      kept[0]!.give([task(10, '2026-12-10T10:00:00Z'), task(11, '2026-12-11T10:00:00Z')])
+      await settle()
+      expect(ids(feed.tasks)).toEqual(['T-11', 'T-10', 'T-9', 'T-5'])
+    })
+
+    it('does not double one a page brought before the answer', async () => {
+      await opened()
+      feed.depart([], ['T-230'])
+      feed.ahead()
+      await settle()
+      await answer(1, { tasks: tasks(236, 64), next: 'b' })
+      kept[0]!.give([task(230)])
+      await settle()
+      expect(feed.tasks).toHaveLength(128)
+    })
   })
 })
 

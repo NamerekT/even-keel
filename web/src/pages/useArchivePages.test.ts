@@ -40,7 +40,7 @@ function Probe({ state, project }: { state: EvenKeelState; project: string }) {
 }
 
 const show = (state: EvenKeelState, project = 'p1') => act(async () => root.render(createElement(LiveProvider, { source, children: createElement(Probe, { state, project }) })))
-const answer = (index: number, page: ArchivePage | string[]) => act(async () => calls[index]!.give(page))
+const answer = (index: number, page: ArchivePage | Task[]) => act(async () => calls[index]!.give(page))
 const ids = () => pages.older.rows.map((row) => row.id)
 
 beforeEach(async () => {
@@ -84,8 +84,28 @@ describe('useArchivePages', () => {
     await show(stateOf({ p1: [closed('T-9'), fakeTask('T-10')] }, 31))
     expect(ids()).toEqual(['T-6', 'T-7', 'T-8'])
     expect(calls[1]).toMatchObject({ name: 'archive/has', body: { project: 'p1', tasks: ['T-8'] } })
-    await answer(1, ['T-8'])
+    await answer(1, [closed('T-8')])
     expect(ids()).toEqual(['T-6', 'T-7', 'T-8'])
+  })
+
+  it('takes in the last open task of a milestone once it is closed, in its closed look, and the count agrees (BTN-2189)', async () => {
+    await open()
+    await show(stateOf({ p1: [] }, 5))
+    expect(ids()).toEqual(['T-6', 'T-7', 'T-8', 'T-9'])
+    expect(calls[1]).toMatchObject({ name: 'archive/has', body: { project: 'p1', tasks: ['T-8', 'T-9', 'T-10'] } })
+    await answer(1, [closed('T-8'), closed('T-9'), closed('T-10')])
+    expect(ids()).toEqual(['T-6', 'T-7', 'T-8', 'T-9', 'T-10'])
+    expect(pages.older.rows.at(-1)).toMatchObject({ status: 'Done', stage: 'Won' })
+    expect(pages.older.left).toBe(0)
+  })
+
+  it('never takes in an open task that left canceled (BTN-2189)', async () => {
+    await open()
+    await show(stateOf({ p1: [] }, 4))
+    expect(ids()).not.toContain('T-10')
+    await answer(1, [closed('T-8'), closed('T-9')])
+    expect(ids()).toEqual(['T-6', 'T-7', 'T-8', 'T-9'])
+    expect(pages.older.left).toBe(0)
   })
 
   it('notices a task that left while the state had no tasks yet', async () => {
@@ -95,8 +115,9 @@ describe('useArchivePages', () => {
     expect(ids()).toEqual(['T-6', 'T-7', 'T-8'])
   })
 
-  it('does not take in a canceled task, an open one or one that became a parent', async () => {
-    await show(stateOf({ p1: [fakeTask('T-5', { status: { name: 'Canceled', category: 'Lost' } }), closed('T-8'), closed('T-9'), fakeTask('T-10')] }, 30))
+  it('asks nothing of a canceled task, one that became a parent or an open parent', async () => {
+    const canceled = fakeTask('T-5', { status: { name: 'Canceled', category: 'Lost' } })
+    await show(stateOf({ p1: [canceled, closed('T-8'), closed('T-9'), fakeTask('T-10', { subtasks: 2 })] }, 30))
     await open()
     await show(stateOf({ p1: [closed('T-9')] }, 31, [closed('T-8', { subtasks: 1 })]))
     expect(ids()).toEqual(['T-6', 'T-7'])

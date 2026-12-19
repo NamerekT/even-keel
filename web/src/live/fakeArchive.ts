@@ -52,22 +52,31 @@ function olderTasks(state: EvenKeelState, project: string, count: number): Task[
   for (let number = count * 2; number > 0 && tasks.length < count; number--) {
     const id = `${prefix}-${number}`
     if (used.has(id)) continue
-    tasks.push({
-      id,
-      title: `Older closed task ${number}`,
-      // No canceled ones: the chain's archive leaves them to "Outside the chain" (BTN-1972).
-      status: { name: 'Done', category: 'Won' },
-      blockedBy: [],
-      parent: null,
-      subtasks: 0,
-      milestone: { label: number > count ? 'v0.2' : 'v0.1', targetDate: null },
-      priority: 'none',
-      labels: [],
-      estimate: null,
-      question: false,
-    })
+    tasks.push(closedTask(id, `Older closed task ${number}`, number > count ? 'v0.2' : 'v0.1'))
   }
   return tasks
+}
+
+function closedTask(id: string, title: string, milestone: string | null): Task {
+  return {
+    id,
+    title,
+    // No canceled ones: the chain's archive leaves them to "Outside the chain" (BTN-1972).
+    status: { name: 'Done', category: 'Won' },
+    blockedBy: [],
+    parent: null,
+    subtasks: 0,
+    milestone: milestone === null ? null : { label: milestone, targetDate: null },
+    priority: 'none',
+    labels: [],
+    estimate: null,
+    question: false,
+  }
+}
+
+/** What the service's `archive/has` answers on `dev:fake`: every task that left the state was closed. */
+export function fakeArchiveHas(ids: readonly string[]): Task[] {
+  return ids.map((id) => closedTask(id, `Closed task ${id}`, null))
 }
 
 /**

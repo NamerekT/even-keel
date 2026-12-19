@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { ArchivePage, EvenKeelState, ProjectTask } from '../../../src/state.js'
-import { isLeaf, type Task } from '../../../src/tracker/model.js'
+import { isLeaf, isOpen, type Task } from '../../../src/tracker/model.js'
 import { useLive } from '../live/context.js'
 import { projectTasks, type ChainBlock } from '../state.js'
 import { taskLamp } from '../taskLamp.js'
@@ -25,7 +25,7 @@ export function useArchivePages(state: EvenKeelState, project: string): ArchiveP
     () =>
       new ArchiveFeed({
         page: (after, focus) => reading.current<ArchivePage>('archive/page', { project, after, ...(focus !== undefined && { focus }) }),
-        has: (tasks) => reading.current<string[]>('archive/has', { project, tasks }),
+        has: (tasks) => reading.current<Task[]>('archive/has', { project, tasks }),
       }),
     [project],
   )
@@ -36,13 +36,18 @@ export function useArchivePages(state: EvenKeelState, project: string): ArchiveP
   const version = useSyncExternalStore(feed.subscribe, feed.version)
   const held = useMemo(() => new Set([...projectTasks(state, project), ...(state.parents?.[project] ?? [])].map((task) => task.id)), [state.tasks, state.parents, project])
 
-  const last = useRef<{ feed: ArchiveFeed; closed: ProjectTask[] } | null>(null)
+  const last = useRef<{ feed: ArchiveFeed; tasks: ProjectTask[] } | null>(null)
   // Before the paint, so a row that moves from the state to the feed never blinks.
   useLayoutEffect(() => {
     if (state.chain.projects[project] === undefined) return
     const before = last.current
-    last.current = { feed, closed: projectTasks(state, project).filter((task) => task.status.category === 'Won' && isLeaf(task)) }
-    if (before?.feed === feed) feed.depart(before.closed.filter((task) => !held.has(task.id)))
+    last.current = { feed, tasks: projectTasks(state, project).filter((task) => task.status.category !== 'Lost' && isLeaf(task)) }
+    if (before?.feed !== feed) return
+    const left = before.tasks.filter((task) => !held.has(task.id))
+    feed.depart(
+      left.filter((task) => !isOpen(task.status)),
+      left.flatMap((task) => (isOpen(task.status) ? [task.id] : [])),
+    )
   }, [feed, held, state.chain.projects[project] === undefined])
 
   const more = state.archiveMore?.[project] ?? 0

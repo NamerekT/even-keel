@@ -44,7 +44,7 @@ import type { NotifyControl } from './notify/control.js'
 import type { LeakApplyItem, LeakNormKey, LeaksInventory, LeaksQuery, LoadKind, StatsLeaks } from './stats/leaks.js'
 import type { TaskCard } from './tracker/card.js'
 import type { LabelChange } from './tracker/labels.js'
-import type { TaskStatus } from './tracker/model.js'
+import type { Task, TaskStatus } from './tracker/model.js'
 import type { TaskSearch } from './tracker/search.js'
 import type { TaskFile, TrackerVocabulary } from './tracker/source.js'
 
@@ -464,8 +464,8 @@ export interface ServerDeps {
     events(): unknown
     task(task: string): unknown
     archive?(project: string, after: string | null, focus?: string): Promise<unknown>
-    /** Which of these tasks, closed ones that left the state, are the chain's archive's (BTN-2111). */
-    archiveHas?(project: string, ids: string[]): Promise<string[]>
+    /** Those of these tasks, ones that left the state, that are the chain's archive's (BTN-2111). */
+    archiveHas?(project: string, ids: string[]): Promise<Task[]>
     outside?(project: string): Promise<unknown>
     /** The closed ones an excluding label or a left-out milestone kept out, past `after` (BTN-1673). */
     outsideArchive?(project: string, after: string | null): Promise<unknown>

@@ -62,11 +62,12 @@ export interface ArchiveHasDeps extends Pick<ArchivePagesDeps, 'readers' | 'link
 }
 
 /**
- * `archive/has` (BTN-2111): which of these tasks, closed ones that just left the state, are the chain's archive's. The
- * page has gone past their place by then and no page brings them; one that got an excluding label, subtasks or was
- * reopened left for elsewhere. A reader without `closedPage` pages no archive, so its tasks are none.
+ * `archive/has` (BTN-2111): those of these tasks, ones that just left the state, that are the chain's archive's, as the
+ * tracker has them now: the page may have seen one only open (BTN-2189). The page has gone past their place by then and
+ * no page brings them; one that was canceled, deleted, moved to another project or reopened, got an excluding label or
+ * subtasks left for elsewhere. A reader without `closedPage` pages no archive, so its tasks are none.
  */
-export async function archiveHas(deps: ArchiveHasDeps, project: string, ids: readonly string[]): Promise<string[]> {
+export async function archiveHas(deps: ArchiveHasDeps, project: string, ids: readonly string[]): Promise<Task[]> {
   const found = await Promise.all(
     deps.readers(project).map(async (reader) => {
       const own = ids.filter((id) => deps.readerFor(project, id) === reader)
@@ -74,7 +75,8 @@ export async function archiveHas(deps: ArchiveHasDeps, project: string, ids: rea
       if (link === undefined) return []
       const rules = deps.rulesOf(reader)
       const tasks = await link.run(async (tracker) => (tracker.closedPage === undefined ? [] : await tracker.tasks(own)))
-      return tasks.filter((task) => isTerminal(rules, task.status) && ofChain(rules, task)).map((task) => task.id)
+      // A tracker may follow a moved task to its new key.
+      return tasks.filter((task) => own.includes(task.id) && isTerminal(rules, task.status) && ofChain(rules, task))
     }),
   )
   return found.flat()

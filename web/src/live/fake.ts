@@ -73,7 +73,7 @@ import { fakeSignInCommand, signInFeed, withSignIn } from './fakeSignIn.js'
 /** How many live reads `?grow=calls` or `?grow=answers` has answered: what the next one adds. */
 let growPolls = 0
 import { fakeTaskHistory, withHistoryLeft } from './fakeHistory.js'
-import { fakeArchiveCount, fakeArchivePage, withClosedParents, withFakeArchive } from './fakeArchive.js'
+import { fakeArchiveCount, fakeArchiveHas, fakeArchivePage,withClosedParents, withFakeArchive } from './fakeArchive.js'
 import { fakeSearch } from './fakeSearch.js'
 import { fakeOutside, fakeOutsideArchive } from './fakeOutside.js'
 import { withFeeds, withLongNames, withMixedNames } from './fakeLong.js'
@@ -1014,7 +1014,7 @@ export function createFakeSource(search: string): LiveSource {
       if (name === 'history/events') return current.state.eventLog as T
       if (name === 'history/task') return fakeTaskHistory(current.state, String(body.task)) as T
       if (name === 'archive/page') return (await fakeArchivePage(current.state, body, fakeArchiveCount(params.get('archive')), params.get('archivePage'))) as T
-      if (name === 'archive/has') return body.tasks as T
+      if (name === 'archive/has') return fakeArchiveHas(body.tasks as string[]) as T
       if (name === 'outside/tasks') return (await fakeOutside(current.state, body, params.get('outside'))) as T
       if (name === 'outside/archive') return (await fakeOutsideArchive(current.state, body, params.get('outside'))) as T
       if (name === 'machines/cards') return network.cards(current.state) as T

@@ -135,6 +135,12 @@ describe('archiveHas', () => {
       'APP',
       [...known.map((task) => task.id), 'APP-99'],
     )
-    expect(has).toEqual(['APP-1', 'FED-1'])
+    expect(has).toEqual([known[0], known[5]])
+  })
+
+  it('leaves out a task the tracker gives under another key: it moved to another project (BTN-2189)', async () => {
+    const link = { run: async <T>(call: (tracker: Tracker) => Promise<T>) => call({ closedPage: async () => ({ total: 0, tasks: [], next: null }), tasks: async () => [closed('NEW-1')] } as unknown as Tracker) }
+    const has = await archiveHas({ readers: () => ['APP'], linkOf: () => link, rulesOf: () => DEFAULT_RULES, readerFor: () => 'APP' }, 'APP', ['APP-1'])
+    expect(has).toEqual([])
   })
 })

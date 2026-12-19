@@ -62,7 +62,7 @@ A row whose session opens its second line (`showsAction`: working, and the lead'
   - Presses, links and background loads go one after another, so no page is asked for twice. A press during a background load spins its button, waits for that answer and asks on only if it is still short.
   - A failed background load shows nothing and is not tried again until the next press.
   - The feed belongs to the project's page, not to the list: a switch of the view, a fold or a new state keeps its rows and its cursor, only another project starts a new one, and an answer for the old project is dropped.
-  - A closed task that leaves the state takes its place by `closedAt` in the feed at once; `archive/has` then says whether it stays (`docs/chain/entry.md`).
+  - A closed task that leaves the state takes its place by `closedAt` in the feed at once; `archive/has` then says whether it stays (`docs/chain/entry.md`). One the state last had open (BTN-2189) shows only when that answer gives it, with the status and the `closedAt` of the answer: a canceled or deleted one never flashes there.
 
 ## Long milestones (BTN-1188, `milestonePage` in `web/src/ui/chainPage.ts`)
 

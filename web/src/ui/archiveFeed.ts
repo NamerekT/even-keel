@@ -8,8 +8,8 @@ export type ArchiveBusy = 'open' | 'more' | null
 export interface ArchiveReads {
   /** `archive/page` past a cursor; with `focus` the service pages on to that task. */
   page: (after: string | null, focus?: string) => Promise<ArchivePage>
-  /** `archive/has`: which of the closed tasks that left the state are the chain's archive's. */
-  has: (ids: string[]) => Promise<string[]>
+  /** `archive/has`: those of the tasks that left the state that are the chain's archive's, as the tracker has them now. */
+  has: (ids: string[]) => Promise<Task[]>
 }
 
 /** The most pages one press, one link or one background load asks for. */
@@ -91,20 +91,23 @@ export class ArchiveFeed {
   }
 
   /**
-   * Closed tasks that left the state: the cursor is past their place, so no page brings them. They take it at once, and
-   * the ones the server says belong elsewhere go again.
+   * Tasks that left the state: the cursor is past their place, so no page brings them. The `closed` ones take it at once,
+   * and the ones the server says belong elsewhere go again. Those the state last had `open` (BTN-2189), by id, may as well
+   * be canceled or deleted, and how they closed only the server knows: they show once it gives them.
    */
-  depart(tasks: readonly Task[]): void {
-    if (tasks.length === 0 || (this.next === undefined && this.running === 0)) return
-    for (const task of tasks) {
-      this.remove(task.id)
-      this.insert(task)
-    }
+  depart(closed: readonly Task[], open: readonly string[] = []): void {
+    const ids = [...closed.map((task) => task.id), ...open]
+    if (ids.length === 0 || (this.next === undefined && this.running === 0)) return
+    for (const id of ids) this.remove(id)
+    for (const task of closed) this.insert(task)
     this.changed()
-    const ids = tasks.map((task) => task.id)
     this.reads.has(ids).then(
       (kept) => {
-        for (const id of ids) if (!kept.includes(id)) this.remove(id)
+        for (const id of ids) {
+          const task = kept.find((each) => each.id === id)
+          if (task === undefined) this.remove(id)
+          else if (!this.tasks.some((each) => each.id === id)) this.insert(task)
+        }
         this.changed()
       },
       (error: unknown) => console.warn(`archive/has: ${error instanceof Error ? error.message : String(error)}`),
