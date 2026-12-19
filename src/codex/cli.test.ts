@@ -59,6 +59,8 @@ describe('warmArgs', () => {
       'hooks',
       '-c',
       'project_doc_fallback_filenames=["CLAUDE.md"]',
+      '-c',
+      'features.sleep_tool=false',
       '-m',
       'gpt-6.1-sol',
       ...mcpArgs(start.mcp),
@@ -68,7 +70,7 @@ describe('warmArgs', () => {
       ID,
       '-',
     ])
-    expect(warmArgs({ model: null }, ID).slice(-4)).toEqual(['project_doc_fallback_filenames=["CLAUDE.md"]', 'fork', ID, '-'])
+    expect(warmArgs({ model: null }, ID).slice(-4)).toEqual(['features.sleep_tool=false', 'fork', ID, '-'])
   })
 
   it('forks in a folder that is no repository', () => {
@@ -161,10 +163,17 @@ describe('parseLoginStatus', () => {
 })
 
 describe('turnArgs', () => {
-  const fallback = ['-c', 'project_doc_fallback_filenames=["CLAUDE.md"]']
+  const fallback = ['-c', 'project_doc_fallback_filenames=["CLAUDE.md"]', '-c', 'features.sleep_tool=false']
 
   it("starts a session in the chain mode with the JSON stream, reading the project's CLAUDE.md without an AGENTS.md", () => {
     expect(turnArgs({ model: null })).toEqual(['exec', '--json', '--approve-for-me', ...fallback, '-'])
+  })
+
+  it('turns the sleep tool off on a first turn, a resumed one and a keep-warm fork alike, so that they share a cache (EKR-228)', () => {
+    const off = (args: string[]) => args.some((arg, index) => arg === '-c' && args[index + 1] === 'features.sleep_tool=false')
+    expect(off(turnArgs({ model: null }))).toBe(true)
+    expect(off(turnArgs({ model: null }, 'session-1'))).toBe(true)
+    expect(off(warmArgs({ model: null }, 'session-1'))).toBe(true)
   })
 
   it("passes the effort of the task's run as a config value on a first turn, a resumed one and a keep-warm fork", () => {
