@@ -1,4 +1,5 @@
 import { blocksOf, describeTool } from '../../src/sessions/entry.js'
+import { messageNoteOf } from '../../src/sessions/transcript.js'
 import { callResult, excerpt } from './activity-result.js'
 import { cleanText } from './compact.js'
 import { firstPrompt } from './prompt.js'
@@ -27,7 +28,7 @@ export function activityOf(entry: TurnEntry): { event: TurnEntry; prompt: string
     } else if (block.type === 'tool_result') {
       blocks.push({ type: block.type, tool_use_id: block.tool_use_id, result: callResult(block) })
     } else if (type === 'assistant' && block.type === 'text' && typeof block.text === 'string') {
-      blocks.push({ type: 'text', text: excerpt(block.text) })
+      blocks.push({ type: 'text', text: excerpt(block.text), ...(messageNoteOf(block.text) === null ? {} : { note: true }) })
     }
   }
   const userText = type === 'user' && !entry.isMeta && !entry.isCompactSummary && blocks.length === 0

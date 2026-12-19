@@ -1,5 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { hasMark, isKeptCall, KEPT, markOf, noteIn } from "./handoff.mjs";
+import { messageNoteOf } from "../../../src/sessions/transcript.js";
+import { hasMark, isKeptCall, isMessageNote, KEPT, markOf, noteIn } from "./handoff.mjs";
+
+describe("isMessageNote", () => {
+  it("knows a note exactly where Even Keel reads one (BTN-2180)", () => {
+    const body = "\n\nDone: the parser.";
+    const texts = {
+      [`# Handoff note${body}`]: true,
+      [`status: handing over\n**Handoff note**${body}`]: true,
+      [`Handing over.\n\n# Handoff note${body}`]: true,
+      [`Handing over.\n\n\`\`\`\nnpm test\n\`\`\`\n## Handoff note — BTN-1${body}\n\nCHECKPOINT:`]: true,
+      [`Handing over.\r\n***Handoff note:***\r\nDone.`]: true,
+      [`${"x".repeat(1100)}\n# Handoff note${body}`]: false,
+      [`The format:\n~~~\n# Handoff note${body}\n~~~`]: false,
+      [`The format:\n> # Handoff note${body}`]: false,
+      [`Changed:\n**Handoff note** is read after an intro.${body}`]: false,
+      [`Changed:\n# Handoff note parsing${body}`]: false,
+      "Handing over.\n# Handoff note\n": false,
+      "# Handoff note\n\nCHECKPOINT:": false,
+      "": false,
+    };
+    expect(Object.fromEntries(Object.keys(texts).map((text) => [text, isMessageNote(text)]))).toEqual(texts);
+    expect(Object.fromEntries(Object.keys(texts).map((text) => [text, messageNoteOf(text) !== null]))).toEqual(texts);
+    expect(isMessageNote(undefined)).toBe(false);
+  });
+});
 
 describe("hasMark", () => {
   it("takes the mark on the last line, with or without markdown", () => {

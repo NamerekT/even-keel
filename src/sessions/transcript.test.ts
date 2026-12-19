@@ -860,9 +860,31 @@ describe('TranscriptFold', () => {
       expect(messageNoteOf('## handoff note — BTN-1\nLeft: docs')).toBe('## handoff note — BTN-1\nLeft: docs')
     })
 
-    it('knows no note without the head as the first line, or with the head alone', () => {
-      expect(messageNoteOf('Note kept.\n# Handoff note\nDone.\nCHECKPOINT:')).toBeNull()
+    it('reads a note after a short intro, which is not part of it (BTN-2180)', () => {
+      const intro = 'status: handing over\n`05.md` is committed as `f9a2225`. I’m checkpointing here; the next command is:\n\n```\nnpm test\n```'
+      expect(messageNoteOf(`${intro}\n\n${NOTE}`)).toBe(NOTE)
+      expect(messageNoteOf(`${intro}\n\n${NOTE}\n\nCHECKPOINT:`)).toBe(NOTE)
+      expect(messageNoteOf('Handing over.\r\n**Handoff note**\r\nDone: all.')).toBe('**Handoff note**\r\nDone: all.')
+      expect(messageNoteOf('Handing over.\n## Handoff note — BTN-1\nDone: all.')).toBe('## Handoff note — BTN-1\nDone: all.')
+      expect(messageNoteOf(`${'Long report. '.repeat(100)}\n\n${NOTE}`)).toBeNull()
+    })
+
+    it('takes no mention or quote of the head for a note (BTN-2180)', () => {
+      const mentions = [
+        'The format is:\n\n```markdown\n# Handoff note\n\nDone: the parser.\n```\n\nThe next session reads it.',
+        'The format is:\n\n~~~~\n```\n~~~\n# Handoff note\nDone: the parser.\n~~~~',
+        'The format is:\n\n    # Handoff note\n    Done: the parser.',
+        'The last session wrote:\n\n> # Handoff note\n> Done: the parser.',
+        'The head is\n`# Handoff note`\nand the note goes under it.',
+        'What changed:\n\n**Handoff note** is read after an intro too.\nTests pass.',
+        'What changed.\n\n## Handoff note parsing\n- reads an intro',
+      ]
+      expect(mentions.map(messageNoteOf)).toEqual(mentions.map(() => null))
+    })
+
+    it('knows no note under another head, or with the head alone', () => {
       expect(messageNoteOf('# Handoff notes of the week\nDone.')).toBeNull()
+      expect(messageNoteOf('Handing over.\n# Handoff note\n\nCHECKPOINT:')).toBeNull()
       expect(messageNoteOf('# Handoff note\n\nCHECKPOINT:')).toBeNull()
     })
 

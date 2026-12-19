@@ -143,6 +143,17 @@ describe.each(Object.entries(agents))("hooks on %s input", (_agent, input) => {
     expect((await run("checkpoint-mark.mjs", stop(session, "Handoff note: nothing yet."))).stdout).toBe("");
   });
 
+  it("asks for the line after a note with an intro before its head, not after a mention of the head (BTN-2180)", async () => {
+    const session = sessionOf();
+    answers.set(`/api/sessions/${session}/checkpoint`, checkpoint(205_000));
+    const note = "`05.md` is committed. I’m checkpointing here.\n\n# Handoff note\nCompleted `05.md`.";
+    const blocked = JSON.parse((await run("checkpoint-mark.mjs", stop(session, note))).stdout);
+    expect(blocked).toMatchObject({ decision: "block", reason: expect.stringContaining("the line `CHECKPOINT:`,") });
+    expect((await run("checkpoint-mark.mjs", stop(session, `${note}\n\nCHECKPOINT:`))).stdout).toBe("");
+    const quoted = "The note looks like this:\n\n```\n# Handoff note\nCompleted `05.md`.\n```";
+    expect((await run("checkpoint-mark.mjs", stop(session, quoted))).stdout).toBe("");
+  });
+
   it("lets a turn stop that wrote no note, and any turn without Even Keel", async () => {
     const session = sessionOf();
     expect(await run("checkpoint-mark.mjs", stop(session, "Done."))).toEqual({ code: 0, stdout: "" });
@@ -567,6 +578,9 @@ describe("the OpenCode plugin", () => {
     answers.set(`/api/sessions/${session}/checkpoint`, checkpoint(205_000));
     expect(await text(session, note)).toBe(`${note}\n\nCHECKPOINT:`);
     expect(await text(session, `${note}\n\nCHECKPOINT:`)).toBe(`${note}\n\nCHECKPOINT:`);
+    expect(await text(session, `Handing over.\n\n${note}`)).toBe(`Handing over.\n\n${note}\n\nCHECKPOINT:`);
+    const quoted = `The format:\n\n\`\`\`\n${note}\n\`\`\``;
+    expect(await text(session, quoted)).toBe(quoted);
   });
 
   it("ends a turn's text with the CHECKPOINT line once the session wrote the note and Even Keel sees it at the end", async () => {

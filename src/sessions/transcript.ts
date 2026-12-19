@@ -67,6 +67,12 @@ const CHECKPOINT_LINE = /^[`*_]*CHECKPOINT:[`*_]*(?:\s*[`*_]*([^`*\s][^`*]*?))?[
 /** The first line of a handoff note given as the turn's last message (BTN-2124), as the checkpoint request names it. */
 export const NOTE_HEAD = '# Handoff note'
 const NOTE_HEAD_LINE = /^(?:#{1,6}[ \t]*|[*_]{1,3})Handoff note(?![A-Za-z])/i
+/** The head after an intro (BTN-2180): the whole line, so that a sentence or a section that begins with the words is none. */
+const NOTE_HEAD_ALONE = /^ {0,3}(?:#{1,6}[ \t]*Handoff note(?:[ \t]*[:(—–].*|[ \t]+-.*)?|([*_]{1,3})Handoff note:?\1:?)\s*$/i
+/** The most text before the head that is still a note's intro; past it the message is a report. */
+const NOTE_INTRO_LIMIT = 1000
+const FENCE_OPEN = /^ {0,3}(`{3,}(?!.*`)|~{3,})/
+const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})\s*$/
 /** As much of a note as the hub keeps (`HANDOFF_NOTE_LIMIT`). */
 const NOTE_LIMIT = 512 * 1024
 const PULL_REQUEST_LINE = /^[`*_]*PULL REQUEST:[`*_]*\s*[`*_]*([^`*\s][^`*]*?)[`*_]*$/
@@ -673,16 +679,34 @@ export function checkpointOf(text: string): string | null {
 }
 
 /**
- * The handoff note a response gives as its text (BTN-2124): its first line, a `status: …` line aside, is the head
- * `NOTE_HEAD` in any markdown, and the closing `CHECKPOINT` line is not part of it. Null — not a note, or only the head.
- * Not cut to `MESSAGE_LIMIT`: the whole note goes into the next session's prompt.
+ * The handoff note a response gives as its text (BTN-2124): from the head `NOTE_HEAD` in any markdown to the end, without
+ * a short intro before the head (BTN-2180) and the closing `CHECKPOINT` line. Null — not a note, or only the head.
+ * Not cut to `MESSAGE_LIMIT`: the whole note goes into the next session's prompt. The `Stop` hook has the same rule
+ * (`isMessageNote` in plugins/agent-bridge/hooks/handoff.mjs).
  */
 export function messageNoteOf(text: string): string | null {
   const lines = text.trim().split('\n')
-  const head = lines.findIndex((line) => line.trim() !== '' && statusLineIn(line) === null)
-  if (head < 0 || !NOTE_HEAD_LINE.test(lines[head]!.trim())) return null
+  const head = noteHeadAt(lines)
+  if (head < 0) return null
   const body = lines.slice(head, checkpointOf(text) === null ? lines.length : -1)
-  return body.length < 2 || body.slice(1).join('').trim() === '' ? null : body.join('\n').trim().slice(0, NOTE_LIMIT)
+  return body.slice(1).join('').trim() === '' ? null : body.join('\n').trim().slice(0, NOTE_LIMIT)
+}
+
+/** The line of a note's head: the first one, a `status: …` line aside, or one after a short intro, outside code blocks. */
+function noteHeadAt(lines: string[]): number {
+  const first = lines.findIndex((line) => line.trim() !== '' && statusLineIn(line) === null)
+  if (first >= 0 && NOTE_HEAD_LINE.test(lines[first]!.trim())) return first
+  let fence: string | null = null
+  let intro = 0
+  for (const [i, line] of lines.entries()) {
+    if (fence !== null) {
+      if (FENCE_CLOSE.exec(line)?.[1]?.startsWith(fence)) fence = null
+    } else if (NOTE_HEAD_ALONE.test(line)) return i
+    else fence = FENCE_OPEN.exec(line)?.[1] ?? null
+    intro += line.length + 1
+    if (intro > NOTE_INTRO_LIMIT) return -1
+  }
+  return -1
 }
 
 /** The path a response's last line `PULL REQUEST: <path>` names. */
