@@ -8,7 +8,7 @@ Every Claude account folder sees the same configuration as the global folder `~/
   - a key changed right in the folder stays until the person decides (["Edits in an account folder"](#edits-in-an-account-folder-btn-901-srcaccountsettingslayerts) below);
   - the folder's own API key, cloud variables and `apiKeyHelper` stay its own (`docs/accounts/claude-kinds.md`).
 - **`CLAUDE.md`** and **the plugin registry**.
-- **Links** — a junction on Windows, a symlink elsewhere — to `agents`, `commands`, `hooks`, `output-styles` and every shared skill, all in the stores (next section).
+- **Links** — a junction on Windows, a symlink elsewhere — to `agents`, `commands`, `hooks`, `output-styles`, `rules` and every shared skill, all in the stores (next section).
 - **From `~/.claude.json`**: trust and project settings (MCP local scope, `allowedTools`) of the projects already trusted. The CLI keeps several keys for one folder (VS Code writes `d:/…`, the CLI `D:/…` and `D:\…`): a folder counts as trusted if any spelling is, and all its keys are transferred. Path case is ignored only on Windows and macOS, as everywhere (`src/paths.ts`).
 - **The first-run mark** (`hasCompletedOnboarding`, `lastOnboardingVersion`), when the folder lacks it: without it an interactive `claude` with the folder's `CLAUDE_CONFIG_DIR` shows the sign-in wizard although the token is there.
 
@@ -16,10 +16,12 @@ Every Claude account folder sees the same configuration as the global folder `~/
 
 All stores live in `~/.claude-config` (`configStore`), the working copy of the global configuration's repository that syncs between the hub and its machines (BTN-1690, `docs/sessions/memory.md`, "The global configuration").
 
-- **`agents`, `commands`, `hooks`, `output-styles`** — each in `~/.claude-config/<name>` (`linkedStore`).
+- **`agents`, `commands`, `hooks`, `output-styles`, `rules`** — each in `~/.claude-config/<name>` (`linkedStore`).
   - A real `~/.claude/<name>` is moved there and a link left in its place, so hook commands in `settings.json` naming `~/.claude/hooks/…` keep working; a missing one is linked back to the store.
   - The account folder's `<name>` links to the store; its old link into `~/.claude/<name>` is re-pointed.
   - A `~/.claude/<name>` that links elsewhere stays, and the account links to it.
+  - An account folder's own `<name>` with files in it stays as it is and takes no link; an empty one is replaced by the link.
+  - `rules` is there because a CLI with `CLAUDE_CONFIG_DIR` set reads no instructions from `~/.claude` since 2.1.347: without the link an account folder's sessions lose the user's `~/.claude/rules` (EKR-227).
 - **Skills** — each in `~/.claude-config/skills/<name>` (`skillStore`).
   - A skill kept in `~/.claude/skills` as a real folder is moved there whole and leaves a link; the account's `skills/<name>` links to the store, an old link to `~/.claude/skills/<name>` is re-pointed.
   - A store folder that already holds the skill is merged into as memory is (below). A folder the move cannot rename (a file in it is open) stays, with a warning in the log, until the next launch; the account links to it meanwhile.

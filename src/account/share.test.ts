@@ -286,7 +286,7 @@ describe('shareConfig linked folders', () => {
     expect(linkedStore('C:/Users/john/.claude', 'output-styles')).toBe(join('C:/Users/john', '.claude-config', 'output-styles'))
   })
 
-  it.each(['agents', 'commands', 'hooks', 'output-styles'])('moves the global %s into its store and links both folders to it', (name) => {
+  it.each(['agents', 'commands', 'hooks', 'output-styles', 'rules'])('moves the global %s into its store and links both folders to it', (name) => {
     mkdirSync(join(global.dir, name), { recursive: true })
     writeFileSync(join(global.dir, name, 'probe.md'), 'P')
     expect(share()).toBe(true)
@@ -319,6 +319,21 @@ describe('shareConfig linked folders', () => {
     unlinkSync(join(global.dir, 'hooks'))
     expect(share()).toBe(true)
     expect(linksTo(join(global.dir, 'hooks'), stored())).toBe(true)
+  })
+
+  it('brings nested rules along and leaves an account folder with rules of its own alone (EKR-227)', () => {
+    mkdirSync(join(global.dir, 'rules', 'web'), { recursive: true })
+    writeFileSync(join(global.dir, 'rules', 'web', 'style.md'), '---\npaths: ["web/**"]\n---\nShared')
+    mkdirSync(join(folder, 'rules'), { recursive: true })
+    writeFileSync(join(folder, 'rules', 'own.md'), 'Own')
+    share()
+    expect(readFileSync(join(stored('rules'), 'web', 'style.md'), 'utf8')).toContain('Shared')
+    expect(lstatSync(join(folder, 'rules')).isSymbolicLink()).toBe(false)
+    expect(readFileSync(join(folder, 'rules', 'own.md'), 'utf8')).toBe('Own')
+    expect(share()).toBe(false)
+    unlinkSync(join(folder, 'rules', 'own.md'))
+    expect(share()).toBe(true)
+    expect(linksTo(join(folder, 'rules'), stored('rules'))).toBe(true)
   })
 
   it('leaves a global folder that links elsewhere where it points, and the account links to it', () => {
