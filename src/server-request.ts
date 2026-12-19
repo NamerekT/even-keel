@@ -17,6 +17,7 @@ import { LEAK_NORM_KEYS, type LeakNormKey } from './stats/leaks.js'
 import type { TallyServerDraft } from './stats/connect.js'
 import { isTallyMode, type TallyMode } from './stats/mode.js'
 import { PROFILE_RULE_KEYS } from './profiles/model.js'
+import { DEFAULT_RULE_SWITCHES, ruleOfKey, ruleSwitchesOf, type RuleFilePatch, type RuleRef } from './projects/ruleFiles.js'
 import type { Protection } from './sessions/protection.js'
 import { PASSABLE_STEPS, type PassableStep } from './setup.js'
 import { BROWSER_ID, hotkeyBindingsOf, type HotkeyBindings } from './hotkeys.js'
@@ -431,6 +432,24 @@ export function givenValuesOf(raw: unknown): Record<string, string> {
 export function noticeKindOf(raw: unknown): NoticeKind {
   if (!isNoticeKind(raw)) throw fail('request.required', { field: 'kind' })
   return raw
+}
+
+/** The rules file of a `rules/set` request; Even Keel has only the shared ones, a project its own too. */
+export function ruleRefOf(body: Record<string, unknown>, project: string | null): RuleRef {
+  const rule = ruleOfKey(`${String(body.place)}:${String(body.file)}`)
+  if (rule === undefined) throw fail('request.required', { field: body.place === 'user' || body.place === 'project' ? 'file' : 'place' })
+  if (project === null && rule.place === 'project') throw fail('request.required', { field: 'project' })
+  return rule
+}
+
+/** The switches a `rules/set` request names, `null` — back to what the level inherits. */
+export function rulePatchOf(raw: unknown): RuleFilePatch {
+  const named = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? Object.entries(raw) : []
+  const nulls = named.filter(([, value]) => value === null)
+  const known = nulls.every(([field]) => Object.hasOwn(DEFAULT_RULE_SWITCHES, field))
+  const given = ruleSwitchesOf(Object.fromEntries(named.filter(([, value]) => value !== null)))
+  if (named.length === 0 || !known || given === null) throw fail('request.required', { field: 'switches' })
+  return { ...given, ...(Object.fromEntries(nulls) as RuleFilePatch) }
 }
 
 export function optionalProjectOf(body: Record<string, unknown>): string | undefined {

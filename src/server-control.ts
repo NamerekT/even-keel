@@ -26,6 +26,7 @@ import type { LaunchProfilesControl } from './service/launch-profiles.js'
 import type { StateDbControl } from './service/state-db.js'
 import type { ProfilesControl } from './profiles/routes.js'
 import type { RepoBranches } from './projects/branch.js'
+import type { HeldRule, RuleFilePatch, RuleRef } from './projects/ruleFiles.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import type { CallIo, CallIoQuery } from './sessions/callIo.js'
 import type { Check } from './sessions/checks.js'
@@ -273,6 +274,8 @@ export interface SettingsControl {
   saveHotkeys(browser: string, bindings: HotkeyBindings): void
   /** "Don't show again" and the "Notices" switches: one kind, `project` `null` for Even Keel's; `shown` `null` — back to Even Keel's. */
   muteNotice(project: string | null, kind: NoticeKind, shown: boolean | null): void
+  /** The switches of one rules file (BTN-2183): `project` `null` — Even Keel's; a field `null` — back to what the level inherits. */
+  setRuleFile(project: string | null, rule: RuleRef, patch: RuleFilePatch): void
   /** The "Test projects" switch of the home page or /stats (BTN-1364): kept in the database, each page's own. */
   showTests(page: 'home' | 'stats', on: boolean): void
   /** The toast's "Don't show again": no toasts about new versions until the switch on /settings. */
@@ -491,8 +494,9 @@ export interface ServerDeps {
    * `git: false` — a project without git: the `agent-bridge` hook refuses its sessions' calls of git (BTN-1052).
    * `ownAddress: true` — the project's Protection group is on: the same hook refuses requests to Even Keel's address (BTN-1127).
    * `outsider: true` — the task came from an outsider's issue: the hook sends the branch's files to `outsiderFiles` (BTN-1207).
+   * `rules` — the rules files with "Strict" or "Shots" (BTN-2183), only for a Claude session: no other agent reads them.
    */
-  mergeCheck: (sessionId: string) => { commands: string[]; branch: string; standards: Standard[]; git?: false; ownAddress?: true; outsider?: true } | undefined
+  mergeCheck: (sessionId: string) => { commands: string[]; branch: string; standards: Standard[]; rules?: HeldRule[]; git?: false; ownAddress?: true; outsider?: true } | undefined
   /**
    * For the merge hook (BTN-1207): of the branch's changed `files`, those an outsider's task may not merge by itself;
    * any — the chain is paused on the task. Empty for a task of no outsider, `undefined` for a session the chain did not start.

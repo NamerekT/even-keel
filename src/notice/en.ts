@@ -904,6 +904,8 @@ export const en = {
   'config.profiles': () => 'config: profiles must be a list of launch profiles, each with its own id and a name',
   'config.profile': (p: { where: string; value: string }) => `config: ${p.where}: there is no launch profile with the id ${p.value}`,
   'config.noticeKind': (p: { where: string; key: string; known: string[] }) => `config: ${p.where}.${p.key} is no notice that can be turned off here, known: ${list(p.known)}`,
+  'config.ruleFile': (p: { where: string; key: string }) =>
+    `config: ${p.where}["${p.key}"] must be the switches of a rules file: { on, strict, shots, except } under the key user:style.md, or project:style.md in a project's own settings`,
   'config.execution': (p: { provider: string; value: string; known: string[] }) =>
     `config: execution.${p.provider}: there is no mode ${p.value}, known: ${list(p.known)}`,
   'config.cli': (p: { provider: string; value: string; known: string[] }) =>

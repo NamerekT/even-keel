@@ -7,7 +7,7 @@ import { Readable } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { EventHub, formatEvent } from './events.js'
 import { guardHosts } from './guard.js'
-import { serverFixture, STANDARD } from '../test/server.fixture.js'
+import { RULE, serverFixture, STANDARD } from '../test/server.fixture.js'
 import { textNotice } from './notice/notice.js'
 
 const refusal = (text: string) => ({ error: text, notice: textNotice(text) })
@@ -185,6 +185,27 @@ describe('Even Keel HTTP server', () => {
     }
   })
 
+  it('passes on the switches of a rules file at either level and refuses a wrong file or field (BTN-2183)', async () => {
+    const post = (body: unknown) => fetch(base + '/api/rules/set', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    expect((await post({ project: null, place: 'user', file: 'ts/style.md', switches: { strict: true } })).status).toBe(200)
+    expect((await post({ project: 'ABC', place: 'project', file: 'api.md', switches: { on: null, except: [' *.test.ts '] } })).status).toBe(200)
+    expect(calls).toContainEqual(['setRuleFile', null, { place: 'user', file: 'ts/style.md' }, { strict: true }])
+    expect(calls).toContainEqual(['setRuleFile', 'ABC', { place: 'project', file: 'api.md' }, { on: null, except: ['*.test.ts'] }])
+    const refusals = [
+      [{ project: null, place: 'project', file: 'api.md', switches: { on: false } }, 'project'],
+      [{ project: 'ABC', place: 'team', file: 'api.md', switches: { on: false } }, 'place'],
+      [{ project: 'ABC', place: 'user', file: '../api.md', switches: { on: false } }, 'file'],
+      [{ project: 'ABC', place: 'user', file: 'api.md', switches: { strictly: null } }, 'switches'],
+      [{ project: 'ABC', place: 'user', file: 'api.md', switches: {} }, 'switches'],
+      [{ project: 'ABC', place: 'user', file: 'api.md', switches: { on: 'no' } }, 'switches'],
+    ] as const
+    for (const [body, field] of refusals) {
+      const refused = await post(body)
+      expect(refused.status).toBe(400)
+      expect((await refused.json()).notice).toMatchObject({ code: 'request.required', params: { field } })
+    }
+  })
+
   it("passes on a browser's hotkeys and refuses a broken id or layout (BTN-880)", async () => {
     const post = (body: unknown) => fetch(base + '/api/hotkeys/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     expect((await post({ browser: 'browser-example-0001', bindings: { chainRun: 'Mod+Shift+Enter' } })).status).toBe(200)
@@ -270,7 +291,7 @@ describe('Even Keel HTTP server', () => {
   it('gives the merge hook the check commands and the main branch of a chain session and 404 for any other', async () => {
     const found = await fetch(base + '/api/sessions/chain-session/check')
     expect(found.status).toBe(200)
-    expect(await found.json()).toEqual({ commands: ['npm test'], branch: 'master', standards: [STANDARD] })
+    expect(await found.json()).toEqual({ commands: ['npm test'], branch: 'master', standards: [STANDARD], rules: [RULE] })
     expect((await fetch(base + '/api/sessions/other/check')).status).toBe(404)
   })
 
@@ -298,7 +319,7 @@ describe('Even Keel HTTP server', () => {
   it('gives the standards hook the standards of a chain session and 404 for any other', async () => {
     const found = await fetch(base + '/api/sessions/chain-session/standards')
     expect(found.status).toBe(200)
-    expect(await found.json()).toEqual({ standards: [STANDARD] })
+    expect(await found.json()).toEqual({ standards: [STANDARD], rules: [RULE] })
     expect((await fetch(base + '/api/sessions/other/standards')).status).toBe(404)
   })
 

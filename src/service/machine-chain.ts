@@ -67,7 +67,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       const started = ctx.withProject(await withBriefCopies(briefed, task, ctx.briefed.kept(task), place.path), project)
       const { prompt, model } = ctx.planFor(task, extra === undefined ? started : `${started}\n${extra}\n`, project)
       const extras = ctx.agentExtras(home, project, task)
-      const sessionId = startedWith(ctx, project, task, await ctx.launchIn(home, { name: task, cwd: place.path, prompt, model, settings: await ctx.settingsFor(task, project), ...extras }, project))
+      const sessionId = startedWith(ctx, project, task, await ctx.launchIn(home, { name: task, cwd: place.path, prompt, model, settings: await ctx.settingsFor(task, place.path, project),...extras }, project))
       return { sessionId }
     },
     liveSession: (task) => liveViewOf(ctx.sessions, task)?.sessionId,
@@ -162,7 +162,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       const note = await readNote(notePath)
       const at = new Date().toISOString()
       const extras = ctx.agentExtras(home, project, task)
-      const sessionId = startedWith(ctx, project, task, await ctx.launchIn(home, { name: task, cwd: session.workdir, prompt, model, settings: await ctx.settingsFor(task, project), ...extras }, project))
+      const sessionId = startedWith(ctx, project, task, await ctx.launchIn(home, { name: task, cwd: session.workdir, prompt, model, settings: await ctx.settingsFor(task, session.workdir, project),...extras }, project))
       const snapshot = { at, task, sessionId, previous: session.sessionId, reason: snapshotReason(reason), prompt, notePath, note }
       ctx.writes.add(`the handoff snapshot of ${task}`, handedOver(snapshot))
       return sessionId
@@ -174,7 +174,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       const text = fixPrompt(report, place, ctx.promptLanguage(project), ctx.branchOf(project), reran === true)
       const { prompt, model } = ctx.planFor(name, ctx.withProject(text, project), project)
       const extras = ctx.agentExtras(home, project, name)
-      return startedWith(ctx, project, name, await ctx.launchIn(home, { name, cwd: place.path, prompt, model, settings: await ctx.settingsFor(name, project), ...extras }, project))
+      return startedWith(ctx, project, name, await ctx.launchIn(home, { name, cwd: place.path, prompt, model, settings: await ctx.settingsFor(name, place.path, project), ...extras }, project))
     },
     launchCarry: async (project, name, report) => {
       const home = ctx.homeOf(ctx.choiceFor(project).account)
@@ -182,7 +182,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       const place = await ctx.places.ready(project, name)
       const { prompt, model } = ctx.planFor(name, ctx.withProject(carryPrompt(report, place, ctx.promptLanguage(project), ctx.branchOf(project)), project), project)
       const extras = ctx.agentExtras(home, project, name)
-      return startedWith(ctx, project, name, await ctx.launchIn(home, { name, cwd: place.path, prompt, model, settings: await ctx.settingsFor(name, project), ...extras }, project))
+      return startedWith(ctx, project, name, await ctx.launchIn(home, { name, cwd: place.path, prompt, model, settings: await ctx.settingsFor(name, place.path, project), ...extras }, project))
     },
     carried: (project, commit) => landedCommit(ctx.git, ctx.configStore.current.projects[project]!, commit, ctx.branchOf(project)),
     // PR mode is the forge's landing, a project without git has nothing to land (BTN-1581).
@@ -372,7 +372,7 @@ export function wireKeepWarm(ctx: MachineContext): KeepWarm {
       if (view === undefined || session === undefined) throw new Error(`the session ${sessionId} is not live`)
       const home = ctx.homeOf(session.account)
       const project = ctx.projectOf(task)
-      const start: SessionStart = { name: task, cwd: session.cwd, prompt: KEEP_WARM_PROMPT, model: view.model, settings: await ctx.settingsFor(task), ...ctx.agentExtras(home, project, task) }
+      const start: SessionStart = { name: task, cwd: session.cwd, prompt: KEEP_WARM_PROMPT, model: view.model, settings: await ctx.settingsFor(task, session.cwd), ...ctx.agentExtras(home, project, task) }
       const at = new Date().toISOString()
       const spend = await ctx.agentOf(home).warm!(home, session, start)
       // What the ping took from the limit reaches Tally only this way (BTN-1413): its fork writes no transcript.
@@ -522,7 +522,7 @@ export function approved(ctx: MachineContext, task: string, session: HandoffSess
 export async function goOnWith(ctx: MachineContext, home: AccountHome, task: string, session: HandoffSession, prompt: string): Promise<SessionStart> {
   const { model } = ctx.planFor(task, prompt)
   const extras = ctx.agentExtras(home, ctx.projectOf(task), task)
-  return { name: task, cwd: session.cwd, prompt, model, settings: await ctx.settingsFor(task), ...extras }
+  return { name: task, cwd: session.cwd, prompt, model, settings: await ctx.settingsFor(task, session.cwd), ...extras }
 }
 
 export async function steer(ctx: MachineContext, task: string, session: HandoffSession, prompt: string): Promise<boolean> {

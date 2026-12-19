@@ -95,14 +95,14 @@ CREATE TABLE setting_definitions (
   spec          TEXT NOT NULL,      -- JSON, written as '{}': the checks are code
   default_value TEXT,               -- JSON; NULL when the code computes it (promptLanguage from language)
   scopes        TEXT NOT NULL,      -- 'global' | 'project' | 'global,project'
-  qualifier     TEXT,               -- NULL | 'provider' | 'notice'
+  qualifier     TEXT,               -- NULL | 'provider' | 'notice' | 'rule'
   task_label    TEXT                -- NULL | 'checkpoint': the label parser that feeds the task level
 );
 
 CREATE TABLE setting_values (
   key        TEXT NOT NULL REFERENCES setting_definitions(key),
   project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,  -- NULL: Even Keel itself
-  qualifier  TEXT NOT NULL DEFAULT '',                         -- a provider or a notice kind; '' when none
+  qualifier  TEXT NOT NULL DEFAULT '',                         -- a provider, a notice kind or a rules file; '' when none
   value      TEXT NOT NULL,                                    -- JSON; JSON null is a value, not inheritance
   updated_at TEXT NOT NULL,
   updated_by TEXT NOT NULL                                     -- page | service | import | hand
@@ -116,7 +116,7 @@ The expression index stands in for a primary key over a nullable column (PGlite)
   default on their own: `chain.*`, `ci.*`, `commands.*`, `context.*`, `stats.compare.*`, `updates.*`. A list (`kinds`,
   `hiddenSkills`, the labels, a command list) is one value, replaced whole.
 - **A map whose entries merge across levels gets a qualifier**: `accounts`, `execution`, `cli` by provider, `notices` by
-  kind. A list or a map with free keys at one level only (`profiles`, `stats.moves`) is one `json` value.
+  kind, `ruleFiles` by file. An entry is replaced whole, but for `ruleFiles`, whose fields merge too. A list or a map with free keys at one level only (`profiles`, `stats.moves`) is one `json` value.
 - **No row is inheritance; JSON `null` is a value.** `chain.active: null` (back to the categories over a shared list),
   `ci.waitMinutes: null`, `cacheTtl: null` are rows. Going back to the shared value on the page (the "own" chip)
   deletes the row; nothing stores "inherit".

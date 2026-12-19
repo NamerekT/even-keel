@@ -13,6 +13,7 @@ import { fail } from '../notice/notice.js'
 import { DEFAULT_NOTIFY } from '../notify/model.js'
 import { notifySettingsOf } from '../notify/settings.js'
 import { isColor } from '../projects/colors.js'
+import { ruleOfKey, ruleSwitchesOf } from '../projects/ruleFiles.js'
 import { standardsOf } from '../projects/standards.js'
 import { ATTACHMENT_LIMIT_MB, MAX_ATTACHMENT_LIMIT_MB } from '../builtin/model.js'
 import { MAX_KEEP_WARM_HOURS } from '../sessions/keepwarm.js'
@@ -52,7 +53,7 @@ export interface SettingDefinition {
   kind: Kind
   scopes: readonly Scope[]
   /** A map whose entries merge across levels one by one; the qualifier is the entry's key. */
-  qualifier?: 'provider' | 'notice'
+  qualifier?: 'provider' | 'notice' | 'rule'
   /** The parser of the task's labels that feeds the task level. */
   taskLabel?: TaskLabel
   /** The fields of `EvenKeelConfig` the value ends up in. */
@@ -305,6 +306,13 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
     const known = place.project === null ? Object.keys(NOTICE_KINDS) : PROJECT_KINDS
     if (!known.includes(place.qualifier)) throw fail('config.noticeKind', { where: at(place, 'notices'), key: place.qualifier, known })
     return boolean(`notices.${place.qualifier}`)(value, place)
+  } },
+  // The switches of Claude Code's rules files (BTN-2183), an entry a file; a project's entry merges over Even Keel's field by field (`inherit`).
+  { key: 'ruleFiles', kind: 'json', scopes: ['global', 'project'], qualifier: 'rule', lands: ['ruleFiles', 'settings'], default: {}, check: (value, place) => {
+    const rule = ruleOfKey(place.qualifier)
+    const switches = ruleSwitchesOf(value)
+    if (rule === undefined || switches === null || (place.project === null && rule.place === 'project')) throw fail('config.ruleFile', { where: at(place, 'ruleFiles'), key: place.qualifier })
+    return switches
   } },
   // Notifications to outside channels (BTN-123): the channels without their secrets, quiet hours, how much a message says.
   { key: 'notifications', kind: 'json', scopes: ['global'], lands: ['notifications'], default: DEFAULT_NOTIFY, check: (value) => notifySettingsOf(value) },

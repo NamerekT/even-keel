@@ -7,6 +7,7 @@ import { EventHub } from '../src/events.js'
 import { guardHosts } from '../src/guard.js'
 import { createEvenKeelServer, type AccountControl, type ChainControl, type ServerDeps } from '../src/server.js'
 
+export const RULE = { place: 'user' as const, file: 'ts/style.md', strict: true, shots: false, except: [] }
 export const STANDARD = { doc: 'docs/design.md', files: ['web/**/*.tsx'], except: ['**/*.test.*'], shots: true }
 
 export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
@@ -103,6 +104,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       dismissNotices: record('dismissNotices'),
       saveHotkeys: record('saveHotkeys'),
       muteNotice: record('muteNotice'),
+      setRuleFile: record('setRuleFile'),
       showTests: record('showTests'),
       installUpdate: async () => record('installUpdate')(),
       revertUpdate: async () => record('revertUpdate')(),
@@ -162,7 +164,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
     },
     checkpoint: async (id) =>
       id === '0a1b2c3d' ? { project: 'ABC', task: 'ABC-1', handoffs: 2, first: 193_000, source: 'calibrated', late: 212_000, hard: 237_000 } : undefined,
-    mergeCheck: (id) => (id === 'chain-session' ? { commands: ['npm test'], branch: 'master', standards: [STANDARD] } : undefined),
+    mergeCheck: (id) => (id === 'chain-session' ? { commands: ['npm test'], branch: 'master', standards: [STANDARD], rules: [RULE] } : undefined),
     checkReport: (id, report) => {
       if (id !== 'chain-session') return false
       calls.push(['checkReport', id, report])

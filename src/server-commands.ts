@@ -10,7 +10,7 @@ import { isNotifyEventKind, type NotifyEventKind } from './notify/model.js'
 import { notifySettingsOf } from './notify/settings.js'
 import type { PushSubscriptionJson } from './notify/webpush/devices.js'
 import type { ServerDeps } from './server-control.js'
-import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, draftOf, editChoiceOf, feedDraftOf, flagOf, hotkeysOf, joinRequestsOf, labelList, leakNormValuesOf, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, optionalText, profileRulesOf, projectFormOf, givenValuesOf, projectOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
+import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, draftOf, editChoiceOf, feedDraftOf, flagOf, hotkeysOf, joinRequestsOf, labelList, leakNormValuesOf, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, optionalText, profileRulesOf, projectFormOf, givenValuesOf, projectOf, rulePatchOf, ruleRefOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
 import { cleanMachineSettings } from './service/machine-settings.js'
 import { formOf } from './storage/move.js'
 import { restartConfirmation } from './sessions/silence.js'
@@ -70,6 +70,7 @@ const HUB_ONLY: ReadonlySet<string> = new Set([
   'view/tests',
   'notices/dismiss',
   'notices/mute',
+  'rules/set',
   'hotkeys/save',
   'session/answer',
   'secret/give',
@@ -153,6 +154,10 @@ export const COMMANDS: Record<string, Command> = {
   'hotkeys/save': ({ settings }, body) => settings.saveHotkeys(browserOf(body), hotkeysOf(body)),
   'notices/mute': ({ settings }, body) =>
     settings.muteNotice(optionalProjectOf(body) ?? null, noticeKindOf(body.kind), body.shown === null ? null : switchOf(body.shown, 'shown')),
+  'rules/set': ({ settings }, body) => {
+    const project = optionalProjectOf(body) ?? null
+    settings.setRuleFile(project, ruleRefOf(body, project), rulePatchOf(body.switches))
+  },
   'notify/events': ({ notify }, body) => notify?.events(textOf(body.channel, 'channel'), eventsOf(body.events)),
   'notify/quiet': ({ notify }, body) => notify?.quiet(notifySettingsOf({ quiet: body.quiet }).quiet),
   'notify/preview': ({ notify }, body) => notify?.preview(notifySettingsOf({ preview: body.preview }).preview),

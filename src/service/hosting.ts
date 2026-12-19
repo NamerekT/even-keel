@@ -38,6 +38,7 @@ import { applyProjectLeaks, projectLeakServers, returnProjectLeak } from './leak
 import { gitSwitchBlock, turnGitOn, uncommittedChanges } from '../projects/git-mode.js'
 import { removalBlock } from '../projects/removal.js'
 import { remotesIn, repositoryRemotes, sameRepository } from '../projects/remotes.js'
+import { heldRules, ruleKey } from '../projects/ruleFiles.js'
 import { onMachines, poolControl } from './machine-pool.js'
 import { trackerServer } from './hub-brief.js'
 import { machinePageControl } from './machine-page.js'
@@ -624,6 +625,10 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         ctx.configStore.saveNotice(project, kind, shown)
         console.log(`page: the notice ${kind} is ${shown === null ? 'back to the shared value' : shown ? 'shown' : 'turned off'} for ${project === null ? 'Even Keel' : projectLabel(ctx.configStore.current, project)}`)
       },
+      setRuleFile: (project, rule, patch) => {
+        ctx.configStore.saveRuleFile(project, rule, patch)
+        console.log(`page: the rules file ${ruleKey(rule)} set to ${JSON.stringify(patch)} for ${project === null ? 'Even Keel' : projectLabel(ctx.configStore.current, project)}`)
+      },
       showTests: (page, on) => ctx.configStore.saveSwitches(page === 'home' ? { homeShowTests: on } : { statsShowTests: on }),
       muteUpdates: () => ctx.configStore.saveUpdates({ notify: false }),
       installUpdate: () => ctx.updater.update(ctx.releasesView().available),
@@ -726,10 +731,12 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       const views = ctx.ciWatches.shown(run.project).map((watch) => watch.view)
       const commands = settings === undefined ? [] : mergeCheck(settings.check, settings.ci, views)
       const protection = settings?.protection ?? ctx.configStore.current.protection
+      const agent = ctx.machineLink.sessions.sessions().find((each) => each.sessionId === sessionId)?.agent
       return {
         commands,
         branch: ctx.branchOf(run.project),
         standards: settings?.standards ?? [],
+        ...(agent === CLAUDE ? { rules: heldRules(settings?.ruleFiles ?? {}) } : {}),
         ...(isPlain(ctx.configStore.current, run.project) ? { git: false as const } : {}),
         ...(guardsOwnAddress(protection) ? { ownAddress: true as const } : {}),
         ...(ctx.intake.outsider(run.project, run.task) ? { outsider: true as const } : {}),

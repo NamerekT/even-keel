@@ -33,7 +33,7 @@ describe("the project's settings.json of a chain session", { timeout: 30_000 }, 
         packages: { otherPlugins: (_project, _task, files) => (seen.push(files), {}), keyNames: () => [], bringsServer: () => false },
         globalDir: join(root, 'home'), trim: () => true, projectOf: () => 'p', git: runGit, branchOf: () => 'trunk', windowOf: () => null,
       })
-      await settingsFor('ABC-1')
+      await settingsFor('ABC-1', root)
       expect(seen[0]?.[1]).toEqual({ enabledPlugins: { 'design@market': true } })
     } finally {
       rmSync(root, { recursive: true, force: true })
@@ -48,7 +48,7 @@ describe('the cache trial (BTN-1412)', () => {
       packages: { otherPlugins: () => ({}), keyNames: () => [], bringsServer: () => false },
       globalDir: 'C:/example-home', trim: () => false, projectOf: () => 'p', git: noGit, branchOf: () => 'main', windowOf: () => null,
     })
-    return (JSON.parse((await settingsFor(task))!) as Record<string, unknown>).promptCacheTtl
+    return (JSON.parse((await settingsFor(task, 'C:/example'))!) as Record<string, unknown>).promptCacheTtl
   }
 
   it("gives a numbered task its variant over the project's own lifetime while on", async () => {
@@ -75,7 +75,7 @@ describe('chain auto-compaction window', () => {
       packages: { otherPlugins: () => ({}), keyNames: () => [], bringsServer: () => false },
       globalDir: 'C:/example-home', trim: () => false, projectOf: () => 'p', git: noGit, branchOf: () => 'main', windowOf: () => window,
     })
-    const settings = async () => JSON.parse((await settingsFor('ABC-1'))!)
+    const settings = async () => JSON.parse((await settingsFor('ABC-1', 'C:/example'))!)
     expect(await settings()).toHaveProperty('autoCompactWindow', 300_000)
     window = null
     expect(await settings()).not.toHaveProperty('autoCompactWindow')
@@ -87,12 +87,39 @@ describe('chain auto-compaction window', () => {
       packages: { otherPlugins: () => ({}), keyNames: () => [], bringsServer: () => false },
       globalDir: 'C:/example-home', trim: () => false, projectOf: () => 'p', git: noGit, branchOf: () => 'main', windowOf: () => 300_000,
     })
-    const args = contextArgs('opus', await settingsFor('ABC-1'))
+    const args = contextArgs('opus', await settingsFor('ABC-1', 'C:/example'))
     expect(JSON.parse(args[args.indexOf('--settings') + 1]!)).toHaveProperty('autoCompactWindow', 300_000)
     const measured = (window: string) => parseContextWindow(JSON.stringify({ result: `**Tokens:** 1k / ${window} (1%)` }))
     const threshold = { first: 250_000, source: 'calibrated' as const }
     expect(withinWindow(threshold, measured('250k'), undefined, 'claude')).toMatchObject({ first: 173_000, late: 173_000, hard: 173_000 })
     expect(withinWindow(threshold, measured('300k'), undefined, 'claude')).toMatchObject({ first: 216_000, late: 223_000, hard: 223_000 })
+  })
+})
+
+describe('the rules files turned off (BTN-2183)', () => {
+  const config = () => parseConfig({ ruleFiles: { 'user:a.md': { on: false } }, projects: [{ ...project, ruleFiles: { 'project:b.md': { on: false }, 'user:c.md': { strict: true } } }] })
+  const packages = { otherPlugins: () => ({}), keyNames: () => [], bringsServer: () => false }
+  const excludesOf = (settings: string | undefined) => (JSON.parse(settings!) as { claudeMdExcludes?: string[] }).claudeMdExcludes
+  const own = join('C:/example-home', 'rules', 'a.md')
+
+  it('a chain session does not load them, trimmed or not: those of its own working folder, not of the main checkout', async () => {
+    for (const trim of [true, false]) {
+      const settingsFor = createSessionSettings({ config, packages, globalDir: 'C:/example-home', trim: () => trim, projectOf: () => 'p', git: noGit, branchOf: () => 'main', windowOf: () => null })
+      const excludes = excludesOf(await settingsFor('ABC-1', 'C:/example-worktree'))
+      expect(excludes).toContain(own)
+      expect(excludes).toContain(join('C:/example-worktree', '.claude', 'rules', 'b.md'))
+      expect(excludes?.filter((path) => path.startsWith(join('C:/example', '.claude')) || path.endsWith('c.md'))).toEqual([])
+    }
+  })
+
+  it('a project chat does not load them either', () => {
+    const chatSettingsFor = createChatSettings({ config, packages, globalDir: 'C:/example-home' })
+    expect(excludesOf(chatSettingsFor('p', 'C:/example'))).toEqual(expect.arrayContaining([own, join('C:/example', '.claude', 'rules', 'b.md')]))
+  })
+
+  it('names nothing when every rule is on', () => {
+    const chatSettingsFor = createChatSettings({ config: () => parseConfig(raw), packages, globalDir: 'C:/example-home' })
+    expect(excludesOf(chatSettingsFor('p', 'C:/example'))).toBeUndefined()
   })
 })
 

@@ -45,6 +45,8 @@ const project: ProjectSettings = {
   accounts: {},
   ...checkpoint,
   ownLeaks: {},
+  ruleFiles: {},
+  ownRuleFiles: {},
   own: {},
 }
 
@@ -57,6 +59,7 @@ export function configDefaults(projects: Record<string, string> = {}): EvenKeelC
     allowedHosts: [],
     machinesAddress: null,
     memoryMirror: null,
+    ruleFiles: {},
     notifications: { channels: [], quiet: { on: false, from: '23:00', to: '08:00', zone: null, urgent: false }, preview: 'full' },
     projects,
     keys: each((id) => id),

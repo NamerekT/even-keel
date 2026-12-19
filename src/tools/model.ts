@@ -1,4 +1,5 @@
 import type { RepoRules } from '../agent/projectRules.js'
+import type { RuleFile } from '../projects/ruleFiles.js'
 
 /** Where a setting of a session comes from: `chain` — what Even Keel passes with `--settings` and `--permission-mode`. */
 export type ToolScope = 'user' | 'project' | 'local' | 'chain'
@@ -76,6 +77,8 @@ export interface ToolsView {
   rules: RepoRules | null
   /** The Markdown files committed on the project's branch, the documents a standard may name (BTN-359); `null` — as above. */
   docs: string[] | null
+  /** Claude Code's rules files (BTN-2183): `user` — the shared ones of `~/.claude/rules`, `project` — the branch's, as `rules`. */
+  ruleFiles: { user: RuleFile[]; project: RuleFile[] | null }
   /** The `project` column is the branch's `settings.json`; this says how the main checkout's file differs from it. */
   settingsDrift?: SettingsDrift
   /**

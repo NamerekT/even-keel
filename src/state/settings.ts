@@ -2,6 +2,7 @@ import type { StatusMoves } from '../chain/moves.js'
 import type { ChainRules } from '../chain/rules.js'
 import type { CiKind, RemoteProfiles } from '../ci/model.js'
 import type { Language } from '../language.js'
+import type { RuleFileMap } from '../projects/ruleFiles.js'
 import type { Protection } from '../sessions/protection.js'
 import type { PassableStep } from '../setup.js'
 import type { LeakNorms } from '../stats/leaks.js'
@@ -109,6 +110,12 @@ export interface ProjectSettings {
   notify?: boolean
   /** The project's own `notices` entries (BTN-759) over Even Keel's, read only: `notices/mute` writes them; none — as shared. */
   notices?: Record<string, boolean>
+  /**
+   * The switches of the rules files the project ends up with, Even Keel's filled in, and its own of them (BTN-2183).
+   * Read only: `rules/set` writes them; a form may leave them out.
+   */
+  ruleFiles?: RuleFileMap
+  ownRuleFiles?: RuleFileMap
   /** The project's own rows of the keys Even Keel sets too (`ci.*` and the five above); a key left out — as shared. */
   own: OwnValues
 }
@@ -264,6 +271,8 @@ export interface SharedForm {
   backup: BackupConfig
   /** Even Keel's `notices` entries (BTN-759), read only: `notices/mute` writes them, not the form. */
   notices?: Record<string, boolean>
+  /** Even Keel's switches of the shared rules files (BTN-2183), read only: `rules/set` writes them. */
+  ruleFiles?: RuleFileMap
   /** Notifications to outside channels (BTN-123), read only: the `notify/*` commands write them. */
   notifications?: import('../notify/model.js').NotifySettings
 }

@@ -4,7 +4,8 @@ import { needsCheckedCli } from './agent/providers.js'
 import type { BadgeSettings } from './badge/model.js'
 import type { StatusMoves } from './chain/moves.js'
 import type { ChainRules } from './chain/rules.js'
-import { formsOf, trackerChoices, withSwitches, withExecution, withFeed, withFeedRules, withNewProject, withSourceMoves, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSavedMilestoneOrder, withRenamedMilestone, withBadge, withLeakNorms, withSharedAccount, withSharedForm, withNotice, withNotifications, withNotifyProject, withTally, withTrackerMove, withUpdates, type Switches, type TrackerMove } from './config-form.js'
+import { formsOf, trackerChoices, withSwitches, withExecution, withFeed, withFeedRules, withNewProject, withSourceMoves, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSavedMilestoneOrder, withRenamedMilestone, withBadge, withLeakNorms, withSharedAccount, withSharedForm, withNotice, withNotifications, withNotifyProject, withRuleFile, withTally, withTrackerMove, withUpdates, type Switches, type TrackerMove } from './config-form.js'
+import type { RuleFilePatch, RuleRef } from './projects/ruleFiles.js'
 import type { NoticeKind } from './notice/kinds.js'
 import type { NotifySettings } from './notify/model.js'
 import { idPrefixOf, parseConfig, readersOf, trackerKeysOf, type EvenKeelConfig } from './config.js'
@@ -255,6 +256,11 @@ export class ConfigStore {
   /** Writes one `notices` entry (BTN-759), by the same rule as `saveProject`: `project` — its id, `null` — Even Keel's. */
   saveNotice(project: string | null, kind: NoticeKind, shown: boolean | null): void {
     this.write(withNotice(this.raw(), project === null ? null : this.idOf(project), kind, shown))
+  }
+
+  /** Writes the switches of one rules file (BTN-2183), by the same rule as `saveProject`: `project` — its id, `null` — Even Keel's. */
+  saveRuleFile(project: string | null, rule: RuleRef, patch: RuleFilePatch): void {
+    this.write(withRuleFile(this.raw(), project === null ? null : this.idOf(project), rule, patch))
   }
 
   /** Writes the `notifications` key whole (BTN-123), by the same rule as `saveProject`. */

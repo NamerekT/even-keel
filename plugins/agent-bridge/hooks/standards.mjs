@@ -37,9 +37,10 @@ function globRegex(glob) {
 
 const matchesAny = (globs, file) => (globs ?? []).some((glob) => typeof glob === "string" && glob.trim() !== "" && globRegex(glob).test(file));
 
-/** Whether the standard guards `file`, a path relative to the repository's root. */
+/** Whether the standard guards `file`, a path relative to the repository's root. A rule (rule-gate.mjs) brings its own `guards`. */
 export function guards(standard, file) {
   const path = posix(file);
+  if (typeof standard.guards === "function") return standard.guards(path);
   return matchesAny(standard.files, path) && !matchesAny(standard.except, path);
 }
 
@@ -65,7 +66,7 @@ export function callOf(tool, input) {
 export const due = (moment, call) => call !== null && (moment === "after") === (call.kind === "read");
 
 /** The path relative to the repository's root, or null outside it. */
-function inRoot(root, path) {
+export function inRoot(root, path) {
   const rel = posix(isAbsolute(path) ? relative(root, path) : path);
   return rel === "" || rel.startsWith("../") || isAbsolute(rel) ? null : rel.replace(/^\.\//, "");
 }
@@ -84,10 +85,10 @@ export function answersFile(standard) {
   return `.temp/${name.slice(0, name.length - extname(name).length) || name}-check.md`;
 }
 
-function mergeNote(standard) {
+export function mergeNote(standard) {
   if (!standard.shots) return "";
   return (
-    `\n\nBefore the merge Even Keel wants, for the changed files of this standard, shots in \`${SHOTS}/\` taken after the last change ` +
+    `\n\nBefore the merge Even Keel wants, for the changed files of this ${standard.guards === undefined ? "standard" : "rule"}, shots in \`${SHOTS}/\` taken after the last change ` +
     `and \`${answersFile(standard)}\` written after the shots, with each question of the document's section "The check" and its answer.`
   );
 }
@@ -121,7 +122,7 @@ export function standardsAt(moment, tool, input, root, standards, marks) {
   return call.kind === "read" ? { give: parts.join("\n\n") } : { deny: parts.join("\n\n") };
 }
 
-const markFile = (dir, session, agent) => join(dir, `${[session, agent].filter(Boolean).join(".").replace(/[^\w.-]/g, "_")}.standards.json`);
+export const markFile = (dir, session, agent, kind = "standards.json") => join(dir, `${[session, agent].filter(Boolean).join(".").replace(/[^\w.-]/g, "_")}.${kind}`);
 
 /** The documents a session (or one of its subagents) has had, kept in `dir`. */
 export function givenStore(dir, session, agent) {
@@ -223,7 +224,7 @@ function lacking(root, standard, changed) {
   const shot = newestPicture(join(root, SHOTS));
   if (shot === null) return [`no shots in \`${SHOTS}/\`: take them (\`npm run shot\` or the project's own way) of every screen the branch changed`];
   if (shot <= edited) return [`the shots in \`${SHOTS}/\` are older than the last change of ${files.map((file) => `\`${file}\``).join(", ")}: take them again`];
-  const questions = checkQuestions(readText(join(root, standard.doc)));
+  const questions = checkQuestions(standard.text ?? readText(join(root, standard.doc)));
   if (questions.length === 0) return [];
   const answers = answersFile(standard);
   const list = (missing) => missing.map((question) => `  - ${question}`).join("\n");
@@ -250,7 +251,7 @@ export async function standardsRefusal(root, main, standards, pull = false) {
   const stopped = pull ? "keeps the branch from its pull request" : "stopped the merge";
   const again = pull ? "end the turn with the PULL REQUEST line again" : "merge again";
   return (
-    `Even Keel's check of the project's standards ${stopped}: the branch changed files a standard guards, ` +
+    `Even Keel's check of the project's standards ${stopped}: the branch changed files a standard or a rule guards, ` +
     "and its check is not done.\n\n" +
     parts.join("\n") +
     `\n\nA "no" among the answers is fixed first, not noted. Then ${again}.\n`

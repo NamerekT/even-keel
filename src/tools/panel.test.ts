@@ -76,6 +76,15 @@ describe('readToolsView', () => {
     expect(view.rules).toEqual({ files: ['CLAUDE.md'], skills: [{ folder: '.claude/skills', names: ['notes'] }] })
     expect(view.docs).toEqual(['.claude/skills/notes/SKILL.md', 'CLAUDE.md', 'docs/style.md'])
   })
+
+  it("lists the rules files with their masks: the user's own and the project's, null when git cannot read the branch", async () => {
+    for (const dir of [places.globalDir, join(places.repo, '.claude')]) mkdirSync(join(dir, 'rules'), { recursive: true })
+    writeFileSync(join(places.globalDir, 'rules', 'style.md'), '---\npaths: "*.ts"\n---\nText.\n')
+    writeFileSync(join(places.repo, '.claude', 'rules', 'always.md'), 'Text.\n')
+    const user = [{ file: 'style.md', paths: ['*.ts'] }]
+    expect((await readToolsView('ABC', { ...places, plain: true })).ruleFiles).toEqual({ user, project: [{ file: 'always.md', paths: [] }] })
+    expect((await readToolsView('ABC', places)).ruleFiles).toEqual({ user, project: null })
+  })
 })
 
 describe('chainSettings', () => {

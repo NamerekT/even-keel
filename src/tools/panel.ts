@@ -15,6 +15,7 @@ import { projectDirName } from '../sessions/paths.js'
 import type { ReceivedTools, ToolsView } from './model.js'
 import { readProjectSettings, type ProjectSettings } from './projectSettings.js'
 import { latestStarted, readReceived, skillSource } from './received.js'
+import { readRuleFiles } from './ruleFiles.js'
 import { accountDrift, forPackageOff, settingRows, trimSettings } from './settings.js'
 
 type Json = Record<string, unknown>
@@ -71,6 +72,7 @@ export function chainSettings(
   autoCompactWindow: number | null = null,
   noGit = false,
   files: Pick<ProjectSettings, 'project' | 'local'> = { project: undefined, local: undefined },
+  excludes: string[] = [],
 ): string {
   const always = {
     permissions: { deny: protectionRules(protection, [], undefined, undefined, noGit).claude },
@@ -82,6 +84,8 @@ export function chainSettings(
     // The CLI's guard (2.1.306) refuses edits of a `--bg` session in a repository's checkout until it enters a worktree;
     // a project without git has none to enter and is banned from git (BTN-1181).
     ...(noGit && { worktree: { bgIsolation: 'none' } }),
+    // The rules files turned off (`ruleExcludes`); the CLI adds them to the lists of the settings files.
+    ...(excludes.length > 0 && { claudeMdExcludes: excludes }),
   }
   if (!trim) return JSON.stringify(always)
   return JSON.stringify({ ...trimSettings(hidden, files.project, files.local), ...always })
@@ -103,12 +107,13 @@ export async function readToolsView(project: string, places: ToolsPlaces): Promi
 
   const plain = places.plain === true
   const files = plain ? folderFiles(repo) : []
-  const [{ project: shared, local, drift }, received, rules, docs, codexProject] = await Promise.all([
+  const [{ project: shared, local, drift }, received, rules, docs, codexProject, ruleFiles] = await Promise.all([
     readProjectSettings(places.git, repo, places.branch, plain),
     readNewest(places.homes, repo),
     plain ? repoRulesOf(files) : readRepoRules(places.git, repo, places.branch),
     plain ? files.filter(isDoc).sort() : readBranchDocs(places.git, repo, places.branch),
     plain ? readFolderCodexRules(join(repo, CODEX_RULES)) : readBranchCodexRules(places.git, repo, places.branch),
+    readRuleFiles(places.git, places.globalDir, repo, places.branch, plain),
   ])
   const chain = places.trim ? trimSettings(places.hidden, shared, local) : undefined
   const codexUser = places.codexHome === undefined ? [] : readFolderCodexRules(join(places.codexHome, 'rules'))
@@ -125,6 +130,7 @@ export async function readToolsView(project: string, places: ToolsPlaces): Promi
     received: received === undefined ? null : { ...received, skills: received.skills.map((name) => ({ name, source: skillSource(name, known) })) },
     rules,
     docs,
+    ruleFiles,
     ...(drift !== undefined && { settingsDrift: drift }),
     ...(plain ? { plain: true as const } : {}),
   }

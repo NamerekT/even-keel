@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withNotifications, withNotifyProject, withSavedMilestoneOrder, withRenamedMilestone, withBadge, withLeakNorms, withTally, yieldedMilestones } from './config-form.js'
+import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withRuleFile, withNotifications, withNotifyProject, withSavedMilestoneOrder, withRenamedMilestone, withBadge, withLeakNorms, withTally, yieldedMilestones } from './config-form.js'
 import { parseConfig, runSettings } from './config.js'
 import type { ProjectDraft, ProjectForm, SharedForm } from './state.js'
 
@@ -292,6 +292,45 @@ describe('withNotice', () => {
   it('refuses a kind a project cannot turn off, and a kind that is none', () => {
     expect(() => parseConfig({ projects: [abc({ notices: { 'cli.versions': false } })] })).toThrow('ABC.notices.cli.versions is no notice that can be turned off here')
     expect(() => parseConfig({ projects: [], notices: { 'chain.paused': false } })).toThrow('notices.chain.paused is no notice')
+  })
+})
+
+describe('withRuleFile', () => {
+  const shared = { place: 'user', file: 'ts/style.md' } as const
+  const own = { place: 'project', file: 'api.md' } as const
+
+  it('keeps only what Even Keel changed, and a project\'s own over it field by field (BTN-2183)', () => {
+    const strict = withRuleFile({ projects: [abc()] }, null, shared, { strict: true, except: [' *.test.ts '] })
+    expect(strict).toEqual({ projects: [abc()], ruleFiles: { 'user:ts/style.md': { strict: true, except: ['*.test.ts'] } } })
+    const off = withRuleFile(strict, 'id-abc', shared, { strict: false })
+    expect(off.projects).toEqual([abc({ ruleFiles: { 'user:ts/style.md': { strict: false } } })])
+    const config = parseConfig(off)
+    expect(config.ruleFiles).toEqual({ 'user:ts/style.md': { strict: true, except: ['*.test.ts'] } })
+    expect(config.settings['id-abc']).toMatchObject({ ruleFiles: { 'user:ts/style.md': { strict: false, except: ['*.test.ts'] } }, ownRuleFiles: { 'user:ts/style.md': { strict: false } } })
+    expect(formsOf(config).shared.ruleFiles).toEqual(config.ruleFiles)
+    expect(withRuleFile(withRuleFile(off, 'id-abc', shared, { strict: null }), null, shared, { strict: false, except: [] })).toEqual({ projects: [abc()] })
+  })
+
+  it('keeps the switches of a project\'s rule with the project', () => {
+    const off = withRuleFile({ projects: [abc()] }, 'id-abc', own, { on: false })
+    expect(off.projects).toEqual([abc({ ruleFiles: { 'project:api.md': { on: false } } })])
+    expect(withRuleFile(off, 'id-abc', own, { on: true }).projects).toEqual([abc()])
+  })
+
+  it('survives a save of the forms, which do not send the switches', () => {
+    const raw = withRuleFile({ projects: [abc({ ruleFiles: { 'project:api.md': { on: false } } })] }, null, shared, { strict: true })
+    const { projects, shared: defaults } = formsOf(parseConfig(raw))
+    const { ruleFiles, ownRuleFiles, ...form } = projects['id-abc']!
+    const { ruleFiles: own, ...sharedForm } = defaults
+    const saved = withSharedForm(withProjectForm(raw, 'id-abc', { ...form, prompt: 'Hi.' }, form), { ...sharedForm, parallel: 2 }, sharedForm)
+    expect(saved).toMatchObject({ parallel: 2, ruleFiles: own, projects: [{ prompt: 'Hi.', ruleFiles: ownRuleFiles }] })
+    expect(ruleFiles).toEqual({ ...own, ...ownRuleFiles })
+  })
+
+  it('refuses a project\'s rule for Even Keel, a path out of the folder and a field of another kind', () => {
+    expect(() => parseConfig({ projects: [], ruleFiles: { 'project:api.md': { on: false } } })).toThrow('ruleFiles["project:api.md"]')
+    expect(() => parseConfig({ projects: [abc({ ruleFiles: { 'user:../a.md': { on: false } } })] })).toThrow('ABC.ruleFiles["user:../a.md"]')
+    expect(() => parseConfig({ projects: [], ruleFiles: { 'user:a.md': { on: 'no' } } })).toThrow('ruleFiles["user:a.md"]')
   })
 })
 

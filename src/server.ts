@@ -277,7 +277,7 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
   if (request.method === 'GET' && standards !== null) {
     const check = deps.mergeCheck(decodeURIComponent(standards[1]!))
     if (check === undefined) response.writeHead(404).end()
-    else sendJson(response, 200, { standards: check.standards })
+    else sendJson(response, 200, { standards: check.standards, rules: check.rules ?? [] })
     return
   }
 

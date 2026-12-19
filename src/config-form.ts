@@ -11,6 +11,7 @@ import { fail } from './notice/notice.js'
 import type { NotifySettings } from './notify/model.js'
 import { notifySettingsOf } from './notify/settings.js'
 import { cleanRules } from './profiles/rules.js'
+import { ruleKey, rulePatched, ruleSwitchesOf, type RuleFilePatch, type RuleRef } from './projects/ruleFiles.js'
 import { profileOf, profilesOf } from './sessions/profiles.js'
 import { changesOf, type FormValue, type RowChange } from './settings/changes.js'
 import { sharedRows, withRows, writeRows } from './settings/file.js'
@@ -64,6 +65,7 @@ export function formsOf(config: EvenKeelConfig, adapters: Adapters = ADAPTERS): 
     ...{ parallel, brief, chain, provider, profile, accounts, execution, cli, prompt },
     ...{ language, promptLanguage, hiddenSkills, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
     notices: config.notices,
+    ruleFiles: config.ruleFiles,
     notifications: config.notifications,
   }
   return { projects, shared }
@@ -408,6 +410,16 @@ export function withSwitches(raw: unknown, patch: Partial<Switches>): Record<str
 export function withNotice(raw: unknown, project: string | null, kind: NoticeKind, shown: boolean | null): Record<string, unknown> {
   const unset = shown === null || (project === null && shown)
   return withRows(raw, [unset ? { op: 'unset', key: 'notices', project, qualifier: kind } : { op: 'set', key: 'notices', project, qualifier: kind, value: shown }])
+}
+
+/** The raw config with the switches of one rules file changed at one level (BTN-2183, `rulePatched`): only what differs stays. */
+export function withRuleFile(raw: unknown, project: string | null, rule: RuleRef, patch: RuleFilePatch): Record<string, unknown> {
+  const projects = isPlainObject(raw) && Array.isArray(raw.projects) ? (raw.projects as unknown[]) : []
+  const level = project === null ? raw : projects.find((entry) => isPlainObject(entry) && entry.id === project)
+  const rows = isPlainObject(level) && isPlainObject(level.ruleFiles) ? level.ruleFiles : {}
+  const value = rulePatched(ruleSwitchesOf(rows[ruleKey(rule)]) ?? undefined, patch, rule, project)
+  const place = { key: 'ruleFiles', project, qualifier: ruleKey(rule) }
+  return withRows(raw, [value === undefined ? { op: 'unset', ...place } : { op: 'set', ...place, value }])
 }
 
 /**

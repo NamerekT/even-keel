@@ -1,0 +1,1107 @@
+{
+ "cli": "2.1.353",
+ "files": [
+  "README.md",
+  "docs/x.md",
+  "src/a.ts",
+  "src/b.ts",
+  "src/c.tsx",
+  "src/ui/x.tsx",
+  "src/ui/deep/y.tsx",
+  "lib/ui/z.css",
+  "lib/a.ts",
+  "src/a.test.ts",
+  "src/2.ts",
+  "src/[z].ts",
+  ".hidden/h.ts",
+  "photos [2024/p.md",
+  "src/Ab.TS",
+  "#x.md",
+  "src/ui/lib/src/a.ts",
+  "lib/q.js"
+ ],
+ "rules": [
+  {
+   "name": "g_star_md",
+   "text": "---\npaths: \"*.md\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "*.md"
+   ],
+   "files": [
+    "README.md",
+    "docs/x.md",
+    "photos [2024/p.md",
+    "#x.md"
+   ]
+  },
+  {
+   "name": "g_root_md",
+   "text": "---\npaths: \"/*.md\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "/*.md"
+   ],
+   "files": [
+    "README.md",
+    "#x.md"
+   ]
+  },
+  {
+   "name": "g_any_ts",
+   "text": "---\npaths: \"**/*.ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/*.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "lib/a.ts",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    ".hidden/h.ts",
+    "src/Ab.TS",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "g_src_tsx",
+   "text": "---\npaths: \"src/*.tsx\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/*.tsx"
+   ],
+   "files": [
+    "src/c.tsx"
+   ]
+  },
+  {
+   "name": "g_src_all",
+   "text": "---\npaths: \"src/**/*\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/**/*"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "src/c.tsx",
+    "src/ui/x.tsx",
+    "src/ui/deep/y.tsx",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    "src/Ab.TS",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "g_src_dstar",
+   "text": "---\npaths: \"src/**\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "src/c.tsx",
+    "src/ui/x.tsx",
+    "src/ui/deep/y.tsx",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    "src/Ab.TS",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "g_src",
+   "text": "---\npaths: \"src\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "src/c.tsx",
+    "src/ui/x.tsx",
+    "src/ui/deep/y.tsx",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    "src/Ab.TS",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "g_src_slash",
+   "text": "---\npaths: \"src/\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "src/c.tsx",
+    "src/ui/x.tsx",
+    "src/ui/deep/y.tsx",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    "src/Ab.TS",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "g_dirname",
+   "text": "---\npaths: \"ui\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "ui"
+   ],
+   "files": [
+    "src/ui/x.tsx",
+    "src/ui/deep/y.tsx",
+    "lib/ui/z.css",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "g_dir_slash",
+   "text": "---\npaths: \"ui/\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "ui/"
+   ],
+   "files": [
+    "src/ui/x.tsx",
+    "src/ui/deep/y.tsx",
+    "lib/ui/z.css",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "g_brace",
+   "text": "---\npaths: \"src/**/*.{ts,tsx}\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/**/*.ts",
+    "src/**/*.tsx"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "src/c.tsx",
+    "src/ui/x.tsx",
+    "src/ui/deep/y.tsx",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    "src/Ab.TS",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "g_cls",
+   "text": "---\npaths: \"src/[ab].ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/[ab].ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts"
+   ]
+  },
+  {
+   "name": "g_neg_cls",
+   "text": "---\npaths: \"src/[!a].ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/[!a].ts"
+   ],
+   "files": [
+    "src/a.ts"
+   ]
+  },
+  {
+   "name": "g_neg_cls2",
+   "text": "---\npaths: \"src/[^a].ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/[^a].ts"
+   ],
+   "files": [
+    "src/a.ts"
+   ]
+  },
+  {
+   "name": "g_badcls",
+   "text": "---\npaths: \"photos [2024/**\"\n---\nX\n",
+   "always": false,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "g_q",
+   "text": "---\npaths: \"src/?.ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/?.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "src/2.ts"
+   ]
+  },
+  {
+   "name": "g_neg",
+   "text": "---\npaths: [\"**/*.ts\", \"!**/*.test.ts\"]\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/*.ts",
+    "!**/*.test.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "lib/a.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    ".hidden/h.ts",
+    "src/Ab.TS",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "g_case",
+   "text": "---\npaths: \"SRC/*.TS\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "SRC/*.TS"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    "src/Ab.TS"
+   ]
+  },
+  {
+   "name": "g_dot",
+   "text": "---\npaths: \"./src/*.ts\"\n---\nX\n",
+   "always": false,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "g_two",
+   "text": "---\npaths: \"**/a.ts, **/*.css\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts",
+    "**/*.css"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/ui/z.css",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "g_brace2",
+   "text": "---\npaths: \"{src,lib}/*.{ts,css}\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/*.ts",
+    "src/*.css",
+    "lib/*.ts",
+    "lib/*.css"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "lib/a.ts",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    "src/Ab.TS"
+   ]
+  },
+  {
+   "name": "g_nested_brace",
+   "text": "---\npaths: \"src/{a,ui/{x,y}}.ts*\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/a.ts*",
+    "src/ui/x.ts*",
+    "src/ui/y.ts*"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/ui/x.tsx"
+   ]
+  },
+  {
+   "name": "g_dstar",
+   "text": "---\npaths: \"**\"\n---\nX\n",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "g_dstar2",
+   "text": "---\npaths: \"**/*\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/*"
+   ],
+   "files": [
+    "README.md",
+    "docs/x.md",
+    "src/a.ts",
+    "src/b.ts",
+    "src/c.tsx",
+    "src/ui/x.tsx",
+    "src/ui/deep/y.tsx",
+    "lib/ui/z.css",
+    "lib/a.ts",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    ".hidden/h.ts",
+    "photos [2024/p.md",
+    "src/Ab.TS",
+    "#x.md",
+    "src/ui/lib/src/a.ts",
+    "lib/q.js"
+   ]
+  },
+  {
+   "name": "g_star",
+   "text": "---\npaths: \"*\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "*"
+   ],
+   "files": [
+    "README.md",
+    "docs/x.md",
+    "src/a.ts",
+    "src/b.ts",
+    "src/c.tsx",
+    "src/ui/x.tsx",
+    "src/ui/deep/y.tsx",
+    "lib/ui/z.css",
+    "lib/a.ts",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    ".hidden/h.ts",
+    "photos [2024/p.md",
+    "src/Ab.TS",
+    "#x.md",
+    "src/ui/lib/src/a.ts",
+    "lib/q.js"
+   ]
+  },
+  {
+   "name": "g_mid",
+   "text": "---\npaths: \"src/**/x.tsx\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/**/x.tsx"
+   ],
+   "files": [
+    "src/ui/x.tsx"
+   ]
+  },
+  {
+   "name": "g_pre",
+   "text": "---\npaths: \"**/ui/**\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/ui"
+   ],
+   "files": [
+    "src/ui/x.tsx",
+    "src/ui/deep/y.tsx",
+    "lib/ui/z.css",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "g_range",
+   "text": "---\npaths: \"src/[a-b].ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/[a-b].ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts"
+   ]
+  },
+  {
+   "name": "g_bs",
+   "text": "---\npaths: \"src\\\\ui\\\\*.tsx\"\n---\nX\n",
+   "always": false,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "g_space",
+   "text": "---\npaths: \" src/a.ts \"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/a.ts"
+   ],
+   "files": [
+    "src/a.ts"
+   ]
+  },
+  {
+   "name": "g_hash",
+   "text": "---\npaths: \"#x.md\"\n---\nX\n",
+   "always": false,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "g_range_n",
+   "text": "---\npaths: \"src/{1..3}.ts\"\n---\nX\n",
+   "always": false,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "g_single_brace",
+   "text": "---\npaths: \"src/{a}.ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/a.ts"
+   ],
+   "files": [
+    "src/a.ts"
+   ]
+  },
+  {
+   "name": "g_empty_alt",
+   "text": "---\npaths: \"src/a{,.test}.ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/a.ts",
+    "src/a.test.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/a.test.ts"
+   ]
+  },
+  {
+   "name": "g_up",
+   "text": "---\npaths: \"../proj/src/*.ts\"\n---\nX\n",
+   "always": false,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "g_escaped_br",
+   "text": "---\npaths: 'src/\\[z\\].ts'\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/\\[z\\].ts"
+   ],
+   "files": [
+    "src/[z].ts"
+   ]
+  },
+  {
+   "name": "g_unclosed",
+   "text": "---\npaths: \"src/{a,b.ts\"\n---\nX\n",
+   "always": false,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "g_comment",
+   "text": "---\npaths: \"**/a.ts\" # note\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "g_dstar_mid",
+   "text": "---\npaths: \"src/**x.tsx\"\n---\nX\n",
+   "always": false,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "g_trail",
+   "text": "---\npaths: \"src/*/\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/*/"
+   ],
+   "files": [
+    "src/ui/x.tsx",
+    "src/ui/deep/y.tsx",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "g_cls_ui",
+   "text": "---\npaths: \"**/*.[jt]s\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/*.[jt]s"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "lib/a.ts",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    ".hidden/h.ts",
+    "src/Ab.TS",
+    "src/ui/lib/src/a.ts",
+    "lib/q.js"
+   ]
+  },
+  {
+   "name": "y_list",
+   "text": "---\npaths:\n  - \"**/a.ts\"\n  - src/ui/*.tsx\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts",
+    "src/ui/*.tsx"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/ui/x.tsx",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_list0",
+   "text": "---\npaths:\n- \"**/a.ts\"\n- src/b.ts\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts",
+    "src/b.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_flow",
+   "text": "---\npaths: ['**/a.ts', src/b.ts]\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts",
+    "src/b.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_unq",
+   "text": "---\npaths: **/*.ts\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/*.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "lib/a.ts",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    ".hidden/h.ts",
+    "src/Ab.TS",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_unq_list",
+   "text": "---\npaths:\n  - **/*.ts\n  - src/ui/*.tsx\n---\nX\n",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "y_unq2",
+   "text": "---\npaths: src/**/*.ts\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/**/*.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    "src/Ab.TS",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_unq_brace",
+   "text": "---\npaths: src/*.{ts,tsx}\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/*.ts",
+    "src/*.tsx"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "src/c.tsx",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    "src/Ab.TS"
+   ]
+  },
+  {
+   "name": "y_unq_brace0",
+   "text": "---\npaths: {src,lib}/*.ts\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/*.ts",
+    "lib/*.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "lib/a.ts",
+    "src/a.test.ts",
+    "src/2.ts",
+    "src/[z].ts",
+    "src/Ab.TS"
+   ]
+  },
+  {
+   "name": "y_unq_star",
+   "text": "---\npaths: *.md\n---\nX\n",
+   "always": false,
+   "masks": [
+    "*.md"
+   ],
+   "files": [
+    "README.md",
+    "docs/x.md",
+    "photos [2024/p.md",
+    "#x.md"
+   ]
+  },
+  {
+   "name": "y_list_comma",
+   "text": "---\npaths:\n  - \"**/a.ts, **/b.ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts",
+    "**/b.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_empty",
+   "text": "---\npaths:\n---\nX\n",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "y_emptylist",
+   "text": "---\npaths: []\n---\nX\n",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "y_num",
+   "text": "---\npaths: 5\n---\nX\n",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "y_bool",
+   "text": "---\npaths: true\n---\nX\n",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "y_bad",
+   "text": "---\npaths: \"**/a.ts\nfoo: [\n---\nX\n",
+   "always": false,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "y_other",
+   "text": "---\nname: x\ndescription: foo: bar\npaths: \"**/a.ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_tab",
+   "text": "---\npaths:\n\t- \"**/a.ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_block",
+   "text": "---\npaths: |\n  **/a.ts\n  **/b.ts\n---\nX\n",
+   "always": false,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "y_fold",
+   "text": "---\npaths: >\n  **/a.ts,\n  **/b.ts\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts",
+    "**/b.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_obj",
+   "text": "---\npaths:\n  a: b\n---\nX\n",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "y_mixed",
+   "text": "---\npaths:\n  - \"**/a.ts\"\n  - 5\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_dup",
+   "text": "---\npaths: \"**/a.ts\"\npaths: \"**/b.ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/b.ts"
+   ],
+   "files": [
+    "src/b.ts"
+   ]
+  },
+  {
+   "name": "y_upper",
+   "text": "---\nPaths: \"**/a.ts\"\n---\nX\n",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "y_quoted_key",
+   "text": "---\n\"paths\": \"**/a.ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_listcomment",
+   "text": "---\npaths:\n  # only\n  - \"**/a.ts\" # x\n\n  - \"src/b.ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts",
+    "src/b.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_unq_bracket",
+   "text": "---\npaths: [src/[ab].ts]\n---\nX\n",
+   "always": false,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "y_ml_flow",
+   "text": "---\npaths: [\n  \"**/a.ts\",\n  \"src/b.ts\"\n]\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts",
+    "src/b.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_unq_class",
+   "text": "---\npaths: src/[ab].ts\n---\nX\n",
+   "always": false,
+   "masks": [
+    "src/[ab].ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "src/b.ts"
+   ]
+  },
+  {
+   "name": "y_bang",
+   "text": "---\npaths:\n  - !x.ts\n  - \"**/a.ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_null",
+   "text": "---\npaths: null\n---\nX\n",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "y_at",
+   "text": "---\npaths: @x/*.ts\n---\nX\n",
+   "always": false,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "y_other_bad",
+   "text": "---\nfoo: [\npaths: \"**/a.ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_desc_star",
+   "text": "---\ndescription: *bold*\npaths: \"**/a.ts\"\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "y_nested",
+   "text": "---\nx:\n  paths: \"**/a.ts\"\n---\nX\n",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "y_two_unq",
+   "text": "---\npaths: **/*.css, **/a.ts\n---\nX\n",
+   "always": false,
+   "masks": [
+    "**/*.css",
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/ui/z.css",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "r_bom",
+   "text": "﻿---\npaths: \"**/a.ts\"\n---\nX",
+   "always": false,
+   "masks": [
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "r_blank",
+   "text": "\n---\npaths: \"**/a.ts\"\n---\nX",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "r_crlf",
+   "text": "---\r\npaths:\r\n  - \"**/a.ts\"\r\n---\r\nX",
+   "always": false,
+   "masks": [
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "r_noclose",
+   "text": "---\npaths: \"**/a.ts\"\nX",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "r_spaces",
+   "text": "---  \npaths: \"**/a.ts\"\n---  \nX",
+   "always": false,
+   "masks": [
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "r_noeol",
+   "text": "---\npaths: \"**/a.ts\"\n---",
+   "always": false,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "r_empty",
+   "text": "---\n---\nX",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "r_dots",
+   "text": "---\npaths: \"**/a.ts\"\n...\nX",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "sub/deep/r_sub",
+   "text": "---\npaths: \"**/a.ts\"\n---\nX",
+   "always": false,
+   "masks": [
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  },
+  {
+   "name": "r_four",
+   "text": "----\npaths: \"**/a.ts\"\n----\nX",
+   "always": true,
+   "masks": null,
+   "files": []
+  },
+  {
+   "name": "r_dashval",
+   "text": "---\npaths: \"**/a.ts\"\n--- tail\nX",
+   "always": false,
+   "masks": [
+    "**/a.ts"
+   ],
+   "files": [
+    "src/a.ts",
+    "lib/a.ts",
+    "src/ui/lib/src/a.ts"
+   ]
+  }
+ ]
+}

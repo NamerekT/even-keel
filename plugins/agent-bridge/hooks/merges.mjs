@@ -1,6 +1,7 @@
 // Whether a Bash command merges the session's task branch, which in a chain session is its merge into main,
 // the project's check run before that merge, and what the session is told when the check stops it.
 import { execFile, spawn } from "node:child_process";
+import { ruleStandards } from "./rule-gate.mjs";
 import { standardsRefusal } from "./standards.mjs";
 
 const COMMAND_TIMEOUT_MS = 20 * 60_000;
@@ -83,7 +84,7 @@ export function runCommand(command, cwd, timeoutMs = COMMAND_TIMEOUT_MS) {
 
 /**
  * What stops `command` when it merges the task branch of the worktree at `cwd` and the project's check fails, or the
- * check of a standard whose files the branch changed is not done (`standardsRefusal`): the refusal text, or null — no
+ * check of a standard or a rules file whose files the branch changed is not done (`standardsRefusal`): the refusal text, or null — no
  * such merge, no check, or every command passed. `checkOf` asks Even Keel; when it fails, the merge goes on.
  * Once every command passed, `report` tells Even Keel the tree they passed on (EKR-103): only that report counts main
  * as checked after the push. A worktree with changes to tracked files is no tree of a commit, so it is not reported.
@@ -101,7 +102,7 @@ export async function mergeRefusal(command, cwd, checkOf, report = async () => {
     const outsider = await outsiderRefusal(root, check.main, held);
     if (outsider !== null) return outsider;
   }
-  const standards = await standardsRefusal(root, check.main, check.standards);
+  const standards = await standardsRefusal(root, check.main, [...(check.standards ?? []), ...ruleStandards(root, check.rules)]);
   if (standards !== null) return standards;
   for (const step of check.commands) {
     const run = await runCommand(step, root);

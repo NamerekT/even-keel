@@ -1,4 +1,5 @@
-import { DEFINITIONS, LABEL_PARSERS, definitionOf, type CheckContext, type SettingDefinition, type TaskLabel } from './registry.js'
+import { mergeRuleSwitches, type RuleFileMap } from '../projects/ruleFiles.js'
+import { DEFINITIONS,LABEL_PARSERS, definitionOf, type CheckContext, type SettingDefinition, type TaskLabel } from './registry.js'
 
 /**
  * One value of a setting at one level. No row is inheritance; a row whose value is JSON `null` is a value
@@ -61,11 +62,12 @@ export function checkRows(rows: SettingRow[], records: ProjectRecord[], context:
 }
 
 /**
- * The value at the narrower level over the one it inherits: a qualified key entry by entry, any other whole. `own`
- * `undefined` — the level has no row.
+ * The value at the narrower level over the one it inherits: a qualified key entry by entry (the switches of a rules file
+ * field by field too), any other whole. `own` `undefined` — the level has no row.
  */
 export function inherit(key: string, inherited: unknown, own: unknown): unknown {
   if (key === 'protection') return { ...(inherited as object), ...(own as object | undefined) }
+  if (key === 'ruleFiles') return mergeRuleSwitches(inherited as RuleFileMap, (own as RuleFileMap | undefined) ?? {})
   if (definitionOf(key).qualifier === undefined) return own === undefined ? inherited : own
   return { ...(inherited as Record<string, unknown>), ...(own as Record<string, unknown> | undefined) }
 }

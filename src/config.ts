@@ -9,6 +9,7 @@ import type { Language } from './language.js'
 import { fail } from './notice/notice.js'
 import type { NotifySettings } from './notify/model.js'
 import { colorsOf } from './projects/colors.js'
+import type { RuleFileMap } from './projects/ruleFiles.js'
 import type { PoolEntry } from './account/model.js'
 import { launchLevel, settingsOver, type RunSettings } from './sessions/launch.js'
 import { profileOf, type RunProfile } from './sessions/profiles.js'
@@ -142,6 +143,8 @@ export interface EvenKeelConfig {
   backup: BackupConfig
   /** Even Keel's own `notices` entries (BTN-759), `false` — that kind is not shown; a project's own are in `settings`. */
   notices: Record<string, boolean>
+  /** Even Keel's own switches of the shared rules files (BTN-2183); a project's, these filled in, are in `settings`. */
+  ruleFiles: RuleFileMap
   /** Notifications to outside channels (BTN-123); the page writes them at once, never the form. */
   notifications: NotifySettings
 }
@@ -396,6 +399,7 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
     updates: { check: shared['updates.check'] as boolean, notify: shared['updates.notify'] as boolean },
     backup: { dir: shared['backup.dir'] as string | null, keep: shared['backup.keep'] as number },
     notices: shared.notices as Record<string, boolean>,
+    ruleFiles: shared.ruleFiles as RuleFileMap,
     notifications: shared.notifications as NotifySettings,
   }
 }
@@ -467,6 +471,8 @@ function settingsOf(record: ProjectRecord, values: Values, own: Values): Omit<Pr
     leaks: leaksOf(values),
     ownLeaks: Object.fromEntries(LEAK_NORM_KEYS.flatMap((key) => (own[`stats.leaks.${key}`] === undefined ? [] : [[key, own[`stats.leaks.${key}`]]]))),
     notices: (own.notices as Record<string, boolean> | undefined) ?? {},
+    ruleFiles: values.ruleFiles as RuleFileMap,
+    ownRuleFiles: (own.ruleFiles as RuleFileMap | undefined) ?? {},
     own:Object.fromEntries(OWN_KEYS.flatMap((key) => (own[key] === undefined ? [] : [[key, own[key]]]))) as OwnValues,
   }
 }

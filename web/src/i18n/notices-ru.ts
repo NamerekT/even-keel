@@ -915,6 +915,8 @@ export const noticesRu: NoticeTexts = {
   'config.profiles': () => 'profiles должен быть списком профилей запуска, у каждого свой id и имя',
   'config.profile': (p) => `${p.where}: профиля запуска с id ${p.value} нет`,
   'config.noticeKind': (p) => `${p.where}.${p.key} — не уведомление, которое здесь можно выключить, есть: ${list(p.known)}`,
+  'config.ruleFile': (p) =>
+    `${p.where}["${p.key}"] должен быть переключателями файла правил: { on, strict, shots, except } под ключом user:style.md, а в настройках самого проекта и project:style.md`,
   'config.execution': (p) => `execution.${p.provider}: режима ${p.value} нет, есть: ${list(p.known)}`,
   'config.cli': (p) => `cli.${p.provider}: варианта ${p.value} нет, есть: ${list(p.known)}`,
   'config.executionCli': (p) => `execution.${p.provider}: ${p.mode} работает только на проверенной копии CLI, поставьте cli.${p.provider}: checked`,
