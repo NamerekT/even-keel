@@ -2,10 +2,13 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { Session } from 'node:inspector/promises'
 import { join } from 'node:path'
 import { createHistogram } from 'node:perf_hooks'
+import { memoryStats } from './memory-stats.js'
 import { queryStats } from './query-stats.js'
 import { StallProfiler } from './stall-profile.js'
 
 const QUERY_STATS_EVERY_MS = 5 * 60_000
+/** How soon after it is turned on the first memory line comes; the lines themselves are an hour apart. */
+const MEMORY_STATS_LOOK_MS = 60_000
 
 /** The part of `perf_hooks`' histogram the watch reads; values are in nanoseconds. */
 export interface DelayHistogram {
@@ -134,5 +137,9 @@ export async function startDiagnostics(logsDir: string, log: (line: string) => v
   const profiler = new StallProfiler(logsDir, () => !starting && process.env.EVEN_KEEL_STALL_PROFILE === '1', log)
   await profiler.rotate()
   setInterval(() => queryStats.report().forEach(log), QUERY_STATS_EVERY_MS).unref()
+  setInterval(() => {
+    const line = memoryStats.report()
+    if (line !== undefined) log(line)
+  }, MEMORY_STATS_LOOK_MS).unref()
   watchLoopDelay({ everyMs: 5_000, thresholdMs: 1_000, log, onWindow: stallMs => { void profiler.rotate(stallMs) } })
 }

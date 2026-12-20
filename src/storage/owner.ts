@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import pg from 'pg'
+import { memoryStats } from '../diagnostics/memory-stats.js'
 import { queryStats } from '../diagnostics/query-stats.js'
 import { notice, NoticeError } from '../notice/notice.js'
 import { claim, type Claim, removeOwner, writeOwner } from './claim.js'
@@ -62,6 +63,7 @@ async function served(dir: string, open: () => Promise<PGlite>): Promise<StateDa
   try {
     db = await open()
     queryStats.watch(db)
+    memoryStats.watch('state', db)
     const server = new PGLiteSocketServer({ db: wholeTransactions(db), host: '127.0.0.1', port: 0, maxConnections: MAX_CONNECTIONS })
     await server.start()
     writeOwner(dir, { pid: process.pid, port: Number(server.getServerConn().split(':').at(-1)) })

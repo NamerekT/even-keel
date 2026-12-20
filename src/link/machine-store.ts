@@ -1,4 +1,5 @@
 import type { PGlite } from '@electric-sql/pglite'
+import { memoryStats } from '../diagnostics/memory-stats.js'
 import { inTransaction, openDatabase, type Queryable } from '../storage/database.js'
 import type { MachineEvent } from './protocol.js'
 
@@ -194,7 +195,11 @@ export async function storeToken(db: PGlite, token: string): Promise<void> {
 export const MACHINE_DIR = 'machine'
 
 /** The machine's database in `dataDir` (in memory without one), brought to its current schema. */
-export const openMachineDatabase = (dataDir: string | undefined): Promise<PGlite> => openDatabase(dataDir, MACHINE_STEPS)
+export async function openMachineDatabase(dataDir: string | undefined): Promise<PGlite> {
+  const db = await openDatabase(dataDir, MACHINE_STEPS)
+  memoryStats.watch('machine', db)
+  return db
+}
 
 interface EventRow {
   seq: string

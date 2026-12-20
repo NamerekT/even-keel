@@ -66,6 +66,7 @@ On **Yours**, a CLI is looked up the usual way: on `PATH`, and on Windows the na
 | `EVEN_KEEL_CPU_PROFILE` | — | seconds of the start to record a CPU profile of, at most 600: the file `logs/start-<time>.cpuprofile` opens in Chrome DevTools or VS Code. For a slow start; remove it afterwards. Read at startup |
 | `EVEN_KEEL_STALL_PROFILE` | off | `1` — sample the service every 10 ms: a five-second window with an event-loop delay of a second or more writes `logs/stall-<time>.cpuprofile`, at most once an hour per process, the newest 20 kept. The log names the file and the functions with the most self time. For a page that freezes; read live |
 | `EVEN_KEEL_QUERY_STATS` | off | `1` — every 5 minutes the log lists the queries to the service's own database that took the most time, with how often each ran and how much it returned. For a service that keeps a processor core busy while idle; read live |
+| `EVEN_KEEL_MEMORY_STATS` | off | `1` — every hour the log says how much memory the service takes and what it consists of: the JavaScript heap, buffers, the embedded databases. For a service whose memory grows; read live |
 | `EVEN_KEEL_HEAP_SNAPSHOT` | on | `0` — no heap snapshot when the service runs out of memory. Otherwise such a crash first writes one snapshot of the memory, gigabytes in size, and the next start moves it into `logs/` and names it in the log; while it is kept there, no new one is written. Read at the start |
 
 ## Protection setting
