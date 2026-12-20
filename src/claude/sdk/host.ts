@@ -17,6 +17,7 @@ import { agentsFallback } from '../instructions.js'
 import type { ExecutorHello } from './executor.js'
 import { ExecutorProcess, newPipe, probe, startExecutor, type ExecutorRequest } from './pipe.js'
 import { sdkEntryOf, SdkRegistry, type SdkSession, type SdkTurn } from './registry.js'
+import { settingsDeliveryOf } from './release.js'
 import { mentionPictures, pictureContent } from '../pictures.js'
 import type { SdkContent, SdkMessage, SdkModule, SdkOptions, SdkPermission, SdkQuery, SdkUserMessage } from './types.js'
 
@@ -35,6 +36,8 @@ export interface SdkHostOptions {
   module: () => string | undefined
   /** The CLI the session runs on: the version the SDK goes with. */
   bin: () => string
+  /** The version of `bin`: a resumed session may run on the installed CLI. `null` — it could not be told. */
+  version: () => Promise<string | null>
   envOf: (home: AccountHome) => NodeJS.ProcessEnv
   /** Whether the account starts sessions with Remote Control. */
   remote: (home: AccountHome) => Promise<boolean>
@@ -198,7 +201,7 @@ export class SdkSessions {
       permissionMode: WARM_MODE,
       systemPrompt: { type: 'preset', preset: 'claude_code' },
       ...(start.model !== null && { model: start.model }),
-      ...sessionOptions({ ...start, settings: hooksOff(start.settings) }),
+      ...sessionOptions({ ...start, settings: hooksOff(start.settings) }, await this.options.version()),
       resume: sessionId,
       forkSession: true,
       persistSession: false,
@@ -298,6 +301,7 @@ export class SdkSessions {
     }
     const request = (spawn: { command: string; args: string[]; cwd?: string; env: Record<string, string | undefined> }): ExecutorRequest =>
       start === null ? { executor: 'attach' } : { executor: 'spawn', ...spawn }
+    const cli = start === null ? null : await this.options.version()
     const options: SdkOptions = {
       cwd: session.cwd,
       env: this.options.envOf(home),
@@ -306,7 +310,7 @@ export class SdkSessions {
       systemPrompt: { type: 'preset', preset: 'claude_code' },
       ...(session.model !== null && { model: session.model }),
       // Attached, the CLI keeps the title it has: the chat's generated one is not renamed back to its id.
-      ...(start !== null && { ...sessionTitle(start), ...sessionOptions(start) }),
+      ...(start !== null && { ...sessionTitle(start), ...sessionOptions(start, cli) }),
       ...(resumed ? { resume: session.sessionId } : start !== null ? { sessionId: session.sessionId } : {}),
       canUseTool: (tool, input, { signal, toolUseID }) => this.permission(connection, tool, input, signal, toolUseID),
       spawnClaudeCodeProcess: ({ command, args, cwd, env }) =>
@@ -455,13 +459,14 @@ export function sessionTitle(start: SessionStart): Pick<SdkOptions, 'title'> {
 /**
  * What a new CLI starts with besides the session's own title and model: Claude Code's own system prompt, as `--bg` gets,
  * with the lone `AGENTS.md` the CLI will not read (`agentsFallback`) appended, as `--append-system-prompt-file` does.
+ * `cli` — the CLI's version, by which its settings are handed over.
  */
-export function sessionOptions(start: SessionStart, fallback: (cwd: string) => string | undefined = agentsFallback): Partial<SdkOptions> {
+export function sessionOptions(start: SessionStart, cli: string | null, fallback: (cwd: string) => string | undefined = agentsFallback): Partial<SdkOptions> {
   const { settings, mcp, plugins = [] } = start
   const instructions = fallback(start.cwd)
   return {
     systemPrompt: { type: 'preset' as const, preset: 'claude_code' as const, ...(instructions !== undefined && { append: readFileSync(instructions, 'utf8') }) },
-    ...(settings !== undefined && { settings }),
+    ...(settings !== undefined && { settings, settingsDelivery: settingsDeliveryOf(cli) }),
     ...(mcp !== undefined && {
       mcpServers: Object.fromEntries(mcp.map((server) => [gatewayName(server), httpEntry(server)])),
       // An SDK session runs only on Even Keel's copy of the CLI the SDK is released with (`sdkVersionOf`, `viaSdk`),

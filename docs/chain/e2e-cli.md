@@ -39,6 +39,8 @@ The scripted agent sees no process, no package hook, no MCP gateway and no real 
   - The flags are those of an API-key user with no account: a switch aimed at subscribers alone passes unseen.
 - **A rules file above the bench.** The CLI reads the `CLAUDE.md` and `.claude/CLAUDE.md` of the folders above a checkout, and a lone `AGENTS.md` below one is not read. On Windows `~/.claude/CLAUDE.md` is such a file for the bench's folder in the user's temp once the account is another folder: the chain's worktree there did not get its `AGENTS.md` with the flag on. Even Keel then passes the file itself (`agentsFallback`, BTN-869), so the CLI's own reading has nothing to show and the scenarios skip themselves when one is above (`claudeRulesAbove`, `src/claude/instructions.ts`): run them with `TEMP` and `TMP` set to a folder with none above. A CI runner has none.
 
+The same two files run the project's protection (BTN-2181): the model asks for a forced push that the deny rules in the session's settings refuse, the service restarts, and the same push is refused again in the same session, which then commits and merges. After all scenarios the file fails if the Agent SDK warned of a deprecated option (a `CLAUDE_SDK_*` process warning): set the option in `sessionOptions`.
+
 Not covered yet: Copilot, whose provider is GitHub's own; a real CLI's handoff after the nudge, the session's `CHECKPOINT:` handed to a new one. Linux has run only in the nightly workflow, which GitHub starts once it is on the default branch.
 
 A failed run is read as for any vitest run: [e2e.md](e2e.md), "Reading a failed run".

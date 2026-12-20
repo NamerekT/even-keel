@@ -1,9 +1,13 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { compareVersions } from '../../agent/latest.js'
 import { fetchNpmPackage } from '../../agent/npm.js'
+import type { SdkOptions } from './types.js'
 
 const PACKAGE = '@anthropic-ai/claude-agent-sdk'
 const MODULE = 'sdk.mjs'
+/** The first CLI that reads its settings from the initialize request; an older one exits at startup (`sdk.d.ts` 0.3.350). */
+const SETTINGS_OVER_STDIN = '2.1.327'
 
 /**
  * The SDK build that goes with a CLI version: the SDK `0.3.N` is released with the CLI `2.1.N` and talks the protocol
@@ -12,6 +16,14 @@ const MODULE = 'sdk.mjs'
 export function sdkVersionOf(cli: string): string | null {
   const match = /^2\.1\.(\d+)$/.exec(cli.trim())
   return match === null ? null : `0.3.${match[1]}`
+}
+
+/**
+ * How a session on the CLI `cli` gets its settings (BTN-2181): over stdin, off the command line, which other users of the
+ * machine can read. `null` — a CLI of an unknown version, which gets `--settings`, as every version takes it.
+ */
+export function settingsDeliveryOf(cli: string | null): NonNullable<SdkOptions['settingsDelivery']> {
+  return cli !== null && compareVersions(cli, SETTINGS_OVER_STDIN) >= 0 ? 'initialize' : 'argv'
 }
 
 /** The module of the SDK unpacked into `folder`. */

@@ -98,10 +98,12 @@ export const claude: AgentAdapter = {
             onChange: onCliProgress ?? onCliChange,
             onFailure: onCliFailure,
           })
+    const ownVersion = () => ownCopyVersion(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_CLAUDE_BIN, version)
     const sdk = new SdkSessions({
       dir: join(workDir, CLAUDE_SDK),
       module: () => sdkCopy?.path(),
       bin,
+      version: async () => ownVersion() ?? cli.version(env()).then(cliVersionOf, () => null),
       envOf,
       remote: remoteAt,
       unattended: () => unattended?.() ?? true,
@@ -170,7 +172,7 @@ export const claude: AgentAdapter = {
         return JSON.stringify([binary, await changed(binary), await changed(join(home.dir, 'settings.json'))])
       },
       stopDaemon: (home) => cli.stopDaemon(home),
-      pinned: () => ownCopyVersion(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_CLAUDE_BIN, version),
+      pinned: ownVersion,
       daemonVersion: (home) => cli.daemonVersion(home),
       write: (home, turn) => cli.write(home, turn),
       warm: async (home, { sessionId }, start) => {

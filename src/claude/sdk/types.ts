@@ -75,8 +75,10 @@ export interface SdkOptions {
   maxTurns?: number
   /** Omitted, the SDK starts the CLI with an empty system prompt, not Claude Code's own. */
   systemPrompt?: { type: 'preset'; preset: 'claude_code'; append?: string }
-  /** The CLI's `--settings`: a file or a JSON text. */
+  /** The CLI's `--settings`: a JSON text. */
   settings?: string
+  /** How `settings` reach the CLI (an SDK without the option ignores it): `argv` — `--settings`; `initialize` — the initialize request over stdin. */
+  settingsDelivery?: 'argv' | 'initialize'
   mcpServers?: Record<string, { type: 'http'; url: string; timeout?: number }>
   /**
    * How `mcpServers` reach the CLI (an SDK without the option ignores it): `argv` — `--mcp-config`, the SDK's

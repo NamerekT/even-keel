@@ -1,6 +1,6 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFailed, type TestContext } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFailed, type TestContext } from 'vitest'
 import { Harness, PROJECT_ID } from '../e2e/service.fixture.js'
 import { AGENTS_MD_FLAG, claudeRulesAbove, remoteDefaults } from './claude.fixture.js'
 import type { CliKit } from './kit.fixture.js'
@@ -15,6 +15,8 @@ const TURN_LIMIT_MS = 30 * 60_000
 const REFUSED = "Even Keel's check before the merge failed"
 /** OpenCode's words for an ask `run` rejected on its own (`PermissionRejectedError`, OpenCode 1.19.5). */
 const REJECTED_ASK = 'The user rejected permission to use this specific tool call'
+/** A forced push as Claude Code words it when a deny rule refuses the call (CLI 2.1.350). */
+const DENIED_PUSH = 'push --force nowhere main has been denied'
 /** Words of a project's `AGENTS.md` and `CLAUDE.md` that nothing else in a request says. */
 const AGENTS_WORD = 'ZEBRAFINCH'
 const CLAUDE_WORD = 'MARMOSET'
@@ -40,9 +42,21 @@ export function chainOnRealCli(kit: CliKit): void {
     let notes: NoteServer
     let binary: string
 
+    /** The Agent SDK runs in the service's process and warns of an option it deprecates once per process. */
+    const deprecated: string[] = []
+    const onWarning = (warning: Error & { code?: string }) => {
+      if (warning.code?.startsWith('CLAUDE_SDK_')) deprecated.push(warning.code)
+    }
+
     beforeAll(async () => {
+      process.on('warning', onWarning)
       binary = await kit.binary()
     }, 5 * 60_000)
+
+    afterAll(() => {
+      process.off('warning', onWarning)
+      expect(deprecated).toEqual([])
+    })
 
     beforeEach(() => {
       run = new Harness()
@@ -293,6 +307,37 @@ export function chainOnRealCli(kit: CliKit): void {
       const nudged = asked('ABC-1').find((request) => request.context.includes(NUDGED))
       expect(nudged?.context).toContain(CHECKPOINT_LINE)
       expect(run.git('log', '--format=%s', 'main')).toContain('[ABC-1] Work')
+      await playedOut('ABC-1')
+    })
+
+    /**
+     * The deny rules of the project's protection come in the settings Even Keel gives the session (`chainSettings`); the
+     * bench's own `allow` takes the same command. An SDK session gets them over stdin (BTN-2181) and keeps them when the
+     * service connects to its CLI again after a restart.
+     */
+    it.runIf(kit.agent === 'claude')("refuses a command the project's protection denies, after a restart of the service too", async () => {
+      run.board.add('ABC-1')
+      const push: Reply = { bash: [`git -C "${run.repo.replaceAll('\\', '/')}" push --force nowhere main`] }
+      let restarted = false
+      const afterRestart: LateReply = (_tools, _result, context) => {
+        if (!context.includes(DENIED_PUSH)) return { text: 'The push was not denied.' }
+        return restarted ? push : { wait: { bash: ['git status --short'] } }
+      }
+      model.script('ABC-1', push, afterRestart, commit('ABC-1'), merge('ABC-1'), { text: 'Merged ABC-1.' })
+      await start()
+      await run.startChain(PROJECT_ID)
+
+      // Every refusal the session was told of, in the newest request's whole talk.
+      const refused = () => (asked('ABC-1').at(-1)?.context.split(DENIED_PUSH).length ?? 1) - 1
+      await run.until(() => refused() === 1, 'the push denied', { limitMs: TURN_LIMIT_MS })
+      const session = liveSession('ABC-1')
+      await run.restart()
+      await run.until(() => sessionOf('ABC-1')?.status === 'busy', 'the session seen again after the restart', { limitMs: TURN_LIMIT_MS })
+      restarted = true
+
+      await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done', { limitMs: TURN_LIMIT_MS })
+      expect(refused()).toBe(2)
+      expect(sessionOf('ABC-1')?.sessionId ?? session.sessionId).toBe(session.sessionId)
       await playedOut('ABC-1')
     })
 

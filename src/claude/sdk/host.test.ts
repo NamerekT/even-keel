@@ -108,14 +108,17 @@ describe('SdkSessions.stop', () => {
   }, 60_000)
 })
 
+/** The CLI the sessions of these tests run on. */
+const CLI = '2.1.350'
+
 describe('sessionOptions', () => {
   it("uses Claude Code's own system prompt, with the lone AGENTS.md the CLI will not read appended", () => {
     const cwd = mkdtempSync(join(tmpdir(), 'ek-sdk-'))
     try {
       const start = { name: 'ABC-1', cwd, prompt: 'ABC-1', model: null }
       writeFileSync(join(cwd, 'AGENTS.md'), 'Run the checks.')
-      expect(sessionOptions(start, () => undefined).systemPrompt).toEqual({ type: 'preset', preset: 'claude_code' })
-      expect(sessionOptions(start, () => join(cwd, 'AGENTS.md')).systemPrompt).toEqual({ type: 'preset', preset: 'claude_code', append: 'Run the checks.' })
+      expect(sessionOptions(start, CLI, () => undefined).systemPrompt).toEqual({ type: 'preset', preset: 'claude_code' })
+      expect(sessionOptions(start, CLI, () => join(cwd, 'AGENTS.md')).systemPrompt).toEqual({ type: 'preset', preset: 'claude_code', append: 'Run the checks.' })
     } finally {
       rmSync(cwd, { recursive: true, force: true })
     }
@@ -123,25 +126,33 @@ describe('sessionOptions', () => {
 
   it("passes the effort of the task's run as the CLI's own flag, and none without one", () => {
     const start = { name: 'ABC-1', cwd: tmpdir(), prompt: 'ABC-1', model: null }
-    expect(sessionOptions({ ...start, effort: 'max' }, () => undefined).extraArgs).toEqual({ effort: 'max' })
-    expect(sessionOptions(start, () => undefined)).not.toHaveProperty('extraArgs')
+    expect(sessionOptions({ ...start, effort: 'max' }, CLI, () => undefined).extraArgs).toEqual({ effort: 'max' })
+    expect(sessionOptions(start, CLI, () => undefined)).not.toHaveProperty('extraArgs')
   })
 
   it("hands the gateway's servers over stdin, which the CLI of the SDK's own version reads, and sets no delivery without them", () => {
     const start = { name: 'ABC-1', cwd: tmpdir(), prompt: 'ABC-1', model: null }
     const mcp = [{ name: 'tasks', plugin: 'tasks', url: 'http://127.0.0.1:4000/mcp/p/tasks@1/tasks?task=ABC-1' }]
-    expect(sessionOptions({ ...start, mcp }, () => undefined)).toMatchObject({
+    expect(sessionOptions({ ...start, mcp }, CLI, () => undefined)).toMatchObject({
       mcpServers: { plugin_tasks_tasks: { type: 'http', url: mcp[0].url } },
       mcpServersDelivery: 'initialize',
       strictMcpConfig: true,
     })
-    expect(sessionOptions(start, () => undefined)).not.toHaveProperty('mcpServersDelivery')
+    expect(sessionOptions(start, CLI, () => undefined)).not.toHaveProperty('mcpServersDelivery')
+  })
+
+  it('hands the settings over the way the CLI reads them, and sets no delivery without them (BTN-2181)', () => {
+    const settings = JSON.stringify({ permissions: { deny: ['Read(.env)'] } })
+    const start = { name: 'ABC-1', cwd: tmpdir(), prompt: 'ABC-1', model: null }
+    expect(sessionOptions({ ...start, settings }, '2.1.327', () => undefined)).toMatchObject({ settings, settingsDelivery: 'initialize' })
+    expect(sessionOptions({ ...start, settings }, '2.1.326', () => undefined)).toMatchObject({ settings, settingsDelivery: 'argv' })
+    expect(sessionOptions(start, CLI, () => undefined)).not.toHaveProperty('settingsDelivery')
   })
 
   it("hands a server's own call timeout over in its entry (BTN-2154)", () => {
     const start = { name: 'ABC-1', cwd: tmpdir(), prompt: 'ABC-1', model: null }
     const mcp = [{ name: 'secrets', plugin: 'secrets', url: 'http://127.0.0.1:4000/mcp/p/secrets@1/secrets?task=ABC-1', timeout: 720_000 }]
-    expect(sessionOptions({ ...start, mcp }, () => undefined).mcpServers).toEqual({ plugin_secrets_secrets: { type: 'http', url: mcp[0].url, timeout: 720_000 } })
+    expect(sessionOptions({ ...start, mcp }, CLI, () => undefined).mcpServers).toEqual({ plugin_secrets_secrets: { type: 'http', url: mcp[0].url, timeout: 720_000 } })
   })
 })
 
