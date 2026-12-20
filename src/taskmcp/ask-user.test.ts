@@ -53,6 +53,12 @@ describe('ask_user (BTN-2138)', () => {
     expect(await ask({ questions: [question()] }, CHAT, true)).toEqual({ text: QUESTION_ASKED, refused: false })
   })
 
+  it('tells the refused session that its turn goes on and the task is parked before it ends (BTN-2197)', async () => {
+    const { text } = await ask({ questions: [question()] }, CHAIN, true)
+    expect(text).toMatch(/your turn is not over/i)
+    expect(text).toMatch(/comment.*question label.*Backlog.*before you end the turn/i)
+  })
+
   it('is shown only on an address of an agent without its own question tool', async () => {
     const names = async (scope: TasksScope) => ((await server().handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, scope))!.result as { tools: { name: string }[] }).tools.map((tool) => tool.name)
     expect(await names(CHAIN)).toContain('ask_user')

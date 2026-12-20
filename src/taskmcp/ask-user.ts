@@ -6,7 +6,7 @@ export const QUESTION_ASKED =
   'The user sees the question now. End your turn: call no other tool and do not repeat the question in text. The answer comes as the next message of this session.'
 export const AWAY_ASK = `${QUESTION_ASKED} Even Keel's hub is unreachable right now, so the answer may take longer.`
 const UNATTENDED =
-  'Even Keel runs unattended: the user is away and nobody will answer. Do not ask, in text either: do what the unattended rules of your prompt say about a question. Do not repeat the call.'
+  'Even Keel runs unattended: the user is away and nobody will answer. The question was not shown, so your turn is not over: only a question that was taken ends it. Do not repeat the call and do not ask in text. Go on by the unattended rules of your prompt: take a sensible default and finish the task. If the task cannot be finished without an answer, follow their steps for that, with the comment on the task, the question label and the move to Backlog, before you end the turn.'
 
 type Json = Record<string, unknown>
 
