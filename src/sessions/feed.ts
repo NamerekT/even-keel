@@ -29,7 +29,7 @@ export interface FeedLine {
   saved?: number
   /**
    * For a prompt or an answer, only the user's own words: Even Keel's lines around a reply, its answers and files are
-   * left out. For an image line, the name of the file the call read, empty for other tools. For a failed line, the error.
+   * left out, and so is a handover before the user's message, except in a whole transcript. For an image line, the name of the file the call read, empty for other tools. For a failed line, the error.
    */
   text: string
   /** The whole shell command of a tool line, only in a whole transcript. */

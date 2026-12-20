@@ -118,7 +118,7 @@ describe('observeMessages (BTN-1846)', () => {
 
   it('knows a pasted send in the queue and transcript lines, which keep at most one blank line in a row (BTN-1881)', () => {
     const typed = 'Honestly \n"""\n\n\n\nr/example  \n• A post\r\n\n\nComments:'
-    const parsed = (seconds: number) => userLine(at(seconds), typed, null, (each) => each.trim())!
+    const parsed = (seconds: number) => userLine(at(seconds), typed, null, true)!
     expect(parsed(12).text).not.toBe(typed)
     const { observed, feed, landed } = lines([sent(1, prompt(at(10), typed), 1)], parsed(12))
     expect(observed).toHaveLength(1)

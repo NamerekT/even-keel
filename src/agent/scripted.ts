@@ -232,7 +232,7 @@ export class ScriptedAgent implements Agent {
   protected goOn(known: ScriptedSession, prompt: string): void {
     // The prompt goes into the transcript as a CLI writes it: an answer to the pending question, or the user's own words
     // (EKR-116). The question outlives the stop that passes the answer on in the summary, as in a transcript's fold.
-    const line = userLine(new Date().toISOString(), prompt, known.summary.ask, (text) => text.trim())
+    const line = userLine(new Date().toISOString(), prompt, known.summary.ask, true)
     if (line !== null) {
       known.lines.push(line)
       known.summary = { ...known.summary, feed: known.lines.slice(-FEED_SIZE) }

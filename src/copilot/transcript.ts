@@ -10,6 +10,7 @@ import {
   checkpointOf,
   messageNoteOf,
   failureText,
+  feedText,
   MESSAGE_LIMIT,
   noChangesOf,
   pullRequestOf,
@@ -86,7 +87,7 @@ export function withMail(feed: FeedLine[], seen: ReadonlySet<number>, mail: Deli
       const { id, at, prompt } = pending.shift()!
       if (fed.has(id)) continue
       fed.add(id)
-      const line = userLine(at, prompt, null, (each) => feedText(whole, each))
+      const line = userLine(at, prompt, null, whole)
       if (line !== null) merged.push(line)
     }
   }
@@ -96,10 +97,6 @@ export function withMail(feed: FeedLine[], seen: ReadonlySet<number>, mail: Deli
   }
   feedUntil(Infinity)
   return merged
-}
-
-function feedText(whole: boolean, text: string): string {
-  return whole ? text.trim() : flatten(text, TEXT_LIMIT)
 }
 
 /** The logbook's read (BTN-1879): `results` puts each call's output on its tool line; `agent` folds that subagent's events alone. */
@@ -309,7 +306,7 @@ export class CopilotFold {
     this.noChanges = null
     this.apiError = null
     this.askCalls.clear()
-    const line = userLine(at, text, this.asks.take(), (each) => this.textOf(each))
+    const line = userLine(at, text, this.asks.take(), this.whole)
     if (line !== null) this.addFeed(line)
   }
 
@@ -324,7 +321,7 @@ export class CopilotFold {
   private pushText(at: string, content: string): void {
     this.lastReplyAt = at
     if (this.pushMail(at, content)) return
-    const text = this.textOf(content)
+    const text = feedText(content, this.whole)
     if (text === '') return
     this.apiError = null
     this.addAction({ at, kind: 'text', text })
@@ -408,17 +405,13 @@ export class CopilotFold {
   private feedMail(at: string, id: number, prompt: string): void {
     if (this.mailSeen.has(id)) return
     this.mailSeen.add(id)
-    const line = userLine(at, prompt, null, (each) => this.textOf(each))
+    const line = userLine(at, prompt, null, this.whole)
     if (line !== null) this.addFeed(line)
   }
 
   private touch(at: string): void {
     this.firstActivityAt ??= at
     this.lastActivityAt = at
-  }
-
-  private textOf(text: string): string {
-    return feedText(this.whole, text)
   }
 
   private addAction(line: FeedLine): void {

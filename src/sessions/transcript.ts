@@ -1,6 +1,7 @@
 import { cloudErrorNotice } from '../account/cloud-errors.js'
 import { badgeActionOf } from '../badge/action.js'
 import { statusAsked, statusLineIn, statusTextOf, withoutStatusLine, type BadgeStatus } from '../badge/status.js'
+import { splitUserMessage } from '../chain/user-message.js'
 import { isSpendingLimit } from '../limits/spending.js'
 import { notice } from '../notice/notice.js'
 import { isTransientError } from './transient.js'
@@ -330,7 +331,7 @@ export class TranscriptFold {
 
     for (const block of blocks) {
       if (block.type === 'text') {
-        const text = this.textOf(this.withoutStatus(at, block.text ?? ''))
+        const text = feedText(this.withoutStatus(at, block.text ?? ''), this.whole)
         if (text === '') continue
         this.addAction({ at, kind: 'text', text })
         this.lastMessage = (block.text ?? '').trim().slice(0, MESSAGE_LIMIT)
@@ -446,7 +447,7 @@ export class TranscriptFold {
       this.strayAsk = null
       const prompt = withoutToolHint(this.expand(cliPrompt(promptOf(content)), entry.cwd))
       if (this.pushStopped(entry.timestamp ?? '', prompt)) return
-      const line = userLine(entry.timestamp ?? '', prompt, answered, (text) => this.textOf(text))
+      const line = userLine(entry.timestamp ?? '', prompt, answered, this.whole)
       if (line !== null) this.addFeed(line)
     }
   }
@@ -487,7 +488,7 @@ export class TranscriptFold {
     for (const { id, prompt } of found) {
       if (this.mailSeen.has(id)) continue
       this.mailSeen.add(id)
-      if (!this.pushStopped(at, prompt)) this.addUserLine(userLine(at, prompt, null, (each) => this.textOf(each)), midTurn)
+      if (!this.pushStopped(at, prompt)) this.addUserLine(userLine(at, prompt, null, this.whole), midTurn)
     }
     return found.length > 0
   }
@@ -528,7 +529,7 @@ export class TranscriptFold {
     if (kind !== undefined && kind !== 'human') return
     // The notice the CLI queues after a resume about the last process's background command has no origin (BTN-1504).
     if (attachment.commandMode === 'task-notification') return
-    this.addUserLine(userLine(at, prompt, null, (text) => this.textOf(text)), this.running())
+    this.addUserLine(userLine(at, prompt, null, this.whole), this.running())
   }
 
   private addUserLine(line: FeedLine | null, midTurn: boolean): void {
@@ -554,7 +555,7 @@ export class TranscriptFold {
       if (content !== undefined) this.endCommands(content)
       // A message through the inbox is the chat's, already shown there as delivered.
       const user = content !== undefined && !isContextBlock(content) && mailIn(content).length === 0 && stoppedCall(content) === null
-      this.queue.push({ content, line: user ? userLine(entry.timestamp ?? '', cliPrompt(content), null, (text) => this.textOf(text)) : null })
+      this.queue.push({ content, line: user ? userLine(entry.timestamp ?? '', cliPrompt(content), null, this.whole) : null })
       return
     }
     if (entry.operation !== 'dequeue' && entry.operation !== 'remove') return
@@ -576,10 +577,6 @@ export class TranscriptFold {
     return withoutStatusLine(text)
   }
 
-  private textOf(text: string): string {
-    return this.whole ? text.trim() : flatten(text, TEXT_LIMIT)
-  }
-
   private addAction(line: FeedLine): void {
     this.action = line
     this.addFeed(line)
@@ -599,6 +596,11 @@ export class TranscriptFold {
   }
 }
 
+/** A text of the feed: uncut in a `whole` transcript, else one line of at most `TEXT_LIMIT`. */
+export function feedText(text: string, whole: boolean): string {
+  return whole ? text.trim() : flatten(text, TEXT_LIMIT)
+}
+
 const contextOf = (usage: Usage | undefined): number =>
   (usage?.input_tokens ?? 0) + (usage?.cache_read_input_tokens ?? 0) + (usage?.cache_creation_input_tokens ?? 0)
 
@@ -612,12 +614,14 @@ function savedOf(metadata: Entry['compactMetadata']): number | undefined {
 
 /**
  * The feed line of a prompt: an answer when it answers `answered` or carries the answers of a lost question, else a
- * prompt; `null` for a prompt with nothing of the user's in it.
+ * prompt; `null` for a prompt with nothing of the user's in it. In a `whole` transcript the text is uncut, and the page
+ * takes the user's message of a handover apart itself; a summary's one short line keeps only that message, taken out
+ * before the line breaks its head is known by are gone (BTN-2196).
  */
-export function userLine(at: string, prompt: string, answered: Ask | null, textOf: (text: string) => string): FeedLine | null {
+export function userLine(at: string, prompt: string, answered: Ask | null, whole: boolean): FeedLine | null {
   if (prompt.trim() === '' || withoutToolHint(prompt).trim() === SIGN_IN_CONTINUE) return null
-  const reply = replyParts(prompt, answered)
-  const text = textOf(typedText(reply.text))
+  const reply = replyParts(whole ? prompt : (splitUserMessage(prompt)?.message ?? prompt), answered)
+  const text = feedText(typedText(reply.text), whole)
   const files = reply.files.length > 0 ? { files: reply.files } : {}
   if (answered !== null) return { at, kind: 'answer', text, answers: { ask: answered.id, answers: reply.answers }, ...files }
   if (Object.keys(reply.answers).length > 0) return { at, kind: 'answer', text, answers: { answers: reply.answers }, ...files }

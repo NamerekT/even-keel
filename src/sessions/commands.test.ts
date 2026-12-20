@@ -99,7 +99,7 @@ describe('a chat command on its way', () => {
   it('reaches the session expanded and shows in the feed as typed', () => {
     const prompt = replyPrompt({ from: 'page', answers: {}, text: '/handoff выбираю вариант 1.', files: ['C:/w/.temp/inbox/a.png'] }, null, 'ru')
     expect(prompt).toContain('# Handoff note')
-    expect(userLine('2026-10-30T10:00:00Z', prompt, null, (text) => text)).toEqual({
+    expect(userLine('2026-10-30T10:00:00Z', prompt, null, true)).toEqual({
       at: '2026-10-30T10:00:00Z',
       kind: 'prompt',
       text: '/handoff выбираю вариант 1.',

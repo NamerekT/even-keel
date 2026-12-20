@@ -13,6 +13,7 @@ import {
   checkpointOf,
   messageNoteOf,
   failureText,
+  feedText,
   MESSAGE_LIMIT,
   noChangesOf,
   pullRequestOf,
@@ -245,7 +246,7 @@ export class RolloutFold {
       this.pullRequest = null
       this.noChanges = null
       this.apiError = null
-      const line = userLine(at, textOf(item.content), this.asks.take(), (text) => this.textOf(text))
+      const line = userLine(at, textOf(item.content), this.asks.take(), this.whole)
       if (line !== null) this.addFeed(line)
       return
     }
@@ -253,7 +254,7 @@ export class RolloutFold {
     this.lastReplyAt = at
     if (item.type === 'AgentMessage') {
       const message = textOf(item.content)
-      const text = this.textOf(message)
+      const text = feedText(message, this.whole)
       if (text === '') return
       this.addAction({ at, kind: 'text', text })
       this.lastMessage = message.trim().slice(0, MESSAGE_LIMIT)
@@ -309,7 +310,7 @@ export class RolloutFold {
     for (const { id, prompt } of found) {
       if (this.mailSeen.has(id)) continue
       this.mailSeen.add(id)
-      const line = userLine(at, prompt, null, (each) => this.textOf(each))
+      const line = userLine(at, prompt, null, this.whole)
       if (line !== null) this.addFeed(line)
     }
     return found.length > 0
@@ -339,10 +340,6 @@ export class RolloutFold {
     if (at === '') return
     this.firstActivityAt ??= at
     this.lastActivityAt = at
-  }
-
-  private textOf(text: string): string {
-    return this.whole ? text.trim() : flatten(text, TEXT_LIMIT)
   }
 
   private addAction(line: FeedLine): void {

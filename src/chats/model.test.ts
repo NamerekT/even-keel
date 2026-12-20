@@ -158,11 +158,6 @@ describe('the last message', () => {
     expect(lastMessageOf(view({ feed: feed.slice(0, 1) }))?.from).toBe('user')
   })
 
-  it("is the user's words of a first prompt that says more before them (BTN-2179)", () => {
-    const prompt = { at: '2026-11-18T11:50:00.000Z', kind: 'prompt' as const, text: "How to ask.\n\nThe user's message:\n\nTabs or spaces?" }
-    expect(lastMessageOf(view({ feed: [prompt] }))).toEqual({ from: 'user', text: 'Tabs or spaces?', at: prompt.at })
-  })
-
   it('is the question the session asks', () => {
     const ask = { id: 'call-1', questions: [{ question: 'Which branch?', header: 'Branch', options: [], multiSelect: false }] }
     expect(lastMessageOf(view({ ask }))).toMatchObject({ from: 'ask', text: 'Which branch?' })

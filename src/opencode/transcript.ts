@@ -10,6 +10,7 @@ import {
   checkpointOf,
   messageNoteOf,
   failureText,
+  feedText,
   MESSAGE_LIMIT,
   noChangesOf,
   pullRequestOf,
@@ -206,7 +207,7 @@ class SessionFold {
     this.noChanges = null
     this.apiError = null
     if (this.pushMail(at, text)) return
-    const line = userLine(at, text, this.asks.take(), (each) => this.textOf(each))
+    const line = userLine(at, text, this.asks.take(), this.whole)
     if (line !== null) this.addFeed(line)
   }
 
@@ -250,7 +251,7 @@ class SessionFold {
       this.touch(at)
       this.lastReplyAt = at
       if (this.pushMail(at, part.text)) return
-      const text = this.textOf(part.text)
+      const text = feedText(part.text, this.whole)
       if (text === '') return
       this.apiError = null
       this.addAction({ at, kind: 'text', text })
@@ -329,7 +330,7 @@ class SessionFold {
     for (const { id, prompt } of found) {
       if (this.mailSeen.has(id)) continue
       this.mailSeen.add(id)
-      const line = userLine(at, prompt, null, (each) => this.textOf(each))
+      const line = userLine(at, prompt, null, this.whole)
       if (line !== null) this.addFeed(line)
     }
     return found.length > 0
@@ -338,10 +339,6 @@ class SessionFold {
   private touch(at: string): void {
     this.firstActivityAt ??= at
     this.lastActivityAt = at
-  }
-
-  private textOf(text: string): string {
-    return this.whole ? text.trim() : flatten(text, TEXT_LIMIT)
   }
 
   private addAction(line: FeedLine): void {
