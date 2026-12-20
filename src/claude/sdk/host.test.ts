@@ -130,14 +130,12 @@ describe('sessionOptions', () => {
     expect(sessionOptions(start, CLI, () => undefined)).not.toHaveProperty('extraArgs')
   })
 
-  it("hands the gateway's servers over stdin, which the CLI of the SDK's own version reads, and sets no delivery without them", () => {
+  it("hands the gateway's servers over the way the CLI reads them, and sets no delivery without them (BTN-2194)", () => {
     const start = { name: 'ABC-1', cwd: tmpdir(), prompt: 'ABC-1', model: null }
     const mcp = [{ name: 'tasks', plugin: 'tasks', url: 'http://127.0.0.1:4000/mcp/p/tasks@1/tasks?task=ABC-1' }]
-    expect(sessionOptions({ ...start, mcp }, CLI, () => undefined)).toMatchObject({
-      mcpServers: { plugin_tasks_tasks: { type: 'http', url: mcp[0].url } },
-      mcpServersDelivery: 'initialize',
-      strictMcpConfig: true,
-    })
+    const servers = { mcpServers: { plugin_tasks_tasks: { type: 'http', url: mcp[0].url } }, strictMcpConfig: true }
+    expect(sessionOptions({ ...start, mcp }, '2.1.326', () => undefined)).toMatchObject({ ...servers, mcpServersDelivery: 'initialize' })
+    expect(sessionOptions({ ...start, mcp }, '2.1.325', () => undefined)).toMatchObject({ ...servers, mcpServersDelivery: 'argv' })
     expect(sessionOptions(start, CLI, () => undefined)).not.toHaveProperty('mcpServersDelivery')
   })
 

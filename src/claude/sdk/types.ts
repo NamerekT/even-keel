@@ -81,8 +81,8 @@ export interface SdkOptions {
   settingsDelivery?: 'argv' | 'initialize'
   mcpServers?: Record<string, { type: 'http'; url: string; timeout?: number }>
   /**
-   * How `mcpServers` reach the CLI (an SDK without the option ignores it): `argv` — `--mcp-config`, the SDK's
-   * deprecated default; `initialize` — the initialize request over stdin, read by the CLI the SDK is released with or newer.
+   * How `mcpServers` reach the CLI (an SDK without the option ignores it): `argv` — `--mcp-config`;
+   * `initialize` — the initialize request over stdin, the SDK's default by 0.3.335, read by the CLI from 2.1.326 on.
    */
   mcpServersDelivery?: 'argv' | 'initialize'
   strictMcpConfig?: boolean

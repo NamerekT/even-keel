@@ -17,7 +17,7 @@ import { agentsFallback } from '../instructions.js'
 import type { ExecutorHello } from './executor.js'
 import { ExecutorProcess, newPipe, probe, startExecutor, type ExecutorRequest } from './pipe.js'
 import { sdkEntryOf, SdkRegistry, type SdkSession, type SdkTurn } from './registry.js'
-import { settingsDeliveryOf } from './release.js'
+import { mcpServersDeliveryOf, settingsDeliveryOf } from './release.js'
 import { mentionPictures, pictureContent } from '../pictures.js'
 import type { SdkContent, SdkMessage, SdkModule, SdkOptions, SdkPermission, SdkQuery, SdkUserMessage } from './types.js'
 
@@ -459,7 +459,7 @@ export function sessionTitle(start: SessionStart): Pick<SdkOptions, 'title'> {
 /**
  * What a new CLI starts with besides the session's own title and model: Claude Code's own system prompt, as `--bg` gets,
  * with the lone `AGENTS.md` the CLI will not read (`agentsFallback`) appended, as `--append-system-prompt-file` does.
- * `cli` — the CLI's version, by which its settings are handed over.
+ * `cli` — the CLI's version, by which its settings and MCP servers are handed over.
  */
 export function sessionOptions(start: SessionStart, cli: string | null, fallback: (cwd: string) => string | undefined = agentsFallback): Partial<SdkOptions> {
   const { settings, mcp, plugins = [] } = start
@@ -469,9 +469,8 @@ export function sessionOptions(start: SessionStart, cli: string | null, fallback
     ...(settings !== undefined && { settings, settingsDelivery: settingsDeliveryOf(cli) }),
     ...(mcp !== undefined && {
       mcpServers: Object.fromEntries(mcp.map((server) => [gatewayName(server), httpEntry(server)])),
-      // An SDK session runs only on Even Keel's copy of the CLI the SDK is released with (`sdkVersionOf`, `viaSdk`),
-      // which reads the servers from the initialize request; set, it also stops the SDK's deprecation warning (BTN-1859).
-      mcpServersDelivery: 'initialize' as const,
+      // A resumed session may run on an older installed CLI, which would not start with the SDK's own default.
+      mcpServersDelivery: mcpServersDeliveryOf(cli),
       strictMcpConfig: true,
     }),
     ...(plugins.length > 0 && { plugins: plugins.map(({ dir }) => ({ type: 'local' as const, path: dir })) }),
