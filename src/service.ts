@@ -362,6 +362,17 @@ const sweepFiles = () => void sweepAttachments(new BuiltinStore(db), attachments
 sweepFiles()
 /** The database's writes are not waited for: the dispatcher and the page go on from what they hold in memory. */
 const writes = new Writes((line) => console.warn(line))
+// The state goes to the page whole once, then by its changed parts, the sessions one by one (BTN-695); a tracker's
+// last read moves only its own entry (BTN-1256), a CI poll only its project's CI (BTN-1326).
+const hub = new EventHub(STATE_PARTS)
+/**
+ * Sends the page the new state soon. Handlers wired above `getState`'s declaration may fire while this module still
+ * starts — the Huly client's install does at once (EKR-52), the event log's entry of a move of the state database
+ * (BTN-2199) — so a change before it waits for `ready` below (BTN-1285). Declared before anything the context's
+ * `stateChanged` reaches.
+ */
+const stateBroadcast = readyBroadcast(hub, 'state')
+const stateChanged = stateBroadcast.changed
 /** What happened while nobody looked (BTN-350): the page's toasts and its /log come from it. */
 const eventLog = await hubBootstrap.assembleEventLog(context)
 const configStore = await hostingService.wireConfigStore(context)
@@ -466,14 +477,6 @@ const refreshProject = hubBootstrap.assembleRefreshProject(context)
 const vocabularies = hubBootstrap.assembleVocabularies(context)
 /** The statuses of each tracker profile (BTN-554), for its status moves. */
 const profileStatuses = hubBootstrap.assembleProfileStatuses(context)
-// The state goes to the page whole once, then by its changed parts, the sessions one by one (BTN-695); a tracker's
-// last read moves only its own entry (BTN-1256), a CI poll only its project's CI (BTN-1326).
-const hub = new EventHub(STATE_PARTS)
-/**
- * Sends the page the new state soon. Handlers wired above `getState`'s declaration may fire while this module still
- * starts — the Huly client's install does at once (EKR-52) — so a change before it waits for `ready` below (BTN-1285).
- */
-const stateBroadcast = readyBroadcast(hub, 'state')
 // The page's sign-in (BTN-1619): a device signed out loses its event stream; a key changed while the service was
 // down signs out the devices that came in with the old one. A token issued or revoked and a passkey made, used or
 // removed make the pages read "Sign-in and devices" anew (BTN-1662).
@@ -501,7 +504,6 @@ hub.watch('state', (state) => {
   notify.seen(state as EvenKeelState, chats)
   eventLog.observe({ ...(state as EvenKeelState), chats })
 }, 2_000)
-const stateChanged = stateBroadcast.changed
 stateDb.link?.onChange(stateChanged)
 let machineLinked: LinkedMachine | undefined
 /**

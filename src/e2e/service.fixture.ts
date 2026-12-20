@@ -169,6 +169,8 @@ export class Harness {
    * fake clock of the scripted agent.
    */
   pace = 0
+  /** Set before `start`: what the next boot's start tells of a move of the state database, as `noteMove` would (BTN-2199). */
+  moveOutcome: Notice | null = null
   /** Checkouts besides the projects' own a session's folder may be in: a machine elsewhere's clone (`Elsewhere`). */
   readonly checkouts: string[] = []
   /** By folder: where the hooks of a session there ask instead of the service's page — a machine elsewhere's receiver. */
@@ -392,6 +394,11 @@ export class Harness {
     }
     const before = new Map(SIGNALS.map((signal) => [signal, new Set(process.listeners(signal))]))
     const booted = this.log.length
+    if (this.moveOutcome !== null) {
+      const { noteMove } = await import('../storage/move.js')
+      noteMove(this.moveOutcome)
+      this.moveOutcome = null
+    }
     await import('../main.js')
     this.signals = SIGNALS.flatMap((signal) => process.listeners(signal).filter((listener) => !before.get(signal)!.has(listener)).map((listener) => ({ signal, listener })))
     const service = (await import('../service.js')).service
