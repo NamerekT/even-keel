@@ -7,6 +7,7 @@ import { CODEX } from '../codex/name.js'
 import { archiveHas } from '../chain/archive-pages.js'
 import { handoffsOf } from '../chain/launches.js'
 import { mergeCheck } from '../chain/mainci.js'
+import { isChatName } from '../chats/model.js'
 import { pullReadiness } from '../review/open.js'
 import { guardedFiles, outsiderHold } from '../review/outsider.js'
 import { CONFIG_REPOSITORY } from '../memory/git/config-copy.js'
@@ -741,6 +742,14 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         ...(guardsOwnAddress(protection) ? { ownAddress: true as const } : {}),
         ...(ctx.intake.outsider(run.project, run.task) ? { outsider: true as const } : {}),
       }
+    },
+    gates: (sessionId) => {
+      const run = handoffsOf(ctx.launches, sessionId)
+      const named = run === undefined ? ctx.machineLink.sessions.sessions().find((each) => each.sessionId === sessionId)?.task : undefined
+      const project = run?.project ?? ctx.projectChats.projectOf(sessionId, isChatName(named) ? named : undefined)
+      if (project === undefined) return undefined
+      const settings = ctx.configStore.current.settings[project]
+      return { standards: run === undefined ? [] : (settings?.standards ?? []), rules: ruleRows(settings?.ruleFiles ?? {}) }
     },
     outsiderFiles: (sessionId, files) => {
       const run = handoffsOf(ctx.launches, sessionId)

@@ -165,6 +165,26 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     expect(listed).toContain('Work elsewhere')
   })
 
+  it("gives a chat session elsewhere its project's rules switches through the hub, where it got a 404 before (BTN-2201)", async () => {
+    run.project.ruleFiles = { 'project:api.md': { on: false } }
+    const machine = await connected()
+    const card = await run.answer<{ id: string }>('chats/create', { project: PROJECT_ID, account: ACCOUNT, machine })
+    const known = new Gate()
+    let gates: Awaited<ReturnType<TurnContext['gates']>> | undefined
+    run.agent.script(card.id, async (turn) => {
+      // A real agent's first tool call comes seconds after the launch; the script's would beat the hub's record of it.
+      await turn.park(known)
+      gates = await turn.gates()
+      return { say: 'Asked.' }
+    })
+    await run.answer('chats/send', { id: card.id, text: 'Which rules do you have?' })
+    const launch = () => run.agent.calls.find((call) => call.kind === 'launch' && call.task === card.id)
+    await run.until(() => launch() !== undefined && run.service.machineLink.network.holderOf(launch()!.sessionId) === elsewhere.machine, 'the machine holds the chat session')
+    known.open()
+    await run.until(() => gates !== undefined, 'the chat turn asked for its rules')
+    expect(gates).toEqual({ standards: [], rules: [{ place: 'project', file: 'api.md', on: false, strict: false, shots: false, except: [] }] })
+  })
+
   it("reads an archived chat's transcript on its machine elsewhere once no mirror holds its session any more (BTN-1794)", async () => {
     const machine = await connected()
     const card = await run.answer<{ id: string }>('chats/create', { project: PROJECT_ID, account: ACCOUNT, machine })

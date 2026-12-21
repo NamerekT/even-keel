@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vit
 import { commitAndMerge, Gate, parked, type Turn } from './agent.fixture.js'
 import { exampleInstalls, installExample, keyedServer, updateExample } from './keyed-server.fixture.js'
 import { ACCOUNT, Harness, PROJECT_ID } from './service.fixture.js'
+import type { TurnContext } from '../agent/scripted.js'
 import type { ChatCard } from '../chats/model.js'
 import { CHAT_CUT_OFF_REPLY } from '../sessions/cutoff.js'
 import { scaled } from '../../test/slow-runner.js'
@@ -63,6 +64,19 @@ describe('idle project chats end to end', { timeout: scaled(60_000) }, () => {
     expect(callsOf(card.id, 'launch')).toHaveLength(1)
     expect(run.service.sessions.some((view) => view.task === card.id)).toBe(false)
     expect(sent.state).toBe('starting')
+  })
+
+  it("gives a chat session's rules hook its project's switches and no standards, where it got a 404 before (BTN-2201)", async () => {
+    run.project.ruleFiles = { 'user:docs/style.md': { strict: true } }
+    run.project.standards = [{ doc: 'docs/design.md', files: ['web/**/*.tsx'], except: [], shots: false }]
+    await run.start()
+    let gates: Awaited<ReturnType<TurnContext['gates']>> | undefined
+    await chatted('What is in the backlog?', async (turn) => {
+      gates = await turn.gates()
+      return { say: 'Three tasks.' }
+    })
+    await run.until(() => gates !== undefined, 'the chat turn asked for its rules')
+    expect(gates).toEqual({ standards: [], rules: [{ place: 'user', file: 'docs/style.md', strict: true, shots: false, except: [] }] })
   })
 
   it('resumes an idle warm chat session with a second message instead of refusing it as working (BTN-1335)', async () => {

@@ -276,9 +276,9 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
 
   const standards = /^\/api\/sessions\/([^/]+)\/standards$/.exec(path)
   if (request.method === 'GET' && standards !== null) {
-    const check = deps.mergeCheck(decodeURIComponent(standards[1]!))
-    if (check === undefined) response.writeHead(404).end()
-    else sendJson(response, 200, { standards: check.standards, rules: check.rules ?? [] })
+    const gates = deps.gates(decodeURIComponent(standards[1]!))
+    if (gates === undefined) response.writeHead(404).end()
+    else sendJson(response, 200, gates)
     return
   }
 

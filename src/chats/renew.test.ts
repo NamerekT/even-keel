@@ -68,6 +68,26 @@ describe('a project chat going on in a new session (BTN-1232)', { timeout: 120_0
     }
   })
 
+  it("names the project of a chat's session for its rules files, by the record or by the name before the launch answers (BTN-2201)", async () => {
+    const fixture = await setup()
+    try {
+      const old = await started(fixture)
+      expect(fixture.chats.projectOf(`session-${old}`)).toBe(ABC)
+      expect(fixture.chats.projectOf('another-session')).toBeUndefined()
+      expect(fixture.chats.projectOf('another-session', old)).toBe(ABC)
+      expect(fixture.chats.projectOf('another-session', 'chat-ffffffffffff')).toBeUndefined()
+      expect(fixture.chats.projectOf('another-session', 'btn-12')).toBeUndefined()
+      const next = await fixture.chats.renew(old, { text: 'Fix the header', files: [] }, { account: 'global', model: null, effort: null })
+      expect(fixture.chats.projectOf(`session-${old}`)).toBeUndefined()
+      expect(fixture.chats.projectOf(`session-${next.id}`)).toBe(ABC)
+      await fixture.chats.archive(next.id, { anyway: true })
+      expect(fixture.chats.projectOf(`session-${next.id}`)).toBeUndefined()
+      expect(fixture.chats.projectOf('another-session', next.id)).toBeUndefined()
+    } finally {
+      await fixture.close()
+    }
+  })
+
   it("goes on on the old chat's machine elsewhere, in its folder there (BTN-1614)", async () => {
     const fixture = await setup()
     try {

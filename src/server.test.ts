@@ -316,10 +316,14 @@ describe('Even Keel HTTP server', () => {
     expect((await post('chain-session', {})).status).toBe(400)
   })
 
-  it('gives the standards hook the standards of a chain session and 404 for any other', async () => {
+  it("gives the standards hook the standards of a chain session, a project chat's rules alone and 404 for any other", async () => {
     const found = await fetch(base + '/api/sessions/chain-session/standards')
     expect(found.status).toBe(200)
     expect(await found.json()).toEqual({ standards: [STANDARD], rules: [RULE] })
+    const chat = await fetch(base + '/api/sessions/chat-session/standards')
+    expect(chat.status).toBe(200)
+    expect(await chat.json()).toEqual({ standards: [], rules: [RULE] })
+    expect((await fetch(base + '/api/sessions/chat-session/check')).status).toBe(404)
     expect((await fetch(base + '/api/sessions/other/standards')).status).toBe(404)
   })
 

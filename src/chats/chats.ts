@@ -217,6 +217,15 @@ export class ProjectChats {
     return this.deps.store.active().some((chat) => chat.sessionId === sessionId && this.sessionOf(chat.project, chat.id) === sessionId)
   }
 
+  /**
+   * The project of the active chat whose current session `sessionId` is, or whose name `named` the session monitor found
+   * the session under before its launch answered: its hooks get that project's rules files (BTN-2201).
+   */
+  projectOf(sessionId: string, named?: string): string | undefined {
+    const chat = this.deps.store.active().find((each) => each.sessionId === sessionId) ?? (named === undefined ? undefined : this.deps.store.get(named))
+    return chat === undefined || chat.successor !== null ? undefined : chat.project
+  }
+
   /** The active chats of every project with their machines, `null` before a chat's first session: whose pins still count (EKR-215). */
   placed(): { project: string; id: string; machine: string | null }[] {
     return this.deps.store.active().map(({ project, id, machine }) => ({ project, id, machine }))

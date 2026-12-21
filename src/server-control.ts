@@ -490,7 +490,7 @@ export interface ServerDeps {
   handoffNote: (sessionId: string) => Promise<string | null | undefined>
   /**
    * For the merge hook: the project's check commands to run before the merge, empty — none, its main branch and its
-   * standards (BTN-359), which the standards hook reads too; `undefined` for a session the chain did not start.
+   * standards (BTN-359); `undefined` for a session the chain did not start.
    * `git: false` — a project without git: the `agent-bridge` hook refuses its sessions' calls of git (BTN-1052).
    * `ownAddress: true` — the project's Protection group is on: the same hook refuses requests to Even Keel's address (BTN-1127).
    * `outsider: true` — the task came from an outsider's issue: the hook sends the branch's files to `outsiderFiles` (BTN-1207).
@@ -498,6 +498,11 @@ export interface ServerDeps {
    * does not load them the hook gives every other one on the disk (BTN-2185).
    */
   mergeCheck: (sessionId: string) => { commands: string[]; branch: string; standards: Standard[]; rules?: HeldRule[]; git?: false; ownAddress?: true; outsider?: true } | undefined
+  /**
+   * For the standards hook (`gates.mjs`): a chain session's standards and rules as `mergeCheck` has them; a project
+   * chat's rules alone, by its project's settings, since a chat merges no task (BTN-2201); `undefined` for any other.
+   */
+  gates: (sessionId: string) => { standards: Standard[]; rules: HeldRule[] } | undefined
   /**
    * For the merge hook (BTN-1207): of the branch's changed `files`, those an outsider's task may not merge by itself;
    * any — the chain is paused on the task. Empty for a task of no outsider, `undefined` for a session the chain did not start.

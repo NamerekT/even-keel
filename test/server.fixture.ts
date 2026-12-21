@@ -165,6 +165,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
     checkpoint: async (id) =>
       id === '0a1b2c3d' ? { project: 'ABC', task: 'ABC-1', handoffs: 2, first: 193_000, source: 'calibrated', late: 212_000, hard: 237_000 } : undefined,
     mergeCheck: (id) => (id === 'chain-session' ? { commands: ['npm test'], branch: 'master', standards: [STANDARD], rules: [RULE] } : undefined),
+    gates: (id) => (id === 'chain-session' ? { standards: [STANDARD], rules: [RULE] } : id === 'chat-session' ? { standards: [], rules: [RULE] } : undefined),
     checkReport: (id, report) => {
       if (id !== 'chain-session') return false
       calls.push(['checkReport', id, report])
