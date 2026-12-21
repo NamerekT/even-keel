@@ -1,0 +1,43 @@
+# The chat: before you change its layout
+
+What broke the chat before, or would break it next. Read it whole before a change of the feed, the composer, the "Reply" menu or anything that stands over or beside them. How each thing works is in [`turn.md`](turn.md) and [`composer.md`](composer.md); the look is in [`docs/design.md`](../../design.md).
+
+## The feed
+
+- **One owner of the scroll.** Only `useFeedPin` (`feedPin.ts`) writes the feed's `scrollTop`; six places once did, and that was the jerking. New content, another height or width of the box are already followed. A new reason to move is a new rule inside it with a test in `feedFollow.test.ts`, never a `scrollTop` or a `scrollIntoView` from outside.
+- **Heights away from the end are estimates.** Entries there skip layout (`content-visibility: auto`), and after a change of width they keep the height of the old one. Do not work out a place in the middle of the feed from `scrollHeight`; measure the entry itself.
+- **A feed scrolled up is held by the browser**, not by our code. A change above the view needs a look in Safari too.
+
+## The width
+
+- **"Narrow" is the window's width**, not the chat's: `useNarrow` and the 760/761 px media queries. A chat squeezed by a panel or shown in a small window on a wide screen keeps its desktop layout, unless that task changes the rule.
+- **The chat is a modal `<dialog>`** (`showModal`): everything outside is inert. What the user works with beside the chat stands inside the dialog, or the window stops being modal. `useFeedPin` and `useChatViewport` look for that dialog too.
+
+## The composer's height
+
+- **`useFieldGlide` animates `.chat__row` alone**, when the text changes or the focus leaves. Anything else in `.chat__box` (the files' strip, a block over the field) appears with its own fold, `FoldPresence` or `FoldList`, outside the row: two animations of one height fight.
+- **Over a phone's keyboard only one chain gives way**: `.transcript__foot` → `.chat` → `.chat__box` → `.chat__row`. The strip does not shrink. A new block needs its own ceiling and scrolls inside, counted from `--chat-visible-height` as the question's is (`ask.css`): a bare `dvh` may miss the keyboard.
+- **An unfocused draft folds from five lines to two** once the feed is `RAISE_MARGIN` (120 px) off its end. The margin covers those three lines and the slack. Whatever else folds with it raises the margin, or the fold itself brings the end back and pins the feed.
+- **The phone's two tiers go by the focus and the text** (`.chat__field--empty`): a block over an empty field leaves the field in one line.
+
+## A finger
+
+- **Hover styles stand under `@media (hover: hover)`**, or they stick after a tap; the press answers through `:active`. A button that does its work at the press takes `acts` on its `Tipped`, or the tip covers what the press brought.
+- **A tap that stops a flying feed gives no `click`** in Chrome on Android, only pointer events. A button over the feed acts as the finger lifts (`FeedEnd.tsx`).
+- **`holdPan` cancels a drag that nothing under the finger can scroll** while the keyboard is up. Try a new drag, such as an edge or a sheet, with the keyboard open; a new scrolling box takes `overscroll-behavior: contain`.
+- **The strip takes the wheel** when it does not fit (`sidewaysWheel`). A box that scrolls up and down stands beside it, not inside.
+
+## The "Reply" menu
+
+- **It lives by the selection**: an empty selection closes it, and a field that takes the focus may empty it. A window with a field of its own keeps the range and no longer listens to the selection once open.
+- **It is a popover, outside the flow.** The keyboard changes the feed's height with no `resize` of the window, so its place is also counted anew by a `ResizeObserver` on the feed.
+
+## Motion
+
+- **A duration is a `--motion-*` token** and a movement an existing keyframe. Each new one is off with reduced motion, and what follows the content goes at once in a hidden tab.
+
+## What to check
+
+- The dark theme at 1600×1000 and 390×844, by [the design check](../../design.md#the-check).
+- Folds and calls opened with the feed at its end, in the middle and while lines come.
+- Chromium, Firefox and WebKit of Playwright, one at a time: several at once slow each other down and show jumps that are not there. Playwright's WebKit is not Safari: the keyboard, the bars and the momentum of an iPhone are seen only on an iPhone (`docs/unverified/page.md`).
