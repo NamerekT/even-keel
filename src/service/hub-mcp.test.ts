@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { routeOf } from '../packages/launch.js'
 import type { Queryable } from '../storage/database.js'
 import { memoryDatabase } from '../storage/memory.js'
+import { ATTACH_REFUSED } from '../tracker/attach-refusal.js'
 import { HubMcp, machineFolderOf } from './hub-mcp.js'
 
 let db: Queryable
@@ -10,6 +11,8 @@ let upstream: Server | undefined
 let origin: string | undefined
 let seen: { url: string; body: string }[]
 let reply: { status: number; body: string }
+/** An answer by the request's body, over `reply`. */
+let replyTo: ((body: string) => { status: number; body: string }) | undefined
 let lines: string[]
 
 const hub = () => new HubMcp({ db, origin: () => origin, own: () => 'm-own', projects: () => ['p-1', 'p-2'], log: (line) => void lines.push(line) })
@@ -20,13 +23,16 @@ beforeEach(async () => {
   db = await memoryDatabase()
   seen = []
   lines = []
+  replyTo = undefined
   reply = { status: 200, body: '{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Commented."}]}}' }
   upstream = createServer((req, res) => {
     const chunks: Buffer[] = []
     req.on('data', (chunk: Buffer) => chunks.push(chunk))
     req.on('end', () => {
-      seen.push({ url: req.url ?? '', body: Buffer.concat(chunks).toString('utf8') })
-      res.writeHead(reply.status, { 'content-type': 'application/json', 'mcp-session-id': 'm-1' }).end(reply.body)
+      const body = Buffer.concat(chunks).toString('utf8')
+      seen.push({ url: req.url ?? '', body })
+      const answer = replyTo?.(body) ?? reply
+      res.writeHead(answer.status, { 'content-type': 'application/json', 'mcp-session-id': 'm-1' }).end(answer.body)
     })
   })
   await new Promise<void>((resolve) => upstream!.listen(0, '127.0.0.1', resolve))
@@ -138,6 +144,26 @@ describe('the hub’s side of a machine’s MCP servers (BTN-990)', () => {
     expect(lines.at(-1)).toMatch(/dropped: answered 403/)
     origin = undefined
     await expect(relay.write('m-a', write('/tasks/p-1'))).rejects.toThrow(/503/)
+  })
+
+  it('sends a kept write again without its files when they were refused, but not one that is only files (BTN-2205)', async () => {
+    await pool('p-1', 'm-a')
+    const relay = hub()
+    const kept = (name: string, args: Record<string, unknown>) => ({ path: '/tasks/p-1', message: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } } })
+    const sent = () => seen.map((each) => (JSON.parse(each.body) as { params: { arguments: unknown } }).params.arguments)
+    replyTo = (body) => (body.includes('"attach"')
+      ? { status: 200, body: JSON.stringify({ jsonrpc: '2.0', id: 1, result: { isError: true, content: [{ type: 'text', text: `too big. ${ATTACH_REFUSED}` }] } }) }
+      : reply)
+    await relay.write('m-a', kept('task_comment', { key: 'ABC-1', text: 'done', attach: ['shot.png'] }))
+    expect(sent()).toEqual([{ key: 'ABC-1', text: 'done', attach: ['shot.png'] }, { key: 'ABC-1', text: 'done' }])
+    expect(lines.at(-1)).toMatch(/delivered a task_comment/)
+    seen = []
+    await relay.write('m-a', kept('tasks_create', { tasks: [{ title: 'A', attach: ['shot.png'] }, { title: 'B' }] }))
+    expect(sent()[1]).toEqual({ tasks: [{ title: 'A' }, { title: 'B' }] })
+    seen = []
+    await relay.write('m-a', kept('task_update', { key: 'ABC-1', attach: ['shot.png'] }))
+    expect(seen).toHaveLength(1)
+    expect(lines.at(-1)).toMatch(/dropped: too big/)
   })
 })
 

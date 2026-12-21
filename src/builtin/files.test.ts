@@ -94,6 +94,50 @@ describe('attachments', { timeout: SLOW }, () => {
     expect(await files.read(task, picture.sha256)).toMatchObject({ type: 'image/png', name: undefined })
   })
 
+  describe('the ceiling of what sessions put into a task (BTN-2205)', () => {
+    const MB = 1024 * 1024
+    const near = { name: 'big.mp4', type: 'video/mp4', size: 100 * MB - 20, sha256: 'c'.repeat(64) }
+    const upload = (name: string, size: number, fill = name) => ({ name, type: 'text/plain', bytes: Buffer.alloc(size, fill) })
+    const seed = () => store.addFiles(task, [near], 100 * MB)
+    const names = async () => (await files.list(task)).map((each) => each.name)
+
+    it('takes files up to the sum and refuses the one past it, all or none, leaving no bytes', async () => {
+      await seed()
+      await files.addBySession(task, [upload('a.txt', 15)])
+      const before = (await store.get(task))!.version
+      const refused = files.addBySession(task, [upload('b.txt', 3), upload('d.txt', 3)])
+      await expect(refused).rejects.toThrow(/^the files are 6 B on top of the 100 MB already there, more than the 100 MB sessions may attach to one task\. Nothing was written\. Do not retry with the same file/)
+      expect(await names()).toEqual(['big.mp4', 'a.txt'])
+      expect(readdirSync(dir)).toHaveLength(1)
+      expect((await store.get(task))!.version).toBe(before)
+      await files.addBySession(task, [upload('b.txt', 5)])
+    })
+
+    it('counts the same file once, in one call and in the task already', async () => {
+      await seed()
+      const twice = await files.addBySession(task, [upload('a.txt', 15), upload('copy.txt', 15, 'a.txt')])
+      expect(twice[1]).toEqual(twice[0])
+      await files.addBySession(task, [upload('again.txt', 15, 'a.txt')])
+      expect(await names()).toEqual(['big.mp4', 'a.txt'])
+    })
+
+    it('neither holds nor counts what the user adds, and a session naming such a file takes no room', async () => {
+      await seed()
+      await files.add(task, upload('user.txt', 500))
+      await files.addBySession(task, [upload('same.txt', 500, 'user.txt'), upload('a.txt', 20)])
+      expect(await names()).toEqual(['big.mp4', 'user.txt', 'a.txt'])
+    })
+
+    it('checks a task not created yet, and a removed file frees its room', async () => {
+      await expect(files.checkSession(null, [upload('a.txt', 20)])).resolves.toBeUndefined()
+      const [big] = await seed()
+      await expect(files.checkSession(task, [upload('a.txt', 21)])).rejects.toThrow(/21 B on top/)
+      await files.remove(task, big!.id)
+      await files.addBySession(task, [upload('a.txt', 21)])
+      expect(await names()).toEqual(['a.txt'])
+    })
+  })
+
   it('marks a record without its file missing and logs it', async () => {
     const picture = await files.add(task, { name: 'screenshot.png', type: 'image/png', bytes: PNG })
     rmSync(join(dir, picture.sha256))

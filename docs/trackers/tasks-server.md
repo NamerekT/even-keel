@@ -197,9 +197,9 @@ The chain's read gives the component back as `TrackerTask.component` (BTN-1273, 
 - the folder is the live chain session's `cwd` of the address's task, else the project's repository (`folderOf` in `src/service/account-packages.ts`); with neither, nothing is attached;
 - a path is relative to it or absolute, resolved with `realpath`, so `..`, a symbolic link or a junction past the folder is refused;
 - `.env` and `.env.*` (but `.env.example`) and anything under `.git` are refused inside it too;
-- at most 10 files a call (`UPLOADS_PER_CALL`), each no larger than the `attachmentLimit` setting.
+- at most 10 files a call (`UPLOADS_PER_CALL`), each no larger than the `attachmentLimit` setting; the built-in tracker also has a ceiling per task ([`builtin.md`](builtin.md#the-ceiling-of-a-task)), asked through the editor's `files.check`.
 
-Everything is read and checked before the first write.
+Everything is read and checked before the first write. A refusal by either limit names the size and the limit and ends with `ATTACH_REFUSED` (`src/tracker/attach-refusal.ts`): nothing was written, do not retry with the same file, send the call without it or with a small picture (BTN-2205).
 
 ## Each tracker's editor
 

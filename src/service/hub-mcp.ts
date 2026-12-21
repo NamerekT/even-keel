@@ -9,6 +9,7 @@ import type { TasksScope } from '../taskmcp/calls.js'
 import { MACHINE_HEADER, type NoteWriter } from '../taskmcp/carried.js'
 import { KEPT_WRITE_EVENT, MachineTasks, type KeptWrite } from '../taskmcp/machine.js'
 import { tasksProjectOf } from '../taskmcp/server.js'
+import { ATTACH_REFUSED } from '../tracker/attach-refusal.js'
 import type { Queryable } from '../storage/database.js'
 import { installed } from '../updates/watcher.js'
 import { MachineLogbook } from '../logbook/machine.js'
@@ -118,9 +119,19 @@ export class HubMcp {
 
   /**
    * A write the machine kept while the hub was away. A hub that cannot make it now throws, and the machine sends it
-   * again; any answer of the tasks server, a refusal too, is the write's end: the session was told it went later.
+   * again; any answer of the tasks server, a refusal too, is the write's end: the session was told it went later. Only
+   * a refused attachment does not take the rest with it (BTN-2205): nobody is left to send the comment again.
    */
   async write(machine: string, write: KeptWrite): Promise<void> {
+    const refused = await this.deliver(machine, write)
+    const bare = refused?.includes(ATTACH_REFUSED) === true ? withoutFiles(write) : undefined
+    if (bare === undefined) return
+    this.deps.log(`link: machine ${machine} sends it again without its files`)
+    await this.deliver(machine, bare)
+  }
+
+  /** One try of a kept write; returns why the tasks server refused it. */
+  private async deliver(machine: string, write: KeptWrite): Promise<string | undefined> {
     const body = JSON.stringify(write.message)
     const answer = await this.relay(machine, { path: write.path, method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body })
     if (answer.status === 502 || answer.status === 503) throw new Error(`the hub's MCP gateway answered ${answer.status}`)
@@ -128,7 +139,19 @@ export class HubMcp {
     const refused = answer.status !== 200 ? `answered ${answer.status}` : refusalIn(answer.body)
     if (refused === undefined) this.deps.log(`link: machine ${machine} delivered a ${String(name)} it kept while the hub was away`)
     else this.deps.log(`link: a ${String(name)} machine ${machine} kept while the hub was away is dropped: ${refused}`)
+    return refused
   }
+}
+
+/** The write with no `attach`, on its tasks neither; `undefined` — it has none, or nothing else to say. */
+function withoutFiles(write: KeptWrite): KeptWrite | undefined {
+  const params = write.message.params as { name?: string; arguments?: Record<string, unknown> } | undefined
+  const { attach, ...args } = params?.arguments ?? {}
+  const tasks = Array.isArray(args.tasks) ? (args.tasks as Record<string, unknown>[]) : undefined
+  if (attach === undefined && tasks?.some((each) => each.attach !== undefined) !== true) return undefined
+  if (params?.name === 'task_update' && Object.keys(args).every((each) => each === 'key' || each === 'keys' || each === 'project')) return undefined
+  const bare = tasks === undefined ? args : { ...args, tasks: tasks.map(({ attach: _, ...task }) => task) }
+  return { ...write, message: { ...write.message, params: { ...params, arguments: bare } } }
 }
 
 function refusalIn(body: string): string | undefined {

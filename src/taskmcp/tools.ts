@@ -37,7 +37,7 @@ const run = {
 const runChange = { ...run, description: `${run.description}, every field null — the whole run` }
 const tracker = (fallback: string) => ({ type: 'string', description: `one tracker of the project by its key prefix (GH of GH-12); none — ${fallback}` })
 
-const attach = { ...texts, description: 'files of your working folder to attach: paths relative to it or absolute' }
+const attach = { ...texts, description: 'files of your working folder to attach, only when text is not enough: paths relative to it or absolute' }
 
 /** The fields only some trackers keep (BTN-895): a session's tools have one only where a tracker of its project keeps it. */
 export interface ToolFields {

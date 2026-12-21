@@ -63,7 +63,9 @@ describe('readUploads', () => {
   it('refuses a missing file, a folder, a file past the limit and an empty list item', async () => {
     expect(await refusal(['nothing.txt'])).toMatch(/"nothing.txt": no such file/)
     expect(await refusal(['.temp'])).toMatch(/is not a file/)
-    expect(await refusal(['notes.md'], 3)).toMatch(/"notes.md" is 7 B, more than the attachment limit/)
+    expect(await refusal(['notes.md'], 3)).toBe(
+      '"notes.md" is 7 B, more than the attachment limit of 3 B a file. Nothing was written. Do not retry with the same file: send the call again without it, or with a small picture instead',
+    )
     expect(await refusal([' '])).toMatch(/empty path/)
   })
 })

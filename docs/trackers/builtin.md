@@ -130,6 +130,12 @@ A record in `builtin_files` (step 32) and the bytes in `state/even-keel/files/<s
 - The body is read up to the setting `attachmentLimit` (MB, live); past it `builtin.fileTooLarge`. The page refuses a bigger file before sending it (`useUploads`). The service refuses a `content-length` past the limit unread; a body without one that passes it midway is read off to its end first, since a refusal amid the body leaves the browser waiting forever (BTN-1534).
 - `builtin/detach` (`task`, `file` — the record's id) deletes the record (`builtin.noFile` when there is none).
 
+### The ceiling of a task
+
+What sessions attach to one task takes at most 100 MB together (`SESSION_ATTACHMENTS_MB`, BTN-2205), over the `attachmentLimit` of each file. `builtin_files.by_session` (step 98) tells a session's file from the rest: the page's uploads, an import's files and those from before the step are neither held by the ceiling nor counted toward it. Bytes the task already has, whoever attached them, take no more room, and a removed file frees its room.
+
+A call's files go in all or none (`BuiltinFiles.addBySession`); a refusal leaves no bytes and comes before the call's first write (`TaskFiles.check`), so no comment is posted without the file it speaks of. The refusal's text is in [`tasks-server.md`](tasks-server.md).
+
 ### Serving
 
 The file route serves the bytes by hash whether or not a record is left, typed by their first 4 KB only (`sniffedType`):

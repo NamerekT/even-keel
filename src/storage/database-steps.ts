@@ -535,4 +535,9 @@ export const STEPS: readonly string[] = [
   alter table asked_secrets add column label text;
   alter table asked_secrets add column service text;
   `,
+  // The attachments sessions put into a built-in task (BTN-2205, `docs/trackers/builtin.md`, "The ceiling of a task"): only
+  // they count toward its ceiling. False on the ones from before, whoever attached them.
+  `
+  alter table builtin_files add column by_session boolean not null default false;
+  `,
 ]

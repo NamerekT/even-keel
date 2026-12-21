@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { inTransaction, type Db, type Tx } from '../storage/database.js'
 import { fail } from '../notice/notice.js'
+import { taskCeiling } from '../tracker/attach-refusal.js'
 import type { LabelChange } from '../tracker/labels.js'
 import { compareBuiltinMilestones, labelColor, uniqueNames, TODO, type BuiltinMilestone, type CommentAuthor, type RelationKind } from './model.js'
 import { closesLoop, laterBlocker } from './links.js'
@@ -26,6 +27,17 @@ import {
 export type { BuiltinComment, BuiltinFile, BuiltinTask, BuiltinTaskHead, FieldEdit, NewBuiltinTask, TaskKey } from './task-rows.js'
 
 type FileRow = BuiltinFile
+type NewFileRow = Omit<BuiltinFile, 'id' | 'at'>
+
+/** Bytes the task has already, whoever attached them, take no more room; neither does the same file named twice. */
+async function refuseOverCeiling(db: Db | Tx, task: string | null, files: readonly NewFileRow[], ceiling: number): Promise<void> {
+  const { rows } = await db.query<{ sha256: string; size: number; by_session: boolean }>('select sha256, size::float8 as size, by_session from builtin_files where task_id = $1', [task])
+  const has = new Set(rows.map((each) => each.sha256))
+  const fresh = new Map(files.filter((each) => !has.has(each.sha256)).map((each) => [each.sha256, each.size]))
+  const added = [...fresh.values()].reduce((sum, size) => sum + size, 0)
+  const held = rows.reduce((sum, each) => (each.by_session ? sum + Number(each.size) : sum), 0)
+  if (added > 0 && held + added > ceiling) throw taskCeiling(added, held, ceiling)
+}
 
 /** How `BuiltinStore.search` matches and how many it gives. */
 export interface SearchOptions {
@@ -360,23 +372,39 @@ export class BuiltinStore {
    * Records an attachment whose bytes are already on disk; the same bytes in the same task give the record it has.
    * Moves the task's version only for a new record.
    */
-  async addFile(key: TaskKey, file: Omit<BuiltinFile, 'id' | 'at'>): Promise<BuiltinFile> {
-    let made: BuiltinFile | undefined
+  async addFile(key: TaskKey, file: NewFileRow): Promise<BuiltinFile> {
+    return (await this.addFiles(key, [file]))[0]!
+  }
+
+  /** `addFile` for several, all or none; with `ceiling` they are a session's and counted toward it, bytes (BTN-2205). */
+  async addFiles(key: TaskKey, files: readonly NewFileRow[], ceiling?: number): Promise<BuiltinFile[]> {
+    const made: BuiltinFile[] = []
     await this.change(key, async (tx, row) => {
-      const { rows } = await tx.query<FileRow>(
-        `insert into builtin_files (id, task_id, name, type, size, sha256, at) values ($1, $2, $3, $4, $5, $6, $7)
-          on conflict (task_id, sha256) do nothing returning ${FILE_COLUMNS}`,
-        [randomUUID(), row.id, file.name, file.type, file.size, file.sha256, this.stamp()],
-      )
-      if (rows[0] !== undefined) {
-        made = fileOf(rows[0])
-        return true
+      if (ceiling !== undefined) await refuseOverCeiling(tx, row.id, files, ceiling)
+      let fresh = false
+      for (const file of files) {
+        const { rows } = await tx.query<FileRow>(
+          `insert into builtin_files (id, task_id, name, type, size, sha256, at, by_session) values ($1, $2, $3, $4, $5, $6, $7, $8)
+            on conflict (task_id, sha256) do nothing returning ${FILE_COLUMNS}`,
+          [randomUUID(), row.id, file.name, file.type, file.size, file.sha256, this.stamp(), ceiling !== undefined],
+        )
+        if (rows[0] !== undefined) {
+          made.push(fileOf(rows[0]))
+          fresh = true
+          continue
+        }
+        const { rows: had } = await tx.query<FileRow>(`select ${FILE_COLUMNS} from builtin_files where task_id = $1 and sha256 = $2`, [row.id, file.sha256])
+        made.push(fileOf(had[0]!))
       }
-      const { rows: had } = await tx.query<FileRow>(`select ${FILE_COLUMNS} from builtin_files where task_id = $1 and sha256 = $2`, [row.id, file.sha256])
-      made = fileOf(had[0]!)
-      return false
+      return fresh
     })
-    return made!
+    return made
+  }
+
+  /** Refuses a session's files the task has no room for under `ceiling`; `null` — a task not created yet. */
+  async checkSessionFiles(key: TaskKey | null, files: readonly NewFileRow[], ceiling: number): Promise<void> {
+    const row = key === null ? undefined : await this.row(this.db, key)
+    await refuseOverCeiling(this.db, row?.id ?? null, files, ceiling)
   }
 
   /** Deletes the task's attachment record; the bytes stay for the sweep. `false` — the task has no such attachment. */

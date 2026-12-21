@@ -6,6 +6,8 @@ export const BUILTIN = 'builtin'
 /** The `attachmentLimit` setting: the largest attachment of a task, megabytes (BTN-773). */
 export const ATTACHMENT_LIMIT_MB = 25
 export const MAX_ATTACHMENT_LIMIT_MB = 1024
+/** The most the attachments of one task that came from sessions take together, megabytes (BTN-2205). */
+export const SESSION_ATTACHMENTS_MB = 100
 
 /** The fixed statuses of the built-in tracker (BTN-767), in their order; nothing configures them. */
 export const BUILTIN_STATUSES: readonly TaskStatus[] = [

@@ -12,6 +12,7 @@ import { plainRun } from '../sessions/launch.js'
 import type { RunProfile } from '../sessions/profiles.js'
 import { taskRun, TaskRuns, type TaskRun } from '../sessions/runs.js'
 import { openDatabase } from '../storage/database.js'
+import { ATTACH_REFUSED } from '../tracker/attach-refusal.js'
 import { trackerOf, type Tracker } from '../tracker/source.js'
 import type { TrackerCard } from '../tracker/card.js'
 import type { TextEdit, TrackerTask } from '../tracker/model.js'
@@ -1399,6 +1400,20 @@ describe('components and attachments (BTN-895)', () => {
     const attachments = card.split('## Attachments\n\n')[1]!.split('\n\n')[0]!.split('\n')
     expect(attachments.map((line) => line.split(' (')[0])).toEqual(['- shot.png', '- notes.txt'])
     expect(card).toMatch(/Look\.\n\n!\[shot\.png\]\(\/api\/tasks\/ABC-2\/files\/[0-9a-f]{64}\)/)
+  })
+
+  it('refuses files past the ceiling of a task before any write, and the comment goes without them (BTN-2205)', async () => {
+    const MB = 1024 * 1024
+    await store.addFiles({ project: ABC, number: 1 }, [{ name: 'big.mp4', type: 'video/mp4', size: 100 * MB - 5, sha256: 'c'.repeat(64) }], 100 * MB)
+    file('notes.txt', 'more notes')
+    const refused = await refusal(call('task_comment', { key: 'ABC-1', text: 'Done.', attach: ['notes.txt'] }))
+    expect(refused).toMatch(/^the files are 10 B on top of the .+ MB already there, more than the .+ MB sessions may attach to one task\. /)
+    expect(refused).toContain(ATTACH_REFUSED)
+    expect(await call('task_read', { key: 'ABC-1', comments: true })).not.toContain('Done.')
+    const title = (await store.get({ project: ABC, number: 1 }))!.title
+    expect(await refusal(call('task_update', { key: 'ABC-1', title: 'New', attach: ['notes.txt'] }))).toContain(ATTACH_REFUSED)
+    expect((await store.get({ project: ABC, number: 1 }))!.title).toBe(title)
+    expect(await call('task_comment', { key: 'ABC-1', text: 'Done.' })).toBe('ABC-1: comment added')
   })
 
   it('refuses a file outside the working folder before anything is created, and any file without a folder', async () => {

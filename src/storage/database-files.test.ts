@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { expect, it } from 'vitest'
 import { BuiltinFiles } from '../builtin/files.js'
 import { BuiltinStore } from '../builtin/store.js'
-import { backupDatabase } from './copy.js'
+import { backupDatabase, insertRows, rowsOf } from './copy.js'
 import { ABC, fixture, readsWhole, schemaOf } from './database.fixture.js'
 import { databaseVersion, openDatabase, STEPS } from './database.js'
 import { dataDirOf, filesDirOf, memoryDirOf } from './owner.js'
@@ -25,6 +25,28 @@ it('step 32 keeps a built-in task\'s attachments, and a task before it has none'
     await upgraded.exec(fixture(31))
     await upgraded.exec(STEPS[29]!)
     expect(await new BuiltinStore(upgraded).files({ project: ABC, number: 1 })).toEqual([])
+  } finally {
+    await Promise.all([frozen.close(), made.close(), upgraded.close()])
+  }
+})
+
+it('step 98 marks the attachments sessions put into a task, none of the ones before it (BTN-2205)', { timeout: 120_000 }, async () => {
+  const frozen = await PGlite.create()
+  const made = await openDatabase(undefined, STEPS.slice(0, 96))
+  const upgraded = await PGlite.create()
+  const marks = async (db: PGlite) => (await db.query<{ name: string; by_session: boolean }>('select name, by_session from builtin_files order by name')).rows
+  try {
+    await frozen.exec(fixture(98))
+    expect(await databaseVersion(frozen)).toBe(98)
+    expect(await schemaOf(made)).toEqual(await schemaOf(frozen))
+    await readsWhole(frozen, 98, 98)
+    await insertRows(made, await rowsOf(frozen))
+    expect(await rowsOf(made)).toEqual(await rowsOf(frozen))
+    await upgraded.exec(fixture(97))
+    await upgraded.exec(STEPS[95]!)
+    expect(await schemaOf(upgraded)).toEqual(await schemaOf(made))
+    expect(await marks(frozen)).toEqual([{ name: 'result.png', by_session: true }, { name: 'screenshot.png', by_session: false }])
+    expect(await marks(upgraded)).toEqual([{ name: 'screenshot.png', by_session: false }])
   } finally {
     await Promise.all([frozen.close(), made.close(), upgraded.close()])
   }

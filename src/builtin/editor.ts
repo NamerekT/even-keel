@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { fail } from '../notice/notice.js'
-import { EditRefused, fileLinks, patchText, withFileLinks, type TaskEditor, type TaskFiles, type TaskUpload } from '../tracker/editor.js'
+import { EditRefused, fileLinks, patchText, withFileLinks, type TaskEditor, type TaskFiles } from '../tracker/editor.js'
 import type { TrackerTask } from '../tracker/model.js'
 import { refuseWhileExporting } from './exporting.js'
 import { fileUrl, type BuiltinFiles } from './files.js'
@@ -117,18 +117,16 @@ export function builtinEditor({ store, names, must: find, trackerTask, files }: 
 
 // A comment's files are the task's attachments, linked from the comment's body.
 function builtinTaskFiles(files: BuiltinFiles, store: BuiltinStore, names: BuiltinNames, must: (id: string) => Promise<BuiltinTask>): TaskFiles {
-  const add = async (task: BuiltinTask, uploads: readonly TaskUpload[]) => {
-    const added = []
-    for (const upload of uploads) added.push(await files.add(task, upload))
-    return added
-  }
   return {
+    async check(id, uploads) {
+      await files.checkSession(id === null ? null : await must(id), uploads)
+    },
     async attach(id, uploads) {
-      await add(await must(id), uploads)
+      await files.addBySession(await must(id), uploads)
     },
     async comment(id, body, uploads, model) {
       const task = await must(id)
-      const added = await add(task, uploads)
+      const added = await files.addBySession(task, uploads)
       const links = fileLinks(added.map((file) => ({ name: file.name, type: file.type, url: fileUrl(names.name(task), file.sha256) })))
       return store.comment(task, 'agent', withFileLinks(body, links), model)
     },

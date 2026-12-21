@@ -1,3 +1,4 @@
+import { fileTooLarge } from '../tracker/attach-refusal.js'
 import { EditRefused, type TaskUpload } from '../tracker/editor.js'
 import { safeName, type FileSink } from './downloads.js'
 import { UPLOADS_PER_CALL, type SessionFiles } from './files.js'
@@ -98,7 +99,7 @@ export function sentFiles(meta: SessionMeta, carried: CarriedFile[]): SessionFil
         const file = meta.attach[named.trim()]
         if (file === undefined) throw new EditRefused(`"${named}" was not sent with the call; attach it again`)
         const bytes = Buffer.from(file.data, 'base64')
-        if (bytes.byteLength > limit) throw new EditRefused(`"${named}" is larger than the attachment limit`)
+        if (bytes.byteLength > limit) throw fileTooLarge(named, bytes.byteLength, limit)
         return { name: file.name, type: file.type, bytes }
       })
     },

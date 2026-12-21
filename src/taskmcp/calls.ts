@@ -264,6 +264,7 @@ export class TasksTools {
       const uploads = await Promise.all(
         planned.map((each) => (each.attach.length === 0 ? [] : this.uploads(each.attach, scope))),
       )
+      for (const files of uploads) if (files.length > 0) await editor.files?.check?.(null, files)
       const run = async (retry: Retry): Promise<CreatedTask[]> => {
         const refOf = (ref: string) => (ref.startsWith('#') ? retry.ids[Number(ref.slice(1)) - 1]! : ref.toUpperCase())
         const notes = planned.map((): string[] => [])
@@ -450,6 +451,7 @@ export class TasksTools {
     const apply = async (tracker: Tracker, project: string, key: string, plan: UpdatePlan, said: string[]): Promise<void> => {
       const editor = editorOf(tracker)
       const notes: string[] = []
+      if (plan.files.length > 0) await editor.files!.check?.(key, plan.files)
       if (run !== undefined) {
         // The run is Even Keel's record, not the tracker's: the tracker is asked only that the task exists.
         const current = this.deps.runOf(project, key)

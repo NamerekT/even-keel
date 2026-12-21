@@ -45,6 +45,8 @@ export interface TaskUpload {
  * link goes into the description or the comment.
  */
 export interface TaskFiles {
+  /** Refuses files `attach` would refuse, before anything is written; `null` — a task not created yet. Absent — nothing to check. */
+  check?(id: string | null, files: readonly TaskUpload[]): Promise<void>
   /** Attaches the files to the task. */
   attach(id: string, files: readonly TaskUpload[], notes?: string[]): Promise<void>
   /** Posts the agent's comment with the files, as `TaskEditor.comment` does, and returns its id. */

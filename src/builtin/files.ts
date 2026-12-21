@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fail } from '../notice/notice.js'
 import { databaseDirOf, filesDirOf } from '../storage/owner.js'
 import type { TaskFile } from '../tracker/source.js'
+import { SESSION_ATTACHMENTS_MB } from './model.js'
 import type { BuiltinFile, BuiltinStore, TaskKey } from './store.js'
 
 /** The folder of the attachments' bytes of the state folder's database (BTN-773). */
@@ -31,6 +32,10 @@ export interface NewFile {
   bytes: Uint8Array
 }
 
+const SESSION_CEILING = SESSION_ATTACHMENTS_MB * 1024 * 1024
+
+const recordOf = (file: NewFile) => ({ name: file.name, type: file.type, size: file.bytes.length, sha256: createHash('sha256').update(file.bytes).digest('hex') })
+
 /**
  * The attachments of the built-in tracker's tasks: a record in the database, the bytes `files/<sha256>`, one copy for
  * the same bytes. The file is written before its record, so a crash between the two leaves bytes the sweep takes.
@@ -43,9 +48,22 @@ export class BuiltinFiles {
   ) {}
 
   async add(key: TaskKey, file: NewFile): Promise<BuiltinFile> {
-    const sha256 = createHash('sha256').update(file.bytes).digest('hex')
-    await this.write(sha256, file.bytes)
-    return this.store.addFile(key, { name: file.name, type: file.type, size: file.bytes.length, sha256 })
+    const record = recordOf(file)
+    await this.write(record.sha256, file.bytes)
+    return this.store.addFile(key, record)
+  }
+
+  /** A session's files, all or none, under the task's ceiling for them; a refusal leaves no bytes on disk (BTN-2205). */
+  async addBySession(key: TaskKey, files: readonly NewFile[]): Promise<BuiltinFile[]> {
+    await this.checkSession(key, files)
+    const records = files.map(recordOf)
+    for (const [index, file] of files.entries()) await this.write(records[index]!.sha256, file.bytes)
+    return this.store.addFiles(key, records, SESSION_CEILING)
+  }
+
+  /** Refuses a session's files the task has no room for; `null` — a task not created yet. */
+  checkSession(key: TaskKey | null, files: readonly NewFile[]): Promise<void> {
+    return this.store.checkSessionFiles(key, files.map(recordOf), SESSION_CEILING)
   }
 
   remove(key: TaskKey, id: string): Promise<boolean> {

@@ -69,6 +69,11 @@ describe('the tasks server through the machine (BTN-990)', () => {
     expect(delivered).toBe(1)
   })
 
+  it('names the size and the limit of a sent file past the hub’s own limit (BTN-2205)', async () => {
+    const sent = sentFiles({ attach: { 'shot.png': { name: 'shot.png', type: 'image/png', data: Buffer.from('picture').toString('base64') } } } as unknown as SessionMeta, [])
+    await expect(sent.read(['shot.png'], 3)).rejects.toThrow(/^"shot\.png" is 7 B, more than the attachment limit of 3 B a file\. Nothing was written\. Do not retry with the same file/)
+  })
+
   it('refuses a file outside the folder itself, before the hub is asked', async () => {
     const reply = await tasks().handle(call('task_update', { key: 'ABC-1', attach: ['../secret.txt'] }), SCOPE)
     expect(reply!.result).toMatchObject({ isError: true })

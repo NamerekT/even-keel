@@ -1,7 +1,7 @@
 import { readFile, realpath, stat } from 'node:fs/promises'
 import { basename, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { sniffedType } from '../builtin/files.js'
-import { megabytes } from '../notice/en.js'
+import { fileTooLarge } from '../tracker/attach-refusal.js'
 import { EditRefused, type TaskUpload } from '../tracker/editor.js'
 import { isInside } from '../paths.js'
 import { folderSink, type FileSink } from './downloads.js'
@@ -36,8 +36,6 @@ export function folderFiles(folder: string): SessionFiles {
   return { read: (paths, limit) => readUploads(paths, folder, limit), downloads: folderSink(folder) }
 }
 
-const sizeText = (bytes: number) => (bytes < 1024 * 1024 ? `${bytes} B` : `${megabytes(bytes)} MB`)
-
 /**
  * The files the agent named, read by the service for a tracker (BTN-895): only files of the session's working folder,
  * by a path relative to it or absolute, with links resolved, so neither `..` nor a symbolic link or junction reaches
@@ -62,7 +60,7 @@ export async function readUploads(paths: readonly string[], folder: string, limi
     if (secret(inner)) throw new EditRefused(`"${path}" is not attached: .env files and .git never leave the machine`)
     const info = await stat(real)
     if (!info.isFile()) throw new EditRefused(`"${path}" is not a file`)
-    if (info.size > limit) throw new EditRefused(`"${path}" is ${sizeText(info.size)}, more than the attachment limit of ${sizeText(limit)}`)
+    if (info.size > limit) throw fileTooLarge(path, info.size, limit)
     const bytes = await readFile(real)
     const sniffed = sniffedType(bytes.subarray(0, 12))
     const type = sniffed !== 'application/octet-stream' ? sniffed : (TYPES[extname(real).toLowerCase()] ?? sniffed)
