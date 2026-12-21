@@ -3,6 +3,8 @@ export class FakeDraftDatabase {
   readonly stores: Record<string, Map<string, Record<string, unknown>>> = { taskDrafts: new Map(), chatDrafts: new Map() }
   /** What fails: opening the database, a read, or a write at its commit, as a full disk does. */
   failing: 'open' | 'read' | 'write' | null = null
+  /** The key of the one record that cannot be written, as one too big for what is left of the disk. */
+  refused: string | null = null
   /** Writes never end, as those a reload cuts off. */
   cutOff = false
 
@@ -31,9 +33,9 @@ export class FakeDraftDatabase {
     const rows = this.stores[name]!
     const keyPath = name === 'taskDrafts' ? 'key' : 'sessionId'
     const transaction: Handlers = {}
-    const run = (work: () => unknown) => {
+    const run = (work: () => unknown, key?: string) => {
       const request: Handlers = {}
-      const failed = this.failing === (mode === 'readonly' ? 'read' : 'write')
+      const failed = this.failing === (mode === 'readonly' ? 'read' : 'write') || (key !== undefined && key === this.refused)
       const cut = mode === 'readwrite' && this.cutOff
       queueMicrotask(() => {
         if (cut) return
@@ -56,7 +58,7 @@ export class FakeDraftDatabase {
       objectStore: () => ({
         get: (key: string) => run(() => rows.get(key)),
         getAll: () => run(() => [...rows.values()]),
-        put: (row: Record<string, unknown>) => run(() => void rows.set(String(row[keyPath]), row)),
+        put: (row: Record<string, unknown>) => run(() => void rows.set(String(row[keyPath]), row), String(row[keyPath])),
         delete: (key: string) => run(() => void rows.delete(key)),
       }),
     })

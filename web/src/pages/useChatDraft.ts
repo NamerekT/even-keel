@@ -2,7 +2,7 @@ import type { Mail, SessionMail } from '../../../src/sessions/mail.js'
 import { recoverMail, rememberUpload } from './mailRecovery.js'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
-import { draftKey, draftOfCopy, readDraft, writeDraft, type Draft, type SavedDraft } from './chatDraft.js'
+import { draftKey, draftOfCopy, isBlank, readDraft, writeDraft, type Draft, type SavedDraft } from './chatDraft.js'
 import { draftCopyOf, keepDraftCopy } from './draftText.js'
 import { inMemory, unreadable } from './fileCopy.js'
 import { distinctNames } from './chatFiles.js'
@@ -31,6 +31,8 @@ class ChatDraft {
   private dirty = false
   /** Epoch ms of the draft's last change. */
   private at = 0
+  /** Being moved: a window opened meanwhile must get this one, not a copy read before the move is written. */
+  private moving = false
   /** The last send the service did not answer, and the notice it put over the field. */
   private unsure?: { message: Draft; failure: Notice; sendId: string }
 
@@ -50,21 +52,25 @@ class ChatDraft {
       document.addEventListener('visibilitychange', this.flush)
     }
     this.listeners.add(listener)
-    // A failed read is not an empty draft: the field stays on the copy it opened with.
-    this.loading ??= readDraft(this.key, this.task, this.session).then(this.take, () => {}).then(() => {
-      this.loaded = true
-      this.flush()
-      this.release()
-    })
+    void this.load()
     return () => {
       this.listeners.delete(listener)
       if (!this.listeners.size) {
         window.removeEventListener('pagehide', this.flush)
         document.removeEventListener('visibilitychange', this.flush)
-        this.flush()
+        void this.flush()
       }
       this.release()
     }
+  }
+
+  private load(): Promise<void> {
+    // A failed read is not an empty draft: the field stays on the copy it opened with.
+    return this.loading ??= readDraft(this.key, this.task, this.session).then(this.take, () => {}).then(() => {
+      this.loaded = true
+      void this.flush()
+      this.release()
+    })
   }
 
   /** The draft read from the database, unless something was typed meanwhile or the copy is newer. */
@@ -83,7 +89,7 @@ class ChatDraft {
   }
 
   private release() {
-    if (this.loaded && !this.listeners.size && !this.state.sending && open.get(this.key) === this) open.delete(this.key)
+    if (this.loaded && !this.listeners.size && !this.state.sending && !this.moving && open.get(this.key) === this) open.delete(this.key)
   }
 
   private update(draft: Draft, sending = this.state.sending) {
@@ -103,11 +109,12 @@ class ChatDraft {
     this.update(draft, sending)
   }
 
-  private flush = () => {
+  /** Writes what changed; `false` — the browser did not keep it. */
+  private flush = async (): Promise<boolean> => {
     clearTimeout(this.timer)
-    if (!this.loaded || !this.dirty) return
+    if (!this.loaded || !this.dirty) return true
     this.dirty = false
-    void writeDraft(this.key, this.task, this.state.draft, this.at)
+    return writeDraft(this.key, this.task, this.state.draft, this.at)
   }
 
   private edit(draft: Draft) {
@@ -115,7 +122,7 @@ class ChatDraft {
     this.change(draft)
     clearTimeout(this.timer)
     // The copy holds no files: a change of them does not wait.
-    if (files) this.flush()
+    if (files) void this.flush()
     else this.timer = setTimeout(this.flush, 400)
   }
 
@@ -139,12 +146,38 @@ class ChatDraft {
     if (failure !== undefined) this.edit(rest)
   }
 
+  /**
+   * Hands the text and the files over to `next`, and only once `next` is written forgets them here. The files sent to
+   * the old session (`recovery`) stay with it; the refusal of its last send goes with the draft it was about.
+   */
+  moveTo = async (next: ChatDraft) => {
+    for (const each of [this, next]) {
+      open.set(each.key, each)
+      each.moving = true
+    }
+    await Promise.all([this.load(), next.load()])
+    const { text, files, recovery } = this.state.draft
+    if (!isBlank(this.state.draft)) {
+      const own = next.state.draft
+      // Not `edit`: it writes a change of the files itself, and the answer of that write decides here.
+      next.change({ ...own, text: [text, own.text].filter(Boolean).join('\n\n'), files: [...files, ...own.files] })
+      if (await next.flush()) {
+        this.change(recovery ? { ...empty, recovery } : empty)
+        await this.flush()
+      }
+    }
+    for (const each of [this, next]) {
+      each.moving = false
+      each.release()
+    }
+  }
+
   settle = async (session: string, mail: Mail[]) => {
     await this.loading
     const draft = recoverMail(this.state.draft, session, mail)
     if (draft !== this.state.draft) {
       this.edit(draft)
-      this.flush()
+      void this.flush()
     }
   }
 
@@ -165,7 +198,7 @@ class ChatDraft {
       const text = head !== '' && rest.text.startsWith(head) ? rest.text.slice(head.length).replace(/^\n\n/, '') : rest.text
       const files = rest.files.filter(file => !lost.message.files.includes(file))
       this.edit({ ...rest, text, files, ...(failure !== undefined && failure !== lost.failure && { failure }) })
-      this.flush()
+      void this.flush()
     }
   }
 
@@ -184,7 +217,7 @@ class ChatDraft {
     else {
       const recovery = mailbox && message.files.length ? rememberUpload(message, mailbox.session, mailbox.mail) : message.recovery
       this.change(recovery ? { ...empty, recovery } : empty, true)
-      this.flush()
+      void this.flush()
     }
     try {
       await post(message, sendId)
@@ -197,7 +230,7 @@ class ChatDraft {
       this.unsure = unanswered ? { message, failure, sendId } : undefined
       if (keep) {
         this.change({ ...next, failure }, false)
-        this.flush()
+        void this.flush()
         return false
       }
       this.change({
@@ -208,7 +241,7 @@ class ChatDraft {
         } }),
         failure,
       }, false)
-      this.flush()
+      void this.flush()
       return false
     } finally {
       this.release()
@@ -216,10 +249,17 @@ class ChatDraft {
   }
 }
 
-export function useChatDraft({ project, task }: DraftOwner, session: string, mailbox?: SessionMail) {
+const draftOf = ({ project, task }: DraftOwner, session: string): ChatDraft => {
   const key = draftKey(project, task)
+  return open.get(key) ?? new ChatDraft(key, task, session)
+}
+
+/** The unsent draft of a chat that goes on in another one: call it before the new chat's window opens (EKR-235). */
+export const moveDraft = (from: DraftOwner, to: DraftOwner): Promise<void> => draftOf(from, from.task).moveTo(draftOf(to, to.task))
+
+export function useChatDraft({ project, task }: DraftOwner, session: string, mailbox?: SessionMail) {
   // The session only locates a legacy draft on first open. A handoff keeps the same owner.
-  const entry = useMemo(() => open.get(key) ?? new ChatDraft(key, task, session), [key])
+  const entry = useMemo(() => draftOf({ project, task }, session), [project, task])
   const { draft, sending } = useSyncExternalStore(entry.subscribe, entry.snapshot, entry.snapshot)
   useEffect(() => {
     if (mailbox?.mail.length) void entry.settle(session, mailbox.mail)
