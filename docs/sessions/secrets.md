@@ -41,14 +41,14 @@ BTN-2190. A session does not ask for what Even Keel keeps. It is told only of th
 
 `new: true` skips "similar": none of the listed secrets will do. `replace: true` skips "kept" and "similar": the kept value was revoked or has expired, and the card asks for every field of the call. The card of a secret kept for the project opens with "Keep for the project" on (`SecretRequestCard.forProject`), so a new value does not shorten its life unless the person turns the switch off.
 
-**At the start** the server's `initialize` answer holds `instructions` (`keptInstructions`): what is kept, a line for each secret with its label, service and lifetime, and how to use one. A package's key is marked as only its server's, without the wrapper. Never a value; nothing kept — no field. The text stays under 2,000 characters, since Claude Code cuts it at 2,048: a longer list ends with how many are left out. There is no tool that lists the secrets: a model would have to think of calling it, and the answers above work for an agent that shows no `instructions`.
+**At the start** the server's `initialize` answer holds `instructions` (`keptInstructions`): what is kept, a line for each secret with its label, service and lifetime, and how to use one; the first line names them all too, up to 300 characters and then how many more. A package's key is marked as only its server's, without the wrapper. Never a value; nothing kept — no field. The text stays under 2,000 characters, since Claude Code cuts it at 2,048: a longer list ends with how many are left out. There is no tool that lists the secrets: a model would have to think of calling it, and the answers above work for an agent that shows no `instructions`.
 
 What the model sees of them, tried on the real CLIs against a local stand-in for the provider (2026-12-19, [verified](../verified/sessions.md)):
 
 | Agent | What the model sees | A resume after the list changed |
 | --- | --- | --- |
 | Claude Code 2.1.353 (`-p`) | the whole list, in a message after the system prompt | the old list stays and the new one does not come; the prompt cache holds |
-| Codex 0.169.0 | only the first line, in the list of deferred tools; so that line makes sense alone | the new first line is added at the end, what was before it stays |
+| Codex 0.169.0 | only the first line, in the list of deferred tools; so that line makes sense alone and names the kept secrets (BTN-2200: without the names a message that did not say "Even Keel" got a question in the chat) | the new first line is added at the end, what was before it stays |
 | OpenCode 1.19.5 | the whole list, in the system prompt | the system prompt changes, so the context is read once without the cache |
 | Copilot 1.0.128 (`-p`) | nothing, though it has the tool | not tried |
 

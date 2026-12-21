@@ -49,6 +49,24 @@ export function keptList(secrets: readonly KeptSecretView[], room: number): stri
   return [...shown, more(lines.length - shown.length)].join('\n')
 }
 
+/** Room for the names in the first line: Codex shows it among its deferred tools. */
+const FIRST_LINE_NAMES = 300
+
+/** The names alone, while they fit into `FIRST_LINE_NAMES`, then how many are left out. */
+function keptNames(secrets: readonly KeptSecretView[]): string {
+  const names = secrets.map((each) => each.name)
+  const whole = names.join(', ')
+  if (whole.length <= FIRST_LINE_NAMES) return whole
+  const shown: string[] = []
+  let length = 0
+  for (const name of names) {
+    if (length + name.length + 2 > FIRST_LINE_NAMES) break
+    shown.push(name)
+    length += name.length + 2
+  }
+  return `${shown.join(', ')} and ${names.length - shown.length} more`
+}
+
 /**
  * The secrets server's `instructions` (BTN-2190): what is kept for the session that starts, never a value. Agents show
  * them to the model at the session's start; `undefined` — nothing is kept.
@@ -56,8 +74,8 @@ export function keptList(secrets: readonly KeptSecretView[], room: number): stri
 export function keptInstructions(secrets: readonly KeptSecretView[]): string | undefined {
   if (secrets.length === 0) return undefined
   const head = [
-    // Codex shows a server's first line alone, so it makes sense without the list.
-    'Even Keel keeps secrets the user already gave: secret_request answers for a kept one at once, without asking the user.',
+    // Codex shows a server's first line alone, so it makes sense without the list and names the secrets (BTN-2200).
+    `Even Keel keeps secrets the user already gave (${keptNames(secrets)}): secret_request answers for a kept one at once, without asking the user.`,
     'Do not ask for the ones listed below again.',
     ...(secrets.some((each) => each.package === undefined) ? [`To use one that is not a package's key, ${wrapperUse('<name>')}`] : []),
     'One that no longer works (revoked, expired): call secret_request with its name and replace: true.',

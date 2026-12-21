@@ -117,12 +117,18 @@ describe('SecretsMcp (BTN-2075)', () => {
     // Codex shows the first line alone.
     expect(text.split('\n')[0]).toContain('secret_request')
     expect(text.split('\n')[0]).not.toContain('below')
+    // A message that does not name Even Keel still leads Codex to the tool by a name (BTN-2200).
+    expect(text.split('\n')[0]).toContain('photos-api-key, old, mail')
     kept = [kept[2]!]
     expect(await start({ project: 'p1', task: 'ABC-5' })).not.toContain('EVEN_KEEL_EXEC')
     kept = Array.from({ length: 80 }, (_, index) => ({ name: `key-${index}`, scope: 'project', owner: null, createdAt: at, label: 'L'.repeat(500), service: 's'.repeat(500) }))
     const long = (await start({ project: 'p1', task: 'ABC-5' }))!
     expect(long.length).toBeLessThanOrEqual(INSTRUCTIONS_MAX)
     expect(long).toMatch(/and \d+ more/)
+    const first = long.split('\n')[0]!
+    expect(first.length).toBeLessThan(500)
+    expect(first).toContain('key-0, key-1')
+    expect(first).toMatch(/and \d+ more/)
     kept = []
     expect(await start({ project: 'p1', task: 'ABC-5' })).toBeUndefined()
     callers.length = 0
