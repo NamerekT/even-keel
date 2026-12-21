@@ -40,7 +40,7 @@ The refusal is an explicit `permissionDecision: deny`, which also blocks nested 
 
 ## Git in a project without git
 
-A project added to Even Keel "Without git" works in a folder that may still be a repository or lie inside someone else's. Its sessions get the agent's own deny rules on git from Even Keel; `git-ban.mjs` on `PreToolUse` of the shell tools refuses what those rules miss: git in any part of a compound command (`cd sub && git status`), behind `env`, `sudo` and the like, by its path, and in the text given to another shell (`bash -c "git …"`). A command that only names git (`grep git`, `cat .git/config`) goes through. The hook asks Even Keel (`/api/sessions/<id>/check`, `git: false`) only for a command that calls git, and stays silent for a project with git, a session Even Keel did not start and without Even Keel.
+A project added to Even Keel "Without git" works in a folder that may still be a repository or lie inside someone else's. Its sessions get the agent's own deny rules on git from Even Keel; `git-ban.mjs` on `PreToolUse` of the shell tools refuses what those rules miss: git in any part of a compound command (`cd sub && git status`), behind `env`, `sudo` and the like, by its path, and in the text given to another shell (`bash -c "git …"`). A command that only names git (`grep git`, `cat .git/config`) goes through. The hook asks Even Keel (`/api/sessions/<id>/check`, `git: false`) only for a command that calls git, and stays silent for a project with git, a session Even Keel did not start and without Even Keel. A project chat merges no task, so its `/check` is a 404: the hook then asks `/api/sessions/<id>/standards`, which names the same `git` and `ownAddress` for a chat.
 
 ## Even Keel's own address
 

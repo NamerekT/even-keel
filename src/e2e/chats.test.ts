@@ -66,9 +66,11 @@ describe('idle project chats end to end', { timeout: scaled(60_000) }, () => {
     expect(sent.state).toBe('starting')
   })
 
-  it("gives a chat session's rules hook its project's switches and no standards, where it got a 404 before (BTN-2201)", async () => {
+  it("gives a chat session's hooks its project's rules switches, standards and guards, where it got a 404 before (BTN-2201, BTN-2202)", async () => {
     run.project.ruleFiles = { 'user:docs/style.md': { strict: true } }
-    run.project.standards = [{ doc: 'docs/design.md', files: ['web/**/*.tsx'], except: [], shots: false }]
+    const standard = { doc: 'docs/design.md', files: ['web/**/*.tsx'], except: [], shots: false }
+    run.project.standards = [standard]
+    run.project.git = false
     await run.start()
     let gates: Awaited<ReturnType<TurnContext['gates']>> | undefined
     await chatted('What is in the backlog?', async (turn) => {
@@ -76,7 +78,7 @@ describe('idle project chats end to end', { timeout: scaled(60_000) }, () => {
       return { say: 'Three tasks.' }
     })
     await run.until(() => gates !== undefined, 'the chat turn asked for its rules')
-    expect(gates).toEqual({ standards: [], rules: [{ place: 'user', file: 'docs/style.md', strict: true, shots: false, except: [] }] })
+    expect(gates).toEqual({ standards: [standard], rules: [{ place: 'user', file: 'docs/style.md', strict: true, shots: false, except: [] }], git: false, ownAddress: true })
   })
 
   it('resumes an idle warm chat session with a second message instead of refusing it as working (BTN-1335)', async () => {

@@ -11,7 +11,7 @@ import { isChatName } from '../chats/model.js'
 import { pullReadiness } from '../review/open.js'
 import { guardedFiles, outsiderHold } from '../review/outsider.js'
 import { CONFIG_REPOSITORY } from '../memory/git/config-copy.js'
-import { DEFAULT_BRANCH, idPrefixOf, isPlain, projectLabel, projectsByAccount, readerIds, readerLabel, readersOf, RULE_KEYS, runSettings } from '../config.js'
+import { DEFAULT_BRANCH, type EvenKeelConfig, idPrefixOf, isPlain, projectLabel, projectsByAccount, readerIds, readerLabel, readersOf, RULE_KEYS, runSettings } from '../config.js'
 import { movedByOldId } from '../builtin/export-store.js'
 import { runGit } from '../git/run.js'
 import { gitSetup } from '../git/setup.js'
@@ -732,14 +732,10 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       const settings = ctx.configStore.current.settings[run.project]
       const views = ctx.ciWatches.shown(run.project).map((watch) => watch.view)
       const commands = settings === undefined ? [] : mergeCheck(settings.check, settings.ci, views)
-      const protection = settings?.protection ?? ctx.configStore.current.protection
       return {
         commands,
         branch: ctx.branchOf(run.project),
-        standards: settings?.standards ?? [],
-        rules: ruleRows(settings?.ruleFiles ?? {}),
-        ...(isPlain(ctx.configStore.current, run.project) ? { git: false as const } : {}),
-        ...(guardsOwnAddress(protection) ? { ownAddress: true as const } : {}),
+        ...projectGates(ctx.configStore.current, run.project),
         ...(ctx.intake.outsider(run.project, run.task) ? { outsider: true as const } : {}),
       }
     },
@@ -747,9 +743,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       const run = handoffsOf(ctx.launches, sessionId)
       const named = run === undefined ? ctx.machineLink.sessions.sessions().find((each) => each.sessionId === sessionId)?.task : undefined
       const project = run?.project ?? ctx.projectChats.projectOf(sessionId, isChatName(named) ? named : undefined)
-      if (project === undefined) return undefined
-      const settings = ctx.configStore.current.settings[project]
-      return { standards: run === undefined ? [] : (settings?.standards ?? []), rules: ruleRows(settings?.ruleFiles ?? {}) }
+      return project === undefined ? undefined : projectGates(ctx.configStore.current, project)
     },
     outsiderFiles: (sessionId, files) => {
       const run = handoffsOf(ctx.launches, sessionId)
@@ -911,4 +905,15 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     access: ctx.access,
     guard: () => ({ hosts: guardHosts(ctx.listen.host, ctx.configStore.current.allowedHosts), token: ctx.token, language: ctx.configStore.current.language ?? ctx.promptLanguage(), book: ctx.access.book, origins: ctx.access.origins, keyTries: ctx.access.keyTries, hookHost: hookHostOf(ctx.listen.host) }),
   })
+}
+
+/** What the `agent-bridge` hooks hold a session of `project` to: a chain session's and a project chat's alike (BTN-2202). */
+function projectGates(config: EvenKeelConfig, project: string) {
+  const settings = config.settings[project]
+  return {
+    standards: settings?.standards ?? [],
+    rules: ruleRows(settings?.ruleFiles ?? {}),
+    ...(isPlain(config, project) ? { git: false as const } : {}),
+    ...(guardsOwnAddress(settings?.protection ?? config.protection) ? { ownAddress: true as const } : {}),
+  }
 }

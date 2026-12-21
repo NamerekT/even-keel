@@ -16,7 +16,7 @@
 // subagent runs in a session of its own, which Even Keel does not know, so it is left alone. Only `server` is
 // exported: OpenCode takes the module's exports for plugins.
 import { addressRefusal } from "../hooks/addressban.mjs";
-import { chainSession, checkOf, checkpointNote, gatesOf, mailOf, noteAtEnd, outsiderHeld, reportCheck, STATE_DIR } from "../hooks/evenkeel.mjs";
+import { chainSession, checkOf, checkpointNote, gatesOf, guardsOf, mailOf, noteAtEnd, outsiderHeld, reportCheck, STATE_DIR } from "../hooks/evenkeel.mjs";
 import { gitRefusal } from "../hooks/gitban.mjs";
 import { hasMark, isKeptCall, isMessageNote, isNotePath, markOf } from "../hooks/handoff.mjs";
 import { mailPost } from "../hooks/mailpost.mjs";
@@ -65,7 +65,7 @@ export const server = async ({ client, directory }) => {
         if (refusal !== null) throw new Error(refusal);
         return;
       }
-      const check = () => checkOf(input.sessionID);
+      const check = () => guardsOf(input.sessionID);
       const banned = (await gitRefusal(output?.args?.command, check)) ?? (await addressRefusal(output?.args?.command, check));
       if (banned !== null) throw new Error(banned);
       // Even Keel not answering, or git failing, must never block a merge.

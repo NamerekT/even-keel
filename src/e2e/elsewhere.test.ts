@@ -182,7 +182,7 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     await run.until(() => launch() !== undefined && run.service.machineLink.network.holderOf(launch()!.sessionId) === elsewhere.machine, 'the machine holds the chat session')
     known.open()
     await run.until(() => gates !== undefined, 'the chat turn asked for its rules')
-    expect(gates).toEqual({ standards: [], rules: [{ place: 'project', file: 'api.md', on: false, strict: false, shots: false, except: [] }] })
+    expect(gates).toEqual({ standards: [], rules: [{ place: 'project', file: 'api.md', on: false, strict: false, shots: false, except: [] }], ownAddress: true })
   })
 
   it("reads an archived chat's transcript on its machine elsewhere once no mirror holds its session any more (BTN-1794)", async () => {

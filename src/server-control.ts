@@ -499,10 +499,11 @@ export interface ServerDeps {
    */
   mergeCheck: (sessionId: string) => { commands: string[]; branch: string; standards: Standard[]; rules?: HeldRule[]; git?: false; ownAddress?: true; outsider?: true } | undefined
   /**
-   * For the standards hook (`gates.mjs`): a chain session's standards and rules as `mergeCheck` has them; a project
-   * chat's rules alone, by its project's settings, since a chat merges no task (BTN-2201); `undefined` for any other.
+   * For the standards hook (`gates.mjs`): the standards, rules, `git` and `ownAddress` as `mergeCheck` has them, of a
+   * chain session and of a project chat alike (BTN-2201, BTN-2202): a chat merges no task, so `mergeCheck` does not
+   * know it, and the git and address bans ask here then. `undefined` for any other session.
    */
-  gates: (sessionId: string) => { standards: Standard[]; rules: HeldRule[] } | undefined
+  gates: (sessionId: string) => { standards: Standard[]; rules: HeldRule[]; git?: false; ownAddress?: true } | undefined
   /**
    * For the merge hook (BTN-1207): of the branch's changed `files`, those an outsider's task may not merge by itself;
    * any — the chain is paused on the task. Empty for a task of no outsider, `undefined` for a session the chain did not start.

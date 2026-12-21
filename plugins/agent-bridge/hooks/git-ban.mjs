@@ -6,7 +6,7 @@
 // them there, so its rules files and standards come from here too (./gates.mjs, BTN-2185): no second process a call.
 import { readFileSync } from "node:fs";
 import { addressRefusal } from "./addressban.mjs";
-import { checkOf } from "./evenkeel.mjs";
+import { guardsOf } from "./evenkeel.mjs";
 import { shellAnswer } from "./gates.mjs";
 import { gitRefusal } from "./gitban.mjs";
 
@@ -22,7 +22,7 @@ async function main() {
   const input = readInput();
   if (!input || !input.session_id) return;
   const command = typeof input.tool_input === "string" ? input.tool_input : input.tool_input?.command;
-  const check = () => checkOf(input.session_id);
+  const check = () => guardsOf(input.session_id);
   const text = (await gitRefusal(command, check)) ?? (await addressRefusal(command, check));
   // An explicit denial: Codex ignores exit code 2 alone for the nested shell calls of code mode.
   const denial = text === null ? null : { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: text } };

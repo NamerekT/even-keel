@@ -155,6 +155,20 @@ export async function gatesOf(sessionId) {
 }
 
 /**
+ * The project's git switch and Protection's `ownAddress` (./gitban.mjs, ./addressban.mjs) as `checkOf` has them; a
+ * session `/check` does not know asks `/standards`, which answers a project chat too (BTN-2202). An older Even Keel's
+ * `/standards` names neither, so `/check` goes first.
+ */
+export async function guardsOf(sessionId) {
+  const answer = async (route) => {
+    const response = await fetch(`${base()}/api/sessions/${encodeURIComponent(sessionId)}/${route}`, { signal: AbortSignal.timeout(2000) });
+    return response.ok ? await response.json() : null;
+  };
+  const body = (await answer("check")) ?? (await answer("standards"));
+  return { git: body?.git !== false, ownAddress: body?.ownAddress === true };
+}
+
+/**
  * The note the session's turn wrote among its last tool calls, as `.temp/handoff….md`, or null: none, or no Even Keel.
  * Even Keel reads the transcript of any agent; one before BTN-964 names no path, and its note is the shared one.
  */

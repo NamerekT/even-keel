@@ -431,6 +431,17 @@ describe.each(Object.entries(agents))("the git ban on %s input", (_agent, input)
     }
     expect(await run("git-ban.mjs", shell(session, `grep -rn "${url}" docs`))).toEqual({ code: 0, stdout: "" });
   });
+
+  it("takes both bans of a project chat from its standards, as its check is a 404 (BTN-2202)", async () => {
+    const session = sessionOf();
+    answers.set(`/api/sessions/${session}/standards`, { standards: [], rules: [], git: false, ownAddress: true });
+    for (const command of ["git status", `curl -s ${url}/api/chain/start`]) {
+      const denied = await run("git-ban.mjs", shell(session, command));
+      expect(JSON.parse(denied.stdout).hookSpecificOutput.permissionDecision).toBe("deny");
+    }
+    answers.set(`/api/sessions/${session}/standards`, { standards: [], rules: [] });
+    expect(await run("git-ban.mjs", shell(session, "git status"))).toEqual({ code: 0, stdout: "" });
+  });
 });
 
 // OpenCode's plugin as OpenCode calls it, in its own process: the hooks with the call and their mutable output, the
