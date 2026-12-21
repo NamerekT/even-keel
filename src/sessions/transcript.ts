@@ -229,6 +229,7 @@ export const MESSAGE_LIMIT = 30_000
 const ERROR_LIMIT = 2000
 const WRAP_UP_TEXT = 'Usage limit reached: Claude Code told the session to wrap up the turn'
 const REMOTE_DROPPED = 'Remote Control disconnected'
+const IDLE_NOTICE = '[Cross-session idle notice]'
 // The path is optional (BTN-1046): a note kept through `handoff_write` has none.
 const CHECKPOINT_LINE = /^[`*_]*CHECKPOINT:[`*_]*(?:\s*[`*_]*([^`*\s][^`*]*?))?[`*_]*$/
 const PULL_REQUEST_LINE = /^[`*_]*PULL REQUEST:[`*_]*\s*[`*_]*([^`*\s][^`*]*?)[`*_]*$/
@@ -551,11 +552,9 @@ export class TranscriptFold {
       this.endCommandTurn()
       return
     }
-    if (isPrompt(content) && this.pushMail(entry.timestamp ?? '', promptOf(content), false)) {
-      // The inbox socket's message between turns starts the turn that works on it (BTN-1322).
-      if (entry.origin?.kind === 'peer') this.startTurn(entry.timestamp ?? '')
-      return
-    }
+    const mailed = isPrompt(content) && this.pushMail(entry.timestamp ?? '', promptOf(content), false)
+    if (startsPeerTurn(entry)) this.startTurn(entry.timestamp ?? '')
+    if (mailed) return
     if (entry.usageLimitNote === 'wrap_up') {
       const at = entry.timestamp ?? ''
       this.wrapUp = { kind: 'limit', text: WRAP_UP_TEXT, at }
@@ -649,7 +648,7 @@ export class TranscriptFold {
     const content = typeof entry.content === 'string' ? entry.content : undefined
     if (entry.operation === 'enqueue') {
       // A message through the inbox is the chat's, already shown there as delivered.
-      const user = content !== undefined && !isContextBlock(content) && mailIn(content).length === 0
+      const user = content !== undefined && !isContextBlock(content) && !isIdleNotice(content) && mailIn(content).length === 0
       this.queue.push({ content, line: user ? userLine(entry.timestamp ?? '', cliPrompt(content), null, (text) => this.textOf(text)) : null })
       return
     }
@@ -829,6 +828,18 @@ function queuedOf(queue: { line: FeedLine | null }[]): Pick<Turn, 'queued'> {
 export function isContextBlock(text: string): boolean {
   const tag = CONTEXT_BLOCK.exec(text.trim())?.[1]
   return tag !== undefined && tag !== 'pasted_content'
+}
+
+const isIdleNotice = (text: string): boolean => text.startsWith(IDLE_NOTICE)
+
+/**
+ * A `user` line that starts a turn though no person wrote it: a message of another session, Even Keel's through the
+ * inbox socket among them (BTN-1322), or the CLI's notice that one went idle, which has no origin (EKR-233). Both are
+ * written only between turns; mid-turn a message is a `queued_command` attachment.
+ */
+function startsPeerTurn(entry: Entry): boolean {
+  const content = entry.message?.content
+  return isPrompt(content) && (entry.origin?.kind === 'peer' || (entry.isMeta === true && isIdleNotice(promptOf(content))))
 }
 
 function stageOf(name: string, input: Record<string, unknown>): Stage | undefined {
