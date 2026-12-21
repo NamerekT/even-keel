@@ -84,7 +84,7 @@ export interface MachineNetworkOptions {
   version: string
   /** The commit of the checkout the hub runs from, as it started (BTN-1275): a machine from a checkout moves to it. */
   commit?: string
-  /** A machine joined, connected or went away: the page asks for the list again. */
+  /** A machine joined, connected, went away or its accounts changed (`cardAccountFacts`): the page asks for the machines again. */
   changed: () => void
   /** A machine elsewhere's snapshot came with the report of its handshake: its build is compared with the hub's (BTN-1609). */
   seen?: (machine: string, about: MachineAbout) => void
