@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { stillMotion } from '../ui/landing.js'
-import { QUIET_MS, appearMs, arrivalOf, fadeIn, glidePlace, stopAt } from './feedFollow.js'
+import { FILL_MS, QUIET_MS, appearMs, arrivalOf, fadeIn, glidePlace, holdOf, shiftOf, stopAt, type Hold } from './feedFollow.js'
 
 /** How far from its end, px, a feed still counts as at its end. */
 const PINNED_SLACK = 24
@@ -61,8 +61,25 @@ export function feedRaised(raised: boolean, pinned: boolean, gap: number): boole
 const AWAY_GAP = 56
 /** With no scroll for this long, ms, a glide to the end is over, wherever it stopped. */
 const GLIDE_STOP_MS = 250
+/** The most of a glide one frame shows, ms: after a heavy render it goes on from where it is, not from where it would be. */
+const FRAME_MS = 34
+/** With no change of height for this long, ms, a fold the reader closed has finished. */
+const SETTLE_MS = 80
 
 const gapOf = (list: HTMLElement) => list.scrollHeight - list.scrollTop - list.clientHeight
+const endOf = (list: HTMLElement) => list.scrollHeight - list.clientHeight
+
+/** A glide of the feed: from where and when, to which place, and where it got to at `last`. */
+interface Flow {
+  frame: number
+  from: number
+  start: number
+  goal: number
+  at: number
+  last: number
+  /** The feed's end, read again each frame; `null` — `goal` is a line of the content. */
+  to: (() => number) | null
+}
 
 const editable = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
 
@@ -97,8 +114,15 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
   /** The feed's first lines are yet to come: they show at once. */
   const filling = useRef(true)
   const quietUntil = useRef(Number.NEGATIVE_INFINITY)
-  /** The glide that follows new lines, its frame and where it goes; `null` — none. */
-  const flow = useRef<{ frame: number; to: () => number } | null>(null)
+  /** Until then the late layout of the first lines is taken at once. */
+  const filledAt = useRef(Number.NEGATIVE_INFINITY)
+  /** The glide that follows the content; `null` — none. */
+  const flow = useRef<Flow | null>(null)
+  /** What a followed feed stands by; `null` — the feed is the reader's, or was never placed. */
+  const hold = useRef<Hold | null>(null)
+  /** The content's height at the last change, and the wait for a closing fold to stand still. */
+  const tall = useRef(0)
+  const settling = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const stopGlide = () => {
     if (glide.current !== null) clearTimeout(glide.current)
     glide.current = null
@@ -112,11 +136,29 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     stopGlide()
     stopFlow()
   }
+  const letGo = () => {
+    pinned.current = false
+    hold.current = null
+  }
+  /** Whether nobody watches the feed move, or wants it to: a change is then shown at once. */
+  const still = () => stillMotion() || document.visibilityState === 'hidden' || performance.now() < quietUntil.current
+  const keep = (list: HTMLElement) => {
+    placed.current = list.scrollTop
+    hold.current = entries === undefined ? null : holdOf(list, list.querySelector(entries))
+  }
   const pin = () => {
     const list = ref.current
-    if (list === null || flow.current !== null) return
+    if (list === null) return
+    clearTimeout(settling.current)
+    const shrinks = list.scrollHeight < tall.current
+    tall.current = list.scrollHeight
+    if (flow.current !== null) {
+      carry(list, flow.current)
+      return
+    }
     // A fold just closed by the reader may shrink the feed back to its end with no scroll event: that end pins it.
-    if (!pinned.current && performance.now() - closedAt.current < INPUT_MS && gapOf(list) < PINNED_SLACK) pinned.current = true
+    const closing = performance.now() - closedAt.current < INPUT_MS
+    if (!pinned.current && closing && gapOf(list) < PINNED_SLACK) pinned.current = true
     if (!pinned.current) {
       if (glide.current !== null) glideOn(list)
       else setAway(gapOf(list) > AWAY_GAP)
@@ -124,9 +166,23 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     }
     stopGlide()
     held.current = false
-    list.scrollTop = list.scrollHeight
-    placed.current = list.scrollTop
     setAway(false)
+    const kept = hold.current
+    if (entries === undefined || filling.current || performance.now() < filledAt.current || still()) {
+      list.scrollTop = list.scrollHeight
+    } else {
+      if (kept !== null) {
+        const { above, foot } = shiftOf(list, kept)
+        const place = placed.current + above + foot
+        // Lower than that it may stand by the reader's own scroll.
+        const reader = pressed.current || performance.now() - inputAt.current < INPUT_MS
+        if (place > list.scrollTop + 0.5 || (!reader && place < list.scrollTop - 0.5)) list.scrollTop = place
+      }
+      // A closing fold still has px to give back: going to the end now, the feed would be pulled up and down again.
+      if (closing && shrinks) settling.current = setTimeout(pin, SETTLE_MS)
+      else if (gapOf(list) >= 1) flowTo(list, () => endOf(list))
+    }
+    keep(list)
   }
   const holdEnd = () => {
     pinned.current = true
@@ -150,20 +206,52 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
   const release = () => {
     stopGlide()
     stopFlow()
-    pinned.current = false
+    letGo()
   }
-  /** Glides the feed from where it is to `to`, read again each frame; at its end the feed is pinned or left where it stopped. */
-  const flowTo = (list: HTMLElement, to: () => number) => {
+  /** Moves a glide under way along with the content above the view and with the foot: the glide is only the rest. */
+  const carry = (list: HTMLElement, run: Flow) => {
+    if (hold.current === null) return
+    const { above, foot } = shiftOf(list, hold.current)
+    const by = above + (run.to === null ? 0 : foot)
+    if (by !== 0) {
+      run.at += by
+      run.from += by
+      run.goal += by
+      list.scrollTop = run.at
+    }
+    keep(list)
+  }
+  /**
+   * Glides the feed from where it is to `to`, or to the feed's end when it is a function, read again each frame: an end
+   * that moved starts the glide over from where it got to, so it turns there and never jumps the rest. Then the feed is
+   * pinned or left where it stopped.
+   */
+  const flowTo = (list: HTMLElement, to: number | (() => number)) => {
     stopFlow()
-    const from = list.scrollTop
-    const start = performance.now()
     const duration = appearMs(list)
-    const run = { frame: 0, to }
+    const now = performance.now()
+    const end = typeof to === 'function' ? to : null
+    const run: Flow = { frame: 0, from: list.scrollTop, at: list.scrollTop, goal: typeof to === 'function' ? to() : to, start: now, last: now, to: end }
     const step = () => {
-      const elapsed = performance.now() - start
-      list.scrollTop = glidePlace(from, to(), elapsed, duration)
-      placed.current = list.scrollTop
-      if (elapsed < duration) {
+      const time = performance.now()
+      // The first step counts as one frame however long the new lines took to draw, or half the way would go in it.
+      const late = time - run.last - (run.last === run.start ? FRAME_MS / 2 : FRAME_MS)
+      if (late > 0) {
+        run.start += late
+        run.last += late
+      }
+      carry(list, run)
+      const goal = end === null ? run.goal : end()
+      if (Math.abs(goal - run.goal) > 0.5) {
+        run.from = run.at
+        run.start = run.last
+        run.goal = goal
+      }
+      run.at = glidePlace(run.from, run.goal, time - run.start, duration)
+      run.last = time
+      list.scrollTop = run.at
+      keep(list)
+      if (time - run.start < duration) {
         run.frame = requestAnimationFrame(step)
         return
       }
@@ -179,8 +267,8 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     const run = flow.current
     if (list === null || run === null) return
     stopFlow()
-    list.scrollTop = run.to()
-    placed.current = list.scrollTop
+    list.scrollTop = run.to === null ? run.goal : run.to()
+    keep(list)
     pin()
   }
   const follow = () => {
@@ -192,13 +280,18 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     }
     const added = [...box.children].filter((each): each is HTMLElement => each instanceof HTMLElement && !seen.current.has(each))
     for (const each of added) seen.current.add(each)
-    if (filling.current || added.length === 0) {
+    if (filling.current) {
+      pin()
       filling.current = false
+      filledAt.current = performance.now() + FILL_MS
+      return
+    }
+    if (added.length === 0) {
       pin()
       return
     }
-    const still = stillMotion() || document.visibilityState === 'hidden' || performance.now() < quietUntil.current
-    if (!still) added.forEach(fadeIn)
+    const atOnce = still()
+    if (!atOnce) added.forEach(fadeIn)
     if (!pinned.current) {
       pin()
       return
@@ -207,10 +300,10 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     if (stop !== null) {
       // The reader reads the answer from its start; the button at the bottom takes them on to the end.
       stopGlide()
+      const top = Math.min(stop, endOf(list))
       pinned.current = false
-      const top = Math.min(stop, list.scrollHeight - list.clientHeight)
-      if (!still) {
-        flowTo(list, () => top)
+      if (!atOnce) {
+        flowTo(list, top)
         return
       }
       stopFlow()
@@ -219,17 +312,14 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
       pin()
       return
     }
-    if (still) {
-      stopFlow()
-      pin()
-      return
-    }
-    flowTo(list, () => list.scrollHeight - list.clientHeight)
+    if (atOnce) stopFlow()
+    pin()
   }
   const refill = () => {
     stopFlow()
     seen.current = new WeakSet()
     filling.current = true
+    hold.current = null
     pinned.current = true
   }
   const hush = () => {
@@ -253,9 +343,12 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     stopGlide()
     const reader = pressed.current || performance.now() - inputAt.current < INPUT_MS
     const now = afterScroll(pinned.current, reader, list.scrollTop, placed.current, gap, held.current)
-    pinned.current = now !== 'free'
+    if (now === 'free') letGo()
+    else pinned.current = true
     if (reader || pinned.current) held.current = false
-    placed.current = list.scrollTop
+    // `end` is left to `pin`: it knows from the feed's last place what moved it.
+    if (now === 'pinned') keep(list)
+    else if (now === 'free') placed.current = list.scrollTop
     setRaised((was) => feedRaised(was, pinned.current, gap))
     setUnder(list.scrollTop > 0)
     setAway(now === 'free' && gap > AWAY_GAP)
@@ -294,6 +387,7 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
       window.removeEventListener('pointerup', onRelease, true)
       window.removeEventListener('pointercancel', onRelease, true)
       document.removeEventListener('visibilitychange', onShown)
+      clearTimeout(settling.current)
       stopGlide()
       stopFlow()
     }
@@ -313,7 +407,7 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     inputAt.current = Number.NEGATIVE_INFINITY
     stopGlide()
     stopFlow()
-    pinned.current = false
+    letGo()
     held.current = true
   }
 

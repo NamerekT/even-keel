@@ -1,3 +1,5 @@
+import { motionMs } from '../ui/landing.js'
+
 /**
  * How a pinned chat feed takes the lines that came while the reader watched (BTN-2148): it glides their height, and a
  * session's answer taller than the view stops it at its first line. The hook side is in `feedPin.ts`.
@@ -7,6 +9,8 @@
 export const ANSWER_ROOM = 8
 /** How long the feed is quiet after the tab came back or the transcript was read again after an error, ms. */
 export const QUIET_MS = 1000
+/** How long after the feed's first lines their late layout (folds, images) is taken at once, not in a glide, ms. */
+export const FILL_MS = 600
 /** The glide's length when the page's `--motion-appear` cannot be read, ms. */
 const APPEAR_MS = 200
 
@@ -34,22 +38,45 @@ export function glidePlace(from: number, to: number, elapsed: number, duration: 
   return from + (to - from) * (1 - (1 - progress) ** 3)
 }
 
-/** The page's `--motion-appear` in ms, read from the element's styles. */
+/** The page's `--motion-appear`, how long the feed glides. */
 export function appearMs(element: Element): number {
-  const value = getComputedStyle(element).getPropertyValue('--motion-appear').trim()
-  const seconds = /^([\d.]+)s$/.exec(value)?.[1]
-  const millis = /^([\d.]+)ms$/.exec(value)?.[1]
-  if (millis !== undefined) return Number(millis)
-  return seconds === undefined ? APPEAR_MS : Number(seconds) * 1000
+  return motionMs(element, '--motion-appear', APPEAR_MS)
 }
 
-/** The entry's place among the feed's content, from the boxes of both: the feed may be scrolled anywhere. */
+/** The entry's top among the feed's content, from the boxes of both: the feed may be scrolled anywhere. */
+function topIn(list: HTMLElement, entry: Element): number {
+  return entry.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop
+}
+
 export function arrivalOf(list: HTMLElement, entry: HTMLElement): Arrival {
-  return {
-    answer: entry.dataset.answer !== undefined,
-    top: entry.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop,
-    height: entry.offsetHeight,
+  return { answer: entry.dataset.answer !== undefined, top: topIn(list, entry), height: entry.offsetHeight }
+}
+
+/** What the reader sees as the feed's place: the first entry on view with its place in the content, and the box's height. */
+export interface Hold {
+  entry: Element
+  top: number
+  view: number
+}
+
+/** The feed's hold now; found from the last entry up, since a followed feed stands near its end. */
+export function holdOf(list: HTMLElement, box: Element | null): Hold | null {
+  let entry = box?.lastElementChild ?? null
+  if (entry === null) return null
+  let top = topIn(list, entry)
+  while (top > list.scrollTop && entry.previousElementSibling !== null) {
+    entry = entry.previousElementSibling
+    top = topIn(list, entry)
   }
+  return { entry, top, view: list.clientHeight }
+}
+
+/**
+ * How far the feed must move at once to stay as the reader sees it: `above` — by what the content above the view grew,
+ * so its lines keep their place; `foot` — by what the foot took from the box, so the feed's end moves as one with it.
+ */
+export function shiftOf(list: HTMLElement, hold: Hold): { above: number; foot: number } {
+  return { above: hold.entry.isConnected ? topIn(list, hold.entry) - hold.top : 0, foot: hold.view - list.clientHeight }
 }
 
 /** An entry shows by its opacity alone, so its height, remembered for the skip of layout (BTN-1935), stays as it is. */

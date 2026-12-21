@@ -16,6 +16,7 @@ import { later } from '../live/background.js'
 import { useLive } from '../live/context.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { useLastEscape } from '../ui/lastEscape.js'
+import { FoldPresence } from '../ui/Fold.js'
 import { Loader } from '../ui/Loader.js'
 import { stillMotion } from '../ui/landing.js'
 import { useLoader, type LoaderPhase } from '../ui/loaderPhase.js'
@@ -46,7 +47,7 @@ import { TranscriptLines, UserBubble } from './TranscriptLines.js'
 import { useSignInEntry } from './SignInCard.js'
 import { isAgentText, turnEnds } from './turnEnds.js'
 import { turnSession } from './turnPhase.js'
-import { TurnLine, useTurnPhase } from './TurnLine.js'
+import { TurnLine, turnLineShown, useTurnOver, useTurnPhase } from './TurnLine.js'
 import { useFileDrop } from './useFileDrop.js'
 import { NoticeFixButton } from './FixButtons.js'
 import { SelectionReply } from './SelectionReply.js'
@@ -55,7 +56,7 @@ import { runningCommand, UsualContext, useUsualTimes, withTook } from './usualTi
 import { checkBlocks, checkRuns, ChecksContext, useFeedChecks, withEnded } from './checkRuns.js'
 import { CheckChip, CheckSheetRow, ChecksList } from './ChatChecks.js'
 import { CommandStopContext, useCommandStops } from './CommandStop.js'
-import { keepCommands, turnCall } from './commandStops.js'
+import { backgroundTitle, keepCommands, turnCall } from './commandStops.js'
 import { CallFocus } from './ToolCalls.js'
 import { CallSources, type CallSource } from './CallBody.js'
 import type { PanelTab } from './ChatTaskPanel.js'
@@ -467,8 +468,6 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   }, [landedNow.map(each => each.id).join()])
 
   const turning = turnSession(chat?.session, ownSession, handing.shown !== null)
-  const waitsInBackground = turning?.background != null
-  const ends = useMemo(() => turnEnds(entries ?? [], turning), [entries, turning === null, waitsInBackground])
   const command = runningCommand(lines, turn?.tool, usual)
   // Only a chat offers a stop: a window that reads a transcript alone changes nothing in its session.
   const stops = useCommandStops(sessionId, commands, { live: live && handing.shown === null && (chat !== undefined || foot !== undefined), turning: turning !== null })
@@ -477,6 +476,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       {say(stops.failure)} <NoticeFixButton project={chat?.project ?? null} notice={stops.failure} />
     </p>
   )
+  const waited = backgroundTitle(lines, commands)
   const phase = useTurnPhase(turning === null ? null : {
     working: true,
     turn,
@@ -484,11 +484,15 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     answers: [chat?.answeredAt ?? null, delivered.findLast((each) => !each.midTurn && each.decision === undefined)?.line.at ?? null].filter((at) => at !== null),
     delivering: chat?.delivering ?? false,
     background: turning.background == null ? null : { command: turning.background.command, since: turning.lastActivityAt },
+    waits: waited === null ? null : { command: waited, since: lines?.at(-1)?.at ?? null },
   })
+  // A session that only waits for its background command has ended its turn (EKR-154).
+  const over = useTurnOver(turning === null || (turn !== null && (phase === null || phase.kind === 'background')))
+  const ends = useMemo(() => turnEnds(entries ?? [], over), [entries, over])
   const called = turnCall(lines, stops.calls, phase)
   const inTurn = called?.tool ?? null
   const placed = useMemo(() => ({ ...stops, inTurn }), [stops, inTurn])
-  const turnLine = turning !== null && (
+  const turnLine = turnLineShown(phase) && (
     <CommandStopContext.Provider value={placed}>
       <TurnLine phase={phase} command={command} call={called} />
     </CommandStopContext.Provider>
@@ -638,13 +642,13 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
               </ChatTaskRefs>
             </div>
           ) : null}
-          {listed && away && <FeedEnd news={news} onPress={toEnd} />}
+          {listed && <FeedEnd shown={away} news={news} onPress={toEnd} />}
           {listed && <SelectionReply root={listRef} target={() => composerRef.current?.quote} />}
           {blank !== undefined && entries?.length === 0 && loader === 'done' && <p className="placeholder transcript__blank">{blank}</p>}
           {foot !== undefined ? (
             <div className="transcript__foot">
-              {stopFailure}
-              {turnLine}
+              <FootLine>{stopFailure}</FootLine>
+              <FootLine>{turnLine}</FootLine>
               {foot({
                 status,
                 awaitingFirstPrompt,
@@ -677,13 +681,15 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             </div>
           ) : (
             <div className="transcript__foot">
-              {handing.error !== null && (
-                <p role="alert" className="notice notice--error">
-                  {say(handing.error)} <NoticeFixButton project={chat.project} notice={handing.error} />
-                </p>
-              )}
-              {stopFailure}
-              {turnLine}
+              <FootLine>
+                {handing.error !== null && (
+                  <p role="alert" className="notice notice--error">
+                    {say(handing.error)} <NoticeFixButton project={chat.project} notice={handing.error} />
+                  </p>
+                )}
+              </FootLine>
+              <FootLine>{stopFailure}</FootLine>
+              <FootLine>{turnLine}</FootLine>
               <ChatComposer
                 project={chat.project}
                 task={chat.task}
@@ -712,6 +718,11 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       )}
     </dialog>
   )
+}
+
+/** A line over the field: comes and goes by a fold with its gap, the one there as the window opens stands at once. */
+function FootLine({ children }: { children: ReactNode }) {
+  return <FoldPresence appear={false}>{Boolean(children) && <div className="transcript__foot-line">{children}</div>}</FoldPresence>
 }
 
 /** The boat under the user's message while a new session takes it over, with the phase and the time since the press. */

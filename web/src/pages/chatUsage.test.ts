@@ -43,9 +43,10 @@ describe('the phone chat has no status line, a Usage sheet instead (BTN-1948)', 
   })
 
   it('slides the sheet up from below the screen through the appear token, and not with reduced motion', () => {
-    expect(rule(sheet, /\.bottom-sheet\[open\]/)).toMatch(/animation: sheet-in var\(--motion-appear\) ease-out;/)
+    // A sheet a finger has pulled does not play its opening again.
+    expect(rule(sheet, /\.bottom-sheet\[open\]:not\(\[data-moved\]\)/)).toMatch(/animation: sheet-in var\(--motion-appear\) ease-out;/)
     expect(sheet).toMatch(/@keyframes sheet-in \{\s*from \{\s*transform: translateY\(100%\);/)
-    expect(sheet).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.bottom-sheet\[open\] \{\s*animation: none;/)
+    expect(sheet).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.bottom-sheet\[open\]:not\(\[data-moved\]\),\s*\.bottom-sheet::backdrop \{\s*animation: none;/)
   })
 
   it('opens the "+" menu in the same sheet rather than a look of its own', () => {

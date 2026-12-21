@@ -54,6 +54,38 @@ describe('FoldBody', () => {
     expect(scrolled).toHaveBeenCalledTimes(1)
   })
 
+  it('holds a toggle stuck to the top of its box in place while the body scrolled under it closes', async () => {
+    let body = 500
+    let done!: () => void
+    let frames: FrameRequestCallback[] = []
+    const ended = new Promise<void>((resolve) => { done = resolve })
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    vi.spyOn(HTMLElement.prototype, 'getAnimations').mockReturnValue([{ finished: ended } as unknown as Animation])
+    host.style.overflowY = 'auto'
+    host.scrollTop = 300
+    // The toggle stands 100 px down the content, stuck to the top until its body's end pushes it out.
+    const top = () => Math.min(Math.max(100 - host.scrollTop, 0), 100 + body - host.scrollTop)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { top: this.tagName === 'BUTTON' ? top() : 0 } as DOMRect
+    })
+    await show(true)
+    frames = []
+    await show(false)
+    for (body = 400; body >= 0; body -= 100) {
+      const due = frames
+      frames = []
+      for (const each of due) each(0)
+      expect(top()).toBe(0)
+    }
+    body = 0
+    await act(async () => done())
+    expect(top()).toBe(0)
+    expect(host.scrollTop).toBe(100)
+    vi.unstubAllGlobals()
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  })
+
   it('stands at its full height from the first frame when it mounts open (BTN-2127)', () => {
     expect(renderToStaticMarkup(createElement(FoldBody, { open: true, children: 'a call' }))).toContain('ui-fold__body--open')
   })

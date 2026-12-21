@@ -125,6 +125,11 @@
   gap: 4px;
 }
 
+/* Gliding to its new height (`useFieldGlide`) the row cuts what its upper edge has not reached yet. */
+.chat__row[data-gliding] {
+  overflow-y: clip;
+}
+
 .chat__row--readonly {
   align-items: center;
   min-height: 34px;
@@ -175,12 +180,31 @@
   background: none;
   color: var(--fg-muted);
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast),
+    opacity var(--motion-fast);
 }
 
 .chat__icon .icon {
   width: 18px;
   height: 18px;
   stroke-width: 1.75;
+}
+
+/* A press answers under the finger at once: the glyph dips, the hit area stays. */
+.chat__icon:is(.chat__slash, .chat__dictate, .chat__send) .icon {
+  transition: scale var(--motion-fast) ease-out;
+}
+
+.chat__icon:is(.chat__slash, .chat__dictate, .chat__send):active:not(:disabled, [aria-disabled='true']) .icon {
+  scale: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat__icon:is(.chat__slash, .chat__dictate, .chat__send) .icon {
+    transition: none;
+  }
 }
 
 /* The `/` button's slot (BTN-2122): it narrows to nothing, and takes the row's gap with it, once the field holds text, so
@@ -222,19 +246,23 @@
   cursor: default;
 }
 
-.chat__slash:hover:not(:disabled) {
+.chat__icon:is(.chat__slash, .chat__dictate):active:not(:disabled) {
   background: var(--surface-muted);
   color: var(--fg);
+}
+
+/* A touch screen keeps the hover after a tap: the button would stay lit. */
+@media (hover: hover) {
+  .chat__slash:hover:not(:disabled),
+  .chat__dictate:hover:not(:disabled) {
+    background: var(--surface-muted);
+    color: var(--fg);
+  }
 }
 
 .chat__slash:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-}
-
-.chat__dictate:hover:not(:disabled) {
-  background: var(--surface-muted);
-  color: var(--fg);
 }
 
 .chat__dictate:focus-visible {
@@ -310,7 +338,6 @@
   background: var(--accent);
   background-clip: content-box;
   color: var(--surface);
-  transition: background-color var(--motion-fast), color var(--motion-fast);
 }
 
 .chat__send .icon {

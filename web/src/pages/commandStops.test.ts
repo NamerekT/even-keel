@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
-import { commandTitle, keepCommands, stillStopping, stoppableCalls, turnCall } from './commandStops.js'
+import { backgroundTitle, commandTitle, keepCommands, stillStopping, stoppableCalls, turnCall } from './commandStops.js'
 
 const call = (tool: string, extra: Partial<FeedLine> = {}): FeedLine => ({ at: '2026-12-01T10:00:00.000Z', kind: 'tool', text: `Bash ${tool}`, name: 'Bash', tool, detail: `run ${tool}`, ...extra })
 
@@ -55,6 +55,15 @@ describe('commandTitle', () => {
     expect(commandTitle(call('a', { subject: 'Run the tests' }))).toBe('Run the tests')
     expect(commandTitle(call('a'))).toBe('run a')
     expect(commandTitle(call('a', { detail: undefined }))).toBe('Bash a')
+  })
+})
+
+describe('backgroundTitle', () => {
+  it('is the last background command that runs, in one line, never a foreground one', () => {
+    const lines = [call('a'), call('b', { detail: 'npm run\n  dev' }), call('c')]
+    expect(backgroundTitle(lines, [{ tool: 'a', background: 'b1' }, { tool: 'b', background: 'b2' }, { tool: 'c' }])).toBe('npm run dev')
+    expect(backgroundTitle(lines, [{ tool: 'c' }])).toBeNull()
+    expect(backgroundTitle(lines, undefined)).toBeNull()
   })
 })
 
