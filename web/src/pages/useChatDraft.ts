@@ -2,7 +2,8 @@ import type { Mail, SessionMail } from '../../../src/sessions/mail.js'
 import { recoverMail, rememberUpload } from './mailRecovery.js'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
-import { draftKey, readDraft, writeDraft, type Draft } from './chatDraft.js'
+import { draftKey, draftOfCopy, readDraft, writeDraft, type Draft, type SavedDraft } from './chatDraft.js'
+import { draftCopyOf, keepDraftCopy } from './draftText.js'
 import { inMemory, unreadable } from './fileCopy.js'
 import { distinctNames } from './chatFiles.js'
 
@@ -28,27 +29,57 @@ class ChatDraft {
   private loading?: Promise<void>
   private loaded = false
   private dirty = false
+  /** Epoch ms of the draft's last change. */
+  private at = 0
   /** The last send the service did not answer, and the notice it put over the field. */
   private unsure?: { message: Draft; failure: Notice; sendId: string }
 
-  constructor(private key: string, private task: string, private session: string) {}
+  constructor(private key: string, private task: string, private session: string) {
+    const copy = draftCopyOf(key)
+    if (copy === null) return
+    this.at = copy.at
+    this.state = { draft: draftOfCopy(copy, null), sending: false }
+  }
 
   snapshot = () => this.state
 
   subscribe = (listener: () => void) => {
     open.set(this.key, this)
+    if (!this.listeners.size) {
+      window.addEventListener('pagehide', this.flush)
+      document.addEventListener('visibilitychange', this.flush)
+    }
     this.listeners.add(listener)
-    this.loading ??= readDraft(this.key, this.task, this.session).then(found => {
+    // A failed read is not an empty draft: the field stays on the copy it opened with.
+    this.loading ??= readDraft(this.key, this.task, this.session).then(this.take, () => {}).then(() => {
       this.loaded = true
-      if (found && !this.dirty) this.update(found)
-      if (this.dirty) this.flush()
+      this.flush()
       this.release()
     })
     return () => {
       this.listeners.delete(listener)
-      if (!this.listeners.size) this.flush()
+      if (!this.listeners.size) {
+        window.removeEventListener('pagehide', this.flush)
+        document.removeEventListener('visibilitychange', this.flush)
+        this.flush()
+      }
       this.release()
     }
+  }
+
+  /** The draft read from the database, unless something was typed meanwhile or the copy is newer. */
+  private take = (found: SavedDraft | null) => {
+    if (this.dirty) return
+    const copy = draftCopyOf(this.key)
+    if (copy !== null && (found === null || copy.at > found.savedAt)) {
+      this.at = copy.at
+      this.dirty = true
+      this.update(draftOfCopy(copy, found))
+    } else if (found !== null) {
+      const { savedAt, ...draft } = found
+      this.at = savedAt
+      this.update(draft)
+    } else if (this.state.draft !== empty) this.update(empty)
   }
 
   private release() {
@@ -60,18 +91,32 @@ class ChatDraft {
     for (const listener of this.listeners) listener()
   }
 
-  private flush() {
+  /** A change of the draft: its copy is kept at once, the draft itself by the next `flush`. */
+  private change(draft: Draft, sending = this.state.sending) {
+    this.dirty = true
+    // Later than the change before even within one millisecond or after the clock went back.
+    this.at = Math.max(Date.now(), this.at + 1)
+    keepDraftCopy({
+      key: this.key, task: this.task, text: draft.text, files: draft.files.map((file) => file.name),
+      failure: draft.failure, restored: draft.recovery?.restored, at: this.at,
+    })
+    this.update(draft, sending)
+  }
+
+  private flush = () => {
     clearTimeout(this.timer)
     if (!this.loaded || !this.dirty) return
     this.dirty = false
-    void writeDraft(this.key, this.task, this.state.draft)
+    void writeDraft(this.key, this.task, this.state.draft, this.at)
   }
 
   private edit(draft: Draft) {
-    this.dirty = true
-    this.update(draft)
+    const files = draft.files !== this.state.draft.files
+    this.change(draft)
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => this.flush(), 400)
+    // The copy holds no files: a change of them does not wait.
+    if (files) this.flush()
+    else this.timer = setTimeout(this.flush, 400)
   }
 
   setText = (text: string) => this.edit({ ...this.state.draft, text })
@@ -137,9 +182,8 @@ class ChatDraft {
     this.unsure = undefined
     if (keep) this.update(this.state.draft, true)
     else {
-      this.dirty = true
       const recovery = mailbox && message.files.length ? rememberUpload(message, mailbox.session, mailbox.mail) : message.recovery
-      this.update(recovery ? { ...empty, recovery } : empty, true)
+      this.change(recovery ? { ...empty, recovery } : empty, true)
       this.flush()
     }
     try {
@@ -151,13 +195,12 @@ class ChatDraft {
       const unanswered = noticeOf(reason).code === 'request.noAnswer'
       const failure = unanswered ? notice('chats.noAnswer', {}) : noticeOf(reason)
       this.unsure = unanswered ? { message, failure, sendId } : undefined
-      this.dirty = true
       if (keep) {
-        this.update({ ...next, failure }, false)
+        this.change({ ...next, failure }, false)
         this.flush()
         return false
       }
-      this.update({
+      this.change({
         text: [message.text, next.text].filter(Boolean).join('\n\n'),
         files: [...message.files, ...next.files],
         ...(next.recovery && { recovery: {
