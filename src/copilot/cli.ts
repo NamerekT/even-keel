@@ -31,6 +31,8 @@ const APPEAR_TIMEOUT_MS = 120_000
 const POLL_MS = 500
 const STOP_TIMEOUT_MS = 30_000
 const GIT_TIMEOUT_MS = 10_000
+/** Comma-separated folders; in each the CLI reads `.github/instructions/*.instructions.md` into the system prompt. */
+const INSTRUCTION_DIRS = 'COPILOT_CUSTOM_INSTRUCTIONS_DIRS'
 
 /**
  * Chain sessions run without a human: every tool is allowed and `--no-ask-user` takes the question tool away, so a
@@ -118,6 +120,18 @@ export function turnArgs(start: Pick<SessionStart, 'name' | 'model' | 'effort' |
       : ['--disable-builtin-mcps', ...place.disabled.flatMap((server) => ['--disable-mcp-server', server]), ...gatewayArgs(mcp)]),
     ...plugins.flatMap((plugin) => ['--plugin-dir', plugin.dir]),
   ]
+}
+
+/**
+ * `env` with the `copilot/` folder of each plugin package that has one among the folders the CLI takes custom
+ * instructions from; the user's own stay first. The `agent-bridge` package says there that what its hooks add to a tool
+ * call is the user's: without it a model took the checkpoint nudge for an injected instruction (EKR-229).
+ */
+export function withInstructions(env: NodeJS.ProcessEnv, plugins: SessionStart['plugins'] = []): NodeJS.ProcessEnv {
+  const own = plugins.map((plugin) => join(plugin.dir, 'copilot')).filter((dir) => existsSync(dir))
+  if (own.length === 0) return env
+  const given = env[INSTRUCTION_DIRS] ?? ''
+  return { ...env, [INSTRUCTION_DIRS]: [...(given.trim() === '' ? [] : [given]), ...own].join(',') }
 }
 
 /** The gateway's servers as `--additional-mcp-config` takes them. */
@@ -288,7 +302,7 @@ export class CopilotCli {
     let spawnError: NodeJS.ErrnoException | undefined
     let child
     try {
-      child = spawn(bin, turnArgs(start, place, session), { cwd, env, detached: true, stdio: ['pipe', fd, fd], windowsHide: true })
+      child = spawn(bin, turnArgs(start, place, session), { cwd, env: withInstructions(env, start.plugins), detached: true, stdio: ['pipe', fd, fd], windowsHide: true })
       child.on('error', (error) => {
         spawnError = error
         exited = true

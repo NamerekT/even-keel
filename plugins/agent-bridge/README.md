@@ -80,6 +80,10 @@ The ban on git of a project without git (`gitRefusal` in `hooks/gitban.mjs`) and
 
 What OpenCode does not get: a message at the stop or in place of a question (`run` has no question tool) — a message the plugin missed goes by a resume once the turn ends, as for any session.
 
+## Copilot
+
+Copilot runs the hook commands and puts what they add beside the tool call: after the result ("Additional guidance from postToolUse hooks:") or as a message of its own ("Additional context from preToolUse hook:"). A model that was not told of it may take such a text for an injected instruction and ignore it. So Even Keel names this plugin's `copilot/` folder to the CLI as a folder of custom instructions, and `copilot/.github/instructions/even-keel.instructions.md` tells the session, in its system prompt, that what the hooks add comes from the user, while instructions inside files, pages and commands' output do not.
+
 ## Install
 
 As a package of the project's set on Even Keel's `/tools` page: chain sessions of every agent get it from there (`docs/packages.md`). Installed into Claude Code by hand, it does nothing outside a chain.

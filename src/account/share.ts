@@ -34,7 +34,7 @@ const PROJECT_KEYS = [
   'hasClaudeMdExternalIncludesWarningShown',
 ]
 const ONBOARDING_KEYS = ['hasCompletedOnboarding', 'lastOnboardingVersion']
-const LINKED_DIRS = ['agents', 'commands', 'hooks', 'output-styles']
+const LINKED_DIRS = ['agents', 'commands', 'hooks', 'output-styles', 'rules']
 /** Folders of `~/.claude/skills` that are the CLI's own, not skills. */
 export const OWN_SKILLS = new Set(['synced', '.trash'])
 export const API_KEY_VARIABLE = 'ANTHROPIC_API_KEY'
@@ -80,7 +80,7 @@ export function memoryStore(globalDir: string): string {
 
 /**
  * The user's global configuration next to the global folder, for the same reason as memory: skills, `agents`,
- * `commands`, `hooks`, `output-styles`, and copies of `CLAUDE.md` and `settings.json`. It is one repository synced
+ * `commands`, `hooks`, `output-styles`, `rules`, and copies of `CLAUDE.md` and `settings.json`. It is one repository synced
  * between the machines of the network (BTN-1690).
  */
 export function configStore(globalDir: string): string {
@@ -92,7 +92,7 @@ export function skillStore(globalDir: string): string {
   return linkedStore(globalDir, 'skills')
 }
 
-/** `agents`, `commands`, `hooks` and `output-styles` each live in their folder of the config store, as skills do. */
+/** `agents`, `commands`, `hooks`, `output-styles` and `rules` each live in their folder of the config store, as skills do. */
 export function linkedStore(globalDir: string, name: string): string {
   return join(configStore(globalDir), name)
 }

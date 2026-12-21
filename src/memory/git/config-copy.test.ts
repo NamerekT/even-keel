@@ -80,6 +80,23 @@ describe('"Own configuration" of a machine (BTN-1745)', { timeout: 120_000 }, ()
     b.copy.stop()
   })
 
+  it('keeps syncing the rules of ~/.claude both ways, taken into the store at the start (EKR-227)', async () => {
+    const a = machine('a')
+    mkdirSync(join(a.globalDir, 'rules'))
+    setLive(a, 'rules/style.md', 'Style of a\n')
+    await a.copy.start()
+    const b = machine('b')
+    b.switched.apart = true
+    mkdirSync(join(b.globalDir, 'rules'))
+    setLive(b, 'rules/tests.md', 'Tests of b\n')
+    await b.copy.start()
+    await a.copy.syncNow()
+    expect(live(b, 'rules/style.md')).toBe('Style of a\n')
+    expect(live(a, 'rules/tests.md')).toBe('Tests of b\n')
+    a.copy.stop()
+    b.copy.stop()
+  })
+
   it('turned off, meets the network with files that differ as a conflict, never a silent overwrite', async () => {
     const [a, b] = await joined()
     setLive(a, 'settings.json', json({ model: 'sonnet' }), 60_000)

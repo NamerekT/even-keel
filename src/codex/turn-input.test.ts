@@ -22,11 +22,12 @@ it('delivers prompts longer than a Windows command line on stdin at launch and r
     const start = { name: 'ABC-1', cwd, model: null, prompt: '- "café"\n'.repeat(5000) }
     const received = () => JSON.parse(readFileSync(join(cwd, 'received.json'), 'utf8'))
     const id = await cli.launch(home, start)
-    expect(received()).toEqual({ args: ['--json', '--approve-for-me', '-c', 'project_doc_fallback_filenames=["CLAUDE.md"]', '-c', 'tools.experimental_request_user_input.enabled=false', '-'], prompt: start.prompt })
+    const flags = ['--json', '--approve-for-me', '-c', 'project_doc_fallback_filenames=["CLAUDE.md"]', '-c', 'tools.experimental_request_user_input.enabled=false', '-c', 'features.sleep_tool=false']
+    expect(received()).toEqual({ args: [...flags, '-'], prompt: start.prompt })
 
     const reply = `Next turn\n${start.prompt}`
     expect(await cli.resume(home, id, { ...start, prompt: reply })).toBe(id)
-    expect(received()).toEqual({ args: ['--json', '--approve-for-me', '-c', 'project_doc_fallback_filenames=["CLAUDE.md"]', '-c', 'tools.experimental_request_user_input.enabled=false', 'resume', id, '-'], prompt: reply })
+    expect(received()).toEqual({ args: [...flags, 'resume', id, '-'], prompt: reply })
   } finally {
     rmSync(cwd, { recursive: true, force: true, maxRetries: 5 })
   }

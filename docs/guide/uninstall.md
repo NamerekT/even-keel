@@ -56,6 +56,6 @@ And the other agents':
 Your Claude Code configuration was moved into `~/.claude-config` the same way, each item leaving a link behind:
 
 - skills from `~/.claude/skills` to `~/.claude-config/skills/<name>`, with one more link in `~/.agents/skills/<name>` for the other agents;
-- `~/.claude/agents`, `commands`, `hooks` and `output-styles` to `~/.claude-config/agents` and the like.
+- `~/.claude/agents`, `commands`, `hooks`, `output-styles` and `rules` to `~/.claude-config/agents` and the like.
 
 Leave them, or move the folders back in place of the links. `~/.claude-config` is a git repository too, with copies of your `CLAUDE.md` and `settings.json`; its `.git` folder can go. An older version kept these folders in `~/.claude-skills`, `~/.claude-agents` and the like, which now link to `~/.claude-config`: delete those links only after moving the folders back.

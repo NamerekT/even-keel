@@ -135,6 +135,6 @@ A launch profile of Copilot, such as one with the model `gpt-6-luna` (no model l
 
 The session reads the project's `CLAUDE.md` and `AGENTS.md`, both when both are there, and its skills ([the project's instructions and skills](sessions.md#the-projects-instructions-and-skills)).
 
-Do not count on the handoff on a full context or on chat messages reaching a Copilot session mid-turn: both need Copilot to run Claude Code hooks, which was never seen working. Without them, your message waits for the turn's end.
+The handoff on a full context and your chat messages reach a Copilot session mid-turn, at its next tool call. A small model may still ignore such a message: if it does, write again once the turn ends, or press **New session** for a handoff.
 
 If Copilot rejects an unavailable model before the session starts, the session shows the reason and a button to the project's session settings. Choose a profile on an available model there (or on the task's card), then press **New session**; Even Keel does not switch models by itself.

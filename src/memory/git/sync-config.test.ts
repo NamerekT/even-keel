@@ -68,6 +68,25 @@ describe('MemorySync of the global configuration (BTN-1690)', { timeout: 120_000
     expect(logs.every((line) => line.startsWith('config: '))).toBe(true)
   })
 
+  it('merges a rule as a text, and leaves one changed on the same line to a session, not a person (EKR-227)', async () => {
+    const a = copy('a')
+    write(a, 'rules/web/style.md', SKILL)
+    await a.sync.start()
+    const b = copy('b')
+    await b.sync.start()
+    write(a, 'rules/web/style.md', SKILL.replace('One.', 'One of a.'))
+    write(b, 'rules/web/style.md', SKILL.replace('Three.', 'Three of b.'))
+    await a.sync.sync()
+    expect(await b.sync.sync()).toMatchObject({ conflicts: [], reached: true })
+    expect(read(b, 'rules/web/style.md')).toBe(SKILL.replace('One.', 'One of a.').replace('Three.', 'Three of b.'))
+    await a.sync.sync()
+    write(a, 'rules/web/style.md', SKILL.replace('Two.', 'Two of a.'))
+    write(b, 'rules/web/style.md', SKILL.replace('Two.', 'Two of b.'))
+    await a.sync.sync()
+    expect(await b.sync.sync()).toMatchObject({ conflicts: ['rules/web/style.md'], reached: true })
+    expect(pendingConflicts(b.folder)[0]!.human).toBeUndefined()
+  })
+
   it('never merges settings.json or a hook: a change on both sides keeps the newer and leaves a conflict for a person', async () => {
     const a = copy('a')
     write(a, 'settings.json', SETTINGS('opus', 'dark'))

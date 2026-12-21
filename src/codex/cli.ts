@@ -78,6 +78,13 @@ const NO_OWN_QUESTIONS = ['-c', 'tools.experimental_request_user_input.enabled=f
 const effortArgs = (effort: string | undefined): string[] => (effort === undefined ? [] : ['-c', `model_reasoning_effort=${JSON.stringify(effort)}`])
 
 /**
+ * No `clock.sleep`: with it the model may sleep for up to 12 hours inside a turn (EKR-228). Every turn and the
+ * keep-warm fork carry it alike: the tools are part of the prompt, so a different set misses the cache. Codex 0.162.1 to
+ * 0.178.0 know the name; an unknown one is ignored by 0.171.0 and fails the start on 0.178.0.
+ */
+const NO_SLEEP = ['-c', 'features.sleep_tool=false']
+
+/**
  * The pictures among the files of a reply prompt (`Files from the user:`), for `--image` (BTN-1903): a weak model does
  * not open a path in the text. The flag splits its value at a comma, so such a path stays in the text alone.
  */
@@ -107,6 +114,7 @@ export function turnArgs(
     '-c',
     'project_doc_fallback_filenames=["CLAUDE.md"]',
     ...NO_OWN_QUESTIONS,
+    ...NO_SLEEP,
     // The keys as `config/read` of 0.166.0 shows them (BTN-724).
     ...(start.noMemory === true ? ['-c', 'features.memories=false', '-c', 'memories.use_memories=false', '-c', 'memories.generate_memories=false'] : []),
     ...windowArgs(start.contextWindow),
@@ -139,6 +147,7 @@ export function warmArgs(start: Pick<SessionStart, 'model' | 'effort' | 'mcp' | 
     '-c',
     'project_doc_fallback_filenames=["CLAUDE.md"]',
     ...NO_OWN_QUESTIONS,
+    ...NO_SLEEP,
     ...windowArgs(start.contextWindow),
     ...(model === null ? [] : ['-m', model]),
     ...effortArgs(start.effort),
