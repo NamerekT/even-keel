@@ -263,9 +263,20 @@ const SHARED_AUDIT = [
   ...Array.from({ length: 20 }, (_, index) => `${index + 1}. Сценарий проверки номер ${index + 1}: открыть страницу, вызвать ошибку, прочитать текст.`),
 ].join('\n')
 
-/** A share of the session: a markdown audit, a screenshot, an archive, and a file its cleaned-up worktree took with it. */
+/** Two seconds of a square sliding over a blue field (320×200, VP9), inline so the chat needs no network. */
+const SHARED_VIDEO =
+  'data:video/webm;base64,' +
+  'GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAALpEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEzTbuMU6uEHFO7a1OsggLT7AEAAAAAAABZ' +
+  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjMuMS4x' +
+  'MDJXQYxMYXZmNjMuMS4xMDJEiYhAn0AAAAAAABZUrmvYrgEAAAAAAABP14EBc8WInWGGSjyPPPCcgQAitZyDdW5kiIEAhoVWX1ZQOYOBASPjg4QL68IA4JGwggFAuoHImoECVbCEVbmBAVXugQDsAQAAAAAAAAIA' +
+  'ABJUw2f+c3OfY8CAZ8iZRaOHRU5DT0RFUkSHjExhdmY2My4xLjEwMnNz2WPAi2PFiJ1hhko8jzzwZ8ikRaOHRU5DT0RFUkSHl0xhdmM2My4xLjEwMiBsaWJ2cHgtdnA5Z8ihRaOIRFVSQVRJT05Eh5MwMDowMDow' +
+  'Mi4wMDAwMDAwMDAAH0O2dUEX54EAo7CBAACAgkmDQgAT8Ax2ADgkHBj2AACAYfYgaB17QAAS6/AAEDeH6TVgH+ggZDzSygCjmIEAyACGAECSHABZAAAEJqwAAF6RvSIauKOXgQGQAIYAQJKcAFgAAAMgAABekb0i' +
+  'Grijl4ECWACGAECSHABZAAADIAAAXpG9Ihq4o5eBAyAAhgBAkpwAVqAAAyAAAF6RvSIauKOXgQPoAIYAQJIcAFkAAAMgAABekb0iGrijl4EEsACGAECSnABYAAADIAAAXpG9Ihq4o5eBBXgAhgBAkhwAWQAAAyAA' +
+  'AF6RvSIauKOXgQZAAIYAQJKcAFRgAAMgAABekb0iGrijl4EHCACGAECSHABZAAADIAAAXpG9Ihq4HFO7a5G7j7OBALeK94EB8YIBtvCBAw=='
+
+/** A share of the session: a markdown audit, a screenshot, a video, an archive, and a note and a video its cleaned-up worktree took with it. */
 export function fakeShare(at: (minutes: number) => string): FeedLine[] {
-  const files = ['audit.md', 'chain-dark.png', 'logs.zip', 'plan.md'].map((name) => `${ROOT}\\.temp\\${name}`)
+  const files = ['audit.md', 'chain-dark.png', 'chain-demo.webm', 'logs.zip', 'plan.md', 'before.mp4'].map((name) => `${ROOT}\\.temp\\${name}`)
   return [
     {
       at: at(8),
@@ -279,10 +290,11 @@ export function fakeShare(at: (minutes: number) => string): FeedLine[] {
   ]
 }
 
-/** `gone` — the last file is one the cleaned-up worktree took with it: its address fails to load. */
+/** `gone` — the last two files are ones the cleaned-up worktree took with it: their addresses fail to load. */
 export function fakeSharedUrl(tool: string, index: number, gone = true): string {
   if (index === 1) return SHOTS.toolu_fake_dark!
-  if (index === 2) return `data:application/zip;base64,UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==`
+  if (index === 2 || (index === 5 && !gone)) return SHARED_VIDEO
+  if (index === 3) return `data:application/zip;base64,UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==`
   if (index === 0 || !gone) return `data:text/markdown;charset=utf-8,${encodeURIComponent(SHARED_AUDIT)}`
   return `http://127.0.0.1:9/${tool}/${index}`
 }

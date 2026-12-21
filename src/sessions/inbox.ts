@@ -9,8 +9,8 @@ const run = promisify(execFile)
 export const INBOX = join('.temp', 'inbox')
 const UNZIP_TIMEOUT_MS = 60_000
 const NAME_LIMIT = 120
-/** The pictures and videos of a sent message the page shows in its bubble (`isSentMedia` in `web/src/pages/transcriptMedia.ts`). */
-const SHOWN_TYPES: Record<string, string> = {
+/** The pictures and videos the chat shows in place, sent by the user or by the session (`sentKind` in `web/src/pages/transcriptMedia.ts`). */
+export const SHOWN_TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',

@@ -430,6 +430,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 483 | [Rules files on the other agents](unverified/codex.md#rules-files-on-the-other-agents-btn-2185) | Codex, OpenCode and Copilot sessions in a project with rules files; a masked one in Codex and OpenCode chats since BTN-2201 | a session works without a rule, or gets one that is turned off; name the rule in the task's text, move a file that must not come out of `rules/` | BTN-2186 |
 | 484 | [A refused question in unattended mode on Codex](unverified/codex.md#a-refused-question-in-unattended-mode-on-codex-btn-2197) | Codex chain sessions that call `ask_user` in unattended mode against their prompt | the session ends its turn without the comment, the label and the move to Backlog, and the task is skipped as idle; answer it in its chat | BTN-713 |
 | 485 | [Copilot following what Even Keel's hooks add](unverified/copilot.md#copilot-following-what-even-keels-hooks-add-ekr-229) | chain sessions and chats on Copilot, small models first | the session ignores the handoff request or a chat message sent mid-turn; write again once the turn ends | — |
+| 486 | [A video a session sends, in the chat](unverified/sessions.md#a-video-a-session-sends-in-the-chat-btn-2203) | anyone who opens a chat where the session sent a video, Safari on an iPhone first | the thumbnail is blank or the player does not start; the download link beside it still gives the file | BTN-1327 |
 
 ### Waiting for the event / not checked by choice
 

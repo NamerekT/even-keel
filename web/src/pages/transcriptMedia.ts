@@ -34,13 +34,13 @@ export interface TranscriptMedia {
   byTool: Map<string, number[]>
   /** The place in `items` of each picture and video the user sent, by its path. */
   byFile: Map<string, number>
-  /** The place in `items` of each picture a session sent the user, by `<call id>/<index of the file>`. */
+  /** The place in `items` of each picture and video a session sent the user, by `<call id>/<index of the file>`. */
   byShare: Map<string, number>
 }
 
-/** How the chat shows a file a session sent the user: markdown rendered, a picture as a thumbnail, the rest to download. */
-export function sharedKind(path: string): 'markdown' | 'image' | 'file' {
-  return SHARED_MARKDOWN.test(path) ? 'markdown' : SENT_IMAGE.test(path) ? 'image' : 'file'
+/** How the chat shows a file a session sent the user: markdown rendered, a picture or a video as a thumbnail, the rest to download. */
+export function sharedKind(path: string): 'markdown' | Media['kind'] | 'file' {
+  return SHARED_MARKDOWN.test(path) ? 'markdown' : sentKind(path) ?? 'file'
 }
 
 const INBOX = '/.temp/inbox/'
@@ -131,8 +131,9 @@ export function transcriptMedia(lines: FeedLine[], urls: MediaUrls, fallback: st
     }
     if (line.share !== undefined && line.tool !== undefined) {
       line.share.files.forEach((file, index) => {
-        if (sharedKind(file) !== 'image') return
-        byShare.set(`${line.tool}/${index}`, add({ kind: 'image', name: fileName(file), url: urls.shared(line.tool!, index) }, `share:${line.tool}/${index}`, file))
+        const kind = sentKind(file)
+        if (kind === null) return
+        byShare.set(`${line.tool}/${index}`, add({ kind, name: fileName(file), url: urls.shared(line.tool!, index) }, `share:${line.tool}/${index}`, file))
       })
     }
   }

@@ -16,6 +16,7 @@
 .share__files {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   width: 100%;
   margin: 0;
@@ -58,7 +59,15 @@
 
 .share__body { --fold-preview: 320px; }
 
+.share__video {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
 .share .thumb {
+  position: relative;
   width: 96px;
   height: 64px;
 }

@@ -5,7 +5,8 @@ import { t } from '../i18n/index.js'
 import { SessionMarkdown } from '../ui/SessionMarkdown.js'
 import { Tipped } from '../ui/Tipped.js'
 import { fileName } from './feedLine.js'
-import { Thumb } from './Thumbs.js'
+import type { Media } from './MediaViewer.js'
+import { Thumb, VideoThumb } from './Thumbs.js'
 import { sharedKind, type TranscriptMedia } from './transcriptMedia.js'
 import './share.css'
 
@@ -21,7 +22,7 @@ interface Props {
   onOpen: (place: number) => void
 }
 
-/** The files a session sent the user (`SendUserFile`): its caption, markdown rendered, pictures as thumbnails, the rest to download. */
+/** The files a session sent the user (`SendUserFile`): its caption, markdown rendered, pictures and videos as thumbnails, the rest to download. */
 export function ShareCard({ tool, share, url, media, onOpen }: Props) {
   return (
     <div className="share">
@@ -37,6 +38,8 @@ export function ShareCard({ tool, share, url, media, onOpen }: Props) {
                 <SharedMarkdown name={name} url={url(index)} />
               ) : kind === 'image' && place !== undefined ? (
                 <Thumb item={media.items[place]!} onOpen={() => onOpen(place)} fallback={<Gone name={name} />} />
+              ) : kind === 'video' && place !== undefined ? (
+                <SharedVideo item={media.items[place]!} name={name} url={url(index)} onOpen={() => onOpen(place)} />
               ) : (
                 <Download name={name} url={url(index)} />
               )}
@@ -45,6 +48,33 @@ export function ShareCard({ tool, share, url, media, onOpen }: Props) {
         })}
       </ul>
     </div>
+  )
+}
+
+/**
+ * A video as its first frame with ▶ beside its download link (BTN-2203). A failed `<video>` does not say why, so the
+ * page asks for one byte: a gone file is crossed out, one the browser cannot play keeps the link alone.
+ */
+function SharedVideo({ item, name, url, onOpen }: { item: Media; name: string; url: string; onOpen: () => void }) {
+  const [state, setState] = useState<'shown' | 'unplayable' | 'gone'>('shown')
+  const ask = () => {
+    setState('unplayable')
+    fetch(url, { headers: { range: 'bytes=0-0' } })
+      .then(async (response) => {
+        await response.body?.cancel()
+        return response.status === 404
+      })
+      .catch(() => true)
+      .then((gone) => {
+        if (gone) setState('gone')
+      })
+  }
+  if (state === 'gone') return <Gone name={name} />
+  return (
+    <span className="share__video">
+      {state === 'shown' && <VideoThumb item={item} onOpen={onOpen} onBroken={ask} />}
+      <Download name={name} url={url} />
+    </span>
   )
 }
 

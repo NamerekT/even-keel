@@ -1,15 +1,12 @@
 import { pathsOf } from '../paths.js'
+import { SHOWN_TYPES } from './inbox.js'
 import type { Share } from './share.js'
 
 const TYPES: Record<string, string> = {
+  ...SHOWN_TYPES,
   '.md': 'text/markdown; charset=utf-8',
   '.markdown': 'text/markdown; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
   '.pdf': 'application/pdf',
 }
 

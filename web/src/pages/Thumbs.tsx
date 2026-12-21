@@ -89,9 +89,9 @@ export function InboxThumb({ item, onOpen }: { item: Media; onOpen: () => void }
  * A video the user sent (BTN-1704): its first frame with ▶, as in the chat field. The agent never reads a video, so past
  * the browser's copy its only address is the service's one of the inbox file, gone once the worktree is cleaned up: then
  * it is a file chip with no player, unless a frame is on screen already. Like `InboxThumb`, the frame on screen stays
- * while a next address loads.
+ * while a next address loads. `onBroken` tells the caller that no frame came, for a video a session sent (`ShareCard`).
  */
-export function VideoThumb({ item, onOpen }: { item: Media; onOpen: () => void }) {
+export function VideoThumb({ item, onOpen, onBroken }: { item: Media; onOpen: () => void; onBroken?: () => void }) {
   const [loaded, setLoaded] = useState<string | null>(null)
   const [broken, setBroken] = useState<string | null>(null)
   const ready = loaded === item.url
@@ -102,13 +102,17 @@ export function VideoThumb({ item, onOpen }: { item: Media; onOpen: () => void }
   const frame = { muted: true, playsInline: true, preload: 'metadata', 'aria-hidden': true } as const
   const next = stale ? 'thumb__next' : undefined
   const shown = () => setLoaded(item.url)
+  const broke = () => {
+    setBroken(item.url)
+    if (!ready) onBroken?.()
+  }
   return (
     <button type="button" className={onScreen ? 'thumb' : 'chat__file'} title={item.name} aria-label={t.session.chat.openPicture(item.name)} onClick={onOpen}>
       {!onScreen && `📎 ${item.name}`}
       {stale && <video {...frame} src={firstFrame(loaded)} />}
       {!failed && (item.inbox === true
         ? <InboxVideo key={item.url} {...frame} className={next} src={firstFrame(item.url)} onLoadedMetadata={shown} />
-        : <video key={item.url} {...frame} className={next} src={firstFrame(item.url)} onLoadedMetadata={shown} onError={() => setBroken(item.url)} />)}
+        : <video key={item.url} {...frame} className={next} src={firstFrame(item.url)} onLoadedMetadata={shown} onError={broke} />)}
       {onScreen && (
         <span className="chat__play" aria-hidden="true">
           <StartIcon />

@@ -191,6 +191,18 @@ describe('transcriptMedia', () => {
     expect(media.byShare.get('toolu_s/1')).toBe(0)
     expect(media.byShare.has('toolu_s/0')).toBe(false)
   })
+
+  it('lists a video a session sent with the pictures (BTN-2203)', () => {
+    const share = { caption: 'Demo', files: ['/srv/example/dark.png', '/srv/example/clip.MP4', '/srv/example/logs.zip'], folder: '/srv/example' }
+    const media = transcriptMedia([{ at, kind: 'tool', text: 'SendUserFile Demo', tool: 'toolu_s', share }], urls, 'Picture')
+
+    expect(media.items).toEqual([
+      { kind: 'image', name: 'dark.png', url: 'shared:toolu_s/0' },
+      { kind: 'video', name: 'clip.MP4', url: 'shared:toolu_s/1' },
+    ])
+    expect(media.byShare.get('toolu_s/1')).toBe(1)
+    expect(media.byShare.has('toolu_s/2')).toBe(false)
+  })
 })
 
 describe('a video the user sent (BTN-1704)', () => {
@@ -224,12 +236,17 @@ describe('a video the user sent (BTN-1704)', () => {
 })
 
 describe('sharedKind', () => {
-  it('renders markdown, shows pictures and offers the rest for download', () => {
-    expect(['a/b/audit.md', 'notes.MARKDOWN', 'shot.webp', 'C:\\x\\y.jpeg', 'dump.zip', 'README'].map(sharedKind)).toEqual([
+  it('renders markdown, shows pictures and videos and offers the rest for download', () => {
+    expect(['a/b/audit.md', 'notes.MARKDOWN', 'shot.webp', 'C:\\x\\y.jpeg', 'a.mp4', 'a.m4v', 'a.MOV', 'a.webm', 'a.ogv', 'dump.zip', 'README'].map(sharedKind)).toEqual([
       'markdown',
       'markdown',
       'image',
       'image',
+      'video',
+      'video',
+      'video',
+      'video',
+      'video',
       'file',
       'file',
     ])

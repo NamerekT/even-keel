@@ -27,6 +27,11 @@ describe('sharedFile', () => {
     expect(sharedFile(shareOf({ files: ['/srv/docs/.temp/a.md'] }, '/srv/repo/.claude/worktrees/t'), 0, 'linux')?.path).toBe('/srv/docs/.temp/a.md')
   })
 
+  it('gives a video its type, so the page plays it in place (BTN-2203)', () => {
+    const videos = shareOf({ files: ['a.mp4', 'a.m4v', 'a.MOV', 'a.webm', 'a.ogv'] }, '/srv/repo')
+    expect(videos.files.map((_, index) => sharedFile(videos, index, 'linux')?.type)).toEqual(['video/mp4', 'video/mp4', 'video/quicktime', 'video/webm', 'video/ogg'])
+  })
+
   it('refuses a missing index and a call without its folder', () => {
     expect(sharedFile(share, 9, 'win32')).toBeUndefined()
     expect(sharedFile(shareOf({ files: ['/srv/a.md'] }, ''), 0, 'linux')).toBeUndefined()
