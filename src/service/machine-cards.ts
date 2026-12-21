@@ -3,6 +3,7 @@ import { MACHINE_PALETTE } from '../link/colors.js'
 import type { MachineRecord } from '../link/hub-store.js'
 import type { MachineCard, MachineCardAccount, StateTooLarge } from '../link/view.js'
 import { currentLimits, exhaustedReset, type RateLimits } from '../limits/model.js'
+import type { MachineFacts } from '../machine/facts.js'
 import type { RemoteMachine } from '../machine/remote.js'
 import { OPENCODE } from '../opencode/name.js'
 import { machineAccountOf } from './machine-page.js'
@@ -34,6 +35,35 @@ export interface MachineCardsDeps {
   now: () => number
 }
 
+/** What an account of a card takes from its entry of the panel alone. */
+function panelAccountOf(entry: AccountView['accounts'][number]): Omit<MachineCardAccount, 'limits'> {
+  return {
+    ...machineAccountOf(entry),
+    name: entry.name ?? null,
+    ...(entry.sessions !== undefined && entry.sessions.length > 0 && { sessions: entry.sessions }),
+    ...(entry.transport !== undefined && { transport: entry.transport }),
+    ...(entry.removing && { removing: true as const }),
+    ...(entry.apiKey && { apiKey: true as const }),
+    ...(entry.agent === OPENCODE && { openCode: { authMethod: entry.status?.authMethod ?? null, providers: entry.status?.subscriptionType ?? null } }),
+  }
+}
+
+/**
+ * What the card of a machine elsewhere shows of its accounts, without the limits: they change with every turn there, so
+ * the page takes them at its own pace. A change of the rest is worth a `machines` event (EKR-232).
+ */
+export function cardAccountFacts(facts: MachineFacts | undefined): unknown {
+  const panel = facts?.panel
+  if (panel === undefined) return undefined
+  return {
+    accounts: panel.accounts.map((entry) => ({ ...panelAccountOf(entry), projects: entry.projects })),
+    active: panel.active,
+    apps: panel.apps,
+    pool: panel.pool,
+    accountsHere: facts?.accountsHere,
+  }
+}
+
 /**
  * Every machine for the header's machines panel (BTN-1051, query `machines/cards`): the own one first, then the joined
  * ones not revoked in the hub's order. A machine elsewhere's accounts and packages come from its mirror: empty before
@@ -53,18 +83,12 @@ export async function machineCards(deps: MachineCardsDeps): Promise<MachineCard[
     const here = Object.entries(facts?.accountsHere ?? {})
     const hubKeysOf = (folder: string) => here.flatMap(([hub, there]) => (there === folder ? [hub] : []))
     const accounts = (panel?.accounts ?? []).map((entry): MachineCardAccount => ({
-      ...machineAccountOf(entry),
+      ...panelAccountOf(entry),
       ...(hubKeysOf(entry.key).length > 0 && { hubKeys: hubKeysOf(entry.key) }),
       ...(!isOwn && deps.linked?.(record.id, entry.key) !== undefined && { linked: deps.linked(record.id, entry.key)! }),
       ...(!isOwn && deps.outgrown?.(record.id, entry.key) !== undefined && { outgrown: deps.outgrown(record.id, entry.key)! }),
-      name: entry.name ?? null,
       limits: isOwn ? entry.limits : mirror!.page.limits(entry.key),
-      ...(entry.sessions !== undefined && entry.sessions.length > 0 && { sessions: entry.sessions }),
-      ...(entry.transport !== undefined && { transport: entry.transport }),
-      ...(entry.removing && { removing: true as const }),
-      ...(entry.apiKey && { apiKey: true as const }),
       ...(!isOwn && entry.projects?.length > 0 && { projects: entry.projects }),
-      ...(entry.agent === OPENCODE &&{ openCode: { authMethod: entry.status?.authMethod ?? null, providers: entry.status?.subscriptionType ?? null } }),
     }))
     const online = isOwn || deps.online(record.id)
     const ownGit = isOwn ? deps.ownGit() : null

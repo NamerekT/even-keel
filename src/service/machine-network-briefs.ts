@@ -3,6 +3,7 @@ import type { HubHandlers } from '../link/hub.js'
 import { ASSIGN_COMMAND, SNAPSHOT_TOO_LARGE_EVENT, TAKEN_EVENT, megabytes, type AssignPayload, type FolderTaken, type SnapshotTooLarge } from '../link/protocol.js'
 import type { MachineProjectSettings } from '../link/view.js'
 import { SELECTION_EVENT, type MachineSelection } from '../machine/config.js'
+import { sameJson } from '../machine/facts.js'
 import { RemoteMachine } from '../machine/remote.js'
 import { CLONE_PROGRESS_EVENT, type CloneTold } from '../machine/services.js'
 import { fail } from '../notice/notice.js'
@@ -13,6 +14,7 @@ import { readWarmPings } from '../sessions/warm-pings.js'
 import { loadSessionWindows } from '../storage/context-windows.js'
 import { KEPT_WRITE_EVENT, type KeptWrite } from '../taskmcp/machine.js'
 import { BriefSender } from './hub-brief.js'
+import { cardAccountFacts } from './machine-cards.js'
 import type { NetworkHost, NetworkPeers, Peer } from './machine-network-options.js'
 import { settingsFromColumn } from './machine-settings.js'
 
@@ -150,11 +152,19 @@ export function launched(host: NetworkHost, machine: string, entry: LaunchEntry)
 function peerOf(host: NetworkHost, machine: string, peers: NetworkPeers): Peer {
   let peer = host.peers.get(machine)
   if (peer !== undefined) return peer
+  let shown: unknown
   const remote: RemoteMachine = new RemoteMachine({
     ...peers.remote(machine),
     send: (to, command) => host.hub.send(to, command),
     machine: () => machine,
-    changed: () => peers.changed(),
+    changed: () => {
+      peers.changed()
+      // Told with the facts, not with a command's answer: the page reads the card anew at once (EKR-232).
+      const next = cardAccountFacts(remote.facts())
+      if (sameJson(shown, next)) return
+      shown = next
+      host.options.changed()
+    },
     briefNow: () => host.brief(machine),
   })
   const made: Peer = { remote, port: remote.port(), capacity: 1, folders: {}, settings: {}, name: machine, briefs: new BriefSender(() => peers.brief(made.folders, made.settings, machine),(brief) => remote.tellBrief(brief)) }
