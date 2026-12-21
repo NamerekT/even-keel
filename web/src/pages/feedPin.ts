@@ -122,6 +122,8 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
   const hold = useRef<Hold | null>(null)
   /** The content's height at the last change, and the wait for a closing fold to stand still. */
   const tall = useRef(0)
+  /** The feed's width at the last change; `null` — not read yet. */
+  const wide = useRef<number | null>(null)
   const settling = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const stopGlide = () => {
     if (glide.current !== null) clearTimeout(glide.current)
@@ -152,6 +154,10 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     clearTimeout(settling.current)
     const shrinks = list.scrollHeight < tall.current
     tall.current = list.scrollHeight
+    // Another width wraps every line anew: a glide would trail behind a dragged edge, the feed's end under the foot.
+    const rewrapped = wide.current !== null && wide.current !== list.clientWidth
+    wide.current = list.clientWidth
+    if (rewrapped && pinned.current) stopFlow()
     if (flow.current !== null) {
       carry(list, flow.current)
       return
@@ -168,7 +174,7 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     held.current = false
     setAway(false)
     const kept = hold.current
-    if (entries === undefined || filling.current || performance.now() < filledAt.current || still()) {
+    if (entries === undefined || rewrapped || filling.current || performance.now() < filledAt.current || still()) {
       list.scrollTop = list.scrollHeight
     } else {
       if (kept !== null) {

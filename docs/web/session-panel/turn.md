@@ -121,6 +121,7 @@ Opening a fold in the feed (a tool group or call, a long message, any `aria-expa
 
 - **The box changed its height** (the turn line, the field, a banner, the keyboard): the feed moves at once by the same amount, so the lines and the foot go as one.
 - **The content changed** at a pinned end (a new line, a late image, a call that grew): one glide over `--motion-appear`. A goal that moves mid-glide starts it again from where it got to. A frame after a heavy render advances it by 34 ms at most (`FRAME_MS`), its first step by half of that, so a busy page slows a glide instead of tearing it.
+- **The feed's width changed** (the window, a panel beside): every line wraps anew, so a pinned feed goes to its end at once, a glide on its way too: it would trail behind a dragged edge. A feed scrolled up is left to the browser.
 - **Something above the view changed**: the lines on view stay where they are.
 - **At once, with no glide**: the late layout of the window's first lines (`FILL_MS`, 600 ms), reduced motion, a hidden tab, a catch-up.
 - **A fold the reader closes** at the end first shrinks to its end: the feed waits for 80 ms without a change of height (`SETTLE_MS`), so the pressed line stays under the pointer.

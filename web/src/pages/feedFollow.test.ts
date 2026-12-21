@@ -41,6 +41,7 @@ interface Item {
 const BOX = 500
 /** The feed's box now: the chat's foot takes its height from it. */
 let view = BOX
+let wide = 800
 const APPEAR = 200
 let host: HTMLElement
 let root: Root
@@ -74,6 +75,7 @@ function layOut(box: HTMLElement) {
   const clamp = (value: number) => Math.max(0, Math.min(value, end()))
   Object.defineProperty(box, 'scrollHeight', { get: contentHeight, configurable: true })
   Object.defineProperty(box, 'clientHeight', { get: () => view, configurable: true })
+  Object.defineProperty(box, 'clientWidth', { get: () => wide, configurable: true })
   Object.defineProperty(box, 'scrollTop', { get: () => (top = clamp(top)), set: (value: number) => (top = clamp(value)), configurable: true })
   box.getBoundingClientRect = () => ({ top: 0 }) as DOMRect
   box.scrollTo = (() => {}) as never
@@ -312,6 +314,36 @@ describe('a feed that follows new lines (BTN-2148)', () => {
     await resize(null, -30)
     expect(list().scrollTop).toBe(end())
     expect(frames.size).toBe(0)
+  })
+
+  /** The window or a panel beside takes `by` px of the width, and every line wraps into more rows. */
+  const narrow = (by: number) => act(async () => {
+    wide -= by
+    for (const each of lis()) each.dataset.height = String(heightOf(each) + 10)
+    feed.pin()
+  })
+
+  it('keeps to its end at once while the feed gets narrower: a dragged edge would outrun a glide', async () => {
+    await narrow(40)
+    expect(list().scrollTop).toBe(end())
+    expect(frames.size).toBe(0)
+    await narrow(-40)
+    expect(list().scrollTop).toBe(end())
+  })
+
+  it('ends a glide at the end when the width changes on its way', async () => {
+    await add(line(100))
+    await run(APPEAR / 4)
+    await narrow(40)
+    expect(list().scrollTop).toBe(end())
+    expect(frames.size).toBe(0)
+    expect(feed.pinned.current).toBe(true)
+  })
+
+  it('leaves a feed the reader took up alone when its width changes', async () => {
+    await wheelTo(400)
+    await narrow(40)
+    expect(list().scrollTop).toBe(400)
   })
 
   it('keeps the lines on view in place when one above the view changes its height', async () => {
