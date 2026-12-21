@@ -103,13 +103,15 @@ export async function readDraft(key: string, task: string, sessionId: string): P
   }
 }
 
-/** Keeps the draft, or forgets it once it is blank — after a send too. */
-export async function writeDraft(key: string, task: string, draft: Draft): Promise<void> {
+/** Keeps the draft, or forgets it once it is blank — after a send too; `false` where the browser refused. */
+export async function writeDraft(key: string, task: string, draft: Draft): Promise<boolean> {
   try {
     if (isBlank(draft) && !draft.failure && !draft.recovery) await within(TASK_STORE, 'readwrite', (store) => store.delete(key))
     else await within(TASK_STORE, 'readwrite', (store) => store.put({ key, task, ...draft, savedAt: Date.now() } satisfies TaskDraft))
+    return true
   } catch {
     // Nowhere to keep it: the draft lives only while the window is open, as before.
+    return false
   }
 }
 
