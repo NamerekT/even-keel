@@ -10,14 +10,11 @@ import type { Notice } from '../notice/notice.js'
 import type { BranchShift } from '../projects/branch.js'
 import type { Mail, MailReason } from '../sessions/mail.js'
 import type { WarmPing } from '../sessions/warm-pings.js'
+import type { CarriedFile } from './carried-file.js'
 import type { MachineFacts } from './facts.js'
 import type { FolderProbe, FolderSpec, FolderStep } from './folder-check.js'
 
-/** A file read on the machine or sent to it, carried through the link whole as base64. */
-export interface CarriedFile {
-  type: string
-  data: string
-}
+export type { CarriedFile }
 
 /** A file of a reply from the page, on its way to the session's folder. */
 export interface CarriedInbox {
@@ -50,6 +47,8 @@ export interface TranscriptReads {
   inboxFile(sessionId: string, name: string): Promise<CarriedFile | undefined>
   /** File `index` the session sent the user by call `tool` (`SendUserFile`). */
   sharedFile(sessionId: string, tool: string, index: number): Promise<CarriedFile | undefined>
+  /** Part of a large file one of the reads above gave as a handle (`carried-file.ts`); `sessionId` routes it to its machine. */
+  filePart(sessionId: string, ref: string, offset: number, length: number): Promise<string | undefined>
   /** The handoff note the session's turn wrote near its end; `null` — none, or no transcript. */
   note(sessionId: string): Promise<string | null>
   context(sessionId: string): Promise<SessionContext>
@@ -273,7 +272,7 @@ export const SERVICE_COMMANDS = {
     'setManagementKey', 'renew', 'switchTo', 'switchApp', 'remove', 'keep', 'rename', 'resolveSettingsEdit', 'dropOwnSetting', 'enableRemote', 'code', 'cancel',
     'installCli', 'checkClis', 'copyAgain',
   ],
-  transcript: ['record', 'feed', 'logbook', 'image', 'inboxFile', 'sharedFile', 'note', 'context'],
+  transcript: ['record', 'feed', 'logbook', 'image', 'inboxFile', 'sharedFile', 'filePart', 'note', 'context'],
   chat: ['post', 'giveBack', 'dismiss', 'steer', 'tell', 'saveInbox'],
   records: ['restore', 'launched'],
   folders: ['check', 'clone', 'addRemotes', 'probe'],
@@ -319,5 +318,4 @@ export function remoteServices(ask: (group: Group, name: string, args: unknown[]
   return services as unknown as MachineServices
 }
 
-export const toCarried = (type: string, data: Uint8Array): CarriedFile => ({ type, data: Buffer.from(data).toString('base64') })
 export const fromCarried = (file: { data: string }): Buffer => Buffer.from(file.data, 'base64')

@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import type { HandoffSession } from '../chain/relay.js'
 import { trustFolder } from '../claude/trust.js'
@@ -15,7 +14,8 @@ import { taskSessionsHere } from '../machine/scope.js'
 import { answerOf, extrasOf } from '../logbook/feed.js'
 import { fail } from '../notice/notice.js'
 import { readJson } from '../packages/plugins.js'
-import { fromCarried, toCarried, type CarriedFile, type MachineServices } from '../machine/services.js'
+import { fileShelf } from '../machine/carried-file.js'
+import { fromCarried, type MachineServices } from '../machine/services.js'
 import type { MachineContext } from './machine-context.js'
 import { inboxImage, inboxImageIn, saveInbox } from '../sessions/inbox.js'
 import type { InboxMail } from '../sessions/inboxes.js'
@@ -76,16 +76,15 @@ export function inboxMailOf(ctx: Pick<MachineContext, 'mailbox' | 'inboxes' | 'c
   }
 }
 
-/** A file of the machine's disk, whole; `undefined` — gone, or not a file. */
-const fileOf = (type: string, path: string): Promise<CarriedFile | undefined> =>
-  readFile(path).then((data) => toCarried(type, data), () => undefined)
-
 /**
  * The machine's own side of `MachineServices` (`docs/machines/seam.md`, "The seam"): its accounts, the transcripts in its
  * account folders, and the mailbox and folders of its sessions.
  */
 export function wireMachineServices(ctx: MachineServicesContext, deps: MachineServicesDeps): MachineServices {
   const mailOf = (sessionId: string) => deliveredMail(ctx.mailbox.delivered(sessionId), ctx.configStore.current.language ?? ctx.promptLanguage(), ctx.taskNote)
+  // A file over the link's limit goes as a handle the hub reads a part at a time (EKR-230).
+  const shelf = fileShelf()
+  const fileOf = (type: string, path: string) => shelf.file(type, path)
   const feedOf = (sessionId: string, mail = false) =>
     ctx.inHomes((home) => ctx.agentOf(home).feed(home, sessionId, 0, mail ? mailOf(sessionId) : undefined))
   return {
@@ -116,7 +115,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       },
       image: async (sessionId, tool, index) => {
         const image = await ctx.inHomes(async (home) => ctx.agentOf(home).image?.(home, sessionId, tool, index))
-        return image === undefined ? undefined : { type: image.type, data: image.data }
+        return image === undefined ? undefined : shelf.data(image.type, image.data)
       },
       inboxFile: async (sessionId, name) => {
         const feed = await feedOf(sessionId, true)
@@ -132,6 +131,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         const found = share === undefined ? undefined : sharedFile(share, index)
         return found === undefined ? undefined : fileOf(found.type, found.path)
       },
+      filePart: (_sessionId, ref, offset, length) => shelf.part(ref, offset, length),
       note: async (sessionId) => {
         const feed = await feedOf(sessionId)
         return feed === undefined ? null : noteWritten(feed.lines)

@@ -232,6 +232,16 @@ describe('the hub ↔ machine link', () => {
     ])
   })
 
+  it('answers a command whose result is over the body limit with a refusal, so the hub\'s call does not wait (EKR-230)', async () => {
+    const { wire, end, taken } = await started()
+    wire.bodyLimit = 1_500
+    await end.emit('command.done', { seq: 7, value: { type: 'video/mp4', data: 'x'.repeat(5_000) } })
+    await tick(1_000)
+    expect(taken.map((event) => [event.type, event.payload])).toEqual([
+      ['command.done', { seq: 7, notice: { code: 'machine.answerTooLarge', params: { size: expect.stringMatching(/ MB$/), limit: '8.0 MB' } } }],
+    ])
+  })
+
   it('tells a snapshot over the body limit once and tries it again only every 30 s (BTN-1559)', async () => {
     const made = await bench()
     stopHub = () => made.hub.stop()

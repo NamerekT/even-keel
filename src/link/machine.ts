@@ -1,9 +1,10 @@
 import { machineHost } from '../machine/about.js'
+import { DONE_EVENT, type CommandDone } from '../machine/runner.js'
 import { isInside } from '../paths.js'
 import type { Consent, MachineStore } from './machine-store.js'
 import {
-  API_VERSION, ASSIGN_COMMAND, EVENT_BATCH, FAILED_EVENT, HEARTBEAT_MS, INTERRUPTED_EVENT, MISSED_PULSES, RECONNECT_FIRST_MS, RECONNECT_MAX_MS, REFUSED_EVENT, SNAPSHOT_TOO_LARGE_EVENT, STREAM_FLOWS_EVENT, TAKEN_EVENT, TooLarge, isRefusal,
-  type AssignPayload, type SnapshotTooLarge, type Command, type FolderTaken, type EventsAnswer, type EventsPost, type Frame, type HookAnswer, type HookPost, type HookRequest, type HubHello, type MachineAbout, type MachineHello, type McpAnswer, type McpPost, type McpRequest, type NumberedCommand,
+  API_VERSION, ASSIGN_COMMAND, EVENT_BATCH, FAILED_EVENT, HEARTBEAT_MS, INTERRUPTED_EVENT, MAX_BODY_BYTES, MISSED_PULSES, RECONNECT_FIRST_MS, RECONNECT_MAX_MS, REFUSED_EVENT, SNAPSHOT_TOO_LARGE_EVENT, STREAM_FLOWS_EVENT, TAKEN_EVENT, TooLarge, isRefusal, megabytes,
+  type AssignPayload, type SnapshotTooLarge, type Command, type FolderTaken, type EventsAnswer, type EventsPost, type Frame, type HookAnswer, type HookPost, type HookRequest, type HubHello, type MachineAbout, type MachineEvent, type MachineHello, type McpAnswer, type McpPost, type McpRequest, type NumberedCommand,
   type Refusal, type SnapshotPost, type TallyAnswer, type TallyPost, type VersionRefusal, type CredentialsAnswer, type CredentialsPost, type GitAnswer, type GitPost, type GitRequest,
 } from './protocol.js'
 import type { GitCredential } from '../git/credentials.js'
@@ -397,8 +398,15 @@ export class MachineEnd {
           continue
         }
         // One event the hub can never take would hold back every event after it; the next snapshot tells its state.
-        this.options.log(`link: event ${events[0]!.seq} (${events[0]!.type}) is not sent: ${error.message}; its largest parts: ${error.parts}`)
-        await store.dropEvents(events[0]!.seq)
+        const [event] = events as [MachineEvent]
+        this.options.log(`link: event ${event.seq} (${event.type}) is not sent: ${error.message}; its largest parts: ${error.parts}`)
+        await store.dropEvents(event.seq)
+        // A command's result that never comes would hold the hub's call for good: the hub gets a refusal instead (EKR-230).
+        if (event.type === DONE_EVENT) {
+          const { seq } = event.payload as CommandDone
+          const notice = { code: 'machine.answerTooLarge', params: { size: megabytes(error.bytes), limit: megabytes(MAX_BODY_BYTES) } } as const
+          await store.appendEvent(DONE_EVENT, this.now(), { seq, notice } satisfies CommandDone)
+        }
         continue
       }
       if (!live()) return

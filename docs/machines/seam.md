@@ -97,7 +97,8 @@ The machine's own database is `state/machine/` (`MACHINE_STEPS`, the tables of t
 BTN-1241: every member of `MachineServices` is the command `<group>.<member>` — `account.*` (the page's `AccountControl`), `transcript.*`, `chat.*`, `records.restore`, `records.launched` (BTN-1803), `git.identity` (BTN-1503, the machine page's commit author), `history.task` (BTN-1561, "What a machine elsewhere tells", `elsewhere.md`) — with `{args}` and its value in `command.done`, as for `port.*`. A member left out of `SERVICE_COMMANDS` fails the build.
 
 - `chat.steer` carries the session's project and folder, `chat.saveInbox` the project and the working folder: the machine refuses them outside its consents.
-- A file goes whole as base64 inside the JSON (`CarriedFile`), both ways: a picture or a file of the transcript to the page, a reply's files into the session's `.temp/inbox/`.
+- A file goes as base64 inside the JSON (`CarriedFile`), both ways: a picture or a file of the transcript to the page, a reply's files into the session's `.temp/inbox/`.
+- **Large files go in parts** (EKR-230). A file a transcript read gives the page (a transcript's picture, a file of the inbox, a file the session sent, `TranscriptReads`) goes whole as base64 up to `PART_BYTES` (`src/machine/carried-file.ts`: the base64 still fits `MAX_BODY_BYTES`), so an older hub reads it as before. A larger one goes as a handle `{ type, size, ref }`: the machine's `fileShelf` keeps its path (or the bytes of a picture) for `SHELF_MS` after the last read, and the hub's `carriedTaskFile` reads it a part at a time with the service command `transcript.filePart` (routed by the session like the read), a `Range` only by the parts it covers. A handle gone meanwhile breaks the page's answer mid-stream; the next request takes a new one.
 - The checkpoint hook answers on the hub: only the session's context and its compaction point come from the machine.
 
 ### Journal, session records and chat

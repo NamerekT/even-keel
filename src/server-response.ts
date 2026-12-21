@@ -111,7 +111,8 @@ export async function sendFile(response: ServerResponse, file: TaskFile): Promis
   if (range === null) response.writeHead(200, { ...headers, ...(file.size === null ? {} : { 'content-length': String(file.size) }) })
   else response.writeHead(206, { ...headers, 'content-range': `bytes ${range.start}-${range.end}/${file.size}`, 'content-length': String(range.end - range.start + 1) })
   try {
-    await pipeline(Readable.from(range === null ? file.body : slice(file.body, range.start, range.end)), response)
+    const body = range === null ? file.body : (file.range?.(range.start, range.end) ?? slice(file.body, range.start, range.end))
+    await pipeline(Readable.from(body), response)
   } catch {
     response.destroy()
   }
