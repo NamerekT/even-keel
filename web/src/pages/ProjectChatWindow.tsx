@@ -78,6 +78,7 @@ export function ProjectChatWindow({ chat, choice, onClose, onContinue, onChanged
   }, [chat.id, chat.unread, archived])
   return (
     <TranscriptWindow
+      oneTalk
       sessionId={chat.sessionId}
       account={chat.account}
       live={!archived && chat.sessionId !== null}

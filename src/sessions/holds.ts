@@ -23,8 +23,21 @@ interface Turn {
 export class ResumeHolds {
   private readonly holds = new Map<string, { until: number; armed: boolean }>()
   private readonly turns = new Map<string, Turn>()
+  /** By a copy's id, the session its resume copied; kept while the service runs. */
+  private readonly copies = new Map<string, string>()
 
   constructor(private readonly now: () => number = Date.now) {}
+
+  /** The session `sessionId` is a resume's copy of (EKR-238); `undefined` — it is no copy, or was made before this start. */
+  copyOf(sessionId: string): string | undefined {
+    return this.copies.get(sessionId)
+  }
+
+  /** The task's session is `next` where it was `before`: while `before` is being resumed, that is its copy, seen before the resume returned. */
+  follow(before: string, next: string): void {
+    const hold = this.holds.get(before)
+    if (next !== before && hold !== undefined && !hold.armed && this.now() <= hold.until) this.copies.set(next, before)
+  }
 
   async during(sessionId: string, resume: () => Promise<string>, ask: string | null = null): Promise<string> {
     this.holds.set(sessionId, { until: this.now() + RUNNING_MS, armed: false })
@@ -32,7 +45,10 @@ export class ResumeHolds {
     try {
       const resumed = await resume()
       if (resumed === sessionId) this.holds.set(sessionId, { until: this.now() + ARMED_MS, armed: true })
-      else this.holds.delete(sessionId)
+      else {
+        this.holds.delete(sessionId)
+        this.copies.set(resumed, sessionId)
+      }
       this.turns.delete(sessionId)
       this.turns.set(resumed, { until: this.now() + TURN_MS, armed: true, ask })
       return resumed

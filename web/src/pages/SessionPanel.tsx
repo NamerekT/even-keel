@@ -28,6 +28,7 @@ import { WorkChip } from '../ui/WorkChip.js'
 import { Loading } from '../ui/Loader.js'
 import { offersAccept } from './acceptAnswer.js'
 import { chatSessionOf } from './chatSession.js'
+import { COPY_POLL_MS, COPY_WAIT_MS } from './copiedFeed.js'
 import { ciHash } from './CiChip.js'
 import { feedParts } from './feedLine.js'
 import { backgroundTip, sessionStatus } from './sessionStatus.js'
@@ -610,14 +611,26 @@ function SessionWindow({ row, live, scale, task, onClose }: { row: TaskSession; 
     dialogRef.current?.showModal()
   }, [])
 
+  // A resume's copy opened before its transcript is written: read again for a while, not "not found" for good (EKR-238).
+  const copy = state?.sessions.some((each) => each.sessionId === row.sessionId && each.copyOf !== undefined) === true
   useEffect(() => {
     let alive = true
-    session(row.sessionId).then(
-      (found) => alive && setRecord(found),
-      (reason: unknown) => alive && setError(reason instanceof Error ? reason.message : String(reason)),
-    )
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const until = Date.now() + COPY_WAIT_MS
+    const read = () => {
+      session(row.sessionId).then(
+        (found) => {
+          if (!alive) return
+          if (found === null && copy && Date.now() < until) timer = setTimeout(read, COPY_POLL_MS)
+          else setRecord(found)
+        },
+        (reason: unknown) => alive && setError(reason instanceof Error ? reason.message : String(reason)),
+      )
+    }
+    read()
     return () => {
       alive = false
+      clearTimeout(timer)
     }
   }, [row.sessionId])
 
