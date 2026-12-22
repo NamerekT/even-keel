@@ -103,3 +103,22 @@
 .event-log__open {
   justify-self: end;
 }
+
+/* On a phone the text takes the whole width under the time, the level and the task: beside them it is a column of single words. */
+@media (max-width: 760px) {
+  .event-log__row {
+    grid-template-columns: 5ch 16px minmax(0, 1fr) auto;
+    row-gap: 0;
+    padding-block: var(--space-8);
+  }
+
+  .event-log__text {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .event-log__open {
+    grid-row: 1;
+    grid-column: 4;
+  }
+}

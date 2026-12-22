@@ -46,6 +46,8 @@
 .sign-in__wide {
   width: 100%;
   padding-block: var(--space-8);
+  /* A link among them is no button and would keep its label at the left. */
+  text-align: center;
 }
 
 .sign-in__state,

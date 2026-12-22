@@ -610,7 +610,7 @@ export const noticesRu: NoticeTexts = {
   'login.opencodeMissing': () => 'OpenCode CLI не найден. Установите его:\n\n```sh\nnpm install -g opencode-ai\n```',
   'login.copilotMissing': () => 'Copilot CLI не найден. Установите его:\n\n```sh\nnpm install -g @github/copilot\n```',
   'login.method': (p) => `способа входа «${p.method}» нет, есть: ${list(p.known)}`,
-  'login.exited': (p) => `вход завершился с кодом ${p.code}`,
+  'login.exited': () => 'вход не удался',
   'login.setupFailed': (p) => `вход выполнен, но папку ${p.dir} не удалось подготовить`,
 
   'app.unknown': (p) => `приложения ${p.app} нет`,
@@ -1014,7 +1014,7 @@ export const noticesRu: NoticeTexts = {
     `host ${p.host} виден из сети, поэтому странице нужен токен: задайте EVEN_KEEL_TOKEN в .env (от 16 символов) и перезапустите службу, ` +
     'или поставьте host 127.0.0.1',
   'config.tokenShape': () => 'EVEN_KEEL_TOKEN должен быть от 16 символов из A-Z a-z 0-9 . _ ~ + / = -',
-  'auth.wrongKey': () => 'Это не ключ владельца (EVEN_KEEL_TOKEN в .env хаба)',
+  'auth.wrongKey': () => 'Это не ключ владельца',
   'auth.keySlowDown': (p) => `Слишком много неверных ключей: ключ можно ввести снова через ${p.minutes} мин, passkey работает и сейчас`,
   'auth.noKey': () => 'Ключ владельца на хабе не задан: задайте EVEN_KEEL_TOKEN в его .env',
   'auth.passkeyRefused': () => 'Passkey не принят: попробуйте ещё раз или войдите ключом владельца',
