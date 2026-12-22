@@ -345,6 +345,21 @@ describe("the browser's own close of the window, a phone's back gesture (BTN-211
     await act(async () => dialog().close())
     expect(calls()).toEqual({ back: 0, close: 1 })
   })
+
+  it('a photo opened from the feed closes alone, by its cross and by the browser (BTN-2276)', async () => {
+    transcript.mockResolvedValue({ lines: [{ kind: 'image', at, text: 'photo.png', tool: 'call-1', images: 1 }], turn: null })
+    await show()
+    await loaded()
+    const viewer = () => host.querySelector<HTMLDialogElement>('dialog.viewer:not([data-window-leaving])')
+    const view = () => act(async () => host.querySelector<HTMLButtonElement>('.thumb')!.click())
+    await view()
+    await act(async () => viewer()!.querySelector<HTMLButtonElement>('.viewer__close')!.click())
+    expect(viewer()).toBeNull()
+    expect(calls()).toEqual({ back: 0, close: 0 })
+    await view()
+    await act(async () => viewer()!.close())
+    expect(calls()).toEqual({ back: 0, close: 0 })
+  })
 })
 
 it('a short message of the user has no fold, which would grow from nothing as it mounts (BTN-1935)', async () => {
