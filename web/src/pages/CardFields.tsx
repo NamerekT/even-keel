@@ -13,6 +13,7 @@ import { Remove } from './CardLinks.js'
 import { StatusDot } from './StatusDot.js'
 import type { CardEditor, EditOptions } from './useCardEdit.js'
 import { useCardPick } from './useCardPick.js'
+import { useFocusBack, useNewcomers, usePendingRows } from './useCardRows.js'
 import { useHeld } from './useHeld.js'
 import { usePlaceEdit } from './usePlaceEdit.js'
 
@@ -50,29 +51,46 @@ export function TitleEdit({ card, editor }: { card: Card; editor: CardEditor }) 
     void send(left.from, left.to, {}).then((outcome) => outcome === 'refused' && show(left.to))
   }, [])
 
+  const { button, keep } = useFocusBack<HTMLButtonElement>(draft !== null)
+  const saving = editor.saving('title')
+
   if (draft === null) {
     return (
       <h2 className="task-card__title">
-        <button type="button" className="task-card__title-edit" title={t.card.edit.titleHint} onClick={() => show(held.shown)}>
+        <button ref={button} type="button" className="task-card__title-edit" title={t.card.edit.titleHint} aria-busy={saving || undefined} onClick={() => show(held.shown)}>
           {held.shown}
         </button>
       </h2>
     )
   }
+  // A field of several lines, as tall as the title it replaces: a one-line one cut a long title and moved the card.
   return (
     <h2 className="task-card__title">
-      <input
-        className="task-card__title-input"
-        autoComplete="off"
-        aria-label={t.card.edit.title}
-        value={draft}
-        autoFocus
-        disabled={editor.busy}
-        {...input}
-      />
+      <span className="task-card__title-field" data-text={draft}>
+        <textarea
+          ref={caretToEnd}
+          className="task-card__title-input"
+          rows={1}
+          autoComplete="off"
+          aria-label={t.card.edit.title}
+          value={draft}
+          autoFocus
+          readOnly={saving}
+          aria-busy={saving || undefined}
+          onChange={(event) => show(event.target.value.replace(/\s*\n\s*/g, ' '))}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && saving) return event.preventDefault()
+            if (event.key === 'Enter' || event.key === 'Escape') keep()
+            input.onKeyDown(event)
+          }}
+          onBlur={input.onBlur}
+        />
+      </span>
     </h2>
   )
 }
+
+const caretToEnd = (field: HTMLTextAreaElement | null) => field?.setSelectionRange(field.value.length, field.value.length)
 
 interface StatusProps {
   card: Editable
@@ -143,6 +161,7 @@ export function MilestoneField({ card, editor }: { card: Editable; editor: CardE
   const commit = async (name: string) => {
     const to = name.trim() === '' ? null : name.trim()
     if (same(to, current)) return setText(current ?? '')
+    setText(to ?? '')
     const children = carriedSubtasks(card.subtasks ?? [], to)
     if ((await editor.edit('milestone', current, to)) !== 'landed') return setText(current ?? '')
     if (children.length > 0) setCarry({ to, children })
@@ -155,6 +174,7 @@ export function MilestoneField({ card, editor }: { card: Editable; editor: CardE
     }
   }
   const chosen = choices.find((choice) => same(choice.label, current))
+  const saving = editor.saving('milestone')
 
   return (
     <div className="task-card__milestone">
@@ -165,14 +185,14 @@ export function MilestoneField({ card, editor }: { card: Editable; editor: CardE
           placeholder={t.card.noMilestone}
           value={text}
           options={offers}
-          disabled={editor.busy}
+          saving={saving}
           onChange={setText}
           onPick={(name) => void commit(name)}
           onKeyDown={(event) => {
             if (event.key === 'Enter') void commit(text)
           }}
         />
-        {current !== null && <Remove label={t.card.edit.clearMilestone} disabled={editor.busy} onPress={() => void commit('')} />}
+        {current !== null && <Remove label={t.card.edit.clearMilestone} disabled={saving} onPress={() => void commit('')} />}
       </div>
       {chosen?.targetDate ? <small>{t.card.due(DAY().format(chosen.targetDate))}</small> : null}
       {current !== null && foreignMilestone(card.edit.milestoneRules, current) && <p className="task-card__run-state task-card__run-state--warn">{t.card.edit.foreignMilestone}</p>}
@@ -205,11 +225,13 @@ export function ComponentField({ card, editor }: { card: Editable; editor: CardE
   const known = (name: string) => choices.find((choice) => same(choice, name))
   const offers: { value: string; label?: string }[] = choices.map((choice) => ({ value: choice }))
   if (typed !== '' && known(typed) === undefined) offers.push({ value: typed, label: t.card.edit.newComponent })
+  const saving = editor.saving('component')
 
   const commit = async (name: string) => {
     const typedName = name.trim()
     const to = typedName === '' ? null : (known(typedName) ?? typedName)
     if (same(to, current)) return setText(current ?? '')
+    setText(to ?? '')
     const create = to !== null && known(to) === undefined
     if ((await editor.edit('component', current, to, create ? { create } : {})) !== 'landed') setText(current ?? '')
   }
@@ -222,17 +244,20 @@ export function ComponentField({ card, editor }: { card: Editable; editor: CardE
         placeholder={t.card.noComponent}
         value={text}
         options={offers}
-        disabled={editor.busy}
+        saving={saving}
         onChange={setText}
         onPick={(name) => void commit(name)}
         onKeyDown={(event) => {
           if (event.key === 'Enter') void commit(text)
         }}
       />
-      {current !== null && <Remove label={t.card.edit.clearComponent} disabled={editor.busy} onPress={() => void commit('')} />}
+      {current !== null && <Remove label={t.card.edit.clearComponent} disabled={saving} onPress={() => void commit('')} />}
     </div>
   )
 }
+
+/** A label keeps its chip when the tracker answers it in another case. */
+const labelKey = (name: string) => name.toLocaleLowerCase()
 
 interface LabelsProps {
   card: Editable
@@ -248,30 +273,41 @@ export function LabelsField({ card, editor, roleText }: LabelsProps) {
     value: offer.name,
     label: offer.create ? t.card.edit.newLabel : offer.builtin ? t.card.edit.meanings[offer.name.toLocaleLowerCase()] : undefined,
   }))
+  const rows = usePendingRows(card.labels)
+  const chips: Card['labels'] = [...card.labels, ...rows.adding.filter((name) => !held.some((each) => same(each, name))).map((name) => ({ name, role: null }))]
+  const isNew = useNewcomers(card.id, held.map(labelKey))
+  const write = (change: { add: string[] } | { remove: string[] }) => () => editor.call('query', 'builtin/labels', { task: card.id, ...change })
   const add = async (name: string) => {
     const label = name.trim()
-    if (label === '' || held.some((each) => same(each, label))) return
-    if (await editor.call('query', 'builtin/labels', { task: card.id, add: [label] })) setText('')
+    if (label === '' || chips.some((each) => same(each.name, label))) return
+    setText('')
+    // Refused: the name is back in the field, unless another is being typed there by now.
+    if (!(await rows.mark(label, 'add', write({ add: [label] })))) setText((now) => (now === '' ? label : now))
   }
 
   return (
     <div className="task-card__labels">
-      {card.labels.length > 0 && (
+      {chips.length > 0 && (
         <ul className="task-card__chips">
-          {card.labels.map((label) => (
-            <li
-              key={label.name}
-              className={`${label.role === null ? 'tag' : `chip task-card__chip--${label.role}`} task-card__chip-edit`}
-              title={label.role === null ? undefined : roleText(label.role)}
-            >
-              {label.name}
-              <Remove
-                label={t.card.edit.removeLabel(label.name)}
-                disabled={editor.busy}
-                onPress={() => void editor.call('query', 'builtin/labels', { task: card.id, remove: [label.name] })}
-              />
-            </li>
-          ))}
+          {chips.map((label) => {
+            const coming = rows.adding.includes(label.name)
+            const busy = coming || rows.leaving(label.name)
+            return (
+              <li
+                key={labelKey(label.name)}
+                className={`${label.role === null ? 'tag' : `chip task-card__chip--${label.role}`} task-card__chip-edit${isNew(labelKey(label.name)) ? ' task-card__chip-edit--new' : ''}`}
+                title={label.role === null ? undefined : roleText(label.role)}
+                aria-busy={busy || undefined}
+              >
+                {label.name}
+                <Remove
+                  label={t.card.edit.removeLabel(label.name)}
+                  disabled={busy}
+                  onPress={() => void rows.mark(label.name, 'remove', write({ remove: [label.name] }))}
+                />
+              </li>
+            )
+          })}
         </ul>
       )}
       <SuggestField
@@ -280,7 +316,6 @@ export function LabelsField({ card, editor, roleText }: LabelsProps) {
         placeholder={t.card.edit.addLabel}
         value={text}
         options={offers}
-        disabled={editor.busy}
         onChange={setText}
         onPick={(name) => void add(name)}
         onKeyDown={(event) => {

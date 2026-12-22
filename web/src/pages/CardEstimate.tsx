@@ -78,7 +78,9 @@ function EstimateFact({ card, editor, shown }: { card: Card; editor: CardEditor;
     return () => document.removeEventListener('pointerdown', away)
   }, [text === null])
 
+  const saving = editor.saving('builtin/estimate')
   const save = async () => {
+    if (saving) return
     const minutes = estimateMinutes(text ?? '')
     if (minutes === undefined) return setBad(true)
     if (minutes === (card.estimate ?? null)) return close()
@@ -106,7 +108,7 @@ function EstimateFact({ card, editor, shown }: { card: Card; editor: CardEditor;
           className="card-estimate__edit"
           aria-label={t.card.estimateEdit}
           aria-expanded={text !== null}
-          disabled={editor.busy}
+          disabled={saving}
           onClick={() => (text === null ? open(card.estimate) : close())}
         >
           <PencilIcon />
@@ -122,7 +124,8 @@ function EstimateFact({ card, editor, shown }: { card: Card; editor: CardEditor;
                 aria-invalid={bad}
                 value={text}
                 autoFocus
-                disabled={editor.busy}
+                readOnly={saving}
+                aria-busy={saving || undefined}
                 onChange={(event) => {
                   setBad(false)
                   setText(event.target.value)
@@ -131,7 +134,7 @@ function EstimateFact({ card, editor, shown }: { card: Card; editor: CardEditor;
               />
               <span className="card-estimate__unit">{t.card.estimateUnit}</span>
               <HelpTip text={t.card.estimateTip} />
-              <button type="button" className="button button--small card-estimate__save" aria-label={t.card.estimateSave} disabled={editor.busy} onClick={() => void save()}>
+              <button type="button" className="button button--small card-estimate__save" aria-label={t.card.estimateSave} aria-busy={saving || undefined} disabled={saving} onClick={() => void save()}>
                 <CheckIcon />
               </button>
             </span>

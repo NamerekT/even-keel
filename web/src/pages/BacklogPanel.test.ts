@@ -12,7 +12,8 @@ Object.defineProperties(HTMLElement.prototype, {
   hidePopover: { configurable: true, value() {} },
 })
 vi.mock('../live/context.js', () => ({ useLive: () => ({ state: null, command: vi.fn() }), useMissingModels: () => undefined }))
-vi.mock('../live/useCommand.js', () => ({ useCommand: () => ({ send: vi.fn(async () => true), sending: false, failure: null }) }))
+const send = vi.hoisted(() => vi.fn(async () => true))
+vi.mock('../live/useCommand.js', () => ({ useCommand: () => ({ send, sending: false, failure: null }) }))
 
 const TASK = {
   id: 'ABC-5',
@@ -87,6 +88,18 @@ describe('a press on a backlog row (BTN-2110)', () => {
     await press('.backlog__ready svg')
     expect(onMove).toHaveBeenCalledTimes(1)
     expect(onCard).not.toHaveBeenCalled()
+  })
+
+  it('on "Into the chain" the service refuses, puts the row back at the answer', async () => {
+    let answer: (ok: boolean) => void = () => {}
+    send.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    await render()
+    await press('.backlog__ready svg')
+    const row = host.querySelector('.backlog__row')!
+    expect(row.className).toContain('backlog__row--leaving')
+    await act(async () => answer(false))
+    expect(row.className).not.toContain('backlog__row--leaving')
+    expect(row.className).toContain('backlog__row--back')
   })
 
   it('on a refused "Into the chain" does nothing', async () => {

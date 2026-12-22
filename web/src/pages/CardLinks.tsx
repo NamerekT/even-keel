@@ -10,6 +10,7 @@ import { linkBody, linkRefusal, type LinkKind } from './cardEdit.js'
 import { ErrorStrip } from './settingsParts.js'
 import { StatusDot } from './StatusDot.js'
 import type { CardEditor } from './useCardEdit.js'
+import { useFocusBack, useNewcomers, usePendingRows } from './useCardRows.js'
 
 const SEARCH_DELAY_MS = 150
 
@@ -55,6 +56,8 @@ interface SearchProps {
   purpose: SearchPurpose
   label: string
   refusal: Notice | null
+  /** The picked task is on its way to the tracker. */
+  saving: boolean
   onPick: (task: string) => void
   /** Escape with the list closed. */
   onClose: () => void
@@ -63,7 +66,7 @@ interface SearchProps {
 }
 
 /** A task by its key or a word of its title, asked of the service as it is typed. */
-export function TaskSearch({ project, purpose, label, refusal, onPick, onClose, focus = true }: SearchProps) {
+export function TaskSearch({ project, purpose, label, refusal, saving, onPick, onClose, focus = true }: SearchProps) {
   const { query } = useLive()
   const [text, setText] = useState('')
   const [found, setFound] = useState<TaskRef[]>([])
@@ -98,6 +101,7 @@ export function TaskSearch({ project, purpose, label, refusal, onPick, onClose, 
           value={text}
           options={found.map((each) => ({ value: each.id, label: each.moved === undefined ? each.title : t.transfer.movedTitle(each.title, each.moved.key) }))}
           invalid={refusal !== null}
+          saving={saving}
           onChange={setText}
           onPick={onPick}
           onKeyDown={(event) => {
@@ -129,6 +133,13 @@ export function Relations({ card, editor, onOpen }: RelationsProps) {
     if (adding) form.current?.querySelector('button')?.focus()
   }, [adding])
   const refs = [...card.blockedBy, ...card.blocks, ...card.related]
+  const rows = usePendingRows(card)
+  const isNew = useNewcomers(card.id, [
+    ...card.blockedBy.map((each) => rowKey('blockedBy', each.id)),
+    ...card.blocks.map((each) => rowKey('blocks', each.id)),
+    ...card.related.map((each) => rowKey('relates', each.id)),
+  ])
+  const { button, keep } = useFocusBack<HTMLButtonElement>(adding)
   if (refs.length === 0 && editor === null) return null
   // One key column for every group, as wide as the longest key: the titles start on one line.
   const keys = { '--ref-key': `${Math.max(0, ...refs.map((each) => each.id.length))}ch` } as CSSProperties
@@ -136,19 +147,23 @@ export function Relations({ card, editor, onOpen }: RelationsProps) {
   const link = async (other: string) => {
     const refused = linkRefusal(card, kind, other) ?? (await editor!.run('query', 'builtin/relate', linkBody(card.id, kind, other)))
     setRefusal(refused)
-    if (refused === null) setAdding(false)
+    if (refused !== null) return
+    keep()
+    setAdding(false)
   }
-  const unlink = (kind: LinkKind, other: string) => (editor === null ? undefined : () => void editor.call('query', 'builtin/unrelate', linkBody(card.id, kind, other)))
+  const unlink = (kind: LinkKind, other: string) =>
+    editor === null ? undefined : () => void rows.mark(rowKey(kind, other), 'remove', () => editor.call('query', 'builtin/unrelate', linkBody(card.id, kind, other)))
   const close = () => {
+    keep()
     setAdding(false)
     setRefusal(null)
   }
 
   return (
     <div className="task-card__relations" style={keys}>
-      <Refs kind="blockedBy" title={t.card.blockedBy} items={card.blockedBy} onOpen={onOpen} onRemove={(other) => unlink('blockedBy', other)} />
-      <Refs kind="blocks" title={t.card.blocks} items={card.blocks} onOpen={onOpen} onRemove={(other) => unlink('blocks', other)} />
-      <Refs kind="relates" title={t.card.related} items={card.related} onOpen={onOpen} onRemove={(other) => unlink('relates', other)} />
+      <Refs kind="blockedBy" title={t.card.blockedBy} items={card.blockedBy} leaving={rows.leaving} isNew={isNew} onOpen={onOpen} onRemove={(other) => unlink('blockedBy', other)} />
+      <Refs kind="blocks" title={t.card.blocks} items={card.blocks} leaving={rows.leaving} isNew={isNew} onOpen={onOpen} onRemove={(other) => unlink('blocks', other)} />
+      <Refs kind="relates" title={t.card.related} items={card.related} leaving={rows.leaving} isNew={isNew} onOpen={onOpen} onRemove={(other) => unlink('relates', other)} />
       {editor !== null &&
         (adding ? (
           <div ref={form} className="task-card__block task-card__link-add">
@@ -162,10 +177,10 @@ export function Relations({ card, editor, onOpen }: RelationsProps) {
                 setRefusal(null)
               }}
             />
-            <TaskSearch project={null} purpose={{ task: card.id, field: kind }} label={t.card.edit.addLink} refusal={refusal} onPick={(other) => void link(other)} onClose={close} focus={false} />
+            <TaskSearch project={null} purpose={{ task: card.id, field: kind }} label={t.card.edit.addLink} refusal={refusal} saving={editor.saving('builtin/relate')} onPick={(other) => void link(other)} onClose={close} focus={false} />
           </div>
         ) : (
-          <button type="button" className="task-card__ghost" onClick={() => setAdding(true)}>
+          <button ref={button} type="button" className="task-card__ghost" onClick={() => setAdding(true)}>
             <PlusIcon />
             {t.card.edit.addLink}
           </button>
@@ -179,12 +194,17 @@ interface RefsProps {
   kind: LinkKind
   title: string
   items: TaskRef[]
+  /** By `rowKey`: the link is being taken off, or came after the card was drawn. */
+  leaving: (key: string) => boolean
+  isNew: (key: string) => boolean
   onOpen: (task: string) => void
   /** The × of a row, where the card may remove the link. */
   onRemove: (task: string) => (() => void) | undefined
 }
 
-function Refs({ kind, title, items, onOpen, onRemove }: RefsProps) {
+const rowKey = (kind: LinkKind, task: string) => `${kind} ${task}`
+
+function Refs({ kind, title, items, leaving, isNew, onOpen, onRemove }: RefsProps) {
   if (items.length === 0) return null
   return (
     <section className={`task-card__block task-card__block--${kind}`}>
@@ -194,10 +214,11 @@ function Refs({ kind, title, items, onOpen, onRemove }: RefsProps) {
       <ul className="task-card__refs">
         {items.map((item) => {
           const remove = onRemove(item.id)
+          const key = rowKey(kind, item.id)
           return (
-            <li key={item.id} className={remove === undefined ? undefined : 'task-card__ref-row'}>
+            <li key={item.id} className={`${remove === undefined ? '' : 'task-card__ref-row'}${isNew(key) ? ' task-card__row--new' : ''}`} aria-busy={leaving(key) || undefined}>
               <RefLink item={item} onOpen={onOpen} />
-              {remove !== undefined && <Remove label={t.card.edit.unlink(item.id)} onPress={remove} />}
+              {remove !== undefined && <Remove label={t.card.edit.unlink(item.id)} disabled={leaving(key)} onPress={remove} />}
             </li>
           )
         })}

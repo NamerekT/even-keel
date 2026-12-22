@@ -120,7 +120,7 @@ export function CardDescription({ task, text, editor, render }: Props) {
             start={editing.start}
             text={editing.text}
             revision={editing.revision}
-            busy={editor.busy}
+            busy={editor.saving('description')}
             failure={failure}
             limit={(state?.config.shared.attachmentLimit ?? ATTACHMENT_LIMIT_MB) * 1024 * 1024}
             onText={(next) => setEditing((now) => (now === null ? now : { ...now, text: next }))}

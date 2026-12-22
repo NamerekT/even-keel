@@ -58,7 +58,7 @@ export function Attachments({ task, items, editor }: Props) {
                 className="task-card__remove tile__remove"
                 aria-label={t.card.attachment.remove(item.name)}
                 title={t.card.attachment.remove(item.name)}
-                disabled={editor.busy}
+                disabled={editor.saving('builtin/detach')}
                 onClick={() => setRemoving(item)}
               >
                 <TrashIcon />

@@ -21,6 +21,7 @@ import { taskProject } from '../state.js'
 import { laneOfTask, lanesOf } from '../lanes.js'
 import { recallCard, rememberCard } from './cardMemory.js'
 import { removeRefusal } from './cardEdit.js'
+import { CardError } from './CardError.js'
 import { ComponentField, DAY, LabelsField, MilestoneField, PriorityPick, StatusPick, TitleEdit } from './CardFields.js'
 import { RefLink, Relations } from './CardLinks.js'
 import { AncestorPath, ParentField, Subtasks } from './CardTree.js'
@@ -369,8 +370,7 @@ function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, 
               </button>
             </Action>
           )}
-          {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
-          {editable?.editor.failure != null && <p className="notice notice--error">{say(editable.editor.failure)}</p>}
+          <CardError error={failure ?? editable?.editor.failure ?? null} />
           <CardTimeFacts card={card} editor={editable?.editor ?? null} />
           <dl className="task-card__block">
             <Prop name={t.card.priority}>

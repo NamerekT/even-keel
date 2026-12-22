@@ -334,8 +334,12 @@
 }
 
 .backlog__ready:disabled {
-  opacity: 0.5;
   cursor: default;
+}
+
+/* Only a task that cannot go is dimmed: a moment's wait for another row's answer would blink over the whole list. */
+.backlog__ready--refused {
+  opacity: 0.5;
 }
 
 .backlog__ready .icon {
@@ -400,8 +404,8 @@
 
 /* Slides out to the left past the panel's edge, fading, then folds so the rows under it close up. */
 .backlog__row.backlog__row--leaving {
-  interpolate-size: allow-keywords;
-  height: 0;
+  /* Over the height in pixels the press gave the row to fold from. */
+  height: 0 !important;
   margin-bottom: -6px;
   padding-block: 0;
   border-width: 0;
@@ -554,6 +558,13 @@
     block-glow var(--motion-mark) ease-out 0.4s both;
 }
 
+/* The chain refused the task: its row unfolds where it left from, without a new row's glow. */
+.backlog__row.backlog__row--back {
+  --enter-gap: -6px;
+  overflow: hidden;
+  animation: block-enter var(--motion-step) ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chain .block.block--ghost,
   .chain__section--ghost,
@@ -561,7 +572,8 @@
     transition: none;
   }
 
-  .backlog__row.backlog__row--new {
+  .backlog__row.backlog__row--new,
+  .backlog__row.backlog__row--back {
     animation: none;
   }
 
