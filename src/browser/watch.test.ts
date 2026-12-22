@@ -1,0 +1,172 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { site, testEngine, type Site } from './engine.fixture.js'
+import { Browsers, IDLE_MS, type Caller } from './host.js'
+import type { TabFrame, TabInput, TabSink } from './live.js'
+
+const engine = testEngine()
+const ONE: Caller = { project: 'p1', task: 'ABC-1' }
+const TWO: Caller = { project: 'p1', task: 'ABC-2' }
+
+const PAGE = `<title>Start</title><style>body{margin:0;height:3000px}#b{position:absolute;left:100px;top:100px;width:50px;height:50px}</style>
+<button id="b">b</button><input id="i" style="position:absolute;left:300px;top:100px"><script>
+const seen = []
+const tell = (what) => { seen.push(what); fetch('/seen', { method: 'POST', body: what }) }
+for (const type of ['mousedown', 'mouseup', 'click']) addEventListener(type, (e) => tell(type + ' ' + e.clientX + ',' + e.clientY + ' ' + e.buttons))
+for (const type of ['keydown', 'keyup']) addEventListener(type, (e) => tell(type + ' ' + e.key))
+for (const type of ['touchstart', 'touchend', 'touchcancel']) addEventListener(type, (e) => tell(type + ' ' + e.touches.length))
+addEventListener('resize', () => tell('size ' + innerWidth + 'x' + innerHeight))
+document.querySelector('#i').addEventListener('input', (e) => tell('value ' + e.target.value))
+addEventListener('scroll', () => tell('scroll'), { once: true })
+</script>`
+const MOVING = '<title>Moving</title><h1></h1><script>let n = 0; setInterval(() => (document.querySelector("h1").textContent = n++), 10)</script>'
+
+describe.skipIf(engine === undefined)('a watched tab', () => {
+  let local: Site
+  let dir: string
+  let now: number
+  let browsers: Browsers
+  let seen: string[]
+
+  beforeAll(async () => {
+    local = await site({
+      '/': PAGE,
+      '/moving': MOVING,
+      '/seen': (req, res) => {
+        let text = ''
+        req.on('data', (chunk) => (text += String(chunk))).on('end', () => (seen.push(text), res.end()))
+      },
+    })
+  })
+  afterAll(() => local.close())
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'even-keel-watch-'))
+    now = 1_000_000
+    seen = []
+    browsers = new Browsers({
+      dir,
+      env: () => process.env,
+      live: () => new Set(['ABC-1', 'ABC-2']),
+      log: () => {},
+      onChange: () => {},
+      now: () => now,
+      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, close: async () => {} },
+    })
+  })
+  afterEach(async () => {
+    await browsers.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  })
+
+  /** A sink that takes a frame and holds the next one back until `next`. */
+  const slow = () => {
+    const frames: TabFrame[] = []
+    const ended: string[] = []
+    let let_: () => void = () => {}
+    const sink: TabSink = {
+      frame: (frame) => {
+        frames.push(frame)
+        return new Promise((resolve) => (let_ = resolve))
+      },
+      ended: (notice) => void ended.push(notice.code),
+    }
+    return { sink, frames, ended, next: () => let_() }
+  }
+  const fast = () => {
+    const frames: TabFrame[] = []
+    const ended: string[] = []
+    const sink: TabSink = { frame: async (frame) => void frames.push(frame), ended: (notice) => void ended.push(notice.code) }
+    return { sink, frames, ended }
+  }
+  const saw = (...what: string[]) => vi.waitFor(() => expect(seen).toEqual(expect.arrayContaining(what)), 5_000)
+
+  it('shows a still page at once, with its size', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    const { sink, frames } = fast()
+    const channel = await browsers.watch(ONE, 'main', sink)
+    await vi.waitFor(() => expect(frames.length).toBeGreaterThan(0), 5_000)
+    expect(frames[0]!.info).toEqual({ width: 1280, height: 800, scale: 1 })
+    expect([...frames[0]!.jpeg.subarray(0, 2)]).toEqual([0xff, 0xd8])
+    channel.close()
+  })
+
+  it('keeps only the newest frame for a slow taker, and none without one', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/moving`)
+    const { sink, frames, next } = slow()
+    const channel = await browsers.watch(ONE, 'main', sink)
+    await vi.waitFor(() => expect(frames.length).toBe(1), 5_000)
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(frames.length).toBe(1)
+    next()
+    await vi.waitFor(() => expect(frames.length).toBe(2), 5_000)
+    channel.close()
+    next()
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(frames.length).toBe(2)
+  })
+
+  it('passes the mouse, the keys, the text, the wheel and the size on in their order', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    const { sink, frames } = fast()
+    const channel = await browsers.watch(ONE, 'main', sink)
+    const press = (x: number, y: number): TabInput[] => [{ kind: 'mouse', type: 'move', x, y }, { kind: 'mouse', type: 'down', x, y, clicks: 1 }, { kind: 'mouse', type: 'up', x, y, clicks: 1 }]
+    channel.input([
+      ...press(320, 110),
+      { kind: 'key', type: 'down', key: 'ж', code: 'Semicolon', keyCode: 186, text: 'ж' },
+      { kind: 'key', type: 'up', key: 'ж', code: 'Semicolon', keyCode: 186 },
+      { kind: 'text', text: 'ввод' },
+      { kind: 'wheel', x: 600, y: 600, dx: 0, dy: 300 },
+      { kind: 'size', width: 900, height: 700 },
+    ])
+    await saw('click 320,110 0', 'value ж', 'value жввод', 'scroll', 'size 900x700')
+    expect(seen.filter((each) => !each.startsWith('scroll') && !each.startsWith('size'))).toEqual(['mousedown 320,110 1', 'mouseup 320,110 0', 'click 320,110 0', 'keydown ж', 'value ж', 'keyup ж', 'value жввод'])
+    await vi.waitFor(() => expect(frames.at(-1)!.info).toMatchObject({ width: 900, height: 700 }), 5_000)
+    channel.close()
+  })
+
+  it('passes a touch on', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    const channel = await browsers.watch(ONE, 'main', fast().sink)
+    channel.input([{ kind: 'touch', type: 'start', points: [{ id: 0, x: 120, y: 120 }] }, { kind: 'touch', type: 'end', points: [] }])
+    await saw('touchstart 1', 'touchend 0')
+    channel.close()
+  })
+
+  it('lets go of the button, the key and the finger when the channel closes', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    const channel = await browsers.watch(ONE, 'main', fast().sink)
+    channel.input([{ kind: 'mouse', type: 'down', x: 500, y: 500, clicks: 1 }, { kind: 'key', type: 'down', key: 'Shift', code: 'ShiftLeft', keyCode: 16 }])
+    await saw('mousedown 500,500 1', 'keydown Shift')
+    channel.close()
+    await saw('mouseup 500,500 0', 'keyup Shift')
+  })
+
+  it("does not show another session's tab", async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    await expect(browsers.watch(TWO, 'main', fast().sink)).rejects.toMatchObject({ notice: { code: 'browser.noTab' } })
+  })
+
+  it('is not closed for idleness while watched, and tells its end', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    const { sink, ended } = fast()
+    await browsers.watch(ONE, 'main', sink)
+    now += IDLE_MS + 1
+    await browsers.sweep()
+    expect(await browsers.list(ONE)).toHaveLength(1)
+    await browsers.closeTab(ONE, 'main')
+    await vi.waitFor(() => expect(ended).toEqual(['browser.tabClosed']), 5_000)
+  })
+
+  it('goes on showing the page after it moves to another site', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    const { sink, frames } = fast()
+    const channel = await browsers.watch(ONE, 'main', sink)
+    await vi.waitFor(() => expect(frames.length).toBeGreaterThan(0), 5_000)
+    await browsers.open(ONE, 'main', `${local.origin.replace('127.0.0.1', 'localhost')}/moving`)
+    const before = frames.length
+    await vi.waitFor(() => expect(frames.length).toBeGreaterThan(before + 5), 5_000)
+    channel.close()
+  })
+})

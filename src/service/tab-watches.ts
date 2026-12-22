@@ -1,0 +1,182 @@
+import { randomUUID } from 'node:crypto'
+import { Held, type TabChannel, type TabFrame, type TabInput, type TabSink } from '../browser/live.js'
+import { fail, notice, type Notice } from '../notice/notice.js'
+
+/** How long a frame waits for a viewer free to take it before the source may send a newer one in its place. */
+export const FRAME_WAIT_MS = 100
+/** A viewer that does not confirm a frame for this long is gone, whatever its socket says. */
+export const ACK_MS = 20_000
+
+/** A tab to watch: viewers of one `key` share its source. */
+export interface WatchedTab {
+  key: string
+  name: string
+  open(sink: TabSink): Promise<TabChannel>
+}
+
+/** One page looking at a tab. */
+export interface TabViewer {
+  /** The tab is open; `id` — what the page's input and confirmations name. */
+  start(id: string): void
+  /** Not called again until the page confirmed frame `n`. */
+  frame(n: number, frame: TabFrame): void
+  end(why: Notice): void
+}
+
+export interface ViewerInput {
+  /** The number of the frame the page has drawn. */
+  ack?: number
+  input?: readonly TabInput[]
+}
+
+interface Watching {
+  id: string
+  device: string | undefined
+  viewer: TabViewer
+  source: Source
+  held: Held
+  /** The frame on its way to the page, not confirmed yet. */
+  sent: number | undefined
+  /** The number of the last frame given to it. */
+  seen: number
+  late: NodeJS.Timeout | undefined
+}
+
+interface Source {
+  tab: WatchedTab
+  channel: Promise<TabChannel>
+  open: TabChannel | undefined
+  viewers: Set<Watching>
+  /** Viewers waiting for it to open. */
+  waiting: number
+  over: boolean
+  n: number
+  newest: TabFrame | undefined
+  /** Lets the source send its next frame. */
+  taken: (() => void) | undefined
+}
+
+/**
+ * The hub's viewers of the sessions' tabs (BTN-2208, `docs/browser/live.md`): one source a tab however many pages look
+ * at it, and each page gets the newest frame when it has drawn the one before.
+ */
+export class TabWatches {
+  private readonly sources = new Map<string, Source>()
+  private readonly watching = new Map<string, Watching>()
+
+  /**
+   * Throws why the tab cannot be shown, before a word to the viewer; returns what its leaving calls. `gone` — the page
+   * left, or its device was signed out, while the tab was opening.
+   */
+  async watch(tab: WatchedTab, viewer: TabViewer, who: { device?: string; gone?: AbortSignal } = {}): Promise<() => void> {
+    const source = this.sources.get(tab.key) ?? this.source(tab)
+    source.waiting++
+    try {
+      await source.channel
+      if (source.over || who.gone?.aborted === true) throw fail('browser.channelLost', { name: tab.name })
+    } catch (error) {
+      source.waiting--
+      this.closeUnwatched(source)
+      throw error
+    }
+    source.waiting--
+    const watching: Watching = { id: randomUUID(), device: who.device, viewer, source, held: new Held(), sent: undefined, seen: 0, late: undefined }
+    source.viewers.add(watching)
+    this.watching.set(watching.id, watching)
+    viewer.start(watching.id)
+    this.show(watching)
+    return () => this.leave(watching)
+  }
+
+  /** What a page sent: `false` — no such watch, or another device's. */
+  take(id: string, device: string | undefined, { ack, input = [] }: ViewerInput): boolean {
+    const watching = this.watching.get(id)
+    if (watching === undefined || watching.device !== device) return false
+    if (input.length > 0) {
+      for (const each of input) watching.held.note(each)
+      watching.source.open?.input(input)
+    }
+    if (ack !== undefined && ack === watching.sent) {
+      clearTimeout(watching.late)
+      watching.sent = undefined
+      this.show(watching)
+    }
+    return true
+  }
+
+  private source(tab: WatchedTab): Source {
+    const source: Source = { tab, channel: undefined as never, open: undefined, viewers: new Set(), waiting: 0, over: false, n: 0, newest: undefined, taken: undefined }
+    this.sources.set(tab.key, source)
+    source.channel = tab.open({ frame: (frame) => this.frame(source, frame), ended: (why) => this.ended(source, why) }).then(
+      (channel) => (source.open = channel),
+      (error: unknown) => {
+        this.forget(source)
+        throw error
+      },
+    )
+    return source
+  }
+
+  private frame(source: Source, frame: TabFrame): Promise<void> {
+    source.taken?.()
+    if (source.over) return Promise.resolve()
+    source.n++
+    source.newest = frame
+    let shown = false
+    for (const watching of source.viewers) shown = this.show(watching) || shown
+    if (shown) return Promise.resolve()
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => source.taken?.(), FRAME_WAIT_MS)
+      source.taken = () => {
+        clearTimeout(timer)
+        source.taken = undefined
+        resolve()
+      }
+    })
+  }
+
+  /** Gives the viewer the newest frame if it has drawn the last one and there is a newer. */
+  private show(watching: Watching): boolean {
+    const { source } = watching
+    if (watching.sent !== undefined || source.newest === undefined || watching.seen === source.n) return false
+    watching.sent = watching.seen = source.n
+    watching.late = setTimeout(() => this.end(watching, notice('browser.channelLost', { name: source.tab.name })), ACK_MS)
+    watching.viewer.frame(source.n, source.newest)
+    source.taken?.()
+    return true
+  }
+
+  private ended(source: Source, why: Notice): void {
+    this.forget(source)
+    for (const watching of [...source.viewers]) this.end(watching, why)
+  }
+
+  private end(watching: Watching, why: Notice): void {
+    if (!this.watching.has(watching.id)) return
+    this.leave(watching)
+    watching.viewer.end(why)
+  }
+
+  private leave(watching: Watching): void {
+    if (!this.watching.delete(watching.id)) return
+    clearTimeout(watching.late)
+    const { source } = watching
+    source.viewers.delete(watching)
+    const held = watching.held.release()
+    if (held.length > 0 && !source.over) source.open?.input(held)
+    this.closeUnwatched(source)
+  }
+
+  private closeUnwatched(source: Source): void {
+    if (source.over || source.viewers.size > 0 || source.waiting > 0) return
+    this.forget(source)
+    source.open?.close()
+  }
+
+  private forget(source: Source): void {
+    source.over = true
+    source.newest = undefined
+    source.taken?.()
+    if (this.sources.get(source.tab.key) === source) this.sources.delete(source.tab.key)
+  }
+}

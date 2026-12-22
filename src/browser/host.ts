@@ -1,12 +1,14 @@
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BrowserContext, Page } from 'playwright-core'
-import type { Notice } from '../notice/notice.js'
+import { fail, type Notice } from '../notice/notice.js'
 import { BrowserEngine, BrowserRefused, STOPPING } from './engine.js'
 import { Hidden } from './hidden.js'
 import { killBrowser, RunningBrowsers } from './left.js'
+import type { TabChannel, TabSink } from './live.js'
 import type { Step } from './steps.js'
 import { addressOf, Tab, type Look, type Shot } from './tab.js'
+import { watchPage } from './watch.js'
 
 export const TABS_EACH = 8
 /** A tab with no call for this long is closed. */
@@ -144,6 +146,29 @@ export class Browsers {
     })
   }
 
+  /**
+   * The tab's picture and a person's input into it (BTN-2208), beside the agent's calls: a call may take half a minute.
+   * A watched tab is not idle. Throws a notice for the person, not a word for the agent.
+   */
+  async watch(caller: Caller, name: string, sink: TabSink): Promise<TabChannel> {
+    const tab = (await this.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)
+    if (tab === undefined || tab.closed) throw fail('browser.noTab', { name })
+    tab.watchers++
+    let left = false
+    const leave = () => {
+      if (left) return
+      left = true
+      tab.watchers--
+      tab.usedAt = this.now()
+    }
+    try {
+      return await watchPage(tab.page, name, sink, leave)
+    } catch (error) {
+      leave()
+      throw tab.closed ? fail('browser.noTab', { name }) : error
+    }
+  }
+
   /** Every sign-in of the project on this machine goes: its browser is closed and its profile deleted. */
   async signOut(project: string): Promise<void> {
     if (!PROJECT.test(project)) return
@@ -162,7 +187,7 @@ export class Browsers {
         if (this.calls.has(`${project}/${owner}`)) continue
         const gone = this.goneFor(`${project}/${owner}`, live === undefined || live.has(owner.slice(owner.indexOf(':') + 1)))
         for (const [name, tab] of [...tabs]) {
-          if (!gone && !tab.closed && this.now() - tab.usedAt < IDLE_MS) continue
+          if (!gone && !tab.closed && (tab.watchers > 0 || this.now() - tab.usedAt < IDLE_MS)) continue
           tabs.delete(name)
           await tab.close()
         }

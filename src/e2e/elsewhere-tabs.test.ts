@@ -1,0 +1,89 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { recordReader, type RecordHead, type TabInput, type TabSink, type TabTarget } from '../browser/live.js'
+import type { Notice } from '../notice/notice.js'
+import { commitAndMerge, Gate } from './agent.fixture.js'
+import { Elsewhere } from './elsewhere.fixture.js'
+import { Harness, PROJECT_ID } from './service.fixture.js'
+import { scaled } from '../../test/slow-runner.js'
+
+/** A tab of a session on a machine elsewhere, watched from the page over the real link (BTN-2208); the browser is the test's. */
+describe('a watched tab of a machine elsewhere', { timeout: scaled(180_000) }, () => {
+  let run: Harness
+  let elsewhere: Elsewhere
+
+  beforeEach(() => {
+    run = new Harness()
+    run.forge = true
+    elsewhere = new Elsewhere(run)
+  })
+  afterEach(async () => {
+    await elsewhere.stop()
+    await run.stop()
+  })
+
+  const chain = () => run.service.dispatcher.state.active.find((each) => each.project === PROJECT_ID)
+  const address = (sessionId: string) => `http://${run.service.listen.host}:${run.service.listen.port}/api/tab/watch?session=${sessionId}&tab=main`
+
+  async function refusedWatch(sessionId: string): Promise<Notice | undefined> {
+    let said: Notice | undefined
+    void fetch(address(sessionId)).then(async (response) => (said = ((await response.json()) as { notice: Notice }).notice))
+    await run.until(() => said !== undefined, 'the watch refused', { step: 100 })
+    return said
+  }
+
+  it('shows the tab of a task there and takes the input, names why it cannot, and refuses once the task is closed', async () => {
+    const open = new Gate()
+    const merge = commitAndMerge('ABC-1.txt')
+    run.agent.script('ABC-1', async (turn) => {
+      await turn.park(open)
+      return merge(turn)
+    })
+    run.board.add('ABC-1')
+    await run.start(() => elsewhere.prepare())
+    const machine = await elsewhere.join()
+    await run.post('machines/connect', { project: PROJECT_ID, machine, clone: true })
+    await run.until(() => run.service.getState().jobs?.find((job) => job.kind === 'machine' && job.project === PROJECT_ID)?.done === true, 'the machine connected', { step: 500 })
+    const { machines } = await run.answer<{ machines: { id: string; own: boolean }[] }>('machines/pool', { project: PROJECT_ID })
+    await run.post('machines/enable', { project: PROJECT_ID, machine: machines.find((row) => row.own)!.id, enabled: false })
+    await run.startChain(PROJECT_ID)
+    const launch = () => run.agent.calls.find((call) => call.kind === 'launch' && call.task === 'ABC-1')
+    await run.until(() => launch() !== undefined && run.service.machineLink.network.holderOf(launch()!.sessionId) === machine, 'the machine holds the session')
+    const { sessionId } = launch()!
+
+    expect(await refusedWatch(sessionId)).toMatchObject({ code: 'browser.noTab', params: { name: 'main' } })
+    expect(await refusedWatch('11111111-1111-4111-8111-111111111111')).toMatchObject({ code: 'browser.noSession' })
+
+    const asked: TabTarget[] = []
+    const typed: TabInput[] = []
+    let sink: TabSink | undefined
+    let closed = 0
+    vi.spyOn(elsewhere.host.packages, 'watchTab').mockImplementation(async (tab, to) => {
+      asked.push(tab)
+      sink = to
+      return { input: (batch) => void typed.push(...batch), close: () => void closed++ }
+    })
+    const records: Array<RecordHead & { jpeg: string }> = []
+    const stop = new AbortController()
+    void fetch(address(sessionId), { signal: stop.signal }).then(async (response) => {
+      const read = recordReader((head, jpeg) => void records.push({ ...head, jpeg: Buffer.from(jpeg).toString() }))
+      for await (const chunk of response.body!) read(chunk)
+    }).catch(() => {})
+    await run.until(() => records.length === 1, 'the tab open', { step: 100 })
+    expect(asked).toEqual([{ project: PROJECT_ID, task: 'ABC-1', name: 'main' }])
+
+    void sink!.frame({ info: { width: 800, height: 600, scale: 1 }, jpeg: Buffer.from('a') })
+    await run.until(() => records.length === 2, 'the frame on the page', { step: 100 })
+    expect(records[1]).toEqual({ n: 1, info: { width: 800, height: 600, scale: 1 }, jpeg: 'a' })
+    const down: TabInput = { kind: 'mouse', type: 'down', x: 3, y: 4, button: 'left' }
+    expect(await run.answer('tab/input', { watch: records[0]!.watch, ack: 1, input: [down] })).toEqual({})
+    await run.until(() => typed.length === 1, 'the click on the machine', { step: 100 })
+    expect(typed).toEqual([down])
+    stop.abort()
+    await run.until(() => closed === 1, 'the tab let go', { step: 100 })
+    expect(typed[1]).toMatchObject({ kind: 'mouse', type: 'up', button: 'left' })
+
+    open.open()
+    await run.until(() => run.board.status('ABC-1') === 'Done' && chain() === undefined, 'ABC-1 done, the chain over', { limitMs: 10 * 60_000 })
+    expect(await refusedWatch(sessionId)).toMatchObject({ code: 'answer.closed' })
+  })
+})

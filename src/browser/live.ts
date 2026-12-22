@@ -1,0 +1,243 @@
+/**
+ * The live tab's channel (BTN-2208, `docs/browser/live.md`): what goes over it, the same on every leg — browser to
+ * machine, machine to hub, hub to page. The page's client reads it too, so nothing of Node here.
+ */
+import type { Notice } from '../notice/notice.js'
+
+export type MouseButton = 'left' | 'middle' | 'right' | 'back' | 'forward'
+
+/** A person's input, in the page's own CSS pixels. `mods` — Alt 1, Ctrl 2, Meta 4, Shift 8. */
+export type TabInput =
+  | { kind: 'mouse'; type: 'move' | 'down' | 'up'; x: number; y: number; button?: MouseButton; clicks?: number; mods?: number }
+  | { kind: 'wheel'; x: number; y: number; dx: number; dy: number; mods?: number }
+  /** `text` — what the key types; none for a key that types nothing. */
+  | { kind: 'key'; type: 'down' | 'up'; key: string; code: string; keyCode: number; text?: string; location?: number; repeat?: boolean; mods?: number }
+  | { kind: 'text'; text: string }
+  /** `points` — every finger still on the page. */
+  | { kind: 'touch'; type: 'start' | 'move' | 'end' | 'cancel'; points: TouchPoint[] }
+  | { kind: 'size'; width: number; height: number }
+
+export interface TouchPoint {
+  id: number
+  x: number
+  y: number
+}
+
+/** The page's visible part in its CSS pixels and its own zoom (a pinch), told with every frame. */
+export interface FrameInfo {
+  width: number
+  height: number
+  scale: number
+}
+
+export interface TabFrame {
+  info: FrameInfo
+  jpeg: Uint8Array
+}
+
+/** Whose tab and which one. */
+export interface TabTarget {
+  project: string
+  task?: string
+  chat?: string
+  name: string
+}
+
+/** Where a watched tab's frames go. `frame` resolves when the next one may come: until then only the newest is kept. */
+export interface TabSink {
+  frame(frame: TabFrame): Promise<void>
+  /** The tab or the way to it is gone; nothing comes after. */
+  ended(notice: Notice): void
+}
+
+export interface TabChannel {
+  input(batch: readonly TabInput[]): void
+  close(): void
+}
+
+/** The head of a record: `watch` — the watch's id, the page's first record; `end` — why it is over; none of them — a pulse. */
+export interface RecordHead {
+  watch?: string
+  n?: number
+  info?: FrameInfo
+  end?: Notice
+}
+
+const HEAD_BYTES = 8
+/** A longer record is no frame: the stream is not one of ours. */
+export const MAX_RECORD_BYTES = 8 * 1024 * 1024
+
+/** One record: the lengths of the head and of the picture, 4 bytes each, then both. */
+export function encodeRecord(head: RecordHead, jpeg: Uint8Array = new Uint8Array()): Uint8Array<ArrayBuffer> {
+  const text = new TextEncoder().encode(JSON.stringify(head))
+  const record = new Uint8Array(HEAD_BYTES + text.length + jpeg.length)
+  const lengths = new DataView(record.buffer)
+  lengths.setUint32(0, text.length)
+  lengths.setUint32(4, jpeg.length)
+  record.set(text, HEAD_BYTES)
+  record.set(jpeg, HEAD_BYTES + text.length)
+  return record
+}
+
+/** Reads records from pieces of a stream as they come; throws on what is not one. */
+export function recordReader(record: (head: RecordHead, jpeg: Uint8Array<ArrayBuffer>) => void): (chunk: Uint8Array) => void {
+  let chunks: Uint8Array[] = []
+  let size = 0
+  let wanted = HEAD_BYTES
+  const take = (): Uint8Array<ArrayBuffer> => {
+    const whole = new Uint8Array(size)
+    let at = 0
+    for (const chunk of chunks) {
+      whole.set(chunk, at)
+      at += chunk.length
+    }
+    chunks = []
+    size = 0
+    return whole
+  }
+  return (chunk) => {
+    chunks.push(chunk)
+    size += chunk.length
+    if (size < wanted) return
+    let rest = take()
+    for (;;) {
+      if (rest.length < HEAD_BYTES) {
+        wanted = HEAD_BYTES
+        break
+      }
+      const lengths = new DataView(rest.buffer, rest.byteOffset)
+      const head = lengths.getUint32(0)
+      const total = HEAD_BYTES + head + lengths.getUint32(4)
+      if (total > MAX_RECORD_BYTES) throw new Error(`a record of ${total} bytes is not a frame`)
+      if (rest.length < total) {
+        wanted = total
+        break
+      }
+      const parsed = JSON.parse(new TextDecoder().decode(rest.subarray(HEAD_BYTES, HEAD_BYTES + head))) as RecordHead
+      record(parsed, rest.slice(HEAD_BYTES + head, total))
+      rest = rest.subarray(total)
+    }
+    if (rest.length > 0) {
+      chunks = [rest]
+      size = rest.length
+    }
+  }
+}
+
+/**
+ * Adds to a queue not sent yet: a move replaces the move right before it and a wheel turn is added to one at the same
+ * place, so a slow way does not grow the queue; everything else keeps its place.
+ */
+export function queueInput(queue: TabInput[], next: TabInput): void {
+  const last = queue.at(-1)
+  if (last !== undefined && last.kind === next.kind) {
+    if (last.kind === 'wheel' && next.kind === 'wheel' && last.x === next.x && last.y === next.y && last.mods === next.mods) {
+      queue[queue.length - 1] = { ...next, dx: last.dx + next.dx, dy: last.dy + next.dy }
+      return
+    }
+    const moves = (last.kind === 'mouse' && next.kind === 'mouse') || (last.kind === 'touch' && next.kind === 'touch')
+    if (last.kind === 'size' || (moves && (last as { type: string }).type === 'move' && (next as { type: string }).type === 'move')) {
+      queue[queue.length - 1] = next
+      return
+    }
+  }
+  queue.push(next)
+}
+
+/** What a person holds down: a way that breaks off lets it all go, or the page would drag and repeat for good. */
+export class Held {
+  private readonly buttons = new Set<MouseButton>()
+  private readonly keys = new Map<string, Extract<TabInput, { kind: 'key' }>>()
+  private at = { x: 0, y: 0 }
+  private touched = false
+
+  note(input: TabInput): void {
+    if (input.kind === 'mouse') {
+      this.at = { x: input.x, y: input.y }
+      if (input.type === 'down') this.buttons.add(input.button ?? 'left')
+      else if (input.type === 'up') this.buttons.delete(input.button ?? 'left')
+    } else if (input.kind === 'key') {
+      if (input.type === 'down') this.keys.set(input.code, input)
+      else this.keys.delete(input.code)
+    } else if (input.kind === 'touch') this.touched = input.type !== 'cancel' && input.points.length > 0
+  }
+
+  /** The buttons held, as `MouseEvent.buttons` counts them. */
+  mask(): number {
+    return [...this.buttons].reduce((mask, button) => mask | BUTTON_BITS[button], 0)
+  }
+
+  /** One of the buttons held, for a move that drags. */
+  dragging(): MouseButton | undefined {
+    return this.buttons.values().next().value
+  }
+
+  /** The input that lets go of all of it; nothing is held after. */
+  release(): TabInput[] {
+    const ups: TabInput[] = [
+      ...[...this.keys.values()].map(({ key, code, keyCode, location }): TabInput => ({ kind: 'key', type: 'up', key, code, keyCode, ...(location !== undefined && { location }) })),
+      ...[...this.buttons].map((button): TabInput => ({ kind: 'mouse', type: 'up', ...this.at, button, clicks: 1 })),
+      ...(this.touched ? [{ kind: 'touch', type: 'cancel', points: [] } satisfies TabInput] : []),
+    ]
+    this.keys.clear()
+    this.buttons.clear()
+    this.touched = false
+    return ups
+  }
+}
+
+const BUTTON_BITS: Record<MouseButton, number> = { left: 1, right: 2, middle: 4, back: 8, forward: 16 }
+
+/** A click of the picture as a point of the page: `box` — where the picture is drawn, whatever its size and the screen's DPI. */
+export function pagePoint(info: FrameInfo, box: { left: number; top: number; width: number; height: number }, clientX: number, clientY: number): { x: number; y: number } {
+  const along = (at: number, start: number, shown: number, whole: number) => Math.min(Math.max(((at - start) * whole) / (shown || 1), 0), Math.max(whole - 1, 0))
+  return { x: along(clientX, box.left, box.width, info.width), y: along(clientY, box.top, box.height, info.height) }
+}
+
+export const MAX_BATCH = 500
+export const MAX_TEXT = 200_000
+const MIN_SIDE = 200
+const MAX_SIDE = 4_096
+const TYPES: Record<string, readonly string[]> = { mouse: ['move', 'down', 'up'], key: ['down', 'up'], touch: ['start', 'move', 'end', 'cancel'] }
+
+/** A batch of input as the page sent it; `undefined` — it is not one, and none of it is taken. */
+export function inputsOf(raw: unknown): TabInput[] | undefined {
+  if (!Array.isArray(raw) || raw.length > MAX_BATCH) return undefined
+  const inputs = raw.map(inputOf)
+  return inputs.includes(undefined) ? undefined : (inputs as TabInput[])
+}
+
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const isShort = (value: unknown): value is string => typeof value === 'string' && value.length <= 40
+const isPoint = (value: unknown): value is TouchPoint => {
+  const point = value as Partial<TouchPoint> | null
+  return typeof point === 'object' && point !== null && isNumber(point.id) && isNumber(point.x) && isNumber(point.y)
+}
+
+function inputOf(raw: unknown): TabInput | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined
+  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, points, width, height } = raw as Record<string, unknown>
+  if (typeof kind !== 'string' || (TYPES[kind] !== undefined && !TYPES[kind].includes(type as string))) return undefined
+  if (mods !== undefined && !isNumber(mods)) return undefined
+  const held = mods === undefined ? {} : { mods }
+  if (kind === 'mouse') {
+    if (!isNumber(x) || !isNumber(y) || (button !== undefined && !Object.hasOwn(BUTTON_BITS, button as string)) || (clicks !== undefined && !isNumber(clicks))) return undefined
+    return { kind, type: type as 'move', x, y, ...(button !== undefined && { button: button as MouseButton }), ...(clicks !== undefined && { clicks }), ...held }
+  }
+  if (kind === 'wheel') return isNumber(x) && isNumber(y) && isNumber(dx) && isNumber(dy) ? { kind, x, y, dx, dy, ...held } : undefined
+  if (kind === 'key') {
+    if (!isShort(key) || !isShort(code) || !isNumber(keyCode) || (text !== undefined && !isShort(text)) || (location !== undefined && !isNumber(location))) return undefined
+    return { kind, type: type as 'down', key, code, keyCode, ...(text !== undefined && { text }), ...(location !== undefined && { location }), ...(repeat === true && { repeat }), ...held }
+  }
+  if (kind === 'text') return typeof text === 'string' && text.length <= MAX_TEXT ? { kind, text } : undefined
+  if (kind === 'touch') {
+    if (!Array.isArray(points) || points.length > 10 || !points.every(isPoint)) return undefined
+    return { kind, type: type as 'start', points: points.map((point) => ({ id: point.id, x: point.x, y: point.y })) }
+  }
+  if (kind === 'size') {
+    if (!isNumber(width) || !isNumber(height)) return undefined
+    const side = (value: number) => Math.round(Math.min(Math.max(value, MIN_SIDE), MAX_SIDE))
+    return { kind, width: side(width), height: side(height) }
+  }
+  return undefined
+}

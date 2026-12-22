@@ -6,6 +6,7 @@ import { AccountIdentities } from '../limits/identity.js'
 import { accountTie, type AccountTie } from '../limits/polls.js'
 import { MachineEnd, type FolderMarks, type HubTransport } from '../link/machine.js'
 import type { MachineStore } from '../link/machine-store.js'
+import type { CarryTab } from '../link/tab-line.js'
 import type { MachineAbout, VersionRefusal } from '../link/protocol.js'
 import { accountsHere, freeMissing } from '../machine/account-here.js'
 import { NO_SIGN_IN } from '../agent/providers.js'
@@ -45,6 +46,8 @@ export interface MachineSideOptions {
   update?: MachineServices['update']
   /** The folders of projects of a machine elsewhere (BTN-2126). */
   roots?: MachineServices['roots']
+  /** The way of a watched tab to the hub, apart from `transport` (BTN-2208): a machine elsewhere only. */
+  tabs?: CarryTab
   heartbeatMs?: number
   /** The hub's brief changed: what follows it (the memory folders, BTN-1648) applies it. */
   briefed?: () => void
@@ -176,6 +179,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     checkouts: () => void checkouts.check(),
     ...(options.update !== undefined && { update: options.update }),
     ...(options.roots !== undefined && { roots: options.roots }),
+    ...(options.tabs !== undefined && { tabs: options.tabs }),
   })
   const runner: MachineRunner = new MachineRunner(scopedDeps({
     local,

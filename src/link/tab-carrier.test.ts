@@ -1,0 +1,180 @@
+import type { Server } from 'node:https'
+import type { AddressInfo } from 'node:net'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { TabFrame, TabInput, TabSink } from '../browser/live.js'
+import { fail, notice, type Notice } from '../notice/notice.js'
+import { createCertificate } from './cert.js'
+import { HubEnd } from './hub.js'
+import { createHubServer } from './hub-server.js'
+import { MemoryHubStore } from './link.fixture.js'
+import { httpsTransport, joinHub } from './machine-transport.js'
+import { API_VERSION, isRefusal, parseToken, type ConnectionToken, type MachineAbout } from './protocol.js'
+import { TabDoor } from './tab-door.js'
+import { httpsTabs } from './tab-line.js'
+
+const ABOUT: MachineAbout = {
+  host: 'example-laptop', os: 'linux 6.8.0', evenKeel: '0.4.0', node: '24.11.0', git: '2.47.0', agents: {}, gitUser: false, root: null,
+}
+const HEARTBEAT = 60
+const click: TabInput = { kind: 'mouse', type: 'down', x: 5, y: 6, button: 'left' }
+const frame = (name: string): TabFrame => ({ info: { width: 800, height: 600, scale: 1 }, jpeg: Buffer.from(name) })
+
+const until = async (holds: () => boolean, what: string) => {
+  for (let waited = 0; !holds(); waited += 10) {
+    if (waited > 10_000) throw new Error(`timed out waiting for ${what}`)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
+
+const closers: Array<() => unknown> = []
+afterEach(async () => {
+  for (const close of closers.splice(0).reverse()) await close()
+})
+
+/** The hub's door over real HTTPS with one machine connected to it. */
+async function bench(openMs?: number) {
+  const store = new MemoryHubStore()
+  const certificate = await createCertificate()
+  const tabs = new TabDoor(openMs)
+  const hub = new HubEnd({ store, log: () => {}, handlers: { event: () => {}, snapshot: () => {}, offline: (machine) => tabs.drop(machine) } })
+  const server: Server = createHubServer({ hub, certificate, log: () => {}, tabs, heartbeatMs: HEARTBEAT })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  closers.push(async () => {
+    hub.stop()
+    server.closeAllConnections()
+    await new Promise((resolve) => server.close(resolve))
+  })
+  const url = `https://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const invite = await hub.invite('example-laptop', url, certificate.fingerprint)
+  const token = (await joinHub(parseToken(invite.line)!, ABOUT)) as ConnectionToken
+  if (isRefusal(token)) throw new Error('refused')
+  let online = false
+  const link = httpsTransport(token, { log: () => {} }).open(
+    { api: API_VERSION, host: 'example-laptop', lastCommand: 0 },
+    { opened: () => {}, bytes: () => {}, frame: () => void (online = true), closed: () => {} },
+  )
+  closers.push(() => link.close())
+  await until(() => online, 'the machine online')
+  return { hub, tabs, token, server, machine: invite.machine, link }
+}
+
+/** The machine's tab: what was typed, whether it is closed, and the sink of its frames. */
+function machineTab() {
+  const seen = { typed: [] as TabInput[], closed: 0, sink: undefined as TabSink | undefined }
+  return {
+    seen,
+    watch: async (sink: TabSink) => {
+      seen.sink = sink
+      return { input: (batch: readonly TabInput[]) => void seen.typed.push(...batch), close: () => void seen.closed++ }
+    },
+  }
+}
+
+function hubSink() {
+  const got: string[] = []
+  const ends: Notice[] = []
+  return { got, ends, sink: { frame: async (shown: TabFrame) => void got.push(Buffer.from(shown.jpeg).toString()), ended: (why: Notice) => void ends.push(why) } }
+}
+
+describe('a watched tab over HTTPS', () => {
+  it('carries frames up and input down in their order, and ends the tab when the hub closes', async () => {
+    const { tabs, token, machine } = await bench()
+    const [tab, page] = [machineTab(), hubSink()]
+    const channel = await tabs.open(machine, 'main', page.sink, (id) => httpsTabs(token, { heartbeatMs: HEARTBEAT })(id, tab.watch))
+    for (const name of ['a', 'b', 'c']) await tab.seen.sink!.frame(frame(name))
+    expect(page.got).toEqual(['a', 'b', 'c'])
+    channel.input([click])
+    channel.input([{ ...click, type: 'up' } as TabInput, { kind: 'text', text: 'привет' }])
+    await until(() => tab.seen.typed.length === 3, 'the input')
+    expect(tab.seen.typed).toEqual([click, { ...click, type: 'up' }, { kind: 'text', text: 'привет' }])
+    // Past two pulses the stream is still open: the hub's pings hold it.
+    await new Promise((resolve) => setTimeout(resolve, HEARTBEAT * 4))
+    expect(tab.seen.closed).toBe(0)
+    channel.close()
+    await until(() => tab.seen.closed === 1, 'the tab let go')
+    expect(page.ends).toEqual([])
+  })
+
+  it('goes on after the hub closed the idle connection of the frames', async () => {
+    const { tabs, token, machine, server } = await bench()
+    server.keepAliveTimeout = 30
+    const [tab, page] = [machineTab(), hubSink()]
+    await tabs.open(machine, 'main', page.sink, (id) => httpsTabs(token, { heartbeatMs: 1_000 })(id, tab.watch))
+    await tab.seen.sink!.frame(frame('a'))
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+    await tab.seen.sink!.frame(frame('b'))
+    expect(page.got).toEqual(['a', 'b'])
+  })
+
+  it('holds the next frame back until the hub took the one before', async () => {
+    const { tabs, token, machine } = await bench()
+    const tab = machineTab()
+    let take!: () => void
+    const sink: TabSink = { frame: () => new Promise((resolve) => (take = resolve)), ended: () => {} }
+    await tabs.open(machine, 'main', sink, (id) => httpsTabs(token)(id, tab.watch))
+    let gone = false
+    void tab.seen.sink!.frame(frame('a')).then(() => (gone = true))
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(gone).toBe(false)
+    take()
+    await until(() => gone, 'the frame taken')
+  })
+
+  it('tells the hub why the tab is over', async () => {
+    const { tabs, token, machine } = await bench()
+    const [tab, page] = [machineTab(), hubSink()]
+    await tabs.open(machine, 'main', page.sink, (id) => httpsTabs(token)(id, tab.watch))
+    const why = notice('browser.tabClosed', { name: 'main' })
+    tab.seen.sink!.ended(why)
+    await until(() => page.ends.length > 0, 'the end')
+    expect(page.ends).toEqual([why])
+  })
+
+  it('ends on both sides when the machine loses its link', async () => {
+    const { tabs, token, machine, link } = await bench()
+    const [tab, page] = [machineTab(), hubSink()]
+    await tabs.open(machine, 'main', page.sink, (id) => httpsTabs(token)(id, tab.watch))
+    link.close()
+    tabs.drop(machine)
+    await until(() => tab.seen.closed === 1, 'the tab let go')
+    expect(page.ends).toMatchObject([{ code: 'browser.channelLost' }])
+  })
+
+  it('lets the tab go when the hub is silent for two pulses', async () => {
+    const { tabs, token, machine } = await bench()
+    const tab = machineTab()
+    await tabs.open(machine, 'main', hubSink().sink, (id) => httpsTabs(token, { heartbeatMs: 10 })(id, tab.watch))
+    await until(() => tab.seen.closed === 1, 'the tab let go')
+  })
+
+  it('gives the machine’s own refusal, and says the picture did not come when it stays silent', async () => {
+    const { tabs, machine } = await bench(50)
+    await expect(tabs.open(machine, 'main', hubSink().sink, () => Promise.reject(new Error('no tab')))).rejects.toThrow('no tab')
+    await expect(tabs.open(machine, 'main', hubSink().sink, () => new Promise(() => {}))).rejects.toMatchObject({ notice: { code: 'browser.noPicture' } })
+  })
+
+  it('gives the reason the machine does not show the tab, though its stream closes before its answer comes', async () => {
+    const { tabs, machine, token } = await bench()
+    const page = hubSink()
+    const opening = tabs.open(machine, 'main', page.sink, async (id) => {
+      const refusal = await httpsTabs(token)(id, () => Promise.reject(fail('browser.noTab', { name: 'main' }))).catch((error: unknown) => error)
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      throw refusal
+    })
+    await expect(opening).rejects.toMatchObject({ notice: { code: 'browser.noTab', params: { name: 'main' } } })
+  })
+
+  it('refuses a channel nobody waits for, before the tab is looked at', async () => {
+    const { token } = await bench()
+    const tab = machineTab()
+    await expect(httpsTabs(token)('00000000-0000-4000-8000-000000000000', tab.watch)).rejects.toThrow('409')
+    expect(tab.seen.sink).toBeUndefined()
+  })
+
+  it('refuses a channel of another machine', async () => {
+    const { tabs, token } = await bench()
+    const tab = machineTab()
+    await expect(tabs.open('another', 'main', hubSink().sink, (id) => httpsTabs(token)(id, tab.watch))).rejects.toThrow('409')
+    expect(tab.seen.sink).toBeUndefined()
+  })
+})

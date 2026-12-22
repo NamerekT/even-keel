@@ -483,6 +483,8 @@ export interface ServerDeps {
   transcriptImage: (sessionId: string, tool: string, index: number, signal?: AbortSignal) => Promise<TaskFile | undefined>
   /** The arguments and output of call `tool` for the chat's opened call (BTN-2079); `undefined` — no such call. */
   callIo: (sessionId: string, tool: string, query: CallIoQuery, signal?: AbortSignal) => Promise<CallIo | undefined>
+  /** The live pictures of the sessions' tabs and a person's input into them (BTN-2208, `docs/browser/live.md`); without it their routes answer 404. */
+  tabs?: import('./server-tab.js').TabRoutes
   /** A file the user sent the session, by its name; `undefined` — the transcript names no such file or it is gone. */
   inboxFile: (sessionId: string, name: string, signal?: AbortSignal) => Promise<TaskFile | undefined>
   /** File `index` the session sent the user by call `tool` (`SendUserFile`); `undefined` — no such file, outside its folders, or gone. */

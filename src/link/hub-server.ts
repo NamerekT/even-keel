@@ -5,10 +5,12 @@ import type { HubEnd } from './hub.js'
 import { isNonce } from './join-code.js'
 import type { JoinRequests } from './join-requests.js'
 import {
-  CREDENTIALS_PATH, EVENTS_PATH, GIT_PATH, HOOK_PATH, JOIN_PATH, MAX_BODY_BYTES, MCP_PATH, REQUEST_ANSWER_PATH, REQUEST_PATH, SNAPSHOT_PATH, STREAM_PATH, TALLY_PATH, isAbout, isRefusal, megabytes,
+  CREDENTIALS_PATH, EVENTS_PATH, GIT_PATH, HOOK_PATH, JOIN_PATH, MAX_BODY_BYTES, MCP_PATH, REQUEST_ANSWER_PATH, REQUEST_PATH, SNAPSHOT_PATH, STREAM_PATH, TAB_FRAME_PATH, TAB_PATH, TALLY_PATH, isAbout, isRefusal, megabytes,
   type CredentialsPost, type EventsPost, type GitPost, type Frame, type HookPost, type JoinPost, type MachineHello, type McpPost, type Refusal, type RequestAnswerPost, type RequestPost,
   type SnapshotPost, type TallyPost,
 } from './protocol.js'
+import type { TabDoor } from './tab-door.js'
+import { frameChannel, tabFrame, tabStream } from './tab-server.js'
 
 /** An MCP call carries the files a session attaches, each up to the attachment limit, as base64. */
 const MAX_MCP_BYTES = 256 * 1024 * 1024
@@ -20,6 +22,10 @@ export interface HubServerOptions {
   maxBodyBytes?: number
   /** The machines asking to join by the address (BTN-1620); none — the door takes only connection strings. */
   requests?: Pick<JoinRequests, 'ask' | 'answer'>
+  /** The watched tabs of machines (BTN-2208); none — their paths are not known here. */
+  tabs?: TabDoor
+  /** The pulse of a watched tab's stream; the link's own by default (tests). */
+  heartbeatMs?: number
 }
 
 /** The status a refusal travels under: the machine reads the body, a person reading a proxy's log reads this. */
@@ -37,7 +43,7 @@ class BadRequest extends Error {
   }
 }
 
-async function bodyOf(request: IncomingMessage, limit: number): Promise<unknown> {
+async function bytesOf(request: IncomingMessage, limit: number): Promise<Buffer> {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of request as AsyncIterable<Buffer>) {
@@ -45,8 +51,13 @@ async function bodyOf(request: IncomingMessage, limit: number): Promise<unknown>
     if (size > limit) throw new BadRequest(413, 'the body is too large')
     chunks.push(chunk)
   }
+  return Buffer.concat(chunks)
+}
+
+async function bodyOf(request: IncomingMessage, limit: number): Promise<unknown> {
+  const bytes = await bytesOf(request, limit)
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown
+    return JSON.parse(bytes.toString('utf8')) as unknown
   } catch {
     throw new BadRequest(400, 'the body is not JSON')
   }
@@ -194,8 +205,17 @@ export function createHubServer(options: HubServerOptions): Server {
     const handled = (async () => {
       const asking = path === REQUEST_PATH || path === REQUEST_ANSWER_PATH
       const known = [STREAM_PATH, EVENTS_PATH, SNAPSHOT_PATH, MCP_PATH, HOOK_PATH, TALLY_PATH, CREDENTIALS_PATH, GIT_PATH, JOIN_PATH].includes(path)
-      if (!known && !(asking && options.requests !== undefined)) throw new BadRequest(404, 'no such path')
+      const { tabs } = options
+      const ofTab = tabs !== undefined && (path === TAB_PATH || path === TAB_FRAME_PATH)
+      if (!known && !ofTab && !(asking && options.requests !== undefined)) throw new BadRequest(404, 'no such path')
       if (request.method !== 'POST') throw new BadRequest(405, 'POST only')
+      if (ofTab && path === TAB_FRAME_PATH) {
+        const channel = frameChannel(tabs, request)
+        if (channel === undefined) return refuse(response, { refused: 'connection' })
+        const taken = await tabFrame(tabs, channel, await bytesOf(request, limit))
+        if (taken === undefined) throw new BadRequest(400, 'not a frame of a tab')
+        return answerOf(response, taken ? {} : { refused: 'connection' })
+      }
       // Nobody's body is read before the door knows them (BTN-1873): the socket closes on the rest unread.
       if (!asking && !(await options.hub.admitted(request.headers.authorization, path === JOIN_PATH))) return refuse(response, { refused: 'token' })
       if (asking && askingReads >= MAX_ASKING_READS) {
@@ -205,6 +225,13 @@ export function createHubServer(options: HubServerOptions): Server {
         throw new BadRequest(503, 'too many requests at once')
       }
       if (path === STREAM_PATH) return stream(options, request, response, limit)
+      if (ofTab) {
+        const asked = await bodyOf(request, REQUEST_BODY_BYTES)
+        if (!isObject(asked) || typeof asked.channel !== 'string') throw new BadRequest(400, 'not a channel of a tab')
+        const { heartbeatMs } = options
+        if (!(await tabStream({ hub: options.hub, tabs, ...(heartbeatMs !== undefined && { heartbeatMs }) }, asked.channel, request, response))) answerOf(response, { refused: 'connection' })
+        return
+      }
       if (asking) {
         const asked = await askedOf(request)
         if (path === REQUEST_ANSWER_PATH) return answerOf(response, options.requests!.answer(requestAnswerOf(asked)))

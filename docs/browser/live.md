@@ -1,0 +1,64 @@
+# A session's tab live: the picture and a person's input (BTN-2208)
+
+A person looks at a tab of a session's browser ([browser.md](../browser.md)) and clicks and types in it from the page of Even Keel, whatever machine the browser is on. This is the way of the frames and of the input; the panel on the page is not built yet, it takes `watchTab` of `web/src/live/tab.ts`.
+
+## Why a way of its own
+
+The link's events and commands are numbered and kept until they are confirmed, its posts end at 8 MB. A late frame is of no use to anybody, and a click sent again after a break may order something twice. So nothing here is numbered for a repeat, kept or sent again.
+
+## The legs
+
+| Leg | Frames | Input |
+| --- | --- | --- |
+| browser → machine, `watchPage` (`src/browser/watch.ts`) | `Page.startScreencast` in a CDP session of its own, JPEG at quality 60 | `Input.*` one after another |
+| machine → hub, `httpsTabs` (`src/link/tab-line.ts`), `TabDoor` (`tab-door.ts`, `tab-server.ts`) | one post a frame to `/link/tab/frame`, over one connection kept open; the answer asks for the next | events of the answer to the machine's `/link/tab` |
+| hub → page, `TabWatches` (`src/service/tab-watches.ts`), `src/server-tab.ts`, `watchTab` | the body of `GET /api/tab/watch?session=…&tab=…` | `POST /api/tab/input` with `{watch, ack?, input?}` |
+
+- **The hub's own machine** has no middle leg: the hub watches the tab itself.
+- **A machine elsewhere** gets the service command `browser.watch(tab, channel)` over the link and opens the channel from its side, as everything on the link: with the pinned certificate, or through a proxy with TLS. The hub answers a channel only to the machine it asked, and a frame only under the `Authorization` that opened it, checked before the body is read.
+- **A record** of the frames is the same on every leg (`encodeRecord`, `recordReader` in `src/browser/live.ts`): the lengths of a JSON head and of the JPEG, 4 bytes each, then both. The head is `{watch}` first on the page's leg, `{n, info}` with a picture, `{end}` with the reason as a notice, `{}` as a pulse.
+
+## One frame on the way
+
+Each leg has one unconfirmed frame at most, and keeps only the newest of those that came meanwhile: memory does not grow, and a slow viewer sees the present, not a queue.
+
+- The browser is confirmed at once: Chromium drops frames past a few unconfirmed ones, the last too.
+- The page confirms a frame with `ack` once it has drawn it (`onFrame` resolved). The hub takes the next one from the machine when some viewer took this one, or after `FRAME_WAIT_MS` (100 ms).
+- A viewer that confirms nothing for `ACK_MS` (20 s) is let go.
+
+## No viewer, no stream
+
+- A tab is watched once however many pages look at it (`WatchedTab.key`): two viewers are one stream from the machine. The last one to leave ends the screencast.
+- A hidden browser tab is no viewer: `watchTab` closes its stream and opens it again when the page shows.
+- A watched tab does not close for idleness.
+
+## Input
+
+- The points are the page's own CSS pixels. `pagePoint(info, box, clientX, clientY)` makes them of a click on the picture: every frame carries the size of the page's visible part and its zoom, so neither the panel's size nor the screen's DPI matters.
+- The order is kept: one post at a time. What waits is merged only where nothing is lost: a move replaces the move right before it, a wheel turn is added to the one before at the same place.
+- **After a break the waiting input is dropped**, and the hub, the machine and the browser each let go of the held button, key and finger on their own (`Held`), so a page does not drag for good.
+- `size` sets the size of the page and stays after the person left, for the session too. `watchTab` sends the last one again after it connected anew.
+- A text longer than `MAX_TEXT` goes in pieces.
+
+## Who may look
+
+`tabPlace` (`src/service/tab-place.ts`) answers before the first frame, by the rule of the session's chat: the session is one Even Keel started, of a task not closed or of a project chat; otherwise `answer.closed` or `browser.noSession`. The request itself passes the page's guard. The input is taken only from the device that opened the watch. A device signed out loses its stream with its events (`EventHub.alongside`).
+
+A machine of another API version never joins the link, so its tab is refused at once with `browser.machineOld`; one that is away, with `browser.machineOffline`; one that does not open the channel in 10 s, with `browser.noPicture`. A machine that cannot show the tab says why over the channel, before it closes it.
+
+## The page's module
+
+`watchTab({session, tab, onFrame, onState})` gives `{input, retry, close}`. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.
+
+A browser holds six connections to one host over HTTP/1.1: a page has its events open, and each watched tab holds one more and takes up to two for a moment. Several windows with tabs may reach the limit, and then the whole page waits; a panel should watch one tab at a time.
+
+## Measured
+
+2026-12-22, Windows, Node.js 26, the real headless shell, a page of 1280×800, the client `watchTab` in Node.js. From the click to the frame that shows it at the client, 60 clicks; the drawing on a screen is not in it.
+
+| Way | Click to frame, median | 95 % | Moving page | Traffic of it |
+| --- | --- | --- | --- | --- |
+| the hub's own machine | 10.4 ms | 13.6 ms | 60 frames/s | 25 Mbit/s |
+| a link of two processes, HTTPS on loopback | 10.6 ms | 12.2 ms | 60 frames/s | 25 Mbit/s |
+
+The moving page is a heavy case, a canvas redrawn 60 times a second with frames of 54 KB; a still page sends nothing but a pulse each 20 s. With a second viewer the machine sent 28 Mbit/s, not 50. A slower network gets fewer frames, not a delay.

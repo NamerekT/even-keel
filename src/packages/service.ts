@@ -2,6 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { SessionPlugin, SessionStart } from '../agent/contract.js'
 import type { Browsers } from '../browser/host.js'
+import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
 import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
 import type { ServerOverride } from '../link/view.js'
 import { readsFileMemory } from '../memory/mcp.js'
@@ -78,7 +79,7 @@ export interface PackagesDeps {
   /** Even Keel's own memory server, answered by the hub's gateway (BTN-1029). */
   memory?: LocalMcp
   /** The browsers of this machine and the server its gateway answers with (BTN-2207); closed with the packages. */
-  browser?: { mcp: LocalMcp; host: Pick<Browsers, 'want' | 'problem' | 'signOut' | 'close'> }
+  browser?: { mcp: LocalMcp; host: Pick<Browsers, 'want' | 'problem' | 'signOut' | 'watch' | 'close'> }
   port: number
   log: (line: string) => void
   /** The view or what a project is held on changed. */
@@ -186,6 +187,12 @@ export class Packages {
   /** Every sign-in of the project in this machine's browser goes (BTN-2207). */
   async signOutBrowser(project: string): Promise<void> {
     await this.deps.browser?.host.signOut(project)
+  }
+
+  /** The picture of a session's tab in this machine's browser and a person's input into it (BTN-2208). */
+  async watchTab(tab: TabTarget, sink: TabSink): Promise<TabChannel> {
+    if (this.deps.browser === undefined) throw fail('browser.noTab', { name: tab.name })
+    return this.deps.browser.host.watch(tab, tab.name, sink)
   }
 
   /**
