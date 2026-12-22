@@ -679,6 +679,8 @@ export const noticesRu: NoticeTexts = {
   'machine.commandRefused': (p) =>
     `машина отказалась выполнять ${p.command}: ${p.reason === 'project' ? 'она не соглашалась обслуживать этот проект' : 'папка вне согласованных для проекта'}`,
   'machine.commandInterrupted': (p) => `машина остановилась посреди ${p.command} и не выполняет её повторно`,
+  'machine.commandUndelivered': (p) =>
+    `${p.size} не дошли до машины с ${p.command}: связь каждый раз обрывалась, повторно они не отправляются`,
   'machine.answerTooLarge': (p) =>
     `ответ машины весит ${p.size} — больше предела связи ${p.limit}, до хаба он не дойдёт`,
   'machine.lockLost': (p) => `машина пропала со связи посреди ${p.command}; синхронизация main повторится, когда она вернётся`,

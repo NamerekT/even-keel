@@ -241,7 +241,7 @@ describe("the chain of a machine pool's project", { timeout: scaled(180_000) }, 
           ...transport,
           open: (hello, sink) => {
             if (silent) return { close: () => {} }
-            const stream = transport.open(hello, { opened: () => sink.opened(), frame: (frame) => (silent ? undefined : sink.frame(frame)), closed: (refusal) => sink.closed(refusal) })
+            const stream = transport.open(hello, { opened: () => sink.opened(), bytes: () => (silent ? undefined : sink.bytes()), frame: (frame) => (silent ? undefined : sink.frame(frame)), closed: (refusal) => sink.closed(refusal) })
             return { close: () => (silent ? undefined : stream.close()) }
           },
           events: (post) => cut(() => transport.events(post)),

@@ -16,6 +16,13 @@ export const MISSED_PULSES = 2
 export const RECONNECT_FIRST_MS = 1_000
 export const RECONNECT_MAX_MS = 30_000
 
+/**
+ * A command of this many bytes or more goes at the start of at most `COMMAND_TRIES` connections; the next one gives it
+ * up (EKR-240), or a frame the machine cannot take would hold every command behind it for good.
+ */
+export const LARGE_COMMAND_BYTES = 1024 * 1024
+export const COMMAND_TRIES = 3
+
 /** The paths of the hub's server for machines, under the address of the connection token. */
 export const STREAM_PATH = '/link/stream'
 export const EVENTS_PATH = '/link/events'

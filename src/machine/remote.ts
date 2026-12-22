@@ -5,7 +5,7 @@ import type { HandoffSession } from '../chain/relay.js'
 import { BRIEF_COMMAND, runsStamp, type HubBrief } from './brief.js'
 import { LIMITS_PLAN_COMMAND, type LimitsPlan } from '../limits/polls.js'
 import type { HubHandlers } from '../link/hub.js'
-import { FAILED_EVENT, INTERRUPTED_EVENT, REFUSED_EVENT, type Command, type MachineEvent } from '../link/protocol.js'
+import { FAILED_EVENT, INTERRUPTED_EVENT, REFUSED_EVENT, megabytes, type Command, type MachineEvent } from '../link/protocol.js'
 import { asNotice, fail, NoticeError, type Notice } from '../notice/notice.js'
 import type { TaskRun } from '../sessions/runs.js'
 import type { AssignedTask } from '../tracker/source.js'
@@ -338,6 +338,9 @@ export class RemoteMachine {
         this.deps.changed?.()
       },
       event: (machine, event) => (this.mine(machine) ? this.event(event) : undefined),
+      undelivered: (machine, { seq, bytes }) => {
+        if (this.mine(machine)) this.settle(seq, 'the end of the tries', { error: (type) => fail('machine.commandUndelivered', { command: type, size: megabytes(bytes) }) })
+      },
     }
   }
 

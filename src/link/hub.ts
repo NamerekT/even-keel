@@ -2,9 +2,9 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { HubStore, MachineRecord } from './hub-store.js'
 import {
-  API_VERSION, HEARTBEAT_MS, INVITE_MS, MISSED_PULSES, STREAM_FLOWS_EVENT, credentialsOf, encodeToken,
+  API_VERSION, COMMAND_TRIES, HEARTBEAT_MS, INVITE_MS, LARGE_COMMAND_BYTES, MISSED_PULSES, STREAM_FLOWS_EVENT, credentialsOf, encodeToken, megabytes,
   type Command, type EventsAnswer, type EventsPost, type Frame, type HookAnswer, type HookPost, type HookRequest, type JoinAnswer, type JoinPost, type MachineAbout, type MachineEvent, type MachineHello, type McpAnswer, type McpPost,
-  type McpRequest, type Refusal, type SnapshotPost, type TallyAnswer, type TallyPost, type CredentialsAnswer, type CredentialsPost, type GitAnswer, type GitPost, type GitRequest,
+  type McpRequest, type NumberedCommand, type Refusal, type SnapshotPost, type TallyAnswer, type TallyPost, type CredentialsAnswer, type CredentialsPost, type GitAnswer, type GitPost, type GitRequest,
 } from './protocol.js'
 
 /** A connection string just issued: the line is shown once, the hub keeps only the hash of its secret. */
@@ -20,6 +20,13 @@ export interface FrameSink {
   close(): void
 }
 
+/** A command given up: its number, type and size on the wire. */
+export interface Undelivered {
+  seq: number
+  type: string
+  bytes: number
+}
+
 export interface HubHandlers {
   /** One event of a machine, once: a throw leaves it untaken and the machine sends it again. */
   event(machine: string, event: MachineEvent): Promise<void> | void
@@ -29,6 +36,8 @@ export interface HubHandlers {
   online?(machine: string): void
   /** The connection is gone: the stream closed, two pulses were missed, a newer connection took its place or the token was revoked. */
   offline?(machine: string): void
+  /** A large command the machine did not take in `COMMAND_TRIES` connections in a row is not sent again (EKR-240). */
+  undelivered?(machine: string, command: Undelivered): void
   /** A session's request to an MCP server of the hub, carried by the machine's gateway (BTN-990). */
   mcp?(machine: string, request: McpRequest): Promise<McpAnswer>
   /** A session's hook asking the hub's page, carried from the machine's receiver (BTN-1260). */
@@ -101,6 +110,8 @@ export class HubEnd {
    * handshake without it or the machine's `link.flowing`. In memory only: a hub started anew hears it at the next one.
    */
   private readonly heldSince = new Map<string, number>()
+  /** By machine, the command its last connections began with and how many of them (`resent`). In memory only. */
+  private readonly heads = new Map<string, { seq: number; tries: number }>()
   private readonly queues = new Map<string, Promise<unknown>>()
   /** By machine and number, the events set aside whose handler runs (`HubOptions.aside`). */
   private readonly asides = new Set<string>()
@@ -178,6 +189,7 @@ export class HubEnd {
     await this.queued(machine, async () => {
       await this.options.store.revoke(machine, this.now())
       this.heldSince.delete(machine)
+      this.heads.delete(machine)
       this.drop(machine)
     })
   }
@@ -247,7 +259,7 @@ export class HubEnd {
       this.opening.delete(live)
       this.live.set(machine, live)
       this.watch(machine, live)
-      for (const command of await store.commandsAfter(machine, hello.lastCommand)) sink.send({ kind: 'command', command })
+      for (const command of await this.resent(machine, hello)) sink.send({ kind: 'command', command })
       this.options.handlers.online?.(machine)
     }).catch((error: unknown) => {
       this.options.log(`link: the stream of machine ${machine} is closed, its handshake failed: ${error instanceof Error ? error.message : String(error)}`)
@@ -263,6 +275,36 @@ export class HubEnd {
         if (this.live.get(machine) === live) this.drop(machine)
       },
     }
+  }
+
+  /**
+   * The commands a new connection begins with. The machine takes them in order, so only the first can hold the rest: a
+   * large one that was first at `COMMAND_TRIES` connections in a row is dropped and its caller told. A small one is
+   * kept, as is everything behind a proxy that holds the stream: there it is the way that carries nothing.
+   */
+  private async resent(machine: string, hello: MachineHello): Promise<NumberedCommand[]> {
+    const { store, handlers, log } = this.options
+    const commands = await store.commandsAfter(machine, hello.lastCommand)
+    if (hello.held === true) return commands
+    const [first, ...rest] = commands
+    if (first === undefined) {
+      this.heads.delete(machine)
+      return commands
+    }
+    const last = this.heads.get(machine)
+    const tries = last?.seq === first.seq ? last.tries : 0
+    const bytes = tries < COMMAND_TRIES ? 0 : Buffer.byteLength(JSON.stringify(first))
+    if (bytes < LARGE_COMMAND_BYTES) {
+      this.heads.set(machine, { seq: first.seq, tries: tries + 1 })
+      return commands
+    }
+    const { seq, type } = first
+    await store.dropCommands(machine, seq)
+    log(`link: command ${seq} (${type}) of ${megabytes(bytes)} is given up: machine ${machine} did not take it in ${COMMAND_TRIES} connections in a row, and the commands behind it waited`)
+    if (rest[0] === undefined) this.heads.delete(machine)
+    else this.heads.set(machine, { seq: rest[0].seq, tries: 1 })
+    handlers.undelivered?.(machine, { seq, type, bytes })
+    return rest
   }
 
   /** The machine's events and its pulse: an event at or below the last taken number is a repeat and is dropped. */
