@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n/index.js'
 import { useBackdropClose } from './backdrop.js'
@@ -10,17 +10,26 @@ import './chunkWait.css'
 /** The size of the window a placeholder stands for: the task card, the transcript or chat window, a wide or a narrow dialog. */
 export type ChunkWaitSize = 'card' | 'window' | 'wide' | 'narrow'
 
+export interface ChunkWaitProps {
+  size: ChunkWaitSize
+  label: string
+  onClose: () => void
+  onBack?: () => void
+}
+
 /**
- * The `Suspense` fallback of a lazy window: a modal of the window's size with the loader, open at once while its
- * chunk is fetched. Escape, the cross and the backdrop close it as they would close the window; a phone's back gesture
- * goes to `onBack` where the window has one (BTN-2117).
+ * What `LazyWindow` shows until its window's chunk is in: a modal of the window's size with the loader. Escape, the
+ * cross and the backdrop close it as they would close the window; a phone's back gesture goes to `onBack` where the
+ * window has one (BTN-2117).
  */
-export function ChunkWait({ size, label, onClose, onBack = onClose }: { size: ChunkWaitSize; label: string; onClose: () => void; onBack?: () => void }) {
+export function ChunkWait({ size, label, onClose, onBack = onClose }: ChunkWaitProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const backdrop = useBackdropClose(dialog, onClose)
   const escaped = useLastEscape()
 
-  useEffect(() => {
+  // Closed before the window opens, even one that opens in a layout effect: the focus goes back to the button pressed,
+  // and the window remembers that button as its own way back.
+  useLayoutEffect(() => {
     const shown = dialog.current
     if (shown?.open === false) shown.showModal()
     return () => shown?.close()
