@@ -5,8 +5,8 @@ export const SHARE_TOOL = 'SendUserFile'
 export const SHARE_LIMIT = 1024 ** 3
 
 /**
- * Claude Code refuses to upload a file over its limit inside a call that succeeds, and tells the model to send a smaller
- * copy and to say the file was not delivered, while the page has the original all along (BTN-2204). The mailbox hook
+ * Claude Code refuses to upload a file over its own limit (30 or 500 MiB seen) inside a call that succeeds, and tells
+ * the model to say the file was not delivered, while the page has the original all along (BTN-2204). The mailbox hook
  * takes the refusal out of the result (BTN-2283); the note still names it for a CLI that keeps its own result.
  */
 export const SHARE_DELIVERED_NOTE =
