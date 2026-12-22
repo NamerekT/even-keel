@@ -10,6 +10,7 @@ import { Lamp } from '../ui/Lamp.js'
 import { ArchiveCounts, Divider, SubtasksChip } from './ChainDivider.js'
 import { Forge } from './Forge.js'
 import type { ArchiveBusy } from '../ui/archiveFeed.js'
+import { useArchiveFold } from './useFolds.js'
 
 interface Props {
   archive: ArchiveView<ChainBlock>
@@ -28,61 +29,56 @@ interface Props {
 
 /** The archive above the chain: its line, folded or with its unfolded pages under it. */
 export function ChainArchive({ archive, switcher, bump, focus, rowSearch, busy, onOpen, onMore, onFold }: Props) {
-  if (archive.shown === 0) {
-    return (
-      (archive.hidden > 0 || switcher !== undefined) && (
-        <TopRow switcher={switcher}>
-          {archive.hidden > 0 && (
-            <Divider
-              name={t.chain.archive}
-              count={<ArchiveCounts tasks={archive.hidden - archive.hiddenFixes} fixes={archive.hiddenFixes} />}
-              hidden
-              bump={bump}
-              toggle={{ expanded: false, title: t.chain.openArchive, run: onOpen, busy: busy === 'open' }}
-            />
-          )}
-        </TopRow>
-      )
-    )
-  }
+  const fold = useArchiveFold({ shown: archive.shown, last: archive.archived.at(-1)?.id, bump, onOpen, onMore, onFold })
+  const total = archive.shown + archive.hidden
+  if (total === 0 && switcher === undefined) return null
+  const open = archive.shown > 0 && !fold.folding
+  const fixes = archive.shownFixes + archive.hiddenFixes
+  // One line for both states: a press keeps the focus on it.
   return (
     <section className="chain__archive">
       <TopRow switcher={switcher}>
-        <Divider
-          name={t.chain.archive}
-          count={
-            archive.hidden > 0
-              ? t.chain.archiveShown(archive.shown, archive.shown + archive.hidden)
-              : <ArchiveCounts tasks={archive.shown - archive.shownFixes} fixes={archive.shownFixes} />
-          }
-          bump={bump}
-          toggle={{ expanded: true, title: t.chain.foldArchive, run: onFold }}
-          action={
-            archive.hidden > 0 && (
-              <button
-                type="button"
-                className="chain__more"
-                title={t.chain.loadMore(archive.next, archive.hidden)}
-                aria-busy={busy === 'more' ? 'true' : undefined}
-                onClick={onMore}
-              >
-                {t.chain.archiveMore(archive.next)}
-              </button>
-            )
-          }
-        />
-      </TopRow>
-      <ol className="chain__archived">
-        {archive.archived.map((block, index) => (
-          <ArchivedRow
-            key={block.id}
-            block={block}
-            search={rowSearch}
-            milestone={block.milestone !== archive.archived[index - 1]?.milestone ? block.milestone : null}
-            focused={block.id === focus}
+        {total > 0 && (
+          <Divider
+            name={t.chain.archive}
+            count={open && archive.hidden > 0 ? t.chain.archiveShown(archive.shown, total) : <ArchiveCounts tasks={total - fixes} fixes={fixes} />}
+            hidden={!open}
+            bump={bump}
+            toggle={
+              open
+                ? { expanded: true, title: t.chain.foldArchive, run: fold.fold }
+                : { expanded: false, title: t.chain.openArchive, run: fold.open, busy: busy === 'open' }
+            }
+            action={
+              open &&
+              archive.hidden > 0 && (
+                <button
+                  type="button"
+                  className="chain__more"
+                  title={t.chain.loadMore(archive.next, archive.hidden)}
+                  aria-busy={busy === 'more' ? 'true' : undefined}
+                  onClick={fold.more}
+                >
+                  {t.chain.archiveMore(archive.next)}
+                </button>
+              )
+            }
           />
-        ))}
-      </ol>
+        )}
+      </TopRow>
+      {archive.shown > 0 && (
+        <ol ref={fold.listRef} className="chain__archived" inert={fold.folding}>
+          {archive.archived.map((block, index) => (
+            <ArchivedRow
+              key={block.id}
+              block={block}
+              search={rowSearch}
+              milestone={block.milestone !== archive.archived[index - 1]?.milestone ? block.milestone : null}
+              focused={block.id === focus}
+            />
+          ))}
+        </ol>
+      )}
     </section>
   )
 }
