@@ -2,6 +2,7 @@ import { isActive, sameName, type ChainRules } from '../chain/rules.js'
 import { EditRefused, type TaskEditor } from '../tracker/editor.js'
 import { BUG_LABELS, QUESTION_LABELS } from '../tracker/model.js'
 import type { Tracker, TrackerVocabulary } from '../tracker/source.js'
+import { labelsText } from './labels.js'
 
 /**
  * What an agent needs to know of a tracker before it picks a name (BTN-893): its vocabulary, the chain rules its tasks
@@ -18,15 +19,17 @@ export interface TrackerTerms {
   attachments: boolean
   /** The tracker keeps blocking links (BTN-927): GitLab Free does not. */
   blocking: boolean
+  /** A session may make a label here (BTN-2279): the project allows it and the tracker can. */
+  newLabels: boolean
 }
 
-/** The tracker's terms for the reader; a failed vocabulary read throws. */
-export async function termsOf(tracker: Tracker, reader: string, rules: ChainRules): Promise<TrackerTerms> {
+/** The tracker's terms for the reader; a failed vocabulary read throws. `sessionLabels` — the project's switch of that name. */
+export async function termsOf(tracker: Tracker, reader: string, rules: ChainRules, sessionLabels: boolean): Promise<TrackerTerms> {
   const [known, blocking] = await Promise.all([
     tracker.vocabulary === undefined ? null : tracker.vocabulary(reader),
     tracker.editor?.blockingLinks === undefined ? true : tracker.editor.blockingLinks(),
   ])
-  return { known, rules, blocking, ...fieldsOf(tracker.editor, known) }
+  return { known, rules, blocking, newLabels: sessionLabels && tracker.editor?.createLabel !== undefined, ...fieldsOf(tracker.editor, known) }
 }
 
 type Fields = Pick<TrackerTerms, 'priority' | 'estimate' | 'components' | 'attachments'>
@@ -76,6 +79,16 @@ export function rolesLine(terms: TrackerTerms, full = true): string {
   return parts.join('; ')
 }
 
+/**
+ * The line of a tracker's labels with their meanings (BTN-2279). A session gets it once, in its first prompt or with its
+ * first `tasks_list`; `null` — the tracker has no labels or gives no vocabulary.
+ */
+export function labelsLine({ known, newLabels }: TrackerTerms): string | null {
+  if (known === null || known.labels.length === 0) return null
+  const none = newLabels ? 'none fits — no label, or a new one through newLabels when more tasks will need it' : 'none fits — no label'
+  return `labels, picked by their meaning (${none}): ${labelsText(known)}`
+}
+
 /** The tracker's vocabulary for a name the agent gives: a tracker without one refuses it honestly. */
 export function vocabularyFor(terms: TrackerTerms): TrackerVocabulary {
   if (terms.known === null) throw new EditRefused('this tracker gives no vocabulary: these tools cannot set a status, a label or a milestone on it')
@@ -91,13 +104,17 @@ export interface PromptTracker {
 }
 
 /**
- * The lines of a session's prompt about its project's trackers: the roles line of the task's tracker, and, with feeds,
- * the list of the trackers and a short roles line of each other one. Empty — nothing was read.
+ * The lines of a session's prompt about its project's trackers: the roles line and the labels of the task's tracker, and,
+ * with feeds, the list of the trackers and the same of each other one, its roles line short. Empty — nothing was read.
  */
 export function promptLines(trackers: PromptTracker[], own: string): string[] {
   const mine = trackers.find((each) => each.prefix === own)
-  if (trackers.length <= 1) return mine?.terms == null ? [] : [rolesLine(mine.terms)]
+  const labels = (terms: TrackerTerms, prefix = '') => {
+    const line = labelsLine(terms)
+    return line === null ? [] : [`${prefix}${line}`]
+  }
+  if (trackers.length <= 1) return mine?.terms == null ? [] : [rolesLine(mine.terms), ...labels(mine.terms)]
   const lines = [`trackers: ${trackers.map((each) => `${each.prefix} — ${each.title}${each.prefix === own ? ' (this task)' : ''}`).join(', ')}`]
-  for (const each of trackers) if (each.terms !== null) lines.push(`${each.prefix} ${rolesLine(each.terms, each.prefix === own)}`)
+  for (const each of trackers) if (each.terms !== null) lines.push(`${each.prefix} ${rolesLine(each.terms, each.prefix === own)}`, ...labels(each.terms, `${each.prefix} `))
   return lines
 }

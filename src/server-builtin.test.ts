@@ -92,7 +92,7 @@ describe('the built-in tracker over HTTP', () => {
     await post('create', { project: XYZ, title: 'Blocker' })
     expect((await post('relate', { task: 'XYZ-1', other: 'ABC-2', kind: 'blocks' })).body.blocks).toEqual(['ABC-2'])
     expect(refresh).toHaveBeenCalledWith(XYZ)
-    expect((await post('labels', { task: 'ABC-2', add: ['Rework'] })).body.labels).toEqual(['Rework'])
+    expect((await post('labels', { task: 'ABC-2', add: ['Bug'] })).body.labels).toEqual(['Bug'])
     expect((await post('edit', { task: 'ABC-2', field: 'parent', from: 'ABC-1', to: null })).body.parent).toBeNull()
     expect((await post('edit', { task: 'ABC-2', field: 'parent', from: null, to: 'XYZ-1' })).body.notice.code).toBe('builtin.noTask')
     expect((await post('comment', { task: 'ABC-2', text: 'Looks done.' })).body.id).toMatch(/^\d+$/)
@@ -164,12 +164,13 @@ describe('the built-in tracker over HTTP', () => {
     await post('create', { project: ABC, title: 'Root' })
     await post('create', { project: ABC, title: 'Middle', parent: 'ABC-1', milestone: 'v0.3' })
     const source = (await import('./builtin/source.js')).builtinSource(db, builtinPlaces(CONFIG))
-    await post('create', { project: ABC, title: 'Leaf', parent: 'ABC-2', labels: ['Claude | opus', 'Later'] })
+    await post('label', { project: ABC, name: 'Later', meaning: 'not now' })
+    await post('create', { project: ABC, title: 'Leaf', parent: 'ABC-2', labels: ['Later'] })
     const leaf = await source.card!('ABC-3')
     expect(leaf.edit!.ancestors.map((task) => task.id)).toEqual(['ABC-1', 'ABC-2'])
     expect(leaf.edit!.labels).toEqual([
       { name: 'Question', builtin: true }, { name: 'Bug', builtin: true },
-      { name: 'Claude | opus', builtin: false }, { name: 'Later', builtin: false },
+      { name: 'Later', builtin: false, meaning: 'not now' },
     ])
     // One list for every tracker's card (BTN-1152): the subtasks are the card's, not its editing's.
     const root = await source.card!('ABC-1')

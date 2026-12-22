@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withRuleFile, withNotifications, withNotifyProject, withSavedMilestoneOrder, withRenamedMilestone, withBadge, withLeakNorms, withTally, yieldedMilestones } from './config-form.js'
+import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withRuleFile, withNotifications, withNotifyProject, withSavedMilestoneOrder, withRenamedLabel, withRenamedMilestone, withBadge, withLeakNorms, withTally, yieldedMilestones } from './config-form.js'
 import { parseConfig, runSettings } from './config.js'
 import type { ProjectDraft, ProjectForm, SharedForm } from './state.js'
 
@@ -440,6 +440,31 @@ describe('withRenamedMilestone', () => {
     const raw = { projects: [abc({ chain: { requiredMilestones: ['V1'] } })] }
     expect(() => withRenamedMilestone(raw, 'id-abc', 'v1', null)).toThrow(expect.objectContaining({ notice: expect.objectContaining({ code: 'builtin.milestoneRequired' }) }))
     expect(withRenamedMilestone(raw, 'id-abc', 'v1', 'v9').projects).toEqual([abc({ chain: { requiredMilestones: ['v9'] } })])
+  })
+})
+
+describe('withRenamedLabel (BTN-2279)', () => {
+  it('renames the label in the project\'s own chain rules, each name once, and leaves the other projects', () => {
+    const raw = { projects: [abc({ chain: { requiredLabels: ['auto'], excludedLabels: ['Вручную', 'Manual'] } }), xyz({ chain: { excludedLabels: ['Вручную'] } })] }
+    expect(withRenamedLabel(raw, 'id-abc', 'вручную', 'Manual').projects).toEqual([abc({ chain: { requiredLabels: ['auto'], excludedLabels: ['Manual'] } }), xyz({ chain: { excludedLabels: ['Вручную'] } })])
+    expect(withRenamedLabel(raw, 'id-abc', 'Auto', 'Agent').projects).toEqual([abc({ chain: { requiredLabels: ['Agent'], excludedLabels: ['Вручную', 'Manual'] } }), raw.projects[1]])
+  })
+
+  it('makes a shared list the project\'s own only where the new name would fall out of it', () => {
+    const raw = { chain: { excludedLabels: ['Вручную', 'Manual'] }, projects: [abc()] }
+    expect(withRenamedLabel(raw, 'id-abc', 'Вручную', 'Manual').projects).toEqual([abc()])
+    expect(withRenamedLabel(raw, 'id-abc', 'Вручную', null).projects).toEqual([abc()])
+    const renamed = withRenamedLabel(raw, 'id-abc', 'Вручную', 'By hand')
+    expect(renamed.chain).toEqual(raw.chain)
+    expect(renamed.projects).toEqual([abc({ chain: { excludedLabels: ['By hand', 'Manual'] } })])
+  })
+
+  it('a deleted label leaves an empty list of its own, not the shared one, and the only required label is not deleted', () => {
+    const raw = { chain: { excludedLabels: ['Shared'] }, projects: [abc({ chain: { excludedLabels: ['Manual'] } })] }
+    expect(withRenamedLabel(raw, 'id-abc', 'Manual', null).projects).toEqual([abc({ chain: { excludedLabels: [] } })])
+    expect(() => withRenamedLabel({ projects: [abc({ chain: { requiredLabels: ['Auto'] } })] }, 'id-abc', 'auto', null)).toThrow(
+      expect.objectContaining({ notice: expect.objectContaining({ code: 'builtin.labelRequired' }) }),
+    )
   })
 })
 

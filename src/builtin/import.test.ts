@@ -226,6 +226,25 @@ describe('the import into the built-in tracker', () => {
     expect((await store.get(key(3)))!.updatedAt).toBe(new Date(T0 + 90_000).toISOString())
   })
 
+  it("takes the labels' descriptions as their meanings, a label the last pass brings too, and goes on without them (BTN-2279)", async () => {
+    const fake = fakeSource()
+    fake.tasks[0] = { ...fake.tasks[0]!, labels: ['Spike'], modifiedAt: T0 + 1 }
+    const lines: string[] = []
+    let read = async (): Promise<Record<string, string>> => Promise.reject(new Error('no such scope'))
+    const { service } = imports({ ...fake.source, labelMeanings: () => read() }, undefined, lines)
+    const meanings = async () => (await store.labelList(ABC)).flatMap((each) => (each.builtin ? [] : [[each.name, each.meaning]]))
+    await service.start(ABC)
+    await service.settled(ABC)
+    expect((await service.state(ABC)).failed).toBeNull()
+    expect(await meanings()).toEqual([['Spike', '']])
+    expect(lines).toContain(`import: ${ABC}: the labels stay without their descriptions: no such scope`)
+
+    read = async () => ({ spike: 'try it out', UI: 'the page', Spare: 'on no task' })
+    fake.tasks[0] = { ...fake.tasks[0]!, labels: ['Spike', 'UI'], modifiedAt: T0 + 90_000 }
+    await service.switch(ABC)
+    expect(await meanings()).toEqual([['Spike', 'try it out'], ['UI', 'the page']])
+  })
+
   it('writes the comments by the authors, a person under the name the tracker gives', async () => {
     const { service } = imports(fakeSource().source)
     await service.start(ABC)

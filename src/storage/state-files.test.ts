@@ -81,11 +81,11 @@ describe('state database', { timeout: 120_000 }, () => {
   })
 
   it('refuses a database a newer Even Keel wrote and writes nothing', async () => {
-    await opened((db) => db.query('update schema_version set version = 99'))
+    await opened((db) => db.query('update schema_version set version = 9999'))
     expect(await codeOf(prepare)).toBe('storage.newerDatabase')
     expect(await codeOf(() => readStateDatabase(stateDir))).toBe('storage.newerDatabase')
     const db = await PGlite.create({ dataDir: dataDirOf(dbDir()) })
-    expect(await databaseVersion(db)).toBe(99)
+    expect(await databaseVersion(db)).toBe(9999)
     await db.close()
   })
 

@@ -17,6 +17,7 @@ import { demoEn } from './demo-en.js'
 import { creationEn } from './creation-en.js'
 import { transferEn } from './transfer-en.js'
 import { componentsEn } from './components-en.js'
+import { labelsEn } from './labels-en.js'
 import { milestonesEn } from './milestones-en.js'
 import { launchEn } from './launch-en.js'
 import { machinesEn } from './machines-en.js'
@@ -486,6 +487,7 @@ export const en: Messages = {
   creation: creationEn,
   transfer: transferEn,
   components: componentsEn,
+  labels: labelsEn,
   milestones: milestonesEn,
   launch: launchEn,
   machines: machinesEn,

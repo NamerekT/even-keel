@@ -1,6 +1,6 @@
 import { commentsAfterId } from '../tracker/comments.js'
 import { trackedFetch } from '../tracker/diagnostics.js'
-import { resolveLabels, type NamedLabel } from '../tracker/labels.js'
+import { meaningsOf, resolveLabels, undescribed, type DescribedLabel, type NamedLabel } from '../tracker/labels.js'
 import { fileGone, type ImportGone } from '../tracker/import.js'
 import { limitOfResponse, TrackerRateLimited, untilOf } from '../tracker/rate-limit.js'
 import { subtaskRef } from '../tracker/card.js'
@@ -178,8 +178,15 @@ const MOVE_MILESTONE = `mutation($id: ID!, $milestone: ID) {
 }`
 
 const REPOSITORY_LABELS = `query($owner: String!, $name: String!, $after: String) {
-  repository(owner: $owner, name: $name) { labels(first: ${PAGE}, after: $after) { pageInfo { hasNextPage endCursor } nodes { name } } }
+  repository(owner: $owner, name: $name) { labels(first: ${PAGE}, after: $after) { pageInfo { hasNextPage endCursor } nodes { id name description } } }
 }`
+
+const DESCRIBE_LABEL = `mutation($id: ID!, $description: String) {
+  updateLabel(input: { id: $id, description: $description }) { label { id } }
+}`
+
+/** The longest description of a label GitHub takes. */
+const LABEL_DESCRIPTION = 100
 
 const OPEN_MILESTONES = `query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) { milestones(states: OPEN, first: 100) { nodes { title } } }
@@ -332,6 +339,9 @@ export async function connectGithub(
     }
     return { gone: 'the token got no file and neither the description nor a comment links it signed' }
   }
+
+  const labelsOf = (repo: Repo) =>
+    collect<NamedLabel & DescribedLabel>(REPOSITORY_LABELS, { ...repo }, (data) => data.repository?.labels as Connection<NamedLabel & DescribedLabel>, `${repo.owner}/${repo.name}`)
 
   /** The text changes of outsiders' open issues by task id (BTN-1124), read apart: an outsider's issue is rare, the history is long. */
   async function editsOf(repo: Repo, issues: GithubIssue[]): Promise<Map<string, TextEdit>> {
@@ -587,9 +597,9 @@ export async function connectGithub(
 
     async vocabulary(project) {
       const repo = repoOf(project)
-      const labels = await collect<{ name: string }>(REPOSITORY_LABELS, { ...repo }, (data) => data.repository?.labels as Connection<{ name: string }>, `${repo.owner}/${repo.name}`)
+      const labels = await labelsOf(repo)
       const { repository } = await graphql<{ repository: { milestones: { nodes: { title: string }[] } } | null }>(OPEN_MILESTONES, { ...repo })
-      return { statuses: [...GITHUB_STATUSES], labels: labels.map((label) => label.name), milestones: (repository?.milestones.nodes ?? []).map((each) => each.title) }
+      return { statuses: [...GITHUB_STATUSES], labels: labels.map((label) => label.name), ...meaningsOf(labels), milestones: (repository?.milestones.nodes ?? []).map((each) => each.title) }
     },
 
     async relabel(id, change) {
@@ -691,6 +701,9 @@ export async function connectGithub(
     relabel: (id, change) => source.relabel!(id, change),
     comment: (id, body) => source.comment!(id, body),
   })
+  source.editor.describeLabels = async (project, meanings) => {
+    for (const { label, description } of undescribed(await labelsOf(repoOf(project)), meanings, LABEL_DESCRIPTION)) await graphql(DESCRIBE_LABEL, { id: label.id, description })
+  }
   return source
 }
 

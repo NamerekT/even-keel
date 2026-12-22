@@ -186,6 +186,8 @@ export interface ImportSource {
   changes?(ref: string): Promise<ImportChange[]>
   /** The tracker keeps time reports the import does not read: the plan names them among what does not move. */
   timeReports?: boolean
+  /** The descriptions of the project's labels by name (BTN-2279), the labels' meanings here; absent — the tracker gives none. */
+  labelMeanings?(): Promise<Readonly<Record<string, string>>>
   /**
    * How many tasks the plan reads at once (`PLAN_PARALLEL` where absent). A task's journal, change log and files are
    * asked for together, in one tick: a source caching the last task's thread serves both from one read.

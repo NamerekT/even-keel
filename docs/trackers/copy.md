@@ -36,6 +36,7 @@ The losses:
 - `blocks` — `blockingLinks()` is `false` or no `blocks` in `linkTypes`;
 - `relates`, `files`;
 - `labels` and `milestones` the target's vocabulary (`src/tracker/vocabulary.ts`) does not have, named one by one: Even Keel never creates them, they are to be made in the tracker before the copy;
+- `labelMeanings` (BTN-2279) — labels with a meaning that go to a target whose labels have no description (Jira), named one by one;
 - `status`;
 - `parent` — a closed parent is not copied;
 - `links` — to closed tasks or other built-in projects; they stay on the old tasks;
@@ -56,6 +57,8 @@ Each task's last stage is kept in `tracker_export_tasks` (step 49, `docs/storage
 4. `attached` — `files.attach`, one by one.
 5. `journaled` — each comment in order, starting "<who>, <YYYY-MM-DD HH:MM> UTC:" (`Person`, `Agent (<model>)` or `Even Keel`), because the target names the token's account as its author (`journalEntry`).
 6. `marked` — Even Keel's `service` comment `Moved to [KEY](url).` in the old task, not written twice.
+
+After `created` the copied tasks' labels get their meanings as descriptions where the target's are empty (`describeLabels`, [`layer.md`](layer.md#vocabulary)). A refusal is only logged; a rate limit is waited out as any other.
 
 `done` counts the files or comments already written of the next stage, so a repeat goes on after the last one; only the window between a post and its save can repeat one comment or file. A finished copy to the same target creates nothing, unless an open task was filed since: then only that one is copied. Another target is refused once a row exists (`export.otherTarget`).
 

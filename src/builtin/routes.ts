@@ -25,7 +25,7 @@ export const BUILTIN_QUERIES: Record<string, Query> = {
   'builtin/description': (deps, body) => control(deps).describe(taskOf(body), textOf(body.text, 'text'), numberOf(body.rev, 'rev')),
   'builtin/patch': (deps, body) => control(deps).patch(taskOf(body), textOf(body.old, 'old'), textOf(body.new, 'new')),
   'builtin/labels': (deps, body) =>
-    control(deps).relabel(taskOf(body), { add: labelList(body.add ?? [], 'add'), remove: labelList(body.remove ?? [], 'remove') }),
+    control(deps).relabel(taskOf(body), { add: labelList(body.add ?? [], 'add'), remove: labelList(body.remove ?? [], 'remove') }, body.meaning === undefined ? undefined : textOf(body.meaning, 'meaning')),
   'builtin/milestone': (deps, body) => control(deps).milestone(projectOf(body), textOf(body.name, 'name'), dateOf(body.date)),
   'builtin/relate': (deps, body) => control(deps).relate(taskOf(body), textOf(body.other, 'other'), kindOf(body.kind), true),
   'builtin/unrelate': (deps, body) => control(deps).relate(taskOf(body), textOf(body.other, 'other'), kindOf(body.kind), false),
@@ -54,6 +54,16 @@ export const BUILTIN_QUERIES: Record<string, Query> = {
     }),
   'builtin/component/delete': async (deps, body) => {
     await control(deps).removeComponent(projectOf(body), textOf(body.id, 'id'), nullableText(body.to ?? null, 'to'))
+    return {}
+  },
+  // The project's labels (BTN-2279), named by their names: the tracker window's list, its editor, the deletion and the merge.
+  'builtin/labels/list': (deps, body) => control(deps).labels(projectOf(body)),
+  'builtin/label': async (deps, body) => {
+    await control(deps).saveLabel(projectOf(body), nullableText(body.from ?? null, 'from'), { name: textOf(body.name, 'name'), meaning: textOf(body.meaning ?? '', 'meaning') })
+    return {}
+  },
+  'builtin/label/delete': async (deps, body) => {
+    await control(deps).removeLabel(projectOf(body), textOf(body.name, 'name'), nullableText(body.to ?? null, 'to'))
     return {}
   },
   // The project's milestones (BTN-1287): the tracker window's table, its editor and its deletion.

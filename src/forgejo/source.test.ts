@@ -340,6 +340,18 @@ describe('connectForgejo', () => {
     expect(await source.vocabulary!('id-app')).toEqual({ statuses: [{ name: 'Open', category: 'ToDo' }, { name: 'Closed', category: 'Won' }], labels: ['Auto', 'bug'], milestones: ['v1.0'] })
   })
 
+  it('reads the descriptions of labels and gives one only to a label of the repository without it (BTN-2279)', async () => {
+    const { source, calls } = await connect({
+      [`GET ${BASE}/labels`]: { body: [{ id: 5, name: 'Auto', description: 'by itself' }, { id: 6, name: 'bug', description: '' }] },
+      [`GET /orgs/example-org/labels`]: { body: [{ id: 8, name: 'ui', description: '' }] },
+      [`GET ${BASE}/milestones?state=open`]: { body: [] },
+      [`PATCH ${BASE}/labels/6`]: { body: {} },
+    })
+    expect((await source.vocabulary!('id-app')).labelMeanings).toEqual({ Auto: 'by itself' })
+    await source.editor!.describeLabels!('id-app', { Auto: 'other', Bug: 'broken', ui: 'the page' })
+    expect(calls.filter((call) => call.path.includes('/labels/')).map((call) => call.body)).toEqual([{ description: 'broken' }])
+  })
+
   it('relabels an issue by label ids, creating a missing label', async () => {
     const { source, calls } = await connect({
       [`GET ${BASE}/issues/1`]: { body: issue({ number: 1, labels: [{ id: 5, name: 'priority/medium' }, { id: 9, name: 'Auto' }] }) },

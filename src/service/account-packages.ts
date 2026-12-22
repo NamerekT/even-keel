@@ -190,6 +190,10 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
           return id === undefined ? null : { id, project: ownerOf(readers, id), prefix }
         },
         rulesOf: (reader) => ctx.readerRules(reader),
+        sessionLabels: (reader) => {
+          const { settings, projects } = ctx.configStore.current
+          return (reader === null ? Object.keys(projects) : [ownerOf(ctx.readers(), reader)]).some((project) => settings[project]?.sessionLabels === true)
+        },
         modelOf: (_project, task) => taskRunLabel(ctx.machineLink.sessions.sessions(), task),
         runOf: (project, task) => ctx.runOfTask(project, task),
         setRun: (project, task, run) => ctx.setTaskRun(project, task, run),

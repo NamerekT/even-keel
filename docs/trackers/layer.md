@@ -168,6 +168,14 @@ Huly's and Linear's were checked live ([verified](../verified/trackers.md)).
 
 Checked live on all three ([verified](../verified/trackers.md)).
 
+**The labels' meanings** (BTN-2279). `labelMeanings` gives the description of each label that has one, by its name: sessions pick labels by them ([`tasks-server.md`](tasks-server.md#labels-with-a-meaning-btn-2279)), and the import takes them. Jira's labels are names only. The other way, `TaskEditor.describeLabels(project, meanings)` writes a meaning into a label whose description is empty; it changes no other one and makes no label (`undescribed`, `src/tracker/labels.ts`). Only the copy out of the built-in tracker calls it.
+
+- GitHub takes 100 characters, so a longer meaning is cut.
+- A label of a GitLab group, a Forgejo organization or the Linear workspace serves other projects too and is left as it is.
+- Huly's labels all belong to the workspace, so a description written there shows in all its projects.
+
+No description was read or written live: [unverified](../unverified/trackers.md#label-descriptions-in-the-trackers-btn-2279).
+
 ## `closedPage` — the archive
 
 `closedPage(project, open, { after, limit })` (BTN-1445) gives a page of the project's closed tasks of any milestone and age, the last closed first, in one request: `{ total, tasks, next }` with an opaque cursor; `limit: 1` doubles as the count. It feeds the archive's older pages and its count (`docs/chain/entry.md`, "Entry into the chain"); without it the archive holds only what `chainTasks` reads. `trackerOf` turns `open` from the reader's chain rules (`isTerminal`). A page's tasks carry their labels, so the "Outside the chain" archive (`outsideArchivePage`, BTN-1673) keeps the closed ones an excluding label kept out, but no `blockedBy`. `uncounted` (BTN-2000) names labels whose tasks `total` leaves out, the rows keeping them: the chain's count passes its excluding labels, since its archive no longer shows those tasks.

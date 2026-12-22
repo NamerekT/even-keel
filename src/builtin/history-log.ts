@@ -38,6 +38,16 @@ export interface ComponentChange {
   to: string | null
 }
 
+/** A change of a label of the built-in tracker (BTN-2279): `merged` — `from` its name, `to` the label its tasks went to. */
+export interface LabelHistory {
+  at: string
+  by: ChangeAuthor['by']
+  model: string | null
+  field: 'created' | 'name' | 'meaning' | 'merged' | 'removed'
+  from: string | null
+  to: string | null
+}
+
 /** The author of a write: the tasks server's call names its agent (`writingAs`); otherwise `fallback`. */
 export type Writer = [ChangeAuthor['by'], string | null, string | null]
 
@@ -66,6 +76,13 @@ export async function logComponent(tx: Tx, at: string, writer: Writer, project: 
   await tx.query(
     'insert into builtin_history (project_id, component_id, at, author, model, author_name, field, before, after) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
     [project, component, at, ...writer, change.field, change.from, change.to],
+  )
+}
+
+export async function logLabel(tx: Tx, at: string, writer: Writer, project: string, label: string, change: Omit<LabelHistory, 'at' | 'by' | 'model'>): Promise<void> {
+  await tx.query(
+    'insert into builtin_history (project_id, label_id, at, author, model, author_name, field, before, after) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+    [project, label, at, ...writer, change.field, change.from, change.to],
   )
 }
 

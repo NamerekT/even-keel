@@ -15,6 +15,7 @@ import {
 import {
   componentIdOf, componentName, listComponents, removeComponent, saveComponent, type BuiltinComponent, type ComponentFields, type Stamp,
 } from './components.js'
+import { fillMeanings, listLabels, makeLabel, mergeLabel, refuseUnknownLabels, removeLabel, saveLabel, type BuiltinLabel, type LabelFields, type LabelRenamed } from './labels.js'
 import {
   listMilestones, milestoneIdOf, removeMilestone, saveMilestone as saveMilestoneFields, type BuiltinMilestoneRow, type MilestoneFields, type MilestoneRenamed,
 } from './milestones.js'
@@ -569,6 +570,38 @@ export class BuiltinStore {
       const text = (run: TaskRun | null) => (run === null ? null : JSON.stringify(runFields(run)))
       await this.log(tx, row, [{ field: 'run', before: text(from), after: text(to) }])
     })
+  }
+
+  /** The project's labels with their meanings and task counts, Even Keel's own first (BTN-2279). */
+  labelList(project: string): Promise<BuiltinLabel[]> {
+    return listLabels(this.db, project)
+  }
+
+  /** Creates the label (`from` `null`) or changes the one of this name; a rename goes to `renamed` inside the write. */
+  saveLabel(project: string, from: string | null, fields: LabelFields, renamed?: LabelRenamed): Promise<void> {
+    return inTransaction(this.db, (tx) => saveLabel(tx, this.stamped(), project, from, fields, renamed))
+  }
+
+  /** Makes a session's label unless there is one of this name; returns the name the project has. */
+  makeLabel(project: string, fields: LabelFields): Promise<string> {
+    return inTransaction(this.db, (tx) => makeLabel(tx, this.stamped(), project, fields))
+  }
+
+  removeLabel(project: string, name: string, renamed?: LabelRenamed): Promise<void> {
+    return inTransaction(this.db, (tx) => removeLabel(tx, this.stamped(), project, name, renamed))
+  }
+
+  /** Moves the label's tasks to the label `to` and deletes it. */
+  mergeLabel(project: string, name: string, to: string, renamed?: LabelRenamed): Promise<void> {
+    return inTransaction(this.db, (tx) => mergeLabel(tx, this.stamped(), project, name, to, renamed))
+  }
+
+  fillMeanings(project: string, meanings: Readonly<Record<string, string>>): Promise<void> {
+    return inTransaction(this.db, (tx) => fillMeanings(tx, project, meanings))
+  }
+
+  refuseUnknownLabels(project: string, names: readonly string[]): Promise<void> {
+    return refuseUnknownLabels(this.db, project, names)
   }
 
   /** The project's labels, by name. */

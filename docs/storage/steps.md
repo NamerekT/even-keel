@@ -88,3 +88,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 ### Whose an attachment is
 
 - **Step 98** (BTN-2205): `builtin_files.by_session`, true on a file a session attached to a built-in task: only these count toward the task's ceiling (`docs/trackers/builtin.md`, "The ceiling of a task"); false on every file from before the step. Sample `database-v98/`: ABC-1 with a file of each kind. Test `database-files.test.ts`.
+
+### What a label means
+
+- **Step 99** (BTN-2279): `builtin_labels.meaning`, when to put the label, and `by_session`, true on a label a session made until a person saves it (`docs/trackers/builtin.md`, "Labels"); a label from before the step has no meaning and is no session's. `builtin_history.label_id` holds the label a change is of. Sample `database-v99/`: the `Bug` label without a meaning and a session's `Spike` with one and its history. Test `database-builtin-labels.test.ts`.

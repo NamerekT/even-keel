@@ -3,7 +3,10 @@ import type { Notice } from '../notice/notice.js'
 import type { TrackerCard } from './card.js'
 import type { TransferCheck } from './transfer-check.js'
 import { restoreFields, type TaskDraft, type TaskEditor } from './editor.js'
+import { errorText } from './error-text.js'
+import { labelKey } from './labels.js'
 import { isOpen, type StatusCategory, type TaskPriority, type TaskStatus } from './model.js'
+import { rateLimitOf } from './rate-limit.js'
 import { atStage } from './transfer-stop.js'
 import type { TrackerVocabulary } from './source.js'
 
@@ -66,6 +69,8 @@ export interface ExportSource {
   files(ref: string): Promise<ExportFile[]>
   /** Notes in the old task's journal that it moved to `key`; a note there already is not written again. */
   mark(ref: string, key: string, url: string | null): Promise<void>
+  /** When to put each label, by its name (BTN-2279); a label nobody described is not here. */
+  labelMeanings?(): Promise<Readonly<Record<string, string>>>
   /** The copy takes the closed tasks too (BTN-1289), not only the open ones; fixed for a started copy. */
   closed?: boolean
 }
@@ -109,7 +114,7 @@ export interface ExportLog {
 }
 
 /** `timeReports` is the import's (BTN-1405): the source's time reports, which nothing reads. */
-export type ExportLossKind = 'priority' | 'estimate' | 'blocks' | 'relates' | 'files' | 'labels' | 'milestones' | 'components' | 'status' | 'parent' | 'links' | 'markers' | 'history' | 'timeReports'
+export type ExportLossKind = 'priority' | 'estimate' | 'blocks' | 'relates' | 'files' | 'labels' | 'labelMeanings' | 'milestones' | 'components' | 'status' | 'parent' | 'links' | 'markers' | 'history' | 'timeReports'
 
 /** What the copy leaves behind: the tasks it concerns by id, the labels, milestones or statuses by name. */
 export interface ExportLoss {
@@ -225,6 +230,11 @@ export async function exportPlan(source: ExportSource, target: ExportTarget): Pr
   if (!kept.files) add('files', (task) => task.files > 0)
   const lostLabels = (task: ExportTask) => task.labels.filter((name) => kept.label(name) === undefined)
   add('labels', (task) => lostLabels(task).length > 0, lostLabels)
+  if (target.editor.describeLabels === undefined) {
+    const meant = new Set(Object.keys((await source.labelMeanings?.()) ?? {}).map(labelKey))
+    const lostMeanings = (task: ExportTask) => task.labels.filter((name) => kept.label(name) !== undefined && meant.has(labelKey(name)))
+    add('labelMeanings', (task) => lostMeanings(task).length > 0, lostMeanings)
+  }
   const lostMilestone = (task: ExportTask) => (task.milestone !== null && kept.milestone(task.milestone) === undefined ? [task.milestone] : [])
   add('milestones', (task) => lostMilestone(task).length > 0, lostMilestone)
   const lostComponent = (task: ExportTask) => (task.component != null && kept.component(task.component) === undefined ? [task.component] : [])
@@ -317,6 +327,7 @@ export async function runExport({ source, target, log, say = () => {} }: ExportR
       await save({ ...pending, key, url: target.url(key), stage: 'created' })
     })
   }
+  await describeLabels()
 
   for (const { task, row } of at('created')) {
     await atStage({ stage: 'links', task: task.id }, async () => {
@@ -361,6 +372,21 @@ export async function runExport({ source, target, log, say = () => {} }: ExportR
       await source.mark(task.ref, row.key!, row.url)
       await save({ ...row, stage: 'marked', done: 0 })
     })
+  }
+
+  /** The copied tasks' labels the target has without a description get their meaning (BTN-2279); a refusal stops nothing. */
+  async function describeLabels(): Promise<void> {
+    if (editor.describeLabels === undefined || source.labelMeanings === undefined) return
+    const used = new Set(moving.flatMap((task) => task.labels.map(labelKey)))
+    const described = new Set(Object.keys(target.vocabulary?.labelMeanings ?? {}).map(labelKey))
+    const meanings = Object.entries(await source.labelMeanings()).filter(([name]) => used.has(labelKey(name)) && !described.has(labelKey(name)) && kept.label(name) !== undefined)
+    if (meanings.length === 0) return
+    try {
+      await editor.describeLabels(project, Object.fromEntries(meanings))
+    } catch (error) {
+      if (rateLimitOf(error) !== null) throw error
+      say(`export: the labels stay without their meanings: ${errorText(error)}`)
+    }
   }
 
   async function linked(key: string, other: string | null, link: 'blocks' | 'relates') {

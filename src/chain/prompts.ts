@@ -299,7 +299,7 @@ export const PROMPTS: Record<Language, PromptTexts> = {
     askUser:
       'Вопрос пользователю задавай инструментом `ask_user` MCP-сервера задач (`tasks`), а не текстом ответа: пользователь увидит карточку с готовыми вариантами. Инструмент у тебя есть, даже если его не видно сразу: найди его среди отложенных по имени `ask_user`. Сразу после вызова заверши ход: ответ придёт следующим сообщением. Спрашивай только то, что решает сам пользователь и чего не взять из задачи, кода или разумного умолчания.',
     vocabulary: (lines) =>
-      ['Словарь трекеров для инструментов задач: статус, с которым задача попадает в цепочку, метки пропуска и вопроса, вехи — бери отсюда, не из навыка.', ...lines.map((line) => fill`${line}`)].join('\n'),
+      ['Словарь трекеров для инструментов задач: статус, с которым задача попадает в цепочку, метки с их смыслом, вехи — бери отсюда, не из навыка.', ...lines.map((line) => fill`${line}`)].join('\n'),
     memory: (lines) =>
       [`${MEMORY_RU} Записи сейчас (имя — описание):`, ...lines.map((line) => fill`${line}`)].join('\n'),
     memoryEmpty: `${MEMORY_RU} Записей пока нет.`,
@@ -497,7 +497,7 @@ export const PROMPTS: Record<Language, PromptTexts> = {
     askUser:
       'Put a question to the user through the `ask_user` tool of the tasks MCP server (`tasks`), not in the text of your answer: the user sees a card with ready options. You have the tool even if you do not see it at once: look it up among the deferred ones by the name `ask_user`. End your turn right after the call: the answer comes as the next message. Ask only what is the user\'s to decide and cannot be taken from the task, the code or a sensible default.',
     vocabulary: (lines) =>
-      ["The trackers' terms for the task tools: the status that puts a task into the chain, the skip and question labels, the milestones — take them from here, not from a skill.", ...lines.map((line) => fill`${line}`)].join('\n'),
+      ["The trackers' terms for the task tools: the status that puts a task into the chain, the labels with their meanings, the milestones — take them from here, not from a skill.", ...lines.map((line) => fill`${line}`)].join('\n'),
     memory: (lines) =>
       [`${MEMORY_EN} The records now (name — description):`, ...lines.map((line) => fill`${line}`)].join('\n'),
     memoryEmpty: `${MEMORY_EN} It has no records yet.`,

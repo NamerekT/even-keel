@@ -2,7 +2,7 @@ import { sameName } from '../chain/rules.js'
 import { fail } from '../notice/notice.js'
 import { commentsAfterId, linkedFiles } from '../tracker/comments.js'
 import { trackedFetch } from '../tracker/diagnostics.js'
-import { labelKey, resolveLabels, type NamedLabel } from '../tracker/labels.js'
+import { labelKey, meaningsOf, resolveLabels, undescribed, type DescribedLabel, type NamedLabel } from '../tracker/labels.js'
 import { limitOfResponse, TrackerRateLimited, untilOf } from '../tracker/rate-limit.js'
 import { subtaskRef } from '../tracker/card.js'
 import { numberIn, parseTaskId, uniqueStatuses, type TaskPriority, type TrackerTask } from '../tracker/model.js'
@@ -160,9 +160,20 @@ const PLACE_ISSUE = `mutation($id: String!, $input: IssueUpdateInput!) {
 // A workspace label has no team. A group only gathers labels and cannot go on an issue itself.
 const TEAM_LABELS = `query($team: ID!, $after: String) {
   issueLabels(first: ${PAGE}, after: $after, filter: { or: [{ team: { id: { eq: $team } } }, { team: { null: true } }] }) {
-    pageInfo { hasNextPage endCursor } nodes { id name isGroup }
+    pageInfo { hasNextPage endCursor } nodes { id name description isGroup team { id } }
   }
 }`
+
+const DESCRIBE_LABEL = `mutation($id: String!, $description: String!) {
+  issueLabelUpdate(id: $id, input: { description: $description }) { success }
+}`
+
+interface TeamLabel extends NamedLabel, DescribedLabel {
+  name: string
+  isGroup: boolean
+  /** `null` — a label of the workspace. */
+  team?: { id: string } | null
+}
 
 const CREATE_ISSUE = `mutation($input: IssueCreateInput!) {
   issueCreate(input: $input) { success issue { identifier } }
@@ -263,6 +274,18 @@ export async function connectLinear(settings: LinearSettings, timeoutMs: number,
     const { issueUpdate } = await graphql<{ issueUpdate: { success: boolean } }>(MOVE_ISSUE, { id: issue.id, state: state.id })
     if (!issueUpdate.success) throw new Error(`linear: ${id} was not moved to ${state.id}`)
     return linearStatus(state)
+  }
+
+  /** The labels of the team and of the workspace that can go on an issue. */
+  async function teamLabels(team: string): Promise<TeamLabel[]> {
+    const labels: TeamLabel[] = []
+    let after: string | null = null
+    do {
+      const { issueLabels }: { issueLabels: Connection<TeamLabel> } = await graphql(TEAM_LABELS, { team, after })
+      labels.push(...issueLabels.nodes.filter((label) => !label.isGroup))
+      after = issueLabels.pageInfo.hasNextPage ? issueLabels.pageInfo.endCursor : null
+    } while (after !== null)
+    return labels
   }
 
   const { organization }= await graphql<{ organization: { urlKey: string } }>('query { organization { urlKey } }')
@@ -468,15 +491,9 @@ export async function connectLinear(settings: LinearSettings, timeoutMs: number,
 
     async vocabulary(key) {
       const team = await teamOf(key)
-      const labels = new Set<string>()
-      let after: string | null = null
-      do {
-        const { issueLabels }: { issueLabels: Connection<{ name: string; isGroup: boolean }> } = await graphql(TEAM_LABELS, { team: team.id, after })
-        for (const label of issueLabels.nodes) if (!label.isGroup) labels.add(label.name)
-        after = issueLabels.pageInfo.hasNextPage ? issueLabels.pageInfo.endCursor : null
-      } while (after !== null)
+      const labels = await teamLabels(team.id)
       const milestones = [...new Set((await teamMilestones(graphql, team.id, team.project)).map((each) => each.name))]
-      return { statuses: team.states.map(linearStatus), labels: [...labels], milestones, estimate: linearScale(team.estimation) !== null }
+      return { statuses: team.states.map(linearStatus), labels: [...new Set(labels.map((label) => label.name))], ...meaningsOf(labels), milestones, estimate: linearScale(team.estimation) !== null }
     },
 
     async relabel(id, change) {
@@ -598,6 +615,12 @@ export async function connectLinear(settings: LinearSettings, timeoutMs: number,
       return assetUrl
     },
   })
+  source.editor.describeLabels = async (key, meanings) => {
+    const team = await teamOf(key)
+    // A label of the workspace serves every team: it stays as it is.
+    const own = (await teamLabels(team.id)).filter((label) => label.team != null)
+    for (const { label, description } of undescribed(own, meanings)) await graphql(DESCRIBE_LABEL, { id: label.id, description })
+  }
   return source
 }
 

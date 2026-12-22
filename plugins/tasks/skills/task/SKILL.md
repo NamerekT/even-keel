@@ -7,7 +7,9 @@ description: Working a task through Even Keel's tasks MCP server (any tracker of
 
 The tracker is reached only through the `tasks` server: `tasks_list`, `task_read`, `tasks_create`, `task_update`, `task_comment`. There is no delete. Tools listed as deferred: load all five in one ToolSearch `select:` call before the first one. Labels, milestones and statuses go by name; an unknown one is refused with the list of existing ones — take a name from it, never invent one. Neighbour skill: `tasks:split`. A session with the tracker's own MCP server instead (such as `huly`) works by that plugin's skill (`huly:task`).
 
-**The `chain:` line** names each tracker's roles, e.g. `chain: into it — Ready; skip — Manual; question — Question; bug — Bug; milestones v0.3; priority: yes; estimate: no`. "Into it" is the status that puts a task into the chain, "skip" the label the chain passes over, "question" the label of a question, "bug" the label of a defect in finished work (§5). The names differ from project to project and between a project's trackers, so this skill names none of them: take each from the line. It is in a chain session's prompt (one per tracker when the project has feeds), under the head of every `task_read` and at the end of every refused status, label or milestone. A role with `none` has no name in that tracker: leave it out. `priority: no` or `estimate: no` — that tracker keeps none; send the task without it. `blocking links: no` — no `blocks` or `blockedBy` there: name the order in the description.
+**The `chain:` line** names each tracker's roles, e.g. `chain: into it — Ready; skip — Manual; question — Question; bug — Bug; milestones v0.3; priority: yes; estimate: no`. "Into it" is the status that puts a task into the chain, "skip" the label the chain passes over, "question" the label of a question, "bug" the label of any defect (§5). The names differ from project to project and between a project's trackers, so this skill names none of them: take each from the line. It is in a chain session's prompt (one per tracker when the project has feeds), under the head of every `task_read` and at the end of every refused status, label or milestone. A role with `none` has no name in that tracker: leave it out. `priority: no` or `estimate: no` — that tracker keeps none; send the task without it. `blocking links: no` — no `blocks` or `blockedBy` there: name the order in the description.
+
+**The `labels` line** gives the tracker's labels with their meanings: when to put each. It is in a chain session's prompt, at the end of `tasks_list` for a session started by hand, and in the refusal of an unknown label.
 
 A project may read several trackers (its own and its feeds), each with its key prefix (`ABC-12`, `ABCGH-7`). A call on a key goes to that key's tracker; `tasks_list` searches all of them, `tracker: "<prefix>"` narrows it; `tasks_create` creates in your task's tracker unless `tracker` names another. Links and parents never cross trackers — name the other key in the description. A list line `<prefix>: unreachable, not searched` means that tracker was not searched: do not file a duplicate on its strength.
 
@@ -38,12 +40,13 @@ Even Keel runs the chain: it starts a session on the first open task, closes it 
 
 ## 4. Finishing
 
-1. Commit to the task branch once the project's checks pass. A test that was already red before this session's changes does not hold the merge, but it is someone else's bug: find the task about it or file a new one (§5) and name it in the closing comment. Do not fix it in this task.
-2. `task_comment(key, text)` — what was done, in a few lines. What is left undone becomes its own task, not a line in the comment. An attachment (`attach`) is optional: only when the result has to be seen and text is not enough. A picture first, a video only when the point is motion; only the final result, never every run, intermediate shots or logs. A refused file: send the comment again without it.
-3. Copy what is worth keeping out of the worktree's `.temp/`, stop every background process this session started.
-4. Merge in the main checkout: `git merge --no-edit <branch>`. Local changes there or another branch checked out — stop and report, never stash or reset. In PR mode the prompt's rule wins.
-5. Started by Even Keel: leave the worktree, the branch and the push to it. A task that needs no change in the repository: no commits, clean `git status`, last line `NO CHANGES: <why>`.
-6. Started by hand: `git worktree remove <path>` (never `--force`), `git branch -d <branch>`.
+1. Check that the task's labels still hold by their meanings: a question or an idea may have become ordinary work. Take off one that no longer does (`labels: {remove: [...]}`), never a "skip" label the user put on.
+2. Commit to the task branch once the project's checks pass. A test that was already red before this session's changes does not hold the merge, but it is someone else's bug: find the task about it or file a new one (§5) and name it in the closing comment. Do not fix it in this task.
+3. `task_comment(key, text)` — what was done, in a few lines. What is left undone becomes its own task, not a line in the comment. An attachment (`attach`) is optional: only when the result has to be seen and text is not enough. A picture first, a video only when the point is motion; only the final result, never every run, intermediate shots or logs. A refused file: send the comment again without it.
+4. Copy what is worth keeping out of the worktree's `.temp/`, stop every background process this session started.
+5. Merge in the main checkout: `git merge --no-edit <branch>`. Local changes there or another branch checked out — stop and report, never stash or reset. In PR mode the prompt's rule wins.
+6. Started by Even Keel: leave the worktree, the branch and the push to it. A task that needs no change in the repository: no commits, clean `git status`, last line `NO CHANGES: <why>`.
+7. Started by hand: `git worktree remove <path>` (never `--force`), `git branch -d <branch>`.
 
 ## 5. Creating tasks
 
@@ -52,6 +55,7 @@ One `tasks_create` call per batch, every field at once: `title`, `description`, 
 The same change to several tasks (a milestone, a status, a priority, labels, links) is one `task_update(keys: [...], …)` call, never a call a task. It answers a line a task; a task that fails gets its own line and the rest go on. `title` and the description edits stay one task a call. When the call breaks off, repeat it as it was: a task already changed answers `already so`.
 
 - **Status** — without `status` a task gets the tracker's default, and in the built-in tracker that is already the "into it" status: the chain may start it at once. A task too early to work on (an idea, a check by hand, an open question) gets its status named: one before "into it", such as the backlog. The user says it goes into the chain now — the "into it" status of the `chain:` line. The answer gives each task's status, `(in the chain)` where the chain takes it: tell the user that one, never a guess, and never offer to move a task to where it already is.
+- **Labels** — by their meaning, from the `labels` line. None fits — no label: ordinary development goes without one. A defect gets the "bug" label whether the broken work is finished or not. Where the tools have `newLabels`, a session may make a label together with its meaning, `newLabels: [{name, meaning}]` with the name in the task's `labels` too: only for a kind of task that will come again, never for one task.
 - **Priority** — `high` for a bug that breaks current work or stops the chain; `medium` ordinary; `low` ideas and polish. Never `urgent` yourself.
 - **Order** — `blocks` links, not prose. A blocker must not sit in a later milestone than the task it blocks.
 - **Milestone** — the one of the task in hand for a bug or leftover found on the way; a later one for an idea. In another tracker than your task's, a milestone from that tracker's list (a refusal names it) or none.
@@ -66,7 +70,7 @@ The same change to several tasks (a milestone, a status, a priority, labels, lin
 A done task is not reopened: a defect in it, or work that is not what was asked, is a new task tied to it. Even Keel's stats count the defects against the original task.
 
 1. **Find the original first** — the task whose work brought the broken or wrong thing: `git log -S '<code>'` or `git log -- <file>` at the defect and the task key in the commit, or `tasks_list` over the area. File only after that.
-2. **Label** — the "bug" label of the `chain:` line when the finished work has a defect; none when everything works but it is not what was asked.
+2. **Label** — the "bug" label of the `chain:` line on a defect; when everything works but it is not what was asked, a label only if one fits by its meaning.
 3. **Link** — `relates` to the original in the same call; the original in another tracker — its key in the description.
-4. **Not a follow-up** — a new feature on top of a finished task, or a gap in the rules (the task was done as it was written): no label, a link only if useful.
-5. **Original not found for sure** — no label and no link; the candidates in a line of the description.
+4. **Not a follow-up** — a new feature on top of a finished task, or a gap in the rules (the task was done as it was written): never the "bug" label, a link only if useful.
+5. **Original not found for sure** — the "bug" label on a defect all the same, no link; the candidates in a line of the description.

@@ -821,6 +821,13 @@ export const en = {
       : `${p.task} of the milestone ${p.milestone} has a live session; stop it before deleting the milestone`,
   'builtin.milestoneClosedTasks': (p: { milestone: string; count: number }) =>
     `the milestone ${p.milestone} has ${p.count} closed ${p.count === 1 ? 'task' : 'tasks'} and cannot be deleted; set it to “Canceled” instead`,
+  'builtin.noLabel': (p: { label: string }) => `there is no label "${p.label}"; the page may be out of date`,
+  'builtin.labelTaken': (p: { name: string }) => `the project has a label "${p.name}" already; pick another name or merge the two`,
+  'builtin.labelMeaning': (p: { label: string }) => `the label "${p.label}" is new: say when to put it`,
+  'builtin.labelFixed': (p: { label: string }) => `"${p.label}" is Even Keel's own label: it is neither changed nor deleted`,
+  'builtin.meaningLong': (p: { limit: number }) => `a label's meaning is one short phrase, at most ${p.limit} characters`,
+  'builtin.labelRequired': (p: { label: string }) =>
+    `the project's chain takes only tasks with the label "${p.label}": without it the chain would take every task; clear the rule “Required” in the chain rules or give it to another label first`,
   'builtin.milestoneRequired': (p: { milestone: string }) =>
     `the chain takes only tasks of the milestone ${p.milestone}; without it the chain would take every milestone: change “Only tasks in milestones” in the project's chain rules first`,
   'builtin.badStatus': (p: { status: string; statuses: string[] }) => `there is no status "${p.status}"; the statuses are ${p.statuses.join(', ')}`,

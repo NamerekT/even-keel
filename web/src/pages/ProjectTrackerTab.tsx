@@ -9,8 +9,9 @@ import { isOpenToAll } from '../openToAll.js'
 import { Band } from '../ui/blocks.js'
 import { BuiltinExportButton } from './BuiltinExport.js'
 import { BuiltinImportButton } from './BuiltinImport.js'
-import { ComponentList, useEarlyComponents } from './ComponentList.js'
+import { ComponentList, useEarlyRows } from './ComponentList.js'
 import { FeedList } from './FeedList.js'
+import { LabelList } from './LabelList.js'
 import { MilestoneOrder } from './MilestoneOrder.js'
 import { MilestoneTable } from './MilestoneTable.js'
 import { ProjectTracker } from './ProjectTracker.js'
@@ -83,7 +84,9 @@ export function ProjectTrackerTab({
   const onBuiltin = text('tracker') === BUILTIN
   // The built-in tracker's statuses are fixed (BTN-767), its labels are the project's own and the rules apply to them (BTN-1429).
   const ruleKeys: RuleKey[] = onBuiltin ? ['requiredLabels', 'excludedLabels'] : ['active', 'terminal', 'requiredLabels', 'excludedLabels']
-  useEarlyComponents(project, onBuiltin && (configuring || sourceTab !== ''))
+  // The switch of the "Labels" tab, which only the built-in tracker's window has (BTN-2279).
+  const labelKeys = onBuiltin ? ['sessionLabels'] : []
+  useEarlyRows(project, onBuiltin && (configuring || sourceTab !== ''))
   return (
     <>
       <Section
@@ -137,7 +140,7 @@ export function ProjectTrackerTab({
               title={trackerTitle}
               sourceKey={state.projectKeys[project] ?? ''}
               own={form.ownRules.length > 0 || form.moves !== undefined}
-              dirty={changed(draft, RULE_KEYS, same).length > 0 || moves.dirty}
+              dirty={changed(draft, [...RULE_KEYS, ...labelKeys], same).length > 0 || moves.dirty}
               onConfigure={() => setConfiguring(true)}
             >
               {statusesReset && (
@@ -214,14 +217,26 @@ export function ProjectTrackerTab({
                 </>
               ),
             },
-            ...(onBuiltin ? [{ id: 'components', title: t.components.tab, dirty: false, render: () => <ComponentList project={project} /> }] : []),
+            ...(onBuiltin
+              ? [
+                  { id: 'components', title: t.components.tab, dirty: false, render: () => <ComponentList project={project} /> },
+                  {
+                    id: 'labels',
+                    title: t.labels.tab,
+                    dirty: changed(draft, labelKeys, same).length > 0,
+                    undo: [{ scope: projectScope(project), keys: labelKeys }],
+                    render: () => <LabelList project={project} rules={chain} fields={fields} />,
+                  },
+                ]
+              : []),
             ...(moves.tab === null || onBuiltin ? [] : [moves.tab]),
           ]}
           canSave={canSave && !moves.sending}
           failure={leftover ?? moves.failure}
           onSave={async () => (await save()) && moves.save()}
           onRevert={() => {
-            revert(statusesReset || text('tracker') !== saved.tracker ? RULE_KEYS.filter((key) => !STATUS_KEYS.includes(key)) : RULE_KEYS)
+            const rules = statusesReset || text('tracker') !== saved.tracker ? RULE_KEYS.filter((key) => !STATUS_KEYS.includes(key)) : RULE_KEYS
+            revert([...rules, ...labelKeys])
             moves.revert()
           }}
           onClose={() => {

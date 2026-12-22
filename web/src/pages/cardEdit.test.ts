@@ -63,7 +63,11 @@ describe('subtasks', () => {
 })
 
 describe('labelOffers', () => {
-  const known = [{ name: 'Manual', builtin: true }, { name: 'Bug', builtin: true }, { name: 'UI', builtin: false }]
+  const known = [{ name: 'Manual', builtin: true }, { name: 'Bug', builtin: true }, { name: 'UI', builtin: false, meaning: 'what the page shows' }]
+
+  it('keeps the meaning of a label it offers', () => {
+    expect(labelOffers(known, ['Manual', 'Bug'], '')).toEqual([{ name: 'UI', builtin: false, meaning: 'what the page shows', create: false }])
+  })
 
   it('offers the labels the task lacks and a new one by the typed name', () => {
     expect(labelOffers(known, ['bug'], '').map((each) => each.name)).toEqual(['Manual', 'UI'])

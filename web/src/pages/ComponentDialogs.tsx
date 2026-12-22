@@ -21,7 +21,10 @@ export interface ComponentRow {
   total: number
 }
 
-/** The modal frame both windows share: on the phone a sheet from the bottom (`componentList.css`). */
+/**
+ * The modal frame both windows share: on the phone a sheet from the bottom (`componentList.css`). A field marked
+ * `data-focus` takes the focus as it opens: `showModal` gives it to the close button, whatever has `autoFocus`.
+ */
 export function Modal({ title, onClose, onSubmit, children, foot, failure, busy, className }: { title: string; onClose: () => void; onSubmit: () => void; children: ReactNode; foot: ReactNode; failure: Notice | null; busy: boolean; className?: string }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const backdrop = useBackdropClose(dialog, () => {
@@ -31,6 +34,7 @@ export function Modal({ title, onClose, onSubmit, children, foot, failure, busy,
   useEffect(() => {
     const box = dialog.current
     if (box !== null && !box.open) box.showModal()
+    box?.querySelector<HTMLElement>('[data-focus]')?.focus()
   }, [])
   const submit = (event: FormEvent) => {
     event.preventDefault()

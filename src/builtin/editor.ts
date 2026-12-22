@@ -109,6 +109,11 @@ export function builtinEditor({ store, names, must: find, trackerTask, files }: 
       await (on ? store.relate(from, onto, kind) : store.unrelate(from, onto, kind))
     },
     relabel: async (id, change) => store.relabel(await must(id), change),
+    async createLabel(project, name, meaning) {
+      if (!names.knows(project)) throw fail('builtin.noProject', { project })
+      refuseWhileExporting(project)
+      return store.makeLabel(project, { name, meaning })
+    },
     comment: async (id, body, model) => store.comment(await must(id), 'agent', body, model),
     noteRun: async (id, from, to) => store.noteRun(await find(id), from, to),
     ...(files === undefined ? {} : { files: builtinTaskFiles(files, store, names, must) }),

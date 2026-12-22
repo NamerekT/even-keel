@@ -58,12 +58,14 @@ export interface LabelOffer {
   name: string
   /** One Even Keel gives a meaning (Question, Bug). */
   builtin: boolean
-  /** Not a label of the project yet: picking it creates it. */
+  /** When to put it, as the project says (BTN-2279). */
+  meaning?: string
+  /** Not a label of the project yet: picking it asks for its meaning and creates it. */
   create: boolean
 }
 
 /** The labels the field offers: those the task does not have, and a new one by the typed name when none is called so. */
-export function labelOffers(known: readonly { name: string; builtin: boolean }[], held: readonly string[], typed: string): LabelOffer[] {
+export function labelOffers(known: readonly Omit<LabelOffer, 'create'>[], held: readonly string[], typed: string): LabelOffer[] {
   const same = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
   const free = known.filter((label) => !held.some((name) => same(name, label.name))).map((label) => ({ ...label, create: false }))
   const name = typed.trim()

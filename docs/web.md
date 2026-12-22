@@ -21,7 +21,7 @@ The area is split by subtopic, a file each in `docs/web/`: read this table, then
 | [`config.md`](web/config.md) | Live config, what a save writes, the groups of the shared settings `/settings` |
 | [`settings-forms.md`](web/settings-forms.md) | What both settings pages share: layout, inheritance marks, tables and selects, the draft and the save bar, token fields, the provider choice |
 | [`project-settings.md`](web/project-settings.md) | Project settings: tabs, the locked tracker, task sources, the tracker block, chain rules, status moves, what the session gets, machines |
-| [`milestones.md`](web/milestones.md) | Milestone order; the built-in tracker's milestone table and components |
+| [`milestones.md`](web/milestones.md) | Milestone order; the built-in tracker's milestone table, components and labels |
 | [`transfers.md`](web/transfers.md) | Moving a project off the built-in tracker and onto it; the "Transfers" reports |
 | [`sign-in.md`](web/sign-in.md) | Sign-in to the page: who is asked, passkeys, the owner key, device tokens and their revoke |
 | [`setup.md`](web/setup.md) | The first run's setup: its steps, the wizard frame, where it stopped |

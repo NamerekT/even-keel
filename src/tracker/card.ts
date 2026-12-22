@@ -50,7 +50,7 @@ export const subtaskRef = (task: TrackerTask): SubtaskRef => ({ id: task.id, tit
 export interface CardEdit {
   statuses: TaskStatus[]
   /** The project's labels and the built-in ones (`builtin`: Even Keel gives them a meaning). */
-  labels: { name: string; builtin: boolean }[]
+  labels: { name: string; builtin: boolean; meaning?: string }[]
   /** The root first, the direct parent last. */
   ancestors: TaskRef[]
   /** The project's components by name (BTN-1288). */

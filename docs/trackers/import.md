@@ -128,6 +128,8 @@ The run goes by stages as the copy out does, kept a task a row in `tracker_impor
 4. `journaled` — the comments in time order, a reply flat in its place; a comment's other files as links under it.
 5. `done` — the change log by its authors (`logTask` with the name). A one-value field's change with no `from` is given the `to` of that field's change before it (`withBefore`, BTN-1434: Huly gives no previous status, title or estimate), so only a field's first change may start empty. Without a change log, a closed task gets one status row at `closedAt`. Then the task's `updated_at` is set to the source's `modifiedAt`, else `closedAt`, else `createdAt` (`dated`, BTN-2103), so the steps above leave no task "changed" at the import's time; a task the sync updates gets the same.
 
+**The labels' meanings** (BTN-2279): after `created`, and again at the end of the run and of the switch's last pass, a label without a meaning gets its description in the source (`ImportSource.labelMeanings`, `fillMeanings`), cut to 120 characters. A read that fails is a log line, and the import goes on without them.
+
 Task numbers in the texts are left as they are; a mention of a person is already their name in text (the adapter's doing).
 
 ### The authors (`importedAuthor`)

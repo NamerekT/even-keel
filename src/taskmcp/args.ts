@@ -7,7 +7,7 @@ const RUN_TEXTS = ['profile', 'account', 'provider', 'model', 'effort', 'prompt'
 const RUN_FIELDS = ['profile', 'account', 'provider', 'model', 'effort', 'window', 'prompt', 'saveAs', 'machines'] as const
 
 /** What an item of a tool's list is called in a refusal; any other list is a text's replacements. */
-const NOUNS: Record<string, string> = { tasks: 'task', questions: 'question' }
+const NOUNS: Record<string, string> = { tasks: 'task', questions: 'question', newLabels: 'new label' }
 
 interface ArgumentSchema {
   properties?: Record<string, ArgumentSchema>

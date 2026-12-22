@@ -10,6 +10,7 @@ import { SuggestField } from '../ui/SuggestField.js'
 import { carriedSubtasks, foreignMilestone, labelOffers, statusRoute } from './cardEdit.js'
 import { dropDraft, leftoverOf, readDraft } from './cardDrafts.js'
 import { Remove } from './CardLinks.js'
+import { LabelEditor, meaningOf } from './LabelDialogs.js'
 import { StatusDot } from './StatusDot.js'
 import type { CardEditor, EditOptions } from './useCardEdit.js'
 import { useCardPick } from './useCardPick.js'
@@ -265,14 +266,19 @@ interface LabelsProps {
   roleText: (role: NonNullable<Card['labels'][number]['role']>) => string
 }
 
-/** Labels are added and taken off one by one, never the list replaced: a label someone else added stays. */
+/**
+ * Labels are added and taken off one by one, never the list replaced: a label someone else added stays. A name the
+ * project has no label of asks for its meaning first (BTN-2279).
+ */
 export function LabelsField({ card, editor, roleText }: LabelsProps) {
   const [text, setText] = useState('')
+  const [asked, setAsked] = useState<string | null>(null)
   const held = card.labels.map((label) => label.name)
-  const offers = labelOffers(card.edit.labels, held, text).map((offer) => ({
-    value: offer.name,
-    label: offer.create ? t.card.edit.newLabel : offer.builtin ? t.card.edit.meanings[offer.name.toLocaleLowerCase()] : undefined,
-  }))
+  const offers = labelOffers(card.edit.labels, held, text).map((offer) => {
+    if (offer.create) return { value: offer.name, label: t.card.edit.newLabel }
+    const meaning = meaningOf(offer) || undefined
+    return { value: offer.name, note: meaning, keywords: meaning }
+  })
   const rows = usePendingRows(card.labels)
   const chips: Card['labels'] = [...card.labels, ...rows.adding.filter((name) => !held.some((each) => same(each, name))).map((name) => ({ name, role: null }))]
   const isNew = useNewcomers(card.id, held.map(labelKey))
@@ -280,6 +286,7 @@ export function LabelsField({ card, editor, roleText }: LabelsProps) {
   const add = async (name: string) => {
     const label = name.trim()
     if (label === '' || chips.some((each) => same(each.name, label))) return
+    if (!card.edit.labels.some((each) => same(each.name, label))) return setAsked(label)
     setText('')
     // Refused: the name is back in the field, unless another is being typed there by now.
     if (!(await rows.mark(label, 'add', write({ add: [label] })))) setText((now) => (now === '' ? label : now))
@@ -319,9 +326,26 @@ export function LabelsField({ card, editor, roleText }: LabelsProps) {
         onChange={setText}
         onPick={(name) => void add(name)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') void add(text)
+          if (event.key !== 'Enter') return
+          // The window of a new label takes the focus at once: this same Enter would press its button.
+          event.preventDefault()
+          void add(text)
         }}
       />
+      {asked !== null && (
+        <LabelEditor
+          project={editor.project}
+          row={null}
+          name={asked}
+          task={card.id}
+          onDone={() => {
+            setAsked(null)
+            setText('')
+            editor.reload()
+          }}
+          onClose={() => setAsked(null)}
+        />
+      )}
     </div>
   )
 }

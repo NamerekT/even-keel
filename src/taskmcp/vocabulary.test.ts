@@ -22,6 +22,7 @@ const terms = (rules: Partial<ChainRules> = {}, more: Partial<TrackerTerms> = {}
   components: null,
   attachments: true,
   blocking: true,
+  newLabels: false,
   ...more,
 })
 
@@ -74,8 +75,25 @@ describe('rolesLine', () => {
 })
 
 describe('promptLines', () => {
-  it('a project with one tracker gets its roles line alone', () => {
-    expect(promptLines([{ prefix: 'BTN', title: 'Huly', terms: terms() }], 'BTN')).toEqual([rolesLine(terms())])
+  it('a project with one tracker gets its roles line and its labels', () => {
+    expect(promptLines([{ prefix: 'BTN', title: 'Huly', terms: terms() }], 'BTN')).toEqual([rolesLine(terms()), 'labels, picked by their meaning (none fits — no label): Bug, Вручную, Вопрос, agent'])
+    expect(promptLines([{ prefix: 'BTN', title: 'Huly', terms: terms({}, { known: { ...KNOWN, labels: [] } }) }], 'BTN')).toHaveLength(1)
+  })
+
+  it('gives each label its meaning, those without one named last, on one line and cut to the limit (BTN-2279)', () => {
+    const known = { ...KNOWN, labelMeanings: { bug: 'something is\nbroken', agent: 'x'.repeat(300) } }
+    const [, line] = promptLines([{ prefix: 'BTN', title: 'Built-in', terms: terms({}, { known }) }], 'BTN')
+    expect(line).toBe(`labels, picked by their meaning (none fits — no label): Bug — something is broken; agent — ${'x'.repeat(119)}…; no meaning given: Вручную, Вопрос`)
+  })
+
+  it('says a session may make a label where the project allows it (BTN-2279)', () => {
+    expect(promptLines([{ prefix: 'BTN', title: 'Built-in', terms: terms({}, { newLabels: true }) }], 'BTN')[1]).toMatch(/a new one through newLabels when more tasks will need it\): Bug/)
+  })
+
+  it('counts the labels past the fortieth instead of naming them (BTN-2279)', () => {
+    const labels = Array.from({ length: 45 }, (_, index) => `l${index + 1}`)
+    const [, line] = promptLines([{ prefix: 'GH', title: 'GitHub', terms: terms({}, { known: { ...KNOWN, labels, labelMeanings: { l45: 'the last one' } } }) }], 'GH')
+    expect(line).toMatch(/: l45 — the last one; no meaning given: l1, .*, l39; 5 more$/)
   })
 
   it('with feeds: the trackers, a full line of the task\'s own and a short one of each other, by its own rules', () => {
@@ -90,12 +108,14 @@ describe('promptLines', () => {
     expect(lines).toEqual([
       'trackers: BTN — Huly, BTNGH — GitHub (this task)',
       'BTN chain: into it — Todo; skip — Вручную; question — Вопрос; bug — Bug; priority: yes; estimate: yes',
+      'BTN labels, picked by their meaning (none fits — no label): Bug, Вручную, Вопрос, agent',
       'BTNGH chain: into it — Ready; skip — Вручную; question — Вопрос; bug — Bug; milestones v0.3, v0.4; priority: no; estimate: no',
+      'BTNGH labels, picked by their meaning (none fits — no label): Bug, Вручную, Вопрос, agent',
     ])
   })
 
-  it('a tracker that was not read gets no roles line', () => {
+  it('a tracker that was not read gets neither line', () => {
     expect(promptLines([{ prefix: 'BTN', title: 'Huly', terms: null }], 'BTN')).toEqual([])
-    expect(promptLines([{ prefix: 'BTN', title: 'Huly', terms: null }, { prefix: 'GH', title: 'GitHub', terms: terms() }], 'BTN')).toHaveLength(2)
+    expect(promptLines([{ prefix: 'BTN', title: 'Huly', terms: null }, { prefix: 'GH', title: 'GitHub', terms: terms() }], 'BTN')).toHaveLength(3)
   })
 })

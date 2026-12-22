@@ -540,4 +540,11 @@ export const STEPS: readonly string[] = [
   `
   alter table builtin_files add column by_session boolean not null default false;
   `,
+  // A label's meaning (BTN-2279, `docs/trackers/builtin.md`, "Labels"): one phrase, empty on the labels from before.
+  // `by_session` — a session made it and no person has saved it since; the history gets the labels' own changes.
+  `
+  alter table builtin_labels add column meaning text not null default '';
+  alter table builtin_labels add column by_session boolean not null default false;
+  alter table builtin_history add column label_id text;
+  `,
 ]

@@ -1,7 +1,7 @@
 import { EditRefused, patchText, revisionOf, type TaskEditor, type TaskUpload } from '../tracker/editor.js'
 import type { TaskPriority, TrackerTask } from '../tracker/model.js'
 import { tracker } from './ids.js'
-import { relabelHuly, type HulyLabelClient } from './labels.js'
+import { describeHulyLabels, relabelHuly, type HulyLabelClient } from './labels.js'
 import { fixCodeMarks, marksNote, type FixedMarks, type HulyMarkdown } from './marks.js'
 import { hulyPriority, ISSUE_CLASS, namedStatus, toStatus, type HulyCardIssue, type HulyStatusDoc } from './model.js'
 
@@ -265,6 +265,7 @@ export function hulyEditor(deps: HulyEditorDeps): TaskEditor {
       await client.updateDoc(ISSUE, blocked.space, blocked._id, update)
     },
     relabel: async (id, change) => relabelHuly(client, await findIssue(id), change),
+    describeLabels: (_project, meanings) => describeHulyLabels(client, meanings),
     // Huly's comment has no field for the session's model: the author is the account of Even Keel's profile.
     async comment(id, body, _model, notes) {
       const marks = fixer()

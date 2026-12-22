@@ -13,7 +13,8 @@ import { missingModelLine, runLine, type PoolMachine, type RunNames } from './ru
 import { Args, checkToolArgs } from './args.js'
 import { TaskRetries, unsavedRetry, type Retry } from './retries.js'
 import { Duplicates } from './duplicates.js'
-import { rolesLine, termsOf, type TrackerTerms } from './vocabulary.js'
+import { labelsLine, rolesLine, termsOf, vocabularyFor, type TrackerTerms } from './vocabulary.js'
+import { labelsToMake, makeLabels, newLabelsArg, type NewLabel } from './labels.js'
 import type { SessionFiles } from './files.js'
 import { attachmentLines } from './downloads.js'
 import { askUser } from './ask-user.js'
@@ -71,6 +72,8 @@ export interface TasksDeps extends RunChangeDeps {
   readerOfPrefix(prefix: string): TaskReader | null
   /** The chain rules the reader's tasks are judged by: the project's, or a feed's own (`feedRules`). */
   rulesOf(reader: string): ChainRules
+  /** Whether the reader's project lets sessions make labels (BTN-2279); `null` — whether any project does. Absent — none does. */
+  sessionLabels?(reader: string | null): boolean
   /** `<Provider> | <model>` of the live session of the project's task; `null` — not known. */
   modelOf(project: string, task: string): string | null
   /** Keeps a session's handoff note (`writeHandoffNote`); absent — the hub keeps none (tests). */
@@ -168,16 +171,22 @@ export class TasksTools {
 
   /**
    * The fields of a session's tools (BTN-895): a component where a tracker of its project keeps components, files where
-   * one takes them. A session without a project names one per call: it gets both.
+   * one takes them, new labels where a project lets sessions make them. A session without a project names one per call: it
+   * gets both, and new labels when any project lets it.
    */
   async fields(scope: TasksScope): Promise<ToolFields> {
-    if (scope.project === null) return { components: true, attachments: true }
+    if (scope.project === null) return { components: true, attachments: true, newLabels: this.deps.sessionLabels?.(null) === true }
     const kept = await Promise.all(
       this.deps.readers(scope.project).map((reader) =>
-        this.deps.run(reader.id, async (tracker) => ({ components: tracker.editor?.components === true, attachments: tracker.editor?.files !== undefined })).catch(() => null),
+        this.deps.run(reader.id, async ({ editor }) => ({
+          components: editor?.components === true,
+          attachments: editor?.files !== undefined,
+          newLabels: editor?.createLabel !== undefined && this.deps.sessionLabels?.(reader.id) === true,
+        })).catch(() => null),
       ),
     )
-    return { components: kept.some((each) => each?.components === true), attachments: kept.some((each) => each?.attachments === true) }
+    const some = (field: keyof ToolFields) => kept.some((each) => each?.[field] === true)
+    return { components: some('components'), attachments: some('attachments'), newLabels: some('newLabels') }
   }
 
   private async list(args: Args, scope: TasksScope): Promise<string> {
@@ -222,7 +231,15 @@ export class TasksTools {
       ...(unlabelled === 0 ? [] : [`${reader.prefix}: ${issues(unlabelled)}, without an entry label (${entryNames(this.deps.rulesOf(reader.id))}): a person lets one in by putting it on`]),
       ...(changed === 0 ? [] : [`${reader.prefix}: ${issues(changed)}, ${changed === 1 ? 'its text' : 'their texts'} changed after ${changed === 1 ? 'its' : 'their'} entry label: a person lets ${changed === 1 ? 'it' : 'one'} in again with "Into the chain" on the page`]),
     ])
-    return [...lines, ...shutLines, ...missed].join('\n')
+    // A chain session has the labels in its prompt; a session started by hand learns them here (BTN-2279).
+    const labels = scope.task === null ? await this.labelLines(searched) : []
+    return [...lines, ...shutLines, ...missed, ...labels].join('\n')
+  }
+
+  /** Each tracker's labels with their meanings; one whose vocabulary did not read is left out. */
+  private async labelLines(readers: readonly TaskReader[]): Promise<string[]> {
+    const lines = await Promise.all(readers.map((reader) => this.deps.run(reader.id, async (tracker) => labelsLine(await this.termsOf(tracker, reader.id))).catch(() => null)))
+    return lines.flatMap((line, index) => (line === null ? [] : [`${readers[index]!.prefix} ${line}`]))
   }
 
   private async read(args: Args, scope: TasksScope): Promise<string> {
@@ -253,12 +270,14 @@ export class TasksTools {
     const project = reader.id
     const items = args.objects('tasks')
     const retryKey = args.text('retry')
+    const offered = newLabelsArg(args)
     // What the batch has created, for the answer when the tracker breaks the call off.
     let made: () => string[] = () => []
     const batch = async (tracker: Tracker): Promise<CreatedTask[]> => {
       const editor = editorOf(tracker)
       const terms = await this.termsOf(tracker, project)
-      const planned = items.map((item, index) => plannedTask(item, index, items.length, terms, reader.prefix))
+      const fresh = offered.length === 0 ? [] : labelsToMake(offered, items.flatMap((item) => item.texts('labels')), vocabularyFor(terms), terms.newLabels)
+      const planned = items.map((item, index) => plannedTask(item, index, items.length, terms, reader.prefix, fresh))
       const runs = await this.plannedRuns(reader.project, planned)
       // Every file is read before anything is created: a refused path refuses the whole batch.
       const uploads = await Promise.all(
@@ -272,6 +291,7 @@ export class TasksTools {
         const created = () => planned.flatMap((each, index): CreatedTask[] => (retry.ids[index] === undefined ? [] : [{ id: retry.ids[index], text: `${each.draft.title}${noted(index)}` }]))
         const done = () => created().map((each) => `${each.id} ${each.text}`)
         made = done
+        if (planned.some((_, index) => retry.ids[index] === undefined)) await makeLabels(editor, project, fresh)
         try {
           for (const [index, each] of planned.entries()) {
             if (retry.ids[index] !== undefined) continue
@@ -393,6 +413,7 @@ export class TasksTools {
     const parent = args.nullable('parent')
     if (parent !== undefined) base.push({ field: 'parent', to: parent === null ? null : parent.trim().toUpperCase() })
     const labels = args.change('labels')
+    const offered = newLabelsArg(args)
     const links = Object.fromEntries(LINKS.map((link) => [link, args.change(link)])) as Record<TaskLink, { add: string[]; remove: string[] }>
     const patches = args.patches('replace')
     const append = args.text('append') ?? null
@@ -441,10 +462,11 @@ export class TasksTools {
       if (status !== undefined) fields.push({ field: 'status', to: statusName(status, terms) })
       if (milestone !== undefined) fields.push({ field: 'milestone', to: milestone === null ? null : milestoneName(milestone, terms) })
       if (component !== undefined) fields.push({ field: 'component', to: component === null || component.trim() === '' ? null : componentName(component, terms, reader.prefix) })
-      const add = labels.add.map((each) => labelName(each, terms))
+      const fresh = offered.length === 0 ? [] : labelsToMake(offered, labels.add, vocabularyFor(terms), terms.newLabels)
+      const add = labels.add.map((each) => labelName(each, terms, fresh))
       if (estimate !== null) estimateOf(editor, terms)
       if (attach.length > 0) filesOf(editor, terms, reader.prefix)
-      return { fields, add, terms, files: attach.length === 0 ? [] : await this.uploads(attach, scope) }
+      return { fields, add, fresh, terms, files: attach.length === 0 ? [] : await this.uploads(attach, scope) }
     }
     const changes = new Map<string, RunChange>()
     /** The writes of one task; `said` holds what changed, also when a later write throws. */
@@ -515,6 +537,7 @@ export class TasksTools {
         await this.deps.run(reader.id, async (tracker) => {
           const plan = plans.get(reader.id) ?? (await prepare(tracker, reader))
           writing = true
+          await makeLabels(editorOf(tracker), reader.id, plan.fresh)
           for (const index of at) {
             if (stopped) return
             const key = keys[index]!
@@ -616,7 +639,7 @@ export class TasksTools {
   }
 
   private async termsOf(tracker: Tracker, reader: string): Promise<TrackerTerms> {
-    return termsOf(tracker, reader, this.deps.rulesOf(reader))
+    return termsOf(tracker, reader, this.deps.rulesOf(reader), this.deps.sessionLabels?.(reader) === true)
   }
 
   /** The project's read after a write, waited at most `REFRESH_WAIT_MS`: a longer one goes on behind the answer. */
@@ -693,6 +716,8 @@ interface UpdatePlan {
   fields: TaskField[]
   /** The labels to add, in the tracker's spelling. */
   add: string[]
+  /** The labels to make before the first write. */
+  fresh: NewLabel[]
   terms: TrackerTerms
   files: TaskUpload[]
 }

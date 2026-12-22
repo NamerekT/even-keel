@@ -529,7 +529,7 @@ export async function connectHuly(credentials: HulyCredentials, timeoutMs: numbe
       const [statuses, allowed, tags, milestones, components] = await Promise.all([
         findStatuses(),
         projectStatuses(space._id),
-        client.findAll<{ title: string }>(TAG_ELEMENT, { targetClass: tracker.class.Issue }, { projection: { title: 1 } }),
+        client.findAll<{ title: string; description?: string }>(TAG_ELEMENT, { targetClass: tracker.class.Issue }, { projection: { title: 1, description: 1 } }),
         client.findAll<HulyMilestoneDoc>(tracker.class.Milestone, { space: space._id, status: { $nin: CLOSED_MILESTONES } }, { projection: MILESTONE_FIELDS }),
         client.findAll<{ label: string }>(tracker.class.Component, { space: space._id }, { projection: { label: 1 } }),
       ])

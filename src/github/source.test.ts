@@ -630,6 +630,18 @@ describe('github source', () => {
     expect(calls[2]!.variables).toMatchObject({ after: 'cursor-1' })
   })
 
+  it('reads the descriptions of labels and gives one, 100 characters at most, only to a label without it (BTN-2279)', async () => {
+    const labels = { body: { data: { repository: { labels: page([{ id: 'L1', name: 'bug', description: "Something isn't working" }, { id: 'L2', name: 'Spike', description: null }]) } } } }
+    const { source, calls } = await connect([
+      labels, { body: { data: { repository: { milestones: { nodes: [] } } } } },
+      labels, { body: { data: { updateLabel: { label: { id: 'L2' } } } } },
+    ])
+    expect((await source.vocabulary!('ABC')).labelMeanings).toEqual({ bug: "Something isn't working" })
+    await source.editor!.describeLabels!('ABC', { Bug: 'other', spike: 'x'.repeat(120) })
+    expect(calls).toHaveLength(5)
+    expect(calls.at(-1)!.variables).toEqual({ id: 'L2', description: `${'x'.repeat(99)}…` })
+  })
+
   it('fails the vocabulary of a repository the token cannot see', async () => {
     const { source } = await connect([{ body: { data: { repository: null }, errors: [{ type: 'NOT_FOUND', message: 'Could not resolve to a Repository' }] } }])
     await expect(source.vocabulary!('ABC')).rejects.toThrow(/octo-org\/abc not found/)

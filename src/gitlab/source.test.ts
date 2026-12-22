@@ -233,6 +233,19 @@ describe('GitLab task source', () => {
     expect(await source.isPublic!('project-id')).toBe(true)
   })
 
+  it('reads the descriptions of labels and gives one only to a label of the project without it (BTN-2279)', async () => {
+    const labels = { body: [
+      { id: 1, name: 'Auto', description: 'by itself', is_project_label: true },
+      { id: 2, name: 'bug', description: null, is_project_label: true },
+      { id: 3, name: 'ui', description: null, is_project_label: false },
+    ] }
+    const { source, calls } = await connect([labels, { body: [] }, labels, { body: {} }])
+    expect((await source.vocabulary!('project-id')).labelMeanings).toEqual({ Auto: 'by itself' })
+    await source.editor!.describeLabels!('project-id', { Auto: 'other', Bug: 'broken', ui: 'the page' })
+    expect(calls).toHaveLength(5)
+    expect(calls.at(-1)).toMatchObject({ url: expect.stringMatching(/\/projects\/group%2Fsubgroup%2Fapp\/labels\/2$/), body: { description: 'broken' } })
+  })
+
   it('uses only trusted human notes as the last comment in a milestone draft', async () => {
     const { source } = await connect([{ body: [{ id: 20, title: 'v1.0' }] }, { body: [issue()] }, batchHierarchy(1), { body: [] }, { body: [note(1), note(2, { author: { id: 30, username: 'outsider' } })] }, { status: 404, body: {} }])
     expect((await source.milestoneTasks!('project-id', 'v1.0'))[0]!.lastComment).toBe('Note 1')

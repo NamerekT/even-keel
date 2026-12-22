@@ -17,6 +17,7 @@ import { demoRu } from './demo-ru.js'
 import { creationRu } from './creation-ru.js'
 import { transferRu } from './transfer-ru.js'
 import { componentsRu } from './components-ru.js'
+import { labelsRu } from './labels-ru.js'
 import { milestonesRu } from './milestones-ru.js'
 import { launchRu } from './launch-ru.js'
 import { machinesRu } from './machines-ru.js'
@@ -498,6 +499,7 @@ export const ru = {
   creation: creationRu,
   transfer: transferRu,
   components: componentsRu,
+  labels: labelsRu,
   milestones: milestonesRu,
   launch: launchRu,
   machines: machinesRu,

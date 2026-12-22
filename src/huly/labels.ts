@@ -1,9 +1,10 @@
-import { changedLabels, labelKey, resolveLabels, type LabelChange } from '../tracker/labels.js'
+import { changedLabels, labelKey, resolveLabels, undescribed, type LabelChange } from '../tracker/labels.js'
 import { tracker } from './ids.js'
 
 const ISSUE = tracker.class.Issue
 const TAG = 'tags:class:TagElement'
 const REFERENCE = 'tags:class:TagReference'
+const WORKSPACE = 'core:space:Workspace'
 
 interface Tag { _id: string; title: string; color: number }
 interface Reference extends Tag { space: string; tag: string }
@@ -16,6 +17,16 @@ export interface HulyLabelClient {
   addCollection(cls: string, space: string, attachedTo: string, attachedToClass: string, collection: string, attributes: Record<string, unknown>): Promise<string>
 }
 
+/** `TaskEditor.describeLabels`: the labels are the workspace's, one set for all its projects. */
+export async function describeHulyLabels(
+  client: Pick<HulyLabelClient, 'findAll'> & { updateDoc(cls: string, space: string, id: string, update: Record<string, unknown>): Promise<unknown> },
+  meanings: Readonly<Record<string, string>>,
+): Promise<void> {
+  const tags = await client.findAll<Tag & { description?: string }>(TAG, { targetClass: ISSUE })
+  const labels = tags.map((tag) => ({ id: tag._id, name: tag.title, description: tag.description }))
+  for (const { label, description } of undescribed(labels, meanings)) await client.updateDoc(TAG, WORKSPACE, label.id, { description })
+}
+
 export async function relabelHuly(client: HulyLabelClient, issue: { _id: string; space: string }, change: LabelChange): Promise<string[]> {
   const query = { attachedTo: issue._id, attachedToClass: ISSUE }
   const refs = await client.findAll<Reference>(REFERENCE, query)
@@ -24,7 +35,7 @@ export async function relabelHuly(client: HulyLabelClient, issue: { _id: string;
   const selected = await resolveLabels(refs.map((ref) => named({ ...ref, _id: ref.tag })), change, tags.map(named), async (name) => {
     const category = await client.findOne<{ _id: string }>('tags:class:TagCategory', { targetClass: ISSUE, default: true })
     const tag = { title: name, targetClass: ISSUE, color: 0, description: '', category: category?._id ?? 'tracker:category:Other' }
-    const id = await client.createDoc(TAG, 'core:space:Workspace', tag)
+    const id = await client.createDoc(TAG, WORKSPACE, tag)
     return { ...tag, _id: id, name }
   })
   const wanted = new Set(selected.map((label) => labelKey(label.name)))

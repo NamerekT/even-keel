@@ -136,6 +136,16 @@ export interface TaskEditor {
   link(id: string, other: string, link: TaskLink, on: boolean): Promise<void>
   /** Removes, then adds labels, ignoring case; returns the task's labels. */
   relabel(id: string, change: LabelChange): Promise<string[]>
+  /**
+   * Optional, where a session may make a label (the built-in tracker, BTN-2279): makes it with its meaning and returns its
+   * name; one of this name in any case stays as it is. Absent — only a person makes labels.
+   */
+  createLabel?(project: string, name: string, meaning: string): Promise<string>
+  /**
+   * Optional, where a label has a description (BTN-2279): gives the project's labels without one the text `meanings` has by
+   * their name, ignoring case. One with a description keeps it, a name it has no label of makes none.
+   */
+  describeLabels?(project: string, meanings: Readonly<Record<string, string>>): Promise<void>
   /** Posts the agent's comment and returns its id; `model` — `<Provider> | <model>` of its session, if known. */
   comment(id: string, body: string, model: string | null, notes?: string[]): Promise<string>
   /**

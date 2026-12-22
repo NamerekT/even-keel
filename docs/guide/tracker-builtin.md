@@ -12,7 +12,8 @@ A built-in project's **Tracker** → **Configure** holds:
 
 - **Chain rules** with only the labels: the built-in tracker's statuses are fixed, so only which labels the chain takes or skips can be changed ([Chain rules](chain.md#chain-rules));
 - **Project tasks**, where the milestones you name are created on save;
-- **Components**.
+- **Components**;
+- **Labels**.
 
 A project with another tracker's tasks moves to the built-in one through the import ([Moving from a real tracker](#moving-from-a-real-tracker)), not by switching the tracker field.
 
@@ -31,6 +32,18 @@ Under **Project tasks** the **Milestone order** block lists every milestone of t
 **Components** sort a project's tasks by area, at most one a task: create, rename and delete them there, and pick a task's one in its card under **Milestone** (typing a new name there creates it). Deleting a component moves its tasks, closed ones too, to another component or to none. Sessions can set a task's component by name but never create one.
 
 The chain ignores components, except for **Lanes by component** on a project that runs several tasks at once on [machines](hub-machine.md): a task then waits while another task of the same component runs, so tasks at once seldom edit the same files.
+
+### Labels
+
+**Labels** lists the project's labels, each with its **meaning**: one short phrase that says when to put it. Every session reads the meanings as it starts and picks a label for a new task by them, so write them for a reader who does not know the project. A task that no label fits stays without one.
+
+- `Question` and `Bug` are Even Keel's own: they are in every project and cannot be renamed or deleted.
+- **+ New label** and a row's pencil open the editor. A new name typed into a task's card opens it too, since a label needs a meaning.
+- A label marked **no meaning** came from an earlier version or from another tracker: give it one, or sessions see only its name.
+- **Merge…** turns one label into another on every task, closed ones too. It cannot be undone.
+- A rename or a merge follows into the project's chain rules. A window warns before a deletion or a merge that changes which tasks the chain takes: with the label of **Don't take** gone, the chain takes the tasks it kept for you.
+
+**Sessions may create labels** at the top is off by default: a session takes only the labels of the list. Turned on, a session that finds no fitting label may make one together with its meaning; it is marked **new** until you save it.
 
 ### Estimates
 
@@ -61,7 +74,7 @@ A session reads the history only when it asks for it, so it costs no context oth
 
 To take a built-in project to a real tracker, open its **Settings** → **Tracker** and press **Move to another tracker**.
 
-1. **Pick** the tracker profile and the project in it (and a key where the tracker needs one). The window counts what will move (tasks, comments, attachments, links, milestones, labels), shows which status each of your statuses becomes there, and lists what will not move: labels and milestones the tracker lacks (create them there and press **Check again**), priority or estimates it cannot hold, links to closed tasks.
+1. **Pick** the tracker profile and the project in it (and a key where the tracker needs one). The window counts what will move (tasks, comments, attachments, links, milestones, labels), shows which status each of your statuses becomes there, and lists what will not move: labels and milestones the tracker lacks (create them there and press **Check again**), priority or estimates it cannot hold, links to closed tasks. A label the tracker has without a description gets its meaning there; Jira's labels have no descriptions.
 2. **Choose what goes with the tasks.** Both choices hold for the whole copy:
    - **Move the closed tasks too** takes every task, done and canceled ones as well, so the decisions and links behind finished work move with it. Trackers do not accept back-dated tasks: a closed task is created and closed on the day of the copy, and its journal starts with the dates it was created and closed in Even Keel. Everyone subscribed to the project gets a notification for each such task, and on GitHub its limits on creating issues stretch a long move over hours.
    - **Change history as one comment** gives each task one more comment, a table of when, who, which field and its old and new value. Without it the history stays behind: no tracker accepts past changes through its API.

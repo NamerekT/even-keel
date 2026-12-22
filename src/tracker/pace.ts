@@ -65,7 +65,7 @@ export function pacedEditor(editor: TaskEditor, pace: WritePace): TaskEditor {
       await pace.next()
       return write(...args)
     }
-  const { files, estimate, noteRun } = editor
+  const { files, estimate, noteRun, describeLabels } = editor
   return {
     ...editor,
     list: (project) => editor.list(project),
@@ -79,6 +79,7 @@ export function pacedEditor(editor: TaskEditor, pace: WritePace): TaskEditor {
     comment: held((id, body, model, notes) => editor.comment(id, body, model, notes)),
     ...(estimate === undefined ? {} : { estimate: held((id: string, minutes: number) => estimate.call(editor, id, minutes)) }),
     ...(noteRun === undefined ? {} : { noteRun: held((...args: Parameters<typeof noteRun>) => noteRun.apply(editor, args)) }),
+    ...(describeLabels === undefined ? {} : { describeLabels: held((...args: Parameters<typeof describeLabels>) => describeLabels.apply(editor, args)) }),
     ...(files === undefined
       ? {}
       : {

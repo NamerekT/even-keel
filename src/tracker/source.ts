@@ -214,6 +214,11 @@ export interface TrackerVocabulary {
   /** With their categories: the settings show what each status does by default (BTN-334). */
   statuses: TaskStatus[]
   labels: string[]
+  /**
+   * When to put a label, by its name as in `labels` (BTN-2279): the built-in tracker's meanings, another's descriptions of
+   * labels. A label without one is not here; a tracker that gives none leaves the field out.
+   */
+  labelMeanings?: Record<string, string>
   /** The project's open milestones, for `chain.requiredMilestones`; a tracker without milestones leaves it out. */
   milestones?: string[]
   /** The project's components (BTN-895); a tracker without components leaves it out. */

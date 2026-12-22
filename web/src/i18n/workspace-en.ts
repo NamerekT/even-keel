@@ -593,11 +593,6 @@ export const cardEN: Messages['card'] = {
       addLabel: 'Add a label',
       newLabel: 'new label',
       removeLabel: (label: string) => `Remove the label ${label}`,
-      meanings: {
-        manual: 'the chain does not take such a task — it is yours to do',
-        question: 'the task holds a question: without an answer the session gets stuck',
-        bug: 'a bug found after a task was closed',
-      } as Record<string, string>,
       addLink: 'Add a link',
       linkKind: 'Link type',
       kinds: { blocks: 'blocks', blockedBy: 'blocked by', relates: 'relates to' },
