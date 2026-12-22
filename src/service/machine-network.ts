@@ -1,4 +1,6 @@
+import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
 import type { LaunchEntry } from '../chain/model.js'
+import { TabDoor } from '../link/tab-door.js'
 import { fail } from '../notice/notice.js'
 import { colorOf, machineColors } from '../link/colors.js'
 import { kindOf } from '../link/kinds.js'
@@ -57,6 +59,7 @@ export class MachineNetwork {
   private readonly wentOff = new Map<string, number>()
   /** By machine whose snapshot is over the link's limit (BTN-1560), till the hub takes one: in memory only, told again at its next try. */
   private readonly tooLarge = new Map<string, StateTooLarge>()
+  private readonly tabs = new TabDoor()
 
   constructor(private readonly options: MachineNetworkOptions) {
     const hub = (): HubEnd => this.hub
@@ -70,6 +73,7 @@ export class MachineNetwork {
       clones: this.clones,
       wentOff: this.wentOff,
       tooLarge: this.tooLarge,
+      tabs: this.tabs,
       refresh: () => this.refresh(),
       foreign: (machine) => this.foreign(machine),
       folderOf: (project, folder, root) => this.folderOf(project, folder, root),
@@ -127,6 +131,12 @@ export class MachineNetwork {
   /** The mirror of a machine elsewhere; `undefined` — it has not posted a snapshot since the hub started. */
   remote(machine: string): RemoteMachine | undefined {
     return this.peers.get(machine)?.remote
+  }
+
+  /** The picture of a tab on a machine elsewhere and a person's input into it (BTN-2208). */
+  async watchTab(machine: string, tab: TabTarget, sink: TabSink): Promise<TabChannel> {
+    const { browser } = await accounts.servicesOf(this.host, machine)
+    return this.tabs.open(machine, tab.name, sink, (channel) => browser.watch(tab, channel))
   }
 
   /** The chain's port of a machine elsewhere; `undefined` — it has not posted a snapshot since the hub started, or was revoked. */

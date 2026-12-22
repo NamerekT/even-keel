@@ -21,7 +21,7 @@ A session runs before its merge only the files of the area it touched; the whole
 | carries of a release project | `carry`, `carry-agent` |
 | limits and accounts | `limits`, `accounts`, `cloud` |
 | the demo (`src/demo/`, `src/service/demo.ts`) | `demo`, `builtin`, `restarts` |
-| machines elsewhere: the link, the pool's connection, the pool's chain, the followed catalog | `elsewhere`, `elsewhere-setup`, `elsewhere-main`, `elsewhere-pool`, `elsewhere-levels`, `own-plugins` |
+| machines elsewhere: the link, the pool's connection, the pool's chain, the followed catalog | `elsewhere`, `elsewhere-setup`, `elsewhere-main`, `elsewhere-pool`, `elsewhere-levels`, `elsewhere-tabs`, `own-plugins` |
 
 A chain bug found live gets a scenario here besides its unit test, when the scripted agent reproduces it. A bug in the format of a CLI's output gets a sample instead (BTN-568); one in the live process of a particular CLI belongs to [e2e-cli.md](e2e-cli.md).
 
@@ -103,5 +103,6 @@ Vitest gives each test file a worker of its own (`isolate`), and on Windows star
 - `elsewhere-main` (BTN-2091): a project the wizard makes on its main machine elsewhere in a new folder without a remote — the repository made there, no hub folder, its task merged into the machine's main and the worktree removed after Done with nothing to push.
 - `elsewhere-pool` (BTN-1868): two tasks of a project of width 2 on two machines, not both in the hub's folder (BTN-1569); the width cut once a machine of the pool is revoked, not once it is turned off (BTN-1571); a drag between the running tasks of two machines refused, one far from them taken (BTN-1611, BTN-1643); a closed task's card on its latest session on the hub, not the older one of the machine (BTN-1626); the commands after a green main in the hub's checkout when the machine landed it, none on a machine that turned them off (BTN-1597); a comment a machine's session wrote while the hub was down taken once after the hub's restart, the machine online again (BTN-1912).
 - `elsewhere-levels` (BTN-2106): a task each on the profile of the hub, the machine, the project, the project on the machine and the task itself, every one run on the machine; a machine whose level names an absent account refuses the start, one whose profile and account are of different agents holds the chain paused, both with the reason in the machine's row and on no other account, and the task runs once the level is cleared; a task the machine refused to start leaves it once its pin is moved or cleared, and runs on the hub, with or without Resume (BTN-2120).
+- `elsewhere-tabs` (BTN-2208): a tab of a task's session on a machine, watched from the page — a frame up, a click down, the held button let go when the page leaves; the machine's own refusal, a session of nobody and a closed task named to the page.
 - `own-plugins` (BTN-1689): an older seeded `agent-bridge` replaced on the hub's own machine, left on a machine elsewhere.
 - `demo` (BTN-776): the demo on its real agent through a restart, a chat answer and the end card; `demo/remove`; `demo/again` in Russian; the demo without git (EKR-108).

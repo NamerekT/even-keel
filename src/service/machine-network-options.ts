@@ -10,6 +10,7 @@ import type { RunLevelStore } from '../link/run-levels.js'
 import type { JoinRequests } from '../link/join-requests.js'
 import type { CredentialsAnswer, GitAnswer, GitRequest, HookAnswer, HookRequest, McpAnswer, McpRequest, TallyAnswer } from '../link/protocol.js'
 import type { MachineAbout, MachineProjectSettings, PoolServer, StateTooLarge, TakenFolder } from '../link/view.js'
+import type { TabDoor } from '../link/tab-door.js'
 import type { HubBrief } from '../machine/brief.js'
 import type { RemoteDeps, RemoteMachine } from '../machine/remote.js'
 import type { MachinePort } from '../machine/port.js'
@@ -141,6 +142,7 @@ export interface NetworkHost {
   readonly clones: Map<string, (progress: CloneProgress) => void>
   readonly wentOff: Map<string, number>
   readonly tooLarge: Map<string, StateTooLarge>
+  readonly tabs: TabDoor
   refresh(): Promise<void>
   foreign(machine: string): Promise<MachineRecord>
   folderOf(project: string, folder: string | null, root: string | null): string | undefined

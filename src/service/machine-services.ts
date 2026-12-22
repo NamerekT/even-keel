@@ -8,6 +8,7 @@ import { runGit } from '../git/run.js'
 import { readGitSetup, saveIdentity } from '../git/setup.js'
 import type { Git } from '../git/types.js'
 import { isPlain } from '../config.js'
+import type { CarryTab } from '../link/tab-line.js'
 import { branchHere } from '../machine/branch-here.js'
 import { addRemotes, checkFolderStep, cloneTarget, completeRemotes, probeFolder } from '../machine/folder-check.js'
 import { initFolder, readFolder } from '../machine/folder-read.js'
@@ -79,6 +80,8 @@ export interface MachineServicesDeps {
   update?: MachineServices['update']
   /** The machine's folders of projects (BTN-2126); absent — the hub's own machine, whose projects lie anywhere. */
   roots?: MachineServices['roots']
+  /** The way of a watched tab to the hub (BTN-2208); absent — the hub's own machine, whose tabs the hub reads itself. */
+  tabs?: CarryTab
 }
 
 /** What a chat message into a session's inbox needs on the machine (`tellMail`, BTN-1322). */
@@ -259,7 +262,13 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         })
       },
     },
-    browser: { signOut: (project) => ctx.packages.signOutBrowser(project) },
+    browser: {
+      signOut: (project) => ctx.packages.signOutBrowser(project),
+      watch: async (tab, channel) => {
+        if (deps.tabs === undefined) throw new Error("the tabs of the hub's own machine need no channel")
+        await deps.tabs(channel, (sink) => ctx.packages.watchTab(tab, sink))
+      },
+    },
   }
 }
 

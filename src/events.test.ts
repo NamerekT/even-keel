@@ -38,6 +38,21 @@ describe('EventHub', () => {
     expect(hub.size).toBe(2)
   })
 
+  it('closes a stream alongside with the others and sends it no events', () => {
+    const hub = new EventHub()
+    const ended: string[] = []
+    hub.alongside(() => ended.push('phone'), 'token-phone')
+    hub.alongside(() => ended.push('laptop'), 'token-laptop')
+    const left = hub.alongside(() => ended.push('left'))
+    left()
+
+    expect(hub.size).toBe(0)
+    hub.closeTagged(['token-phone'])
+    expect(ended).toEqual(['phone'])
+    hub.closeAll()
+    expect(ended).toEqual(['phone', 'laptop'])
+  })
+
   it('does not repeat an event whose data has not changed since its last broadcast', () => {
     const hub = new EventHub()
     const frames: string[] = []

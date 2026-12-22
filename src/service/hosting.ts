@@ -94,6 +94,7 @@ import { runOf } from './demo.js'
 import { hubRunSettings, saveRunLevel } from './run-levels.js'
 import { checkWidth } from './width-cap.js'
 import { stateDbOf } from './state-db.js'
+import { TabWatches } from './tab-watches.js'
 
 export type HostingContext = Pick<ServiceContext,
   | 'CONFIG_POLL_MS'
@@ -688,6 +689,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     transcript: (sessionId, after, signal) => transcripts.feed(sessionId, after, signal),
     transcriptImage: async (sessionId, tool, index, signal) => taskFileOf(sessionId, await transcripts.image(sessionId, tool, index, signal), signal),
     callIo: (sessionId, tool, query, signal) => transcripts.call(sessionId, tool, query, signal),
+    tabs: { place: (sessionId, name) => ctx.machineLink.tab(sessionId, name), watches: new TabWatches() },
     inboxFile: async (sessionId, name, signal) => taskFileOf(sessionId, await transcripts.inboxFile(sessionId, name, signal), signal),
     sharedFile: async (sessionId, tool, index, signal) => taskFileOf(sessionId, await transcripts.sharedFile(sessionId, tool, index, signal), signal),
     checkpoint: async (sessionId) => {

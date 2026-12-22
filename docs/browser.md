@@ -1,6 +1,6 @@
 # The browser of the sessions (BTN-2207, `src/browser/`)
 
-The `browser` package gives a session a headless Chromium on its own machine and six tools to open a page, act on it and read what changed. The page of Even Keel shows nothing of it yet but what keeps the browser from starting.
+The `browser` package gives a session a headless Chromium on its own machine and six tools to open a page, act on it and read what changed. The page of Even Keel shows nothing of it yet but what keeps the browser from starting. How a person's page gets a tab's live picture and types into it: [browser/live.md](browser/live.md).
 
 ## Why
 

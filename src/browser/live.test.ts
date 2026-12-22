@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest'
+import { encodeRecord, Held, inputsOf, pagePoint, queueInput, recordReader, type RecordHead, type TabInput } from './live.js'
+
+const INFO = { width: 1280, height: 800, scale: 1 }
+
+describe('the records', () => {
+  it('come out whole from any pieces', () => {
+    const jpeg = Uint8Array.from({ length: 300 }, (_, index) => index % 256)
+    const bytes = [encodeRecord({ watch: 'w1' }), encodeRecord({ n: 1, info: INFO }, jpeg), encodeRecord({}), encodeRecord({ n: 2, info: INFO }, jpeg.subarray(5))]
+    const stream = Buffer.concat(bytes)
+    for (const step of [1, 7, 100, stream.length]) {
+      const got: [RecordHead, number[]][] = []
+      const read = recordReader((head, picture) => got.push([head, [...picture]]))
+      for (let at = 0; at < stream.length; at += step) read(stream.subarray(at, at + step))
+      expect(got).toEqual([[{ watch: 'w1' }, []], [{ n: 1, info: INFO }, [...jpeg]], [{}, []], [{ n: 2, info: INFO }, [...jpeg.subarray(5)]]])
+    }
+  })
+
+  it('refuse a stream that is not one of ours', () => {
+    expect(() => recordReader(() => {})(new TextEncoder().encode('<!doctype html>'))).toThrow(/not a frame/)
+  })
+})
+
+describe('queueInput', () => {
+  const queued = (...inputs: TabInput[]) => {
+    const queue: TabInput[] = []
+    for (const input of inputs) queueInput(queue, input)
+    return queue
+  }
+  const move = (x: number): TabInput => ({ kind: 'mouse', type: 'move', x, y: 0 })
+  const down: TabInput = { kind: 'mouse', type: 'down', x: 2, y: 0 }
+
+  it('keeps only the last of the moves in a row, and the order around them', () => {
+    expect(queued(move(1), move(2), down, move(3), move(4))).toEqual([move(2), down, move(4)])
+  })
+
+  it('adds up the wheel at one place', () => {
+    const wheel = (x: number, dy: number): TabInput => ({ kind: 'wheel', x, y: 0, dx: 1, dy })
+    expect(queued(wheel(5, 10), wheel(5, 20), wheel(6, 5))).toEqual([{ kind: 'wheel', x: 5, y: 0, dx: 2, dy: 30 }, wheel(6, 5)])
+  })
+})
+
+describe('Held', () => {
+  it('lets go of the keys, the buttons and the fingers still down', () => {
+    const held = new Held()
+    const key = { kind: 'key', key: 'a', code: 'KeyA', keyCode: 65 } as const
+    held.note({ ...key, type: 'down', text: 'a' })
+    held.note({ kind: 'key', type: 'down', key: 'b', code: 'KeyB', keyCode: 66, text: 'b' })
+    held.note({ kind: 'key', type: 'up', key: 'b', code: 'KeyB', keyCode: 66 })
+    held.note({ kind: 'mouse', type: 'down', x: 1, y: 2 })
+    held.note({ kind: 'mouse', type: 'move', x: 30, y: 40 })
+    held.note({ kind: 'touch', type: 'start', points: [{ id: 1, x: 1, y: 1 }] })
+    expect(held.release()).toEqual([{ ...key, type: 'up' }, { kind: 'mouse', type: 'up', x: 30, y: 40, button: 'left', clicks: 1 }, { kind: 'touch', type: 'cancel', points: [] }])
+    expect(held.release()).toEqual([])
+  })
+})
+
+describe('pagePoint', () => {
+  it('gives the page its own pixels at any size of the picture', () => {
+    expect(pagePoint(INFO, { left: 100, top: 50, width: 640, height: 400 }, 420, 250)).toEqual({ x: 640, y: 400 })
+    expect(pagePoint(INFO, { left: 0, top: 0, width: 1920, height: 1200 }, 960, 300)).toEqual({ x: 640, y: 200 })
+  })
+
+  it('stays inside the page', () => {
+    expect(pagePoint(INFO, { left: 10, top: 10, width: 640, height: 400 }, 0, 9_000)).toEqual({ x: 0, y: 799 })
+  })
+})
+
+describe('inputsOf', () => {
+  it('takes what the page sends and nothing else', () => {
+    const batch: TabInput[] = [
+      { kind: 'mouse', type: 'down', x: 1, y: 2, button: 'right', clicks: 1, mods: 8 },
+      { kind: 'wheel', x: 1, y: 2, dx: 0, dy: 100 },
+      { kind: 'key', type: 'down', key: 'я', code: 'KeyZ', keyCode: 90, text: 'я', repeat: true },
+      { kind: 'text', text: 'pasted' },
+      { kind: 'touch', type: 'start', points: [{ id: 0, x: 1, y: 2 }] },
+    ]
+    expect(inputsOf(batch)).toEqual(batch)
+    expect(inputsOf([{ kind: 'size', width: 10, height: 99_999.4 }])).toEqual([{ kind: 'size', width: 200, height: 4_096 }])
+    for (const wrong of [{}, 'x', [null], [{ kind: 'mouse', type: 'press', x: 1, y: 1 }], [{ kind: 'mouse', type: 'down', x: '1', y: 1 }], [{ kind: 'close' }], [batch[0], { kind: 'text' }]]) {
+      expect(inputsOf(wrong)).toBeUndefined()
+    }
+  })
+})

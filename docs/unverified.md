@@ -442,6 +442,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 496 | [Label descriptions in the trackers](unverified/trackers.md#label-descriptions-in-the-trackers-btn-2279) | projects on GitHub, GitLab, Forgejo, Linear or Huly, and a move between them and the built-in tracker | sessions see the labels' names without meanings, or a copy leaves the descriptions empty; write them in the tracker | — |
 | 497 | [A refused upload taken out of `SendUserFile`'s result](unverified/sessions.md#a-refused-upload-taken-out-of-senduserfiles-result-btn-2283) | anyone whose Claude session sends a file over Claude Code's own upload limit | the session says the file was not sent; the original is in the chat all the same | BTN-2284 |
 | 498 | [Restart from the stats notice](unverified/updating.md#restart-from-the-stats-notice-btn-2275) | a service updated on disk and not restarted, its Tally database already at the newer schema | the service stays down or the page keeps the notice; restart the service by hand, `logs/update.log` has the step | — |
+| 499 | [A tab's live picture between two machines](unverified/packages.md#a-tabs-live-picture-between-two-machines-btn-2208) | anyone watching a session's tab on another machine or through a proxy; a Mac machine; a finger on a phone | the picture lags or stays away, a key combination or a finger's scroll does nothing; the session goes on | BTN-2213 |
 
 ### Waiting for the event / not checked by choice
 

@@ -470,6 +470,12 @@ export class HubEnd {
     return record !== undefined && record.revokedAt === null && record.inviteExpires !== null && this.options.admits?.(record.id) !== false
   }
 
+  /** The machine whose token this is; `undefined` — no machine's of this end, or it is not connected now. */
+  async connectedAs(authorization: string | undefined): Promise<string | undefined> {
+    const id = (await this.known(authorization))?.id
+    return id !== undefined && this.live.has(id) ? id : undefined
+  }
+
   private async known(authorization: string | undefined): Promise<MachineRecord | undefined> {
     const credentials = credentialsOf(authorization)
     if (credentials === undefined) return undefined

@@ -91,7 +91,7 @@ export class HubDoor {
     if (this.server !== undefined) return
     const certificate = await this.host.options.certificate()
     const { requests } = this.host.options
-    const server = createHubServer({ hub: this.host.hub, certificate, log: this.host.options.log, ...(requests !== undefined && { requests }) })
+    const server = createHubServer({ hub: this.host.hub, certificate, log: this.host.options.log, tabs: this.host.tabs, ...(requests !== undefined && { requests }) })
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject)
       server.listen(this.host.options.port, () => {

@@ -17,6 +17,7 @@ import { guardedServer } from './server-guard.js'
 import { LAUNCH_QUERIES } from './service/launch-profiles.js'
 import { commandTarget, draftOf, listOf, optionalProjectOf, optionalText, projectOf, recordingDetailsOf, textOf } from './server-request.js'
 import { eventWriter, readerGone, readJsonBody, sendFailure, sendFile, sendJson } from './server-response.js'
+import { tabRoute } from './server-tab.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import type { CallIo } from './sessions/callIo.js'
 import { HOOK_EVENTS, type MailEvent } from './sessions/mail.js'
@@ -173,6 +174,8 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
   }
 
   if (request.method === 'GET' && path === '/api/profiles/oauth/callback') return oauthCallback(deps.profiles, url.searchParams, response)
+
+  if (await tabRoute(deps, request, response, url, visitor.device?.id)) return
 
   if (request.method === 'GET' && path === '/api/state') {
     sendJson(response, 200, deps.getState())

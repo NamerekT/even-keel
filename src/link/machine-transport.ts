@@ -80,7 +80,7 @@ const parsed = (text: string): unknown => {
  * looked through once and joined to the ones before it only at the frame's end, so a large frame costs its size and not
  * the square of it (EKR-240).
  */
-export function frameReader(frame: (frame: Frame) => void): (chunk: string) => void {
+export function frameReader<F extends { kind: string } = Frame>(frame: (frame: F) => void): (chunk: string) => void {
   let pieces: string[] = []
   /** The last piece ends with a line break: one more at the start of the next piece ends the frame. */
   let broken = false
@@ -91,7 +91,7 @@ export function frameReader(frame: (frame: Frame) => void): (chunk: string) => v
     pieces = []
     broken = false
     const value = data === '' ? undefined : parsed(data)
-    if (typeof value === 'object' && value !== null && typeof (value as { kind?: unknown }).kind === 'string') frame(value as Frame)
+    if (typeof value === 'object' && value !== null && typeof (value as { kind?: unknown }).kind === 'string') frame(value as F)
   }
   return (chunk) => {
     let text = carriage ? `\r${chunk}` : chunk

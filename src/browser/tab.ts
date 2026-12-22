@@ -68,6 +68,8 @@ export function addressOf(raw: string): string {
 /** One tab of a session: the page, what the session has seen of it, and what has gone wrong in it since. */
 export class Tab {
   usedAt = Date.now()
+  /** Channels open on it (`Browsers.watch`). */
+  watchers = 0
   private seen: PageLine[] | undefined
   private address = ''
   private readonly errors = new Map<string, number>()

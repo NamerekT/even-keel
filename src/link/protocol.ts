@@ -2,12 +2,13 @@
  * The hub ↔ machine link (BTN-988, `docs/machines.md`): what goes over it, apart from how it is carried. The machine
  * opens the connection: the hub's commands come down one stream as frames, the machine's events go up as posts.
  */
+import type { TabInput } from '../browser/live.js'
 import type { GitCredential } from '../git/credentials.js'
 import { isRoots } from './roots.js'
 import type { MachineAbout } from './view.js'
 
 /** The version both ends name in the handshake; another one is refused before anything else is said. */
-export const API_VERSION = 31
+export const API_VERSION = 32
 
 /** The pulse of both directions; two missed ones break the connection. */
 export const HEARTBEAT_MS = 20_000
@@ -33,6 +34,11 @@ export const HOOK_PATH = '/link/hook'
 export const TALLY_PATH = '/link/tally'
 export const CREDENTIALS_PATH = '/link/credentials'
 export const GIT_PATH = '/link/git'
+/** A watched tab's own way (BTN-2208, `docs/browser/live.md`): a stream of a person's input down, a post for each frame up. */
+export const TAB_PATH = '/link/tab'
+export const TAB_FRAME_PATH = '/link/tab/frame'
+/** Names the channel of a frame's post, whose body is a record of `encodeRecord`. */
+export const TAB_CHANNEL_HEADER = 'x-tab-channel'
 /** The one post of a connection string: it is exchanged for the machine's own secret (BTN-1242). */
 export const JOIN_PATH = '/link/join'
 /** A machine asks to join by the hub's address alone (BTN-1620), and asks again for the answer of a person on the page. */
@@ -185,6 +191,9 @@ export interface HubHello {
 }
 
 export type Frame = { kind: 'hello'; hello: HubHello } | { kind: 'ping' } | { kind: 'command'; command: NumberedCommand }
+
+/** What comes down a watched tab's stream: nothing of it is numbered or sent again. */
+export type TabLine = { kind: 'ping' } | { kind: 'input'; input: readonly TabInput[] }
 
 /**
  * Why a hub turned a machine away: its token is unknown or revoked, the API versions differ, or the post came over a

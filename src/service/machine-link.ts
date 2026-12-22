@@ -28,6 +28,8 @@ import { hubIdentity, hubKeySalt } from '../link/identity.js'
 import { JoinRequests } from '../link/join-requests.js'
 import { MachineNetwork } from './machine-network.js'
 import { sessionTranscripts } from './session-transcripts.js'
+import { tabPlace } from './tab-place.js'
+import type { WatchedTab } from './tab-watches.js'
 import { historyReads } from './task-history.js'
 import type { InventoryMachine } from './leaks-inventory.js'
 import { folderGitCredentials, hubGitCredentials } from './git-credentials.js'
@@ -65,7 +67,7 @@ import { LAUNCH_EVENT, MACHINE_JOURNAL_DAYS, machineJournal, type MachineRecords
 import { SELECTION_EVENT, type MachineSelection } from '../machine/config.js'
 import { settleMail } from '../sessions/mailRelay.js'
 import { samePath } from '../paths.js'
-import { chatMachineOf, loadChatSessions } from '../chats/store.js'
+import { chatMachineOf, chatOfSession, loadChatSessions } from '../chats/store.js'
 import { loadMail } from '../sessions/mailbox.js'
 import { restoredPingsSince } from '../sessions/keepwarm.js'
 import { readWarmPings } from '../sessions/warm-pings.js'
@@ -144,6 +146,8 @@ export interface LinkedMachine {
   services: MachineServices
   /** The page's and the hooks' reads of a session's transcript, on the machine of the session (BTN-1574). */
   transcripts: TranscriptReads
+  /** A tab of a session's browser on the session's machine, for the page to watch (BTN-2208); throws why it cannot be shown. */
+  tab(sessionId: string, name: string): Promise<WatchedTab>
   /** The machine that holds or ran the session: its mirror, else the launch journal; `undefined` — none known. */
   sessionMachine(sessionId: string): string | undefined
   /** The door for machines elsewhere (BTN-1242): open while "Hub address for machines" is set. */
@@ -753,6 +757,21 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     },
     services,
     transcripts,
+    tab: (sessionId, name) =>
+      tabPlace(
+        {
+          launches: ctx.launches,
+          sessions: () => sessions.sessions(),
+          chatProject: async (session) => (await chatOfSession(ctx.db, session))?.project,
+          closed: (project, task) => ctx.dispatcher.closed(project, task),
+          own: () => own,
+          machineOf: async (session) => sessionMachine(session) ?? (await chatMachineOf(ctx.db, session)),
+          watchOwn: (tab, sink) => ctx.packages.watchTab(tab, sink),
+          elsewhere: network,
+        },
+        sessionId,
+        name,
+      ),
     sessionMachine,
     network,
     memoryFolders,

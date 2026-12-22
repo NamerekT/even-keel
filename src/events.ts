@@ -66,6 +66,14 @@ export class EventHub {
     return () => this.drop(subscriber)
   }
 
+  /** Another open stream of a page, a watched tab (BTN-2208): it gets no events and closes with the ones that do. */
+  alongside(end: () => void, tag?: string): () => void {
+    const key: Subscriber = () => {}
+    this.ends.set(key, end)
+    if (tag !== undefined) this.tags.set(key, tag)
+    return () => this.drop(key)
+  }
+
   /** Closes every stream: the pages connect again and meet the guard as it is now (a new token). */
   closeAll(): void {
     const ends = [...this.ends.values()]

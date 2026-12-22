@@ -1,3 +1,4 @@
+import type { TabTarget } from '../browser/live.js'
 import type { LaunchEntry } from '../chain/model.js'
 import type { HandoffSession } from '../chain/relay.js'
 import type { ChatPast } from '../chats/prompt.js'
@@ -322,6 +323,8 @@ export interface MachineRoots {
 export interface MachineBrowser {
   /** Closes the project's browser and deletes its profile: every sign-in goes. */
   signOut(project: string): Promise<void>
+  /** Shows the session's tab to the hub over the `channel` it waits for (BTN-2208): done once the picture is on its way. */
+  watch(tab: TabTarget, channel: string): Promise<void>
 }
 
 /**
@@ -361,7 +364,7 @@ export const SERVICE_COMMANDS = {
   roots: ['setMain', 'remove'],
   history: ['task'],
   leaks: ['here'],
-  browser: ['signOut'],
+  browser: ['signOut', 'watch'],
 } as const satisfies { [G in keyof MachineServices]: ReadonlyArray<keyof MachineServices[G]> }
 
 type Group = keyof MachineServices

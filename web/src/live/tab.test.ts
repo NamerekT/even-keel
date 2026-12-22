@@ -1,0 +1,230 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { encodeRecord, MAX_TEXT, type RecordHead, type TabFrame, type TabInput } from '../../../src/browser/live.js'
+import { notice } from '../../../src/notice/notice.js'
+import { watchTab, type TabWatch, type TabWatchState } from './tab.js'
+
+const down: TabInput = { kind: 'mouse', type: 'down', x: 1, y: 2, button: 'left' }
+const move = (x: number): TabInput => ({ kind: 'mouse', type: 'move', x, y: 0 })
+const info = { width: 800, height: 600, scale: 1 }
+
+interface Stream {
+  record(head: RecordHead, text?: string): void
+  end(): void
+  aborted: boolean
+}
+
+/** The hub of the test: each watch opened, each post, and how a post is answered. */
+function hub() {
+  const streams: Stream[] = []
+  const posts: Array<{ watch: string; ack?: number; input?: TabInput[] }> = []
+  const rules = { watch: undefined as (() => Response) | undefined, post: async () => Response.json({}) }
+  const send = (async (path: string, init: RequestInit = {}) => {
+    if (init.method === 'POST') {
+      posts.push(JSON.parse(init.body as string))
+      return rules.post()
+    }
+    if (rules.watch !== undefined) return rules.watch()
+    let out!: ReadableStreamDefaultController<Uint8Array>
+    const body = new ReadableStream<Uint8Array>({ start: (controller) => void (out = controller) })
+    const stream: Stream = { record: (head, text = '') => out.enqueue(encodeRecord(head, new TextEncoder().encode(text))), end: () => out.close(), aborted: false }
+    init.signal!.addEventListener('abort', () => {
+      stream.aborted = true
+      out.error(new DOMException('aborted', 'AbortError'))
+    })
+    streams.push(stream)
+    expect(path).toBe('/api/tab/watch?session=s1&tab=main')
+    return new Response(body)
+  }) as typeof fetch
+  return { streams, posts, rules, send }
+}
+
+describe('watchTab', () => {
+  let shown: boolean
+  let watch: TabWatch | undefined
+  let states: TabWatchState[]
+  let drawn: string[]
+  let draw: (frame: TabFrame) => void | Promise<void>
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    shown = true
+    states = []
+    drawn = []
+    draw = () => {}
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => (shown ? 'visible' : 'hidden'))
+  })
+  afterEach(() => {
+    watch?.close()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+  const settle = () => vi.advanceTimersByTimeAsync(0)
+  const look = (next: boolean) => {
+    shown = next
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+  async function open(at: ReturnType<typeof hub>) {
+    watch = watchTab({
+      session: 's1',
+      tab: 'main',
+      send: at.send,
+      onState: (state) => void states.push(state),
+      onFrame: (frame) => {
+        drawn.push(new TextDecoder().decode(frame.jpeg))
+        return draw(frame)
+      },
+    })
+    await settle()
+    at.streams[0]?.record({ watch: 'w1' })
+    await settle()
+    return watch
+  }
+  const names = () => states.map(({ at }) => at)
+
+  it('confirms a frame once it is drawn', async () => {
+    const at = hub()
+    await open(at)
+    let done = () => {}
+    draw = () => new Promise<void>((resolve) => (done = resolve))
+    at.streams[0]!.record({ n: 4, info }, 'a')
+    await settle()
+    expect(drawn).toEqual(['a'])
+    expect(at.posts).toEqual([])
+    done()
+    await settle()
+    expect(at.posts).toEqual([{ watch: 'w1', ack: 4 }])
+    expect(names()).toEqual(['opening', 'live'])
+  })
+
+  it('sends the input in order, one post at a time, the moves in between merged', async () => {
+    const at = hub()
+    const tab = await open(at)
+    let answer = () => {}
+    at.rules.post = () => new Promise((resolve) => (answer = () => resolve(Response.json({}))))
+    tab.input(down)
+    tab.input(move(1))
+    tab.input(move(2))
+    tab.input({ kind: 'text', text: 'x' })
+    tab.input(move(3))
+    await settle()
+    expect(at.posts).toEqual([{ watch: 'w1', input: [down] }])
+    answer()
+    await settle()
+    expect(at.posts[1]).toEqual({ watch: 'w1', input: [move(2), { kind: 'text', text: 'x' }] })
+    answer()
+    await settle()
+    expect(at.posts[2]).toEqual({ watch: 'w1', input: [move(3)] })
+  })
+
+  it('drops the input that was waiting when the way broke, connects again and sends the size anew', async () => {
+    const at = hub()
+    const tab = await open(at)
+    const size: TabInput = { kind: 'size', width: 900, height: 700 }
+    tab.input(size)
+    await settle()
+    at.rules.post = async () => {
+      throw new TypeError('fetch failed')
+    }
+    tab.input(down)
+    tab.input(move(5))
+    await settle()
+    expect(at.streams[0]!.aborted).toBe(true)
+    expect(names()).toEqual(['opening', 'live', 'lost'])
+    tab.input({ ...down, type: 'up' })
+    at.rules.post = async () => Response.json({})
+    at.posts.length = 0
+    await vi.advanceTimersByTimeAsync(500)
+    at.streams[1]!.record({ watch: 'w2' })
+    await settle()
+    expect(at.posts).toEqual([{ watch: 'w2', input: [size] }])
+    expect(names().at(-1)).toBe('live')
+  })
+
+  it('connects again when the hub does not know the watch, the stream ends, breaks off or is silent', async () => {
+    const at = hub()
+    const tab = await open(at)
+    at.rules.post = async () => Response.json({ gone: true })
+    tab.input(down)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(at.streams).toHaveLength(2)
+    at.streams[1]!.record({ watch: 'w2' })
+    at.streams[1]!.end()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(at.streams).toHaveLength(3)
+    at.streams[2]!.record({ watch: 'w3' })
+    at.streams[2]!.record({ end: notice('browser.channelLost', { name: 'main' }) })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(at.streams).toHaveLength(4)
+    at.streams[3]!.record({ watch: 'w4' })
+    await vi.advanceTimersByTimeAsync(40_000)
+    at.streams[3]!.record({})
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(at.streams).toHaveLength(4)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(at.streams).toHaveLength(5)
+  })
+
+  it('stops at an end only a person can mend and goes on by retry', async () => {
+    const at = hub()
+    const tab = await open(at)
+    const closed = notice('browser.tabClosed', { name: 'main' })
+    at.streams[0]!.record({ end: closed })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(states.at(-1)).toEqual({ at: 'over', notice: closed })
+    expect(at.streams).toHaveLength(1)
+    tab.retry()
+    await settle()
+    expect(at.streams).toHaveLength(2)
+  })
+
+  it('tells why a tab was refused, and tries again when nobody answered', async () => {
+    const at = hub()
+    const why = notice('browser.machineOld', { name: 'laptop' })
+    at.rules.watch = () => Response.json({ error: 'x', notice: why }, { status: 400 })
+    const tab = await open(at)
+    expect(states).toEqual([{ at: 'opening' }, { at: 'over', notice: why }])
+    at.rules.watch = () => new Response('', { status: 502 })
+    tab.retry()
+    await settle()
+    expect(names().at(-1)).toBe('lost')
+    at.rules.watch = undefined
+    await vi.advanceTimersByTimeAsync(500)
+    expect(at.streams).toHaveLength(1)
+  })
+
+  it('has no stream while the page is hidden, from the start too', async () => {
+    const at = hub()
+    shown = false
+    await open(at)
+    expect(at.streams).toHaveLength(0)
+    look(true)
+    await settle()
+    at.streams[0]!.record({ watch: 'w1' })
+    await settle()
+    look(false)
+    expect(at.streams[0]!.aborted).toBe(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(at.streams).toHaveLength(1)
+    look(true)
+    await settle()
+    expect(at.streams).toHaveLength(2)
+    expect(names()).toEqual(['hidden', 'opening', 'live', 'hidden', 'opening'])
+  })
+
+  it('cuts a long text without splitting a character and is silent after close', async () => {
+    const at = hub()
+    const tab = await open(at)
+    const text = 'a'.repeat(MAX_TEXT - 1) + '😀' + 'b'
+    tab.input({ kind: 'text', text })
+    await settle()
+    const pieces = at.posts.flatMap(({ input }) => input!).map((input) => (input as { text: string }).text)
+    expect(pieces.map((piece) => piece.length)).toEqual([MAX_TEXT - 1, 3])
+    expect(pieces.join('') === text).toBe(true)
+    tab.close()
+    tab.input(down)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(names()).toEqual(['opening', 'live'])
+    expect(at.streams).toHaveLength(1)
+  })
+})
