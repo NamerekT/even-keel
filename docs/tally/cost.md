@@ -23,7 +23,7 @@ Per million tokens. A provider without a cache write price has the 5-minute writ
 
 | Model or family | Source | Checked | Note |
 | --- | --- | --- | --- |
-| Claude | Anthropic API prices | 2026-09-25 | 5-minute write 1.25× input, 1 h 2×; Haiku 5.5 over 100k tokens 5× |
+| Claude | [Anthropic API prices](https://platform.claude.com/docs/en/about-claude/pricing) | 2026-12-22 | 5-minute write 1.25× input, 1 h 2×; cache read 0.1× input, but 0.05× for Opus 5.5, Opus 5.6, Sonnet 5.5 and Sonnet 5.6 and 0.025× for Fable 5.1 and 5.2 (BTN-2172: Sonnet 5.5 had 0.1× and Tally priced it above the CLI's own totals); a new Claude model is a new key, or it silently takes the price of a shorter prefix (EKR-241: Opus 5.6 was priced as Opus 5); Haiku 5.5 over 100k tokens 5× |
 | `claude-fable-5-2` | the `tier_8_40_cache_read_0_20` entry of the model catalogue in Claude Code 2.1.321 | 2026-11-09 | before a public price page; a newer Fable falls to the `claude-fable-5` prefix, priced above it, so a new Fable is a new key |
 | `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna` | OpenAI's standard tier, `developers.openai.com/api/docs/pricing` (BTN-234) | 2026-10-19 | the models Codex lists and Even Keel's examples name; `longPrompt` over 272k |
 | `gpt-6.2-astra`, `gpt-6.2-sol` | their OpenAI model pages (EKR-141) | 2026-11-17 | `longPrompt` over 272k |

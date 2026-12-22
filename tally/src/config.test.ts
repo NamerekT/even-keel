@@ -141,6 +141,24 @@ describe('the shipped tally.config.json', () => {
     })
   })
 
+  it('prices Opus 5.6 and Sonnet 5.6 by their own entries, not the older Opus 5 and Sonnet 5 prefixes', () => {
+    expect(priceOf('claude-opus-5-6')).toMatchObject({
+      model: 'claude-opus-5-6',
+      input: 4, output: 20, cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8,
+      longPrompt: null,
+    })
+    expect(priceOf('claude-sonnet-5-6')).toMatchObject({
+      model: 'claude-sonnet-5-6',
+      input: 2, output: 10, cacheRead: 0.1, cacheWrite5m: 2.5, cacheWrite1h: 4,
+      longPrompt: null,
+    })
+  })
+
+  it('prices cache reads of Sonnet 5.5 at half the rate of Sonnet 5', () => {
+    expect(priceOf('claude-sonnet-5-5')).toMatchObject({ model: 'claude-sonnet-5-5', cacheRead: 0.1 })
+    expect(priceOf('claude-sonnet-5')).toMatchObject({ model: 'claude-sonnet-5', cacheRead: 0.2 })
+  })
+
   it('prices paid and free DeepSeek V4.1 Flash at the same off-peak API rates', () => {
     for (const model of ['deepseek-v4.1-flash', 'deepseek-v4.1-flash-free']) {
       expect(priceOf(model)).toEqual({
