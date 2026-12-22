@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StatsTaskRow } from '../../../src/stats/model.js'
-import { shownColumns } from './taskColumns.js'
+import { detailColumns, shownColumns } from './taskColumns.js'
 
 function task(id: string, fields: Partial<StatsTaskRow> = {}): StatsTaskRow {
   return {
@@ -59,5 +59,18 @@ describe('shownColumns', () => {
 
   it('does not count a zero wait or an empty status as a value', () => {
     expect(keys([task('ABC-1', { waitS: 0, status: null })])).toEqual(['task', 'cost', 'sessions'])
+  })
+})
+
+describe('detailColumns', () => {
+  const detail = (row: StatsTaskRow) => detailColumns(row).map((column) => column.key)
+
+  it('names what the two lines of a narrow row leave out', () => {
+    const row = task('ABC-1', { limit: 3, estimateH: 1, activeS: 600, waitS: 60, checkpoints: 1, compactsManual: 1, spans: 2 })
+    expect(detail(row)).toEqual(['limit', 'estimate', 'wait', 'sessions', 'handoffs', 'compacts', 'spans'])
+  })
+
+  it('leaves out what this very task has no value for', () => {
+    expect(detail(task('ABC-1', { waitS: 0 }))).toEqual(['sessions'])
   })
 })

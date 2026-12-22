@@ -85,6 +85,13 @@ function filled(row: StatsTaskRow, column: Column): boolean {
   }
 }
 
+/** What a narrow screen's row shows by itself; the rest of the columns are facts of its expanded part (BTN-2272). */
+const ON_ROW: readonly Column[] = ['task', 'project', 'status', 'cost', 'active']
+
+export function detailColumns(row: StatsTaskRow): TaskColumn[] {
+  return COLUMNS.filter((column) => !ON_ROW.includes(column.key) && filled(row, column.key))
+}
+
 /** A column stays only when some task has a value in it; the project — when the tasks come from several. */
 export function shownColumns(rows: StatsTaskRow[]): TaskColumn[] {
   const projects = new Set(rows.map((row) => row.project))

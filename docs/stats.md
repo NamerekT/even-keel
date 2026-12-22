@@ -95,6 +95,10 @@ The `/stats` page, its server and rule changes. The collector and the database t
     first 20 rows are shown, the rest behind a link.
   - A task's id links to the `url` the launch log recorded for it (`tasks.url`, BTN-66: a task of a feed lives in
     another tracker than its project), else to the tracker's template.
+  - On a narrow screen (`useNarrow`, BTN-2272) the table is a list, `TaskItem` in `TaskTable.tsx` and `taskList.css`:
+    the id and the title, under them the project, status and time with the cost at the right edge. "Sort by" and a
+    direction button stand in for the column heads. The rest of the row's columns (`detailColumns`) and the notes of
+    the cost's tip open with the row, above its sessions.
 - **Keep-warm pings** (BTN-1413, Tally's `warm_ping_costs`, `docs/tally/migrations.md` step 20) count in a task's cost
   and weekly-limit share of the period.
   - `TASKS` in `reader.ts` adds the pings of the period's sessions by their task; the cost's tip says how much of it

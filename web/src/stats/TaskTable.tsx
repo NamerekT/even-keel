@@ -10,15 +10,25 @@ import { AccountTag } from '../ui/AccountTag.js'
 import { Fact, FactList } from '../ui/blocks.js'
 import { seriesStyle } from '../ui/series.js'
 import { HelpTip } from '../pages/settingsParts.js'
+import { NewestFirstIcon, OldestFirstIcon } from '../ui/icons.js'
+import { pressBlock, pressKey } from '../ui/press.js'
+import { Select } from '../ui/Select.js'
 import { Tipped } from '../ui/Tipped.js'
+import { useNarrow } from '../layout/useNarrow.js'
 import { ChatSpend } from './ChatSpend.js'
 import { AnswerNotice, Section, TaskKey, loadedData, useStatsAnswer, type FoldControl } from './common.js'
 import { formatDuration, formatRatio, formatSeconds, formatShare, formatUsd, kindLabel, launchLabel, modelLabel, reasonLabel } from './format.js'
-import { ownRow } from './ownRows.js'
+import { ownRow, type OwnSource } from './ownRows.js'
 import { tasksRemark, type TasksRemark } from './remarks.js'
-import { compacts, compare, handoffs, shownColumns, type Column } from './taskColumns.js'
+import { compacts, compare, detailColumns, handoffs, shownColumns, type Column, type TaskColumn } from './taskColumns.js'
+import './taskList.css'
 
 const FIRST_ROWS = 20
+
+interface Sort {
+  column: Column
+  down: boolean
+}
 
 function remarkText(remark: TasksRemark | null): string | null {
   if (remark === null) return null
@@ -46,11 +56,50 @@ function costTip(spend: Pick<StatsTaskRow, 'priceEstimate' | 'warmCost' | 'warmP
   ))
 }
 
+/** A fix's or a carry's title and status come from the live state (BTN-1955), a tracker task's from Tally. */
+function faceOf(state: OwnSource | null, row: StatsTaskRow): { title: string | null; status: string | null; done: boolean } {
+  const own = ownRow(state, row.task)
+  const title = own?.title ?? row.title
+  return { title: title === '' ? null : title, status: own === null ? row.status : own.status, done: own === null ? row.done === true : own.done }
+}
+
+function StatusChip({ status, done }: { status: string | null; done: boolean }) {
+  return status !== null && <span className={done ? 'chip tasks__status tasks__status--done' : 'chip tasks__status'}>{status}</span>
+}
+
+/** The cost's part of the costliest task's, drawn behind it. */
+const shareStyle = (row: StatsTaskRow, top: number) => ({ '--share': top > 0 ? row.cost / top : 0 }) as CSSProperties
+
+/** The figure of a numeric column; empty where the task has none. */
+function figure(row: StatsTaskRow, column: Column): string {
+  switch (column) {
+    case 'limit':
+      return row.limit === null ? '' : formatShare(row.limit)
+    case 'estimate':
+      return row.estimateH === null ? '' : formatDuration(row.estimateH * 3600)
+    case 'active':
+      return row.activeS === null ? '' : formatDuration(row.activeS)
+    case 'wait':
+      return row.waitS ? formatDuration(row.waitS) : ''
+    case 'sessions':
+      return String(row.sessions)
+    case 'handoffs':
+      return String(handoffs(row) || '')
+    case 'compacts':
+      return String(compacts(row) || '')
+    case 'spans':
+      return String(row.spans || '')
+    default:
+      return ''
+  }
+}
+
 export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTaskRow[]; chats: StatsChatRow[]; trackerUrls: TrackerUrls; fold: FoldControl }) {
-  const [sort, setSort] = useState<{ column: Column; down: boolean }>({ column: 'cost', down: true })
+  const [sort, setSort] = useState<Sort>({ column: 'cost', down: true })
   const [open, setOpen] = useState<string | null>(null)
   const [all, setAll] = useState(false)
   const { state } = useLive()
+  const narrow = useNarrow()
   const columns = shownColumns(tasks)
   const rows = [...tasks].sort((a, b) => (sort.down ? -1 : 1) * compare(a, b, sort.column) || a.task.localeCompare(b.task))
   const shown = all ? rows : rows.slice(0, FIRST_ROWS)
@@ -60,17 +109,14 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
     setSort(sort.column === column ? { column, down: !sort.down } : { column, down: numeric })
 
   const cell = (row: StatsTaskRow, column: Column): ReactNode => {
-    const own = ownRow(state, row.task)
-    const title = own?.title ?? row.title
-    const status = own === null ? row.status : own.status
-    const done = own === null ? row.done === true : own.done
+    const { title, status, done } = faceOf(state, row)
     switch (column) {
       case 'task':
         return (
           <td key={column} className="tasks__wide">
             <span className="tasks__task">
               <TaskKey id={row.task} trackerUrls={trackerUrls} url={row.url} />
-              {title !== null && title !== '' && (
+              {title !== null && (
                 <span className="tasks__title" title={title}>
                   {title}
                 </span>
@@ -85,10 +131,14 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
           </td>
         )
       case 'status':
-        return <td key={column}>{status !== null && <span className={done ? 'chip tasks__status tasks__status--done' : 'chip tasks__status'}>{status}</span>}</td>
+        return (
+          <td key={column}>
+            <StatusChip status={status} done={done} />
+          </td>
+        )
       case 'cost':
         return (
-          <td key={column} className="tasks__num tasks__cost" style={{ '--share': top > 0 ? row.cost / top : 0 } as CSSProperties}>
+          <td key={column} className="tasks__num tasks__cost" style={shareStyle(row, top)}>
             {costTip(row) === null ? (
               formatUsd(row.cost)
             ) : (
@@ -98,40 +148,16 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
             )}
           </td>
         )
-      case 'limit':
-        return (
-          <td key={column} className="tasks__num">
-            {row.limit === null ? '' : formatShare(row.limit)}
-          </td>
-        )
-      case 'estimate':
-        return (
-          <td key={column} className="tasks__num">
-            {row.estimateH === null ? '' : formatDuration(row.estimateH * 3600)}
-          </td>
-        )
       case 'active':
         return (
           <td key={column} className="tasks__num" title={timeTitle(row)}>
-            {row.activeS === null ? '' : formatDuration(row.activeS)}
-          </td>
-        )
-      case 'wait':
-        return (
-          <td key={column} className="tasks__num">
-            {row.waitS ? formatDuration(row.waitS) : ''}
-          </td>
-        )
-      case 'sessions':
-        return (
-          <td key={column} className="tasks__num">
-            {row.sessions}
+            {figure(row, column)}
           </td>
         )
       case 'handoffs':
         return (
           <td key={column} className="tasks__num" title={handoffTitle(row)}>
-            {handoffs(row) || ''}
+            {figure(row, column)}
           </td>
         )
       case 'compacts':
@@ -139,7 +165,7 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
           <td key={column} className="tasks__num">
             {compacts(row) > 0 && (
               <Tipped tip={t.stats.tasks.compacts(row.compactsAuto, row.compactsManual)} inline>
-                {compacts(row)}
+                {figure(row, column)}
               </Tipped>
             )}
           </td>
@@ -147,16 +173,46 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
       case 'spans':
         return (
           <td key={column} className={row.spans > 0 ? 'tasks__num tasks__num--warn' : 'tasks__num'}>
-            {row.spans || ''}
+            {figure(row, column)}
+          </td>
+        )
+      default:
+        return (
+          <td key={column} className="tasks__num">
+            {figure(row, column)}
           </td>
         )
     }
   }
 
+  const more = rows.length > FIRST_ROWS && (
+    <button type="button" className="link-button tasks__more" onClick={() => setAll(!all)}>
+      {all ? t.stats.tasks.first(FIRST_ROWS) : t.stats.tasks.all(rows.length)}
+    </button>
+  )
+
   return (
     <Section title={t.stats.tasks.title} fold={fold} remark={remarkText(tasksRemark(tasks))} aside={<span className="stats-section__count">{tasks.length}</span>}>
       {tasks.length === 0 ? (
         <p className="placeholder">{t.stats.tasks.empty}</p>
+      ) : narrow ? (
+        <>
+          <TaskSort columns={columns} sort={sort} onSort={setSort} />
+          <ul className="task-list">
+            {shown.map((row) => (
+              <TaskItem
+                key={row.task}
+                row={row}
+                top={top}
+                project={columns.some((column) => column.key === 'project')}
+                trackerUrls={trackerUrls}
+                open={open === row.task}
+                onToggle={() => setOpen(open === row.task ? null : row.task)}
+              />
+            ))}
+          </ul>
+          {more}
+        </>
       ) : (
         <div className="tasks__scroll">
           <table className="tasks tasks--list">
@@ -209,16 +265,90 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
               ))}
             </tbody>
           </table>
-          {rows.length > FIRST_ROWS && (
-            <button type="button" className="link-button tasks__more" onClick={() => setAll(!all)}>
-              {all ? t.stats.tasks.first(FIRST_ROWS) : t.stats.tasks.all(rows.length)}
-            </button>
-          )}
+          {more}
         </div>
       )}
       <ChatSpend chats={chats} several={new Set([...tasks, ...chats].map((row) => row.project)).size > 1} />
     </Section>
   )
+}
+
+/** The narrow list has no column heads to press, so what it is sorted by is picked here (BTN-2272). */
+function TaskSort({ columns, sort, onSort }: { columns: TaskColumn[]; sort: Sort; onSort: (sort: Sort) => void }) {
+  const { tasks } = t.stats
+  const direction = sort.down ? tasks.descending : tasks.ascending
+  return (
+    <div className="task-sort">
+      <label className="stats-page__filter">
+        {tasks.sortBy}
+        <Select
+          value={sort.column}
+          options={columns.map(({ key }) => ({ value: key, label: key === 'cost' ? tasks.cost : tasks.columns[key]![0]! }))}
+          onChange={(key) => {
+            const picked = columns.find((column) => column.key === key)
+            if (picked !== undefined && picked.key !== sort.column) onSort({ column: picked.key, down: picked.numeric })
+          }}
+        />
+      </label>
+      <button type="button" className="icon-button" aria-label={direction} title={direction} onClick={() => onSort({ ...sort, down: !sort.down })}>
+        {sort.down ? <NewestFirstIcon /> : <OldestFirstIcon />}
+      </button>
+    </div>
+  )
+}
+
+/** A task on a narrow screen: its name over the project, status, time and cost; the other columns are in its expanded part. */
+function TaskItem({ row, top, project, trackerUrls, open, onToggle }: { row: StatsTaskRow; top: number; project: boolean; trackerUrls: TrackerUrls; open: boolean; onToggle: () => void }) {
+  const { state } = useLive()
+  const { title, status, done } = faceOf(state, row)
+  const id = `stats-task-${row.task}`
+  return (
+    <li className={open ? 'task-list__item task-list__item--open' : 'task-list__item'}>
+      <div {...pressBlock} className="task-list__row">
+        <span className="tasks__task">
+          <TaskKey id={row.task} trackerUrls={trackerUrls} url={row.url} />
+          <button {...pressKey} type="button" className="task-list__key" aria-expanded={open} aria-controls={id} aria-label={title ?? row.task} onClick={onToggle}>
+            {title !== null && <span className="tasks__title">{title}</span>}
+          </button>
+        </span>
+        <span className="task-list__line">
+          {project && <span className="tasks__project">{row.project}</span>}
+          <StatusChip status={status} done={done} />
+          <span className="task-list__time">{figure(row, 'active')}</span>
+          <span className="tasks__cost task-list__cost" style={shareStyle(row, top)}>
+            {formatUsd(row.cost)}
+          </span>
+        </span>
+      </div>
+      <FoldBody id={id} open={open}>
+        {() => <TaskDetail task={row.task} row={row} />}
+      </FoldBody>
+    </li>
+  )
+}
+
+/** The columns a narrow row leaves out, as facts. */
+function RowFacts({ row }: { row: StatsTaskRow }) {
+  const tips: Partial<Record<Column, string>> = {
+    handoffs: handoffTitle(row),
+    compacts: t.stats.tasks.compacts(row.compactsAuto, row.compactsManual),
+  }
+  return detailColumns(row).map(({ key }) => {
+    const tip = tips[key]
+    return (
+      <Fact key={key} label={t.stats.tasks.columns[key]![0]}>
+        <dd className={key === 'spans' ? 'tasks__num--warn' : undefined}>
+          {tip === undefined ? (
+            figure(row, key)
+          ) : (
+            <Tipped tip={tip} align="start" inline focusable>
+              {figure(row, key)}
+            </Tipped>
+          )}
+        </dd>
+      </Fact>
+    )
+  })
 }
 
 function timeTitle(row: StatsTaskRow): string | undefined {
@@ -233,22 +363,26 @@ function handoffTitle(row: StatsTaskRow): string {
 
 const tokens = (count: number | null) => (count === null ? '?' : formatTokens(count))
 
-function TaskDetail({ task }: { task: string }) {
+/** `row` — on a narrow screen: the figures and the cost's notes its two lines have no room for. */
+function TaskDetail({ task, row }: { task: string; row?: StatsTaskRow }) {
   const { statsTask, state } = useLive()
   const loaded = useStatsAnswer(`task:${task}`, () => statsTask(task), false)
   const detail = loadedData(loaded)
   const facts = ownRow(state, task)?.facts ?? []
+  const costNotes = row === undefined ? null : costTip(row)
   const frame = useRef<HTMLDivElement>(null)
   useHeightGlide(frame, loaded === null)
   return (
     <div ref={frame} className="task-detail">
-      {facts.length > 0 && (
+      {costNotes !== null && <p className="task-detail__cost">{costNotes}</p>}
+      {(facts.length > 0 || row !== undefined) && (
         <FactList className="tasks__own">
           {facts.map((fact) => (
             <Fact key={fact.label} label={fact.label}>
               <dd>{fact.value}</dd>
             </Fact>
           ))}
+          {row !== undefined && <RowFacts row={row} />}
         </FactList>
       )}
       {detail === null ? <AnswerNotice loaded={loaded} /> : <Timeline detail={detail} />}
