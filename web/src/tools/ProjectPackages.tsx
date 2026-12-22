@@ -9,6 +9,7 @@ import { Inherit, Switch } from '../pages/settingsParts.js'
 import { projectLabel } from '../state.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { Band, CommandBlock, EmptyState } from '../ui/blocks.js'
+import { Glide } from '../ui/Glide.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AddPackage, AddPlugin } from './AddPackage.js'
 import { LogbookOfferDialog, useLogbookOffer } from './logbookOffer.js'
@@ -107,27 +108,29 @@ export function ProjectPackages({ state, project, adding, onAdded, onClose }: Pr
         </header>
         <div className="add-package__body packages packages--project">
           <p className="packages__lead">{t.packages.projectHint}</p>
-          {view.gateway !== null && <Band tone="error">{say(view.gateway)}</Band>}
-          <IssueBands issues={issues} go={go} action={fix} />
-          {advice !== null && (
-            <Band tone="note" action={choices}>
-              {t.tools.trackerAdvice(advice)}
-            </Band>
-          )}
-          {doubled !== null && (
-            <Band
-              tone="warn"
-              action={
-                doubled.by === null ? undefined : (
-                  <button type="button" className="button button--small" disabled={sending} onClick={() => void send('packages/project', { project, name: doubled.by, choice: 'off' })}>
-                    {t.packages.trackerOff(doubled.also)}
-                  </button>
-                )
-              }
-            >
-              {t.packages.trackerDoubled(doubled.server, doubled.also)}
-            </Band>
-          )}
+          <Glide>
+            {view.gateway !== null && <Band tone="error">{say(view.gateway)}</Band>}
+            <IssueBands issues={issues} go={go} action={fix} />
+            {advice !== null && (
+              <Band tone="note" action={choices}>
+                {t.tools.trackerAdvice(advice)}
+              </Band>
+            )}
+            {doubled !== null && (
+              <Band
+                tone="warn"
+                action={
+                  doubled.by === null ? undefined : (
+                    <button type="button" className="button button--small" disabled={sending} onClick={() => void send('packages/project', { project, name: doubled.by, choice: 'off' })}>
+                      {t.packages.trackerOff(doubled.also)}
+                    </button>
+                  )
+                }
+              >
+                {t.packages.trackerDoubled(doubled.server, doubled.also)}
+              </Band>
+            )}
+          </Glide>
           {empty ? (
             <EmptyState action={<AddPackage view={view} project={project} label={t.packages.addToProject} className="button" />}>{t.packages.projectNone}</EmptyState>
           ) : (
@@ -177,11 +180,21 @@ function ProjectGroupBox({ group, view, project, open, setOpen, issues }: GroupP
   const [pressed, setUnfolded] = useState(false)
   const unfolded = pressed || group.packages.length === 0
   const shown = unfolded ? [...group.packages, ...group.folded] : group.packages
+  // The pressed "N more" goes with the press: the focus moves to the first row it brought.
+  const brought = useRef<string | null>(null)
+  useEffect(() => {
+    if (brought.current === null) return
+    document.getElementById(rowId(SCOPE, brought.current))?.querySelector('button')?.focus({ preventScroll: true })
+  }, [pressed])
   if (shown.length === 0 && group.folded.length === 0) return null
+  const unfold = () => {
+    brought.current = group.folded[0]!.name
+    setUnfolded(true)
+  }
   const foot =
     !unfolded && group.folded.length > 0 ? (
       <Tipped tip={t.packages.moreTip} inline>
-        <button type="button" className="button button--small button--quiet packages__more" onClick={() => setUnfolded(true)}>
+        <button type="button" className="button button--small button--quiet packages__more" onClick={unfold}>
           {t.packages.more(group.folded.length)}
         </button>
       </Tipped>

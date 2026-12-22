@@ -8,6 +8,7 @@ import { projectPath } from '../state.js'
 import { Segmented } from '../stats/common.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import type { StripLine } from '../ui/fieldStripFit.js'
+import { Glide } from '../ui/Glide.js'
 import { BranchIcon, ClonesIcon, PlusIcon } from '../ui/icons.js'
 import { BranchField, branchStrip } from './BranchField.js'
 import { NoticeFixButton } from './FixButtons.js'
@@ -21,6 +22,10 @@ import { AlsoMachinesBlock, MainMachineBlock, type MachinesBlockProps } from './
 import { stepPath } from './setupSteps.js'
 import { Status } from './TrackerFields.js'
 import { trustTexts } from '../i18n/trust.js'
+import { heldAnswer } from './wizard.js'
+
+/** Not `autoFocus`: its scroll into view cancels the place the browser's Back returns to. */
+const focusInPlace = (field: HTMLElement | null) => field?.focus({ preventScroll: true })
 
 /**
  * "Make it a repository" under a folder without one, "Make the first commit" under a repository without commits
@@ -106,7 +111,11 @@ interface RepoStepProps {
  */
 export function RepoStep({ state, fields, set, repoCheck, repoPending, current, branches, branchShown, badBranch, onBranchOpen, onRecheck, block }: RepoStepProps) {
   const ready = gitReadiness(state)
-  const repo = repoCheck?.repo ?? null
+  // The lines under the field hold the last answer, dimmed, while the next letters are checked; the other mode's is not theirs.
+  const last = useRef<{ git: boolean; check: ProjectCheck } | null>(null)
+  if (repoCheck !== null) last.current = { git: fields.git, check: repoCheck }
+  const { answer, stale } = heldAnswer(repoCheck, last.current?.git === fields.git ? last.current.check : null, repoPending)
+  const repo = answer?.repo ?? null
   const refusal = repo?.notice ?? null
   const remoteRefused = isRemoteRefusal(refusal)
   const clone = cloneTyped(fields)
@@ -150,7 +159,9 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
           />
         }
       >
-        <GitMissingGate missing={ready.missing} git={fields.git} />
+        <Glide>
+          <GitMissingGate missing={ready.missing} git={fields.git} />
+        </Glide>
       </Row>
       {block !== null && <MainMachineBlock state={state} fields={fields} set={set} machines={block.machines} main={block.main} />}
       {fields.git && (
@@ -161,22 +172,30 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
             className="settings__text settings__text--mono"
             autoComplete="off"
             spellCheck={false}
-            autoFocus
+            ref={focusInPlace}
             value={fields.target}
             placeholder={t.creation.targetPlaceholder(away?.os?.split(' ')[0] ?? state.platform)}
-            aria-invalid={(refusal !== null && !folderRefusal) || undefined}
+            aria-invalid={(refusal !== null && !folderRefusal && !stale) || undefined}
             onChange={(event) => set({ target: event.target.value })}
           />
-          {read !== null && (refusal === null || folderRefusal) && <ReadLine read={read} repo={repo!} current={current} branchLine={branchLine} />}
-          {remoteRefused ? <RemoteRefusal refusal={refusal} /> : !folderRefusal && <TargetRefusal refusal={refusal} set={set} onRecheck={onRecheck} />}
-          {refusal?.code === 'wizard.noCommits' && repo?.root != null && away === undefined && <MakeRepository repo={repo.root} branch={fields.branch.trim()} exists onMade={onRecheck} />}
+          <Glide stale={stale}>
+            {read !== null && (refusal === null || folderRefusal) && <ReadLine read={read} repo={repo!} current={current} branchLine={branchLine} />}
+            {remoteRefused ? <RemoteRefusal refusal={refusal} /> : !folderRefusal && <TargetRefusal refusal={refusal} set={set} onRecheck={onRecheck} />}
+            {refusal?.code === 'wizard.noCommits' && repo?.root != null && away === undefined && <MakeRepository repo={repo.root} branch={fields.branch.trim()} exists onMade={onRecheck} />}
+          </Glide>
         </div>
       )}
-      {branchRow}
-      {(!fields.git || clone) && <FolderLine state={state} fields={fields} set={set} repo={repo} pending={repoPending} hideRefusal={fields.git && !folderRefusal} away={away} onRecheck={onRecheck} />}
-      {block !== null && block.remote !== null && <AlsoMachinesBlock state={state} fields={fields} set={set} machines={block.machines} hubName={block.hubName} probes={block.probes} />}
-      {repoCheck?.trusted === false && <Status plain>{trustTexts().pending}</Status>}
-      {repoCheck?.trusted === true && <Status ok>{t.wizard.trusted}</Status>}
+      <Glide className="glide--wide">{branchRow}</Glide>
+      <Glide className="glide--wide">
+        {(!fields.git || clone) && <FolderLine state={state} fields={fields} set={set} repo={repoCheck?.repo ?? null} pending={repoPending} hideRefusal={fields.git && !folderRefusal} away={away} onRecheck={onRecheck} />}
+      </Glide>
+      <Glide className="glide--wide">
+        {block !== null && block.remote !== null && <AlsoMachinesBlock state={state} fields={fields} set={set} machines={block.machines} hubName={block.hubName} probes={block.probes} />}
+      </Glide>
+      <Glide className="glide--wide" stale={stale}>
+        {answer?.trusted === false && <Status plain>{trustTexts().pending}</Status>}
+        {answer?.trusted === true && <Status ok>{t.wizard.trusted}</Status>}
+      </Glide>
     </>
   )
 }

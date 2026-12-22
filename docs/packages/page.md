@@ -19,7 +19,7 @@ Packages are shown in two places, the catalog and a project's packages, sharing 
 ## Rows and groups
 
 - **Groups.** By source: Even Keel's marketplace first, the other marketplaces by name, then the MCP servers; the marketplace is named in the group's head, a row shows the plugin's short name.
-- **A row** is one line at any width — a fold toggle with the name (ellipsis), the version muted with `→ <latest>`, the controls at its right — and opens to its details. In a narrow group (a container query) a row's version goes under its name with the buttons beside both, so neither the name nor "→ latest" is cut (BTN-1485). An install under way is "installing…" in the row, a failed one "install failed" with the error in its tip.
+- **A row** is one line at any width — a fold toggle with the name (ellipsis), the version muted with `→ <latest>`, the controls at its right — and opens to its details. In a narrow group (a container query) a row's version goes under its name with the buttons beside both, so neither the name nor "→ latest" is cut (BTN-1485). An install under way is "installing…" in the row, a failed one "install failed" with the error in its tip. In a narrow group that strip is a line of its own, which an install brings and takes away: the row glides to its new height (`useHeightGlide` over the package's state, BTN-2235).
 - **What an own package is for** is a muted line under its name (`aboutPackage`): a text for a person, in both languages, by the plugin's short name (`packages.about` in `web/src/i18n/workspace-*.ts`), not the marketplace's description, which is written for an agent. A test wants one for every plugin of `.claude-plugin/marketplace.json`.
 
 ### Even Keel's own packages are always listed

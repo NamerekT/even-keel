@@ -117,7 +117,7 @@ export function FoldBody({ open, id, className = '', preview = false, appear = f
 const triggerOf = (id: string) => document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(id)}"]`)
 
 /** The box that scrolls a fold, and its visible edges: the closest scrolling parent, else the page under its header. */
-function viewOf(node: HTMLElement): { scroller: Element; top: number; bottom: number } {
+export function viewOf(node: HTMLElement): { scroller: Element; top: number; bottom: number } {
   let parent = node.parentElement
   while (parent && !/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement
   if (parent !== null) {

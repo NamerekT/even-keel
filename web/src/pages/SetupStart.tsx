@@ -4,6 +4,7 @@ import type { EvenKeelState } from '../../../src/state.js'
 import { accountName } from '../accountName.js'
 import { language, t } from '../i18n/index.js'
 import { Segmented } from '../stats/common.js'
+import { Glide } from '../ui/Glide.js'
 import { CheckIcon } from '../ui/icons.js'
 import { Row } from './settingsParts.js'
 import { providerName } from './settingsRun.js'
@@ -72,22 +73,24 @@ export function StartStep({ state, mode, asks, agentPick, save, sending, onMode,
             />
           }
         />
-        {!quick && (
-          <Row
-            className="setup__row"
-            label={t.setup.promptLanguage}
-            hint={t.setup.promptLanguageHint}
-            control={
-              <Segmented
-                label={t.setup.promptLanguage}
-                options={options}
-                value={languages.promptLanguage}
-                busy={busy}
-                onChange={(value) => held.set('languages', { ...languages, promptLanguage: value })}
-              />
-            }
-          />
-        )}
+        <Glide className="setup__more">
+          {!quick && (
+            <Row
+              className="setup__row"
+              label={t.setup.promptLanguage}
+              hint={t.setup.promptLanguageHint}
+              control={
+                <Segmented
+                  label={t.setup.promptLanguage}
+                  options={options}
+                  value={languages.promptLanguage}
+                  busy={busy}
+                  onChange={(value) => held.set('languages', { ...languages, promptLanguage: value })}
+                />
+              }
+            />
+          )}
+        </Glide>
       </div>
       <Cards
         items={(['quick', 'advanced'] as const).map((each) => ({ id: each, title: t.setup.start.modes[each], hint: t.setup.start.modeHints[each] }))}
@@ -95,7 +98,9 @@ export function StartStep({ state, mode, asks, agentPick, save, sending, onMode,
         disabled={sending}
         onPick={onMode}
       />
-      {quick ? <QuickList rows={quickRows(state, asks, agentPick)} disabled={sending} onChange={onChangeAgent} /> : <p className="setup__lead">{t.setup.start.advancedLead}</p>}
+      <Glide className="glide--wide">
+        {quick ? <QuickList rows={quickRows(state, asks, agentPick)} disabled={sending} onChange={onChangeAgent} /> : <p className="setup__lead">{t.setup.start.advancedLead}</p>}
+      </Glide>
     </>
   )
 }

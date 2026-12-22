@@ -79,7 +79,7 @@ One duration per kind (BTN-112), the `--motion-*` tokens:
 | --- | --- | --- |
 | `--motion-fold` | 0.12 s ease-out | opening and closing a block in the page flow, notices included |
 | `--motion-fast` | 0.15 s | hover, small state changes, a caret or chevron turning, a reorder settling |
-| `--motion-appear` | 0.2 s ease-out | a page, a dialog or a panel showing up, and a dialog's height gliding to new content (`useHeightGlide`) |
+| `--motion-appear` | 0.2 s ease-out | a page, a dialog or a panel showing up, and a dialog's height gliding to new content (`useHeightGlide`), and so a place on a page whose lines come and go (`Glide`) |
 | `--motion-step` | 0.25 s | one step of the chain's motion: a take's frame, a leave, a row moving into the running group "Under way" or out of it, and the gap from one beat to the next (`STEP_MS` in `web/src/ui/motion.ts`, BTN-1613) |
 | `--motion-mark` | 1.6 s ease-out | `block-glow` on a new or landed block |
 | `--motion-skeleton` | 1.4 s linear | `shimmer` |

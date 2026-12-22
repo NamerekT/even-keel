@@ -1,8 +1,9 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigationType } from 'react-router'
 import { BangIcon, CheckIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
-import { filledShare, stepMarks, type DotMark } from './wizard.js'
+import { useTopOnSwitch } from '../ui/useTopOnSwitch.js'
+import { filledShare, stepMarks, stepsBack, type DotMark } from './wizard.js'
 import './wizard.css'
 
 /**
@@ -48,6 +49,12 @@ interface FrameProps {
  * while there is no project, and without a line once there is one.
  */
 export function WizardFrame({ title, lead, steps, className, children }: FrameProps) {
+  const current = steps?.current
+  const walked = useRef({ at: current, back: false })
+  if (walked.current.at !== current) walked.current = { at: current, back: stepsBack(steps?.list.map((step) => step.id) ?? [], walked.current.at, current) }
+  // A step is read from its head: the foot's button is pressed at the end of a long one, and the last step is another page.
+  const body = useRef<HTMLDivElement>(null)
+  useTopOnSwitch(body, current, { from: null, hold: useNavigationType() === 'POP' })
   return (
     <div className={className === undefined ? 'wizard' : `wizard ${className}`}>
       <header className="wizard__head">
@@ -55,8 +62,8 @@ export function WizardFrame({ title, lead, steps, className, children }: FramePr
         <p className="wizard__lead">{lead}</p>
       </header>
       {steps !== undefined && <StepLine {...steps} />}
-      {/* A new key per step replays the step's entrance. */}
-      <div key={steps?.current} className="wizard__body">
+      {/* A new key per step replays the step's entrance, from the side the person walks to. */}
+      <div ref={body} key={current} className={walked.current.back ? 'wizard__body wizard__body--back' : 'wizard__body'}>
         {children}
       </div>
     </div>

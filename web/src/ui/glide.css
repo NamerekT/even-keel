@@ -1,0 +1,49 @@
+/* A place whose height follows its content smoothly (Glide.tsx, useRoomGlide). It stands in a column with a `gap`:
+   the gap over it is taken back here and given inside instead, so an empty place adds nothing to the column. */
+.glide {
+  --glide-gap: var(--space-6);
+  flex: none;
+  min-width: 0;
+  margin-top: calc(-1 * var(--glide-gap));
+  transition: height var(--motion-appear) ease-out;
+}
+
+/* A place in a column with the cards' gap. */
+.glide--wide {
+  --glide-gap: var(--space-16);
+}
+
+.glide[data-gliding] {
+  overflow-y: clip;
+}
+
+.glide__in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--glide-gap);
+  transition: opacity var(--motion-fast);
+}
+
+.glide__in:not(:empty) {
+  padding-top: var(--glide-gap);
+}
+
+.glide__in--stale {
+  opacity: 0.5;
+}
+
+/* What comes in fades in as its room opens. */
+.glide__in > * {
+  animation: fade-in var(--motion-appear) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glide,
+  .glide__in {
+    transition: none;
+  }
+
+  .glide__in > * {
+    animation: none;
+  }
+}

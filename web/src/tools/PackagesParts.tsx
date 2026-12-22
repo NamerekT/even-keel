@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { KeyView, PackageProblem, PackagesView, PackageView } from '../../../src/state.js'
 import { formatAgo } from '../format.js'
 import { say, t } from '../i18n/index.js'
@@ -9,6 +9,7 @@ import { FoldBody, FoldToggle } from '../ui/Fold.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
 import { secretInput } from '../ui/secret.js'
 import { Tipped } from '../ui/Tipped.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { shortName, type PackageGroup, type PackageIssue } from './packageGroups.js'
 import { importOffers, keyLabel, passes, problemText, type Dismissed } from './packageView.js'
 import './packages.css'
@@ -112,11 +113,13 @@ export function problemTip(problem: PackageProblem): string {
   }
 }
 
-/** A group of packages by source: its name and count (`count` — with those folded), the name of the column of switches, the rows split by lines. */
+/** A group of packages by source: its name and count (`count` — with those folded), the name of the column of switches, the rows split by lines. Rows that come or go glide its height. */
 export function GroupBox({ group, count = group.packages.length, column, children, foot }: { group: PackageGroup; count?: number; column: string; children: ReactNode; foot?: ReactNode }) {
+  const box = useRef<HTMLElement>(null)
+  useHeightGlide(box, group.packages.length)
   const title = group.kind === 'own' ? t.packages.group.own : group.kind === 'mcp' ? t.packages.group.mcp : group.marketplace
   return (
-    <section className="packages__group" aria-label={title ?? undefined}>
+    <section ref={box} className="packages__group" aria-label={title ?? undefined}>
       <header className="packages__group-head">
         <span className="packages__group-title">{title}</span>
         {group.kind !== 'mcp' && group.kind !== 'own' && <span className="packages__group-aside">{t.packages.kind.plugin}</span>}
@@ -145,11 +148,16 @@ interface LineProps {
   children: () => ReactNode
 }
 
-/** One package on one line, what it is for muted under it: its name never pushes the controls onto a second one. */
+/**
+ * One package on one line, what it is for muted under it: its name never pushes the controls onto a second one.
+ * On a phone the state is a line of its own, which an install brings or takes away: the row glides to its new height.
+ */
 export function PackageLine({ pkg, about, id, open, onToggle, alert = false, aside, children }: LineProps) {
+  const main = useRef<HTMLDivElement>(null)
+  useHeightGlide(main, [pkg.version, pkg.latest, pkg.installed, pkg.installing, pkg.error !== null, pkg.removed, pkg.unpinned.length].join(' '))
   return (
     <li id={id} className={pkg.removed ? 'packages__line packages__line--removed' : 'packages__line'}>
-      <div className="packages__line-main">
+      <div ref={main} className="packages__line-main">
         <FoldToggle className="packages__name" aria-controls={`${id}-details`} aria-expanded={open} aria-label={t.packages.details(pkg.name)} onClick={onToggle}>
           {alert && <span className="lamp lamp--error" role="img" aria-label={t.packages.problemsLabel} />}
           <code className="packages__name-text">{shortName(pkg)}</code>

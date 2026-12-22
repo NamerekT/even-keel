@@ -8,6 +8,7 @@ import { useCommand } from '../live/useCommand.js'
 import { useOptimistic } from '../live/useOptimistic.js'
 import { Section, Switch } from '../pages/settingsParts.js'
 import { Band, EmptyState } from '../ui/blocks.js'
+import { Glide } from '../ui/Glide.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AddPackage } from './AddPackage.js'
 import { aboutPackage, catalogIssues, looseKeys, PACKAGE_PARAM, packageGroups, packageKeys, shortName } from './packageGroups.js'
@@ -49,10 +50,12 @@ export function PackageCatalog({ state }: { state: EvenKeelState }) {
           </span>
         }
       >
-        {view.gateway !== null && <Band tone="error">{say(view.gateway)}</Band>}
-        <UpdateAllFailures view={view} />
-        <IssueBands issues={issues} go={go} />
-        <ImportOffers view={view} projects={state.projects} />
+        <Glide>
+          {view.gateway !== null && <Band tone="error">{say(view.gateway)}</Band>}
+          <UpdateAllFailures view={view} />
+          <IssueBands issues={issues} go={go} />
+          <ImportOffers view={view} projects={state.projects} />
+        </Glide>
         <Tipped className="packages__manual" tip={t.packages.manualTip} align="start" focusable inline>
           {t.packages.manual}
         </Tipped>

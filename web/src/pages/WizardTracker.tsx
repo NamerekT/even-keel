@@ -1,6 +1,7 @@
 import type { EvenKeelState, ProjectCheck } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import type { StripLine } from '../ui/fieldStripFit.js'
+import { Glide } from '../ui/Glide.js'
 import { entryField, type TrackerShape, type WizardFields } from './projectWizard.js'
 import { Status, TrackerFields } from './TrackerFields.js'
 
@@ -42,16 +43,18 @@ export function TrackerStep({ state, fields, shape, check, tracker, onChange }: 
         status={status}
         onChange={onChange}
       />
-      {tracker?.ok === true && tracker.openToAll && (
-        <p className="project-add__open" role="note">
-          {t.wizard.openToAll}
-        </p>
-      )}
-      {tracker?.ok === true && (tracker.templateHits ?? []).map((hit) => (
-        <p key={`${hit.label}-${hit.template}`} className="project-add__open" role="note">
-          {t.wizard.templateLabel(hit.label, hit.template)}
-        </p>
-      ))}
+      <Glide className="glide--wide">
+        {tracker?.ok === true && tracker.openToAll && (
+          <p className="project-add__open" role="note">
+            {t.wizard.openToAll}
+          </p>
+        )}
+        {tracker?.ok === true && (tracker.templateHits ?? []).map((hit) => (
+          <p key={`${hit.label}-${hit.template}`} className="project-add__open" role="note">
+            {t.wizard.templateLabel(hit.label, hit.template)}
+          </p>
+        ))}
+      </Glide>
     </>
   )
 }

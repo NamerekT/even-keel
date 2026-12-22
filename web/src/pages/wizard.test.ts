@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkMarks, filledShare, stepMarks } from './wizard.js'
+import { checkMarks, filledShare, heldAnswer, stepMarks, stepsBack } from './wizard.js'
 
 const STEPS = ['language', 'agent', 'tracker', 'stats', 'project'] as const
 
@@ -28,6 +28,33 @@ describe('filledShare', () => {
 
   it('leaves a line of one step empty', () => {
     expect(filledShare(['only'], 'only')).toBe(0)
+  })
+})
+
+describe('stepsBack', () => {
+  it('tells the way back along the line from the way forward (BTN-2235)', () => {
+    expect(stepsBack(STEPS, 'tracker', 'agent')).toBe(true)
+    expect(stepsBack(STEPS, 'agent', 'tracker')).toBe(false)
+  })
+
+  it('takes a step off the line for a way forward', () => {
+    expect(stepsBack<string>(STEPS, 'tracker', 'elsewhere')).toBe(false)
+    expect(stepsBack<string>(STEPS, 'elsewhere', 'agent')).toBe(false)
+  })
+})
+
+describe('heldAnswer', () => {
+  it('shows the answer for what is typed', () => {
+    expect(heldAnswer('new', 'old', false)).toEqual({ answer: 'new', stale: false })
+  })
+
+  it('holds the last answer as stale while the next one is on its way (BTN-2235)', () => {
+    expect(heldAnswer(null, 'old', true)).toEqual({ answer: 'old', stale: true })
+  })
+
+  it('drops it once nothing is checked: the field was cleared or the check failed', () => {
+    expect(heldAnswer(null, 'old', false)).toEqual({ answer: null, stale: false })
+    expect(heldAnswer(null, null, true)).toEqual({ answer: null, stale: false })
   })
 })
 

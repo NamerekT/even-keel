@@ -7,6 +7,7 @@ What both settings pages share — the shared settings `/settings` (`docs/web/co
 BTN-337.
 
 - A tab's fields are grouped into section cards (`Section`: a title, its "?", an optional `aside` at the right, `danger` for the red frame). The card's head is a band across its top (BTN-343); head, row name and value read as three levels.
+- A group of `/settings` and a tab of the panel open at their head (`useTopOnSwitch`), however far down the last one was read. The place is measured before the switch too: a group that opens with a loader is short, the browser clamps the scroll and the head looks on screen, then scroll anchoring carries the page down as the data grows in. The panel's form has no `key` by tab: its save bar has to live through the switch.
 - A short field is a `Row` — the name at the left, the control at the right, every control `--control-width` wide so the right edges line up. Under 340 px of form the control goes under its name; a switch takes only its own width. A text field, a table or a grid goes full width under its name.
 - An on/off setting is a `Switch` (`role="switch"`, `SwitchField`), not a select or a checkbox; `brief` stays a select, its third value being "auto". Checkboxes and radios stay native inputs, drawn by the global rules in `web/src/styles.css`.
 
@@ -47,6 +48,7 @@ BTN-128, `web/src/pages/settingsDraft.ts` (pure, with tests); `settingsStore.ts`
 ### The save bar
 
 - The sticky bar at the bottom (`SaveBar`) shows only when the open group is changed and holds its place while hidden, so its showing up neither moves the form nor covers the last field. In the side panel it sticks to the card's edge (`bottom` takes the panel's padding back, else the fields show through below it).
+- It fades out with its last words: a save that has just landed must not say "unsaved" on its way.
 - Gray undo reverts the group, the green check saves only its fields, a save error goes under its field.
 - A save holds the bar at "Saving…" with both buttons off from the press until the state brings the form's saved values (`useLanding` over the saved values, `SAVE_LANDING_MS` 15 s from the command's answer, BTN-1318). The draft settles only on that state, so without the hold the check came back on in between and a second press saved again. Past the limit the bar says the save went through but the page has not got the values yet, to reload it, and the buttons are on again. The project panel, the shared settings and a profile's rules (its rules and status moves together) hold the same way. ("Landing" here is the save's values reaching the page — not a merge's landing, `docs/chain.md`, nor a task's place in the chain.)
 

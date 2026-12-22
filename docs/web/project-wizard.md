@@ -45,7 +45,8 @@ The steps (BTN-197) are Agent → Repository → Tracker → Project → Tasks' 
 
 BTN-737: each card changes only with what it depends on.
 
-- The folder's lines hold while the folder and the branch do (`repoCheck`).
+- The folder's lines hold while the folder and the branch do (`repoCheck`). While the next letters are checked they show the last answer, dimmed and out of reach (`heldAnswer` in `wizard.ts`), never of the other mode; an empty room between two answers would throw everything below up and down with each letter.
+- Every line a check brings or takes stands in a `Glide` (`docs/design/blocks.md`): the fields below ride along. A new line of this kind goes into one too.
 - The tracker's answer holds while its `trackerBasis` (`projectWizard.ts`) does — the tracker, the profile, the tracker project as the adapter reads it (Linear: the team from the value or else the key) and the milestones; the key counts only for the `key` shape, where it is the tracker project. While it holds, the page sends the next check with `askTracker: false`, `checkDraft` gets `{ tracker: false }` and does not reach the tracker, and the page keeps the answer it has, its dot and its strip included. So the name, a free prefix, the folder, the branch, the agent and the slots never re-ask the tracker. "Check again" drops the held answer and asks it anew; a return to the page does not.
 - The Project card still waits for the fresh check: its entry depends on the key and the name.
 

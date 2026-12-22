@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { ChainRules } from '../../../src/chain/rules.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import type { CheckpointShares, ConfigView } from '../../../src/state.js'
@@ -512,13 +512,17 @@ export const SAVE_LANDING_MS = 15_000
 /**
  * Stuck to the bottom of the form while the open group has changes: put it back, or save it. Hidden, it still holds
  * its place, so its showing up neither moves the form nor covers its last field. A save stays `saving` from the press
- * until the state brings the saved values (`useLanding`), and `late` says so when they do not come in time.
+ * until the state brings the saved values (`useLanding`), and `late` says so when they do not come in time. Fading out
+ * it keeps its last words: a save just landed must not say "unsaved" on its way.
  */
 export function SaveBar({ shown, canSave, saving = false, late = false, onRevert }: { shown: boolean; canSave: boolean; saving?: boolean; late?: boolean; onRevert: () => void }) {
+  const text = saving ? t.settings.saving : late ? t.settings.savedLate : t.settings.unsavedGroup
+  const [last, setLast] = useState(text)
+  if (shown && last !== text) setLast(text)
   return (
     <div className={shown ? 'settings__bar' : 'settings__bar settings__bar--idle'} aria-hidden={!shown}>
       <span className="settings__bar-text" role={late ? 'alert' : undefined}>
-        {saving ? t.settings.saving : late ? t.settings.savedLate : t.settings.unsavedGroup}
+        {shown ? text : last}
       </span>
       <button type="button" className="settings__icon" title={t.settings.revert} aria-label={t.settings.revert} disabled={saving} onClick={onRevert}>
         <UndoIcon />

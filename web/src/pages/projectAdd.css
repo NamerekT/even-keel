@@ -234,6 +234,17 @@
   .project-add .tracker-fields__add {
     width: 100%;
   }
+
+  /* The strip too: shrunk to its button, it cuts the line under it. */
+  .project-add .tracker-fields__row .field-strip {
+    width: auto;
+  }
+
+  /* The state and the button wrap apart: both stay at the right, where the button stands without "Check again". */
+  .project-add .wizard__onward,
+  .project-add__state {
+    justify-content: flex-end;
+  }
 }
 
 /* The folder line's rules are in folderField.css: the machines' folder fields share them (BTN-1298). */
