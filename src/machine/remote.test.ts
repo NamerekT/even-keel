@@ -87,6 +87,19 @@ describe('the machine port over the link', () => {
     expect(landed).toBe('waiting')
   })
 
+  it("sends a carry's release commit with the query of the checkout's own main (EKR-248)", async () => {
+    const sent: unknown[] = []
+    const send = async (...all: unknown[]) => sent.push(all)
+    const remote = new RemoteMachine({ send, machine: () => 'example', projectOf: () => PROJECT, projectOfSession: () => PROJECT, lastSession: () => undefined, saveSnapshot: () => {}, log: () => {} })
+    const port = remote.port()
+    void port.merged(PROJECT, 'XYZ-CARRY', true, 'abc123').catch(() => undefined)
+    void port.merged(PROJECT, 'ABC-1', true).catch(() => undefined)
+    await Promise.resolve()
+    expect(JSON.stringify(sent[0])).toContain(JSON.stringify({ args: [PROJECT, 'XYZ-CARRY', true, 'abc123'] }))
+    expect(JSON.stringify(sent[1])).toContain(JSON.stringify({ args: [PROJECT, 'ABC-1', true] }))
+    remote.lost()
+  })
+
   it('a call held against a loss still answers with its result when the machine is on the link (BTN-1884)', async () => {
     const remote = new RemoteMachine({ send: async () => 7, machine: () => 'example', projectOf: () => PROJECT, projectOfSession: () => PROJECT, lastSession: () => undefined, saveSnapshot: () => {}, log: () => {} })
     const answered = remote.orLost(Promise.resolve(['abc123']), [])

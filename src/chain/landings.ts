@@ -137,18 +137,19 @@ export class Landings {
     if (flown !== undefined) {
       if (flown.settled === undefined) return true
       this.take(project, flown)
-      return this.settle(chain, current, flown.settled)
+      return this.settle(chain, current, flown.settled, commit)
     }
     const machine = this.machineOf(project, task)
     // Nothing is asked of a machine off the link: the call would wait for it.
     if (!this.online(machine)) return false
     // A skip or a release from the page may end the task while the check awaits: the step starts over.
     if (land === undefined) {
-      await this.check(project, current)
+      await this.check(project, current, commit)
       return chain.current !== current
     }
-    // A turn that merged nothing has nothing to land: it neither takes the project's turn nor waits for it (BTN-1887).
-    if (commit === undefined && (await this.check(project, current)) === 'unmerged') {
+    // A turn that merged nothing has nothing to land: it neither takes the project's turn nor waits for it (BTN-1887),
+    // a carry's too (EKR-248).
+    if ((await this.check(project, current, commit)) === 'unmerged') {
       this.waits.delete(task)
       return chain.current !== current
     }
@@ -174,7 +175,7 @@ export class Landings {
     }
     this.take(project, flight)
     if (chain.current !== current) return true
-    return this.settle(chain, current, flight.settled!)
+    return this.settle(chain, current, flight.settled!, commit)
   }
 
   /**
@@ -223,9 +224,10 @@ export class Landings {
   /**
    * Whether the checkout's main has the session's merge of its ended turn — landed already, the tracker not closing the
    * task yet — or not (BTN-1834); unknown while the turn goes on or when the machine did not answer. One query a turn: a
-   * fact of the turn stands, besides `unmerged`, asked again each `RECHECK_MS` for a merge made by hand (BTN-1887).
+   * fact of the turn stands, besides `unmerged`, asked again each `RECHECK_MS` for a merge made by hand (BTN-1887). A
+   * carry goes by its release commit, `commit`.
    */
-  private async check(project: string, current: CurrentTask): Promise<MergeFact['state'] | undefined> {
+  private async check(project: string, current: CurrentTask, commit?: string): Promise<MergeFact['state'] | undefined> {
     const was = current.merge
     const lastReply = this.lastReplyOf(current)
     if (!turnEnded(current, lastReply)) return undefined
@@ -236,7 +238,7 @@ export class Landings {
     }
     let merged: string[]
     try {
-      merged = await this.deps.machine.merged(project, current.task, true)
+      merged = await this.deps.machine.merged(project, current.task, true, commit)
     } catch {
       // Unchecked, the page waits out `MERGE_CHECK_MS` and shows the question.
       return undefined
@@ -301,8 +303,8 @@ export class Landings {
     return quick
   }
 
-  private settle(chain: ActiveChain, current: CurrentTask, settled: NonNullable<Flight['settled']>): Promise<boolean> | boolean {
-    if ('outcome' in settled) return this.apply(chain, current, settled.outcome)
+  private settle(chain: ActiveChain, current: CurrentTask, settled: NonNullable<Flight['settled']>, commit?: string): Promise<boolean> | boolean {
+    if ('outcome' in settled) return this.apply(chain, current, settled.outcome, commit)
     this.deps.log(`chain: ${current.task}: the landing could not run: ${englishOf(noticeOf(settled.error))}`)
     return false
   }
@@ -326,7 +328,7 @@ export class Landings {
     }
   }
 
-  private async apply(chain: ActiveChain, current: CurrentTask, outcome: LandOutcome): Promise<boolean> {
+  private async apply(chain: ActiveChain, current: CurrentTask, outcome: LandOutcome, commit?: string): Promise<boolean> {
     const { project } = chain
     const { task } = current
     const main = this.deps.mainBranch(task)
@@ -336,7 +338,7 @@ export class Landings {
         clearNetwork(record)
         this.deps.save(this.state)
       }
-      await this.check(project, current)
+      await this.check(project, current, commit)
       return false
     }
     // Landed, sent back or failing on the way: the session merged.

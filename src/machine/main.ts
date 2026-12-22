@@ -1,6 +1,6 @@
 import type { MainCiDeps } from '../chain/mainci.js'
 import { shortCommit } from '../ci/verdict.js'
-import { landedCommits, mergedCommits } from '../git/merged.js'
+import { inAll, landedCommits, mergedCommits } from '../git/merged.js'
 import { notice } from '../notice/notice.js'
 import type { MachineMainPort } from './port.js'
 
@@ -43,8 +43,9 @@ export function mainMachineDeps(deps: MainMachineDeps): MachineMainPort {
       return failure === null ? { state: 'green' } : { state: 'red', failure }
     },
     // Landed, not only merged: in the main of every remote of the checkout (BTN-1581); `local` — merged into its own main.
-    merged: async (project, task, local) => {
+    merged: async (project, task, local, commit) => {
       if (plain(project)) return []
+      if (local === true && commit !== undefined) return (await inAll(deps.git, deps.repo(project), commit, [`refs/heads/${deps.main(project)}`])) ? [commit] : []
       if (local === true) return mergedCommits(deps.git, deps.repo(project), task, deps.main(project))
       return landedCommits(deps.git, deps.repo(project), task, deps.main(project), deps.pullRequests?.(project) === true)
     },

@@ -92,7 +92,7 @@ export function machinePool(deps: PoolDeps): MachinePort {
     runAfterGreen: (project, commit, forward) => own().runAfterGreen(project, commit, forward),
     head: (project, machine) => at(machine).head(project),
     tree: (project, commit, machine) => at(machine).tree(project, commit),
-    merged: (project, task, local) => byTask(project, task).merged(project, task, local),
+    merged: (project, task, local, commit) => byTask(project, task).merged(project, task, local, commit),
     carried: (project, commit) => own().carried(project, commit),
     ...(first.land === undefined
       ? {}

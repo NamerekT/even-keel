@@ -94,9 +94,10 @@ export interface MachinePort {
   /**
    * Query. The own commits of the task's branches, or the fix session's, that main has — of every remote, landed
    * (`landedCommits`, BTN-1581); with `local`, the checkout's own main (`mergedCommits`). None — not merged. Commits, not
-   * a yes, for the merge closer's marks (BTN-1313).
+   * a yes, for the merge closer's marks (BTN-1313). `commit` — with `local`, a carry's release commit, which stands for
+   * the branches as in `land` (EKR-248).
    */
-  merged: (project: string, task: string, local?: boolean) => Promise<string[]>
+  merged: (project: string, task: string, local?: boolean, commit?: string) => Promise<string[]>
   /** Query. Whether the project's main branch has the commit — of every remote, as `merged` counts it: the carry's release commit is in. */
   carried: (project: string, commit: string) => Promise<boolean>
   /**
