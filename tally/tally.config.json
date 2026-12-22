@@ -28,6 +28,10 @@
       "input": 10, "output": 50, "cacheRead": 1, "cacheWrite5m": 12.5, "cacheWrite1h": 0,
       "longPrompt": { "over": 272000, "input": 20, "output": 75, "cacheRead": 2, "cacheWrite5m": 25, "cacheWrite1h": 0 }
     },
+    "gpt-6.3-astra": {
+      "input": 8, "output": 40, "cacheRead": 0.4, "cacheWrite5m": 10, "cacheWrite1h": 0,
+      "longPrompt": { "over": 272000, "input": 16, "output": 60, "cacheRead": 0.8, "cacheWrite5m": 20, "cacheWrite1h": 0 }
+    },
     "gpt-6.2-astra": {
       "input": 8, "output": 40, "cacheRead": 0.4, "cacheWrite5m": 10, "cacheWrite1h": 0,
       "longPrompt": { "over": 272000, "input": 16, "output": 60, "cacheRead": 0.8, "cacheWrite5m": 20, "cacheWrite1h": 0 }
@@ -53,8 +57,8 @@
       "longPrompt": { "over": 272000, "input": 0.2, "output": 0.75, "cacheRead": 0.02, "cacheWrite5m": 0.25, "cacheWrite1h": 0 }
     },
     "gpt-5.6-sol": {
-      "input": 4, "output": 20, "cacheRead": 0.4, "cacheWrite5m": 5, "cacheWrite1h": 0,
-      "longPrompt": { "over": 272000, "input": 8, "output": 30, "cacheRead": 0.8, "cacheWrite5m": 10, "cacheWrite1h": 0 }
+      "input": 5, "output": 30, "cacheRead": 0.5, "cacheWrite5m": 6.25, "cacheWrite1h": 0,
+      "longPrompt": { "over": 272000, "input": 10, "output": 45, "cacheRead": 1, "cacheWrite5m": 12.5, "cacheWrite1h": 0 }
     },
     "gpt-5.6-terra": {
       "input": 2, "output": 12, "cacheRead": 0.2, "cacheWrite5m": 2.5, "cacheWrite1h": 0,
