@@ -59,13 +59,6 @@
 
 .share__body { --fold-preview: 320px; }
 
-.share__video {
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-  min-width: 0;
-}
-
 .share .thumb {
   position: relative;
   width: 96px;

@@ -101,14 +101,33 @@ describe('a picture the user sent', () => {
     expect(host.textContent).not.toContain('📎')
   })
 
-  it('is a file chip while the service has not given a picture the browser does not hold', async () => {
+  it('is an empty tile with its name under it until the service has given a picture the browser does not hold', async () => {
     const host = await inbox({ kind: 'image', name: 'order.png', url: '/files/order.png', inbox: true })
-    expect(host.textContent).toContain('📎 order.png')
+    const tile = host.querySelector('button.thumb')!
+    expect(tile.querySelector('img')!.classList.contains('thumb__wait')).toBe(true)
+    expect(host.textContent).toBe('order.png')
     await load(host, '/files/order.png')
-    expect(shown(host)).toEqual(['/files/order.png'])
-    expect(host.textContent).not.toContain('📎')
+    expect(host.querySelector('button.thumb')).toBe(tile)
+    expect(tile.querySelector('img')!.classList.contains('thumb__wait')).toBe(false)
   })
 
+  it('is a crossed-out tile once the last attempt has failed, not before', async () => {
+    vi.useFakeTimers()
+    try {
+      const host = await inbox({ kind: 'image', name: 'order.png', url: '/files/order.png', inbox: true })
+      for (const delay of [1000, 2000, 4000, 8000, 16000, 32000, 60000]) {
+        await act(async () => host.querySelector('img')!.dispatchEvent(new Event('error')))
+        expect(host.querySelector('.thumb--gone')).toBeNull()
+        await act(async () => vi.advanceTimersByTime(delay))
+      }
+      await act(async () => host.querySelector('img')!.dispatchEvent(new Event('error')))
+      expect(host.querySelector('button')).toBeNull()
+      expect(host.querySelector('.thumb--gone')).not.toBeNull()
+      expect(host.querySelector('.thumb-name--gone')?.textContent).toBe('order.png')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   it('keeps the picture on screen when its address turns, until the next one has loaded (BTN-1390)', async () => {
     const chosen: Media = { kind: 'image', name: 'order.png', url: 'blob:order' }
@@ -136,11 +155,12 @@ describe('a picture the user sent', () => {
     expect(host.querySelectorAll('img')).toHaveLength(1)
   })
 
-  it('is a file chip when a picture the browser held does not load and nothing was on screen', async () => {
+  it('is a crossed-out tile when a picture the browser held does not load and nothing was on screen', async () => {
     const host = await inbox({ kind: 'image', name: 'order.png', url: 'blob:order' })
     await fail(host, 'blob:order')
     expect(host.querySelector('img')).toBeNull()
-    expect(host.textContent).toBe('📎 order.png')
+    expect(host.querySelector('.thumb--gone')).not.toBeNull()
+    expect(host.querySelector('.thumb-name--gone')?.textContent).toBe('order.png')
   })
 })
 
@@ -181,14 +201,14 @@ describe('a video the user sent (BTN-1704)', () => {
     expect(video(host)).toBe(before)
   })
 
-  it('is a file chip until the service’s copy has loaded, then the preview', async () => {
+  it('is an empty tile with ▶ until the service’s copy has loaded, then the preview', async () => {
     const { host } = await sentFiles({ kind: 'video', name: 'clip.mp4', url: '/files/clip.mp4', inbox: true })
-    expect(host.querySelector('.bubble__files li:first-child')!.textContent).toBe('📎 clip.mp4')
-    expect(host.querySelector('.chat__play')).toBeNull()
+    expect(host.querySelector('.bubble__files li:first-child')!.textContent).toBe('clip.mp4')
+    expect(host.querySelector('.thumb .chat__play')).not.toBeNull()
+    expect(video(host)?.classList.contains('thumb__wait')).toBe(true)
     await metadata(host, '/files/clip.mp4')
     expect(video(host)?.getAttribute('src')).toBe(frame('/files/clip.mp4'))
-    expect(host.querySelector('.thumb .chat__play')).not.toBeNull()
-    expect(host.textContent).not.toContain('📎 clip.mp4')
+    expect(video(host)?.classList.contains('thumb__wait')).toBe(false)
   })
 
   it('asks the service again a while later: a new message may not be in the inbox yet', async () => {
@@ -203,11 +223,12 @@ describe('a video the user sent (BTN-1704)', () => {
     }
   })
 
-  it('is a file chip with no player when the file is gone and nothing was on screen', async () => {
+  it('is a crossed-out tile with no player when the file is gone and nothing was on screen', async () => {
     const { host } = await sentFiles({ kind: 'video', name: 'clip.mp4', url: 'blob:clip' })
     await broke(host, 'blob:clip')
     expect(host.querySelector('video')).toBeNull()
-    expect(host.querySelector('.bubble__files li:first-child')!.textContent).toBe('📎 clip.mp4')
+    expect(host.querySelector('.bubble__files li:first-child .thumb--gone')).not.toBeNull()
+    expect(host.querySelector('.thumb-name--gone')?.textContent).toBe('clip.mp4')
   })
 
   it('keeps a preview already on screen when its file goes', async () => {
@@ -215,7 +236,7 @@ describe('a video the user sent (BTN-1704)', () => {
     await metadata(host, '/files/clip.mp4')
     await broke(host, '/files/clip.mp4')
     expect(video(host)?.getAttribute('src')).toBe(frame('/files/clip.mp4'))
-    expect(host.textContent).not.toContain('📎 clip.mp4')
+    expect(host.querySelector('.thumb--gone')).toBeNull()
   })
 })
 

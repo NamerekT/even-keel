@@ -493,7 +493,7 @@ it('opens the picture of a letter that came back, sent where the browser holds n
   expect(host.querySelector('.viewer__name')?.textContent).toBe('two.png')
 })
 
-it('opens a sent picture from its chip and retries both images after a temporary 404', async () => {
+it('opens a sent picture from its empty tile and retries both images after a temporary 404', async () => {
   // The window opened after the send: the browser holds no copy of the picture.
   const settings = (window as unknown as HappyWindow).happyDOM.settings
   let available = false
@@ -507,9 +507,9 @@ it('opens a sent picture from its chip and retries both images after a temporary
     await render({ ...card, sessionId: 'first-session', state: 'working' })
     // Past the loader, short of the first retry.
     for (let step = 0; step < 4; step++) await act(async () => vi.advanceTimersByTimeAsync(150))
-    const chip = host.querySelector<HTMLButtonElement>('button.chat__file')!
-    expect(chip?.textContent).toContain('one.png')
-    await act(async () => chip.click())
+    const tile = host.querySelector<HTMLButtonElement>('.bubble button.thumb')!
+    expect(tile.parentElement?.textContent).toBe('one.png')
+    await act(async () => tile.click())
     expect(host.querySelector('.viewer__name')?.textContent).toBe('one.png')
     expect(host.querySelector<HTMLImageElement>('.viewer img')?.naturalWidth).toBe(0)
     available = true

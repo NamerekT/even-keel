@@ -6,7 +6,7 @@ import { SessionMarkdown } from '../ui/SessionMarkdown.js'
 import { Tipped } from '../ui/Tipped.js'
 import { fileName } from './feedLine.js'
 import type { Media } from './MediaViewer.js'
-import { Thumb, VideoThumb } from './Thumbs.js'
+import { GoneTile, Thumb, TileName, VideoThumb } from './Thumbs.js'
 import { sharedKind, type TranscriptMedia } from './transcriptMedia.js'
 import './share.css'
 
@@ -37,7 +37,7 @@ export function ShareCard({ tool, share, url, media, onOpen }: Props) {
               {kind === 'markdown' ? (
                 <SharedMarkdown name={name} url={url(index)} />
               ) : kind === 'image' && place !== undefined ? (
-                <Thumb item={media.items[place]!} onOpen={() => onOpen(place)} fallback={<Gone name={name} />} />
+                <SharedImage item={media.items[place]!} name={name} onOpen={() => onOpen(place)} />
               ) : kind === 'video' && place !== undefined ? (
                 <SharedVideo item={media.items[place]!} name={name} url={url(index)} onOpen={() => onOpen(place)} />
               ) : (
@@ -51,31 +51,41 @@ export function ShareCard({ tool, share, url, media, onOpen }: Props) {
   )
 }
 
+function SharedImage({ item, name, onOpen }: { item: Media; name: string; onOpen: () => void }) {
+  const [gone, setGone] = useState(false)
+  return (
+    <span className="thumb-item">
+      <Thumb item={item} onOpen={onOpen} onBroken={() => setGone(true)} fallback={<GoneTile />} />
+      <TileName name={name} gone={gone} />
+    </span>
+  )
+}
+
 /**
- * A video as its first frame with ▶ beside its download link (BTN-2203). A failed `<video>` does not say why, so the
- * page asks for one byte: a gone file is crossed out, one the browser cannot play keeps the link alone.
+ * A video as its first frame with ▶, its name under it the download link (BTN-2203). A failed `<video>` does not say
+ * why, so the page asks for one byte: a gone file is crossed out, one the browser cannot play keeps the link alone.
  */
 function SharedVideo({ item, name, url, onOpen }: { item: Media; name: string; url: string; onOpen: () => void }) {
   const [state, setState] = useState<'shown' | 'unplayable' | 'gone'>('shown')
   const ask = () => {
-    setState('unplayable')
     fetch(url, { headers: { range: 'bytes=0-0' } })
       .then(async (response) => {
         await response.body?.cancel()
         return response.status === 404
       })
       .catch(() => true)
-      .then((gone) => {
-        if (gone) setState('gone')
-      })
+      .then((gone) => setState(gone ? 'gone' : 'unplayable'))
   }
-  if (state === 'gone') return <Gone name={name} />
-  return (
-    <span className="share__video">
-      {state === 'shown' && <VideoThumb item={item} onOpen={onOpen} onBroken={ask} />}
-      <Download name={name} url={url} />
-    </span>
-  )
+  if (state === 'unplayable') return <Download name={name} url={url} />
+  if (state === 'gone') {
+    return (
+      <span className="thumb-item">
+        <GoneTile />
+        <TileName name={name} gone />
+      </span>
+    )
+  }
+  return <VideoThumb item={item} onOpen={onOpen} onBroken={ask} caption={<TileName name={name} href={url} />} />
 }
 
 /** A markdown file read by the page and rendered in place; a long one folds. */

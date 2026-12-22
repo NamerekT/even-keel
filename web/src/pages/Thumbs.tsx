@@ -2,6 +2,8 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
 import { fileName } from './feedLine.js'
 import { StartIcon } from '../ui/icons.js'
+import { Tipped } from '../ui/Tipped.js'
+import { shortStem } from './fileTiles.js'
 import { firstFrame, InboxImage, InboxVideo } from './InboxImage.js'
 import type { Media } from './MediaViewer.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
@@ -58,73 +60,122 @@ export function ThumbStack({ places, items, onOpen }: Props) {
   )
 }
 
+/** The characters a name under a tile has room for, its extension included. */
+const NAME_CHARS = 15
+const STEM_MIN = 5
+
+/** A file's name under its tile: one line cut in its middle, the extension whole; a link to download it with `href`. */
+export function TileName({ name, gone = false, href }: { name: string; gone?: boolean; href?: string }) {
+  const dot = name.lastIndexOf('.')
+  const cut = dot > 0 ? dot : name.length
+  const ext = name.slice(cut)
+  const parts = (
+    <>
+      <span className="thumb-name__stem">{shortStem(name.slice(0, cut), Math.max(STEM_MIN, NAME_CHARS - ext.length))}</span>
+      <span className="thumb-name__ext">{ext}</span>
+    </>
+  )
+  const className = gone ? 'thumb-name thumb-name--gone' : 'thumb-name'
+  return href === undefined ? (
+    <span className={className} title={name}>{parts}</span>
+  ) : (
+    <a className={className} href={href} download={name} title={name} aria-label={t.session.chat.share.download(name)}>{parts}</a>
+  )
+}
+
+/** The tile of a file the page cannot get: it keeps the preview's size, so the feed does not move. */
+export function GoneTile() {
+  return (
+    <Tipped inline focusable align="start" className="thumb thumb--gone" tip={t.session.chat.share.goneTip}>
+      <span aria-hidden="true">⊘</span>
+    </Tipped>
+  )
+}
+
+/** What a sent file's tile has on screen, and the class of the element loading its current address. */
+function useShown(item: Media) {
+  const [seen, setSeen] = useState<{ first: string; last: string } | null>(null)
+  const ready = seen?.last === item.url
+  const stale = !ready && seen !== null
+  // Only what comes onto an empty tile fades in: a next address replacing the picture on screen must not blink.
+  const appears = item.inbox === true && (seen === null || seen.first === item.url)
+  return {
+    ready,
+    staleUrl: stale ? seen.last : null,
+    className: stale ? 'thumb__next' : appears ? (ready ? 'thumb__appear' : 'thumb__appear thumb__wait') : undefined,
+    show: () => setSeen((was) => ({ first: was?.first ?? item.url, last: item.url })),
+  }
+}
+
 /**
- * A picture the user sent. One the browser still holds keeps that address all the way (BTN-1425); without it the address
- * changes — the service's copy, the transcript's once the agent read it — and the picture on screen stays until the next
- * address has loaded, or for good when that one fails (BTN-1390). One the browser holds shows at once; one of the service
- * with nothing on screen yet is a file chip until it loads (the service may not have it yet).
+ * A picture the user sent, as a tile that is there from the first frame, empty until the picture loads (BTN-2214). One
+ * the browser still holds keeps that address all the way (BTN-1425); without it the address changes — the service's
+ * copy, the transcript's once the agent read it — and the picture on screen stays until the next address has loaded, or
+ * for good when that one fails (BTN-1390).
  */
 export function InboxThumb({ item, onOpen }: { item: Media; onOpen: () => void }) {
-  const [loaded, setLoaded] = useState<string | null>(null)
+  const { staleUrl, className, show } = useShown(item)
   const [broken, setBroken] = useState<string | null>(null)
-  const inbox = item.inbox === true
-  const ready = loaded === item.url
-  const stale = !ready && loaded !== null
   const failed = broken === item.url
-  if (failed && !stale) return <span className="chat__file">📎 {item.name}</span>
-  const onScreen = ready || stale || !inbox
-  const next = stale ? 'thumb__next' : undefined
+  const gone = failed && staleUrl === null
+  const broke = () => setBroken(item.url)
   return (
-    <button type="button" className={onScreen ? 'thumb' : 'chat__file'} title={item.name} aria-label={t.session.chat.openPicture(item.name)} onClick={onOpen}>
-      {!onScreen && `📎 ${item.name}`}
-      {stale && <img src={loaded} alt="" decoding="async" />}
-      {!failed && (inbox
-        ? <InboxImage key={item.url} className={next} src={item.url} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(item.url)} />
-        : <img key={item.url} className={next} src={item.url} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(item.url)} onError={() => setBroken(item.url)} />)}
-    </button>
+    <span className="thumb-item">
+      {gone ? (
+        <GoneTile />
+      ) : (
+        <button type="button" className="thumb" title={item.name} aria-label={t.session.chat.openPicture(item.name)} onClick={onOpen}>
+          {staleUrl !== null && <img src={staleUrl} alt="" decoding="async" />}
+          {!failed && (item.inbox === true
+            ? <InboxImage key={item.url} className={className} src={item.url} alt="" loading="lazy" decoding="async" onLoad={show} onGone={broke} />
+            : <img key={item.url} className={className} src={item.url} alt="" loading="lazy" decoding="async" onLoad={show} onError={broke} />)}
+        </button>
+      )}
+      <TileName name={item.name} gone={gone} />
+    </span>
   )
 }
 
 /**
  * A video the user sent (BTN-1704): its first frame with ▶, as in the chat field. The agent never reads a video, so past
  * the browser's copy its only address is the service's one of the inbox file, gone once the worktree is cleaned up: then
- * it is a file chip with no player, unless a frame is on screen already. Like `InboxThumb`, the frame on screen stays
- * while a next address loads. `onBroken` tells the caller that no frame came, for a video a session sent (`ShareCard`).
+ * the tile says so, unless a frame is on screen already. Like `InboxThumb`, the frame on screen stays while a next
+ * address loads. For a video a session sent (`ShareCard`), `onBroken` tells the caller that no frame came and leaves it
+ * to say why; `caption` replaces the name under the tile.
  */
-export function VideoThumb({ item, onOpen, onBroken }: { item: Media; onOpen: () => void; onBroken?: () => void }) {
-  const [loaded, setLoaded] = useState<string | null>(null)
+export function VideoThumb({ item, onOpen, onBroken, caption }: { item: Media; onOpen: () => void; onBroken?: () => void; caption?: ReactNode }) {
+  const { ready, staleUrl, className, show } = useShown(item)
   const [broken, setBroken] = useState<string | null>(null)
-  const ready = loaded === item.url
-  const stale = !ready && loaded !== null
   const failed = broken === item.url && !ready
-  if (failed && !stale) return <span className="chat__file">📎 {item.name}</span>
-  const onScreen = ready || stale || item.inbox !== true
+  const gone = failed && staleUrl === null && onBroken === undefined
   const frame = { muted: true, playsInline: true, preload: 'metadata', 'aria-hidden': true } as const
-  const next = stale ? 'thumb__next' : undefined
-  const shown = () => setLoaded(item.url)
   const broke = () => {
     setBroken(item.url)
     if (!ready) onBroken?.()
   }
   return (
-    <button type="button" className={onScreen ? 'thumb' : 'chat__file'} title={item.name} aria-label={t.session.chat.openPicture(item.name)} onClick={onOpen}>
-      {!onScreen && `📎 ${item.name}`}
-      {stale && <video {...frame} src={firstFrame(loaded)} />}
-      {!failed && (item.inbox === true
-        ? <InboxVideo key={item.url} {...frame} className={next} src={firstFrame(item.url)} onLoadedMetadata={shown} />
-        : <video key={item.url} {...frame} className={next} src={firstFrame(item.url)} onLoadedMetadata={shown} onError={broke} />)}
-      {onScreen && (
-        <span className="chat__play" aria-hidden="true">
-          <StartIcon />
-        </span>
+    <span className="thumb-item">
+      {gone ? (
+        <GoneTile />
+      ) : (
+        <button type="button" className="thumb" title={item.name} aria-label={t.session.chat.openPicture(item.name)} onClick={onOpen}>
+          {staleUrl !== null && <video {...frame} src={firstFrame(staleUrl)} />}
+          {!failed && (item.inbox === true
+            ? <InboxVideo key={item.url} {...frame} className={className} src={firstFrame(item.url)} onLoadedMetadata={show} onGone={broke} />
+            : <video key={item.url} {...frame} className={className} src={firstFrame(item.url)} onLoadedMetadata={show} onError={broke} />)}
+          <span className="chat__play" aria-hidden="true">
+            <StartIcon />
+          </span>
+        </button>
       )}
-    </button>
+      {caption ?? <TileName name={item.name} gone={gone} />}
+    </span>
   )
 }
 
 /**
  * The files of a message the user sent — in the feed or still in the mailbox (BTN-1431): pictures and videos as
- * thumbnails, the rest as names. By place alone: the sent line names a file by its name, the transcript's by its path (BTN-1390).
+ * thumbnails with their names under them, the rest as names. By place alone: the sent line names a file by its name, the transcript's by its path (BTN-1390).
  */
 export function SentFiles({ files, media, onOpen }: { files: string[]; media: TranscriptMedia; onOpen: (place: number) => void }) {
   if (files.length === 0) return null
@@ -144,12 +195,16 @@ export function SentFiles({ files, media, onOpen }: { files: string[]; media: Tr
   )
 }
 
-export function Thumb({ item, onOpen, fallback = null }: { item: Media; onOpen: () => void; fallback?: ReactNode }) {
+export function Thumb({ item, onOpen, fallback = null, onBroken }: { item: Media; onOpen: () => void; fallback?: ReactNode; onBroken?: () => void }) {
   const [broken, setBroken] = useState(false)
   if (broken) return fallback
+  const broke = () => {
+    setBroken(true)
+    onBroken?.()
+  }
   return (
     <button type="button" className="thumb" title={item.name} aria-label={t.session.chat.openPicture(item.name)} onClick={onOpen}>
-      <img src={item.url} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
+      <img src={item.url} alt="" loading="lazy" decoding="async" onError={broke} />
     </button>
   )
 }

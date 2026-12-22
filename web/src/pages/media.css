@@ -243,22 +243,70 @@
   height: 64px;
 }
 
-.bubble__files button.chat__file {
-  position: relative;
-  min-height: var(--space-24);
-  color: inherit;
-  cursor: zoom-in;
-}
-
 /* The next address of a sent picture or video loads unseen under the one on screen */
-.bubble__files .chat__file img,
-.bubble__files .chat__file video,
 .bubble__files .thumb img.thumb__next,
 .bubble__files .thumb video.thumb__next {
   position: absolute;
   width: 1px;
   height: 1px;
   opacity: 0;
+}
+
+/* A file of the service comes up inside its empty tile */
+.thumb img.thumb__appear,
+.thumb video.thumb__appear {
+  transition: opacity var(--motion-appear), transform var(--motion-fast) ease;
+}
+
+.thumb img.thumb__wait,
+.thumb video.thumb__wait {
+  opacity: 0;
+}
+
+.thumb--gone {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  background: none;
+  color: var(--fg-muted);
+  font-size: var(--text-22);
+  cursor: default;
+}
+
+/* A tile and the file's name under it */
+.thumb-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 96px;
+}
+
+.thumb-name {
+  display: flex;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-11);
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+a.thumb-name:hover {
+  text-decoration: underline;
+}
+
+.thumb-name__stem {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.thumb-name__ext {
+  flex: none;
+}
+
+.thumb-name--gone {
+  text-decoration: line-through;
 }
 
 /* A folded group's pictures as one stack: the first on top, the edges of the next ones stepping out under it */
@@ -665,6 +713,8 @@ video.viewer__media {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .thumb img.thumb__appear,
+  .thumb video.thumb__appear,
   .tile img,
   .tile__play,
   .viewer__media--glide,
