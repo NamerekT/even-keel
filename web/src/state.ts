@@ -643,7 +643,8 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
     // With machines the fix runs in the lane `MainFix.fixer` chose, not always the head one (BTN-1572).
     const machines = taskMachines(state, sessions, laneOfTask(lanes, name))
     return {
-      ...fixRow(id, title, taskLamp(undefined, session, false, limitHeld(lanes, name)), rows[at]?.milestone ?? null, session, sessions),
+      ...fixRow(id, title, taskLamp(undefined, session, false, limitHeld(lanes, name), landing.has(name)), rows[at]?.milestone ?? null, session, sessions),
+      ...(landing.has(name) && { landing: true as const }),
       ...(machines !== undefined && { machines }),
       open: true,
       current: name === current,
