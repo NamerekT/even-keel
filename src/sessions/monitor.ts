@@ -106,7 +106,8 @@ export class SessionMonitor {
       const remote = { enabled, apiKey: this.options.apiKey(account), longToken: this.options.longToken?.(account) === true }
       const windowOf = (model: string) => this.options.contextWindow?.(account, model, task, tracked.agent.settings) ?? null
       const approval = tracked.present && tracked.agent.status === 'waiting' ? (this.options.approval?.(tracked.agent.sessionId) ?? null) : null
-      const view = toView(task, tracked, remote, this.options.emailOf(account), now, windowOf, approval)
+      const copyOf = this.holds.copyOf(tracked.agent.sessionId)
+      const view = { ...toView(task, tracked, remote, this.options.emailOf(account), now, windowOf, approval), ...(copyOf !== undefined && { copyOf }) }
       return view.lamp === 'finished' && this.holds.held(view.sessionId) ? { ...view, lamp: 'working' as const } : view
     })
   }
@@ -239,7 +240,9 @@ export class SessionMonitor {
         const home = homeOf.get(agent.account ?? GLOBAL_ACCOUNT)!
         const { remote, warmMs } = this.options.agentOf(home)
         const live = (await remote?.bridge(home, agent)) ?? null
-        const bridge = live ?? this.tracked.get(task)?.bridge ?? null
+        const before = this.tracked.get(task)
+        const bridge = live ?? before?.bridge ?? null
+        if (before !== undefined) this.holds.follow(before.agent.sessionId, agent.sessionId)
         this.tracked.set(task, { agent, runsOn: home.agent, warmMs, present: true, transcript: this.tails.get(agent.sessionId)!, bridge })
       }
       for (const [task, known] of this.tracked) if (!byTask.has(task)) known.present = false

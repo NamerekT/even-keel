@@ -382,6 +382,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 459 | [A Windows user folder with non-Latin letters](unverified/platforms.md#a-windows-user-folder-with-non-latin-letters-ekr-214) | Windows users whose user folder has non-Latin letters | `uninstall` leaves Even Keel running, `update` finds no autostart, or a git installed meanwhile is not seen until a restart | — |
 | 460 | [The page held to its end after an iPhone's keyboard closes](unverified/page.md#the-page-held-to-its-end-after-an-iphones-keyboard-closes-ekr-226) | anyone typing in a chat on an iPhone with iOS 26 | the chat stands shifted up after the keyboard closes and no tap lands, on the window or the attach sheet; reload the page | — |
 | 485 | [Copilot following what Even Keel's hooks add](unverified/copilot.md#copilot-following-what-even-keels-hooks-add-ekr-229) | chain sessions and chats on Copilot, small models first | the session ignores the handoff request or a chat message sent mid-turn; write again once the turn ends | — |
+| 488 | [An open chat through a resume that starts a copy](unverified/sessions.md#an-open-chat-through-a-resume-that-starts-a-copy-ekr-238) | anyone writing to a sleeping Claude session that resumes as a copy | the feed blinks away or says "not found" for a few seconds, or lines repeat; close the chat and open it again | — |
 
 ### Waiting for the event / not checked by choice
 

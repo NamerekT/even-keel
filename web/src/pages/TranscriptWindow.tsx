@@ -25,6 +25,7 @@ import { ChatKey, ChatTitle } from './ChatHead.js'
 import { useChatViewport } from './useChatViewport.js'
 import { useFeedPin, watchFeed } from './feedPin.js'
 import { ShutComposer } from './ComposerBox.js'
+import { COPY_POLL_MS, COPY_WAIT_MS, followCopy, sourceAfter, sourceOf } from './copiedFeed.js'
 import type { DraftOwner } from './useChatDraft.js'
 import { ChatStatus, ChatUsageButton, useStatusFacts, type StatusFacts } from './ChatStatus.js'
 import { chatEdits } from './chatEdits.js'
@@ -138,10 +139,15 @@ interface Props {
   rename?: (name: string) => Promise<string | null>
   /** A project chat's account in the status line is quiet, as on its card (BTN-1952); absent — the session's state tells. */
   accountQuiet?: boolean
+  /**
+   * A new `sessionId` is always the same talk: a project chat changes its session only when a resume copies it, while a
+   * task's chat may be handed over (EKR-238). Without it `SessionView.copyOf` tells the two apart.
+   */
+  oneTalk?: boolean
 }
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
-export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet }: Props) {
+export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet, oneTalk }: Props) {
   const actions = useLive()
   const { transcript, onTranscript, state } = actions
   // The live hook gives new functions on every state event; the feed's addresses must not change with them.
@@ -161,6 +167,12 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   /** How many lines of the session's transcript are read. */
   const count = useRef(0)
   const [recorded, setLines] = useState<FeedLine[] | null | undefined>(undefined)
+  const recordedNow = useRef(recorded)
+  recordedNow.current = recorded
+  // While the session is a resume's copy whose transcript is not read yet: the feed of the one it copied stays (EKR-238).
+  const copying = useRef<{ until: number } | null>(null)
+  const [missing, setMissing] = useState(false)
+  const [source, setSource] = useState(() => sourceOf(sessionId))
   // The session `lines` were read of: right after a handoff they are still the old session's for a render.
   const [readFor, setReadFor] = useState<string | null>(null)
   const [turn, setTurn] = useState<Turn | null>(null)
@@ -169,7 +181,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const sentCount = useRef(sent.length)
   // The picture on view by its key in `media.keys`, not its place: the list is built again as the message is delivered.
   const [viewing, setViewing] = useState<string | null>(null)
-  const localPictures = useLocalPictures(sessionId)
+  const localPictures = useLocalPictures(source.talk)
   const { lines, awaitingFirstPrompt, starting } = useMemo(() => shownLines(session, recorded, sent), [session, recorded, sent])
   const handing = useHandover(chat?.handover ?? null, sessionId, readFor === sessionId ? lines : undefined)
   // Everything the feed is built of is kept between renders: a live state event that leaves the feed alone must not
@@ -185,15 +197,16 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // A reply sent from here counts after the transcript took over too: a late view of the session never brings its question back.
   const answered = useMemo(() => answeredAsks([...(all ?? []), ...delivered.map((each) => each.line)]), [all, delivered])
   const asks = useMemo(() => new Map<string, Ask>((all ?? []).flatMap((line) => (line.ask === undefined ? [] : [[line.ask.id, line.ask]]))), [all])
-  const shared = useCallback((tool: string, index: number) => urls.current.sharedUrl(sessionId, tool, index), [sessionId])
+  const holderOf = useCallback((key: string) => source.earlier.get(key) ?? source.session, [source])
+  const shared = useCallback((tool: string, index: number) => urls.current.sharedUrl(holderOf(tool), tool, index), [holderOf])
   const media = useMemo(
     () =>
       transcriptMedia(
         all ?? [],
-        { image: (tool, index) => urls.current.imageUrl(sessionId, tool, index), file: (name) => urls.current.sentFileUrl(sessionId, name), shared, local: localPictures.get },
+        { image: (tool, index) => urls.current.imageUrl(holderOf(tool), tool, index), file: (name) => urls.current.sentFileUrl(holderOf(name), name), shared, local: localPictures.get },
         t.session.chat.picture,
       ),
-    [all, sessionId, shared, localPictures],
+    [all, holderOf, shared, localPictures],
   )
   const viewed = viewing === null ? -1 : media.keys.indexOf(viewing)
   const mediaKeys = useRef(media.keys)
@@ -263,15 +276,26 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   }, [])
 
   // A handoff keeps the window open and swaps only its feed for the new session's. A project chat's first session keeps
-  // the message that started it on view until its transcript has it.
+  // the message that started it on view until its transcript has it. A resume's copy is the same talk: the feed, the sent
+  // lines and the reader's place stay, and its transcript goes on from them (EKR-238).
   useLayoutEffect(() => {
-    const changedSession = shownSession.current !== '' && shownSession.current !== sessionId
+    const before = shownSession.current
+    const changedSession = before !== '' && before !== sessionId
+    const copyOf = listedSession?.copyOf
+    const sameTalk = changedSession && (oneTalk === true || copyOf === before)
     shownSession.current = sessionId
+    copying.current = sameTalk || copyOf !== undefined ? { until: Date.now() + COPY_WAIT_MS } : null
     count.current = 0
-    pinned.current = true
-    setLines(undefined)
     setReadFor(null)
     setTurn(null)
+    setMissing(false)
+    if (sameTalk) {
+      setLines((now) => now ?? undefined)
+      return
+    }
+    pinned.current = true
+    setLines(undefined)
+    setSource((now) => (now.session === sessionId ? now : sourceOf(sessionId)))
     if (changedSession) {
       setSent(observeMessages([], mail?.mail ?? [], []))
       setViewing(null)
@@ -294,6 +318,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     let timer: ReturnType<typeof setTimeout> | undefined
     let reading = false
     let again = false
+    const waitsForCopy = () => copying.current !== null && Date.now() < copying.current.until
     const read = async () => {
       if (reading) {
         again = true
@@ -307,15 +332,31 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         if (!alive) return
         setError(null)
         setTurn(found?.turn ?? null)
-        const queued = found?.turn?.queued
-        if (queued?.length) setSent(now => observeMessages(now, [], queued))
+        const waits = waitsForCopy()
+        const held = copying.current === null ? [] : (recordedNow.current ?? [])
         if (found === null) {
-          if (from === 0) setLines(null)
+          if (from === 0 && !waits) {
+            if (held.length === 0) setLines(null)
+            else setMissing(true)
+          }
+        } else if (copying.current !== null) {
+          const next = followCopy(held, found.lines, !waits)
+          if (next !== null) {
+            copying.current = null
+            count.current = found.lines.length
+            setLines(next)
+            setMissing(false)
+            setSource((now) => (now.session === sessionId ? now : sourceAfter(now, sessionId, next === found.lines ? [] : held)))
+            // The queue of the stopped session is gone with it; what the copy still holds queued is taken below.
+            setSent((now) => now.filter((each) => typeof each.id === 'number' || each.queueKey === undefined || each.mailId !== undefined))
+          }
         } else if (from === 0 || found.lines.length > 0) {
           count.current = from + found.lines.length
           setLines((current) => (from === 0 || current == null ? found.lines : [...current, ...found.lines]))
         }
-        setReadFor(sessionId)
+        const queued = found?.turn?.queued
+        if (queued?.length) setSent(now => observeMessages(now, [], queued))
+        if (!waits || copying.current === null) setReadFor(sessionId)
       } catch (reason) {
         if (alive) setError(reason instanceof Error ? reason.message : String(reason))
       }
@@ -324,7 +365,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       if (again) {
         again = false
         void read()
-      } else if (live) timer = setTimeout(() => void read(), POLL_MS)
+      } else if (waitsForCopy()) timer = setTimeout(() => void read(), COPY_POLL_MS)
+      else if (live) timer = setTimeout(() => void read(), POLL_MS)
     }
     const off = live ? onTranscript(sessionId, () => void read()) : undefined
     void read()
@@ -349,7 +391,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     pinned.current = true
     for (const each of sent) if (each.failed && !each.hidden) each.release?.()
     const entry: SentLine = {
-      id: sentCount.current++, line, after: count.current, midTurn, first,
+      id: sentCount.current++, line, after: recordedNow.current?.length ?? 0, midTurn, first,
       seenMail: (mail?.mail ?? []).map(letter => letter.id),
       release: localPictures.add(files),
     }
@@ -460,7 +502,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             </div>
           )}
           {loader !== 'done' && handing.phase === 'done' && <Loader phase={loader} label={t.common.reading} fit="fill" />}
-          {loader === 'done' && lines === null && <p className="placeholder">{t.session.notFound}</p>}
+          {loader === 'done' && (lines === null || missing) && <p className="placeholder">{t.session.notFound}</p>}
           {listed ? (
             <div ref={listRef} className="transcript__scroll" {...pinHandlers}>
               {feedTop}
