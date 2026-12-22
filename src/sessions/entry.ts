@@ -34,6 +34,14 @@ export function imagesOf(content: unknown): TranscriptImage[] {
   )
 }
 
+/** Where the CLI says a user's line came from; the rest is of a `peer`, another session: its address, its name and its words. */
+export interface EntryOrigin {
+  kind?: string
+  from?: unknown
+  name?: unknown
+  body?: unknown
+}
+
 export interface Entry {
   type?: string
   subtype?: string
@@ -74,8 +82,8 @@ export interface Entry {
    * `prompt`, `origin` and `commandMode` — of a `queued_command`: a message the CLI took into a running turn. A notice
    * the CLI queued itself after a resume has no `origin`, only `commandMode: 'task-notification'`.
    */
-  attachment?: { type?: string; url?: unknown; prompt?: unknown; origin?: { kind?: string }; commandMode?: string }
-  origin?: { kind?: string }
+  attachment?: { type?: string; url?: unknown; prompt?: unknown; origin?: EntryOrigin; commandMode?: string }
+  origin?: EntryOrigin
   toolUseResult?: unknown
   message?: { id?: string; model?: string; content?: unknown; usage?: Usage }
 }

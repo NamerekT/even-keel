@@ -23,8 +23,10 @@ import {
   type ContentBlock,
   type EditSize,
   type Entry,
+  type EntryOrigin,
   type Usage,
 } from './entry.js'
+import { idleNotice, peerLine, peerMessage, PeerNames, sentToSession } from './peer.js'
 import { pushOf, type SessionPush } from './push.js'
 import { remoteUrlOf } from './remote.js'
 import { SHARE_TOOL, shareOf, type Share } from './share.js'
@@ -134,6 +136,7 @@ export class TranscriptFold {
   /** The turn was started by a slash command and the model has not answered in it: a built-in command's output ends it. */
   private commandTurn = false
   private readonly mailSeen = new Set<number>()
+  private readonly peers = new PeerNames()
   /** A hook asked for a `status: …` line in this turn and none came yet. */
   private statusAsked = false
   private badgeStatus: BadgeStatus | null = null
@@ -356,6 +359,11 @@ export class TranscriptFold {
           if (block.name === 'Read' && typeof input.file_path === 'string') this.readFiles.set(block.id, input.file_path.split(/[\\/]/).pop()!)
         }
         if (this.whole && block.name === SHARE_TOOL) line.share = shareOf(input, entry.cwd ?? '')
+        const sent = sentToSession(block.name, input)
+        if (sent !== null) {
+          line.text = describeTool(block.name, { message: sent.message }, entry.cwd)
+          line.peer = this.peers.note('to', sent.to, feedText(sent.message, this.whole))
+        }
         const secret = this.whole ? secretLineOf(block.name, input) : undefined
         if (secret !== undefined) line.secret = secret
         // A call without a single question (input the CLI could not parse, BTN-304) is no question: an ordinary tool and its error.
@@ -432,6 +440,7 @@ export class TranscriptFold {
       if (entry.origin?.kind === 'peer') this.startTurn(entry.timestamp ?? '')
       return
     }
+    this.pushPeer(entry.timestamp ?? '', entry.origin, resultText(content), entry.isMeta === true)
     if (entry.usageLimitNote === 'wrap_up') {
       const at = entry.timestamp ?? ''
       this.wrapUp = { kind: 'limit', text: WRAP_UP_TEXT, at }
@@ -493,6 +502,18 @@ export class TranscriptFold {
     return found.length > 0
   }
 
+  /** Another session's message, or the CLI's notice about its turn (`own` — a line the CLI wrote itself); whether it was one. */
+  private pushPeer(at: string, origin: EntryOrigin | undefined, content: string, own: boolean): boolean {
+    const idle = own && origin === undefined ? idleNotice(content) : null
+    if (idle?.who !== undefined) this.addFeed({ at, kind: 'peer', text: '', peer: this.peers.note('idle', idle.who) })
+    if (idle !== null) return true
+    const message = peerMessage(origin, content)
+    if (message === null) return false
+    this.peers.learn(message)
+    this.addFeed(peerLine(at, feedText(message.text, this.whole), message.name))
+    return true
+  }
+
   /** The note on the user's stop of a command (BTN-2129) is no message: it only marks the call it names. */
   private pushStopped(at: string, text: string): boolean {
     const tool = stoppedCall(text)
@@ -525,6 +546,7 @@ export class TranscriptFold {
     const prompt = cliPrompt(promptOf(attachment.prompt))
     this.endCommands(prompt)
     if (this.pushMail(at, prompt, this.running()) || this.pushStopped(at, prompt)) return
+    if (this.pushPeer(at, attachment.origin, resultText(attachment.prompt), true)) return
     const kind = attachment.origin?.kind
     if (kind !== undefined && kind !== 'human') return
     // The notice the CLI queues after a resume about the last process's background command has no origin (BTN-1504).
