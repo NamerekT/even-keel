@@ -132,6 +132,38 @@ export function reorderShifts(before: readonly Row[], after: readonly Row[], sti
   })
 }
 
+/** A card of a grid, or a row of several tables, and its corner in the container's layout. */
+export interface Place extends Point {
+  id: string
+}
+
+export interface PlaceShift {
+  id: string
+  /** How far the card stands from where it stood: it starts there and glides to `translate: none`. */
+  shift: Point
+  lifted: boolean
+}
+
+/**
+ * The FLIP of a grid's order (BTN-2234). Unlike a list's row, a card that kept its rank glides too once any order
+ * changed: a card taken to another line changes that line's height and moves the ones under it.
+ */
+export function placeShifts(before: readonly Place[], after: readonly Place[], still: boolean): PlaceShift[] {
+  if (still) return []
+  const places = new Map(before.map((each) => [each.id, each]))
+  const common = after.filter((each) => places.has(each.id))
+  const ids = new Set(common.map((each) => each.id))
+  const ranks = new Map(before.filter((each) => ids.has(each.id)).map((each, rank) => [each.id, rank]))
+  const sequence = common.map((each) => ranks.get(each.id)!)
+  if (sequence.every((rank, at) => rank === at)) return []
+  const kept = longestRising(sequence)
+  return common.flatMap((each, at) => {
+    const was = places.get(each.id)!
+    const shift = { x: was.x - each.x, y: was.y - each.y }
+    return Math.hypot(shift.x, shift.y) < 1 ? [] : [{ id: each.id, shift, lifted: !kept.has(at) }]
+  })
+}
+
 /** The places of the longest rising run of `values`; of equal runs, the one ending lowest. */
 function longestRising(values: readonly number[]): Set<number> {
   const tails: number[] = []

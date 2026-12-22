@@ -1,9 +1,8 @@
-import type { CSSProperties } from 'react'
+import { type CSSProperties, useRef } from 'react'
 import { Link } from 'react-router'
 import type { LaunchDay } from '../../../src/chain/launches.js'
 import type { ActiveChainView, EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
-import { lanesOf } from '../lanes.js'
 import { useCommand } from '../live/useCommand.js'
 import { projectTracker } from '../projectLookup.js'
 import { cardTask, chainProgress, chainStatus, projectPath, projectSlot, projectTasks, startsNow } from '../state.js'
@@ -21,11 +20,15 @@ import { TipFacts } from '../ui/TipFacts.js'
 import { TrackerIcon } from '../ui/trackerIcons.js'
 import { chainWaits } from '../waits.js'
 import { ActionScreen } from './ActionScreen.js'
-import { NoticeFixButton } from './FixButtons.js'
+import { FixButton, NoticeFixButton } from './FixButtons.js'
 import type { BlockLayout } from './homeGroups.js'
-import { foldLanes, isQuietRow } from './homeRows.js'
+import { isQuietRow, shownLanes } from './homeRows.js'
+import { offProfile, readingTasks } from './profileOff.js'
 import { emptyCall, quipOf } from './ProjectCard.js'
+import { projectError } from './projectError.js'
 import { rowAction } from './sessionStatus.js'
+import { unreadWhy } from './trackerDown.js'
+import { usePlaceGlide } from './usePlaceGlide.js'
 import './chain.css'
 import './homeTable.css'
 
@@ -36,11 +39,13 @@ const SPARK_DAYS = 14
  * a card with its name, count and the column names (Nested group of `docs/design/blocks.md`); the columns stay level across
  * groups through subgrid.
  */
-export function HomeTable({ state, blocks, framed, turnOf }: { state: EvenKeelState; blocks: BlockLayout[]; framed: boolean; turnOf: Map<string, number> }) {
+export function HomeTable({ state, blocks, framed, turnOf, view }: { state: EvenKeelState; blocks: BlockLayout[]; framed: boolean; turnOf: Map<string, number>; view: string }) {
+  const table = useRef<HTMLDivElement>(null)
+  usePlaceGlide(table, view)
   const days = state.launches.slice(-SPARK_DAYS)
   const peak = Math.max(1, ...days.flatMap((day) => Object.values(day.counts)))
   return (
-    <div className="ptable" role="table">
+    <div ref={table} className="ptable" role="table">
       {!framed && <Heads />}
       {blocks.map((block, index) => (
         <div key={block.title ?? `other-${index}`} className={framed ? 'ptable__group ptable__group--framed' : 'ptable__group'} role="rowgroup">
@@ -79,21 +84,23 @@ function Heads() {
 }
 
 function ProjectRow({ state, project, days, peak, turn }: { state: EvenKeelState; project: string; days: LaunchDay[]; peak: number; turn: number }) {
-  const { send, sending } = useCommand()
+  const { send, sending, failure } = useCommand()
   const status = chainStatus(state.chain, project)
   const waits = chainWaits(state, project)
   const order = state.chain.projects[project]
   const progress = chainProgress(projectTasks(state, project), order)
   const { done, total, backlog } = progress
-  const lanes = foldLanes(lanesOf(state.chain, project), (lane) => cardTask(state, project, lane)?.lamp)
+  const lanes = shownLanes(state, project)
   const task = cardTask(state, project)
-  const quiet = isQuietRow(status.kind, task)
   const canStart = status.kind === 'idle' && order !== undefined && order.error === null && order.order.length > 0
-  const error = status.kind === 'paused' ? status.error : null
+  const off = offProfile(state, project)
+  const down = off === null && order === undefined && task === null ? unreadWhy(state.trackers.find((each) => each.projects.includes(project))) : null
+  const error = projectError(state, project) ?? failure
+  const quiet = isQuietRow(status.kind, task) && error === null && down === null
   const tracker = projectTracker(state, project)
 
   return (
-    <div {...pressBlock} className={`ptable__row ptable__row--${quiet ? 'quiet' : status.kind}`} role="row" style={seriesStyle(projectSlot(state, project))}>
+    <div {...pressBlock} data-place={project} className={`ptable__row ptable__row--${quiet ? 'quiet' : status.kind}`} role="row" style={seriesStyle(projectSlot(state, project))}>
       <div className="ptable__project" role="cell">
         {tracker !== null && (
           <Tipped className="ptable__tracker" tip={t.project.tracker(tracker.tracker)} inline focusable>
@@ -115,7 +122,17 @@ function ProjectRow({ state, project, days, peak, turn }: { state: EvenKeelState
       </div>
 
       <div className="ptable__task" role="cell">
-        {lanes !== null ? (
+        {off !== null ? (
+          <p className="ptable__line ptable__line--muted">
+            <span className="ptable__title">{t.project.profileOff(off.name)}</span>
+          </p>
+        ) : down !== null ? (
+          <Tipped className="ptable__error" tip={down.detail ?? down.why} align="start" focusable>
+            {down.why}
+          </Tipped>
+        ) : order === undefined && task === null ? (
+          <p className="ptable__line ptable__line--muted">{t.project.notLoaded}</p>
+        ) : lanes !== null ? (
           <LaneLine state={state} project={project} lane={lanes.first} rest={lanes.rest} running={status.kind === 'running'} />
         ) : task === null ? (
           <Quip state={state} project={project} progress={progress} turn={turn} />
@@ -123,6 +140,11 @@ function ProjectRow({ state, project, days, peak, turn }: { state: EvenKeelState
           <p className="ptable__line">
             <Lamp lamp={task.lamp} />
             {task.next && <span className="card__task-label">{t.project.next}</span>}
+            {task.held !== undefined && (
+              <Tipped className="card__task-label card__task-label--held" tip={t.project.heldTip[task.held]} inline focusable>
+                {t.project.held[task.held]}
+              </Tipped>
+            )}
             <span className="card__task-id">{task.id}</span>
             {task.title !== null && <span className="ptable__title">{task.title}</span>}
           </p>
@@ -154,10 +176,24 @@ function ProjectRow({ state, project, days, peak, turn }: { state: EvenKeelState
 
       <div className="ptable__actions" role="cell">
         {error !== null && <NoticeFixButton project={project} notice={error} />}
-        {canStart && (
-          <button type="button" className="button button--primary button--small" disabled={sending} onClick={() => void send('chain/start', { project })}>
-            {startsNow(state.chain) ? t.project.start : t.project.enqueue}
+        {down?.fix != null && <FixButton project={project} fix={down.fix} />}
+        {off !== null ? (
+          <button type="button" className="button button--small" disabled={sending} onClick={() => void send('profiles/disable', { id: off.id, disabled: false })}>
+            {t.project.enableProfile}
           </button>
+        ) : (
+          canStart &&
+          (readingTasks(state, project) ? (
+            <Tipped tip={t.project.readingTip} inline>
+              <button type="button" className="button button--primary button--small" aria-disabled="true">
+                {t.project.reading}
+              </button>
+            </Tipped>
+          ) : (
+            <button type="button" className="button button--primary button--small" disabled={sending} onClick={() => void send('chain/start', { project })}>
+              {startsNow(state.chain) ? t.project.start : t.project.enqueue}
+            </button>
+          ))
         )}
       </div>
     </div>

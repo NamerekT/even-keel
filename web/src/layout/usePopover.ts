@@ -1,11 +1,29 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
+import { stillMotion } from '../ui/landing.js'
 import { fromLayerAbove } from '../ui/layers.js'
+import { FAST_MS } from '../ui/motion.js'
 
+/**
+ * A header panel's open state: a press outside, Escape and a change of page close it. `mounted` — render the panel;
+ * `leaving` — it is closed and fades out for `--motion-fast` (BTN-2234): it gets `inert` and `panel-leaving`.
+ */
 export function usePopover() {
   const [open, setOpen] = useState(false)
+  const [kept, setKept] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const { pathname } = useLocation()
+
+  if (open && !kept) setKept(true)
+  useLayoutEffect(() => {
+    if (open || !kept) return
+    if (stillMotion()) {
+      setKept(false)
+      return
+    }
+    const timer = setTimeout(() => setKept(false), FAST_MS)
+    return () => clearTimeout(timer)
+  }, [open, kept])
 
   useEffect(() => setOpen(false), [pathname])
   useEffect(() => {
@@ -29,7 +47,7 @@ export function usePopover() {
     }
   }, [open])
 
-  return { open, setOpen, rootRef }
+  return { open, setOpen, rootRef, mounted: open || kept, leaving: !open && kept }
 }
 
 /**

@@ -87,7 +87,7 @@ export function GearRows({ now }: { now: Date }) {
  */
 export function GearMenu({ now }: { now: Date }) {
   const { level } = useChecks(now)
-  const { open, setOpen, rootRef } = usePopover()
+  const { open, setOpen, rootRef, mounted, leaving } = usePopover()
   const hotkeys = useHotkeysWindow(() => setOpen(false))
   const { pathname } = useLocation()
   const here = ['/settings', '/tools', '/status'].some((path) => pathname.startsWith(path))
@@ -107,8 +107,8 @@ export function GearMenu({ now }: { now: Date }) {
         <GearIcon />
         <span className="system-toggle__dot" aria-hidden="true" />
       </button>
-      {open && (
-        <nav id="gear-panel" className="queue gear" aria-label={t.header.settings}>
+      {mounted && (
+        <nav id="gear-panel" className={leaving ? 'queue gear panel-leaving' : 'queue gear'} inert={leaving} aria-label={t.header.settings}>
           <NavLink to="/settings" className="gear__item">
             {t.header.settings}
           </NavLink>

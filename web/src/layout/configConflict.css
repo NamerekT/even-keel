@@ -8,10 +8,25 @@
 
 .config-conflict > :first-child { grid-column: 1 / -1; }
 
-.config-conflict + .config-conflict {
+/* The line between two files goes with the file above it as that one folds away. */
+.config-conflict {
+  border-top: 0 solid color-mix(in srgb, currentColor 20%, transparent);
+  transition:
+    margin-top var(--motion-fold) ease-out,
+    padding-top var(--motion-fold) ease-out,
+    border-top-width var(--motion-fold) ease-out;
+}
+
+.ui-fold__body--open ~ .config-conflict__slot .config-conflict {
   margin-top: var(--space-12);
   padding-top: var(--space-12);
-  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-top-width: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .config-conflict {
+    transition: none;
+  }
 }
 
 @media (max-width: 600px) {

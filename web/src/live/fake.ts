@@ -60,7 +60,7 @@ import { fakeTrackerProblems, withFeedScopeRefusal, withOrgScopeRefusal, withPro
 import { fakeJob } from './fakeCreation.js'
 import { FakeNetwork, fakeMachineColors, fakeMachineCommand, fakeMachineLaneWait, fakeMachineNames, fakeMachinePools, fakeMachineRequests, fakeMachineSignIns, fakePeriodMachines, fakeRevokedMachines } from './fakeMachines.js'
 import { fakeCheck, fakeGitChanges, fakeNoProjects } from './fakeProjects.js'
-import { withManyProjects } from './fakeMany.js'
+import { withManyProjects, withOneProject } from './fakeMany.js'
 import { fixGroupSteps, withFixGroupBase } from './fakeFixGroup.js'
 import { REORDER_MS, reorderStep } from './fakeReorder.js'
 import { GROUP_STEP_MS, GROUP_STEPS, withGroupBase } from './fakeGroup.js'
@@ -266,7 +266,10 @@ export function createFakeSource(search: string): LiveSource {
   }
   if (params.get('limits') === 'hot' && current.state !== null) {
     const { fiveHour, sevenDay } = FAKE_LIMITS
-    current.state.limits = { ...FAKE_LIMITS, fiveHour: { ...fiveHour!, usedPercentage: 86 }, sevenDay: { ...sevenDay!, usedPercentage: 100 } }
+    const limits = { ...FAKE_LIMITS, fiveHour: { ...fiveHour!, usedPercentage: 86 }, sevenDay: { ...sevenDay!, usedPercentage: 100 } }
+    const { account } = current.state
+    current.state.limits = limits
+    account.accounts = account.accounts.map((entry) => (entry.key === account.active ? { ...entry, limits } : entry))
   }
   // The header's account at 96% of its five hours, so the idle panel may draw its limits chat (BTN-1510).
   if (params.get('limits') === 'full' && current.state !== null) {
@@ -284,6 +287,7 @@ export function createFakeSource(search: string): LiveSource {
   }
   if (params.get('projects') === 'none' && current.state !== null) current.state = fakeNoProjects(current.state)
   if (params.get('projects') === 'many' && current.state !== null) current.state = withManyProjects(current.state)
+  if (params.get('projects') === 'one' && current.state !== null) current.state = withOneProject(current.state)
   // The demo's band (`running`) or its end card (`finished`) over ABC (BTN-776).
   if ((params.get('demo') === 'running' || params.get('demo') === 'finished') && current.state !== null) current.state.demo = { project: 'ABC', finished: params.get('demo') === 'finished' }
   // The service transcribes the chat's recordings (BTN-1391); `quota`/`failed` refuse them, `slow` answers after 8 s.

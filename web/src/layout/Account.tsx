@@ -21,29 +21,31 @@ interface PanelProps {
   spend: Spend
   tokens: Tokens
   onClose: () => void
+  /** Closed and fading out (`usePopover`). */
+  leaving: boolean
   /** A machine elsewhere's view (BTN-1570): its accounts, its label by the title, no control of the hub's folders. */
   machine?: MachineRows
 }
 
 /** The drawer of the view's machine `card` (the burger's): the hub's for none or the own one, else that machine's accounts. */
-export function ViewAccountPanel({ account, card, onClose }: { account: AccountView; card: MachineCard | null; onClose: () => void }) {
-  return card === null || card.own ? <HubPanel account={account} onClose={onClose} /> : <MachinePanel card={card} onClose={onClose} />
+export function ViewAccountPanel({ account, card, ...panel }: { account: AccountView; card: MachineCard | null } & Pick<PanelProps, 'onClose' | 'leaving'>) {
+  return card === null || card.own ? <HubPanel account={account} {...panel} /> : <MachinePanel card={card} {...panel} />
 }
 
-function HubPanel({ account, onClose }: { account: AccountView; onClose: () => void }) {
-  return <AccountPanel account={account} spend={useSpend(account)} tokens={useTokens(account)} onClose={onClose} />
+function HubPanel({ account, ...panel }: Pick<PanelProps, 'account' | 'onClose' | 'leaving'>) {
+  return <AccountPanel account={account} spend={useSpend(account)} tokens={useTokens(account)} {...panel} />
 }
 
-function MachinePanel({ card, onClose }: { card: MachineCard; onClose: () => void }) {
+function MachinePanel({ card, ...panel }: { card: MachineCard } & Pick<PanelProps, 'onClose' | 'leaving'>) {
   const rows = useMachineRows(card)
-  return rows === null ? null : <AccountPanel account={rows.view} spend={null} tokens={null} onClose={onClose} machine={rows} />
+  return rows === null ? null : <AccountPanel account={rows.view} spend={null} tokens={null} machine={rows} {...panel} />
 }
 
 /**
  * The header's narrow accounts drawer (BTN-1669, as in v0.3): "+ Add account" and "All accounts →" in a row, then the
  * problems, the settings edits and the compact groups. The page `/accounts` holds the full table.
  */
-export function AccountPanel({ account, spend, tokens, onClose, machine }: PanelProps) {
+export function AccountPanel({ account, spend, tokens, onClose, leaving, machine }: PanelProps) {
   const { send, sending, failure: own } = useCommand()
   const now = useNow(60_000)
   const openAdd = useOpenAdd()
@@ -52,7 +54,7 @@ export function AccountPanel({ account, spend, tokens, onClose, machine }: Panel
   // The pick of the place opens on the machine of the view while it is on the link (`defaultPlace`).
   const addOff = machine === undefined ? account.login !== null : machine.addOff
   const all = machine === undefined ? '/accounts' : `/accounts?${new URLSearchParams({ [MACHINE_PARAM]: machine.card.id })}`
-  return <aside id="account-panel" className="drawer account-drawer" role="dialog" aria-label={t.account.title}>
+  return <aside id="account-panel" className={leaving ? 'drawer account-drawer panel-leaving' : 'drawer account-drawer'} inert={leaving} role="dialog" aria-label={t.account.title}>
     <div className="drawer__head">
       <h2 className="drawer__title">{t.account.title}{machine !== undefined && <> <MachineLabel id={machine.card.id} name={machine.card.name} color={machine.card.color} /></>}</h2>
       <button type="button" className="panel__close" aria-label={t.common.close} onClick={onClose}><CloseIcon /></button>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useMatch, useNavigate } from 'react-router'
 import type { EvenKeelState } from '../../../src/state.js'
@@ -10,6 +10,8 @@ import { cardAddress } from '../pages/OpenCard.js'
 import { projectLabel, projectOfPath, projectPath } from '../state.js'
 import { ChatIcon, ClockIcon, CloseIcon, GridIcon, ProjectsIcon, SearchIcon, ServerIcon, SlidersIcon, StackIcon, TextIcon } from '../ui/icons.js'
 import { grouped, markOf, needlesOf, ranked, type Hit, type Kind } from './match.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
+import { FIRST, pickedIndex, stepped } from './picked.js'
 import { readRecent, usePageChats, withRecent, writeFound, writeRecent } from './pageStore.js'
 import { startAtTop } from './jump.js'
 import { describable, withRemote, type RemoteAnswer } from './remote.js'
@@ -70,9 +72,10 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
   const [scope, setScope] = useState<Scope>(() => scopeOf(state, current, location.pathname, settings))
   const [tab, setTab] = useState<Tab>(() => (scope?.kind === 'settings' ? 'setting' : 'all'))
   const [query, setQuery] = useState(() => fakeQuery() ?? '')
-  const [picked, setPicked] = useState(0)
+  const [choice, setChoice] = useState(FIRST)
   const [recent, setRecent] = useState(readRecent)
   const input = useRef<HTMLInputElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const { mac } = useHotkeyLayout()
@@ -112,10 +115,15 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
   const groups = empty ? [] : grouped(found, tab === 'all' ? GROUP_CAP : Number.POSITIVE_INFINITY, (kind) => tabOf(kind) !== null)
   const rows = empty ? idle.flatMap((group) => group.hits) : groups.flatMap((group) => group.hits)
 
-  useEffect(() => setPicked(0), [query, scope, tab])
+  const asked = JSON.stringify([query, tab, scope])
+  const picked = pickedIndex(rows, choice, asked)
   useEffect(() => {
     list.current?.querySelector('[data-picked="true"]')?.scrollIntoView?.({ block: 'nearest' })
   }, [picked])
+  useLayoutEffect(() => {
+    if (list.current !== null) list.current.scrollTop = 0
+  }, [asked])
+  useHeightGlide(frame, `${asked} ${remote.waiting} ${rows.length}`)
 
   const remember = (hit: Hit) => {
     const next = withRecent(recent, hit.id)
@@ -155,10 +163,10 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
       onClose()
     } else if (event.key === 'ArrowDown') {
       event.preventDefault()
-      setPicked((now) => Math.min(now + 1, rows.length - 1))
+      setChoice(stepped(rows, picked, 1, asked))
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      setPicked((now) => Math.max(now - 1, 0))
+      setChoice(stepped(rows, picked, -1, asked))
     } else if (event.key === 'Enter') {
       event.preventDefault()
       const hit = rows[picked]
@@ -190,7 +198,7 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
         needles={needles}
         place={place}
         picked={at === picked}
-        onPoint={() => setPicked(at)}
+        onPoint={() => setChoice({ asked, id: hit.id, at })}
         onPick={() => pick(hit)}
         onAside={() => remember(hit)}
       />
@@ -218,7 +226,7 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="search__bar" onKeyDown={keys}>
+      <div className="search__bar" ref={frame} onKeyDown={keys}>
         <div className="search__field">
           <span className="search__glass" aria-hidden="true">
             <SearchIcon />

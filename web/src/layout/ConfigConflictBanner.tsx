@@ -3,6 +3,7 @@ import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { ConfigConflictView, EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
+import { FoldList } from '../ui/Fold.js'
 import { Tipped } from '../ui/Tipped.js'
 import { Banner } from './Banner.js'
 import { kindShown, noticeId, notDismissed, NoticeButtons } from './NoticeButtons.js'
@@ -22,11 +23,10 @@ export function ConfigConflictBanner() {
   const { state } = useLive()
   const conflicts = conflictsShown(state)
   if (conflicts.length === 0) return <Banner />
+  const items = conflicts.map((conflict) => ({ key: `${conflict.file}@${conflict.hash}`, children: <ConflictLine conflict={conflict} /> }))
   return (
     <Banner>
-      {conflicts.map((conflict) => (
-        <ConflictLine key={`${conflict.file}@${conflict.hash}`} conflict={conflict} />
-      ))}
+      <FoldList items={items} itemClassName="config-conflict__slot" />
     </Banner>
   )
 }

@@ -4,7 +4,6 @@ import { Link } from 'react-router'
 import type { Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
-import { completionNotices } from '../completion.js'
 import { useCommand } from '../live/useCommand.js'
 import {
   cardTask,
@@ -33,7 +32,9 @@ import { chainWaits } from '../waits.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { ChainWaits } from './ChainWaits.js'
 import { FixButton, NoticeFixButton } from './FixButtons.js'
+import { shownLanes } from './homeRows.js'
 import { offProfile, readingTasks } from './profileOff.js'
+import { projectError } from './projectError.js'
 import { PullFixButton } from './PullButtons.js'
 import { unreadWhy } from './trackerDown.js'
 import { TrackerFixButtons } from './TrackerFixButtons.js'
@@ -46,7 +47,7 @@ export function ProjectCard({ state, project, turn }: { state: EvenKeelState; pr
   const waits = chainWaits(state, project)
   const order = state.chain.projects[project]
   const { done, total, backlog } = chainProgress(projectTasks(state, project), order)
-  const task = cardTask(state, project)
+  const task = cardTask(state, project, shownLanes(state, project)?.first)
   const slot = projectSlot(state, project)
   const tracker = projectTracker(state, project)
   const canStart = status.kind === 'idle' && order !== undefined && order.error === null && order.order.length > 0
@@ -58,12 +59,11 @@ export function ProjectCard({ state, project, turn }: { state: EvenKeelState; pr
   const fix = off === null && task === null && order === undefined ? (down?.fix ?? null) : null
   const after = queuedAfter(state.chain, project)
   const [asking, setAsking] = useState(false)
-  // A turned-off profile is a choice, not a fault: its project shows no red errors (BTN-830).
-  const error = off !== null ? (asking ? null : failure) : (order?.error ?? (status.kind === 'paused' ? status.error : null) ?? completionNotices(state, project)[0] ?? failure)
+  const error = projectError(state, project) ?? (asking ? null : failure)
   const enable = (profile: string) => void send('profiles/disable', { id: profile, disabled: false }).then((done) => done && setAsking(false))
 
   return (
-    <article {...pressBlock} className={`card card--${status.kind}${off === null ? '' : ' card--off'}`} style={seriesStyle(slot)}>
+    <article {...pressBlock} data-place={project} className={`card card--${status.kind}${off === null ? '' : ' card--off'}`} style={seriesStyle(slot)}>
       <header className="card__head">
         <span className="card__swatch" aria-hidden="true" />
         <Link {...pressKey} to={projectPath(project)} className="card__key">

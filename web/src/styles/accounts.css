@@ -420,6 +420,16 @@
   box-shadow: var(--shadow-popover);
 }
 
+.menu-sheet:not(.panel-leaving) {
+  animation: appear var(--motion-appear) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-sheet:not(.panel-leaving) {
+    animation: none;
+  }
+}
+
 @media (max-width: 380px) {
   .meter__reset {
     display: none;

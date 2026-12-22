@@ -13,7 +13,7 @@ import { usePopover } from './usePopover.js'
 /** The narrow screen's burger: one column of the wide header's blocks — stats, the work, the account with its limits, the gear's items. */
 export function MobileMenu({ now }: { now: Date }) {
   const { state, link } = useLive()
-  const { open, setOpen, rootRef } = usePopover()
+  const { open, setOpen, rootRef, mounted, leaving } = usePopover()
   const system = worstLevel(systemChecks(systemInput(state, link), now))
   const level = state === null ? system : withAccount(system, accountBadge(state.account).kind)
 
@@ -31,8 +31,8 @@ export function MobileMenu({ now }: { now: Date }) {
         <BurgerIcon />
         <span className="system-toggle__dot" aria-hidden="true" />
       </button>
-      {open && (
-        <div id="menu-sheet" className="menu-sheet">
+      {mounted && (
+        <div id="menu-sheet" className={leaving ? 'menu-sheet panel-leaving' : 'menu-sheet'} inert={leaving}>
           <nav className="sheet__rows" aria-label={t.header.nav}>
             <NavLink to="/stats" className="gear__item">
               {t.header.stats}

@@ -125,6 +125,13 @@
 .limit__fill {
   stroke: var(--lamp-working);
   stroke-linecap: round;
+  transition: stroke-dasharray var(--motion-appear) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .limit__fill {
+    transition: none;
+  }
 }
 
 /* The percent and the reset share one line, so they share a baseline whatever their sizes; the line is trimmed to the letters,

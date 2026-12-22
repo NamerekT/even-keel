@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { Navigate } from 'react-router'
 import type { EvenKeelState } from '../../../src/state.js'
 import { localized, say, t } from '../i18n/index.js'
@@ -20,6 +20,7 @@ import { AddProjectLink } from './SetupAsk.js'
 import { stepPath } from './setupSteps.js'
 import { homeTests } from './homeTests.js'
 import { useGrouping } from './useGrouping.js'
+import { usePlaceGlide } from './usePlaceGlide.js'
 import { HOME_VIEWS, type HomeView, useHomeView } from './useHomeView.js'
 import { HomeTable } from './HomeTable.js'
 import './home.css'
@@ -54,6 +55,8 @@ export function Home({ state }: { state: EvenKeelState }) {
   const order = blocks.flatMap((block) => block.sections.flatMap(({ cards }) => cards))
   const turns = emptyTurns(order.map((key) => emptyKind(state, key)))
   const turnOf = new Map(order.map((key, index) => [key, turns[index]!]))
+  // What the user switches on the page: its renders move no card (`usePlaceGlide`).
+  const glideView = [grouping, state.showTests.home, picked?.id ?? ''].join(' ')
 
   // A config that does not parse has its projects unknown, not none: the banner speaks, the wizard waits.
   // With no project at all the page offers the demo or one's own (BTN-776); the first run's setup is the second way.
@@ -120,9 +123,9 @@ export function Home({ state }: { state: EvenKeelState }) {
           </EmptyState>
         ) : (
           view === 'table' ? (
-            <HomeTable state={state} blocks={blocks} framed={framed} turnOf={turnOf} />
+            <HomeTable state={state} blocks={blocks} framed={framed} turnOf={turnOf} view={glideView} />
           ) : (
-          <div className="home__groups">
+          <CardGroups view={glideView}>
             {blocks.map((block, index) => {
               const body = <BlockBody block={block} state={state} turnOf={turnOf} />
               if (!framed) return <div key={`all-${index}`} className="home__flat">{body}</div>
@@ -137,13 +140,24 @@ export function Home({ state }: { state: EvenKeelState }) {
                 </section>
               )
             })}
-          </div>
+          </CardGroups>
           )
         )}
       </Typists>
       {/* The table's rows carry the launches themselves. */}
       {view === 'cards' && <LaunchChart {...testLaunches(state.launches, projectSlots(state), state.projects.filter(id => state.config.projects[id]?.testProject || !projects.includes(id)))} />}
     </section>
+  )
+}
+
+/** The cards' container on its own, since the page returns early without it: the hook lives as long as the cards. */
+function CardGroups({ view, children }: { view: string; children: ReactNode }) {
+  const groups = useRef<HTMLDivElement>(null)
+  usePlaceGlide(groups, view)
+  return (
+    <div ref={groups} className="home__groups">
+      {children}
+    </div>
   )
 }
 
