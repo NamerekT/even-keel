@@ -23,6 +23,12 @@ export function numberOf(line: FeedLine, index: number): number {
   return line.entry ?? index + 1
 }
 
+/**
+ * The session's own lines of the feed the page reads: those of the sessions it is a copy of (`FeedLine.earlier`) are
+ * numbered in their own files, and the logbook reads each by its own id.
+ */
+export const ownLines = (lines: readonly FeedLine[]): FeedLine[] => lines.filter((line) => line.earlier === undefined)
+
 /** The line as the logbook writes it: who speaks, then what. */
 export function lineText(line: FeedLine): string {
   switch (line.kind) {

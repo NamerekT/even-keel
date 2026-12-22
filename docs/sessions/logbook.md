@@ -26,6 +26,8 @@ A transcript's path held only on its machine, a `grep` of the raw JSONL gave who
 
 `#N` is `FeedLine.entry`: the number of the transcript's record with a `uuid`, counted over the whole transcript (`TranscriptFold(…, whole)`); the lines of one record share it. Tally keeps only records with a `uuid`, so a fallback source read from Tally (BTN-1782) numbers the same. An agent without `uuid`s (Codex and others) numbers by the feed line's index + 1.
 
+A session that goes on as a copy is read by its own file alone: the lines of the sessions before it, which the page shows above its own (`FeedLine.earlier`, [`feed.md`](feed.md), "The history of a copy"), are numbered in their own files and left out (`ownLines`). They are read by those sessions' ids.
+
 ## Where it answers
 
 - **The machine first.** A machine's gateway (`GatewayHub.logbook`, `MachineLogbook`, `src/logbook/machine.ts`) reads a session itself when the session is in its account folders and is the project's: the folder it ran in (its transcript's `workdir` or the machine's view of it) is inside the project's folder there (`machineLogbook`, `src/service/hub-mcp.ts`). So a session on the same machine reads without the hub, also while the hub is away.

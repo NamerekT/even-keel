@@ -385,6 +385,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 488 | [An open chat through a resume that starts a copy](unverified/sessions.md#an-open-chat-through-a-resume-that-starts-a-copy-ekr-238) | anyone writing to a sleeping Claude session that resumes as a copy | the feed blinks away or says "not found" for a few seconds, or lines repeat; close the chat and open it again | — |
 | 489 | [The chat going along with an iPhone's keyboard](unverified/page.md#the-chat-going-along-with-an-iphones-keyboard-ekr-239) | anyone typing in a chat on an iPhone or an iPad (seen on an iPhone in the next version, not in v0.4) | the whole chat drops as the keyboard rises and climbs back; nothing typed is lost | — |
 | 490 | [A read from a session's machine ended by its deadline](unverified/sessions.md#a-read-from-a-sessions-machine-ended-by-its-deadline-ekr-237) | anyone opening chats or files of sessions on another machine | a file says "Already downloading" when it is not, or a large one breaks off over a slow uplink | EKR-242 |
+| 491 | [The whole history of a chat that went on as a copy](unverified/sessions.md#the-whole-history-of-a-chat-that-went-on-as-a-copy-ekr-243) | anyone whose Claude session resumed as a copy after a compaction | the feed starts at the last "Context compacted" or repeats lines; the earlier transcripts stay on disk | — |
 
 ### Waiting for the event / not checked by choice
 

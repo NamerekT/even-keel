@@ -3,6 +3,7 @@ import { basename, dirname, join } from 'node:path'
 import type { SessionRecord } from '../state.js'
 import { blocksOf, imagesOf, parseEntry, type TranscriptImage } from './entry.js'
 import { transcriptFolds as folds } from './fold-cache.js'
+import { LinkedFold, withEarlier, type LinkedTranscript } from './lineage.js'
 import { firstOfLines } from './lines.js'
 import { expandPromptFile } from './prompt-file.js'
 import { TranscriptFold, type Feed, type FeedExtras, type SubagentFeed, type TranscriptSummary } from './transcript.js'
@@ -36,16 +37,27 @@ export async function readSessionRecord(projectsDir: string, sessionId: string):
   }
 }
 
-/** Every prompt, text and tool call of the session, uncut, from line `after` on: lines are only ever appended. */
+/**
+ * Every prompt, text and tool call of the session, uncut, from line `after` on: lines are only ever appended. With
+ * `extras.earlier` the lines of the sessions it is a copy of come first and count in `after`; the turn is its own.
+ */
 export async function readTranscript(projectsDir: string, sessionId: string, after = 0, extras: FeedExtras = {}): Promise<Feed | undefined> {
   const results = extras.results === true
   const file = await transcriptFile(projectsDir, sessionId)
   if (file === undefined) return undefined
-  const summary = await folds.summary(file, results ? 'feed+results' : 'feed', () => new TranscriptFold(Infinity, true, expandPromptFile, { results }))
-  if (summary === undefined) return undefined
-  const feed: Feed = { lines: summary.feed.slice(after), turn: summary.turn }
+  const own = await linkedOf(file, results)
+  if (own === undefined) return undefined
+  const lines = extras.earlier === true ? await withEarlier(own, (id) => linkedSession(projectsDir, id, results)) : own.transcript.feed
+  const feed: Feed = { lines: lines.slice(after), turn: own.transcript.turn }
   if (extras.subagents === true) feed.subagents = await readSubagents(join(dirname(file), basename(file, '.jsonl'), 'subagents'), results)
   return feed
+}
+
+const linkedOf = (file: string, results: boolean) => folds.summary(file, results ? 'feed+results' : 'feed', () => new LinkedFold(results))
+
+async function linkedSession(projectsDir: string, sessionId: string, results = false): Promise<LinkedTranscript | undefined> {
+  const file = await transcriptFile(projectsDir, sessionId)
+  return file === undefined ? undefined : linkedOf(file, results)
 }
 
 const SUBAGENT_FILE = /^agent-([\w-]+)\.jsonl$/
@@ -86,10 +98,24 @@ export async function transcriptFile(projectsDir: string, sessionId: string): Pr
   return undefined
 }
 
-/** Picture `index` of the result of call `tool`, as the transcript holds it; `undefined` — there is no such picture. */
+/**
+ * Picture `index` of the result of call `tool`, as the transcript holds it, or the nearest of the sessions this one is a
+ * copy of; `undefined` — there is no such picture.
+ */
 export async function readTranscriptImage(projectsDir: string, sessionId: string, tool: string, index: number): Promise<TranscriptImage | undefined> {
   const file = await transcriptFile(projectsDir, sessionId)
   if (file === undefined) return undefined
+  const own = await imageIn(file, tool, index)
+  if (own !== undefined) return own
+  for (const id of [...((await linkedOf(file, false))?.ancestors ?? [])].reverse()) {
+    const earlier = await transcriptFile(projectsDir, id).catch(() => undefined)
+    const found = earlier === undefined ? undefined : await imageIn(earlier, tool, index).catch(() => undefined)
+    if (found !== undefined) return found
+  }
+  return undefined
+}
+
+async function imageIn(file: string, tool: string, index: number): Promise<TranscriptImage | undefined> {
   const key = `${file}\0${tool}\0${index}`
   const known = imageReads.get(key)
   if (known !== undefined) return known

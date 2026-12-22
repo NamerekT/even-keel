@@ -101,14 +101,21 @@ export interface FeedLine {
   entry?: number
   /** The output of a tool line's call, uncut, only in a read for the logbook that asks for results (`FeedExtras.results`). */
   result?: string
+  /**
+   * The session this line was read of, only in a read with `FeedExtras.earlier`: one the read session was copied from,
+   * whose file `entry` counts in. Absent — the session's own line.
+   */
+  earlier?: string
 }
 
-/** What a read of a whole transcript for the logbook adds to its lines (BTN-1879); the page never asks for either. */
+/** What a read of a whole transcript adds to its lines: the first two for the logbook (BTN-1879), the last for the page. */
 export interface FeedExtras {
   /** Tool lines carry their call's output (`FeedLine.result`). */
   results?: boolean
   /** The feed carries its subagents' own feeds (`Feed.subagents`). */
   subagents?: boolean
+  /** The feed opens with the lines of the sessions this one is a copy of (EKR-243), where the agent makes copies (Claude). */
+  earlier?: boolean
 }
 
 /** A subagent's own feed, numbered on its own: the main feed's numbers stay the same with it and without. */
@@ -317,9 +324,13 @@ export class TranscriptFold {
   ) {}
 
   push(line: string): void {
-    this.summed = undefined
     const entry = parseEntry(line)
-    if (entry === undefined || (entry.isSidechain === true && this.extras.sidechain !== true)) return
+    if (entry !== undefined) this.pushEntry(entry)
+  }
+
+  pushEntry(entry: Entry): void {
+    this.summed = undefined
+    if (entry.isSidechain === true && this.extras.sidechain !== true) return
     if (typeof entry.uuid === 'string') this.entries++
     if (typeof entry.gitBranch === 'string' && entry.gitBranch !== '') this.gitBranch = entry.gitBranch
     if (typeof entry.cwd === 'string' && entry.cwd !== '') this.workdir = entry.cwd

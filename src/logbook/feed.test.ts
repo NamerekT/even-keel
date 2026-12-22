@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedLine, SubagentFeed } from '../sessions/transcript.js'
-import { answerOf, extrasOf, findLines, hasExtras, lineText, numberOf, readLines } from './feed.js'
+import { answerOf, extrasOf, findLines, hasExtras, lineText, numberOf, ownLines, readLines } from './feed.js'
 
 const AT = '2026-11-20T14:31:05.000Z'
 const line = (kind: FeedLine['kind'], text: string, extra: Partial<FeedLine> = {}): FeedLine => ({ at: AT, kind, text, ...extra })
@@ -9,6 +9,18 @@ describe('numberOf', () => {
   it('is the entry of the transcript when the line has one, otherwise its place in the feed', () => {
     expect(numberOf(line('text', 'a', { entry: 412 }), 3)).toBe(412)
     expect(numberOf(line('text', 'a'), 3)).toBe(4)
+  })
+})
+
+describe('ownLines', () => {
+  it('leaves out the lines of the sessions this one is a copy of, so the numbers stay those of its own file', () => {
+    const feed = [
+      line('prompt', 'Old request', { entry: 1, earlier: 'old' }),
+      line('text', 'Old answer', { entry: 2, earlier: 'old' }),
+      line('compact', '', { entry: 1 }),
+      line('text', 'New answer', { entry: 4 }),
+    ]
+    expect(ownLines(feed).map((each, index) => [numberOf(each, index), each.text])).toEqual([[1, ''], [4, 'New answer']])
   })
 })
 
