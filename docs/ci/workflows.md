@@ -6,22 +6,25 @@
 
 Pushes and pull requests are checked on GitHub only: a run there takes ~3.5 min, the same check on Forgejo 8–10 min plus the queue behind other repositories. Even Keel's own project has `ci.kinds: ["github"]`, so the verdict on `dev` and the fix of a red one come from GitHub. The Forgejo workflow keeps the two jobs, one after another, but runs only by `workflow_dispatch`; the file stays because without `.forgejo/workflows` Forgejo would run `.github/workflows` on push. The maintainer's service is rebuilt by `commands.afterGreen` after GitHub's green (`docs/service.md`); a `git sync` of `dev` by hand rebuilds it the same way ([`layer.md`](layer.md), "A push by hand"), and the Forgejo panel stays without a "waiting for a run" line.
 
-The nightly workflows below are read as "The release gate of the nights" says.
+The nightly workflows below are read as "The nights" and "The release gate" say.
 
 - **"Real CLIs"** — `.github/workflows/cli-e2e.yml` (BTN-572, BTN-784, BTN-818), every night at 02:30 UTC and by hand, on `ubuntu-latest`. It runs the chain's scenarios on the checked CLIs with a scripted model (`docs/chain/e2e-cli.md`), one job per CLI — `opencode`, `claude`, `claude-sdk` (the same CLI on sessions of kind `sdk`), `codex`, each its own `src/e2e-cli/<cli>.test.ts`, a red one not stopping the others. Each job keeps the checked copies its file fetches in the Actions cache, the whole `.temp/e2e-cli/` (`claude-sdk` needs the CLI's `claude/` and the SDK's `claude-sdk/`), keyed by the job and the file that holds its checked version (`src/opencode/adapter.ts`, `src/claude/adapter.ts`, `src/codex/version.ts`).
 - **"Latest CLIs"** — `.github/workflows/cli-latest.yml` (BTN-888), at 03:30 UTC and by hand. The same scenarios on the latest Claude Code, Codex and OpenCode (`docs/chain/e2e-cli.md`). Equal latest and checked versions skip successfully; discovery errors fail. It leaves out SDK sessions, which always use the checked version, and does not join the release gate: a red night is a prompt to check a CLI version.
 - **"Tracker contract"** — `.github/workflows/trackers-e2e.yml` (BTN-470), at 03:00 UTC and by hand. The tracker adapters' contract on live trackers ([`docs/trackers/link.md`](../trackers/link.md#contract-tests-on-live-trackers-btn-470-srce2e-trackers)), its stands from the secret `TRACKER_STANDS`, joining the tailnet first when the Tailscale secrets are set. The night skips the Huly stand, up only on demand; its run by hand with `on_demand` is "Huly contract" (`scripts/huly-contract.sh`, BTN-1489).
 - **"macOS"** — at 02:10 UTC, and on pushes ("macOS" below).
 
-### The release gate of the nights
+### The nights
 
-`scripts/nights-green.sh` (BTN-470) holds every release on a red night; `publish.yml` runs it before `npm publish`, and a release's first step names it (`docs/releases.md`, "A release").
+GitHub fires a schedule only from the default branch, `main`, and starts it only once the workflow is there: a new nightly workflow runs from the first release that has it. So a night checks out `dev`, and its run is listed under `main`, which no project's watch reads: a red night files no fix, stops no session and holds no release. It is an early warning about the next version; GitHub mails its failure to whoever last changed the schedule. A run by hand checks the branch it is started on and counts in that branch's verdict like any run of its head: a red one on `dev` is a red `dev` and files the fix.
 
-- **What it reads.** The latest finished run of "Tracker contract" (not titled "Huly contract"), "Real CLIs" and "macOS", of the night or by hand on `dev`, and fails unless it is a success. It takes the latest "Huly contract" on `dev` the same way and fails with none yet, since nothing starts that run by itself.
-- **Where a night runs.** GitHub fires a schedule only from the default branch, `main`, and starts it only once the workflow is there: a new nightly workflow runs from the first release that has it. So a night checks out `dev`, and its run is listed under `main`, which no project's watch reads: a red night files no fix and stops no session; it holds releases instead. A run by hand checks the branch it is started on and counts in that branch's verdict like any run of its head: a red one on `dev` is a red `dev` and files the fix.
-- **No run yet.** A nightly workflow with no run passes with a note. "macOS" is the exception: it left the push check of `dev` for its night, so with no run on `dev` it holds the release; `gh workflow run macos.yml --ref dev` gives one.
-- **Lifting it.** A red night is lifted by a fix on `dev` and a green run by hand (`gh workflow run <workflow> --ref dev`); a red or missing Huly contract by a green `sh scripts/huly-contract.sh`.
-- GitHub mails the failure of a scheduled run to whoever last changed its schedule.
+### The release gate
+
+`npm run release-checks` (`scripts/release-checks.ts`, EKR-252) lets a release out only when "Real CLIs", "Tracker contract", "macOS" and "Huly contract" are green **on the released commit itself**, from whichever branch it comes. `publish.yml` runs it on the tag's commit before `npm publish`; by hand it takes a commit, `HEAD` by default. Before it the last runs on `dev` decided: a test of the next version's code held a patch that did not have it, and a green `dev` said nothing about a release branch.
+
+- **`npm run release-checks -- --start`**, a step of a release (`docs/releases.md`), starts on the checked-out branch what its head lacks, and runs again the jobs of a run that was cut off. The branch has to be on GitHub at the same commit. "Huly contract" goes last, through `scripts/huly-contract.sh`, and is waited for; the others go on by themselves.
+- **What counts.** The run started last (a re-run counts by its new start), by hand or of a push. A night does not: it is listed under the commit of `main` and checks `dev`. Neither does a green push that skipped its tests, of Markdown alone or of a commit already green: the script looks for a `Run npm ci` step that ran, so a last commit of Markdown needs a "macOS" by hand, which `--start` gives.
+- **Cut off is not red.** A run that is not green yet has no failed job got no Mac or was cancelled; `--start` runs the rest of it. A red one is not started again by the script: it takes a fix on the branch, or a re-run by hand when the code is not to blame.
+- A check with no run on the commit holds the release.
 
 ### Action dependencies
 
@@ -31,7 +34,7 @@ Third-party actions (`tailscale/github-action`, `mxschmitt/action-tmate`) and ev
 
 ### macOS
 
-`.github/workflows/macos.yml` (BTN-730) runs on pushes to `main` and `release/**`, every night at 02:10 UTC and by hand, on `macos-latest`, a cheap layer before a live run on a Mac (BTN-312). A run by hand may take `macos-15-intel` instead (the input `runner`: `gh workflow run macos.yml --ref dev -f runner=macos-15-intel`) when GitHub's arm64 runners are short and no job is taken; its green counts for the release gate like any run by hand on `dev`:
+`.github/workflows/macos.yml` (BTN-730) runs on pushes to `main` and `release/**`, every night at 02:10 UTC and by hand, on `macos-latest`, a cheap layer before a live run on a Mac (BTN-312). A run by hand may take `macos-15-intel` instead (the input `runner`: `gh workflow run macos.yml --ref dev -f runner=macos-15-intel`) when GitHub's arm64 runners are short and no job is taken; its green counts for the release gate like any run by hand:
 
 - `test` — install, typecheck, unit tests;
 - `e2e` — three shards as in `test.yml`;

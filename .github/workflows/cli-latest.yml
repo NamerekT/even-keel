@@ -1,7 +1,7 @@
 name: Latest CLIs
 
 # An early warning about an unchecked CLI release, not a broken dev: this workflow never holds an Even Keel release.
-# Keep it out of scripts/nights-green.sh. SDK sessions always use checked, so only installed CLIs are here.
+# Keep it out of scripts/release-checks.ts. SDK sessions always use checked, so only installed CLIs are here.
 on:
   schedule:
     - cron: '30 3 * * *'

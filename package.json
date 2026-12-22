@@ -58,6 +58,7 @@
     "cli-check": "tsx scripts/cli-check.ts",
     "cli-compare": "tsx scripts/cli-sample-compare.ts",
     "cli-fetch": "tsx scripts/cli-fetch.ts",
+    "release-checks": "tsx scripts/release-checks.ts",
     "design-baseline": "tsx scripts/design-baseline.ts",
     "notice-lengths": "tsx scripts/notice-lengths.ts",
     "unverified-audit": "tsx scripts/unverified-audit.ts"
