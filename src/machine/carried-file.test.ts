@@ -1,9 +1,13 @@
 import { randomBytes } from 'node:crypto'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { once } from 'node:events'
+import { mkdtemp, rm, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { Readable } from 'node:stream'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { MAX_BODY_BYTES } from '../link/protocol.js'
+import { noticeOf } from '../notice/notice.js'
+import { SHARE_LIMIT } from '../sessions/share.js'
 import { PART_BYTES, SHELF_MS, carriedTaskFile, fileShelf, type CarriedFile, type FileShelf } from './carried-file.js'
 
 const collect = async (body: AsyncIterable<Uint8Array>): Promise<Buffer> => {
@@ -78,6 +82,31 @@ describe('a file carried over the link (EKR-230)', () => {
     expect(carried).toMatchObject({ size: bytes.length, ref: expect.any(String) })
     expect((await collect(hubFile(carried).body)).equals(bytes)).toBe(true)
     expect(shelf.data('image/png', 'iVBORw==')).toEqual({ type: 'image/png', data: 'iVBORw==' })
+  })
+
+  it('refuses a file over the limit it is asked with, and carries one of exactly the limit', async () => {
+    const path = join(dir, 'clip.mp4')
+    await writeFile(path, '')
+    await truncate(path, SHARE_LIMIT)
+    expect(await shelf.file('video/mp4', path, SHARE_LIMIT)).toMatchObject({ size: SHARE_LIMIT })
+    await truncate(path, SHARE_LIMIT + 1)
+    const refused = await shelf.file('video/mp4', path, SHARE_LIMIT).catch(noticeOf)
+    expect(refused).toEqual({ code: 'share.tooLarge', params: { size: '1.01', limit: '1' } })
+  })
+
+  it('reads the next part of a file of the limit only once the reader took the last one', async () => {
+    const path = join(dir, 'clip.mp4')
+    await writeFile(path, '')
+    await truncate(path, SHARE_LIMIT)
+    const file = hubFile((await shelf.file('video/mp4', path, SHARE_LIMIT))!)
+    const middle = SHARE_LIMIT / 2
+    const reader = Readable.from(file.range!(middle, SHARE_LIMIT - 1))
+    onTestFinished(() => void reader.destroy())
+    await once(reader, 'readable')
+    reader.read()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(asked.length).toBeLessThanOrEqual(3)
+    expect(asked[0]).toEqual({ offset: middle, length: PART_BYTES })
   })
 
   it('gives nothing for a path that is no file', async () => {

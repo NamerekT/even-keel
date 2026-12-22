@@ -54,6 +54,7 @@ import { carriedTaskFile, type CarriedFile } from '../machine/carried-file.js'
 import { takeMailReceipt } from '../sessions/mailHandouts.js'
 import { mailFor } from '../sessions/mailRelay.js'
 import { pushNoteOf } from '../sessions/push.js'
+import { shareNoteOf } from '../sessions/share.js'
 import { handoffNoteOf } from '../sessions/note.js'
 import { holdsTask } from '../sessions/view-index.js'
 import type { TaskFile } from '../tracker/source.js'
@@ -711,9 +712,9 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       return true
     },
     // Only on a tool call, mid-turn by its nature: a machine a logbook read missed is told there too (BTN-1782).
-    mailContext: (sessionId, event, tool) => {
+    mailContext: (sessionId, event, tool, failed) => {
       if (event !== 'PreToolUse' && event !== 'PostToolUse') return null
-      const parts = [pushNoteOf(event, tool), ctx.badges.statusAsk(sessionId), ...ctx.logbookWatch.take(sessionId)].filter((each) => each !== null)
+      const parts = [pushNoteOf(event, tool), shareNoteOf(event, tool, failed), ctx.badges.statusAsk(sessionId), ...ctx.logbookWatch.take(sessionId)].filter((each) => each !== null)
       return parts.length === 0 ? null : parts.join('\n\n')
     },
     // The hub's own machine's inboxes: a machine elsewhere answers for its own on the way back (`HookReceiver`).

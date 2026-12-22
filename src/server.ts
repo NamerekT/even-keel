@@ -500,7 +500,7 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
       delivery = await deps.mail(sessionId, body.event as MailEvent, ask)
       if (delivery !== undefined) {
         const tool = typeof body.tool === 'string' ? body.tool : null
-        context = deps.mailContext?.(sessionId, body.event as MailEvent, tool) ?? null
+        context = deps.mailContext?.(sessionId, body.event as MailEvent, tool, body.failed === true) ?? null
         inboxWanted = deps.inboxWanted?.(sessionId) === true
       }
     } catch (error) {

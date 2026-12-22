@@ -192,6 +192,12 @@ describe('transcriptMedia', () => {
     expect(media.byShare.has('toolu_s/0')).toBe(false)
   })
 
+  it('leaves out the files of a refused send, which shows no card (BTN-2204)', () => {
+    const share = { caption: '', files: ['run.mp4'], folder: '/srv/example' }
+    const lines: FeedLine[] = [{ at, kind: 'tool', text: 'SendUserFile', tool: 'toolu_s', share }, { at, kind: 'failed', text: 'run.mp4 is 1.40 GB', tool: 'toolu_s' }]
+    expect(transcriptMedia(lines, urls, 'Picture').items).toEqual([])
+  })
+
   it('lists a video a session sent with the pictures (BTN-2203)', () => {
     const share = { caption: 'Demo', files: ['/srv/example/dark.png', '/srv/example/clip.MP4', '/srv/example/logs.zip'], folder: '/srv/example' }
     const media = transcriptMedia([{ at, kind: 'tool', text: 'SendUserFile Demo', tool: 'toolu_s', share }], urls, 'Picture')
