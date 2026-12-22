@@ -102,6 +102,14 @@ describe('a press on a backlog row (BTN-2110)', () => {
     expect(row.className).toContain('backlog__row--back')
   })
 
+  it('leaves no fixed height on a refused row under reduced motion, where no animation ends to take it off', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    send.mockResolvedValueOnce(false)
+    await render()
+    await press('.backlog__ready svg')
+    expect(host.querySelector<HTMLElement>('.backlog__row')!.style.height).toBe('')
+  })
+
   it('on a refused "Into the chain" does nothing', async () => {
     await render(notice('chain.limitsUnread', { account: 'john@example.com' }))
     await press('.backlog__ready svg')

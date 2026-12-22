@@ -131,8 +131,9 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
   // mousemove, not mouseenter: Chrome fires a synthetic enter when the row under a still cursor disappears.
   const pointAt = (event: SyntheticEvent) => onPoint((event.target as HTMLElement).closest<HTMLElement>('[data-ready]')?.dataset.ready ?? null)
   const ready = (task: Task, row: HTMLElement | null) => {
-    // A height in pixels to fold from: only Chromium folds from `auto`, the others would drop the row at once.
-    if (row !== null) row.style.height = `${row.offsetHeight}px`
+    // A height in pixels to fold from: only Chromium folds from `auto`, the others would drop the row at once. Without
+    // motion nothing folds, and no animation's end would take the height off a row that came back.
+    if (row !== null && !stillMotion()) row.style.height = `${row.offsetHeight}px`
     setBack(null)
     setOut({ task, index: found.indexOf(task) })
     onMove(task)
