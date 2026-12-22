@@ -1343,9 +1343,9 @@ describe('TranscriptFold', () => {
         expect(summary.turn?.startedAt).toEqual(expect.any(String))
       })
 
-      it('leaves out a message of another session that has no mark', () => {
+      it('gives a message without the mark to another session, not to the user (BTN-2216)', () => {
         const record = JSON.stringify({ type: 'user', timestamp: at(), isMeta: true, origin: { kind: 'peer' }, message: { role: 'user', content: '<peer-message>Hi.</peer-message>' } })
-        expect(fold([queued('<peer-message>Hi.</peer-message>', { kind: 'peer' }), record]).summary().feed).toEqual([])
+        expect(fold([queued('<peer-message>Hi.</peer-message>', { kind: 'peer' }), record]).summary().feed).toMatchObject([{ kind: 'peer', text: 'Hi.' }, { kind: 'peer', text: 'Hi.' }])
       })
     })
 

@@ -59,6 +59,11 @@ export const composerEn = {
     partly: (given: string, declined: string) => `Secret ${given} given, ${declined} declined`,
     besides: (kept: string) => `; ${kept} kept already`,
   },
+  peer: {
+    from: (name: string | undefined) => (name === undefined ? 'From another session' : `From session “${name}”`),
+    to: (name: string | undefined) => (name === undefined ? 'To another session' : `To session “${name}”`),
+    idle: (name: string | undefined) => (name === undefined ? 'Another session ended its turn' : `Session “${name}” ended its turn`),
+  },
   banner: {
     close: 'Close',
     retry: 'Try again',

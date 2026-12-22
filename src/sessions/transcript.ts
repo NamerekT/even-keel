@@ -445,7 +445,6 @@ export class TranscriptFold {
       if (entry.origin?.kind === 'peer') this.startTurn(entry.timestamp ?? '')
       return
     }
-    this.pushPeer(entry.timestamp ?? '', entry.origin, resultText(content), entry.isMeta === true)
     if (entry.usageLimitNote === 'wrap_up') {
       const at = entry.timestamp ?? ''
       this.wrapUp = { kind: 'limit', text: WRAP_UP_TEXT, at }
@@ -463,6 +462,8 @@ export class TranscriptFold {
       if (this.pushStopped(entry.timestamp ?? '', prompt)) return
       const line = userLine(entry.timestamp ?? '', prompt, answered, this.whole)
       if (line !== null) this.addFeed(line)
+    } else {
+      this.pushPeer(entry.timestamp ?? '', entry.origin, resultText(content), false)
     }
   }
 
@@ -507,15 +508,15 @@ export class TranscriptFold {
     return found.length > 0
   }
 
-  /** Another session's message, or the CLI's notice about its turn (`own` — a line the CLI wrote itself); whether it was one. */
-  private pushPeer(at: string, origin: EntryOrigin | undefined, content: string, own: boolean): boolean {
-    const idle = own && origin === undefined ? idleNotice(content) : null
-    if (idle?.who !== undefined) this.addFeed({ at, kind: 'peer', text: '', peer: this.peers.note('idle', idle.who) })
+  /** Another session's message, or the CLI's notice about its turn, which has no origin; whether `content` was one. */
+  private pushPeer(at: string, origin: EntryOrigin | undefined, content: string, midTurn: boolean): boolean {
+    const idle = origin === undefined ? idleNotice(content) : null
+    if (idle?.who !== undefined) this.addUserLine({ at, kind: 'peer', text: '', peer: this.peers.note('idle', idle.who) }, midTurn)
     if (idle !== null) return true
     const message = peerMessage(origin, content)
     if (message === null) return false
     this.peers.learn(message)
-    this.addFeed(peerLine(at, feedText(message.text, this.whole), message.name))
+    this.addUserLine(peerLine(at, feedText(message.text, this.whole), message.name), midTurn)
     return true
   }
 
@@ -551,7 +552,7 @@ export class TranscriptFold {
     const prompt = cliPrompt(promptOf(attachment.prompt))
     this.endCommands(prompt)
     if (this.pushMail(at, prompt, this.running()) || this.pushStopped(at, prompt)) return
-    if (this.pushPeer(at, attachment.origin, resultText(attachment.prompt), true)) return
+    if (this.pushPeer(at, attachment.origin, resultText(attachment.prompt), this.running())) return
     const kind = attachment.origin?.kind
     if (kind !== undefined && kind !== 'human') return
     // The notice the CLI queues after a resume about the last process's background command has no origin (BTN-1504).

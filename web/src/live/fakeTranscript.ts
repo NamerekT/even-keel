@@ -41,6 +41,29 @@ export function fakeLongTranscript(count = 600): FeedLine[] {
   })
 }
 
+const PEER_MESSAGE = [
+  'The order of the chain is on `dev` now, take it before you go on.',
+  '**What changed for you**',
+  '- `chainOrder` returns the tasks of a cycle apart, in `left`;\n- the page reads the order once per pass;\n- the old order setting is gone.',
+  '```ts\nconst { order, left } = chainOrder(tasks)\n```',
+  'Write back when your branch has it, I hold the release until then.',
+].join('\n\n')
+
+/** Messages between sessions (BTN-2216): one that came, an answer, one that was not sent, unnamed ones, the notices of a turn's end and a long name. */
+function fakePeers(at: (minutes: number) => string): FeedLine[] {
+  return [
+    { at: at(17), kind: 'peer', text: PEER_MESSAGE, peer: { way: 'from', name: 'Chain order' } },
+    { at: at(17), kind: 'text', text: 'Подтягиваю порядок цепочки и отвечаю той сессии.' },
+    { at: at(17), kind: 'tool', tool: 'peer-1', name: 'SendMessage', text: 'SendMessage Taken', peer: { way: 'to', name: 'Chain order', message: 'Taken, the tests pass on my branch.\n\nRelease when you are ready.' } },
+    { at: at(16.9), kind: 'tool', tool: 'peer-2', name: 'SendMessage', text: 'SendMessage Is the page free?', peer: { way: 'to', message: 'Is the page free?' } },
+    { at: at(16.9), kind: 'failed', tool: 'peer-2', text: 'No session listens at this address' },
+    { at: at(16.8), kind: 'peer', text: '', peer: { way: 'idle', name: 'Chain order' } },
+    { at: at(16.7), kind: 'peer', text: 'Yes, it is free.', peer: { way: 'from' } },
+    { at: at(16.6), kind: 'peer', text: '', peer: { way: 'idle' } },
+    { at: at(16.5), kind: 'peer', text: 'The changelog is ready, read it before the release.', peer: { way: 'from', name: 'Release notes and the changelog of the next version, second pass' } },
+  ]
+}
+
 export function fakeTranscript(open: Ask | null, shots: string | null): FeedLine[] {
   const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
   return [
@@ -61,6 +84,7 @@ export function fakeTranscript(open: Ask | null, shots: string | null): FeedLine
     { at: at(20), kind: 'prompt', text: 'А почему цикл не ловится раньше?' },
     ...fakeCalls(at),
     ...fakeShare(at),
+    ...fakePeers(at),
     ...fakeFeed(),
     ...fakeOpenAsk(open),
     ...(shots === 'sent' ? fakeSentBubbles(ago) : []),

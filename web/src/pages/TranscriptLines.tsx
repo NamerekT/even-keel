@@ -12,6 +12,7 @@ import { AnswerCard, AskLine } from './AskPanel.js'
 import { DeliveryMark } from './DeliveryMark.js'
 import { AgoTime, CopyMessage, MessageFoot } from './MessageFoot.js'
 import { MessageMenu } from './MessageMenu.js'
+import { PeerLine } from './PeerLine.js'
 import { ShareCard } from './ShareCard.js'
 import { SignInCard, type SignInEntry } from './SignInCard.js'
 import { SentFiles, Thumbs } from './Thumbs.js'
@@ -78,7 +79,7 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
           )
         }
         const mark = marks.get(entry.line)
-        const line = <Line line={entry.line} pending={pending} asks={asks} media={media} onOpen={onOpen} sharedUrl={sharedUrl} />
+        const line = <Line line={entry.line} pending={pending} asks={asks} media={media} onOpen={onOpen} sharedUrl={sharedUrl} failure={entry.failure} />
         const end = ends.has(index)
         return (
           <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`} data-answer={isAgentText(entry) ? '' : undefined}>
@@ -149,12 +150,14 @@ interface LineProps {
   onOpen: (place: number) => void
   /** The address of file `index` the session sent the user by call `tool`. */
   sharedUrl: (tool: string, index: number) => string
+  /** Why the line's message did not reach the other session. */
+  failure: string | undefined
 }
 
 /** What a line shows besides itself: a text never looks at the pictures or the questions. */
 function sameLine(a: LineProps, b: LineProps): boolean {
   const { line } = a
-  if (line !== b.line || a.onOpen !== b.onOpen || a.sharedUrl !== b.sharedUrl) return false
+  if (line !== b.line || a.onOpen !== b.onOpen || a.sharedUrl !== b.sharedUrl || a.failure !== b.failure) return false
   if (line.ask !== undefined) return (line.ask.id === a.pending) === (line.ask.id === b.pending)
   if (isReply(line)) {
     const asked = line.answers?.ask
@@ -164,8 +167,8 @@ function sameLine(a: LineProps, b: LineProps): boolean {
   return true
 }
 
-/** A line that is no call: a text of the session, a reply of the user, a question, files the session sent, an error. */
-const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl }: LineProps) {
+/** A line that is no call: a text of the session, a reply of the user, a question, files the session sent, a message between sessions, an error. */
+const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl, failure }: LineProps) {
   if (line.ask !== undefined) return <AskLine ask={line.ask} open={line.ask.id === pending} />
   if (isReply(line)) {
     return (
@@ -192,6 +195,7 @@ const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl 
       </span>
     )
   }
+  if (line.peer !== undefined) return <PeerLine line={line} peer={line.peer} failure={failure} />
   if (line.kind === 'compact') {
     return (
       <span className="transcript__compact" role="separator">

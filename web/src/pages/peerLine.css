@@ -1,0 +1,106 @@
+/* A message between sessions (BTN-2216): a quiet row in the feed, one line whatever it says; the message opens under it. */
+.peer {
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-14);
+}
+
+/* The icon stands where the rows that open have theirs: past the caret's 14 px and its gap. */
+.peer--idle {
+  padding-left: calc(14px + var(--space-6));
+}
+
+/* The feed's own chrome, out of a selection as a call's line. */
+.peer__head {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.peer__head > .icon {
+  flex: none;
+}
+
+.peer__who {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.peer__head--idle,
+.peer__head--idle > .peer__who {
+  color: var(--fg-muted);
+}
+
+/* A long name gives way before the message's start is gone. */
+.peer__start {
+  flex: 1 1 30%;
+  min-width: 30%;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The whole row is the press; opened, it stays at the feed's top while its message scrolls under it, as a call's line. */
+.ui-fold__toggle.peer__toggle {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: calc(100% + var(--space-6));
+  max-width: none;
+  margin-left: calc(-1 * var(--space-6));
+  padding: 1px var(--space-6);
+  border-radius: var(--radius-control);
+  transition: background-color var(--motion-fast);
+}
+
+.peer--open > .peer__toggle {
+  background: var(--surface);
+}
+
+.peer__toggle:active {
+  background: var(--surface-muted);
+}
+
+@media (hover: hover) {
+  .peer__toggle:hover {
+    background: var(--surface-muted);
+  }
+}
+
+.peer__failed {
+  flex: none;
+  color: var(--lamp-error);
+}
+
+.peer__body {
+  margin: var(--space-6) 0 0 var(--space-6);
+  padding-left: var(--space-12);
+  border-left: 1px solid var(--border);
+}
+
+.peer__error {
+  margin: var(--space-8) 0 0;
+  color: var(--error-fg);
+  white-space: pre-wrap;
+}
+
+@media (max-width: 760px) {
+  .ui-fold__toggle.peer__toggle {
+    min-height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-fold__toggle.peer__toggle {
+    transition: none;
+  }
+}

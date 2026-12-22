@@ -74,7 +74,7 @@ export interface FeedLine {
   answers?: { ask?: string; answers: AskAnswers }
   /** The paths of the files the user sent along with a prompt or an answer. */
   files?: string[]
-  /** A prompt or an answer the chat's mail or the CLI's queue gave a running turn: it begins no turn of its own (BTN-1718). */
+  /** A prompt, an answer or a `peer` line the chat's mail or the CLI's queue gave a running turn: it begins no turn of its own (BTN-1718). */
   midTurn?: true
   /** The files a `SendUserFile` tool line sent the user, only in a whole transcript; the page fetches them by the call's id. */
   share?: Share

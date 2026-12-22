@@ -33,8 +33,8 @@ describe('messages between sessions (BTN-2216)', () => {
     expect(read([between(wrapped(origin.body), origin)])).toEqual([{ at: AT, kind: 'peer', text: origin.body, peer: { way: 'from', name: 'Layout polish' } }])
   })
 
-  it('shows a message taken mid-turn alike', () => {
-    expect(read([user('ABC-1'), midTurn(wrapped(origin.body), origin)]).at(-1)).toEqual({ at: AT, kind: 'peer', text: origin.body, peer: { way: 'from', name: 'Layout polish' } })
+  it('shows a message taken mid-turn alike, marked as no turn of its own', () => {
+    expect(read([user('ABC-1'), midTurn(wrapped(origin.body), origin)]).at(-1)).toEqual({ at: AT, kind: 'peer', text: origin.body, midTurn: true, peer: { way: 'from', name: 'Layout polish' } })
   })
 
   it('takes the wrapper off a message whose record has no body', () => {

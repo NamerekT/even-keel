@@ -59,6 +59,11 @@ export const composerRu = {
     partly: (given: string, declined: string) => `Секрет ${given} передан, ${declined} отклонён`,
     besides: (kept: string) => `; уже сохранён: ${kept}`,
   },
+  peer: {
+    from: (name: string | undefined) => (name === undefined ? 'От другой сессии' : `От сессии „${name}“`),
+    to: (name: string | undefined) => (name === undefined ? 'Другой сессии' : `Сессии „${name}“`),
+    idle: (name: string | undefined) => (name === undefined ? 'Другая сессия закончила ход' : `Сессия „${name}“ закончила ход`),
+  },
   banner: {
     close: 'Закрыть',
     retry: 'Повторить',

@@ -31,6 +31,7 @@ import { offersAccept } from './acceptAnswer.js'
 import { chatSessionOf } from './chatSession.js'
 import { ciHash } from './CiChip.js'
 import { feedParts } from './feedLine.js'
+import { PeerHead } from './PeerHead.js'
 import { backgroundTip, sessionStatus } from './sessionStatus.js'
 import { LimitNotice } from './LimitNotice.js'
 import { NoticeFixButton } from './FixButtons.js'
@@ -737,7 +738,7 @@ function Feed({ lines, sessionId, account, live, task, onChat }: FeedProps) {
           }}
         >
           {lines.map((line, index) => (
-            <li key={`${line.at}-${index}`} className={`feed__line feed__line--${line.kind}`}>
+            <li key={`${line.at}-${index}`} className={`feed__line feed__line--${line.peer === undefined ? line.kind : 'peer'}`}>
               <FeedTime at={line.at} shown={marks[index]!} />
               <FeedText line={line} />
             </li>
@@ -751,6 +752,13 @@ function Feed({ lines, sessionId, account, live, task, onChat }: FeedProps) {
 /** A line's time, only where the minute changed; every line keeps the full moment in a tip on its time cell. */
 /** A feed line's answers and words a line each, the files it sent as tags under them. */
 function FeedText({ line }: { line: FeedLine }) {
+  if (line.peer !== undefined) {
+    return (
+      <span className="feed__text">
+        <PeerHead peer={line.peer} text={line.text} />
+      </span>
+    )
+  }
   const { lines, files } = feedParts(line)
   return (
     <span className="feed__text">

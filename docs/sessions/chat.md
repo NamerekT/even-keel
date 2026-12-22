@@ -75,6 +75,15 @@ A chat message to a working session tries, in order: steering (an SDK session), 
 - The text is a mailbox row's `mailMessage` with the `inbox` lead, which says the message is the user's own, passed through the socket — the CLI labels it as sent by another session. The row is `delivered` with the event `inbox` once the pipe took the write (2 s at most); a failed write forgets the socket, dismisses the row and falls back to the mailbox or the resume. The hooks never repeat such a row (`deliveredMail` keeps only hook events).
 - The feed finds such a message by its mark only, never by the CLI's wrapper: mid-turn in the `queued_command` attachment (origin `peer`), between turns in an `isMeta` user record with origin `peer`, which also starts the turn. A `queue-operation` `enqueue` holding the mark is not shown as waiting: the chat has it as delivered. Never run live ([unverified](../unverified/sessions.md#the-inbox-socket-btn-1322)).
 
+### Messages of other sessions (BTN-2216)
+
+What comes through the same socket without our mark is another Claude session's: a `peer` line of the feed, never a prompt (`src/sessions/peer.ts`; how it looks is in [media.md](../web/session-panel/media.md#messages-between-sessions)).
+
+- **One that came**: the sender from the record's `origin.name`, the words from `origin.body`. A record without a body gives its text less the CLI's frame. A subagent's report comes as a peer's too and stays out.
+- **One this session sends** is a `SendMessage` call with `recipient_kind: "session"` or a `uds:` address; the line stays a `tool` with `peer`. Any other `SendMessage` goes to a subagent and is an ordinary call.
+- **The idle notice** has no `origin`: it is known by its first words, and only the one that says a turn ended is shown.
+- **Names by address** (`PeerNames`): a call and a notice hold only an address, named by the messages that came from it in the same transcript. A name that comes later names the earlier lines too, in an open chat once it is opened anew: the page reads a line once.
+
 ### What the CLI adds to an inbox message (BTN-1824)
 
 Read from the code of Claude Code 2.1.332; nothing here is a public promise, and any build may change it.
