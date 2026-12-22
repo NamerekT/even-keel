@@ -11,6 +11,7 @@ import { stepPath } from '../pages/setupSteps.js'
 import { issueLink } from '../state.js'
 import { CardHead } from '../ui/blocks.js'
 import { HelpTip } from '../pages/settingsParts.js'
+import { missingFields } from './connectionFields.js'
 
 const REFRESH_MS = 5 * 60_000
 
@@ -106,7 +107,7 @@ function OffNotice({ reason }: { reason: string }) {
     )
   return (
     <p className="notice notice--warn">
-      {t.stats.off(reason)} <SettingsLink>{t.stats.connectionLink}</SettingsLink>
+      {t.stats.off(missingFields(reason))} <SettingsLink>{t.stats.connectionLink}</SettingsLink>
     </p>
   )
 }

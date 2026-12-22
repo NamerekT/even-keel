@@ -8,7 +8,7 @@ export const statsRU = {
     includeTests: 'Показать тестовые',
     reading: 'Читаю статистику…',
     failed: (error: string) => `Even Keel не ответил: ${error}`,
-    off: (names: string) => `Статистика Tally выключена: в .env не заданы ${names}.`,
+    off: (fields: string) => `Статистика выключена: в подключении к вашей базе Postgres не заполнено: ${fields}.`,
     disabled: 'Статистика сессий выключена.',
     disabledLink: 'Включить в настройках',
     unchosen: 'Статистика сессий ещё не настроена.',

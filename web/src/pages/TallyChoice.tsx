@@ -3,6 +3,7 @@ import type { EvenKeelState } from '../../../src/state.js'
 import { TALLY_MODES, type TallyMode } from '../../../src/stats/mode.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
+import { FIELDS, LABELS, VARIABLES, type Field } from '../stats/connectionFields.js'
 import { secretInput } from '../ui/secret.js'
 import { Section } from './settingsParts.js'
 import './accounts.css'
@@ -67,22 +68,6 @@ export function TallySettings({ state }: { state: EvenKeelState }) {
 }
 
 const valueOf = (state: EvenKeelState, name: string) => state.secrets.variables.find((each) => each.name === name)
-const FIELDS = ['host', 'port', 'name', 'readerPassword', 'writerPassword'] as const
-type Field = (typeof FIELDS)[number]
-const VARIABLES: Record<Field, string> = {
-  host: 'TALLY_DB_HOST',
-  port: 'TALLY_DB_PORT',
-  name: 'TALLY_DB_NAME',
-  readerPassword: 'TALLY_READER_PASSWORD',
-  writerPassword: 'TALLY_WRITER_PASSWORD',
-}
-const LABELS: Record<Field, () => string> = {
-  host: () => t.tally.host,
-  port: () => t.tally.port,
-  name: () => t.tally.database,
-  readerPassword: () => t.tally.readerPassword,
-  writerPassword: () => t.tally.writerPassword,
-}
 const isPassword = (field: Field) => field === 'readerPassword' || field === 'writerPassword'
 
 interface ServerProps {

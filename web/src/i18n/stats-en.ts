@@ -9,7 +9,7 @@ export const statsEN: Messages['stats'] = {
     includeTests: 'Show test projects',
     reading: 'Reading stats…',
     failed: (error: string) => `Even Keel didn't answer: ${error}`,
-    off: (names: string) => `Tally stats are off: ${names} not set in .env.`,
+    off: (fields: string) => `Stats are off: the connection to your Postgres is not filled in — ${fields}.`,
     disabled: 'Session stats are turned off.',
     disabledLink: 'Turn them on in the settings',
     unchosen: 'Session stats are not set up yet.',

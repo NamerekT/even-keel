@@ -30,7 +30,8 @@ The `/stats` page, its server and rule changes. The collector and the database t
   on them without the setup.
 - **Off**, the `/stats` answers are `{ state: 'off', reason }`: `disabled` (turned off — a plain note with a link to
   Settings → Stats), `unchosen` (a link to the setup), or the comma-separated `.env` variables the `server` mode is
-  missing (a warning; the project page's strip names them too). The database not answering or the embedded one failed
+  missing (a warning, on the project page's strip too, that names them by the labels of the connection form:
+  `missingFields` in `web/src/stats/connectionFields.ts`). The database not answering or the embedded one failed
   to open is an error on the page and the strip; the rest of Even Keel works.
 
 ## Database and collector (BTN-70)
