@@ -8,6 +8,7 @@ import { language, say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { ownProjects } from '../state.js'
 import { Card } from '../ui/blocks.js'
+import { Glide } from '../ui/Glide.js'
 import { providerName } from './settingsRun.js'
 import { AgentStep } from './SetupAgent.js'
 import { Cards, type Save } from './SetupChoices.js'
@@ -130,7 +131,7 @@ export function SetupPage({ state }: { state: EvenKeelState }) {
     )
   const foot = (
     <>
-      {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
+      <Glide className="glide--wide">{failure !== null && <p className="notice notice--error">{say(failure)}</p>}</Glide>
       <WizardFoot
         back={previous === null ? undefined : { to: stepPath(previous), label: t.setup.back }}
         skip={skip === undefined ? undefined : { label: t.setup.skip, onSkip: skip }}

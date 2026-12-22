@@ -9,6 +9,7 @@ import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { ownProjects, projectPath } from '../state.js'
 import { Segmented } from '../stats/common.js'
+import { Glide } from '../ui/Glide.js'
 import { Select } from '../ui/Select.js'
 import { agentCheck, AgentReady } from './AgentReady.js'
 import { JobWindow } from './JobWindow.js'
@@ -262,7 +263,9 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
                 />
               }
             >
-              <AgentReady state={state} provider={agent} />
+              <Glide>
+                <AgentReady state={state} provider={agent} />
+              </Glide>
             </Row>
           </Section>
           <Section title={fields.git ? t.wizard.stepRepo : t.wizard.stepFolder} mark={dot('repo')} className="project-add__step">
@@ -285,28 +288,30 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
             <TrackerStep state={state} fields={fields} shape={shape} check={check} tracker={tracker} onChange={changeFields} />
           </Section>
           <Section title={t.wizard.stepProject} mark={dot('project')} className="project-add__step">
-            {keyTyped(shape) && (
-              <Row
-                className="settings__field"
-                label={shape === 'place' ? t.wizard.prefix : t.wizard.ownKey}
-                hint={shape === 'place' ? t.wizard.prefixHint : t.wizard.ownKeyHint}
-                htmlFor="wizard-key"
-                control={
-                  <input
-                    id="wizard-key"
-                    className="settings__text settings__text--mono project-add__key"
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={5}
-                    value={fields.key}
-                    placeholder="ABC"
-                    aria-invalid={keyRefused || undefined}
-                  onChange={(event) => changeFields((before) => typedIn(before, 'key', keyOfTyped(event.target.value)))}
-                  />
-                }
-                error={keyRefused ? check!.entry! : null}
-              />
-            )}
+            <Glide className="glide--wide">
+              {keyTyped(shape) && (
+                <Row
+                  className="settings__field"
+                  label={shape === 'place' ? t.wizard.prefix : t.wizard.ownKey}
+                  hint={shape === 'place' ? t.wizard.prefixHint : t.wizard.ownKeyHint}
+                  htmlFor="wizard-key"
+                  control={
+                    <input
+                      id="wizard-key"
+                      className="settings__text settings__text--mono project-add__key"
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={5}
+                      value={fields.key}
+                      placeholder="ABC"
+                      aria-invalid={keyRefused || undefined}
+                      onChange={(event) => changeFields((before) => typedIn(before, 'key', keyOfTyped(event.target.value)))}
+                    />
+                  }
+                  error={keyRefused ? check!.entry! : null}
+                />
+              )}
+            </Glide>
             <div className="settings__field">
               <FieldHead label={t.wizard.name} hint={t.wizard.nameHint} htmlFor="wizard-name" />
               <input
@@ -318,22 +323,24 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
                 onChange={(event) => changeFields((before) => typedIn(before, 'name', event.target.value))}
               />
             </div>
-            {(milestonesOpen || trackerShared || fields.milestones.trim() !== '' || tableDraft.adding?.milestones !== undefined) && (
-              <div className="settings__field">
-                <FieldHead label={t.settings.rule.requiredMilestones} hint={t.wizard.milestonesHint} />
-                <ListTable
-                  field="milestones"
-                  label={t.settings.rule.requiredMilestones}
-                  value={fields.milestones}
-                  add={t.settings.ruleAdd.requiredMilestones}
-                  empty={t.settings.rulePlaceholder.requiredMilestones}
-                  suggest={ruleChoicesOf(state.tasks).milestones}
-                  onChange={(milestones) => set({ milestones })}
-                />
-                {trackerShared && <Status>{say(check.entry!)}</Status>}
-                {check !== null && check.yields.length > 0 && <Status ok>{t.wizard.yields(check.yields.join(', '))}</Status>}
-              </div>
-            )}
+            <Glide className="glide--wide">
+              {(milestonesOpen || trackerShared || fields.milestones.trim() !== '' || tableDraft.adding?.milestones !== undefined) && (
+                <div className="settings__field">
+                  <FieldHead label={t.settings.rule.requiredMilestones} hint={t.wizard.milestonesHint} />
+                  <ListTable
+                    field="milestones"
+                    label={t.settings.rule.requiredMilestones}
+                    value={fields.milestones}
+                    add={t.settings.ruleAdd.requiredMilestones}
+                    empty={t.settings.rulePlaceholder.requiredMilestones}
+                    suggest={ruleChoicesOf(state.tasks).milestones}
+                    onChange={(milestones) => set({ milestones })}
+                  />
+                  {trackerShared && <Status>{say(check.entry!)}</Status>}
+                  {check !== null && check.yields.length > 0 && <Status ok>{t.wizard.yields(check.yields.join(', '))}</Status>}
+                </div>
+              )}
+            </Glide>
           </Section>
           <Section title={t.wizard.stepPlace} mark={dot('place')} className="project-add__step">
             {!fields.git && (
@@ -357,27 +364,29 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
                 }
               />
             )}
-            {fields.git && fields.place === 'slots' && (
-              <Row
-                className="settings__field"
-                label={t.wizard.placeCount}
-                htmlFor="wizard-slots"
-                control={
-                  <input
-                    id="wizard-slots"
-                    className="settings__text"
-                    autoComplete="off"
-                    type="number"
-                    min={1}
-                    step={1}
-                    inputMode="numeric"
-                    value={fields.slots}
-                    aria-invalid={draft === undefined}
-                    onChange={(event) => set({ slots: event.target.value })}
-                  />
-                }
-              />
-            )}
+            <Glide className="glide--wide">
+              {fields.git && fields.place === 'slots' && (
+                <Row
+                  className="settings__field"
+                  label={t.wizard.placeCount}
+                  htmlFor="wizard-slots"
+                  control={
+                    <input
+                      id="wizard-slots"
+                      className="settings__text"
+                      autoComplete="off"
+                      type="number"
+                      min={1}
+                      step={1}
+                      inputMode="numeric"
+                      value={fields.slots}
+                      aria-invalid={draft === undefined}
+                      onChange={(event) => set({ slots: event.target.value })}
+                    />
+                  }
+                />
+              )}
+            </Glide>
             {state.demo !== null && (
               <SwitchField className="settings__field" label={t.demo.wizardRemove} hint={t.demo.wizardRemoveHint} checked={dropDemo} onChange={setDropDemo} />
             )}

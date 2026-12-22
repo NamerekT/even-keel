@@ -4,6 +4,7 @@ import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { CommandBlock } from '../ui/blocks.js'
+import { Glide } from '../ui/Glide.js'
 import { PartDot } from './SetupAgent.js'
 import { Row, Section } from './settingsParts.js'
 import { Cards, type Save } from './SetupChoices.js'
@@ -41,7 +42,7 @@ export function GitStep({ state, save, sending, onPicked }: StepProps) {
           onPick={(value) => void pick(value === 'yes')}
         />
       </Section>
-      {choice === true && <GitCheck state={state} />}
+      <Glide className="glide--wide">{choice === true && <GitCheck state={state} />}</Glide>
     </>
   )
 }

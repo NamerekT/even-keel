@@ -88,6 +88,7 @@ import { NotifySettings } from './NotifySettings.js'
 import { useVocabularies, VocabularyReading } from './useVocabularies.js'
 import { amountOf, formOf, same, valuesOf } from './sharedSettingsForm.js'
 import { useOpenAddMachine } from '../layout/AddMachineDialog.js'
+import { useTopOnSwitch } from '../ui/useTopOnSwitch.js'
 import { poolShown } from './ProjectMachinesTab.js'
 import './settings.css'
 
@@ -123,6 +124,8 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
       : tab.startsWith(profileGroup(''))
         ? 'rules'
         : 'chain'
+  const bodyRef = useRef<HTMLDivElement>(null)
+  useTopOnSwitch(bodyRef, open)
   const [params] = useSearchParams()
   const addsProfile = profileAddOf(params) !== null
   const asksPackage = params.has(PACKAGE_PARAM)
@@ -735,7 +738,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
           <HelpTip text={`${t.shared.hint} ${t.shared.elsewhere}`} />
         </h1>
       </header>
-      <div className="settings-page__body">
+      <div ref={bodyRef} className="settings-page__body">
         <SettingsNav
           sections={SECTIONS.map((section) => ({
             id: section.id,

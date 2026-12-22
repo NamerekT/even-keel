@@ -35,6 +35,7 @@ import { ProjectSessionsTab } from './ProjectSessionsTab.js'
 import { ProjectCiTab } from './ProjectCiTab.js'
 import { poolShown, ProjectMachinesTab } from './ProjectMachinesTab.js'
 import { CloseIcon } from '../ui/icons.js'
+import { useTopOnSwitch } from '../ui/useTopOnSwitch.js'
 import { MachineMark } from '../ui/MachineIcon.js'
 import './settings.css'
 
@@ -129,6 +130,7 @@ export function SettingsPanel({
   const canSave = !sending && !landing.on && next !== undefined
   const formRef = useRef<HTMLFormElement>(null)
   useDraftKeys(formRef, { canSave: canSave && dirty(open), save: () => formRef.current?.requestSubmit(), parts: [{ scope: scopeOf(project), keys: keysOf(open) }] })
+  useTopOnSwitch(formRef, open)
   const leftover = unplaced(project, failure, config)
 
   const groups: Record<GroupId, () => ReactNode> = {

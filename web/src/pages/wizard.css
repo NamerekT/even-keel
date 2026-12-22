@@ -207,17 +207,30 @@
   font-weight: 600;
 }
 
-/* The step: it slides in a little as it opens. */
+/* A step without a fact keeps the fact's line: the card under the steps stands at one height whichever step is open. */
+@media (min-width: 761px) {
+  .wizard__step:not(:has(.wizard__step-summary)) > .wizard__step-link::after {
+    content: '';
+    height: calc(1.35 * var(--text-12));
+  }
+}
+
+/* The step: it slides in a little as it opens, from the right on the way forward and from the left on the way back. */
 .wizard__body {
+  --wizard-from: 12px;
   display: flex;
   flex-direction: column;
   animation: wizard-step-in var(--motion-appear) ease-out;
 }
 
+.wizard__body--back {
+  --wizard-from: -12px;
+}
+
 @keyframes wizard-step-in {
   from {
     opacity: 0;
-    transform: translateX(12px);
+    transform: translateX(var(--wizard-from));
   }
   to {
     opacity: 1;

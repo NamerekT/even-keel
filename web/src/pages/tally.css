@@ -13,7 +13,8 @@ button.add-choice[aria-pressed='true'] {
   background: color-mix(in srgb, var(--accent) 8%, var(--surface));
 }
 
-button.add-choice:disabled {
+button.add-choice:disabled,
+button.add-choice[aria-disabled='true'] {
   cursor: progress;
 }
 

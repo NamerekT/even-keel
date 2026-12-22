@@ -8,6 +8,7 @@ import { HelpTip } from '../pages/settingsParts.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import type { StripLine } from '../ui/fieldStripFit.js'
+import { FoldPresence } from '../ui/Fold.js'
 import { CloseIcon, PlugIcon, PlusIcon, ServerIcon } from '../ui/icons.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
 import { Select } from '../ui/Select.js'
@@ -125,7 +126,7 @@ function MarketplaceStep({ name, onDone }: { name: string; onDone: () => void })
       <div className="add-package__body">
         <p className="add-package__question">{t.packages.marketplaceQuestion(name)}</p>
       </div>
-      {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
+      <FoldPresence>{failure !== null && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}</FoldPresence>
       <footer className="add-package__foot">
         <span className="add-package__spacer" />
         <button type="button" className="button" onClick={onDone}>
@@ -309,7 +310,7 @@ function StepForm({ failure, ready, submit = t.packages.add, onSubmit, onBack, o
       <div className="add-package__body">
         {children}
       </div>
-      {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
+      <FoldPresence>{failure !== null && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}</FoldPresence>
       <footer className="add-package__foot">
         <button type="button" className="button" onClick={onBack}>
           ← {t.packages.back}

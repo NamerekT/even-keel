@@ -21,7 +21,12 @@
   flex-direction: column;
 }
 
-.setup__row + .setup__row {
+/* Advanced's second language: the rows stand with no gap between them, a line over each but the first. */
+.setup__more {
+  --glide-gap: 0px;
+}
+
+.setup__more .setup__row {
   border-top: 1px solid var(--border);
 }
 
@@ -74,6 +79,7 @@
   border-radius: 50%;
   background: var(--accent);
   color: var(--bg);
+  animation: fade-in var(--motion-fast) ease-out;
 }
 
 .setup-choice__mark .icon {

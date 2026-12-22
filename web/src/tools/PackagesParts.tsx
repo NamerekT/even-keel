@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { KeyView, PackageProblem, PackagesView, PackageView } from '../../../src/state.js'
 import { formatAgo } from '../format.js'
 import { say, t } from '../i18n/index.js'
@@ -9,6 +9,7 @@ import { FoldBody, FoldToggle } from '../ui/Fold.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
 import { secretInput } from '../ui/secret.js'
 import { Tipped } from '../ui/Tipped.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { shortName, type PackageGroup, type PackageIssue } from './packageGroups.js'
 import { importOffers, keyLabel, passes, problemText, type Dismissed } from './packageView.js'
 import './packages.css'
@@ -112,11 +113,13 @@ export function problemTip(problem: PackageProblem): string {
   }
 }
 
-/** A group of packages by source: its name and count (`count` — with those folded), the name of the column of switches, the rows split by lines. */
+/** A group of packages by source: its name and count (`count` — with those folded), the name of the column of switches, the rows split by lines. Rows that come or go glide its height. */
 export function GroupBox({ group, count = group.packages.length, column, children, foot }: { group: PackageGroup; count?: number; column: string; children: ReactNode; foot?: ReactNode }) {
+  const box = useRef<HTMLElement>(null)
+  useHeightGlide(box, group.packages.length)
   const title = group.kind === 'own' ? t.packages.group.own : group.kind === 'mcp' ? t.packages.group.mcp : group.marketplace
   return (
-    <section className="packages__group" aria-label={title ?? undefined}>
+    <section ref={box} className="packages__group" aria-label={title ?? undefined}>
       <header className="packages__group-head">
         <span className="packages__group-title">{title}</span>
         {group.kind !== 'mcp' && group.kind !== 'own' && <span className="packages__group-aside">{t.packages.kind.plugin}</span>}

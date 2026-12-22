@@ -6,6 +6,11 @@
   gap: 12px;
 }
 
+/* The bands over the rows come and go with a switch or an install: the rows ride along. */
+.packages > .glide {
+  --glide-gap: var(--space-12);
+}
+
 .packages .button {
   padding: 2px 10px;
   border-radius: var(--radius-control);
@@ -122,6 +127,19 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+  transition: height var(--motion-appear) ease-out;
+}
+
+/* Rows come under "N more": the bottom edge reveals them (useHeightGlide). */
+.packages__group[data-gliding] {
+  flex: none;
+  overflow-y: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .packages__group {
+    transition: none;
+  }
 }
 
 /* Its words never break inside: a long source's name pushes the column's label onto a line of its own (BTN-1485). */

@@ -47,6 +47,11 @@
   --control-width: 11.5em;
 }
 
+/* A tab's cards fade in as it opens; the save bar is the panel's own and stays through a switch. */
+.panel.settings .settings__form > :not(.settings__bar) {
+  animation: fade-in var(--motion-appear) ease-out;
+}
+
 /* The fields the guard of main covers; greyed out while it is off. */
 .settings__guarded {
   display: flex;
@@ -1191,10 +1196,24 @@ textarea.settings__text[rows='5'] {
   padding: 10px calc(16px - var(--pane-scrollbar)) 10px 16px;
   border-top: 1px solid var(--border);
   background: var(--surface);
+  transition:
+    opacity var(--motion-fast),
+    visibility var(--motion-fast);
 }
 
 .settings__bar--idle {
   visibility: hidden;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings__bar {
+    transition: none;
+  }
+
+  .panel.settings .settings__form > :not(.settings__bar) {
+    animation: none;
+  }
 }
 
 /* A draft form between cards applied at once (the page's names above the passkeys): an idle bar there would be a hole. */

@@ -11,6 +11,20 @@ export function filledShare<T>(steps: readonly T[], current: T): number {
   return steps.length < 2 ? 0 : Math.max(0, steps.indexOf(current)) / (steps.length - 1)
 }
 
+/** Whether a walk from one step to another goes back along the line; a step off the line is taken for a way forward. */
+export function stepsBack<T>(steps: readonly T[], from: T, to: T): boolean {
+  return steps.includes(to) && steps.indexOf(from) > steps.indexOf(to)
+}
+
+/**
+ * The answer a check's lines show: the one for what is typed, else the last one, `stale`, while the next is on its way,
+ * so that each letter typed does not drop the lines and bring them back.
+ */
+export function heldAnswer<T>(now: T | null, last: T | null, pending: boolean): { answer: T | null; stale: boolean } {
+  if (now !== null) return { answer: now, stale: false }
+  return pending && last !== null ? { answer: last, stale: true } : { answer: null, stale: false }
+}
+
 /** A step whose fields are all on one page, as its check left it: not filled in yet, passed, or refused. */
 export type StepCheck = 'empty' | 'passed' | 'failed'
 

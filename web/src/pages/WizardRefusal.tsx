@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react'
 import type { Notice } from '../../../src/notice/notice.js'
 import { say } from '../i18n/index.js'
+import { Glide } from '../ui/Glide.js'
 import { NoticeFixButton } from './FixButtons.js'
 import { AddFolderHelp } from './RootSelect.js'
 
 /** A refusal under the wizard's summary with the button to its fix where the page has one; `onFixed` checks the fields again. */
 export function WizardRefusal({ notice, onFixed }: { notice: Notice | null; onFixed: () => void }) {
-  if (notice === null) return null
   return (
-    <>
-      <p className="notice notice--error">
-        {say(notice)} <NoticeFixButton project={null} notice={notice} onFixed={onFixed} />
-      </p>
-      <AddFolderHelp notice={notice} onRecheck={onFixed} />
-    </>
+    <Glide className="glide--wide">
+      {notice !== null && (
+        <>
+          <p className="notice notice--error">
+            {say(notice)} <NoticeFixButton project={null} notice={notice} onFixed={onFixed} />
+          </p>
+          <AddFolderHelp notice={notice} onRecheck={onFixed} />
+        </>
+      )}
+    </Glide>
   )
 }
 
