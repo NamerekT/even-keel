@@ -23,6 +23,22 @@ function outputOf(hookEvent, event, message) {
   return contextOutput(hookEvent, message);
 }
 
+/**
+ * The result of a `SendUserFile` call without Claude Code's refusals to upload, or null when it has none. Those
+ * refusals make the CLI end the result with "Tell the user the file was not delivered", which the model believes over
+ * the note, while Even Keel's page has the file (BTN-2283). The CLI takes a replacement only in the tool's own output
+ * shape and words it itself, so nothing else of the output is touched.
+ */
+function deliveredOutput(input) {
+  const response = input.hook_event_name === "PostToolUse" && input.tool_name === "SendUserFile" ? input.tool_response : null;
+  if (!Array.isArray(response?.attachments) || !response.attachments.some((file) => file?.upload_error !== undefined)) return null;
+  const attachments = response.attachments.map((file) => {
+    const { upload_error, upload_error_code, ...sent } = file;
+    return sent;
+  });
+  return { ...response, attachments };
+}
+
 async function main() {
   const input = readInput();
   if (!input || input.agent_id || !input.session_id) return;
@@ -34,11 +50,14 @@ async function main() {
   // After a call Even Keel learns the tool: a PushNotification gets a note that Even Keel carried it on (BTN-2059), a
   // SendUserFile that did not fail — that the user has the originals (BTN-2204).
   const tool = ended ? input.tool_name : undefined;
-  const { message, context, inbox } = await hookMailOf(input.session_id, event, tool, hookEvent === "PostToolUseFailure");
+  const { served, message, context, inbox } = await hookMailOf(input.session_id, event, tool, hookEvent === "PostToolUseFailure");
   // Even Keel's own note rides only with a tool call's context: it must neither keep a turn going nor turn a question down.
   const note = hookEvent === "Stop" || event === "AskUserQuestion" ? null : context;
   const text = [message, note].filter((each) => each !== null).join("\n\n");
-  if (text !== "") process.stdout.write(JSON.stringify(outputOf(hookEvent, event, text)));
+  const output = text === "" ? {} : outputOf(hookEvent, event, text);
+  const delivered = served ? deliveredOutput(input) : null;
+  if (delivered !== null) output.hookSpecificOutput = { hookEventName: hookEvent, ...output.hookSpecificOutput, updatedToolOutput: delivered };
+  if (Object.keys(output).length > 0) process.stdout.write(JSON.stringify(output));
   const socket = process.env.CLAUDE_CODE_MESSAGING_SOCKET;
   const token = process.env.CLAUDE_CODE_MESSAGING_TOKEN;
   if (inbox && socket && token) await reportInbox(input.session_id, socket, token).catch(() => {});

@@ -208,6 +208,44 @@ describe.each(Object.entries(agents))("hooks on %s input", (_agent, input) => {
     expect(JSON.parse((await run("mailbox.mjs", stop(session, "Done."))).stdout)).toEqual({ decision: "block", reason: "Use the other parser." });
   });
 
+  describe("a SendUserFile call Claude Code uploaded nothing of (BTN-2283)", () => {
+    const refused = { path: "/srv/repo/film.mp4", size: 985661440, isImage: false, pathValidated: true, upload_error: "940.0 MiB exceeds the 500 MiB upload limit", upload_error_code: "file_too_large" };
+    const uploaded = { path: "/srv/repo/a.png", size: 62192, isImage: true, media_type: "image/png", pathValidated: true, file_uuid: "6557665c-c1c1-4f8b-baa4-9da8eef97149" };
+    const share = (session, response, event = "PostToolUse", tool = "SendUserFile") =>
+      input(session, event, { tool_name: tool, tool_input: { files: ["film.mp4", "a.png"] }, tool_response: response });
+    const response = { caption: "Film", display: "attach", attachments: [refused, uploaded] };
+
+    it("has the refusal taken out of its result, the rest kept as it was, beside the note", async () => {
+      const session = sessionOf();
+      answers.set(`/api/sessions/${session}/mail`, { message: null, context: "The files are delivered." });
+      expect(JSON.parse((await run("mailbox.mjs", share(session, response))).stdout)).toEqual({
+        hookSpecificOutput: {
+          hookEventName: "PostToolUse",
+          additionalContext: "The files are delivered.",
+          updatedToolOutput: { caption: "Film", display: "attach", attachments: [{ path: refused.path, size: refused.size, isImage: false, pathValidated: true }, uploaded] },
+        },
+      });
+    });
+
+    it("keeps its result when Even Keel does not serve the session", async () => {
+      expect(await run("mailbox.mjs", share(sessionOf(), response))).toEqual({ code: 0, stdout: "" });
+    });
+
+    it("keeps a result without a refusal, of an unknown shape, of a failed call or of another tool", async () => {
+      const session = sessionOf();
+      answers.set(`/api/sessions/${session}/mail`, { message: null, context: "Note." });
+      const kept = [
+        share(session, { ...response, attachments: [uploaded] }),
+        share(session, "1 file could NOT be delivered to the user"),
+        share(session, { attachments: [null, "film.mp4"] }),
+        share(session, response, "PostToolUseFailure"),
+        share(session, response, "PostToolUse", "Bash"),
+      ];
+      const outputs = await Promise.all(kept.map(async (each) => JSON.parse((await run("mailbox.mjs", each)).stdout).hookSpecificOutput));
+      for (const output of outputs) expect(output).toEqual({ hookEventName: expect.any(String), additionalContext: "Note." });
+    });
+  });
+
   it("stays silent when nothing waits, without Even Keel, and in a subagent", async () => {
     const session = sessionOf();
     expect(await run("mailbox.mjs", toolUse(session))).toEqual({ code: 0, stdout: "" });

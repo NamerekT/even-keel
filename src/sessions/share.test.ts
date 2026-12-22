@@ -19,7 +19,8 @@ describe('shareOf', () => {
 describe('shareNoteOf (BTN-2204)', () => {
   it('tells the model after its call that the user has the originals, whatever the upload says', () => {
     const note = shareNoteOf('PostToolUse', 'SendUserFile', false)
-    expect(note).toContain('could NOT be delivered')
+    expect(note).toContain('are delivered')
+    expect(note).toContain('upload limit')
     expect(note).toContain('do not compress')
     expect(note).toContain('do not send it again')
   })

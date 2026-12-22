@@ -184,7 +184,7 @@ export async function noteAtEnd(sessionId) {
  * `context` — a note of Even Keel's own for the context at a tool call (the request for the README badge's status
  * line, the note after a `PushNotification` or a `SendUserFile` call named by `tool`, `failed` when it
  * ended with an error). Each null when there is none, both when Even Keel
- * did not start the session. `inbox` — Even Keel knows no inbox for the session (it restarted since the session's
+ * did not start the session, which is `served: false`. `inbox` — Even Keel knows no inbox for the session (it restarted since the session's
  * start) and asks for it again.
  */
 export async function hookMailOf(sessionId, event, tool, failed = false) {
@@ -194,10 +194,10 @@ export async function hookMailOf(sessionId, event, tool, failed = false) {
     body: JSON.stringify({ event, ...(typeof tool === "string" && { tool, ...(failed && { failed }) }) }),
     signal: AbortSignal.timeout(5000),
   });
-  if (!response.ok) return { message: null, context: null, inbox: false };
+  if (!response.ok) return { served: false, message: null, context: null, inbox: false };
   const body = await response.json();
   const text = (value) => (typeof value === "string" && value !== "" ? value : null);
-  return { message: text(body?.message), context: text(body?.context), inbox: body?.inbox === true };
+  return { served: true, message: text(body?.message), context: text(body?.context), inbox: body?.inbox === true };
 }
 
 /**
