@@ -433,6 +433,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 486 | [A video a session sends, in the chat](unverified/sessions.md#a-video-a-session-sends-in-the-chat-btn-2203) | anyone who opens a chat where the session sent a video, Safari on an iPhone first | the thumbnail is blank or the player does not start; the download link beside it still gives the file | BTN-1327 |
 | 487 | [The chat's movement on an iPhone](unverified/page.md#the-chats-movement-on-an-iphone) | anyone typing in a chat on an iPhone with iOS 26 or older, on an iPad or in the installed page (Safari on iOS 27 checked) | the whole chat drops as the keyboard rises and climbs back; nothing typed is lost | — |
 | 488 | [Messages between sessions in the chat](unverified/sessions.md#messages-between-sessions-in-the-chat-btn-2216) | anyone who opens a chat whose session wrote to another Claude session or was written to | the row has no name, shows the CLI's own words or is missing; nothing the session does changes | — |
+| 489 | [A model models.dev does not have at GitHub Copilot yet](unverified/copilot.md#a-model-modelsdev-does-not-have-at-github-copilot-yet-btn-2227) | Copilot, and OpenCode through GitHub, on "Latest" of a family in the days after a new model | "Latest" stays on the version before, or the launch is refused; choose the version by hand | — |
 
 ### Waiting for the event / not checked by choice
 
