@@ -9,6 +9,7 @@ import { useNow } from '../layout/useNow.js'
 import { MachineLabel } from '../ui/MachineLabel.js'
 import { Tipped } from '../ui/Tipped.js'
 import { EmptyState, PageHead } from '../ui/blocks.js'
+import { FoldSlot } from '../ui/Fold.js'
 import { useMachineLaunch } from './MachineLaunch.js'
 import { HelpTip } from './settingsParts.js'
 import './accounts.css'
@@ -59,7 +60,7 @@ export function MachineAccountsPage({ card }: { card: MachineCard }) {
     <div className="page accounts-page">
       {/* As on the own accounts page, an empty list carries "Add account" in its empty state rather than in the head. */}
       <PageHead title={<>{t.account.title} <MachineLabel id={card.id} name={card.name} color={card.color} /></>} actions={empty ? undefined : add} />
-      {rows.failure !== null && <p className="notice notice--error">{say(rows.failure)}</p>}
+      <FoldSlot>{rows.failure !== null && <p className="notice notice--error">{say(rows.failure)}</p>}</FoldSlot>
       {state !== null && !empty && <MachineLevel state={state} machine={card.id} />}
       {empty ? <EmptyState action={add}>{machineAccountsNone(card, state?.machineSignIns)}</EmptyState>
         : <AccountGroups view={rows.view} now={now} spend={null} tokens={null} sending={rows.busy} send={async () => false} machine={rows} page />}

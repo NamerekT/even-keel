@@ -10,6 +10,7 @@ import { agentLabel } from '../accountName.js'
 import { fullSignIn, hubSessionsOnly, machineLogin, machineLoginFacts, machineMarks, machineSend } from '../machineSignIn.js'
 import { Fact, FactList } from '../ui/blocks.js'
 import { MachineLabels } from '../ui/MachineLabel.js'
+import { FoldPresence } from '../ui/Fold.js'
 import { Tipped } from '../ui/Tipped.js'
 import { LOGIN_FOCUS, LoginSteps, type Send } from './accountParts.js'
 import { CloseIcon } from '../ui/icons.js'
@@ -23,11 +24,10 @@ import './machineAccounts.css'
  */
 export function MachineNotes({ entry, send, sending }: { entry: AccountEntry; send: Send; sending: boolean }) {
   const { state } = useLive()
-  if (!hubSessionsOnly(entry, state?.account?.accounts ?? [])) return null
   const busy = sending || machineLogin(state?.machineSignIns) !== undefined
-  return <div className="account-machines">
+  return <FoldPresence appear={false}>{hubSessionsOnly(entry, state?.account?.accounts ?? []) && <div className="account-machines">
     <div className="account-machines__row"><SessionsOnly email={null} send={send} sending={busy} /></div>
-  </div>
+  </div>}</FoldPresence>
 }
 
 /**

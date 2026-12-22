@@ -445,6 +445,10 @@
   gap: 6px;
 }
 
+.queue__section :is(.ui-fold-slot, .ui-fold-list) { --fold-gap: var(--space-6); }
+
+.drawer > .ui-fold-slot { --fold-gap: 18px; }
+
 .queue__heading {
   margin: 0;
   color: var(--fg-muted);

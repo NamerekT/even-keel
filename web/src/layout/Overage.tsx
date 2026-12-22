@@ -5,6 +5,7 @@ import { usingOverage } from '../../../src/limits/overage.js'
 import { formatAgo } from '../format.js'
 import { language, overageTexts, say } from '../i18n/index.js'
 import { Band } from '../ui/blocks.js'
+import { FoldPresence } from '../ui/Fold.js'
 import { Tipped } from '../ui/Tipped.js'
 import './overage.css'
 
@@ -38,15 +39,15 @@ export function OverageWarning({ entry, view }: { entry: AccountEntry; view: Acc
   const provider = extra?.source === 'claude-sdk' && extra.available === true ? 'claude' :
     extra?.source === 'chatgpt' && (extra.available === true || extra.unlimited === true) ? 'chatgpt' :
     extra?.source === 'github-quota' && extra.enabled === true ? 'github' : null
-  if (provider === null || entry.needsLogin) return null
+  if (provider === null || entry.needsLogin) return <FoldPresence appear={false}>{null}</FoldPresence>
   const chain = view.pool.some((each) => each.account === entry.key) || entry.projects.length > 0
   const tip = [say(notice('account.overagePolicy', {})), chain ? say(notice('account.overageAdvice', { provider })) : null].filter(Boolean).join(' ')
   const url = provider === 'claude' ? 'https://claude.ai/settings/usage' : provider === 'chatgpt' ? 'https://chatgpt.com/codex/settings/usage' : 'https://github.com/settings/billing'
-  return <Band tone="warn" className="account-overage-warning" action={
+  return <FoldPresence appear={false}><Band tone="warn" className="account-overage-warning" action={
     <a className="button button--small" href={url} target="_blank" rel="noreferrer">{say(notice('account.overageSettings', {}))}</a>
   }>
     <Tipped focusable tip={tip} align="start">{say(notice('account.overageRisk', {}))}</Tipped>
-  </Band>
+  </Band></FoldPresence>
 }
 
 export function OverageChip({ entry, now, plain = false }: { entry: AccountEntry | undefined; now: Date; plain?: boolean }) {

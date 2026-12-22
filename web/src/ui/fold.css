@@ -46,7 +46,7 @@
 .ui-card > .ui-fold-slot { --fold-gap: var(--space-12); }
 /* Each item is a child of the outer column. */
 .ui-fold-list--gapless { display: contents; }
-.ui-fold-list--gapless .ui-fold-list__item { padding-block: 0; }
+.ui-fold-list--gapless .ui-fold-list__item { display: grid; gap: var(--fold-gap, var(--space-16)); padding-block: 0; }
 @media (prefers-reduced-motion: reduce) {
   .ui-fold__body, .ui-fold__caret, .ui-fold-slot { transition: none; }
 }

@@ -58,7 +58,9 @@ describe('problemTone', () => {
 
 describe('AccountProblems', () => {
   it('is absent while no account has a problem', () => {
-    expect(summary(view('cli'))).toBe('')
+    const html = summary(view('cli'))
+    expect(html).not.toContain('ui-band')
+    expect(html.replace(/<[^>]*>/g, '')).toBe('')
   })
 
   it('names the one account with problems in a red band, without saying what is wrong', () => {
@@ -135,6 +137,8 @@ describe('AccountProblem', () => {
   it('is absent for an account that works', () => {
     const account = view('copilot')
     const entry = account.accounts.find((each) => each.key === 'copilot')!
-    expect(renderToStaticMarkup(createElement(AccountProblem, { entry, view: account, now: NOW, send, sending: false }))).toBe('')
+    const html = renderToStaticMarkup(createElement(AccountProblem, { entry, view: account, now: NOW, send, sending: false }))
+    expect(html).not.toContain('ui-band')
+    expect(html.replace(/<[^>]*>/g, '')).toBe('')
   })
 })
