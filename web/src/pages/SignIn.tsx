@@ -4,6 +4,7 @@ import { say, t } from '../i18n/index.js'
 import { Card } from '../ui/blocks.js'
 import { chunkOf } from '../ui/chunk.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
+import { FoldSlot } from '../ui/Fold.js'
 import { CameraIcon, KeyIcon } from '../ui/icons.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
 import { secretInput } from '../ui/secret.js'
@@ -67,10 +68,14 @@ export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet:
     })
   }
   const add = () => run('form', async () => ended(await addPasskey(post)))
-  const band = failure?.at === 'form' && (
-    <div className="notice notice--error" role="alert">
-      {failure.text}
-    </div>
+  const band = (
+    <FoldSlot>
+      {failure?.at === 'form' && (
+        <div className="notice notice--error" role="alert">
+          {failure.text}
+        </div>
+      )}
+    </FoldSlot>
   )
 
   return (

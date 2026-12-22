@@ -3,6 +3,7 @@ import type { JoinView } from '../../../src/access/view.js'
 import { noticeOf } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { Card } from '../ui/blocks.js'
+import { FoldSlot } from '../ui/Fold.js'
 import { KeyIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
 import { followInvite, pauseOrWake } from './inviteFollow.js'
@@ -111,11 +112,13 @@ export function InviteJoin({
       ) : stage.at === 'offer' ? (
         <Card className="sign-in__card" title={t.signIn.offerTitle}>
           <p className="sign-in__desc">{t.signIn.offerHint}</p>
-          {refusal !== null && (
-            <div className="notice notice--error" role="alert">
-              {refusal}
-            </div>
-          )}
+          <FoldSlot>
+            {refusal !== null && (
+              <div className="notice notice--error" role="alert">
+                {refusal}
+              </div>
+            )}
+          </FoldSlot>
           <div className="sign-in__actions">
             <button type="button" className="button" disabled={busy} onClick={entered}>
               {t.signIn.offerLater}
@@ -129,7 +132,7 @@ export function InviteJoin({
       ) : (
         <Card className="sign-in__card" title={t.signIn.joinTitle}>
           <JoinBody stage={stage} retry={() => void follow()} />
-          {lost && <p className="sign-in__desc sign-in__center">{t.signIn.joinReconnecting}</p>}
+          <FoldSlot>{lost && <p className="sign-in__desc sign-in__center">{t.signIn.joinReconnecting}</p>}</FoldSlot>
         </Card>
       )}
     </main>
