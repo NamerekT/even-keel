@@ -1060,7 +1060,9 @@ export const en = {
   'leaks.badItem': () => 'leaks: each item needs kind mcp or skill, a name and an action off, postpone or keep',
   // One finding of the Leaks page Tally did not count (BTN-2037); the others show.
   'leaks.unread': (p: { timeout?: boolean }) => p.timeout ? 'Tally did not count this in time. Pick a shorter period' : 'Tally could not count this',
-  'wizard.notRepo': (p: { path: string }) => `${p.path} is not in a git repository`,
+  // The detail of both is git's answer; the second also carries the command of it that allows the folder.
+  'wizard.notRepo': (p: { path: string }) => `${p.path} is not a git repository. Pick another folder, or choose "Without git" above`,
+  'wizard.untrustedRepo': (p: { path: string; command: string }) => `git does not trust the owner of ${p.path}. To allow the folder, run this command as the user Even Keel runs as`,
   'wizard.repoTaken': (p: { project: string }) => `this repository is already the project ${p.project}`,
   'wizard.folderTaken': (p: { project: string }) => `this folder is already the project ${p.project}`,
   'wizard.keyTaken': (p: { key: string; project: string }) =>

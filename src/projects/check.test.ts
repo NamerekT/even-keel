@@ -196,6 +196,14 @@ describe('checkDraft', () => {
     const check = await checkDraft(deps(), { ...draft, repo: 'E:\\plain' })
     expect(check.repo).toEqual({ root: null, current: null, suggested: null, branches: null, notice: expect.objectContaining({ code: 'wizard.notRepo', params: { path: 'E:\\plain' } }) })
     expect(check.trusted).toBeNull()
+    expect(check.repo.notice?.detail).toBe('fatal: not a git repository: E:\\plain')
+  })
+
+  it("says a folder of another owner is one git does not trust, with git's own command to allow it (BTN-2264)", async () => {
+    // Git's sentences come translated on some machines; the command does not.
+    const out = "fatal: detected dubious ownership in repository at 'E:/foreign'\nTo add an exception for this directory, call:\n\n\tgit config --global --add safe.directory E:/foreign\n"
+    const check = await checkDraft(deps({}, { 'E:\\foreign rev-parse --show-toplevel': { code: 128, out } }), { ...draft, repo: '', target: 'E:\\foreign' })
+    expect(check.repo.notice).toMatchObject({ code: 'wizard.untrustedRepo', params: { path: 'E:\\foreign', command: 'git config --global --add safe.directory E:/foreign' }, detail: out })
   })
 
   it('expands a leading ~ to the home folder before asking git (BTN-744)', async () => {

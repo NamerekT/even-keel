@@ -78,7 +78,13 @@ export function fakeCheck(state: EvenKeelState, draft: ProjectDraft, mode: strin
   if (draft.git === false) return plainCheck(state, draft, mode, host)
   if (path === '') return { repo: { ...none, notice: null }, entry: null, yields: [], tracker: null, trusted: null, ...host }
   if (path.includes('nope')) {
-    return { repo: { ...none, notice: notice('wizard.notRepo', { path }, { detail: 'fatal: not a git repository' }) }, entry: null, yields: [], tracker: null, trusted: null, ...host }
+    const detail = 'fatal: not a git repository (or any of the parent directories): .git'
+    return { repo: { ...none, notice: notice('wizard.notRepo', { path }, { detail }) }, entry: null, yields: [], tracker: null, trusted: null, ...host }
+  }
+  if (path.includes('foreign')) {
+    const command = `git config --global --add safe.directory ${path}`
+    const detail = `fatal: detected dubious ownership in repository at '${path}'\nTo add an exception for this directory, call:\n\n\t${command}`
+    return { repo: { ...none, notice: notice('wizard.untrustedRepo', { path, command }, { detail }) }, entry: null, yields: [], tracker: null, trusted: null, ...host }
   }
   if (path.includes('fresh') && !born.has(path)) return { repo: { ...none, root: path.replace(/\\/g, '/'), notice: notice('wizard.noCommits', {}) }, entry: null, yields: [], tracker: null, trusted: null, ...host }
   const root = path.replace(/\\/g, '/').replace(/\/+$/, '')

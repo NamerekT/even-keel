@@ -180,7 +180,7 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
           />
           <Glide stale={stale}>
             {read !== null && (refusal === null || folderRefusal) && <ReadLine read={read} repo={repo!} current={current} branchLine={branchLine} />}
-            {remoteRefused ? <RemoteRefusal refusal={refusal} /> : !folderRefusal && <TargetRefusal refusal={refusal} set={set} onRecheck={onRecheck} />}
+            {remoteRefused ? <GitRefusal refusal={refusal} /> : !folderRefusal && <TargetRefusal refusal={refusal} set={set} onRecheck={onRecheck} />}
             {refusal?.code === 'wizard.noCommits' && repo?.root != null && away === undefined && <MakeRepository repo={repo.root} branch={fields.branch.trim()} exists onMade={onRecheck} />}
           </Glide>
         </div>
@@ -274,8 +274,8 @@ export function ReadLine({ read, repo, current, branchLine }: { read: SourceRead
   }
 }
 
-/** A remote's refusal in one line under its field; git's own words behind a question mark, a command to run under it. */
-function RemoteRefusal({ refusal }: { refusal: Notice }) {
+/** A refusal of git in one line under its field; its own words behind a question mark, a command to run under it. */
+function GitRefusal({ refusal }: { refusal: Notice }) {
   return (
     <Status>
       <RefusalWords refusal={refusal} />
@@ -289,6 +289,18 @@ function RemoteRefusal({ refusal }: { refusal: Notice }) {
  */
 function TargetRefusal({ refusal, set, onRecheck }: { refusal: Notice | null; set: (change: Partial<WizardFields>) => void; onRecheck: () => void }) {
   if (refusal === null) return null
+  if (refusal.code === 'wizard.notRepo') return <GitRefusal refusal={refusal} />
+  // The command is run outside the page: the field has not changed, so only a button asks git again.
+  if (refusal.code === 'wizard.untrustedRepo') {
+    return (
+      <>
+        <GitRefusal refusal={refusal} />
+        <button type="button" className="link-button project-add__other" onClick={onRecheck}>
+          {t.wizard.checkAgain}
+        </button>
+      </>
+    )
+  }
   if (refusal.code === 'wizard.insideRepo') {
     const root = refusal.params.root
     return (

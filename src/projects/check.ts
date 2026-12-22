@@ -138,7 +138,7 @@ export async function checkRepo(
   if (!folders.isFolder(path)) return refuse('wizard.noFolder')
   const top = await git(path, ['rev-parse', '--show-toplevel'])
   if (top.missing === true) return { ...none, notice: notice('git.missing', {}) }
-  if (top.code !== 0) return { ...none, notice: notice('wizard.notRepo', { path }, { detail: top.out }) }
+  if (top.code !== 0) return { ...none, notice: refusedByGit(path, top.out) }
   const root = pathsOf(platform).normalize(top.out.trim())
   const current = await currentBranch(git, root)
   const suggested = await suggestedOf(git, root, adapter, env)
@@ -154,6 +154,16 @@ export async function checkRepo(
   // Sessions commit and merge there: the folder's own config may name them where the global one does not.
   if (await lacksIdentity(git, root)) return { ...found, branches, notice: notice('git.noIdentity', {}) }
   return { ...found, branches, notice: null }
+}
+
+/**
+ * Why git would not read a folder: another owner has its own words and git's command to allow it, anything else is no
+ * repository. Git's answer stays as the detail.
+ */
+function refusedByGit(path: string, out: string): Notice {
+  // The command is the one part of the answer no translation of git changes.
+  const command = /git config --global --add safe\.directory .+/.exec(out)?.[0].trim()
+  return command === undefined ? notice('wizard.notRepo', { path }, { detail: out }) : notice('wizard.untrustedRepo', { path, command }, { detail: out })
 }
 
 /**
