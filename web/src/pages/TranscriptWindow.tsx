@@ -561,6 +561,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       aria-label={t.session.transcriptDialog(sessionId.slice(0, 8))}
       onClose={(event) => {
         event.stopPropagation()
+        // React passes `close` up its own tree: this one may be of a window opened from the chat.
+        if (event.target !== event.currentTarget) return
         if (onBack === undefined || shutHere.current || escaped()) onClose()
         else onBack()
       }}

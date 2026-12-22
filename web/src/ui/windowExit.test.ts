@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement, useEffect, useRef, useState } from 'react'
+import { act, createElement, StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useBackdropClose } from './backdrop.js'
@@ -100,5 +100,41 @@ describe('a window that goes away', () => {
     await open()
     await act(async () => root.render(null))
     expect(leaving()!.parentElement).toBe(document.body)
+  })
+
+  describe('opened from another window (BTN-2276)', () => {
+    const outer = vi.fn()
+    const Outer = ({ inner }: { inner: boolean }) => createElement('dialog', { onClose: outer }, inner && createElement(Window, { exit: true }))
+    const draw = (inner: boolean) => act(async () => root.render(createElement(Outer, { inner })))
+    beforeEach(() => {
+      outer.mockClear()
+      // A browser sends `close` in a task of its own; happy-dom sends it inside React's commit, where React hears nothing.
+      vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (this: HTMLDialogElement) {
+        this.removeAttribute('open')
+        setTimeout(() => this.dispatchEvent(new Event('close')))
+      })
+    })
+    afterEach(() => vi.restoreAllMocks())
+    const task = () => act(async () => { await new Promise((done) => setTimeout(done)) })
+
+    it('keeps its own close from that one, with the fade and without', async () => {
+      await draw(true)
+      await draw(false)
+      expect(leaving()).not.toBeNull()
+      await task()
+      expect(outer).not.toHaveBeenCalled()
+      still = true
+      await draw(true)
+      await draw(false)
+      await task()
+      expect(outer).not.toHaveBeenCalled()
+    })
+
+    it('opens under StrictMode without a close heard there', async () => {
+      await act(async () => root.render(createElement(StrictMode, null, createElement(Outer, { inner: true }))))
+      await task()
+      expect(document.querySelector<HTMLDialogElement>('.window')!.open).toBe(true)
+      expect(outer).not.toHaveBeenCalled()
+    })
   })
 })

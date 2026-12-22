@@ -19,10 +19,16 @@ export function useWindowExit(dialog: RefObject<HTMLElement | null>, on = true):
   }, [])
 }
 
+/** React passes `close` up its own tree, so a window opened from this one's parent window would close that one too. */
+function closeUnheard(dialog: HTMLDialogElement): void {
+  dialog.addEventListener('close', (event) => event.stopImmediatePropagation(), { capture: true, once: true })
+  dialog.close()
+}
+
 function leaveWindow(dialog: HTMLDialogElement): void {
   const { parentNode, nextSibling } = dialog
   if (stillMotion() || parentNode === null || typeof dialog.showPopover !== 'function') {
-    dialog.close()
+    closeUnheard(dialog)
     return
   }
   // Closed half-way through its entrance, the window goes from where it is.
@@ -32,7 +38,7 @@ function leaveWindow(dialog: HTMLDialogElement): void {
   const scrolled = [...dialog.querySelectorAll('*')]
     .filter((each) => each.scrollTop !== 0 || each.scrollLeft !== 0)
     .map((each) => ({ each, top: each.scrollTop, left: each.scrollLeft }))
-  dialog.close()
+  closeUnheard(dialog)
 
   // After this commit: React removes the node once the cleanups have run.
   queueMicrotask(() => {
