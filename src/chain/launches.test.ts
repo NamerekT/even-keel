@@ -613,6 +613,28 @@ describe('taskSessions of the fix of main', () => {
     expect(list['ABC-FIX.2']?.map(({ sessionId }) => sessionId)).toEqual(['f2'])
   })
 
+  it('puts a session by hand the journal does not know into the episode it started in (EKR-249)', () => {
+    const journal = [
+      entry('2026-10-16T06:30:00.000Z', 'ABC-FIX', 'f1', { commit: 'red1' }),
+      entry('2026-10-16T07:00:00.000Z', 'ABC-FIX', 'f1', { reason: 'landed', commit: 'green1' }),
+      entry('2026-10-16T07:10:00.000Z', 'ABC-CARRY', 'c1', { commit: 'rel1' }),
+      entry('2026-10-16T09:00:00.000Z', 'ABC-FIX', 'f2', { commit: 'red2' }),
+      entry('2026-10-16T10:00:00.000Z', 'ABC-FIX', 'f3', { commit: 'red3' }),
+    ]
+    const rowOf = (entries: typeof journal, startedAt: string) => {
+      const list = taskSessions(entries, [{ task: 'ABC-FIX', sessionId: 'f9', startedAt }])
+      return Object.keys(list).filter((id) => list[id]!.some(({ sessionId, how }) => sessionId === 'f9' && how === 'manual'))
+    }
+
+    expect(rowOf(journal, '2026-10-16T06:40:00.000Z')).toEqual(['ABC-FIX.1'])
+    expect(rowOf(journal.slice(0, 3), '2026-10-16T06:40:00.000Z')).toEqual(['ABC-FIX.1'])
+    // Started between two episodes, it was shown in the one to come and stays there.
+    expect(rowOf(journal, '2026-10-16T07:30:00.000Z')).toEqual(['ABC-FIX.2'])
+    // The second one was lost: the launch for another commit ended it.
+    expect(rowOf(journal, '2026-10-16T09:30:00.000Z')).toEqual(['ABC-FIX.2'])
+    expect(rowOf(journal, '2026-10-16T10:30:00.000Z')).toEqual(['ABC-FIX.3'])
+  })
+
   it('does not count the outcome of a fix as a launch nor a handoff', () => {
     const journal = [
       entry('2026-10-16T06:30:00.000Z', 'ABC-FIX', 'f1', { commit: 'red1' }),
