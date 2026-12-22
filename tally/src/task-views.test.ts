@@ -207,16 +207,15 @@ describe('follow-ups over a task', () => {
     ])
   })
 
-  it('marks a task labelled Переделка or Rework as a rework', async () => {
-    await db.query(`insert into sessions (session_id, account, launch_task, last_at) values ('s3', 'a', 'ABC-3', '2026-10-06T10:00:00Z'), ('s8', 'a', 'ABC-8', '2026-10-06T10:00:00Z')`)
-    try {
-      const { rows } = await db.query<{ task: string; rework: boolean }>('select task, rework from task_repeats order by task')
-      expect(rows).toEqual([
-        { task: 'ABC-1', rework: false }, { task: 'ABC-2', rework: false }, { task: 'ABC-3', rework: true }, { task: 'ABC-7', rework: false }, { task: 'ABC-8', rework: true },
-      ])
-    } finally {
-      await db.query(`delete from sessions where session_id in ('s3', 's8')`)
-    }
+  it('keeps the rework column only in audit_tasks, for the audit skills already installed (BTN-2278)', async () => {
+    const { rows } = await db.query<{ table_name: string }>(`select table_name from information_schema.columns where column_name = 'rework'`)
+    expect(rows).toEqual([{ table_name: 'audit_tasks' }])
+    const repeats = await db.query('select task, sessions::int, labels, related from task_repeats order by task')
+    expect(repeats.rows).toEqual([
+      { task: 'ABC-1', sessions: 2, labels: ['Bug'], related: ['ABC-2', 'ABC-3', 'ABC-4', 'ABC-5', 'ABC-6', 'ABC-8'] },
+      { task: 'ABC-2', sessions: 1, labels: ['Bug'], related: ['ABC-1'] },
+      { task: 'ABC-7', sessions: 1, labels: null, related: null },
+    ])
   })
 })
 

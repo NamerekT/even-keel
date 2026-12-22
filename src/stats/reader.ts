@@ -241,8 +241,6 @@ select p.task, p.project, t.title, t.status, t.url,
   coalesce(st.spans, 0) as spans,
   coalesce(cp.compacts_auto, 0) as compacts_auto,
   coalesce(cp.compacts_manual, 0) as compacts_manual,
-  -- Rework is the built-in tracker's label (BTN-767).
-  coalesce(t.labels && array['Переделка', 'Rework'], false) as rework,
   t.estimate_h, tt.active_s, tt.wait_s, tt.total_s, t.done, t.component, p.model
 from per_task p
 left join tasks t on t.task = p.task

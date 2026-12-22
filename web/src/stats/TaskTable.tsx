@@ -150,12 +150,6 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
             {row.spans || ''}
           </td>
         )
-      case 'rework':
-        return (
-          <td key={column} className="tasks__num tasks__num--warn">
-            {row.rework ? t.stats.tasks.yes : ''}
-          </td>
-        )
     }
   }
 

@@ -12,7 +12,7 @@ import { RunLabelTag } from '../ui/RunLabelTag.js'
 import { MachineTag } from '../ui/MachineTag.js'
 import { Links } from '../ui/Links.js'
 import { stillMotion } from '../ui/landing.js'
-import { isRework, showsAction, type Rail, type Tier } from '../ui/look.js'
+import { showsAction, type Rail, type Tier } from '../ui/look.js'
 import { parentsTo } from '../parents.js'
 import { STEP_MS, type Mark } from '../ui/motion.js'
 import { ownControl, pressBlock, pressKey, startPress } from '../ui/press.js'
@@ -79,7 +79,6 @@ export function Block(props: BlockProps) {
     props
   const { state } = useLive()
   const classes = ['block', `block--${block.lamp}`, `block--${tier}`, `block--priority-${block.priority}`]
-  if (isRework(block.labels)) classes.push('block--rework')
   if (block.question) classes.push('block--question')
   if (kin) classes.push('block--kin')
   for (const mark of marks.keys()) classes.push(`block--${mark}`)

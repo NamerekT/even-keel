@@ -148,10 +148,22 @@ describe('the built-in tracker as a task source', () => {
       ['ABC-2', 'Done: child.'],
     ])
     const { labels } = await source.vocabulary!(ABC)
-    expect(labels).toEqual(['Question', 'Bug', 'Rework'])
+    expect(labels).toEqual(['Question', 'Bug'])
     await store.relabel({ project: ABC, number: 1 }, { add: ['Manual'], remove: [] })
-    expect((await source.vocabulary!(ABC)).labels).toEqual(['Question', 'Bug', 'Rework', 'Manual'])
+    expect((await source.vocabulary!(ABC)).labels).toEqual(['Question', 'Bug', 'Manual'])
     expect((await source.card!('ABC-1'))?.edit?.labels.find((label) => label.name === 'Manual')).toEqual({ name: 'Manual', builtin: false })
+  })
+
+  it('keeps Rework as a label of the project where its tasks already carry it (BTN-2278)', async () => {
+    await store.create({ project: ABC, title: 'Redo the parser', labels: ['Rework'] })
+    const old = { project: ABC, number: 1 }
+    expect((await source.vocabulary!(ABC)).labels).toEqual(['Question', 'Bug', 'Rework'])
+    const card = await source.card!('ABC-1')
+    expect(card?.labels).toEqual(['Rework'])
+    expect(card?.edit?.labels).toContainEqual({ name: 'Rework', builtin: false })
+    expect(await store.relabel(old, { add: ['Bug'], remove: [] })).toEqual(['Bug', 'Rework'])
+    expect(await store.relabel(old, { add: [], remove: ['rework'] })).toEqual(['Bug'])
+    expect((await source.vocabulary!(ABC)).labels).toEqual(['Question', 'Bug', 'Rework'])
   })
 
   it("gives a parent's card every subtask at any depth with its estimate, none to a task without subtasks (BTN-1438)", async () => {

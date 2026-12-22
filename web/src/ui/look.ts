@@ -16,7 +16,6 @@ export interface Rail {
 const NEAR = 3
 const LANES = 3
 export const HUES = 6
-const REWORK_LABELS = ['переделка', 'rework']
 
 export function tiersOf(blocks: { id: string; lamp: BlockLamp; current: boolean; live: boolean }[]): Map<string, Tier> {
   const tiers = new Map<string, Tier>()
@@ -63,10 +62,6 @@ export function railsOf(blocks: { id: string; parent: string | null }[]): Map<st
     }
   }
   return rails
-}
-
-export function isRework(labels: string[]): boolean {
-  return labels.some((label) => REWORK_LABELS.includes(label.trim().toLocaleLowerCase()))
 }
 
 /** The colour of a family of subtasks, its rail's and its parent's chip in the "Parents" view. */

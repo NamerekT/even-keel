@@ -25,7 +25,7 @@ const data = <T,>(answer: StatsAnswer<T>): T => {
   return answer.data
 }
 const auditColumns = `select table_name, column_name, data_type, ordinal_position from information_schema.columns
-  where table_name in ('audit_sessions', 'audit_tasks', 'task_repeats') order by table_name, ordinal_position`
+  where table_name in ('audit_sessions', 'audit_tasks') order by table_name, ordinal_position`
 
 beforeAll(async () => {
   db = await PGlite.create()

@@ -29,7 +29,7 @@ SQL
 ## Audit views
 
 - `audit_sessions` — a session: `dir` (the folder without the drive letter, lowercase, `/`, without `.claude/worktrees/…`), `task`, `key` (the task prefix), `launch_reason` (`relay`/`checkpoint`/`restart`/… — Even Keel's launch log; empty for a session started by hand), `first_at`, `last_at`, `active_min` (active time by transcript turns, without waits on questions and, for Even Keel sessions, on permissions), `model` (of the first answer), `requests`, `ctx_sum`, `ctx_peak`, `over150`, `entry_ctx` (the context of the first answer), `cost` (with subagents), `main_cost`, `unpriced`, `stuck_cost` (answers inside stuck spans), `tool_calls`, `tool_errors`, `tool_denied`, `title`. A request's context is the whole prompt (input + cache read and write), main thread only; money includes subagents.
-- `audit_tasks` — a task over all its sessions, assigned to the period of its first answer: the same sums plus `sessions`, `relays`, `checkpoints`, `restarts`, `models`, `spans`, `rework`, `title`, `status`, `labels`, `related`.
+- `audit_tasks` — a task over all its sessions, assigned to the period of its first answer: the same sums plus `sessions`, `relays`, `checkpoints`, `restarts`, `models`, `spans`, `title`, `status`, `labels`, `related`.
 - `audit_rules` — rule changes: `at`, `display`, `kind` (`claude_md`, `skill`, `hook`, `settings`, `agent`, `memory`), `source`, `added`/`removed`, `place` (`global` or the project folder), `undone` (the same file went back to its earlier text within a day — a false pair, not an edit).
 - `task_estimates` — `audit_tasks` (`task`, `key`, `dir`, `first_at`, `last_at`, `sessions`, `cost`) plus time and estimate: `active_min`, `wait_min` (waiting for the user), `total_min` (first turn to last), `estimate_h`, `fact_ratio` (actual / estimate), `priority`, `component`, `done`, `reported_h`, `model_family` (the most frequent over the sessions, using the same families as `/stats`: a Claude family such as `opus`, `sonnet`, `haiku`, `fable`; a GPT tier `sol`/`terra`/`astra`/`luna` or untiered `gpt`; another provider `deepseek`/`qwen`/`gemini`/`kimi`/`glm`/`mistral`/`llama`/`minimax`; null for an unrecognised model). `session_times` — the same per session: `turns`, `active_s`, `wait_s`.
 - Steps — the agent's long commands (tests, builds, merges): `step_runs_x` — a run (`step`, empty — no rule, then `signature`; `started_at`, `seconds`, `mode`, `end_by`, `outcome` — `fail`/`timeout`/`killed`, `cold` — the first in its worktree and branch, `task`, `project`), `step_weeks` — by project, step and UTC week: `n`, `p50`, `p90`, `max`, `cold`, `failed`; `step_growth` — a week against the previous week with runs: `prev_p50`/`prev_p90` and `grew_p50`/`grew_p90` (grew ≥ 1.5× and by ≥ 10 s with ≥ 5 runs on both sides).
@@ -38,7 +38,7 @@ SQL
 
 The schema in full is in `docs/tally.md` of Even Keel's checkout; read its section only when a column here is not enough.
 
-**What comes from the tracker.** `title`, `status`, `labels`, `related`, `rework` (the label `Переделка`), `estimate_h`, `priority`, `component` and `done` are fetched from Huly, hourly; a task from another tracker has only the title Even Keel's launch log gave. Check first what the project has:
+**What comes from the tracker.** `title`, `status`, `labels`, `related`, `estimate_h`, `priority`, `component` and `done` are fetched from Huly, hourly; a task from another tracker has only the title Even Keel's launch log gave. Check first what the project has:
 
 ```sql
 select count(*) as tasks, count(*) filter (where estimate_h > 0) as estimated, count(*) filter (where done) as done,
@@ -89,7 +89,7 @@ from r order by r.at desc limit 15;
 | the limit runs out faster | the same plus `limit_shares` by project |
 | slower | tasks' `active_min`, median time of a closed task and actual / estimate, waiting, sessions per task, handoffs, stuck spans; steps got longer — `step_growth`, `step_weeks`, share of cold and failed runs |
 | estimates off | share of closed tasks within ×1.5 of the estimate, median actual / estimate, breakdown by model and component (`task_estimates`) |
-| "goes in circles", redoes work | share of spend in stuck spans, tool errors and denials, `rework`, re-read files |
+| "goes in circles", redoes work | share of spend in stuck spans, tool errors and denials, re-read files |
 | lots of talk outside tasks | share of spend of sessions without a task |
 | handoffs or compactions cost too much | section 8 |
 
@@ -122,8 +122,7 @@ ts as (select side, count(*) as tasks,
     round((percentile_cont(0.5) within group (order by cost))::numeric, 2) as task_med,
     round((percentile_cont(0.9) within group (order by ctx_peak))::numeric / 1000) as peak_p90_k,
     round(avg(sessions), 2) as ses_task,
-    round((percentile_cont(0.5) within group (order by active_min))::numeric) as min_med,
-    count(*) filter (where rework) as rework
+    round((percentile_cont(0.5) within group (order by active_min))::numeric) as min_med
   from t group by side),
 e as (select x.side, a.* from task_estimates a join periods x on a.first_at >= x.lo and a.first_at < x.hi cross join p
   where a.key = p.key and a.task <> all(p.skip) and a.done and a.active_min > 0),
@@ -136,11 +135,11 @@ es as (select side, count(*) as closed,
   from e group by side)
 select x.side, ss.sessions, ts.tasks, ss.usd, ss.ctx_k, ss.over150_pct, ss.usd_req, ts.task_med, ts.peak_p90_k,
   ts.ses_task, ts.min_med, es.closed, es.done_min_med, es.wait_min_med, es.estimated, es.within_pct, es.ratio_med,
-  ss.entry_k, ss.stuck_pct, ss.no_task_pct, ts.rework, ss.err_pct, ss.denied_pct, ss.unpriced
+  ss.entry_k, ss.stuck_pct, ss.no_task_pct, ss.err_pct, ss.denied_pct, ss.unpriced
 from periods x left join ss using (side) left join ts using (side) left join es using (side) order by x.lo;
 ```
 
-Columns: mean context per request (`ctx_k`), share of requests > 150k, $ per main-thread request, median task cost, p90 of a task's peak window, sessions per task, median active minutes of a task; for closed tasks — their number, median active minutes and user waiting, how many of them have an estimate, the share within ×1.5 of the estimate (`within_pct`) and median actual / estimate (`ratio_med`, > 1 — underestimate); then the median entry context, the shares of spend in stuck spans and without a task, tasks marked as rework, errors and denials per 100 calls, answers of models with no price (`unpriced`). A session belongs to the period of its first answer, a task to that of its first answer and with all its cost. Estimate accuracy — only over closed tasks with an estimate; fewer than 5 such on either side — "too little data". Breakdown by component — `select model_family, component, count(fact_ratio), percentile_cont(0.5) within group (order by fact_ratio) from e group by 1, 2` (in the same CTE).
+Columns: mean context per request (`ctx_k`), share of requests > 150k, $ per main-thread request, median task cost, p90 of a task's peak window, sessions per task, median active minutes of a task; for closed tasks — their number, median active minutes and user waiting, how many of them have an estimate, the share within ×1.5 of the estimate (`within_pct`) and median actual / estimate (`ratio_med`, > 1 — underestimate); then the median entry context, the shares of spend in stuck spans and without a task, errors and denials per 100 calls, answers of models with no price (`unpriced`). A session belongs to the period of its first answer, a task to that of its first answer and with all its cost. Estimate accuracy — only over closed tasks with an estimate; fewer than 5 such on either side — "too little data". Breakdown by component — `select model_family, component, count(fact_ratio), percentile_cont(0.5) within group (order by fact_ratio) from e group by 1, 2` (in the same CTE).
 
 **Always a cut by model, next to the table.** A task's run moves small tasks to cheap models, and the median task cost falls even if the tasks of the expensive model got no cheaper. Compare task cost and time within one model:
 
@@ -177,7 +176,7 @@ with p(key, lo, hi) as (values ('ACME', '2026-09-27 19:00'::timestamptz, now()))
 select t.task, round(t.cost, 2) as usd, round(100 * t.cost / sum(t.cost) over ()) as pct, round(t.active_min) as min,
   t.sessions as ses, t.relays + t.checkpoints + t.restarts as handoffs, round(t.ctx_peak / 1000.0) as peak_k,
   round(t.entry_ctx / 1000.0) as entry_k, t.spans, round(t.stuck_cost, 2) as stuck, t.tool_errors as err,
-  t.tool_denied as den, t.rework, t.status, t.title
+  t.tool_denied as den, t.status, t.title
 from audit_tasks t cross join p where t.key = p.key and t.first_at >= p.lo and t.first_at < p.hi
 order by t.cost desc limit 10;
 

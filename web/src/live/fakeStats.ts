@@ -272,7 +272,6 @@ export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer
         compactsAuto: next() > 0.75 ? 1 + Math.floor(next() * 2) : 0,
         compactsManual: next() > 0.9 ? 1 : 0,
         spans: next() > 0.7 ? 1 + Math.floor(next() * 3) : 0,
-        rework: next() > 0.9,
         estimateH,
         activeS,
         waitS,
@@ -289,7 +288,7 @@ export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer
     tasks.push({
       task: 'ABC-FIX.2', project: 'ABC', title: null, status: null, url: null, cost: abc * 0.2, priceEstimate: null, warmCost: null, warmPings: 0,
       agentMisses: 0, agentMissCost: null, limit: abc * 0.01, sessions: 2, relays: 0, checkpoints: 1, restarts: 0, compactsAuto: 0, compactsManual: 0,
-      spans: 0, rework: false, estimateH: null, activeS: 1_500, waitS: 0, totalS: 1_800, done: null, component: null, model: 'opus',
+      spans: 0, estimateH: null, activeS: 1_500, waitS: 0, totalS: 1_800, done: null, component: null, model: 'opus',
     })
   }
   tasks.sort((a, b) => b.cost - a.cost)

@@ -110,7 +110,6 @@ export function mapPeriod(query: PeriodQuery, rows: PeriodRows, at: Date): Stats
       compactsAuto: number(row.compacts_auto),
       compactsManual: number(row.compacts_manual),
       spans: number(row.spans),
-      rework: row.rework === true,
       estimateH: maybe(row.estimate_h),
       activeS: maybe(row.active_s),
       waitS: maybe(row.wait_s),

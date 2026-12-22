@@ -19,7 +19,6 @@ import { fakeFeedTrackers, fakeHuly } from './fakeTrackers.js'
 import { ago, minutes, session, task } from './fakeSessions.js'
 import { LAUNCH_DAYS } from './fakeCommands.js'
 
-const REWORK = { labels: ['Переделка'] }
 /** Minutes since a fake task's tracker changed it, for the empty search bar's "Changed" group (BTN-2103); the rest have no time. */
 const CHANGED: Record<string, number> = { 'ABC-14': 12, 'ABC-19': 45, 'DEMO-8': 95, 'OPS-3': 160, 'ABC-20': 400, 'ABC-1': 9000 }
 export const KEY_LIMIT_AGENTS: Record<string, string> = { spend: 'claude', spendUnknown: 'claude', credit: 'claude', codexCredit: 'codex', opencodeCredit: 'opencode', copilotMonthly: 'copilot' }
@@ -60,14 +59,14 @@ export function fakeState(
     task('ABC-5', 'Цепочка задач по связям', 'In Progress', 'Active', ['ABC-4'], 'v0.1 — каркас', { priority: 'high', estimate: minutes(40), parent: 'ABC-16' }),
     task('ABC-6', 'Страница проекта', 'In Progress', 'Active', [], 'v0.1 — каркас', { priority: 'urgent', estimate: minutes(20) }),
     task('ABC-7', 'Разбор транскриптов сессий', 'In Progress', 'Active', ['ABC-6'], 'v0.1 — каркас', { estimate: minutes(80), parent: 'ABC-16' }),
-    task('ABC-8', 'Лимиты подписки в шапке', 'In Progress', 'Active', [], 'v0.1 — каркас', { ...REWORK, priority: 'low', estimate: minutes(20) }),
+    task('ABC-8', 'Лимиты подписки в шапке', 'In Progress', 'Active', [], 'v0.1 — каркас', { priority: 'low', estimate: minutes(20) }),
     task('ABC-9', 'Журнал запусков', 'In Progress', 'Active', ['ABC-7'], 'v0.1 — каркас', { estimate: minutes(10), parent: 'ABC-16' }),
     task('ABC-10', 'Очередь цепочек', 'Todo', 'ToDo', [], 'v0.2 — удобство', { estimate: 1.5, parent: 'ABC-17' }),
     task('ABC-11', 'Панель сессии', 'Todo', 'ToDo', ['ABC-8', 'ABC-10'], 'v0.2 — удобство', { estimate: minutes(5), parent: 'ABC-17' }),
     { ...task('ABC-12', 'Вопрос: служба Windows или планировщик задач', 'Todo', 'ToDo', [], null, { priority: 'low' }), question: true },
     { ...task('ABC-13', 'Уведомления на телефон', 'Todo', 'ToDo', ['ABC-6'], 'v0.2 — удобство', { estimate: 3 }), question: true },
     task('ABC-14', 'Установка службы одним скриптом', 'Todo', 'ToDo', ['ABC-11'], 'v0.3 — служба', { priority: 'high', estimate: minutes(40) }),
-    task('ABC-15', 'Перезапуск службы после обновления', 'Todo', 'ToDo', ['ABC-14'], 'v0.3 — служба', { priority: 'low', labels: ['Переделка', 'Bug'] }),
+    task('ABC-15', 'Перезапуск службы после обновления', 'Todo', 'ToDo', ['ABC-14'], 'v0.3 — служба', { priority: 'low', labels: ['Bug'] }),
     task('ABC-18', 'Тёмная тема для печати', 'Backlog', 'UnStarted', [], 'v0.2 — удобство', { parent: 'ABC-17' }),
     task('ABC-19', 'Импорт задач из CSV', 'Backlog', 'UnStarted', [], 'v0.3 — служба'),
     task('ABC-20', 'Подсказки по горячим клавишам', 'Backlog', 'UnStarted'),
