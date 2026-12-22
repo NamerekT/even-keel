@@ -93,6 +93,35 @@ describe('turnPhase', () => {
     expect(turnPhase(facts({ background: { command: null, since: null }, answers: [second(36)] }), at(40))).toEqual({ kind: 'delivering', since: second(36) })
   })
 
+  it('says nothing once the turn is answered or ended, while the lamp still says "working"', () => {
+    expect(turnPhase(facts({ turn: { startedAt: second(0), tool: null, answered: true } }), at(10))).toBeNull()
+    expect(turnPhase(facts({ turn: { startedAt: second(0), tool: null, ended: true } }), at(10))).toBeNull()
+  })
+
+  it('thinks on when the user\'s message waits to be taken right after the answer', () => {
+    const queued = [{ at: second(8), kind: 'prompt' as const, text: 'And the log?' }]
+    expect(turnPhase(facts({ turn: { startedAt: second(0), tool: null, answered: true, queued } }), at(10))).toEqual({ kind: 'thinking', since: second(0) })
+  })
+
+  it('waits for the command of the feed as soon as the turn is answered, before the lamp tells of it', () => {
+    const turn = { startedAt: second(0), tool: null, answered: true as const }
+    const waits = { command: 'npm test', since: second(9) }
+    expect(turnPhase(facts({ turn, waits }), at(10))).toEqual({ kind: 'background', ...waits })
+    expect(turnPhase(facts({ waits }), at(10))).toEqual({ kind: 'thinking', since: second(0) })
+  })
+
+  it('counts a turn the command\'s end began from its own start, not from the message the turn before it took', () => {
+    const turn = { startedAt: second(35), tool: null }
+    expect(turnPhase(facts({ turn, answers: [second(2)], lastReplyAt: second(5) }), at(36))).toEqual({ kind: 'thinking', since: second(35) })
+  })
+
+  it('stops waiting for the command once its end has begun a turn, whatever the lamp still says', () => {
+    const background = { command: 'npm test', since: second(20) }
+    const turn = { startedAt: second(35), tool: null }
+    expect(turnPhase(facts({ background, turn }), at(36))).toEqual({ kind: 'thinking', since: second(35) })
+    expect(turnPhase(facts({ background, turn: { ...turn, answered: true } }), at(37))).toBeNull()
+  })
+
   it('skips a moment that is not a time', () => {
     expect(turnPhase(facts({ answers: [''] }), at(10))).toEqual({ kind: 'thinking', since: second(0) })
   })

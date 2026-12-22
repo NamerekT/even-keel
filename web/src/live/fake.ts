@@ -719,7 +719,7 @@ export function createFakeSource(search: string): LiveSource {
   const content = params.get('content') === 'en' ? withEnglishContent : <T>(value: T): T => value
   if (current.state !== null) current.state = content(withLiveMilestones(withHeaderLevels(prepareHeaderLevels(current.state, params.get('header')))))
   const network = new FakeNetwork(params.get('machines'), (project) => current.state?.config.projects[project]?.repo ?? '')
-  const chats = fakeChats(params.get('chats'))
+  const chats = fakeChats(params.get('chats'), () => chatMail())
   const notify = () => {
     if (current.state !== null) current.state = withLiveMilestones(withHeaderLevels(current.state))
     for (const listener of listeners) listener()
@@ -930,6 +930,13 @@ export function createFakeSource(search: string): LiveSource {
         const all = content([...fakeTranscript(null, params.get('shots')), ...stops.lines(ago)])
         return { lines: all.slice(after), turn: { startedAt: turnStartedAt, tool: stops.tool() }, workdir: FAKE_WORKDIR, commands: stops.commands() }
       }
+      // A chat made on the page has no history before its first message.
+      const fresh = /^chat-.+-session$/.test(sessionId)
+      if (chats.turns !== null && (fresh || sessionId.includes('-chat-session-'))) {
+        const history = fresh ? [] : params.get('feed') === 'long' ? fakeLongTranscript() : content(fakeTranscript(written, params.get('shots')))
+        const run = chats.turns.read(sessionId)
+        return { lines: [...history, ...run.lines].slice(after), took: run.took, turn: run.turn ?? (run.lines.length === 0 ? turn : null), workdir: FAKE_WORKDIR }
+      }
       const running = params.get('took') === 'running'
       const checked = params.get('checks') === 'mixed' ? fakeCheckCalls(ago) : []
       if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...(params.has('asked') ? fakeSecretLines() : []), ...checked, ...(running ? fakeRunningCall(ago) : [])]), turn, workdir: FAKE_WORKDIR }
@@ -938,7 +945,7 @@ export function createFakeSource(search: string): LiveSource {
       if (params.get('grow') === 'answers') return { lines: fakeGrowingAnswers(growPolls++), turn }
       return { lines: [{ at: ago(0), kind: 'tool', text: `Read src/example-${Date.now() % 1000}.ts` }], turn }
     },
-    onTranscript: () => () => {},
+    onTranscript: (sessionId, listener) => chats.turns?.on(sessionId, listener) ?? (() => {}),
     call: async (_sessionId, tool, query) => {
       await answer()
       return fakeGrowingIo(tool, growPolls) ?? fakeCallIo(tool, query)

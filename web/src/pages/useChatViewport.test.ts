@@ -259,6 +259,51 @@ describe('useChatViewport', () => {
     })
   })
 
+  describe('while the keyboard comes and goes', () => {
+    const frame = () => act(() => vi.advanceTimersByTime(17))
+    const agent = (userAgent: string) => vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+
+    afterEach(() => vi.restoreAllMocks())
+
+    it('shows Safari the field above the screen for no longer than its focus, so the page is not panned', () => {
+      agent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)')
+      let seen = ''
+      dialog().addEventListener('focusin', () => (seen = field().style.transform))
+      field().focus()
+      expect(seen).toBe('translateY(-200vh)')
+      frame()
+      expect(field().style.transform).toBe('')
+    })
+
+    it('leaves the field alone elsewhere', () => {
+      agent('Mozilla/5.0 (Linux; Android 16; Pixel 9)')
+      field().focus()
+      expect(field().style.transform).toBe('')
+    })
+
+    it('marks the window until the keyboard has settled, coming and going', () => {
+      openKeyboard()
+      expect(dialog().dataset.keyboardMoving).toBe('')
+      act(() => vi.advanceTimersByTime(1000))
+      expect(dialog().dataset.keyboardMoving).toBeUndefined()
+      field().blur()
+      act(() => vi.advanceTimersByTime(20))
+      expect(dialog().dataset.keyboardMoving).toBe('')
+      act(() => vi.advanceTimersByTime(1000))
+      expect(dialog().dataset.keyboardMoving).toBeUndefined()
+    })
+
+    it('brings the field into view in its own scroller once the keyboard stands', () => {
+      const into = vi.fn()
+      field().scrollIntoView = into
+      openKeyboard()
+      act(() => vi.advanceTimersByTime(400))
+      expect(into).not.toHaveBeenCalled()
+      act(() => vi.advanceTimersByTime(600))
+      expect(into.mock.calls).toEqual([[{ block: 'nearest' }]])
+    })
+  })
+
   it('reads the viewport again as the phone wakes with the chat open', () => {
     openKeyboard()
     act(() => vi.advanceTimersByTime(1000))

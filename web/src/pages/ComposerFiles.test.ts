@@ -21,7 +21,9 @@ const create = vi.fn((file: File) => `blob:${file.name}`)
 const revoke = vi.fn()
 
 beforeEach(() => {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: coarse && query.includes('coarse'), addEventListener() {}, removeEventListener() {} }))
+  // Reduced motion: the sheet closes at once; its way out is `BottomSheet.test.ts`'s.
+  const matches = (query: string) => query.includes('reduced-motion') || (coarse && query.includes('coarse'))
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: matches(query), addEventListener() {}, removeEventListener() {} }))
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
   URL.createObjectURL = create
   URL.revokeObjectURL = revoke

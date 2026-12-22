@@ -1,4 +1,4 @@
-import { useContext, useEffect, useReducer, type ReactNode } from 'react'
+import { useContext, useEffect, useReducer, useState, type ReactNode } from 'react'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { formatClock, formatElapsed, formatLineTime } from '../format.js'
 import { t } from '../i18n/index.js'
@@ -9,6 +9,7 @@ import { commandTitle } from './commandStops.js'
 import { turnPhase, type TurnFacts, type TurnPhase } from './turnPhase.js'
 
 const TICK_MS = 1_000
+const TURN_OVER_MS = 500
 
 /**
  * The window's one phase of the turn: the line tells it, and the feed leaves the stop of the command it names to the line
@@ -27,13 +28,30 @@ export function useTurnPhase(facts: TurnFacts | null): TurnPhase | null {
 }
 
 /**
- * The current action and its ticking clock. During delivery the mark under the message takes their place (BTN-1362).
- * `call` — the command the line names, when it can be stopped (`turnCall`).
+ * Whether the turn is over for good: a moment after the session stops working, at once when the window opens on one at
+ * rest. The last lines of a turn land about when its lamp goes out, and without the pause the message's foot showed under
+ * the text before the last and moved to the last one.
  */
-export function TurnLine({ phase, command, call }: { phase: TurnPhase | null; command: { since: string; usual: number } | null; call: FeedLine | null }) {
+export function useTurnOver(resting: boolean): boolean {
+  const [over, setOver] = useState(resting)
+  if (!resting && over) setOver(false)
+  useEffect(() => {
+    if (!resting) return
+    const timer = setTimeout(() => setOver(true), TURN_OVER_MS)
+    return () => clearTimeout(timer)
+  }, [resting])
+  return resting && over
+}
+
+type ShownPhase = Exclude<TurnPhase, { kind: 'delivering' }>
+
+/** During delivery the mark under the message takes the line's place (BTN-1362). */
+export const turnLineShown = (phase: TurnPhase | null): phase is ShownPhase => phase !== null && phase.kind !== 'delivering'
+
+/** The current action and its ticking clock. `call` — the command the line names, when it can be stopped (`turnCall`). */
+export function TurnLine({ phase, command, call }: { phase: ShownPhase; command: { since: string; usual: number } | null; call: FeedLine | null }) {
   const now = useNow(TICK_MS)
   const { stopping } = useContext(CommandStopContext)
-  if (phase === null || phase.kind === 'delivering') return null
   const elapsed = phase.since === null ? null : formatElapsed(now.getTime() - Date.parse(phase.since))
   const named = phase.kind === 'running' ? phase.tool : phase.kind === 'background' ? phase.command : null
   const doing = call?.tool !== undefined && stopping.has(call.tool)
@@ -68,7 +86,7 @@ export function TurnRow({ doing, elapsed, since, usual, action }: { doing: strin
         pill
       )}
       {usual !== undefined && <span className="transcript__turn-usual">{usual}</span>}
-      <span className="transcript__turn-text">{doing}</span>
+      <span key={doing} className="transcript__turn-text">{doing}</span>
       {action}
     </span>
   )

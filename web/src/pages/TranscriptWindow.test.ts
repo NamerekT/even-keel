@@ -212,7 +212,7 @@ it('marks the feed as gone under the head only while it is scrolled off its top,
 describe('the button to the end of the feed (BTN-2147)', () => {
   const HEIGHT = 3000
   const BOX = 500
-  const button = () => host.querySelector<HTMLButtonElement>('.feed-end__button')
+  const button = () => host.querySelector<HTMLButtonElement>('.feed-end--shown .feed-end__button')
   const scrollTo = (top: number) => act(async () => {
     const scroll = host.querySelector<HTMLElement>('.transcript__scroll')!
     scroll.dispatchEvent(new Event('wheel', { bubbles: true }))

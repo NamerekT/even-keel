@@ -2,16 +2,30 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
 import { useBackdropClose } from './backdrop.js'
 import { CloseIcon } from './icons.js'
+import { useSheetMotion } from './sheetMotion.js'
 import './bottomSheet.css'
 
 /**
  * A phone's sheet from the bottom of the screen (BTN-1948): a modal with its title and ✕, closed by a press on the
- * dimmed page above it or by Escape. The chat's "+" on a touch screen and the phone chat's Usage open one.
+ * dimmed page above it, by Escape or by a finger pulling it down. It slides out before `onClose` (`sheetMotion.ts`); a
+ * child that closes it itself takes that way out as the argument of a function child. The chat's "+" on a touch screen
+ * and the phone chat's Usage open one.
  */
-export function BottomSheet({ title, onClose, className, children }: { title: string; onClose: () => void; className?: string; children: ReactNode }) {
+export function BottomSheet({
+  title,
+  onClose,
+  className,
+  children,
+}: {
+  title: string
+  onClose: () => void
+  className?: string
+  children: ReactNode | ((leave: () => void) => ReactNode)
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
-  const backdrop = useBackdropClose(dialog, onClose)
+  const leave = useSheetMotion(dialog, onClose)
+  const backdrop = useBackdropClose(dialog, leave)
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
@@ -25,7 +39,7 @@ export function BottomSheet({ title, onClose, className, children }: { title: st
       onCancel={(event) => {
         if (event.target !== event.currentTarget) return
         event.preventDefault()
-        onClose()
+        leave()
       }}
       // The sheet is a React child of what opened it: its Escape must not also close the chat or the card around it.
       onKeyDown={(event) => {
@@ -38,11 +52,11 @@ export function BottomSheet({ title, onClose, className, children }: { title: st
           <h2 id={heading} className="bottom-sheet__title">
             {title}
           </h2>
-          <button type="button" className="panel__close" aria-label={t.common.close} onClick={onClose}>
+          <button type="button" className="panel__close" aria-label={t.common.close} onClick={leave}>
             <CloseIcon />
           </button>
         </header>
-        {children}
+        {typeof children === 'function' ? children(leave) : children}
       </div>
     </dialog>
   )

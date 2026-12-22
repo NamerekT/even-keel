@@ -1,12 +1,22 @@
 import { useLayoutEffect, type RefObject } from 'react'
+import { isAppleTouch } from './dictation.js'
 import { holdPan } from './holdPan.js'
 
 /** A field that brings up a phone's keyboard; `transcript.css` hides the page under the chat for the same fields. */
 export const TYPING = 'textarea:focus, input:focus, [contenteditable]:focus'
 /** iOS animates the keyboard and may send no event with the final numbers: read them again until it has surely settled. */
 export const KEYBOARD_SETTLE_MS = [50, 150, 300, 500, 800]
+/** The keyboard stands and the window has taken its new height. */
+const KEYBOARD_STANDS_MS = 500
 /** Less than any phone keyboard and more than a browser's bars coming and going. */
 const KEYBOARD_MIN = 120
+
+/** Safari reads the field's place right after its `focusin`; the shift is gone before the next paint. */
+function hideFromPan(field: EventTarget | null) {
+  if (!(field instanceof HTMLElement) || !field.matches(TYPING) || !isAppleTouch(navigator)) return
+  field.style.transform = 'translateY(-200vh)'
+  requestAnimationFrame(() => field.style.removeProperty('transform'))
+}
 
 /**
  * A mobile keyboard can pan and shrink the visible part of the page while the layout viewport stays full height.
@@ -19,6 +29,11 @@ const KEYBOARD_MIN = 120
  * own offset and moves a few frames before `visualViewport` does, so the window goes by it (EKR-225). Closing the
  * keyboard may leave the page scrolled past its end, where taps miss what is drawn: once the keyboard is gone the
  * scroll is held to the end, focus or not (EKR-226).
+ *
+ * Safari pans the page to a field the keyboard would cover, and moves it with the keyboard while the window already
+ * stands by the last numbers: the whole chat falls half a screen and climbs back. So the field is out of the
+ * screen's top while Safari looks where it is (`hideFromPan`): the page stays, and `data-keyboard-moving` lets
+ * the window's height go along with the keyboard.
  */
 export function useChatViewport(ref: RefObject<HTMLDialogElement | null>, narrow: boolean) {
   useLayoutEffect(() => {
@@ -89,11 +104,17 @@ export function useChatViewport(ref: RefObject<HTMLDialogElement | null>, narrow
       timers = KEYBOARD_SETTLE_MS.map((ms, i) =>
         setTimeout(() => {
           resettle()
-          if (i === KEYBOARD_SETTLE_MS.length - 1 && !typing()) scrollBefore = null
+          // Safari has not looked for the field, so one in a scroller of its own may be out of it.
+          if (ms === KEYBOARD_STANDS_MS && keyboardUp()) dialog.querySelector(TYPING)?.scrollIntoView({ block: 'nearest' })
+          if (i < KEYBOARD_SETTLE_MS.length - 1) return
+          delete dialog.dataset.keyboardMoving
+          if (!typing()) scrollBefore = null
         }, ms),
       )
     }
-    const focusIn = () => {
+    const focusIn = (event: FocusEvent) => {
+      hideFromPan(event.target)
+      dialog.dataset.keyboardMoving = ''
       // With iOS 26's keyboard up the page is scrolled by the keyboard's height: never past the page's own end.
       if (scrollBefore === null && !keyboardUp()) scrollBefore = Math.min(window.scrollY, pageEnd())
       covered = false
@@ -104,6 +125,7 @@ export function useChatViewport(ref: RefObject<HTMLDialogElement | null>, narrow
     // The focus has not moved yet while focusout runs: read it on the next turn.
     const focusOut = () => {
       timers.forEach(clearTimeout)
+      dialog.dataset.keyboardMoving = ''
       timers = [setTimeout(() => (resettle(), settle()), 0)]
     }
     // A phone that slept with the chat open may wake with other numbers and no event.
@@ -137,6 +159,7 @@ export function useChatViewport(ref: RefObject<HTMLDialogElement | null>, narrow
       dialog.removeEventListener('focusout', focusOut)
       clear()
       delete dialog.dataset.keyboardClosed
+      delete dialog.dataset.keyboardMoving
     }
   }, [ref, narrow])
 }

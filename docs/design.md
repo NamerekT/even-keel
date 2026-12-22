@@ -14,6 +14,8 @@ This file holds what every screen needs: the bar, the layout, the content and th
 | [`blocks.md`](design/blocks.md) | Cards, facts, nested groups, dividers; plaques, count badges, centring by letter height, the run label; bands, toasts, downloads; folds, the loader, modals, the wizard; command and code blocks; buttons, row actions, the ⋯ menu, close, targets; tips |
 | [`fields.md`](design/fields.md) | Setting, switch, segmented choice, provider choice, text area, secret and suggest fields; the "?" instead of a line under a field, the field strip, the error of a whole form |
 
+**Before you change the chat** — its feed, its composer, or what stands over or beside them — read the whole of [`docs/web/session-panel/traps.md`](web/session-panel/traps.md) too: what moves the feed, what may shrink over a phone's keyboard, what a finger does not send.
+
 ## The bar
 
 - **`/stats`** — a column of cards, each with a title that reads as a title, tiles with one big number and a muted label, a filter rail at the left, every chart with its legend, folded sections that say in one line what is inside.

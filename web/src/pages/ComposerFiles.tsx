@@ -3,6 +3,7 @@ import { t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { BottomSheet } from '../ui/BottomSheet.js'
 import { CameraIcon, CloseIcon, FileUpIcon, PasteIcon, PhotoIcon, PlusIcon, StartIcon } from '../ui/icons.js'
+import { sidewaysWheel } from '../ui/sidewaysWheel.js'
 import { Tipped } from '../ui/Tipped.js'
 import { clipboardPictures, clipboardReader, pickedFiles } from './chatFiles.js'
 import { firstFrame } from './InboxImage.js'
@@ -67,7 +68,7 @@ export function AttachButton({
   const look = `${className} chat__attach${sending ? ' chat__attach--off' : ''}`
   if (!coarse) {
     return (
-      <Tipped inline align="start" tip={t.session.chat.attach}>
+      <Tipped inline acts align="start" tip={t.session.chat.attach}>
         <label className={look}>
           <PlusIcon />
           <FileInput source={files} label={t.session.chat.attach} disabled={sending} onFiles={onAttach} />
@@ -91,10 +92,7 @@ export function AttachButton({
         <AttachSheet
           title={title}
           onClose={() => setMenu(false)}
-          onPick={(picked) => {
-            setMenu(false)
-            onAttach(picked)
-          }}
+          onPick={onAttach}
         />
       )}
     </>
@@ -108,42 +106,52 @@ function AttachSheet({ title, onPick, onClose }: { title: string; onPick: (files
   const text = t.session.chat.attachMenu
   return (
     <BottomSheet title={title} className="attach-sheet" onClose={onClose}>
-      <div className="attach-sheet__tiles">
-        {sheetSources(navigator.userAgent).map((source) => (
-          <label key={source.id} className="attach-sheet__tile">
-            <span className="attach-sheet__icon">{ICONS[source.id]}</span>
-            {text[source.id]}
-            <FileInput source={source} label={text[source.id]} onFiles={onPick} />
-          </label>
-        ))}
-        {reader !== null && (
-          <button
-            type="button"
-            className="attach-sheet__tile"
-            aria-busy={reading || undefined}
-            onClick={() => {
-              if (reading) return
-              setReading(true)
-              setNote(null)
-              void clipboardPictures(reader, new Date()).then((read) => {
-                setReading(false)
-                if ('files' in read) onPick(read.files)
-                else setNote(read.problem)
-              })
-            }}
-          >
-            <span className="attach-sheet__icon">
-              <PasteIcon />
-            </span>
-            {text.paste}
-          </button>
-        )}
-      </div>
-      {note !== null && (
-        <p className={`notice attach-sheet__state${note === 'denied' ? ' notice--error' : ''}`} role="status">
-          {note === 'empty' ? text.pasteEmpty : text.pasteDenied}
-        </p>
-      )}
+      {(leave) => {
+        const take = (files: File[]) => {
+          onPick(files)
+          leave()
+        }
+        return (
+          <>
+            <div className="attach-sheet__tiles">
+              {sheetSources(navigator.userAgent).map((source) => (
+                <label key={source.id} className="attach-sheet__tile">
+                  <span className="attach-sheet__icon">{ICONS[source.id]}</span>
+                  {text[source.id]}
+                  <FileInput source={source} label={text[source.id]} onFiles={take} />
+                </label>
+              ))}
+              {reader !== null && (
+                <button
+                  type="button"
+                  className="attach-sheet__tile"
+                  aria-busy={reading || undefined}
+                  onClick={() => {
+                    if (reading) return
+                    setReading(true)
+                    setNote(null)
+                    void clipboardPictures(reader, new Date()).then((read) => {
+                      setReading(false)
+                      if ('files' in read) take(read.files)
+                      else setNote(read.problem)
+                    })
+                  }}
+                >
+                  <span className="attach-sheet__icon">
+                    <PasteIcon />
+                  </span>
+                  {text.paste}
+                </button>
+              )}
+            </div>
+            {note !== null && (
+              <p className={`notice attach-sheet__state${note === 'denied' ? ' notice--error' : ''}`} role="status">
+                {note === 'empty' ? text.pasteEmpty : text.pasteDenied}
+              </p>
+            )}
+          </>
+        )
+      }}
     </BottomSheet>
   )
 }
@@ -178,18 +186,8 @@ export function FileStrip({ files, sending, onRemove }: { files: File[]; sending
     const { kind } = tileOf(file)
     return url === undefined || kind === 'file' ? [] : [{ kind, name: file.name, url }]
   })
-  useEffect(() => {
-    // The strip has no scrollbar, so it does not grow when one would appear: a mouse wheel scrolls it sideways instead.
-    const box = strip.current
-    if (!box) return
-    const wheel = (event: WheelEvent) => {
-      if (event.deltaY === 0 || Math.abs(event.deltaX) > Math.abs(event.deltaY) || box.scrollWidth <= box.clientWidth) return
-      event.preventDefault()
-      box.scrollLeft += event.deltaY
-    }
-    box.addEventListener('wheel', wheel, { passive: false })
-    return () => box.removeEventListener('wheel', wheel)
-  }, [])
+  // The strip has no scrollbar, so it does not grow when one would appear: a mouse wheel scrolls it sideways instead.
+  useEffect(() => (strip.current === null ? undefined : sidewaysWheel(strip.current)), [])
   return (
     <>
       <ul ref={strip} className="chat__tray">

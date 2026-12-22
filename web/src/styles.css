@@ -171,6 +171,8 @@
   --motion-tick: 2s;
   /* The night sky of unattended mode coming and going in the header (BTN-1883). */
   --motion-night: 0.8s;
+  /* The chat window going along with the iPhone's keyboard, by a film of its own movement. */
+  --motion-keyboard: 0.36s;
 
   /* Something gone quiet as a whole, still there to open: a chat card whose cache went cold (BTN-2069). */
   --opacity-faded: 0.5;

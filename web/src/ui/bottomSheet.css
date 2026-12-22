@@ -17,13 +17,36 @@
   overscroll-behavior: contain;
 }
 
-.bottom-sheet[open] {
+.bottom-sheet[open]:not([data-moved]) {
   animation: sheet-in var(--motion-appear) ease-out;
 }
 
 .bottom-sheet::backdrop {
   background: var(--scrim);
   backdrop-filter: var(--scrim-blur);
+  animation: fade-in var(--motion-appear) ease-out;
+}
+
+/* On the way out (`sheetMotion.ts`) the page behind comes back along with the sheet. */
+.bottom-sheet[data-leaving] {
+  pointer-events: none;
+}
+
+.bottom-sheet[data-leaving]::backdrop {
+  opacity: 0;
+  transition: opacity var(--motion-fast) ease-in;
+}
+
+/* A bar a finger pulls the sheet down by; the whole sheet takes the pull. */
+@media (pointer: coarse) {
+  .bottom-sheet__frame::before {
+    align-self: center;
+    width: 36px;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--border);
+    content: '';
+  }
 }
 
 .bottom-sheet__frame {
@@ -53,7 +76,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bottom-sheet[open] {
+  .bottom-sheet[open]:not([data-moved]),
+  .bottom-sheet::backdrop {
     animation: none;
   }
 }

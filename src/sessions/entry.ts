@@ -77,7 +77,7 @@ export interface Entry {
   attachment?: { type?: string; url?: unknown; prompt?: unknown; origin?: { kind?: string }; commandMode?: string }
   origin?: { kind?: string }
   toolUseResult?: unknown
-  message?: { id?: string; model?: string; content?: unknown; usage?: Usage }
+  message?: { id?: string; model?: string; content?: unknown; usage?: Usage; stop_reason?: string | null }
 }
 
 const BRIEF_LIMIT = 160

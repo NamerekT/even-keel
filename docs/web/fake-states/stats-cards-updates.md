@@ -103,6 +103,7 @@ On `/p/ABC#chats`. By default four active chats — waiting on a question, answe
 - `none` — the empty list and archive; `many` — eight more answered ones.
 - `long` — an OpenCode chat first ("Compare the long model names") on a free OpenRouter model with a long catalogue name, for the cut of the model in the card and the status line (BTN-1348).
 - `packages` — a last choice with packages of its own (github on, forgejo off, one out of the catalog), so "More" of "New session" shows each kind of row (BTN-1696: `--wait '.chat-card' --click '.chats__new' --click 'dialog.new-chat .add-package__foot button >> nth=0'`).
+- `live` — a message sent runs a whole 13 s turn (`web/src/live/fakeTurn.ts`): thinking, a read, commands, the answer line by line, for the feed's movement and the turn line.
 - `permission` — the waiting chat's session waits on a Bash call to approve: the Allow/Deny banner over the field (BTN-1769: `--click '.chat-card:has-text("changelog")'`).
 - `noAnswer` — a message is taken (the card works and answers as in every mode), but the send fails with `request.noAnswer`, as on a service restart: a failed bubble, the `chats.noAnswer` banner and the text back in the field (BTN-1847: `--click '.chat-card:has-text("cache warm-up")' --fill 'form.chat textarea=…' --press Enter`). The fake's feed never shows the message, so the bubble does not land.
 - `empty` — adds an untitled chat with no session, whose ⋯ offers Delete (BTN-1775: `--click '.chats__item:has-text("Untitled") .chat-card__more button'`; a window's ⋯ is `.transcript__more button`).
