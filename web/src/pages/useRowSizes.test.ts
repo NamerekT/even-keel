@@ -3,6 +3,7 @@ import { act, createElement, useLayoutEffect, useRef, type CSSProperties } from 
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STEP_MS } from '../ui/motion.js'
+import { rise } from '../ui/slide.js'
 import { useRowSizes } from './useRowSizes.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -33,14 +34,17 @@ interface Page {
   view?: string
   listWidth?: number
   calm?: boolean
+  /** What another hook does in the layout step before this one. */
+  commit?: () => void
 }
 
-function Probe({ view = 'p1', listWidth = 900, calm = false, rows }: Page & { rows: Row[] }) {
+function Probe({ view = 'p1', listWidth = 900, calm = false, commit, rows }: Page & { rows: Row[] }) {
   const listRef = useRef<HTMLDivElement>(null)
   // The width comes with the commit, after what was painted is on record.
   useLayoutEffect(() => {
     width = listWidth
     still = calm
+    commit?.()
   })
   useRowSizes(listRef, view)
   return createElement(
@@ -79,6 +83,7 @@ beforeEach(() => {
     return {
       id: '',
       playState: 'running',
+      addEventListener: () => {},
       cancel: () => (entry.cancelled = true),
       effect: { updateTiming: ({ delay }: { delay: number }) => (entry.delay = delay) },
     } as unknown as Animation
@@ -106,6 +111,20 @@ describe('useRowSizes', () => {
     paint()
     await show([{ id: 'A-1', style: { minHeight: '46px' } }])
     expect(started).toEqual([])
+  })
+
+  it('takes the margin of a row brought up over a gone stop for no change of its own', async () => {
+    await show([{ id: 'A-1', style: { marginTop: '0px' } }])
+    paint()
+    // `useStopSlide` comes first in the commit: the painted margin is 0, the one read after the commit is not.
+    const page = {
+      commit: () => {
+        rise(row('A-1'), 36)
+        row('A-1').style.marginTop = '36px'
+      },
+    }
+    await show([{ id: 'A-1', style: { marginTop: '0px' } }], page)
+    expect(started).toMatchObject([{ from: { marginTop: '36px' } }])
   })
 
   it('gives the difference of a height no style tells to the bottom margin', async () => {

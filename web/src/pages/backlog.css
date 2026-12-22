@@ -401,6 +401,8 @@
 /* Slides out to the left past the panel's edge, fading, then folds so the rows under it close up. */
 .backlog__row.backlog__row--leaving {
   interpolate-size: allow-keywords;
+  /* A flex item stops at its content's height without it, and the rows under it jump the rest when it goes. */
+  min-height: 0;
   height: 0;
   margin-bottom: -6px;
   padding-block: 0;

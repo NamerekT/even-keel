@@ -49,6 +49,32 @@ export function drop(node: HTMLElement): void {
   sliding.delete(node)
 }
 
+const rising = new WeakMap<HTMLElement, { animation: Animation; margin: string }>()
+
+/** Brings a block up by `by` px in one `--motion-step`, all under it with it: what stood over it is gone. */
+export function rise(node: HTMLElement, by: number): void {
+  if (stillMotion() || document.hidden || typeof node.animate !== 'function') return
+  settle(node)
+  const margin = getComputedStyle(node).marginTop
+  // The offset is a must: a lone keyframe without one is the end, not the start.
+  const animation = node.animate([{ marginTop: `${(Number.parseFloat(margin) || 0) + by}px`, offset: 0 }], { duration: STEP_MS, easing: 'ease-out' })
+  rising.set(node, { animation, margin })
+  animation.addEventListener('finish', () => {
+    if (rising.get(node)?.animation === animation) rising.delete(node)
+  })
+}
+
+/** Ends the block's rise. */
+export function settle(node: HTMLElement): void {
+  rising.get(node)?.animation.cancel()
+  rising.delete(node)
+}
+
+/** The margin over a rising block as laid out: another owner of its size must not take the rise for a change. */
+export function restingTop(node: HTMLElement): string | undefined {
+  return rising.get(node)?.margin
+}
+
 function clip(edge: Edge, cut: number): string {
   return edge === 'top' ? `inset(${cut}px -${SIDES}px -${END}px)` : `inset(-${END}px -${SIDES}px ${cut}px)`
 }

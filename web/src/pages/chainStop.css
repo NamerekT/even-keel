@@ -235,7 +235,6 @@
 
 @keyframes act-in {
   from {
-    min-height: 0;
     opacity: 0;
   }
 }

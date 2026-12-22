@@ -25,6 +25,11 @@ export interface Arrival {
   flying: boolean
 }
 
+/** No copy flies: the row moves itself, the chain takes the whole screen, or nothing moves. */
+function landsAtOnce(moving: Moving): boolean {
+  return moving.locked || isNarrow() || stillMotion()
+}
+
 /**
  * A backlog task's way into the chain: a ghost where it would stand while its button is pointed at or pressed,
  * then its row sliding out of the backlog, a copy entering from behind the side column to the block it became, and a mark on that block.
@@ -45,9 +50,8 @@ export function useArrival(state: EvenKeelState, project: string, blocks: ChainB
       if (moving.settled) setMoving(null)
       return
     }
-    const narrow = !moving.locked && isNarrow()
-    if (narrow) closePanel()
-    if (moving.locked || narrow || stillMotion()) setLanded(moving.id)
+    if (!moving.locked && isNarrow()) closePanel()
+    if (landsAtOnce(moving)) setLanded(moving.id)
     else setFlight(moving)
     setMoving(null)
   }, [moving, arrived, closePanel])
@@ -69,7 +73,14 @@ export function useArrival(state: EvenKeelState, project: string, blocks: ChainB
   }, [landed])
 
   const ghost: Ghost | null = arrived ? null : ghostOf(state, project, moving?.id ?? pointed)
-  const arrival: Arrival | null = flight !== null ? { id: flight.id, flying: true } : landed !== null ? { id: landed, flying: false } : null
+  const arrival = arrivalOf()
+
+  /** From the very render that brings the task: one without an arrival would fold the milestone the ghost opened and mount it anew. */
+  function arrivalOf(): Arrival | null {
+    if (flight !== null) return { id: flight.id, flying: true }
+    if (landed !== null) return { id: landed, flying: false }
+    return arrived ? { id: moving.id, flying: !landsAtOnce(moving) } : null
+  }
 
   return {
     ghost,

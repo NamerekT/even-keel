@@ -33,8 +33,10 @@ import type { Arrival } from './useArrival.js'
 import { useLockedEntry } from './useLockedEntry.js'
 import { useChainDrag, type ChainDrag, type Landing } from './useChainDrag.js'
 import { useChainMotion, useSwitched } from './useChainMotion.js'
-import { useMilestoneFold, useMoreRows } from './useFolds.js'
+import { useLandedAdd, useMilestoneFold, useMoreRows } from './useFolds.js'
+import { useRevealed } from './useRevealed.js'
 import { useStopChoice } from './useStopChoice.js'
+import { useStopSlide } from './useStopSlide.js'
 import type { ArchivePages } from './useArchivePages.js'
 import { Bracket } from '../ui/Bracket.js'
 
@@ -112,7 +114,6 @@ export function ChainList(props: Props) {
   const [asked, setAsked] = useState(0)
   /** The archive's last press or fold: rows that come for an earlier one open nothing. */
   const unfolding = useRef(0)
-  const [revealed, setRevealed] = useState(0)
   /** The presses of each milestone's "N more" button, by milestone; a fold of the milestone forgets them. */
   const [more, setMore] = useState<ReadonlyMap<string, number>>(new Map())
   const command = useCommand()
@@ -150,8 +151,14 @@ export function ChainList(props: Props) {
     if (short) past?.ahead()
   })
   const empty = adding?.empty
-  const view = milestoneView(archive.visible, revealed, target, empty)
-  const settled = milestoneView(archive.visible, revealed, arrival?.id ?? focus, empty).sections.length
+  const { view, settled, reveal, fold: keepRevealed } = useRevealed({
+    blocks: archive.visible,
+    ghost: stands,
+    target,
+    held: arrival?.id ?? focus,
+    arriving: arrival !== null,
+    empty,
+  })
   // A ghost or an arrival behind a milestone's button stays there: only the address's focus opens the page (BTN-1188).
   const pages = view.sections.map((section) =>
     milestonePage(section.blocks, more.get(pageKey(section)) ?? 0, { keeps: (block) => block.stop !== undefined || staysInView(block), counts: (block) => !stands(block), focus }),
@@ -173,6 +180,7 @@ export function ChainList(props: Props) {
   if (group !== null) lastTone.current = group.tone
   const frameRef = useRef<HTMLDivElement>(null)
   const glide = useRef<(motion: Motion<ChainBlock>) => void>(() => {})
+  useStopSlide(listRef, chainView)
   useRowSizes(listRef, chainView)
   const motion = useChainMotion(chainView, tasksOf(ordered), new Set([...shown].filter((id) => !isStopName(id))), incoming, grouped, (each) => glide.current(each))
   const switched = useSwitched(chainView)
@@ -184,17 +192,6 @@ export function ChainList(props: Props) {
   const kin = real.find((block) => block.id === hovered)?.parent ?? null
   const slots = placeLeaving(rows, motion.leaving)
   const copies = new Map(motion.leaving.toReversed().map((each) => [each.item.id, each]))
-
-  const keep = arrival === null ? 0 : view.revealed
-  useEffect(() => setRevealed((current) => Math.max(current, keep)), [keep])
-  // A run that comes in above the open milestones — a task without one landing among them — does not fold the last of them (BTN-1642).
-  const lastShown = useRef<string | null | undefined>(undefined)
-  const tail = view.sections.at(-1)?.milestone
-  const following = view.next?.milestone
-  useEffect(() => {
-    if (following !== undefined && following !== null && following === lastShown.current) setRevealed(view.revealed + 1)
-    else lastShown.current = tail
-  }, [tail, following, view.revealed])
 
   // A locked blocker's ghost is not scrolled to: that would take its button from under the cursor; its landing is.
   const ghosted = aimed !== null && !lockedAim
@@ -218,8 +215,7 @@ export function ChainList(props: Props) {
     unfocus(archiveView(ordered, 0, '').visible)
   }
   const foldMilestones = (kept: number) => {
-    lastShown.current = undefined
-    setRevealed(kept)
+    keepRevealed(kept)
     const folded = view.sections.slice(view.fixed + kept).map(pageKey)
     setMore((current) => new Map([...current].filter(([key]) => !folded.includes(key))))
     unfocus(milestoneView(archive.visible, kept, '', empty).sections.flatMap((section) => section.blocks))
@@ -228,10 +224,11 @@ export function ChainList(props: Props) {
     listRef,
     view: chainView,
     sections: view.sections.length,
-    onReveal: () => setRevealed(view.revealed + 1),
+    onReveal: reveal,
     onFold: (index) => foldMilestones(index - view.fixed),
   })
   const rowsMotion = useMoreRows()
+  useLandedAdd(listRef)
 
   const dropped = useRef<string | null>(null)
   const { drag, landing, settling, dropped: justDropped, movable, held, carried, afterDrop } = useChainDrag({
@@ -394,10 +391,11 @@ export function ChainList(props: Props) {
                   />
                 )
                 const gap = slot.leaving ? undefined : gaps.get(block.id)
-                if (gap === undefined) return row
+                // Always wrapped: a gap that comes or goes must not mount the row anew.
                 return (
-                  <Fragment key={block.id}>
-                    {choice.at === gapKey(block.id) ? chooser(linesPast(block.id, 'start')) : <StopGap onOpen={() => choice.open(gapKey(block.id), gap)} />}
+                  <Fragment key={row.key}>
+                    {gap !== undefined &&
+                      (choice.at === gapKey(block.id) ? chooser(linesPast(block.id, 'start')) : <StopGap onOpen={() => choice.open(gapKey(block.id), gap)} />)}
                     {row}
                   </Fragment>
                 )

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { stillMotion } from '../ui/landing.js'
 import { STEP_MS } from '../ui/motion.js'
+import { restingTop } from '../ui/slide.js'
 
 const SIZE = 'row-size'
 /** What a row's tier and its place in the running group change; the rest of its height comes from what it holds. */
@@ -122,7 +123,7 @@ function paintedOf(row: HTMLElement): Painted {
   const title = titleOf(row)
   const height = row.offsetHeight
   return {
-    box: pick(style, BOX),
+    box: { ...pick(style, BOX), marginTop: restingTop(row) ?? style.marginTop },
     title: title === null ? {} : pick(getComputedStyle(title), TITLE),
     background: style.backgroundColor,
     height,

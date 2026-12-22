@@ -3,7 +3,7 @@ import { act, createElement, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STEP_MS } from '../ui/motion.js'
-import { useArchiveFold, useMilestoneFold, useMoreRows } from './useFolds.js'
+import { useArchiveFold, useLandedAdd, useMilestoneFold, useMoreRows } from './useFolds.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
@@ -48,6 +48,32 @@ afterEach(async () => {
 const press = (id: string) => act(async () => document.getElementById(id)!.click())
 const pass = (ms: number) => act(async () => vi.advanceTimersByTime(ms))
 const margins = (name: 'marginTop' | 'marginBottom') => started.map(({ node, frames }) => `${node.id} ${String(frames[0]![name])} ${String(frames[1]![name])}`)
+
+describe('useLandedAdd', () => {
+  function Landing({ ghost, add }: { ghost: boolean; add: boolean }) {
+    const listRef = useRef<HTMLDivElement>(null)
+    useLandedAdd(listRef)
+    return createElement(
+      'div',
+      { ref: listRef },
+      createElement('section', { className: `chain__section${ghost ? ' chain__section--ghost' : ''}` }, add && createElement('div', { id: 'add', className: 'chain__add' })),
+    )
+  }
+  const show = (ghost: boolean, add: boolean) => act(async () => root.render(createElement(Landing, { ghost, add })))
+
+  it('uncovers the add row as the task takes the place of its ghost', async () => {
+    heights.add = 34
+    await show(true, false)
+    await show(false, true)
+    expect(margins('marginBottom')).toEqual(['add -42px 0px'])
+  })
+
+  it('leaves the add row of a section that was open without a ghost', async () => {
+    await show(false, false)
+    await show(false, true)
+    expect(started).toEqual([])
+  })
+})
 
 describe('useArchiveFold', () => {
   function Archive({ rows, bump }: { rows: number; bump?: number }) {

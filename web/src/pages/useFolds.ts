@@ -182,6 +182,20 @@ export function useMilestoneFold({ listRef, view, sections, onReveal, onFold }: 
   }
 }
 
+/** A section opened for a ghost has no "add" row; the row that comes with the landed task is uncovered, not put in at once. */
+export function useLandedAdd(listRef: RefObject<HTMLElement | null>): void {
+  const ghosts = useRef<Element[]>([])
+
+  useLayoutEffect(() => {
+    for (const section of ghosts.current) {
+      if (!section.isConnected || section.matches('.chain__section--ghost')) continue
+      const add = section.querySelector<HTMLElement>('.chain__add')
+      if (add !== null) slide(add, { edge: 'bottom', added: add.offsetHeight + ROWS_GAP })
+    }
+    ghosts.current = [...(listRef.current?.querySelectorAll('.chain__section--ghost') ?? [])]
+  })
+}
+
 /** Where the button stood in the painted page, and what stands under its rows once they are here. */
 interface More {
   rows: HTMLElement
