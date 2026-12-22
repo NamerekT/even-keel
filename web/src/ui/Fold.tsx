@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { ChevronIcon } from './icons.js'
 import './fold.css'
 
@@ -146,10 +146,24 @@ export function FoldPresence({ children, className, appear = true, onClosed }: {
   return <FoldBody open={shown} appear={appear} className={className} onClosed={onClosed}>{shown ? children : last}</FoldBody>
 }
 
+/**
+ * A band, a note or an error in a column with a gap (BTN-2236): one there from the start stands at once, a later one grows
+ * in and folds away, and while there is none its place takes the column's gap back. `--fold-gap` is that gap, by default
+ * a page's own; in a card it is set to the card's.
+ */
+export function FoldSlot({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <FoldPresence className={`ui-fold-slot ${className}`} appear={false}>{children}</FoldPresence>
+}
+
 export interface FoldItem { key: string; children: ReactNode }
 
-/** Removed notices retain their place and content until their individual exit finishes. */
-export function FoldList({ items, className = '', itemClassName }: { items: FoldItem[]; className?: string; itemClassName?: string }) {
+/**
+ * Removed notices retain their place and content until their individual exit finishes. `appear={false}` — those there from
+ * the start stand at once, only later ones grow in; `gapless` — each takes the gap of its column, as `FoldSlot`.
+ */
+export function FoldList({ items, className = '', itemClassName = '', appear = true, gapless = false }: { items: FoldItem[]; className?: string; itemClassName?: string; appear?: boolean; gapless?: boolean }) {
+  const [started, setStarted] = useState(appear)
+  useEffect(() => setStarted(true), [])
   const [previous, setPrevious] = useState(items)
   const [rendered, setRendered] = useState(items)
   if (previous !== items) {
@@ -161,9 +175,9 @@ export function FoldList({ items, className = '', itemClassName }: { items: Fold
     setRendered(next)
   }
   if (rendered.length === 0) return null
-  return <div className={`ui-fold-list ${className}`}>{rendered.map(item => {
+  return <div className={`ui-fold-list${gapless ? ' ui-fold-list--gapless' : ''} ${className}`}>{rendered.map(item => {
     const current = items.find(each => each.key === item.key)
-    return <FoldPresence key={item.key} className={itemClassName} onClosed={() => setRendered(rows => rows.filter(each => each.key !== item.key))}>
+    return <FoldPresence key={item.key} className={gapless ? `ui-fold-slot ${itemClassName}` : itemClassName} appear={started} onClosed={() => setRendered(rows => rows.filter(each => each.key !== item.key))}>
       {current === undefined ? null : <div className="ui-fold-list__item">{current.children}</div>}
     </FoldPresence>
   })}</div>

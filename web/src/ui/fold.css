@@ -34,6 +34,19 @@
 .ui-fold__body--preview { opacity: 1; }
 .ui-fold__body--preview > .ui-fold__clip { min-height: var(--fold-preview, 6lh); }
 .ui-fold-list__item { padding-block: var(--space-4); }
+/* Shut, a slot takes back the gap of the column it stands in, so an absent band leaves no double gap (BTN-2236). */
+.ui-fold-slot {
+  margin-top: calc(-1 * var(--fold-gap, var(--space-16)));
+  transition:
+    grid-template-rows var(--motion-fold) ease-out,
+    opacity var(--motion-fold) ease-out,
+    margin-top var(--motion-fold) ease-out;
+}
+.ui-fold-slot.ui-fold__body--open { margin-top: 0; }
+.ui-card > .ui-fold-slot { --fold-gap: var(--space-12); }
+/* Each item is a child of the outer column. */
+.ui-fold-list--gapless { display: contents; }
+.ui-fold-list--gapless .ui-fold-list__item { padding-block: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .ui-fold__body, .ui-fold__caret { transition: none; }
+  .ui-fold__body, .ui-fold__caret, .ui-fold-slot { transition: none; }
 }
