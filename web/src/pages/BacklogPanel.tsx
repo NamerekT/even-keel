@@ -10,7 +10,6 @@ import { Links } from '../ui/Links.js'
 import { FAST_MS } from '../ui/motion.js'
 import { pressBlock, pressKey } from '../ui/press.js'
 import { PriorityIcon } from '../ui/Priority.js'
-import { reorderShifts } from '../ui/reorder.js'
 import type { RunLook } from '../ui/runLabel.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -18,7 +17,7 @@ import { HelpTip } from './settingsParts.js'
 import { WorkChip } from '../ui/WorkChip.js'
 import { BACKLOG_PLACE } from '../ui/addGhost.js'
 import { AddGhost } from './AddGhost.js'
-import { sortBacklog, useBacklogOrder } from './backlogOrder.js'
+import { orderMoves, sortBacklog, useBacklogOrder } from './backlogOrder.js'
 import { OrderSwitch } from './OrderSwitch.js'
 import { BACKLOG_PAGE, nextLimit, searchBacklog } from './backlogSearch.js'
 import { CardError } from './CardError.js'
@@ -279,25 +278,28 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
   )
 }
 
-/** Another order of the list: the rows on screen before and after it glide to their new places (FLIP); call before the switch. */
+/** Another order of the list: its rows glide to their new places (FLIP, `orderMoves`); call before the switch. */
 function useOrderGlide(listRef: RefObject<HTMLElement | null>, order: string): () => void {
   const before = useRef<{ id: string; top: number }[]>([])
   const rowsOf = () => [...(listRef.current?.querySelectorAll<HTMLElement>('li[data-task]') ?? [])]
   useLayoutEffect(() => {
-    if (before.current.length === 0) return
+    const old = before.current
+    before.current = []
+    const panel = listRef.current?.closest('.panel')?.getBoundingClientRect()
+    if (old.length === 0 || panel === undefined || stillMotion()) return
     const rows = new Map(rowsOf().map((row) => [row.dataset.task!, row]))
     const after = [...rows].map(([id, row]) => ({ id, top: row.getBoundingClientRect().top }))
-    for (const { id, shift, lifted } of reorderShifts(before.current, after, stillMotion())) {
+    const view = { top: Math.max(0, panel.top), bottom: Math.min(window.innerHeight, panel.bottom) }
+    for (const { id, from, fade, lifted } of orderMoves(old, after, view)) {
       const zIndex = lifted ? 2 : 1
       rows.get(id)!.animate(
         [
-          { translate: `0 ${shift}px`, zIndex },
+          { translate: `0 ${from}px`, zIndex, ...(fade ? { opacity: 0 } : {}) },
           { translate: '0 0', zIndex },
         ],
         { duration: FAST_MS, easing: 'ease-out' },
       )
     }
-    before.current = []
   }, [order])
   return () => (before.current = rowsOf().map((row) => ({ id: row.dataset.task!, top: row.getBoundingClientRect().top })))
 }

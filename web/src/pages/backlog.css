@@ -47,6 +47,15 @@
   white-space: nowrap;
 }
 
+/* On a phone the count is always a line of its own; it hangs into the head's gap, so the search field stays put. */
+@media (max-width: 760px) {
+  .backlog__found {
+    flex-basis: 100%;
+    margin-bottom: -8px;
+    line-height: 1;
+  }
+}
+
 /* The field holds the magnifier at its left and the clearing cross at its right. */
 .backlog__search {
   position: relative;

@@ -74,6 +74,15 @@ The card is where such a task changes, so it has no "Open in …" link and no "I
 - Escape in a dialog opened from the card closes only that dialog: `ConfirmDialog` stops `cancel`, which React passes up its tree.
 - Lists opened from the card have a bounded width, a long title ending in "…".
 
+### What is not saved yet (BTN-2233)
+
+- **A change the tracker has not taken yet never looks saved.** A title, a field, a label or a link on its way is dimmed with `aria-busy`; the dimming starts after `--motion-fast`, so a quick answer does not blink. A refusal takes it back.
+- **A write holds only its own field.** `useCardEdit` counts writes by a key (`cardWrites.ts`), and a control asks `saving(key)`. One flag for the whole card switched 15 controls off for a title and threw the focus out of the field being typed in.
+- **Labels and links** go through `usePendingRows` (`useCardRows.ts`): a row is drawn at the press and keeps its React key when it lands, so it neither blinks nor enters twice. `useNewcomers` marks what came while the card is open; only that moves.
+- **A field that takes its button's place** gives the focus back on Enter and Escape (`useFocusBack`), not on a press elsewhere.
+- The title's field is a `textarea` with the heading's own type and `text-wrap: balance`: its lines break where the heading's do.
+- A refusal unfolds in `CardError`, its fix button inside: a band put in at once pushed the card down. Its styles are its own file, `cardError.css`: the backlog shows it too, and in `cardEdit.css`, part of the card's lazy chunk, they came late and moved the backlog's list by 12 px.
+
 ## Subtasks
 
 BTN-1152, `Subtasks` in `CardTree.tsx`. A task whose card gives `subtasks` (every tracker but Forgejo, `docs/trackers.md`) shows "Subtasks" with the closed and all counts under the description: its direct children in the chain's order (`chainOrdered`: the chain's ones first, the rest by number), each a key that opens its card with its status beside it. On any tracker but the built-in one the list is read-only and a task without subtasks shows no block. In the fake, a parent of the "Parents" view (`ABC-16`, `ABC-17`) has a card with the fake's tasks under it.
@@ -104,7 +113,7 @@ A built-in task's changes (BTN-1112, `CardChanges.tsx`, `cardChanges.css`, `jour
 
 ## The description editor
 
-BTN-772, a built-in task's card. `CardDescription.tsx` in the card's chunk; `DescriptionEditor.tsx` in its own lazy chunk with TipTap (~519 kB, ~163 kB gzip — the reason it loads only when a description is edited); the pure Markdown side in `descriptionDoc.ts`, `descriptionLoss.ts`, `descriptionPaste.ts`; styles in `description.css`. The fake is `?card=builtin&description=html|long|empty` and `?card=conflict` (`docs/web/fake-states.md`).
+BTN-772, a built-in task's card. `CardDescription.tsx` in the card's chunk; `DescriptionEditor.tsx` in its own lazy chunk with TipTap (~519 kB, ~163 kB gzip — the reason it loads only when a description is edited); the pure Markdown side in `descriptionDoc.ts`, `descriptionLoss.ts`, `descriptionPaste.ts`; styles in `description.css`. The fake is `?card=builtin&description=html|long|empty|picture`, `?card=conflict` and `?card=refused` (`docs/web/fake-states.md`).
 
 ### The two views
 
@@ -113,6 +122,14 @@ BTN-772, a built-in task's card. `CardDescription.tsx` in the card's chunk; `Des
 - Preview is TipTap with a toolbar (bold, italic, strike, code, H2, H3, lists, a checklist, a quote, a code block, a table, a link). It writes the text only on a real edit, so opening and closing it changes nothing, and an edit undone back is no change.
 - The visual editor is off, with the reason as the switch's tip, when it would lose a part of the text: HTML, a footnote, a picture or anything it would write back otherwise (`previewLoss` compares the text with its round trip through the editor's schema). A table is written unpadded (`compactTable`).
 - Markdown is a plain textarea; HTML pasted into it becomes Markdown (`htmlToMarkdown`).
+
+### The text keeps its place (BTN-2233)
+
+- **Across**: the editor's box stands out of the column by its own padding and border (`--box-out` in `description.css`), so the text's left edge and its line breaks are the view's. Change the padding and the border together with it.
+- **Down**: `useDescriptionSwap` owns the move between the view and the editor. Call `before()` right before the swap; it glides the text and what is under the section by margins, from where they stood. A text cut by the box's own scroll does not glide. On the way back it returns the card's scroll and the focus to "Edit".
+- **No loader on opening**: the editor's chunk loads as "Edit" is pointed at, pressed or focused, and the editor opens in a transition, so the text stays until it is ready. A loader in its place collapsed the section from 405 to 160 px and threw the page up and back.
+- Text typed while a save is under way is kept: the editor closes only if nothing changed since the press.
+- **Pictures** (`CardPicture.tsx`) remember their size by address for the page's life, and hold 320 × 180 with a shimmer when it is unknown. The first load of a picture of another size still moves the text under it.
 
 ### Files in the description
 

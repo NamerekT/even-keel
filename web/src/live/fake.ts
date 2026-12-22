@@ -850,6 +850,7 @@ export function createFakeSource(search: string): LiveSource {
         notify()
         return
       }
+      if (name === 'task/ready' && params.get('card') === 'refused') throw fail('builtin.exporting', {})
       const machine = fakeMachineCommand(state, name, body)
       // A machine's accounts changed: its cards are read again, as its next snapshot makes the hub tell the page.
       if (machine !== null) setTimeout(() => network.changed(), 0)

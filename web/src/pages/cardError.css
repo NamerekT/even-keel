@@ -1,0 +1,28 @@
+/* Loaded with `CardError`, not with the card's lazy chunk: the backlog shows it before any card is opened. */
+
+/* A shut refusal is still a child of its column: it takes back the column's gap. */
+.card-error {
+  margin-top: calc(-1 * var(--error-gap, var(--space-12)));
+  transition:
+    grid-template-rows var(--motion-fold) ease-out,
+    opacity var(--motion-fold) ease-out,
+    margin-top var(--motion-fold) ease-out;
+}
+
+.card-error.ui-fold__body--open {
+  margin-top: 0;
+}
+
+.task-card__add > .card-error {
+  --error-gap: var(--space-8);
+}
+
+.task-card__draft > .card-error {
+  --error-gap: var(--space-6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-error {
+    transition: none;
+  }
+}

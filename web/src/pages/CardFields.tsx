@@ -288,7 +288,7 @@ export function LabelsField({ card, editor, roleText }: LabelsProps) {
   return (
     <div className="task-card__labels">
       {chips.length > 0 && (
-        <ul className="task-card__chips">
+        <ul className={chips.every((each) => isNew(labelKey(each.name))) ? 'task-card__chips task-card__chips--new' : 'task-card__chips'}>
           {chips.map((label) => {
             const coming = rows.adding.includes(label.name)
             const busy = coming || rows.leaving(label.name)

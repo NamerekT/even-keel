@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Notice } from '../../../src/notice/notice.js'
 import { say } from '../i18n/index.js'
 import { FoldPresence } from '../ui/Fold.js'
+import './cardError.css'
 
 /**
  * A refusal in the card or the backlog, unfolding where it stands and folding away with the next try (BTN-2233). Shut,
