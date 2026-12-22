@@ -170,7 +170,6 @@ export const profilesRu = {
       JIRA_EMAIL: 'john.doe@example.com',
     } as Record<string, string>,
     check: 'Проверить',
-    checking: 'Проверяю…',
     duplicate: (name: string) => `Эта же учётка уже в профиле «${name}»`,
     save: 'Проверить и сохранить',
     editTitle: (name: string) => `Профиль ${name}`,

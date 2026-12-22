@@ -5,6 +5,7 @@ import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { sameEmail } from '../machineSignIn.js'
 import { CheckIcon } from '../ui/icons.js'
+import { useWindowExit } from '../ui/windowExit.js'
 import { AgentIcon, type Send } from './accountParts.js'
 import '../tools/addPackage.css'
 import './accountAdd.css'
@@ -56,6 +57,7 @@ export function HubLinkDialog({ entry, title, link, route, sending, onClose }: {
   const [picked, setPicked] = useState(() => hubLinkPick(entry, options, link.now))
   const { send, sending: own, failure } = useCommand()
   const busy = sending || own
+  useWindowExit(dialog)
   useEffect(() => { dialog.current?.showModal() }, [])
   return (
     <dialog ref={dialog} className="add-package add-package--narrow" aria-labelledby={heading}

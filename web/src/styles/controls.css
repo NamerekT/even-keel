@@ -233,6 +233,17 @@ a:focus-visible {
   font-weight: 600;
 }
 
+/* The answer to the pointer and the press, over any variant's colour. After the variants: their `background` resets the image. */
+@media (hover: hover) {
+  :where(.button:not(:disabled, [aria-disabled='true'], [aria-busy='true'])):hover {
+    background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent) 0 0);
+  }
+}
+
+:where(.button:not(:disabled, [aria-disabled='true'], [aria-busy='true'])):active {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 16%, transparent) 0 0);
+}
+
 /* The icon button (docs/design/blocks.md, "Icon button"): one icon, no frame, a tint of the accent under the pointer. */
 .icon-button {
   display: inline-grid;

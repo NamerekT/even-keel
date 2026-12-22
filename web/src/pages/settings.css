@@ -494,7 +494,8 @@ textarea.settings__text[rows='5'] {
   cursor: pointer;
   transition:
     background-color var(--motion-fast),
-    border-color var(--motion-fast);
+    border-color var(--motion-fast),
+    opacity var(--motion-fast);
 }
 
 .switch__knob {
@@ -528,6 +529,17 @@ textarea.settings__text[rows='5'] {
 .switch[aria-checked='mixed'] .switch__knob {
   background: var(--accent);
   transform: translateX(8px);
+}
+
+/* The same answer as a button's (`controls.css`). */
+@media (hover: hover) {
+  .switch:not(:disabled):hover {
+    background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent) 0 0);
+  }
+}
+
+.switch:not(:disabled):active {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 16%, transparent) 0 0);
 }
 
 .switch:disabled {
@@ -857,6 +869,12 @@ textarea.settings__text[rows='5'] {
 @keyframes drawer-in {
   from {
     transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-drawer[open] {
+    animation: none;
   }
 }
 

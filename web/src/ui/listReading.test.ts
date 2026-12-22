@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { listLoaderOf, listLookOf } from './listReading.js'
+import { listLoaderOf, listLookOf, revealOption } from './listReading.js'
+
+describe('revealOption', () => {
+  const reveal = (scrollTop: number, offsetTop: number) => {
+    const list = { offsetTop: 10, clientHeight: 100, scrollTop } as HTMLElement
+    revealOption(list, { offsetTop, offsetHeight: 20 } as HTMLElement)
+    return list.scrollTop
+  }
+
+  it('leaves the list alone while the option is in sight', () => {
+    expect(reveal(40, 60)).toBe(40)
+  })
+
+  it('scrolls as little as it takes, up and down', () => {
+    expect(reveal(40, 30)).toBe(20)
+    expect(reveal(40, 150)).toBe(60)
+  })
+})
 
 describe('listLoaderOf', () => {
   it('shows the entrance at once when the values start to be read, before the phase has stepped', () => {

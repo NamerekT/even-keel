@@ -132,7 +132,7 @@
   flex: 1 1 auto;
   white-space: nowrap;
   border-color: var(--border);
-  background: var(--surface-muted);
+  background-color: var(--surface-muted);
 }
 
 .toast .toast__action:hover {

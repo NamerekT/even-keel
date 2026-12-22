@@ -15,7 +15,11 @@ export function usePopover() {
       if (!rootRef.current?.contains(event.target as Node) && !fromLayerAbove(rootRef.current, event.target)) setOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !fromLayerAbove(rootRef.current, event.target)) setOpen(false)
+      if (event.key !== 'Escape' || fromLayerAbove(rootRef.current, event.target)) return
+      // The focus inside goes back to the button, else it is lost with the popover.
+      const root = rootRef.current
+      if (root?.contains(document.activeElement)) root.querySelector<HTMLElement>('[aria-expanded="true"]')?.focus({ preventScroll: true })
+      setOpen(false)
     }
     document.addEventListener('pointerdown', onPointer)
     document.addEventListener('keydown', onKey)

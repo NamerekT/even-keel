@@ -20,7 +20,6 @@ export const stateDbEn: typeof stateDbRu = {
   changeNote: 'Only the address, the user or the password of the same database. Even Keel checks it and restarts.',
   move: 'Check and move',
   change: 'Check and restart',
-  checking: 'Checking…',
   backNote: 'Going back to the built-in database is done by hand: the copy in the folder is as old as the move.',
   backGuide: 'How to go back',
   cancel: 'Cancel',

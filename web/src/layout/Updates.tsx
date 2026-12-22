@@ -13,6 +13,7 @@ import { CodeBlock } from '../ui/CodeBlock.js'
 import { CloseIcon } from '../ui/icons.js'
 import { ProjectLinks } from '../ui/ProjectLinks.js'
 import { Toast, ToastPresence } from '../ui/Toast.js'
+import { useWindowExit } from '../ui/windowExit.js'
 import '../tools/addPackage.css'
 import '../ui/markdown.css'
 import './updates.css'
@@ -209,6 +210,7 @@ function UpdateDialog({ updates }: { updates: UpdatesView }) {
   const { current, available, notes, source, blocked, previous, progress, result } = updates
   const busy = sending || progress !== null
 
+  useWindowExit(dialog)
   useEffect(() => {
     if (dialog.current?.open === false) dialog.current.showModal()
   })

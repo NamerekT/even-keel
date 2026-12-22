@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import '../tools/addPackage.css'
 import { useBackdropClose } from './backdrop.js'
+import { FoldPresence } from './Fold.js'
 
 interface ConfirmProps {
   title: string
@@ -50,7 +51,7 @@ export function ConfirmDialog({ title, question, confirm, cancel, busy, failure,
         <div className="add-package__body">
           <p className="add-package__question">{question}</p>
         </div>
-        {failure !== undefined && <p role="alert" className="notice notice--error add-package__failure">{failure}</p>}
+        <FoldPresence>{failure !== undefined && <p role="alert" className="notice notice--error add-package__failure">{failure}</p>}</FoldPresence>
         <footer className="add-package__foot">
           <span className="add-package__spacer" />
           <button type="button" className="button" disabled={busy} onClick={onClose}>

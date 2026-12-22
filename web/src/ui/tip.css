@@ -38,6 +38,13 @@
   white-space: normal;
   /* The popover sits inside its anchor in the DOM: a pointer over it would keep the anchor hovered and the tip open. */
   pointer-events: none;
+  animation: fade-in var(--motion-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tip {
+    animation: none;
+  }
 }
 
 .tip__head {

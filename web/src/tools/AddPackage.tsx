@@ -11,6 +11,7 @@ import type { StripLine } from '../ui/fieldStripFit.js'
 import { CloseIcon, PlugIcon, PlusIcon, ServerIcon } from '../ui/icons.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
 import { Select } from '../ui/Select.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { addablePlugins } from './packageGroups.js'
 import { serverEntry, serverPairs, type Transport } from './packageView.js'
 import './addPackage.css'
@@ -54,6 +55,8 @@ function AddDialog({ view, projects, initial, onClose }: { view: PackagesView; p
   const [asking, setAsking] = useState(initial !== undefined && view.marketplace?.known === false &&
     state?.account.accounts.some((entry) => entry.agent === 'claude') === true)
   const title = useId()
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, asking ? 'asking' : kind)
 
   useEffect(() => {
     if (dialog.current?.open === false) dialog.current.showModal()
@@ -76,7 +79,7 @@ function AddDialog({ view, projects, initial, onClose }: { view: PackagesView; p
       }}
       {...backdrop}
     >
-      <div className="add-package__frame">
+      <div ref={frame} className="add-package__frame add-package__frame--steps">
         <header className="add-package__head">
           <h2 id={title} className="add-package__title">
             {asking ? t.packages.marketplaceAsk : kind === null ? t.packages.addOpen : t.packages.addKind[kind].title}

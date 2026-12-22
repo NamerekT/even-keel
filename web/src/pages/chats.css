@@ -701,16 +701,13 @@
   -webkit-line-clamp: 5;
 }
 
-/* The "?" of the main button is part of it: the same fill, a thin line between. */
+/* The "?" of the main button is part of it: the same fill, a thin line between. `background-color`: the shorthand would
+   drop the tint under the pointer (`controls.css`). */
 .renew-chat .renew-chat__go .button-with-tip__trigger {
   border-color: var(--accent);
-  background: var(--accent);
+  background-color: var(--accent);
   box-shadow: inset 1px 0 0 color-mix(in srgb, var(--surface) 35%, transparent);
   color: var(--surface);
-}
-
-.renew-chat .renew-chat__go .button-with-tip__trigger:hover {
-  background: color-mix(in srgb, var(--accent) 85%, var(--fg));
 }
 
 @media (max-width: 760px) {

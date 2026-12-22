@@ -614,7 +614,7 @@ function leftText(left: NonNullable<TaskSession['left']>): string {
 function SessionWindow({ row, live, scale, task, onClose }: { row: TaskSession; live: boolean; scale: ContextScale; task: WindowTask; onClose: () => void }) {
   const { session, state } = useLive()
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const backdrop = useBackdropClose(dialogRef, () => dialogRef.current?.close())
+  const backdrop = useBackdropClose(dialogRef, onClose)
   const [record, setRecord] = useState<SessionRecord | null | undefined>(undefined)
   const [error, setError] = useState<Notice | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -656,7 +656,12 @@ function SessionWindow({ row, live, scale, task, onClose }: { row: TaskSession; 
       ref={dialogRef}
       className="session-window"
       aria-label={t.session.dialog(row.sessionId.slice(0, 8))}
-      onClose={onClose}
+      onCancel={(event) => {
+        // A file field's own `cancel` bubbles up here.
+        if (event.target !== event.currentTarget) return
+        event.preventDefault()
+        onClose()
+      }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') event.stopPropagation()
       }}
@@ -669,7 +674,7 @@ function SessionWindow({ row, live, scale, task, onClose }: { row: TaskSession; 
             <span className="panel__title">{launchText(row)}</span>
             <AccountTag account={account} agent={record?.agent ?? row.agent ?? state?.sessions.find((session) => session.sessionId === row.sessionId)?.agent} />
           </h2>
-          <button type="button" className="panel__close" aria-label={t.session.closeDialog} onClick={() => dialogRef.current?.close()}>
+          <button type="button" className="panel__close" aria-label={t.session.closeDialog} onClick={onClose}>
             <CloseIcon />
           </button>
         </header>

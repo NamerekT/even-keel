@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n/index.js'
 import { CheckIcon } from './icons.js'
 import { keepBeside } from './keepBeside.js'
-import { listLoaderOf, listLookOf, useListGlide } from './listReading.js'
+import { listLoaderOf, listLookOf, revealOption, useListGlide } from './listReading.js'
 import { Loader } from './Loader.js'
 import { useLoader } from './loaderPhase.js'
 import { place } from './Select.js'
@@ -61,6 +61,8 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
   const list = useRef<HTMLUListElement>(null)
   // A press that focuses the field: its release would drop the selection the focus made.
   const focusing = useRef(false)
+  // The option under the pointer is in sight: scrolling to it would slide the list under the mouse.
+  const pointed = useRef(false)
   // A modal <dialog> makes everything outside it inert, so a list in the body would show but take no clicks.
   const [host, setHost] = useState<HTMLElement | null>(null)
   const listId = useId()
@@ -95,15 +97,19 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
 
   useListGlide(popup, look, (element) => field.current !== null && place(element, field.current.getBoundingClientRect()))
 
-  // Only the list scrolls to the active option: `scrollIntoView` would scroll the page too, and that closes the list.
   useEffect(() => {
+    const byPointer = pointed.current
+    pointed.current = false
     const box = list.current
     const item = box?.children[active]
-    if (!listed || box === null || !(item instanceof HTMLElement)) return
-    const top = item.offsetTop - box.offsetTop
-    if (top < box.scrollTop) box.scrollTop = top
-    else if (top + item.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top + item.offsetHeight - box.clientHeight
+    if (listed && !byPointer && box !== null && item instanceof HTMLElement) revealOption(box, item)
   }, [listed, active])
+
+  const point = (index: number) => {
+    if (index === active) return
+    pointed.current = true
+    setActive(index)
+  }
 
   const show = () => {
     setTyped(null)
@@ -208,7 +214,7 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
                     data-active={index === active}
                     // The focus stays in the field, whose keys drive the list.
                     onPointerDown={(event) => event.preventDefault()}
-                    onPointerMove={() => index !== active && setActive(index)}
+                    onPointerMove={() => point(index)}
                     onClick={() => pick(index)}
                   >
                     <span className="select__label">

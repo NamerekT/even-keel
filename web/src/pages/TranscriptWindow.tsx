@@ -192,7 +192,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     shutHere.current = true
     dialogRef.current?.close()
   }
-  const backdrop = useBackdropClose(dialogRef, shut)
+  const backdrop = useBackdropClose(dialogRef, shut, { exit: false })
   const listRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const composerRef = useRef<ComposerHandle>(null)

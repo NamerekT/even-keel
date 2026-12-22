@@ -334,8 +334,8 @@ function FieldsStep({ kind, profile, stress, host, onBack, onGitlab, onClose, on
         <button type="button" className="button" disabled={busy} onClick={() => void run(check)}>
           {t.profiles.check}
         </button>
-        <button type="submit" className="button button--primary" disabled={busy}>
-          {busy ? t.profiles.checking : t.profiles.save}
+        <button type="submit" className="button button--primary" disabled={busy} aria-busy={busy || undefined}>
+          {t.profiles.save}
         </button>
       </footer>
     </form>

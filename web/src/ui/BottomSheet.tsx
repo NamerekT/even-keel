@@ -25,7 +25,7 @@ export function BottomSheet({
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const leave = useSheetMotion(dialog, onClose)
-  const backdrop = useBackdropClose(dialog, leave)
+  const backdrop = useBackdropClose(dialog, leave, { exit: false })
   useEffect(() => {
     dialog.current?.showModal()
   }, [])

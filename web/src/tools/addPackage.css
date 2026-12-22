@@ -35,6 +35,11 @@
   max-height: calc(100dvh - 66px);
 }
 
+/* A dialog of steps glides to the next one's height (useHeightGlide). */
+.add-package__frame--steps {
+  transition: height var(--motion-appear) ease-out;
+}
+
 .add-package__head {
   display: flex;
   align-items: center;

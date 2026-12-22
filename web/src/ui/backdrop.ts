@@ -1,4 +1,5 @@
 import { useRef, type RefObject } from 'react'
+import { useWindowExit } from './windowExit.js'
 
 export interface BackdropEvent {
   target: EventTarget | null
@@ -27,9 +28,20 @@ export function backdropHandlers(pressed: { current: boolean }, isBackdrop: (tar
   }
 }
 
-/** The handlers of `backdropHandlers` for a `<dialog>`: its own box is the backdrop, `also` adds more of it. */
-export function useBackdropClose(dialog: RefObject<HTMLElement | null>, close: () => void, also?: (target: Element) => boolean) {
+interface BackdropOptions {
+  /** More of the window that counts as its backdrop. */
+  also?: (target: Element) => boolean
+  /** `false` for a window with a way out of its own. */
+  exit?: boolean
+}
+
+/**
+ * The handlers of `backdropHandlers` for a `<dialog>`, whose own box is the backdrop. The window fades out as it goes
+ * away (`useWindowExit`), whatever closes it.
+ */
+export function useBackdropClose(dialog: RefObject<HTMLElement | null>, close: () => void, { also, exit = true }: BackdropOptions = {}) {
   const pressed = useRef(false)
+  useWindowExit(dialog, exit)
   const isBackdrop = (target: EventTarget | null) =>
     target !== null && (target === dialog.current || (also !== undefined && target instanceof Element && also(target)))
   return backdropHandlers(pressed, isBackdrop, close)

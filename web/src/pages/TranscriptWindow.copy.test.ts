@@ -183,7 +183,7 @@ it('a handoff to a new session starts the feed anew, closes the picture on view 
   await act(async () => void foot.onSent({ kind: 'prompt', at: at(5), text: 'Go on' }, [], false))
   records.next = null
   await show('next')
-  expect(host.querySelector('.viewer')).toBeNull()
+  expect(host.querySelector('.viewer:not([data-window-leaving])')).toBeNull()
   await settle()
   expect(texts()).toEqual([])
   expect(host.textContent).toContain(t.session.notFound)

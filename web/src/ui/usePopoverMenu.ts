@@ -2,9 +2,19 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { keepBeside } from './keepBeside.js'
 import { fromLayerAbove } from './layers.js'
 
+/** The item a key moves to from item `at` (-1 — none) of `count`: arrows go round, Home and End to the edges; `undefined` — not a key of the menu. */
+export function menuStep(key: string, at: number, count: number): number | undefined {
+  if (count === 0) return undefined
+  if (key === 'ArrowDown') return (at + 1) % count
+  if (key === 'ArrowUp') return at <= 0 ? count - 1 : at - 1
+  if (key === 'Home') return 0
+  return key === 'End' ? count - 1 : undefined
+}
+
 /**
  * A menu in a popover under its button: it opens placed by `place`, focuses its first live item (a button or a link), closes on a pointer
- * outside its root, as its button is scrolled away (`keepBeside`), on Tab and on Escape (back to the button), and moves between items by arrows.
+ * outside its root, as its button is scrolled away (`keepBeside`), on Tab and on Escape, and moves between items by `menuStep`. However it
+ * closes, a focus it held goes back to the button.
  */
 export function usePopoverMenu<Menu extends HTMLElement>(place: (menu: HTMLElement, at: DOMRect) => void) {
   const [open, setOpen] = useState(false)
@@ -29,6 +39,9 @@ export function usePopoverMenu<Menu extends HTMLElement>(place: (menu: HTMLEleme
       document.removeEventListener('pointerdown', away)
       leave()
       if (element.matches(':popover-open')) element.hidePopover()
+      // React has taken the items out by now, and the focus with them: the browser's own way back finds nothing to return.
+      const focused = document.activeElement
+      if (focused === null || focused === document.body || element.contains(focused)) owner.focus({ preventScroll: true })
     }
     // One `place` per opening: it is a plain function of the caller, new on every render.
   }, [open])
@@ -39,15 +52,14 @@ export function usePopoverMenu<Menu extends HTMLElement>(place: (menu: HTMLEleme
       // A drawer around would take the same Escape as its own close.
       event.stopPropagation()
       setOpen(false)
-      button.current?.focus()
     } else if (event.key === 'Tab') {
       setOpen(false)
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
+    } else {
       const items = [...(menu.current?.querySelectorAll<HTMLElement>('button, a[href]') ?? [])]
-      const at = items.findIndex((item) => item === document.activeElement)
-      const next = at + (event.key === 'ArrowDown' ? 1 : -1)
-      items[(next + items.length) % items.length]?.focus()
+      const next = menuStep(event.key, items.findIndex((item) => item === document.activeElement), items.length)
+      if (next === undefined) return
+      event.preventDefault()
+      items[next]!.focus()
     }
   }
 

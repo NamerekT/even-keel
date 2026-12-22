@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react'
 import type { AccountEntry } from '../../../src/account/model.js'
 import { CODEX } from '../../../src/codex/name.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
+import type { EvenKeelState, MachineSignIn } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
@@ -12,6 +13,7 @@ import { MachineLabels } from '../ui/MachineLabel.js'
 import { Tipped } from '../ui/Tipped.js'
 import { LOGIN_FOCUS, LoginSteps, type Send } from './accountParts.js'
 import { CloseIcon } from '../ui/icons.js'
+import { useWindowExit } from '../ui/windowExit.js'
 import '../tools/addPackage.css'
 import './machineAccounts.css'
 
@@ -80,19 +82,23 @@ export function SessionsOnly({ email, send, sending }: { email: string | null; s
  */
 export function MachineLoginDialog() {
   const { state } = useLive()
+  const machine = machineLogin(state?.machineSignIns)
+  if (state === null || machine?.login == null) return null
+  return <MachineLogin state={state} machine={machine} login={machine.login} />
+}
+
+function MachineLogin({ state, machine, login }: { state: EvenKeelState; machine: MachineSignIn; login: NonNullable<MachineSignIn['login']> }) {
   const { send, sending, failure } = useCommand()
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useId()
-  const machine = machineLogin(state?.machineSignIns)
 
+  useWindowExit(dialog)
   useEffect(() => {
     if (dialog.current?.open !== false) return
     dialog.current.showModal()
     dialog.current.querySelector<HTMLElement>(LOGIN_FOCUS)?.focus()
   })
 
-  if (state === null || machine?.login == null) return null
-  const { login } = machine
   const remote = machineSend(machine.machine, send)
   const facts = machineLoginFacts(machine, state)
   const cancel = () => void remote('account/cancel')

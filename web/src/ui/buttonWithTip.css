@@ -39,10 +39,6 @@
   margin: 0;
 }
 
-.button-with-tip .button-with-tip__trigger:hover {
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
-
 /* A busy pair (BTN-2046). No overlay: the "?" keeps its slot, fill and edge; only its icon slides out right and fades,
    clipped by the button, and the divider goes. It waits --motion-fast like the spinner and the label's fade, so a quick
    answer moves nothing; the way back has no wait. `ButtonWithTip` takes the "?" out of reach and closes its tip. */

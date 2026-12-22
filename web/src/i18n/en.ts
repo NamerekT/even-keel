@@ -604,7 +604,6 @@ export const en: Messages = {
     writerPassword: 'Writer password (tally_writer)',
     passwordKept: 'set — blank keeps it',
     save: 'Check and save',
-    checking: 'Checking…',
     apply: 'Apply',
     back: 'Back',
     where: 'Where stats are written',
