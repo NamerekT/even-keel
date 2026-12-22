@@ -454,19 +454,21 @@ function ReportCard({ state, page, now, reload }: { state: EvenKeelState; page: 
           </Fact>
         )}
       </FactList>
-      {page.online && (about.git !== null || offersUpdate(page)) && (
-        <div className="machine-page__report-actions">
-          {about.git !== null && (
-            <IdentityButton
-              className="button button--small"
-              label={about.gitUser ? text.gitChange : text.gitSet}
-              machine={{ id: page.id, name: page.name, gitName: about.gitName, gitEmail: about.gitEmail }}
-              onSaved={reload}
-            />
-          )}
-          {offersUpdate(page) && <UpdateButton machine={page.id} reload={reload} />}
-        </div>
-      )}
+      <FoldSlot>
+        {page.online && (about.git !== null || offersUpdate(page)) && (
+          <div className="machine-page__report-actions">
+            {about.git !== null && (
+              <IdentityButton
+                className="button button--small"
+                label={about.gitUser ? text.gitChange : text.gitSet}
+                machine={{ id: page.id, name: page.name, gitName: about.gitName, gitEmail: about.gitEmail }}
+                onSaved={reload}
+              />
+            )}
+            {offersUpdate(page) && <UpdateButton machine={page.id} reload={reload} />}
+          </div>
+        )}
+      </FoldSlot>
     </Card>
   )
 }

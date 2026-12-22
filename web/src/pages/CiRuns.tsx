@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { isOwnName } from '../../../src/chain/fix.js'
 import type { FixEpisode } from '../../../src/chain/launches.js'
@@ -25,6 +25,7 @@ import { issueLink } from '../state.js'
 import { Fold, FoldBody, FoldPresence, FoldSlot } from '../ui/Fold.js'
 import { ClockIcon } from '../ui/icons.js'
 import { pressBlock, pressKey } from '../ui/press.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 
 const SHORT_SHA = 7
 export const short = (commit: string) => commit.slice(0, SHORT_SHA)
@@ -65,19 +66,18 @@ function waitText(busy: BusyRunner | undefined): string {
   return busy === undefined ? t.ci.status.queued : t.ci.busy(busy.repository, busy.number)
 }
 
-/**
- * The push: its commit's title, commit, event, tasks, and the state and time of the run the verdict waits for longest.
- * A push of one workflow keeps that run's number and jobs in the block; one of several has a row per workflow (BTN-828).
- */
-export function Push({
-  current,
-  brought,
-  busy,
-  now,
-  urls,
-  fixes,
-  hold,
-}: {
+/** The push of a branch: another push is another block with its own folds, and the panel glides to its height (BTN-2236). */
+export function Push(props: PushProps) {
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, props.current.commit)
+  return (
+    <div ref={frame} className="ci__push">
+      <PushBlock key={props.current.commit} {...props} />
+    </div>
+  )
+}
+
+interface PushProps {
   current: CurrentRun
   /** The commits the push brought, merges left out (BTN-1586); absent — unknown. */
   brought: string[] | undefined
@@ -87,7 +87,13 @@ export function Push({
   fixes: Fixes
   /** The chain's wait on this push, under its commit line. */
   hold: ReactNode
-}) {
+}
+
+/**
+ * Its commit's title, commit, event, tasks, and the state and time of the run the verdict waits for longest.
+ * A push of one workflow keeps that run's number and jobs in the block; one of several has a row per workflow (BTN-828).
+ */
+function PushBlock({ current, brought, busy, now, urls, fixes, hold }: PushProps) {
   const { search } = useLocation()
   const runs = runsOf(current)
   const lead = leadRun(runs, now)
@@ -123,31 +129,33 @@ export function Push({
       </div>
       <FoldSlot>{single !== null && status === 'notTaken' && <p className="ci__state">{t.ci.notTaken}</p>}</FoldSlot>
       <FoldSlot>{hold}</FoldSlot>
-      {(tasks.length > 0 || fixed) && (
-        <p className="ci__tasks">
-          <span className="ci__label">{t.ci.tasks}</span>
-          {fixed &&
-            (fix === undefined ? (
-              <span className="ci__fix">{t.ci.fixTask}</span>
-            ) : (
-              <Link className="ci__fix" to={{ search, hash: fix.id }} title={t.ci.fixTaskTitle}>
-                {t.ci.fixTask}
-              </Link>
-            ))}
-          {tasks.map((task) => {
-            const href = issueLink(urls, task)
-            return href === null ? (
-              <span key={task} className="ci__key">
-                {task}
-              </span>
-            ) : (
-              <a key={task} className="ci__key" href={href} target="_blank" rel="noreferrer">
-                {task}
-              </a>
-            )
-          })}
-        </p>
-      )}
+      <FoldSlot>
+        {(tasks.length > 0 || fixed) && (
+          <p className="ci__tasks">
+            <span className="ci__label">{t.ci.tasks}</span>
+            {fixed &&
+              (fix === undefined ? (
+                <span className="ci__fix">{t.ci.fixTask}</span>
+              ) : (
+                <Link className="ci__fix" to={{ search, hash: fix.id }} title={t.ci.fixTaskTitle}>
+                  {t.ci.fixTask}
+                </Link>
+              ))}
+            {tasks.map((task) => {
+              const href = issueLink(urls, task)
+              return href === null ? (
+                <span key={task} className="ci__key">
+                  {task}
+                </span>
+              ) : (
+                <a key={task} className="ci__key" href={href} target="_blank" rel="noreferrer">
+                  {task}
+                </a>
+              )
+            })}
+          </p>
+        )}
+      </FoldSlot>
       {single !== null ? <Jobs jobs={single.jobs} run={single.run} now={now} /> : <Workflows runs={current.runs} busy={busy} now={now} />}
     </div>
   )

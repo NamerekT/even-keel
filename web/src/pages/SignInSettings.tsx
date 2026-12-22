@@ -8,6 +8,7 @@ import { useNow } from '../layout/useNow.js'
 import { useLive } from '../live/context.js'
 import { Band } from '../ui/blocks.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
+import { FoldRows, FoldSlot } from '../ui/Fold.js'
 import { PlusIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -93,29 +94,32 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
 
   return (
     <>
-      {view !== null && !view.keySet && !view.signInOn && (
-        <Band
-          tone="warn"
-          action={
-            <button type="button" className="button button--small" disabled={busy} onClick={() => void invite()}>
-              {t.signIn.invite}
-            </button>
-          }
-        >
-          {t.signIn.unprotected}
-        </Band>
-      )}
+      <FoldSlot>
+        {view !== null && !view.keySet && !view.signInOn && (
+          <Band
+            tone="warn"
+            action={
+              <button type="button" className="button button--small" disabled={busy} onClick={() => void invite()}>
+                {t.signIn.invite}
+              </button>
+            }
+          >
+            {t.signIn.unprotected}
+          </Band>
+        )}
+      </FoldSlot>
       {addresses}
       <Loading busy={view === null && failure === null} label={t.signIn.reading} fit="block">
         {view !== null && (
           <>
             <Section title={t.signIn.passkeys} hint={t.signIn.passkeysHint}>
-              {view.passkeys.length === 0 ? (
-                <p className="sign-ins__empty">{t.signIn.passkeysEmpty}</p>
-              ) : (
-                <ul className="sign-ins">
-                  {view.passkeys.map((passkey) => (
-                    <li key={passkey.id} className="sign-ins__row">
+              <FoldSlot>{view.passkeys.length === 0 && <p className="sign-ins__empty">{t.signIn.passkeysEmpty}</p>}</FoldSlot>
+              <FoldRows
+                className="sign-ins"
+                items={view.passkeys.map((passkey) => ({
+                  key: passkey.id,
+                  children: (
+                    <div className="sign-ins__row">
                       <span className="sign-ins__main">
                         <span className="sign-ins__name">{passkey.name}</span>
                         <bdi className="sign-ins__from" dir="ltr">
@@ -130,10 +134,10 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
                           {t.signIn.remove}
                         </button>
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                    </div>
+                  ),
+                }))}
+              />
               {openedByIp() ? (
                 <p className="sign-ins__empty">{t.signIn.noPasskeyByIp}</p>
               ) : (
@@ -149,15 +153,18 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
               )}
             </Section>
             <Section title={t.signIn.devices} hint={t.signIn.devicesHint}>
-              {view.devices.length === 0 ? (
-                <p className="sign-ins__empty">{t.signIn.devicesEmpty}</p>
-              ) : (
-                <ul className="sign-ins">
-                  {[...(shown.here === null ? [] : [shown.here]), ...shown.rows].map((device) => {
-                    const here = device === shown.here
-                    const seen = device.seenAt ?? device.createdAt
-                    return (
-                      <li key={device.id} className="sign-ins__row">
+              <FoldSlot>{view.devices.length === 0 && <p className="sign-ins__empty">{t.signIn.devicesEmpty}</p>}</FoldSlot>
+              {/* Another page of the list is another list: its rows change at once, not one by one. */}
+              <FoldRows
+                key={shown.page}
+                className="sign-ins"
+                items={[...(shown.here === null ? [] : [shown.here]), ...shown.rows].map((device) => {
+                  const here = device === shown.here
+                  const seen = device.seenAt ?? device.createdAt
+                  return {
+                    key: device.id,
+                    children: (
+                      <div className="sign-ins__row">
                         <span className="sign-ins__main">
                           <span className="sign-ins__name">
                             {device.device}
@@ -181,11 +188,11 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
                             </button>
                           )}
                         </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
+                      </div>
+                    ),
+                  }
+                })}
+              />
               {shown.pages > 1 && (
                 <nav className="sign-ins__pager" aria-label={t.signIn.devices}>
                   <span>{t.signIn.devicesPage(shown.page + 1, shown.pages)}</span>
@@ -206,10 +213,12 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
                   </span>
                 </nav>
               )}
-              {view.signedOutIdle.length > 0 && (
-                <ul className="sign-ins">
-                  {view.signedOutIdle.map((gone) => (
-                    <li key={gone.id} className="sign-ins__row sign-ins__row--gone">
+              <FoldRows
+                className="sign-ins"
+                items={view.signedOutIdle.map((gone) => ({
+                  key: gone.id,
+                  children: (
+                    <div className="sign-ins__row sign-ins__row--gone">
                       <span className="sign-ins__main">
                         <span className="sign-ins__name">
                           {gone.device}
@@ -226,14 +235,16 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
                           <span className="sign-ins__when">{t.signIn.idleSignedOut(formatStamp(gone.signedOutAt, now))}</span>
                         </Tipped>
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {invites.length > 0 && (
-                <ul className="sign-ins">
-                  {invites.map((each) => (
-                    <li key={each.id} className="sign-ins__row">
+                    </div>
+                  ),
+                }))}
+              />
+              <FoldRows
+                className="sign-ins"
+                items={invites.map((each) => ({
+                  key: each.id,
+                  children: (
+                    <div className="sign-ins__row">
                       <span className="sign-ins__main">
                         <span className="sign-ins__name">
                           {t.signIn.inviteRow}
@@ -259,10 +270,10 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
                           {t.signIn.inviteCancel}
                         </button>
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                    </div>
+                  ),
+                }))}
+              />
               <div className="sign-ins__actions">
                 <button type="button" className="button" disabled={busy} onClick={() => void invite()}>
                   <PlusIcon />
@@ -283,7 +294,7 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
           </>
         )}
       </Loading>
-      <FieldNote error={failure} />
+      <FoldSlot>{failure !== null && <FieldNote error={failure} />}</FoldSlot>
       {invitation.dialog(view === null ? undefined : invites, busy)}
       <Section title={t.signIn.ownerKey}>
         {view !== null && !view.keySet && view.signInOn && (

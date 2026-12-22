@@ -3,7 +3,7 @@ import { act, createElement, Fragment } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FoldBody, FoldList, FoldPresence, FoldSlot } from './Fold.js'
+import { FoldBody, FoldList, FoldPresence, FoldRows, FoldSlot } from './Fold.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
@@ -133,5 +133,20 @@ describe('FoldList', () => {
     await list()
     await list('a')
     expect(grown).toEqual(['a'])
+  })
+})
+
+describe('FoldRows', () => {
+  const rows = (...keys: string[]) => createElement(FoldRows, { items: keys.map((key) => ({ key, children: key })), className: 'names' })
+
+  it('is a list whose only children are its items, and nothing while there are none (BTN-2236)', async () => {
+    await act(async () => root.render(rows('a', 'b')))
+    const list = host.querySelector('ul.names')!
+    expect([...list.children].map((each) => each.tagName)).toEqual(['LI', 'LI'])
+    expect(list.textContent).toBe('ab')
+    await act(async () => root.render(rows('b')))
+    expect(host.querySelector('ul.names')!.textContent).toBe('b')
+    await act(async () => root.render(rows()))
+    expect(host.querySelector('ul')).toBeNull()
   })
 })

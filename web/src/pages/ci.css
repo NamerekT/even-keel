@@ -423,6 +423,15 @@
   overflow-wrap: anywhere;
 }
 
+/* Another push's block is of another height: the panel glides to it (`useHeightGlide`). */
+.ci__push {
+  transition: height var(--motion-fold) ease-out;
+}
+
+.ci__push[data-gliding] {
+  overflow: clip;
+}
+
 .ci__block {
   --fold-gap: var(--space-6);
   display: flex;
