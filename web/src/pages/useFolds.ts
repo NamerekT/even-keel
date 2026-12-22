@@ -182,17 +182,29 @@ export function useMilestoneFold({ listRef, view, sections, onReveal, onFold }: 
   }
 }
 
-/** A section opened for a ghost has no "add" row; the row that comes with the landed task is uncovered, not put in at once. */
-export function useLandedAdd(listRef: RefObject<HTMLElement | null>): void {
-  const ghosts = useRef<Element[]>([])
+/**
+ * The motion of a milestone that is open only for a ghost: it slides open with the ghost and shut as the ghost goes. It has
+ * no "add" row; the one that comes with the landed task is uncovered, not put in at once.
+ */
+export function useGhostSections(listRef: RefObject<HTMLElement | null>): void {
+  /** The sections of the last render, and whether each was on its way out. */
+  const was = useRef(new Map<HTMLElement, boolean>())
 
   useLayoutEffect(() => {
-    for (const section of ghosts.current) {
-      if (!section.isConnected || section.matches('.chain__section--ghost')) continue
+    const before = was.current
+    was.current = new Map()
+    for (const section of listRef.current?.querySelectorAll<HTMLElement>('.chain__section--ghost') ?? []) {
+      const gone = section.matches('.chain__section--gone')
+      was.current.set(section, gone)
+      const room = section.offsetHeight + SECTION_GAP
+      if (!before.has(section)) slide(section, { edge: 'bottom', added: room })
+      else if (gone !== before.get(section)) slide(section, { edge: 'bottom', hide: gone ? room : 0 })
+    }
+    for (const section of before.keys()) {
+      if (!section.isConnected || was.current.has(section)) continue
       const add = section.querySelector<HTMLElement>('.chain__add')
       if (add !== null) slide(add, { edge: 'bottom', added: add.offsetHeight + ROWS_GAP })
     }
-    ghosts.current = [...(listRef.current?.querySelectorAll('.chain__section--ghost') ?? [])]
   })
 }
 

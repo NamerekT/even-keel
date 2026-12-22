@@ -101,6 +101,12 @@
   animation: action-close var(--motion-step) ease-out both;
 }
 
+/* While the fill's transition runs, WebKit holds the field at its full height, whatever the animation says. */
+.chain .block__now:not(.block__now--still),
+.chain .block__now.block__now--closing {
+  transition: none;
+}
+
 .chain .block__action {
   --screen-glyph: var(--lamp-working);
   position: relative;

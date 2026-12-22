@@ -425,10 +425,12 @@
   background: color-mix(in srgb, var(--accent) 8%, var(--surface));
 }
 
-/* The ghost and a milestone it unfolds grow open and fold shut, so the chain under them slides instead of jumping. */
+/*
+ * The ghost grows open and folds shut, so the chain under it slides instead of jumping. A milestone it unfolds is slid by
+ * `useGhostSections` with the ghost whole in it: WebKit and Firefox do not animate to an auto height.
+ */
 
-.chain .block.block--ghost,
-.chain__section--ghost {
+.chain .block.block--ghost {
   interpolate-size: allow-keywords;
   transition:
     height 0.25s ease,
@@ -445,8 +447,11 @@
 }
 
 .chain__section--ghost {
-  min-height: 0;
-  clip-path: inset(0 -40px);
+  transition: opacity 0.25s ease;
+}
+
+.chain .chain__section--ghost .block--ghost {
+  transition: none;
 }
 
 .chain .block.block--ghost-out {
@@ -466,8 +471,6 @@
 }
 
 .chain__section--gone {
-  height: 0;
-  margin-top: -18px;
   opacity: 0;
 }
 
@@ -489,8 +492,6 @@
   }
 
   .chain__section--ghost {
-    height: 0;
-    margin-top: -18px;
     opacity: 0;
   }
 }

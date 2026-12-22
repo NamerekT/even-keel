@@ -33,7 +33,8 @@ import type { Arrival } from './useArrival.js'
 import { useLockedEntry } from './useLockedEntry.js'
 import { useChainDrag, type ChainDrag, type Landing } from './useChainDrag.js'
 import { useChainMotion, useSwitched } from './useChainMotion.js'
-import { useLandedAdd, useMilestoneFold, useMoreRows } from './useFolds.js'
+import { useGhostSections, useMilestoneFold, useMoreRows } from './useFolds.js'
+import { useKeptScroll } from './useKeptScroll.js'
 import { useRevealed } from './useRevealed.js'
 import { useStopChoice } from './useStopChoice.js'
 import { useStopSlide } from './useStopSlide.js'
@@ -228,7 +229,7 @@ export function ChainList(props: Props) {
     onFold: (index) => foldMilestones(index - view.fixed),
   })
   const rowsMotion = useMoreRows()
-  useLandedAdd(listRef)
+  useGhostSections(listRef)
 
   const dropped = useRef<string | null>(null)
   const { drag, landing, settling, dropped: justDropped, movable, held, carried, afterDrop } = useChainDrag({
@@ -255,6 +256,7 @@ export function ChainList(props: Props) {
     if (ordering.failure !== null && dropped.current !== null) chainRefusal.set({ task: dropped.current, notice: ordering.failure })
   }, [ordering.failure])
   useRowGlide(listRef, frameRef, members, glide, chainView, held, carried)
+  useKeptScroll(chainView)
 
   const gaps = stoppable ? stopGaps(ordered) : NO_GAPS
   const choice = useStopChoice(project, chain, shown)
@@ -346,7 +348,8 @@ export function ChainList(props: Props) {
                     beat={copies.get(block.id)?.beat ?? 0}
                   />
                 ) : stands(block) ? (
-                  <GhostBlock key={`ghost:${block.id}`} block={block} tier={ghostTier} leaving={leaving} />
+                  // In a milestone open only for the ghost the section folds, with the ghost whole in it.
+                  <GhostBlock key={`ghost:${block.id}`} block={block} tier={ghostTier} leaving={leaving && index < settled} />
                 ) : (
                   <Block
                     key={block.id}

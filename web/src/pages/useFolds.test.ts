@@ -3,7 +3,7 @@ import { act, createElement, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STEP_MS } from '../ui/motion.js'
-import { useArchiveFold, useLandedAdd, useMilestoneFold, useMoreRows } from './useFolds.js'
+import { useArchiveFold, useGhostSections, useMilestoneFold, useMoreRows } from './useFolds.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
@@ -49,21 +49,44 @@ const press = (id: string) => act(async () => document.getElementById(id)!.click
 const pass = (ms: number) => act(async () => vi.advanceTimersByTime(ms))
 const margins = (name: 'marginTop' | 'marginBottom') => started.map(({ node, frames }) => `${node.id} ${String(frames[0]![name])} ${String(frames[1]![name])}`)
 
-describe('useLandedAdd', () => {
-  function Landing({ ghost, add }: { ghost: boolean; add: boolean }) {
+describe('useGhostSections', () => {
+  type State = 'none' | 'ghost' | 'gone' | 'open'
+  const CLASSES = { ghost: ' chain__section--ghost', gone: ' chain__section--ghost chain__section--gone', open: '' }
+  function Landing({ state, add }: { state: State; add: boolean }) {
     const listRef = useRef<HTMLDivElement>(null)
-    useLandedAdd(listRef)
+    useGhostSections(listRef)
     return createElement(
       'div',
       { ref: listRef },
-      createElement('section', { className: `chain__section${ghost ? ' chain__section--ghost' : ''}` }, add && createElement('div', { id: 'add', className: 'chain__add' })),
+      state !== 'none' && createElement('section', { id: 'section', className: `chain__section${CLASSES[state]}` }, add && createElement('div', { id: 'add', className: 'chain__add' })),
     )
   }
-  const show = (ghost: boolean, add: boolean) => act(async () => root.render(createElement(Landing, { ghost, add })))
+  const show = (state: State | boolean, add = false) => act(async () => root.render(createElement(Landing, { state: state === true ? 'ghost' : state === false ? 'open' : state, add })))
+
+  it('slides open a milestone that came for the ghost', async () => {
+    heights.section = 159
+    await show('none')
+    await show('ghost')
+    await show('ghost')
+    expect(margins('marginBottom')).toEqual(['section -177px 0px'])
+  })
+
+  it('slides it shut as the ghost goes, and open again when the ghost is back before the end', async () => {
+    heights.section = 159
+    await show('ghost')
+    started = []
+    await show('gone')
+    await show('gone')
+    expect(margins('marginBottom')).toEqual(['section 0px -177px'])
+    started = []
+    await show('ghost')
+    expect(margins('marginBottom')).toEqual(['section 0px 0px'])
+  })
 
   it('uncovers the add row as the task takes the place of its ghost', async () => {
     heights.add = 34
     await show(true, false)
+    started = []
     await show(false, true)
     expect(margins('marginBottom')).toEqual(['add -42px 0px'])
   })
