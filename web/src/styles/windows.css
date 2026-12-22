@@ -42,6 +42,54 @@
   }
 }
 
+/* Every modal dims the page and lets it go with a fade (BTN-2231). The way out is `windowExit.ts`: the closed window
+   stays for it as a popover, from the opacity and the place it was closed at. `dialog` outweighs the backdrop of the
+   window's own sheet, which may come later. */
+dialog::backdrop {
+  animation: fade-in var(--motion-appear) ease-out;
+}
+
+dialog[data-window-leaving] {
+  pointer-events: none;
+  animation: window-out var(--motion-fast) ease-in forwards;
+}
+
+dialog[data-window-leaving]::backdrop {
+  animation: window-out-behind var(--motion-fast) ease-in forwards;
+}
+
+dialog.settings-drawer[data-leaving]::backdrop {
+  opacity: 0;
+  transition: opacity var(--motion-fast) ease-in;
+}
+
+@keyframes window-out {
+  from {
+    opacity: var(--window-from, 1);
+    transform: var(--window-at, none);
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes window-out-behind {
+  from {
+    opacity: var(--window-from, 1);
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog::backdrop {
+    animation: none;
+  }
+}
+
 @keyframes sweep {
   from {
     background-position: -60% 0;

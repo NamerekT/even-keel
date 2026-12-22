@@ -274,6 +274,6 @@
 /* The session waits for a reply: the chat button takes the colour of "waiting for a reply" in the legend. */
 .button--primary.panel__chat--waiting {
   border-color: var(--lamp-waiting);
-  background: var(--lamp-waiting);
+  background-color: var(--lamp-waiting);
   color: var(--on-bright);
 }

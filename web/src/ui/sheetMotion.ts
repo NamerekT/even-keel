@@ -30,6 +30,21 @@ function speedOf(path: Pull['path'], now: number): number {
 }
 
 /**
+ * Slides a panel off the screen to `to` from wherever it stands, then calls `gone`; at once with reduced motion. It
+ * carries `data-leaving` meanwhile. The slide holds the panel off the screen until the element goes or it is cancelled.
+ */
+export function slideOut(panel: HTMLElement, to: string, gone: (run?: Animation) => void): void {
+  if (stillMotion() || typeof panel.animate !== 'function') {
+    gone()
+    return
+  }
+  panel.dataset.leaving = ''
+  const from = panel.style.transform === '' ? 'none' : panel.style.transform
+  const run = panel.animate([{ transform: from }, { transform: to }], { duration: motionMs(panel, '--motion-fast', 150), easing: 'ease-in', fill: 'forwards' })
+  run.onfinish = () => gone(run)
+}
+
+/**
  * How a `BottomSheet` goes away: the returned `leave` slides it below the screen's edge from wherever it stands and then
  * calls `onClose`, at once with reduced motion. A finger pulls the sheet down by any part of it while it is scrolled to
  * its top: it follows the finger, closes when let go far enough or with a flick, and comes back otherwise. It carries
@@ -44,18 +59,8 @@ export function useSheetMotion(ref: RefObject<HTMLElement | null>, onClose: () =
     const sheet = ref.current
     if (leaving.current) return
     leaving.current = true
-    if (sheet === null || stillMotion() || typeof sheet.animate !== 'function') {
-      close.current()
-      return
-    }
-    sheet.dataset.leaving = ''
-    const from = sheet.style.transform === '' ? 'none' : sheet.style.transform
-    const run = sheet.animate([{ transform: from }, { transform: 'translateY(100%)' }], {
-      duration: motionMs(sheet, '--motion-fast', 150),
-      easing: 'ease-in',
-      fill: 'forwards',
-    })
-    run.onfinish = () => close.current()
+    if (sheet === null) close.current()
+    else slideOut(sheet, 'translateY(100%)', () => close.current())
   }
 
   useEffect(() => {

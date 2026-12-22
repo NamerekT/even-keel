@@ -9,6 +9,7 @@ import { noticeFixOf } from '../pages/noticeFix.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { standBeside } from '../ui/keepBeside.js'
 import { usePopoverMenu } from '../ui/usePopoverMenu.js'
+import { useWindowExit } from '../ui/windowExit.js'
 import { rolesOf } from './AccountRoles.js'
 import { removeQuestion, type Send } from './accountParts.js'
 import { HubLinkDialog, type HubLink } from './HubLinkDialog.js'
@@ -168,6 +169,7 @@ function RenameAccount({ entry, name, route, sending, onClose }: WindowProps) {
   const [text, setText] = useState(entry.name ?? '')
   const { send, sending: own, failure } = useCommand()
   const busy = sending || own
+  useWindowExit(dialog)
   useEffect(() => { dialog.current?.showModal() }, [])
   return (
     <dialog ref={dialog} className="add-package add-package--narrow" aria-labelledby={heading}

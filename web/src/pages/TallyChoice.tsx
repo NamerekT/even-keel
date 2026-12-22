@@ -129,8 +129,8 @@ export function TallyServerFields({ state, onDone, onCancel }: ServerProps) {
             {t.tally.back}
           </button>
         )}
-        <button type="submit" className="button button--primary" disabled={sending || incomplete}>
-          {sending ? t.tally.checking : t.tally.save}
+        <button type="submit" className="button button--primary" disabled={sending || incomplete} aria-busy={sending || undefined}>
+          {t.tally.save}
         </button>
       </div>
       {failure !== null && (

@@ -1,4 +1,4 @@
-import { createElement, useId, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { createElement, useId, useRef, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { opensBlock } from './press.js'
 import { useTip, type TipAlign } from './useTip.js'
 import './tip.css'
@@ -20,12 +20,14 @@ interface TippedProps {
 
 /**
  * Its children with a tip under them, closed by Escape — not the browser's `title`.
- * Pointing opens it once the pointer rests (`OPEN_DELAY_MS`), at once right after another tip; focus or a press opens it at once.
+ * Pointing opens it once the pointer rests (`OPEN_DELAY_MS`), at once right after another tip; the keyboard's focus or a press opens it at once, and a second tap of a finger shuts it.
  * Inside a pressable block (`press.ts`) the press opens the block, and with `acts` it does the button's work, so there only pointing and the keyboard's focus open the tip.
  */
 export function Tipped({ tip, focusable = false, align = 'end', inline = false, off = false, acts = false, className, children }: TippedProps) {
   const { shown, anchor, tip: tipRef, show, point, hide, close } = useTip<HTMLElement, HTMLElement>(!off, align)
   const id = useId()
+  // A finger that taps an open tip shuts it; a mouse has already opened it by pointing.
+  const tapped = useRef(false)
   const tag = inline ? 'span' : 'div'
   return createElement(
     tag,
@@ -38,11 +40,13 @@ export function Tipped({ tip, focusable = false, align = 'end', inline = false, 
       'aria-describedby': id,
       onMouseEnter: point,
       onMouseLeave: hide,
-      onFocus: (event: FocusEvent) => {
-        if (!(acts || opensBlock(event.target)) || event.target.matches(':focus-visible')) show()
-      },
+      // Only the keyboard's: a press opens it by its click, and a focus given back by a window that closed opens nothing.
+      onFocus: (event: FocusEvent) => event.target.matches(':focus-visible') && show(),
       onBlur: hide,
-      onClick: (event: MouseEvent) => (acts || opensBlock(event.target) ? close() : show()),
+      onPointerDown: (event: PointerEvent) => {
+        tapped.current = event.pointerType === 'touch' && shown
+      },
+      onClick: (event: MouseEvent) => (acts || opensBlock(event.target) || tapped.current ? close() : show()),
       onKeyDown: (event: KeyboardEvent) => {
         if (event.key !== 'Escape' || !shown) return
         event.preventDefault()

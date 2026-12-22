@@ -163,7 +163,6 @@ export const profilesEn: Messages['profiles'] = {
       JIRA_EMAIL: 'john.doe@example.com',
     } as Record<string, string>,
     check: 'Check',
-    checking: 'Checking…',
     duplicate: (name) => `The same account is already in the profile "${name}"`,
     save: 'Check and save',
     editTitle: (name) => `Profile ${name}`,

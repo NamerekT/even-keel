@@ -55,9 +55,11 @@ export function MediaViewer({ items, index, onIndex, onClose }: Props) {
   const backdrop = useBackdropClose(
     dialog,
     () => (zoomed ? zoom.reset(true) : onClose()),
-    (target) =>
-      ['viewer__figure', 'viewer__dock', 'viewer__controls'].some((name) => target.classList.contains(name)) ||
-      (!picture && target.classList.contains('viewer__stage')),
+    {
+      also: (target) =>
+        ['viewer__figure', 'viewer__dock', 'viewer__controls'].some((name) => target.classList.contains(name)) ||
+        (!picture && target.classList.contains('viewer__stage')),
+    },
   )
 
   const [back] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))

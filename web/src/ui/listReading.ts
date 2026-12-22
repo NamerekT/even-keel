@@ -23,6 +23,16 @@ export function listLookOf(open: boolean, loader: LoaderPhase | null, options: n
   return options > 0 ? 'options' : 'closed'
 }
 
+/**
+ * Scrolls the list itself, as little as it takes, to show one of its options: `scrollIntoView` would move the page too,
+ * and that closes the list. Both share one offset parent, the window of the list.
+ */
+export function revealOption(list: HTMLElement, option: HTMLElement): void {
+  const top = option.offsetTop - list.offsetTop
+  if (top < list.scrollTop) list.scrollTop = top
+  else if (top + option.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + option.offsetHeight - list.clientHeight
+}
+
 /** Longer than `--motion-appear`: past it the window gets its own size back even without `transitionend`. */
 const GUARD_MS = 600
 const GLIDING = 'select__list--glide'

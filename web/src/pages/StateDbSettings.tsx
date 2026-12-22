@@ -137,8 +137,8 @@ export function StateDbServerFields({ fields, action, busy, failure, onSubmit, o
             {t.stateDb.cancel}
           </button>
         )}
-        <button type="submit" className="button button--primary" disabled={busy || incomplete}>
-          {busy ? t.stateDb.checking : action}
+        <button type="submit" className="button button--primary" disabled={busy || incomplete} aria-busy={busy || undefined}>
+          {action}
         </button>
       </div>
       {failure !== null && (

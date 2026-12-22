@@ -378,13 +378,14 @@ a.thumb-name:hover {
   background: var(--viewer-bg);
   backdrop-filter: var(--scrim-blur);
   color: var(--viewer-fg);
-}
-
-/* Columns of minmax(0, 1fr), here and in the figure: a long name or a wide video never widens the track past the window (BTN-1899). */
-.viewer[open] {
-  display: grid;
+  /* Columns of minmax(0, 1fr), here and in the figure: a long name or a wide video never widens the track past the
+     window (BTN-1899). Not under `[open]`: the window fades away closed (`windowExit.ts`). */
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
+}
+
+.viewer[open] {
+  display: grid;
   animation: viewer-in var(--motion-appear) ease-out;
 }
 

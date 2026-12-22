@@ -614,7 +614,6 @@ export const ru = {
     writerPassword: 'Пароль писателя (tally_writer)',
     passwordKept: 'задан — пусто оставит его',
     save: 'Проверить и сохранить',
-    checking: 'Проверяю…',
     apply: 'Применить',
     back: 'Назад',
     where: 'Куда пишется статистика',

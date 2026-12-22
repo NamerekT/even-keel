@@ -24,7 +24,8 @@ export interface ChunkWaitProps {
  */
 export function ChunkWait({ size, label, onClose, onBack = onClose }: ChunkWaitProps) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const backdrop = useBackdropClose(dialog, onClose)
+  // No fade: the window it waits for takes its place in the same frame.
+  const backdrop = useBackdropClose(dialog, onClose, { exit: false })
   const escaped = useLastEscape()
 
   // Closed before the window opens, even one that opens in a layout effect: the focus goes back to the button pressed,

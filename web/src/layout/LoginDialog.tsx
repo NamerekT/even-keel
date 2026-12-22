@@ -5,6 +5,7 @@ import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { LOGIN_FOCUS, LoginSteps, loginHeading } from './accountParts.js'
 import { CloseIcon } from '../ui/icons.js'
+import { useWindowExit } from '../ui/windowExit.js'
 import '../tools/addPackage.css'
 
 /**
@@ -18,6 +19,7 @@ export function LoginDialog({ account }: { account: AccountView }) {
   const title = useId()
   const { login } = account
 
+  useWindowExit(dialog)
   useEffect(() => {
     if (dialog.current?.open !== false) return
     dialog.current.showModal()

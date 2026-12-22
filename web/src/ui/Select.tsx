@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n/index.js'
 import { CheckIcon, ChevronIcon } from './icons.js'
 import { keepBeside, standBeside } from './keepBeside.js'
-import { listLoaderOf, listLookOf, useListGlide } from './listReading.js'
+import { listLoaderOf, listLookOf, revealOption, useListGlide } from './listReading.js'
 import { fromLayerAbove } from './layers.js'
 import { Loader } from './Loader.js'
 import { useLoader } from './loaderPhase.js'
@@ -67,6 +67,8 @@ export function Select({ value, options, onChange, id, className = '', label, in
   const list = useRef<HTMLUListElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const typed = useRef({ text: '', at: -Infinity })
+  // The option under the pointer is in sight: scrolling to it would slide the list under the mouse.
+  const pointed = useRef(false)
   // A modal <dialog> makes everything outside it inert, so a list in the body would show but take no clicks.
   const [host, setHost] = useState<HTMLElement | null>(null)
   const listId = useId()
@@ -121,8 +123,18 @@ export function Select({ value, options, onChange, id, className = '', label, in
   }, [open, visible])
 
   useEffect(() => {
-    if (listed && active >= 0) list.current?.querySelectorAll('[role="option"]')[active]?.scrollIntoView({ block: 'nearest' })
+    const byPointer = pointed.current
+    pointed.current = false
+    if (!listed || active < 0 || byPointer || list.current === null) return
+    const option = list.current.querySelectorAll<HTMLElement>('[role="option"]')[active]
+    if (option !== undefined) revealOption(list.current, option)
   }, [listed, active])
+
+  const point = (index: number) => {
+    if (index === active) return
+    pointed.current = true
+    setActive(index)
+  }
 
   const show = (at: number) => {
     setActive(at)
@@ -220,7 +232,12 @@ export function Select({ value, options, onChange, id, className = '', label, in
         aria-busy={loader !== null || onTheWay || undefined}
         aria-invalid={invalid}
         disabled={disabled}
-        onClick={() => (open ? close(false) : show(Math.max(chosen, 0)))}
+        onClick={(event) => {
+          // Safari leaves a pressed button without the focus, and the keys of the list are the button's.
+          event.currentTarget.focus({ preventScroll: true })
+          if (open) close(false)
+          else show(Math.max(chosen, 0))
+        }}
         onKeyDown={onKeyDown}
         // Space on a button clicks it on release; the press already opened or picked.
         onKeyUp={(event) => event.key === ' ' && event.preventDefault()}
@@ -273,7 +290,7 @@ export function Select({ value, options, onChange, id, className = '', label, in
                         data-active={index === active}
                         // The focus stays on the button or the search field, whose keys drive the list.
                         onPointerDown={(event) => event.preventDefault()}
-                        onPointerMove={() => index !== active && setActive(index)}
+                        onPointerMove={() => point(index)}
                         onClick={() => pick(index)}
                       >
                         {option.icon !== undefined && <span className="select__icon">{option.icon}</span>}

@@ -5,6 +5,7 @@ import { useNow } from '../layout/useNow.js'
 import { useCommand } from '../live/useCommand.js'
 import { ButtonWithTip } from '../ui/ButtonWithTip.js'
 import { BangIcon, CheckIcon } from '../ui/icons.js'
+import { useWindowExit } from '../ui/windowExit.js'
 import { progressParts, stepTime } from './jobProgress.js'
 import { RefusalWords } from './RefusalWords.js'
 import '../tools/addPackage.css'
@@ -68,6 +69,7 @@ export function JobWindow({ job, title, stepLabel, done, undoNote, groupOf }: Jo
   // The running step's time ticks: a sign of life that needs no motion.
   const now = useNow(1_000)
 
+  useWindowExit(dialog)
   useEffect(() => {
     if (dialog.current?.open === false) dialog.current.showModal()
   }, [])
