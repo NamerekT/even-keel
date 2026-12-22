@@ -567,24 +567,17 @@
   font-size: var(--text-15);
 }
 
-/* The unread warnings and errors next to "Log" (BTN-350): amber, red when one of them is an error. */
-.log-count {
-  min-width: 18px;
+/* The unread warnings and errors next to "Log" (BTN-350), a quiet `.count-badge`: amber, red when one of them is an
+   error. Over its grey whatever order the sheets load in. */
+.count-badge.log-count {
   margin-left: var(--space-6);
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
-  background: var(--lamp-waiting);
-  color: var(--on-bright);
-  font-size: var(--text-11);
-  font-weight: 600;
-  line-height: 18px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
 }
 
-.log-count--error {
-  background: var(--lamp-error);
-  color: var(--on-fill);
+.count-badge.log-count--error {
+  background: var(--error-bg);
+  color: var(--lamp-error);
 }
 
 .gear__version {

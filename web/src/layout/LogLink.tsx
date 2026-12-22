@@ -11,7 +11,7 @@ export function LogLink({ className }: { className: string }) {
     <NavLink to={LOG_PATH} className={className}>
       {t.events.log}
       {count > 0 && (
-        <span className={`log-count${error ? ' log-count--error' : ''}`} aria-label={t.events.unread(count)}>
+        <span className={`count-badge log-count${error ? ' log-count--error' : ''}`} aria-label={t.events.unread(count)}>
           {count > 99 ? '99+' : count}
         </span>
       )}
