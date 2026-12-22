@@ -15,7 +15,7 @@ The hook calls `POST /api/sessions/<id>/mail` with `{ event }` — `PreToolUse`,
 - at `Stop` — `{ decision: "block", reason }`, so the session carries on instead of ending its turn;
 - before `AskUserQuestion` — `permissionDecision: "deny"` with the message as the reason: the question does not go out next to an unread message, and the session asks again only if it still needs to.
 
-The same answer may carry `context`, a note of the service's own that the hook adds to `additionalContext` after the mail on `PreToolUse` and `PostToolUse` only — never at `Stop` or before a question, so it neither keeps a turn going nor turns a question down. Its one user is the request for the README badge's status line (`mailContext` in `src/service/hosting.ts`, `docs/badge.md`, BTN-932).
+The same answer may carry `context`, a note of the service's own that the hook adds to `additionalContext` after the mail on `PreToolUse` and `PostToolUse` only — never at `Stop` or before a question, so it neither keeps a turn going nor turns a question down. `mailContext` (`src/service/hosting.ts`) puts there the request for the README badge's status line (`docs/badge.md`, BTN-932) and the notes after a `PushNotification` (`docs/notify.md`, BTN-2059) and a `SendUserFile` call (`docs/web/session-panel/media.md`, "Files a session sends", BTN-2204).
 
 A subagent's call (`agent_id` in the hook's input) is left alone, so the message waits for the main thread. With no service or no answer in time (5 s for every event, within the hook's 10 s budget) the hook prints nothing and the tool call goes on.
 

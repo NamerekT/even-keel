@@ -168,7 +168,7 @@ describe.each(Object.entries(agents))("hooks on %s input", (_agent, input) => {
     const failed = input(session, "PostToolUseFailure", { tool_name: "Bash", tool_input: { command: "npm test" }, error: "Exit code 1" });
     const output = JSON.parse((await run("mailbox.mjs", failed)).stdout);
     expect(output).toEqual({ hookSpecificOutput: { hookEventName: "PostToolUseFailure", additionalContext: "I stopped your command." } });
-    expect(posted.get(mail)).toEqual([{ event: "PostToolUse", tool: "Bash" }]);
+    expect(posted.get(mail)).toEqual([{ event: "PostToolUse", tool: "Bash", failed: true }]);
   });
 
   it("puts a chat message into the context before or after a tool call and names the event", async () => {

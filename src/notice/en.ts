@@ -666,6 +666,8 @@ export const en = {
 
   'prompt.empty': (p: { before: string; value: string }) => `prompt: the session prompt has nothing to put after "${p.before}" (got ${p.value}); check the task in the tracker and the project's settings, then resume`,
 
+  'share.tooLarge': (p: { size: string; limit: string }) => `the file is ${p.size} GB, and Even Keel gives a session's file up to ${p.limit} GB: take it on the session's machine`,
+
   'request.tooLarge': (p: { limit: number }) =>
     `the request is larger than ${sizeShown(p.limit, { kb: 'KB', mb: 'MB' })}, the limit of this action: shorten the text or move a part of it into an attached file`,
   'request.noAnswer': () => 'Even Keel did not answer: it may be restarting. Try again in a moment.',

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { open, readFile, stat } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { MAX_BODY_BYTES } from '../link/protocol.js'
+import { fail } from '../notice/notice.js'
 import type { TaskFile } from '../tracker/source.js'
 
 /**
@@ -30,13 +31,15 @@ export type CarriedFile = CarriedWhole | CarriedParts
 
 /** The machine's side: a file whole, or a handle the hub reads its parts by. */
 export interface FileShelf {
-  /** The file at `path`; `undefined` — gone, or not a file. */
-  file(type: string, path: string): Promise<CarriedFile | undefined>
+  /** The file at `path`; `undefined` — gone, or not a file. Over `limit` bytes it fails with `share.tooLarge`. */
+  file(type: string, path: string, limit?: number): Promise<CarriedFile | undefined>
   /** A file already read as base64, such as a picture of a transcript. */
   data(type: string, data: string): CarriedFile
   /** Up to `length` bytes (at most `PART_BYTES`) of a handle's file from `offset`, as base64; `undefined` — the handle or the file is gone. */
   part(ref: string, offset: number, length: number): Promise<string | undefined>
 }
+
+const gigabytes = (bytes: number): string => String(Number((bytes / 1024 ** 3).toFixed(2)))
 
 export function fileShelf(now: () => number = Date.now): FileShelf {
   const kept = new Map<string, { source: string | Buffer; size: number; touched: number }>()
@@ -50,9 +53,10 @@ export function fileShelf(now: () => number = Date.now): FileShelf {
     return { type, size, ref }
   }
   return {
-    async file(type, path) {
+    async file(type, path, limit = Infinity) {
       const info = await stat(path).catch(() => undefined)
       if (info === undefined || !info.isFile()) return undefined
+      if (info.size > limit) throw fail('share.tooLarge', { size: gigabytes(Math.max(info.size, limit * 1.01)), limit: gigabytes(limit) })
       if (info.size > PART_BYTES) return keep(type, path, info.size)
       return readFile(path).then((data) => ({ type, data: data.toString('base64') }), () => undefined)
     },

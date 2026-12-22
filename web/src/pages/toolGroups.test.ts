@@ -30,6 +30,13 @@ describe('feedEntries', () => {
     expect(entries[1]).toMatchObject({ kind: 'line', line: { kind: 'failed', text: 'lost' } })
   })
 
+  it('shows a refused send of files as a failed call, never as a card of files (BTN-2204)', () => {
+    const send = call(0, 'SendUserFile', 'b', { share: { caption: 'Run', files: ['run.mp4'], folder: '/repo' } })
+    expect(feedEntries([send])).toEqual([{ kind: 'line', line: send }])
+    const failed: FeedLine = { at: minute(0), kind: 'failed', text: 'run.mp4 is 1.40 GB', tool: 'b' }
+    expect(feedEntries([send, failed])).toEqual([{ kind: 'tools', calls: [{ line: send, failure: 'run.mp4 is 1.40 GB' }] }])
+  })
+
   it('keeps a message to another session out of the groups, with the error of its sending (BTN-2216)', () => {
     const send = call(0, 'SendMessage', 'b', { peer: { way: 'to', name: 'Docs', message: 'Hi.' } })
     const failed: FeedLine = { at: minute(0), kind: 'failed', text: 'not sent', tool: 'b' }

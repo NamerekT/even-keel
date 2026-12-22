@@ -30,6 +30,7 @@ import { deliveredMail } from '../sessions/mail.js'
 import { noteWritten } from '../sessions/note.js'
 import { commandTarget } from '../sessions/stop-command.js'
 import { agentOfSession } from '../sessions/view-index.js'
+import { SHARE_LIMIT } from '../sessions/share.js'
 import { sharedFile } from '../sessions/shareFile.js'
 
 export type MachineServicesContext = Pick<MachineContext,
@@ -99,7 +100,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
   const mailOf = (sessionId: string) => deliveredMail(ctx.mailbox.delivered(sessionId), ctx.configStore.current.language ?? ctx.promptLanguage(), ctx.taskNote)
   // A file over the link's limit goes as a handle the hub reads a part at a time (EKR-230).
   const shelf = fileShelf()
-  const fileOf = (type: string, path: string) => shelf.file(type, path)
+  const fileOf = (type: string, path: string, limit?: number) => shelf.file(type, path, limit)
   const feedOf = (sessionId: string, mail = false) =>
     ctx.inHomes((home) => ctx.agentOf(home).feed(home, sessionId, 0, mail ? mailOf(sessionId) : undefined))
   return {
@@ -148,7 +149,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         const feed = await feedOf(sessionId)
         const share = feed?.lines.find((line) => line.tool === tool && line.share !== undefined)?.share
         const found = share === undefined ? undefined : sharedFile(share, index)
-        return found === undefined ? undefined : fileOf(found.type, found.path)
+        return found === undefined ? undefined : fileOf(found.type, found.path, SHARE_LIMIT)
       },
       filePart: (_sessionId, ref, offset, length) => shelf.part(ref, offset, length),
       note: async (sessionId) => {

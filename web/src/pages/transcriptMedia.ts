@@ -1,6 +1,7 @@
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { fileName } from './feedLine.js'
 import type { Media } from './MediaViewer.js'
+import { failedTools } from './toolGroups.js'
 
 /** The pictures and videos the service gives for a sent file (`inboxImage`); any other file stays a name. */
 const SENT_IMAGE = /\.(png|jpe?g|gif|webp)$/i
@@ -86,6 +87,7 @@ export function transcriptMedia(lines: FeedLine[], urls: MediaUrls, fallback: st
   const byTool = new Map<string, number[]>()
   const byFile = new Map<string, number>()
   const byShare = new Map<string, number>()
+  const failed = failedTools(lines)
   const toolTexts = new Map(lines.flatMap((line) => (line.kind === 'tool' && line.tool !== undefined ? [[line.tool, line.text]] : [])))
   const subjects = new Map(lines.flatMap((line) => (line.kind === 'tool' && line.tool !== undefined && line.subject !== undefined ? [[line.tool, line.subject]] : [])))
   const reads = lines.flatMap((line) => {
@@ -129,7 +131,7 @@ export function transcriptMedia(lines: FeedLine[], urls: MediaUrls, fallback: st
       frames.push({ place, path: file, read: false })
       byFile.set(file, place)
     }
-    if (line.share !== undefined && line.tool !== undefined) {
+    if (line.share !== undefined && line.tool !== undefined && !failed.has(line.tool)) {
       line.share.files.forEach((file, index) => {
         const kind = sentKind(file)
         if (kind === null) return
