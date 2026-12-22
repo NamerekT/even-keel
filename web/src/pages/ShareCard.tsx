@@ -7,7 +7,7 @@ import { fetchText } from '../live/reads.js'
 import { SessionMarkdown } from '../ui/SessionMarkdown.js'
 import { Tipped } from '../ui/Tipped.js'
 import { pageDownloads } from './downloads.js'
-import { afterLayout, growInPlace } from './feedLayout.js'
+import { afterLayout, growAtRest } from './feedLayout.js'
 import { fileName } from './feedLine.js'
 import { ReadFailure } from './ReadFailure.js'
 import { Thumb } from './Thumbs.js'
@@ -80,9 +80,10 @@ function SharedMarkdown({ name, url, id, onRead }: MarkdownProps) {
     const reader = new AbortController()
     setText(undefined)
     setError(null)
+    const late = growAtRest(ref.current, reader.signal)
     fetchText(url, reader.signal).then(
-      (found) => !reader.signal.aborted && growInPlace(ref.current, () => setText(found)),
-      (reason: unknown) => !reader.signal.aborted && growInPlace(ref.current, () => setError(noticeOf(reason))),
+      (found) => !reader.signal.aborted && late(() => setText(found)),
+      (reason: unknown) => !reader.signal.aborted && late(() => setError(noticeOf(reason))),
     )
     return () => reader.abort()
   }, [url, attempt])
