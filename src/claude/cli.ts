@@ -27,6 +27,7 @@ import { keptResume } from './kept-job.js'
 import { FolderListings } from './listing.js'
 import { openLoginBrowser } from './login-browser.js'
 import { daemonVersionOf, noDaemonIn } from './release.js'
+import { watchRenewal } from './renewal.js'
 import { descendantsOf, killLeftovers, leftoversAfterStop, sessionProcessAlive } from './tree.js'
 
 const run = promisify(execFile)
@@ -151,7 +152,8 @@ export class ClaudeCli {
 
   /** A short call that may renew the folder's sign-in: through `FolderCalls`, one at a time and never killed on a timeout. */
   private call(home: AccountHome, args: string[], cwd?: string, maxBuffer?: number, timeoutMs = this.timeoutMs, priority = false) {
-    return this.calls.run(home.dir, this.bin(), args, { cwd, env: this.envOf(home), timeoutMs, maxBuffer, priority })
+    const around = (launch: (extra: string[]) => Promise<void>) => watchRenewal({ dir: home.dir, key: home.key, args, log: this.log }, launch)
+    return this.calls.run(home.dir, this.bin(), args, { cwd, env: this.envOf(home), timeoutMs, maxBuffer, priority, around })
   }
 
   async write(home: AccountHome, { cwd, prompt, model, timeoutMs }: OneTurn): Promise<OneTurnAnswer> {
