@@ -5,7 +5,7 @@ import { addDepth, addOf, cliShown, dirty, freshKeys, HUB_PLACE, onToken, placeO
 import { defaultPlace, type MachineAddChoice } from '../machineAdd.js'
 import { machineLogin } from '../machineSignIn.js'
 import { MachineAgents, PlacePick, type Place } from './AddAccountPlace.js'
-import { cliMissing, deviceLogin, PROVIDERS, type Provider } from '../accounts.js'
+import { cliMissing, deviceLogin, loginStage, PROVIDERS, type Provider } from '../accounts.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { useLive } from '../live/context.js'
@@ -13,9 +13,11 @@ import { CliDownloadDialog } from './CliCopies.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
+import { DialogFailure } from '../ui/DialogFailure.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import { CloseIcon } from '../ui/icons.js'
 import { secretInput } from '../ui/secret.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 import type { AwsProfiles, AzureCredentials, GcloudCredentials } from '../../../src/account/cloud.js'
 import { cloudBody, cloudReady, EMPTY_CLOUD } from '../cloudDraft.js'
 import { LOGIN_FOCUS, LoginSteps } from './accountParts.js'
@@ -112,6 +114,8 @@ function AddDialog({ account, at }: { account: AccountView; at: AddAt }) {
   const where = login === null && machines.length > 0 && at.provider === null && onMachine === undefined && place !== HUB_PLACE
   const machineBusy = sending || machineLogin(machines) !== undefined
   const step = cloudAdded ? 'cloudAdded' : login !== null ? 'login' : where ? 'where' : onMachine !== undefined ? `machine:${onMachine.machine}` : checking ? 'checking' : candidate != null ? 'existing' : `${provider ?? 'pick'}:${newAccount}`
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, login !== null && !cloudAdded ? loginStage(login) : `${step} ${at.way?.id ?? ''}`)
 
   // Closing goes back over the entries the dialog pushed; one opened by its address has the dialog under them too, and
   // that entry is then replaced by the page alone.
@@ -206,7 +210,7 @@ function AddDialog({ account, at }: { account: AccountView; at: AddAt }) {
       }}
       {...backdrop}
     >
-      <div className="add-package__frame">
+      <div ref={frame} className="add-package__frame add-package__frame--steps">
         <header className="add-package__head">
           <h2 id={heading} className="add-package__title">
             {title}
@@ -222,7 +226,7 @@ function AddDialog({ account, at }: { account: AccountView; at: AddAt }) {
             <div className="add-package__body">
               <LoginSteps login={login} device={deviceLogin(account)} sending={sending} send={send} />
             </div>
-            {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
+            <DialogFailure>{failure !== null && say(failure)}</DialogFailure>
             {running && (
               <footer className="add-package__foot">
                 <button type="button" className="button" disabled={sending} onClick={() => setAsking('stopBack')}>
@@ -254,7 +258,7 @@ function AddDialog({ account, at }: { account: AccountView; at: AddAt }) {
               <p className="add-package__lead">{t.addAccount.existingCli}</p>
               <p className="add-package__label account-add__identity">{candidate.status.email ?? candidate.status.orgName ?? t.account.agents[provider]}</p>
             </div>
-            {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
+            <DialogFailure>{failure !== null && say(failure)}</DialogFailure>
             <footer className="add-package__foot account-add__cli-foot">
               {picked && <button type="button" className="button" disabled={sending} onClick={() => void navigate(-1)}>← {t.account.back}</button>}
               <span className="add-package__spacer" />
@@ -474,11 +478,7 @@ function Ways({ provider, way, draft, onDraft, onPick, back, sending, failure, a
           </label>
         )}
       </div>
-      {failure !== null && !key && !token && (
-        <p role="alert" className="notice notice--error add-package__failure">
-          {failure}
-        </p>
-      )}
+      <DialogFailure>{!key && !token && failure}</DialogFailure>
       <footer className="add-package__foot">
         {back !== null && (
           <button type="button" className="button" disabled={sending} onClick={back}>

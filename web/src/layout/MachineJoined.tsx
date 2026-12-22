@@ -12,6 +12,7 @@ import { folderBlocked, lastFolder, machineFolder, NEW_FOLDER, type FolderPick, 
 import { AddFolderHelp } from '../pages/RootSelect.js'
 import { projectLabel, projectName } from '../state.js'
 import { SectionLabel } from '../ui/blocks.js'
+import { DialogFailure } from '../ui/DialogFailure.js'
 import { BangIcon, CheckIcon } from '../ui/icons.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -255,12 +256,14 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
           )}
         </section>
       </div>
-      {failure !== null && (
-        <div role="alert" className="notice notice--error add-package__failure">
-          {say(failure)}
-          <AddFolderHelp notice={failure} />
-        </div>
-      )}
+      <DialogFailure>
+        {failure !== null && (
+          <>
+            {say(failure)}
+            <AddFolderHelp notice={failure} />
+          </>
+        )}
+      </DialogFailure>
       <footer className="add-package__foot add-package__foot--wrap">
         <span className="add-package__spacer" />
         <button type="button" className="button" onClick={onClose}>

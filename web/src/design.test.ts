@@ -77,9 +77,9 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', () =
   })
   it('a dialog refusal sits next to its buttons, never inside the scrolling body where it can stay below the fold', () => {
     const inside = Object.entries(sources).flatMap(([path, source]) =>
-      dialogBodies(source).filter(({ text }) => /\bnotice--error\b/.test(text)).map(({ line }) => `${path}:${line}`),
+      dialogBodies(source).filter(({ text }) => /\bnotice--error\b|<DialogFailure\b/.test(text)).map(({ line }) => `${path}:${line}`),
     )
-    expect(inside, 'Put the refusal between add-package__body and the footer with class add-package__failure (docs/design/fields.md, "The error of a whole form")').toEqual([])
+    expect(inside, 'Put the refusal between add-package__body and the footer as DialogFailure of ui/DialogFailure.tsx (docs/design/fields.md, "The error of a whole form")').toEqual([])
   })
   it('a checkbox only picks items of a list; a single on/off option is a switch', () => {
     const single = Object.entries(sources).flatMap(([path, source]) =>

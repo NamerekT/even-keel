@@ -5,6 +5,7 @@ import { WAYS, type Way } from '../accountAdd.js'
 import type { Provider } from '../accounts.js'
 import { t } from '../i18n/index.js'
 import { firstMachineWay, machineWayAct } from '../machineAdd.js'
+import { DialogFailure } from '../ui/DialogFailure.js'
 import { MachineClaudeSign } from './MachineClaudeSign.js'
 import { MachineKeyForm } from './MachineKey.js'
 import { WayCards, wayText } from './wayCards.js'
@@ -86,7 +87,7 @@ function SignStep({ cards, action, busy, failure, back, onSign }: { cards: React
   return (
     <form className="add-package__form" onSubmit={submit} onKeyDown={enter}>
       <div className="add-package__body">{cards}</div>
-      {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{failure}</p>}
+      <DialogFailure>{failure}</DialogFailure>
       <footer className="add-package__foot">
         <button type="button" className="button machine-ways__back" disabled={busy} onClick={back}>
           ← {t.account.back}
