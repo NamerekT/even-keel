@@ -1212,6 +1212,20 @@ describe('chainBlocks', () => {
       expect(chainBlocks(state, 'ABC').map((block) => block.id)).toEqual(['ABC-1', 'ABC-FIX.1'])
     })
 
+    it.each(['ABC-FIX', 'ABC-CARRY'])('is at work while the merge of its ended turn lands, and asks only a real question: %s (BTN-2270)', (name) => {
+      const ended = view(name, 'waiting', '2026-01-01T10:00:00.000Z')
+      const active = running(name)
+      const row = (session: SessionView, now: string) => {
+        const state = stateOf({ tasks, sessions: [session], chain: chain({ active: { ...active, current: { ...active.current!, sessionId: session.sessionId } }, projects: order }) })
+        return chainBlocks(state, 'ABC', new Date(now)).find((block) => block.id === `${name}.1`)
+      }
+      expect(row(ended, '2026-01-01T10:00:12.000Z')).toMatchObject({ lamp: 'working', landing: true })
+      expect(row({ ...ended, asking: true }, '2026-01-01T10:00:12.000Z')?.lamp).toBe('waiting')
+      const unmerged = row(ended, '2026-01-01T10:05:00.000Z')
+      expect(unmerged?.lamp).toBe('waiting')
+      expect(unmerged?.landing).toBeUndefined()
+    })
+
     it('is absent while main is green', () => {
       const state = stateOf({ tasks, chain: chain({ active: running('ABC-2'), projects: order }) })
       expect(chainBlocks(state, 'ABC').map((block) => block.id)).toEqual(['ABC-1', 'ABC-2', 'ABC-3'])
