@@ -732,6 +732,8 @@ describe('the import into the built-in tracker', () => {
     const { service } = imports(fake.source)
     await service.start(ABC)
     await service.settled(ABC)
+    // The import read the journals too: the wait below is for the switch's own read.
+    fake.reads.length = 0
     let release = () => {}
     fake.state.gate = new Promise((resolve) => (release = resolve))
     const switching = service.switch(ABC)
