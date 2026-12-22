@@ -19,7 +19,8 @@ What broke the chat before, or would break it next. Read it whole before a chang
 
 ## The composer's height
 
-- **`useFieldGlide` animates `.chat__row` alone**, when the text changes or the focus leaves. Anything else in `.chat__box` (the files' strip, a block over the field) appears with its own fold, `FoldPresence` or `FoldList`, outside the row: two animations of one height fight.
+- **In the composer `useFieldGlide` animates `.chat__row` alone**, when the text changes or the focus leaves. Anything else in `.chat__box` (the files' strip, a block over the field) appears with its own fold, `FoldPresence` or `FoldList`, outside the row: two animations of one height fight.
+- **A window that grows as one types is not placed after its growth.** The reply window was moved a frame after its field had grown, and each new line covered the quote and jumped back (BTN-2277). It hangs by the edge that must stay, and its height is no part of the choice of its place.
 - **Over a phone's keyboard only one chain gives way**: `.transcript__foot` → `.chat` → `.chat__box` → `.chat__row`. The strip does not shrink. A new block needs its own ceiling and scrolls inside, counted from `--chat-visible-height` as the question's is (`ask.css`): a bare `dvh` may miss the keyboard.
 - **An unfocused draft folds from five lines to two** once the feed is `RAISE_MARGIN` (120 px) off its end. The margin covers those three lines and the slack. Whatever else folds with it raises the margin, or the fold itself brings the end back and pins the feed.
 - **The phone's two tiers go by the focus and the text** (`.chat__field--empty`): a block over an empty field leaves the field in one line.

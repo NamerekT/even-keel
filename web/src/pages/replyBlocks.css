@@ -143,11 +143,26 @@
   -webkit-line-clamp: 2;
 }
 
+/* Gliding to its new height (`useFieldGlide`) it cuts what the window's moving edge has not reached yet. */
+.reply-editor__field {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The text stands at the edge that stays, so it is in its last place at once. */
+.reply-editor[data-side='above'] .reply-editor__field {
+  justify-content: flex-end;
+}
+
+.reply-editor__field[data-gliding] {
+  overflow-y: clip;
+}
+
 .reply-editor__text {
-  display: block;
+  flex: none;
   box-sizing: border-box;
   width: 100%;
-  max-height: min(calc(8lh + 2 * var(--space-4)), 30dvh);
+  max-height: min(calc(var(--reply-rows, 8) * 1lh + 2 * var(--space-4)), 30dvh);
   padding: var(--space-4) 0;
   overflow-y: auto;
   overscroll-behavior: contain;
