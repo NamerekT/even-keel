@@ -154,6 +154,13 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       if (id !== '0a1b2c3d') return undefined
       if (name === 'order 1.png') return { type: 'image/png', size: 4, body: Readable.from([Buffer.from('PNG!')]) }
       if (name === 'clip.mp4') return { type: 'video/mp4', size: 10, body: Readable.from([Buffer.from('0123'), Buffer.from('456789')]) }
+      // A machine's large file: a range is read alone, never sliced out of the body.
+      if (name === 'far.mp4') return {
+        type: 'video/mp4',
+        size: 10,
+        body: (async function* () { yield* []; throw new Error('the whole body is read') })(),
+        range: async function* (start, end) { yield Buffer.from('0123456789'.slice(start, end + 1)) },
+      }
       return undefined
     },
     sharedFile: async (id, tool, index) => {

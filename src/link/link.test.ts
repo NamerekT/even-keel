@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bench } from './link.fixture.js'
 import type { FolderMarks, FolderOwner, MachineEnd } from './machine.js'
 import {
-  API_VERSION, ASSIGN_COMMAND, FAILED_EVENT, HEARTBEAT_MS, INTERRUPTED_EVENT, INVITE_MS, REFUSED_EVENT, SNAPSHOT_TOO_LARGE_EVENT, TAKEN_EVENT, bearerOf, encodeToken, isRefusal, parseToken, type MachineAbout, type VersionRefusal,
+  API_VERSION, ASSIGN_COMMAND, COMMAND_TRIES, FAILED_EVENT, HEARTBEAT_MS, INTERRUPTED_EVENT, INVITE_MS, LARGE_COMMAND_BYTES, REFUSED_EVENT, SNAPSHOT_TOO_LARGE_EVENT, TAKEN_EVENT, bearerOf, encodeToken, isRefusal, parseToken, type MachineAbout, type VersionRefusal,
 } from './protocol.js'
 
 const PROJECT = '11111111-1111-4111-8111-111111111111'
@@ -247,6 +247,16 @@ describe('the hub ↔ machine link', () => {
     ])
   })
 
+  it('answers a command whose result is over the body limit with a refusal, so the hub\'s call does not wait (EKR-230)', async () => {
+    const { wire, end, taken } = await started()
+    wire.bodyLimit = 1_500
+    await end.emit('command.done', { seq: 7, value: { type: 'video/mp4', data: 'x'.repeat(5_000) } })
+    await tick(1_000)
+    expect(taken.map((event) => [event.type, event.payload])).toEqual([
+      ['command.done', { seq: 7, notice: { code: 'machine.answerTooLarge', params: { size: expect.stringMatching(/ MB$/), limit: '8.0 MB' } } }],
+    ])
+  })
+
   it('tells a snapshot over the body limit once and tries it again only every 30 s (BTN-1559)', async () => {
     const made = await bench()
     stopHub = () => made.hub.stop()
@@ -346,6 +356,86 @@ describe('the hub ↔ machine link', () => {
     expect(wire.opens).toHaveLength(2)
     // The stream had worked before: this is a break, not a proxy that keeps the stream.
     expect(end.status()).toEqual({ state: 'online' })
+  })
+
+  it('takes the hub for alive while the bytes of a frame come, and for gone two pulses after the last of them (EKR-240)', async () => {
+    const { wire, end } = await started()
+    await tick(HEARTBEAT_MS)
+    wire.mute = true
+    for (let passed = 0; passed < HEARTBEAT_MS * 5; passed += HEARTBEAT_MS) {
+      await tick(HEARTBEAT_MS)
+      wire.bytes()
+    }
+    expect(wire.opens).toHaveLength(1)
+    expect(end.contact()).toBe(Date.now())
+    await tick(HEARTBEAT_MS * 2)
+    expect(end.status().state).not.toBe('online')
+  })
+
+  it('does not take bytes without a single frame for a stream that flows (EKR-240)', async () => {
+    const made = await bench()
+    stopHub = () => made.hub.stop()
+    made.wire.hold = true
+    const machine = made.machine()
+    running.push(machine)
+    await machine.start()
+    await tick(HEARTBEAT_MS)
+    made.wire.bytes()
+    await tick(HEARTBEAT_MS)
+    expect(machine.status()).toEqual({ state: 'offline', notice: 'link.buffered' })
+  })
+
+  describe('a large command the machine cannot take (EKR-240)', () => {
+    const large = { type: 'example.file', payload: { data: 'x'.repeat(LARGE_COMMAND_BYTES) } }
+
+    it('is given up after three connections, and the commands behind it go on', async () => {
+      const { hub, id, wire, ran, log, undelivered, hubStore } = await started()
+      wire.choke = 1
+      await hub.send(id, large)
+      await hub.send(id, { type: 'example.after' })
+      await tick((HEARTBEAT_MS * 2 + 1_000) * COMMAND_TRIES)
+      expect(wire.opens).toHaveLength(1 + COMMAND_TRIES)
+      expect(undelivered).toEqual([])
+      expect(ran).toEqual([])
+      await tick(HEARTBEAT_MS * 2 + 1_000)
+      expect(undelivered).toEqual([{ machine: id, seq: 1, type: 'example.file', bytes: expect.any(Number) }])
+      expect(undelivered[0]!.bytes).toBeGreaterThan(LARGE_COMMAND_BYTES)
+      expect(ran.map((command) => command.type)).toEqual(['example.after'])
+      expect(log.filter((line) => line.includes('command 1 (example.file)'))).toHaveLength(1)
+      await tick(HEARTBEAT_MS)
+      expect(hubStore.commands.get(id)).toEqual([])
+      expect(wire.opens).toHaveLength(2 + COMMAND_TRIES)
+    })
+
+    it('is not given up when it came through at the last try, nor is a small one at any', async () => {
+      const { hub, id, wire, ran, undelivered } = await started()
+      wire.choke = 1
+      await hub.send(id, large)
+      await tick((HEARTBEAT_MS * 2 + 1_000) * (COMMAND_TRIES - 1))
+      wire.choke = undefined
+      await tick(HEARTBEAT_MS * 2 + 1_000)
+      expect(ran.map((command) => command.seq)).toEqual([1])
+      wire.choke = 2
+      await hub.send(id, { type: 'example.small' })
+      await tick((HEARTBEAT_MS * 2 + 1_000) * (COMMAND_TRIES + 3))
+      expect(undelivered).toEqual([])
+      wire.choke = undefined
+      await tick(HEARTBEAT_MS * 2 + 1_000)
+      expect(ran.map((command) => command.seq)).toEqual([1, 2])
+    })
+
+    it('waits as long as a proxy holds the stream: nothing gets through it, large or not', async () => {
+      const { hub, id, wire, ran, undelivered } = await started()
+      wire.hold = true
+      wire.cut()
+      await hub.send(id, large)
+      await tick((HEARTBEAT_MS * 2 + 30_000) * (COMMAND_TRIES + 2))
+      expect(wire.opens.filter((open) => open.hello.held).length).toBeGreaterThan(COMMAND_TRIES)
+      expect(undelivered).toEqual([])
+      wire.hold = false
+      await tick(HEARTBEAT_MS * 2 + 30_000)
+      expect(ran.map((command) => command.seq)).toEqual([1])
+    })
   })
 
   it('breaks the connection on the hub after two missed pulses of the machine', async () => {

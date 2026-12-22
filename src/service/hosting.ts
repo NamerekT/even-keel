@@ -1,6 +1,5 @@
 import { homedir, userInfo } from 'node:os'
 import { join } from 'node:path'
-import { Readable } from 'node:stream'
 import { answers } from '../account/network.js'
 import { CLAUDE } from '../claude/name.js'
 import { CODEX } from '../codex/name.js'
@@ -51,7 +50,7 @@ import type { MachineAbout } from '../link/view.js'
 import { installed } from '../updates/watcher.js'
 import { createEvenKeelServer } from '../server.js'
 import { answerComment, type AskAnswers } from '../sessions/ask.js'
-import { fromCarried, type CarriedFile } from '../machine/services.js'
+import { carriedTaskFile, type CarriedFile } from '../machine/carried-file.js'
 import { takeMailReceipt } from '../sessions/mailHandouts.js'
 import { mailFor } from '../sessions/mailRelay.js'
 import { pushNoteOf } from '../sessions/push.js'
@@ -220,15 +219,11 @@ export type HostingContext = Pick<ServiceContext,
 export { wireGetState } from './hosting-state.js'
 export { applyGuard, rebind, wireConfigStore } from './hosting-live.js'
 
-/** A file the machine read, as the page's answer streams it. */
-const taskFileOf = (file: CarriedFile | undefined): TaskFile | undefined => {
-  if (file === undefined) return undefined
-  const data = fromCarried(file)
-  return { type: file.type, size: data.length, body: Readable.from([data]) }
-}
-
 export function wireServer(ctx: HostingContext): import("http").Server<typeof import("http").IncomingMessage, typeof import("http").ServerResponse> {
   const transcripts = ctx.machineLink.transcripts
+  // A file the machine read, as the page's answer streams it: a large one by its parts, from the session's machine.
+  const taskFileOf = (sessionId: string, file: CarriedFile | undefined, signal: AbortSignal | undefined): TaskFile | undefined =>
+    file === undefined ? undefined : carriedTaskFile(file, (ref, offset, length) => transcripts.filePart(sessionId, ref, offset, length, signal))
   // The wizard reads and clones a new project's remote with the token of the host's default profile (BTN-1541).
   const wizardGit = credentialedRemote(runRemoteGit, async (urls) => projectGitCredentials(ctx, undefined, urls))
   const wizardRemote = { git: wizardGit, read: remoteReader(wizardGit) }
@@ -686,12 +681,12 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       outside: (project) => outsideOf(ctx, project),
       outsideArchive: (project, after) => outsideArchiveOf(ctx, project, after),
     },
-    sessionRecord: (sessionId) => transcripts.record(sessionId),
-    transcript: (sessionId, after) => transcripts.feed(sessionId, after),
-    transcriptImage: async (sessionId, tool, index) => taskFileOf(await transcripts.image(sessionId, tool, index)),
-    callIo: (sessionId, tool, query) => transcripts.call(sessionId, tool, query),
-    inboxFile: async (sessionId, name) => taskFileOf(await transcripts.inboxFile(sessionId, name)),
-    sharedFile: async (sessionId, tool, index) => taskFileOf(await transcripts.sharedFile(sessionId, tool, index)),
+    sessionRecord: (sessionId, signal) => transcripts.record(sessionId, signal),
+    transcript: (sessionId, after, signal) => transcripts.feed(sessionId, after, signal),
+    transcriptImage: async (sessionId, tool, index, signal) => taskFileOf(sessionId, await transcripts.image(sessionId, tool, index, signal), signal),
+    callIo: (sessionId, tool, query, signal) => transcripts.call(sessionId, tool, query, signal),
+    inboxFile: async (sessionId, name, signal) => taskFileOf(sessionId, await transcripts.inboxFile(sessionId, name, signal), signal),
+    sharedFile: async (sessionId, tool, index, signal) => taskFileOf(sessionId, await transcripts.sharedFile(sessionId, tool, index, signal), signal),
     checkpoint: async (sessionId) => {
       const run = handoffsOf(ctx.launches, sessionId)
       if (run === undefined) return undefined

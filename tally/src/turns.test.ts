@@ -93,6 +93,19 @@ describe('turnsOf', () => {
     expect(turnsOf(t.entries(), false).map((turn) => turn.start)).toEqual(['prompt', 'notification', 'message'])
   })
 
+  it('starts a turn on the notice that another session went idle, which has no origin', () => {
+    const t = new Transcript()
+      .prompt('go')
+      .say('asked the other session')
+      .wait(600)
+      .meta('[Cross-session idle notice] "abc-2", which you messaged earlier, is now idle.')
+      .say('noted')
+    expect(brief(turnsOf(t.entries(), false))).toEqual([
+      ['prompt', '10:00:01', '10:00:02', 1],
+      ['message', '10:10:03', '10:10:04', 1],
+    ])
+  })
+
   it('starts a turn on a wakeup the session scheduled for itself', () => {
     const t = new Transcript()
       .prompt('go')

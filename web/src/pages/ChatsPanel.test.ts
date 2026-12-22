@@ -19,6 +19,8 @@ const query = vi.fn()
 vi.mock('../live/context.js', () => ({
   useLive: () => ({ state: null, command, query, read: async () => ({ chats: [], more: false }) }),
 }))
+const moveDraft = vi.hoisted(() => vi.fn())
+vi.mock('./useChatDraft.js', () => ({ moveDraft }))
 // The window of an early continue as a stub: its button hands over the chat the service made (BTN-1776).
 vi.mock('./ChatContinueDialog.js', () => ({
   ChatContinueDialog: ({ chat, onContinued }: { chat: ChatCard; onContinued: (next: ChatCard) => void }) =>
@@ -102,6 +104,7 @@ afterEach(async () => {
   document.body.replaceChildren()
   command.mockReset()
   query.mockReset()
+  moveDraft.mockReset()
   refresh.mockReset()
 })
 
@@ -186,7 +189,10 @@ it("continues a chat from its card's ⋯ in a window first; once continued the c
   const item = await pick('first', t.chats.menu.continue)
   expect(command).not.toHaveBeenCalled()
   expect(item.classList.contains('chats__item--leaving')).toBe(false)
+  expect(moveDraft).not.toHaveBeenCalled()
   await act(async () => document.querySelector<HTMLButtonElement>('.continue-stub button')!.click())
+  // The unsent draft goes along with the chat (EKR-235).
+  expect(moveDraft).toHaveBeenCalledExactlyOnceWith({ project: 'project', task: 'first' }, { project: 'project', task: 'first-next' })
   expect(document.querySelector('.continue-stub')).toBeNull()
   expect(item.classList.contains('chats__item--leaving')).toBe(true)
   expect(refresh).toHaveBeenCalledOnce()

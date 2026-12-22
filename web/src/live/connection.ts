@@ -42,9 +42,10 @@ export interface LiveSource {
   snapshot(): LiveSnapshot
   retryNow(): void
   command(name: string, body?: Record<string, unknown>): Promise<void>
-  session(sessionId: string): Promise<SessionRecord | null>
+  /** `signal` closes the request, here and in `transcript`: the hub then waits for the session's machine no more. */
+  session(sessionId: string, signal?: AbortSignal): Promise<SessionRecord | null>
   /** Lines of the whole transcript from index `after` on, and its last turn. */
-  transcript(sessionId: string, after: number): Promise<Feed | null>
+  transcript(sessionId: string, after: number, signal?: AbortSignal): Promise<Feed | null>
   /** Calls `listener` each time the service says the session's transcript changed; returns the unsubscribe. */
   onTranscript(sessionId: string, listener: () => void): () => void
   /** The arguments and output of call `tool`, read when the chat opens it (BTN-2079); `null` — no such call. */
@@ -108,8 +109,8 @@ export interface LiveDeps {
   openEvents: () => EventStream
   /** Answers the number of the state build that serves the command (`stateBuilt`); none — do not wait for one. */
   sendCommand: (name: string, body: Record<string, unknown>) => Promise<number | undefined | void>
-  fetchSession: (sessionId: string) => Promise<SessionRecord | null>
-  fetchTranscript: (sessionId: string, after: number) => Promise<Feed | null>
+  fetchSession: (sessionId: string, signal?: AbortSignal) => Promise<SessionRecord | null>
+  fetchTranscript: (sessionId: string, after: number, signal?: AbortSignal) => Promise<Feed | null>
   fetchCheckpoint: (sessionId: string) => Promise<SessionCheckpoint | null>
   fetchCall: (sessionId: string, tool: string, query: CallIoQuery) => Promise<CallIo | null>
   fetchTools: (project: string) => Promise<ToolsView | null>
@@ -253,12 +254,12 @@ export class LiveConnection implements LiveSource {
     for (const waiter of [...this.settling]) if (waiter.call <= upTo) waiter.done()
   }
 
-  session(sessionId: string): Promise<SessionRecord | null> {
-    return this.deps.fetchSession(sessionId)
+  session(sessionId: string, signal?: AbortSignal): Promise<SessionRecord | null> {
+    return this.deps.fetchSession(sessionId, signal)
   }
 
-  transcript(sessionId: string, after: number): Promise<Feed | null> {
-    return this.deps.fetchTranscript(sessionId, after)
+  transcript(sessionId: string, after: number, signal?: AbortSignal): Promise<Feed | null> {
+    return this.deps.fetchTranscript(sessionId, after, signal)
   }
 
   call(sessionId: string, tool: string, query: CallIoQuery): Promise<CallIo | null> {

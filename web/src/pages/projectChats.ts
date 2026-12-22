@@ -1,4 +1,6 @@
 import { stateOf, type ChatCard, type ChatState } from '../../../src/chats/model.js'
+import { noticeOf } from '../../../src/notice/notice.js'
+import type { LiveActions } from '../live/actions.js'
 import { shortModel } from '../ui/modelLabel.js'
 
 /** The colour of a chat's agent icon (BTN-1231): blue at work, amber waiting for the user, green answered, grey cold, red stopped. */
@@ -84,4 +86,17 @@ export function chatActions(chat: ChatCard): ChatAction[] {
 export function contextPercent(context: ChatCard['context']): number | null {
   if (context === null || context.window === null || context.window <= 0 || context.tokens <= 0) return null
   return Math.round((context.tokens / context.window) * 100)
+}
+
+/**
+ * Whether the service says there is no chat `id` to write in: it knows none (a task's id is no chat either) or the chat
+ * is in the archive. A service that did not answer has not said so.
+ */
+export async function chatGone(read: LiveActions['read'], id: string): Promise<boolean> {
+  try {
+    const card = await read<ChatCard | null>('chats/chat', { id })
+    return card === null || card.archivedAt !== null
+  } catch (error) {
+    return noticeOf(error).code === 'chats.unknown'
+  }
 }

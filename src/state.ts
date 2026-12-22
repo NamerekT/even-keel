@@ -87,6 +87,8 @@ export interface PackagesChange {
 export interface SessionView {
   task: string
   sessionId: string
+  /** The session this one is a resume's copy of: the same talk under a new id (EKR-238); absent — it is no copy, or a restart forgot it. */
+  copyOf?: string
   /** The agent the session runs on (`src/agent/adapters.ts`). */
   agent: string
   /** The model of its last answer, from the transcript; `null` — it has not answered yet. */

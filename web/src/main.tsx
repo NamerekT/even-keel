@@ -25,6 +25,7 @@ import type { AuthPost } from './pages/passkey.js'
 import { InviteJoin } from './pages/InviteJoin.js'
 import { cameraHere } from './pages/qrScan.js'
 import { SignIn } from './pages/SignIn.js'
+import { fetchOrNull, SESSION_WAIT_MS } from './live/reads.js'
 import { pageIdle, reloadOnMissingChunk, watchBuild } from './live/reload.js'
 import { watchTheme } from './theme.js'
 import { taskCardChunk, transcriptWindowChunk } from './pages/chunks.js'
@@ -53,17 +54,10 @@ async function sendCommand(name: string, body: Record<string, unknown>): Promise
   return typeof answer?.state === 'number' ? answer.state : undefined
 }
 
-async function fetchOrNull<T>(path: string): Promise<T | null> {
-  const response = await fetch(path, { cache: 'no-store' })
-  if (response.status === 404) return null
-  const answer = (await response.json().catch(() => null)) as (T & { error?: string }) | null
-  if (!response.ok) throw new Error(answer?.error ?? `${path} answered ${response.status}`)
-  return answer
-}
-
-const fetchSession = (sessionId: string) => fetchOrNull<SessionRecord>(`/api/sessions/${encodeURIComponent(sessionId)}`)
-const fetchTranscript = (sessionId: string, after: number) =>
-  fetchOrNull<Feed>(`/api/sessions/${encodeURIComponent(sessionId)}/transcript?after=${after}`)
+const fetchSession = (sessionId: string, signal?: AbortSignal) =>
+  fetchOrNull<SessionRecord>(`/api/sessions/${encodeURIComponent(sessionId)}`, { signal, waitMs: SESSION_WAIT_MS })
+const fetchTranscript = (sessionId: string, after: number, signal?: AbortSignal) =>
+  fetchOrNull<Feed>(`/api/sessions/${encodeURIComponent(sessionId)}/transcript?after=${after}`, { signal, waitMs: SESSION_WAIT_MS })
 const fetchCheckpoint = (sessionId: string) => fetchOrNull<SessionCheckpoint>(`/api/sessions/${encodeURIComponent(sessionId)}/checkpoint`)
 const fetchCall = (sessionId: string, tool: string, query: CallIoQuery) => {
   const params = new URLSearchParams()

@@ -258,6 +258,18 @@ describe('the machine port over the link', () => {
     expect(state.launches).toEqual(['ABC-1'])
   })
 
+  it('ends a call whose command was given up on the way, and no other (EKR-240)', async () => {
+    let seq = 0
+    const remote = new RemoteMachine({ send: async () => ++seq, machine: () => 'example', projectOf: () => PROJECT, projectOfSession: () => PROJECT, lastSession: () => undefined, saveSnapshot: () => {}, log: () => {} })
+    const saved = remote.services().chat.saveInbox(PROJECT, '/work/example', [{ name: 'video.mp4', data: '' }]).then(() => undefined, (error: unknown) => noticeOf(error))
+    let head: unknown = 'waiting'
+    void remote.port().head(PROJECT).then((value) => (head = value), () => (head = 'failed'))
+    await tick()
+    remote.handlers().undelivered!('example', { seq: 1, type: 'chat.saveInbox', bytes: 52 * 1024 * 1024 })
+    expect(await saved).toEqual({ code: 'machine.commandUndelivered', params: { command: 'chat.saveInbox', size: '52.0 MB' } })
+    expect(head).toBe('waiting')
+  })
+
   it('pauses on a launch the machine stopped in the middle of, without starting it again', async () => {
     const { port, state, end, boot } = await started()
     state.gate = new Promise(() => {})
