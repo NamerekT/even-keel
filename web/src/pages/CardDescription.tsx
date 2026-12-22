@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react'
 import { diffSection } from '../../../src/changelog/diff.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { ATTACHMENT_LIMIT_MB } from '../../../src/builtin/model.js'
@@ -12,12 +12,16 @@ import { HelpTip } from './settingsParts.js'
 import { dropDraft, leftoverOf, readDraft, writeDraft } from './cardDrafts.js'
 import { conflictOf } from './cardEdit.js'
 import type { CardEditor } from './useCardEdit.js'
+import { useDescriptionSwap } from './useDescriptionSwap.js'
 import { useHeld } from './useHeld.js'
 import { useLeaving, type Leaving } from './useLeaving.js'
 import '../tools/addPackage.css'
 import './description.css'
 
-const DescriptionEditor = lazy(() => import('./DescriptionEditor.js').then((module) => ({ default: module.DescriptionEditor })))
+const load = () => import('./DescriptionEditor.js')
+const DescriptionEditor = lazy(() => load().then((module) => ({ default: module.DescriptionEditor })))
+/** The pointer over the button or a press on the text: the chunk is on its way before the click (BTN-2233). */
+const preload = () => void load().catch(() => {})
 
 interface Props {
   task: string
@@ -46,15 +50,23 @@ export function CardDescription({ task, text, editor, render }: Props) {
   const { state, attach } = useLive()
   // The text last sent as the tab went away: `visibilitychange` and `pagehide` of one close send it once.
   const flushed = useRef<string | null>(null)
+  const typed = useRef<string | null>(null)
+  typed.current = editing?.text ?? null
   // What was saved stands in the view until the card is read anew (BTN-1111).
   const held = useHeld(text)
   const shown = held.shown
+  const swap = useDescriptionSwap(editing !== null)
+  // In a transition the view stays until the editor's chunk is here: no loader flashes in the text's place.
+  const [opening, startOpening] = useTransition()
 
   const open = () => {
+    if (opening) return
     setFailure(null)
-    setEditing({ start: shown, text: shown, revision: 0 })
+    swap.before()
+    startOpening(() => setEditing({ start: shown, text: shown, revision: 0 }))
   }
   const close = () => {
+    swap.before()
     setEditing(null)
     setFailure(null)
   }
@@ -72,9 +84,9 @@ export function CardDescription({ task, text, editor, render }: Props) {
       dropDraft(editor.project, task, 'description')
       setConflict(null)
       held.hold(to)
-      // The tab only went out of sight: the editor stays open on what was saved.
-      if (leaving === 'hidden') return setEditing((now) => (now === null ? now : { ...now, start: to }))
-      return close()
+      // The tab only went out of sight, or more was typed meanwhile: the editor stays open on what was saved.
+      const stays = leaving === 'hidden' || (typed.current !== null && typed.current !== to)
+      return stays ? setEditing((now) => (now === null ? now : { ...now, start: to })) : close()
     }
     // The draft stays: a card already closed shows the conflict on its next open.
     const found = conflictOf(refused, to)
@@ -94,28 +106,37 @@ export function CardDescription({ task, text, editor, render }: Props) {
     resent.current = true
     const left = leftoverOf(readDraft(editor.project, task, 'description'), text)
     if (left === null) return dropDraft(editor.project, task, 'description')
-    setEditing({ start: left.from, text: left.to, revision: 0 })
+    startOpening(() => setEditing({ start: left.from, text: left.to, revision: 0 }))
     void save(left.from, left.to)
   }, [])
 
   return (
-    <section className="task-card__section">
-      {editing === null ? (
-        <>
-          <div className="description__head">
-            <h3 className="task-card__heading">{t.card.description}</h3>
-            <Tipped tip={t.card.edit.describe.editTip} inline>
-              <button type="button" className="task-card__ghost description__edit" onClick={open}>
-                {t.card.edit.describe.edit}
-              </button>
-            </Tipped>
-          </div>
-          <div className="description__view" onDoubleClick={open}>
-            {shown.trim() === '' ? <p className="placeholder">{t.card.noDescription}</p> : render(shown)}
-          </div>
-        </>
-      ) : (
-        <Suspense fallback={<Loading busy label={t.card.loading} fit="block">{null}</Loading>}>
+    <section ref={swap.section} className="task-card__section">
+      <Suspense fallback={<Loading busy label={t.card.loading} fit="block">{null}</Loading>}>
+        {editing === null ? (
+          <>
+            <div className="description__head">
+              <h3 className="task-card__heading">{t.card.description}</h3>
+              <Tipped tip={t.card.edit.describe.editTip} inline>
+                <button
+                  ref={swap.button}
+                  type="button"
+                  className="task-card__ghost description__edit"
+                  aria-busy={opening}
+                  onPointerEnter={preload}
+                  onPointerDown={preload}
+                  onFocus={preload}
+                  onClick={open}
+                >
+                  {t.card.edit.describe.edit}
+                </button>
+              </Tipped>
+            </div>
+            <div className="description__view" onPointerDown={preload} onDoubleClick={open}>
+              {shown.trim() === '' ? <p className="placeholder">{t.card.noDescription}</p> : render(shown)}
+            </div>
+          </>
+        ) : (
           <DescriptionEditor
             start={editing.start}
             text={editing.text}
@@ -132,8 +153,8 @@ export function CardDescription({ task, text, editor, render }: Props) {
             onSave={() => void save(editing.start, editing.text)}
             onClose={drop}
           />
-        </Suspense>
-      )}
+        )}
+      </Suspense>
       {kept !== null && (
         <KeptDraft
           text={kept}

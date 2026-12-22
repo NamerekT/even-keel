@@ -162,8 +162,14 @@
   padding-left: 8px;
 }
 
-.backlog__row:hover {
-  border-color: var(--fg-muted);
+@media (hover: hover) {
+  .backlog__row:hover {
+    border-color: var(--fg-muted);
+  }
+
+  .backlog__row:hover .backlog__key {
+    color: var(--accent);
+  }
 }
 
 .backlog__row--urgent {
@@ -199,10 +205,6 @@
   font-size: var(--text-13);
   font-weight: 600;
   cursor: pointer;
-}
-
-.backlog__row:hover .backlog__key {
-  color: var(--accent);
 }
 
 .backlog__meta > :not(.backlog__key),

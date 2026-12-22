@@ -105,6 +105,9 @@ html:has(.task-card[open]) {
   background: none;
   color: var(--fg-muted);
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
 }
 
 .task-card__close .icon {
@@ -112,9 +115,11 @@ html:has(.task-card[open]) {
   height: 16px;
 }
 
-.task-card__close:hover {
-  background: var(--surface-muted);
-  color: var(--fg);
+@media (hover: hover) {
+  .task-card__close:hover {
+    background: var(--surface-muted);
+    color: var(--fg);
+  }
 }
 
 .task-card__close:focus-visible {

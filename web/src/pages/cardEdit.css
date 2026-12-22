@@ -19,9 +19,11 @@
     background-color var(--motion-fast);
 }
 
-.task-card__title-edit:hover {
-  border-color: var(--border);
-  background: var(--surface-muted);
+@media (hover: hover) {
+  .task-card__title-edit:hover {
+    border-color: var(--border);
+    background: var(--surface-muted);
+  }
 }
 
 .task-card__title-edit:focus-visible {
@@ -242,11 +244,17 @@ button.task-card__status-pick[aria-expanded='true'] {
   color: var(--fg-muted);
   font: var(--text-13) / 1.45 var(--font);
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
 }
 
-.task-card__ghost:hover:not(:disabled) {
-  background: var(--surface-muted);
-  color: var(--fg);
+/* On a touch screen a hover stays after the tap. */
+@media (hover: hover) {
+  .task-card__ghost:hover:not(:disabled) {
+    background: var(--surface-muted);
+    color: var(--fg);
+  }
 }
 
 .task-card__ghost:focus-visible {
@@ -289,11 +297,16 @@ button.task-card__status-pick[aria-expanded='true'] {
   font: inherit;
   line-height: 1;
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
 }
 
-.task-card__remove:hover:not(:disabled) {
-  background: var(--surface-muted);
-  color: var(--fg);
+@media (hover: hover) {
+  .task-card__remove:hover:not(:disabled) {
+    background: var(--surface-muted);
+    color: var(--fg);
+  }
 }
 
 .task-card__remove:focus-visible {
