@@ -349,6 +349,12 @@ describe('chainProgress', () => {
     expect(chainProgress(tasks, order)).toEqual({ done: 2, total: 5, backlog: 2 })
   })
 
+  it('counts the tasks of an order that does not build: the chain is not empty', () => {
+    const error: Notice = { code: 'order.later', params: { task: 'ABC-2', milestone: 'v1', blocker: 'ABC-3', blockerMilestone: 'v2' } }
+    const tasks = [task('ABC-1', 'Won'), task('ABC-2', 'ToDo'), task('ABC-3', 'ToDo'), task('ABC-4', 'UnStarted')]
+    expect(chainProgress(tasks, { order: [], waiting: [], backlog: ['ABC-4'], error })).toEqual({ done: 1, total: 3, backlog: 1 })
+  })
+
   it('counts only the done tasks before the chain is loaded', () => {
     expect(chainProgress([task('ABC-1', 'Won'), task('ABC-2', 'UnStarted')], undefined)).toEqual({ done: 1, total: 1, backlog: 0 })
   })

@@ -228,8 +228,11 @@ export function carryLabel(state: Pick<EvenKeelState, 'projectKeys' | 'projectLa
   return from === undefined ? taskPrefix(fixTaskOf(task)) : projectLabel(state, from)
 }
 
+/** An order that does not build comes empty with its error: its tasks are the ones outside the backlog, not none. */
 export function chainProgress(tasks: Task[], order: ProjectOrder | undefined): { done: number; total: number; backlog: number } {
-  const chain = new Set([...(order?.order ?? []), ...(order?.waiting ?? [])])
+  const unbuilt = order !== undefined && order.error !== null && order.order.length === 0
+  const named = unbuilt ? tasks.map((task) => task.id).filter((id) => !order.backlog.includes(id)) : (order?.order ?? [])
+  const chain = new Set([...named, ...(order?.waiting ?? [])])
   const done = tasks.filter((task) => task.status.category === 'Won').length
   const open = tasks.filter((task) => task.status.category !== 'Won' && task.status.category !== 'Lost' && chain.has(task.id)).length
   return { done, total: done + open, backlog: order?.backlog.length ?? 0 }

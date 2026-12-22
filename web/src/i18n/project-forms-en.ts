@@ -135,7 +135,7 @@ export const projectEN: Messages['project'] = {
     inQueue: 'In queue',
     done: 'Tasks done',
     notLoaded: 'Tasks are not loaded yet',
-    noTasks: 'No open tasks',
+    noneReady: 'No task can start now',
     emptyCard: {
       ghost: {
         setup: () => '0 of 0.',

@@ -221,7 +221,7 @@ function LaneLine({ state, project, lane, rest, running }: { state: EvenKeelStat
 /** The empty project's joke on one line; the call to file tasks waits in its tip. */
 function Quip({ state, project, progress, turn }: { state: EvenKeelState; project: string; progress: { done: number; total: number; backlog: number }; turn: number }) {
   const quip = quipOf(progress, turn)
-  if (quip === null) return <p className="ptable__line ptable__line--muted">{t.project.noTasks}</p>
+  if (quip === null) return <p className="ptable__line ptable__line--muted">{t.project.noneReady}</p>
   const call = emptyCall(state, project)
   return (
     <Tipped className="ptable__quip" tip={call ?? quip.setup} off={call === null} align="start" inline>
