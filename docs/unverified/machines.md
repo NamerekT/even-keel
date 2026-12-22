@@ -466,6 +466,8 @@ Assumed: `merged` with `local` finds the same commits `landTask` would land, and
 
 To check, on the benches: a project of width 2 over the hub and machine-1; one session ends its turn on a long background command without a merge, the other merges with a `commands.check` that runs a few minutes, and a third task writes `CHECKPOINT:` meanwhile: the log has no `waits to land` for the first and the third, and the checkpoint's new session starts within a step.
 
+A carry is asked by its release commit (EKR-248), covered by the same unit tests. To check: a carry session of a conflict that ends its turn on background tests before its merge: the log has no `<KEY>-CARRY: its landing goes on behind the chain`, and the carry lands after the merge.
+
 ## A hub busy with a machine's queue is not a proxy (BTN-1913)
 
 `docs/machines/link.md`, "Numbers and what is kept" ("Commands") and "Behind a proxy". The hub answers a machine's stream with its headers, `hello` and the pulse at once and leaves only the connection's take-over and the resent commands to the machine's turn, so a turn busy past two pulses no longer leaves the stream without a frame. `src/link/hub-queue.test.ts` covers the frames while the queue is busy, the order of the resent and the new commands, and a machine that reconnects meanwhile and gets no `link.buffered`. The real HTTPS carrier was not run with a busy queue.
