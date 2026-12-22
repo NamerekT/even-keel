@@ -25,6 +25,7 @@ What broke the chat before, or would break it next. Read it whole before a chang
 - **Hover styles stand under `@media (hover: hover)`**, or they stick after a tap; the press answers through `:active`. A button that does its work at the press takes `acts` on its `Tipped`, or the tip covers what the press brought.
 - **A tap that stops a flying feed gives no `click`** in Chrome on Android, only pointer events. A button over the feed acts as the finger lifts (`FeedEnd.tsx`).
 - **`holdPan` cancels a drag that nothing under the finger can scroll** while the keyboard is up. Try a new drag, such as an edge or a sheet, with the keyboard open; a new scrolling box takes `overscroll-behavior: contain`.
+- **On an iPhone the page must not pan as the keyboard rises**: `hideFromPan` (`useChatViewport.ts`) keeps Safari from it, or the whole chat falls and climbs back. The page's own numbers do not show the fall, a film of the screen does. A field of the chat stays inside the window's `dialog`, where the hook hears its focus.
 - **The strip takes the wheel** when it does not fit (`sidewaysWheel`). A box that scrolls up and down stands beside it, not inside.
 
 ## The "Reply" menu
