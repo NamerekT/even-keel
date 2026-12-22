@@ -18,6 +18,11 @@ it('leaves the last turn open while the session works in it', () => {
   expect([...turnEnds(entries, true)]).toEqual([1, 3])
 })
 
+it('ends a turn before another session’s message that began the next one, not before one taken mid-turn (BTN-2216)', () => {
+  const entries = [line('prompt'), line('text'), line('peer', { midTurn: true }), line('text'), line('peer'), line('text')]
+  expect([...turnEnds(entries, false)]).toEqual([3])
+})
+
 it("never marks a question, a session's files or a turn without text", () => {
   const entries = [line('prompt'), tools, line('prompt'), line('text'), line('text', { ask: { id: 'q' } as FeedLine['ask'] }), line('prompt'), line('text', { share: {} as FeedLine['share'], tool: 't' })]
   expect([...turnEnds(entries, true)]).toEqual([3])

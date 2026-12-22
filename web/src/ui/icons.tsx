@@ -239,6 +239,36 @@ export function ChatIcon() {
   )
 }
 
+/** A message of another session: a speech bubble with an arrow coming in. */
+export function PeerInIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 3H3.5A1.5 1.5 0 0 0 2 4.5V10a1.5 1.5 0 0 0 1.5 1.5H4V14l3-2.5h5.5A1.5 1.5 0 0 0 14 10V8.5" />
+      <path d="M14 2.5 9 7.5M9 4v3.5h3.5" />
+    </svg>
+  )
+}
+
+/** A message to another session: the same bubble with the arrow going out. */
+export function PeerOutIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 3H3.5A1.5 1.5 0 0 0 2 4.5V10a1.5 1.5 0 0 0 1.5 1.5H4V14l3-2.5h5.5A1.5 1.5 0 0 0 14 10V8.5" />
+      <path d="M9 7.5l5-5M10.5 2.5H14V6" />
+    </svg>
+  )
+}
+
+/** Another session ended its turn: a speech bubble with a check. */
+export function PeerDoneIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3.5 3h9A1.5 1.5 0 0 1 14 4.5v5.5a1.5 1.5 0 0 1-1.5 1.5H7l-3 2.5v-2.5h-.5A1.5 1.5 0 0 1 2 10V4.5A1.5 1.5 0 0 1 3.5 3Z" />
+      <path d="M5.75 7.25 7.25 8.75l3-3" />
+    </svg>
+  )
+}
+
 /** A notification channel whose kind has no icon of its own: a bell. */
 export function BellIcon() {
   return (

@@ -30,6 +30,14 @@ describe('feedEntries', () => {
     expect(entries[1]).toMatchObject({ kind: 'line', line: { kind: 'failed', text: 'lost' } })
   })
 
+  it('keeps a message to another session out of the groups, with the error of its sending (BTN-2216)', () => {
+    const send = call(0, 'SendMessage', 'b', { peer: { way: 'to', name: 'Docs', message: 'Hi.' } })
+    const failed: FeedLine = { at: minute(0), kind: 'failed', text: 'not sent', tool: 'b' }
+    const entries = feedEntries([call(0, 'Read', 'a'), send, failed, call(0, 'Read', 'c')])
+    expect(entries.map((entry) => entry.kind)).toEqual(['tools', 'line', 'tools'])
+    expect(entries[1]).toEqual({ kind: 'line', line: send, failure: 'not sent' })
+  })
+
   it('marks a call whose approval expired and keeps the closing line after its group (EKR-140)', () => {
     const closing: FeedLine = { at: minute(2), kind: 'error', text: '', notice: { code: 'session.approvalExpired', params: { tool: 'Bash' } } }
     const entries = feedEntries([call(0, 'Bash', 'b'), { at: minute(2), kind: 'failed', text: 'timed out', tool: 'b', expired: true }, closing])

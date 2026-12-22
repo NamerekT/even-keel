@@ -46,8 +46,8 @@ export interface Call {
   stopped?: true
 }
 
-/** What the chat lays out: a line of its own, the calls between two texts, or a mark of the time after a pause. */
-export type FeedEntry = { kind: 'line'; line: FeedLine } | { kind: 'tools'; calls: Call[] } | { kind: 'gap'; at: string }
+/** What the chat lays out: a line of its own (`failure` — the error of a message to another session), the calls between two texts, or a mark of the time after a pause. */
+export type FeedEntry = { kind: 'line'; line: FeedLine; failure?: string } | { kind: 'tools'; calls: Call[] } | { kind: 'gap'; at: string }
 
 export interface EditTotal {
   added: number
@@ -64,7 +64,8 @@ export interface GroupSummary {
 
 /**
  * The lines of a transcript as the chat shows them: calls in a row are one group, and the image, failed and stopped lines
- * of a call go into it. A question stays a line of its own, as it shows as a card.
+ * of a call go into it. A question stays a line of its own, as it shows as a card, and so does a message to another
+ * session, which no folded group may hide (BTN-2216).
  */
 export function feedEntries(lines: FeedLine[]): FeedEntry[] {
   const calls = new Map<string, Call>()
@@ -82,6 +83,7 @@ export function feedEntries(lines: FeedLine[]): FeedEntry[] {
   }
 
   const entries: FeedEntry[] = []
+  const sends = new Map<string, FeedEntry & { kind: 'line' }>()
   let last: number | null = null
   const mark = (at: string) => {
     const time = at === '' ? NaN : Date.parse(at)
@@ -94,6 +96,11 @@ export function feedEntries(lines: FeedLine[]): FeedEntry[] {
   }
   for (const line of lines) {
     if (line.kind === 'stopped' || ((line.kind === 'image' || line.kind === 'failed') && calls.has(line.tool ?? ''))) continue
+    const send = line.kind === 'failed' ? sends.get(line.tool ?? '') : undefined
+    if (send !== undefined) {
+      send.failure = line.text
+      continue
+    }
     if (isCall(line)) {
       const call = (line.tool === undefined ? undefined : calls.get(line.tool)) ?? { line, failure: null }
       const open = entries.at(-1)
@@ -104,7 +111,9 @@ export function feedEntries(lines: FeedLine[]): FeedEntry[] {
       }
     } else {
       mark(line.at)
-      entries.push({ kind: 'line', line })
+      const entry = { kind: 'line' as const, line }
+      entries.push(entry)
+      if (line.kind === 'tool' && line.peer !== undefined && line.tool !== undefined) sends.set(line.tool, entry)
     }
     seen(line.at)
   }
@@ -137,5 +146,5 @@ export function editTotals(lines: FeedLine[]): EditTotal | null {
 }
 
 function isCall(line: FeedLine): boolean {
-  return line.kind === 'tool' && line.ask === undefined && line.share === undefined && line.secret === undefined
+  return line.kind === 'tool' && line.ask === undefined && line.share === undefined && line.secret === undefined && line.peer === undefined
 }

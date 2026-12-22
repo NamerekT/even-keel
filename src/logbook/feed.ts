@@ -35,7 +35,12 @@ export function lineText(line: FeedLine): string {
     }
     case 'text':
       return `agent: ${line.text}`
+    case 'peer': {
+      const name = line.peer?.name === undefined ? 'another session' : `session "${line.peer.name}"`
+      return line.peer?.way === 'idle' ? `— ${name} ended its turn —` : `${name}: ${line.text}`
+    }
     case 'tool':
+      if (line.peer !== undefined) return `tool: SendMessage to ${line.peer.name === undefined ? 'another session' : `session "${line.peer.name}"`}: ${line.peer.message ?? ''}`
       return `tool: ${line.text}${line.detail !== undefined && line.detail !== '' && line.detail !== line.text ? ` — ${line.detail}` : ''}`
     case 'image':
       return `tool: picture${line.text === '' ? '' : ` ${line.text}`}`
@@ -66,7 +71,7 @@ function numbered(lines: readonly FeedLine[], results = false): Numbered[] {
   return lines.flatMap((line, index) => {
     if (line.kind === 'failed' && line.tool !== undefined && answered.has(line.tool)) return []
     const text = lineText(line)
-    const colon = line.kind === 'compact' ? -1 : text.indexOf(': ')
+    const colon = line.kind === 'compact' || line.peer?.way === 'idle' ? -1 : text.indexOf(': ')
     const number = numberOf(line, index)
     const own: Numbered = { number, at: line.at, who: colon < 0 ? '' : text.slice(0, colon + 2), body: colon < 0 ? text : text.slice(colon + 2) }
     return results && line.kind === 'tool' && line.result !== undefined ? [own, { number, at: line.at, who: 'result: ', body: line.result }] : [own]

@@ -43,6 +43,19 @@ BTN-1703: a divider across the column, not the user's message — a wave at each
 - **Codex**: its `compacted` line gives the divider without a number.
 - The panel's activity feed shows the same caption, muted. The session's compaction count and its badge are unchanged.
 
+## Messages between sessions
+
+BTN-2216: a message another Claude session sent, and one this session sends, is a quiet row of the feed, never the user's bubble (`PeerLine.tsx`, `PeerHead.tsx`, `peerLine.css`): an icon, "From session “X”" or "To session “X”" and the start of the message in plain words, its markup left out, cut at the row's end.
+
+- **Always in view.** The row stands by itself: a message sent breaks a group of calls (`isCall` in `toolGroups.ts`), so no folded group hides it. "Reply" and the search for the user's last message do not take it for the user's words (`isReply`).
+- **Opening.** The whole row is the press; the message opens under it with its markup, and the start leaves the row. Opened, the row sticks to the feed's top like a call's line.
+- **A message not sent** has a red "failed" in its row and the error under the message (`failure` of the `line` entry of `feedEntries`).
+- **A turn's end.** The CLI's notice that a session went idle is one row, "Session “X” ended its turn", that opens nothing.
+- **A turn's foot.** A message or a notice between turns begins one, so the agent's text before it takes the foot; one taken mid-turn (`FeedLine.midTurn`) does not.
+- **The Activity feed** shows the same row without the opening.
+- Where the names and the words come from is in [chat.md](../../sessions/chat.md#messages-of-other-sessions-btn-2216).
+- **dev:fake**: the chat of ABC-5 has each kind (`fakePeers`), the Activity feed two (`fakeFeed`).
+
 ## Pictures in the transcript
 
 BTN-184, BTN-396.

@@ -24,6 +24,13 @@ describe('lineText', () => {
     expect(lineText(line('compact', ''))).toBe('— context compacted —')
   })
 
+  it('names the other session of a message between sessions (BTN-2216)', () => {
+    expect(lineText(line('peer', 'Hi.', { peer: { way: 'from', name: 'Docs' } }))).toBe('session "Docs": Hi.')
+    expect(lineText(line('peer', 'Hi.', { peer: { way: 'from' } }))).toBe('another session: Hi.')
+    expect(lineText(line('peer', '', { peer: { way: 'idle', name: 'Docs' } }))).toBe('— session "Docs" ended its turn —')
+    expect(lineText(line('tool', 'SendMessage Hi.', { peer: { way: 'to', name: 'Docs', message: 'Hi.\n\nBye.' } }))).toBe('tool: SendMessage to session "Docs": Hi.\n\nBye.')
+  })
+
   it('gives an answer without own words the answers it picked', () => {
     expect(lineText(line('answer', '', { answers: { ask: 'Which?', answers: { 'Which?': 'B' } } }))).toBe('you: Which? → B')
   })

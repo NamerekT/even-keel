@@ -94,11 +94,15 @@ export const FEED_STEPS: [FeedLine['kind'], string][] = [
 
 /** The feed's line where the context was compacted (BTN-1703), a few lines before the end so a shot of the chat's bottom holds it. */
 const COMPACT_AT = 26
+/** Messages between sessions (BTN-2216): one that came, then the answer. */
+const PEER_AT = 24
 
 export function fakeFeed(): FeedLine[] {
   return Array.from({ length: 30 }, (_, index): FeedLine => {
     const at = new Date(Date.now() - (30 - index) * 25_000).toISOString()
     if (index === COMPACT_AT) return { at, kind: 'compact', text: '', saved: 199_318 }
+    if (index === PEER_AT) return { at, kind: 'peer', text: 'The order of the chain is on dev now, take it before you go on.', peer: { way: 'from', name: 'Chain order' } }
+    if (index === PEER_AT + 1) return { at, kind: 'tool', text: 'SendMessage Taken', peer: { way: 'to', name: 'Chain order', message: 'Taken, the tests pass on my branch.' } }
     const [kind, text] = FEED_STEPS[index % FEED_STEPS.length]!
     return { at, kind, text }
   })

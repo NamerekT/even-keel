@@ -15,6 +15,16 @@ export type Stage = 'task' | 'recon' | 'edit' | 'test' | 'commit' | 'merge'
  */
 export type ApiErrorKind = 'limit' | 'credit' | 'spend' | 'transient' | 'model' | 'auth' | 'plan' | 'error'
 
+/**
+ * Another session in a line of the feed (BTN-2216): `from` — it sent this session a message, the line's text; `to` — this
+ * session sends it `message` by the line's call; `idle` — the CLI's notice that its turn ended. `name` absent — unknown.
+ */
+export interface PeerNote {
+  way: 'from' | 'to' | 'idle'
+  name?: string
+  message?: string
+}
+
 export interface FeedLine {
   at: string
   /** A service diagnostic translated by the page. */
@@ -22,9 +32,12 @@ export interface FeedLine {
   /**
    * `image` and `failed` only in a whole transcript: the result of call `tool` holds pictures, or is an error.
    * `stopped`, only in a whole transcript: the user stopped the command of call `tool` from the chat (BTN-2129).
+   * `peer` — a message of another session or a notice about it (`peer`), never the user's words (BTN-2216).
    * `compact` — the context was compacted here, drawn as a divider; its summary stays out of the feed (BTN-1703).
    */
-  kind: 'text' | 'tool' | 'error' | 'prompt' | 'answer' | 'image' | 'failed' | 'stopped' | 'compact'
+  kind: 'text' | 'tool' | 'error' | 'prompt' | 'answer' | 'image' | 'failed' | 'stopped' | 'compact' | 'peer'
+  /** Of a `peer` line, and of a tool line that sends another session a message. */
+  peer?: PeerNote
   /** A compact line: the tokens the compaction took off the context, when the transcript tells them. */
   saved?: number
   /**
@@ -61,7 +74,7 @@ export interface FeedLine {
   answers?: { ask?: string; answers: AskAnswers }
   /** The paths of the files the user sent along with a prompt or an answer. */
   files?: string[]
-  /** A prompt or an answer the chat's mail or the CLI's queue gave a running turn: it begins no turn of its own (BTN-1718). */
+  /** A prompt, an answer or a `peer` line the chat's mail or the CLI's queue gave a running turn: it begins no turn of its own (BTN-1718). */
   midTurn?: true
   /** The files a `SendUserFile` tool line sent the user, only in a whole transcript; the page fetches them by the call's id. */
   share?: Share
