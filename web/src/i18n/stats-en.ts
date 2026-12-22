@@ -15,6 +15,7 @@ export const statsEN: Messages['stats'] = {
     unchosen: 'Session stats are not set up yet.',
     unchosenLink: 'Set them up',
     dbError: (error: string) => `The Tally database is unavailable: ${error}`,
+    connectionLink: 'Check the connection in the settings',
     newer: (version: number, known: number) =>
       `The Tally database is at schema version ${version}, and this Even Keel knows only up to ${known}: it was updated and then rolled back. Update Even Keel again — stats are not read or collected until then.`,
     restart: (version: number, known: number) =>
@@ -94,7 +95,7 @@ export const statsEN: Messages['stats'] = {
       cost: 'Cost',
       noPrevious: 'no previous span',
       change: (change: string, days: number) => `${change} vs the previous ${days} ${forms('day', 'days')(days)}`,
-      unpriced: (count: number) => `${count} unpriced`,
+      unpriced: (count: number) => `${count} ${forms('answer', 'answers')(count)} without a price`,
       limit: 'In weekly limits',
       tasks: 'Tasks / sessions',
       answers: forms('answer', 'answers'),

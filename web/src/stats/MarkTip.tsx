@@ -1,6 +1,7 @@
 import type { RuleMark, RuleSet } from '../../../src/stats/rules.js'
 import { formatMoment } from '../format.js'
 import { t } from '../i18n/index.js'
+import { ChartTip } from './ChartTip.js'
 import { driftText, precisionText, purposeLabel, setTitle, shortPath } from './marks.js'
 
 const TIP_SETS = 5
@@ -34,7 +35,7 @@ export function MarkTip({ mark, side }: { mark: RuleMark; side: 'left' | 'right'
   const from = formatMoment(mark.fromAt, now)
   const to = formatMoment(mark.toAt, now)
   return (
-    <div className={`chart__tip chart__tip--${side} mark-tip`} role="tooltip">
+    <ChartTip side={side} className="mark-tip">
       <strong>{from === to ? t.stats.rules.one(to) : t.stats.rules.many(from, to)}</strong>
       {mark.sets.slice(0, TIP_SETS).map((set) => (
         <div key={set.id} className="mark-tip__set">
@@ -51,7 +52,7 @@ export function MarkTip({ mark, side }: { mark: RuleMark; side: 'left' | 'right'
       ))}
       {mark.sets.length > TIP_SETS && <span className="mark-tip__more">{t.stats.rules.moreSets(mark.sets.length - TIP_SETS)}</span>}
       <span className="mark-tip__hint">{t.stats.rules.tipHint}</span>
-    </div>
+    </ChartTip>
   )
 }
 

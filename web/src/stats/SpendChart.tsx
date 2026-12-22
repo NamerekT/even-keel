@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { t } from '../i18n/index.js'
 import { Card } from '../ui/blocks.js'
 import { seriesStyle } from '../ui/series.js'
+import { columnAt } from './chartGeometry.js'
+import { ChartTip } from './ChartTip.js'
 import { Segmented } from './common.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { formatShare, formatUsd } from './format.js'
@@ -69,7 +71,8 @@ export function SpendChart({
 }) {
   const [hovered, setHovered] = useState<number | null>(null)
   const [hoveredMark, setHoveredMark] = useState<string | null>(null)
-  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null)
+  const [drag, setDrag] = useState<{ pointer: number; from: number; to: number } | null>(null)
+  const columns = useRef<HTMLDivElement>(null)
   const { buckets, series } = data
   const max = Math.max(0, ...buckets.map((each) => each.total))
   const total = buckets.reduce((sum, each) => sum + each.total, 0)
@@ -77,20 +80,58 @@ export function SpendChart({
   const labels = width === 0 ? MAX_LABELS : Math.max(2, Math.min(MAX_LABELS, Math.floor(width / LABEL_WIDTH)))
   const every = Math.ceil(buckets.length / labels)
 
+  // A finger is captured by the column it came down on, so the columns it crosses hear nothing: the end is read from the pointer's place.
   useEffect(() => {
     if (drag === null) return
-    const finish = () => {
+    const under = (event: PointerEvent) => {
+      const box = columns.current!.getBoundingClientRect()
+      return columnAt(event.clientX, box.left, box.width, buckets.length)
+    }
+    const move = (event: PointerEvent) => {
+      if (event.pointerId !== drag.pointer) return
+      const to = under(event)
+      if (to !== drag.to) setDrag({ ...drag, to })
+    }
+    const finish = (event: PointerEvent) => {
+      if (event.pointerId !== drag.pointer) return
       setDrag(null)
-      if (drag.from === drag.to) return
-      const first = buckets[Math.min(drag.from, drag.to)]!.bucket
-      const last = addDays(nextBucket(buckets[Math.max(drag.from, drag.to)]!.bucket, step), -1)
+      const from = Math.min(drag.from, buckets.length - 1)
+      const to = under(event)
+      if (from === to) return
+      setHovered(null)
+      const first = buckets[Math.min(from, to)]!.bucket
+      const last = addDays(nextBucket(buckets[Math.max(from, to)]!.bucket, step), -1)
       onZoom({ from: first < range.from ? range.from : first, to: last > range.to ? range.to : last })
     }
+    // The browser took the finger over: it scrolls the page.
+    const cancel = (event: PointerEvent) => {
+      if (event.pointerId !== drag.pointer) return
+      setDrag(null)
+      setHovered(null)
+    }
+    document.addEventListener('pointermove', move)
     document.addEventListener('pointerup', finish)
-    return () => document.removeEventListener('pointerup', finish)
+    document.addEventListener('pointercancel', cancel)
+    return () => {
+      document.removeEventListener('pointermove', move)
+      document.removeEventListener('pointerup', finish)
+      document.removeEventListener('pointercancel', cancel)
+    }
   }, [drag, buckets, step, range.from, range.to])
 
-  const dragged = (index: number) => drag !== null && index >= Math.min(drag.from, drag.to) && index <= Math.max(drag.from, drag.to)
+  // After a tap no mouse leaves the plot: a press anywhere else puts the tip away.
+  useEffect(() => {
+    if (hovered === null) return
+    const away = (event: PointerEvent) => {
+      if (!columns.current?.contains(event.target as Node)) setHovered(null)
+    }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [hovered])
+
+  // One column is a press or the start of a scroll, not a stretch yet.
+  const dragged = (index: number) =>
+    drag !== null && drag.from !== drag.to && index >= Math.min(drag.from, drag.to) && index <= Math.max(drag.from, drag.to)
 
   return (
     <Card
@@ -116,7 +157,7 @@ export function SpendChart({
           <span>{max > 0 && formatMetric(max, metric)}</span>
           <span>0</span>
         </div>
-        <div className="chart__columns spend__columns">
+        <div ref={columns} className="chart__columns spend__columns">
           {total === 0 && <p className="chart__empty">{t.stats.spend.empty}</p>}
           {buckets.map((row, index) => {
             const title = bucketTitle(row.bucket, step, range)
@@ -125,27 +166,26 @@ export function SpendChart({
             const tipMark = places.find(({ mark }) => markKey(mark) === hoveredMark)?.mark
             return (
               <div
-                key={row.bucket}
+                // By place, not by day: another period turns the same columns into its own, and their heights go over smoothly.
+                key={index}
                 className={dragged(index) ? 'chart__column spend__column spend__column--picked' : 'chart__column spend__column'}
                 tabIndex={0}
                 aria-label={`${title}: ${formatMetric(row.total, metric)}`}
                 onPointerDown={(event) => {
-                  if (event.button !== 0) return
+                  if (event.button !== 0 || !event.isPrimary) return
                   event.preventDefault()
-                  setDrag({ from: index, to: index })
+                  setDrag({ pointer: event.pointerId, from: index, to: index })
                 }}
-                onPointerEnter={() => {
-                  setHovered(index)
-                  if (drag !== null) setDrag({ ...drag, to: index })
-                }}
+                onPointerEnter={() => setHovered(index)}
                 onFocus={() => setHovered(index)}
                 onBlur={() => setHovered(null)}
               >
                 <div className="chart__track">
-                  <div className="chart__stack" style={{ height: max === 0 ? 0 : `${(row.total / max) * 100}%` }}>
+                  <div className="chart__stack" style={{ '--column': `${max === 0 ? 0 : (row.total / max) * 100}%` } as CSSProperties}>
                     {series.map((each, at) =>
                       row.values[at]! > 0 ? (
-                        <span key={each.key} className="chart__segment" style={{ ...seriesStyle(each.slot), flexGrow: row.values[at] }} />
+                        // Percents: growth that adds up to less than 1 (a day under a dollar) would leave the column part empty.
+                        <span key={each.key} className="chart__segment" style={{ ...seriesStyle(each.slot), flexGrow: (row.values[at]! / row.total) * 100 }} />
                       ) : null,
                     )}
                   </div>
@@ -173,7 +213,7 @@ export function SpendChart({
                 <span className="chart__day spend__label">{index % every === 0 ? formatBucket(row.bucket, step) : ' '}</span>
                 {tipMark !== undefined && drag === null && <MarkTip mark={tipMark} side={side} />}
                 {hovered === index && drag === null && tipMark === undefined && (
-                  <div className={`chart__tip chart__tip--${side}`} role="tooltip">
+                  <ChartTip side={side}>
                     <strong>{title}</strong>
                     {series.map((each, at) => ({ each, value: row.values[at]! }))
                       .filter(({ value }) => value > 0)
@@ -189,13 +229,25 @@ export function SpendChart({
                       {t.common.total}
                       <span className="chart__tip-count">{formatMetric(row.total, metric)}</span>
                     </span>
-                  </div>
+                  </ChartTip>
                 )}
               </div>
             )
           })}
         </div>
       </div>
+      {total > 0 && (
+        <ul className="chart__legend spend__legend">
+          {series.map((each, at) =>
+            buckets.some((row) => row.values[at]! > 0) ? (
+              <li key={each.key} className="chart__key" style={seriesStyle(each.slot)}>
+                <span className="chart__swatch" aria-hidden="true" />
+                {each.label}
+              </li>
+            ) : null,
+          )}
+        </ul>
+      )}
     </Card>
   )
 }

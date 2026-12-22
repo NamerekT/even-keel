@@ -77,7 +77,12 @@ export function AnswerNotice({ loaded, shape = 'lines' }: { loaded: Loaded<unkno
   if (loaded === null) return <Skeleton shape={shape} />
   if ('failure' in loaded) return <p className="notice notice--error">{t.stats.failed(loaded.failure)}</p>
   if (loaded.answer.state === 'off') return <OffNotice reason={loaded.answer.reason} />
-  if (loaded.answer.state === 'error') return <p className="notice notice--error">{t.stats.dbError(loaded.answer.error)}</p>
+  if (loaded.answer.state === 'error')
+    return (
+      <p className="notice notice--error">
+        {t.stats.dbError(loaded.answer.error)} <SettingsLink>{t.stats.connectionLink}</SettingsLink>
+      </p>
+    )
   if (loaded.answer.state === 'newer') {
     const { version, known, restart } = loaded.answer
     return <p className="notice notice--error">{restart ? t.stats.restart(version, known) : t.stats.newer(version, known)}</p>
@@ -90,10 +95,7 @@ function OffNotice({ reason }: { reason: string }) {
   if (reason === TALLY_DISABLED)
     return (
       <p className="notice">
-        {t.stats.disabled}{' '}
-        <Link to="/settings" onClick={() => openTab(SHARED_SCOPE, 'stats')}>
-          {t.stats.disabledLink}
-        </Link>
+        {t.stats.disabled} <SettingsLink>{t.stats.disabledLink}</SettingsLink>
       </p>
     )
   if (reason === TALLY_UNCHOSEN)
@@ -102,7 +104,20 @@ function OffNotice({ reason }: { reason: string }) {
         {t.stats.unchosen} <Link to={stepPath('stats')}>{t.stats.unchosenLink}</Link>
       </p>
     )
-  return <p className="notice notice--warn">{t.stats.off(reason)}</p>
+  return (
+    <p className="notice notice--warn">
+      {t.stats.off(reason)} <SettingsLink>{t.stats.connectionLink}</SettingsLink>
+    </p>
+  )
+}
+
+/** To the stats tab of the settings, where the mode and the connection fields are. */
+function SettingsLink({ children }: { children: ReactNode }) {
+  return (
+    <Link to="/settings" onClick={() => openTab(SHARED_SCOPE, 'stats')}>
+      {children}
+    </Link>
+  )
 }
 
 export function Segmented<T extends string>({

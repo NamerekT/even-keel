@@ -232,7 +232,7 @@ export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer
   const chosen = query.projects === null ? null : new Set(query.projects)
   const list = (mode === 'empty' ? [] : rows(query)).filter((row) => chosen === null || chosen.has(row.project))
   const range = { from: query.from, to: query.to }
-  const current = totals(list, range)
+  const current = { ...totals(list, range), ...(mode === 'unpriced' && { unpriced: 14 }) }
   const next = random(dayCount(range) * 131 + list.length)
 
   const byProject = new Map<string, number>()

@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { t } from '../i18n/index.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { formatUsd } from './format.js'
 import { heatLevel } from './history.js'
 import { addDays, addMonths, formatDay, monthEnd, type DayRange } from './period.js'
@@ -14,21 +15,27 @@ function monthOf(day: string): string {
   return `${day.slice(0, 7)}-01`
 }
 
-export function Calendar({
-  range,
-  today,
-  firstDay,
-  heat,
-  onPick,
-}: {
+interface Props {
   range: DayRange
   today: string
   firstDay: string | null
   heat: Map<string, number>
   onPick: (range: DayRange) => void
-}) {
-  const latest = addMonths(monthOf(today), -1)
-  const [mode, setMode] = useState<Mode>({ kind: 'days', month: [addMonths(monthOf(range.to), -1), latest].sort()[0]! })
+}
+
+export function Calendar(props: Props) {
+  const latest = addMonths(monthOf(props.today), -1)
+  const [mode, setMode] = useState<Mode>({ kind: 'days', month: [addMonths(monthOf(props.range.to), -1), latest].sort()[0]! })
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, mode.kind)
+  return (
+    <div ref={frame} className="calendar__frame">
+      <CalendarView {...props} latest={latest} mode={mode} setMode={setMode} />
+    </div>
+  )
+}
+
+function CalendarView({ range, today, firstDay, heat, onPick, latest, mode, setMode }: Props & { latest: string; mode: Mode; setMode: (mode: Mode) => void }) {
   const [anchor, setAnchor] = useState<string | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   const shown = anchor === null ? range : sorted(anchor, hover ?? anchor)
@@ -115,7 +122,8 @@ export function Calendar({
   return (
     <div className="calendar calendar--days" onMouseLeave={() => setHover(null)}>
       {months.map((month, index) => (
-        <div key={month} className="calendar__month">
+        // By place: the arrow just pressed stays the same button and keeps the focus.
+        <div key={index} className="calendar__month">
           <div className="calendar__head">
             {index === 0 ? (
               <button type="button" className="calendar__nav" aria-label={t.stats.period.previousMonth} onClick={() => setMode({ kind: 'days', month: addMonths(mode.month, -1) })}>

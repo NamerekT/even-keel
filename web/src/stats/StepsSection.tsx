@@ -12,11 +12,11 @@ function buckets(): string[] {
 const percent = (part: number, whole: number): string => formatShare(whole > 0 ? (part / whole) * 100 : null)
 const shortDay = (day: string): string => `${day.slice(8, 10)}.${day.slice(5, 7)}`
 
-export function StepsSection({ loaded, fold }: { loaded: Loaded<StatsSteps> | null; fold: FoldControl }) {
+export function StepsSection({ loaded, busy, fold }: { loaded: Loaded<StatsSteps> | null; busy: boolean; fold: FoldControl }) {
   const steps = loadedData(loaded)
   if (steps === null) {
     return (
-      <Section title={t.stats.steps.title} fold={fold} busy={loaded === null}>
+      <Section title={t.stats.steps.title} fold={fold} busy={busy}>
         <AnswerNotice loaded={loaded} />
       </Section>
     )
@@ -28,6 +28,7 @@ export function StepsSection({ loaded, fold }: { loaded: Loaded<StatsSteps> | nu
     <Section
       title={t.stats.steps.title}
       fold={fold}
+      busy={busy}
       help={t.stats.steps.note(steps.tasks)}
       aside={
         <>

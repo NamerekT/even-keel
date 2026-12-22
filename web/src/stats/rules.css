@@ -29,10 +29,27 @@
   transition: height var(--motion-fast) ease-out;
 }
 
-.spend__mark:hover::before,
 .spend__mark:focus-visible::before,
 .spend__mark--on::before {
   height: var(--plot);
+}
+
+@media (hover: hover) {
+  .spend__mark:hover::before {
+    height: var(--plot);
+  }
+}
+
+/* A finger's place: over the label under the axis, where no column is hidden from it. */
+@media (pointer: coarse) {
+  .spend__mark::after {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: -8px;
+    width: 25px;
+    height: 40px;
+  }
 }
 
 .spend__mark--on {
@@ -53,7 +70,7 @@
 .chart__tip.mark-tip {
   z-index: 3;
   width: max-content;
-  max-width: 380px;
+  max-width: min(380px, calc(100vw - 2 * var(--gutter)));
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -395,6 +412,11 @@
   gap: 4px 12px;
 }
 
+.rule-card__head--fold {
+  align-items: center;
+  cursor: pointer;
+}
+
 .rule-card__head .rule-lines {
   margin-left: 0;
   padding-left: 0;
@@ -610,7 +632,9 @@
 .family-compare--thin { color: var(--fg-muted); }
 .family-compare__delta { min-width: 140px; font-size: var(--text-12); }
 .family-compare__delta span { display: block; }
-.rule-card > .ui-fold__body > .ui-fold__clip > .rule-day { margin-top: var(--space-12); }
+/* A folded card is its head alone: the gap to the body belongs to the body. */
+.ui-fold.rule-card { gap: 0; }
+.rule-card > .ui-fold__body > .ui-fold__clip > :is(.rule-day, .rule-compare) { margin-top: var(--space-12); }
 @media (max-width: 760px) {
   .compare-models { grid-template-columns: minmax(0, 1fr); }
 }

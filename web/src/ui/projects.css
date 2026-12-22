@@ -131,6 +131,15 @@
   height: 100%;
   border-radius: var(--radius-pill);
   background: var(--series);
+  transition:
+    width var(--motion-appear) ease-out,
+    opacity var(--motion-appear) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .projects__bar span {
+    transition: none;
+  }
 }
 
 .projects__foot {

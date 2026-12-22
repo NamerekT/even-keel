@@ -57,6 +57,16 @@
   box-shadow: var(--shadow-popover);
 }
 
+.period__panel:not(.panel-leaving) {
+  animation: appear var(--motion-appear) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .period__panel:not(.panel-leaving) {
+    animation: none;
+  }
+}
+
 .period__presets {
   display: flex;
   flex-direction: column;
@@ -129,6 +139,14 @@
 
 /* Calendar */
 
+.calendar__frame {
+  transition: height var(--motion-appear) ease-out;
+}
+
+.calendar__frame[data-gliding] {
+  overflow: clip;
+}
+
 .calendar {
   display: flex;
   flex-direction: column;
@@ -191,6 +209,11 @@
   display: grid;
   grid-template-columns: repeat(7, 36px);
   gap: 0;
+}
+
+/* Six weeks for every month: turning the pages moves nothing under the calendar. */
+.calendar--days .calendar__grid {
+  grid-template-rows: auto repeat(6, 32px);
 }
 
 .calendar__grid--wide {
@@ -340,10 +363,14 @@
   }
 
   .calendar {
-    min-width: 252px;
+    min-width: 0;
   }
 
   .calendar--days {
-    grid-template-columns: 252px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calendar--days .calendar__grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 }

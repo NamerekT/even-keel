@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useRef, type CSSProperties } from 'react'
 import { MIN_HANDOFFS, MIN_SESSIONS, type CheckpointThreshold } from '../../../src/stats/checkpoint.js'
 import type { StatsPeriod, StatsShare } from '../../../src/stats/model.js'
 import { folderLabel } from '../accountName.js'
@@ -6,9 +6,10 @@ import { formatTokens } from '../format.js'
 import { useLive } from '../live/context.js'
 import { language, t } from '../i18n/index.js'
 import { Tile, TileGrid } from '../ui/blocks.js'
-import { Fold } from '../ui/Fold.js'
+import { Fold, FoldSlot } from '../ui/Fold.js'
 import { Tipped } from '../ui/Tipped.js'
 import { TONES, toneStyle } from '../ui/series.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { Section, type FoldControl } from './common.js'
 import {
   costChange,
@@ -25,8 +26,23 @@ import {
 import { dayCount, formatDay, formatRange, previousRange, type DayRange } from './period.js'
 import { sourcesRemark, stampOf, type Stamp } from './remarks.js'
 
-export function Tiles({ period, range }: { period: StatsPeriod; range: DayRange }) {
+/** The days an answer is about: until the next one comes the page's own range is ahead of the numbers shown. */
+const rangeOf = (period: StatsPeriod): DayRange => ({ from: period.query.from, to: period.query.to })
+
+/** A note that takes one more line in another period glides what stands under the tiles. */
+export function Tiles({ period }: { period: StatsPeriod }) {
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, period)
+  return (
+    <div ref={frame} className="stats-tiles">
+      <PeriodTiles period={period} />
+    </div>
+  )
+}
+
+function PeriodTiles({ period }: { period: StatsPeriod }) {
   const { current, previous } = period
+  const range = rangeOf(period)
   const change = costChange(current.cost, previous.cost)
   const days = dayCount(range)
   const limit = weeklyLimit(current.limit, range, period.limits)
@@ -137,24 +153,32 @@ function LimitAccounts({ rows }: { rows: AccountWindows[] }) {
 }
 
 export function Sources({ period }: { period: StatsPeriod }) {
-  if (period.current.cost === 0) return null
   const mono = sourcesRemark(period.models)
   return (
-    <Section title={t.stats.summary.sources} remark={mono && t.stats.remarks.mono(modelLabel(mono.model))}>
-      <div className="sources">
-        <ShareBar title={t.stats.summary.model} shares={period.models} label={modelLabel} />
-        <ShareBar title={t.stats.summary.entrypoint} shares={period.entrypoints} label={entrypointLabel} />
-      </div>
-    </Section>
+    <FoldSlot>
+      {period.current.cost > 0 && (
+        <Section title={t.stats.summary.sources} remark={mono && t.stats.remarks.mono(modelLabel(mono.model))}>
+          <div className="sources">
+            <ShareBar title={t.stats.summary.model} shares={period.models} label={modelLabel} />
+            <ShareBar title={t.stats.summary.entrypoint} shares={period.entrypoints} label={entrypointLabel} />
+          </div>
+        </Section>
+      )}
+    </FoldSlot>
   )
 }
 
-export function Limits({ period, range, fold }: { period: StatsPeriod; range: DayRange; fold: FoldControl }) {
-  const rows = dayCount(range) > 7 ? limitAccounts(period.windows) : []
-  if (rows.length === 0) return null
-  return <Section title={t.stats.summary.limitsByAccount} fold={fold} aside={<span className="stats-section__count">{rows.length}</span>}>
-    <LimitAccounts rows={rows} />
-  </Section>
+export function Limits({ period, fold }: { period: StatsPeriod; fold: FoldControl }) {
+  const rows = dayCount(rangeOf(period)) > 7 ? limitAccounts(period.windows) : []
+  return (
+    <FoldSlot>
+      {rows.length > 0 && (
+        <Section title={t.stats.summary.limitsByAccount} fold={fold} aside={<span className="stats-section__count">{rows.length}</span>}>
+          <LimitAccounts rows={rows} />
+        </Section>
+      )}
+    </FoldSlot>
+  )
 }
 
 export function Checkpoints({ thresholds, projects, fold }: { thresholds: CheckpointThreshold[]; projects: string[] | null; fold: FoldControl }) {
@@ -209,7 +233,7 @@ function ShareBar({ title, shares, label }: { title: string; shares: StatsShare[
       <h3 className="sources__title">{title}</h3>
       <div className="sources__bar" aria-hidden="true">
         {shown.map((each, index) => (
-          <span key={each.key} style={{ ...toneStyle(slot(index)), flexGrow: each.cost }} />
+          <span key={index} style={{ ...toneStyle(slot(index)), flexGrow: (each.cost / total) * 100 }} />
         ))}
       </div>
       <ul className="sources__legend">{major.map(key)}</ul>

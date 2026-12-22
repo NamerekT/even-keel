@@ -34,7 +34,7 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ')
 describe('/stats glues no facts with a dot (BTN-1384)', () => {
   it('the stuck tile shows its share as a muted second figure of the same row', () => {
     const data = period()
-    const html = renderToStaticMarkup(createElement(Tiles, { period: data, range }))
+    const html = renderToStaticMarkup(createElement(Tiles, { period: data }))
     expect(text(html)).not.toContain('·')
     const share = formatShare((data.current.stuckCost / data.current.cost) * 100)
     expect(html).toContain(`${formatUsd(data.current.stuckCost)}<span class="stats-tile__share">${share}</span>`)
@@ -42,7 +42,7 @@ describe('/stats glues no facts with a dot (BTN-1384)', () => {
 
   it('the fixes-and-carries tile shows its money and share, and counts both in its note (BTN-1955)', () => {
     const data = period()
-    const html = renderToStaticMarkup(createElement(Tiles, { period: data, range }))
+    const html = renderToStaticMarkup(createElement(Tiles, { period: data }))
     const share = formatShare((data.current.ownCost / data.current.cost) * 100)
     expect(text(html)).toContain(t.stats.summary.own)
     expect(html).toContain(`${formatUsd(data.current.ownCost)}<span class="stats-tile__share">${share}</span>`)

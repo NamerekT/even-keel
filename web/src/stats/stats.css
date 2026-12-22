@@ -107,6 +107,13 @@
 .sources__bar span {
   min-width: 2px;
   background: var(--series);
+  transition: flex-grow var(--motion-appear) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sources__bar span {
+    transition: none;
+  }
 }
 
 /* Name, sum and share in columns of their own (BTN-1384); fixed widths keep the folded tail's columns under the major keys'. */
@@ -331,6 +338,7 @@
 /* Tasks */
 
 .tasks__scroll {
+  container-type: inline-size;
   overflow-x: auto;
 }
 
@@ -461,7 +469,27 @@
   color: var(--lamp-error);
 }
 
-.tasks__detail > td { padding: 0; border: 0; }
+.tasks__detail > td {
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+}
+
+/* On a narrow screen the row scrolls sideways under it, and the detail stays as wide as the screen. */
+.tasks__fold {
+  position: sticky;
+  left: 0;
+  width: 100cqi;
+}
+
+.task-detail {
+  padding: var(--space-8) 0 var(--space-12);
+  transition: height var(--motion-appear) ease-out;
+}
+
+.task-detail[data-gliding] {
+  overflow: clip;
+}
 
 .tasks__row:focus-visible {
   outline: 2px solid var(--accent);
@@ -479,11 +507,6 @@
   font-family: var(--mono);
   font-size: var(--text-13);
   white-space: nowrap;
-}
-
-.tasks__detail > td {
-  padding: 8px 0 14px;
-  background: var(--bg);
 }
 
 .tasks__more {
