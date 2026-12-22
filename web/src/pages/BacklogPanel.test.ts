@@ -107,7 +107,7 @@ describe('a press on a backlog row (BTN-2110)', () => {
     send.mockResolvedValueOnce(false)
     await render()
     await press('.backlog__ready svg')
-    expect(host.querySelector<HTMLElement>('.backlog__row')!.style.height).toBe('')
+    expect(host.querySelector<HTMLElement>('.backlog__row')!.style.getPropertyValue('--row-height')).toBe('')
   })
 
   it('on a refused "Into the chain" does nothing', async () => {

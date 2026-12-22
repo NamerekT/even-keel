@@ -205,7 +205,7 @@ export function playMotion(play: Play, act: number, acts: number, elapsed: numbe
   return { sea: elapsed < secondPart ? 1 : 0, cloud: elapsed < typingTime(parts, pace) ? 1 : 0 }
 }
 
-/** What a project card says with no task to show: `held` is the plain line, open tasks wait skipped or blocked. */
+/** What a project card says with no task to show: `held` is the plain line, there are open tasks but none in order. */
 export type EmptyCard = 'held' | 'shelved' | 'ghost' | 'finished'
 
 export function emptyCard({ done, total, backlog }: { done: number; total: number; backlog: number }): EmptyCard {

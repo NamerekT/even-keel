@@ -34,7 +34,40 @@ A change that comes mid-motion plays alongside it (`stageOf`): running marks and
 - After each render the rows on screen before and after whose place among themselves changed start where they stood and glide to `translate: none` in `--motion-fast` (0.15 s, `FAST_MS`), at once, with no beat. The rows out of the longest run that kept its order (the one that moved; of two that swap, the one going up) pass over the others.
 - A row that came or went, or only moved because one did, keeps its own motion (enter, leave, the archive fold), so a done task's rows still rise by the fold of its copy.
 - A move into the running group or out of it is the group's step instead (below), and so is every row it pushes in that render.
-- Nothing glides while a card is dragged and for two settles after its drop (`held` of `useChainDrag`, whose drop has its own glide), or in the render that switches the view.
+- Nothing glides for two settles after a drop (`held` of `useChainDrag`, whose drop has its own glide) or in the render that switches the view. With a card in hand the other rows glide to a new order; the card itself (`carried`) is moved by the pointer alone (BTN-2232).
+
+## Sizes, folds and what stands under them (BTN-2232)
+
+Whatever opens, folds or grows in the chain moves everything under it with it, frame by frame, and the pressed line stays under the pointer. Every height has one owner:
+
+| What changes | Owner |
+| --- | --- |
+| A row's tier, its title's lines, its chips | `web/src/pages/useRowSizes.ts`: from the size the row was painted with to the new one, in a step |
+| The archive, a milestone, "Show 16 more", "Add action" after a landing | `web/src/pages/useFolds.ts` |
+| A stop put, taken away or being chosen | `web/src/pages/useStopSlide.ts` |
+| The action field of a session that has stopped | `useClosing` in `ChainRow.tsx`: the field stays for its fold (`block__now--closing`, `inert`), then goes |
+| A milestone open only for a ghost | `useGhostSections` in `useFolds.ts`; the ghost in it stands whole and has no motion of its own |
+| The page's scroll when the chain gets shorter | `web/src/pages/useKeptScroll.ts`, called after every hook that moves the rows |
+| The frame "Under way" with a row fewer | `place` in `useRowGlide.ts`: it closes by its distance to the rows, which are still moving |
+
+- `web/src/ui/slide.ts` is the slide the folds and the stops share: a block opens or shuts by its margin and a clip, and a slide that comes mid-way goes on from where the block is. A press during a fold therefore turns it back with no jump.
+- A folding section stays in the state until its rows are out of sight (`folding`), while its line already reads as a folded one.
+- An action field already open, and a line already typed, never play again when their row moves in the list.
+
+**Traps**, each of them a jump that was there:
+
+- React moves a row's element in the DOM when the order changes, and a moved element loses its CSS transitions and starts its CSS animations again. What must survive a new order is a script animation (`element.animate`).
+- A CSS transition towards a target that itself moves lags behind and ends in a jump: animate the distance to the target instead.
+- A lone keyframe without `offset: 0` is the end of the animation, not its start.
+- A grid's `gap` comes whole with a new line, whatever the line's height: a line that slides in carries its own margin.
+- A flex item with `height: 0` stops at its content's height until it has `min-height: 0`.
+- A row returned bare in one render and inside a `Fragment` in the next is mounted anew: `ChainList` always wraps it in a `Fragment` with the row's key.
+- State set in an effect leaves one render in between. A section missing from that render alone is mounted anew, so the arrival exists from the very render that brings the task (`useArrival`).
+- Two hooks that animate the margin of one row fight, the later one taking the first one's margin for a change: `useStopSlide` goes before `useRowSizes`, which reads the resting margin (`restingTop`).
+- The line of the next milestone is one element that changes its name, so a fold cancels the animations it holds at its commit.
+- At the bottom of the page a commit that makes the chain shorter loses scroll at once: a hook reads the layout before the animations hold the old height, and the browser cuts `scrollTop` to the shorter page.
+- WebKit and Firefox do not animate to an auto height (`interpolate-size`): a section opens through `slide`, not through a CSS `height`.
+- In WebKit a running transition of a registered property (`--fill` of the action field) holds the element's height against its own CSS animation, so a field that opens or folds has `transition: none`.
 
 ## The running group "Under way" (BTN-1613)
 
@@ -50,7 +83,7 @@ A change that comes mid-motion plays alongside it (`stageOf`): running marks and
 
 `web/src/pages/useArrival.ts`, `Flight.tsx`. The ghost of the landing is in `chain-and-backlog.md`.
 
-- The ghost, in the size of the tier it will take, and a milestone it unfolds grow open and fold shut by height instead of appearing at once. A task that has entered the chain replaces its ghost at once; the 250 ms linger is only for a preview abandoned without a move.
+- The ghost, in the size of the tier it will take, grows open and folds shut by height, and a milestone it unfolds slides open and shut with the ghost in it, instead of appearing at once. A task that has entered the chain replaces its ghost at once; the 250 ms linger is only for a preview abandoned without a move, after which a milestone the ghost had opened folds back (`useRevealed`).
 - On the press the backlog row slides straight left out of the panel, fading, and folds (`.backlog__row--leaving`; the panel keeps a copy of it until then, should the chain take the task sooner). Once it has gone and the task is in the chain, a copy enters at the height of its block from behind the side column (`.flight` stands under `.project__side`) and slides straight left onto it, fading in, so it does not pop up out of nowhere when the column is closed or another card is opened meanwhile; then the block is marked for a moment.
 - The flight's horizontal transform and opacity run through Web Animations, apart from the tracking shell (`.flight-track`), so React renders cannot stall the horizontal motion. The shell follows the destination during scrolling and layout changes, writing its geometry only when it changes. `Project` memoizes `chainBlocks` by snapshot and project, so local preview and arrival changes do not rebuild the archive.
 - A locked blocker's "Into the chain" flies nothing: once the task is in the chain its own row slides from where it stood to its place over `--motion-step` and is marked.

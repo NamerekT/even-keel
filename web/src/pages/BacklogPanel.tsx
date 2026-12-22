@@ -131,9 +131,12 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
   // mousemove, not mouseenter: Chrome fires a synthetic enter when the row under a still cursor disappears.
   const pointAt = (event: SyntheticEvent) => onPoint((event.target as HTMLElement).closest<HTMLElement>('[data-ready]')?.dataset.ready ?? null)
   const ready = (task: Task, row: HTMLElement | null) => {
-    // A height in pixels to fold from: only Chromium folds from `auto`, the others would drop the row at once. Without
-    // motion nothing folds, and no animation's end would take the height off a row that came back.
-    if (row !== null && !stillMotion()) row.style.height = `${row.offsetHeight}px`
+    // Without motion nothing folds, and no animation's end would take the height off a row that came back.
+    if (row !== null && !stillMotion()) {
+      row.style.setProperty('--row-height', `${row.offsetHeight}px`)
+      // The fold starts from the height of the last layout.
+      void row.offsetHeight
+    }
     setBack(null)
     setOut({ task, index: found.indexOf(task) })
     onMove(task)
@@ -207,7 +210,7 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
               {...pressBlock}
               data-task={task.id}
               className={`backlog__row backlog__row--${task.priority}${gone ? ' backlog__row--leaving' : task.id === back ? ' backlog__row--back' : known.current?.has(task.id) === false ? ' backlog__row--new' : ''}`}
-              onAnimationEnd={(event) => event.target === event.currentTarget && event.currentTarget.style.removeProperty('height')}
+              onAnimationEnd={(event) => event.target === event.currentTarget && event.currentTarget.style.removeProperty('--row-height')}
             >
               {button !== null && (
                 <button

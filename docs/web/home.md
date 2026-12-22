@@ -35,7 +35,7 @@
 
 ## An empty project
 
-A project with no task to show says why through `emptyCard`: everything done, no tasks at all, or an empty chain with a backlog. These are quiet cards with the joke in their tip; open tasks that are only held back keep the plain "No open tasks" on a full card.
+A project with no task to show says why through `emptyCard`: everything done, no tasks at all, or an empty chain with a backlog. These are quiet cards with the joke in their tip; open tasks with no order to stand in keep the plain "No task can start now" on a full card. An order that does not build comes from the service empty, with its error: `chainProgress` then counts every task outside the backlog, or the card and the project page would take the chain for empty and ask to file tasks under the error (BTN-2232).
 
 The same three kinds add a call to file tasks or ready them in the tracker (`emptyCall`): under the joke in the tip, at the top of the project page in place of "No tasks in the chain", and under the joke of a card (queued, paused or with a question). It has an "Open in <tracker>" button when the tracker gives the project's page (`trackerUrls.pages`, `TrackerSetup.projectUrl`). A project whose task feeds give pages too has one "Open in…" button whose list names each tracker, the project's first, every line a link in a new tab (`projectPages`; `TrackerPages`, `web/src/ui/TrackerPages.tsx`, the same on the card and the project page). Two pages of one tracker add their keys after the tracker's name.
 

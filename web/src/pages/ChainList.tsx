@@ -20,6 +20,7 @@ import { AddGhost } from './AddGhost.js'
 import { placeLeaving, type Mark, type Motion, type Slot } from '../ui/motion.js'
 import { firstGroup, type GroupTone } from '../ui/runningGroup.js'
 import { useRowGlide } from './useRowGlide.js'
+import { useRowSizes } from './useRowSizes.js'
 import { droppedOrder, milestonePage, staysInView, type MilestonePage } from '../ui/chainPage.js'
 import { relatives } from '../ui/reorder.js'
 import './chain.css'
@@ -32,7 +33,11 @@ import type { Arrival } from './useArrival.js'
 import { useLockedEntry } from './useLockedEntry.js'
 import { useChainDrag, type ChainDrag, type Landing } from './useChainDrag.js'
 import { useChainMotion, useSwitched } from './useChainMotion.js'
+import { useGhostSections, useMilestoneFold, useMoreRows } from './useFolds.js'
+import { useKeptScroll } from './useKeptScroll.js'
+import { useRevealed } from './useRevealed.js'
 import { useStopChoice } from './useStopChoice.js'
+import { useStopSlide } from './useStopSlide.js'
 import type { ArchivePages } from './useArchivePages.js'
 import { Bracket } from '../ui/Bracket.js'
 
@@ -110,7 +115,6 @@ export function ChainList(props: Props) {
   const [asked, setAsked] = useState(0)
   /** The archive's last press or fold: rows that come for an earlier one open nothing. */
   const unfolding = useRef(0)
-  const [revealed, setRevealed] = useState(0)
   /** The presses of each milestone's "N more" button, by milestone; a fold of the milestone forgets them. */
   const [more, setMore] = useState<ReadonlyMap<string, number>>(new Map())
   const command = useCommand()
@@ -148,8 +152,14 @@ export function ChainList(props: Props) {
     if (short) past?.ahead()
   })
   const empty = adding?.empty
-  const view = milestoneView(archive.visible, revealed, target, empty)
-  const settled = milestoneView(archive.visible, revealed, arrival?.id ?? focus, empty).sections.length
+  const { view, settled, reveal, fold: keepRevealed } = useRevealed({
+    blocks: archive.visible,
+    ghost: stands,
+    target,
+    held: arrival?.id ?? focus,
+    arriving: arrival !== null,
+    empty,
+  })
   // A ghost or an arrival behind a milestone's button stays there: only the address's focus opens the page (BTN-1188).
   const pages = view.sections.map((section) =>
     milestonePage(section.blocks, more.get(pageKey(section)) ?? 0, { keeps: (block) => block.stop !== undefined || staysInView(block), counts: (block) => !stands(block), focus }),
@@ -171,6 +181,8 @@ export function ChainList(props: Props) {
   if (group !== null) lastTone.current = group.tone
   const frameRef = useRef<HTMLDivElement>(null)
   const glide = useRef<(motion: Motion<ChainBlock>) => void>(() => {})
+  useStopSlide(listRef, chainView)
+  useRowSizes(listRef, chainView)
   const motion = useChainMotion(chainView, tasksOf(ordered), new Set([...shown].filter((id) => !isStopName(id))), incoming, grouped, (each) => glide.current(each))
   const switched = useSwitched(chainView)
   const real = blocks.filter((block) => !stands(block))
@@ -181,17 +193,6 @@ export function ChainList(props: Props) {
   const kin = real.find((block) => block.id === hovered)?.parent ?? null
   const slots = placeLeaving(rows, motion.leaving)
   const copies = new Map(motion.leaving.toReversed().map((each) => [each.item.id, each]))
-
-  const keep = arrival === null ? 0 : view.revealed
-  useEffect(() => setRevealed((current) => Math.max(current, keep)), [keep])
-  // A run that comes in above the open milestones — a task without one landing among them — does not fold the last of them (BTN-1642).
-  const lastShown = useRef<string | null | undefined>(undefined)
-  const tail = view.sections.at(-1)?.milestone
-  const following = view.next?.milestone
-  useEffect(() => {
-    if (following !== undefined && following !== null && following === lastShown.current) setRevealed(view.revealed + 1)
-    else lastShown.current = tail
-  }, [tail, following, view.revealed])
 
   // A locked blocker's ghost is not scrolled to: that would take its button from under the cursor; its landing is.
   const ghosted = aimed !== null && !lockedAim
@@ -215,15 +216,23 @@ export function ChainList(props: Props) {
     unfocus(archiveView(ordered, 0, '').visible)
   }
   const foldMilestones = (kept: number) => {
-    lastShown.current = undefined
-    setRevealed(kept)
+    keepRevealed(kept)
     const folded = view.sections.slice(view.fixed + kept).map(pageKey)
     setMore((current) => new Map([...current].filter(([key]) => !folded.includes(key))))
     unfocus(milestoneView(archive.visible, kept, '', empty).sections.flatMap((section) => section.blocks))
   }
+  const fold = useMilestoneFold({
+    listRef,
+    view: chainView,
+    sections: view.sections.length,
+    onReveal: reveal,
+    onFold: (index) => foldMilestones(index - view.fixed),
+  })
+  const rowsMotion = useMoreRows()
+  useGhostSections(listRef)
 
   const dropped = useRef<string | null>(null)
-  const { drag, landing, settling, dropped: justDropped, movable, held, afterDrop } = useChainDrag({
+  const { drag, landing, settling, dropped: justDropped, movable, held, carried, afterDrop } = useChainDrag({
     listRef,
     blocks,
     disabled: sending,
@@ -246,7 +255,8 @@ export function ChainList(props: Props) {
   useEffect(() => {
     if (ordering.failure !== null && dropped.current !== null) chainRefusal.set({ task: dropped.current, notice: ordering.failure })
   }, [ordering.failure])
-  useRowGlide(listRef, frameRef, members, glide, chainView, held)
+  useRowGlide(listRef, frameRef, members, glide, chainView, held, carried)
+  useKeptScroll(chainView)
 
   const gaps = stoppable ? stopGaps(ordered) : NO_GAPS
   const choice = useStopChoice(project, chain, shown)
@@ -287,18 +297,32 @@ export function ChainList(props: Props) {
             {view.titled && (
               <Divider
                 name={section.milestone ?? t.chain.noMilestone}
-                count={t.chain.tasks(openCount(section, ghost))}
+                count={index === fold.folding ? <HiddenCount tasks={openCount(section, ghost)} /> : t.chain.tasks(openCount(section, ghost))}
+                hidden={index === fold.folding}
                 toggle={
                   index < view.fixed
                     ? undefined
-                    : { expanded: true, title: t.chain.foldMilestone, run: () => foldMilestones(index - view.fixed) }
+                    : index === fold.folding
+                      ? { expanded: false, title: t.chain.nextMilestone, run: fold.unfold }
+                      : { expanded: true, title: t.chain.foldMilestone, run: () => fold.fold(index) }
                 }
-                action={section.milestone === null ? undefined : <ChangelogButton project={project} milestone={section.milestone} />}
+                action={section.milestone === null || index === fold.folding ? undefined : <ChangelogButton project={project} milestone={section.milestone} />}
               />
             )}
-            <ol className="chain__blocks">
+            <ol className="chain__blocks" inert={fold.folding !== null && index >= fold.folding}>
               {withButton(slots[index]!, pages[index]!).map((slot) => {
-                if (slot === 'more') return <MoreRows key="more" page={pages[index]!} onMore={() => setMore((current) => pressed(current, section))} />
+                if (slot === 'more') {
+                  return (
+                    <MoreRows
+                      key="more"
+                      page={pages[index]!}
+                      onMore={(button) => {
+                        rowsMotion.press(button)
+                        setMore((current) => pressed(current, section))
+                      }}
+                    />
+                  )
+                }
                 const { block } = slot
                 if (block.stop !== undefined) {
                   if (choice.at === block.id) return chooser(rails.get(block.id) ?? [], block)
@@ -324,7 +348,8 @@ export function ChainList(props: Props) {
                     beat={copies.get(block.id)?.beat ?? 0}
                   />
                 ) : stands(block) ? (
-                  <GhostBlock key={`ghost:${block.id}`} block={block} tier={ghostTier} leaving={leaving} />
+                  // In a milestone open only for the ghost the section folds, with the ghost whole in it.
+                  <GhostBlock key={`ghost:${block.id}`} block={block} tier={ghostTier} leaving={leaving && index < settled} />
                 ) : (
                   <Block
                     key={block.id}
@@ -369,10 +394,11 @@ export function ChainList(props: Props) {
                   />
                 )
                 const gap = slot.leaving ? undefined : gaps.get(block.id)
-                if (gap === undefined) return row
+                // Always wrapped: a gap that comes or goes must not mount the row anew.
                 return (
-                  <Fragment key={block.id}>
-                    {choice.at === gapKey(block.id) ? chooser(linesPast(block.id, 'start')) : <StopGap onOpen={() => choice.open(gapKey(block.id), gap)} />}
+                  <Fragment key={row.key}>
+                    {gap !== undefined &&
+                      (choice.at === gapKey(block.id) ? chooser(linesPast(block.id, 'start')) : <StopGap onOpen={() => choice.open(gapKey(block.id), gap)} />)}
                     {row}
                   </Fragment>
                 )
@@ -421,7 +447,7 @@ export function ChainList(props: Props) {
           name={view.next.milestone ?? t.chain.noMilestone}
           count={<HiddenCount tasks={openCount(view.next, ghost)} />}
           hidden
-          toggle={{ expanded: false, title: t.chain.nextMilestone, run: () => setRevealed(view.revealed + 1) }}
+          toggle={{ expanded: false, title: t.chain.nextMilestone, run: fold.reveal }}
         />
       )}
       {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
@@ -449,10 +475,10 @@ function withButton(slots: Slot<ChainBlock>[], page: MilestonePage<ChainBlock>):
 }
 
 /** A row of the chain's width that adds the next rows of a long milestone (BTN-1188). */
-function MoreRows({ page, onMore }: { page: MilestonePage<ChainBlock>; onMore: () => void }) {
+function MoreRows({ page, onMore }: { page: MilestonePage<ChainBlock>; onMore: (button: HTMLElement) => void }) {
   return (
     <li className="chain__page">
-      <button type="button" className="chain__page-more" onClick={onMore}>
+      <button type="button" className="chain__page-more" onClick={(event) => onMore(event.currentTarget)}>
         <ChevronIcon />
         <span>{t.chain.pageMore(page.next, page.hidden)}</span>
       </button>
@@ -564,7 +590,7 @@ function keyChars(blocks: ChainBlock[]): number {
 function LeavingBlock({ block, archived, beat }: { block: ChainBlock; archived: boolean; beat: number }) {
   const style = { '--beat': `${beat}ms` } as CSSProperties
   return (
-    <li className={`block block--${block.lamp} block--past block--leaving${archived ? ' block--archived' : ''}`} style={style} aria-hidden="true" inert>
+    <li className={`block block--${block.lamp} block--past block--leaving${archived ? ' block--archived' : ''}`} style={style} data-copy={block.id} aria-hidden="true" inert>
       <span className="block__number" />
       <div className="block__head">
         <Lamp lamp={block.lamp} />

@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { notice } from '../../../src/notice/notice.js'
 import type { ChainBlock } from '../state.js'
+import { STEP_MS } from '../ui/motion.js'
 import { Tipped } from '../ui/Tipped.js'
 import { Block } from './ChainRow.js'
 
@@ -19,10 +20,10 @@ vi.mock('./ActionScreen.js', () => ({ ActionScreen: () => createElement('div', {
 // The meter as the row lays it out: the field with the action, the percent at the end under its tip.
 vi.mock('../ui/BlockMetrics.js', () => ({
   CacheRing: () => null,
-  ActionMeter: ({ children }: { children: ReactNode }) =>
+  ActionMeter: ({ children, closing }: { children: ReactNode; closing?: boolean }) =>
     createElement(
       'div',
-      { className: 'block__now' },
+      { className: closing === true ? 'block__now block__now--closing' : 'block__now' },
       children,
       createElement('div', { className: 'block__now-side' }, createElement(Tipped, { tip: '42%', children: createElement('span', { className: 'block__now-value' }, '42%') })),
     ),
@@ -71,7 +72,7 @@ function chainBlock(patch: Partial<ChainBlock> = {}): ChainBlock {
   } as ChainBlock
 }
 
-async function render(block: ChainBlock, extra: { ready?: boolean; refused?: boolean } = {}) {
+async function render(block: ChainBlock, extra: { ready?: boolean; refused?: boolean; still?: boolean } = {}) {
   const props = {
     project: 'p-1',
     block,
@@ -85,7 +86,7 @@ async function render(block: ChainBlock, extra: { ready?: boolean; refused?: boo
     kin: false,
     marks: new Map(),
     grouped: null,
-    still: true,
+    still: extra.still ?? true,
     focused: false,
     movable: false,
     relation: null,
@@ -240,6 +241,32 @@ describe('the second line of a lead row', () => {
 
   it('stays closed for a session that finished with no limit to wait out', async () => {
     await render(chainBlock({ lamp: 'stopped', session: finished, limit: null }))
+    expect(row().querySelector('.block__now')).toBeNull()
+  })
+
+  it('folds away as the session stops working, and its row holds its room till then (BTN-2232)', async () => {
+    vi.useFakeTimers()
+    await render(chainBlock(), { still: false })
+    await render(chainBlock({ lamp: 'stopped', session: finished }), { still: false })
+    expect(row().classList).toContain('block--acting')
+    expect(row().querySelector('.block__now--closing')).not.toBeNull()
+    await act(async () => vi.advanceTimersByTime(STEP_MS))
+    expect(row().classList).not.toContain('block--acting')
+    expect(row().querySelector('.block__now')).toBeNull()
+    vi.useRealTimers()
+  })
+
+  it('opens again at once when the session goes on while the field folds', async () => {
+    await render(chainBlock(), { still: false })
+    await render(chainBlock({ lamp: 'stopped', session: finished }), { still: false })
+    await render(chainBlock(), { still: false })
+    expect(row().querySelectorAll('.block__now')).toHaveLength(1)
+    expect(row().querySelector('.block__now--closing')).toBeNull()
+  })
+
+  it('goes at once in the render that switches the view', async () => {
+    await render(chainBlock(), { still: false })
+    await render(chainBlock({ lamp: 'stopped', session: finished }), { still: true })
     expect(row().querySelector('.block__now')).toBeNull()
   })
 })

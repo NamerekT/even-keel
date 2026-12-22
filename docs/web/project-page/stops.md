@@ -17,6 +17,7 @@ A stop of the chain is a wire across the whole list with a small label on it, ne
 - **The gap** between two rows draws a wire with "+ Action" while pointed at; the rows move only on the press. There is none above a running task, next to a stop, during a drag or while a choice is open (`stopGaps`), nor on a touch screen.
 - **A milestone's bottom row** has "Add action" beside "Add task", and alone on a tracker without the latter; it puts the stop at the end of the milestone and is gone while the milestone ends in a stop. On a phone it is the only way in.
 - **The choice** opens in place (`StopChooser`, `useStopChoice`), one at a time: "Stop the chain" is put by one press, "Stop until…" opens the day and the time, tomorrow 09:00 at first. Enter or the button puts it, Escape or the cross closes it; a time already over is an error under the field. The chain knows nothing of it until it is put.
+- **The slide**: the choice, a stop put and one taken away move the rows under them in one step instead of a jump (`useStopSlide`, BTN-2232).
 
 ## The drag
 

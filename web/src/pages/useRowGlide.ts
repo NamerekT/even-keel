@@ -4,8 +4,9 @@ import { stillMotion } from '../ui/landing.js'
 import { FAST_MS, moveDelay, regroups, STEP_MS, type Motion } from '../ui/motion.js'
 import { reorderShifts } from '../ui/reorder.js'
 
-const GLIDE = 'row-glide'
+export const GLIDE = 'row-glide'
 const CAPTION = '.chain__group-caption'
+const SIDES = ['top', 'left', 'width', 'height'] as const
 
 /**
  * The rows that change their place in the chain, and the frame of the running group. A row glides from where it stood
@@ -13,8 +14,8 @@ const CAPTION = '.chain__group-caption'
  *
  * A row moving into the running group or out of it (BTN-1613) goes on its motion's beat, in a step; a row on its way out
  * is held in the frame until it moves. Any other order the server changed — another tab's drop, a rule, a lane taking a
- * row that joins no group — glides at once in `--motion-fast` (BTN-1612); not during the user's own drag and its
- * settling (`held`). In the render that switches the view no row glides, the motion's neither (BTN-1672). The frame is drawn around its rows as they are on screen,
+ * row that joins no group — glides at once in `--motion-fast` (BTN-1612); not while the user's own
+ * drop glides (`held`), and never the card in hand (`carried`): the pointer moves it. In the render that switches the view no row glides, the motion's neither (BTN-1672). The frame is drawn around its rows as they are on screen,
  * so it stretches to meet a row coming in, and glides shut once a row has gone.
  *
  * `play` is called from the motion's layout effect, before this hook's own one records the rows' new places: call the
@@ -27,6 +28,7 @@ export function useRowGlide(
   play: MutableRefObject<(motion: Motion<ChainBlock>) => void>,
   view: string,
   held: () => boolean,
+  carried: () => string | null = () => null,
 ): void {
   const tops = useRef(new Map<string, number>())
   const lastView = useRef(view)
@@ -35,7 +37,8 @@ export function useRowGlide(
   /** Rows kept in the frame until they move: those leaving and the one left alone, until when. */
   const holds = useRef(new Map<string, number>())
   const until = useRef(0)
-  const glideUntil = useRef(0)
+  /** The frame gliding shut: since when, and how far each side stood from its rows then. */
+  const shutting = useRef({ at: -STEP_MS, off: [0, 0, 0, 0] })
   const framed = useRef(0)
   /** Until when the caption shows: while the frame is shown and a step after, as it fades. */
   const captionUntil = useRef(0)
@@ -56,11 +59,10 @@ export function useRowGlide(
     })
     const rects = rows.map((each) => each.rect)
     // One row fewer in the frame: it glides shut rather than jumps.
-    if (rects.length < framed.current) glideUntil.current = now + STEP_MS
-    if (rects.length < 2 && framed.current > 1) track(now + STEP_MS)
+    const shuts = rects.length > 0 && rects.length < framed.current && !stillMotion()
+    if (rects.length < framed.current) track(now + STEP_MS)
     framed.current = rects.length
     if (rects.length > 1) captionUntil.current = now + STEP_MS
-    frame.classList.toggle('chain__group--glide', now < glideUntil.current)
     frame.classList.toggle('chain__group--shown', rects.length > 1)
     // The edge's gap under the caption (BTN-1624): the caption does not wrap, so its width is the text's alone. The
     // row at the frame's top gets the gap in its own edge, which it holds for a step as it joins or parts, while the
@@ -74,10 +76,16 @@ export function useRowGlide(
     const base = list.getBoundingClientRect()
     const top = Math.min(...rects.map((rect) => rect.top))
     const left = Math.min(...rects.map((rect) => rect.left))
-    frame.style.top = `${top - base.top}px`
-    frame.style.left = `${left - base.left}px`
-    frame.style.width = `${Math.max(...rects.map((rect) => rect.right)) - left}px`
-    frame.style.height = `${Math.max(...rects.map((rect) => rect.bottom)) - top}px`
+    const around = {
+      top: top - base.top,
+      left: left - base.left,
+      width: Math.max(...rects.map((rect) => rect.right)) - left,
+      height: Math.max(...rects.map((rect) => rect.bottom)) - top,
+    }
+    // The rows go on moving under it, so what closes is the distance to them: a transition would chase them and end in a jump.
+    if (shuts) shutting.current = { at: now, off: SIDES.map((side) => (Number.parseFloat(frame.style[side]) || 0) - around[side]) }
+    const rest = Math.max(0, 1 - (now - shutting.current.at) / STEP_MS) ** 2
+    SIDES.forEach((side, index) => (frame.style[side] = `${around[side] + shutting.current.off[index]! * rest}px`))
   }
 
   const track = (end: number) => {
@@ -101,7 +109,7 @@ export function useRowGlide(
     for (const row of list.querySelectorAll<HTMLElement>('li[data-block]')) {
       const id = row.dataset.block!
       const before = tops.current.get(id)
-      if (before === undefined) continue
+      if (before === undefined || id === carried()) continue
       const shift = before + shiftOf(row) - row.offsetTop
       if (Math.abs(shift) < 1) continue
       for (const animation of row.getAnimations()) if (animation.id === GLIDE) animation.cancel()
@@ -128,7 +136,7 @@ export function useRowGlide(
 
   /** An order changed with no row moving into the group or out: the rows that changed places glide there at once. */
   const reorder = (list: HTMLElement) => {
-    const rows = [...list.querySelectorAll<HTMLElement>('li[data-block]')]
+    const rows = [...list.querySelectorAll<HTMLElement>('li[data-block]')].filter((row) => row.dataset.block !== carried())
     const byId = new Map(rows.map((row) => [row.dataset.block!, row]))
     // A row still gliding starts again from where it stands on screen.
     const before = [...tops.current].map(([id, top]) => {

@@ -42,6 +42,21 @@ export function relatives(order: string[], blockers: Blockers, id: string): { bl
   }
 }
 
+/** How deep an edge of the view a held card scrolls the page from, in px, and its full speed there, px a millisecond. */
+const EDGE = 56
+const EDGE_SPEED = 1.1
+/** A frame longer than this counts as this one: the page does not leap after a stall. */
+const EDGE_FRAME_MS = 48
+
+/** How far the page scrolls in a frame of `elapsed` ms with the pointer at `y`: the deeper in the edge, the faster. */
+export function edgeStep(y: number, view: { top: number; bottom: number }, elapsed: number): number {
+  const up = view.top + EDGE - y
+  const down = y - (view.bottom - EDGE)
+  const depth = Math.min(1, Math.max(0, up, down) / EDGE)
+  if (depth === 0) return 0
+  return Math.sign(down - up) * depth * EDGE_SPEED * Math.min(elapsed, EDGE_FRAME_MS)
+}
+
 /** A transform past the list's edge grows the page, and the page shrinks back on drop: the scroll jumps. */
 export function clampShift(box: Box, area: { width: number; height: number }, shift: Point): Point {
   return {

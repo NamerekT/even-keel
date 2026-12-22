@@ -17,6 +17,8 @@
 
 .project__title {
   font-family: var(--mono);
+  /* A long name beside it gives way, not the key: "ABC" never breaks into "AB" and "C". */
+  overflow-wrap: normal;
 }
 
 /* The key and its name, one hover area with the gap between them. */

@@ -141,10 +141,13 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  --enter-gap: -6px;
 }
 
 .backlog__row {
   position: relative;
+  /* Its height in pixels while it folds out and comes back: WebKit and Firefox animate none from or to `auto`. */
+  height: var(--row-height, auto);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'meta' 'name';
@@ -406,8 +409,9 @@
 
 /* Slides out to the left past the panel's edge, fading, then folds so the rows under it close up. */
 .backlog__row.backlog__row--leaving {
-  /* Over the height in pixels the press gave the row to fold from. */
-  height: 0 !important;
+  /* A flex item stops at its content's height without it, and the rows under it jump the rest when it goes. */
+  min-height: 0;
+  height: 0;
   margin-bottom: -6px;
   padding-block: 0;
   border-width: 0;
@@ -429,10 +433,12 @@
   background: color-mix(in srgb, var(--accent) 8%, var(--surface));
 }
 
-/* The ghost and a milestone it unfolds grow open and fold shut, so the chain under them slides instead of jumping. */
+/*
+ * The ghost grows open and folds shut, so the chain under it slides instead of jumping. A milestone it unfolds is slid by
+ * `useGhostSections` with the ghost whole in it: WebKit and Firefox do not animate to an auto height.
+ */
 
-.chain .block.block--ghost,
-.chain__section--ghost {
+.chain .block.block--ghost {
   interpolate-size: allow-keywords;
   transition:
     height 0.25s ease,
@@ -449,8 +455,11 @@
 }
 
 .chain__section--ghost {
-  min-height: 0;
-  clip-path: inset(0 -40px);
+  transition: opacity 0.25s ease;
+}
+
+.chain .chain__section--ghost .block--ghost {
+  transition: none;
 }
 
 .chain .block.block--ghost-out {
@@ -470,8 +479,6 @@
 }
 
 .chain__section--gone {
-  height: 0;
-  margin-top: -18px;
   opacity: 0;
 }
 
@@ -493,8 +500,6 @@
   }
 
   .chain__section--ghost {
-    height: 0;
-    margin-top: -18px;
     opacity: 0;
   }
 }
@@ -562,7 +567,6 @@
 
 /* The chain refused the task: its row unfolds where it left from, without a new row's glow. */
 .backlog__row.backlog__row--back {
-  --enter-gap: -6px;
   overflow: hidden;
   animation: block-enter var(--motion-step) ease-out both;
 }

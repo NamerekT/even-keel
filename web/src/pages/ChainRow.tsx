@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { cloneElement, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactElement } from 'react'
 import { Link, useLocation } from 'react-router'
 import { isOwnName } from '../../../src/chain/fix.js'
 import type { ContextScale } from '../../../src/state.js'
@@ -11,6 +11,7 @@ import { useLive } from '../live/context.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
 import { MachineTag } from '../ui/MachineTag.js'
 import { Links } from '../ui/Links.js'
+import { stillMotion } from '../ui/landing.js'
 import { isRework, showsAction, type Rail, type Tier } from '../ui/look.js'
 import { parentsTo } from '../parents.js'
 import { STEP_MS, type Mark } from '../ui/motion.js'
@@ -99,7 +100,19 @@ export function Block(props: BlockProps) {
   const hold = block.lamp === 'limit' ? block.limit : null
   const acting = metered !== null && showsAction(tier, metered.lamp, hold !== null)
   const action = metered === null ? null : rowAction(metered, hold, new Date(), state?.account.accounts ?? [])
-  if (acting) classes.push('block--acting')
+  const field = useClosing(
+    acting ? (
+      <ActionMeter project={project} session={metered} sessions={block.sessions} scale={scale} still={still}>
+        {action === null ? (
+          <div className="block__action" />
+        ) : (
+          <ActionScreen line={action} delay={marks.has('take') ? marks.get('take')! + FRAME_MS : 0} still={still} />
+        )}
+      </ActionMeter>
+    ) : null,
+    still,
+  )
+  if (field !== null) classes.push('block--acting')
   // The ring takes the place of the current row's ▶, or the empty one of a row without a number.
   const ring = metered !== null && (block.current || number === undefined) ? sessionCache(metered) : null
   const fix = isOwnName(block.id)
@@ -206,15 +219,7 @@ export function Block(props: BlockProps) {
         {block.title}
         {fix && <Forge lamp={block.lamp} />}
       </p>
-      {acting && (
-        <ActionMeter project={project} session={metered} sessions={block.sessions} scale={scale} still={still}>
-          {action === null ? (
-            <div className="block__action" />
-          ) : (
-            <ActionScreen line={action} delay={marks.has('take') ? marks.get('take')! + FRAME_MS : 0} still={still} />
-          )}
-        </ActionMeter>
-      )}
+      {field}
       <div className="block__side">
         {block.subtasks !== undefined && <SubtasksChip family={block.id} subtasks={block.subtasks} />}
         {!narrow && block.machines !== undefined && <MachineTag machines={block.machines} pinned={block.pinned === true} wait={tagWait(block.pinWait)} />}
@@ -259,6 +264,26 @@ export function Block(props: BlockProps) {
       </div>
     </li>
   )
+}
+
+type Field = ReactElement<ComponentProps<typeof ActionMeter>>
+
+/** The row's action field; one just gone stays for a step as it was, folding away. */
+function useClosing(field: Field | null, still: boolean): Field | null {
+  const last = useRef(field)
+  const [open, setOpen] = useState(field !== null)
+  const [closing, setClosing] = useState(false)
+  if (field !== null) last.current = field
+  if (open !== (field !== null)) {
+    setOpen(field !== null)
+    setClosing(field === null && !still && !stillMotion())
+  }
+  useEffect(() => {
+    if (!closing) return
+    const timer = setTimeout(() => setClosing(false), STEP_MS)
+    return () => clearTimeout(timer)
+  }, [closing])
+  return field ?? (closing && last.current !== null ? cloneElement(last.current, { closing: true }) : null)
 }
 
 /** A row's piece of its family's rail; while the parent is known, a press on the rail opens it among the parents (BTN-1041). */

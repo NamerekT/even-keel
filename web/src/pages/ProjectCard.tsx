@@ -282,7 +282,7 @@ export function emptyCall(state: EvenKeelState, project: string): string | null 
  */
 function EmptyLine({ progress, turn }: { progress: Progress; turn: number }) {
   const quip = quipOf(progress, turn)
-  if (quip === null) return <p className="card__task card__task--empty">{t.project.noTasks}</p>
+  if (quip === null) return <p className="card__task card__task--empty">{t.project.noneReady}</p>
   return (
     <p className="card__quip">
       {quip.setup}

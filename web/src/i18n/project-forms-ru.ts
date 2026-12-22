@@ -134,7 +134,7 @@ export const projectRU = {
     inQueue: 'В очереди',
     done: 'Готово задач',
     notLoaded: 'Задачи ещё не загружены',
-    noTasks: 'Открытых задач нет',
+    noneReady: 'Сейчас ни одну задачу не начать',
     emptyCard: {
       ghost: {
         setup: () => '0 из 0.',

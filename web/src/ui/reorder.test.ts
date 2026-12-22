@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampDrop, clampShift, dragOffsets, dropBounds, nearestIndex, relatives, reorderShifts, stackedTops, type Row } from './reorder.js'
+import { clampDrop, clampShift, dragOffsets, dropBounds, edgeStep, nearestIndex, relatives, reorderShifts, stackedTops, type Row } from './reorder.js'
 
 const blockers = new Map<string, string[]>([
   ['A', []],
@@ -30,6 +30,32 @@ describe('dropBounds', () => {
 
   it('ignores blockers outside the order', () => {
     expect(dropBounds(['X', 'Y'], new Map([['Y', ['Q']]]), 1, 0)).toEqual({ min: 0, max: 1 })
+  })
+})
+
+describe('edgeStep', () => {
+  const view = { top: 60, bottom: 1000 }
+
+  it('scrolls nothing away from the edges', () => {
+    expect(edgeStep(500, view, 16)).toBe(0)
+    expect(edgeStep(116, view, 16)).toBe(0)
+  })
+
+  it('goes faster the deeper the pointer is in the edge, up to a full speed past it', () => {
+    const shallow = edgeStep(954, view, 16)
+    const deep = edgeStep(990, view, 16)
+    expect(shallow).toBeGreaterThan(0)
+    expect(deep).toBeGreaterThan(shallow)
+    expect(edgeStep(1200, view, 16)).toBe(edgeStep(1000, view, 16))
+    expect(edgeStep(70, view, 16)).toBeCloseTo(-deep)
+  })
+
+  it('covers the same way in the same time at any refresh rate', () => {
+    expect(edgeStep(990, view, 8) * 2).toBeCloseTo(edgeStep(990, view, 16))
+  })
+
+  it('does not leap after a stalled frame', () => {
+    expect(edgeStep(990, view, 900)).toBeLessThan(60)
   })
 })
 
