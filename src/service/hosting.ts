@@ -239,6 +239,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         ? 'current'
         : holdsTask(ctx.machineLink.sessions.liveView(task)) ? 'live' : null,
     renamed: (project, from, to) => ctx.configStore.renameMilestone(project, from, to),
+    relabelled: (project, from, to) => ctx.configStore.renameLabel(project, from, to),
   })
   const builtinExports = new BuiltinExports({
     db: ctx.db,

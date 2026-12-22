@@ -4,6 +4,7 @@ import { useLive } from '../live/context.js'
 import { PencilIcon } from '../ui/icons.js'
 import { ComponentEditor, ComponentRemoval, type ComponentRow } from './ComponentDialogs.js'
 import { keepRows, useKeptRows } from './keptRows.js'
+import { LABELS_ROUTE } from './LabelList.js'
 import { Section } from './settingsParts.js'
 import './componentList.css'
 
@@ -18,13 +19,13 @@ type Open = { kind: 'edit'; row: ComponentRow | null } | { kind: 'remove'; row: 
 const ROUTE = 'builtin/components'
 
 /**
- * Asks for the project's components when its source window opens (`on`), off the page's loader, so the tab opened
- * later finds its rows and the window does not shrink to "Loading…" on the switch (BTN-1499). A failure is the tab's.
+ * Asks for the project's components and labels when its source window opens (`on`), off the page's loader, so the tab
+ * opened later finds its rows and the window does not shrink to "Loading…" on the switch (BTN-1499). A failure is the tab's.
  */
-export function useEarlyComponents(project: string, on: boolean): void {
+export function useEarlyRows(project: string, on: boolean): void {
   const { read } = useLive()
   useEffect(() => {
-    if (on) keepRows(read, ROUTE, project).catch(() => {})
+    if (on) for (const route of [ROUTE, LABELS_ROUTE]) keepRows(read, route, project).catch(() => {})
   }, [project, on])
 }
 

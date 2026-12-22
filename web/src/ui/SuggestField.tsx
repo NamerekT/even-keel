@@ -17,6 +17,8 @@ export type { Offer }
 interface Suggestion extends Offer {
   /** At the right end of its line, e.g. the icons of the agents that have the model. */
   mark?: ReactNode
+  /** A muted line under the value, whole and wrapping, as `Select`'s: what a label means. `keywords` make it searched. */
+  note?: string
 }
 
 interface SuggestFieldProps {
@@ -225,6 +227,7 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
                     <span className="select__label">
                       {option.value}
                       {option.label !== undefined && option.label !== option.value && <span className="suggest__aside">{option.label}</span>}
+                      {option.note !== undefined && <span className="select__reason">{option.note}</span>}
                     </span>
                     {option.mark}
                     {option.value === value && <CheckIcon />}

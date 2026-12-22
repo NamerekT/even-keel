@@ -3,10 +3,11 @@ import type { Db } from '../storage/database.js'
 import { subtaskRef, type CardEdit, type TaskRef, type TrackerCard } from '../tracker/card.js'
 import { closedAtOf, numberIn, parseTaskId, updatedAtOf, type MilestonePick, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import type { MilestoneTask, TaskSource, TrackerPlace } from '../tracker/source.js'
-import { BACKLOG, BUILTIN_LABELS, BUILTIN_STATUSES, builtinStatus, DONE, TODO, uniqueNames, type CommentAuthor } from './model.js'
+import { BACKLOG, BUILTIN_MEANINGS, BUILTIN_STATUSES, builtinStatus, DONE, TODO, type CommentAuthor } from './model.js'
 import { builtinEditor } from './editor.js'
 import { movedName, movedTasks, withMoved } from './export-store.js'
 import { BuiltinFiles } from './files.js'
+import type { BuiltinLabel } from './labels.js'
 import { SERVICE_AUTHOR } from './history-log.js'
 import { BuiltinStore, type BuiltinTask, type BuiltinTaskHead, type TaskKey } from './store.js'
 import type { ChangeAuthor } from '../tracker/history.js'
@@ -101,12 +102,9 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
     return to
   }
   const editOf = async (task: BuiltinTask): Promise<CardEdit> => {
-    const own = (await store.labels(task.project)).map((label) => label.name)
-    const labels = uniqueNames([...BUILTIN_LABELS, ...own])
-    const builtin = new Set(BUILTIN_LABELS.map((name) => name.toLocaleLowerCase()))
     return {
       statuses: [...BUILTIN_STATUSES],
-      labels: labels.map((name) => ({ name, builtin: builtin.has(name.toLocaleLowerCase()) })),
+      labels: (await store.labelList(task.project)).map(({ name, builtin, meaning }) => ({ name, builtin, ...(meaning === '' ? {} : { meaning }) })),
       ancestors: await refs((await store.ancestors(task)).map((number) => ({ project: task.project, number }))),
       components: (await store.components(task.project)).map((each) => each.name),
     }
@@ -267,9 +265,13 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
       return result
     },
     async vocabulary(project) {
+      const labels = await store.labelList(project)
+      const own = Object.entries(BUILTIN_MEANINGS)
+      const meaningOf = ({ name, meaning, builtin }: BuiltinLabel) => (builtin ? own.find(([each]) => each.toLocaleLowerCase() === name.toLocaleLowerCase())![1] : meaning)
       return {
         statuses: [...BUILTIN_STATUSES],
-        labels: uniqueNames([...BUILTIN_LABELS, ...(await store.labels(project)).map((label) => label.name)]),
+        labels: labels.map((label) => label.name),
+        labelMeanings: Object.fromEntries(labels.flatMap((label) => (meaningOf(label) === '' ? [] : [[label.name, meaningOf(label)]]))),
         milestones: (await store.milestones(project)).map((each) => each.name),
         components: (await store.components(project)).map((each) => each.name),
       }

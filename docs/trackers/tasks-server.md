@@ -63,13 +63,21 @@ A download is written to `<name>.part` and renamed, so a cut one is never taken 
 
 Tasks by key (any case), statuses, labels and milestones by name, ignoring case. An unknown status, label or milestone is refused with the list of the existing ones (`TrackerVocabulary`), a `<Provider> | <model>` label as any other (BTN-983). Everything is checked before the first task of a batch is created.
 
+### Labels with a meaning (BTN-2279)
+
+`src/taskmcp/labels.ts`. A session picks a label by its meaning, so it gets the tracker's labels with their meanings: the built-in tracker's own, elsewhere the label's description in the tracker (`TrackerVocabulary.labelMeanings`: GitHub, GitLab, Forgejo, Linear, Huly; Jira has names only).
+
+- **Once, not under every read** (`labelsLine`): `labels, picked by their meaning (none fits — no label): Bug — something is broken…; no meaning given: ui, docs`. A chain session has it in its launch and handoff prompts beside the `chain:` line, a session started by hand at the end of `tasks_list`, and both in the refusal of an unknown label. Labels with a meaning go first, past 40 the rest is counted; a meaning is cut to 120 characters.
+- **New ones.** With the project's "Sessions may create labels" on and an editor that has `createLabel` (only the built-in tracker's), `tasks_create` and `task_update` take `newLabels: [{name, meaning}]`, the name repeated in the task's `labels`. The field is in the schema only then, and the refusal of an unknown label says how to repeat the call.
+- **Refused** before anything is written: a new label without a meaning or with a long one, one no task of the call takes, and any while the switch is off. A name the tracker has in another case makes nothing: the existing label is used.
+
 ### The roles line (BTN-893, `src/taskmcp/vocabulary.ts`)
 
 A tracker's `chain:` line names, in its own spelling:
 
 - the status that puts a task into the chain (the active statuses of category `ToDo`, else every active one, with the required label if the rules have one);
 - the skip labels (`excludedLabels`) and the question label;
-- the bug label (EKR-205), `BUG_LABELS` (`src/tracker/model.ts`) — the one Tally's `task_followups` counts (`docs/tally/cost.md`), so the skill's rule for a task on top of a finished one names a label the stats see;
+- the bug label (EKR-205), `BUG_LABELS` (`src/tracker/model.ts`) — the one Tally's `task_followups` counts (`docs/tally/cost.md`), so the skill's rule for a defect names a label the stats see;
 - the milestones;
 - whether it keeps a priority and an estimate.
 

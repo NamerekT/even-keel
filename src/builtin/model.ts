@@ -32,6 +32,14 @@ export const BUILTIN_PRIORITIES: readonly TaskPriority[] = ['none', 'low', 'medi
 /** Labels every project has, with a meaning ready: a question, a bug. */
 export const BUILTIN_LABELS = ['Question', 'Bug'] as const
 
+/** What Even Keel's own labels mean, as a session reads it; the page says it in its language. */
+export const BUILTIN_MEANINGS: Record<(typeof BUILTIN_LABELS)[number], string> = {
+  Question: 'the task cannot go on without an answer from the user',
+  Bug: 'something is broken or works not as it should, in finished work or anywhere else',
+}
+
+export const isBuiltinLabel = (name: string): boolean => BUILTIN_LABELS.some((each) => each.toLocaleLowerCase() === name.trim().toLocaleLowerCase())
+
 /** Huly's palette has 24 colors; a label's color is picked by its name. */
 export const LABEL_COLORS = 24
 

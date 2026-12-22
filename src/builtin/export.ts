@@ -43,6 +43,8 @@ export function builtinExportSource(store: BuiltinStore, names: BuiltinNames, pr
   const journalOf = async (task: TaskKey) => (await store.comments(task)).filter((each) => !(each.author === 'service' && each.body.startsWith('Moved to ')))
   return {
     closed,
+    // Even Keel's own labels have none here: their meanings are not the project's to carry.
+    labelMeanings: async () => Object.fromEntries((await store.labelList(project)).flatMap(({ name, meaning }) => (meaning === '' ? [] : [[name, meaning]]))),
     async tasks() {
       const map = await idsOf()
       const refOf = (key: TaskKey) => (key.project === project ? (map.get(key.number) ?? names.name(key)) : names.name(key))

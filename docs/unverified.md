@@ -440,6 +440,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 493 | [The sessions' browser under a service and on macOS](unverified/packages.md#the-sessions-browser-under-a-service-and-on-macos-btn-2207) | projects with the `browser` package on, on Windows or macOS | the browser does not start and the session is told so, or Chromium processes outlive the service until its next start; end them by hand | BTN-2213 |
 | 494 | [A file of about 1 GB a session sends, and what the session is told](unverified/sessions.md#a-file-of-about-1-gb-a-session-sends-and-what-the-session-is-told-btn-2204) | anyone whose Claude session sends a file over 30 MB by `SendUserFile` | the session says the file was not delivered or sends a smaller copy; the original is in the chat all the same | BTN-2268 |
 | 495 | [The whole history of a chat that went on as a copy](unverified/sessions.md#the-whole-history-of-a-chat-that-went-on-as-a-copy-ekr-243) | anyone whose Claude session resumed as a copy after a compaction | the feed starts at the last "Context compacted" or repeats lines; the earlier transcripts stay on disk | — |
+| 496 | [Label descriptions in the trackers](unverified/trackers.md#label-descriptions-in-the-trackers-btn-2279) | projects on GitHub, GitLab, Forgejo, Linear or Huly, and a move between them and the built-in tracker | sessions see the labels' names without meanings, or a copy leaves the descriptions empty; write them in the tracker | — |
 
 ### Waiting for the event / not checked by choice
 

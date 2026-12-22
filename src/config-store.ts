@@ -4,7 +4,7 @@ import { needsCheckedCli } from './agent/providers.js'
 import type { BadgeSettings } from './badge/model.js'
 import type { StatusMoves } from './chain/moves.js'
 import type { ChainRules } from './chain/rules.js'
-import { formsOf, trackerChoices, withSwitches, withExecution, withFeed, withFeedRules, withNewProject, withSourceMoves, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSavedMilestoneOrder, withRenamedMilestone, withBadge, withLeakNorms, withSharedAccount, withSharedForm, withNotice, withNotifications, withNotifyProject, withRuleFile, withTally, withTrackerMove, withUpdates, type Switches, type TrackerMove } from './config-form.js'
+import { formsOf, trackerChoices, withSwitches, withExecution, withFeed, withFeedRules, withNewProject, withSourceMoves, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSavedMilestoneOrder, withRenamedLabel, withRenamedMilestone, withBadge, withLeakNorms, withSharedAccount, withSharedForm, withNotice, withNotifications, withNotifyProject, withRuleFile, withTally, withTrackerMove, withUpdates, type Switches, type TrackerMove } from './config-form.js'
 import type { RuleFilePatch, RuleRef } from './projects/ruleFiles.js'
 import type { NoticeKind } from './notice/kinds.js'
 import type { NotifySettings } from './notify/model.js'
@@ -138,6 +138,11 @@ export class ConfigStore {
   /** Renames a built-in milestone, or drops it (`to` null), in the project's chain rules and milestone order (BTN-1287). */
   renameMilestone(project: string, from: string, to: string | null): void {
     this.write(withRenamedMilestone(this.raw(), this.idOf(project), from, to))
+  }
+
+  /** Renames a built-in label, or drops it (`to` null), in the project's chain rules (BTN-2279). */
+  renameLabel(project: string, from: string, to: string | null): void {
+    this.write(withRenamedLabel(this.raw(), this.idOf(project), from, to))
   }
 
   /** The project's README badge (BTN-917), as the badge dialog writes it; `null` — none. */

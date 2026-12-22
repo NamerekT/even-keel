@@ -100,6 +100,51 @@
   opacity: 1;
 }
 
+/* The labels (BTN-2279): the list's look with the meaning whole, since it is what the label is read for. */
+.component-list__row--fixed,
+.component-list__row--fixed:hover {
+  border-color: var(--border);
+  cursor: default;
+}
+
+.label-list .component-list__row {
+  padding-block: var(--space-8);
+}
+
+/* A narrow row puts the tag under the name rather than cut the name. */
+.label-list .component-list__name {
+  flex-wrap: wrap;
+  row-gap: var(--space-4);
+}
+
+.label-list .component-list__label {
+  white-space: normal;
+}
+
+.label-list__meaning {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.component-list__head .label-list__meaning {
+  font-size: var(--text-11);
+}
+
+.chip.label-list__missing {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.chip.label-list__fresh {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--fg);
+}
+
+.label-dialog__text {
+  margin: 0;
+  font-size: var(--text-14);
+}
+
 /* The phone: the name and the counts, rows flush in one frame, a tap opens the editor. */
 @media (max-width: 760px) {
   .component-list__table {
@@ -131,6 +176,20 @@
 
   .component-list__rows > li + li .component-list__row {
     border-top: 1px solid var(--border);
+  }
+
+  /* A label's meaning goes under its name, across the row. */
+  .component-list__row .label-list__meaning {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .label-list .component-list__row {
+    row-gap: var(--space-4);
+  }
+
+  .component-list__head .label-list__meaning {
+    display: none;
   }
 }
 

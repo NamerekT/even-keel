@@ -467,4 +467,21 @@ describe('linear source', () => {
     expect(calls[2]!.variables).toEqual({ team: 'team-eng', after: null })
     expect(calls[3]!.variables).toEqual({ team: 'team-eng', after: 'cursor-1' })
   })
+
+  it('reads the descriptions of labels and gives one only to a label of the team without it (BTN-2279)', async () => {
+    const own = { isGroup: false, team: { id: 'team-eng' } }
+    const labels = { body: { data: { issueLabels: page([
+      { id: 'l-1', name: 'Auto', description: 'by itself', ...own },
+      { id: 'l-2', name: 'Bug', description: null, ...own },
+      { id: 'l-3', name: 'UI', description: null, isGroup: false, team: null },
+    ]) } } }
+    const { source, calls } = await connect([
+      team(), labels, { body: { data: { team: { projects: { nodes: [] } } } } },
+      team(), labels, { body: { data: { issueLabelUpdate: { success: true } } } },
+    ])
+    expect((await source.vocabulary!('ENG')).labelMeanings).toEqual({ Auto: 'by itself' })
+    const before = calls.length
+    await source.editor!.describeLabels!('ENG', { Auto: 'other', bug: 'broken', UI: 'the page' })
+    expect(calls.slice(before).map((call) => call.variables).filter((each) => each !== undefined && 'description' in each)).toEqual([{ id: 'l-2', description: 'broken' }])
+  })
 })

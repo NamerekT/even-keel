@@ -1,6 +1,6 @@
 import { Skipped } from '../github/trust.js'
 import { subtaskRef } from '../tracker/card.js'
-import { resolveLabels } from '../tracker/labels.js'
+import { meaningsOf, resolveLabels, undescribed, type DescribedLabel } from '../tracker/labels.js'
 import { entryMinutes, numberIn, parseTaskId, type TrackerTask } from '../tracker/model.js'
 import { TrackerNotFound, type TaskSource, type TrackerPlace } from '../tracker/source.js'
 import { GitlabApi, GitlabHttpError } from './api.js'
@@ -12,6 +12,12 @@ import {
   GITLAB_STATUSES, gitlabPriority, gitlabStatus, gitlabTextEdit, ProjectMap, toCard, toTrackerTask,
   type GitlabIssue, type GitlabLabelEvent, type GitlabLink, type GitlabMilestone, type GitlabNote,
 } from './model.js'
+
+interface GitlabLabel extends DescribedLabel {
+  id?: number
+  /** `false` — a label of a group above the project. */
+  is_project_label?: boolean
+}
 
 export interface GitlabSettings {
   web: string
@@ -43,7 +49,7 @@ export async function connectGitlab(settings: GitlabSettings, timeoutMs: number,
   const batch = new GitlabBatch(api, hierarchy, linksOf)
   const notesOf = (id: string) => api.collect<GitlabNote>(`${addressOf(id).base}/notes?sort=asc&order_by=created_at`)
   const converted = async (issue: GitlabIssue, path: string): Promise<TrackerTask> => toTrackerTask(issue, await linksOf(path, issue.iid), projects, await hierarchy.read(path, issue.iid))
-  const labelsOf = (path: string) => api.collect<{ name: string }>(`${projectBase(path)}/labels?include_ancestor_groups=true`)
+  const labelsOf = (path: string) => api.collect<GitlabLabel>(`${projectBase(path)}/labels?include_ancestor_groups=true`)
   const milestonesOf = (path: string) => api.collect<GitlabMilestone>(`${projectBase(path)}/milestones?state=active&include_ancestors=true`)
 
   async function convertedMany(issues: GitlabIssue[], path: string, enrich: (issue: GitlabIssue) => boolean = () => true): Promise<TrackerTask[]> {
@@ -317,7 +323,8 @@ export async function connectGitlab(settings: GitlabSettings, timeoutMs: number,
 
     async vocabulary(project) {
       const path = pathOf(project)
-      return { statuses: [...GITLAB_STATUSES], labels: (await labelsOf(path)).map((label) => label.name), milestones: (await milestonesOf(path)).map((milestone) => milestone.title) }
+      const labels = await labelsOf(path)
+      return { statuses: [...GITLAB_STATUSES], labels: labels.map((label) => label.name), ...meaningsOf(labels), milestones: (await milestonesOf(path)).map((milestone) => milestone.title) }
     },
 
     async relabel(id, change) {
@@ -370,5 +377,11 @@ export async function connectGitlab(settings: GitlabSettings, timeoutMs: number,
       return api.rest<{ markdown: string }>(`${projectBase(path)}/uploads`, 'POST', form)
     },
   })
+  source.editor.describeLabels = async (project, meanings) => {
+    const path = pathOf(project)
+    // A label of a group is changed in the group, for every project of it: it stays as it is.
+    const own = (await labelsOf(path)).filter((label) => label.is_project_label === true)
+    for (const { label, description } of undescribed(own, meanings)) await api.rest(`${projectBase(path)}/labels/${label.id}`, 'PUT', { description })
+  }
   return source
 }

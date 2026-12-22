@@ -12,6 +12,7 @@ export interface ForgejoMilestone {
 export interface ForgejoLabel {
   id: number
   name: string
+  description?: string | null
 }
 
 export interface ForgejoAsset {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { relabelHuly, type HulyLabelClient } from './labels.js'
+import { describeHulyLabels, relabelHuly, type HulyLabelClient } from './labels.js'
 
 function fixture() {
   const refs = [{ _id: 'r-bug', space: 'project', title: 'Bug', tag: 'bug', color: 1 }, { _id: 'r-old', space: 'project', title: 'Old', tag: 'old', color: 2 }]
@@ -41,6 +41,13 @@ describe('Huly label writes', () => {
     createDoc.mockRejectedValue(new Error('permission denied'))
     await expect(relabelHuly(client, { _id: 'issue', space: 'project' }, { add: ['Other'], remove: ['OLD'] })).rejects.toThrow('permission denied')
     expect(removeCollection).not.toHaveBeenCalled()
+  })
+
+  it('gives a description only to a label without one (BTN-2279)', async () => {
+    const updateDoc = vi.fn(async () => undefined)
+    const tags = [{ _id: 'bug', title: 'Bug', color: 1, description: '' }, { _id: 'ui', title: 'UI', color: 2, description: 'its own' }]
+    await describeHulyLabels({ findAll: async <T>() => tags as T[], updateDoc }, { bug: 'broken', UI: 'the page', new: 'x' })
+    expect(updateDoc).toHaveBeenCalledExactlyOnceWith('tags:class:TagElement', 'core:space:Workspace', 'bug', { description: 'broken' })
   })
 
   it('propagates a refusal to attach a workspace label', async () => {

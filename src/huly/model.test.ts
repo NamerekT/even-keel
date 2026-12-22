@@ -465,6 +465,10 @@ describe('vocabularyOf', () => {
     })
   })
 
+  it('gives the descriptions of the labels as their meanings (BTN-2279)', () => {
+    expect(vocabularyOf(statuses, null, [{ title: 'UI', description: '' }, { title: 'Bug', description: 'broken' }]).labelMeanings).toEqual({ Bug: 'broken' })
+  })
+
   it('names every status when the project type is unknown', () => {
     expect(vocabularyOf(statuses, null, []).statuses.map((status) => status.name)).toEqual(statuses.map((doc) => doc.name))
   })

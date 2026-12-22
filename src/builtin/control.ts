@@ -11,6 +11,7 @@ import { BuiltinFiles, fileUrl, readLimited } from './files.js'
 import { ATTACHMENT_LIMIT_MB, BUILTIN, type RelationKind } from './model.js'
 import { BuiltinNames } from './source.js'
 import type { BuiltinComponent, ComponentFields } from './components.js'
+import type { BuiltinLabel, LabelFields } from './labels.js'
 import type { BuiltinMilestoneRow, MilestoneFields } from './milestones.js'
 import { BuiltinStore, type BuiltinTask, type FieldEdit, type TaskKey } from './store.js'
 
@@ -63,7 +64,8 @@ export interface BuiltinControl {
   /** Replaces the description whole; `rev` — the description revision the editor started from. */
   describe(task: string, text: string, rev: number): Promise<BuiltinView>
   patch(task: string, old: string, next: string): Promise<BuiltinView>
-  relabel(task: string, change: LabelChange): Promise<BuiltinView>
+  /** An unknown label is refused unless `meaning` comes with it: it is then created with that meaning (BTN-2279). */
+  relabel(task: string, change: LabelChange, meaning?: string): Promise<BuiltinView>
   /** Creates the milestone or sets the date of the one of this name. */
   milestone(project: string, name: string, date: number | null): Promise<{ id: string }>
   /** `blocks` — `task` blocks `other`; `on: false` removes the link. */
@@ -100,6 +102,12 @@ export interface BuiltinControl {
    * is the chain's current task or a session of it is live.
    */
   removeComponent(project: string, id: string, to: string | null): Promise<void>
+  /** The project's labels with their meanings and task counts (BTN-2279). */
+  labels(project: string): Promise<BuiltinLabel[]>
+  /** Creates the label (`from` `null`) or changes the one of this name; a new name is renamed in the project's chain rules too. */
+  saveLabel(project: string, from: string | null, fields: LabelFields): Promise<void>
+  /** Deletes the label off every task, or with `to` puts that label in its place; the project's chain rules follow. */
+  removeLabel(project: string, name: string, to: string | null): Promise<void>
   /** The project's milestones with every field, their open tasks by id (BTN-1287). */
   milestones(project: string): Promise<BuiltinMilestone[]>
   /** Creates the milestone (`id` `null`) or changes it; a new name is renamed in the project's chain rules and milestone order too. */
@@ -153,10 +161,12 @@ export interface BuiltinControlDeps {
   limit?: () => number
   /** Renames a milestone, or drops it (`to` null), where the project's settings name it; a throw undoes the write. */
   renamed?: (project: string, from: string, to: string | null) => void
+  /** The same for a label in the project's chain rules (BTN-2279). */
+  relabelled?: (project: string, from: string, to: string | null) => void
 }
 
 export function builtinControl({
-  db, places, refresh, busy = () => null, filesDir, limit = () => ATTACHMENT_LIMIT_MB * 1024 * 1024, renamed = () => {},
+  db, places, refresh, busy = () => null, filesDir, limit = () => ATTACHMENT_LIMIT_MB * 1024 * 1024, renamed = () => {}, relabelled = () => {},
 }: BuiltinControlDeps): BuiltinControl {
   // Every write here is the person's on the page: the history names them (BTN-1112).
   const open = () => {
@@ -215,6 +225,7 @@ export function builtinControl({
       refuseWhileExporting(project)
       const parent = draft.parent == null ? null : (await find(names, store, draft.parent))
       if (parent !== null && parent.project !== project) throw fail('builtin.noTask', { task: draft.parent! })
+      await store.refuseUnknownLabels(project, draft.labels ?? [])
       const number = await store.create({ ...draft, project, parent: parent?.number ?? null }, names.sharing(project))
       await refresh(project)
       return view(names, (await store.get({ project, number }))!)
@@ -232,7 +243,12 @@ export function builtinControl({
       ),
     describe: (id, text, rev) => write(id, (store, task) => store.setDescription(task, text, rev)),
     patch: (id, old, next) => write(id, (store, task) => store.patchDescription(task, old, next)),
-    relabel: (id, change) => write(id, (store, task) => store.relabel(task, change)),
+    relabel: (id, change, meaning) =>
+      write(id, async (store, task) => {
+        if (meaning === undefined) await store.refuseUnknownLabels(task.project, change.add)
+        else for (const name of change.add) await store.saveLabel(task.project, null, { name, meaning })
+        return store.relabel(task, change)
+      }),
     async milestone(project, name, date) {
       const { names, store } = open()
       if (!names.knows(project)) throw fail('builtin.noProject', { project })
@@ -343,6 +359,26 @@ export function builtinControl({
         if (why !== null) throw fail('builtin.componentBusy', { component: component.name, task: names.name(task), why })
       }
       await store.removeComponent(project, id, to)
+      await refresh(project)
+    },
+    async labels(project) {
+      const { names, store } = open()
+      if (!names.knows(project)) throw fail('builtin.noProject', { project })
+      return store.labelList(project)
+    },
+    async saveLabel(project, from, fields) {
+      const { names, store } = open()
+      if (!names.knows(project)) throw fail('builtin.noProject', { project })
+      refuseWhileExporting(project)
+      await store.saveLabel(project, from, fields, (was, to) => relabelled(project, was, to))
+      await refresh(project)
+    },
+    async removeLabel(project, name, to) {
+      const { names, store } = open()
+      if (!names.knows(project)) throw fail('builtin.noProject', { project })
+      refuseWhileExporting(project)
+      const moved = (was: string, next: string | null) => relabelled(project, was, next)
+      await (to === null ? store.removeLabel(project, name, moved) : store.mergeLabel(project, name, to, moved))
       await refresh(project)
     },
     async milestones(project) {

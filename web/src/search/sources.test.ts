@@ -10,6 +10,7 @@ const state = {
   projects: ['p-abc'],
   projectKeys: { 'p-abc': 'ABC' },
   profiles: { profiles: [], kinds: [] },
+  trackers: [],
   machineNames: { pc: 'Workstation', 'machine-1': 'Example laptop', old: 'Example old laptop' },
   liveMachines: ['pc', 'machine-1'],
   ownMachine: 'pc',

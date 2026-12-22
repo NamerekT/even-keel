@@ -196,6 +196,36 @@ describe('exportPlan', () => {
     expect((await exportPlan(source, target(new FakeTracker()))).losses).toEqual([])
   })
 
+  it('names the meanings lost where the target keeps no description of a label (BTN-2279)', async () => {
+    const source = Object.assign(new FakeSource([task(1, { labels: ['Bug', 'Later'] }), task(2, { labels: ['Question'] })]), {
+      labelMeanings: async () => ({ bug: 'something is broken', Later: 'not now' }),
+    })
+    const lost = async (to: ExportTarget) => (await exportPlan(source, to)).losses.filter((each) => each.kind === 'labelMeanings')
+    expect(await lost(target(new FakeTracker()))).toEqual([{ kind: 'labelMeanings', tasks: ['ABC-1'], names: ['Bug'] }])
+    const keeping = target(new FakeTracker())
+    keeping.editor.describeLabels = async () => {}
+    expect(await lost(keeping)).toEqual([])
+  })
+
+  it('gives the copied labels their meanings where the target has none, and a refusal stops nothing (BTN-2279)', async () => {
+    const meanings = { Bug: 'something is broken', Question: 'needs an answer', Later: 'not now', Spare: 'on no task' }
+    const source = Object.assign(new FakeSource([task(1, { labels: ['Bug', 'Question', 'Later'] })]), { labelMeanings: async () => meanings })
+    const given: unknown[] = []
+    const to = target(new FakeTracker(), { ...VOCABULARY, labelMeanings: { Question: 'its own' } })
+    to.editor.describeLabels = async (project, each) => void given.push([project, each])
+    await runExport({ source, target: to, log: new MemoryLog() })
+    expect(given).toEqual([['p', { Bug: 'something is broken' }]])
+
+    const lines: string[] = []
+    to.editor.describeLabels = async () => {
+      throw new Error('forbidden')
+    }
+    const log = new MemoryLog()
+    await runExport({ source, target: to, log, say: (line) => lines.push(line) })
+    expect(progressOf(await log.rows()).marked).toBe(1)
+    expect(lines).toEqual(['export: the labels stay without their meanings: forbidden'])
+  })
+
   it('takes every label and milestone for lost on a target without a vocabulary', async () => {
     const source = new FakeSource([task(1, { labels: ['bug'], milestone: 'v1' })])
     const plan = await exportPlan(source, target(new FakeTracker(), null))

@@ -1,6 +1,6 @@
-# Page: milestones and components in the project settings
+# Page: milestones, components and labels in the project settings
 
-The "Project tasks" tab of a project's main tracker window (Tracker tab → "Task sources" → the main tracker's "Configure", `docs/web/project-settings.md`): the milestone order of any tracker, and on the built-in tracker the milestone table and the Components tab. Routes and rules of the built-in lists are in `docs/trackers/builtin.md`.
+The "Project tasks" tab of a project's main tracker window (Tracker tab → "Task sources" → the main tracker's "Configure", `docs/web/project-settings.md`): the milestone order of any tracker, and on the built-in tracker the milestone table and the Components and Labels tabs. Routes and rules of the built-in lists are in `docs/trackers/builtin.md`.
 
 ## Milestone order
 
@@ -42,11 +42,21 @@ BTN-1288, `ComponentList.tsx`, `ComponentDialogs.tsx`, `componentList.css`, text
 - Deleting asks with "Open" and "Closed" and, when it has tasks, "To another component" with a pick of the rest, or "No component"; the "?" says that closed tasks move too and the journal keeps the old name.
 - Refusals (a taken name, a task the chain holds or a live session has) are the dialog's band.
 
+## Labels
+
+BTN-2279, `LabelList.tsx`, `LabelDialogs.tsx`, `labelRules.ts`, the look of `componentList.css`, texts `t.labels`. The last tab of the window of a project on the built-in tracker, and only there.
+
+- At the top the switch "Sessions may create labels" (`sessionLabels`): a drafted setting, saved and put back with the window. Everything under it lands at once, as on the Components tab.
+- The rows: Even Keel's own labels first with the tag "built-in", no pencil and nothing to press; the rest by name. The meaning stands whole, on as many lines as it takes, since the label is read for it. An amber "no meaning" stands in its place where there is none, and "new" marks a label a session made until a person saves it. On a phone the meaning goes under the name.
+- The editor has the name and the meaning (Enter saves from both), and for an existing label "Open", "Closed", "Delete" and "Merge…". A session's label is saved as it is, which clears "new". The focus goes to the field to fill; with both filled it goes to none, so a phone's keyboard stays down.
+- "Delete" says how many tasks lose the label, "Merge…" which label its tasks get; nothing is picked at first, as a merge cannot be taken back. A band warns where the chain takes other tasks after it (`labelRule`, `mergeEffect`): the rules name the label deleted, the rule moves to the label that stays, or the merged tasks come under that label's rule.
+- **The card.** The labels field lists each label with its meaning under it and searches both. A name the project has no label of opens the same editor with the name filled in; "Create and add" makes the label and puts it on the task in one write.
+
 ## Rows that outlive their tab
 
 BTN-1499, `useKeptRows` in `keptRows.ts`.
 
-- The last answer of `builtin/components` and `builtin/milestones` per project is kept for the page's life: a tab mounts on it and asks again behind, an edit asks anew, and no answer started before it overwrites the newer one.
-- The window asks for the components as it opens (`useEarlyComponents`, off the page's loader), and the project page's own read of the milestones (`useProjectMilestones`) fills the table's, so even the first switch to either finds its rows.
+- The last answer of `builtin/components`, `builtin/labels/list` and `builtin/milestones` per project is kept for the page's life: a tab mounts on it and asks again behind, an edit asks anew, and no answer started before it overwrites the newer one.
+- The window asks for the components and the labels as it opens (`useEarlyRows`, off the page's loader), and the project page's own read of the milestones (`useProjectMilestones`) fills the table's, so even the first switch to either finds its rows.
 - When it does not, the window's glide follows: for `FOLLOW_MS` (2 s) after a switch, a change of the content glides too — mid-glide toward the new height from where the frame is, after it from the height it ended at — so "Reading the components…" grows to the table rather than cutting it off and jumping (`useHeightGlide`). While it glides the frame carries `data-gliding` and the body hides its scrollbar, the gutter kept (`addPackage.css`).
 - In `dev:fake` `?delay=1000` makes the answers late enough to see it.

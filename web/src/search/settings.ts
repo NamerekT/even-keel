@@ -1,5 +1,6 @@
 import { NOTICE_KINDS, PROJECT_KINDS, type NoticeKind } from '../../../src/notice/kinds.js'
 import { PROTECTION_GROUPS } from '../../../src/sessions/protection.js'
+import { BUILTIN } from '../../../src/builtin/model.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
 import { noticeTexts } from '../i18n/notice-choices.js'
@@ -57,6 +58,13 @@ const protectionParts = () => {
 /** The switches of each rules file, the same on both pages. */
 const ruleFileParts = () => [t.settings.ruleFiles.on, t.settings.ruleFiles.strict, t.settings.standards.shots, t.settings.ruleFiles.except]
 const shareParts =() => SHARE_KEYS.map((key) => t.shared[key])
+/** What the window of a source holds; the labels' switch is only in the built-in tracker's (BTN-2279). */
+const feedParts = (state: EvenKeelState) => [
+  t.settings.ruleStatuses,
+  t.settings.ruleLabels,
+  t.settings.milestones,
+  ...(state.trackers.some((view) => view.kind === BUILTIN) ? [t.labels.sessions] : []),
+]
 /** The project's place in each tracker, its label naming the tracker. */
 const trackerParts = (state: EvenKeelState) => [
   t.profiles.field,
@@ -155,7 +163,7 @@ export const PROJECT_ENTRIES: readonly SettingEntry<ProjectGroup>[] = [
   entry('tracker', 'intakeLabel', () => t.settings.intakeLabel, () => t.settings.intakeLabelHint),
   entry('tracker', 'fillMilestone', () => t.settings.fillMilestone, () => t.settings.fillMilestoneHint),
   // The rules are in the window the source's "Configure" opens: found by their labels, landing on the card of the sources.
-  entry('tracker', 'feeds', () => t.settings.feeds, () => t.settings.feedsHint, { parts: () => [t.settings.ruleStatuses, t.settings.ruleLabels, t.settings.milestones] }),
+  entry('tracker', 'feeds', () => t.settings.feeds, () => t.settings.feedsHint, { parts: feedParts }),
   entry('sessions', 'launch', () => t.launch.choice, () => t.launch.choiceProjectHint, { parts: launchParts }),
   entry('sessions', 'continueCutOff', () => t.settings.continueCutOff, () => t.settings.continueCutOffHint),
   entry('sessions', 'brief', () => t.settings.brief, () => t.settings.briefHint),

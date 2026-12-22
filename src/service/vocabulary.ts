@@ -19,7 +19,7 @@ export async function promptTrackers(ctx: VocabularyContext, project: string): P
     served.map(async (id) => {
       const prefix = idPrefixOf(readers, id).toUpperCase()
       const link = ctx.linkOf(id)
-      const terms = link === undefined ? null : await link.aside((tracker) => termsOf(tracker, id, ctx.readerRules(id))).catch((error: unknown) => {
+      const terms = link === undefined ? null : await link.aside((tracker) => termsOf(tracker, id, ctx.readerRules(id), ctx.configStore.current.settings[project]?.sessionLabels === true)).catch((error: unknown) => {
         console.error(`prompt: the ${prefix} chain line is left out: ${errorText(error)}`)
         return null
       })

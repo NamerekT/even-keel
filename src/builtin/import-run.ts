@@ -4,6 +4,7 @@ import { sameName } from '../chain/rules.js'
 import { withBefore, type ImportComment, type ImportGone, type ImportImage, type ImportLink, type ImportMilestone, type ImportSource, type ImportTask } from '../tracker/import.js'
 import { importedAuthor, importedStatus, importOrder, type ImportAuthorChoice } from '../tracker/import-plan.js'
 import { isOpen } from '../tracker/model.js'
+import { errorText } from '../tracker/error-text.js'
 import { atStage } from '../tracker/transfer-stop.js'
 import { componentIdOf } from './components.js'
 import { BuiltinFiles, fileUrl } from './files.js'
@@ -145,6 +146,7 @@ export async function runImport(run: ImportRun, sync = false): Promise<number> {
       await save({ ref: task.ref, number: task.number, stage: 'created', done: 0, files: {}, changes: 0, seen: null })
     })
   }
+  await fillLabelMeanings()
 
   for (const { task, row } of at('created')) {
     await links(task)
@@ -181,7 +183,18 @@ export async function runImport(run: ImportRun, sync = false): Promise<number> {
     await save({ ...rows.get(task.ref)!, stage: 'done', done: 0 })
     run.progress?.(++through, taken)
   }
+  await fillLabelMeanings()
   return taken
+
+  /** The labels' descriptions in the source become their meanings (BTN-2279); a failed read leaves them without one and stops nothing. */
+  async function fillLabelMeanings(): Promise<void> {
+    if (source.labelMeanings === undefined) return
+    try {
+      await storeAt(Date.now()).fillMeanings(project, await source.labelMeanings())
+    } catch (error) {
+      say(`import: ${project}: the labels stay without their descriptions: ${errorText(error)}`)
+    }
+  }
 
   function links(task: ImportTask): Promise<void> {
     return atStage({ stage: 'links', task: task.id }, () => linkTask(db, project, task, own))

@@ -4,6 +4,7 @@ import { parseTaskId } from '../tracker/model.js'
 import { sameName } from '../chain/rules.js'
 import type { Args } from './args.js'
 import type { RunAsk } from './run-change.js'
+import { labelsText, type NewLabel } from './labels.js'
 import { rolesLine, vocabularyFor, type TrackerTerms } from './vocabulary.js'
 
 // A write's fields checked against the tracker's terms before anything is written: names, references, estimate, files.
@@ -28,7 +29,7 @@ export interface PlannedTask {
 }
 
 /** Checks every name and reference of a batch's task before anything is created; its run is `RunChange`'s. */
-export function plannedTask(item: Args, index: number, count: number, terms: TrackerTerms, prefix: string): PlannedTask {
+export function plannedTask(item: Args, index: number, count: number, terms: TrackerTerms, prefix: string, fresh: readonly NewLabel[] = []): PlannedTask {
   const ref = (value: string, earlier: boolean): string => {
     const trimmed = value.trim()
     if (!trimmed.startsWith('#')) {
@@ -67,7 +68,7 @@ export function plannedTask(item: Args, index: number, count: number, terms: Tra
       status: status === undefined ? null : statusName(status, terms),
       priority: item.priority('priority') ?? null,
       milestone: milestone === undefined || milestone.trim() === '' ? null : milestoneName(milestone, terms),
-      labels: item.texts('labels').map((each) => labelName(each, terms)),
+      labels: item.texts('labels').map((each) => labelName(each, terms, fresh)),
       parent: parent === undefined || parent.trim() === '' ? null : ref(parent, true),
       estimate,
       ...(component === undefined || component === '' ? {} : { component: task(() => componentName(component, terms, prefix)) as string }),
@@ -114,11 +115,15 @@ export function milestoneName(name: string, terms: TrackerTerms): string {
   return found
 }
 
-export function labelName(name: string, terms: TrackerTerms): string {
+/** The tracker's spelling of the label, or that of one the call makes (`fresh`). */
+export function labelName(name: string, terms: TrackerTerms, fresh: readonly NewLabel[] = []): string {
   const known = vocabularyFor(terms)
-  const found = known.labels.find((each) => each.toLocaleLowerCase() === name.trim().toLocaleLowerCase())
+  const found = [...known.labels, ...fresh.map((each) => each.name)].find((each) => sameName(each, name))
   if (found !== undefined) return found
-  throw nameRefusal(`there is no label "${name}"; the labels are ${known.labels.join(', ')}. Only the user makes a new one`, terms)
+  const how = terms.newLabels
+    ? `Pick one by its meaning, or none; when none fits and more tasks will need it, repeat the call with newLabels: [{"name": ${JSON.stringify(name.trim())}, "meaning": "<one short phrase, when to put it>"}] beside the same labels`
+    : 'Only the user makes a new one'
+  throw nameRefusal(`there is no label "${name}"; the labels are: ${labelsText(known)}. ${how}`, terms)
 }
 
 export function componentName(name: string, terms: TrackerTerms, prefix: string): string {

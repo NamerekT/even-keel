@@ -13,7 +13,7 @@ function nullableContainers(schema: unknown, path: string): string[] {
   return [...own, ...Object.entries(node).flatMap(([key, value]) => nullableContainers(value, `${path}.${key}`))]
 }
 
-const variants: ToolSpec[] = [false, true].flatMap((withProject) => [false, true].flatMap((withTask) => toolSpecs(withProject, { components: true, attachments: true }, withTask)))
+const variants: ToolSpec[] = [false, true].flatMap((withProject) => [false, true].flatMap((withTask) => toolSpecs(withProject, undefined, withTask)))
 
 describe('input schemas every model provider takes (EKR-162)', () => {
   // Gemini through the Copilot API answers 400 "invalid request body" to a `type` list with `array` or `object`.

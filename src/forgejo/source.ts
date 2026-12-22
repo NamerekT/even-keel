@@ -2,7 +2,7 @@ import { Skipped } from '../github/trust.js'
 import { RepoMap, type Repo } from '../github/model.js'
 import { limitedMap } from '../gitlab/batch.js'
 import { uploadType } from '../gitlab/uploads.js'
-import { resolveLabels } from '../tracker/labels.js'
+import { meaningsOf, resolveLabels, undescribed } from '../tracker/labels.js'
 import { numberIn, parseTaskId, type TrackerTask } from '../tracker/model.js'
 import { TrackerNotFound, type TaskSource, type TrackerPlace } from '../tracker/source.js'
 import { ForgejoApi, ForgejoHttpError, ForgejoScopeError } from './api.js'
@@ -280,7 +280,7 @@ export async function connectForgejo(settings: ForgejoSettings, timeoutMs: numbe
     async vocabulary(project) {
       const repo = repoOf(project)
       const [labels, milestones] = await Promise.all([labelsOf(repo), openMilestones(repo)])
-      return { statuses: [...FORGEJO_STATUSES], labels: [...new Set(labels.map((label) => label.name))], milestones: milestones.map((each) => each.title) }
+      return { statuses: [...FORGEJO_STATUSES], labels: [...new Set(labels.map((label) => label.name))], ...meaningsOf(labels), milestones: milestones.map((each) => each.title) }
     },
 
     async relabel(id, change) {
@@ -318,5 +318,11 @@ export async function connectForgejo(settings: ForgejoSettings, timeoutMs: numbe
       await api.rest(`${path}?name=${encodeURIComponent(file.name)}`, 'POST', form)
     },
   })
+  source.editor.describeLabels = async (project, meanings) => {
+    const base = repoBase(repoOf(project))
+    // A label of the organization serves every repository of it: it stays as it is.
+    const own = await api.collect<ForgejoLabel>(`${base}/labels`)
+    for (const { label, description } of undescribed(own, meanings)) await api.rest(`${base}/labels/${label.id}`, 'PATCH', { description })
+  }
   return source
 }

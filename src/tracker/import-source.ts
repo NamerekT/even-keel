@@ -45,7 +45,8 @@ export async function connectImportSource(
   const connected = await setup.connect(timeoutMs)
   try {
     if (connected.importSource === undefined) throw fail('import.none', { tracker: adapter.title })
-    const source = await connected.importSource(project)
+    const labelMeanings = async () => (await connected.vocabulary?.(project))?.labelMeanings ?? {}
+    const source: ImportSource = { ...(await connected.importSource(project)), labelMeanings }
     const template = setup.issueUrl(project)
     return { tracker: kind, place, key, title: adapter.title, source, url: (task) => issueLink(template, task), close: () => connected.close() }
   } catch (error) {

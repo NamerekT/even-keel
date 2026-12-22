@@ -34,6 +34,7 @@ const project: ProjectSettings = {
   milestoneOrder: [],
   width: 1,
   componentLanes: false,
+  sessionLabels: false,
   notify: true,
   continueCutOff: false,
   slotCleanup: { clean: ['.temp/**'], keep: [] },

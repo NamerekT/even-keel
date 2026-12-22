@@ -467,6 +467,33 @@ export function withRenamedMilestone(raw: unknown, project: string, from: string
   })
 }
 
+/**
+ * The raw config with a built-in label renamed, merged or, `to` null, deleted in the project's chain rules (BTN-2279), each
+ * name once. A list the project takes from the shared rules becomes its own only where the new name would fall out of
+ * it: a task excluded by "Manual" stays out of the chain whatever the label is called. `intakeLabel` stays: it names a
+ * label of GitHub. Deleting the only required label is refused: the chain would take every task.
+ */
+export function withRenamedLabel(raw: unknown, project: string, from: string, to: string | null): Record<string, unknown> {
+  const shared = isPlainObject(raw) ? raw : {}
+  return withEntry(raw, project, (entry) => {
+    const changes: RowChange[] = []
+    for (const key of ['chain.requiredLabels', 'chain.excludedLabels']) {
+      const own = rowValue(entry, key)
+      const list = Array.isArray(own) ? own : rowValue(shared, key)
+      if (!Array.isArray(list)) continue
+      const names = list.filter((name): name is string => typeof name === 'string')
+      if (!names.some((name) => sameName(name, from))) continue
+      if (!Array.isArray(own) && (to === null || names.some((name) => name !== from && sameName(name, to)))) continue
+      const renamed = names.flatMap((name) => (sameName(name, from) ? (to === null ? [] : [to]) : [name]))
+      const clean = renamed.filter((name, index) => renamed.findIndex((each) => sameName(each, name)) === index)
+      if (key === 'chain.requiredLabels' && clean.length === 0) throw fail('builtin.labelRequired', { label: from })
+      // An empty list is written, not dropped: the shared one must not come back in its place.
+      changes.push({ op: 'set', key, project, qualifier: '', value: clean })
+    }
+    return writeRows(entry, changes)
+  })
+}
+
 function rowValue(entry: Record<string, unknown>, key: string): unknown {
   let value: unknown = entry
   for (const part of key.split('.')) value = isPlainObject(value) ? value[part] : undefined

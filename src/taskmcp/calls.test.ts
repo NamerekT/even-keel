@@ -73,6 +73,8 @@ const deps = () => ({
 })
 
 const call = (name: string, args: Record<string, unknown>, scope = CHAIN) => tools.call(name, args, folder === null ? scope : { ...scope, files: folderFiles(folder) })
+/** A hand session's list without the labels of each tracker at its end (`new-labels.test.ts` has those). */
+const listed = async (args: Record<string, unknown>, scope: TasksScope) => (await call('tasks_list', args, scope)).split('\n').filter((line) => !/^[A-Z]+ labels, /.test(line)).join('\n')
 const refusal = async (work: Promise<unknown>): Promise<string> => {
   try {
     await work
@@ -130,7 +132,7 @@ describe('tasks_create', () => {
   })
 
   it('refuses an unknown label or milestone with the existing ones, before anything is created', async () => {
-    expect(await refusal(call('tasks_create', { tasks: [{ title: 'A' }, { title: 'B', labels: ['Вопрос'] }] }))).toMatch(/no label "Вопрос"; the labels are Question, Bug\. Only the user makes a new one/)
+    expect(await refusal(call('tasks_create', { tasks: [{ title: 'A' }, { title: 'B', labels: ['Вопрос'] }] }))).toMatch(/no label "Вопрос"; the labels are: Question — [^;]+; Bug — .+\. Only the user makes a new one/)
     expect(await refusal(call('tasks_create', { tasks: [{ title: 'A', milestone: 'v9' }] }))).toMatch(/no milestone "v9"; the milestones are v0.3/)
     expect((await store.list([ABC])).length).toBe(1)
   })
@@ -364,7 +366,7 @@ describe('tasks_create', () => {
   it('a hand session names the project by its key', async () => {
     expect(await refusal(call('tasks_create', { tasks: [{ title: 'A' }] }, HAND))).toMatch(/"project" is required/)
     expect(await call('tasks_create', { project: 'xyz', tasks: [{ title: 'There' }] }, HAND)).toBe('XYZ-1 · Todo (in the chain) · There')
-    expect(await call('tasks_list', { project: 'XYZ' }, HAND)).toBe('XYZ-1 · Todo · There')
+    expect(await listed({ project: 'XYZ' }, HAND)).toBe('XYZ-1 · Todo · There')
     expect(await call('task_read', { key: 'XYZ-1' }, HAND)).toContain('# XYZ-1 There')
     expect(await refusal(call('task_read', { key: 'NOP-1' }, HAND))).toMatch(/no project NOP/)
   })
@@ -1131,7 +1133,7 @@ describe("the project's feeds (BTN-892)", () => {
     expect(await call('task_read', { key: 'GHI-1' }, HAND)).toContain('# GHI-1 Feed task')
     expect(await call('tasks_create', { project: 'GHI', tasks: [{ title: 'By hand' }] }, HAND)).toBe('GHI-2 · Todo (in the chain) · By hand')
     expect(await call('tasks_create', { project: 'GHI', tracker: 'abc', tasks: [{ title: 'Main' }] }, HAND)).toBe('ABC-2 · Todo (in the chain) · Main')
-    expect(await call('tasks_list', { project: 'ABC', tracker: 'GHI' }, HAND)).toBe('GHI-1 · Todo · Feed task\nGHI-2 · Todo · By hand')
+    expect(await listed({ project: 'ABC', tracker: 'GHI' }, HAND)).toBe('GHI-1 · Todo · Feed task\nGHI-2 · Todo · By hand')
   })
 
   it("creates in the session task's tracker, or in the one tracker names", async () => {
@@ -1194,8 +1196,8 @@ describe("a project's address without a task, as the page's chat has (BTN-1747)"
   })
 
   it('lists and creates in its own project by default, in the one project names otherwise', async () => {
-    expect(await call('tasks_list', {}, CHAT)).toBe('ABC-1 · Todo · Parent\nGHI-1 · Todo · Feed task')
-    expect(await call('tasks_list', { project: 'xyz' }, CHAT)).toBe('XYZ-1 · Todo · Away')
+    expect(await listed({}, CHAT)).toBe('ABC-1 · Todo · Parent\nGHI-1 · Todo · Feed task')
+    expect(await listed({ project: 'xyz' }, CHAT)).toBe('XYZ-1 · Todo · Away')
     expect(await call('tasks_create', { tasks: [{ title: 'Here' }] }, CHAT)).toBe('ABC-2 · Todo (in the chain) · Here')
     expect(await call('tasks_create', { project: 'XYZ', tasks: [{ title: 'There' }] }, CHAT)).toBe('XYZ-2 · Todo (in the chain) · There')
     expect(await call('tasks_create', { project: 'GHI', tasks: [{ title: 'Feed' }] }, CHAT)).toBe('GHI-2 · Todo (in the chain) · Feed')
@@ -1215,7 +1217,7 @@ describe("a project's address without a task, as the page's chat has (BTN-1747)"
   })
 
   it('offers project as optional in tools/list', async () => {
-    const specs = toolSpecs(true, { components: true, attachments: true }, false)
+    const specs = toolSpecs(true, undefined, false)
     for (const name of ['tasks_list', 'tasks_create']) {
       const schema = specs.find((tool) => tool.name === name)!.inputSchema as { properties: Record<string, { description?: string }>; required?: string[] }
       expect(schema.properties.project!.description).toMatch(/this server's project/)
@@ -1240,7 +1242,7 @@ describe("a hand session on a machine elsewhere, /tasks without a project (BTN-1
   it("works the projects of the machine's pool, its feeds too, and refuses each call on another project", async () => {
     expect(await call('task_read', { key: 'ABC-1' }, MACHINE)).toContain('# ABC-1 Parent')
     expect(await call('task_read', { key: 'GHI-1' }, MACHINE)).toContain('# GHI-1 Feed task')
-    expect(await call('tasks_list', { project: 'ABC', tracker: 'GHI' }, MACHINE)).toBe('GHI-1 · Todo · Feed task')
+    expect(await listed({ project: 'ABC', tracker: 'GHI' }, MACHINE)).toBe('GHI-1 · Todo · Feed task')
     expect(await call('tasks_create', { project: 'abc', tasks: [{ title: 'Here' }] }, MACHINE)).toBe('ABC-2 · Todo (in the chain) · Here')
     ran = []
     expect(await refusal(call('task_read', { key: 'XYZ-1' }, MACHINE))).toMatch(OFF_POOL)

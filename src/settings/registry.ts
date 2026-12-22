@@ -475,6 +475,8 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
   } },
   // A lane takes no task of the tracker component a sibling lane of the project runs (BTN-1273).
   { key: 'componentLanes', kind: 'boolean', scopes: ['project'], lands: ['settings'], default: false, check: boolean('componentLanes') },
+  // Sessions may make a label of the built-in tracker, with its meaning (BTN-2279).
+  { key: 'sessionLabels', kind: 'boolean', scopes: ['project'], lands: ['settings'], default: false, check: boolean('sessionLabels') },
   // "Continue a broken-off turn" (BTN-1970), invariant 1's exception 15: off — only the chat's "Continue".
   { key: 'continueCutOff', kind: 'boolean', scopes: ['project'], lands: ['settings'], default: false, check: boolean('continueCutOff') },
   // The project's own milestone order by label (BTN-792), over the automatic one; `[]` — automatic.

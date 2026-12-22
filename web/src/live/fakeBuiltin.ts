@@ -1,4 +1,4 @@
-import { BUILTIN, BUILTIN_LABELS, BUILTIN_STATUSES } from '../../../src/builtin/model.js'
+import { BUILTIN, BUILTIN_STATUSES } from '../../../src/builtin/model.js'
 import { fail } from '../../../src/notice/notice.js'
 import type { EvenKeelState, ProjectTask } from '../../../src/state.js'
 import type { TaskCard, TaskRef } from '../../../src/tracker/card.js'
@@ -10,6 +10,7 @@ import { fakeCard } from './fakeCards.js'
 import { EMPTY_MILESTONE, fakeMilestoneQuery } from './fakeBuiltinMilestones.js'
 import { fakeCardComponent, fakeComponentEdit, fakeComponentQuery, fakeEstimate } from './fakeComponents.js'
 import { fakeHistory, fakeJournal, fakeJournalQuery } from './fakeJournal.js'
+import { fakeCardLabels, fakeKnownLabels, fakeLabelQuery, fakeNewLabel } from './fakeLabels.js'
 
 /**
  * `?card=builtin`: every card is one Even Keel keeps itself and edits in place; `?card=conflict` — the first title edit
@@ -24,7 +25,6 @@ const MADE_UP: Record<string, { title: string; parent: string | null }> = {
   'ABC-17': { title: 'Удобство работы с цепочкой', parent: 'ABC-90' },
 }
 
-const OWN_LABELS = ['UI', 'Docs', 'Backend']
 const related = new Set<string>()
 /** Each card's description as it was first shown, then as edited: the fake's tasks hold none. */
 const descriptions = new Map<string, string>()
@@ -124,7 +124,6 @@ export function fakeBuiltinCard(state: EvenKeelState, id: string, journal: strin
     ancestors.unshift(refOf(parent))
     up = parent.parent
   }
-  const own = new Set(tasks.flatMap((each) => each.labels))
   const { component, components } = fakeCardComponent(state, id)
   const estimate = fakeEstimate(id)
   return {
@@ -145,7 +144,7 @@ export function fakeBuiltinCard(state: EvenKeelState, id: string, journal: strin
     subtasks: tasks.filter((each) => each.parent === id).map((each) => ({ ...refOf(each), milestone: each.milestone?.label ?? null })),
     edit: {
       statuses: [...BUILTIN_STATUSES],
-      labels: [...BUILTIN_LABELS.map((name) => ({ name, builtin: true })), ...[...OWN_LABELS, ...own].filter((name, at, all) => all.indexOf(name) === at).map((name) => ({ name, builtin: false }))],
+      labels: fakeCardLabels(state, task.project),
       ancestors,
       components,
       milestoneRules: { requiredMilestones: [], excludedMilestones: ['Когда-нибудь'] },
@@ -206,6 +205,8 @@ export function fakeBuiltinQuery(state: EvenKeelState, name: string, body: Recor
   if (components !== null) return { state: { ...state }, result: components.result }
   const milestones = fakeMilestoneQuery(state, name, body)
   if (milestones !== null) return { state: { ...milestones.state }, result: milestones.result }
+  const labels = fakeLabelQuery(state, name, body)
+  if (labels !== null) return { state: { ...labels.state }, result: labels.result }
   const task = String(body.task ?? '')
   const other = String(body.other ?? '')
   const change = (update: (each: ProjectTask) => ProjectTask, id = task): Answer => ({
@@ -232,6 +233,9 @@ export function fakeBuiltinQuery(state: EvenKeelState, name: string, body: Recor
     case 'builtin/labels': {
       const add = (body.add ?? []) as string[]
       const remove = new Set(((body.remove ?? []) as string[]).map((each) => each.toLocaleLowerCase()))
+      const project = withParents(state).find((each) => each.id === task)?.project ?? prefix(task)
+      if (typeof body.meaning === 'string') for (const label of add) fakeNewLabel(state, project, label, body.meaning.trim())
+      else fakeKnownLabels(state, project, add)
       return change((each) => ({ ...each, labels: [...each.labels.filter((label) => !remove.has(label.toLocaleLowerCase())), ...add.filter((label) => !each.labels.includes(label))] }))
     }
     case 'builtin/relate':

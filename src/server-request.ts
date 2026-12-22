@@ -171,6 +171,7 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
   const width = body.width ?? 1
   if (!Number.isInteger(width) || (width as number) < 1) throw fail('request.required', { field: 'width' })
   // And one open since before "Lanes by component" (BTN-1273).
+  if (body.sessionLabels !== undefined && typeof body.sessionLabels !== 'boolean') throw fail('request.required', { field: 'sessionLabels' })
   if (body.componentLanes !== undefined && typeof body.componentLanes !== 'boolean') throw fail('request.required', { field: 'componentLanes' })
   // And one open since before "Continue a broken-off turn" (BTN-1970).
   if (body.continueCutOff !== undefined && typeof body.continueCutOff !== 'boolean') throw fail('request.required', { field: 'continueCutOff' })
@@ -199,6 +200,7 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
     slot: slot as number,
     width: width as number,
     componentLanes: body.componentLanes === true,
+    sessionLabels: body.sessionLabels === true,
     continueCutOff: body.continueCutOff === true,
     color: color as number | null,
     brief: briefOf(brief),
