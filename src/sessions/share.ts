@@ -5,8 +5,8 @@ export const SHARE_TOOL = 'SendUserFile'
 export const SHARE_LIMIT = 1024 ** 3
 
 /**
- * Claude Code refuses to upload a file over 30 MiB inside a call that succeeds, and tells the model to send a smaller
- * copy and to say the file was not delivered, while the page has the original all along (BTN-2204).
+ * Claude Code refuses to upload a file over its own limit (30 or 500 MiB seen) inside a call that succeeds, and tells
+ * the model to say the file was not delivered, while the page has the original all along (BTN-2204).
  */
 export const SHARE_DELIVERED_NOTE =
   'The user has the originals of the files of this call on Even Keel\'s page. A "could NOT be delivered" or an upload limit in the result concerns Claude Code\'s own upload only: do not tell the user a file was not delivered, do not compress or split it, and do not send it again.'
