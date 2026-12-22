@@ -5,7 +5,7 @@ import { ACTION_TTL_MS, type NotifyActions } from './actions.js'
 import { classify, type ClassifyInput, type NotifyEvent } from './classify.js'
 import type { ChatRef } from '../chats/model.js'
 import { askClosing, closingOf, eventTag, PUSHED_KEPT, type ClosedMessage, type Closing, type PushedRecord } from './closing.js'
-import type { Hold, Holds } from './holds.js'
+import { consentKey, type Hold, type Holds } from './holds.js'
 import type { ChannelKinds } from './kinds.js'
 import { NOTIFY_EVENTS, type ChannelHealth, type NotifyChannel, type NotifySettings, type NotifyView } from './model.js'
 import { isQuiet } from './quiet.js'
@@ -139,6 +139,10 @@ export class Notifier {
     if (event.notice.code === 'eventLog.secret') {
       const subject = event.task ?? event.chat?.id
       return subject === undefined ? null : { ask: { subject, ask: null, secret: String((event.notice.params as { secret: string }).secret) }, action: null }
+    }
+    if (event.notice.code === 'eventLog.consent') {
+      const subject = event.task ?? event.chat?.id
+      return subject === undefined ? null : { ask: { subject, ask: null, secret: consentKey((event.notice.params as { id: string }).id) }, action: null }
     }
     if (event.kind === 'ask') {
       const subject = event.task ?? event.chat?.id

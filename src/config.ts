@@ -99,6 +99,8 @@ export interface EvenKeelConfig {
   promptLanguage: Language
   /** Skills chain sessions get only for `/name` while trimming is on. */
   hiddenSkills: string[]
+  /** The words on a button of a foreign site that wait for a person's yes in the sessions' browser (`browser.risky`). */
+  browserRisky: string[]
   /** The prompt cache TTL of chain sessions (`promptCacheTtl`); null leaves the CLI's own choice. A project's own goes over it. */
   cacheTtl: CacheTtl | null
   /** The cache trial (BTN-1412, by hand): a numbered Claude chain task's lifetime is its number's variant (`trialTtl`), not `cacheTtl`. */
@@ -376,6 +378,7 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
     language,
     promptLanguage: promptLanguage(shared),
     hiddenSkills: shared.hiddenSkills as string[],
+    browserRisky: shared['browser.risky'] as string[],
     protection: shared.protection as Protection,
     cacheTtl: shared.cacheTtl as CacheTtl | null,
     cacheTrial: shared.cacheTrial as boolean,
@@ -459,6 +462,7 @@ function settingsOf(record: ProjectRecord, values: Values, own: Values): Omit<Pr
     notify: values.notify as boolean,
     continueCutOff: values.continueCutOff as boolean,
     slotCleanup: { clean: values['slotCleanup.clean'] as string[], keep: values['slotCleanup.keep'] as string[] },
+    browser: { own: values['browser.own'] as string[], allowed: values['browser.allowed'] as string[] },
     badge: values.badge as BadgeSettings | null,
     changelog: values.changelog as string,
     standards: values.standards as Standard[],
@@ -736,6 +740,9 @@ export function readRawConfig(file: string): unknown {
   }
 }
 
+const BROWSER_SITES = ['own', 'allowed'] as const
+export type BrowserSites = (typeof BROWSER_SITES)[number]
+
 /**
  * The values of a project's settings as rows of its level: what the project has of its own, `undefined` where it
  * inherits. `written` — the entry as it is in the file, whose by-provider entries the settings leave out go.
@@ -768,6 +775,8 @@ export function projectSettingValues(settings: ProjectSettings, written: Record<
     value('continueCutOff', 'continueCutOff', settings.continueCutOff, false),
     value('changelog', 'changelog', settings.changelog, DEFAULT_CHANGELOG),
     value('standards', 'standards', settings.standards, []),
+    // Each list its own group: a site allowed from the card stays while the form saves the other one.
+    ...BROWSER_SITES.map((key): FormValue => ({ group: `browser.${key}`, key: `browser.${key}`, qualifier: '', value: settings.browser?.[key], fallback: [] })),
     value('provider', 'provider', settings.provider ?? undefined),
     value('profile', 'profile', settings.profile ?? undefined),
     ...accounts,
@@ -777,12 +786,12 @@ export function projectSettingValues(settings: ProjectSettings, written: Record<
 /**
  * The project's entry in the config file with `branch`, `prompt`, `commands`, `provider`, `profile`, `accounts`
  * and the keys of `own` set, or removed when empty or inherited; its other keys stay, and so do the
- * settings `changed` leaves out. The group of an own key is `own.<key>`.
+ * settings `changed` leaves out. The group of an own key is `own.<key>`, of a list of sites `browser.<key>`.
  */
 export function withProjectSettings(
   entry: unknown,
   settings: ProjectSettings,
-  changed: (field: keyof ProjectSettings | `own.${OwnKey}`) => boolean = () => true,
+  changed: (field: keyof ProjectSettings | `own.${OwnKey}` | `browser.${BrowserSites}`) => boolean = () => true,
 ): Record<string, unknown> {
   const fields: Record<string, unknown> = isPlainObject(entry) ? { ...entry } : { repo: entry }
   const next = writeRows(fields, changesOf(null, projectSettingValues(settings, fields), (group) => changed(group as keyof ProjectSettings)))

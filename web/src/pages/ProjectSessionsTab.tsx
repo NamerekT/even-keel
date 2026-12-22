@@ -24,6 +24,7 @@ import { standardsShown, ttlLabel } from './projectSettingsDraft.js'
 import { protectionText } from './protectionDraft.js'
 import type { Value } from './settingsDraft.js'
 import { Field, FieldHead, fieldId, FieldNote, Section, SHARE_KEYS, shareOf, ShareStrip, sharesOf, sharesText, SwitchField } from './settingsParts.js'
+import { ListTable } from './settingsTable.js'
 import { SectionLabel } from '../ui/blocks.js'
 import { providerKeys, providerMap, providerName } from './settingsRun.js'
 import { LaunchPick, waitLine } from './LaunchPick.js'
@@ -169,6 +170,18 @@ export function ProjectSessionsTab({
           <KeptSecrets project={project} secrets={state!.keptSecrets![project]!} />
         </Section>
       )}
+      <Section title={t.settings.browser.title} hint={t.settings.browser.hint}>
+        {(['own', 'allowed'] as const).map((list) => {
+          const key = list === 'own' ? 'browserOwn' : 'browserAllowed'
+          return (
+            <div key={key} className={marks.box(key)}>
+              <FieldHead label={t.settings.browser[list]} hint={t.settings.browser[`${list}Hint`]} mark={marks.note(key)} />
+              <ListTable field={key} label={t.settings.browser[list]} value={text(key)} add={t.settings.browser.add} empty={t.settings.browser[`${list}Empty`]} mono onChange={(value) => edit(key, value)} />
+              {notes(key)}
+            </div>
+          )
+        })}
+      </Section>
       <ProtectionSettings value={text('protection')} shared={shared.protection ?? DEFAULT_PROTECTION} onChange={value => editInherited('protection', value, protectionText(shared.protection ?? DEFAULT_PROTECTION))} error={errorOf('protection')} mark={marks.note('protection')} />
       <Section title={t.settings.sections.context}>
         {inheritedSwitch('contextHandoffs', t.shared.contextHandoffs, t.shared.contextHandoffsHint, shared.contextHandoffs)}

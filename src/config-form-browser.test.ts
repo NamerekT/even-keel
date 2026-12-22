@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_RISKY } from './browser/risky.js'
+import { formsOf, withAllowedSite, withProjectForm, withSharedForm } from './config-form.js'
+import { parseConfig } from './config.js'
+
+const entry = { id: 'id-abc', key: 'ABC', tracker: 'builtin', repo: 'C:/example' }
+const formOf = (raw: unknown) => formsOf(parseConfig(raw)).projects[entry.id]!
+const sharedOf = (raw: unknown) => formsOf(parseConfig(raw)).shared
+
+describe("the browser's sites in the project's form (BTN-2209)", () => {
+  it('writes the sites and drops the key once none is left', () => {
+    const raw = { projects: [entry] }
+    const base = formOf(raw)
+    expect(base.browser).toEqual({ own: [], allowed: [] })
+    const next = withProjectForm(raw, entry.id, { ...base, browser: { own: ['staging.example.com'], allowed: [] } }, base)
+    expect(next.projects).toEqual([{ ...entry, browser: { own: ['staging.example.com'] } }])
+    expect(formOf(next).browser).toEqual({ own: ['staging.example.com'], allowed: [] })
+    expect(withProjectForm(next, entry.id, base, formOf(next)).projects).toEqual([entry])
+  })
+
+  it('keeps a site a person allowed from the card while the form was open', () => {
+    const base = formOf({ projects: [entry] })
+    const meanwhile = { projects: [{ ...entry, browser: { allowed: ['docs.example.com'] } }] }
+    const next = withProjectForm(meanwhile, entry.id, { ...base, browser: { own: ['staging.example.com'], allowed: [] } }, base)
+    expect(formOf(next).browser).toEqual({ own: ['staging.example.com'], allowed: ['docs.example.com'] })
+  })
+})
+
+describe('a site allowed from the card', () => {
+  it('goes to the allowed ones of its project, once', () => {
+    const raw = { projects: [entry] }
+    const once = withAllowedSite(raw, entry.id, 'docs.example.com')
+    expect(formOf(once).browser).toEqual({ own: [], allowed: ['docs.example.com'] })
+    expect(withAllowedSite(once, entry.id, 'docs.example.com')).toEqual(once)
+    expect(formOf(withAllowedSite(once, entry.id, 'example.org')).browser?.allowed).toEqual(['docs.example.com', 'example.org'])
+  })
+})
+
+describe('the words of a risky button in the shared form', () => {
+  it('writes a changed list, and drops the key when it is the default again', () => {
+    const raw = { projects: [] }
+    const base = sharedOf(raw)
+    expect(base.browserRisky).toEqual(DEFAULT_RISKY)
+    const next = withSharedForm(raw, { ...base, browserRisky: ['pay', ' '] }, base)
+    expect(next.browser).toEqual({ risky: ['pay'] })
+    expect(withSharedForm(next, base, sharedOf(next)).browser).toBeUndefined()
+  })
+})

@@ -10,6 +10,8 @@ export interface TrackerLinkOptions {
   name: string
   connect: () => Promise<Tracker>
   timeoutMs: number
+  /** `TrackerSetup.silentSince`; `undefined` — the tracker cannot tell, and a call without an answer times out. */
+  silentSince?: () => number | null | undefined
   now?: () => Date
   onHealth?: (health: TrackerHealth) => void
   onDiagnostic?: (message: string) => void
@@ -75,9 +77,10 @@ export class TrackerLink {
     if (retry !== undefined && Date.now() < retry.retryAt) throw retry.error
     const started = Date.now()
     const controller = new AbortController()
+    const { name, timeoutMs, silentSince } = this.options
     const timer = write
-      ? new Timer(this.options.timeoutMs, () => new CallTimeout(`${this.options.name}: ${operation} got no answer for ${this.options.timeoutMs} ms`))
-      : new Timer(this.options.timeoutMs, () => new CallTimeout(`${this.options.name}: call timed out after ${this.options.timeoutMs} ms`))
+      ? new Timer(timeoutMs, () => new CallTimeout(`${name}: ${operation} got no answer for ${timeoutMs} ms`), silentSince)
+      : new Timer(timeoutMs, () => new CallTimeout(`${name}: call timed out after ${timeoutMs} ms`), silentSince)
     let answers = 0
     const answer = () => {
       answers++
@@ -211,13 +214,16 @@ export function didNotAnswer(error: unknown): boolean {
   return false
 }
 
-/** A timeout a call races against; `restart` gives it the whole `ms` again from now. */
+/**
+ * A timeout a call races against; `restart` gives it the whole `ms` again from now. A tracker that tells since when it is
+ * silent ends the call only after `ms` of that silence.
+ */
 class Timer {
   private timer: NodeJS.Timeout | undefined
   private reject: ((error: Error) => void) | undefined
   private settled = false
 
-  constructor(private readonly ms: number, private readonly error: () => Error) {}
+  constructor(private readonly ms: number, private readonly error: () => Error, private readonly silentSince: TrackerLinkOptions['silentSince']) {}
 
   race<T>(promise: Promise<T>): Promise<T> {
     const timeout = new Promise<never>((_, reject) => {
@@ -233,7 +239,15 @@ class Timer {
   restart(): void {
     if (this.settled || this.reject === undefined) return
     clearTimeout(this.timer)
-    const reject = this.reject
-    this.timer = setTimeout(() => reject(this.error()), this.ms)
+    this.wait(this.reject, this.ms)
+  }
+
+  private wait(reject: (error: Error) => void, ms: number): void {
+    this.timer = setTimeout(() => {
+      const since = this.silentSince?.()
+      const left = since === undefined ? 0 : since === null ? this.ms : since + this.ms - Date.now()
+      if (left > 0) this.wait(reject, left)
+      else reject(this.error())
+    }, ms)
   }
 }

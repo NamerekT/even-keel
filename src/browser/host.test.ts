@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { descendantsOf, isAlive } from '../claude/tree.js'
 import { processStartedAt } from '../codex/process.js'
-import { site, testEngine, type Site } from './engine.fixture.js'
+import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { casesOf } from './grid.js'
 import { Browsers, IDLE_MS, TABS_EACH, type Caller } from './host.js'
 import { RunningBrowsers } from './left.js'
@@ -15,7 +15,7 @@ const engine = testEngine()
 const ONE: Caller = { project: 'p1', task: 'ABC-1' }
 const TWO: Caller = { project: 'p1', task: 'ABC-2' }
 
-describe.skipIf(engine === undefined)('Browsers', () => {
+describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
   let polls = 0
   let local: Site
   let dir: string
@@ -25,6 +25,7 @@ describe.skipIf(engine === undefined)('Browsers', () => {
   const log: string[] = []
   const make = () =>
     new Browsers({
+      ...ALL_FREE,
       dir,
       env: () => process.env,
       live: () => live,
@@ -198,7 +199,7 @@ describe.skipIf(engine === undefined)('Browsers', () => {
   })
 })
 
-describe('RunningBrowsers', () => {
+describe('RunningBrowsers', { timeout: 30_000 }, () => {
   let dir: string
   beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'even-keel-left-'))))
   afterEach(() => rmSync(dir, { recursive: true, force: true }))

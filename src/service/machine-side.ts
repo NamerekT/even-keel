@@ -291,6 +291,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     diffs: () => machine.works.diffs(),
     ...(options.alone === true && { checkouts: () => checkouts.view() }),
     gitFound: () => machine.gitFound.view(),
+    consents: () => machine.packages.browserConsents(),
     moves,
     services,
     scope: (body) => machine.account.batch(() => machine.packages.pass(() => machine.choiceFor.pass(() => {

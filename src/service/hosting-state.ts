@@ -190,6 +190,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     machineSignIns: ctx.machineLink.network.signIns(),
     signIns: ctx.signIns.cards(),
     secretRequests: ctx.secretRequests.cards(),
+    browserConsents: ctx.machineLink.consents.cards(),
     keptSecrets: ctx.keptSecrets.all(),
     machineRequests: ctx.machineLink.requests.waiting(),
     machineNames: ctx.machineLink.network.names(),

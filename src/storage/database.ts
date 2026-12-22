@@ -20,7 +20,7 @@ export interface Tx {
   exec(sql: string): Promise<unknown>
 }
 
-/** The state database of either engine. Queries and transactions run one at a time, in the order they were called. */
+/** The state database of either engine. Queries and transactions run in the order they were called, a transaction never mixed with others. */
 export interface Database extends Tx {
   transaction<T>(body: (tx: Tx) => Promise<T>): Promise<T>
   close(): Promise<void>

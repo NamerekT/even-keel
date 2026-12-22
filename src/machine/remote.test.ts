@@ -594,6 +594,19 @@ describe('the machine port over the link', () => {
     expect(remote.page.works()).toEqual(state.works)
     expect(remote.page.gitFound()).toEqual(state.gitFound)
   })
+
+  it('mirrors what the browsers wait for a yes to, and drops an answered card (BTN-2209)', async () => {
+    const { state, remote, runner } = await started()
+    const card = (id: string) => ({ id, project: PROJECT, task: 'ABC-1', chat: null, tab: 'main', site: 'example.com', kind: 'open' as const, address: 'https://example.com/', since: '2026-12-22T09:00:00.000Z' })
+    state.consents = [card('c1'), card('c2')]
+    await runner.publish()
+    await tick()
+    expect(remote.page.consents().map(({ id }) => id)).toEqual(['c1', 'c2'])
+    state.consents = [card('c2')]
+    await runner.publish()
+    await tick()
+    expect(remote.page.consents()).toEqual([card('c2')])
+  })
 })
 
 describe('MachineRunner facts', () => {

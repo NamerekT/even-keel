@@ -21,6 +21,7 @@ Each profile in use has its own connection and poll (`src/tracker/link.ts`, `pol
 
 - A call that times out logs its operation, elapsed time and request count once until that read succeeds; the recovery logs the count of the failures.
 - Automatic task and chain reads pass a retry key to `TrackerLink.run`: after successive timeouts the same read waits 20, 40, 80, 160, then at most 300 seconds, without reconnecting meanwhile. Other reads do not clear its count; a profile reset clears the delay. A broken connection counts as a timeout: the tracker did not answer either way (Node's `fetch failed` with the reason in `cause`, or the request's own timeout).
+- **A tracker that knows whether it is there** (`TrackerSetup.silentSince`, optional) is timed by its own silence, not by the call (BTN-2287). `null` — it is there, and a long call stands in Even Keel's own queue: it is not cut off. A time — the call fails once that silence has lasted the whole timeout. Only the built-in tracker has it: its silence is the lost connection to the state database's Postgres (`lostAt`), and in PGlite there is none.
 - The call's abort signal cancels outstanding HTTP work through `trackedFetch`.
 - A successful call over half the timeout logs its measurements at most once per ten minutes per operation and profile. GitLab, GitHub, Linear and Jira count the HTTP requests of each call and name the longest one's path without its query or upload secret; Huly reports no count.
 

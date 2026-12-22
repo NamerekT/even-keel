@@ -91,6 +91,14 @@ Checked live with a Postgres 18 in Docker on the same computer, the hub on Linux
 
 If it is wrong: the red banner about the lost connection stays although the server answers, or never shows and the pages stop following; a second hub waits on `storage.serverHeld` with no other hub alive. `logs/even-keel.log` has a `storage:` line for each loss, reason and return; a restart of the service takes a new connection, and the changes waiting in memory are named there as `not saved`. The way back to the folder is in `docs/guide/postgres.md`.
 
+## The built-in tracker right after a start on Postgres (BTN-2287)
+
+On a hub with ten projects on the built-in tracker, `chainTasks` ran out of its 15 seconds after almost every start on Postgres: 194 times in 27 starts. The reads now go to the server together, and the built-in tracker is not cut off while the connection holds (`docs/storage/postgres.md`, "One connection"). Tests on a real server cover many reads under a busy main thread, the order, a transaction among reads, an error in the middle and a cut connection. Assumed: the first read of the tasks is quick although the main thread is still busy with the start.
+
+**Check:** restart a hub with several built-in projects on Postgres a few times and look in `logs/even-keel.log` for `call timed out chainTasks` (there should be none) and for how long after the start each chain has its tasks.
+
+If it is wrong: the page and the chain have no tasks for longer than the first half minute after a start; they come by themselves. What holds the main thread then needs a profile of the start.
+
 ## The move into a Postgres from the page (BTN-2163)
 
 Settings → State database checks the server, marks the folder, writes `.env` and restarts the service through the update process; the start after it moves the folder into the server (`docs/storage/postgres.md`, "From the page"). Unit tests cover the check's refusals leaving `.env` as it was, the move at the start with no write lost, a failed move sending the hub back to the folder with `EVEN_KEEL_DB_HOST` removed, and the blocked page's form waking the retry (`src/service/state-db.test.ts`, `src/storage/`); the restart mode's steps and rollback are unit tests too (`src/updates/`). The start's event log entry of the move, `storage.moved` or `storage.moveFailed`, once crashed the first start after it (BTN-2199): `src/e2e/storage-move.test.ts` starts the assembled service with each. Not run live: the restart itself under each service manager (the Windows sign-in start and service, systemd, launchd), the page coming back on the server after it, and the blocked page's form fixing a wrong password on a real start. In a container, where the variables come from Compose, both forms refuse with the reason ([verified](../verified/platforms.md)).

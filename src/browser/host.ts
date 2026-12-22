@@ -2,12 +2,17 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:
 import { join } from 'node:path'
 import type { BrowserContext, Page } from 'playwright-core'
 import { fail, type Notice } from '../notice/notice.js'
+import type { Addresses } from './addresses.js'
+import { Consents } from './consents.js'
 import { BrowserEngine, BrowserRefused, STOPPING } from './engine.js'
+import { Gate, type GateTab, type TabOwner } from './gate.js'
 import { gridOf, type Grid, type GridAsk } from './grid.js'
 import { Hidden } from './hidden.js'
 import { killBrowser, RunningBrowsers } from './left.js'
-import type { TabChannel, TabSink } from './live.js'
+import type { TabChannel, TabInput, TabSink } from './live.js'
 import type { Motion, MotionAsk } from './motion.js'
+import { Patience } from './patience.js'
+import type { SiteRules } from './sites.js'
 import type { Step } from './steps.js'
 import { addressOf, Tab, type Look, type Shot } from './tab.js'
 import { within } from './wait.js'
@@ -45,8 +50,17 @@ export interface BrowsersDeps {
   /** The tasks and chats whose sessions live; `undefined` — not read yet. */
   live: () => ReadonlySet<string> | undefined
   log: (line: string) => void
-  /** `problem()` changed. */
+  /** `problem()` or the consents changed. */
   onChange: () => void
+  /** What a page may open and send without a person (`docs/browser/consent.md`); read at every request. */
+  addresses: Pick<Addresses, 'placeOf'>
+  rules: (project: string) => SiteRules
+  /** The words on a button that wait for a yes. */
+  risky: () => readonly string[]
+  /** The chain runs without a person: a task's session is refused at once. */
+  unattended: () => boolean
+  /** How long a call waits for a person (tests). */
+  consentWaitMs?: number
   now?: () => number
   engine?: Engine
 }
@@ -60,6 +74,7 @@ interface Running {
   /** A blank page nobody sees: the browser stays while its tabs come and go. */
   anchor: Page | undefined
   hidden: Hidden
+  gate: Gate
   /** By owner, then by the tab's name. */
   tabs: Map<string, Map<string, Tab>>
   pid: number | undefined
@@ -73,6 +88,9 @@ interface Running {
  * and closed when its last tab goes. The profile is the project's, a tab is seen only by the task or chat that opened it.
  */
 export class Browsers {
+  /** What waits for a person's yes in the tabs. */
+  readonly consents: Consents
+  private readonly patience: Patience<Tab>
   private readonly engine: Engine
   private readonly left: RunningBrowsers
   private readonly running = new Map<string, Promise<Running>>()
@@ -88,6 +106,8 @@ export class Browsers {
 
   constructor(private readonly deps: BrowsersDeps) {
     this.engine = deps.engine ?? new BrowserEngine({ dir: join(deps.dir, 'engine'), env: deps.env, log: deps.log, onChange: deps.onChange })
+    this.consents = new Consents({ changed: deps.onChange, log: deps.log })
+    this.patience = new Patience(deps.consentWaitMs)
     this.left = new RunningBrowsers(join(deps.dir, 'running'), deps.log)
     this.cleaned = this.left.killLeft().catch((error: unknown) => deps.log(`browser: ${(error as Error).message}`))
     this.timer = setInterval(() => void this.sweep(), SWEEP_MS).unref()
@@ -104,6 +124,7 @@ export class Browsers {
 
   async open(caller: Caller, name: string, url: string): Promise<string> {
     const address = addressOf(url)
+    const since = Date.now()
     return this.turn(caller, name, async (owner) => {
       const browser = await this.browserOf(caller.project)
       const tabs = tabsOf(browser, owner)
@@ -112,38 +133,38 @@ export class Browsers {
         if (tabs.size >= TABS_EACH) throw new BrowserRefused(`at most ${TABS_EACH} tabs are open at once: close one (${[...tabs.keys()].join(', ')}) or open the address in it`)
         const page = await browser.context.newPage().catch(() => undefined)
         if (page === undefined) throw new BrowserRefused('the browser stopped meanwhile: open the address again')
-        tab = this.keep(browser, owner, name, page)
+        tab = this.keep(browser, caller, name, page)
       }
-      try {
-        return await tab.open(address)
-      } finally {
-        tab.usedAt = this.now()
-      }
+      const opened = tab
+      return this.patience.run(opened, { what: JSON.stringify(['open', address]), since, told: (text: string) => text }, () => this.used(opened, () => opened.open(address)))
     })
   }
 
   look(caller: Caller, name: string, what: Look): Promise<string> {
-    return this.on(caller, name, (tab) => tab.look(what))
+    return this.on(caller, name, ['look', what], (tab) => tab.look(what))
   }
 
   act(caller: Caller, name: string, steps: Step[]): Promise<{ text: string; failed: boolean }> {
-    return this.on(caller, name, (tab) => tab.act(steps))
+    return this.on(caller, name, ['act', steps], (tab) => tab.act(steps), ({ text }) => text)
   }
 
   shot(caller: Caller, name: string, options: { on?: string; full?: boolean }): Promise<Shot> {
-    return this.on(caller, name, (tab) => tab.shot(options))
+    return this.on(caller, name, ['shot', options], (tab) => tab.shot(options))
   }
 
   motion(caller: Caller, name: string, ask: MotionAsk): Promise<Motion> {
-    return this.on(caller, name, (tab) => tab.motion(ask))
+    return this.on(caller, name, ['motion', ask], (tab) => tab.motion(ask), ({ text }) => text)
   }
 
   /** One address in many cases, in contexts of their own beside the caller's tabs. */
   async grid(caller: Caller, ask: GridAsk): Promise<Grid> {
     const url = addressOf(ask.url)
-    return this.inTurn(caller, GRID, async () => {
-      const browser = await this.browserOf(caller.project)
-      return gridOf(browser.context, browser.hidden, { ...ask, url })
+    return this.inTurn(caller, GRID, async (owner) => {
+      const { context, hidden, gate } = await this.browserOf(caller.project)
+      const whose = gateOwner(caller, owner, GRID)
+      const why = await gate.unasked(url, whose)
+      if (why !== undefined) throw new BrowserRefused(`${url} did not open: ${why}`)
+      return gridOf(context, hidden, { ...ask, url }, (page) => gate.addSilent(page, whose))
     })
   }
 
@@ -154,7 +175,9 @@ export class Browsers {
     return Promise.all([...(tabs?.values() ?? [])].map((tab) => tab.line()))
   }
 
-  closeTab(caller: Caller, name: string): Promise<void> {
+  async closeTab(caller: Caller, name: string): Promise<void> {
+    // A call of the tab may wait for a person, and this one for its turn after it.
+    ;(await this.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)?.guard.close()
     return this.turn(caller, name, async (owner) => {
       const tabs = (await this.known(caller.project))?.tabs.get(owner)
       const tab = tabs?.get(name)
@@ -180,7 +203,14 @@ export class Browsers {
       tab.usedAt = this.now()
     }
     try {
-      return await watchPage(tab.page, name, sink, leave)
+      const channel = await watchPage(tab.page, name, sink, leave)
+      return {
+        input: (batch) => {
+          if (batch.some(starts)) tab.guard.person()
+          channel.input(batch)
+        },
+        close: () => channel.close(),
+      }
     } catch (error) {
       leave()
       throw tab.closed ? fail('browser.noTab', { name }) : error
@@ -202,10 +232,11 @@ export class Browsers {
       const browser = await starting.catch(() => undefined)
       if (browser === undefined) continue
       for (const [owner, tabs] of [...browser.tabs]) {
-        if (this.calls.has(`${project}/${owner}`)) continue
+        // A call that waits for a person is no sign of a session that lives.
+        if (this.calls.has(`${project}/${owner}`) && ![...tabs.values()].some((tab) => tab.guard.held)) continue
         const gone = this.goneFor(`${project}/${owner}`, live === undefined || live.has(owner.slice(owner.indexOf(':') + 1)))
         for (const [name, tab] of [...tabs]) {
-          if (!gone && !tab.closed && (tab.watchers > 0 || this.now() - tab.usedAt < IDLE_MS)) continue
+          if (!gone && !tab.closed && (tab.watchers > 0 || tab.guard.held || this.now() - tab.usedAt < IDLE_MS)) continue
           tabs.delete(name)
           await tab.close()
         }
@@ -248,7 +279,17 @@ export class Browsers {
     return missed >= MISSED_LOOKS
   }
 
-  private on<T>(caller: Caller, name: string, work: (tab: Tab) => Promise<T>): Promise<T> {
+  private async used<T>(tab: Tab, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work()
+    } finally {
+      tab.usedAt = this.now()
+    }
+  }
+
+  /** `told` — the answer in words of a call that does something. */
+  private on<T>(caller: Caller, name: string, what: unknown, work: (tab: Tab) => Promise<T>, told?: (value: T) => string): Promise<T> {
+    const since = Date.now()
     return this.turn(caller, name, async (owner) => {
       const tabs = (await this.known(caller.project))?.tabs.get(owner)
       const tab = tabs?.get(name)
@@ -257,11 +298,7 @@ export class Browsers {
         tabs!.delete(name)
         throw new BrowserRefused(`tab ${name} closed or crashed: open the address again`)
       }
-      try {
-        return await work(tab)
-      } finally {
-        tab.usedAt = this.now()
-      }
+      return this.patience.run(tab, { what: JSON.stringify(what), since, ...(told !== undefined && { told }) }, () => this.used(tab, () => work(tab)))
     })
   }
 
@@ -314,6 +351,15 @@ export class Browsers {
     // Left by a browser that was killed; no other can use the profile, so they only stand in the way.
     for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(join(profile, name), { force: true })
     const context = await this.launch(profile, executable)
+    const { addresses, rules, risky, unattended } = this.deps
+    let gate: Gate
+    try {
+      gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), words: risky, unattended, now: () => this.now() })
+    } catch (error) {
+      // A browser nobody watches opens nothing.
+      await within(context.close().catch(() => {}), CLOSE_MS)
+      throw error
+    }
     const saved = readCookies(join(profile, COOKIES_FILE))
     if (saved.length > 0) await context.addCookies(saved).catch(() => this.deps.log(`browser: ${project}: the kept session cookies were not taken`))
     const pid = await pidOf(context)
@@ -321,6 +367,7 @@ export class Browsers {
       context,
       anchor: context.pages()[0],
       hidden: new Hidden(),
+      gate,
       tabs: new Map(),
       pid,
       recorded: pid === undefined ? Promise.resolve() : this.left.write(project, pid).catch(() => {}),
@@ -367,8 +414,10 @@ export class Browsers {
     }
   }
 
-  private keep(browser: Running, owner: string, name: string, page: Page): Tab {
-    const tab = new Tab(name, page, browser.hidden)
+  private keep(browser: Running, caller: Caller, name: string, page: Page, opener?: GateTab): Tab {
+    const owner = ownerOf(caller)
+    const guard = browser.gate.add(page, gateOwner(caller, owner, name), opener)
+    const tab = new Tab(name, page, browser.hidden, undefined, guard)
     tab.usedAt = this.now()
     const tabs = tabsOf(browser, owner)
     tabs.set(name, tab)
@@ -382,7 +431,7 @@ export class Browsers {
       }
       let number = 1
       while (tabs.has(`popup-${number}`)) number++
-      this.keep(browser, owner, `popup-${number}`, popup)
+      this.keep(browser, caller, `popup-${number}`, popup, guard)
       tab.note(`the page opened a new tab: popup-${number}`)
     })
     return tab
@@ -448,6 +497,13 @@ function ownerOf(caller: Caller): string {
   if (caller.chat !== undefined && caller.chat !== '') return `chat:${caller.chat}`
   throw new BrowserRefused('the browser serves the sessions of a task or a chat that Even Keel started: this address names neither')
 }
+
+function gateOwner(caller: Caller, owner: string, name: string): TabOwner {
+  return { project: caller.project, ...(owner.startsWith('task:') ? { task: caller.task!, chat: null } : { task: null, chat: caller.chat! }), name }
+}
+
+/** Whether a person's input may start something in the page: a mouse that only moves and a new size do not. */
+const starts = (input: TabInput): boolean => input.kind !== 'size' && !(input.kind === 'mouse' && input.type === 'move')
 
 function tabsOf(browser: Running, owner: string): Map<string, Tab> {
   let tabs = browser.tabs.get(owner)

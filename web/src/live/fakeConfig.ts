@@ -84,6 +84,7 @@ export const FAKE_SHARED: SharedForm = {
   language: null,
   promptLanguage: 'en',
   hiddenSkills: ['update-config', 'keybindings-help', 'loop', 'schedule', 'init'],
+  browserRisky: ['отправ*', 'оплат*', 'удал*', 'send', 'pay', 'delete', 'publish', 'sign'],
   cacheTtl: null,
   contextHandoffs: true,
   keepWarm: 2,
@@ -153,7 +154,8 @@ export function fakeConfig(account?: string | null): ConfigView {
     projects: {
       ABC: project('D:/Projects/abc', { color: 1, name: 'Storefront', brief: false, prompt: 'Run npm test before merging.', beforeStart: ['npm ci'], fillMilestone: true, own: { fillMilestone: true },
         ...fakeRuled({ 'user:comments.md': { strict: false }, 'user:language.md': { on: false } }),
-        standards: [{ doc: 'docs/design.md', files: INTERFACE_FILES, except: DEFAULT_EXCEPT, shots: true }, { doc: 'docs/api-style.md', files: ['src/api/**/*.ts'], except: [], shots: false }] }),
+        standards: [{ doc: 'docs/design.md', files: INTERFACE_FILES, except: DEFAULT_EXCEPT, shots: true }, { doc: 'docs/api-style.md', files: ['src/api/**/*.ts'], except: [], shots: false }],
+        browser: { own: ['staging.example.com'], allowed: ['docs.example.org', 'fonts.example.net'] } }),
       DEMO: project('D:/Projects/demo', {
         testProject: true,
         color: 2,

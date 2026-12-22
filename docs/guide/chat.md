@@ -130,6 +130,18 @@ With the [`secrets` package](packages.md#the-secrets-package) turned on for the 
 
 This guards against a secret leaking by accident, not against a model that sets out to take it.
 
+### A site the session wants to open
+
+With the [`browser` package](packages.md#the-browser-package) on, a session opens the pages it works on by itself, and asks you about the rest. Over the chat's field a card says what it wants: to open a foreign site, to press a button there or to send data there, with the address and the tab.
+
+- **Allow once** lets it open the site in this tab until the tab closes, or do this one press.
+- **Allow for the project**, only for opening a site: sessions of the project open it without asking from now on. The project's settings → **Sessions** list such sites under **Foreign sites that open**; remove one, and it asks again. Buttons that pay, send or delete there still ask every time.
+- **Decline**: the session is told and goes on without it.
+
+The session waits for you as long as it takes, and a notification says so. While the chain runs unattended a task's session is refused at once and goes on without it; a project chat always asks. The words on a button that ask you are in **Settings** → **Sessions**, **Button words that ask you first**; a request that would send something is stopped even when the button says nothing. A person's own clicks are never asked about.
+
+This stops a session that a page has talked into something, not every way a page has to send data: do not sign the browser in to what you would not trust the session with.
+
 ### After a long wait
 
 If the session has waited for you past its prompt cache (the ring on its row is empty), a reply to it rereads its whole context at full price. **Send** then first asks how to go on:

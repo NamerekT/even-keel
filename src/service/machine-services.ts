@@ -268,6 +268,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         if (deps.tabs === undefined) throw new Error("the tabs of the hub's own machine need no channel")
         await deps.tabs(channel, (sink) => ctx.packages.watchTab(tab, sink))
       },
+      consent: async (id, answer) => ctx.packages.answerConsent(id, answer),
     },
   }
 }

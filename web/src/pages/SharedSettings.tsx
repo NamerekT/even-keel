@@ -480,6 +480,18 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             <HiddenSkills state={state} value={text('hiddenSkills')} onChange={(value) => edit('hiddenSkills', value)} />
             <FieldNote error={errorOf('hiddenSkills')} />
           </div>
+          <div className={marks.box('browserRisky')}>
+            <FieldHead label={t.shared.browserRisky} hint={t.shared.browserRiskyHint} mark={marks.note('browserRisky')} />
+            <ListTable
+              field="browserRisky"
+              label={t.shared.browserRisky}
+              value={text('browserRisky')}
+              add={t.shared.browserRiskyAdd}
+              empty={t.shared.browserRiskyEmpty}
+              onChange={(value) => edit('browserRisky', value)}
+            />
+            <FieldNote error={errorOf('browserRisky')} />
+          </div>
         </Section>
         <SharedRuleFiles />
         <ProtectionSettings value={text('protection')} onChange={value => edit('protection', value)} error={errorOf('protection')} />

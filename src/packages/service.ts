@@ -1,6 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { SessionPlugin, SessionStart } from '../agent/contract.js'
+import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
 import type { Browsers } from '../browser/host.js'
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
 import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
@@ -79,7 +80,7 @@ export interface PackagesDeps {
   /** Even Keel's own memory server, answered by the hub's gateway (BTN-1029). */
   memory?: LocalMcp
   /** The browsers of this machine and the server its gateway answers with (BTN-2207); closed with the packages. */
-  browser?: { mcp: LocalMcp; host: Pick<Browsers, 'want' | 'problem' | 'signOut' | 'watch' | 'close'> }
+  browser?: { mcp: LocalMcp; host: Pick<Browsers, 'want' | 'problem' | 'signOut' | 'watch' | 'consents' | 'close'> }
   port: number
   log: (line: string) => void
   /** The view or what a project is held on changed. */
@@ -193,6 +194,16 @@ export class Packages {
   async watchTab(tab: TabTarget, sink: TabSink): Promise<TabChannel> {
     if (this.deps.browser === undefined) throw fail('browser.noTab', { name: tab.name })
     return this.deps.browser.host.watch(tab, tab.name, sink)
+  }
+
+  /** What this machine's browsers wait for a person's yes to (BTN-2209). */
+  browserConsents(): ConsentCard[] {
+    return this.deps.browser?.host.consents.cards() ?? []
+  }
+
+  answerConsent(id: string, answer: ConsentAnswer): void {
+    if (this.deps.browser === undefined) throw fail('browser.consentGone', {})
+    this.deps.browser.host.consents.answer(id, answer)
   }
 
   /**

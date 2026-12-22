@@ -1,3 +1,4 @@
+import type { ConsentAnswer } from '../browser/consents.js'
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
 import type { LaunchEntry } from '../chain/model.js'
 import { TabDoor } from '../link/tab-door.js'
@@ -137,6 +138,11 @@ export class MachineNetwork {
   async watchTab(machine: string, tab: TabTarget, sink: TabSink): Promise<TabChannel> {
     const { browser } = await accounts.servicesOf(this.host, machine)
     return this.tabs.open(machine, tab.name, sink, (channel) => browser.watch(tab, channel))
+  }
+
+  /** The person's answer to what a browser on a machine elsewhere waits for (BTN-2209). */
+  async answerConsent(machine: string, id: string, answer: ConsentAnswer): Promise<void> {
+    await (await accounts.servicesOf(this.host, machine)).browser.consent(id, answer)
   }
 
   /** The chain's port of a machine elsewhere; `undefined` — it has not posted a snapshot since the hub started, or was revoked. */

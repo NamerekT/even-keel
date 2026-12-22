@@ -1,7 +1,8 @@
 import type { CDPSession, Frame, Locator, Page, Request } from 'playwright-core'
 import { BrowserRefused } from './engine.js'
+import { NO_GATE, type Guard, type Pressed } from './gate.js'
 import type { Hidden } from './hidden.js'
-import { COLLECT, COVER, coverLive, coverStyle, hasText, quiet, scrollPage, SIDEWAYS, UNCOVER, UNCOVER_LIVE, type Collected, type Sideways } from './in-page.js'
+import { CLICKED, COLLECT, COVER, coverLive, coverStyle, focused, hasText, keyed, quiet, scrollPage, SIDEWAYS, UNCOVER, UNCOVER_LIVE, type Collected, type Sideways } from './in-page.js'
 import { motionOf, type Motion, type MotionAsk } from './motion.js'
 import { changesOf, linesOf, listed, parseSnapshot, partOf, type AriaNode, type PageLine } from './snapshot.js'
 import { isRef, reasonOf, stepName, type Step } from './steps.js'
@@ -30,6 +31,9 @@ const ADDRESS_CHARS = 200
 /** A bigger picture is scaled down before the model sees it, and one past 8000 px is refused with the whole request. */
 const SHOT_SIDE = 4_000
 const WAITED = new Set(['document', 'xhr', 'fetch', 'script'])
+/** A step whose request was held has this long to end by itself once it goes on. */
+const RELEASED_MS = 1_000
+const PRESSING_KEY = /(?:^|\+)(Enter|NumpadEnter|Space| )$/
 
 export interface Look {
   /** One part of the page, by its ref. */
@@ -42,6 +46,9 @@ export interface Shot {
   data: Buffer
   note: string
 }
+
+/** The library calls only a function with the element: a text that is one it would only read. */
+const pressedOf = (element: Locator, source: string, timeout: number): Promise<Pressed> => element.evaluate(new Function(`return ${source}`)() as (element: unknown) => Pressed, undefined, { timeout })
 
 /** The address a session named; only pages of the web, `file://` is a matter of its own (BTN-2211). */
 export function addressOf(raw: string): string {
@@ -80,6 +87,7 @@ export class Tab {
     private readonly hidden: Hidden,
     /** Shorter ones for tests of what never comes. */
     private readonly limits = { stepMs: STEP_MS, snapshotMs: SNAPSHOT_MS, settleMs: SETTLE_MS, actMs: ACT_MS },
+    readonly guard: Guard = NO_GATE,
   ) {
     page.on('request', (request) => WAITED.has(request.resourceType()) && this.running.add(request))
     page.on('requestfinished', (request) => this.running.delete(request))
@@ -126,14 +134,23 @@ export class Tab {
 
   /** Opens the address and waits for the page, without reading it. */
   async visit(url: string): Promise<void> {
+    await this.guard.ready
+    await this.free()
     const since = new Set(this.running)
     let failure: string | undefined
+    this.guard.begin()
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        await this.page.goto(url, { waitUntil: 'domcontentloaded', timeout: OPEN_MS })
+        await this.clocked(this.page.goto(url, { waitUntil: 'domcontentloaded', timeout: 0 }), OPEN_MS)
         failure = undefined
         break
       } catch (error) {
+        const refused = this.guard.refusal()
+        // The page before it stays in the tab.
+        if (refused !== undefined) {
+          this.guard.settled()
+          throw new BrowserRefused(`${this.shown(url)} did not open: ${refused}`)
+        }
         const interrupted = /interrupted by another navigation/.test(String(error))
         failure = interrupted ? 'another address opened meanwhile' : /Timeout/.test(String(error)) ? `no answer in ${OPEN_MS / 1000} s` : reasonOf(error)
         if (!interrupted) break
@@ -141,6 +158,7 @@ export class Tab {
         await pause(POLL_MS * 2)
       }
     }
+    this.guard.settled()
     if (failure !== undefined) {
       this.seen = undefined
       // The browser's own error page comes a moment after the failure and would interrupt the next address.
@@ -148,9 +166,11 @@ export class Tab {
       throw new BrowserRefused(`${this.shown(url)} did not open: ${failure}`)
     }
     await this.settle(since)
+    this.late()
   }
 
   async look(what: Look): Promise<string> {
+    await this.free()
     if (what.in === undefined && what.find === undefined) return this.whole()
     const nodes = await this.read()
     let part: AriaNode[] = nodes
@@ -168,6 +188,7 @@ export class Tab {
 
   /** The steps in order up to the first that fails, then what changed on the page. */
   async act(steps: Step[]): Promise<{ text: string; failed: boolean }> {
+    await this.free()
     if (this.seen === undefined) await this.remember()
     const stopped = await this.run(steps)
     const text = await this.changes()
@@ -177,40 +198,49 @@ export class Tab {
   /** The steps in order; why it stopped, not yet scrubbed, when one of them failed. */
   async run(steps: Step[], ms = this.limits.actMs): Promise<string | undefined> {
     const since = new Set(this.running)
-    const deadline = Date.now() + ms
+    const deadline = Date.now() + ms - this.guard.heldMs()
     let stopped: string | undefined
     for (const [index, step] of steps.entries()) {
       try {
-        const left = deadline - Date.now()
+        // A person's answer takes as long as it takes: only the steps' own time counts.
+        const left = deadline + this.guard.heldMs() - Date.now()
         if (left <= 0) throw new BrowserRefused(`the steps of one call have ${Math.round(ms / 100) / 10} s in all: go on with the rest in another call`)
-        await this.step(step, left)
+        // A password typed now must be known before the page can show it another way.
+        await this.step(step, left).finally(() => this.collect())
+        if (index < steps.length - 1) await this.settle(since)
+        const refused = this.guard.refusal()
+        if (refused !== undefined) throw new BrowserRefused(refused)
       } catch (error) {
         const why = error instanceof BrowserRefused ? error.message : reasonOf(error)
         const rest = steps.length - index - 1
         stopped = `stopped at step ${index + 1} of ${steps.length} (${stepName(step)}): ${why}.${index === 0 ? '' : ` Done before it: ${index}.`}${rest === 0 ? '' : ` Not done: ${rest}.`}`
         break
-      } finally {
-        // A password typed now must be known before the page can show it another way.
-        await this.collect()
       }
-      if (index < steps.length - 1) await this.settle(since)
     }
     await this.settle(since)
-    return stopped
+    this.guard.settled()
+    // Refused after the last step was done, while the page settled.
+    const refused = this.guard.refusal()
+    if (refused === undefined) return stopped
+    return stopped === undefined ? `step ${steps.length} of ${steps.length} (${stepName(steps.at(-1)!)}): ${refused}` : `${stopped} Then: ${refused}`
   }
 
   /** A movement as numbers and a sheet of its frames (`motion.ts`). */
   async motion(ask: MotionAsk): Promise<Motion> {
-    const deadline = Date.now() + this.limits.actMs
-    const left = () => Math.max(deadline - Date.now(), 1)
+    await this.free()
+    const deadline = Date.now() + this.limits.actMs - this.guard.heldMs()
+    const left = () => Math.max(deadline + this.guard.heldMs() - Date.now(), 1)
     try {
       const { picture, text } = await motionOf(
         {
           page: this.page,
           step: async (step) => {
+            const failed = (why: string) => new BrowserRefused(`the start (${stepName(step)}) failed: ${why}`)
             await this.step(step, left()).catch((error: unknown) => {
-              throw new BrowserRefused(`the start (${stepName(step)}) failed: ${error instanceof BrowserRefused ? error.message : reasonOf(error)}`)
+              throw failed(error instanceof BrowserRefused ? error.message : reasonOf(error))
             })
+            const refused = this.guard.refusal()
+            if (refused !== undefined) throw failed(refused)
           },
           steps: (steps) => this.run(steps, left()),
           find: async (on) => {
@@ -223,9 +253,12 @@ export class Tab {
         ask,
       )
       await this.collect()
+      this.late()
       return { picture, text: this.hidden.scrub([text, ...this.told()].join('\n')) }
     } catch (error) {
       throw new BrowserRefused(this.hidden.scrub(error instanceof BrowserRefused ? error.message : `the movement was not taken: ${this.closed ? 'the tab is closed' : reasonOf(error)}`))
+    } finally {
+      this.guard.settled()
     }
   }
 
@@ -238,6 +271,7 @@ export class Tab {
   }
 
   async shot(options: { on?: string; full?: boolean }): Promise<Shot> {
+    await this.free()
     await this.collect()
     const frames = this.page.frames()
     await Promise.all(frames.map((frame) => within(frame.evaluate(COVER).catch(() => {}), FRAME_MS)))
@@ -285,28 +319,98 @@ export class Tab {
 
   private async step(step: Step, left: number): Promise<void> {
     const timeout = this.limits.stepMs
-    const load = { waitUntil: 'domcontentloaded' as const, timeout: Math.min(OPEN_MS, left) }
+    const load = { waitUntil: 'domcontentloaded' as const, timeout: 0 }
+    const loadMs = Math.min(OPEN_MS, left)
     switch (step.do) {
-      case 'click':
-        return (await this.element(step.on)).click({ timeout })
+      case 'click': {
+        const element = await this.element(step.on)
+        this.guard.begin()
+        await this.guard.press(await pressedOf(element, CLICKED, timeout))
+        return this.through(element.click({ timeout }))
+      }
       case 'hover':
         return (await this.element(step.on)).hover({ timeout })
-      case 'type':
-        return (await this.element(step.on)).fill(step.text, { timeout })
-      case 'select':
-        return void (await (await this.element(step.on)).selectOption(step.text, { timeout }))
-      case 'press':
-        return step.on === undefined ? this.page.keyboard.press(step.key) : (await this.element(step.on)).press(step.key, { timeout })
+      case 'type': {
+        const element = await this.element(step.on)
+        this.guard.begin()
+        return this.through(element.fill(step.text, { timeout }))
+      }
+      case 'select': {
+        const element = await this.element(step.on)
+        this.guard.begin()
+        return this.through(element.selectOption(step.text, { timeout }))
+      }
+      case 'press': {
+        const element = step.on === undefined ? undefined : await this.element(step.on)
+        this.guard.begin()
+        const key = PRESSING_KEY.exec(step.key)?.[1]
+        if (key !== undefined) await this.pressing(element, key.endsWith('Enter'), timeout)
+        return this.through(element === undefined ? this.page.keyboard.press(step.key) : element.press(step.key, { timeout }))
+      }
       case 'scroll':
         return 'on' in step ? (await this.element(step.on)).scrollIntoViewIfNeeded({ timeout }) : void (await this.page.evaluate(scrollPage(step.to)))
       case 'back':
-        if ((await this.page.goBack(load)) === null && this.page.url() === this.address) throw new BrowserRefused('there is no page to go back to')
+        this.guard.begin()
+        if ((await this.clocked(this.page.goBack(load), loadMs)) === null && this.page.url() === this.address) throw new BrowserRefused('there is no page to go back to')
         return
       case 'reload':
-        return void (await this.page.reload(load))
+        this.guard.begin()
+        return void (await this.clocked(this.page.reload(load), loadMs))
       case 'wait':
         return this.wait({ ...step, ms: Math.min(step.ms, left) })
     }
+  }
+
+  /** The yes for the button a key presses: the element's own, or that of the focused element of whichever frame has it. */
+  private async pressing(element: Locator | undefined, enter: boolean, timeout: number): Promise<void> {
+    if (element !== undefined) return this.guard.press(await pressedOf(element, keyed(enter), timeout))
+    const found = await Promise.all(this.page.frames().map((frame) => within(frame.evaluate(focused(enter)).catch(() => null), FRAME_MS)))
+    for (const each of found) if (each !== null && each !== undefined) await this.guard.press(each as Pressed)
+  }
+
+  /**
+   * A step of the library whose request a person may hold: the library waits for the page the step opens and gives up on
+   * it by its own clock, though the press itself was done.
+   */
+  private async through(work: Promise<unknown>): Promise<void> {
+    const ended = work.then(() => undefined, (error: unknown) => ({ error }))
+    let held = false
+    for (;;) {
+      const now = held ? await within(ended.then((failure) => ({ failure })), RELEASED_MS) : await Promise.race([ended.then((failure) => ({ failure })), this.guard.whenHeld().then(() => undefined)])
+      if (now !== undefined) {
+        if (now.failure === undefined || (held && /Timeout \d+ms exceeded/.test(String(now.failure.error)))) return
+        throw now.failure.error
+      }
+      if (held && !this.guard.held) return
+      held = true
+      await this.guard.whenFree()
+    }
+  }
+
+  /** The work, given up after `ms` of its own: the time a person takes to answer does not count. */
+  private async clocked<T>(work: Promise<T>, ms: number): Promise<T> {
+    const ended = work.then((value) => ({ value }), (error: unknown) => ({ error }))
+    const until = Date.now() + ms - this.guard.heldMs()
+    for (;;) {
+      const left = until + this.guard.heldMs() - Date.now()
+      const now = this.guard.held ? await Promise.race([ended, this.guard.whenFree().then(() => undefined)]) : await within(ended, Math.max(left, 0))
+      if (now !== undefined) {
+        if ('error' in now) throw now.error
+        return now.value
+      }
+      if (!this.guard.held && until + this.guard.heldMs() <= Date.now()) throw new Error(`Timeout ${ms}ms exceeded`)
+    }
+  }
+
+  /** Before a call reads or presses: what its tab waits for from before is answered, and a refusal of it is told, not blamed on this call. */
+  private async free(): Promise<void> {
+    await this.guard.whenFree()
+    this.late()
+  }
+
+  private late(): void {
+    const refused = this.guard.refusal()
+    if (refused !== undefined) this.note(refused)
   }
 
   private async element(on: string): Promise<Locator> {
@@ -338,10 +442,11 @@ export class Tab {
 
   /** Waits for what an action started: its requests, then a document that stopped changing. */
   private async settle(since: ReadonlySet<Request>): Promise<void> {
-    const started = Date.now()
+    const started = Date.now() - this.guard.heldMs()
     const waiting = () => [...this.running].filter((request) => !since.has(request))
-    const left = () => started + (waiting().some((request) => request.isNavigationRequest() && request.frame() === this.page.mainFrame()) ? DOCUMENT_MS : this.limits.settleMs) - Date.now()
+    const left = () => started + this.guard.heldMs() + (waiting().some((request) => request.isNavigationRequest() && request.frame() === this.page.mainFrame()) ? DOCUMENT_MS : this.limits.settleMs) - Date.now()
     while (left() > 0 && !this.closed) {
+      await this.guard.whenFree()
       const calm = await within(this.page.evaluate(quiet(QUIET_MS, Math.max(left(), QUIET_MS))).then(() => true, () => false), left())
       if (calm === true && waiting().length === 0) return
       if (calm !== true) await pause(POLL_MS / 2)

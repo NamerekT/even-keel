@@ -1,5 +1,6 @@
-import type { Browser, BrowserContext, BrowserContextOptions } from 'playwright-core'
+import type { Browser, BrowserContext, BrowserContextOptions, Page } from 'playwright-core'
 import { BrowserRefused } from './engine.js'
+import { NO_GATE, type Guard } from './gate.js'
 import type { Hidden } from './hidden.js'
 import { drawSheets, sheetsOf, type Cell } from './sheet.js'
 import { isRef, reasonOf, type Step } from './steps.js'
@@ -123,7 +124,7 @@ interface Taken {
  * One address in many cases as sheets of pictures (BTN-2212, `docs/browser/motion.md`). Each case is a context of its
  * own, closed at its end; a case that breaks is a line and an empty cell, the others go on.
  */
-export async function gridOf(own: BrowserContext, hidden: Hidden, ask: GridAsk, limits = { gridMs: GRID_MS, caseMs: CASE_MS }): Promise<Grid> {
+export async function gridOf(own: BrowserContext, hidden: Hidden, ask: GridAsk, guardOf: (page: Page) => Guard = () => NO_GATE, limits = { gridMs: GRID_MS, caseMs: CASE_MS }): Promise<Grid> {
   const browser = own.browser()!
   const deadline = Date.now() + limits.gridMs
   const signIns = ask.cases.some((each) => each.signedIn) ? await own.storageState().catch(() => undefined) : undefined
@@ -132,7 +133,7 @@ export async function gridOf(own: BrowserContext, hidden: Hidden, ask: GridAsk, 
   const worker = async () => {
     for (let index = next++; index < ask.cases.length; index = next++) {
       const left = Math.min(limits.caseMs, deadline - Date.now())
-      taken[index] = left <= 0 ? broken(ask.cases[index]!, index, 'there was no time left for it: ask for it in another call') : await take(browser, hidden, ask, index, signIns, left)
+      taken[index] = left <= 0 ? broken(ask.cases[index]!, index, 'there was no time left for it: ask for it in another call') : await take(browser, hidden, guardOf, ask, index, signIns, left)
     }
   }
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, ask.cases.length) }, worker))
@@ -148,7 +149,7 @@ export async function gridOf(own: BrowserContext, hidden: Hidden, ask: GridAsk, 
 
 type SignIns = Awaited<ReturnType<BrowserContext['storageState']>>
 
-async function take(browser: Browser, hidden: Hidden, ask: GridAsk, index: number, signIns: SignIns | undefined, ms: number): Promise<Taken> {
+async function take(browser: Browser, hidden: Hidden, guardOf: (page: Page) => Guard, ask: GridAsk, index: number, signIns: SignIns | undefined, ms: number): Promise<Taken> {
   const one = ask.cases[index]!
   let context: BrowserContext | undefined
   let late = false
@@ -156,7 +157,8 @@ async function take(browser: Browser, hidden: Hidden, ask: GridAsk, index: numbe
     context = await browser.newContext(optionsOf(one, signIns))
     if (late) throw new BrowserRefused('late')
     const until = Date.now() + ms
-    const tab = new Tab(one.name, await context.newPage(), hidden)
+    const page = await context.newPage()
+    const tab = new Tab(one.name, page, hidden, undefined, guardOf(page))
     await tab.visit(ask.url)
     const stopped = ask.steps.length === 0 ? undefined : await tab.run(ask.steps, until - Date.now())
     const { data } = await tab.shot({})

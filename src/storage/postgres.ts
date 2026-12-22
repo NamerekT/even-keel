@@ -5,9 +5,9 @@ import { notice } from '../notice/notice.js'
 import type { Database, Tx } from './database.js'
 import { connectionLost, connectServer, endQuietly, serverName, ServerSession, ServerWaitError, type Answer, type ServerSettings } from './postgres-client.js'
 
-// The state database in a Postgres (BTN-2161): one connection for the whole life of the service, its queries one at a
-// time in the order they were called, as PGlite runs them, and an advisory lock on the same connection — whoever may
-// write holds it. `docs/storage/postgres.md`.
+// The state database in a Postgres (BTN-2161): one connection for the whole life of the service, its queries run in the
+// order they were called, as PGlite runs them, reads sent without waiting for the answers before them (BTN-2287), and an
+// advisory lock on the same connection — whoever may write holds it. `docs/storage/postgres.md`.
 
 const RETRY_MS = 3_000
 /** How long a stopping service waits for a lost connection before it gives its queue up: under `SHUTDOWN_MS`. */
@@ -45,20 +45,57 @@ const READS = /^\s*(select|show|values|table)\b/i
 const READS_WITH = /^\s*with\b(?![^]*\b(insert|update|delete|merge)\b)/i
 const onlyReads = (sql: string) => READS.test(sql) || READS_WITH.test(sql)
 
-/** Jobs one at a time, in the order they were added: the place is taken at the call. */
-class Line {
-  private tail: Promise<unknown> = Promise.resolve()
+/** A job says when it is sent: its answer may still be on the way, but nothing called later can reach the server before it. */
+type Job<T> = (sent: () => void) => Promise<T>
 
-  add<T>(job: () => Promise<T>): Promise<T> {
-    const run = this.tail.then(job)
-    this.tail = run.catch(() => {})
-    return run
+/** Jobs in the order they were added: the place is taken at the call. */
+class Line {
+  private sent: Promise<unknown> = Promise.resolve()
+  private over: Promise<unknown> = Promise.resolve()
+
+  /** Starts once every job before it is over. */
+  alone<T>(job: Job<T>): Promise<T> {
+    return this.add(this.over, job)
+  }
+
+  /** Starts once every job before it is sent. */
+  behind<T>(job: Job<T>): Promise<T> {
+    return this.add(this.sent, job)
   }
 
   async empty(): Promise<void> {
-    for (let seen: unknown; seen !== this.tail; ) {
-      seen = this.tail
-      await this.tail
+    for (let seen: unknown; seen !== this.over; ) {
+      seen = this.over
+      await this.over
+    }
+  }
+
+  private add<T>(after: Promise<unknown>, job: Job<T>): Promise<T> {
+    const { promise: sent, resolve } = Promise.withResolvers<void>()
+    const { over } = this
+    const run = after.then(() => job(resolve))
+    // A job that failed before it was sent holds nobody.
+    const done = run.then(() => resolve(), () => resolve())
+    this.sent = sent
+    this.over = done.then(() => over)
+    return run
+  }
+}
+
+/** Calls `silent` each time queries wait and none has been answered for `ms`. */
+class Watch {
+  private asked = 0
+  private timer: NodeJS.Timeout | undefined
+
+  constructor(private readonly ms: number, private readonly silent: () => void) {}
+
+  async over<T>(ask: () => Promise<T>): Promise<T> {
+    if (this.asked++ === 0) this.timer = setInterval(this.silent, this.ms).unref()
+    try {
+      return await ask()
+    } finally {
+      if (--this.asked === 0) clearInterval(this.timer)
+      else this.timer?.refresh()
     }
   }
 }
@@ -66,6 +103,7 @@ class Line {
 export class PostgresDatabase implements Database {
   private readonly line = new Line()
   private readonly session = new ServerSession()
+  private readonly watch: Watch
   private readonly listeners = new Set<() => void>()
   /** Names this process among the server's sessions: after a lost connection its own dead session is told from another hub. */
   private readonly name = `even-keel ${hostname().slice(0, 30)}:${process.pid}:${randomBytes(3).toString('hex')}`
@@ -83,6 +121,7 @@ export class PostgresDatabase implements Database {
     private readonly options: PostgresOptions,
   ) {
     this.link.promise.catch(() => {})
+    this.watch = new Watch(options.probeAfterMs ?? PROBE_AFTER_MS, () => void this.probe())
   }
 
   /** Connects and takes the lock; `ServerWaitError` — no answer, no entry or another Even Keel holds the database. */
@@ -110,16 +149,17 @@ export class PostgresDatabase implements Database {
   }
 
   query<R>(sql: string, params?: unknown[]): Promise<Answer<R>> {
-    return this.one(sql, (client) => this.session.query<R>(client, sql, params))
+    return this.one(onlyReads(sql), (client, sent) => this.session.query<R>(client, sql, params, sent))
   }
 
   exec(sql: string): Promise<void> {
-    return this.one(sql, (client) => this.session.exec(client, sql))
+    // Several statements: the first one says nothing of the others.
+    return this.one(false, (client, sent) => this.session.exec(client, sql, sent))
   }
 
   transaction<T>(body: (tx: Tx) => Promise<T>): Promise<T> {
     if (this.ending) return Promise.reject(closedError())
-    return this.line.add(() => this.whole(body))
+    return this.line.alone(() => this.whole(body))
   }
 
   /** Waits for what was called before, then lets the connection and its lock go. */
@@ -150,30 +190,36 @@ export class PostgresDatabase implements Database {
     return new Error(`the database ${this.server} does not answer and the service stops`)
   }
 
-  private one<T>(sql: string, ask: (client: pg.Client) => Promise<T>): Promise<T> {
+  /**
+   * A read goes out behind whatever is sent already. A write waits for every answer before it: after a lost connection
+   * the unanswered reads are asked again and must not see it, and a write sent behind another would be lost with it.
+   */
+  private one<T>(reads: boolean, ask: (client: pg.Client, sent: () => void) => Promise<T>): Promise<T> {
     if (this.ending) return Promise.reject(closedError())
-    return this.line.add(async () => {
+    const job: Job<T> = async (sent) => {
       for (;;) {
         const client = await this.connected()
         try {
-          return await this.watched(client, () => ask(client))
+          return await this.watch.over(() => ask(client, sent))
         } catch (error) {
           if (!(await this.lost(client, error))) throw error
-          if (!onlyReads(sql)) throw new ConnectionLostError('the connection to the database was lost during the write; it may or may not have been done', { cause: error })
+          if (!reads) throw new ConnectionLostError('the connection to the database was lost during the write; it may or may not have been done', { cause: error })
         }
       }
-    })
+    }
+    return reads ? this.line.behind(job) : this.line.alone(job)
   }
 
   private async whole<T>(body: (tx: Tx) => Promise<T>): Promise<T> {
     const client = await this.begun()
     const inside = new Line()
     let over = false
-    const add = <R>(ask: () => Promise<R>): Promise<R> =>
-      over ? Promise.reject(new Error('the transaction is closed')) : inside.add(() => this.watched(client, ask))
+    // A transaction is done or lost as a whole, so its writes go ahead too.
+    const add = <R>(ask: Job<R>): Promise<R> =>
+      over ? Promise.reject(new Error('the transaction is closed')) : inside.behind((sent) => this.watch.over(() => ask(sent)))
     const tx: Tx = {
-      query: <R>(sql: string, params?: unknown[]) => add(() => this.session.query<R>(client, sql, params)),
-      exec: (sql) => add(() => this.session.exec(client, sql)),
+      query: <R>(sql: string, params?: unknown[]) => add((sent) => this.session.query<R>(client, sql, params, sent)),
+      exec: (sql) => add((sent) => this.session.exec(client, sql, sent)),
     }
     let result: T
     try {
@@ -184,12 +230,12 @@ export class PostgresDatabase implements Database {
       over = true
       await inside.empty()
       if (await this.lost(client, error)) throw new ConnectionLostError('the connection to the database was lost, the transaction was not done', { cause: error })
-      await this.watched(client, () => client.query('rollback')).catch((failed: unknown) => this.drop(client, failed))
+      await this.watch.over(() => client.query('rollback')).catch((failed: unknown) => this.drop(client, failed))
       throw error
     }
     let outcome: string
     try {
-      outcome = (await this.watched(client, () => client.query('commit'))).command
+      outcome = (await this.watch.over(() => client.query('commit'))).command
     } catch (error) {
       if (await this.lost(client, error)) {
         throw new ConnectionLostError('the connection to the database was lost at the end of the transaction; it may or may not have been done', { cause: error })
@@ -205,7 +251,7 @@ export class PostgresDatabase implements Database {
     for (;;) {
       const client = await this.connected()
       try {
-        await this.watched(client, () => client.query('begin'))
+        await this.watch.over(() => client.query('begin'))
         return client
       } catch (error) {
         if (!(await this.lost(client, error))) throw error
@@ -227,19 +273,10 @@ export class PostgresDatabase implements Database {
     return true
   }
 
-  /** Runs `ask`; one that takes long has its connection checked from another, and dropped when the server knows it no more. */
-  private async watched<T>(client: pg.Client, ask: () => Promise<T>): Promise<T> {
-    const every = this.options.probeAfterMs ?? PROBE_AFTER_MS
-    const timer = setInterval(() => void this.probe(client), every)
-    timer.unref()
-    try {
-      return await ask()
-    } finally {
-      clearInterval(timer)
-    }
-  }
-
-  private async probe(client: pg.Client): Promise<void> {
+  /** Checks a silent connection from another one, and drops it when the server knows it no more. */
+  private async probe(): Promise<void> {
+    const { client } = this
+    if (client === null) return
     const pid = pidOf(client)
     let known = false
     try {

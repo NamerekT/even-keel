@@ -366,7 +366,7 @@ export const sessionEn = {
       fold: 'Fold the chat into a bubble',
       unfold: 'Open the chat',
       news: counted('new message', 'new messages'),
-      waits: { question: 'A question waits for your answer', permission: 'A command waits for your permission' },
+      waits: { question: 'A question waits for your answer', permission: 'A command waits for your permission', secret: 'A request for a secret waits for your answer', consent: 'The browser waits for your permission' },
     },
     checks: {
       tabs: 'What the panel shows',

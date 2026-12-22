@@ -1,0 +1,28 @@
+import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
+import { notice } from '../notice/notice.js'
+import type { EventDraft, EventPlace } from './model.js'
+
+type ChatName = (chat: string) => string | null
+
+/** A task is named by its key, a chat by its project, id and name; `null` — a card of neither. */
+function callerOf(card: ConsentCard, chatName: ChatName): { params: { task?: string; project?: string; chat?: string; chatName?: string }; place: EventPlace } | null {
+  if (card.chat !== null) {
+    const name = chatName(card.chat)
+    return { params: { project: card.project, chat: card.chat, ...(name !== null && { chatName: name }) }, place: { view: 'chat', project: card.project, chat: card.chat } }
+  }
+  return card.task === null ? null : { params: { task: card.task }, place: { view: 'ask', project: card.project, task: card.task } }
+}
+
+const actOf = (card: ConsentCard) => ({ kind: card.kind, site: card.site, ...(card.label !== undefined && { label: card.label }) })
+
+/** A session's browser waits for a person's yes (BTN-2209). */
+export function consentDraft(card: ConsentCard, chatName: ChatName): EventDraft | null {
+  const caller = callerOf(card, chatName)
+  return caller && { level: 'warning', notice: notice('eventLog.consent', { ...caller.params, id: card.id, ...actOf(card) }), place: caller.place }
+}
+
+/** What the person decided. */
+export function consentAnswerDraft(card: ConsentCard, answer: ConsentAnswer, chatName: ChatName): EventDraft | null {
+  const caller = callerOf(card, chatName)
+  return caller && { level: 'info', notice: notice('eventLog.consentAnswered', { ...caller.params, ...actOf(card), answer }), place: caller.place }
+}

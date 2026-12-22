@@ -3,7 +3,7 @@ import { act, createElement, type DialogHTMLAttributes, type SyntheticEvent } fr
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ask } from '../../../src/sessions/ask.js'
-import { escapeFull, FoldChat, type ChatNews } from './ChatMini.js'
+import { escapeFull, FoldChat, waitsIn, type ChatNews, type ChatWaits } from './ChatMini.js'
 import { ChatFrame, PanelToggle, TabFrame, watchSize } from './ChatSidePanel.js'
 import type { ChatTab } from './chatTabs.js'
 import { useTaskPanelOpen, type TaskPanelOpen } from './ChatTaskPanel.js'
@@ -216,15 +216,34 @@ describe('the edge', () => {
   })
 })
 
+describe('what waits for the person in a folded chat', () => {
+  const ask = (permission?: Ask['permission']): Ask => ({ id: 'a-1', questions: [], ...(permission === undefined ? {} : { permission }) })
+  const task = { project: 'ABC', task: 'ABC-5', chat: null }
+  const chat = { project: 'ABC', task: null, chat: 'c-1' }
+
+  it('tells a question from a permission', () => {
+    expect(waitsIn('ABC/ABC-5', ask(), null)).toBe('question')
+    expect(waitsIn('ABC/ABC-5', ask({ tool: 'Bash', several: false }), null)).toBe('permission')
+    expect(waitsIn('ABC/ABC-5', null, null)).toBeNull()
+  })
+
+  it("takes the cards of this chat's own task or project chat only", () => {
+    expect(waitsIn('ABC/ABC-5', null, { secretRequests: [task] })).toBe('secret')
+    expect(waitsIn('ABC/ABC-5', null, { browserConsents: [task] })).toBe('consent')
+    expect(waitsIn('chat:c-1', null, { browserConsents: [chat] })).toBe('consent')
+    expect(waitsIn('ABC/ABC-6', null, { secretRequests: [task], browserConsents: [task, chat] })).toBeNull()
+    expect(waitsIn('chat:c-2', null, { secretRequests: [chat], browserConsents: [task] })).toBeNull()
+  })
+})
+
 describe('the panel over the whole window (BTN-2220)', () => {
   const ROOM = new DOMRect(0, 0, 1500, 900)
-  const ask = (permission?: Ask['permission']): Ask => ({ id: 'a-1', questions: [], ...(permission === undefined ? {} : { permission }) })
   const frame = () => find('.transcript__frame')!
   const click = (selector: string) => does(() => find<HTMLButtonElement>(selector)!.click())
   const escape = () => does(() => (document.activeElement ?? host).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
   const point = (at: string, type: string, clientX: number, clientY: number) =>
     does(() => find(at)!.dispatchEvent(new PointerEvent(type, { clientX, clientY, pointerId: 1, button: 0, isPrimary: true, bubbles: true })))
-  const news = (said: number, waits: Ask | null = null) => show('ABC/ABC-5', false, { said, ask: waits })
+  const news = (said: number, waits: ChatWaits | null = null) => show('ABC/ABC-5', false, { said, waits })
 
   beforeEach(async () => {
     onClose.mockClear()
@@ -311,14 +330,14 @@ describe('the panel over the whole window (BTN-2220)', () => {
     expect(find('.chat-bubble__count')).toBeNull()
   })
 
-  it('shows on the bubble a question or a permission that waits, apart from the count', async () => {
+  it('shows on the bubble what waits for the person, apart from the count', async () => {
     await click('.chat__fold')
-    await news(3, ask())
+    await news(3, 'question')
     expect(find('.chat-bubble')?.dataset.waits).toBe('question')
     expect(find('.chat-bubble__waits')).not.toBeNull()
     expect(find('.chat-bubble__count')).toBeNull()
-    await news(4, ask({ tool: 'Bash', several: false }))
-    expect(find('.chat-bubble')?.dataset.waits).toBe('permission')
+    await news(4, 'consent')
+    expect(find('.chat-bubble')?.dataset.waits).toBe('consent')
     expect(find('.chat-bubble__count')?.textContent).toBe('1')
     await news(4)
     expect(find('.chat-bubble__waits')).toBeNull()

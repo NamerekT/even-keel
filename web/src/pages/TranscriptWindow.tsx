@@ -33,7 +33,7 @@ import { COPY_POLL_MS, COPY_WAIT_MS, followCopy, sourceAfter, sourceOf } from '.
 import type { DraftOwner } from './useChatDraft.js'
 import { ChatStatus, ChatUsageButton, useStatusFacts, type StatusFacts } from './ChatStatus.js'
 import { chatEdits } from './chatEdits.js'
-import { escapeFull, FoldChat } from './ChatMini.js'
+import { escapeFull, FoldChat, waitsIn } from './ChatMini.js'
 import { ChatFrame, PanelToggle } from './ChatSidePanel.js'
 import { ChatPanelOpen, useChatPanel } from './useChatPanel.js'
 import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
@@ -584,7 +584,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       {...backdrop}
     >
       <ChatPanelOpen.Provider value={side.open}>
-      <ChatFrame panel={side} narrow={narrow} news={{ said, ask: waiting != null && !answered.has(waiting.id) ? waiting : null }} onClose={shut}>
+      <ChatFrame panel={side} narrow={narrow} news={{ said, waits: waitsIn(side.chat, waiting != null && answered.has(waiting.id) ? null : waiting, state) }} onClose={shut}>
         {panelShown && (
           <ChatTaskPanel
             project={project ?? ''}

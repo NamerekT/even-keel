@@ -16,7 +16,7 @@ The source is the event log (`EventLog.add`, `docs/web/event-log.md`): the notif
 
 | Kind | Group | Entry of the event log | Action |
 | --- | --- | --- | --- |
-| `ask` | need | `eventLog.ask`; the question is the session's `ask`. Also `eventLog.secret`, a session waiting for a secret ([below](#a-secret-request)), and `eventLog.waits`, a session that stopped, with `eventLog.skipped`, its task skipped in unattended mode ([below](#a-stopped-session)) | answer by an option; none for a secret, a stop or a skip |
+| `ask` | need | `eventLog.ask`; the question is the session's `ask`. Also `eventLog.secret`, a session waiting for a secret ([below](#a-secret-request)), `eventLog.consent`, its browser waiting for a yes ([below](#a-browsers-card)), and `eventLog.waits`, a session that stopped, with `eventLog.skipped`, its task skipped in unattended mode ([below](#a-stopped-session)) | answer by an option; none for a secret, a browser's card, a stop or a skip |
 | `push` | need | `eventLog.push`: a session's `PushNotification` call ([below](#a-sessions-push)) | — |
 | `chainHeld` | need | `eventLog.chainHeld`, the cause in its text | — |
 | `chainAtStop` | need | `eventLog.chainAtStop`: the chain came to a stop block (`docs/chain/stops.md`) | — |
@@ -128,6 +128,13 @@ the channels it is an `ask` event with no action (`classify`), its glue key the 
 tap opens that chat. The message carries only the name: a value is given on the page alone, never through a channel.
 Its notification closes by the request itself, not by the session's `ask` ([A closed event on the
 phone](#a-closed-event-on-the-phone)): a session in a `secret_request` call is not asking.
+
+### A browser's card
+
+What a session's browser waits for a yes to (BTN-2209, [consent](browser/consent.md)) is `eventLog.consent`, an `ask`
+event with no action: the yes is given on the page, where the card says what it is for. The message names the site and
+the button. It is glued and closed as a secret request is, but by the card's id (`consentKey`, `src/notify/holds.ts`):
+two presses of one button are two events.
 
 ## Where it is kept
 

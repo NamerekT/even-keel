@@ -56,6 +56,8 @@ export const fieldsEn = {
   'profile.noEffort': (p) => (p.known.length === 0 ? `${p.model} takes no effort` : `${p.model} has no ${p.effort}: pick ${list(p.known)}`),
   'run.unknownEffort': (p) => (p.known.length === 0 ? 'This model takes no effort' : `This model has no ${p.effort}: pick ${list(p.known)}`),
   'config.hiddenSkills': () => 'A skill name per line',
+  'config.browserRisky': () => 'A word per line',
+  'config.browserSites': (p) => `${p.value} is not a site: write one such as docs.example.com or staging.example.com:8080`,
   'config.cacheTtl': () => '5 min, 1 h, or empty',
   'config.parallel': (p) => `A whole number from 1, not ${p.value}`,
   'config.keepWarm': (p) => `Whole hours from 0 to ${p.max}, not ${p.value}`,

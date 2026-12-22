@@ -1,5 +1,7 @@
 import { CLI_SOURCES, EXECUTION_MODES, DEFAULT_PROVIDER, isProvider, PINNED_PROVIDERS, PROVIDERS } from '../agent/providers.js'
 import { badgeSettingsOf } from '../badge/settings.js'
+import { DEFAULT_RISKY } from '../browser/risky.js'
+import { siteEntry } from '../browser/sites.js'
 import { statusMovesOf } from '../chain/moves.js'
 import { DEFAULT_RULES, type ChainRules } from '../chain/rules.js'
 import { changelogPath, DEFAULT_CHANGELOG } from '../changelog/file.js'
@@ -176,6 +178,26 @@ const slotCleanup = (key: 'clean' | 'keep'): SettingDefinition => ({
     const lines = value.map((line: string) => line.trim()).filter((line) => line !== '' && !line.startsWith('#'))
     if (lines.some((line) => line.startsWith('!'))) throw problem()
     return lines
+  },
+})
+
+/** The sites a session's browser opens without a question (BTN-2209): the project's own, and those a person let it open. */
+const browserSites = (key: 'own' | 'allowed'): SettingDefinition => ({
+  key: `browser.${key}`,
+  kind: 'list',
+  scopes: ['project'],
+  lands: ['settings'],
+  default: [],
+  check: (value, place) => {
+    const problem = (entry: unknown) => fail('config.browserSites', { where: at(place, `browser.${key}`), value: json(entry) })
+    if (!Array.isArray(value)) throw problem(value)
+    const written = value.filter((entry) => typeof entry !== 'string' || entry.trim() !== '')
+    const sites = written.map((entry) => {
+      const site = typeof entry === 'string' ? siteEntry(entry) : undefined
+      if (site === undefined) throw problem(entry)
+      return site
+    })
+    return [...new Set(sites)]
   },
 })
 
@@ -366,6 +388,10 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
     if (!Array.isArray(value) || value.some((name) => typeof name !== 'string' || name.trim() === '')) throw fail('config.hiddenSkills', {})
     return value.map((name: string) => name.trim())
   } },
+  { key: 'browser.risky', kind: 'list', scopes: ['global'], lands: ['browserRisky'], default: DEFAULT_RISKY, check: (value) => {
+    if (!Array.isArray(value) || value.some((word) => typeof word !== 'string')) throw fail('config.browserRisky', {})
+    return value.map((word: string) => word.trim()).filter((word) => word !== '')
+  } },
   // Chain sessions only (BTN-1401): `null`, the default — the CLI decides (BTN-1993); project chats are always on the hour (`machine-chats.ts`).
   { key: 'cacheTtl', kind: 'enum', scopes: ['global', 'project'], lands: ['cacheTtl', 'settings'], default: DEFAULT_CACHE_TTL, check: (value) => {
     if (value !== null && value !== '5m' && value !== '1h') throw fail('config.cacheTtl', { value: json(value) })
@@ -412,6 +438,8 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
   } },
   slotCleanup('clean'),
   slotCleanup('keep'),
+  browserSites('own'),
+  browserSites('allowed'),
   // No default: a project without its own color gets a free one (`colorsOf`).
   { key: 'color', kind: 'integer', scopes: ['project'], lands: ['colors'], default: undefined, check: (value, { project }) => {
     if (!isColor(value)) throw fail('config.color', { key: project ?? '' })

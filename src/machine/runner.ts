@@ -1,5 +1,6 @@
 import type { AccountLedger } from '../account/ledger.js'
 import type { AccountView } from '../account/model.js'
+import type { ConsentCard } from '../browser/consents.js'
 import type { RateLimits } from '../limits/model.js'
 import { BRIEF_COMMAND, type HubBrief } from './brief.js'
 import { LIMITS_PLAN_COMMAND, type AccountTie, type LimitsPlan } from '../limits/polls.js'
@@ -119,6 +120,8 @@ export interface RunnerDeps {
   gitFound?: () => Record<string, FoundRepository>
   /** By project with git, the branch its folder stands on (`CheckoutWatch`, BTN-1567). */
   checkouts?: () => Record<string, { branch: string | null }>
+  /** What the sessions' browsers wait for a person's yes to (`MachineFacts.consents`). */
+  consents?: () => ConsentCard[]
   /** Makes the moves of a task's session the hub asks for (`task.<move>`). */
   moves?: { run: (name: MoveName, call: MoveCall) => Promise<MoveDone> }
   /** Serves the page's, the hooks' and the chat's commands (`account.*`, `transcript.*`, `chat.*`, `records.*`). */
@@ -341,6 +344,7 @@ export class MachineRunner {
       ...(this.deps.diffs === undefined ? {} : { diffs: this.deps.diffs() }),
       ...(this.deps.gitFound === undefined ? {} : { gitFound: this.deps.gitFound() }),
       ...(this.deps.checkouts === undefined ? {} : { checkouts: this.deps.checkouts() }),
+      ...(this.deps.consents === undefined ? {} : { consents: Object.fromEntries(this.deps.consents().map((card) => [card.id, card])) }),
       sessionsRead: local.sessionsRead(),
       accountsRead: local.accountsRead(),
       tasks,

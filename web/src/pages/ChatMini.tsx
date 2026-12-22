@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type RefObject, type SyntheticEvent } from 'react'
+import type { SecretRequestCard } from '../../../src/secret-requests/requests.js'
 import type { Ask } from '../../../src/sessions/ask.js'
 import { t } from '../i18n/index.js'
 import { ChatIcon, FoldDownIcon, LockIcon, QuestionIcon } from '../ui/icons.js'
@@ -13,11 +14,23 @@ const MOST = 99
 export interface ChatNews {
   /** The session's messages in the feed; `undefined` while it is being read. */
   said: number | undefined
-  /** The question or the permission request that waits for the person. */
-  ask: Ask | null
+  waits: ChatWaits | null
 }
 
-export const NO_NEWS: ChatNews = { said: undefined, ask: null }
+/** What stands over the chat's field until the person answers. */
+export type ChatWaits = keyof typeof t.session.chat.beside.waits
+
+export const NO_NEWS: ChatNews = { said: undefined, waits: null }
+
+type Caller = Pick<SecretRequestCard, 'project' | 'task' | 'chat'>
+
+/** What waits for the person in the chat of this key (`useChatPanel`): its session's own question, or a card of the service. */
+export function waitsIn(key: string, ask: Ask | null | undefined, cards: { secretRequests?: Caller[]; browserConsents?: Caller[] } | null): ChatWaits | null {
+  const own = (card: Caller) => key === (card.chat === null ? `${card.project}/${card.task}` : `chat:${card.chat}`)
+  if (ask != null) return ask.permission === undefined ? 'question' : 'permission'
+  if (cards?.secretRequests?.some(own)) return 'secret'
+  return cards?.browserConsents?.some(own) ? 'consent' : null
+}
 
 /** The small chat folded into a circle in its corner (BTN-2220): a press opens it, a drag takes it to another corner. */
 export function ChatBubble({ panel, news }: { panel: ChatPanelState; news: ChatNews }) {
@@ -27,7 +40,7 @@ export function ChatBubble({ panel, news }: { panel: ChatPanelState; news: ChatN
   if (!full || !folded) return null
 
   const text = t.session.chat.beside
-  const waits = news.ask === null ? null : news.ask.permission === undefined ? 'question' : 'permission'
+  const { waits } = news
   const lines = [text.unfold, ...(count > 0 ? [text.news(count)] : []), ...(waits === null ? [] : [text.waits[waits]])]
   return (
     <div className="chat-bubble" data-waits={waits ?? undefined} {...drag}>

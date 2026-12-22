@@ -1,8 +1,12 @@
 import { join } from 'node:path'
 import { sessionBase } from '../agent/env.js'
+import { Addresses } from '../browser/addresses.js'
 import { Browsers } from '../browser/host.js'
+import { DEFAULT_RISKY } from '../browser/risky.js'
 import { BrowserMcp } from '../browser/server.js'
 import { CLAUDE } from '../claude/name.js'
+import { listenOf, type EvenKeelConfig } from '../config.js'
+import { hubUrlOf, MACHINES_PORT, machinesPortOf } from '../link/address.js'
 import { home as dataHome, root } from '../locations.js'
 import { Packages } from '../packages/service.js'
 import { trackerKeyRules } from '../tracker/adapters.js'
@@ -15,6 +19,13 @@ export function liveCallers(ctx: Pick<MachineContext, 'agentsRead' | 'sessions'>
   return new Set(ctx.sessions.filter((each) => each.lamp !== 'finished' && each.ended !== true).map((each) => each.task))
 }
 
+/** Even Keel by the names of its hub: the page behind a proxy or on its own port, and the machines' link. */
+export function keelUrls({ allowedHosts, machinesAddress }: Pick<EvenKeelConfig, 'allowedHosts' | 'machinesAddress'>, ports: number[]): string[] {
+  const link = machinesAddress === null ? undefined : hubUrlOf(machinesAddress, MACHINES_PORT)
+  const hosts = new Set([...allowedHosts, ...(link === undefined ? [] : [new URL(link).hostname])])
+  return [...(link === undefined ? [] : [link]), ...[...hosts].flatMap((host) => [`https://${host}`, `http://${host}`, ...new Set(ports.map((port) => `http://${host}:${port}`))])]
+}
+
 export function wireMachinePackages(ctx: MachineContext): Packages {
   const baseEnv = () => sessionBase(process.env, ctx.packages.keyNames(), ctx.envFile.own())
   const browsers = new Browsers({
@@ -24,6 +35,14 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
     log: (line) => console.log(line),
     // The engine is asked for while a project's packages are checked: told at once, the change would build the state inside itself.
     onChange: () => void setImmediate(() => ctx.machineChanged()),
+    addresses: new Addresses({
+      ports: () => [ctx.listen.port, ctx.mcpPort, machinesPortOf(process.env)],
+      urls: () => keelUrls(ctx.configStore.current, [ctx.listen.port, listenOf(process.env).port, machinesPortOf(process.env)]),
+    }),
+    rules: (project) => ctx.configStore.current.settings[project]?.browser ?? { own: [], allowed: [] },
+    // A hub of an earlier version sends none.
+    risky: () => ctx.configStore.current.browserRisky ?? DEFAULT_RISKY,
+    unattended: () => ctx.brief.unattended,
   })
   return new Packages({
     // The hub's own machine follows Even Keel's own marketplace; a machine on the network (`planFirst`) the hub's installs (BTN-1689).

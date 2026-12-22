@@ -22,6 +22,8 @@ export const ChatPanelOpen = createContext<(tab: ChatTab) => void>(() => {})
 export const useOpenTab = () => useContext(ChatPanelOpen)
 
 export interface ChatPanelState {
+  /** Whose panel it is: `<project>/<task>`, `chat:<id>` for a project chat, `session:<id>` with neither. */
+  chat: string
   tabs: ChatTab[]
   active: ChatTab | null
   /** The panel is on view: beside the chat, or over all of it on a phone. */
@@ -103,6 +105,7 @@ export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
   const out = !shown && (goes || leaving === chat)
 
   return {
+    chat,
     tabs: out && now.tabs.length === 0 ? last.current.tabs : now.tabs,
     active: out && active === null ? last.current.active : active,
     shown,

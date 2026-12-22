@@ -97,6 +97,21 @@ describe('observe', () => {
     expect(step(waiting, waiting)).toEqual([])
   })
 
+  it("writes each card of a session's browser once, with the site and what it is about to do (BTN-2209)", () => {
+    const chat = 'chat-1b425b210792'
+    const card = { project: 'p1', tab: 'main', site: 'example.com', address: 'https://example.com/', since: '2026-12-22T10:00:00Z' }
+    const waiting = {
+      ...none,
+      browserConsents: [{ ...card, id: 'c1', kind: 'open', task: 'ABC-1', chat: null }, { ...card, id: 'c2', kind: 'press', label: 'Pay', task: null, chat }],
+      chats: [{ id: chat, project: 'p1', name: 'Photos' }],
+    } as unknown as WatchInput
+    expect(step(none, waiting)).toEqual([
+      { level: 'warning', notice: notice('eventLog.consent', { task: 'ABC-1', id: 'c1', kind: 'open', site: 'example.com' }), place: { view: 'ask', project: 'p1', task: 'ABC-1' } },
+      { level: 'warning', notice: notice('eventLog.consent', { project: 'p1', chat, chatName: 'Photos', id: 'c2', kind: 'press', site: 'example.com', label: 'Pay' }), place: { view: 'chat', project: 'p1', chat } },
+    ])
+    expect(step(waiting, waiting)).toEqual([])
+  })
+
   it('gives each kind of event its level and place', () => {
     const red = { ...none, fixes: { p1: [{ id: 'ABC-FIX.1', red: 'abc1234def', at: '2026-11-05T11:00:00Z', end: null }] } } as WatchInput
     expect(step(none, red)).toEqual([

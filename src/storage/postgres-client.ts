@@ -48,6 +48,8 @@ export async function connectServer(settings: ServerSettings, applicationName: s
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10_000,
+    // A query called while others are unanswered goes out at once; who calls them together decides (`PostgresDatabase`).
+    pipeline: true,
     types: { getTypeParser: parserOf as typeof pg.types.getTypeParser },
   })
   // Without a listener a connection that breaks while idle throws out of the process.
@@ -127,42 +129,72 @@ export interface Answer<R> {
   affectedRows?: number
 }
 
-/** Queries over one connection, their parameters as PGlite takes them. Remembers the parameter types it had to ask for. */
+/**
+ * Queries over one connection, their parameters as PGlite takes them. Remembers which parameters of a text are json.
+ * `sent` is called once the query is on its way, before its answer.
+ */
 export class ServerSession {
-  private readonly types = new Map<string, number[]>()
+  private readonly json = new Map<string, readonly (boolean | undefined)[]>()
 
-  async query<R>(client: pg.Client, sql: string, params?: unknown[]): Promise<Answer<R>> {
+  async query<R>(client: pg.Client, sql: string, params?: unknown[], sent?: () => void): Promise<Answer<R>> {
     const values = params === undefined ? undefined : await this.valuesOf(client, sql, params)
-    const result = await queryStats.waiting(sql, () => client.query(sql, values))
+    const result = await queryStats.waiting(sql, () => {
+      const answer = client.query(sql, values)
+      sent?.()
+      return answer
+    })
     return { rows: result.rows as R[], affectedRows: result.rowCount ?? 0 }
   }
 
-  async exec(client: pg.Client, sql: string): Promise<void> {
-    await queryStats.waiting(sql, () => client.query(sql))
+  async exec(client: pg.Client, sql: string, sent?: () => void): Promise<void> {
+    await queryStats.waiting(sql, () => {
+      const answer = client.query(sql)
+      sent?.()
+      return answer
+    })
   }
 
   /**
    * `pg` writes any array as a Postgres array, PGlite by the parameter's type: an array for a json parameter is JSON.
-   * Only the server knows the type, so a text with an array among its parameters is described once.
+   * Where the text does not tell the type, the server is asked, once per text.
    */
   private async valuesOf(client: pg.Client, sql: string, params: unknown[]): Promise<unknown[]> {
     if (!params.some(Array.isArray)) return params
-    let types = this.types.get(sql)
-    if (types === undefined) {
-      types = await parameterTypes(client, sql)
-      if (this.types.size >= MAX_KNOWN_TEXTS) this.types.clear()
-      this.types.set(sql, types)
-    }
-    const known = types
-    return params.map((value, index) => (Array.isArray(value) && JSON_TYPES.has(known[index]!) ? JSON.stringify(value) : value))
+    let known = this.json.get(sql) ?? params.map((_, index) => jsonByText(sql, index + 1))
+    if (params.some((value, index) => Array.isArray(value) && known[index] === undefined)) known = await jsonByServer(client, sql)
+    if (this.json.size >= MAX_KNOWN_TEXTS) this.json.clear()
+    this.json.set(sql, known)
+    return params.map((value, index) => (Array.isArray(value) && known[index] ? JSON.stringify(value) : value))
   }
 }
 
-async function parameterTypes(client: pg.Client, sql: string): Promise<number[]> {
-  await client.query(`prepare even_keel_types as ${sql}`)
-  const { rows } = await client.query<{ types: number[] }>(
-    "select coalesce(array(select unnest(parameter_types)::oid::int), '{}') as types from pg_prepared_statements where name = 'even_keel_types'",
-  )
-  await client.query('deallocate even_keel_types')
-  return rows[0]!.types
+/**
+ * Whether the parameter `$number` is json, by the text alone: each of its places casts it or stands in `any(…)`.
+ * `undefined` — the text does not tell.
+ */
+export function jsonByText(sql: string, number: number): boolean | undefined {
+  let json: boolean | undefined
+  for (const { index, 0: found } of sql.matchAll(new RegExp(`\\$${number}(?!\\d)`, 'g'))) {
+    const after = sql.slice(index + found.length)
+    const cast = /^\s*::\s*(\w+)(?![\w.])\s*(\[\s*\])?/.exec(after)
+    const here =
+      cast !== null ? cast[2] === undefined && /^jsonb?$/i.test(cast[1]!)
+      : /\b(any|all)\s*\(\s*$/i.test(sql.slice(0, index)) && /^\s*\)/.test(after) ? false
+      : undefined
+    if (here === undefined || (json !== undefined && json !== here)) return undefined
+    json = here
+  }
+  return json
+}
+
+/** The three go out together, so that they cost one turn of the event loop. */
+async function jsonByServer(client: pg.Client, sql: string): Promise<boolean[]> {
+  const [, { rows }] = await Promise.all([
+    client.query(`prepare even_keel_types as ${sql}`),
+    client.query<{ types: number[] }>(
+      "select coalesce(array(select unnest(parameter_types)::oid::int), '{}') as types from pg_prepared_statements where name = 'even_keel_types'",
+    ),
+    client.query('deallocate even_keel_types'),
+  ])
+  return rows[0]!.types.map((type) => JSON_TYPES.has(type))
 }
