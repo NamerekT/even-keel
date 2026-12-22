@@ -180,15 +180,18 @@ export function taskSessions(
       if (old !== undefined) old.replaced = { at: entry.at, how, ...(cause === undefined ? {} : { cause }) }
     }
   }
-  // The agent lists a session long after its episode is over: one the journal names stays in that episode (EKR-247).
+  // The agent lists a session long after its episode is over: one the journal names stays in that episode (EKR-247), one
+  // it does not know in the first that was not over when the session started (EKR-249).
   const episodeOf = new Map([...fixes.of].map(([entry, id]) => [entry.sessionId, id]))
-  const liveRowOf = ({ task, sessionId }: Pick<SessionView, 'task' | 'sessionId'>): string => {
+  const liveRowOf = ({ task, sessionId, startedAt }: Pick<SessionView, 'task' | 'sessionId' | 'startedAt'>): string => {
     if (!isOwnName(task)) return task
     const known = episodeOf.get(sessionId)
     if (known !== undefined) return known
     const fix = fixTaskOf(task)
     const project = entries.findLast((entry) => fixTaskOf(entry.task) === fix)?.project
-    return liveFixId(fix, (project === undefined ? undefined : fixes.episodes[project]) ?? [])
+    const episodes = (project === undefined ? undefined : fixes.episodes[project]) ?? []
+    const over = episodes.find(({ id, end }) => fixTaskOf(id) === fix && end !== null && Date.parse(startedAt) < Date.parse(end.at))
+    return over?.id ?? liveFixId(fix, episodes)
   }
   for (const view of live) {
     const rows = rowsOf(liveRowOf(view))
