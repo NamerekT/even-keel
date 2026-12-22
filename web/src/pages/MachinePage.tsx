@@ -103,6 +103,14 @@ export function VersionBands({ page, reload }: { page: MachinePageView; reload: 
 }
 
 /**
+ * What stays on screen after a failed read: the page read before, unless the hub itself says there is no such machine.
+ * A lost network or a hub that restarts says nothing about the machine (BTN-2236).
+ */
+export function pageAfterFailure<T>(shown: T | null | false, code: string): T | false {
+  return shown === null || code === 'machines.unknown' ? false : shown
+}
+
+/**
  * The machine's page, read again at each `machines` event, every `REREAD_MS` and at `reload`, whose promise ends once
  * that read has landed; `null` while read, `false` — none.
  */
@@ -115,8 +123,7 @@ function useMachinePage(machine: string): { page: MachinePageView | null | false
     const load = () =>
       read<MachinePageView>('machines/view', { machine }).then(
         (next) => void (live && setPage(next)),
-        // A phone back in view reads before its network is up: the page read before stays.
-        (error: unknown) => void (live && setPage((shown) => (shown !== null && noticeOf(error).code === 'request.noAnswer' ? shown : false))),
+        (error: unknown) => void (live && setPage((shown) => pageAfterFailure(shown, noticeOf(error).code))),
       )
     loader.current = load
     void load()

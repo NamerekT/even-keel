@@ -93,7 +93,8 @@
 .account-blocks:not(.account-blocks--page) .account-meter__short { display: inline; }
 .account-meter__top strong { font-weight: 600; }
 .account-meter__bar { display: block; height: 4px; background: var(--border); border-radius: var(--radius-pill); overflow: hidden; }
-.account-meter__bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.account-meter__bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width var(--motion-step) ease-out, background-color var(--motion-step) ease-out; }
+@media (prefers-reduced-motion: reduce) { .account-meter__bar i { transition: none; } }
 .account-value--warm { color: var(--lamp-waiting); }
 .account-value--full { color: var(--lamp-error); }
 .account-value--warm .account-meter__bar i { background: var(--lamp-waiting); }
