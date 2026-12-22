@@ -583,16 +583,31 @@ button.tools__toggle:hover {
     visibility: visible;
   }
 
+  /* Safari on iOS gives the last height as its keyboard starts: the window goes along with the keyboard. */
+  @supports (-webkit-touch-callout: none) {
+    .session-window.transcript[open][data-keyboard-moving] {
+      transition: height var(--motion-keyboard) cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .session-window.transcript[open][data-keyboard-moving] {
+      transition: none;
+    }
+  }
+
   /* Safari's bars over the keyboard show what lies under the window: while a field of the chat is typed in, the canvas
-     and the window's backdrop are the chat's colour and the page is not drawn (BTN-1979, EKR-212). */
-  html:has(.transcript:not([data-keyboard-closed]) :is(textarea, input, [contenteditable]):focus) {
+     and the window's backdrop are the chat's colour and the page is not drawn (BTN-1979, EKR-212). The same while the
+     keyboard leaves: the window's foot follows it, with the page under. */
+  html:has(.transcript[data-keyboard-moving], .transcript:not([data-keyboard-closed]) :is(textarea, input, [contenteditable]):focus) {
     background: var(--surface);
   }
 
-  html:has(.transcript:not([data-keyboard-closed]) :is(textarea, input, [contenteditable]):focus) body {
+  html:has(.transcript[data-keyboard-moving], .transcript:not([data-keyboard-closed]) :is(textarea, input, [contenteditable]):focus) body {
     visibility: hidden;
   }
 
+  .transcript[data-keyboard-moving]::backdrop,
   .transcript:not([data-keyboard-closed]):has(:is(textarea, input, [contenteditable]):focus)::backdrop {
     background: var(--surface);
     backdrop-filter: none;
