@@ -79,6 +79,16 @@ it('moves the words typed a moment ago into the window that opens in place of th
   expect(kept(from)).toBeUndefined()
 })
 
+it('moves the reply blocks ahead of those of the new chat', async () => {
+  const block = (id: string) => ({ id, kind: 'text' as const, quote: `Point ${id}`, reply: 'yes' })
+  await show(to)
+  await act(async () => field.keepBlock(block('2')))
+  keep({ text: '', files: [], blocks: [block('1')] })
+  await act(async () => module.moveDraft(from, to))
+  expect(field.blocks.map((each) => each.id)).toEqual(['1', '2'])
+  expect(kept(from)).toBeUndefined()
+})
+
 it('takes no refusal of the last send along, and leaves the files sent to the old session with the old chat', async () => {
   const recovery = { uploads: [{ session: 'old', text: 'sent', files: [note], at: Date.now() }], restored: [] }
   keep({ text: 'Unsent words', files: [], recovery, failure: { code: 'chats.noAnswer', params: {} } as Draft['failure'] })

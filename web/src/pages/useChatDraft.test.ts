@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { draftKey } from './chatDraft.js'
 import { FakeDraftDatabase } from './draftStorage.fixture.js'
+import type { ReplyBlock } from './replyBlocks.js'
 import type { useChatDraft } from './useChatDraft.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -31,6 +32,9 @@ async function load() {
   await act(async () => root.render(createElement(Field)))
   await settled()
 }
+
+/** The error of a request the service did not answer, of the page's own modules now. */
+const lostLink = async () => (await import('../live/answer.js')).noAnswer()
 
 const type = (text: string) => act(async () => field.setText(text))
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
@@ -204,5 +208,101 @@ describe('a database that fails', () => {
     await type('Hello')
     await wait(1_000)
     expect(database.drafts.get(KEY)).toMatchObject({ text: 'Hello' })
+  })
+})
+
+describe('the reply blocks', () => {
+  const reply = (id: string, reply: string): ReplyBlock => ({ id, kind: 'text', quote: `Point ${id}`, reply })
+  const one = reply('1', 'yes')
+  const two = reply('2', 'no')
+  const keep = (...blocks: ReplyBlock[]) => act(async () => blocks.forEach((each) => field.keepBlock(each)))
+  const refuse = () => act(async () => void (await field.send(async () => Promise.reject(new Error('no')))))
+
+  it('go out as one message with the text over them, and leave the field with it', async () => {
+    await load()
+    await type('In one edit')
+    await keep(one, two)
+    expect(field.message).toBe('In one edit\n\n> Point 1\n\nyes\n\n> Point 2\n\nno')
+    const post = vi.fn(async (_message: { text: string }) => {})
+    await act(async () => void (await field.send(post)))
+    expect(post.mock.calls[0]![0].text).toBe('In one edit\n\n> Point 1\n\nyes\n\n> Point 2\n\nno')
+    expect([field.text, field.blocks]).toEqual(['', []])
+    await settled()
+    expect([database.drafts.size, localStorage.length]).toEqual([0, 0])
+  })
+
+  it('change in place and go one by one', async () => {
+    await load()
+    await keep(one, two, { ...one, reply: 'rather not' })
+    expect(field.blocks).toEqual([{ ...one, reply: 'rather not' }, two])
+    await act(async () => field.dropBlock('1'))
+    expect(field.blocks).toEqual([two])
+  })
+
+  it('outlive a reload, with the database cut off and without it', async () => {
+    await load()
+    database.cutOff = true
+    await keep(one)
+    await load()
+    expect(field.blocks).toEqual([one])
+    database.cutOff = false
+    await keep(two)
+    await wait(1_000)
+    localStorage.clear()
+    await load()
+    expect([field.text, field.blocks]).toEqual(['', [one, two]])
+  })
+
+  it('come back as blocks after a refused send, before those added meanwhile', async () => {
+    await load()
+    await type('In one edit')
+    await keep(one)
+    let refused!: (reason: Error) => void
+    let sending!: Promise<unknown>
+    await act(async () => void (sending = field.send(() => new Promise((_, reject) => (refused = reject)))))
+    expect(field.blocks).toEqual([])
+    await keep(two)
+    await act(async () => {
+      refused(new Error('no'))
+      await sending
+    })
+    expect([field.text, field.blocks]).toEqual(['In one edit', [one, two]])
+    await load()
+    expect(field.blocks).toEqual([one, two])
+  })
+
+  it('keep the id of a send without an answer until one of them changes', async () => {
+    const ids: string[] = []
+    const lost = () => act(async () => void (await field.send(async (_message, id) => {
+      ids.push(id)
+      throw await lostLink()
+    })))
+    await load()
+    await keep(one)
+    await lost()
+    await lost()
+    await keep({ ...one, reply: 'rather not' })
+    await lost()
+    expect(ids[1]).toBe(ids[0])
+    expect(ids[2]).not.toBe(ids[0])
+  })
+
+  it('go from the field once the message that seemed lost shows in the feed', async () => {
+    await load()
+    await keep(one)
+    await act(async () => void (await field.send(async () => Promise.reject(await lostLink()))))
+    const landed = field.landing()!
+    await keep(two)
+    await act(async () => landed())
+    expect(field.blocks).toEqual([two])
+  })
+
+  it('stay under the answer of a question card and after its refusal', async () => {
+    await load()
+    await keep(one)
+    await act(async () => void (await field.send(async () => {}, false, true)))
+    expect(field.blocks).toEqual([one])
+    await refuse()
+    expect(field.blocks).toEqual([one])
   })
 })

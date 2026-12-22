@@ -2,10 +2,13 @@ import type { MailRecovery } from './mailRecovery.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { draftCopies, draftCopyOf, dropDraftCopy, keepDraftCopy, type DraftCopy } from './draftText.js'
 import { inMemory } from './fileCopy.js'
+import { blocksOf, type ReplyBlock } from './replyBlocks.js'
 
 /** What the composer keeps of an unsent reply; the picks of an open question are not part of it. */
 export interface Draft {
   text: string
+  /** The replies to selected text gathered over the field (BTN-2218); absent — none. */
+  blocks?: ReplyBlock[]
   files: File[]
   recovery?: MailRecovery
   failure?: Notice
@@ -37,7 +40,7 @@ const SESSION_STORE = 'chatDrafts'
 const TASK_STORE = 'taskDrafts'
 
 export function isBlank(draft: Draft): boolean {
-  return draft.text.trim() === '' && draft.files.length === 0
+  return draft.text.trim() === '' && draft.files.length === 0 && !draft.blocks?.length
 }
 
 /** The draft of a chain row: its project, since a task key is not unique across projects, and its id. */
@@ -54,6 +57,9 @@ export function knownSessions(state: { sessions: { sessionId: string }[]; taskSe
 export function knownTasks(state: { tasks: { id: string }[]; taskSessions: Record<string, unknown> }): Set<string> {
   return new Set([...state.tasks.map((task) => task.id), ...Object.keys(state.taskSessions)])
 }
+
+/** A draft's `blocks` field: none at all rather than an empty list. */
+export const withBlocks = (blocks: readonly ReplyBlock[]): Pick<Draft, 'blocks'> => (blocks.length === 0 ? {} : { blocks: [...blocks] })
 
 export function staleDrafts(saved: { id: string; savedAt: number }[], known: Set<string>, now: number): string[] {
   return saved.filter((draft) => !known.has(draft.id) && now - draft.savedAt > UNKNOWN_GRACE_MS).map((draft) => draft.id)
@@ -119,7 +125,7 @@ async function detachedRecovery(recovery: MailRecovery): Promise<MailRecovery> {
 export async function readDraft(key: string, task: string, sessionId: string): Promise<SavedDraft | null> {
   const found = await within<TaskDraft | undefined>(TASK_STORE, 'readonly', (store) => store.get(key) as IDBRequest<TaskDraft | undefined>)
   if (found !== undefined)
-    return { text: found.text, files: await detached(found.files), failure: found.failure, recovery: found.recovery && (await detachedRecovery(found.recovery)), savedAt: found.savedAt }
+    return { text: found.text, ...withBlocks(blocksOf(found.blocks)), files: await detached(found.files), failure: found.failure, recovery: found.recovery && (await detachedRecovery(found.recovery)), savedAt: found.savedAt }
   const old = await within<SessionDraft | undefined>(SESSION_STORE, 'readonly', (store) => store.get(sessionId) as IDBRequest<SessionDraft | undefined>)
   if (old === undefined) return null
   const draft = { text: old.text, files: await detached(old.files) }
@@ -154,6 +160,7 @@ export function draftOfCopy(copy: DraftCopy, saved: Draft | null): Draft {
   const restored = copy.restored ?? []
   return {
     text: copy.text,
+    ...withBlocks(blocksOf(copy.blocks)),
     files,
     ...(copy.failure !== undefined && { failure: copy.failure }),
     ...((uploads.length > 0 || restored.length > 0) && { recovery: { uploads, restored } }),
@@ -169,8 +176,8 @@ export async function pruneDrafts(tasks: Set<string>, sessions: Set<string>, gon
     const now = Date.now()
     const byTask = await within<TaskDraft[]>(TASK_STORE, 'readonly', (store) => store.getAll() as IDBRequest<TaskDraft[]>)
     // A draft saved before there were copies gets one, so its chat too opens on the text at once (BTN-2128).
-    for (const { key, task, text, files, failure, recovery, savedAt } of byTask)
-      if (draftCopyOf(key) === null) keepDraftCopy({ key, task, text, files: files.map((file) => file.name), failure, restored: recovery?.restored, at: savedAt })
+    for (const { key, task, text, blocks, files, failure, recovery, savedAt } of byTask)
+      if (draftCopyOf(key) === null) keepDraftCopy({ key, task, text, blocks, files: files.map((file) => file.name), failure, restored: recovery?.restored, at: savedAt })
     const newest = new Map<string, { id: string; task: string; savedAt: number }>()
     for (const { key, task, savedAt } of [...byTask, ...draftCopies().map((copy) => ({ ...copy, savedAt: copy.at }))])
       if (savedAt > (newest.get(key)?.savedAt ?? -Infinity)) newest.set(key, { id: key, task, savedAt })

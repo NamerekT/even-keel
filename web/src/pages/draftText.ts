@@ -1,4 +1,5 @@
 import type { Notice } from '../../../src/notice/notice.js'
+import type { ReplyBlock } from './replyBlocks.js'
 
 /**
  * A copy of each chat draft in `localStorage`, all of it but the files' bytes: written at once on every change, where
@@ -10,6 +11,8 @@ export interface DraftCopy {
   key: string
   task: string
   text: string
+  /** The replies gathered over the field, absent without any. */
+  blocks?: ReplyBlock[]
   /** The names of the draft's files, in order; the files themselves are only in IndexedDB. */
   files: string[]
   failure?: Notice
@@ -53,7 +56,7 @@ export function keepDraftCopy(copy: DraftCopy, store: CopyStore | null = browser
     store?.setItem(nameOf(copy.key), JSON.stringify(copy))
   } catch {
     // A text that does not fit leaves the older copy, which is better than none; a sent one must not come back.
-    if (copy.text === '') removeCopy(copy.key, store)
+    if (copy.text === '' && !copy.blocks?.length) removeCopy(copy.key, store)
   }
 }
 

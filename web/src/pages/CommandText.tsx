@@ -27,6 +27,7 @@ interface Props {
 export interface CommandTextHandle {
   /** The slash button: an empty field gets a `/` and the commands menu opens. */
   startCommand: () => void
+  focus: () => void
   /** A message went out: on a phone the field lets the focus go, so the keyboard folds and the feed shows whole (BTN-1701). */
   sent: () => void
   /** "Reply" on text of the feed (BTN-2028): its Markdown quote goes in at the field's last caret, the end before any. */
@@ -108,6 +109,7 @@ export function CommandText({ value, onChange, rows, disabled, placeholder, onPa
       change('/', 1)
       area.current?.focus()
     },
+    focus: () => area.current?.focus({ preventScroll: true }),
     sent: () => {
       if (isNarrow()) area.current?.blur()
     },

@@ -75,6 +75,15 @@ export const composerRu = {
   selection: {
     menu: 'Выделенный текст',
     reply: 'Ответить',
+    list: 'Ответы в этом сообщении',
+    edit: (words: string) => `Изменить ответ „${words}“`,
+    drop: (words: string) => `Убрать ответ „${words}“`,
+    window: 'Ответ на выделенный текст',
+    placeholder: 'Ваш ответ',
+    add: 'Добавить к сообщению',
+    save: 'Сохранить ответ',
+    remove: 'Убрать ответ',
+    send: 'Отправить всё сообщение',
   },
   toEnd: {
     label: 'В конец',

@@ -2,10 +2,11 @@ import type { Mail, SessionMail } from '../../../src/sessions/mail.js'
 import { recoverMail, rememberUpload } from './mailRecovery.js'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
-import { draftKey, draftOfCopy, isBlank, readDraft, writeDraft, type Draft, type SavedDraft } from './chatDraft.js'
+import { draftKey, draftOfCopy, isBlank, readDraft, withBlocks, writeDraft, type Draft, type SavedDraft } from './chatDraft.js'
 import { draftCopyOf, keepDraftCopy } from './draftText.js'
 import { inMemory, unreadable } from './fileCopy.js'
 import { distinctNames } from './chatFiles.js'
+import { messageText, type ReplyBlock } from './replyBlocks.js'
 
 export interface DraftOwner {
   project: string
@@ -18,8 +19,13 @@ const empty: Draft = { text: '', files: [] }
 /** `crypto.randomUUID` needs a secure page, and the page may be served over plain HTTP on a local network. */
 const newSendId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
+const NO_BLOCKS: ReplyBlock[] = []
+
+/** The draft's message as it goes out: its text with the reply blocks under it. */
+const wordsOf = (draft: Draft): string => messageText(draft.text, draft.blocks ?? NO_BLOCKS)
+
 const sameMessage = (a: Draft, b: Draft): boolean =>
-  a.text.trim() === b.text.trim() && a.files.length === b.files.length && a.files.every((file, index) => file === b.files[index])
+  wordsOf(a).trim() === wordsOf(b).trim() && a.files.length === b.files.length && a.files.every((file, index) => file === b.files[index])
 
 /** Shared by windows of the same chat, including the time a request spends without a window. */
 class ChatDraft {
@@ -103,7 +109,7 @@ class ChatDraft {
     // Later than the change before even within one millisecond or after the clock went back.
     this.at = Math.max(Date.now(), this.at + 1)
     keepDraftCopy({
-      key: this.key, task: this.task, text: draft.text, files: draft.files.map((file) => file.name),
+      key: this.key, task: this.task, text: draft.text, blocks: draft.blocks, files: draft.files.map((file) => file.name),
       failure: draft.failure, restored: draft.recovery?.restored, at: this.at,
     })
     this.update(draft, sending)
@@ -127,6 +133,16 @@ class ChatDraft {
   }
 
   setText = (text: string) => this.edit({ ...this.state.draft, text })
+  private setBlocks(blocks: ReplyBlock[]) {
+    const { blocks: _, ...rest } = this.state.draft
+    this.edit({ ...rest, ...withBlocks(blocks) })
+  }
+  /** Adds the reply block, or puts it in the place of the one with its id. */
+  keepBlock = (block: ReplyBlock) => {
+    const now = this.state.draft.blocks ?? NO_BLOCKS
+    this.setBlocks(now.some((each) => each.id === block.id) ? now.map((each) => (each.id === block.id ? block : each)) : [...now, block])
+  }
+  dropBlock = (id: string) => this.setBlocks((this.state.draft.blocks ?? NO_BLOCKS).filter((each) => each.id !== id))
   setFiles = (change: (now: File[]) => File[]) => this.edit({ ...this.state.draft, files: change(this.state.draft.files) })
   /**
    * `more` joins the draft as copies in memory (`inMemory`); one the browser cannot read is named over the field instead.
@@ -147,7 +163,7 @@ class ChatDraft {
   }
 
   /**
-   * Hands the text and the files over to `next`, and only once `next` is written forgets them here. The files sent to
+   * Hands the text, the reply blocks and the files over to `next`, and only once `next` is written forgets them here. The files sent to
    * the old session (`recovery`) stay with it; the refusal of its last send goes with the draft it was about.
    */
   moveTo = async (next: ChatDraft) => {
@@ -156,11 +172,11 @@ class ChatDraft {
       each.moving = true
     }
     await Promise.all([this.load(), next.load()])
-    const { text, files, recovery } = this.state.draft
+    const { text, blocks = NO_BLOCKS, files, recovery } = this.state.draft
     if (!isBlank(this.state.draft)) {
       const own = next.state.draft
       // Not `edit`: it writes a change of the files itself, and the answer of that write decides here.
-      next.change({ ...own, text: [text, own.text].filter(Boolean).join('\n\n'), files: [...files, ...own.files] })
+      next.change({ ...own, text: [text, own.text].filter(Boolean).join('\n\n'), ...withBlocks([...blocks, ...(own.blocks ?? NO_BLOCKS)]), files: [...files, ...own.files] })
       if (await next.flush()) {
         this.change(recovery ? { ...empty, recovery } : empty)
         await this.flush()
@@ -183,7 +199,7 @@ class ChatDraft {
 
   /**
    * For the last send that failed without an answer from the service (BTN-1847): what takes it out of the field again
-   * once the chat shows it reached the session — its text at the field's head, its files and its notice.
+   * once the chat shows it reached the session — its text at the field's head, its reply blocks, its files and its notice.
    */
   landing = (): (() => void) | undefined => {
     const lost = this.unsure
@@ -193,17 +209,18 @@ class ChatDraft {
       if (done) return
       done = true
       if (this.unsure === lost) this.unsure = undefined
-      const { failure, ...rest } = this.state.draft
+      const { failure, blocks = NO_BLOCKS, ...rest } = this.state.draft
       const head = lost.message.text
       const text = head !== '' && rest.text.startsWith(head) ? rest.text.slice(head.length).replace(/^\n\n/, '') : rest.text
       const files = rest.files.filter(file => !lost.message.files.includes(file))
-      this.edit({ ...rest, text, files, ...(failure !== undefined && failure !== lost.failure && { failure }) })
+      const left = blocks.filter((block) => !lost.message.blocks?.includes(block))
+      this.edit({ ...rest, text, files, ...withBlocks(left), ...(failure !== undefined && failure !== lost.failure && { failure }) })
       void this.flush()
     }
   }
 
   /**
-   * Sends the draft through `post` with an id of the send; the field is empty meanwhile. The same message sent again
+   * Sends the draft through `post`, its reply blocks joined to the text, with an id of the send; the field is empty meanwhile. The same message sent again
    * after the service did not answer keeps the id, so the service does not deliver it twice (BTN-1847). `keep` sends
    * an empty message and leaves the draft as it is: the answer of a question card, given while the field is hidden.
    */
@@ -215,12 +232,12 @@ class ChatDraft {
     this.unsure = undefined
     if (keep) this.update(this.state.draft, true)
     else {
-      const recovery = mailbox && message.files.length ? rememberUpload(message, mailbox.session, mailbox.mail) : message.recovery
+      const recovery = mailbox && message.files.length ? rememberUpload({ ...message, text: wordsOf(message) }, mailbox.session, mailbox.mail) : message.recovery
       this.change(recovery ? { ...empty, recovery } : empty, true)
       void this.flush()
     }
     try {
-      await post(message, sendId)
+      await post({ ...message, text: wordsOf(message) }, sendId)
       this.update(this.state.draft, false)
       return true
     } catch (reason) {
@@ -235,6 +252,7 @@ class ChatDraft {
       }
       this.change({
         text: [message.text, next.text].filter(Boolean).join('\n\n'),
+        ...withBlocks([...(message.blocks ?? NO_BLOCKS), ...(next.blocks ?? NO_BLOCKS)]),
         files: [...message.files, ...next.files],
         ...(next.recovery && { recovery: {
           ...next.recovery, uploads: next.recovery.uploads.filter(each => each.files !== message.files),
@@ -264,6 +282,8 @@ export function useChatDraft({ project, task }: DraftOwner, session: string, mai
   useEffect(() => {
     if (mailbox?.mail.length) void entry.settle(session, mailbox.mail)
   }, [entry, session, mailbox?.mail])
-  return { ...draft, sending, setText: entry.setText, setFiles: entry.setFiles, attach: entry.attach, dismissFailure: entry.dismissFailure, landing: entry.landing, send: (post: (message: Draft, sendId: string) => Promise<unknown>, mailing = false, keep = false) =>
+  const blocks = draft.blocks ?? NO_BLOCKS
+  const message = useMemo(() => messageText(draft.text, blocks), [draft.text, blocks])
+  return { ...draft, blocks, message, sending, setText: entry.setText, keepBlock: entry.keepBlock, dropBlock: entry.dropBlock, setFiles: entry.setFiles, attach: entry.attach, dismissFailure: entry.dismissFailure, landing: entry.landing, send: (post: (message: Draft, sendId: string) => Promise<unknown>, mailing = false, keep = false) =>
     entry.send(post, mailing && mailbox ? { session, mail: mailbox.mail } : undefined, keep) }
 }

@@ -1,0 +1,148 @@
+import { useContext, useEffect, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { formatCombo, isMac } from '../hotkeys/combo.js'
+import { t } from '../i18n/index.js'
+import { useCoarsePointer } from '../layout/useCoarsePointer.js'
+import { CheckIcon, SendIcon, TrashIcon } from '../ui/icons.js'
+import { fromLayerAbove } from '../ui/layers.js'
+import { Tipped } from '../ui/Tipped.js'
+import { ChatFeed } from './chatFeed.js'
+import { sendsReply } from './chatKeys.js'
+import type { RepliesState } from './useReplies.js'
+import './replyBlocks.css'
+
+interface Props {
+  replies: RepliesState
+  /** Why the message cannot go now; the reply is kept all the same. */
+  reason: string | null
+}
+
+/**
+ * The window a reply is written in, at its quote in the feed (BTN-2218); over the message box when the feed has no such
+ * place. It does not live by the selection, which its field takes away with the focus, and stays while the feed scrolls.
+ * A press outside, the focus gone elsewhere and Escape close it with the text kept. Keyed by the block.
+ */
+export function ReplyEditor({ replies, reason }: Props) {
+  const { writing, blocks } = replies
+  const element = useRef<HTMLDivElement>(null)
+  const area = useRef<HTMLTextAreaElement>(null)
+  const list = useContext(ChatFeed)?.list
+  const coarsePointer = useCoarsePointer()
+  const repliesRef = useRef(replies)
+  repliesRef.current = replies
+
+  useLayoutEffect(() => {
+    const node = element.current!
+    const field = area.current!
+    node.showPopover()
+    const place = () => {
+      const { left, top } = repliesRef.current.spot({ width: node.offsetWidth, height: node.offsetHeight })
+      node.style.left = `${left}px`
+      node.style.top = `${top}px`
+    }
+    place()
+    field.focus({ preventScroll: true })
+    field.setSelectionRange(field.value.length, field.value.length)
+    let frame = 0
+    const moved = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(place)
+    }
+    document.addEventListener('scroll', moved, true)
+    window.addEventListener('resize', moved)
+    const sizes = new ResizeObserver(moved)
+    sizes.observe(node)
+    if (list?.current) sizes.observe(list.current)
+    return () => {
+      cancelAnimationFrame(frame)
+      sizes.disconnect()
+      document.removeEventListener('scroll', moved, true)
+      window.removeEventListener('resize', moved)
+      if (node.matches(':popover-open')) node.hidePopover()
+    }
+  }, [])
+
+  /** The window itself and the blocks, whose press opens another reply or closes this one by itself. */
+  const own = (target: EventTarget | null) =>
+    target instanceof Element && (element.current?.contains(target) === true || target.closest('.chat__reply-list') !== null)
+  useEffect(() => {
+    const down = (event: PointerEvent) => {
+      if (!own(event.target) && !fromLayerAbove(element.current, event.target)) repliesRef.current.close()
+    }
+    document.addEventListener('pointerdown', down, true)
+    return () => document.removeEventListener('pointerdown', down, true)
+  }, [])
+
+  if (writing === null) return null
+  const kept = blocks.some((each) => each.id === writing.block.id)
+  const words = t.session.chat.selection
+  const keys = (label: string, combo: string): ReactNode => (
+    <>
+      <span>{label}</span>
+      <kbd className="tip__keys">{formatCombo(combo, isMac(navigator))}</kbd>
+    </>
+  )
+  const keyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    event.stopPropagation()
+    replies.escape()
+  }
+  return (
+    <div
+      ref={element}
+      popover="manual"
+      role="dialog"
+      aria-label={words.window}
+      className="reply-editor"
+      onKeyDown={keyDown}
+      onBlur={(event: FocusEvent) => {
+        // No new owner of the focus — the browser's window lost it, or a press on plain text, which `pointerdown` tells.
+        if (event.relatedTarget !== null && !own(event.relatedTarget) && !fromLayerAbove(element.current, event.relatedTarget)) replies.close()
+      }}
+    >
+      <p className="reply-editor__quote">{writing.block.quote}</p>
+      <textarea
+        ref={area}
+        className="reply-editor__text"
+        rows={1}
+        // Not `value`: a render of the feed between a letter and its `input` event would write the text without it.
+        defaultValue={writing.block.reply}
+        placeholder={words.placeholder}
+        aria-label={words.placeholder}
+        onChange={(event) => replies.type(event.target.value)}
+        onKeyDown={(event) => {
+          const all = event.ctrlKey || event.metaKey
+          if (!sendsReply(event.nativeEvent, coarsePointer && !all)) return
+          event.preventDefault()
+          if (all) replies.send()
+          else replies.add()
+        }}
+      />
+      <div className="reply-editor__actions">
+        {kept && (
+          <Tipped inline acts tip={words.remove}>
+            <button type="button" className="icon-button" aria-label={words.remove} onClick={() => replies.drop(writing.block.id, true)}>
+              <TrashIcon />
+            </button>
+          </Tipped>
+        )}
+        <Tipped inline acts tip={keys(kept ? words.save : words.add, 'Enter')}>
+          <button type="button" className="icon-button" aria-label={kept ? words.save : words.add} onClick={() => replies.add()}>
+            <CheckIcon />
+          </button>
+        </Tipped>
+        <Tipped inline acts={reason === null} tip={reason ?? keys(words.send, 'Mod+Enter')}>
+          <button
+            type="button"
+            className="chat__icon chat__send"
+            aria-label={words.send}
+            aria-disabled={reason === null ? undefined : true}
+            onClick={() => reason === null && replies.send()}
+          >
+            <SendIcon />
+          </button>
+        </Tipped>
+      </div>
+    </div>
+  )
+}

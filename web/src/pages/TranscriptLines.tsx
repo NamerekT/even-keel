@@ -72,7 +72,7 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
         }
         if (entry.kind === 'tools') {
           return (
-            <li key={index} className={`transcript__entry transcript__entry--tools${skip}`}>
+            <li key={index} className={`transcript__entry transcript__entry--tools${skip}`} data-at={entry.calls[0]!.line.at}>
               <AgoTime at={entry.calls[0]!.line.at} hover />
               <Tools calls={entry.calls} media={media} onOpen={onOpen} />
             </li>
@@ -82,7 +82,7 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
         const line = <Line line={entry.line} pending={pending} asks={asks} media={media} onOpen={onOpen} sharedUrl={sharedUrl} failure={entry.failure} />
         const end = ends.has(index)
         return (
-          <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`} data-answer={isAgentText(entry) ? '' : undefined}>
+          <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`} data-answer={isAgentText(entry) ? '' : undefined} data-at={entry.line.at}>
             {isReply(entry.line) ? (
               <span className="transcript__stamp">
                 <CopyMessage text={entry.line.text} fade />

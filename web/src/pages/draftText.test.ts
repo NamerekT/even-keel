@@ -39,6 +39,16 @@ it('keeps the older copy of a text that no longer fits, but never one of a messa
   expect(draftCopyOf(one.key, store)).toBeNull()
 })
 
+it('keeps the reply blocks, and the older copy of a draft of blocks alone that no longer fits', () => {
+  const block = { id: '1', kind: 'text' as const, quote: 'Point', reply: 'yes' }
+  keepDraftCopy({ ...one, blocks: [block] })
+  expect(draftCopyOf(one.key)?.blocks).toEqual([block])
+  const store = { ...memory(), setItem: vi.fn(() => { throw new Error('quota') }) }
+  store.held.set('even-keel.chatDraftText.p1.ABC-1', JSON.stringify(one))
+  keepDraftCopy({ ...one, text: '', blocks: [block], at: 6 }, store)
+  expect(draftCopyOf(one.key, store)).toEqual(one)
+})
+
 it('does without a storage', () => {
   keepDraftCopy(one, null)
   expect(draftCopyOf(one.key, null)).toBeNull()

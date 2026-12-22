@@ -13,8 +13,11 @@ import { takenFiles } from './chatFiles.js'
 import { sendsReply } from './chatKeys.js'
 import { CommandText, type CommandTextHandle } from './CommandText.js'
 import { DictateButton } from './DictateButton.js'
+import { ReplyEditor } from './ReplyEditor.js'
+import { ReplyList } from './ReplyList.js'
 import { evenKeelMenu, type ChatMenu } from './useChatMenu.js'
 import { useFieldGlide } from './useFieldGlide.js'
+import { useReplies, type Replies } from './useReplies.js'
 
 interface BoxProps {
   command: RefObject<CommandTextHandle | null>
@@ -32,10 +35,12 @@ interface BoxProps {
   sendTip?: string
   /** The `/` menu (`useChatMenu`); `null` — no slash button and no menu; absent — Even Keel's commands alone. */
   menu?: ChatMenu | null
+  /** The reply blocks over the field (BTN-2218); absent — none. */
+  replies?: Replies
 }
 
-/** The field of a chat with its files, attach and command buttons and the send button: the same in an open and a shut chat. */
-export function ComposerBox({ command, text, files, sending, rows, onText, onFiles, onAttach, sendOff, busy, reason, sendTip, menu: given }: BoxProps) {
+/** The field of a chat with its reply blocks, files, attach and command buttons and the send button: the same in an open and a shut chat. */
+export function ComposerBox({ command, text, files, sending, rows, onText, onFiles, onAttach, sendOff, busy, reason, sendTip, menu: given, replies: gathered }: BoxProps) {
   const coarsePointer = useCoarsePointer()
   // A phone has no `/` button (BTN-1947): its row is "+", the field, the microphone and send; a typed `/` opens the menu.
   const narrow = useNarrow()
@@ -56,8 +61,12 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
   }
   const row = useRef<HTMLDivElement>(null)
   useFieldGlide(row, text)
+  const box = useRef<HTMLDivElement>(null)
+  const replies = useReplies(gathered, box, command)
   return (
+    <>
     <div
+      ref={box}
       className="chat__box"
       onMouseDown={(event) => {
         // Keep a tap on a composer control on target while a mobile draft would fold on blur.
@@ -66,6 +75,9 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
         }
       }}
     >
+      <FoldPresence className="chat__replies" appear={false}>
+        {replies.blocks.length > 0 && <ReplyList replies={replies} sending={sending} />}
+      </FoldPresence>
       {files.length > 0 && (
         <FileStrip files={files} sending={sending} onRemove={(index) => onFiles((now) => now.filter((_, at) => at !== index))} />
       )}
@@ -122,6 +134,8 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
         </Tipped>
       </div>
     </div>
+    {replies.writing !== null && <ReplyEditor key={replies.writing.block.id} replies={replies} reason={sendOff ? (reason ?? null) : null} />}
+    </>
   )
 }
 
@@ -156,7 +170,7 @@ interface ShutProps {
  */
 export function ShutComposer({ owner, sessionId, mail, reason, status }: ShutProps) {
   const command = useRef<CommandTextHandle>(null)
-  const { text, files, setText, setFiles, attach, failure, dismissFailure } = useChatDraft(owner, sessionId, mail)
+  const { text, files, blocks, setText, setFiles, keepBlock, dropBlock, attach, failure, dismissFailure } = useChatDraft(owner, sessionId, mail)
   return (
     <form className="chat" onSubmit={(event) => event.preventDefault()}>
       <FoldPresence className="chat__banner">
@@ -177,6 +191,7 @@ export function ShutComposer({ owner, sessionId, mail, reason, status }: ShutPro
         onAttach={(more) => void attach(more)}
         sendOff
         reason={reason}
+        replies={{ blocks, onKeep: keepBlock, onDrop: dropBlock }}
       />
       {status}
     </form>

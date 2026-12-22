@@ -31,6 +31,8 @@ import { useChatAccounts } from './useChatAccounts.js'
 import { useChatDraft } from './useChatDraft.js'
 import { ComposerBanner } from './ComposerBanner.js'
 import { ComposerBox, ReadOnlyComposer } from './ComposerBox.js'
+import type { Selected } from './SelectionReply.js'
+import type { RepliesHandle } from './useReplies.js'
 import type { CommandTextHandle } from './CommandText.js'
 import { useChatMenu } from './useChatMenu.js'
 import { TranscriptWindow, type WindowFoot } from './TranscriptWindow.js'
@@ -185,11 +187,12 @@ interface FieldProps {
 /** The field of a project chat: the open question's options or a free message, with files; shut while the chat starts, or works in a session that takes nothing mid-turn. */
 function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: FieldProps) {
   const command = useRef<CommandTextHandle>(null)
+  const replies = useRef<RepliesHandle>(null)
   const menu = useChatMenu(chat.project, null, chat.agent, chat.id)
   const { state, query, deliver } = useLive()
   const mail = chat.sessionId === null ? undefined : state?.mailbox[chat.sessionId]
   const secret = state?.secretRequests?.find((card) => card.chat === chat.id)
-  const { text, files, setText, setFiles, attach, sending, failure, dismissFailure, landing, send } = useChatDraft({ project: chat.project, task: chat.id }, chat.sessionId ?? chat.id, mail)
+  const { text, message, blocks, files, setText, setFiles, keepBlock, dropBlock, attach, sending, failure, dismissFailure, landing, send } = useChatDraft({ project: chat.project, task: chat.id }, chat.sessionId ?? chat.id, mail)
   const [renewal, setRenewal] = useState<ChatRenewal | null>(null)
   const [pending, setPending] = useState<string | null>(null)
   const ask = shownAsk(session?.ask ?? null, pending === null ? parts.answered : new Set([...parts.answered, pending]))
@@ -211,14 +214,17 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const asking = ask !== null && ask.permission === undefined && skipped !== ask.id
   useImperativeHandle(parts.handle, () => ({
     attach: (more: File[]) => void attach(more),
-    ...(asking ? {} : { quote: (block: string) => command.current?.quote(block) }),
+    ...(asking ? {} : {
+      quote: (block: string) => command.current?.quote(block),
+      reply: (selected: Selected) => replies.current?.open(selected),
+    }),
   }))
   const left = ask === null ? 0 : ask.questions.filter((question, index) => pickAnswer(question, picks[index] ?? NO_PICK) === '').length
-  const ready = (!asking && (text.trim() !== '' || files.length > 0)) || (ask !== null && left < ask.questions.length)
+  const ready = (!asking && (message.trim() !== '' || files.length > 0)) || (ask !== null && left < ask.questions.length)
   const off = locked !== null || sending || !ready
   const submit = async (given?: AskAnswers) => {
     const answers = given ?? (ask === null ? {} : askAnswers(ask, picks))
-    const echo = parts.onSent(asking ? sentLine(ask.id, answers, '', []) : sentLine(ask?.id ?? null, answers, text, files), asking ? [] : files, midTurn, decisionOf(ask, answers))
+    const echo = parts.onSent(asking ? sentLine(ask.id, answers, '', []) : sentLine(ask?.id ?? null, answers, message, files), asking ? [] : files, midTurn, decisionOf(ask, answers))
     if (ask !== null) setPending(ask.id)
     const ok = await send(async (message, sendId) => deliver('chats/send', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), sendId }), mailing, asking)
     if (ok) {
@@ -271,7 +277,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
           renewal={renewal}
           busy={sending}
           failure={failure}
-          message={asking ? '' : text.trim() !== '' ? text.trim() : files.map((file) => file.name).join(', ')}
+          message={asking ? '' : message.trim() !== '' ? message.trim() : files.map((file) => file.name).join(', ')}
           choice={renewalChoice(chat, renewal, choice, accounts)}
           onClose={() => setRenewal(null)}
           onReply={() => {
@@ -352,6 +358,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
           busy={sending}
           reason={locked ?? (sending ? t.session.chat.sending : null)}
           sendTip={sendTip}
+          replies={{ blocks, onKeep: keepBlock, onDrop: dropBlock, handle: replies }}
         />
       )}
       {parts.status}

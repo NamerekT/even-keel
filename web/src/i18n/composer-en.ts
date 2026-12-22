@@ -75,6 +75,15 @@ export const composerEn = {
   selection: {
     menu: 'Selected text',
     reply: 'Reply',
+    list: 'Replies in this message',
+    edit: (words: string) => `Change the reply “${words}”`,
+    drop: (words: string) => `Remove the reply “${words}”`,
+    window: 'Reply to the selected text',
+    placeholder: 'Your reply',
+    add: 'Add to the message',
+    save: 'Save the reply',
+    remove: 'Remove the reply',
+    send: 'Send the whole message',
   },
   toEnd: {
     label: 'To the end',
