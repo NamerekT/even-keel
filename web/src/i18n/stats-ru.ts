@@ -8,12 +8,13 @@ export const statsRU = {
     includeTests: 'Показать тестовые',
     reading: 'Читаю статистику…',
     failed: (error: string) => `Even Keel не ответил: ${error}`,
-    off: (names: string) => `Статистика Tally выключена: в .env не заданы ${names}.`,
+    off: (fields: string) => `Статистика выключена: в подключении к вашей базе Postgres не заполнено: ${fields}.`,
     disabled: 'Статистика сессий выключена.',
     disabledLink: 'Включить в настройках',
     unchosen: 'Статистика сессий ещё не настроена.',
     unchosenLink: 'Настроить',
     dbError: (error: string) => `База Tally недоступна: ${error}`,
+    connectionLink: 'Проверить подключение в настройках',
     newer: (version: number, known: number) =>
       `База Tally уже на версии схемы ${version}, а этот Even Keel знает только до ${known}: его обновили и откатили. Обновите Even Keel снова — до тех пор статистика не читается и не собирается.`,
     restart: (version: number, known: number) =>
@@ -93,7 +94,7 @@ export const statsRU = {
       cost: 'Деньги',
       noPrevious: 'прошлого отрезка нет',
       change: (change: string, days: number) => `${change} к прошлым ${days} ${forms('дню', 'дням', 'дням')(days)}`,
-      unpriced: (count: number) => `${count} без цены`,
+      unpriced: (count: number) => `${count} ${forms('ответ', 'ответа', 'ответов')(count)} без цены`,
       limit: 'В недельных лимитах',
       tasks: 'Задачи / сессии',
       answers: forms('ответ', 'ответа', 'ответов'),

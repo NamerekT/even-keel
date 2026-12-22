@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { t } from '../i18n/index.js'
 import { usePopover } from '../layout/usePopover.js'
 import { Calendar } from './Calendar.js'
@@ -20,7 +20,8 @@ export function PeriodPicker({
   heat: Map<string, number>
   onChange: (choice: PeriodChoice) => void
 }) {
-  const { open, setOpen, rootRef } = usePopover()
+  const { open, setOpen, rootRef, mounted, leaving } = usePopover()
+  const button = useRef<HTMLButtonElement>(null)
   const [from, setFrom] = useState(range.from)
   const [to, setTo] = useState(range.to)
 
@@ -31,6 +32,7 @@ export function PeriodPicker({
 
   const apply = (next: PeriodChoice) => {
     onChange(next)
+    if (rootRef.current?.contains(document.activeElement)) button.current?.focus({ preventScroll: true })
     setOpen(false)
   }
 
@@ -46,7 +48,7 @@ export function PeriodPicker({
       <button type="button" className="period__shift" aria-label={t.stats.period.previous} onClick={() => onChange(shiftRange(range, -1, today))}>
         ‹
       </button>
-      <button type="button" className="period__button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
+      <button ref={button} type="button" className="period__button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
         {formatRange(range)} <span aria-hidden="true">▾</span>
       </button>
       <button
@@ -58,8 +60,8 @@ export function PeriodPicker({
       >
         ›
       </button>
-      {open && (
-        <div className="period__panel" role="dialog" aria-label={t.stats.period.dialog}>
+      {mounted && (
+        <div className={leaving ? 'period__panel panel-leaving' : 'period__panel'} inert={leaving} role="dialog" aria-label={t.stats.period.dialog}>
           <ul className="period__presets">
             {PRESETS.map((preset) => (
               <li key={preset}>

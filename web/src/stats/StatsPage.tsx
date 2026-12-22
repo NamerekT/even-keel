@@ -184,7 +184,7 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
           />
           <div className="stats-page__main" aria-busy={isStale(periodLoaded, periodKey)}>
             <div className="stats-page__group">
-            {period === null ? <AnswerNotice loaded={periodLoaded} shape="tiles" /> : <Tiles period={period} range={range} />}
+            {period === null ? <AnswerNotice loaded={periodLoaded} shape="tiles" /> : <Tiles period={period} />}
             <SpendChart
               data={derived.chart}
               range={range}
@@ -198,7 +198,7 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
               picked={picked}
               onPick={pick}
             />
-            {period !== null && <><Sources period={period} /><Limits period={period} range={range} fold={fold('limits')} /></>}
+            {period !== null && <><Sources period={period} /><Limits period={period} fold={fold('limits')} /></>}
             </div>
             <RulesSection
               fold={fold('rules')}
@@ -228,7 +228,7 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
                 <div className="stats-page__group">
                 <TaskTable fold={fold('tasks')} tasks={period.tasks} chats={period.chats ?? []} trackerUrls={state.trackerUrls} />
                 <StuckSection fold={fold('stuck')} weeks={period.weeks} stuck={period.stuck} trackerUrls={state.trackerUrls} />
-                <StepsSection fold={fold('steps')} loaded={stepsLoaded} />
+                <StepsSection fold={fold('steps')} loaded={stepsLoaded} busy={isStale(stepsLoaded, periodKey)} />
                 </div>
                 <p className="stats-page__foot">{t.stats.read(formatMoment(period.at, new Date()))}</p>
               </>

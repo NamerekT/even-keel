@@ -1,6 +1,7 @@
 import { FoldBody } from '../ui/Fold.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 import type { TrackerUrls } from '../../../src/state.js'
-import { Fragment, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { StatsChatRow, StatsTaskDetail, StatsTaskRow } from '../../../src/stats/model.js'
 import { formatMoment, formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
@@ -203,13 +204,13 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
                   >
                     {columns.map((column) => cell(row, column.key))}
                   </tr>
-                    <tr className="tasks__detail">
-                      <td colSpan={columns.length}>
-                        <FoldBody id={`stats-task-${row.task}`} open={open === row.task}>
+                  <tr className="tasks__detail">
+                    <td colSpan={columns.length}>
+                      <FoldBody id={`stats-task-${row.task}`} className="tasks__fold" open={open === row.task}>
                         {() => <TaskDetail task={row.task} />}
                       </FoldBody>
-                      </td>
-                    </tr>
+                    </td>
+                  </tr>
                 </Fragment>
               ))}
             </tbody>
@@ -243,8 +244,10 @@ function TaskDetail({ task }: { task: string }) {
   const loaded = useStatsAnswer(`task:${task}`, () => statsTask(task), false)
   const detail = loadedData(loaded)
   const facts = ownRow(state, task)?.facts ?? []
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, loaded === null)
   return (
-    <>
+    <div ref={frame} className="task-detail">
       {facts.length > 0 && (
         <FactList className="tasks__own">
           {facts.map((fact) => (
@@ -255,7 +258,7 @@ function TaskDetail({ task }: { task: string }) {
         </FactList>
       )}
       {detail === null ? <AnswerNotice loaded={loaded} /> : <Timeline detail={detail} />}
-    </>
+    </div>
   )
 }
 

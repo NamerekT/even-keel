@@ -30,7 +30,8 @@ The `/stats` page, its server and rule changes. The collector and the database t
   on them without the setup.
 - **Off**, the `/stats` answers are `{ state: 'off', reason }`: `disabled` (turned off — a plain note with a link to
   Settings → Stats), `unchosen` (a link to the setup), or the comma-separated `.env` variables the `server` mode is
-  missing (a warning; the project page's strip names them too). The database not answering or the embedded one failed
+  missing (a warning, on the project page's strip too, that names them by the labels of the connection form:
+  `missingFields` in `web/src/stats/connectionFields.ts`). The database not answering or the embedded one failed
   to open is an error on the page and the strip; the rest of Even Keel works.
 
 ## Database and collector (BTN-70)
@@ -57,7 +58,20 @@ The `/stats` page, its server and rule changes. The collector and the database t
   (`web/src/stats/ownRows.ts`); an old bare `ABC-FIX` or an episode the state no longer holds keeps a plain title. Their
   sum is the tile "Fixes and carries" beside "Spent stuck" — its share of the period, the count of each in the note
   (`ownCost`, `fixes`, `carries` of the period totals).
-- **Tiles.** The cost tile has "unpriced" on a line of its own under its change. The "Within ×1.5" tile lists
+- **Another period or filter** (BTN-2237). The old numbers stay, dimmed, until the answer comes, and each block names
+  the days of the answer it shows, never the page's range (`rangeOf`, `Summary.tsx`). What then moves, glides:
+  - The chart's columns are keyed by place, not by day, so a column takes its new height instead of a new column
+    standing up. The height is the variable `--column`; not `--fill`: `ui/blockMetrics.css` registers that one as a
+    `<percentage>`, a bare number is dropped and the columns go flat.
+  - The tiles, the calendar and an opened task go through `useHeightGlide`: a note of two lines, the years of the
+    calendar and a task's sessions push nothing in one frame. The calendar keeps six weeks for every month.
+  - On a touch screen a finger moved up or down over the chart scrolls the page and one moved sideways picks days
+    (`touch-action: pan-y`). The finger stays captured by its first column, so the end is counted from its place
+    (`columnAt`, `chartGeometry.ts`). `ChartTip` moves a tip that would leave the window.
+  - An opened task stays as wide as the screen while its table scrolls sideways: `sticky` and `100cqi` stand on the
+    `FoldBody` (`.tasks__fold`), since inside `.ui-fold__clip` nothing sticks to the scrolling box.
+  - Up to 900 px, where the projects column is folded, the chart has a legend of its own.
+- **Tiles.** The cost tile has the answers without a price on a line of its own under its change. The "Within ×1.5" tile lists
   captioned rows under its number — within ×2, compared, skipped (the count; no estimate and not closed apart in its
   tip) — and the baseline tile its within ×2 the same way.
 - **Groups.** Overview (tiles, chart, sources, "Limits by account"), "Rule changes", time and quality ("Time and
