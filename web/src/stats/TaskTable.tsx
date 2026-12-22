@@ -11,6 +11,7 @@ import { Fact, FactList } from '../ui/blocks.js'
 import { seriesStyle } from '../ui/series.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { NewestFirstIcon, OldestFirstIcon } from '../ui/icons.js'
+import { OrderGlide } from '../ui/OrderGlide.js'
 import { pressBlock, pressKey } from '../ui/press.js'
 import { Select } from '../ui/Select.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -104,6 +105,10 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
   const rows = [...tasks].sort((a, b) => (sort.down ? -1 : 1) * compare(a, b, sort.column) || a.task.localeCompare(b.task))
   const shown = all ? rows : rows.slice(0, FIRST_ROWS)
   const top = Math.max(0, ...tasks.map((row) => row.cost))
+  const items = useRef<HTMLUListElement>(null)
+  const body = useRef<HTMLTableSectionElement>(null)
+  // Every row's, not the shown ones': "Show all" is no new order.
+  const order = rows.map((row) => row.task).join('\n')
 
   const sortBy = (column: Column, numeric: boolean) =>
     setSort(sort.column === column ? { column, down: !sort.down } : { column, down: numeric })
@@ -198,7 +203,8 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
       ) : narrow ? (
         <>
           <TaskSort columns={columns} sort={sort} onSort={setSort} />
-          <ul className="task-list">
+          <OrderGlide list={items} order={order} />
+          <ul ref={items} className="task-list">
             {shown.map((row) => (
               <TaskItem
                 key={row.task}
@@ -215,6 +221,7 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
         </>
       ) : (
         <div className="tasks__scroll">
+          <OrderGlide list={body} order={order} />
           <table className="tasks tasks--list">
             <thead>
               <tr>
@@ -236,10 +243,11 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
                 })}
               </tr>
             </thead>
-            <tbody>
+            <tbody ref={body}>
               {shown.map((row) => (
                 <Fragment key={row.task}>
                   <tr
+                    data-glide={row.task}
                     className={open === row.task ? 'tasks__row tasks__row--open' : 'tasks__row'}
                     tabIndex={0}
                     aria-expanded={open === row.task}
@@ -254,7 +262,7 @@ export function TaskTable({ tasks, chats, trackerUrls, fold }: { tasks: StatsTas
                   >
                     {columns.map((column) => cell(row, column.key))}
                   </tr>
-                  <tr className="tasks__detail">
+                  <tr className="tasks__detail" data-glide={open === row.task ? `${row.task} detail` : undefined}>
                     <td colSpan={columns.length}>
                       <FoldBody id={`stats-task-${row.task}`} className="tasks__fold" open={open === row.task}>
                         {() => <TaskDetail task={row.task} />}
@@ -303,7 +311,7 @@ function TaskItem({ row, top, project, trackerUrls, open, onToggle }: { row: Sta
   const { title, status, done } = faceOf(state, row)
   const id = `stats-task-${row.task}`
   return (
-    <li className={open ? 'task-list__item task-list__item--open' : 'task-list__item'}>
+    <li data-glide={row.task} className={open ? 'task-list__item task-list__item--open' : 'task-list__item'}>
       <div {...pressBlock} className="task-list__row">
         <span className="tasks__task">
           <TaskKey id={row.task} trackerUrls={trackerUrls} url={row.url} />

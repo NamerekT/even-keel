@@ -15,6 +15,11 @@
   font-size: var(--text-14);
 }
 
+/* Positioned, so that a row gliding to its new place draws over the ones it passes (OrderGlide). */
+.task-list__item {
+  position: relative;
+}
+
 .task-list__item + .task-list__item {
   border-top: 1px solid var(--rule);
 }

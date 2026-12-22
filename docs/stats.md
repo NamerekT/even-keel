@@ -65,6 +65,8 @@ The `/stats` page, its server and rule changes. The collector and the database t
     `<percentage>`, a bare number is dropped and the columns go flat.
   - The tiles, the calendar and an opened task go through `useHeightGlide`: a note of two lines, the years of the
     calendar and a task's sessions push nothing in one frame. The calendar keeps six weeks for every month.
+  - The rows of the projects column and of the task table glide to their new places (`OrderGlide`, BTN-2274,
+    `docs/design/blocks.md`), on a sort of the table too. A search of the projects and "Show all" are no new order.
   - On a touch screen a finger moved up or down over the chart scrolls the page and one moved sideways picks days
     (`touch-action: pan-y`). The finger stays captured by its first column, so the end is counted from its place
     (`columnAt`, `chartGeometry.ts`). `ChartTip` moves a tip that would leave the window.

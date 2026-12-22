@@ -165,7 +165,7 @@ export function placeShifts(before: readonly Place[], after: readonly Place[], s
 }
 
 /** The places of the longest rising run of `values`; of equal runs, the one ending lowest. */
-function longestRising(values: readonly number[]): Set<number> {
+export function longestRising(values: readonly number[]): Set<number> {
   const tails: number[] = []
   const previous = new Array<number>(values.length).fill(-1)
   for (const [index, value] of values.entries()) {
