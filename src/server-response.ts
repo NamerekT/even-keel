@@ -26,6 +26,14 @@ const CONTENT_TYPES: Record<string, string> = {
 }
 
 
+/** Aborts once the request's connection closes: the reads made for it wait no more (EKR-237). It also closes after a whole answer. */
+export function readerGone(response: ServerResponse): AbortSignal {
+  const gone = new AbortController()
+  if (response.destroyed) gone.abort()
+  else response.once('close', () => gone.abort())
+  return gone.signal
+}
+
 // `error` stays for scripts; the page translates `notice`.
 export function sendFailure(response: ServerResponse, error: unknown): void {
   const notice = noticeOf(error)

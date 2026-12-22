@@ -9,6 +9,7 @@ import { filesOf } from './review/outsider.js'
 import { CLAUDE } from './claude/name.js'
 import { DEFAULT_BRANCH, RULE_KEYS } from './config.js'
 import { DICTATION_BODY_BYTES } from './dictation/transcribe.js'
+import { countDownload, downloadRunning } from './downloads.js'
 import { formatEvent } from './events.js'
 import { fromThisMachine, type GuardSettings, type Visitor } from './guard.js'
 import { accessRoute } from './access/routes.js'
@@ -18,7 +19,7 @@ import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
 import { guardedServer } from './server-guard.js'
 import { cleanMachineSettings } from './service/machine-settings.js'
 import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, commandTarget, draftOf, editChoiceOf, feedDraftOf, flagOf, hotkeysOf, joinRequestsOf, labelList, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, optionalText, profileRulesOf, projectFormOf, projectOf, recordingDetailsOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
-import { eventWriter, readJsonBody, sendFailure, sendFile, sendJson, serveStatic } from './server-response.js'
+import { eventWriter, readerGone, readJsonBody, sendFailure, sendFile, sendJson, serveStatic } from './server-response.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import { HOOK_EVENTS, type MailEvent } from './sessions/mail.js'
 import { mailAskOf, mailReceiptOf } from './sessions/mailHandouts.js'
@@ -454,14 +455,17 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
   const sessionFile = /^\/api\/sessions\/([^/]+)\/(?:(images|shared)\/([^/]+)\/(\d+)|files\/([^/]+))$/.exec(path)
   if (request.method === 'GET' && sessionFile !== null) {
     const [, id, kind, tool, index, name] = sessionFile.map((part) => (part === undefined ? undefined : decodeURIComponent(part)))
+    const gone = readerGone(response)
+    countDownload(url.searchParams.get('download'), response)
     let found: TaskFile | undefined
     try {
       found = await (tool === undefined
-        ? deps.inboxFile(id!, name!)
+        ? deps.inboxFile(id!, name!, gone)
         : kind === 'shared'
-          ? deps.sharedFile(id!, tool, Number(index))
-          : deps.transcriptImage(id!, tool, Number(index)))
+          ? deps.sharedFile(id!, tool, Number(index), gone)
+          : deps.transcriptImage(id!, tool, Number(index), gone))
     } catch (error) {
+      if (gone.aborted) return
       sendFailure(response, error)
       return
     }
@@ -470,14 +474,22 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     return
   }
 
+  const download = /^\/api\/downloads\/([^/]+)$/.exec(path)
+  if (request.method === 'GET' && download !== null) {
+    sendJson(response, 200, { running: downloadRunning(decodeURIComponent(download[1]!)) })
+    return
+  }
+
   const session = /^\/api\/sessions\/([^/]+)(\/transcript)?$/.exec(path)
   if (request.method === 'GET' && session !== null) {
     const id = decodeURIComponent(session[1]!)
     const after = Math.max(0, Number.parseInt(url.searchParams.get('after') ?? '', 10) || 0)
+    const gone = readerGone(response)
     let record: unknown
     try {
-      record = await (session[2] === undefined ? deps.sessionRecord(id) : deps.transcript(id, after))
+      record = await (session[2] === undefined ? deps.sessionRecord(id, gone) : deps.transcript(id, after, gone))
     } catch (error) {
+      if (gone.aborted) return
       sendFailure(response, error)
       return
     }

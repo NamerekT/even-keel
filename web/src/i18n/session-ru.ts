@@ -213,6 +213,7 @@ export const sessionRu = {
     share: {
       title: 'Файлы от сессии',
       download: (name: string) => `Скачать ${name}`,
+      already: 'Уже скачивается',
       goneTip: 'Файла уже нет: его удалили или убрали его worktree',
     },
     waiting: 'Сессия ждёт ответа — открыть чат',

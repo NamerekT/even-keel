@@ -5,6 +5,7 @@ import { permissionAsk } from '../../../src/sessions/permission.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { picture } from './fakeCards.js'
+import { FAKE_GONE } from './fakeGone.js'
 
 /** The question ABC-5 waits on in `?chain=ask`: a single choice with previews on all options but one, and a multi-select. */
 export const FAKE_ASK: Ask = {
@@ -233,12 +234,26 @@ export function fakeShare(at: (minutes: number) => string): FeedLine[] {
   ]
 }
 
-/** `gone` — the last file is one the cleaned-up worktree took with it: its address fails to load. */
-export function fakeSharedUrl(tool: string, index: number, gone = true): string {
+/** `gone` — the last file is one the cleaned-up worktree took with it: its address answers 404; `late` — it does not answer at all. */
+export function fakeSharedUrl(tool: string, index: number, last: 'here' | 'gone' | 'late' = 'gone'): string {
   if (index === 1) return SHOTS.toolu_fake_dark!
   if (index === 2) return `data:application/zip;base64,UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==`
-  if (index === 0 || !gone) return `data:text/markdown;charset=utf-8,${encodeURIComponent(SHARED_AUDIT)}`
-  return `http://127.0.0.1:9/${tool}/${index}`
+  if (index === 0 || last === 'here') return `data:text/markdown;charset=utf-8,${encodeURIComponent(SHARED_AUDIT)}`
+  return `${last === 'gone' ? FAKE_GONE : 'http://127.0.0.1:9'}/${tool}/${index}`
+}
+
+/** `?read=late`: the first read of each session fails as one its machine did not answer; `refresh`: every read after the first. */
+export function fakeLateReads(mode: string | null) {
+  const failed = new Set<string>()
+  return {
+    fails(read: string, after: number, signal?: AbortSignal): boolean {
+      if (signal?.aborted === true) return false
+      if (mode === 'refresh') return after > 0
+      if (mode !== 'late' || failed.has(read)) return false
+      failed.add(read)
+      return true
+    },
+  }
 }
 
 /** The tool line of the question the session waits on, at the end of the transcript; an unsaved one has none. */

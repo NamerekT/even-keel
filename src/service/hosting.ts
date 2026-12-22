@@ -195,8 +195,8 @@ export { applyGuard, rebind, wireConfigStore } from './hosting-live.js'
 export function wireServer(ctx: HostingContext): import("http").Server<typeof import("http").IncomingMessage, typeof import("http").ServerResponse> {
   const transcripts = ctx.machineLink.transcripts
   // A file the machine read, as the page's answer streams it: a large one by its parts, from the session's machine.
-  const taskFileOf = (sessionId: string, file: CarriedFile | undefined): TaskFile | undefined =>
-    file === undefined ? undefined : carriedTaskFile(file, (ref, offset, length) => transcripts.filePart(sessionId, ref, offset, length))
+  const taskFileOf = (sessionId: string, file: CarriedFile | undefined, signal: AbortSignal | undefined): TaskFile | undefined =>
+    file === undefined ? undefined : carriedTaskFile(file, (ref, offset, length) => transcripts.filePart(sessionId, ref, offset, length, signal))
   // The wizard reads and clones a new project's remote with the token of the host's default profile (BTN-1541).
   const wizardGit = credentialedRemote(runRemoteGit, async (urls) => projectGitCredentials(ctx, undefined, urls))
   const wizardRemote = { git: wizardGit, read: remoteReader(wizardGit) }
@@ -619,11 +619,11 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       outside: (project) => outsideOf(ctx, project),
       outsideArchive: (project, after) => outsideArchiveOf(ctx, project, after),
     },
-    sessionRecord: (sessionId) => transcripts.record(sessionId),
-    transcript: (sessionId, after) => transcripts.feed(sessionId, after),
-    transcriptImage: async (sessionId, tool, index) => taskFileOf(sessionId, await transcripts.image(sessionId, tool, index)),
-    inboxFile: async (sessionId, name) => taskFileOf(sessionId, await transcripts.inboxFile(sessionId, name)),
-    sharedFile: async (sessionId, tool, index) => taskFileOf(sessionId, await transcripts.sharedFile(sessionId, tool, index)),
+    sessionRecord: (sessionId, signal) => transcripts.record(sessionId, signal),
+    transcript: (sessionId, after, signal) => transcripts.feed(sessionId, after, signal),
+    transcriptImage: async (sessionId, tool, index, signal) => taskFileOf(sessionId, await transcripts.image(sessionId, tool, index, signal), signal),
+    inboxFile: async (sessionId, name, signal) => taskFileOf(sessionId, await transcripts.inboxFile(sessionId, name, signal), signal),
+    sharedFile: async (sessionId, tool, index, signal) => taskFileOf(sessionId, await transcripts.sharedFile(sessionId, tool, index, signal), signal),
     checkpoint: async (sessionId) => {
       const run = handoffsOf(ctx.launches, sessionId)
       if (run === undefined) return undefined

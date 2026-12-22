@@ -40,9 +40,10 @@ export interface LiveSource {
   snapshot(): LiveSnapshot
   retryNow(): void
   command(name: string, body?: Record<string, unknown>): Promise<void>
-  session(sessionId: string): Promise<SessionRecord | null>
+  /** `signal` closes the request, here and in `transcript`: the hub then waits for the session's machine no more. */
+  session(sessionId: string, signal?: AbortSignal): Promise<SessionRecord | null>
   /** Lines of the whole transcript from index `after` on, and its last turn. */
-  transcript(sessionId: string, after: number): Promise<Feed | null>
+  transcript(sessionId: string, after: number, signal?: AbortSignal): Promise<Feed | null>
   /** Calls `listener` each time the service says the session's transcript changed; returns the unsubscribe. */
   onTranscript(sessionId: string, listener: () => void): () => void
   /** Calls `listener` each time a machine elsewhere joined, connected or went away (BTN-1056); returns the unsubscribe. */
@@ -99,8 +100,8 @@ export interface LiveDeps {
   showSignIn: () => void
   openEvents: () => EventStream
   sendCommand: (name: string, body: Record<string, unknown>) => Promise<void>
-  fetchSession: (sessionId: string) => Promise<SessionRecord | null>
-  fetchTranscript: (sessionId: string, after: number) => Promise<Feed | null>
+  fetchSession: (sessionId: string, signal?: AbortSignal) => Promise<SessionRecord | null>
+  fetchTranscript: (sessionId: string, after: number, signal?: AbortSignal) => Promise<Feed | null>
   fetchCheckpoint: (sessionId: string) => Promise<SessionCheckpoint | null>
   fetchTools: (project: string) => Promise<ToolsView | null>
   fetchCard: (task: string) => Promise<TaskCard | null>
@@ -173,12 +174,12 @@ export class LiveConnection implements LiveSource {
     await this.deps.sendCommand(name, body)
   }
 
-  session(sessionId: string): Promise<SessionRecord | null> {
-    return this.deps.fetchSession(sessionId)
+  session(sessionId: string, signal?: AbortSignal): Promise<SessionRecord | null> {
+    return this.deps.fetchSession(sessionId, signal)
   }
 
-  transcript(sessionId: string, after: number): Promise<Feed | null> {
-    return this.deps.fetchTranscript(sessionId, after)
+  transcript(sessionId: string, after: number, signal?: AbortSignal): Promise<Feed | null> {
+    return this.deps.fetchTranscript(sessionId, after, signal)
   }
 
   onTranscript(sessionId: string, listener: () => void): () => void {

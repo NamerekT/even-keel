@@ -34,7 +34,7 @@ import { builtinVocabulary, fakeAttach, fakeBuiltinCard, fakeBuiltinQuery, isBui
 import { addFakeReport, fakeExportQuery, withMovedRefs } from './fakeExport.js'
 import { fakeImportQuery } from './fakeImport.js'
 import { fakeBadgeCheck, fakeBadgeUrl, withFakeBadge } from './fakeBadge.js'
-import { fakeDeliverMail, fakeImageUrl, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, FAKE_UNSAVED_ASK } from './fakeChat.js'
+import { fakeDeliverMail, fakeImageUrl, fakeLateReads, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, FAKE_UNSAVED_ASK } from './fakeChat.js'
 import { fakeTools } from './fakeTools.js'
 import { fakePackages } from './fakePackages.js'
 import { fakeSecrets } from './fakeSecrets.js'
@@ -107,6 +107,7 @@ export function createFakeSource(search: string): LiveSource {
   const answer = () => new Promise((resolve) => setTimeout(resolve, delay ?? ANSWER_MS))
   // Stats turned off or never chosen answer as the service does, whatever `stats=` asks for.
   const statsMode = () => (current.state?.tally === 'off' ? TALLY_DISABLED : current.state?.tally === null ? TALLY_UNCHOSEN : params.get('stats'))
+  const lateReads = fakeLateReads(params.get('read'))
   let current: LiveSnapshot = {
     state: link === 'connecting' ? null : fakeState(huly, idle, contextTokens, launches, params.get('account'), params.get('limit'), params.get('usage')),
     link,
@@ -839,13 +840,15 @@ export function createFakeSource(search: string): LiveSource {
         }, DEVICE_MS)
       }
     },
-    session: async (sessionId) => {
+    session: async (sessionId, signal) => {
       await answer()
+      if (lateReads.fails(sessionId, 0, signal)) throw fail('machine.readLate', { seconds: 60 })
       // A project chat's session has no task record: its window names the chat's own account and model.
       return current.state === null || sessionId.includes('-chat-') || sessionId.includes('-archived-') ? null : fakeRecord(current.state, sessionId)
     },
-    transcript: async (sessionId, after) => {
+    transcript: async (sessionId, after, signal) => {
       await answer()
+      if (lateReads.fails(`${sessionId}/transcript`, after, signal)) throw fail('machine.readLate', { seconds: 60 })
       if (sessionId.endsWith('999')) return null
       const view = current.state?.sessions.find((each) => each.sessionId === sessionId)
       const turn = view?.lamp === 'working' ? { startedAt: turnStartedAt, tool: view.task === 'ABC-5' ? 'Bash npx vitest run src/chain' : null } : null
@@ -877,7 +880,7 @@ export function createFakeSource(search: string): LiveSource {
     imageUrl: (_sessionId, tool, index) => fakeImageUrl(tool, index),
     sentFileUrl: (_sessionId, name) => fakeSentFileUrl(name),
     // A guide frame may log no error, so under `content=en` the share's file the worktree took with it is still there.
-    sharedUrl: (_sessionId, tool, index) => fakeSharedUrl(tool, index, params.get('content') !== 'en'),
+    sharedUrl: (_sessionId, tool, index) => fakeSharedUrl(tool, index, params.get('content') === 'en' ? 'here' : params.get('read') === 'late' ? 'late' : 'gone'),
     badgeUrl: (project, theme, still) => fakeBadgeUrl(current.state, project, theme, still),
     tools: async (project) => {
       await answer()

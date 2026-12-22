@@ -1,10 +1,14 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type MouseEvent } from 'react'
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
+import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { Share } from '../../../src/sessions/share.js'
 import { t } from '../i18n/index.js'
+import { fetchText } from '../live/reads.js'
 import { SessionMarkdown } from '../ui/SessionMarkdown.js'
 import { Tipped } from '../ui/Tipped.js'
+import { pageDownloads } from './downloads.js'
 import { fileName } from './feedLine.js'
+import { ReadFailure } from './ReadFailure.js'
 import { Thumb } from './Thumbs.js'
 import { sharedKind, type TranscriptMedia } from './transcriptMedia.js'
 import './share.css'
@@ -48,32 +52,33 @@ export function ShareCard({ tool, share, url, media, onOpen }: Props) {
   )
 }
 
-/** A markdown file read by the page and rendered in place; a long one folds. */
+/** A markdown file read by the page and rendered in place; a long one folds. Only a 404 says that it is gone (EKR-237). */
 function SharedMarkdown({ name, url }: { name: string; url: string }) {
   const [text, setText] = useState<string | null | undefined>(undefined)
+  const [error, setError] = useState<Notice | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const bodyId = useId()
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
-    let alive = true
+    const reader = new AbortController()
     setText(undefined)
-    fetch(url)
-      .then((response) => (response.ok ? response.text() : null))
-      .catch(() => null)
-      .then((found) => {
-        if (alive) setText(found)
-      })
-    return () => {
-      alive = false
-    }
-  }, [url])
+    setError(null)
+    fetchText(url, reader.signal).then(
+      (found) => !reader.signal.aborted && setText(found),
+      (reason: unknown) => !reader.signal.aborted && setError(noticeOf(reason)),
+    )
+    return () => reader.abort()
+  }, [url, attempt])
 
   if (text === null) return <Gone name={name} />
   const long = text !== undefined && (text.split('\n').length > FOLD_LINES || text.length > FOLD_CHARS)
   return (
     <>
       <Download name={name} url={url} />
-      {text === undefined ? (
+      {error !== null ? (
+        <ReadFailure error={error} onRetry={() => setAttempt(attempt + 1)} />
+      ) : text === undefined ? (
         <span className="placeholder">{t.common.reading}</span>
       ) : long ? (
         <FoldBody id={bodyId} open={open} preview className="share__body">
@@ -94,12 +99,51 @@ function SharedMarkdown({ name, url }: { name: string; url: string }) {
   )
 }
 
-function Download({ name, url }: { name: string; url: string }) {
+/** How long "Already downloading" stays beside the link. */
+const HELD_MS = 4_000
+
+/** A link to a file, downloaded by the browser itself; a press while the file is under way starts no second one (`downloads.ts`). */
+export function Download({ name, url }: { name: string; url: string }) {
+  const [held, setHeld] = useState(0)
+
+  useEffect(() => {
+    if (held === 0) return
+    const timer = setTimeout(() => setHeld(0), HELD_MS)
+    return () => clearTimeout(timer)
+  }, [held])
+
+  const press = (event: MouseEvent<HTMLAnchorElement>) => {
+    // The fake's files are `data:` addresses.
+    if (!url.startsWith('/api/')) return
+    const first = pageDownloads.first(url)
+    if (first !== null) {
+      event.currentTarget.href = first
+      return
+    }
+    event.preventDefault()
+    void pageDownloads.again(url).then((next) => {
+      if (next === null) setHeld((presses) => presses + 1)
+      else startDownload(next, name)
+    })
+  }
+
   return (
-    <a className="chat__file share__file" href={url} download={name} aria-label={t.session.chat.share.download(name)}>
-      📎 {name}
-    </a>
+    <span className="share__download">
+      <a className="chat__file share__file" href={url} download={name} aria-label={t.session.chat.share.download(name)} onClick={press}>
+        📎 {name}
+      </a>
+      <span className="share__held" role="status">
+        {held > 0 && t.session.chat.share.already}
+      </span>
+    </span>
   )
+}
+
+function startDownload(url: string, name: string) {
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
 }
 
 /**

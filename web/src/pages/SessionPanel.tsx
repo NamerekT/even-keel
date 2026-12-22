@@ -6,7 +6,7 @@ import type { LimitHold } from '../../../src/chain/relay.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { TURN_HANG_MS, TURN_RESTART_MS, shownSilence, type SilentRestart } from '../../../src/sessions/silence.js'
 import type { ContextScale, SessionRecord, SessionView } from '../../../src/state.js'
-import type { Notice } from '../../../src/notice/notice.js'
+import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { formatClock, formatFullTime, formatLineTime, formatMoment, formatQuiet, formatStamp, minuteMarks } from '../format.js'
 import { localized, say, t } from '../i18n/index.js'
 import { completionTasks, landingTasks, needsReply, quietTasks } from '../completion.js'
@@ -34,6 +34,7 @@ import { feedParts } from './feedLine.js'
 import { backgroundTip, sessionStatus } from './sessionStatus.js'
 import { LimitNotice } from './LimitNotice.js'
 import { NoticeFixButton } from './FixButtons.js'
+import { ReadFailure } from './ReadFailure.js'
 import { spentHeld, type LimitRefusal } from './limitMessages.js'
 import { CacheFact, ContextFact, ModelFact, TipValue, TokensFact } from './SessionFacts.js'
 import { useTaskHistory } from './taskHistory.js'
@@ -459,18 +460,20 @@ function SessionBody({ session, limit, refusal = null, scale, task, onChat }: Se
 function RecordFeed({ sessionId, account, task, onChat }: { sessionId: string; account: string | null; task: WindowTask; onChat: (() => void) | undefined }) {
   const { session } = useLive()
   const [lines, setLines] = useState<FeedLine[] | null>(null)
+  const [error, setError] = useState<Notice | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    let alive = true
-    session(sessionId).then(
-      (found) => alive && setLines(found?.feed ?? []),
-      () => alive && setLines([]),
+    const reader = new AbortController()
+    setError(null)
+    session(sessionId, reader.signal).then(
+      (found) => !reader.signal.aborted && setLines(found?.feed ?? []),
+      (reason: unknown) => !reader.signal.aborted && setError(noticeOf(reason)),
     )
-    return () => {
-      alive = false
-    }
-  }, [sessionId])
+    return () => reader.abort()
+  }, [sessionId, attempt])
 
+  if (error !== null) return <ReadFailure error={error} onRetry={() => setAttempt(attempt + 1)} />
   return (
     <Loading busy={lines === null} label={t.common.reading}>
       {lines !== null && <Feed lines={lines} sessionId={sessionId} account={account} live={false} task={task} onChat={onChat} />}
@@ -605,7 +608,8 @@ function SessionWindow({ row, live, scale, task, onClose }: { row: TaskSession; 
   const dialogRef = useRef<HTMLDialogElement>(null)
   const backdrop = useBackdropClose(dialogRef, () => dialogRef.current?.close())
   const [record, setRecord] = useState<SessionRecord | null | undefined>(undefined)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Notice | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     dialogRef.current?.showModal()
@@ -614,25 +618,26 @@ function SessionWindow({ row, live, scale, task, onClose }: { row: TaskSession; 
   // A resume's copy opened before its transcript is written: read again for a while, not "not found" for good (EKR-238).
   const copy = state?.sessions.some((each) => each.sessionId === row.sessionId && each.copyOf !== undefined) === true
   useEffect(() => {
-    let alive = true
+    const reader = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
+    setError(null)
     const until = Date.now() + COPY_WAIT_MS
     const read = () => {
-      session(row.sessionId).then(
+      session(row.sessionId, reader.signal).then(
         (found) => {
-          if (!alive) return
+          if (reader.signal.aborted) return
           if (found === null && copy && Date.now() < until) timer = setTimeout(read, COPY_POLL_MS)
           else setRecord(found)
         },
-        (reason: unknown) => alive && setError(reason instanceof Error ? reason.message : String(reason)),
+        (reason: unknown) => !reader.signal.aborted && setError(noticeOf(reason)),
       )
     }
     read()
     return () => {
-      alive = false
+      reader.abort()
       clearTimeout(timer)
     }
-  }, [row.sessionId])
+  }, [row.sessionId, attempt])
 
   const started = record?.startedAt ?? row.at
   const last = record?.lastActivityAt ?? null
@@ -660,7 +665,7 @@ function SessionWindow({ row, live, scale, task, onClose }: { row: TaskSession; 
             <CloseIcon />
           </button>
         </header>
-        {error !== null && <p className="notice notice--error">{error}</p>}
+        {error !== null && <ReadFailure error={error} onRetry={() => setAttempt(attempt + 1)} />}
         <Loading busy={error === null && record === undefined} label={t.common.reading} fit="fill">
           {record === null && <p className="placeholder">{t.session.notFound}</p>}
           {record !== null && record !== undefined && (

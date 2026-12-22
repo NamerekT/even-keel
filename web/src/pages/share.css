@@ -37,6 +37,22 @@
   text-decoration: none;
 }
 
+.share__download {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+}
+
+.share__held {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.share__held:not(:empty) {
+  margin-left: var(--space-8);
+}
+
 .share__file:hover {
   text-decoration: underline;
 }

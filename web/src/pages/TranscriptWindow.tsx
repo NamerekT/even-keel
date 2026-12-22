@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { ReviewView } from '../../../src/chain/dispatcher.js'
 import type { Ask } from '../../../src/sessions/ask.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
+import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { FeedLine, Turn } from '../../../src/sessions/transcript.js'
 import { isOwnName } from '../../../src/chain/fix.js'
 import type { ContextScale, SessionView } from '../../../src/state.js'
@@ -41,6 +42,7 @@ import { isAgentText, turnEnds } from './turnEnds.js'
 import { turnPhase, turnSession, type TurnFacts } from './turnPhase.js'
 import { useFileDrop } from './useFileDrop.js'
 import { NoticeFixButton } from './FixButtons.js'
+import { ReadFailure } from './ReadFailure.js'
 import './transcript.css'
 
 const POLL_MS = 5_000
@@ -176,7 +178,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // The session `lines` were read of: right after a handoff they are still the old session's for a render.
   const [readFor, setReadFor] = useState<string | null>(null)
   const [turn, setTurn] = useState<Turn | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Notice | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const [sent, setSent] = useState<SentLine[]>(() => initialPrompt === undefined ? [] : [{ id: 0, line: initialPrompt, after: 0, midTurn: false, first: true }])
   const sentCount = useRef(sent.length)
   // The picture on view by its key in `media.keys`, not its place: the list is built again as the message is delivered.
@@ -307,6 +310,12 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     if (viewing !== null && all != null && viewed < 0) setViewing(null)
   }, [viewing, all, viewed])
 
+  // Retry closes a read still waiting, such as the poll's: one more of the same would only queue behind it.
+  const retry = () => {
+    setError(null)
+    setAttempt(attempt + 1)
+  }
+
   // Delivering an answer stops the session for a while: the lines read so far stay, reading goes on from them.
   // A live transcript is read when the service says its file changed; the poll only covers a missed word.
   useEffect(() => {
@@ -315,6 +324,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       return
     }
     let alive = true
+    const reader = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
     let reading = false
     let again = false
@@ -328,7 +338,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       clearTimeout(timer)
       const from = count.current
       try {
-        const found = await transcript(sessionId, from)
+        const found = await transcript(sessionId, from, reader.signal)
         if (!alive) return
         setError(null)
         setTurn(found?.turn ?? null)
@@ -358,7 +368,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         if (queued?.length) setSent(now => observeMessages(now, [], queued))
         if (!waits || copying.current === null) setReadFor(sessionId)
       } catch (reason) {
-        if (alive) setError(reason instanceof Error ? reason.message : String(reason))
+        if (alive) setError(noticeOf(reason))
       }
       reading = false
       if (!alive) return
@@ -372,10 +382,11 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     void read()
     return () => {
       alive = false
+      reader.abort()
       clearTimeout(timer)
       off?.()
     }
-  }, [sessionId, live])
+  }, [sessionId, live, attempt])
 
   useLayoutEffect(pin, [lines, sent, listed])
 
@@ -490,7 +501,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             </button>
           </header>
           {lead}
-          {error !== null && <p className="notice notice--error">{error}</p>}
+          {error !== null && <ReadFailure error={error} onRetry={retry} />}
           {handing.phase !== 'done' && handing.last !== null && (
             <div className="transcript__handover">
               {handing.last.message !== null && (

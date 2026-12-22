@@ -414,15 +414,16 @@ export interface ServerDeps {
     /** The closed ones an excluding label or a left-out milestone kept out, past `after` (BTN-1673). */
     outsideArchive?(project: string, after: string | null): Promise<unknown>
   }
-  sessionRecord: (sessionId: string) => Promise<unknown>
+  /** This read and the four below let go of the machine once `signal` says that the browser closed the request (EKR-237). */
+  sessionRecord: (sessionId: string, signal?: AbortSignal) => Promise<unknown>
   /** Lines of the whole transcript from index `after` on, and its last turn. */
-  transcript: (sessionId: string, after: number) => Promise<unknown>
+  transcript: (sessionId: string, after: number, signal?: AbortSignal) => Promise<unknown>
   /** Picture `index` of the result of call `tool` in the session's transcript; `undefined` — none. */
-  transcriptImage: (sessionId: string, tool: string, index: number) => Promise<TaskFile | undefined>
+  transcriptImage: (sessionId: string, tool: string, index: number, signal?: AbortSignal) => Promise<TaskFile | undefined>
   /** A file the user sent the session, by its name; `undefined` — the transcript names no such file or it is gone. */
-  inboxFile: (sessionId: string, name: string) => Promise<TaskFile | undefined>
+  inboxFile: (sessionId: string, name: string, signal?: AbortSignal) => Promise<TaskFile | undefined>
   /** File `index` the session sent the user by call `tool` (`SendUserFile`); `undefined` — no such file, outside its folders, or gone. */
-  sharedFile: (sessionId: string, tool: string, index: number) => Promise<TaskFile | undefined>
+  sharedFile: (sessionId: string, tool: string, index: number, signal?: AbortSignal) => Promise<TaskFile | undefined>
   /** For the agent-bridge hook; `undefined` for a session the chain did not start. */
   checkpoint: (sessionId: string) => Promise<SessionCheckpoint | undefined>
   /** For the checkpoint mark hook: the note the turn wrote near its end (`noteWritten`), `null` — none; `undefined` as above. */

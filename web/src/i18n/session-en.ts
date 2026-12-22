@@ -212,6 +212,7 @@ export const sessionEn = {
     share: {
       title: 'Files from the session',
       download: (name: string) => `Download ${name}`,
+      already: 'Already downloading',
       goneTip: 'The file is no longer there: it was deleted, or its worktree was cleaned up',
     },
     waiting: 'The session waits for a reply — open the chat',
