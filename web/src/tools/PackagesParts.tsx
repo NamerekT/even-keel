@@ -148,11 +148,16 @@ interface LineProps {
   children: () => ReactNode
 }
 
-/** One package on one line, what it is for muted under it: its name never pushes the controls onto a second one. */
+/**
+ * One package on one line, what it is for muted under it: its name never pushes the controls onto a second one.
+ * On a phone the state is a line of its own, which an install brings or takes away: the row glides to its new height.
+ */
 export function PackageLine({ pkg, about, id, open, onToggle, alert = false, aside, children }: LineProps) {
+  const main = useRef<HTMLDivElement>(null)
+  useHeightGlide(main, [pkg.version, pkg.latest, pkg.installed, pkg.installing, pkg.error !== null, pkg.removed, pkg.unpinned.length].join(' '))
   return (
     <li id={id} className={pkg.removed ? 'packages__line packages__line--removed' : 'packages__line'}>
-      <div className="packages__line-main">
+      <div ref={main} className="packages__line-main">
         <FoldToggle className="packages__name" aria-controls={`${id}-details`} aria-expanded={open} aria-label={t.packages.details(pkg.name)} onClick={onToggle}>
           {alert && <span className="lamp lamp--error" role="img" aria-label={t.packages.problemsLabel} />}
           <code className="packages__name-text">{shortName(pkg)}</code>

@@ -24,6 +24,9 @@ import { Status } from './TrackerFields.js'
 import { trustTexts } from '../i18n/trust.js'
 import { heldAnswer } from './wizard.js'
 
+/** Not `autoFocus`: its scroll into view cancels the place the browser's Back returns to. */
+const focusInPlace = (field: HTMLElement | null) => field?.focus({ preventScroll: true })
+
 /**
  * "Make it a repository" under a folder without one, "Make the first commit" under a repository without commits
  * (BTN-731): the service makes the draft's branch born, and the folder is checked again.
@@ -169,7 +172,7 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
             className="settings__text settings__text--mono"
             autoComplete="off"
             spellCheck={false}
-            autoFocus
+            ref={focusInPlace}
             value={fields.target}
             placeholder={t.creation.targetPlaceholder(away?.os?.split(' ')[0] ?? state.platform)}
             aria-invalid={(refusal !== null && !folderRefusal && !stale) || undefined}

@@ -18,6 +18,8 @@ const BRANCHES: BranchChoice[] = [
   { name: 'release/v1', remote: 'origin' },
 ]
 const KEY = /^[A-Z][A-Z0-9_]{0,4}$/
+/** The `fresh` repositories given their first commit by the wizard's button (`git/init`). */
+const born = new Set<string>()
 
 /** The main machine elsewhere the wizard's field is read on: its system, the folder a name goes into, the refusal of a path in none of its folders. */
 export interface FakePlaceOf {
@@ -78,7 +80,7 @@ export function fakeCheck(state: EvenKeelState, draft: ProjectDraft, mode: strin
   if (path.includes('nope')) {
     return { repo: { ...none, notice: notice('wizard.notRepo', { path }, { detail: 'fatal: not a git repository' }) }, entry: null, yields: [], tracker: null, trusted: null, ...host }
   }
-  if (path.includes('fresh')) return { repo: { ...none, root: path.replace(/\\/g, '/'), notice: notice('wizard.noCommits', {}) }, entry: null, yields: [], tracker: null, trusted: null, ...host }
+  if (path.includes('fresh') && !born.has(path)) return { repo: { ...none, root: path.replace(/\\/g, '/'), notice: notice('wizard.noCommits', {}) }, entry: null, yields: [], tracker: null, trusted: null, ...host }
   const root = path.replace(/\\/g, '/').replace(/\/+$/, '')
   const current = root.includes('master') ? 'master' : 'main'
   const suggested = draft.tracker === 'github' ? `octo-org/${root.split('/').pop()}` : null
@@ -177,6 +179,10 @@ function losesIdentity(state: EvenKeelState): boolean {
 
 /** `project/add` puts the draft in as the service would, `project/remove` refuses a project whose chain runs. */
 export function fakeProjectCommand(state: EvenKeelState, name: string, body: Record<string, unknown>): EvenKeelState | null {
+  if (name === 'git/init') {
+    born.add(String(body.repo))
+    return state
+  }
   if (name === 'project/add') {
     if (losesIdentity(state)) {
       // The service's own read of the field refuses, and the wizard's check after it sees git without them.

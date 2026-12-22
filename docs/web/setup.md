@@ -76,7 +76,9 @@ BTN-346, `WizardFrame` and `WizardFoot` in `web/src/pages/WizardFrame.tsx`, `wiz
 - Under the line the step is one card with its title and its foot: "← Back" at the left, at the right the primary button named after the next step ("Next: Tracker →").
 - An optional step (`OPTIONAL_STEPS`: Git, Tracker, Stats) has "Skip for now" instead when there is nothing to go on with — Git held (not on Quick's line), the tracker without a profile, the stats (to the project wizard; not offered once there is a project, whose `/` would send back to the stats).
 - Enter presses the primary button unless the focus is on a control or a link or a dialog is open.
-- Motion (a step sliding in, choice cards rising, `--motion-appear`) is off with reduced motion. On a narrow screen the dots lose their labels and the current step's name stands under the line.
+- Motion (a step sliding in, from the right on the way forward and from the left on the way back, choice cards rising, `--motion-appear`) is off with reduced motion.
+- A step opens at its head (`useTopOnSwitch`), the project wizard after the last one too: that move replaces the address, which `PageTop` leaves alone. The browser's Back keeps its own place (`hold`).
+- On a wide screen a step without its fact keeps the fact's line, so the card stands at one height whichever step is open. On a narrow screen the dots lose their labels and the current step's name stands under the line.
 - A dot is the shared `StepDot` (`DotMark`): the line's done/current/future, and the project wizard's card dots, which add passed (green with a check) and failed (red with "!").
 
 ## Where the setup stopped

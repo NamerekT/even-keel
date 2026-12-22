@@ -201,6 +201,13 @@
   gap: 8px;
   min-height: 40px;
   padding: 4px 12px;
+  transition: height var(--motion-appear) ease-out;
+}
+
+/* Its lines keep their places while the height glides past them. */
+.packages__line-main[data-gliding] {
+  align-content: start;
+  overflow-y: clip;
 }
 
 /* What the package is for: a line of its own under the name, starting where the name's text does. */
