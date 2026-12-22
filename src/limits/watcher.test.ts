@@ -98,20 +98,75 @@ describe('LimitsWatcher', () => {
     expect(asked).toEqual(['global'])
   })
 
-  it('shows a failed /usage call only when the next poll fails too', async () => {
-    const { watcher, errors, poll } = watcherOf([failing, failing])
-    await poll()
-    expect(watcher.usage('global').state).toBe('waiting')
-    expect(errors).toEqual([expect.stringContaining('retrying at the next poll: exit code 1 / network down')])
-    await poll()
-    expect(watcher.usage('global').state).toBe('unread')
-    expect(watcher.usage('global').reason?.detail).toBe('exit code 1 / network down')
-  })
+  describe('when the /usage calls fail (BTN-2285)', () => {
+    const START = Date.parse('2026-12-22T20:35:14Z')
+    const MINUTE = 60_000
 
-  it('forgets a failed call once a poll answers', async () => {
-    const { watcher, poll } = watcherOf([() => LIMITS, failing, () => LIMITS, failing])
-    for (let i = 0; i < 4; i++) await poll()
-    expect(watcher.usage('global').state).toBe('ok')
+    beforeEach(() => {
+      vi.useRealTimers()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: START })
+    })
+
+    it('keeps two failures within one short outage to the log', async () => {
+      const { watcher, errors, poll } = watcherOf([() => LIMITS, failing, failing])
+      await poll()
+      await poll()
+      vi.setSystemTime(START + 37_000)
+      await poll()
+      expect(watcher.usage('global').state).toBe('ok')
+      expect(errors).toHaveLength(2)
+      expect(errors[1]).toContain('retrying at the next poll: exit code 1 / network down')
+    })
+
+    it('shows the failure once the calls have failed for 15 minutes', async () => {
+      const { watcher, poll } = watcherOf([failing, failing, failing])
+      await poll()
+      vi.setSystemTime(START + 15 * MINUTE - 1)
+      await poll()
+      expect(watcher.usage('global').state).toBe('waiting')
+      vi.setSystemTime(START + 15 * MINUTE)
+      await poll()
+      expect(watcher.usage('global').state).toBe('unread')
+      expect(watcher.usage('global').reason?.detail).toBe('exit code 1 / network down')
+    })
+
+    it('counts the 15 minutes anew after a poll that answers', async () => {
+      const { watcher, poll } = watcherOf([failing, () => LIMITS, failing, failing])
+      await poll()
+      vi.setSystemTime(START + 10 * MINUTE)
+      await poll()
+      vi.setSystemTime(START + 20 * MINUTE)
+      await poll()
+      expect(watcher.usage('global').state).toBe('ok')
+      vi.setSystemTime(START + 35 * MINUTE)
+      await poll()
+      expect(watcher.usage('global').state).toBe('unread')
+    })
+
+    it('counts the 15 minutes anew once another machine has polled the account', async () => {
+      const { watcher, poll } = watcherOf([failing, failing])
+      await poll()
+      watcher.plan({ skip: ['global'] })
+      watcher.plan({ skip: [] })
+      vi.setSystemTime(START + 60 * MINUTE)
+      await poll()
+      expect(watcher.usage('global').state).toBe('waiting')
+    })
+
+    it('shows an answer that cannot be read at once', async () => {
+      const { watcher, poll } = watcherOf([() => ({ kind: 'unknown', reason: { code: 'usage.noSession', params: {} } })])
+      await poll()
+      expect(watcher.usage('global')).toMatchObject({ state: 'unread', reason: { code: 'usage.noSession' } })
+    })
+
+    it('counts the account read once its polls have failed for 15 minutes, so a chain does not wait for ever', async () => {
+      const { watcher, poll } = watcherOf([failing, failing])
+      await poll()
+      expect(watcher.unread('global')).toBe(true)
+      vi.setSystemTime(START + 15 * MINUTE)
+      await poll()
+      expect(watcher.unread('global')).toBe(false)
+    })
   })
 
   it('does not ask /usage while the network is down, and asks again soon after', async () => {
@@ -144,13 +199,6 @@ describe('LimitsWatcher', () => {
     const due = Date.parse(watcher.nextPoll()!) - Date.now()
     expect(due).toBeGreaterThan(290_000)
     expect(due).toBeLessThanOrEqual(300_000)
-  })
-
-  it('counts the account read once its polls keep failing, so a chain does not wait for ever', async () => {
-    const { watcher, poll } = watcherOf([failing, failing])
-    await poll()
-    await poll()
-    expect(watcher.unread('global')).toBe(false)
   })
 
   it('does not count unread an account that is never polled', () => {
