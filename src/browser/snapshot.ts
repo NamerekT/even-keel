@@ -27,6 +27,7 @@ export interface PageChanges {
 }
 
 const FIELDS = new Set(['textbox', 'searchbox', 'spinbutton', 'combobox', 'slider'])
+const LABELLED = new Set([...FIELDS, 'checkbox', 'radio', 'switch'])
 const CONTROLS = new Set([...FIELDS, 'button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'treeitem', 'listbox'])
 /** Named so that a session can ask for one part of the page. */
 const PLACES = new Set(['dialog', 'alertdialog', 'alert', 'status', 'form', 'table', 'grid', 'navigation', 'main', 'search', 'iframe'])
@@ -128,10 +129,19 @@ export function linesOf(nodes: AriaNode[], options: { urls?: boolean; whole?: bo
       const own = [node.name, node.text].filter((each) => !known(each)).join(': ')
       if (own !== '') put(node, own)
     }
-    node.children.forEach((each) => walk(each, `${said} ${node.name}`))
+    unlabelled(node.children).forEach((each) => walk(each, `${said} ${node.name}`))
   }
-  nodes.forEach((node) => walk(node, ''))
+  unlabelled(nodes).forEach((node) => walk(node, ''))
   return lines
+}
+
+/** Without the text of a label right beside its field: the field's line has it as the name. */
+function unlabelled(nodes: AriaNode[]): AriaNode[] {
+  const labels = (node: AriaNode | undefined, text: string) => node !== undefined && LABELLED.has(node.role) && node.name === text
+  return nodes.filter((node, index) => {
+    const text = node.children.length === 0 && node.name === '' && !node.pointer && (node.role === 'text' || node.role === 'generic') ? node.text : ''
+    return text === '' || !(labels(nodes[index - 1], text) || labels(nodes[index + 1], text))
+  })
 }
 
 function controlText(node: AriaNode, name: string, urls: boolean): string {

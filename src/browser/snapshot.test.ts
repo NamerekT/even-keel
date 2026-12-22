@@ -41,7 +41,6 @@ describe('the short list of a page', () => {
       'e3 navigation',
       'e6 link "Home"',
       `e8 link "It's \\"quoted\\": yes"`,
-      'Email',
       'e10 textbox "Email" = "a: b"',
       'e13 button "Save: now" [disabled]',
       'Some text: here',
@@ -70,7 +69,11 @@ describe('the short list of a page', () => {
     const lines = linesOf(parseSnapshot(PAGE))
     const text = listed(lines, 60)
     expect(text.split('\n').slice(0, 2)).toEqual(['e2 heading "Hi: there"', 'e3 navigation'])
-    expect(text).toMatch(/13 more lines not shown/)
+    expect(text).toMatch(/12 more lines not shown/)
+  })
+
+  it('leaves out the text of a label beside its field, not a text of its own', () => {
+    expect(texts('- text: Q\n- textbox "Q" [ref=e1]\n- checkbox "Agree" [ref=e2]\n- text: Agree\n- text: Agree to all')).toEqual(['e1 textbox "Q"', 'e2 checkbox "Agree"', 'Agree to all'])
   })
 })
 

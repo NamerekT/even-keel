@@ -1,0 +1,45 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { engineIn } from './engine.js'
+
+function browsersDir(): string {
+  const named = process.env.PLAYWRIGHT_BROWSERS_PATH
+  if (named !== undefined && named !== '') return named
+  if (process.platform === 'win32') return join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'ms-playwright')
+  return process.platform === 'darwin' ? join(homedir(), 'Library', 'Caches', 'ms-playwright') : join(homedir(), '.cache', 'ms-playwright')
+}
+
+/**
+ * The real headless shell the browser's tests run on: `npx playwright-core install chromium-headless-shell`. CI has to
+ * have it, a workstation without it skips them.
+ */
+export function testEngine(): string | undefined {
+  const found = engineIn(browsersDir())
+  if (found === undefined && process.env.CI) throw new Error(`no headless shell in ${browsersDir()}: run npx playwright-core install chromium-headless-shell`)
+  return found
+}
+
+export interface Site {
+  origin: string
+  close(): Promise<void>
+}
+
+/** A local site of whole pages by their path; an unknown path is a 404. */
+export async function site(pages: Record<string, string | ((req: IncomingMessage, res: ServerResponse) => void)>): Promise<Site> {
+  const server = createServer((req, res) => {
+    const page = pages[new URL(req.url ?? '/', 'http://localhost').pathname]
+    if (typeof page === 'function') return page(req, res)
+    res.writeHead(page === undefined ? 404 : 200, { 'content-type': 'text/html; charset=utf-8' }).end(page ?? 'nothing here')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  return {
+    origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => resolve())
+        server.closeAllConnections()
+      }),
+  }
+}
