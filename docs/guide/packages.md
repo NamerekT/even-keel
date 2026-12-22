@@ -87,7 +87,7 @@ The `secrets` package lets a session ask you for an API key, a password or a cod
 
 ## The `browser` package
 
-The `browser` package gives a session a browser with no window on the machine it runs on: the session opens the page it works on, presses, types, reads what changed and takes a picture of it ([how it works](../browser.md)). It is off until you turn it on for a project or a chat.
+The `browser` package gives a session a browser with no window on the machine it runs on: the session opens the page it works on, presses, types, reads what changed and takes a picture of it ([how it works](../browser.md)). It can also check an animation frame by frame and take one page in several sizes, themes and languages as one picture. It is off until you turn it on for a project or a chat.
 
 - **The browser is downloaded once to each machine**, about 130 MB, after you turn the package on. Until it is there the package's row says so; the chain does not wait for it, and a session that calls the browser is told to try again.
 - **On Linux it needs system libraries.** Where they are missing, the row names the command to run on that machine; it needs `sudo`. The Docker image has them.

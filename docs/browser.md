@@ -1,6 +1,6 @@
 # The browser of the sessions (BTN-2207, `src/browser/`)
 
-The `browser` package gives a session a headless Chromium on its own machine and six tools to open a page, act on it and read what changed. The page of Even Keel shows nothing of it yet but what keeps the browser from starting. How a person's page gets a tab's live picture and types into it: [browser/live.md](browser/live.md).
+The `browser` package gives a session a headless Chromium on its own machine and eight tools to open a page, act on it, read what changed and see how it looks and moves. The page of Even Keel shows nothing of it yet but what keeps the browser from starting. How a person's page gets a tab's live picture and types into it: [browser/live.md](browser/live.md). A movement as a sheet of frames and one address in many cases: [browser/motion.md](browser/motion.md).
 
 ## Why
 
@@ -16,7 +16,7 @@ One scenario on 2026-12-22, Linux, `playwright-core` 1.64.1: a page with a menu 
 | these tools, a step a call | 8 | 4,440 |
 | these tools, all the steps in one `tab_act` | 2 | 3,676 |
 
-The list of the opened page is 3,459 characters of it, against 12,122 of the tree; the answer to the whole batch is 217. The descriptions of the six tools are 2,974 characters. The tree of the fourth step held the typed password.
+The list of the opened page is 3,459 characters of it, against 12,122 of the tree; the answer to the whole batch is 217. The descriptions of the eight tools are 4,847 characters, 1,871 of them for `tab_motion` and `tab_grid`. The tree of the fourth step held the typed password.
 
 ## The package
 
@@ -41,9 +41,9 @@ Seen on 2026-12-22 in an image of this build, as its user `node`: the engine dow
 
 ## The processes
 
-`Browsers` (`host.ts`) keeps one browser a project, started by the first call that opens a tab.
+`Browsers` (`host.ts`) keeps one browser a project, started by the first call that opens a tab or takes a grid. The cases of a grid are contexts beside the project's own, closed with the call ([browser/motion.md](browser/motion.md)).
 
-- **It closes** with its last tab. A tab closes after 15 minutes without a call (`IDLE_MS`), when its session has ended (`liveCallers`: missing from two looks 30 s apart, since one look may fall into a restart of the session) and by `tab_close`.
+- **It closes** with its last tab, after a grid with none open too. A tab closes after 15 minutes without a call (`IDLE_MS`), when its session has ended (`liveCallers`: missing from two looks 30 s apart, since one look may fall into a restart of the session) and by `tab_close`.
 - **With the service.** `Packages.close()` closes every browser; one that does not close in 5 s is killed with everything under it (`killBrowser`: `taskkill /T` on Windows, the descendants elsewhere). A service that was killed leaves nobody to do so: Chromium quits when its pipe to the service breaks, and for one that did not, the pid and start time in `state/browser/running/` let the next start end it, only on a sure match of both. A download at work is ended too.
 - **The sandbox.** The first launch asks for Chromium's own; where the system refuses it (a container, a Linux that forbids unprivileged user namespaces) the browser runs without it, and the log says so once. A page then has only the renderer's own limits between it and the service's user: a session should open what it works on, not the open web.
 - **The environment** is `sessionBase`, without the credentials of the service.
@@ -63,6 +63,8 @@ Seen on 2026-12-22 in an image of this build, as its user `node`: the engine dow
 | `tab_act` | what up to 20 steps changed; at most 3,000 characters |
 | `tab_look` | the list again, with `find` only the lines with all the words, with `in` only one element's inside |
 | `tab_shot` | a JPEG of the visible part, one element (`on`) or the whole page (`full`) |
+| `tab_motion` | one movement as a sheet of frames and its missed frames, layout shifts and what did not end ([browser/motion.md](browser/motion.md)) |
+| `tab_grid` | one address in up to 12 cases of size, theme, language, reduced motion and sign-in on a sheet or a few, a line for each case with something wrong |
 | `tab_list`, `tab_close` | the caller's tabs, at most 8 (`TABS_EACH`) |
 
 - **The steps** (`steps.ts`): `click`, `type`, `press`, `select`, `scroll`, `hover`, `wait`, `back`, `reload`. A batch is checked whole before its first step. It stops at the first that fails: the answer says which, why, how many were done and how many were not, and still tells what changed.

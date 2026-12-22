@@ -3,11 +3,14 @@ import { join } from 'node:path'
 import type { BrowserContext, Page } from 'playwright-core'
 import { fail, type Notice } from '../notice/notice.js'
 import { BrowserEngine, BrowserRefused, STOPPING } from './engine.js'
+import { gridOf, type Grid, type GridAsk } from './grid.js'
 import { Hidden } from './hidden.js'
 import { killBrowser, RunningBrowsers } from './left.js'
 import type { TabChannel, TabSink } from './live.js'
+import type { Motion, MotionAsk } from './motion.js'
 import type { Step } from './steps.js'
 import { addressOf, Tab, type Look, type Shot } from './tab.js'
+import { within } from './wait.js'
 import { watchPage } from './watch.js'
 
 export const TABS_EACH = 8
@@ -23,6 +26,8 @@ const ENGINE_WAIT_MS = 40_000
 const VIEWPORT = { width: 1280, height: 800 }
 const COOKIES_FILE = 'session-cookies.json'
 const PROJECT = /^[\w-]+$/
+/** The turn of a caller's grids; no tab can have this name. */
+const GRID = '(grid)'
 const NAME = /^[\p{L}\p{N}._-]{1,40}$/u
 
 /** Whose tabs a call sees: a task's sessions, or a project chat's. */
@@ -127,6 +132,19 @@ export class Browsers {
 
   shot(caller: Caller, name: string, options: { on?: string; full?: boolean }): Promise<Shot> {
     return this.on(caller, name, (tab) => tab.shot(options))
+  }
+
+  motion(caller: Caller, name: string, ask: MotionAsk): Promise<Motion> {
+    return this.on(caller, name, (tab) => tab.motion(ask))
+  }
+
+  /** One address in many cases, in contexts of their own beside the caller's tabs. */
+  async grid(caller: Caller, ask: GridAsk): Promise<Grid> {
+    const url = addressOf(ask.url)
+    return this.inTurn(caller, GRID, async () => {
+      const browser = await this.browserOf(caller.project)
+      return gridOf(browser.context, browser.hidden, { ...ask, url })
+    })
   }
 
   /** The caller's tabs, one line each. */
@@ -248,8 +266,12 @@ export class Browsers {
   }
 
   private async turn<T>(caller: Caller, name: string, work: (owner: string) => Promise<T>): Promise<T> {
-    const owner = ownerOf(caller)
     if (!NAME.test(name)) throw new BrowserRefused('a tab name is up to 40 letters, digits, dots, dashes and underscores')
+    return this.inTurn(caller, name, work)
+  }
+
+  private async inTurn<T>(caller: Caller, name: string, work: (owner: string) => Promise<T>): Promise<T> {
+    const owner = ownerOf(caller)
     const whose = `${caller.project}/${owner}`
     const key = `${whose}/${name}`
     this.calls.set(whose, (this.calls.get(whose) ?? 0) + 1)
@@ -460,10 +482,4 @@ function readCookies(file: string): Cookies {
 
 function definedOnly(env: NodeJS.ProcessEnv): Record<string, string> {
   return Object.fromEntries(Object.entries(env).filter((each): each is [string, string] => each[1] !== undefined))
-}
-
-function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
-  let timer: NodeJS.Timeout | undefined
-  const late = new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), ms)))
-  return Promise.race([work, late]).finally(() => clearTimeout(timer))
 }

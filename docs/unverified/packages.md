@@ -59,9 +59,9 @@ To check, on the bench hub: with `huly` or `github` not in the catalog, turn it 
 
 ## The sessions' browser under a service and on macOS (BTN-2207)
 
-The `browser` package starts a headless Chromium on the session's machine (`docs/browser.md`). Its tests run on the real headless shell on Linux, and CI runs them on macOS too, from a plain process, not under a service; on Windows they pass from a terminal. Assumed: the browser starts under the Windows service (session 0) and under launchd; Chromium quits by itself when the service is killed with `Process.Kill()`, since its pipe to the service breaks, and what stays is ended by the next start through `state/browser/running/`; the page's row shows the download and clears once the engine is there; a session of each agent sees the tools and uses them.
+The `browser` package starts a headless Chromium on the session's machine (`docs/browser.md`). Its tests run on the real headless shell on Linux, and CI runs them on macOS too, from a plain process, not under a service; on Windows they pass from a terminal. Assumed: the browser starts under the Windows service (session 0) and under launchd; Chromium quits by itself when the service is killed with `Process.Kill()`, since its pipe to the service breaks, and what stays is ended by the next start through `state/browser/running/`; the page's row shows the download and clears once the engine is there; a session of each agent sees the tools and uses them, `tab_motion` and `tab_grid` (`docs/browser/motion.md`) with their sheets too, whose text a model can read.
 
-To check, on the bench hub: turn `browser` on in one project, watch its row until the download is over, and have a task open its dev server's page, fill a form and take a picture; restart the service in the middle, on Windows by killing it, and look for processes of the headless shell left behind.
+To check, on the bench hub: turn `browser` on in one project, watch its row until the download is over, and have a task open its dev server's page, fill a form, take a picture, a sheet of an animation and a grid of six cases; restart the service in the middle, on Windows by killing it, and look for processes of the headless shell left behind.
 
 ## A tab's live picture between two machines (BTN-2208)
 

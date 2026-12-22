@@ -8,6 +8,8 @@ A headless browser for Even Keel's sessions: a session opens the page it works o
 | `tab_act` | does several steps in one call — press, type, a key, scroll, wait for something — stops at the first that fails and says why; the answer is only what changed: the address, lines that came, went or changed, new console errors and failed requests |
 | `tab_look` | lists the page again, or only the lines with some words or what is inside one element |
 | `tab_shot` | a picture of the visible part, of one element or of the whole page: for how it looks, it costs far more than the list |
+| `tab_motion` | one movement as a sheet of captioned frames, with its missed frames, layout shifts and the animations that did not end |
+| `tab_grid` | one address in up to 12 cases (size, theme, language, reduced motion, signed in or not) as captioned pictures on a sheet or a few, with a line for each case that has errors, failed requests or a sideways scroll |
 | `tab_list`, `tab_close` | the session's open tabs; closing one |
 
 - A session sees only the tabs of its own task or chat. The sign-ins are the project's: one profile a project on each machine, kept between sessions.

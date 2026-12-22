@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { descendantsOf, isAlive } from '../claude/tree.js'
 import { processStartedAt } from '../codex/process.js'
 import { site, testEngine, type Site } from './engine.fixture.js'
+import { casesOf } from './grid.js'
 import { Browsers, IDLE_MS, TABS_EACH, type Caller } from './host.js'
 import { RunningBrowsers } from './left.js'
 import { stepsOf } from './steps.js'
@@ -76,6 +77,7 @@ describe.skipIf(engine === undefined)('Browsers', () => {
     await expect(browsers.look(TWO, 'main', {})).rejects.toThrow('there is no tab main (none is open)')
     await expect(browsers.act(TWO, 'main', stepsOf([{ do: 'reload' }]))).rejects.toThrow('there is no tab main')
     await expect(browsers.shot(TWO, 'main', {})).rejects.toThrow('there is no tab main')
+    await expect(browsers.motion(TWO, 'main', { start: undefined, again: undefined, on: undefined, ms: 100 })).rejects.toThrow('there is no tab main')
     await expect(browsers.closeTab(TWO, 'main')).rejects.toThrow('there is no tab main')
     await browsers.open(TWO, 'main', `${local.origin}/opens`)
     expect(await browsers.look(ONE, 'main', {})).toContain('"Start"')
@@ -146,6 +148,22 @@ describe.skipIf(engine === undefined)('Browsers', () => {
     expect(await browsers.open(TWO, 'main', `${local.origin}/who`)).toContain('cookies: none')
     await browsers.signOut('../profiles')
     expect(existsSync(join(dir, 'profiles', 'p2'))).toBe(true)
+  })
+
+  it('takes a grid with no tab open, with the sign-ins only where asked, and closes the browser after it', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/in`)
+    await browsers.closeTab(ONE, 'main')
+    const steps = (text: string) => stepsOf([{ do: 'wait', text, ms: 1_000 }])
+    const { pictures, text } = await browsers.grid(ONE, { url: `${local.origin}/who`, cases: casesOf([{ signedIn: true }]), steps: steps('kept=1') })
+    expect(pictures).toHaveLength(1)
+    expect(text).toContain('1 case on 1 sheet; no errors')
+    expect((await browsers.grid(ONE, { url: `${local.origin}/who`, cases: casesOf([{}]), steps: steps('cookies: none') })).text).toContain('no errors')
+    expect(await browsers.list(ONE)).toEqual([])
+    const pids = await processes()
+    now += IDLE_MS
+    await browsers.sweep()
+    await gone(pids)
+    await expect(browsers.grid(ONE, { url: 'file:///etc/hosts', cases: casesOf([{}]), steps: [] })).rejects.toThrow('only http and https')
   })
 
   it.each(['With opener', 'Without opener'])('gives the session a tab the page opened: %s', async (link) => {

@@ -1,0 +1,159 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { chromium, type Browser, type BrowserContext } from 'playwright-core'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { site, testEngine, type Site } from './engine.fixture.js'
+import { Hidden } from './hidden.js'
+import { at, finish, HOLD, record, RELEASE, type Seen } from './motion-page.js'
+import { stepsOf } from './steps.js'
+import { Tab } from './tab.js'
+
+const engine = testEngine()
+
+const BOX = '#box { width: 120px; height: 80px; background: #e33; }'
+const PAGES = {
+  '/smooth': `<title>Smooth</title><style>${BOX} #box { transition: transform .4s linear } #box.on { transform: translateX(200px) }</style>
+    <button onclick="box.classList.toggle('on')">Go</button><div id="box"></div><p>Below</p>`,
+  '/jerk': `<title>Jerk</title><style>${BOX} @keyframes slide { 60% { transform: translateX(300px) } to { transform: translateX(200px) } } #box.on { animation: slide .6s linear forwards }</style>
+    <button onclick="go()">Go</button><div id="box"></div><p id="below">Below</p>
+    <script>function hold() { const end = performance.now() + 180; while (performance.now() < end); box.insertAdjacentHTML('afterend', '<div style="height:40px"></div>') }
+    function go() { box.classList.add('on'); setTimeout(hold, 200) }</script>`,
+  '/script': `<title>Script</title><style>${BOX} #box { position: absolute; top: 60px; left: 0 }</style><button onclick="go()">Go</button><div id="box"></div>
+    <script>function go() { const from = performance.now(); const step = () => { const part = Math.min((performance.now() - from) / 500, 1); box.style.left = part * 300 + 'px'; if (part < 1) requestAnimationFrame(step) }; step() }</script>`,
+  '/endless': `<title>Endless</title><style>${BOX} @keyframes spin { to { transform: rotate(360deg) } } #box { animation: spin .5s linear infinite } @keyframes long { to { opacity: .2 } } p.on { animation: long 4s }</style>
+    <div id="box"></div><button onclick="late.classList.add('on')">Go</button><p id="late">Late</p>`,
+  '/goes': `<title>Goes</title><style>${BOX} @keyframes out { to { opacity: 0 } } #box.on { animation: out .3s forwards }</style>
+    <button onclick="box.classList.add('on'); box.onanimationend = () => { ended.textContent += 'x'; box.remove() }">Go</button><div id="box"></div><p id="ended"></p>`,
+  '/ends': `<title>Ends</title><style>${BOX} @keyframes out { to { opacity: .1 } } #box.on { animation: out .2s }</style>
+    <button onclick="box.classList.add('on')">Go</button><div id="box"></div><p id="ended"></p><script>box.onanimationend = () => { ended.textContent += 'x' }</script>`,
+  '/shows': `<title>Shows</title><style>${BOX}</style><input id="p" type="password" value="hunter2-old"><button onclick="p.type = 'text'; box.className = p.value; box.animate([{ opacity: 0 }, {}], 200)">Go</button><div id="box"></div>`,
+}
+
+describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 }, () => {
+  let browser: Browser
+  let context: BrowserContext
+  let local: Site
+  let tab: Tab
+  const go = (over: Partial<Parameters<Tab['motion']>[0]> = {}) => tab.motion({ start: stepsOf({ do: 'click', on: 'text=Go' })[0], again: undefined, on: undefined, ms: 700, ...over })
+  /** A look by eye: `SHEETS=1 npx vitest run src/browser/motion.test.ts`. */
+  const keep = (name: string, picture: Buffer | undefined) => {
+    if (!process.env.SHEETS || picture === undefined) return
+    mkdirSync('.temp/sheets', { recursive: true })
+    writeFileSync(join('.temp/sheets', `${name}.jpg`), picture)
+  }
+
+  beforeAll(async () => {
+    local = await site(PAGES)
+    browser = await chromium.launch({ executablePath: engine!, chromiumSandbox: false })
+  })
+  afterAll(async () => {
+    await browser?.close()
+    await local?.close()
+  })
+  beforeEach(async () => {
+    context = await browser.newContext({ viewport: { width: 1000, height: 600 } })
+    tab = new Tab('main', await context.newPage(), new Hidden())
+  })
+  afterEach(() => context.close())
+
+  it('claims nothing of a smooth page', async () => {
+    await tab.open(`${local.origin}/smooth`)
+    const { picture, text } = await go({ again: stepsOf([{ do: 'click', on: 'text=Go' }]) })
+    keep('smooth', picture)
+    expect(text).toMatch(/^moved: transform on div#box\.on \d+–4\d\d ms/)
+    expect(text).toContain('no missed frames, no layout shifts, every movement finished')
+    expect(text).toContain('one clock')
+    expect(picture!.subarray(0, 2).toString('hex')).toBe('ffd8')
+    // The run was one: the box stays where the step has put it.
+    expect(await tab.page.locator('#box').getAttribute('class')).toBe('on')
+  })
+
+  it('finds a script that holds a frame and what it pushed', async () => {
+    await tab.open(`${local.origin}/jerk`)
+    const { picture, text } = await go()
+    keep('jerk', picture)
+    expect(text).toMatch(/missed frames: \d+ of \d+; longest (1[89]\d|2\d\d) ms at [12]\d\d ms, 1[89]\d ms in hold \(jerk\)/)
+    expect(text).toMatch(/layout shifts: p#below "Below" by 0,\+40 px at \d+ ms/)
+    expect(text).toContain('only transform, opacity and filter are animated')
+    expect(text).toContain('every movement finished')
+    expect(text).toContain('there was one run')
+  })
+
+  it("films a script's movement by time, in a run of its own when there is a way back", async () => {
+    await tab.open(`${local.origin}/script`)
+    const { picture, text } = await go({ on: '#box', again: stepsOf([{ do: 'reload' }]) })
+    keep('script', picture)
+    expect(text).toMatch(/^moved: style of div#box by script \d+–\d+ ms/)
+    expect(text).toContain('in a second run, by time')
+    expect(text).toContain('no missed frames, no layout shifts, every movement finished')
+    expect(text).not.toContain('there was one run')
+    expect(picture).toBeDefined()
+  })
+
+  it('names what has no end and what still runs', async () => {
+    await tab.open(`${local.origin}/endless`)
+    const { text } = await go({ ms: 400 })
+    // The loader ran before the step: it is not what the step moved.
+    expect(text).toMatch(/not finished: long on p#late\.on still runs after 4\d\d ms, at \d+ %/)
+    expect(text).not.toContain('spin')
+    const { picture, text: running } = await go({ start: undefined, ms: 600, on: '#box' })
+    keep('endless', picture)
+    expect(running).toContain('spin on div#box has no end')
+  })
+
+  it('shows what is gone at the end from what the page drew', async () => {
+    await tab.open(`${local.origin}/goes`)
+    const { picture, text } = await go({ on: '#box' })
+    keep('goes', picture)
+    expect(text).toContain('out on div#box')
+    expect(text).toContain('what the page drew, by time')
+    expect(picture).toBeDefined()
+  })
+
+  it('does not tell the page of an end once more', async () => {
+    await tab.open(`${local.origin}/ends`)
+    expect((await go({ on: '#box' })).text).toContain('one clock')
+    await tab.page.waitForTimeout(300)
+    expect(await tab.page.locator('#ended').textContent()).toBe('x')
+    expect(await tab.page.evaluate('document.getAnimations().length')).toBe(0)
+  })
+
+  it('shows what comes later as it was before, and puts the page back', async () => {
+    await tab.open(`${local.origin}/jerk`)
+    const left = () => tab.page.evaluate<number>('box.getBoundingClientRect().left')
+    await tab.page.evaluate(record(false))
+    await tab.page.click('text=Go')
+    const { zero } = await tab.page.evaluate<Seen>(finish(900))
+    expect(await left()).toBe(208)
+    await tab.page.evaluate(HOLD)
+    await tab.page.evaluate(at(zero - 50))
+    expect(await left()).toBe(8)
+    await tab.page.evaluate(RELEASE)
+    expect(await left()).toBe(208)
+  })
+
+  it('watches the movement of a page that opens', async () => {
+    await tab.open(`${local.origin}/endless`)
+    const { picture, text } = await go({ start: stepsOf({ do: 'reload' })[0], on: '#box', ms: 500 })
+    expect(text).toContain('spin on div#box has no end')
+    expect(text).not.toContain('there was one run')
+    expect(picture).toBeDefined()
+  })
+
+  it('hides a password in its words, and takes its cover off', async () => {
+    await tab.open(`${local.origin}/shows`)
+    const { picture, text } = await go()
+    keep('shows', picture)
+    expect(text).not.toContain('hunter2')
+    expect(await tab.page.evaluate("document.adoptedStyleSheets.length + document.querySelectorAll('[data-even-keel-covered]').length")).toBe(0)
+  })
+
+  it('says in words what could not be done', async () => {
+    await tab.open(`${local.origin}/smooth`)
+    tab = new Tab('main', tab.page, new Hidden(), { stepMs: 300, snapshotMs: 5_000, settleMs: 300, actMs: 10_000 })
+    await expect(go({ start: stepsOf({ do: 'click', on: '#none' })[0] })).rejects.toThrow('the start (click #none) failed: the element was not found in time')
+    expect(await go({ on: '#none' })).toMatchObject({ picture: undefined, text: expect.stringContaining('no pictures: #none was not on the page') })
+    await tab.open(`${local.origin}/script`)
+    expect((await go({ again: stepsOf([{ do: 'click', on: '#none' }]) })).text).toMatch(/no pictures: the way back stopped at step 1/)
+  })
+})

@@ -18,6 +18,11 @@ export type Step =
   | { do: 'wait'; for: { text: string } | { gone: string } | { url: string } | { on: string } | undefined; ms: number }
   | { do: 'back' | 'reload' }
 
+const REF = /^(?:f\d+)?e\d+$/
+
+/** Whether `on` is a ref of the list and not a selector. */
+export const isRef = (on: string) => REF.test(on)
+
 export const STEP_SCHEMA = {
   type: 'object',
   properties: {

@@ -49,6 +49,8 @@ The pictures of `docs/guide/` are shot, never drawn by hand: each is a frame of 
 
 ## Motion frame sheets (BTN-95)
 
+A session with the `browser` package has `tab_motion` for this, which makes the sheet and counts the missed frames in one call ([browser/motion.md](../browser/motion.md)). Without it, by hand:
+
 An animation is checked by eye on one sheet of captioned frames, not frame by frame. `npm run shot` finishes every animation, so the sheet is a one-off Playwright script in `.temp/motion/` on the checkout's own `playwright` package and a `dev:fake` server (`npm run dev:fake`), without new dependencies. Not the Playwright MCP: each of its steps returns the page's whole accessibility tree, and a sheet takes dozens.
 
 - The state is a `dev:fake` parameter (`fake-states.md`), in the dark theme. For motion that a page timer starts (`?chain=close`), `page.clock.install()` goes before `goto` and `page.clock.runFor(ms)` moves time on: the page's timers then stand still and do not clear the marks while frames are taken.

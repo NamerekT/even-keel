@@ -1,9 +1,11 @@
-import type { Frame, Locator, Page, Request } from 'playwright-core'
+import type { CDPSession, Frame, Locator, Page, Request } from 'playwright-core'
 import { BrowserRefused } from './engine.js'
 import type { Hidden } from './hidden.js'
-import { COLLECT, COVER, coverStyle, hasText, quiet, scrollPage, UNCOVER, type Collected } from './in-page.js'
+import { COLLECT, COVER, coverLive, coverStyle, hasText, quiet, scrollPage, SIDEWAYS, UNCOVER, UNCOVER_LIVE, type Collected, type Sideways } from './in-page.js'
+import { motionOf, type Motion, type MotionAsk } from './motion.js'
 import { changesOf, linesOf, listed, parseSnapshot, partOf, type AriaNode, type PageLine } from './snapshot.js'
-import { reasonOf, stepName, type Step } from './steps.js'
+import { isRef, reasonOf, stepName, type Step } from './steps.js'
+import { pause, within } from './wait.js'
 
 const STEP_MS = 5_000
 const OPEN_MS = 30_000
@@ -27,7 +29,6 @@ const ERROR_CHARS = 300
 const ADDRESS_CHARS = 200
 /** A bigger picture is scaled down before the model sees it, and one past 8000 px is refused with the whole request. */
 const SHOT_SIDE = 4_000
-const REF = /^(?:f\d+)?e\d+$/
 const WAITED = new Set(['document', 'xhr', 'fetch', 'script'])
 
 export interface Look {
@@ -41,13 +42,6 @@ export interface Shot {
   data: Buffer
   note: string
 }
-
-const within = <T>(work: Promise<T>, ms: number): Promise<T | undefined> => {
-  let timer: NodeJS.Timeout | undefined
-  const late = new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), ms)))
-  return Promise.race([work, late]).finally(() => clearTimeout(timer))
-}
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** The address a session named; only pages of the web, `file://` is a matter of its own (BTN-2211). */
 export function addressOf(raw: string): string {
@@ -126,6 +120,12 @@ export class Tab {
   }
 
   async open(url: string): Promise<string> {
+    await this.visit(url)
+    return this.whole()
+  }
+
+  /** Opens the address and waits for the page, without reading it. */
+  async visit(url: string): Promise<void> {
     const since = new Set(this.running)
     let failure: string | undefined
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -148,7 +148,6 @@ export class Tab {
       throw new BrowserRefused(`${this.shown(url)} did not open: ${failure}`)
     }
     await this.settle(since)
-    return this.whole()
   }
 
   async look(what: Look): Promise<string> {
@@ -170,13 +169,20 @@ export class Tab {
   /** The steps in order up to the first that fails, then what changed on the page. */
   async act(steps: Step[]): Promise<{ text: string; failed: boolean }> {
     if (this.seen === undefined) await this.remember()
+    const stopped = await this.run(steps)
+    const text = await this.changes()
+    return { text: stopped === undefined ? text : `${this.hidden.scrub(stopped)}\n${text}`, failed: stopped !== undefined }
+  }
+
+  /** The steps in order; why it stopped, not yet scrubbed, when one of them failed. */
+  async run(steps: Step[], ms = this.limits.actMs): Promise<string | undefined> {
     const since = new Set(this.running)
-    const deadline = Date.now() + this.limits.actMs
+    const deadline = Date.now() + ms
     let stopped: string | undefined
     for (const [index, step] of steps.entries()) {
       try {
         const left = deadline - Date.now()
-        if (left <= 0) throw new BrowserRefused(`the steps of one call have ${this.limits.actMs / 1000} s in all: go on with the rest in another call`)
+        if (left <= 0) throw new BrowserRefused(`the steps of one call have ${Math.round(ms / 100) / 10} s in all: go on with the rest in another call`)
         await this.step(step, left)
       } catch (error) {
         const why = error instanceof BrowserRefused ? error.message : reasonOf(error)
@@ -190,8 +196,45 @@ export class Tab {
       if (index < steps.length - 1) await this.settle(since)
     }
     await this.settle(since)
-    const text = await this.changes()
-    return { text: stopped === undefined ? text : `${this.hidden.scrub(stopped)}\n${text}`, failed: stopped !== undefined }
+    return stopped
+  }
+
+  /** A movement as numbers and a sheet of its frames (`motion.ts`). */
+  async motion(ask: MotionAsk): Promise<Motion> {
+    const deadline = Date.now() + this.limits.actMs
+    const left = () => Math.max(deadline - Date.now(), 1)
+    try {
+      const { picture, text } = await motionOf(
+        {
+          page: this.page,
+          step: async (step) => {
+            await this.step(step, left()).catch((error: unknown) => {
+              throw new BrowserRefused(`the start (${stepName(step)}) failed: ${error instanceof BrowserRefused ? error.message : reasonOf(error)}`)
+            })
+          },
+          steps: (steps) => this.run(steps, left()),
+          find: async (on) => {
+            const element = await this.element(on)
+            if ((await element.count()) === 0) return undefined
+            return element.elementHandle({ timeout: this.limits.stepMs })
+          },
+          covered: (cdp, work) => this.covered(cdp, work),
+        },
+        ask,
+      )
+      await this.collect()
+      return { picture, text: this.hidden.scrub([text, ...this.told()].join('\n')) }
+    } catch (error) {
+      throw new BrowserRefused(this.hidden.scrub(error instanceof BrowserRefused ? error.message : `the movement was not taken: ${this.closed ? 'the tab is closed' : reasonOf(error)}`))
+    }
+  }
+
+  /** What is wrong with the page as it stands: the errors since the last answer and a sideways scroll. */
+  async faults(): Promise<string[]> {
+    await this.collect()
+    const wide = (await within(this.page.evaluate(SIDEWAYS).catch(() => null), FRAME_MS)) as Sideways | null | undefined
+    const sideways = wide === null || wide === undefined ? [] : [`scrolls sideways: ${wide.width} px in ${wide.view}${wide.name === null ? '' : `, from ${this.hidden.scrub(wide.name)}`}`]
+    return [...sideways, ...this.told()]
   }
 
   async shot(options: { on?: string; full?: boolean }): Promise<Shot> {
@@ -227,6 +270,19 @@ export class Tab {
     await within(this.page.close().catch(() => {}), SETTLE_MS)
   }
 
+  private async covered<T>(cdp: CDPSession, work: () => Promise<T>): Promise<T> {
+    await this.collect()
+    const every = (code: string) => Promise.all(this.page.frames().map((frame) => within(frame.evaluate(code).catch(() => {}), FRAME_MS)))
+    const { identifier } = await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: coverLive(this.blind) })
+    try {
+      await every(coverLive(this.blind))
+      return await work()
+    } finally {
+      await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier }).catch(() => {})
+      await every(UNCOVER_LIVE)
+    }
+  }
+
   private async step(step: Step, left: number): Promise<void> {
     const timeout = this.limits.stepMs
     const load = { waitUntil: 'domcontentloaded' as const, timeout: Math.min(OPEN_MS, left) }
@@ -254,7 +310,7 @@ export class Tab {
   }
 
   private async element(on: string): Promise<Locator> {
-    if (!REF.test(on)) return this.page.locator(on)
+    if (!isRef(on)) return this.page.locator(on)
     const found = this.page.locator(`aria-ref=${on}`)
     // A ref lives until the next list: the library would wait the whole timeout for one that is gone.
     if ((await found.count().catch(() => 0)) === 0) throw new BrowserRefused(`there is no element ${on} now: the page changed, look at it again`)
