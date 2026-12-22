@@ -1,0 +1,90 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { BrowserEngine, engineRevision, type EngineDeps } from './engine.js'
+
+let dir: string
+let time: number
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'even-keel-engine-'))
+  time = 0
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+function put(complete = true): string {
+  const folder = join(dir, `chromium_headless_shell-${engineRevision()}`)
+  const file = join(folder, 'chrome-headless-shell-linux64', process.platform === 'win32' ? 'chrome-headless-shell.exe' : 'chrome-headless-shell')
+  mkdirSync(join(folder, 'chrome-headless-shell-linux64'), { recursive: true })
+  writeFileSync(file, '')
+  if (complete) writeFileSync(join(folder, 'INSTALLATION_COMPLETE'), '')
+  return file
+}
+
+function engine(over: Partial<EngineDeps> = {}) {
+  const changes: Array<string | undefined> = []
+  const made: BrowserEngine = new BrowserEngine({
+    dir, env: () => ({}), log: () => {}, now: () => time, onChange: () => changes.push(made.problem()?.code),
+    install: async () => ({ ok: true, output: '' }), check: async () => '', ...over,
+  })
+  return { made, changes }
+}
+
+describe('the browser engine', () => {
+  it('is found where it was installed, an unfinished download is not', async () => {
+    put(false)
+    expect(engine().made.installed()).toBeUndefined()
+    const file = put()
+    const { made } = engine({ install: async () => { throw new Error('nothing to install') } })
+    expect(made.installed()).toBe(file)
+    expect(await made.ready(1_000)).toBe(file)
+  })
+
+  it('downloads once for everyone who waits and tells the page while it does', async () => {
+    let runs = 0
+    const { made, changes } = engine({ install: async () => { runs++; await Promise.resolve(); put(); return { ok: true, output: '' } } })
+    made.want()
+    expect(made.problem()?.code).toBe('browser.installing')
+    const [first, second] = await Promise.all([made.ready(1_000), made.ready(1_000)])
+    expect(first).toBe(second)
+    expect(runs).toBe(1)
+    expect(made.problem()).toBeUndefined()
+    expect(changes).toEqual(['browser.installing', undefined])
+  })
+
+  it('says the download goes on when a call cannot wait for its end', async () => {
+    const { made } = engine({ install: () => new Promise(() => {}) })
+    await expect(made.ready(10)).rejects.toThrow(/being downloaded.*again in a minute/)
+  })
+
+  it.each([
+    ['getaddrinfo ENOTFOUND cdn.playwright.dev', 'browser.offline', /no network/],
+    ['Error: ENOSPC: no space left on device', 'browser.installFailed', /could not be downloaded/],
+  ])('gives a failure its code: %s', async (output, code, said) => {
+    const { made } = engine({ install: async () => ({ ok: false, output }) })
+    await expect(made.ready(1_000)).rejects.toThrow(said)
+    expect(made.problem()?.code).toBe(code)
+  })
+
+  it('tries a failed download again by itself after a while, and at once for a call', async () => {
+    let runs = 0
+    const { made } = engine({ install: async () => { runs++; return { ok: false, output: 'ENOTFOUND' } } })
+    await made.ready(1_000).catch(() => {})
+    made.want()
+    expect(runs).toBe(1)
+    time = 11 * 60_000
+    made.want()
+    expect(runs).toBe(2)
+    await made.ready(1_000).catch(() => {})
+    await made.ready(1_000).catch(() => {})
+    expect(runs).toBe(3)
+  })
+
+  it('names the libraries Linux lacks and the command that brings them', async () => {
+    put()
+    const missing = 'chrome-headless-shell: error while loading shared libraries: libnss3.so: cannot open shared object file'
+    const { made } = engine({ check: async () => missing })
+    await expect(made.ready(1_000)).rejects.toThrow(/libnss3\.so.*install-deps chromium-headless-shell/)
+    expect(made.problem()).toMatchObject({ code: 'browser.noLibraries', params: { library: 'libnss3.so' } })
+  })
+})
