@@ -9,7 +9,7 @@ import { progressParts } from './jobProgress.js'
 import { StepState } from './JobWindow.js'
 import { ModelFact } from './SessionFacts.js'
 import { PlaceFacts, SessionHow } from './SessionPanel.js'
-import { toggleTip } from './TranscriptWindow.js'
+import { toggleTip } from './TranscriptParts.js'
 import { TurnRow } from './TurnLine.js'
 
 const html = (element: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(element)
