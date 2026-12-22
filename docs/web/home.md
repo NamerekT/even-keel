@@ -24,7 +24,7 @@
 - **Several lanes.** One task per row: `foldLanes` puts first the lane whose lamp waits for the person (anything but working, done, ahead, backlog), else the first in the chain's order; a machine's icon (`MachineMark`) goes before its key only when the project runs on machines. The other lanes fold into a pill at the row's end: their machines' icons overlapping and `+N`, each lane a "machine — task" line of its tip. The row keeps a single-machine row's height.
 - **Quiet rows** (`isQuietRow`: the chain idles, no task to show) are lower and dimmed, full brightness on hover.
 - **Launches** are 14 bars in the project's colour on one scale for every row, the sum after them.
-- **Narrow** (≤ 760 px): the head is hidden, a row takes two columns, a quiet row drops its task.
+- **Narrow** (≤ 1140 px, the least the six columns fit in; under it the rows ran past the page's right edge, BTN-2234): the head is hidden, a row takes two columns. On a phone (≤ 760 px) a quiet row drops its task.
 
 ## Test projects
 

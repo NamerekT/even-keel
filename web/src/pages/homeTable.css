@@ -323,8 +323,9 @@
   gap: 8px;
 }
 
-/* Narrow: each row is a small card — the project and its chip, the task, then the bar and the launches side by side. */
-@media (max-width: 760px) {
+/* Narrow: each row is a small card — the project and its chip, the task, then the bar and the launches side by side.
+   The width is the least the six columns and their gaps fit in: below it the rows ran past the page's edge. */
+@media (max-width: 1140px) {
   .ptable {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -367,7 +368,9 @@
   .ptable__actions:empty {
     display: none;
   }
+}
 
+@media (max-width: 760px) {
   .ptable__row--quiet .ptable__task {
     display: none;
   }
