@@ -20,6 +20,10 @@ A patch of 0.4: files of any size to and from a session on another machine, chat
 - Stats price GPT-6.3 Astra, Opus 5.6 and Sonnet 5.6 by their own prices, and correct those of GPT-5.6 Sol and of Sonnet 5.5's cache reads.
 - Checked against Claude Code 2.1.356 and codex-cli 0.179.0.
 
+### Security
+
+- parse5, which reads the HTML in a task's text on the page, and Vite, which only builds the page, are raised past their security advisories.
+
 ### Fixed
 
 - **Large files between a chat and another machine**: a file over about 6 MB from the session reaches the page, and one of about 40 MB sent to the session no longer cuts that machine off the hub.
