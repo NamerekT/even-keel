@@ -150,3 +150,40 @@ describe("a running task's action line (BTN-2165)", () => {
     expect(printed('.screen__line:not(.screen__line--out)')).toBe('Run the tests')
   })
 })
+
+describe("a held lane's action line (BTN-2229)", () => {
+  const COMMAND = '$ npm test'
+  const hold = { at: '2026-01-01T04:00:00Z', account: 'main', resetsAt: '2026-01-01T04:20:00Z', lastReplyAt: null, then: 'resume', acted: null }
+  const held = (limit: object | undefined, session: object = {}): Chain => ({
+    order: ['ABC-1'],
+    active: [{ project: 'p-1', current: { task: 'ABC-1', ...(limit !== undefined && { limit }) }, paused: false, error: null }],
+    sessions: [{ task: 'ABC-1', project: 'p-1', lamp: 'finished', asking: false, ask: null, waitingFor: null, startupDialog: null, background: null, account: null, contextTokens: 1000, contextWindow: null, action: { at: '1', kind: 'tool', text: COMMAND }, ...session }],
+  })
+  const line = () => host.querySelector('.ptable__now .block__action')!
+
+  it('says the limit the lane waits out, as the chain row does', async () => {
+    await render(held(hold))
+    expect(line().getAttribute('title')).toContain('continues this session')
+    expect(line().classList.contains('screen--error')).toBe(true)
+  })
+
+  it.each<[string, object | undefined, object]>([
+    ['the lane waits for nothing', undefined, {}],
+    ['the wait is acted on', { ...hold, acted: 'relay' }, {}],
+    ['the wait is a temporary model error', { ...hold, transient: true }, {}],
+    ['the session is at work', hold, { lamp: 'working' }],
+    ['the session hit the limit itself', hold, { lamp: 'limit' }],
+    ['the session asks a question', hold, { lamp: 'waiting', ask: { questions: [] } }],
+  ])('keeps the last action when %s', async (_name, limit, session) => {
+    await render(held(limit, session))
+    expect(line().getAttribute('title')).toBe(COMMAND)
+  })
+
+  it("does not take another lane's wait", async () => {
+    const chain = held(undefined)
+    await render({ ...chain, order: ['ABC-1', 'ABC-2'], active: [...chain.active!, { project: 'p-1', current: { task: 'ABC-2', limit: hold }, paused: false, error: null, machine: 'desk' }] })
+    const own = host.querySelector('.ptable__lane .card__task-id')!.textContent
+    expect(own).toBe('ABC-1')
+    expect(line().getAttribute('title')).toBe(COMMAND)
+  })
+})

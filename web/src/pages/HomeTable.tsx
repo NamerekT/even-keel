@@ -7,6 +7,7 @@ import { lanesOf } from '../lanes.js'
 import { useCommand } from '../live/useCommand.js'
 import { projectTracker } from '../projectLookup.js'
 import { cardTask, chainProgress, chainStatus, projectPath, projectSlot, projectTasks, startsNow } from '../state.js'
+import { limitHeld } from '../taskLamp.js'
 import { ActionMeter } from '../ui/BlockMetrics.js'
 import { FlaskIcon } from '../ui/icons.js'
 import { Lamp } from '../ui/Lamp.js'
@@ -24,7 +25,7 @@ import { NoticeFixButton } from './FixButtons.js'
 import type { BlockLayout } from './homeGroups.js'
 import { foldLanes, isQuietRow } from './homeRows.js'
 import { emptyCall, quipOf } from './ProjectCard.js'
-import { cardAction } from './sessionStatus.js'
+import { rowAction } from './sessionStatus.js'
 import './chain.css'
 import './homeTable.css'
 
@@ -172,7 +173,9 @@ function LaneLine({ state, project, lane, rest, running }: { state: EvenKeelStat
   const id = lane.current!.task
   const task = cardTask(state, project, lane)
   const session = state.sessions.find((each) => each.task === id)
-  const action = session === undefined ? null : cardAction(session)
+  // Read off this lane alone, under the lamp's own condition, so the line and the lamp never disagree (BTN-2229).
+  const hold = task?.lamp === 'limit' && limitHeld([lane], id) ? lane.current!.limit! : null
+  const action = session === undefined ? null : rowAction(session, hold, new Date(), state.account.accounts)
   const machineOf = (each: ActiveChainView) => each.machine ?? 'hub'
   const nameOf = (machine: string) => state.machineNames?.[machine] ?? machine
   const machines = rest.length > 0 || lane.machine !== undefined
