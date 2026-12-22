@@ -665,6 +665,8 @@ export const en = {
   'machine.commandRefused': (p: { command: string; reason: 'project' | 'folder' }) =>
     `machine: the machine refused ${p.command}: ${p.reason === 'project' ? 'it did not agree to serve this project' : "the folder is outside the project's agreed ones"}`,
   'machine.commandInterrupted': (p: { command: string }) => `machine: the machine stopped in the middle of ${p.command} and does not run it again`,
+  'machine.commandUndelivered': (p: { command: string; size: string }) =>
+    `machine: ${p.size} did not reach the machine with ${p.command}: the connection broke each time, and it is not sent again`,
   'machine.answerTooLarge': (p: { size: string; limit: string }) =>
     `machine: the machine's answer of ${p.size} is over the link's limit of ${p.limit} and does not reach the hub`,
   'machine.lockLost': (p: { command: string }) => `machine: the machine went off the link during ${p.command}; the sync of main is tried again once it is back`,

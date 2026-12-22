@@ -96,6 +96,7 @@ export function hubHandlers(host: NetworkHost): HubHandlers {
       changed(machine, false)
       peers.changed()
     },
+    undelivered: (machine, command) => host.peers.get(machine)?.remote.handlers().undelivered?.(machine, command),
   }
 }
 

@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createCertificate, type HubCertificate } from './cert.js'
 import { HubEnd } from './hub.js'
-import { MAX_ASKING_READS, createHubServer } from './hub-server.js'
+import { MAX_ASKING_READS, createHubServer, frameText } from './hub-server.js'
 import { MemoryHubStore, MemoryMachineStore } from './link.fixture.js'
 import { MachineEnd } from './machine.js'
 import { JoinRequests } from './join-requests.js'
@@ -46,10 +46,11 @@ const unfinished = async (target: Pick<ConnectionToken, 'hub' | 'fingerprint'>, 
 /**
  * A proxy in front of the hub's door with the hub's own certificate, like nginx with buffering on: while it `holds`, a
  * stream's answer gets its status and headers at once and its body only when the hub ends it; other posts pass whole.
+ * With `trickle` a stream passes in pieces of that many bytes, one each 20 ms, as over a slow way.
  */
 const holdingProxy = async (hub: ConnectionToken, certificate: HubCertificate) => {
   const sockets = new Set<{ destroy(): void }>()
-  const proxy = { holds: true, address: '', close: async () => {} }
+  const proxy: { holds: boolean; trickle?: number; address: string; close: () => Promise<void> } = { holds: true, address: '', close: async () => {} }
   let closed = false
   const server = createServer({ cert: certificate.cert, key: certificate.key }, (incoming, outgoing) => {
     const holds = proxy.holds && incoming.url === STREAM_PATH
@@ -62,6 +63,18 @@ const holdingProxy = async (hub: ConnectionToken, certificate: HubCertificate) =
       const sent = request({ createConnection: () => socket, method: incoming.method, path: incoming.url, headers }, (answer) => {
         outgoing.writeHead(answer.statusCode ?? 502, answer.headers)
         outgoing.flushHeaders()
+        const { trickle } = proxy
+        if (!holds && trickle !== undefined && incoming.url === STREAM_PATH) {
+          return void (async () => {
+            for await (const chunk of answer as AsyncIterable<Buffer>) {
+              for (let at = 0; at < chunk.length && !outgoing.destroyed; at += trickle) {
+                outgoing.write(chunk.subarray(at, at + trickle))
+                await new Promise((resolve) => setTimeout(resolve, 20))
+              }
+            }
+            outgoing.end()
+          })().catch(() => outgoing.destroy())
+        }
         if (!holds) return void answer.pipe(outgoing)
         const body: Buffer[] = []
         answer.on('data', (chunk: Buffer) => body.push(chunk))
@@ -107,6 +120,31 @@ describe('the stream of frames', () => {
     read('ng\ndata: not json\n\n')
     expect(frames).toHaveLength(2)
   })
+
+  it('reads the same frames wherever the stream is cut, the end of a frame and a line break included (EKR-240)', () => {
+    const run = (seq: number): Frame => ({ kind: 'command', command: { seq, type: 'example.run' } })
+    const text = [run(1), run(2), run(3)].map(frameText).join('')
+    for (const stream of [text, text.replaceAll('\n', '\r\n')]) {
+      for (let size = 1; size <= stream.length; size += 1) {
+        const frames: Frame[] = []
+        const read = frameReader((frame) => frames.push(frame))
+        for (let at = 0; at < stream.length; at += size) read(stream.slice(at, at + size))
+        expect(frames, `pieces of ${size}`).toEqual([run(1), run(2), run(3)])
+      }
+    }
+  })
+
+  it('reads a frame of 50 MB in small pieces in a time that grows with its size alone (EKR-240)', () => {
+    const data = 'x'.repeat(50 * 1024 * 1024)
+    const stream = frameText({ kind: 'command', command: { seq: 1, type: 'example.file', payload: { data } } }) + frameText({ kind: 'ping' })
+    const frames: Frame[] = []
+    const read = frameReader((frame) => frames.push(frame))
+    const started = performance.now()
+    for (let at = 0; at < stream.length; at += 16 * 1024) read(stream.slice(at, at + 16 * 1024))
+    expect(performance.now() - started).toBeLessThan(5_000)
+    expect(frames.map((frame) => frame.kind)).toEqual(['command', 'ping'])
+    expect((frames[0] as { command: NumberedCommand }).command.payload).toEqual({ data })
+  }, 60_000)
 })
 
 describe('the link over HTTPS', { timeout: 30_000 }, () => {
@@ -275,6 +313,28 @@ describe('the link over HTTPS', { timeout: 30_000 }, () => {
       await until(() => made.hub.held(made.token.machine) === undefined, 'the hub to hear the stream flow')
       expect(made.log).toContainEqual(`link: machine ${made.token.machine} hears the hub over its stream again`)
       await until(() => made.hub.connected(made.token.machine), 'the machine online on the hub')
+      machine.stop()
+    } finally {
+      await proxy.close()
+    }
+  })
+
+  it('takes a large command that comes for longer than two pulses over one connection (EKR-240)', async () => {
+    const made = await started(300)
+    const proxy = await holdingProxy(made.token, made.certificate)
+    proxy.holds = false
+    proxy.trickle = 4 * 1024
+    try {
+      const machine = made.machine({ ...made.token, hub: proxy.address })
+      await machine.start()
+      await until(() => machine.status().state === 'online', 'the machine online')
+      const data = 'x'.repeat(400 * 1024)
+      const sentAt = performance.now()
+      await made.hub.send(made.token.machine, { type: 'example.file', payload: { data } })
+      await until(() => made.ran.length === 1, 'the command')
+      expect(performance.now() - sentAt).toBeGreaterThan(1_200)
+      expect(made.ran[0]?.payload).toEqual({ data })
+      expect(made.requests.filter((path) => path === STREAM_PATH)).toHaveLength(1)
       machine.stop()
     } finally {
       await proxy.close()
