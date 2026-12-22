@@ -32,6 +32,10 @@ A patch of 0.4: files of any size to and from a session on another machine, chat
 - A machine's accounts on the page follow a change at once, not up to 30 seconds later.
 - A release project's carry whose release commit is not in the main branch yet no longer starts a landing with nothing to land, and a session of an earlier carry or fix stays with that one.
 
+### Known issues
+
+- **Copilot on an Intel Mac**: Copilot CLI 1.0.128, the version **Checked** runs, does not start there, a [fault of its own build](https://github.com/github/copilot-cli/issues/5782). Install an earlier one, reported to work, with `npm install -g @github/copilot@1.0.127` and set **CLI version** of Copilot to **Yours**.
+
 ## [0.4.3] - 2026-12-16
 
 A patch of 0.4: the chat on a phone holds still over the keyboard, project chats keep their tools through a package update, and messages to sessions on other machines are not lost.
