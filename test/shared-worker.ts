@@ -16,4 +16,6 @@ afterAll(() => {
   if (typeof navigator !== 'undefined') Reflect.deleteProperty(navigator, 'clipboard')
   const element = (globalThis as { HTMLElement?: { prototype: object } }).HTMLElement?.prototype
   if (element) for (const name of ['showPopover', 'hidePopover']) Reflect.deleteProperty(element, name)
+  // The document outlives the file: a dialog left in it is the first one the next file's `querySelector` finds.
+  if (typeof document !== 'undefined') document.body.replaceChildren()
 })
