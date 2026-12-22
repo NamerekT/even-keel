@@ -247,6 +247,7 @@
   background: transparent;
   color: var(--fg);
   font-size: var(--text-12);
+  white-space: nowrap;
   cursor: pointer;
 }
 

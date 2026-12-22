@@ -784,6 +784,44 @@ export function SidebarIcon() {
   )
 }
 
+/** A side panel at the right: the tabs beside the chat. */
+export function SidePanelIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
+      <path d="M8 2.5v11M8 5.75h6" />
+    </svg>
+  )
+}
+
+/** The two halves of a window change places. */
+export function SwapSidesIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2.5 5.5h11M11 3l2.5 2.5L11 8M13.5 10.5h-11M5 8l-2.5 2.5L5 13" />
+    </svg>
+  )
+}
+
+/** A web page: a globe. */
+export function WebPageIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M2.5 8h11M8 2.5c3.2 3.3 3.2 7.7 0 11M8 2.5c-3.2 3.3-3.2 7.7 0 11" />
+    </svg>
+  )
+}
+
+/** A file: a sheet with its corner folded. */
+export function FileIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M9.5 2.5H4.75a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h6.5a1 1 0 0 0 1-1V5.25ZM9.5 2.5v2.75h2.75" />
+    </svg>
+  )
+}
+
 /** Home grouped by both: groups inside a group. */
 export function NestedIcon() {
   return (

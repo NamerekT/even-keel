@@ -134,7 +134,7 @@ beforeEach(async () => {
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => (hidden ? 'hidden' : 'visible'))
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { get() { return heightOf(this as HTMLElement) }, configurable: true })
   HTMLLIElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-    return { top: itemTop(this) - list().scrollTop } as DOMRect
+    return new DOMRect(0, itemTop(this) - list().scrollTop, wide, heightOf(this))
   }
   host = document.createElement('div')
   document.body.append(host)
@@ -340,10 +340,10 @@ describe('a feed that follows new lines (BTN-2148)', () => {
     expect(feed.pinned.current).toBe(true)
   })
 
-  it('leaves a feed the reader took up alone when its width changes', async () => {
+  it('does not take a feed the reader took up to its end when its width changes', async () => {
     await wheelTo(400)
     await narrow(40)
-    expect(list().scrollTop).toBe(400)
+    expect(list().scrollTop).toBe(440)
   })
 
   it('keeps the lines on view in place when one above the view changes its height', async () => {
@@ -473,5 +473,77 @@ describe('a feed that follows new lines (BTN-2148)', () => {
     await run(APPEAR + 50)
     expect(onScreen(tall)).toBeGreaterThan(0)
     expect(onScreen(tall)).toBeLessThan(BOX / 4)
+  })
+})
+
+describe('a feed scrolled up while its width changes (BTN-2219)', () => {
+  const onScreen = (entry: Element) => itemTop(entry as HTMLElement) - list().scrollTop
+  /** Every entry wraps to `by` times its height, as at another width; the observer calls `pin` before the paint. */
+  const rewrap = (to: number, by: number) =>
+    act(async () => {
+      wide = to
+      for (const each of lis()) each.dataset.height = String(heightOf(each) * by)
+      feed.pin()
+    })
+  const settles = (entry: HTMLElement, height: number) =>
+    act(async () => {
+      entry.dataset.height = String(height)
+      feed.pin()
+    })
+
+  afterEach(() => {
+    wide = 800
+  })
+
+  it('keeps the first line on view where it stands', async () => {
+    await wheelTo(1000)
+    await rewrap(500, 2)
+    expect(onScreen(lis()[10]!)).toBe(0)
+    expect(feed.pinned.current).toBe(false)
+    await rewrap(800, 0.5)
+    expect(list().scrollTop).toBe(1000)
+  })
+
+  it('keeps the same part of an entry cut by the top edge', async () => {
+    await wheelTo(1050)
+    await rewrap(500, 2)
+    expect(onScreen(lis()[10]!)).toBe(-100)
+  })
+
+  it('goes on keeping it while the entries above get their real heights, but not for long', async () => {
+    await wheelTo(1000)
+    await rewrap(500, 2)
+    await settles(lis()[3]!, 320)
+    expect(onScreen(lis()[10]!)).toBe(0)
+    clock += 2000
+    const before = list().scrollTop
+    await settles(lis()[3]!, 200)
+    expect(list().scrollTop).toBe(before)
+  })
+
+  it('lets the reader scroll on at once', async () => {
+    await wheelTo(1000)
+    await rewrap(500, 2)
+    await wheelTo(2600)
+    await settles(lis()[20]!, 320)
+    expect(list().scrollTop).toBe(2600)
+    await rewrap(800, 0.5)
+    expect(onScreen(lis()[13]!)).toBe(0)
+  })
+
+  it('comes back to its place from a width at which the feed was short enough to end there', async () => {
+    await wheelTo(2300)
+    await rewrap(1600, 0.5)
+    expect(list().scrollTop).toBe(end())
+    await act(async () => list().dispatchEvent(new Event('scroll', { bubbles: true })))
+    expect(feed.pinned.current).toBe(false)
+    await rewrap(800, 2)
+    expect(list().scrollTop).toBe(2300)
+  })
+
+  it('stays at its end when it was there', async () => {
+    await rewrap(500, 2)
+    expect(list().scrollTop).toBe(end())
+    expect(feed.pinned.current).toBe(true)
   })
 })

@@ -25,14 +25,19 @@ export interface TaskPanelOpen {
   open: boolean
   /** Closed but still sliding out: the panel stays on the page until `left`. */
   leaving: boolean
+  /** It goes because the side panel opened: it leaves as the column it was, or the feed would jump over by its width. */
+  yields: boolean
   /** Opened or closed by a press in this window: it slides; a chat that opens with its panel shows it at once. */
   moved: boolean
   choose: (open: boolean) => void
   left: () => void
 }
 
-/** Whether the chat opens with its task panel, remembered in the browser: the chat opens as it was last left. */
-export function useTaskPanelOpen(): TaskPanelOpen {
+/**
+ * Whether the chat opens with its task panel, remembered in the browser: the chat opens as it was last left. With `over`,
+ * beside an open side panel (BTN-2219), it lies over the chat, shut until asked for, and that is not remembered.
+ */
+export function useTaskPanelOpen(over: boolean): TaskPanelOpen {
   const [open, setOpen] = useState(() => {
     try {
       return localStorage.getItem(OPEN_KEY) === 'open'
@@ -40,18 +45,33 @@ export function useTaskPanelOpen(): TaskPanelOpen {
       return false
     }
   })
+  const [overOpen, setOverOpen] = useState(false)
+  const [stood, setStood] = useState(over)
   const [leaving, setLeaving] = useState(false)
+  const [yields, setYields] = useState(false)
   const [moved, setMoved] = useState(false)
-  const choose = (next: boolean) => {
-    setOpen(next)
+  if (stood !== over) {
+    const was = stood ? overOpen : open
+    const goes = was && !(over ? false : open) && !stillMotion()
+    setStood(over)
+    setOverOpen(false)
     setMoved(true)
+    setLeaving(goes)
+    setYields(goes && over)
+  }
+  const choose = (next: boolean) => {
+    if (over) setOverOpen(next)
+    else setOpen(next)
+    setMoved(true)
+    setYields(false)
     // Without motion no transition ends to take the panel off the page.
     setLeaving(!next && !stillMotion())
+    if (over) return
     try {
       localStorage.setItem(OPEN_KEY, next ? 'open' : 'closed')
     } catch {}
   }
-  return { open, leaving, moved, choose, left: () => setLeaving(false) }
+  return { open: over ? overOpen : open, leaving, yields, moved, choose, left: () => setLeaving(false) }
 }
 
 /** What the panel shows: the task's card or the session's checks (BTN-1304). */
@@ -77,6 +97,7 @@ interface Props {
   slide: boolean
   /** Closed and sliding out; `onLeft` once it is out. */
   leaving: boolean
+  yields?: boolean
   onLeft: () => void
 }
 
@@ -84,7 +105,7 @@ interface Props {
  * The chat window's task panel (BTN-891): the card's title, status, description, attachments and comments, read only —
  * the task is edited and commented on in its full card, the button at the bottom.
  */
-export function ChatTaskPanel({ project, task, tab, onTab, checks, failed, screen, beat, onCard, slide, leaving, onLeft }: Props) {
+export function ChatTaskPanel({ project, task, tab, onTab, checks, failed, screen, beat, onCard, slide, leaving, yields = false, onLeft }: Props) {
   const { card: load, state } = useLive()
   const [card, setCard] = useState<Card | null | undefined>(() => (task === null ? null : recallCard(project, task)))
   const [error, setError] = useState<Notice | null>(null)
@@ -114,7 +135,7 @@ export function ChatTaskPanel({ project, task, tab, onTab, checks, failed, scree
 
   return (
     <aside
-      className={`chat-task${slide ? ' chat-task--slide' : ''}${leaving ? ' chat-task--leaving' : ''}${screen === undefined ? '' : ' chat-task--screen'}`}
+      className={`chat-task${slide ? ' chat-task--slide' : ''}${leaving ? ' chat-task--leaving' : ''}${yields ? ' chat-task--yields' : ''}${screen === undefined ? '' : ' chat-task--screen'}`}
       aria-label={task === null ? text.panel : t.session.chat.task.panel(task)}
       inert={leaving}
       onTransitionEnd={(event) => {

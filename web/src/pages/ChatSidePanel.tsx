@@ -1,0 +1,311 @@
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import type { Notice } from '../../../src/notice/notice.js'
+import { t } from '../i18n/index.js'
+import { FileIcon, CloseIcon, PrevIcon, SidePanelIcon, SwapSidesIcon, WebPageIcon } from '../ui/icons.js'
+import { Loading } from '../ui/Loader.js'
+import { sidewaysWheel } from '../ui/sidewaysWheel.js'
+import { Tipped } from '../ui/Tipped.js'
+import { tabId, type ChatTab } from './chatTabs.js'
+import { chatWidthAt, keyedWidth, shareOf } from './panelSplit.js'
+import { ReadFailure } from './ReadFailure.js'
+import { tabViews, type ChatPanelState } from './useChatPanel.js'
+
+/** A tab's content has its size for this long, ms: only then the tab hears of it. */
+const SIZE_MS = 150
+
+interface PanelProps {
+  panel: ChatPanelState
+  /** A phone: the panel covers the chat instead of standing beside it. */
+  narrow: boolean
+}
+
+/** The window's inside (BTN-2219): the chat, and with a tab open the dragged edge and the side panel. */
+export function ChatFrame({ panel, narrow, children }: PanelProps & { children: ReactNode }) {
+  const frame = useRef<HTMLDivElement>(null)
+  const { shown, leaving, place, active } = panel
+  const there = (shown || leaving) && active !== null
+  const covers = shown && narrow
+
+  // On a phone the focus goes along: into the panel, and back to the button that opened it.
+  const covered = useRef(covers)
+  useEffect(() => {
+    if (covered.current === covers) return
+    covered.current = covers
+    frame.current?.querySelector<HTMLElement>(covers ? '.side-panel__back' : '.chat__panel-toggle')?.focus()
+  }, [covers])
+
+  return (
+    <div
+      ref={frame}
+      className={`transcript__frame${there ? ' transcript__frame--paneled' : ''}`}
+      data-side={place.side}
+      data-leaving={leaving || undefined}
+      style={{ '--chat-share': place.share } as CSSProperties}
+    >
+      <div className="transcript__chat" inert={covers}>
+        {children}
+      </div>
+      {there && !narrow && <PanelEdge panel={panel} />}
+      {there && <SidePanel panel={panel} narrow={narrow} active={active} />}
+    </div>
+  )
+}
+
+/** The head's button of the panel; none while there is nothing to show. */
+export function PanelToggle({ panel, narrow }: PanelProps) {
+  if (panel.tabs.length === 0) return null
+  const label = panel.shown ? t.session.chat.beside.hide : t.session.chat.beside.show
+  return (
+    <Tipped inline acts tip={label}>
+      <button type="button" className="icon-button chat__panel-toggle" aria-label={label} aria-pressed={narrow ? undefined : panel.shown} onClick={() => panel.show(!panel.shown)}>
+        <SidePanelIcon />
+      </button>
+    </Tipped>
+  )
+}
+
+/**
+ * The edge between the chat and the panel. While it is dragged the share is written straight to the frame, not to the
+ * state: the window with its feed is not rendered on every pixel.
+ */
+function PanelEdge({ panel: { place, setPlace } }: { panel: ChatPanelState }) {
+  const drag = useRef<{ grip: number; share: number } | null>(null)
+
+  const start = (event: PointerEvent<HTMLDivElement>) => {
+    const frame = event.currentTarget.parentElement
+    const chat = event.currentTarget.previousElementSibling
+    if (event.button !== 0 || frame === null || chat === null) return
+    event.preventDefault()
+    event.currentTarget.focus({ preventScroll: true })
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const width = chat.getBoundingClientRect().width
+    drag.current = { grip: chatWidthAt(event.clientX, frame.getBoundingClientRect(), place.side) - width, share: place.share }
+    frame.dataset.dragging = ''
+  }
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const frame = event.currentTarget.parentElement
+    if (drag.current === null || frame === null) return
+    const box = frame.getBoundingClientRect()
+    const share = shareOf(chatWidthAt(event.clientX, box, place.side) - drag.current.grip, box.width)
+    drag.current.share = share
+    frame.style.setProperty('--chat-share', String(share))
+    event.currentTarget.setAttribute('aria-valuenow', percent(share))
+  }
+  const end = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current === null) return
+    const { share } = drag.current
+    drag.current = null
+    delete event.currentTarget.parentElement?.dataset.dragging
+    if (share !== place.share) setPlace({ ...place, share })
+  }
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const frame = event.currentTarget.parentElement?.getBoundingClientRect().width ?? 0
+    const width = event.currentTarget.previousElementSibling?.getBoundingClientRect().width ?? 0
+    const next = keyedWidth(event.key, width, frame, place.side)
+    if (next === null || drag.current !== null) return
+    event.preventDefault()
+    setPlace({ ...place, share: shareOf(next, frame) })
+  }
+
+  return (
+    <div
+      className="side-edge"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t.session.chat.beside.edge}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Number(percent(place.share))}
+      tabIndex={0}
+      onPointerDown={start}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
+      onKeyDown={onKeyDown}
+      onDoubleClick={() => setPlace({ ...place, share: 0.5 })}
+    />
+  )
+}
+
+const percent = (share: number) => String(Math.round(share * 100))
+
+function SidePanel({ panel, narrow, active }: PanelProps & { active: ChatTab }) {
+  const text = t.session.chat.beside
+  const View = tabViews[active.kind]
+  const id = tabId(active)
+  const { side } = panel.place
+  return (
+    <aside className="side-panel" aria-label={text.panel} inert={panel.leaving}>
+      <header className="side-panel__head">
+        {narrow && (
+          <button type="button" className="icon-button side-panel__back" aria-label={text.back} onClick={() => panel.show(false)}>
+            <PrevIcon />
+          </button>
+        )}
+        <TabStrip panel={panel} active={id} />
+        {!narrow && (
+          <Tipped inline acts tip={text.swap} className="side-panel__swap">
+            <button type="button" className="icon-button" aria-label={text.swap} onClick={() => panel.setPlace({ ...panel.place, side: side === 'right' ? 'left' : 'right' })}>
+              <SwapSidesIcon />
+            </button>
+          </Tipped>
+        )}
+      </header>
+      <div className="side-panel__tab" role="tabpanel" aria-label={active.title}>
+        {View !== undefined && <View key={id} tab={active} onClose={() => panel.close(id)} />}
+      </div>
+    </aside>
+  )
+}
+
+function TabStrip({ panel, active }: { panel: ChatPanelState; active: string }) {
+  const strip = useRef<HTMLDivElement>(null)
+  /** The focus stood in the strip as a tab was closed: it goes to the tab that took its place. */
+  const refocus = useRef(false)
+  const { tabs } = panel
+
+  useEffect(() => (strip.current === null ? undefined : sidewaysWheel(strip.current)), [])
+
+  useLayoutEffect(() => {
+    const box = strip.current
+    const item = box?.querySelector<HTMLElement>('.panel-tab--on')
+    if (box == null || item == null) return
+    const left = item.offsetLeft
+    if (left < box.scrollLeft) box.scrollLeft = left
+    else if (left + item.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = left + item.offsetWidth - box.clientWidth
+    if (refocus.current) item.querySelector<HTMLElement>('[role=tab]')?.focus({ preventScroll: true })
+    refocus.current = false
+  }, [active, tabs.length])
+
+  const close = (id: string) => {
+    refocus.current = strip.current?.contains(document.activeElement) ?? false
+    panel.close(id)
+  }
+  const onKeyDown = (event: KeyboardEvent) => {
+    const now = tabs.findIndex((each) => tabId(each) === active)
+    const to = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: tabs.length - 1 }[event.key]
+    if (event.key === 'Delete') close(active)
+    else if (to === undefined) return
+    else {
+      refocus.current = true
+      panel.pick(tabId(tabs[(to + tabs.length) % tabs.length]!))
+    }
+    event.preventDefault()
+  }
+
+  return (
+    <div ref={strip} className="side-panel__tabs" role="tablist" aria-label={t.session.chat.beside.panel} onKeyDown={onKeyDown}>
+      {tabs.map((tab) => {
+        const id = tabId(tab)
+        const on = id === active
+        return (
+          <div
+            key={id}
+            role="presentation"
+            className={`panel-tab${on ? ' panel-tab--on' : ''}`}
+            onMouseDown={(event) => {
+              // The middle button's scroll of the browser.
+              if (event.button === 1) event.preventDefault()
+            }}
+            onAuxClick={(event) => {
+              if (event.button === 1) close(id)
+            }}
+          >
+            <Tipped inline acts align="start" className="panel-tab__tip" tip={tab.title}>
+              <button type="button" role="tab" className="panel-tab__name" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => panel.pick(id)}>
+                {tab.kind === 'page' ? <WebPageIcon /> : <FileIcon />}
+                <span className="panel-tab__title">{tab.title}</span>
+              </button>
+            </Tipped>
+            <button type="button" className="icon-button icon-button--dense panel-tab__close" tabIndex={-1} aria-label={t.session.chat.beside.close(tab.title)} onClick={() => close(id)}>
+              <CloseIcon />
+            </button>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** What a tab has to show now. */
+export type TabStatus =
+  | { is: 'ready' }
+  /** `label` — what is awaited, when "Opening…" says too little. */
+  | { is: 'loading'; label?: string }
+  /** Its page was closed, its file was removed: `text` says it in the kind's own words. */
+  | { is: 'gone'; text?: string }
+  | { is: 'error'; error: Notice; onRetry: () => void }
+
+interface TabFrameProps {
+  status: TabStatus
+  /** The kind's own controls, a row over the content: an address, "Preview / Source". */
+  tools?: ReactNode
+  onClose: () => void
+  /** The content's box in CSS pixels once it stands still: after the edge is let go, never while it is dragged. */
+  onSize?: (size: { width: number; height: number }) => void
+  children?: ReactNode
+}
+
+/** One tab of the side panel: its controls, its content, and what stands in for the content while there is none. */
+export function TabFrame({ status, tools, onClose, onSize, children }: TabFrameProps) {
+  const text = t.session.chat.beside
+  const body = useRef<HTMLDivElement>(null)
+  const told = useRef(onSize)
+  told.current = onSize
+  const sized = onSize !== undefined
+
+  useEffect(() => (body.current === null || !sized ? undefined : watchSize(body.current, (size) => told.current?.(size))), [sized])
+
+  return (
+    <div className="tab-frame">
+      {tools !== undefined && <div className="tab-frame__tools">{tools}</div>}
+      <div ref={body} className="tab-frame__body">
+        {status.is === 'error' ? (
+          <div className="tab-frame__band">
+            <ReadFailure error={status.error} onRetry={status.onRetry} />
+          </div>
+        ) : status.is === 'gone' ? (
+          <div className="tab-frame__gone">
+            <p>{status.text ?? text.gone}</p>
+            <button type="button" className="button" onClick={onClose}>
+              {text.closeTab}
+            </button>
+          </div>
+        ) : (
+          <Loading busy={status.is === 'loading'} label={(status.is === 'loading' ? status.label : undefined) ?? text.loading} fit="fill">
+            {children}
+          </Loading>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Tells the size of `box` each time it has stood still for `SIZE_MS` with nobody holding the edge. */
+export function watchSize(box: HTMLElement, tell: (size: { width: number; height: number }) => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let last = ''
+  const wait = () => {
+    clearTimeout(timer)
+    timer = setTimeout(settle, SIZE_MS)
+  }
+  const settle = () => {
+    if (box.closest('[data-dragging]') !== null) {
+      wait()
+      return
+    }
+    const size = { width: box.clientWidth, height: box.clientHeight }
+    const now = `${size.width}×${size.height}`
+    // Shut and going out it has no size of its own.
+    if (now === last || box.closest('[data-leaving]') !== null || size.width === 0) return
+    last = now
+    tell(size)
+  }
+  const observer = new ResizeObserver(wait)
+  observer.observe(box)
+  return () => {
+    clearTimeout(timer)
+    observer.disconnect()
+  }
+}

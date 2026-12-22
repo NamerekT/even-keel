@@ -17,6 +17,7 @@ import { accountCommand, fakeAccount, fakeModels, FAKE_LIMITS, withAccount } fro
 import { fakeCi, fakeMainCi } from './fakeCi.js'
 import { EVENT_MS, fakeEvent } from './fakeEvents.js'
 import { fakeUpdates } from './fakeUpdates.js'
+import { fillPanel } from './fakePanel.js'
 import { fakeBackup } from './fakeBackup.js'
 import { fakeBlocked } from './fakeBlocked.js'
 import { fakeConfigConflictCommand, fakeConfigConflicts } from './fakeConfigConflicts.js'
@@ -136,6 +137,7 @@ export function createFakeSource(search: string): LiveSource {
   // Stats turned off or never chosen answer as the service does, whatever `stats=` asks for.
   const statsMode = () => (current.state?.tally === 'off' ? TALLY_DISABLED : current.state?.tally === null ? TALLY_UNCHOSEN : params.get('stats'))
   const lateReads = fakeLateReads(params.get('read'))
+  if (params.has('panel')) fillPanel(params.get('panel')!)
   let current: LiveSnapshot = {
     state: link === 'connecting' ? null : fakeState(huly, idle, contextTokens, launches, params.get('account'), params.get('limit'), params.get('usage')),
     link,

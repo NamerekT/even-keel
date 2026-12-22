@@ -1,0 +1,372 @@
+/* The chat's side panel (BTN-2219): the window's inside split between the chat and the tabs beside it. The least widths
+   are those of `panelSplit.ts`: 360 px for the chat, 400 px for the panel, 9 px for the edge between them. */
+
+/* The chat is a container: what does not fit is laid out by the chat's own width, not the window's. */
+.transcript__chat {
+  position: relative;
+  display: flex;
+  flex: 0 0 100%;
+  min-width: 0;
+  container: chat / inline-size;
+  transition: flex-basis var(--motion-appear) ease-out;
+}
+
+/* The window takes the screen's width while the panel is open: after `.transcript--task`, whose width is the chat's own. */
+.session-window.transcript.transcript--paneled {
+  width: calc(100vw - 32px);
+}
+
+.transcript__frame--paneled:not([data-leaving]) > .transcript__chat {
+  flex-basis: clamp(360px, calc(var(--chat-share) * 100%), calc(100% - 409px));
+}
+
+.transcript__frame[data-side='left'] {
+  flex-direction: row-reverse;
+}
+
+.transcript__frame[data-dragging] > .transcript__chat {
+  transition: none;
+}
+
+/* A page inside a tab would take the pointer from the edge, and a passing one would light up what it crosses. */
+.transcript__frame[data-dragging] :is(.transcript__chat, .side-panel) {
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* A line in the middle of a strip wide enough to take hold of. */
+.side-edge {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 9px;
+  background: linear-gradient(var(--border), var(--border)) center / 1px 100% no-repeat;
+  cursor: col-resize;
+  touch-action: none;
+  transition: background-color var(--motion-fast);
+}
+
+.transcript__frame[data-dragging] > .side-edge,
+.side-edge:focus-visible {
+  outline: none;
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-size: 3px 100%;
+}
+
+@media (hover: hover) {
+  .side-edge:hover {
+    background-image: linear-gradient(var(--accent), var(--accent));
+    background-size: 3px 100%;
+  }
+}
+
+.side-panel {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+/* Opening and closing, the panel is cut by its edge, not squeezed to nothing and wrapped anew on every frame. */
+@media (min-width: 803px) {
+  .side-panel > * {
+    min-width: 400px;
+  }
+}
+
+/* As high as the chat's head beside it. */
+.side-panel__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  box-sizing: border-box;
+  min-height: var(--chat-head);
+  padding: 0 var(--space-8);
+  border-bottom: 1px solid var(--border);
+}
+
+.side-panel__tabs {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: var(--space-4);
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.side-panel__swap {
+  flex: none;
+}
+
+.panel-tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 200px;
+  height: 30px;
+  padding-right: var(--space-4);
+  border-radius: var(--radius-control);
+  color: var(--fg-muted);
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.panel-tab--on {
+  background: var(--surface-muted);
+  color: var(--fg);
+}
+
+@media (hover: hover) {
+  .panel-tab:hover {
+    color: var(--fg);
+  }
+
+  .panel-tab:not(.panel-tab--on):hover {
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+}
+
+.panel-tab__tip {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+}
+
+.panel-tab__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+  padding: 0 0 0 var(--space-8);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-13);
+  cursor: pointer;
+}
+
+.panel-tab__name:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.panel-tab__name .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.panel-tab__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-tab__close {
+  flex: none;
+}
+
+.panel-tab__close .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.side-panel__tab,
+.tab-frame {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tab-frame__tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--chat-head);
+  box-sizing: border-box;
+  padding: var(--space-6) var(--space-12);
+  border-bottom: 1px solid var(--border);
+}
+
+/* The content scrolls inside itself: this box is the size a page in the tab is told. */
+.tab-frame__body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tab-frame__band {
+  padding: var(--space-12);
+}
+
+.tab-frame__gone {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  color: var(--fg-muted);
+  text-align: center;
+}
+
+.tab-frame__gone p {
+  margin: 0;
+}
+
+.transcript .chat__panel-toggle {
+  position: relative;
+  flex: none;
+}
+
+.chat__panel-toggle .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.chat__panel-toggle[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transcript__chat,
+  .side-edge {
+    transition: none;
+  }
+}
+
+/* The chat squeezed by the panel: no room at its left for the time since, which a message's foot has too. */
+@media (min-width: 761px) {
+  @container chat (max-width: 640px) {
+    .transcript .session-window__body {
+      --time-field: var(--space-16);
+    }
+
+    .transcript__time--hover {
+      display: none;
+    }
+
+    /* The status line: the account's name gives way, then the lines changed, which the branch's tip repeats, and the
+       check's time. */
+    .chat-status__session {
+      flex: 0 1 auto;
+      min-width: 0;
+    }
+
+    .chat-status__place {
+      min-width: 56px;
+    }
+
+    .chat-check-chip__tip {
+      flex: none;
+    }
+  }
+
+  @container chat (max-width: 520px) {
+    .chat-status__place .edit-size,
+    .chat-check-chip__time {
+      display: none;
+    }
+  }
+}
+
+/* Both least widths and the edge, 769 px, do not fit into the window: the panel lies over the chat, below its head, as
+   the task panel does. */
+@media (min-width: 761px) and (max-width: 802px) {
+  .transcript__frame--paneled:not([data-leaving]) > .transcript__chat {
+    flex-basis: 100%;
+  }
+
+  .side-edge {
+    display: none;
+  }
+
+  .side-panel {
+    position: absolute;
+    top: var(--chat-head);
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    width: calc(100% - 48px);
+    border-left: 1px solid var(--border);
+    box-shadow: var(--shadow-popover);
+    transition: opacity var(--motion-appear) ease-out;
+  }
+
+  [data-side='left'] > .side-panel {
+    right: auto;
+    left: 0;
+    border-right: 1px solid var(--border);
+    border-left: 0;
+  }
+
+  /* The task panel lies over the chat at its left: the side panel makes room, or it would cover it. */
+  .transcript__frame:has(.chat-task:not(.chat-task--leaving)) > .side-panel {
+    right: 0;
+    left: auto;
+    width: calc(100% - var(--chat-task-width));
+  }
+
+  [data-leaving] > .side-panel {
+    opacity: 0;
+  }
+
+  @starting-style {
+    .side-panel {
+      opacity: 0;
+    }
+  }
+}
+
+/* A phone: the panel instead of the chat, which stays under it with its draft and its place in the feed. */
+@media (max-width: 760px) {
+  .side-panel {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .side-panel__head {
+    min-height: calc(var(--chat-head) + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) max(var(--space-4), env(safe-area-inset-right)) 0 max(var(--space-4), env(safe-area-inset-left));
+  }
+
+  .side-panel__back,
+  .panel-tab__close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .side-panel__back {
+    flex: none;
+  }
+
+  .panel-tab {
+    max-width: 240px;
+    height: 44px;
+    padding-right: 0;
+  }
+
+  .side-panel__back .icon {
+    width: 16px;
+    height: 16px;
+  }
+}

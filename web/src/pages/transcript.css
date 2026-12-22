@@ -778,6 +778,7 @@ button.tools__toggle:active {
   .transcript .panel__close::after,
   .transcript .panel__remote::after,
   .transcript .chat__task-toggle::after,
+  .transcript .chat__panel-toggle::after,
   .transcript__more .more-menu__quiet::after {
     content: '';
     position: absolute;

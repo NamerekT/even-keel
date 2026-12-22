@@ -33,6 +33,8 @@ import { COPY_POLL_MS, COPY_WAIT_MS, followCopy, sourceAfter, sourceOf } from '.
 import type { DraftOwner } from './useChatDraft.js'
 import { ChatStatus, ChatUsageButton, useStatusFacts, type StatusFacts } from './ChatStatus.js'
 import { chatEdits } from './chatEdits.js'
+import { ChatFrame, PanelToggle } from './ChatSidePanel.js'
+import { ChatPanelOpen, useChatPanel } from './useChatPanel.js'
 import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
 import type { Decision } from './askPick.js'
 import { answeredAsks, type Echo } from './composerHold.js'
@@ -61,6 +63,8 @@ import { CallSources, type CallSource } from './CallBody.js'
 import type { PanelTab } from './ChatTaskPanel.js'
 import { ReadFailure } from './ReadFailure.js'
 import './transcript.css'
+// After the two it corrects: the chat's own layout and the task panel's (chatTask.css).
+import './chatPanel.css'
 
 const POLL_MS = 5_000
 /** `--motion-fold` with a frame to spare: a jump to a call scrolls once the group's fold has opened. */
@@ -164,10 +168,12 @@ interface Props {
    * task's chat may be handed over (EKR-238). Without it `SessionView.copyOf` tells the two apart.
    */
   oneTalk?: boolean
+  /** Whose tabs the side panel holds (BTN-2219); absent — the task's, or the session's without one. */
+  panelKey?: string
 }
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
-export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet, onOtherAccount, oneTalk }: Props) {
+export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet, onOtherAccount, oneTalk, panelKey }: Props) {
   const actions = useLive()
   const { transcript, onTranscript, state } = actions
   // The live hook gives new functions on every state event; the feed's addresses must not change with them.
@@ -299,7 +305,10 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // The task panel at the left of the feed; a fix of main has no card, so its panel holds only the checks. On a phone
   // the button opens the full card over the chat, which shows again when it closes, and the chip opens the checks.
   useChatViewport(dialogRef, narrow)
-  const taskPanel = useTaskPanelOpen()
+  const project = chat?.project ?? task?.project
+  const side = useChatPanel(panelKey ?? (project === undefined ? `session:${sessionId}` : `${project}/${chat?.task ?? task?.key}`), narrow)
+  const paneled = side.shown && !narrow
+  const taskPanel = useTaskPanelOpen(paneled)
   const cardTask = chat !== undefined && onCard !== undefined && task !== undefined && !isOwnName(task.key) ? task.key : null
   const hasPanel = cardTask !== null || canCheck
   const panel = hasPanel && taskPanel.open && !narrow
@@ -552,7 +561,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   return (
     <dialog
       ref={dialogRef}
-      className={`session-window transcript${openedEmpty ? ' transcript--new' : ''}${chat === undefined ? '' : ' transcript--chat'}${hasPanel && !narrow ? ' transcript--sided' : ''}${panel ? ' transcript--task' : ''}`}
+      className={`session-window transcript${openedEmpty ? ' transcript--new' : ''}${chat === undefined ? '' : ' transcript--chat'}${(hasPanel || side.tabs.length > 0) && !narrow ? ' transcript--sided' : ''}${panel ? ' transcript--task' : ''}${paneled ? ' transcript--paneled' : ''}`}
       aria-label={t.session.transcriptDialog(sessionId.slice(0, 8))}
       onClose={(event) => {
         event.stopPropagation()
@@ -568,10 +577,11 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       onClick={(event) => event.stopPropagation()}
       {...backdrop}
     >
-      <div className="transcript__frame">
+      <ChatPanelOpen.Provider value={side.open}>
+      <ChatFrame panel={side} narrow={narrow}>
         {panelShown && (
           <ChatTaskPanel
-            project={chat?.project ?? task?.project ?? ''}
+            project={project ?? ''}
             task={cardTask}
             tab={panelTab}
             onTab={setPanelTab}
@@ -581,12 +591,13 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             onCard={leaveForCard}
             slide={taskPanel.moved}
             leaving={!panel}
+            yields={taskPanel.yields}
             onLeft={taskPanel.left}
           />
         )}
         {narrow && checksScreen && canCheck && (
           <ChatTaskPanel
-            project={chat?.project ?? task?.project ?? ''}
+            project={project ?? ''}
             task={null}
             tab="checks"
             onTab={setPanelTab}
@@ -646,6 +657,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
               </a>
             )}
             {narrow && <ChatUsageButton facts={facts} scale={scale} {...(sheetCheck === undefined ? {} : { check: sheetCheck })} />}
+            <PanelToggle panel={side} narrow={narrow} />
             {headMenu}
             <button ref={closeRef} type="button" className="panel__close" aria-label={t.session.closeTranscript} onClick={shut}>
               <CloseIcon />
@@ -767,7 +779,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
           )}
           </ChatFeed.Provider>
         </div>
-      </div>
+      </ChatFrame>
+      </ChatPanelOpen.Provider>
       {viewed >= 0 && (
         <MediaViewer items={media.items} index={viewed} onIndex={view} onClose={() => setViewing(null)} />
       )}

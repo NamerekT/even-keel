@@ -22,7 +22,7 @@
   height: 100%;
 }
 
-.transcript__frame > .session-window__body {
+.transcript__chat > .session-window__body {
   flex: 1;
   min-width: 0;
 }
@@ -171,6 +171,24 @@
     border-radius: 0 0 var(--radius-inner) 0;
     box-shadow: var(--shadow-popover);
   }
+}
+
+/* Beside an open side panel the chat has no room for a third column at any width (BTN-2219): the same, but for the panel
+   that makes way for it, which goes as the column it was. */
+.transcript--paneled .chat-task:not(.chat-task--screen, .chat-task--yields) {
+  position: absolute;
+  top: var(--chat-head);
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  max-width: calc(100% - 48px);
+  border-radius: 0 0 var(--radius-inner) 0;
+  box-shadow: var(--shadow-popover);
+}
+
+/* Its content is held at the right edge: wider than the squeezed chat lets the panel be, it would lose its left. */
+.transcript--paneled .chat-task:not(.chat-task--screen, .chat-task--yields) > * {
+  width: min(calc(var(--chat-task-width) - 1px), calc(100cqw - 49px));
 }
 
 /* The head's switch, at the side the panel opens on; pressed while the panel is open. */

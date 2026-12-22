@@ -11,6 +11,8 @@ export const ANSWER_ROOM = 8
 export const QUIET_MS = 1000
 /** How long after the feed's first lines their late layout (folds, images) is taken at once, not in a glide, ms. */
 export const FILL_MS = 600
+/** How long after a change of width a feed scrolled up is put back at its line, ms: entries that come near the view get their real heights meanwhile. */
+export const REWRAP_MS = 300
 /** The glide's length when the page's `--motion-appear` cannot be read, ms. */
 const APPEAR_MS = 200
 
@@ -69,6 +71,40 @@ export function holdOf(list: HTMLElement, box: Element | null): Hold | null {
     top = topIn(list, entry)
   }
   return { entry, top, view: list.clientHeight }
+}
+
+/** The line a reader who scrolled up looks at: the first entry on view and where it stands. */
+export interface Mark {
+  entry: Element
+  /** From the box's top to the entry's, px, when it starts on view; `null` — the top edge cuts it. */
+  offset: number | null
+  /** The part of its height above that edge, 0…1: an entry cut by it wraps to another height at another width. */
+  part: number
+}
+
+/** The first entry on view, found by halves: the reader may be anywhere in a long feed. */
+export function markOf(list: HTMLElement, box: Element | null): Mark | null {
+  const entries = box?.children
+  if (entries === undefined || entries.length === 0) return null
+  const top = list.getBoundingClientRect().top
+  let low = 0
+  let high = entries.length - 1
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (entries[middle]!.getBoundingClientRect().bottom > top) high = middle
+    else low = middle + 1
+  }
+  const entry = entries[low]!
+  const rect = entry.getBoundingClientRect()
+  const offset = rect.top - top
+  return offset >= 0 || rect.height === 0 ? { entry, offset, part: 0 } : { entry, offset: null, part: -offset / rect.height }
+}
+
+/** Where the feed must stand for `mark` to be back in its place; `null` — its entry left the feed. */
+export function placeOf(list: HTMLElement, mark: Mark): number | null {
+  if (!mark.entry.isConnected) return null
+  const top = topIn(list, mark.entry)
+  return mark.offset === null ? top + mark.part * mark.entry.getBoundingClientRect().height : top - mark.offset
 }
 
 /**

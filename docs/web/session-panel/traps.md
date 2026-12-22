@@ -6,11 +6,12 @@ What broke the chat before, or would break it next. Read it whole before a chang
 
 - **One owner of the scroll.** Only `useFeedPin` (`feedPin.ts`) writes the feed's `scrollTop`; six places once did, and that was the jerking. New content, another height or width of the box are already followed. A new reason to move is a new rule inside it with a test in `feedFollow.test.ts`, never a `scrollTop` or a `scrollIntoView` from outside.
 - **Heights away from the end are estimates.** Entries there skip layout (`content-visibility: auto`), and after a change of width they keep the height of the old one. Do not work out a place in the middle of the feed from `scrollHeight`; measure the entry itself.
-- **A feed scrolled up is held by the browser**, not by our code. A change above the view needs a look in Safari too.
+- **A feed scrolled up is held by the browser**, not by our code, but for a change of width: then `useFeedPin` puts the first entry on view back (BTN-2219). A change above the view needs a look in Safari too.
 
 ## The width
 
-- **"Narrow" is the window's width**, not the chat's: `useNarrow` and the 760/761 px media queries. A chat squeezed by a panel or shown in a small window on a wide screen keeps its desktop layout, unless that task changes the rule.
+- **"Narrow" is the window's width**, not the chat's: `useNarrow` and the 760/761 px media queries. A chat squeezed by the side panel keeps its desktop layout; what does not fit goes by the chat's own width, `@container chat` in `chatPanel.css` ([`side-panel.md`](side-panel.md)). Look at a change of the head, the feed or the status line at 360 px of the chat too.
+- **Beside an open side panel the task panel lies over the chat** at any width: no third column.
 - **The chat is a modal `<dialog>`** (`showModal`): everything outside is inert. What the user works with beside the chat stands inside the dialog, or the window stops being modal. `useFeedPin` and `useChatViewport` look for that dialog too.
 
 ## The field's letters

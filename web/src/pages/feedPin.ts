@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { stillMotion } from '../ui/landing.js'
-import { FILL_MS, QUIET_MS, appearMs, arrivalOf, fadeIn, glidePlace, holdOf, shiftOf, stopAt, type Hold } from './feedFollow.js'
+import { FILL_MS, QUIET_MS, REWRAP_MS, appearMs, arrivalOf, fadeIn, glidePlace, holdOf, markOf, placeOf, shiftOf, stopAt, type Hold, type Mark } from './feedFollow.js'
 
 /** How far from its end, px, a feed still counts as at its end. */
 const PINNED_SLACK = 24
@@ -97,6 +97,9 @@ const editable = (target: EventTarget | null) => target instanceof HTMLElement &
  * height, or stops at the first line of a long answer and lets go of the end. `refill` — the feed's next lines are its
  * first, shown at its end at once; `hush` — the lines read in a moment catch up, shown at once too.
  *
+ * Another width wraps every line anew: a pinned feed stays at its end, one scrolled up keeps the line the reader looks at
+ * (BTN-2219).
+ *
  * A fold the reader opens in the feed (a click, Enter or space on its toggle) lets the feed go, so the opened line stays
  * where it is while it opens, loads and new lines come; a fold they close that leaves the feed at its end pins it again.
  */
@@ -127,6 +130,9 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
   const tall = useRef(0)
   /** The feed's width at the last change; `null` — not read yet. */
   const wide = useRef<number | null>(null)
+  /** The reader's line in a feed scrolled up, and until when a change of width puts it back. */
+  const mark = useRef<Mark | null>(null)
+  const markUntil = useRef(Number.NEGATIVE_INFINITY)
   const settling = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const stopGlide = () => {
     if (glide.current !== null) clearTimeout(glide.current)
@@ -138,12 +144,29 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
   }
   const touched = () => {
     inputAt.current = performance.now()
+    markUntil.current = Number.NEGATIVE_INFINITY
     stopGlide()
     stopFlow()
+  }
+  /** Remembers the reader's line; not at a width the feed has not taken yet, when the line has already gone. */
+  const note = () => {
+    const list = ref.current
+    if (list === null || entries === undefined || (wide.current !== null && wide.current !== list.clientWidth)) return
+    mark.current = markOf(list, list.querySelector(entries))
   }
   const letGo = () => {
     pinned.current = false
     hold.current = null
+    note()
+  }
+  /** Puts the reader's line back where it stood: twice, for at the new place the entries around it get their own heights. */
+  const stay = (list: HTMLElement) => {
+    if (mark.current === null) return
+    list.scrollTop = placeOf(list, mark.current) ?? list.scrollTop
+    list.scrollTop = placeOf(list, mark.current) ?? list.scrollTop
+    placed.current = list.scrollTop
+    // A width at which the feed ends right here is no move to its end.
+    held.current = true
   }
   /** Whether nobody watches the feed move, or wants it to: a change is then shown at once. */
   const still = () => stillMotion() || document.visibilityState === 'hidden' || performance.now() < quietUntil.current
@@ -169,8 +192,14 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     const closing = performance.now() - closedAt.current < INPUT_MS
     if (!pinned.current && closing && gapOf(list) < PINNED_SLACK) pinned.current = true
     if (!pinned.current) {
-      if (glide.current !== null) glideOn(list)
-      else setAway(gapOf(list) > AWAY_GAP)
+      if (glide.current !== null) {
+        glideOn(list)
+        return
+      }
+      if (rewrapped) markUntil.current = performance.now() + REWRAP_MS
+      if (performance.now() < markUntil.current) stay(list)
+      else note()
+      setAway(gapOf(list) > AWAY_GAP)
       return
     }
     stopGlide()
@@ -383,10 +412,13 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
       return
     }
     stopGlide()
-    const reader = pressed.current || performance.now() - inputAt.current < INPUT_MS
+    const time = performance.now()
+    // Input takes `markUntil` away: a scroll before it is the change of width's, however fresh the input before that.
+    const reader = time >= markUntil.current && (pressed.current || time - inputAt.current < INPUT_MS)
     const now = afterScroll(pinned.current, reader, list.scrollTop, placed.current, gap, held.current)
-    if (now === 'free') letGo()
-    else pinned.current = true
+    // A scroll event of the feed's own placing is no new line of the reader's.
+    if (now === 'pinned' || now === 'end') pinned.current = true
+    else if (pinned.current || list.scrollTop !== placed.current) letGo()
     if (reader || pinned.current) held.current = false
     // `end` is left to `pin`: it knows from the feed's last place what moved it.
     if (now === 'pinned') keep(list)

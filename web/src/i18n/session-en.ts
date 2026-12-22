@@ -350,6 +350,18 @@ export const sessionEn = {
       openCard: 'Open the card',
       openCardTip: 'Closes the chat; the task is edited and commented on in its card. The reply draft is kept.',
     },
+    beside: {
+      panel: 'Beside the chat',
+      show: 'Show the panel beside the chat',
+      hide: 'Hide the panel beside the chat',
+      back: 'Back to the chat',
+      swap: 'Swap the chat and the panel',
+      edge: "The chat's width",
+      close: (title: string) => `Close “${title}”`,
+      closeTab: 'Close the tab',
+      loading: 'Opening…',
+      gone: 'What this tab showed is gone.',
+    },
     checks: {
       tabs: 'What the panel shows',
       task: 'Task',
