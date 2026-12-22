@@ -113,6 +113,8 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>) {
     }
     // A delete that leaves an empty last line in a growing field: Chrome lays the field out a line short for a moment
     // and clamps the feed up; the scroll event comes a frame late, so put it back before the paint (BTN-1967).
+    // Bubbling, after React's `onChange`: the browser runs waiting microtasks after each listener, and a render among
+    // them would write the field's old text over a letter React has not heard of yet (BTN-2249).
     const onInput = (event: Event) => {
       const list = ref.current
       if (list === null || !(event.target instanceof Element) || event.target.closest('dialog') !== list.closest('dialog')) return
@@ -121,9 +123,9 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>) {
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('pointerup', onRelease, true)
     window.addEventListener('pointercancel', onRelease, true)
-    window.addEventListener('input', onInput, true)
+    window.addEventListener('input', onInput)
     return () => {
-      window.removeEventListener('input', onInput, true)
+      window.removeEventListener('input', onInput)
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('pointerup', onRelease, true)
       window.removeEventListener('pointercancel', onRelease, true)
