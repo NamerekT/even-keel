@@ -77,7 +77,7 @@ function layOut(box: HTMLElement) {
   Object.defineProperty(box, 'clientHeight', { get: () => view, configurable: true })
   Object.defineProperty(box, 'clientWidth', { get: () => wide, configurable: true })
   Object.defineProperty(box, 'scrollTop', { get: () => (top = clamp(top)), set: (value: number) => (top = clamp(value)), configurable: true })
-  box.getBoundingClientRect = () => ({ top: 0 }) as DOMRect
+  box.getBoundingClientRect = () => new DOMRect(0, 0, wide, view)
   box.scrollTo = (() => {}) as never
 }
 
@@ -428,5 +428,50 @@ describe('a feed that follows new lines (BTN-2148)', () => {
     await show([...items.slice(0, -1), { ...sent, height: 64 }])
     expect(lis().at(-1)).toBe(element)
     expect(element.dataset.fresh).toBeUndefined()
+  })
+
+  /** Asks for the entry as the reply blocks ask for their quote. */
+  const reveal = (entry: HTMLElement) => act(async () => feed.reveal(() => new DOMRect(0, onScreen(entry), 100, heightOf(entry))))
+
+  it('glides a place out of view to the middle and leaves the feed there (BTN-2218)', async () => {
+    const entry = lis()[10]!
+    await reveal(entry)
+    expect(list().scrollTop).toBe(end())
+    await run(APPEAR / 2)
+    expect(list().scrollTop).toBeGreaterThan(itemTop(entry))
+    await run(APPEAR)
+    expect(onScreen(entry)).toBe((BOX - 100) / 2)
+    expect(feed.pinned.current).toBe(false)
+    expect(feed.away).toBe(true)
+    await add(line(60))
+    await run(APPEAR + 50)
+    expect(onScreen(entry)).toBe((BOX - 100) / 2)
+  })
+
+  it('does not move for a place on view', async () => {
+    await reveal(lis().at(-2)!)
+    await run(APPEAR)
+    expect(list().scrollTop).toBe(end())
+    expect(feed.pinned.current).toBe(true)
+  })
+
+  it('shows a place at once with reduced motion, and one at the very start as high as the feed goes', async () => {
+    still = true
+    await reveal(lis()[10]!)
+    expect(onScreen(lis()[10]!)).toBe((BOX - 100) / 2)
+    expect(frames.size).toBe(0)
+    expect(feed.pinned.current).toBe(false)
+    await reveal(lis()[0]!)
+    expect(list().scrollTop).toBe(0)
+  })
+
+  it('shows a place taller than the view from its first line', async () => {
+    const tall = lis()[10]!
+    await wheelTo(0)
+    tall.dataset.height = '900'
+    await reveal(tall)
+    await run(APPEAR + 50)
+    expect(onScreen(tall)).toBeGreaterThan(0)
+    expect(onScreen(tall)).toBeLessThan(BOX / 4)
   })
 })

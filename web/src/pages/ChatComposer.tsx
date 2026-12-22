@@ -27,6 +27,8 @@ import { encoded } from './fileCopy.js'
 import { ColdReplyDialog } from './ColdReplyDialog.js'
 import { coldReply } from './coldReply.js'
 import type { CommandTextHandle } from './CommandText.js'
+import type { Selected } from './SelectionReply.js'
+import type { RepliesHandle } from './useReplies.js'
 import { useChatMenu } from './useChatMenu.js'
 
 /** How long the composer stays shut after a reply went out, unless the session moves on sooner. */
@@ -39,6 +41,8 @@ export interface ComposerHandle {
   accept?: () => void
   /** A Markdown quote of text selected in the feed goes into the field (BTN-2028); absent while the field is not shown. */
   quote?: (block: string) => void
+  /** Opens the window of a reply to text selected in the feed, which becomes a block over the field (BTN-2218); absent with `quote`. */
+  reply?: (selected: Selected) => void
 }
 
 interface Props {
@@ -80,12 +84,13 @@ interface Props {
  */
 export function ChatComposer({ project, task, owner, closed, session, aside, held, renews, accepts, mail, answered, onSent, handing, onRenew, restore, handle, status }: Props) {
   const command = useRef<CommandTextHandle>(null)
+  const replies = useRef<RepliesHandle>(null)
   const menu = useChatMenu(project, task, session.agent)
   const accept = useCommand()
   const { deliver: post, state } = useLive()
   const secret = state?.secretRequests?.find((card) => card.project === project && card.task === task)
   const draft = useChatDraft(owner, session.sessionId, mail)
-  const { text, files, setText, setFiles } = draft
+  const { text, message, files, setText, setFiles } = draft
   const sending = draft.sending || accept.sending
   // A refusal of "Accept as answer" lives in this composer only: its ✕ hides that one, a new press may bring another.
   const [hiddenFailure, setHiddenFailure] = useState<Notice | null>(null)
@@ -125,9 +130,9 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   useEffect(() => {
     if (restore !== null && restore.key !== restored.current) {
       restored.current = restore.key
-      if (text.trim() === '') setText(restore.text)
+      if (message.trim() === '') setText(restore.text)
     }
-  }, [restore, text, setText])
+  }, [restore, message, setText])
   const attach = (more: File[]) => {
     if (!accept.sending) void draft.attach(more)
   }
@@ -142,10 +147,13 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   // The question's card stands in for the field until it is answered or skipped; the draft waits unsent (BTN-1949).
   const [skipped, setSkipped] = useState<string | null>(null)
   const asking = ask !== null && ask.permission === undefined && skipped !== ask.id
-  useImperativeHandle(handle, () => ({ attach, accept: acceptNow, ...(asking ? {} : { quote: (block: string) => command.current?.quote(block) }) }))
+  useImperativeHandle(handle, () => ({ attach, accept: acceptNow, ...(asking ? {} : {
+    quote: (block: string) => command.current?.quote(block),
+    reply: (selected: Selected) => replies.current?.open(selected),
+  }) }))
   const left = ask === null ? 0 : ask.questions.filter((question, index) => pickAnswer(question, picks[index] ?? NO_PICK) === '').length
   // A question may be skipped: any answer, words or file is a reply.
-  const ready = (!asking && (text.trim() !== '' || files.length > 0)) || (ask !== null && left < ask.questions.length)
+  const ready = (!asking && (message.trim() !== '' || files.length > 0)) || (ask !== null && left < ask.questions.length)
   const sendOff = disabled || !ready
   const reason = locked ?? (sending ? t.session.chat.sending : sent.on ? t.session.chat.sent : null)
   const sendTip = mailing ? t.session.chat.mailbox : steering ? t.session.chat.steers : keeps ? t.session.chat.held : session.lamp === 'error' ? t.session.chat.error : undefined
@@ -159,7 +167,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
     // over the field, not in the feed: the session has not got it (BTN-2187).
     const show = () => {
       if (ask !== null) setPending(ask.id)
-      const words = fixed ?? (asking ? '' : text)
+      const words = fixed ?? (asking ? '' : message)
       const echo: Echo = renew
         ? { retract: onRenew(words.trim()), taken: () => {} }
         : keeps
@@ -314,6 +322,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
           busy={sending}
           reason={reason}
           sendTip={sendTip}
+          replies={{ blocks: draft.blocks, onKeep: draft.keepBlock, onDrop: draft.dropBlock, handle: replies }}
         />
       )}
       {status}

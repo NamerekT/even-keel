@@ -3,8 +3,8 @@
  * field, at its caret, with a line for the answer under it, so one message answers several points.
  */
 
-/** The selected text as a Markdown quote, word for word: `> ` before each line, a bare `>` for a blank one; `null` — nothing but blanks. */
-export function quoteBlock(selected: string): string | null {
+/** The selected text as it is quoted, word for word, without the blanks around it and doubled blank lines; `null` — nothing but blanks. */
+export function quoteText(selected: string): string | null {
   const lines = selected
     .replace(/\r\n?/g, '\n')
     .split('\n')
@@ -13,8 +13,13 @@ export function quoteBlock(selected: string): string | null {
   while (lines.length > 0 && lines.at(-1) === '') lines.pop()
   if (lines.length === 0) return null
   lines[0] = lines[0]!.trimStart()
-  const kept = lines.filter((line, index) => line !== '' || lines[index - 1] !== '')
-  return kept.map((line) => (line === '' ? '>' : `> ${line}`)).join('\n')
+  return lines.filter((line, index) => line !== '' || lines[index - 1] !== '').join('\n')
+}
+
+/** The selected text as a Markdown quote: `> ` before each line, a bare `>` for a blank one; `null` — nothing but blanks. */
+export function quoteBlock(selected: string): string | null {
+  const text = quoteText(selected)
+  return text === null ? null : text.split('\n').map((line) => (line === '' ? '>' : `> ${line}`)).join('\n')
 }
 
 /**

@@ -1,30 +1,39 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { t } from '../i18n/index.js'
-import { quoteBlock } from './chatQuote.js'
+import { isCoarsePointer } from '../layout/useCoarsePointer.js'
+import { quoteBlock, quoteText } from './chatQuote.js'
+import { EDGE, POINTER_GAP, textRects } from './selectionSpot.js'
 import '../ui/moreMenu.css'
 
-const EDGE = 8
 /** How long a selection stands still before its menu shows: a finger drags the handles with no pointer events. */
 const SETTLE_MS = 250
 
-interface Selected {
-  block: string
+/** Text selected in the feed: as it is quoted, and where it stands. */
+export interface Selected {
+  text: string
   range: Range
 }
 
 interface Props {
   /** The feed: only a selection that starts and ends inside it gets the menu. */
   root: RefObject<HTMLElement | null>
-  /** What takes the quote, read when a selection settles; `undefined` — no field to put it in, no menu. */
-  target: () => ((block: string) => void) | undefined
+  /** What takes the reply, read when a selection settles; `undefined` — no field to put it in, no menu. */
+  target: () => ((selected: Selected) => void) | undefined
+}
+
+/** What "Reply" does in this composer: the reply's window on a computer, the quote in the field under a finger; none without a field. */
+export function replyTarget({ quote, reply }: { quote?: (block: string) => void; reply?: (selected: Selected) => void }) {
+  if (reply !== undefined && !isCoarsePointer()) return reply
+  return quote && (({ text }: Selected) => quote(quoteBlock(text)!))
 }
 
 /**
- * The small menu at text selected in the chat's feed (BTN-2028), for now with "Reply" alone: the selection goes into the
- * message field as a Markdown quote. Not the right click, which keeps the browser's menu over a selection (BTN-1363),
- * and not a long press, which is the system's (BTN-1896). On a pointer the menu stands over the selection's first line, as in
- * Claude desktop (BTN-2049); on a finger it keeps one place over the message field, away from the system's own callout,
- * which iOS puts over the selection or under it and no page can ask where (BTN-2125).
+ * The small menu at text selected in the chat's feed (BTN-2028), for now with "Reply" alone: on a pointer it opens the
+ * reply's window (`ReplyEditor`), on a finger the selection goes into the message field as a Markdown quote. Not the
+ * right click, which keeps the browser's menu over a selection (BTN-1363), and not a long press, which is the system's
+ * (BTN-1896). On a pointer the menu stands over the selection's first line, as in Claude desktop (BTN-2049); on a finger
+ * it keeps one place over the message field, away from the system's own callout, which iOS puts over the selection or
+ * under it and no page can ask where (BTN-2125).
  */
 export function SelectionReply({ root, target }: Props) {
   const [shown, setShown] = useState<Selected | null>(null)
@@ -37,8 +46,11 @@ export function SelectionReply({ root, target }: Props) {
   useEffect(() => {
     let mouseDown = false
     let timer: number | undefined
+    // Once a selection: setting it again raises `selectionchange`, and one with no text at all would go round.
+    let renewed = false
     const read = () => {
       timer = undefined
+      if (!renewed) renewed = renewSilent(root.current)
       const found = selectedIn(root.current)
       setShown(found !== null && targetRef.current() !== undefined ? found : null)
     }
@@ -51,6 +63,7 @@ export function SelectionReply({ root, target }: Props) {
       const selection = document.getSelection()
       if (selection === null || selection.isCollapsed) {
         window.clearTimeout(timer)
+        renewed = false
         setShown(null)
       } else if (!mouseDown) later(SETTLE_MS)
     }
@@ -65,11 +78,14 @@ export function SelectionReply({ root, target }: Props) {
     document.addEventListener('selectionchange', changed)
     document.addEventListener('pointerdown', down, true)
     document.addEventListener('pointerup', up, true)
+    // Selected text dragged with the mouse ends in this, with no `pointerup`.
+    document.addEventListener('pointercancel', up, true)
     return () => {
       window.clearTimeout(timer)
       document.removeEventListener('selectionchange', changed)
       document.removeEventListener('pointerdown', down, true)
       document.removeEventListener('pointerup', up, true)
+      document.removeEventListener('pointercancel', up, true)
     }
   }, [root])
 
@@ -99,7 +115,7 @@ export function SelectionReply({ root, target }: Props) {
     // The selection goes before the field takes the focus: clearing it after would take the field's caret too.
     document.getSelection()?.removeAllRanges()
     setShown(null)
-    targetRef.current()?.(shown.block)
+    targetRef.current()?.(shown)
   }
 
   return (
@@ -126,13 +142,27 @@ export function SelectionReply({ root, target }: Props) {
   )
 }
 
+/**
+ * Firefox 157 gives '' for a selection in a modal dialog made after a field of the dialog had the focus, which the
+ * message field nearly always had; the same selection set again has its text. Whether it was set again.
+ */
+function renewSilent(root: HTMLElement | null): boolean {
+  const selection = document.getSelection()
+  if (root === null || selection === null || selection.isCollapsed || selection.toString() !== '') return false
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection
+  if (anchorNode === null || focusNode === null || !root.contains(anchorNode) || !root.contains(focusNode)) return false
+  selection.removeAllRanges()
+  selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset)
+  return true
+}
+
 /** The selection, when both its ends are inside `root` and it holds more than blanks. */
 function selectedIn(root: HTMLElement | null): Selected | null {
   const selection = document.getSelection()
   if (root === null || selection === null || selection.isCollapsed || selection.rangeCount === 0) return null
   if (!root.contains(selection.anchorNode) || !root.contains(selection.focusNode)) return null
-  const block = quoteBlock(selection.toString())
-  return block === null ? null : { block, range: selection.getRangeAt(0).cloneRange() }
+  const text = quoteText(selection.toString())
+  return text === null ? null : { text, range: selection.getRangeAt(0).cloneRange() }
 }
 
 /**
@@ -158,38 +188,10 @@ function placeAt(element: HTMLElement, range: Range, root: HTMLElement | null) {
   element.style.top = `${spot.top}px`
 }
 
-const POINTER_GAP = 6
 /** Between a finger's menu and the edge of the feed it stands at. */
 const FINGER_GAP = 12
 /** How far under a selection the system's callout reaches: the handle, the gap and the callout itself, with some to spare. */
 const CALLOUT_REACH = 96
-
-/**
- * The selected parts of the range's text, line by line. Not `range.getClientRects()` alone: a wholly selected element
- * gives its whole box there, before its lines, and a paragraph's box is no first line.
- */
-function textRects(range: Range): DOMRect[] {
-  const rects: DOMRect[] = []
-  const take = (part: Range) => rects.push(...[...part.getClientRects()].filter((rect) => rect.width > 0 || rect.height > 0))
-  const scope = range.commonAncestorContainer
-  if (scope.nodeType === Node.TEXT_NODE) {
-    take(range)
-    return rects
-  }
-  const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT)
-  const part = document.createRange()
-  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-    if (!range.intersectsNode(node)) {
-      if (rects.length > 0) break
-      continue
-    }
-    part.selectNodeContents(node)
-    if (node === range.startContainer) part.setStart(node, range.startOffset)
-    if (node === range.endContainer) part.setEnd(node, range.endOffset)
-    take(part)
-  }
-  return rects
-}
 
 function overStart(first: DOMRect, last: DOMRect, height: number, view: DOMRect) {
   const above = first.top - POINTER_GAP - height

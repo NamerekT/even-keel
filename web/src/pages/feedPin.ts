@@ -61,6 +61,8 @@ export function feedRaised(raised: boolean, pinned: boolean, gap: number): boole
 const AWAY_GAP = 56
 /** With no scroll for this long, ms, a glide to the end is over, wherever it stopped. */
 const GLIDE_STOP_MS = 250
+/** How far from the view's edges, px, a place asked for by `reveal` must stand to be left where it is. */
+const REVEAL_ROOM = 48
 /** The most of a glide one frame shows, ms: after a heavy render it goes on from where it is, not from where it would be. */
 const FRAME_MS = 34
 /** With no change of height for this long, ms, a fold the reader closed has finished. */
@@ -87,7 +89,8 @@ const editable = (target: EventTarget | null) => target instanceof HTMLElement &
  * A feed that keeps to its end until the reader scrolls up: `pin` after a change, `handlers` on the scroll box. A press
  * on the box (its scrollbar too) counts as the reader's until it is let go. `raised` — see `feedRaised`; `under` — the
  * feed is scrolled off its top, so its lines pass under the window's head (BTN-1956). `away` — the feed is off its end
- * (BTN-2147): `toEnd` glides there and pins it, unless the reader scrolls on the way; `release` lets go of the end.
+ * (BTN-2147): `toEnd` glides there and pins it, unless the reader scrolls on the way; `release` lets go of the end;
+ * `reveal` brings a place of the feed into view (BTN-2218).
  *
  * With `entries`, the selector of the list whose children are the feed's entries, `follow` after new lines takes the
  * ones that came while the reader watched (BTN-2148, `feedFollow.ts`): they fade in and a pinned feed glides their
@@ -214,6 +217,39 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     stopFlow()
     letGo()
   }
+  /**
+   * Brings a place of the feed into view, its middle to the view's middle, and lets go of the end; one already in view
+   * does not move. `rect` is read again on the way: heights away from the view are estimates until it comes near.
+   */
+  const reveal = (rect: () => DOMRect | null) => {
+    const list = ref.current
+    const first = rect()
+    if (list === null || first === null) return
+    const view = list.getBoundingClientRect()
+    // A place taller than the view goes by its first lines.
+    const room = Math.max(0, list.clientHeight - 2 * REVEAL_ROOM)
+    if (first.top >= view.top + REVEAL_ROOM && first.top + Math.min(first.height, room) <= view.top + list.clientHeight - REVEAL_ROOM) return
+    release()
+    let goal: number | null = null
+    const place = () => {
+      const now = rect()
+      if (now === null) return goal ?? list.scrollTop
+      const top = list.scrollTop + now.top - list.getBoundingClientRect().top - (list.clientHeight - Math.min(now.height, room)) / 2
+      const next = Math.max(0, Math.min(top, endOf(list)))
+      // The browser rounds a scroll to device pixels: that is no move of the place.
+      if (goal === null || Math.abs(next - goal) > 2) goal = next
+      return goal
+    }
+    if (!still()) {
+      flowTo(list, place)
+      return
+    }
+    // Twice: at the new place the entries around it get their own heights.
+    list.scrollTop = place()
+    list.scrollTop = place()
+    placed.current = list.scrollTop
+    setAway(gapOf(list) > AWAY_GAP)
+  }
   /** Moves a glide under way along with the content above the view and with the foot: the glide is only the rest. */
   const carry = (list: HTMLElement, run: Flow) => {
     if (hold.current === null) return
@@ -228,7 +264,7 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     keep(list)
   }
   /**
-   * Glides the feed from where it is to `to`, or to the feed's end when it is a function, read again each frame: an end
+   * Glides the feed from where it is to `to`, or to the place a function gives, read again each frame: an end
    * that moved starts the glide over from where it got to, so it turns there and never jumps the rest. Then the feed is
    * pinned or left where it stopped.
    */
@@ -372,6 +408,8 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     }
     // A delete that leaves an empty last line in a growing field: Chrome lays the field out a line short for a moment
     // and clamps the feed up; the scroll event comes a frame late, so put it back before the paint (BTN-1967).
+    // Bubbling, after React's `onChange`: the browser runs waiting microtasks after each listener, and a render among
+    // them would write the field's old text over a letter React has not heard of yet (BTN-2249).
     const onInput = (event: Event) => {
       const list = ref.current
       if (list === null || !(event.target instanceof Element) || event.target.closest('dialog') !== list.closest('dialog')) return
@@ -385,10 +423,10 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
       if (document.visibilityState === 'hidden') finishFlow()
       else hush()
     }
-    window.addEventListener('input', onInput, true)
+    window.addEventListener('input', onInput)
     document.addEventListener('visibilitychange', onShown)
     return () => {
-      window.removeEventListener('input', onInput, true)
+      window.removeEventListener('input', onInput)
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('pointerup', onRelease, true)
       window.removeEventListener('pointercancel', onRelease, true)
@@ -427,5 +465,5 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
       touched()
     },
   }
-  return { pinned, pin, follow, refill, hush, handlers, raised, under, away, toEnd, release }
+  return { pinned, pin, follow, refill, hush, handlers, raised, under, away, toEnd, release, reveal }
 }

@@ -13,7 +13,7 @@
  * `fold`; its slot's height moves with it, so the feed above glides instead of jumping. A closed slot gives back the
  * form's gap. A banner over the field (BTN-1363) comes and goes the same way.
  */
-.ui-fold__body:is(.chat__ask, .chat__banner) {
+.ui-fold__body:is(.chat__ask, .chat__banner, .chat__replies) {
   margin-bottom: -6px;
   transform: translateY(var(--space-12));
   transition:
@@ -23,7 +23,7 @@
     margin-bottom var(--motion-fold) ease-out;
 }
 
-.ui-fold__body--open:is(.chat__ask, .chat__banner) {
+.ui-fold__body--open:is(.chat__ask, .chat__banner, .chat__replies) {
   margin-bottom: 0;
   transform: none;
   transition:
@@ -34,8 +34,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-fold__body:is(.chat__ask, .chat__banner),
-  .ui-fold__body--open:is(.chat__ask, .chat__banner) {
+  .ui-fold__body:is(.chat__ask, .chat__banner, .chat__replies),
+  .ui-fold__body--open:is(.chat__ask, .chat__banner, .chat__replies) {
     transition: none;
   }
 }

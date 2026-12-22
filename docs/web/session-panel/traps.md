@@ -13,6 +13,10 @@ What broke the chat before, or would break it next. Read it whole before a chang
 - **"Narrow" is the window's width**, not the chat's: `useNarrow` and the 760/761 px media queries. A chat squeezed by a panel or shown in a small window on a wide screen keeps its desktop layout, unless that task changes the rule.
 - **The chat is a modal `<dialog>`** (`showModal`): everything outside is inert. What the user works with beside the chat stands inside the dialog, or the window stops being modal. `useFeedPin` and `useChatViewport` look for that dialog too.
 
+## The field's letters
+
+- **No listener of our own between a typed letter and React's `onChange`** (BTN-2249): no `input` listener in the capture phase on `window` or `document`. The browser runs waiting microtasks after each listener; a React render among them writes the controlled field's old text back, and the letter is lost before React hears of it. Listen while the event bubbles, above React's root.
+
 ## The composer's height
 
 - **`useFieldGlide` animates `.chat__row` alone**, when the text changes or the focus leaves. Anything else in `.chat__box` (the files' strip, a block over the field) appears with its own fold, `FoldPresence` or `FoldList`, outside the row: two animations of one height fight.

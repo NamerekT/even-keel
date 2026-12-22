@@ -32,7 +32,7 @@ Before you send, a picture or a video waiting above the box opens full-window wi
 
 A file is read the moment you attach it, so a screenshot you edit or a tab you leave afterwards does not lose it. A file the browser cannot read is named in a red line above the box: attach it again.
 
-An unsent reply — its text and files — stays with each session's chat in your browser: close the window or reload the page and it is still there, until you send it.
+An unsent reply — its text, files and answers to phrases — stays with each session's chat in your browser: close the window or reload the page and it is still there, until you send it.
 
 ### Dictation
 
@@ -58,7 +58,8 @@ The microphone beside the send button types what you say into the reply box.
 - **Your messages** show at once, with a delivery icon left of the time ([Writing while the session works](#writing-while-the-session-works)); point at the icon for its words and the time of delivery.
 - **Under a finished answer and under your message** a line shows how long ago it was ("25 minutes ago"; point at it for the exact time) and a copy button; on a computer it appears when you point at the message, on a phone it is always there. Under the session's last message it also has **Accept as answer** where the task can be closed with it; a right click on that message gives the same as a menu. A long press on a phone selects text, as anywhere.
 - **Task keys** such as `ABC-12` — in the session's answers and in your own messages — are buttons when Even Keel knows that task, of this project or another. A press opens the task's card over the chat; close it, and the chat is where you left it, your unsent text too. A link whose text is only a task key opens the card as well; Ctrl+click or the middle button opens its address instead. A key of no task stays plain text.
-- **To answer a particular phrase**, select it in the feed and press **Reply** in the small menu beside the selection (on a phone, above the box): the text goes into the box as a quote at the place you were typing, with an empty line under it for your answer. Select and reply again for the next point — one message can answer several. Ctrl+Z takes a quote back out; in the feed your message shows the quotes as quote blocks.
+- **To answer a particular phrase**, select it in the feed and press **Reply** in the small menu beside the selection. A small window opens there: type your answer and press Enter. Nothing is sent yet — the answer waits as a block over the reply box. Select and reply again for the next point, then send them all as one message: what you typed in the box goes first, then each phrase as a quote with your answer under it. Press a block to change its answer, or its ✕ to remove it.
+- **On a phone**, **Reply** stands above the box and puts the phrase into it as a quote at the place you were typing, with an empty line under it for your answer.
 
 ### The line under the box
 
@@ -180,6 +181,7 @@ Other agents call skills their own way, so their menu has only Even Keel's comma
 ## Keys
 
 - On a computer, Enter sends a reply and Shift+Enter starts a new line; Ctrl+Enter and Cmd+Enter also send. Enter that confirms IME input does not send.
+- In the window of an answer to a selected phrase, Enter adds the answer to the message, Ctrl+Enter or Cmd+Enter sends the whole message at once, and Esc closes the window and keeps what you typed.
 - In a question's "Other" field, Enter goes to the next question or submits the last one, while Shift+Enter starts a new line. On a computer, selecting an option never advances by itself.
 - On a phone or tablet, Enter starts a new line: use the buttons to send or go to the next question, or tap an option of a one-answer question.
 

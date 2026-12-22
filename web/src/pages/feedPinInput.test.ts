@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { act, createElement, useRef } from 'react'
+import { act, createElement, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useFeedPin, watchFeed } from './feedPin.js'
@@ -201,6 +202,38 @@ describe('useFeedPin on the field\'s input', () => {
     typeIn(field)
     expect(list().scrollTop).toBe(end - 21)
     other.remove()
+  })
+})
+
+describe('useFeedPin beside a controlled field (BTN-2249)', () => {
+  it('keeps the typed letter when a render of new lines is waiting', async () => {
+    let redraw = () => {}
+    function Chat() {
+      const ref = useRef<HTMLDivElement>(null)
+      const [text, setText] = useState('the laz')
+      const [, setLines] = useState(0)
+      redraw = () => setLines((now) => now + 1)
+      useFeedPin(ref)
+      return createElement('dialog', null,
+        createElement('div', { ref }),
+        createElement('textarea', { value: text, onChange: (event: { target: HTMLTextAreaElement }) => setText(event.target.value) }))
+    }
+    await act(async () => root.render(createElement(Chat)))
+    const field = host.querySelector('textarea')!
+    // The browser runs waiting microtasks, React's renders among them, after each listener; a dispatched event does not.
+    let renders = 0
+    Object.defineProperty(host.querySelector('dialog > div')!, 'scrollHeight', {
+      get: () => {
+        if (renders++ === 0) flushSync(redraw)
+        return height
+      },
+    })
+    await step(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, 'the lazy')
+      typeIn(field)
+    })
+    expect(renders).toBeGreaterThan(0)
+    expect(field.value).toBe('the lazy')
   })
 })
 

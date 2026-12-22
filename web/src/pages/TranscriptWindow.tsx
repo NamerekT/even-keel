@@ -31,6 +31,7 @@ import { ChatComposer, type ComposerHandle } from './ChatComposer.js'
 import { ChatKey, ChatTitle } from './ChatHead.js'
 import { useChatViewport } from './useChatViewport.js'
 import { FeedEnd, useFeedNews } from './FeedEnd.js'
+import { ChatFeed } from './chatFeed.js'
 import { useFeedPin, watchFeed } from './feedPin.js'
 import { ShutComposer } from './ComposerBox.js'
 import { COPY_POLL_MS, COPY_WAIT_MS, followCopy, sourceAfter, sourceOf } from './copiedFeed.js'
@@ -52,7 +53,7 @@ import { turnSession } from './turnPhase.js'
 import { TurnLine, turnLineShown, useTurnOver, useTurnPhase } from './TurnLine.js'
 import { useFileDrop } from './useFileDrop.js'
 import { NoticeFixButton } from './FixButtons.js'
-import { SelectionReply } from './SelectionReply.js'
+import { SelectionReply, replyTarget } from './SelectionReply.js'
 import { ChatTaskRefs } from './ChatTaskRefs.js'
 import { runningCommand, UsualContext, useUsualTimes, withTook } from './usualTimes.js'
 import { checkBlocks, checkRuns, ChecksContext, useFeedChecks, withEnded } from './checkRuns.js'
@@ -193,7 +194,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const listRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const composerRef = useRef<ComposerHandle>(null)
-  const { pinned, pin, follow, refill, hush, handlers: pinHandlers, raised, under, away, toEnd, release } = useFeedPin(listRef, '.transcript__lines')
+  const { pinned, pin, follow, refill, hush, handlers: pinHandlers, raised, under, away, toEnd, release, reveal } = useFeedPin(listRef, '.transcript__lines')
+  const chatFeed = useMemo(() => ({ list: listRef, reveal }), [])
   /** How many lines of the session's transcript are read. */
   const count = useRef(0)
   const [recorded, setLines] = useState<FeedLine[] | null | undefined>(undefined)
@@ -697,8 +699,9 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             </div>
           ) : null}
           {listed && <FeedEnd shown={away} news={news} onPress={toEnd} />}
-          {listed && <SelectionReply root={listRef} target={() => composerRef.current?.quote} />}
+          {listed && <SelectionReply root={listRef} target={() => replyTarget(composerRef.current ?? {})} />}
           {blank !== undefined && entries?.length === 0 && loader === 'done' && <p className="placeholder transcript__blank">{blank}</p>}
+          <ChatFeed.Provider value={chatFeed}>
           {foot !== undefined ? (
             <div className="transcript__foot">
               <FootLine>{stopFailure}</FootLine>
@@ -765,6 +768,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
               />
             </div>
           )}
+          </ChatFeed.Provider>
         </div>
       </div>
       {viewed >= 0 && (
