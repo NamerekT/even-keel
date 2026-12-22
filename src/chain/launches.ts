@@ -180,10 +180,18 @@ export function taskSessions(
       if (old !== undefined) old.replaced = { at: entry.at, how, ...(cause === undefined ? {} : { cause }) }
     }
   }
+  // The agent lists a session long after its episode is over: one the journal names stays in that episode (EKR-247).
+  const episodeOf = new Map([...fixes.of].map(([entry, id]) => [entry.sessionId, id]))
+  const liveRowOf = ({ task, sessionId }: Pick<SessionView, 'task' | 'sessionId'>): string => {
+    if (!isOwnName(task)) return task
+    const known = episodeOf.get(sessionId)
+    if (known !== undefined) return known
+    const fix = fixTaskOf(task)
+    const project = entries.findLast((entry) => fixTaskOf(entry.task) === fix)?.project
+    return liveFixId(fix, (project === undefined ? undefined : fixes.episodes[project]) ?? [])
+  }
   for (const view of live) {
-    const fix = isOwnName(view.task) ? fixTaskOf(view.task) : null
-    const project = fix === null ? undefined : entries.findLast((entry) => fixTaskOf(entry.task) === fix)?.project
-    const rows = rowsOf(fix === null ? view.task : liveFixId(fix, (project === undefined ? undefined : fixes.episodes[project]) ?? []))
+    const rows = rowsOf(liveRowOf(view))
     if (!rows.has(view.sessionId)) rows.set(view.sessionId, { sessionId: view.sessionId, at: view.startedAt, how: 'manual', resumed: 0, answers: 0 })
   }
   for (const entry of releases) {

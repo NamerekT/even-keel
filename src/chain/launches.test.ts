@@ -582,6 +582,37 @@ describe('taskSessions of the fix of main', () => {
     expect(Object.keys(list)).toEqual(['ABC-FIX.1', 'ABC-FIX.2'])
   })
 
+  it('leaves a session of the journal in its own episode, one by hand in the open one (EKR-247)', () => {
+    const journal = [
+      entry('2026-10-16T06:30:00.000Z', 'ABC-CARRY', 'c1', { commit: 'rel1', machine: 'pc' }),
+      entry('2026-10-16T07:00:00.000Z', 'ABC-CARRY', 'c1', { reason: 'carried', commits: 2 }),
+      entry('2026-10-16T09:00:00.000Z', 'ABC-CARRY', 'c2', { commit: 'rel2', machine: 'srv' }),
+    ]
+    const live = (sessionId: string, startedAt: string) => ({ task: 'ABC-CARRY', sessionId, startedAt })
+    const shown = (list: ReturnType<typeof taskSessions>) =>
+      Object.fromEntries(Object.entries(list).map(([id, runs]) => [id, runs.map(({ sessionId, how }) => [sessionId, how])]))
+
+    const old = live('c1', '2026-10-16T06:30:00.000Z')
+    expect(shown(taskSessions(journal, [old, live('c2', '2026-10-16T09:00:00.000Z'), live('c9', '2026-10-16T09:30:00.000Z')]))).toEqual({
+      'ABC-CARRY.1': [['c1', 'launch']],
+      'ABC-CARRY.2': [['c9', 'manual'], ['c2', 'launch']],
+    })
+    expect(shown(taskSessions(journal.slice(0, 2), [old]))).toEqual({ 'ABC-CARRY.1': [['c1', 'launch']] })
+  })
+
+  it('leaves a session by hand in the episode it ended (EKR-247)', () => {
+    const list = taskSessions(
+      [
+        entry('2026-10-16T06:30:00.000Z', 'ABC-FIX', 'f1', { commit: 'red1' }),
+        entry('2026-10-16T07:00:00.000Z', 'ABC-FIX', 'f9', { reason: 'landed', commit: 'green1' }),
+        entry('2026-10-16T09:00:00.000Z', 'ABC-FIX', 'f2', { commit: 'red2' }),
+      ],
+      [{ task: 'ABC-FIX', sessionId: 'f9', startedAt: '2026-10-16T06:40:00.000Z' }],
+    )
+    expect(list['ABC-FIX.1']?.map(({ sessionId, how }) => [sessionId, how])).toEqual([['f9', 'manual'], ['f1', 'launch']])
+    expect(list['ABC-FIX.2']?.map(({ sessionId }) => sessionId)).toEqual(['f2'])
+  })
+
   it('does not count the outcome of a fix as a launch nor a handoff', () => {
     const journal = [
       entry('2026-10-16T06:30:00.000Z', 'ABC-FIX', 'f1', { commit: 'red1' }),
