@@ -2,7 +2,7 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { SelectionReply } from './SelectionReply.js'
+import { replyTarget, SelectionReply } from './SelectionReply.js'
 
 const MENU = { width: 60, height: 36 }
 /** The feed of a 390×844 phone: the header over it, the message field under it. */
@@ -58,6 +58,10 @@ afterEach(async () => {
 async function menuAt(...lines: DOMRect[]) {
   selected = lines
   await act(async () => root.render(createElement(SelectionReply, { root: { current: feed }, target: () => () => undefined })))
+  return selectAgain()
+}
+
+async function selectAgain() {
   await act(async () => {
     const range = document.createRange()
     range.selectNodeContents(feed.firstChild!)
@@ -105,4 +109,56 @@ it('stands over the first line with a mouse, and under the end when the feed has
 it('hides with a mouse while the feed has scrolled the selection away', async () => {
   finger = false
   expect(place(await menuAt(new DOMRect(100, 10, 200, 22))).hidden).toBe(true)
+})
+
+it('gives a mouse\'s selection to the reply\'s window and a finger\'s to the field as a quote', () => {
+  const quote = vi.fn()
+  const reply = vi.fn()
+  const selection = { text: 'Run\n\nthe tests', range: document.createRange() }
+  replyTarget({ quote, reply })!(selection)
+  expect(quote.mock.calls).toEqual([['> Run\n>\n> the tests']])
+  expect(reply).not.toHaveBeenCalled()
+  finger = false
+  replyTarget({ quote, reply })!(selection)
+  expect(reply.mock.calls).toEqual([[selection]])
+  expect(quote).toHaveBeenCalledOnce()
+  expect(replyTarget({})).toBeUndefined()
+})
+
+it('reads a selection Firefox gives no text for after a field of the window had the focus, and tries that once', async () => {
+  const selection = document.getSelection()!
+  let healed = false
+  vi.spyOn(selection, 'toString').mockImplementation(() => (healed ? 'Run the tests first' : ''))
+  const set = selection.setBaseAndExtent.bind(selection)
+  let heals = true
+  const again = vi.spyOn(selection, 'setBaseAndExtent').mockImplementation((...ends) => {
+    set(...ends)
+    healed = heals
+  })
+  expect((await menuAt(new DOMRect(20, 300, 300, 22))).textContent).not.toBe('')
+  healed = false
+  heals = false
+  again.mockClear()
+  await act(async () => {
+    selection.removeAllRanges()
+    document.dispatchEvent(new Event('selectionchange'))
+  })
+  expect((await menuAt(new DOMRect(20, 300, 300, 22))).textContent).toBe('')
+  await act(async () => {
+    document.dispatchEvent(new Event('selectionchange'))
+    await vi.advanceTimersByTimeAsync(300)
+  })
+  expect(again).toHaveBeenCalledOnce()
+})
+
+it('shows at a selection made from the keyboard after selected text was dragged with the mouse', async () => {
+  finger = false
+  await menuAt(new DOMRect(100, 300, 200, 22))
+  await act(async () => {
+    feed.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }))
+    feed.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerType: 'mouse' }))
+    document.getSelection()!.removeAllRanges()
+    document.dispatchEvent(new Event('selectionchange'))
+  })
+  expect((await selectAgain()).textContent).not.toBe('')
 })

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { t } from '../i18n/index.js'
-import { quoteText } from './chatQuote.js'
+import { isCoarsePointer } from '../layout/useCoarsePointer.js'
+import { quoteBlock, quoteText } from './chatQuote.js'
 import { EDGE, POINTER_GAP, textRects } from './selectionSpot.js'
 import '../ui/moreMenu.css'
 
@@ -18,6 +19,12 @@ interface Props {
   root: RefObject<HTMLElement | null>
   /** What takes the reply, read when a selection settles; `undefined` — no field to put it in, no menu. */
   target: () => ((selected: Selected) => void) | undefined
+}
+
+/** What "Reply" does in this composer: the reply's window on a computer, the quote in the field under a finger; none without a field. */
+export function replyTarget({ quote, reply }: { quote?: (block: string) => void; reply?: (selected: Selected) => void }) {
+  if (reply !== undefined && !isCoarsePointer()) return reply
+  return quote && (({ text }: Selected) => quote(quoteBlock(text)!))
 }
 
 /**
@@ -39,8 +46,11 @@ export function SelectionReply({ root, target }: Props) {
   useEffect(() => {
     let mouseDown = false
     let timer: number | undefined
+    // Once a selection: setting it again raises `selectionchange`, and one with no text at all would go round.
+    let renewed = false
     const read = () => {
       timer = undefined
+      if (!renewed) renewed = renewSilent(root.current)
       const found = selectedIn(root.current)
       setShown(found !== null && targetRef.current() !== undefined ? found : null)
     }
@@ -53,6 +63,7 @@ export function SelectionReply({ root, target }: Props) {
       const selection = document.getSelection()
       if (selection === null || selection.isCollapsed) {
         window.clearTimeout(timer)
+        renewed = false
         setShown(null)
       } else if (!mouseDown) later(SETTLE_MS)
     }
@@ -67,11 +78,14 @@ export function SelectionReply({ root, target }: Props) {
     document.addEventListener('selectionchange', changed)
     document.addEventListener('pointerdown', down, true)
     document.addEventListener('pointerup', up, true)
+    // Selected text dragged with the mouse ends in this, with no `pointerup`.
+    document.addEventListener('pointercancel', up, true)
     return () => {
       window.clearTimeout(timer)
       document.removeEventListener('selectionchange', changed)
       document.removeEventListener('pointerdown', down, true)
       document.removeEventListener('pointerup', up, true)
+      document.removeEventListener('pointercancel', up, true)
     }
   }, [root])
 
@@ -126,6 +140,20 @@ export function SelectionReply({ root, target }: Props) {
       )}
     </div>
   )
+}
+
+/**
+ * Firefox 157 gives '' for a selection in a modal dialog made after a field of the dialog had the focus, which the
+ * message field nearly always had; the same selection set again has its text. Whether it was set again.
+ */
+function renewSilent(root: HTMLElement | null): boolean {
+  const selection = document.getSelection()
+  if (root === null || selection === null || selection.isCollapsed || selection.toString() !== '') return false
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection
+  if (anchorNode === null || focusNode === null || !root.contains(anchorNode) || !root.contains(focusNode)) return false
+  selection.removeAllRanges()
+  selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset)
+  return true
 }
 
 /** The selection, when both its ends are inside `root` and it holds more than blanks. */

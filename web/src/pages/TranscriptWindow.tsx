@@ -11,7 +11,6 @@ import { formatElapsed } from '../format.js'
 import { formatCombo } from '../hotkeys/combo.js'
 import { useDialogHotkey, useHotkeyLayout } from '../hotkeys/useHotkeys.js'
 import { localized, say, t } from '../i18n/index.js'
-import { isCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useNarrow } from '../layout/useNarrow.js'
 import { useNow } from '../layout/useNow.js'
 import { later } from '../live/background.js'
@@ -54,8 +53,7 @@ import { turnSession } from './turnPhase.js'
 import { TurnLine, turnLineShown, useTurnOver, useTurnPhase } from './TurnLine.js'
 import { useFileDrop } from './useFileDrop.js'
 import { NoticeFixButton } from './FixButtons.js'
-import { SelectionReply } from './SelectionReply.js'
-import { quoteBlock } from './chatQuote.js'
+import { SelectionReply, replyTarget } from './SelectionReply.js'
 import { ChatTaskRefs } from './ChatTaskRefs.js'
 import { runningCommand, UsualContext, useUsualTimes, withTook } from './usualTimes.js'
 import { checkBlocks, checkRuns, ChecksContext, useFeedChecks, withEnded } from './checkRuns.js'
@@ -701,11 +699,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             </div>
           ) : null}
           {listed && <FeedEnd shown={away} news={news} onPress={toEnd} />}
-          {listed && <SelectionReply root={listRef} target={() => {
-            const { quote, reply } = composerRef.current ?? {}
-            if (reply !== undefined && !isCoarsePointer()) return reply
-            return quote && (({ text }) => quote(quoteBlock(text)!))
-          }} />}
+          {listed && <SelectionReply root={listRef} target={() => replyTarget(composerRef.current ?? {})} />}
           {blank !== undefined && entries?.length === 0 && loader === 'done' && <p className="placeholder transcript__blank">{blank}</p>}
           <ChatFeed.Provider value={chatFeed}>
           {foot !== undefined ? (
