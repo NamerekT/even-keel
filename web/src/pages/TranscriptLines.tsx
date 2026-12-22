@@ -1,5 +1,5 @@
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
-import { memo, useEffect, useId, useState } from 'react'
+import { memo, useCallback, useEffect, useId, useState } from 'react'
 import type { Ask } from '../../../src/sessions/ask.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { formatFullTime, formatLineTime, formatSavedTokens } from '../format.js'
@@ -12,7 +12,8 @@ import { DeliveryMark } from './DeliveryMark.js'
 import { LimitStopLine } from './LimitStopLine.js'
 import { AgoTime, CopyMessage, MessageFoot } from './MessageFoot.js'
 import { MessageMenu } from './MessageMenu.js'
-import { ShareCard } from './ShareCard.js'
+import { afterLayout } from './feedLayout.js'
+import { readKeys, ShareCard } from './ShareCard.js'
 import { SentFiles, Thumbs } from './Thumbs.js'
 import { isReply, type FeedMark } from './sentLines.js'
 import { ToolGroup } from './ToolCalls.js'
@@ -52,11 +53,13 @@ interface ListProps {
  */
 export const TranscriptLines = memo(function TranscriptLines({ entries, marks, lastText, ends, pending, asks, media, onOpen, sharedUrl, onAccept, onSession }: ListProps) {
   const sized = useSized(entries.length)
+  const [read, setRead] = useState<ReadonlySet<string>>(() => new Set())
+  const onRead = useCallback((key: string) => setRead((now) => (now.has(key) ? now : new Set(now).add(key))), [])
   const far = entries.length - LAID_OUT
   return (
     <ol className="transcript__lines">
       {entries.map((entry, index) => {
-        const skip = index < far ? (index < sized ? ' transcript__entry--far transcript__entry--skip' : ' transcript__entry--far') : ''
+        const skip = index < far ? (index < sized && textsRead(entry, read) ?' transcript__entry--far transcript__entry--skip' : ' transcript__entry--far') : ''
         if (entry.kind === 'gap') {
           return (
             <li key={index} className="transcript__gap">
@@ -81,7 +84,7 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
           )
         }
         const mark = marks.get(entry.line)
-        const line = <Line line={entry.line} pending={pending} asks={asks} media={media} onOpen={onOpen} sharedUrl={sharedUrl} />
+        const line = <Line line={entry.line} pending={pending} asks={asks} media={media} onOpen={onOpen} sharedUrl={sharedUrl} onRead={onRead} />
         const end = ends.has(index)
         return (
           <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`}>
@@ -113,7 +116,7 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
  * How many of the feed's first entries the browser has laid out whole at least once (BTN-1935). A far entry skips its
  * layout only then: its `contain-intrinsic-block-size: auto` has remembered its real height by the end of that frame, so
  * the feed's height no longer changes under a scroll as entries come into view for the first time. The count follows the
- * feed two frames late, the first frame being the full layout and the second the one after the sizes were recorded.
+ * feed by `afterLayout`.
  */
 function useSized(count: number): number {
   const [sized, setSized] = useState(0)
@@ -122,15 +125,18 @@ function useSized(count: number): number {
       if (count < sized) setSized(count)
       return
     }
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => setSized(count))
-    })
-    return () => cancelAnimationFrame(frame)
+    return afterLayout(() => setSized(count))
   }, [count, sized])
   return sized
 }
 
-const pictured =(media: TranscriptMedia, tool: string | undefined) => (media.byTool.get(tool ?? '')?.length ?? 0) > 0
+/** Whether the shared files of an entry have their text laid out: until then its height is not the real one (EKR-250). */
+function textsRead(entry: FeedEntry, read: ReadonlySet<string>): boolean {
+  if (entry.kind !== 'line' || entry.line.share === undefined || entry.line.tool === undefined) return true
+  return readKeys(entry.line.tool, entry.line.share).every((key) => read.has(key))
+}
+
+const pictured = (media: TranscriptMedia, tool: string | undefined) => (media.byTool.get(tool ?? '')?.length ?? 0) > 0
 
 /** A group of calls draws again when its calls changed, or the pictures of a call that has some. */
 const Tools = memo(ToolGroup, (a, b) =>
@@ -151,6 +157,8 @@ interface LineProps {
   onOpen: (place: number) => void
   /** The address of file `index` the session sent the user by call `tool`. */
   sharedUrl: (tool: string, index: number) => string
+  /** Never changes: `sameLine` does not look at it. */
+  onRead: (key: string) => void
 }
 
 /** What a line shows besides itself: a text never looks at the pictures or the questions. */
@@ -167,7 +175,7 @@ function sameLine(a: LineProps, b: LineProps): boolean {
 }
 
 /** A line that is no call: a text of the session, a reply of the user, a question, files the session sent, an error. */
-const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl }: LineProps) {
+const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl, onRead }: LineProps) {
   if (line.ask !== undefined) return <AskLine ask={line.ask} open={line.ask.id === pending} />
   if (isReply(line)) {
     return (
@@ -181,7 +189,7 @@ const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl 
   }
   if (line.share !== undefined && line.tool !== undefined) {
     const tool = line.tool
-    return <ShareCard tool={tool} share={line.share} url={(index) => sharedUrl(tool, index)} media={media} onOpen={onOpen} />
+    return <ShareCard tool={tool} share={line.share} url={(index) => sharedUrl(tool, index)} media={media} onOpen={onOpen} onRead={onRead} />
   }
   if (line.kind === 'compact') {
     return (

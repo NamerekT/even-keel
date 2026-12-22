@@ -290,3 +290,47 @@ it('a far entry skips its layout only after one full layout gave its size (BTN-1
     cancelled.mockRestore()
   }
 })
+
+it('a far entry with shared files skips its layout only once their text came and was laid out (EKR-250)', async () => {
+  const frames: FrameRequestCallback[] = []
+  const requested = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((step) => frames.push(step))
+  const cancelled = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+  const frame = () => act(async () => { for (const step of frames.splice(0)) step(0) })
+  const answers: ((response: Response) => void)[] = []
+  vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => answers.push(resolve)))
+  try {
+    const share = { caption: 'Reports', files: ['/work/a.md', '/work/b.md', '/work/c.zip'], cwd: '/work' }
+    transcript.mockResolvedValue({
+      lines: [
+        { kind: 'tool', at, text: 'SendUserFile', tool: 'call-share', share },
+        ...Array.from({ length: 9 }, (_, place) => ({ kind: 'text', at, text: `Line ${place}.` })),
+      ],
+      turn: null,
+    })
+    tick(50)
+    await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, onClose: () => {} }))
+    const skips = () => [...host.querySelectorAll('.transcript__entry--far')].map((item) => item.classList.contains('transcript__entry--skip'))
+    await frame()
+    await frame()
+    expect(answers).toHaveLength(2)
+    expect(skips()).toEqual([false, true, true, true])
+
+    await act(async () => answers[0]!(new Response('First.')))
+    await vi.waitFor(() => expect(host.textContent).toContain('First.'))
+    await frame()
+    await frame()
+    expect(skips()[0]).toBe(false)
+
+    await act(async () => answers[1]!(new Response('Second.')))
+    await vi.waitFor(() => expect(host.textContent).toContain('Second.'))
+    expect(skips()[0]).toBe(false)
+    await frame()
+    expect(skips()[0]).toBe(false)
+    await frame()
+    expect(skips()).toEqual([true, true, true, true])
+  } finally {
+    vi.stubGlobal('fetch', undefined)
+    requested.mockRestore()
+    cancelled.mockRestore()
+  }
+})
