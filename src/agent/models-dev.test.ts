@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { catalogueOf, ModelsDev, vendorsOf, type ModelPlace } from './models-dev.js'
-import { MODELS_DEV } from './models-dev.fixture.js'
+import { laggingCatalogue, MODELS_DEV } from './models-dev.fixture.js'
 
 const catalogue = new ModelsDev(MODELS_DEV)
 const claude: ModelPlace = { agent: 'claude', vendors: vendorsOf('claude', []) }
@@ -85,5 +85,59 @@ describe('the facts of a model', () => {
   it('gives the context', () => {
     expect(catalogue.contextOf({ provider: 'claude', model: 'opus' })).toBe(1_000_000)
     expect(catalogue.contextOf({ provider: 'claude', model: 'opusplan' })).toBeNull()
+  })
+})
+
+describe('a model the account lists before models.dev has it at that provider', () => {
+  const behind = new ModelsDev(laggingCatalogue())
+  const caughtUp = new ModelsDev(laggingCatalogue(true))
+  const latest = { provider: 'copilot', model: 'latest:claude-sonnet' }
+  const listing = (place: ModelPlace, models: string[], complete = true): ModelPlace => ({ ...place, list: { models, complete } })
+  const github = opencode('github-copilot')
+
+  it('is the latest of its family, under the name of the list', () => {
+    expect(behind.nameOn(latest, listing(copilot, ['auto', 'claude-sonnet-5.5', 'claude-sonnet-5.6']))).toBe('claude-sonnet-5.6')
+    expect(behind.nameOn(latest, listing(github, ['github-copilot/claude-sonnet-5.5', 'github-copilot/claude-sonnet-5.6']))).toBe('github-copilot/claude-sonnet-5.6')
+  })
+
+  it('is not without a full list that has it', () => {
+    expect(behind.nameOn(latest, copilot)).toBe('claude-sonnet-5.5')
+    expect(behind.nameOn(latest, listing(copilot, ['claude-sonnet-5.5', 'claude-sonnet-5.6'], false))).toBe('claude-sonnet-5.5')
+    expect(behind.nameOn(latest, listing(copilot, ['claude-sonnet-5.5']))).toBe('claude-sonnet-5.5')
+  })
+
+  it('leaves a variant and a special edition out of the latest', () => {
+    for (const other of ['claude-sonnet-5.6-fast', 'claude-sonnet-5.6-healthcare', 'claude-sonnet-5.6-pro', 'claude-sonnet-5.7'])
+      expect(behind.nameOn(latest, listing(copilot, ['claude-sonnet-5.5', other]))).toBe('claude-sonnet-5.5')
+  })
+
+  it('has its name in the account and in the others, a variant only its own', () => {
+    const want = { provider: 'claude', model: 'claude-sonnet-5-6' }
+    expect(behind.nameOn(want, listing(copilot, ['claude-sonnet-5.6-fast', 'claude-sonnet-5.6']))).toBe('claude-sonnet-5.6')
+    expect(behind.nameOn(want, listing(copilot, ['claude-sonnet-5.6-fast']))).toBeNull()
+    expect(behind.nameOn(want, copilot)).toBeNull()
+    expect(behind.nameOn({ provider: 'copilot', model: 'claude-sonnet-5.6' }, claude)).toBe('claude-sonnet-5-6')
+    expect(behind.nameOn({ provider: 'opencode', model: 'github-copilot/claude-sonnet-5.6' }, claude)).toBe('claude-sonnet-5-6')
+  })
+
+  it('takes its facts from the model of its maker', () => {
+    const named = { provider: 'copilot', model: 'claude-sonnet-5.6' }
+    expect(behind.effortsOf(named)).toEqual(['low', 'medium', 'high', 'xhigh'])
+    expect(behind.contextOf(named)).toBe(2_000_000)
+    expect(behind.contextOf(latest, listing(copilot, ['claude-sonnet-5.6']))).toBe(2_000_000)
+  })
+
+  it('is no model at all where the name fits two, or another maker’s', () => {
+    // Two makers' models, one whose canonical id is another edition, one no maker is named of.
+    for (const model of ['twin-1', 'moved-1', 'own-1']) expect(behind.find({ provider: 'copilot', model })).toBeUndefined()
+    expect(behind.find({ provider: 'opencode', model: 'openrouter/acme/claude-sonnet-5.6' })).toBeUndefined()
+    expect(behind.find({ provider: 'opencode', model: 'ollama/claude-sonnet-5.6' })).toBeUndefined()
+  })
+
+  it('changes nothing once models.dev has it', () => {
+    const place = listing(copilot, ['claude-sonnet-5.5', 'claude-sonnet-5.6'])
+    for (const want of [latest, { provider: 'claude', model: 'claude-sonnet-5-6' }]) expect(caughtUp.nameOn(want, place)).toBe(behind.nameOn(want, place))
+    const named = { provider: 'copilot', model: 'claude-sonnet-5.6' }
+    expect(caughtUp.find(named)).toEqual(behind.find(named))
   })
 })

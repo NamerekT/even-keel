@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AccountHome } from '../account/homes.js'
 import { catalogueOf, ModelsDev, vendorsOf } from '../agent/models-dev.js'
-import { MODELS_DEV, MODELS_DEV_BODY } from '../agent/models-dev.fixture.js'
+import { laggingCatalogue, MODELS_DEV, MODELS_DEV_BODY } from '../agent/models-dev.fixture.js'
 import { NO_PROFILE } from '../sessions/profiles.js'
 import type { ModelRows } from '../sessions/model-view.js'
 import { modelRoutes, modelRows, type RouteFacts, type RowsAccount } from './model-rows.js'
@@ -57,6 +57,17 @@ describe('modelRows', () => {
     const body = { ...MODELS_DEV_BODY, openai: { models: { ...openai.models, 'gpt-6.2-sol-healthcare': late } } }
     expect(look(modelRows(new ModelsDev(catalogueOf(body)), [CODEX])).map(([name]) => name)).toContain('gpt-sol')
   })
+})
+
+it('gives a model models.dev lacks at one provider the row and the latest it has at the others, the same once it is there', () => {
+  const accounts = [account('claude', ['claude-sonnet-5-6', 'claude-sonnet-5-5'], false), account('copilot', ['claude-sonnet-5.5', 'claude-sonnet-5.6'])]
+  const behind = modelRows(new ModelsDev(laggingCatalogue()), accounts)
+  expect(look(behind)).toEqual([
+    ['claude-sonnet', 'claude:sonnet', 'copilot:latest:claude-sonnet'],
+    ['Claude Sonnet 5.6', 'claude:claude-sonnet-5-6', 'copilot:claude-sonnet-5.6'],
+    ['Claude Sonnet 5.5', 'claude:claude-sonnet-5-5', 'copilot:claude-sonnet-5.5'],
+  ])
+  expect(modelRows(new ModelsDev(laggingCatalogue(true)), accounts)).toEqual(behind)
 })
 
 describe('modelRoutes', () => {

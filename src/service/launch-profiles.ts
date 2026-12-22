@@ -127,7 +127,7 @@ export function wireLaunchProfiles(ctx: Pick<ServiceContext, 'configStore' | 'co
       // OpenCode's own catalogue names every model's context; what models.dev does not is known once a session was asked for it.
       contextOf: async (home, model) =>
         (home.agent === OPENCODE ? limitOf(await readCatalogue(home.dir), model)?.context : undefined) ?? ctx.modelsDev.current.contextOf({ provider: home.agent, model }) ?? ctx.contextWindows.kept(home.key, model),
-      effortsOf: (named) => ctx.modelsDev.current.effortsOf(named),
+      effortsOf: (named) => ctx.modelNames.effortsOf(named),
     },
     routes: (fields) =>
       modelRoutes(

@@ -4,7 +4,8 @@ import { OPENCODE_VENDORS } from '../agent/model-slots.js'
 import { linkKey, type LinkedNames, type ModelLacks } from '../agent/model-links.js'
 import { downloadModelsDev } from '../agent/models-dev-download.js'
 import { ModelsDevStore } from '../agent/models-dev-store.js'
-import { latestFamily, vendorsOf, type ModelNames, type ModelPlace, type NamedModel, type ModelsDev } from '../agent/models-dev.js'
+import { isLatest, latestFamily, vendorsOf, type ModelNames, type ModelPlace, type NamedModel, type ModelsDev } from '../agent/models-dev.js'
+import { EFFORTS } from '../agent/providers.js'
 import { credentials, readAuth } from '../opencode/home.js'
 import type { ProfileFields } from '../sessions/profiles.js'
 import { OPENCODE } from '../opencode/name.js'
@@ -35,17 +36,20 @@ export function placeOf(ctx: Pick<NamesContext, 'models'>, home: AccountHome): M
 
 /**
  * The model's name in the folder, by models.dev and the kept list; `null` — it has none. A list that is not read yet or
- * alone says no is read behind the answer: the chain asks on every step.
+ * alone says no is read behind the answer: the chain asks on every step. So is one not read yet that may have a model
+ * models.dev does not have there (BTN-2227).
  */
 function nameIn(ctx: NamesContext, want: NamedModel, home: AccountHome, place: ModelPlace): string | null {
   const catalogue = ctx.modelsDev.current
   const name = catalogue.nameOn(want, place)
-  const behind = place.list == null ? name !== null : name === null && catalogue.nameOn(want, { ...place, list: null }) !== null
+  const behind = place.list == null ? name !== null || catalogue.mayHave(want, place) : name === null && catalogue.nameOn(want, { ...place, list: null }) !== null
   if (behind) void ctx.models.readLater(home)?.then(() => ctx.machineChanged())
   return name
 }
 
 export interface AccountModelNames extends ModelNames {
+  /** The efforts the model takes, a family's latest in any account of its agent; `null` — not known. */
+  effortsOf(named: NamedModel): string[] | null
   /**
    * What the page needs to judge a launch choice by itself (`linkedNames`): the names of these models in every account
    * that takes them by another name than written or is another agent's. The rest of the pairs have no key.
@@ -78,14 +82,22 @@ export function wireModelNames(ctx: NamesContext): AccountModelNames {
     }
     return told
   }
+  const effortsOf = (named: NamedModel): string[] | null => {
+    const catalogue = ctx.modelsDev.current
+    const places = isLatest(named.model) ? ctx.homes.list().filter((home) => home.agent === named.provider).map((home) => placeOf(ctx, home)) : []
+    const latest = places.filter((place) => catalogue.nameOn(named, place) !== null).map((place) => catalogue.effortsOf(named, place))
+    if (latest.length === 0) return catalogue.effortsOf(named)
+    return latest.includes(null) ? null : (EFFORTS[named.provider] ?? []).filter((effort) => latest.some((efforts) => efforts!.includes(effort)))
+  }
   return {
+    effortsOf,
     nameOn: (want, on) => {
       if (want.provider === on.provider && want.provider !== OPENCODE && latestFamily(want) === null) return want.model
       const home = ctx.homes.find(on.key)
       // A folder that is not there stops the launch by itself: its name is the one any account of the agent would have.
       return home?.agent === on.provider ? nameIn(ctx, want, home, placeOf(ctx, home)) : ctx.modelsDev.current.nameOn(want, { agent: on.provider, vendors: vendorsOf(on.provider, OPENCODE_VENDORS) })
     },
-    takes: (named, effort) => ctx.modelsDev.current.effortsOf(named)?.includes(effort) ?? true,
+    takes: (named, effort) => effortsOf(named)?.includes(effort) ?? true,
     links: (wants) =>
       byModel(wants, (home, name, want) => (name === null || (home.agent === want.provider && name === want.model) ? [] : [[home.key, name] as const]), (names) => Object.fromEntries(names)),
     lacks: (wants) =>

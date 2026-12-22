@@ -47,3 +47,18 @@ export const MODELS_DEV_BODY = {
 }
 
 export const MODELS_DEV = catalogueOf(MODELS_DEV_BODY)
+
+const sonnet = (version: string, release_date: string, context: number, ...efforts: string[]) =>
+  model(`Claude Sonnet ${version}`, 'claude-sonnet', release_date, { canonical_model_id: `anthropic/claude-sonnet-${version.replace('.', '-')}`, reasoning_options: effort(...efforts), limit: { context } })
+const sonnet55 = sonnet('5.5', '2026-09-28', 1_000_000, 'low', 'medium', 'high')
+const sonnet56 = sonnet('5.6', '2026-12-21', 2_000_000, 'low', 'medium', 'high', 'xhigh')
+
+/** models.dev on the day a model came out: its maker's and OpenRouter's sections have Sonnet 5.6, `github-copilot` does not until `caughtUp`. */
+export const laggingCatalogue = (caughtUp = false) =>
+  catalogueOf({
+    anthropic: { models: { 'claude-sonnet-5-5': sonnet55, 'claude-sonnet-5-6': sonnet56, 'claude-sonnet-5-6-fast': sonnet56, 'claude-sonnet-5-6-healthcare': { ...sonnet56, release_date: '2026-12-22', canonical_model_id: undefined } } },
+    openrouter: { models: { 'anthropic/claude-sonnet-5.5': sonnet55, 'anthropic/claude-sonnet-5.6': sonnet56, 'acme/twin-1': model('Twin 1', 'twin', '2026-12-01') } },
+    opencode: { models: { 'moved-1': model('Moved 1', 'moved', '2026-12-01', { canonical_model_id: 'acme/moved-1-0731' }), 'own-1': model('Own 1', 'own', '2026-12-01') } },
+    'opencode-go': { models: { 'twin-1': model('Twin 1', 'twin', '2026-12-02', { canonical_model_id: 'other/twin-1' }) } },
+    'github-copilot': { models: { 'claude-sonnet-5.5': sonnet55, ...(caughtUp && { 'claude-sonnet-5.6': sonnet56 }) } },
+  })

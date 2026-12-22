@@ -87,6 +87,8 @@ export function catalogueOf(body: unknown): CatalogueModel[] {
   return VENDORS.flatMap((vendor) => Object.entries(record(record(record(body)[vendor]).models)).map(([id, raw]) => modelOf(vendor, id, record(raw))))
 }
 
+/** A dated id is a snapshot of the model without the date. */
+const DATED = /-20\d{6}$/
 /** The variants models.dev gives the canonical id of the plain model, though they cost otherwise. */
 const VARIANT = /[-:](free|pro|ultra-fast|fast)$/
 
@@ -95,7 +97,7 @@ function modelOf(vendor: string, id: string, raw: Raw): CatalogueModel {
   const { input, output } = record(raw.cost)
   const variant = VARIANT.exec(id)?.[1]
   const named = variant === 'free'
-  const key = (text(raw.canonical_model_id) || (id.includes('/') ? id : `${vendor}/${id}`)).toLowerCase().replace(/-20\d{6}$/, '')
+  const key = (text(raw.canonical_model_id) || (id.includes('/') ? id : `${vendor}/${id}`)).toLowerCase().replace(DATED, '')
   return {
     vendor,
     id,
@@ -127,17 +129,28 @@ const words = (name: string): string =>
     .filter((word) => word.length > 1)
     .join(' ')
 
+/** The name of a model without its maker, spelled one way: `anthropic/claude-sonnet-5.6` and `claude-sonnet-5-6` are one, `claude-sonnet-5.6-fast` is not. */
+const spelled = (id: string): string => id.slice(id.lastIndexOf('/') + 1).toLowerCase().replace(/[._:]/g, '-')
+/** The providers that sell other makers' models: a key by one of these names no maker, the catalogue gave no canonical id. */
+const RESELLERS: readonly string[] = ['github-copilot', 'openrouter', 'opencode-go', 'opencode']
+const makerOf = (id: string): string => id.split('/')[0]!.toLowerCase()
+
+/** Whether the family's latest is picked from the model: a version still offered, not a variant or a special edition. */
+const isVersion = (model: CatalogueModel): boolean => model.family !== null && !model.retired && words(model.id) === words(model.family)
+
 /** The models of models.dev, asked by any agent's name for one. */
 export class ModelsDev implements Iterable<CatalogueModel> {
   private readonly byId = new Map<string, CatalogueModel>()
   private readonly byKey = new Map<string, CatalogueModel[]>()
   private readonly byFamily = new Map<string, CatalogueModel[]>()
+  private readonly byName = new Map<string, CatalogueModel[]>()
 
   constructor(readonly models: readonly CatalogueModel[] = []) {
     for (const model of models) {
       this.byId.set(`${model.vendor}/${model.id}`, model)
       add(this.byKey, model.key, model)
-      if (model.family !== null && !model.retired && words(model.id) === words(model.family)) add(this.byFamily, model.family, model)
+      add(this.byName, spelled(model.id), model)
+      if (isVersion(model)) add(this.byFamily, model.family!, model)
     }
   }
 
@@ -149,14 +162,52 @@ export class ModelsDev implements Iterable<CatalogueModel> {
   find({ provider, model }: NamedModel): CatalogueModel | undefined {
     if (latestFamily({ provider, model }) !== null) return undefined
     const vendor = VENDOR_OF[provider]
-    if (vendor !== undefined) return this.byId.get(`${vendor}/${model}`)
+    if (vendor !== undefined) return this.at(vendor, model)
     // A sign-in of OpenCode the catalogue is not kept for names its models mostly as their maker does.
-    return this.byId.get(model) ?? this.byKey.get(model.toLowerCase())?.[0]
+    return this.byId.get(model) ?? this.byKey.get(model.toLowerCase())?.[0] ?? this.atRoute(model)
+  }
+
+  /**
+   * The model of a provider by its id there. models.dev fills its providers' sections at different times (BTN-2227): one
+   * it does not have there yet is the model of exactly that name at the others, its maker's facts first. A name that
+   * fits two models, or whose canonical id says another one (`deepseek-v4-flash` of `deepseek-v4-flash-0731`), is none.
+   */
+  private at(vendor: string, id: string): CatalogueModel | undefined {
+    const known = this.byId.get(`${vendor}/${id}`)
+    if (known !== undefined) return known
+    const same = (this.byName.get(spelled(id)) ?? []).filter(({ key }) => !RESELLERS.includes(makerOf(key)) && (!id.includes('/') || makerOf(key) === makerOf(id)))
+    if (new Set(same.map(({ key }) => key)).size !== 1 || same.some((model) => spelled(model.key) !== spelled(model.id.replace(DATED, '')))) return undefined
+    const twin = same.find((model) => model.vendor === vendor) ?? same.find((model) => model.vendor === makerOf(model.key)) ?? same[0]!
+    return { ...twin, vendor, id }
+  }
+
+  /** `at` for OpenCode's `<provider>/<id>`, of a provider the catalogue is kept for. */
+  private atRoute(model: string): CatalogueModel | undefined {
+    const cut = model.indexOf('/')
+    return VENDORS.includes(model.slice(0, cut)) ? this.at(model.slice(0, cut), model.slice(cut + 1)) : undefined
+  }
+
+  /** The models of the account's full list that models.dev does not have at its provider. */
+  private ahead({ agent, list }: ModelPlace): CatalogueModel[] {
+    if (list?.complete !== true) return []
+    const vendor = VENDOR_OF[agent]
+    return [...list.models, ...(list.unlisted ?? [])].flatMap((name) => {
+      if (this.byId.has(vendor === undefined ? name : `${vendor}/${name}`)) return []
+      return (vendor === undefined ? this.atRoute(name) : this.at(vendor, name)) ?? []
+    })
+  }
+
+  /** Whether only the account's list can tell if it has the model: models.dev has others of the same maker there. */
+  mayHave(want: NamedModel, place: ModelPlace): boolean {
+    const family = latestFamily(want)
+    const model = family === null ? this.find(want) : this.versions(family)[0]
+    return model !== undefined && this.models.some(({ vendor, key }) => place.vendors.includes(vendor) && makerOf(key) === makerOf(model.key))
   }
 
   /** The latest model of a family in the account; `undefined` — it has none. */
   latest(family: string, place: ModelPlace): CatalogueModel | undefined {
-    return this.best(this.byFamily.get(family) ?? [], place, (one, other) => other.released.localeCompare(one.released))
+    const ahead = this.ahead(place).filter((model) => model.family === family && isVersion(model))
+    return this.best([...this.versions(family), ...ahead], place, (one, other) => other.released.localeCompare(one.released))
   }
 
   /** The families with a latest model of their own name, the version the family is newest by. */
@@ -181,7 +232,7 @@ export class ModelsDev implements Iterable<CatalogueModel> {
     // Another sign-in of the same agent may name the model its own way; a provider models.dev is not kept for stays as written.
     if (want.provider === place.agent && (want.provider !== OPENCODE || lists(place, want.model) || place.vendors.includes(want.model.split('/')[0]!) || !VENDORS.includes(want.model.split('/')[0]!))) return want.model
     const model = this.find(want)
-    const found = model === undefined ? undefined : this.best(this.byKey.get(model.key) ?? [], place, (one, other) => Number(one.retired) - Number(other.retired))
+    const found = model === undefined ? undefined : this.best([...(this.byKey.get(model.key) ?? []), ...this.ahead(place).filter(({ key }) => key === model.key)], place, (one, other) => Number(one.retired) - Number(other.retired))
     return found === undefined ? null : idFor(place.agent, found)
   }
 

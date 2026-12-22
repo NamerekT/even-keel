@@ -6,7 +6,7 @@ import type { AccountHome } from '../account/homes.js'
 import type { ModelList } from '../agent/contract.js'
 import { linkedNames } from '../agent/model-links.js'
 import { ModelsDev } from '../agent/models-dev.js'
-import { MODELS_DEV } from '../agent/models-dev.fixture.js'
+import { laggingCatalogue, MODELS_DEV } from '../agent/models-dev.fixture.js'
 import { authFile } from '../opencode/home.js'
 import { claudeVersions, wireModelNames, type NamesContext } from './model-names.js'
 
@@ -24,7 +24,7 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-const names = () => {
+const names = (catalogue = MODELS_DEV) => {
   const homes = ['claude', 'codex', 'copilot', 'opencode'].map((agent) => ({ key: agent, agent, dir }) as AccountHome)
   return wireModelNames({
     homes: { list: () => homes, find: (key: string) => homes.find((home) => home.key === key) },
@@ -36,7 +36,7 @@ const names = () => {
         return undefined
       },
     },
-    modelsDev: { current: new ModelsDev(MODELS_DEV) },
+    modelsDev: { current: new ModelsDev(catalogue) },
     machineChanged: () => {},
   } as unknown as NamesContext)
 }
@@ -54,6 +54,23 @@ describe('wireModelNames', () => {
     lists.copilot = { models: ['gpt-6.1-sol'], complete: true }
     expect(names().nameOn(OPUS, { provider: 'copilot', key: 'copilot' })).toBeNull()
     expect(read).toEqual(['copilot'])
+  })
+
+  it('reads a list not read yet where only the list can tell of the model', () => {
+    const sonnet = { provider: 'claude', model: 'claude-sonnet-5-6' }
+    expect(names(laggingCatalogue()).nameOn(sonnet, { provider: 'copilot', key: 'copilot' })).toBeNull()
+    expect(names(laggingCatalogue()).nameOn(sonnet, { provider: 'codex', key: 'codex' })).toBeNull()
+    expect(read).toEqual(['copilot'])
+    lists.copilot = { models: ['claude-sonnet-5.6'], complete: true }
+    expect(names(laggingCatalogue()).nameOn(sonnet, { provider: 'copilot', key: 'copilot' })).toBe('claude-sonnet-5.6')
+    expect(read).toEqual(['copilot'])
+  })
+
+  it('takes the efforts of the latest model the accounts have', () => {
+    const latest = { provider: 'copilot', model: 'latest:claude-sonnet' }
+    expect(names(laggingCatalogue()).effortsOf(latest)).toEqual(['low', 'medium', 'high'])
+    lists.copilot = { models: ['claude-sonnet-5.5', 'claude-sonnet-5.6'], complete: true }
+    expect(names(laggingCatalogue()).effortsOf(latest)).toEqual(['low', 'medium', 'high', 'xhigh'])
   })
 
   it('gives the page the names that are not as written', () => {
