@@ -179,6 +179,7 @@ export const COMMANDS: Record<string, Command> = {
   },
   'updates/install': ({ settings }) => settings.installUpdate(),
   'updates/revert': ({ settings }) => settings.revertUpdate(),
+  'updates/restart': ({ settings }) => settings.restartService(),
   'updates/seen': ({ settings }) => settings.closeUpdateResult(),
   'updates/warm': ({ settings }, body) => settings.warmAhead(numberOf(body.ms, 'ms')),
   'account/add': ({ account }, body) =>

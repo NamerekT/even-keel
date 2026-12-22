@@ -36,6 +36,12 @@ A chain session merging into the checkout while a rebuild after a green push run
 
 If it is wrong: the page shows a failed rebuild or the project page a warning after a task's Done, and `logs/update.log` names the step. Restart the service once the next green push has rebuilt, or run `npm run build` and restart it by hand.
 
+## Restart from the stats notice (BTN-2275)
+
+"Restart" on the notice of a Tally database newer than the running service restarts it through the update process ("Restart mode" in `docs/service/updates.md`), and the answer step takes any version. The command, the answer step, the button and the reload are covered by unit tests and `dev:fake` shots (`?stats=restart`); a press under a real service manager was not run. Check on a bench: build a checkout with one more Tally step and a higher version under a running service, let the collector run once, open `/stats` and press "Restart". The toast waits for the chains, the service comes up on the new build within two minutes, the page reloads and shows the stats, and `logs/update.log` ends without a failure.
+
+If it is wrong: the service stays down or the page keeps the notice. Start or restart the service by hand (`docs/service.md`) and see `logs/update.log`.
+
 ## The recovery command on the blocked page (BTN-2019)
 
 A blocked service after a failed update names the version to bring back and its command on the page, taking `logs/update.json` when the rollback writes it, up to two minutes after its own start ("Stored state from a newer version" in `docs/service/updates.md`). The reason's wording, the commands and the page are covered by unit tests and `dev:fake` shots (`?blocked=`); the watch of `update.json` in the blocked service and the page's reconnect were not run live. Check on the `trials/install-trial` bare set with a package whose `SCHEMA_VERSION` is raised and that exits 3 s after `listening` (EKR-164's "Ход"): after the rollback the page, left open, turns from "update Even Keel to its latest version" into "bring 0.4.3 back" with `even-keel update 0.4.3` within seconds of the line in `update.log`, without a reload.

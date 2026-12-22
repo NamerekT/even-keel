@@ -145,12 +145,13 @@ export class Updater {
     return npm === undefined ? updateBlock(service, this.checkout, this.options.current) : packageBlock(service, npm?.prefix ?? null)
   }
 
-  view(): Pick<UpdatesView, 'source' | 'blocked' | 'previous' | 'progress' | 'result'> {
+  view(): Pick<UpdatesView, 'source' | 'blocked' | 'canRestart' | 'previous' | 'progress' | 'result'> {
     const { current, storage, source } = this.options
     const blocked = this.block()
     return {
       source,
       blocked,
+      canRestart: this.canRestart(),
       previous: previousOf(this.record, current, storage, blocked),
       progress: this.progress,
       result: this.progress === null ? resultView(this.record) : null,
@@ -184,8 +185,8 @@ export class Updater {
 
   /**
    * Stops this service and starts it again through the update process, with the same wait for the chains and keep-warm
-   * ahead of the stop (BTN-2163): a variable read only at the start changed. The code stays as it is, a developer's
-   * copy too.
+   * ahead of the stop (BTN-2163): a variable read only at the start changed, or the build on disk is newer than this
+   * process (BTN-2275). The code stays as it is, a developer's copy too.
    */
   async restart(): Promise<void> {
     if (!this.canRestart()) throw fail('storage.moveNoRestart', {})

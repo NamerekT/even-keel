@@ -28,6 +28,13 @@
   line-height: 1.5;
 }
 
+.update-window__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-16);
+  font-size: var(--text-13);
+}
+
 /* A container: where to run, then a label over each command (BTN-1439). */
 .update-window__steps {
   display: flex;

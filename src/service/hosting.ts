@@ -632,6 +632,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       muteUpdates: () => ctx.configStore.saveUpdates({ notify: false }),
       installUpdate: () => ctx.updater.update(ctx.releasesView().available),
       revertUpdate: () => ctx.updater.revert(),
+      restartService: () => ctx.updater.restart(),
       closeUpdateResult: () => ctx.updater.seen(),
       warmAhead: async (ms) => {
         const pinged = await ctx.keepWarm.ahead(ms)

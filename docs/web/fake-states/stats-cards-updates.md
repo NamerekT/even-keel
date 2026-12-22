@@ -5,7 +5,7 @@ The URL parameters of stats, task cards, the built-in tracker, saves, updates, C
 | Parameter | What it shows |
 | --- | --- |
 | `/stats` alone | the default stats fixture: separate Sol, Terra, Astra, Luna and DeepSeek comparison rows, sub-1% model shares and 13 components (`range=all` for "Show all"). `beforeModels`/`afterModels` select comparison families as on the real page; no mark compares the page period on both sides. A long `account` value wraps the full names in "Limits by account" |
-| `?stats=off\|error\|empty\|newer\|restart` | stats are off for missing `.env` variables, the database is unavailable, there is no data, the database is at a newer schema version than the code (rolled back; `restart` — the build on disk knows it, the service was not restarted) — on `/stats` and in the project page strip |
+| `?stats=off\|error\|empty\|newer\|restart` | stats are off for missing `.env` variables, the database is unavailable, there is no data, the database is at a newer schema version than the code (rolled back; `restart` — the build on disk knows it, the service was not restarted) — on `/stats`, Leaks and in the project page strip. `newer` has "Open updates" (with `update=` or `updateCheck=off` for the window's states), `restart` has "Restart", which turns into the progress toast; with `updateBlocked=service` only the words |
 | `?stats=unpriced` | 14 answers of the period ran on a model without a price: the cost tile counts them |
 | `?tally=off\|local\|server\|none` | the stats mode (BTN-247, `local` without it): turned off — `/stats` and the strip say so with a link to Settings → Stats; `none` — not chosen, `/` sends to the setup's stats step `/setup?step=stats`. Choosing a mode on the setup or in Settings → Stats changes it in the fake; a host containing `unreachable` is refused with `tally.unreachable` |
 | `?rules=empty\|thin` | no rule changes, "Before and after" with a small sample |
@@ -32,6 +32,7 @@ The URL parameters of stats, task cards, the built-in tracker, saves, updates, C
 | `?update=0.2.0` | a newer release: the toast in the corner, the mark next to the version in the gear menu and its notes in the update window (`web/src/live/fakeUpdates.ts`); "Update" turns into the progress toast |
 | `&reverted` | with `update=`: the release is a revert release — its notes have a `### Reverted` section |
 | `?updateBlocked=service\|git\|dirty\|tag\|global\|checking\|container` | with `update=`: no "Update" button, and why; `container` gives the two Compose commands as blocks (BTN-1439) |
+| `?updateCheck=off` | "Check for new versions" is off: the update window without `update=` says so with a button to the setting (BTN-2275) |
 | `?updateSource=npm` | with `update=`: Even Keel installed with npm, so the window says the update installs the release with npm |
 | `?previous=0.0.9` | the installed version came by an update from 0.0.9: "Revert to 0.0.9" in the window, "back to 0.0.9" in the gear menu |
 | `&storage` | with `previous=`: the update changed the storage format, so no "Revert", and the way back from the `.bak` copies |
