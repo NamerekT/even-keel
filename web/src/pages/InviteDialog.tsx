@@ -7,9 +7,11 @@ import { useNow } from '../layout/useNow.js'
 import { Field } from '../tools/AddPackage.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { Band, CommandBlock } from '../ui/blocks.js'
+import { DialogFailure } from '../ui/DialogFailure.js'
 import { QrCode } from '../ui/Qr.js'
 import { Select } from '../ui/Select.js'
 import { Tipped } from '../ui/Tipped.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { linkPlaceOf, withTyped } from './inviteOrigin.js'
 import { inviteStage } from './inviteStage.js'
 import '../tools/addPackage.css'
@@ -104,6 +106,8 @@ export function InviteDialog({ made, invite, gone, busy, failure, onAdmit, onDec
 
   const stage = inviteStage({ left, invite, seen, gone })
   const opened = invite?.opened ?? null
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, `${stage} ${place.kind} ${other}`)
 
   return (
     <dialog
@@ -117,7 +121,7 @@ export function InviteDialog({ made, invite, gone, busy, failure, onAdmit, onDec
       }}
       {...backdrop}
     >
-      <div className="add-package__frame">
+      <div ref={frame} className="add-package__frame add-package__frame--steps">
         <header className="add-package__head">
           <h2 id={heading} className="add-package__title">
             {t.signIn.inviteTitle}
@@ -203,11 +207,7 @@ export function InviteDialog({ made, invite, gone, busy, failure, onAdmit, onDec
           {stage === 'expired' && <p className="invite__check">{t.signIn.inviteExpired}</p>}
           {stage === 'over' && <p className="invite__check">{t.signIn.inviteOver}</p>}
         </div>
-        {failure !== null && (
-          <p role="alert" className="notice notice--error add-package__failure">
-            {failure}
-          </p>
-        )}
+        <DialogFailure>{failure}</DialogFailure>
         <footer className="add-package__foot add-package__foot--wrap">
           {stage === 'waiting' && (
             <button type="button" className="button" disabled={busy} onClick={onCancel}>

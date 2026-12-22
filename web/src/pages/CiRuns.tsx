@@ -22,7 +22,7 @@ import type { TrackerUrls } from '../../../src/state.js'
 import { formatAgo, formatClock } from '../format.js'
 import { t } from '../i18n/index.js'
 import { issueLink } from '../state.js'
-import { Fold } from '../ui/Fold.js'
+import { Fold, FoldBody, FoldPresence, FoldSlot } from '../ui/Fold.js'
 import { ClockIcon } from '../ui/icons.js'
 import { pressBlock, pressKey } from '../ui/press.js'
 
@@ -121,8 +121,8 @@ export function Push({
         {by !== undefined && !fixed && <span className="ci__seg">{t.ci.by[by]}</span>}
         <Timing run={lead} median={lead.usual ?? null} now={now} meter={single !== null} />
       </div>
-      {single !== null && status === 'notTaken' && <p className="ci__state">{t.ci.notTaken}</p>}
-      {hold}
+      <FoldSlot>{single !== null && status === 'notTaken' && <p className="ci__state">{t.ci.notTaken}</p>}</FoldSlot>
+      <FoldSlot>{hold}</FoldSlot>
       {(tasks.length > 0 || fixed) && (
         <p className="ci__tasks">
           <span className="ci__label">{t.ci.tasks}</span>
@@ -333,6 +333,9 @@ export function History({
   const pushes = pushesOf(runs)
   const markedAt = pushes.findIndex((push) => marked.has(push.commit))
   const all = more || markedAt >= HISTORY_SHOWN || pushes.length <= HISTORY_SHOWN
+  const row = (push: PushRuns) => (
+    <PushRow key={push.key} push={push} now={now} marked={marked.has(push.commit)} by={by[push.commit]} brought={brought[push.commit]} urls={urls} />
+  )
   return (
     <Fold
       className="ci__fold"
@@ -347,16 +350,19 @@ export function History({
     >
       {() => (
         <>
-          <ul className="ci__history">
-            {(all ? pushes : pushes.slice(0, HISTORY_SHOWN)).map((push) => (
-              <PushRow key={push.key} push={push} now={now} marked={marked.has(push.commit)} by={by[push.commit]} brought={brought[push.commit]} urls={urls} />
-            ))}
-          </ul>
-          {!all && (
-            <button type="button" className="ci__more" onClick={() => setMore(true)}>
-              {t.ci.showAll(pushes.length)}
-            </button>
+          <ul className="ci__history">{pushes.slice(0, HISTORY_SHOWN).map(row)}</ul>
+          {pushes.length > HISTORY_SHOWN && (
+            <FoldBody open={all}>
+              <ul className="ci__history">{pushes.slice(HISTORY_SHOWN).map(row)}</ul>
+            </FoldBody>
           )}
+          <FoldPresence appear={false}>
+            {!all && (
+              <button type="button" className="ci__more" onClick={() => setMore(true)}>
+                {t.ci.showAll(pushes.length)}
+              </button>
+            )}
+          </FoldPresence>
         </>
       )}
     </Fold>

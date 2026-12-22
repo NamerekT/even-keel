@@ -13,6 +13,7 @@ import type { Check } from '../layout/system.js'
 import { useNow } from '../layout/useNow.js'
 import { useCommand } from '../live/useCommand.js'
 import { Band, Card, CardHead, EmptyState, PageHead, TileGrid } from '../ui/blocks.js'
+import { FoldSlot } from '../ui/Fold.js'
 import { TrackerIcon } from '../ui/icons.js'
 import { MachineMark } from '../ui/MachineIcon.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
@@ -95,13 +96,15 @@ function StatusMachines({ state, now }: { state: EvenKeelState; now: Date }) {
                 <CardLine view={view} now={now} />
               </p>
               {/* A machine that cannot work: its fixes are on its page. */}
-              {(view.lamp === 'blocked' || view.lamp === 'offline') && (
-                <div className="status-machine__actions">
-                  <Link to={machinePath(card.id)} className="button button--small">
-                    {t.machinePanel.view.machinePage}
-                  </Link>
-                </div>
-              )}
+              <FoldSlot className="status-check__action">
+                {(view.lamp === 'blocked' || view.lamp === 'offline') && (
+                  <div className="status-machine__actions">
+                    <Link to={machinePath(card.id)} className="button button--small">
+                      {t.machinePanel.view.machinePage}
+                    </Link>
+                  </div>
+                )}
+              </FoldSlot>
             </Card>
           )
         })}
@@ -157,12 +160,8 @@ function CheckTile({ check, retry, className }: { check: Check; retry: () => voi
         <span className="system__dot" aria-hidden="true" />
         {check.text}
       </p>
-      {check.note !== undefined && <p className="status-check__aside">{check.note}</p>}
-      {check.fix !== undefined && (
-        <div className="status-check__action">
-          <CheckAction check={check} retry={retry} />
-        </div>
-      )}
+      <FoldSlot className="status-check__under">{check.note !== undefined && <p className="status-check__aside">{check.note}</p>}</FoldSlot>
+      <FoldSlot className="status-check__action">{check.fix !== undefined && <CheckAction check={check} retry={retry} />}</FoldSlot>
     </Card>
   )
 }
@@ -235,13 +234,15 @@ function Connection({ state, tracker, now, className }: { state: EvenKeelState; 
         }
         actions={<LinkState tracker={tracker} now={now} open={own ? openTasks(state, tracker.projects) : null} />}
       />
-      {health.state === 'down' && health.error !== null && (
-        <p className="status-connection__error">
-          {own ? t.system.lost : trackerDownText(health)}
-          {/* A notice is the error itself, said in the page's language: no tip repeats it. */}
-          {health.notice === undefined && <HelpTip text={health.error} />}
-        </p>
-      )}
+      <FoldSlot>
+        {health.state === 'down' && health.error !== null && (
+          <p className="status-connection__error">
+            {own ? t.system.lost : trackerDownText(health)}
+            {/* A notice is the error itself, said in the page's language: no tip repeats it. */}
+            {health.notice === undefined && <HelpTip text={health.error} />}
+          </p>
+        )}
+      </FoldSlot>
       {readers.length === 0 ? (
         <EmptyState action={<AddProject />}>{own ? t.statusPage.builtinNoProjects : t.statusPage.noProjects}</EmptyState>
       ) : (

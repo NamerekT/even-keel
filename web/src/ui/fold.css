@@ -43,6 +43,8 @@
     margin-top var(--motion-fold) ease-out;
 }
 .ui-fold-slot.ui-fold__body--open { margin-top: 0; }
+/* Room for the focus ring of a button at the slot's edge. */
+.ui-fold-slot > .ui-fold__clip { overflow: clip; overflow-clip-margin: 4px; }
 .ui-card > .ui-fold-slot { --fold-gap: var(--space-12); }
 /* Each item is a child of the outer column. */
 .ui-fold-list--gapless { display: contents; }

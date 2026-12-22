@@ -1,4 +1,4 @@
-import { Fold } from '../ui/Fold.js'
+import { Fold, FoldList, FoldSlot } from '../ui/Fold.js'
 import { useEffect, useRef } from 'react'
 import type { FixEpisode } from '../../../src/chain/launches.js'
 import type { ActiveChain, MainCiView } from '../../../src/chain/model.js'
@@ -314,21 +314,28 @@ function CiBody({ view, now, urls, fixes, extras }: { view: CiView; now: Date; u
     extras.hold?.at === at ? <Hold hold={extras.hold.hold} commit={at === 'apart' ? short(extras.hold.hold.commit) : null} now={now} /> : null
   return (
     <div className="ci__body">
-      {hold('apart')}
-      {view.error !== null && <p className={`notice ${view.health === 'off' ? 'notice--warn' : 'notice--error'} ci__notice`}>{say(view.error)}</p>}
-      <NoticeFixButton project={null} notice={view.error} />
-      {stuck !== null && (
-        <p className="notice notice--warn ci__notice">
-          {queued ? t.ci.stuckRun(formatAgoSpan(stuck, now)) : t.ci.stuckPush(short(view.pushed!.commit), formatAgoSpan(stuck, now))}
-        </p>
-      )}
-      {stuck === null && view.pushed !== null && <p className="ci__state">{t.ci.pushed(short(view.pushed.commit))}</p>}
-      {waitingJobs(view.current, now).map((job) => (
-        <p key={`${job.name}:${job.since}`} className="ci__state">
-          {t.ci.jobWaits(job.name, formatAgoSpan(job.since, now))}
-        </p>
-      ))}
-      {hold('pushed')}
+      <FoldSlot>{hold('apart')}</FoldSlot>
+      <FoldSlot>
+        {view.error !== null && (
+          <div className="ci__trouble">
+            <p className={`notice ${view.health === 'off' ? 'notice--warn' : 'notice--error'} ci__notice`}>{say(view.error)}</p>
+            <NoticeFixButton project={null} notice={view.error} />
+          </div>
+        )}
+      </FoldSlot>
+      <FoldSlot>
+        {stuck !== null && (
+          <p className="notice notice--warn ci__notice">
+            {queued ? t.ci.stuckRun(formatAgoSpan(stuck, now)) : t.ci.stuckPush(short(view.pushed!.commit), formatAgoSpan(stuck, now))}
+          </p>
+        )}
+      </FoldSlot>
+      <FoldSlot>{stuck === null && view.pushed !== null && <p className="ci__state">{t.ci.pushed(short(view.pushed.commit))}</p>}</FoldSlot>
+      <FoldList gapless appear={false} items={waitingJobs(view.current, now).map((job) => ({
+        key: `${job.name}:${job.since}`,
+        children: <p className="ci__state">{t.ci.jobWaits(job.name, formatAgoSpan(job.since, now))}</p>,
+      }))} />
+      <FoldSlot>{hold('pushed')}</FoldSlot>
       {view.current !== null && (
         <Push
           current={view.current}
@@ -340,7 +347,7 @@ function CiBody({ view, now, urls, fixes, extras }: { view: CiView; now: Date; u
           hold={hold('push')}
         />
       )}
-      {extras.afterGreen !== null && <AfterGreen run={extras.afterGreen} held={extras.held} now={now} {...(extras.machine !== undefined && { machine: extras.machine })} />}
+      <FoldSlot>{extras.afterGreen !== null && <AfterGreen run={extras.afterGreen} held={extras.held} now={now} {...(extras.machine !== undefined && { machine: extras.machine })} />}</FoldSlot>
       {view.history.length > 0 ? (
         <History runs={view.history} now={now} marked={fixes.marked} pushes={fixes.pushes} brought={view.brought ?? {}} urls={urls} />
       ) : (

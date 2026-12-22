@@ -13,6 +13,7 @@ import { HelpTip, Switch } from '../pages/settingsParts.js'
 import { Segmented } from '../stats/common.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { CommandBlock } from '../ui/blocks.js'
+import { DialogFailure } from '../ui/DialogFailure.js'
 import { CloseIcon, ServerIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { useHeightGlide } from '../ui/useHeightGlide.js'
@@ -84,7 +85,9 @@ function MachineDialog({ state, at }: { state: EvenKeelState; at: string }) {
   const [invite, setInvite] = useState<MachineInvite | null>(null)
   const awaited = at === 'new' ? invite?.machine : at
   const joined = machines === null || awaited === undefined ? undefined : joinedMachine(machines, awaited)
-  useHeightGlide(frame, joined !== undefined ? 'joined' : invite !== null ? 'command' : 'address')
+  // A hub in a container has its machines in one too (BTN-1440).
+  const [way, setWay] = useState<Way>(state.updates.blocked === 'container' ? 'docker' : 'npx')
+  useHeightGlide(frame, joined !== undefined ? 'joined' : invite !== null ? `command ${way}` : 'address')
 
   useLayoutEffect(() => {
     if (dialog.current?.open !== false) return
@@ -156,7 +159,7 @@ function MachineDialog({ state, at }: { state: EvenKeelState; at: string }) {
             </>
           )
         ) : (
-          <InviteSteps state={state} taken={takenColors(state, machines ?? [])} invite={invite} onInvite={setInvite} onClose={close} />
+          <InviteSteps state={state} taken={takenColors(state, machines ?? [])} invite={invite} onInvite={setInvite} way={way} onWay={setWay} onClose={close} />
         )}
       </div>
     </dialog>
@@ -169,6 +172,9 @@ interface InviteStepsProps {
   taken: string[]
   invite: MachineInvite | null
   onInvite: (invite: MachineInvite) => void
+  /** Which command is shown: held by the window, whose height glides to the other's. */
+  way: Way
+  onWay: (way: Way) => void
   onClose: () => void
 }
 
@@ -176,7 +182,7 @@ interface InviteStepsProps {
  * The address, the name and the colour, then the command and the wait under them: the fields stay, "Issue again"
  * takes them anew.
  */
-function InviteSteps({ state, taken, invite, onInvite, onClose }: InviteStepsProps) {
+function InviteSteps({ state, taken, invite, onInvite, way, onWay, onClose }: InviteStepsProps) {
   const { query } = useLive()
   const addressId = useId()
   const nameId = useId()
@@ -265,13 +271,9 @@ function InviteSteps({ state, taken, invite, onInvite, onClose }: InviteStepsPro
             ))}
           </span>
         </div>
-        {invite !== null && <CommandPart invite={invite} container={container} sending={sending} blank={blank} onAgain={() => void issue()} />}
+        {invite !== null && <CommandPart invite={invite} way={way} onWay={onWay} sending={sending} blank={blank} onAgain={() => void issue()} />}
       </div>
-      {failure !== null && (
-        <p role="alert" className="notice notice--error add-package__failure">
-          {say(failure)}
-        </p>
-      )}
+      <DialogFailure>{failure !== null && say(failure)}</DialogFailure>
       <footer className="add-package__foot">
         {invite === null ? (
           <>
@@ -303,10 +305,9 @@ type Way = 'npx' | 'docker'
  * start — with the hub's address, the page letting the machine in (BTN-1620); then the same with the string, until
  * when it holds, and the wait for the machine that runs it.
  */
-function CommandPart({ invite, container, sending, blank, onAgain }: { invite: MachineInvite; container: boolean; sending: boolean; blank: boolean; onAgain: () => void }) {
+function CommandPart({ invite, way, onWay, sending, blank, onAgain }: { invite: MachineInvite; way: Way; onWay: (way: Way) => void; sending: boolean; blank: boolean; onAgain: () => void }) {
   const now = useNow(5_000)
   const expired = now.getTime() > invite.expiresAt
-  const [way, setWay] = useState<Way>(container ? 'docker' : 'npx')
   const text = t.machines
   return (
     <>
@@ -316,7 +317,7 @@ function CommandPart({ invite, container, sending, blank, onAgain }: { invite: M
             <span className="add-package__label">{text.run}</span>
             <HelpTip text={`${way === 'npx' ? text.needs : text.dockerNeeds} ${text.byAddressHint}`} align="start" />
           </span>
-          <Segmented<Way> label={text.way} options={[['npx', text.wayNpx], ['docker', text.wayDocker]]} value={way} onChange={setWay} />
+          <Segmented<Way> label={text.way} options={[['npx', text.wayNpx], ['docker', text.wayDocker]]} value={way} onChange={onWay} />
         </span>
         {way === 'npx' ? (
           <CommandBlock command={invite.byAddress.command} copyLabel={text.copy} className="add-machine__command" />

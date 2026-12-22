@@ -5,6 +5,13 @@
   margin-inline: auto;
 }
 
+.status-summary {
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
 .status-summary__line {
   display: flex;
   flex-wrap: wrap;
@@ -54,7 +61,6 @@
 
 .status-machine__actions {
   display: flex;
-  margin-top: auto;
   padding-top: var(--space-8);
 }
 
@@ -77,15 +83,27 @@
 }
 
 .status-check__aside {
-  margin-top: calc(-1 * var(--space-8));
   padding-left: var(--space-16);
   color: var(--fg-muted);
   font-size: var(--text-13);
 }
 
-/* The button at the bottom, on one line in every tile of the row. */
-.status-check__action {
+.status-check__under.ui-fold__body--open {
+  margin-top: calc(-1 * var(--space-8));
+}
+
+/* The button at the bottom, on one line in every tile of the row: shut, it takes the card's gap back from below. */
+.status-check__action.ui-fold-slot {
   margin-top: auto;
+  margin-bottom: calc(-1 * var(--fold-gap));
+  transition:
+    grid-template-rows var(--motion-fold) ease-out,
+    opacity var(--motion-fold) ease-out,
+    margin-bottom var(--motion-fold) ease-out;
+}
+
+.status-check__action.ui-fold__body--open {
+  margin-bottom: 0;
 }
 
 .status-check .ui-card__head,
@@ -206,6 +224,11 @@
 @media (prefers-reduced-motion: reduce) {
   .status-page__lit {
     animation: none;
+  }
+
+  .status-summary,
+  .status-check__action.ui-fold-slot {
+    transition: none;
   }
 }
 

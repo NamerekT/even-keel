@@ -40,6 +40,11 @@
   transition: height var(--motion-appear) ease-out;
 }
 
+/* The refusal over the foot keeps its height: the body scrolls instead. */
+.dialog-failure {
+  flex: none;
+}
+
 .add-package__head {
   display: flex;
   align-items: center;

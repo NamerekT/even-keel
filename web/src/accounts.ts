@@ -1,4 +1,4 @@
-import type { AccountEntry, AccountView } from '../../src/account/model.js'
+import type { AccountEntry, AccountLogin, AccountView } from '../../src/account/model.js'
 import { PROVIDERS as RUN_PROVIDERS } from '../../src/agent/providers.js'
 import { CLAUDE } from '../../src/claude/name.js'
 import { CODEX } from '../../src/codex/name.js'
@@ -112,6 +112,11 @@ export function accessGroups(entries: AccountEntry[]): AccessGroup[] {
  */
 export function deviceLogin({ login }: AccountView): boolean {
   return login?.agent === CODEX || login?.agent === OPENCODE
+}
+
+/** What a sign-in's dialog shows now: a change of it is a new step, whose height the dialog glides to; more output is not. */
+export function loginStage(login: Omit<AccountLogin, 'target'>): string {
+  return [login.startedAt, login.error?.code, login.urls.length, login.localUrl !== undefined, login.deviceCode].join(' ')
 }
 
 /** Whether the service does not find the provider's CLI: no account of it is added, the page says where to get it. */
