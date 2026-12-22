@@ -15,14 +15,11 @@ import type { CallIo, CallIoQuery } from '../sessions/callIo.js'
 import type { Mail, MailReason } from '../sessions/mail.js'
 import type { CommandOutcome } from '../sessions/stop-command.js'
 import type { WarmPing } from '../sessions/warm-pings.js'
+import type { CarriedFile } from './carried-file.js'
 import type { MachineFacts } from './facts.js'
 import type { FolderProbe, FolderSpec, FolderStep } from './folder-check.js'
 
-/** A file read on the machine or sent to it, carried through the link whole as base64. */
-export interface CarriedFile {
-  type: string
-  data: string
-}
+export type { CarriedFile }
 
 /** A file of a reply from the page, on its way to the session's folder. */
 export interface CarriedInbox {
@@ -38,25 +35,30 @@ export interface SessionContext {
   compactAt: number | null
 }
 
-/** The page's and the hooks' reads of a session's transcript, made where the transcript is. */
+/**
+ * The page's and the hooks' reads of a session's transcript, made where the transcript is. Each has a deadline
+ * (`read-limits.ts`); `signal` is the hub's alone: its reader is gone, so the answer is waited for no more.
+ */
 export interface TranscriptReads {
   /** The session's record for the page; `undefined` — no account folder has it. */
-  record(sessionId: string): Promise<unknown>
+  record(sessionId: string, signal?: AbortSignal): Promise<unknown>
   /** Lines of the whole transcript from index `after` on, and its last turn. */
-  feed(sessionId: string, after: number): Promise<unknown>
+  feed(sessionId: string, after: number, signal?: AbortSignal): Promise<unknown>
   /**
    * The logbook's answer to a query that reads calls' outputs or subagents (BTN-1879, `answerOf`): made here, since the
    * transcript may be far over the link's limit; `undefined` — no account folder has the session.
    */
   logbook(sessionId: string, query: LogbookQuery): Promise<string | undefined>
   /** Picture `index` of the result of call `tool`. */
-  image(sessionId: string, tool: string, index: number): Promise<CarriedFile | undefined>
+  image(sessionId: string, tool: string, index: number, signal?: AbortSignal): Promise<CarriedFile | undefined>
   /** The arguments and output of call `tool`, for the chat's opened call (BTN-2079); `undefined` — no such call. */
-  call(sessionId: string, tool: string, query: CallIoQuery): Promise<CallIo | undefined>
+  call(sessionId: string, tool: string, query: CallIoQuery, signal?: AbortSignal): Promise<CallIo | undefined>
   /** A file the user sent the session, by its name. */
-  inboxFile(sessionId: string, name: string): Promise<CarriedFile | undefined>
+  inboxFile(sessionId: string, name: string, signal?: AbortSignal): Promise<CarriedFile | undefined>
   /** File `index` the session sent the user by call `tool` (`SendUserFile`). */
-  sharedFile(sessionId: string, tool: string, index: number): Promise<CarriedFile | undefined>
+  sharedFile(sessionId: string, tool: string, index: number, signal?: AbortSignal): Promise<CarriedFile | undefined>
+  /** Part of a large file one of the reads above gave as a handle (`carried-file.ts`); `sessionId` routes it to its machine. */
+  filePart(sessionId: string, ref: string, offset: number, length: number, signal?: AbortSignal): Promise<string | undefined>
   /** The handoff note the session's turn wrote near its end; `null` — none, or no transcript. */
   note(sessionId: string): Promise<string | null>
   context(sessionId: string): Promise<SessionContext>
@@ -348,7 +350,7 @@ export const SERVICE_COMMANDS = {
     'setManagementKey', 'renew', 'switchTo', 'switchApp', 'remove', 'keep', 'rename', 'resolveSettingsEdit', 'dropOwnSetting', 'enableRemote', 'code', 'cancel',
     'installCli', 'checkClis', 'copyAgain',
   ],
-  transcript: ['record', 'feed', 'logbook', 'image', 'call', 'inboxFile', 'sharedFile', 'note', 'context'],
+  transcript: ['record', 'feed', 'logbook', 'image', 'call', 'inboxFile', 'sharedFile', 'filePart', 'note', 'context'],
   chat: ['post', 'giveBack', 'dismiss', 'steer', 'tell', 'stopCommand', 'withdraw', 'saveInbox'],
   records: ['restore', 'launched'],
   folders: ['check', 'clone', 'addRemotes', 'probe', 'read', 'init'],
@@ -397,5 +399,4 @@ export function remoteServices(ask: (group: Group, name: string, args: unknown[]
   return services as unknown as MachineServices
 }
 
-export const toCarried = (type: string, data: Uint8Array): CarriedFile => ({ type, data: Buffer.from(data).toString('base64') })
 export const fromCarried = (file: { data: string }): Buffer => Buffer.from(file.data, 'base64')

@@ -74,3 +74,38 @@ it('backfills historical activity and accepts retried machine tails without open
     rmSync(dir, { recursive: true, force: true })
   }
 }, 60_000)
+
+it('gives the idle notices loaded before they were known their turn start, once', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tally-activity-'))
+  const local = await openLocalTally(join(dir, 'db'), () => {})
+  const db = await TallyDb.connect(local.settings)
+  const client = new pg.Client(local.settings)
+  const notice = '[Cross-session idle notice] "abc-2", which you messaged earlier, is now idle.'
+  const load = async (uuid: string, content: unknown, turnStart: string | null = null) => {
+    const raw = { type: 'user', isMeta: true, message: { content } }
+    await client.query('insert into lines(uuid,session_id,type,at) values ($1,$2,$3,$4)', [uuid, 's', raw.type, at])
+    await client.query('insert into line_raws(uuid,raw) values ($1,$2)', [uuid, raw])
+    const event = { type: raw.type, isMeta: true, turnStart, message: { content: [] } }
+    await client.query('insert into session_activity(uuid,session_id,at,event) values ($1,$2,$3,$4)', [uuid, 's', at, event])
+  }
+  const starts = async () => (await db.sessionEntries('s')).map((entry) => [entry.uuid, (entry as TurnEntry).turnStart])
+  try {
+    await client.connect()
+    await load('a', notice)
+    await load('b', [{ type: 'text', text: notice }])
+    await load('c', 'Base directory for this skill: C:/skills/x')
+    await load('d', 'Another Claude session sent a message: done', 'message')
+    await db.backfillIdleNotices()
+    const fixed = [['a', 'message'], ['b', 'message'], ['c', null], ['d', 'message']]
+    expect(await starts()).toEqual(fixed)
+
+    await load('e', notice)
+    await db.backfillIdleNotices()
+    expect(await starts()).toEqual([...fixed, ['e', null]])
+  } finally {
+    await client.end()
+    await db.close()
+    await local.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+}, 60_000)

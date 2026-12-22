@@ -1,4 +1,4 @@
-import { HubEnd, type Opened } from './hub.js'
+import { HubEnd, type Opened, type Undelivered } from './hub.js'
 import type { HubStore, MachineRecord, NewMachine } from './hub-store.js'
 import { MachineEnd, type HubTransport, type MachineOptions, type StreamSink } from './machine.js'
 import type { Consent, MachineStore } from './machine-store.js'
@@ -151,6 +151,8 @@ interface Stream {
   sink: StreamSink
   opened?: Opened
   shut: boolean
+  /** It carries nothing more: the frame of `Wire.choke` stands in it. */
+  choked: boolean
   held: Frame[]
 }
 
@@ -165,6 +167,8 @@ export class Wire implements HubTransport {
   hold = false
   /** The stream stays open and its frames are lost. */
   mute = false
+  /** The number of the command whose frame never comes whole: a stream carries nothing from it on. */
+  choke: number | undefined
   /** A post never gets its answer. */
   hang = false
   /** The hub takes a post and its answer is lost. */
@@ -183,13 +187,17 @@ export class Wire implements HubTransport {
       queueMicrotask(() => sink.closed())
       return { close: () => {} }
     }
-    const stream: Stream = { sink, shut: false, held: [] }
+    const stream: Stream = { sink, shut: false, choked: false, held: [] }
     this.current = stream
     sink.opened()
     void this.hub.open(this.authorization, hello, {
       send: (sent) => {
-        if (stream.shut || this.mute) return
+        if (stream.shut || stream.choked || this.mute) return
         const frame = carried(sent)
+        if (frame.kind === 'command' && frame.command.seq === this.choke) {
+          stream.choked = true
+          return
+        }
         if (this.hold) stream.held.push(frame)
         else sink.frame(frame)
       },
@@ -221,6 +229,11 @@ export class Wire implements HubTransport {
     stream.shut = true
     stream.opened?.closed()
     stream.sink.closed()
+  }
+
+  /** A piece of a frame comes to the machine. */
+  bytes(): void {
+    this.current?.sink.bytes()
   }
 
   /** The proxy lets go of what it kept. */
@@ -294,6 +307,7 @@ export async function bench() {
   const taken: MachineEvent[] = []
   const snapshots: unknown[] = []
   const presence: string[] = []
+  const undelivered: Array<Undelivered & { machine: string }> = []
   const ran: NumberedCommand[] = []
   const refuseEvents = { on: false }
   /** What the hub does with an event after it is taken, as a handler of the service would. */
@@ -318,6 +332,7 @@ export async function bench() {
       snapshot: (_machine, snapshot) => void snapshots.push(snapshot),
       online: () => void presence.push('online'),
       offline: () => void presence.push('offline'),
+      undelivered: (machine, { seq, type, bytes }) => void undelivered.push({ machine, seq, type, bytes }),
       mcp: async (machine, request) => {
         asked.push({ machine, request })
         return { status: 200, headers: { 'content-type': 'application/json' }, body: `{"echo":${JSON.stringify(request.path)}}` }
@@ -348,5 +363,5 @@ export async function bench() {
     log: (line) => log.push(line),
     ...options,
   })
-  return { hub, hubStore, machineStore, wire, token, machine, log, taken, snapshots, presence, ran, refuseEvents, onEvent, asked, hooked, tallied, tallyOn, credentialed }
+  return { hub, hubStore, machineStore, wire, token, machine, log, taken, snapshots, presence, undelivered, ran, refuseEvents, onEvent, asked, hooked, tallied, tallyOn, credentialed }
 }

@@ -22,6 +22,7 @@ import { ChatContinueDialog } from './ChatContinueDialog.js'
 import { ChatMenu } from './ChatMenu.js'
 import { chatChip, chatsBadge, chatTone, contextPercent, contextWarns, lastLook, modelText, type ChatAction } from './projectChats.js'
 import { GroupTabs } from './settingsParts.js'
+import { moveDraft } from './useChatDraft.js'
 import type { ProjectChatsView } from './useProjectChats.js'
 import './chats.css'
 
@@ -215,6 +216,7 @@ export function ChatsPanel({ project, chats, address, onClose }: Props) {
           onClose={() => setContinuing(null)}
           onContinued={(next) => {
             const old = continuing.id
+            void moveDraft({ project: continuing.project, task: old }, { project: next.project, task: next.id })
             setContinuing(null)
             // An archived chat is forked (BTN-2072): it stays where it is, only its open window gives way to the fork.
             if (continuing.archivedAt === null) setLeaving((now) => new Set(now).add(old))

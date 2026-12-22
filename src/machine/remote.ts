@@ -5,7 +5,7 @@ import type { HandoffSession } from '../chain/relay.js'
 import { BRIEF_COMMAND, runsStamp, type HubBrief } from './brief.js'
 import { LIMITS_PLAN_COMMAND, type LimitsPlan } from '../limits/polls.js'
 import type { HubHandlers } from '../link/hub.js'
-import { FAILED_EVENT, INTERRUPTED_EVENT, REFUSED_EVENT, type Command, type MachineEvent } from '../link/protocol.js'
+import { FAILED_EVENT, INTERRUPTED_EVENT, REFUSED_EVENT, megabytes, type Command, type MachineEvent } from '../link/protocol.js'
 import { asNotice, fail, NoticeError, type Notice } from '../notice/notice.js'
 import type { TaskRun } from '../sessions/runs.js'
 import type { AssignedTask } from '../tracker/source.js'
@@ -15,6 +15,7 @@ import { applyPatch, mirrorReads, type MachineFacts } from './facts.js'
 import { MOVE_PREFIX, MOVE_STATE_EVENT, type MoveDone, type MoveSaved } from './move-call.js'
 import type { LaunchBrief, MachinePort } from './port.js'
 import { pageReads, type PageReads } from './page.js'
+import { readLimit } from './read-limits.js'
 import { isRecordEvent } from './records.js'
 import { remoteServices, SERVICE_TYPES, type MachineServices } from './services.js'
 import { COMMAND_PREFIX, DONE_EVENT, FACTS_EVENT, HANDOFF_EVENT, HUB_MAIL_EVENT, LEFTOVER_EVENT, TRANSCRIPT_EVENT, type CommandDone, type FactsPosted, type FactsSnapshot, type PortCommand } from './runner.js'
@@ -80,6 +81,12 @@ interface Waiter {
   type: string
   resolve: (value: unknown) => void
   reject: (error: Error) => void
+}
+
+/** A sent command whose caller may stop waiting for it (`RemoteMachine.within`). */
+interface Sent {
+  seq?: number
+  over: boolean
 }
 
 /** The commands whose result rests on the task's run in the machine's brief (`RemoteDeps.briefNow`). */
@@ -336,6 +343,9 @@ export class RemoteMachine {
         this.deps.changed?.()
       },
       event: (machine, event) => (this.mine(machine) ? this.event(event) : undefined),
+      undelivered: (machine, { seq, bytes }) => {
+        if (this.mine(machine)) this.settle(seq, 'the end of the tries', { error: (type) => fail('machine.commandUndelivered', { command: type, size: megabytes(bytes) }) })
+      },
     }
   }
 
@@ -411,11 +421,42 @@ export class RemoteMachine {
   }
 
   private ask(type: string, place: Place, args: unknown[]): Promise<unknown> {
+    const last = args.at(-1)
+    const signal = last instanceof AbortSignal ? last : undefined
+    if (signal !== undefined) args = args.slice(0, -1)
     while (args.length > 0 && args.at(-1) === undefined) args = args.slice(0, -1)
-    return this.send(type, place, { args })
+    const limit = readLimit(type)
+    if (limit === undefined) return this.send(type, place, { args })
+    return this.within(limit, signal, (sent) => this.send(type, place, { args }, sent))
   }
 
-  private async send(type: string, place: Place, payload: unknown): Promise<unknown> {
+  /**
+   * A read with a deadline (`read-limits.ts`, EKR-237), counted from the ask: past it, or once `signal` says that its
+   * reader is gone, the call fails and the hub waits for the answer no more. An answer that comes later is dropped.
+   */
+  private within(ms: number, signal: AbortSignal | undefined, send: (sent: Sent) => Promise<unknown>): Promise<unknown> {
+    const readerGone = () => new Error('the reader is gone')
+    if (signal?.aborted === true) return Promise.reject(readerGone())
+    const sent: Sent = { over: false }
+    return new Promise((resolve, reject) => {
+      const settled = () => {
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', gone)
+      }
+      const drop = (error: Error) => {
+        settled()
+        sent.over = true
+        if (sent.seq !== undefined && this.waiters.delete(sent.seq)) this.ease()
+        reject(error)
+      }
+      const gone = () => drop(readerGone())
+      const timer = setTimeout(() => drop(fail('machine.readLate', { seconds: ms / 1000 })), ms)
+      signal?.addEventListener('abort', gone, { once: true })
+      send(sent).then(resolve, reject).finally(settled)
+    })
+  }
+
+  private async send(type: string, place: Place, payload: unknown, sent?: Sent): Promise<unknown> {
     const command: Command = {
       type,
       ...(place.project === undefined ? {} : { project: place.project }),
@@ -441,6 +482,11 @@ export class RemoteMachine {
       if ('value' in came) return came.value
       throw typeof came.error === 'function' ? came.error(type) : came.error
     }
+    if (sent?.over === true) {
+      this.ease()
+      return undefined
+    }
+    if (sent !== undefined) sent.seq = seq
     return new Promise((resolve, reject) => this.waiters.set(seq, { type, resolve, reject }))
   }
 

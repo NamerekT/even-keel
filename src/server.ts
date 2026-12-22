@@ -6,6 +6,7 @@ import { filesOf } from './review/outsider.js'
 import { SECRET_USE_PATH } from './secret-requests/exec.js'
 import type { SecretUse } from './secret-requests/use.js'
 import { DICTATION_BODY_BYTES } from './dictation/transcribe.js'
+import { countDownload, downloadRunning } from './downloads.js'
 import { formatEvent } from './events.js'
 import { fromThisMachine, type GuardSettings, type Visitor } from './guard.js'
 import { accessRoute } from './access/routes.js'
@@ -15,7 +16,7 @@ import { catchUpOf, COMMANDS } from './server-commands.js'
 import { guardedServer } from './server-guard.js'
 import { LAUNCH_QUERIES } from './service/launch-profiles.js'
 import { commandTarget, draftOf, listOf, optionalProjectOf, optionalText, projectOf, recordingDetailsOf, textOf } from './server-request.js'
-import { eventWriter, readJsonBody, sendFailure, sendFile, sendJson } from './server-response.js'
+import { eventWriter, readerGone, readJsonBody, sendFailure, sendFile, sendJson } from './server-response.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import type { CallIo } from './sessions/callIo.js'
 import { HOOK_EVENTS, type MailEvent } from './sessions/mail.js'
@@ -285,10 +286,12 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
   const call = /^\/api\/sessions\/([^/]+)\/calls\/([^/]+)$/.exec(path)
   if (request.method === 'GET' && call !== null) {
     const subject = url.searchParams.get('subject') ?? undefined
+    const gone = readerGone(response)
     let io: CallIo | undefined
     try {
-      io = await deps.callIo(decodeURIComponent(call[1]!), decodeURIComponent(call[2]!), { subject, all: url.searchParams.get('all') === '1' })
+      io = await deps.callIo(decodeURIComponent(call[1]!), decodeURIComponent(call[2]!), { subject, all: url.searchParams.get('all') === '1' }, gone)
     } catch (error) {
+      if (gone.aborted) return
       sendFailure(response, error)
       return
     }
@@ -300,14 +303,17 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
   const sessionFile = /^\/api\/sessions\/([^/]+)\/(?:(images|shared)\/([^/]+)\/(\d+)|files\/([^/]+))$/.exec(path)
   if (request.method === 'GET' && sessionFile !== null) {
     const [, id, kind, tool, index, name] = sessionFile.map((part) => (part === undefined ? undefined : decodeURIComponent(part)))
+    const gone = readerGone(response)
+    countDownload(url.searchParams.get('download'), response)
     let found: TaskFile | undefined
     try {
       found = await (tool === undefined
-        ? deps.inboxFile(id!, name!)
+        ? deps.inboxFile(id!, name!, gone)
         : kind === 'shared'
-          ? deps.sharedFile(id!, tool, Number(index))
-          : deps.transcriptImage(id!, tool, Number(index)))
+          ? deps.sharedFile(id!, tool, Number(index), gone)
+          : deps.transcriptImage(id!, tool, Number(index), gone))
     } catch (error) {
+      if (gone.aborted) return
       sendFailure(response, error)
       return
     }
@@ -316,14 +322,22 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     return
   }
 
+  const download = /^\/api\/downloads\/([^/]+)$/.exec(path)
+  if (request.method === 'GET' && download !== null) {
+    sendJson(response, 200, { running: downloadRunning(decodeURIComponent(download[1]!)) })
+    return
+  }
+
   const session = /^\/api\/sessions\/([^/]+)(\/transcript)?$/.exec(path)
   if (request.method === 'GET' && session !== null) {
     const id = decodeURIComponent(session[1]!)
     const after = Math.max(0, Number.parseInt(url.searchParams.get('after') ?? '', 10) || 0)
+    const gone = readerGone(response)
     let record: unknown
     try {
-      record = await (session[2] === undefined ? deps.sessionRecord(id) : deps.transcript(id, after))
+      record = await (session[2] === undefined ? deps.sessionRecord(id, gone) : deps.transcript(id, after, gone))
     } catch (error) {
+      if (gone.aborted) return
       sendFailure(response, error)
       return
     }

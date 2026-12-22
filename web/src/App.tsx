@@ -30,6 +30,7 @@ import { AccountsPage } from './pages/Accounts.js'
 import { EventLogPage } from './pages/EventLogPage.js'
 import { knownSessions, knownTasks, pruneDrafts } from './pages/chatDraft.js'
 import { useShadeClear } from './pages/webPush.js'
+import { chatGone } from './pages/projectChats.js'
 import { Home } from './pages/Home.js'
 import { MachinePage } from './pages/MachinePage.js'
 import { NotFound } from './pages/NotFound.js'
@@ -63,7 +64,7 @@ const PAGES: Record<RouteId, (state: EvenKeelState) => ReactNode> = {
 }
 
 export function App() {
-  const { state, link, blocked } = useLive()
+  const { state, link, blocked, read } = useLive()
   const [basement, setBasement] = useState<HTMLDivElement | null>(null)
   const addingAccount = addOf(new URLSearchParams(useLocation().search)) !== null
   const language = pickLanguage(state?.language ?? null, navigator.languages)
@@ -75,7 +76,7 @@ export function App() {
   useEffect(() => {
     if (state === null || pruned.current) return
     pruned.current = true
-    void pruneDrafts(knownTasks(state), knownSessions(state))
+    void pruneDrafts(knownTasks(state), knownSessions(state), (id) => chatGone(read, id))
   }, [state])
   useShadeClear(state?.notify?.closed)
 

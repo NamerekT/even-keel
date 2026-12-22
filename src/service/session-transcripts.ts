@@ -33,13 +33,14 @@ export function sessionTranscripts(deps: SessionTranscriptsDeps): TranscriptRead
     return reads
   }
   return {
-    record: async (sessionId) => (await readsOf(sessionId)).record(sessionId),
-    feed: async (sessionId, after) => (await readsOf(sessionId)).feed(sessionId, after),
+    record: async (sessionId, signal) => (await readsOf(sessionId)).record(sessionId, signal),
+    feed: async (sessionId, after, signal) => (await readsOf(sessionId)).feed(sessionId, after, signal),
     logbook: async (sessionId, query) => (await readsOf(sessionId)).logbook(sessionId, query),
-    image: async (sessionId, tool, index) => (await readsOf(sessionId)).image(sessionId, tool, index),
-    call: async (sessionId, tool, query) => (await readsOf(sessionId)).call(sessionId, tool, query),
-    inboxFile: async (sessionId, name) => (await readsOf(sessionId)).inboxFile(sessionId, name),
-    sharedFile: async (sessionId, tool, index) => (await readsOf(sessionId)).sharedFile(sessionId, tool, index),
+    image: async (sessionId, tool, index, signal) => (await readsOf(sessionId)).image(sessionId, tool, index, signal),
+    call: async (sessionId, tool, query, signal) => (await readsOf(sessionId)).call(sessionId, tool, query, signal),
+    inboxFile: async (sessionId, name, signal) => (await readsOf(sessionId)).inboxFile(sessionId, name, signal),
+    sharedFile: async (sessionId, tool, index, signal) => (await readsOf(sessionId)).sharedFile(sessionId, tool, index, signal),
+    filePart: async (sessionId, ref, offset, length, signal) => (await readsOf(sessionId)).filePart(sessionId, ref, offset, length, signal),
     note: async (sessionId) => (await readsOf(sessionId)).note(sessionId),
     context: async (sessionId) => (await readsOf(sessionId)).context(sessionId),
   }

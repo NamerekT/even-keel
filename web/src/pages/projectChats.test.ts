@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatCard, ChatState } from '../../../src/chats/model.js'
+import { fail } from '../../../src/notice/notice.js'
 import type { SessionView } from '../../../src/state.js'
-import { accountQuiet, chatActions, chatChip, chatTone, chatsBadge, contextPercent, contextWarns, lastLook, modelText } from './projectChats.js'
+import { accountQuiet, chatActions, chatChip, chatGone, chatTone, chatsBadge, contextPercent, contextWarns, lastLook, modelText } from './projectChats.js'
 
 describe('accountQuiet: the chat window shows its account quiet as the panel shows a cold card (BTN-1952)', () => {
   const now = new Date('2026-12-01T12:00:00.000Z')
@@ -150,5 +151,19 @@ describe('the ⋯ menu of a chat (BTN-1775)', () => {
 
   it('has none for an archived chat', () => {
     expect(chatActions({ ...card('archived'), sessionId: 's-1', archivedAt: '2026-11-19T11:00:00Z' })).toEqual([])
+  })
+})
+
+describe('chatGone: a chat whose draft nobody can send any more (EKR-231)', () => {
+  const says = (answer: () => unknown) => chatGone((async () => answer()) as Parameters<typeof chatGone>[0], 'chat-1')
+
+  it('is one the service does not know, or an archived one', async () => {
+    expect(await says(() => { throw fail('chats.unknown', {}) })).toBe(true)
+    expect(await says(() => ({ archivedAt: '2026-12-01T12:00:00.000Z' }))).toBe(true)
+  })
+
+  it('is not an active one, nor one the service did not tell about', async () => {
+    expect(await says(() => ({ archivedAt: null }))).toBe(false)
+    expect(await says(() => { throw fail('request.noAnswer', {}) })).toBe(false)
   })
 })

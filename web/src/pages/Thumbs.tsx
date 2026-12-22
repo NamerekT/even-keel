@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type CSSProperties, type MouseEventHandler, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
 import { fileName } from './feedLine.js'
 import { StartIcon } from '../ui/icons.js'
@@ -65,7 +65,7 @@ const NAME_CHARS = 15
 const STEM_MIN = 5
 
 /** A file's name under its tile: one line cut in its middle, the extension whole; a link to download it with `href`. */
-export function TileName({ name, gone = false, href }: { name: string; gone?: boolean; href?: string }) {
+export function TileName({ name, gone = false, href, onClick }: { name: string; gone?: boolean; href?: string; onClick?: MouseEventHandler<HTMLAnchorElement> }) {
   const dot = name.lastIndexOf('.')
   const cut = dot > 0 ? dot : name.length
   const ext = name.slice(cut)
@@ -79,7 +79,7 @@ export function TileName({ name, gone = false, href }: { name: string; gone?: bo
   return href === undefined ? (
     <span className={className} title={name}>{parts}</span>
   ) : (
-    <a className={className} href={href} download={name} title={name} aria-label={t.session.chat.share.download(name)}>{parts}</a>
+    <a className={className} href={href} download={name} title={name} aria-label={t.session.chat.share.download(name)} onClick={onClick}>{parts}</a>
   )
 }
 

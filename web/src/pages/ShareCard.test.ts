@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { t } from '../i18n/index.js'
 import { ShareCard } from './ShareCard.js'
@@ -10,30 +10,93 @@ import { transcriptMedia } from './transcriptMedia.js'
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 let root: Root
+let host: HTMLElement
+const asked = vi.fn<typeof fetch>()
+/** The downloads the browser started, by their addresses. */
+let started: string[] = []
+
+beforeEach(() => {
+  started = []
+  sessionStorage.clear()
+  asked.mockReset()
+  vi.stubGlobal('fetch', asked)
+  host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    if (this.isConnected) this.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    else started.push(this.getAttribute('href')!)
+  })
+  // The browser's own download of a press the page let through.
+  host.addEventListener('click', (event) => {
+    const link = event.target as HTMLAnchorElement
+    if (!event.defaultPrevented) started.push(link.getAttribute('href')!)
+    event.preventDefault()
+  })
+})
 afterEach(async () => {
-  await act(async () => root?.unmount())
+  await act(async () => root.unmount())
   document.body.innerHTML = ''
-  vi.unstubAllGlobals()
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+const draw = (file: string, url: string) =>
+  act(async () =>
+    root.render(createElement(ShareCard, {
+      tool: 'call-1', share: { caption: '', files: [file], cwd: '/work' } as never, url: () => url,
+      media: transcriptMedia([], { image: () => '', file: () => '', shared: () => '', local: () => undefined }, 'Picture'), onOpen: () => {},
+    })))
+const press = () => act(async () => host.querySelector<HTMLAnchorElement>('a.share__file')!.click())
+const held = () => host.querySelector('[role=status]')!.textContent
+
+it('downloads a file once however often it is pressed, says so, and again once it is over (EKR-237)', async () => {
+  vi.useFakeTimers()
+  const url = '/api/sessions/s-1/shared/call-1/0'
+  await draw('build.zip', url)
+  let running = true
+  asked.mockImplementation(async () => Response.json({ running }))
+  await press()
+  expect(started).toHaveLength(1)
+  expect(started[0]).toMatch(/^\/api\/sessions\/s-1\/shared\/call-1\/0\?download=[\w-]+$/)
+  expect(held()).toBe('')
+  vi.advanceTimersByTime(60_000)
+  for (let again = 0; again < 9; again += 1) await press()
+  expect(started).toHaveLength(1)
+  expect(held()).toBe(t.session.chat.share.already)
+  expect(asked.mock.lastCall![0]).toBe(`/api/downloads/${new URL(started[0]!, 'http://x').searchParams.get('download')}`)
+  running = false
+  await press()
+  expect(started).toHaveLength(2)
+  expect(started[1]).not.toBe(started[0])
+  await act(async () => vi.advanceTimersByTime(10_000))
+  expect(held()).toBe('')
+})
+
+it('crosses out only a file that is gone; one the machine did not give in time has Retry (EKR-237)', async () => {
+  const notice = { code: 'machine.readLate', params: { seconds: 120 } }
+  asked.mockImplementationOnce(async () => Response.json({ error: 'late', notice }, { status: 400 }))
+  await draw('audit.md', '/api/sessions/s-1/shared/call-1/0')
+  expect(host.querySelector('.share__gone')).toBeNull()
+  expect(host.querySelector('[role=alert]')!.textContent).toContain('120')
+  asked.mockImplementationOnce(async () => new Response('All green.'))
+  await act(async () => host.querySelector<HTMLButtonElement>('.read-failure button')!.click())
+  expect(host.querySelector('.read-failure')).toBeNull()
+  await vi.waitFor(() => expect(host.textContent).toContain('All green.'))
+
+  asked.mockImplementationOnce(async () => new Response(null, { status: 404 }))
+  await draw('audit.md', '/api/sessions/s-1/shared/call-2/0')
+  expect(host.querySelector('.share__gone')).not.toBeNull()
 })
 
 describe('a video a session sent (BTN-2203)', () => {
   const share = { caption: 'Demo', files: ['/srv/example/shot.png', '/srv/example/clip.mp4'], folder: '/srv/example' }
   const lines: FeedLine[] = [{ at: '2026-12-21T09:00:00.000Z', kind: 'tool', text: 'SendUserFile Demo', tool: 'toolu_s', share }]
-  const shared = (tool: string, index: number) => `/shared/${tool}/${index}`
+  const shared = (tool: string, index: number) => `/api/sessions/s-2/shared/${tool}/${index}`
   const media = transcriptMedia(lines, { image: () => '', file: () => '', shared }, 'Picture')
 
   async function card(onOpen: (place: number) => void = () => {}) {
-    const host = document.createElement('div')
-    document.body.append(host)
-    root = createRoot(host)
     await act(async () => root.render(createElement(ShareCard, { tool: 'toolu_s', share, url: (index: number) => shared('toolu_s', index), media, onOpen })))
     return host.querySelector<HTMLElement>('.share__files li:last-child')!
-  }
-  const answer = (fetched: () => Promise<Response>) => {
-    const fetching = vi.fn(fetched)
-    vi.stubGlobal('fetch', fetching)
-    return fetching
   }
   const broke = (row: HTMLElement) => act(async () => row.querySelector('video')!.dispatchEvent(new Event('error')))
   const link = (row: HTMLElement) => row.querySelector<HTMLAnchorElement>('a[download]')
@@ -41,17 +104,26 @@ describe('a video a session sent (BTN-2203)', () => {
   it('is its first frame with ▶, its name under it the download link, and opens the viewer at its place among the pictures', async () => {
     const onOpen = vi.fn()
     const row = await card(onOpen)
-    expect(row.querySelector('.thumb video')?.getAttribute('src')).toBe('/shared/toolu_s/1#t=0.001')
+    expect(row.querySelector('.thumb video')?.getAttribute('src')).toBe(`${shared('toolu_s', 1)}#t=0.001`)
     expect(row.querySelector('.thumb .chat__play')).not.toBeNull()
     expect(link(row)?.textContent).toBe('clip.mp4')
-    expect(link(row)?.getAttribute('href')).toBe('/shared/toolu_s/1')
+    expect(link(row)?.getAttribute('href')).toBe(shared('toolu_s', 1))
     expect(link(row)?.getAttribute('aria-label')).toBe(t.session.chat.share.download('clip.mp4'))
     await act(async () => row.querySelector<HTMLButtonElement>('.thumb')!.click())
     expect(onOpen).toHaveBeenCalledWith(1)
   })
 
+  it('downloads once by its name while the file is under way (EKR-237)', async () => {
+    asked.mockImplementation(async () => Response.json({ running: true }))
+    const row = await card()
+    await act(async () => link(row)!.click())
+    await act(async () => link(row)!.click())
+    expect(started).toHaveLength(1)
+    expect(row.querySelector('[role=status]')?.textContent).toBe(t.session.chat.share.already)
+  })
+
   it('is a crossed-out tile with no player and no link when the file is gone', async () => {
-    answer(async () => new Response(null, { status: 404 }))
+    asked.mockImplementation(async () => new Response(null, { status: 404 }))
     const row = await card()
     await broke(row)
     expect(row.querySelector('video')).toBeNull()
@@ -61,17 +133,20 @@ describe('a video a session sent (BTN-2203)', () => {
   })
 
   it('keeps its tile while the page asks why the player failed', async () => {
-    answer(() => new Promise<Response>(() => {}))
+    asked.mockImplementation(() => new Promise<Response>(() => {}))
     const row = await card()
     await broke(row)
     expect(row.querySelector('button.thumb .chat__play')).not.toBeNull()
   })
 
-  it('keeps only the download link when the file is there and the browser cannot play it', async () => {
-    const fetching = answer(async () => new Response('x', { status: 206 }))
+  it.each([
+    ['the file is there and the browser cannot play it', async () => new Response('x', { status: 206 })],
+    ['nothing answered, which does not say that the file is gone (EKR-237)', async () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('keeps only the download link when %s', async (_name, answer) => {
+    asked.mockImplementation(answer)
     const row = await card()
     await broke(row)
-    expect(fetching).toHaveBeenCalledWith('/shared/toolu_s/1', expect.objectContaining({ headers: { range: 'bytes=0-0' } }))
+    expect(asked).toHaveBeenCalledWith(shared('toolu_s', 1), expect.objectContaining({ headers: { range: 'bytes=0-0' } }))
     expect(row.querySelector('video')).toBeNull()
     expect(row.querySelector('.thumb')).toBeNull()
     expect(link(row)).not.toBeNull()
@@ -79,7 +154,7 @@ describe('a video a session sent (BTN-2203)', () => {
 
   it('crosses out the tile of a picture that will not load', async () => {
     await card()
-    const picture = document.querySelector<HTMLElement>('.share__files li')!
+    const picture = host.querySelector<HTMLElement>('.share__files li')!
     await act(async () => picture.querySelector('img')!.dispatchEvent(new Event('error')))
     expect(picture.querySelector('.thumb--gone')).not.toBeNull()
     expect(picture.querySelector('.thumb-name--gone')?.textContent).toBe('shot.png')

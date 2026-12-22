@@ -75,17 +75,42 @@ const parsed = (text: string): unknown => {
   }
 }
 
-/** The frames of a server-sent stream as they come: text is fed in pieces, an event ends at an empty line. */
+/**
+ * The frames of a server-sent stream as they come: text is fed in pieces, an event ends at an empty line. Each piece is
+ * looked through once and joined to the ones before it only at the frame's end, so a large frame costs its size and not
+ * the square of it (EKR-240).
+ */
 export function frameReader(frame: (frame: Frame) => void): (chunk: string) => void {
-  let rest = ''
+  let pieces: string[] = []
+  /** The last piece ends with a line break: one more at the start of the next piece ends the frame. */
+  let broken = false
+  /** The last piece ended with `\r`, kept back until it is known whether `\n` follows. */
+  let carriage = false
+  const ended = () => {
+    const data = pieces.join('').split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n')
+    pieces = []
+    broken = false
+    const value = data === '' ? undefined : parsed(data)
+    if (typeof value === 'object' && value !== null && typeof (value as { kind?: unknown }).kind === 'string') frame(value as Frame)
+  }
   return (chunk) => {
-    rest += chunk.replace(/\r\n/g, '\n')
-    for (let end = rest.indexOf('\n\n'); end !== -1; end = rest.indexOf('\n\n')) {
-      const data = rest.slice(0, end).split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n')
-      rest = rest.slice(end + 2)
-      const value = data === '' ? undefined : parsed(data)
-      if (typeof value === 'object' && value !== null && typeof (value as { kind?: unknown }).kind === 'string') frame(value as Frame)
+    let text = carriage ? `\r${chunk}` : chunk
+    carriage = text.endsWith('\r')
+    if (carriage) text = text.slice(0, -1)
+    text = text.replace(/\r\n/g, '\n')
+    let from = 0
+    if (broken && text.startsWith('\n')) {
+      ended()
+      from = 1
     }
+    for (let end = text.indexOf('\n\n', from); end !== -1; end = text.indexOf('\n\n', from)) {
+      pieces.push(text.slice(from, end))
+      ended()
+      from = end + 2
+    }
+    if (from === text.length) return
+    pieces.push(text.slice(from))
+    broken = text.endsWith('\n')
   }
 }
 
@@ -260,7 +285,10 @@ export function httpsTransport(token: ConnectionToken, options: TransportOptions
           }
           const read = frameReader((frame) => { if (!over) sink.frame(frame) })
           response.setEncoding('utf8')
-          response.on('data', read)
+          response.on('data', (chunk: string) => {
+            if (!over) sink.bytes()
+            read(chunk)
+          })
           response.once('end', () => end())
           response.once('close', () => end())
           response.once('error', () => end())

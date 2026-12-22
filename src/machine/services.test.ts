@@ -1,9 +1,12 @@
+import { randomBytes } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MAX_BODY_BYTES } from '../link/protocol.js'
 import { fail, noticeOf } from '../notice/notice.js'
 import type { AccountControl } from '../server-control.js'
+import { PART_BYTES, carriedTaskFile } from './carried-file.js'
 import { MachineRecords } from './records.js'
 import { bench, PROJECT, REPO, tick } from './remote.fixture.js'
-import { CLONE_TELL_MS, cloneTold, fromCarried, remoteServices, toCarried, type MachineServices, type RetainedRecords } from './services.js'
+import { CLONE_TELL_MS, cloneTold, fromCarried, remoteServices, type MachineServices, type RetainedRecords } from './services.js'
 
 /** The machine's own services: each member records its call and answers from `answers`. */
 function machineServices() {
@@ -13,7 +16,7 @@ function machineServices() {
     calls.push([`${group}.${name}`, args])
     const answer = answers[`${group}.${name}`]
     if (answer instanceof Error) throw answer
-    return answer
+    return typeof answer === 'function' ? (answer as (...args: unknown[]) => unknown)(...args) : answer
   })
   return { services, calls, answers }
 }
@@ -60,12 +63,42 @@ describe('the services of the machine over the link', () => {
   it('reads a transcript and carries a file of it whole', async () => {
     const { remote, answers } = await started()
     answers['transcript.feed'] = { lines: [{ text: 'Done.' }], turn: null }
-    answers['transcript.image'] = toCarried('image/png', new Uint8Array([137, 80, 78, 71]))
+    answers['transcript.image'] = { type: 'image/png', data: Buffer.from([137, 80, 78, 71]).toString('base64') }
     expect(await remote.transcript.feed('session-1', 0)).toEqual({ lines: [{ text: 'Done.' }], turn: null })
     const image = await remote.transcript.image('session-1', 'tool-1', 0)
     expect(image?.type).toBe('image/png')
-    expect([...fromCarried(image!)]).toEqual([137, 80, 78, 71])
+    expect([...fromCarried(image as { data: string })]).toEqual([137, 80, 78, 71])
     expect(await remote.transcript.sharedFile('session-1', 'tool-1', 3)).toBeUndefined()
+  })
+
+  it('carries a file over the body limit a part at a time, byte for byte (EKR-230)', async () => {
+    const { remote, answers, wire } = await started()
+    wire.bodyLimit = MAX_BODY_BYTES
+    const bytes = randomBytes(PART_BYTES * 2 + 77)
+    const ref = 'ref-1'
+    answers['transcript.sharedFile'] = { type: 'video/mp4', size: bytes.length, ref }
+    const parts: unknown[][] = []
+    const machineSide = async (...args: unknown[]) => {
+      parts.push(args)
+      const [, asked, offset, length] = args as [string, string, number, number]
+      return asked === ref ? bytes.subarray(offset, offset + Math.min(length, PART_BYTES)).toString('base64') : undefined
+    }
+    answers['transcript.filePart'] = machineSide
+    const carried = await remote.transcript.sharedFile('session-1', 'tool-1', 0)
+    const file = carriedTaskFile(carried!, (asked, offset, length) => remote.transcript.filePart('session-1', asked, offset, length))
+    const chunks: Buffer[] = []
+    for await (const chunk of file.body) chunks.push(Buffer.from(chunk))
+    expect(Buffer.concat(chunks).equals(bytes)).toBe(true)
+    expect(parts).toHaveLength(3)
+  })
+
+  it('fails a call whose answer is over the body limit instead of leaving it waiting (EKR-230)', async () => {
+    const { remote, answers, wire } = await started()
+    wire.bodyLimit = 2_000
+    answers['transcript.sharedFile'] = { type: 'video/mp4', data: 'x'.repeat(5_000) }
+    const asked = remote.transcript.sharedFile('session-1', 'tool-1', 0).catch((error: unknown) => error)
+    await tick(1_000)
+    expect(noticeOf(await asked)).toEqual({ code: 'machine.answerTooLarge', params: { size: expect.stringMatching(/ MB$/), limit: '8.0 MB' } })
   })
 
   it('puts the files of a reply only into a folder the machine agreed to', async () => {

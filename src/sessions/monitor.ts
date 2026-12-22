@@ -113,7 +113,8 @@ export class SessionMonitor {
       const approval = tracked.present ? (this.options.approval?.(tracked.agent.sessionId, waiting) ?? null) : null
       const shown = approval === null || waiting ? tracked : { ...tracked, agent: { ...tracked.agent, status: 'waiting' as const, waitingFor: 'permission prompt' } }
       const email = this.options.emailOf(account)
-      const told = toView(task, shown, remote, email, now, windowOf, approval)
+      const copyOf = this.holds.copyOf(tracked.agent.sessionId)
+      const told = { ...toView(task, shown, remote, email, now, windowOf, approval), ...(copyOf !== undefined && { copyOf }) }
       const refused = tracked.transcript.summary().apiError
       // The chat's sign-in card starts a sign-in into this folder and tells a later refusal by its time (BTN-2024).
       // With no e-mail to tell, the folder is what still names the session's account (BTN-2116).
@@ -261,7 +262,9 @@ export class SessionMonitor {
         const home = homeOf.get(agent.account ?? GLOBAL_ACCOUNT)!
         const { remote, warmMs } = this.options.agentOf(home)
         const live = (await remote?.bridge(home, agent)) ?? null
-        const bridge = live ?? this.tracked.get(task)?.bridge ?? null
+        const before = this.tracked.get(task)
+        const bridge = live ?? before?.bridge ?? null
+        if (before !== undefined) this.holds.follow(before.agent.sessionId, agent.sessionId)
         this.tracked.set(task, { agent, runsOn: home.agent, warmMs, present: true, transcript: this.tails.get(agent.sessionId)!, bridge })
       }
       for (const [task, known] of this.tracked) if (!byTask.has(task)) known.present = false

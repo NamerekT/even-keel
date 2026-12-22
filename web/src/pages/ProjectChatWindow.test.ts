@@ -387,7 +387,7 @@ it('keeps a sent picture from the chosen file while the first session starts for
   }
 })
 
-it('keeps a sent picture on view through the first session’s start and the delivery, and closes it on a handoff (BTN-1425)', async () => {
+it('keeps a sent picture on view through the first session’s start, the delivery and a resume as a copy (BTN-1425, EKR-238)', async () => {
   const { host, delivery } = await start('one.png')
   await act(async () => host.querySelector<HTMLButtonElement>('.bubble .thumb')!.click())
   const viewer = () => host.querySelector<HTMLImageElement>('.viewer img:not(.viewer__next)')
@@ -408,8 +408,9 @@ it('keeps a sent picture on view through the first session’s start and the del
     expect(host.querySelectorAll('.viewer img')).toHaveLength(1)
     expect(viewer()?.getAttribute('src')).toBe(chosen)
   }
-  await render({ ...card, sessionId: 'second-session', state: 'working' })
-  expect(host.querySelector('.viewer')).toBeNull()
+  transcript.mockResolvedValue(null)
+  await render({ ...card, sessionId: 'its-copy', state: 'working' })
+  expect(viewer()?.getAttribute('src')).toBe(chosen)
 })
 
 /** Whether a sent picture's bubble ever drew a file chip in the records: added, or a class it had for a moment. */

@@ -14,6 +14,8 @@ export interface TaskFile {
   /** bytes; `null` when unknown */
   size: number | null
   body: AsyncIterable<Uint8Array>
+  /** Bytes `start`…`end`, both included, read without the rest (a machine's large file); absent — `body` is sliced. */
+  range?: (start: number, end: number) => AsyncIterable<Uint8Array>
   /** The file's own name, for a download; absent when the tracker gives none. */
   name?: string
 }

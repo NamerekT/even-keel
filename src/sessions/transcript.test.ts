@@ -1392,6 +1392,60 @@ describe('TranscriptFold', () => {
       })
     })
 
+    describe('from another session (EKR-233)', () => {
+      const PEER = 'Another Claude session sent a message:\n<cross-session-message from="abc-2">The parser is ready.</cross-session-message>'
+      const IDLE = '[Cross-session idle notice] "abc-2", which you messaged earlier, is now idle.'
+      const START = '2026-01-01T10:00:00.000Z'
+      const LATER = '2026-01-01T10:05:00.000Z'
+      const user = (content: unknown, extra: Record<string, unknown> = {}) =>
+        JSON.stringify({ type: 'user', timestamp: LATER, message: { role: 'user', content }, ...extra })
+      const running = () => fold([user('ABC-1', { timestamp: START })])
+      const ended = () => {
+        const session = running()
+        session.push(JSON.stringify({ type: 'system', subtype: 'turn_duration', timestamp: START, durationMs: 1000 }))
+        return session
+      }
+
+      it.each([
+        ['a message', user(PEER, { isMeta: true, origin: { kind: 'peer' } }), ['The parser is ready.']],
+        ['a message in blocks', user([text(PEER)], { isMeta: true, origin: { kind: 'peer' } }), ['The parser is ready.']],
+        ['an idle notice, which has no origin', user(IDLE, { isMeta: true }), []],
+      ])("starts a turn on %s between turns and never shows it as the user's", (_, record, shown) => {
+        const session = ended()
+        expect(session.summary().turn).toMatchObject({ startedAt: START, ended: true })
+        session.push(record)
+        const summary = session.summary()
+        expect(summary.turn).toEqual({ startedAt: LATER, tool: null })
+        expect(summary.feed.map(({ kind, text }) => ({ kind, text }))).toEqual([{ kind: 'prompt', text: 'ABC-1' }, ...shown.map((text) => ({ kind: 'peer', text }))])
+      })
+
+      it('starts no turn on a message taken mid-turn', () => {
+        const session = running()
+        session.push(queued(PEER, { kind: 'peer' }))
+        expect(session.summary().turn).toEqual({ startedAt: START, tool: null })
+      })
+
+      it.each([
+        ['a skill body', user('Base directory for this skill: …', { isMeta: true })],
+        ['a text that quotes the notice', user(`Seen in the log: ${IDLE}`, { isMeta: true })],
+        ['a tool result of a peer', user([{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }], { isMeta: true, origin: { kind: 'peer' } })],
+      ])('starts no turn on another isMeta line: %s', (_, record) => {
+        const session = ended()
+        session.push(record)
+        expect(session.summary().turn).toEqual({ startedAt: START, tool: null, ended: true })
+      })
+
+      it('never shows an idle notice as waiting, and keeps the order for the others', () => {
+        const queue = (operation: string, content?: string) => JSON.stringify({ type: 'queue-operation', operation, timestamp: LATER, content })
+        const session = running()
+        session.push(queue('enqueue', IDLE))
+        expect(session.summary().turn?.queued).toBeUndefined()
+        session.push(queue('enqueue', 'Mine.'))
+        session.push(queue('dequeue'))
+        expect(session.summary().turn?.queued?.map((line) => line.text)).toEqual(['Mine.'])
+      })
+    })
+
     it('shows a slash command sent mid-turn as typed', () => {
       const started = fold([JSON.stringify({ type: 'user', timestamp: at(), message: { role: 'user', content: 'ABC-1' } })])
       started.push(queued(commandLine('/review', 'the parser'), { kind: 'human' }))

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import type { ReviewView } from '../../../src/chain/dispatcher.js'
+import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { Ask } from '../../../src/sessions/ask.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
 import type { RunningCommand } from '../../../src/sessions/feed.js'
@@ -32,6 +33,7 @@ import { useChatViewport } from './useChatViewport.js'
 import { FeedEnd, useFeedNews } from './FeedEnd.js'
 import { useFeedPin, watchFeed } from './feedPin.js'
 import { ShutComposer } from './ComposerBox.js'
+import { COPY_POLL_MS, COPY_WAIT_MS, followCopy, sourceAfter, sourceOf } from './copiedFeed.js'
 import type { DraftOwner } from './useChatDraft.js'
 import { ChatStatus, ChatUsageButton, useStatusFacts, type StatusFacts } from './ChatStatus.js'
 import { chatEdits } from './chatEdits.js'
@@ -60,6 +62,7 @@ import { backgroundTitle, keepCommands, turnCall } from './commandStops.js'
 import { CallFocus } from './ToolCalls.js'
 import { CallSources, type CallSource } from './CallBody.js'
 import type { PanelTab } from './ChatTaskPanel.js'
+import { ReadFailure } from './ReadFailure.js'
 import './transcript.css'
 
 const POLL_MS = 5_000
@@ -160,10 +163,15 @@ interface Props {
   accountQuiet?: boolean
   /** The sign-in card's "Another account…" (BTN-2024): a project chat's continue in a new session; absent — the accounts page. */
   onOtherAccount?: () => void
+  /**
+   * A new `sessionId` is always the same talk: a project chat changes its session only when a resume copies it, while a
+   * task's chat may be handed over (EKR-238). Without it `SessionView.copyOf` tells the two apart.
+   */
+  oneTalk?: boolean
 }
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
-export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet, onOtherAccount }: Props) {
+export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet, onOtherAccount, oneTalk }: Props) {
   const actions = useLive()
   const { transcript, onTranscript, state } = actions
   // The live hook gives new functions on every state event; the feed's addresses must not change with them.
@@ -189,18 +197,26 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   /** How many lines of the session's transcript are read. */
   const count = useRef(0)
   const [recorded, setLines] = useState<FeedLine[] | null | undefined>(undefined)
+  const recordedNow = useRef(recorded)
+  recordedNow.current = recorded
+  // While the session is a resume's copy whose transcript is not read yet: the feed of the one it copied stays (EKR-238).
+  const copying = useRef<{ until: number } | null>(null)
+  const [missing, setMissing] = useState(false)
+  const [source, setSource] = useState(() => sourceOf(sessionId))
   // The session `lines` were read of: right after a handoff they are still the old session's for a render.
   const [readFor, setReadFor] = useState<string | null>(null)
   const [turn, setTurn] = useState<Turn | null>(null)
   const [commands, setCommands] = useState<RunningCommand[] | undefined>(undefined)
   const [workdir, setWorkdir] = useState<string | null>(null)
-  const calls = useMemo<CallSource>(() => ({ load: (tool, query) => urls.current.call(sessionId, tool, query), workdir, live }), [sessionId, workdir, live])
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Notice | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  /** The last read failed: the next one catches up on what the broken link missed, no news to glide in. */
+  const down = useRef(false)
   const [sent, setSent] = useState<SentLine[]>(() => initialPrompt === undefined ? [] : [{ id: 0, line: initialPrompt, after: 0, midTurn: false, first: true }])
   const sentCount = useRef(sent.length)
   // The picture on view by its key in `media.keys`, not its place: the list is built again as the message is delivered.
   const [viewing, setViewing] = useState<string | null>(null)
-  const localPictures = useLocalPictures(sessionId)
+  const localPictures = useLocalPictures(source.talk)
   const { lines, awaitingFirstPrompt, starting } = useMemo(() => shownLines(session, recorded, sent), [session, recorded, sent])
   const news = useFeedNews(lines, away)
   const handing = useHandover(chat?.handover ?? null, sessionId, readFor === sessionId ? lines : undefined)
@@ -218,15 +234,17 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // A reply sent from here counts after the transcript took over too: a late view of the session never brings its question back.
   const answered = useMemo(() => answeredAsks([...(all ?? []), ...delivered.map((each) => each.line)]), [all, delivered])
   const asks = useMemo(() => new Map<string, Ask>((all ?? []).flatMap((line) => (line.ask === undefined ? [] : [[line.ask.id, line.ask]]))), [all])
-  const shared = useCallback((tool: string, index: number) => urls.current.sharedUrl(sessionId, tool, index), [sessionId])
+  const holderOf = useCallback((key: string) => source.earlier.get(key) ?? source.session, [source])
+  const calls = useMemo<CallSource>(() => ({ load: (tool, query) => urls.current.call(holderOf(tool), tool, query), workdir, live }), [holderOf, workdir, live])
+  const shared = useCallback((tool: string, index: number) => urls.current.sharedUrl(holderOf(tool), tool, index), [holderOf])
   const media = useMemo(
     () =>
       transcriptMedia(
         all ?? [],
-        { image: (tool, index) => urls.current.imageUrl(sessionId, tool, index), file: (name) => urls.current.sentFileUrl(sessionId, name), shared, local: localPictures.get },
+        { image: (tool, index) => urls.current.imageUrl(holderOf(tool), tool, index), file: (name) => urls.current.sentFileUrl(holderOf(name), name), shared, local: localPictures.get },
         t.session.chat.picture,
       ),
-    [all, sessionId, shared, localPictures],
+    [all, holderOf, shared, localPictures],
   )
   const viewed = viewing === null ? -1 : media.keys.indexOf(viewing)
   const mediaKeys = useRef(media.keys)
@@ -333,16 +351,27 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   }, [])
 
   // A handoff keeps the window open and swaps only its feed for the new session's. A project chat's first session keeps
-  // the message that started it on view until its transcript has it.
+  // the message that started it on view until its transcript has it. A resume's copy is the same talk: the feed, the sent
+  // lines and the reader's place stay, and its transcript goes on from them (EKR-238).
   useLayoutEffect(() => {
-    const changedSession = shownSession.current !== '' && shownSession.current !== sessionId
+    const before = shownSession.current
+    const changedSession = before !== '' && before !== sessionId
+    const copyOf = listedSession?.copyOf
+    const sameTalk = changedSession && (oneTalk === true || copyOf === before)
     shownSession.current = sessionId
+    copying.current = sameTalk || copyOf !== undefined ? { until: Date.now() + COPY_WAIT_MS } : null
     count.current = 0
-    refill()
-    setLines(undefined)
     setReadFor(null)
     setTurn(null)
     setCommands(undefined)
+    setMissing(false)
+    if (sameTalk) {
+      setLines((now) => now ?? undefined)
+      return
+    }
+    refill()
+    setLines(undefined)
+    setSource((now) => (now.session === sessionId ? now : sourceOf(sessionId)))
     if (changedSession) {
       setSent(observeMessages([], mail?.mail ?? [], []))
       setViewing(null)
@@ -354,6 +383,12 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     if (viewing !== null && all != null && viewed < 0) setViewing(null)
   }, [viewing, all, viewed])
 
+  // Retry closes a read still waiting, such as the poll's: one more of the same would only queue behind it.
+  const retry = () => {
+    setError(null)
+    setAttempt(attempt + 1)
+  }
+
   // Delivering an answer stops the session for a while: the lines read so far stay, reading goes on from them.
   // A live transcript is read when the service says its file changed; the poll only covers a missed word.
   useEffect(() => {
@@ -362,11 +397,11 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       return
     }
     let alive = true
+    const reader = new AbortController()
     let cancel = () => {}
     let reading = false
     let again = false
-    // The first read after a failed one catches up on what the broken link missed: no news to glide in.
-    let down = false
+    const waitsForCopy = () => copying.current !== null && Date.now() < copying.current.until
     const read = async () => {
       if (reading) {
         again = true
@@ -376,42 +411,61 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       cancel()
       const from = count.current
       try {
-        const found = await transcript(sessionId, from)
+        const found = await transcript(sessionId, from, reader.signal)
         if (!alive) return
-        if (down) hush()
-        down = false
+        if (down.current) hush()
+        down.current = false
         setError(null)
         setTurn(found?.turn ?? null)
         setCommands((now) => keepCommands(now, found?.commands))
         if (found?.workdir !== undefined) setWorkdir(found.workdir)
-        const queued = found?.turn?.queued
-        if (queued?.length) setSent(now => observeMessages(now, [], queued))
+        const waits = waitsForCopy()
+        const held = copying.current === null ? [] : (recordedNow.current ?? [])
         if (found === null) {
-          if (from === 0) setLines(null)
+          if (from === 0 && !waits) {
+            if (held.length === 0) setLines(null)
+            else setMissing(true)
+          }
+        } else if (copying.current !== null) {
+          const next = followCopy(held, found.lines, !waits)
+          if (next !== null) {
+            copying.current = null
+            count.current = found.lines.length
+            setLines(next)
+            setMissing(false)
+            setSource((now) => (now.session === sessionId ? now : sourceAfter(now, sessionId, next === found.lines ? [] : held)))
+            // The queue of the stopped session is gone with it; what the copy still holds queued is taken below.
+            setSent((now) => now.filter((each) => typeof each.id === 'number' || each.queueKey === undefined || each.mailId !== undefined))
+          }
         } else if (from === 0 || found.lines.length > 0 || found.took !== undefined || found.ended !== undefined) {
           count.current = from + found.lines.length
           setLines((current) => (from === 0 || current == null ? found.lines : [...withEnded(withTook(current, found.took), found.ended), ...found.lines]))
         }
-        setReadFor(sessionId)
+        const queued = found?.turn?.queued
+        if (queued?.length) setSent(now => observeMessages(now, [], queued))
+        if (!waits || copying.current === null) setReadFor(sessionId)
       } catch (reason) {
-        down = true
-        if (alive) setError(reason instanceof Error ? reason.message : String(reason))
+        if (!alive) return
+        down.current = true
+        setError(noticeOf(reason))
       }
       reading = false
       if (!alive) return
       if (again) {
         again = false
         void read()
-      } else if (live) cancel = later(() => void read(), POLL_MS)
+      } else if (waitsForCopy()) cancel = later(() => void read(), COPY_POLL_MS)
+      else if (live) cancel = later(() => void read(), POLL_MS)
     }
     const off = live ? onTranscript(sessionId, () => void read()) : undefined
     void read()
     return () => {
       alive = false
+      reader.abort()
       cancel()
       off?.()
     }
-  }, [sessionId, live])
+  }, [sessionId, live, attempt])
 
   useLayoutEffect(follow, [lines, sent, listed])
 
@@ -444,7 +498,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     pinned.current = true
     for (const each of sent) if (each.failed && !each.hidden) each.release?.()
     const entry: SentLine = {
-      id: sentCount.current++, line, after: count.current, midTurn, decision, first,
+      id: sentCount.current++, line, after: recordedNow.current?.length ?? 0, midTurn, decision, first,
       seenMail: (mail?.mail ?? []).map(letter => letter.id),
       release: localPictures.add(files),
     }
@@ -599,7 +653,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             </button>
           </header>
           {lead}
-          {error !== null && <p className="notice notice--error">{error}</p>}
+          {error !== null && <ReadFailure error={error} onRetry={retry} />}
           {handing.phase !== 'done' && handing.last !== null && (
             <div className="transcript__handover">
               {handing.last.message !== null && (
@@ -611,7 +665,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             </div>
           )}
           {loader !== 'done' && handing.phase === 'done' && <Loader phase={loader} label={t.common.reading} fit="fill" />}
-          {loader === 'done' && lines === null && <p className="placeholder">{t.session.notFound}</p>}
+          {loader === 'done' && (lines === null || missing) && <p className="placeholder">{t.session.notFound}</p>}
           {listed ? (
             <div ref={listRef} className="transcript__scroll" {...pinHandlers}>
               {feedTop}

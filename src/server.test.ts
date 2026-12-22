@@ -823,6 +823,13 @@ describe('Even Keel HTTP server', () => {
     expect(await several.text()).toBe('0123456789')
   })
 
+  it('reads a range of a machine\'s large file alone, without its whole body (EKR-230)', async () => {
+    const piece = await fetch(base + '/api/sessions/0a1b2c3d/files/far.mp4', { headers: { range: 'bytes=3-6' } })
+    expect(piece.status).toBe(206)
+    expect(piece.headers.get('content-range')).toBe('bytes 3-6/10')
+    expect(await piece.text()).toBe('3456')
+  })
+
   it('serves a file the session sent the user, by its call', async () => {
     const shared = await fetch(base + '/api/sessions/0a1b2c3d/shared/toolu_2/0')
     expect(shared.status).toBe(200)

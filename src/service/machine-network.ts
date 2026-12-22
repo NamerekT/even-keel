@@ -99,9 +99,9 @@ export class MachineNetwork {
     })
   }
 
-  /** The machine elsewhere whose mirror holds the session; `undefined` — none of them. */
+  /** The machine elsewhere whose mirror holds the session or the copy a resume made of it; `undefined` — none of them. */
   holderOf(sessionId: string): string | undefined {
-    for (const [machine, peer] of this.peers) if (peer.remote.page.sessions().some((view) => view.sessionId === sessionId)) return machine
+    for (const [machine, peer] of this.peers) if (peer.remote.page.sessions().some((view) => view.sessionId === sessionId || view.copyOf === sessionId)) return machine
     return undefined
   }
 

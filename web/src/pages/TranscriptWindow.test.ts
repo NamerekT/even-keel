@@ -2,6 +2,7 @@
 import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fail } from '../../../src/notice/notice.js'
 import { permissionAsk } from '../../../src/sessions/permission.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { SessionView } from '../../../src/state.js'
@@ -76,10 +77,14 @@ async function draw(element: ReactElement) {
 }
 
 /** The reading loader's whole life, after which the list mounts. */
-async function open(element: ReactElement) {
-  await draw(element)
+async function loaded() {
   // Each phase's timer starts when the previous one is drawn, and `act` draws when it ends.
   for (const ms of [LOADER_MS.in, LOADER_MS.stay, 0, LOADER_MS.out]) await act(async () => { await new Promise((done) => setTimeout(done, ms + 10)) })
+}
+
+async function open(element: ReactElement) {
+  await draw(element)
+  await loaded()
 }
 
 function session(over: Partial<SessionView> = {}): SessionView {
@@ -351,6 +356,51 @@ it('a short message of the user has no fold, which would grow from nothing as it
   expect(bubbles[0]!.querySelector('.ui-fold__body')).toBeNull()
   expect(bubbles[0]!.textContent).toBe('Run the tests')
   expect(bubbles[1]!.querySelector('.ui-fold__body--preview')).not.toBeNull()
+})
+
+const late = () => fail('machine.readLate', { seconds: 60 })
+const failure = () => host.querySelector('.read-failure')
+const retry = () => act(async () => failure()!.querySelector('button')!.click())
+
+it('says why the feed of a finished session did not come, and Retry loads it (EKR-237)', async () => {
+  tick(50)
+  transcript.mockRejectedValueOnce(late())
+  await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: false, onClose: () => {} }))
+  expect(failure()!.textContent).toContain('60')
+  expect(host.querySelectorAll('.markdown')).toHaveLength(0)
+  await retry()
+  expect(failure()).toBeNull()
+  await loaded()
+  expect(host.querySelectorAll('.markdown')).toHaveLength(2)
+})
+
+it('keeps the shown feed when its refresh fails; Retry closes a read still waiting and goes on from the last line (EKR-237)', async () => {
+  tick(50)
+  await open(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, onClose: () => {} }))
+  transcript.mockRejectedValueOnce(late())
+  await act(async () => changed())
+  expect(failure()).not.toBeNull()
+  expect(host.querySelectorAll('.markdown')).toHaveLength(2)
+
+  transcript.mockImplementationOnce(() => new Promise(() => {}))
+  await act(async () => changed())
+  const waiting = transcript.mock.lastCall![2] as AbortSignal
+  expect(waiting.aborted).toBe(false)
+  transcript.mockResolvedValue({ lines: [{ kind: 'text', at, text: 'One more thing.' }], turn: null })
+  await retry()
+  expect(waiting.aborted).toBe(true)
+  expect(transcript.mock.lastCall!.slice(0, 2)).toEqual(['session-1', lines.length])
+  expect(failure()).toBeNull()
+  expect(host.querySelectorAll('.markdown')).toHaveLength(3)
+})
+
+it('closes its read as the window closes (EKR-237)', async () => {
+  tick(50)
+  transcript.mockImplementationOnce(() => new Promise(() => {}))
+  await draw(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, onClose: () => {} }))
+  const signal = transcript.mock.lastCall![2] as AbortSignal
+  await draw(createElement('p'))
+  expect(signal.aborted).toBe(true)
 })
 
 it('a far entry skips its layout only after one full layout gave its size (BTN-1935)', async () => {
