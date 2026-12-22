@@ -64,6 +64,12 @@ describe('classify', () => {
     expect(byTask).toMatchObject({ kind: 'ask', key: `ask|p1|ABC-1|secret|${mail}`, task: 'ABC-1', chat: null, question: null, action: null })
   })
 
+  it('tells each card of a browser apart: two presses of one button are two events (BTN-2209)', () => {
+    const asks = (id: string) => classify(entry(notice('eventLog.consent', { task: 'ABC-1', id, kind: 'press', site: 'example.com', label: 'Pay' }), { view: 'ask', project: 'p1', task: 'ABC-1' }), none)
+    expect(asks('c1')).toMatchObject({ kind: 'ask', key: 'ask|p1|ABC-1|secret|consent|c1', task: 'ABC-1', question: null, action: null })
+    expect(asks('c2')?.key).not.toBe(asks('c1')?.key)
+  })
+
   it('tells a project chat that asks by the chat, not as a task, and offers only to open it', () => {
     const chat = 'chat-1b425b210792'
     const place = { view: 'chat', project: 'p1', chat } as const

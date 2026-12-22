@@ -13,6 +13,7 @@ import { Tipped } from '../ui/Tipped.js'
 import { AskPanel } from './AskPanel.js'
 import type { Ask, AskAnswers } from '../../../src/sessions/ask.js'
 import { askAnswers, carriedPicks, decisionOf, NO_PICK, permissionAnswer, pickAnswer, questionsKey, type Decision, type Pick } from './askPick.js'
+import { ConsentBanner } from './ConsentBanner.js'
 import { PermissionBanner } from './PermissionBanner.js'
 import { SecretBanner } from './SecretBanner.js'
 import { holdKey, sendAhead, shownAsk, type Echo } from './composerHold.js'
@@ -89,6 +90,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   const accept = useCommand()
   const { deliver: post, state } = useLive()
   const secret = state?.secretRequests?.find((card) => card.project === project && card.task === task)
+  const consent = state?.browserConsents?.find((card) => card.project === project && card.task === task)
   const draft = useChatDraft(owner, session.sessionId, mail)
   const { text, message, files, setText, setFiles } = draft
   const sending = draft.sending || accept.sending
@@ -237,6 +239,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
         )}
       </FoldPresence>
       <FoldPresence className="chat__ask">{secret !== undefined && <SecretBanner key={secret.id} card={secret} />}</FoldPresence>
+      <FoldPresence className="chat__ask">{consent !== undefined && <ConsentBanner key={consent.id} card={consent} />}</FoldPresence>
       <FoldPresence className="chat__banner">
         {failure !== null && (
           <ComposerBanner

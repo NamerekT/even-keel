@@ -78,6 +78,8 @@ export interface ProjectSettings {
   continueCutOff?: boolean
   /** What a slot loses after Done (BTN-1315); the form leaves it alone. Absent — `DEFAULT_SLOT_CLEANUP`. */
   slotCleanup?: SlotCleanup
+  /** The sites the sessions' browser opens without a question (BTN-2209): the project's own and those a person allowed. Absent — none. */
+  browser?: { own: string[]; allowed: string[] }
   /** The README badge (BTN-915): the project's form leaves it alone, the badge dialog writes it (`project/badge`); `null` — none. */
   badge?: import('../badge/model.js').BadgeSettings | null
   /** The changelog file, relative to the repository's root (BTN-209). */
@@ -238,6 +240,8 @@ export interface SharedForm {
   language: Language | null
   promptLanguage: Language
   hiddenSkills: string[]
+  /** The words on a button of a foreign site that wait for a person's yes in the sessions' browser (BTN-2209). */
+  browserRisky: string[]
   cacheTtl: CacheTtl | null
   /** For every project without its own (BTN-255); `false` — no handoffs by context size. */
   contextHandoffs: boolean

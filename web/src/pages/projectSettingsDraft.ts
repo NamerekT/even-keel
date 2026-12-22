@@ -15,7 +15,7 @@ export const GROUPS = [
   { id: 'tracker', keys: ['tracker', 'trackerProject', 'fillMilestone', 'intakeLabel', 'sessionLabels', ...RULE_KEYS] },
   {
     id: 'sessions',
-    keys: ['protection', 'provider', 'profile', ...providerKeys('accounts'), 'brief', 'prompt', 'beforeStart', 'promptLanguage', 'standards', 'cacheTtl', 'contextHandoffs', 'continueCutOff', 'ownCheckpoint', 'checkpointTokens', 'ownShares', ...SHARE_KEYS],
+    keys: ['protection', 'provider', 'profile', ...providerKeys('accounts'), 'brief', 'prompt', 'beforeStart', 'promptLanguage', 'standards', 'browserOwn', 'browserAllowed', 'cacheTtl', 'contextHandoffs', 'continueCutOff', 'ownCheckpoint', 'checkpointTokens', 'ownShares', ...SHARE_KEYS],
   },
   { id: 'ci', keys: ['guard', 'check', 'afterGreen', 'ownKinds', 'kinds', 'ownWait', 'wait', 'recheck', 'fixTask', 'rerun', 'landingHold', 'pullRequests', ...CI_KINDS.map(remoteKey)] },
   // Shown only where the hub has a machine elsewhere (BTN-1271); the pool's switches apply at once, the width and
@@ -28,7 +28,7 @@ export const GROUPS = [
 export type GroupId = (typeof GROUPS)[number]['id']
 const KEYS: readonly string[] = GROUPS.flatMap((group) => group.keys)
 export const keysOf = (id: GroupId): readonly string[] => GROUPS.find((group) => group.id === id)!.keys
-const sameLines = sameBy(['beforeStart', 'check', 'afterGreen', ...RULE_KEYS])
+const sameLines = sameBy(['beforeStart', 'check', 'afterGreen', 'browserOwn', 'browserAllowed', ...RULE_KEYS])
 export const same = (key: string, a: Value, b: Value) => (key === 'protection' ? sameProtection(a as string, b as string) : sameLines(key, a, b))
 export const STATUS_KEYS: readonly RuleKey[] = ['active', 'terminal']
 

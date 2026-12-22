@@ -1,5 +1,6 @@
 import { hostname } from 'node:os'
 import { heldLongToken } from '../account/longToken.js'
+import type { ConsentCard } from '../browser/consents.js'
 import { CLAUDE } from '../claude/name.js'
 import { chainOrder } from '../chain/order.js'
 import { isOpen } from '../tracker/model.js'
@@ -28,6 +29,7 @@ import { hubIdentity, hubKeySalt } from '../link/identity.js'
 import { JoinRequests } from '../link/join-requests.js'
 import { MachineNetwork } from './machine-network.js'
 import { sessionTranscripts } from './session-transcripts.js'
+import { BrowserConsents } from './consents.js'
 import { tabPlace } from './tab-place.js'
 import type { WatchedTab } from './tab-watches.js'
 import { historyReads } from './task-history.js'
@@ -148,6 +150,8 @@ export interface LinkedMachine {
   transcripts: TranscriptReads
   /** A tab of a session's browser on the session's machine, for the page to watch (BTN-2208); throws why it cannot be shown. */
   tab(sessionId: string, name: string): Promise<WatchedTab>
+  /** What the sessions' browsers of every machine wait for a person's yes to (BTN-2209). */
+  consents: BrowserConsents
   /** The machine that holds or ran the session: its mirror, else the launch journal; `undefined` — none known. */
   sessionMachine(sessionId: string): string | undefined
   /** The door for machines elsewhere (BTN-1242): open while "Hub address for machines" is set. */
@@ -772,6 +776,16 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
         sessionId,
         name,
       ),
+    consents: new BrowserConsents({
+      machines: () => [[own, remote.page.consents()], ...network.mirrors().map(([machine, mirror]): [string, ConsentCard[]] => [machine, mirror.page.consents()])],
+      answer: (machine, id, answer) => (machine === own ? services.browser.consent(id, answer) : network.answerConsent(machine, id, answer)),
+      allowSite: (project, site) => {
+        ctx.configStore.saveAllowedSite(project, site)
+        log(`page: ${site} opens without a question for ${projectLabel(ctx.configStore.current, project)}`)
+      },
+      chatName: (chat) => ctx.projectChats.refs().find((each) => each.id === chat)?.name ?? null,
+      event: (draft) => ctx.eventLog.add(draft),
+    }),
     sessionMachine,
     network,
     memoryFolders,

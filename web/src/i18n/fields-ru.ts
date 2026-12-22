@@ -52,6 +52,8 @@ export const fieldsRu: FieldTexts = {
   'profile.noEffort': (p) => (p.known.length === 0 ? `${p.model} не принимает усилие` : `У ${p.model} нет ${p.effort}: есть ${list(p.known)}`),
   'run.unknownEffort': (p) => (p.known.length === 0 ? 'У этой модели нет усилия' : `У этой модели нет ${p.effort}: есть ${list(p.known)}`),
   'config.hiddenSkills': () => 'По имени навыка на строку',
+  'config.browserRisky': () => 'По слову на строку',
+  'config.browserSites': (p) => `${p.value} — не сайт: напишите, например, docs.example.com или staging.example.com:8080`,
   'config.cacheTtl': () => '5 мин, 1 ч или пусто',
   'config.parallel': (p) => `Целое число от 1, а не ${p.value}`,
   'config.keepWarm': (p) => `Целое число часов от 0 до ${p.max}, а не ${p.value}`,

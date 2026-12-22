@@ -11,7 +11,7 @@ import { providerMap, providerValues } from './settingsRun.js'
 
 export const EXECUTED = Object.keys(EXECUTION_MODES)
 
-export const same = sameBy(['hiddenSkills', 'allowedHosts', 'moves', ...RULE_KEYS])
+export const same = sameBy(['hiddenSkills', 'browserRisky', 'allowedHosts', 'moves', ...RULE_KEYS])
 
 export const valuesOf = (form: SharedForm): Values => ({
   protection: protectionText(form.protection),
@@ -27,6 +27,7 @@ export const valuesOf = (form: SharedForm): Values => ({
   language: form.language ?? '',
   promptLanguage: form.promptLanguage,
   hiddenSkills: form.hiddenSkills.join('\n'),
+  browserRisky: form.browserRisky.join('\n'),
   cacheTtl: form.cacheTtl ?? '',
   keepWarm: String(form.keepWarm),
   chatSessions: String(form.chatSessions),
@@ -95,6 +96,7 @@ export function formOf(values: Values): SharedForm | undefined {
     promptLanguage: text('promptLanguage') as Language,
     protection,
     hiddenSkills: linesOf(text('hiddenSkills')),
+    browserRisky: linesOf(text('browserRisky')),
     cacheTtl: text('cacheTtl') === '' ? null : (text('cacheTtl') as CacheTtl),
     contextHandoffs: values.contextHandoffs as boolean,
     keepWarm: keepWarm!,

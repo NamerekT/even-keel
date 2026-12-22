@@ -1,5 +1,6 @@
 import { accountAt } from '../account/ledger.js'
 import type { AccountView } from '../account/model.js'
+import type { ConsentCard } from '../browser/consents.js'
 import type { RateLimits } from '../limits/model.js'
 import type { UsageHealth } from '../limits/usage.js'
 import type { Mail, SessionMail } from '../sessions/mail.js'
@@ -43,6 +44,8 @@ export interface PageReads {
   diffs(): Record<string, Record<string, BranchDiff>>
   /** By project without git, the repository its folder has become. */
   gitFound(): Record<string, FoundRepository>
+  /** What its sessions' browsers wait for a person's yes to. */
+  consents(): ConsentCard[]
 }
 
 export function pageReads(facts: () => MachineFacts | undefined): PageReads {
@@ -77,6 +80,7 @@ export function pageReads(facts: () => MachineFacts | undefined): PageReads {
     works: () => facts()?.works ?? {},
     diffs: () => facts()?.diffs ?? {},
     gitFound: () => facts()?.gitFound ?? {},
+    consents: () => Object.values(facts()?.consents ?? {}),
   }
 }
 

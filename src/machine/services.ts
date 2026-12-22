@@ -1,3 +1,4 @@
+import type { ConsentAnswer } from '../browser/consents.js'
 import type { TabTarget } from '../browser/live.js'
 import type { LaunchEntry } from '../chain/model.js'
 import type { HandoffSession } from '../chain/relay.js'
@@ -325,6 +326,8 @@ export interface MachineBrowser {
   signOut(project: string): Promise<void>
   /** Shows the session's tab to the hub over the `channel` it waits for (BTN-2208): done once the picture is on its way. */
   watch(tab: TabTarget, channel: string): Promise<void>
+  /** The person's answer to a card of `MachineFacts.consents` (BTN-2209); throws when nobody waits for it any more. */
+  consent(id: string, answer: ConsentAnswer): Promise<void>
 }
 
 /**
@@ -364,7 +367,7 @@ export const SERVICE_COMMANDS = {
   roots: ['setMain', 'remove'],
   history: ['task'],
   leaks: ['here'],
-  browser: ['signOut', 'watch'],
+  browser: ['signOut', 'watch', 'consent'],
 } as const satisfies { [G in keyof MachineServices]: ReadonlyArray<keyof MachineServices[G]> }
 
 type Group = keyof MachineServices

@@ -5,6 +5,7 @@ import type { EditChoice } from './account/settingsLayer.js'
 import type { ModelList } from './agent/contract.js'
 import type { BadgeCheck } from './badge/check.js'
 import type { BadgeSettings } from './badge/model.js'
+import type { ConsentAnswer } from './browser/consents.js'
 import type { BuiltinControl } from './builtin/control.js'
 import type { BuiltinExports } from './builtin/export.js'
 import type { BuiltinImports } from './builtin/import.js'
@@ -329,6 +330,11 @@ export interface AskedSecretsControl {
   remove(project: string, name: string): Promise<void>
 }
 
+/** What the sessions' browsers wait for a person's yes to (BTN-2209): the chat's banner answers a card. */
+export interface ConsentsControl {
+  answer(id: string, answer: ConsentAnswer): Promise<void>
+}
+
 /** Where Tally writes (BTN-247): the page's stats setup and the stats settings. */
 export interface TallyControl {
   /** `server` checks the connection first; `null` fields — the ones `.env` has. */
@@ -438,6 +444,7 @@ export interface ServerDeps {
   packages: PackagesControl
   secrets: SecretsControl
   askedSecrets: AskedSecretsControl
+  consents: ConsentsControl
   tally: TallyControl
   /** The "State database" settings (BTN-2163); a machine's page has none. */
   stateDb?: StateDbControl

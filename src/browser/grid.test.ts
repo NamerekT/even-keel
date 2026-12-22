@@ -61,8 +61,8 @@ describe.skipIf(engine === undefined)('gridOf', { timeout: 30_000 }, () => {
   let own: BrowserContext
   let local: Site
   let seen: string[]
-  const take = (cases: Partial<Record<keyof Case, unknown>>[], steps: unknown[] = [], path = '/', limits?: Parameters<typeof gridOf>[3]) =>
-    gridOf(own, new Hidden(), { url: `${local.origin}${path}`, cases: casesOf(cases), steps: steps.length === 0 ? [] : stepsOf(steps) }, limits)
+  const take = (cases: Partial<Record<keyof Case, unknown>>[], steps: unknown[] = [], path = '/', limits?: Parameters<typeof gridOf>[4]) =>
+    gridOf(own, new Hidden(), { url: `${local.origin}${path}`, cases: casesOf(cases), steps: steps.length === 0 ? [] : stepsOf(steps) }, undefined, limits)
   /** A look by eye: `SHEETS=1 npx vitest run src/browser/grid.test.ts`. */
   const keep = (name: string, pictures: Buffer[]) => {
     if (!process.env.SHEETS) return

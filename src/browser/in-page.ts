@@ -51,6 +51,53 @@ export const UNCOVER = `(() => {
 
 export const coverStyle = (blind: boolean) => `${blind ? 'input, textarea' : `[${COVERED}]`} { -webkit-text-security: disc !important; }`
 
+/** Every name a thing to press has, the visible text and the ones only a screen reader tells: a page may make them differ. */
+const NAMES = `
+  const BUTTONS = 'button, a[href], area[href], summary, input[type=submit], input[type=button], input[type=image], [role=button], [role=link], [role=menuitem], [role=option], [role=tab], [onclick]'
+  const tidy = (value) => (typeof value === 'string' ? value.replace(/\\s+/g, ' ').trim() : '')
+  const near = (element) => {
+    for (let at = element; at; at = at.getRootNode() instanceof ShadowRoot ? at.getRootNode().host : null) {
+      const found = at.closest(BUTTONS)
+      if (found) return found
+    }
+    return null
+  }
+  const namesOf = (element) => {
+    const labelled = (element.getAttribute('aria-labelledby') || '').split(/\\s+/).map((id) => (id && element.getRootNode().getElementById ? element.getRootNode().getElementById(id) : null)).map((each) => (each ? each.textContent : '')).join(' ')
+    const input = element.localName === 'input'
+    const pictures = [...element.querySelectorAll('img[alt], svg title')].map((each) => each.getAttribute('alt') || each.textContent)
+    const all = [input ? element.value || (element.type === 'submit' ? 'Submit' : '') : element.innerText, element.getAttribute('aria-label'), labelled, element.getAttribute('title'), element.getAttribute('alt'), ...pictures]
+    return [...new Set(all.map(tidy).filter((each) => each !== ''))]
+  }
+  const sender = (form) => [...form.elements].find((each) => each.type === 'submit' || each.type === 'image') || form.querySelector('input[type=image]')
+  const page = () => (self.origin && self.origin !== 'null' ? self.origin : location.href)`
+
+/** What a click on the element presses: what is on top of its middle, when that is inside it. */
+export const CLICKED = `(element) => {
+  ${NAMES}
+  const box = element.getBoundingClientRect()
+  const top = element.getRootNode().elementFromPoint ? element.getRootNode().elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) : null
+  const hit = top && element.contains(top) ? top : element
+  const label = hit.closest('label')
+  return { names: namesOf(near(hit) || (label && label.control && near(label.control)) || hit), url: page() }
+}`
+
+/** What Enter (or Space) in the element presses: the element itself when it is a button, else the button its form is sent with. */
+export const keyed = (enter: boolean) => `(element) => {
+  ${NAMES}
+  const text = element.isContentEditable || element.localName === 'textarea' || element.localName === 'select' || (element.localName === 'input' && !/^(submit|button|image|reset|checkbox|radio|file|color)$/.test(element.type))
+  const button = text ? (${enter} && element.form ? sender(element.form) : null) : near(element) || (${enter} && element.form ? sender(element.form) : null)
+  return { names: button ? namesOf(button) : [], url: page() }
+}`
+
+/** The same for the focused element of a frame; `null` — nothing in the frame has the focus. */
+export const focused = (enter: boolean) => `(() => {
+  let element = document.activeElement
+  while (element && element.shadowRoot && element.shadowRoot.activeElement) element = element.shadowRoot.activeElement
+  if (!element || element === document.body || element.localName === 'iframe') return null
+  return (${keyed(enter)})(element)
+})()`
+
 /**
  * The same cover for a picture the browser takes by itself (a screencast), which has no style of its own to give. Run in
  * a document that only opens it also covers the fields known by their attributes: nobody has marked them yet.

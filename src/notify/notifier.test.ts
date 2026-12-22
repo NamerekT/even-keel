@@ -372,6 +372,22 @@ describe('Notifier: a closed state', () => {
     expect(closed.map((each) => each.closed.body)).toEqual(['Answered'])
   })
 
+  it("closes the notification of a browser's card once that card is answered, another one still open (BTN-2209)", async () => {
+    const entry = said(notice('eventLog.consent', { task: 'ABC-1', id: 'c1', kind: 'open', site: 'example.com' }), { view: 'ask', project: 'p1', task: 'ABC-1' })
+    const { notifier, closed, state, flush } = setup({ channels: [channel('c1', ['ask'], 'phone')] }, { sessions: [asking('ABC-1', null)] })
+    state.holds = { ...NO_HOLDS, secrets: new Set(['ABC-1|consent|c1', 'ABC-1|consent|c2']) }
+    notifier.review()
+    notifier.entry(entry)
+    await flush()
+    notifier.review()
+    await flush()
+    expect(closed).toEqual([])
+    state.holds = { ...NO_HOLDS, secrets: new Set(['ABC-1|consent|c2']) }
+    notifier.review()
+    await flush()
+    expect(closed.map((each) => each.closed.body)).toEqual(['Answered'])
+  })
+
   it('says "Chain resumed" once the held chain goes again', async () => {
     const { record, bodies, kept } = await closing('chainHeld', said(chainHeld(), place), { before: lanes({ held: true, limit: false, going: false }), after: lanes({ held: false, limit: false, going: true }) })
     expect(record?.hold).toEqual({ kind: 'chain', project: 'p1' })

@@ -1,5 +1,6 @@
 import { cloudConnectionOf } from './account/cloud.js'
 import type { BadgeSettings } from './badge/model.js'
+import { CONSENT_ANSWERS, type ConsentAnswer } from './browser/consents.js'
 import { statusMovesOf } from './chain/moves.js'
 import { CLAUDE } from './claude/name.js'
 import { DEFAULT_BRANCH, RULE_KEYS } from './config.js'
@@ -37,6 +38,12 @@ function stopMovesOf(body: Record<string, unknown>): [] | [(ReturnType<typeof st
 function untilOf(body: Record<string, unknown>): { until?: string } {
   const until = optionalText(body.until, 'until')
   return until === null ? {} : { until }
+}
+
+function consentOf(raw: unknown): ConsentAnswer {
+  const answer = CONSENT_ANSWERS.find((each) => each === raw)
+  if (answer === undefined) throw fail('request.required', { field: 'answer' })
+  return answer
 }
 
 function takeOf(raw: unknown): 'kept' | 'other' {
@@ -77,6 +84,8 @@ const HUB_ONLY: ReadonlySet<string> = new Set([
   'secret/decline',
   'secret/replace',
   'secret/remove',
+  // The machine itself looks whether its session still waits, and the person waits for the answer to land.
+  'consent/answer',
   'launch/remove',
 ])
 
@@ -320,6 +329,7 @@ export const COMMANDS: Record<string, Command> = {
   'secret/decline': ({ askedSecrets }, body) => askedSecrets.decline(textOf(body.id, 'id')),
   'secret/replace': ({ askedSecrets }, body) => askedSecrets.replace(projectOf(body), nameOf(body), textOf(body.value, 'value')),
   'secret/remove': ({ askedSecrets }, body) => askedSecrets.remove(projectOf(body), nameOf(body)),
+  'consent/answer': ({ consents }, body) => consents.answer(textOf(body.id, 'id'), consentOf(body.answer)),
   'stats/tally': ({ tally }, body) => tally.set(tallyModeOf(body.mode), tallyDraftOf(body.server)),
   'storage/server': ({ stateDb }, body) => stateDb?.server(formOf(body.server)),
   'storage/local': ({ stateDb }) => stateDb?.local(),

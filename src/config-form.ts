@@ -4,7 +4,7 @@ import { badgeSettingsOf } from './badge/settings.js'
 import { statusMovesOf, type StatusMoves } from './chain/moves.js'
 import { DEFAULT_RULES, sameName, splitsMilestones, type ChainRules } from './chain/rules.js'
 import { CI_KINDS } from './ci/model.js'
-import { DEFAULT_BRANCH, DEFAULT_LANGUAGE, isPlainObject, parseConfig, readKeyOf, RULE_KEYS, withProjectSettings, type EvenKeelConfig } from './config.js'
+import { DEFAULT_BRANCH, DEFAULT_LANGUAGE, isPlainObject, parseConfig, readKeyOf, RULE_KEYS, withProjectSettings, type BrowserSites, type EvenKeelConfig } from './config.js'
 import { pageHostOf } from './guard.js'
 import type { NoticeKind } from './notice/kinds.js'
 import { fail } from './notice/notice.js'
@@ -57,13 +57,13 @@ export function formsOf(config: EvenKeelConfig, adapters: Adapters = ADAPTERS): 
       },
     ]),
   )
-  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats } = config
+  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, browserRisky, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats } = config
   const updates = { check: config.updates.check, notify: config.updates.notify }
   const backup = { dir: config.backup.dir, keep: config.backup.keep }
   const shared = {
     protection: config.protection,
     ...{ parallel, brief, chain, provider, profile, accounts, execution, cli, prompt },
-    ...{ language, promptLanguage, hiddenSkills, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
+    ...{ language, promptLanguage, hiddenSkills, browserRisky, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
     notices: config.notices,
     ruleFiles: config.ruleFiles,
     notifications: config.notifications,
@@ -112,7 +112,11 @@ export function withProjectForm(
   const index = Array.isArray(projects) ? projects.findIndex((each: unknown) => isPlainObject(each) && each.id === id) : -1
   if (index < 0) throw fail('config.unknownProject', { key: id })
   const list = projects as unknown[]
-  const changed = (field: keyof ProjectForm | `own.${OwnKey}`) => {
+  const changed = (field: keyof ProjectForm | `own.${OwnKey}` | `browser.${BrowserSites}`) => {
+    if (field === 'browser.own' || field === 'browser.allowed') {
+      const key = field.slice('browser.'.length) as BrowserSites
+      return !same(base.browser?.[key], form.browser?.[key])
+    }
     if (!field.startsWith('own.')) return !same(base[field as keyof ProjectForm], form[field as keyof ProjectForm])
     const key = field.slice('own.'.length) as OwnKey
     return !same(base.own[key], form.own[key])
@@ -267,6 +271,14 @@ function withEntry(raw: unknown, id: string, edit: (entry: Record<string, unknow
   return { ...config, projects: projects.map((entry, at) => (at === index ? edit(entry as Record<string, unknown>) : entry)) }
 }
 
+/** The raw config with the site among those the project's sessions open without a question: the card's "Allow for the project" (BTN-2209). */
+export function withAllowedSite(raw: unknown, id: string, site: string): Record<string, unknown> {
+  return withEntry(raw, id, (entry) => {
+    const allowed = isPlainObject(entry.browser) && Array.isArray(entry.browser.allowed) ? (entry.browser.allowed as unknown[]) : []
+    return allowed.includes(site) ? entry : writeRows(entry, [{ op: 'set', key: 'browser.allowed', project: id, qualifier: '', value: [...allowed, site] }])
+  })
+}
+
 /** The raw config with the extra task feed appended to the project's entry (BTN-66); the feed is checked as the config parses. */
 export function withFeed(raw: unknown, id: string, feed: Omit<FeedView, 'place'> & { place: string | null }, adapters: Adapters = ADAPTERS): Record<string, unknown> {
   return withEntry(raw, id, (entry) => {
@@ -345,6 +357,7 @@ export function withSharedForm(raw: unknown, form: SharedForm, base: SharedForm)
     value('language', 'language', form.language),
     { group: 'promptLanguage', key: 'promptLanguage', qualifier: '', value: form.promptLanguage, fallback: form.language ?? DEFAULT_LANGUAGE },
     value('hiddenSkills', 'hiddenSkills', names(form.hiddenSkills)),
+    value('browserRisky', 'browser.risky', names(form.browserRisky)),
     value('protection', 'protection', form.protection),
     value('cacheTtl', 'cacheTtl', form.cacheTtl),
     value('contextHandoffs', 'contextHandoffs', form.contextHandoffs),

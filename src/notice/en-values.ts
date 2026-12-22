@@ -16,6 +16,11 @@ export const SPENT_WINDOWS: Record<SpentWindow, string> = { fiveHour: '5-hour', 
 
 export type GitStep ='excludeFile' | 'addWorktree' | 'listRemotes' | 'listWorktrees' | 'listBranches' | 'readStatus' | 'countCommits' | 'addSlot' | 'clean' | 'switch' | 'commit'
 
+/** What a session's browser asks a person's yes for (`ConsentCard.kind`). */
+export type ConsentKind = 'open' | 'press' | 'send'
+export const consentAct = (p: { kind: ConsentKind; site: string; label?: string }): string =>
+  p.kind === 'open' ? `open ${p.site}` : p.kind === 'send' ? `send data to ${p.site}` : p.label === undefined ? `press a button on ${p.site}` : `press “${p.label}” on ${p.site}`
+
 const NPM_OFFLINE = new Set(['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH'])
 const NPM_NOT_FOUND = new Set(['E404', 'ETARGET'])
 /** What an npm error code means for a person: the registry not reached, no such package or version, or something else. */

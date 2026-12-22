@@ -642,6 +642,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     },
     packages: ctx.packages,
     askedSecrets: askedSecretsControl(ctx),
+    consents: ctx.machineLink.consents,
     secrets: {
       set: (name, value) => {
         ctx.secrets.set(name, value)

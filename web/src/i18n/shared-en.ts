@@ -84,6 +84,11 @@ export const sharedEn = {
   chatSessionsHint:
     'A project chat’s session is stopped once its cache goes cold, and a new chat past this number stops the machine’s chat idle the longest. A chat that works or waits for you is never stopped. A stopped chat stays in the list, and your next message resumes it in a few seconds.',
   hiddenSkillsAdd: 'Add a skill',
+  browserRisky: 'Button words that ask you first',
+  browserRiskyHint:
+    "In the sessions' browser, a session's press on a button of a foreign site with one of these words waits for your answer in its chat, every time. A star at the end stands for any ending: pay* is also payment. A form or a request the list does not catch is still stopped once it is about to send. A project's own sites never ask.",
+  browserRiskyAdd: 'Add a word',
+  browserRiskyEmpty: 'no words: only what is about to be sent asks',
   attachmentLimit: 'Attachment size limit, MB',
   attachmentLimitHint: 'The largest file a task Even Keel keeps itself takes, pasted or dropped into its description, and the largest a session attaches to a task of any tracker.',
   page: 'Interface',

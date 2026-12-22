@@ -59,6 +59,10 @@ describe('holdsOf: secret requests (BTN-2156)', () => {
     expect([...holdsOf(input({ secretRequests: requests })).secrets]).toEqual(['ABC-1|MAIL', 'c1|KEY, PIN'])
     expect(holdsOf(input()).secrets.size).toBe(0)
   })
+
+  it("keys a browser's open card by its id (BTN-2209)", () => {
+    expect([...holdsOf(input({ browserConsents: [{ id: 'c1', task: 'ABC-1', chat: null }, { id: 'c2', task: null, chat: 'chat-1' }] })).secrets]).toEqual(['ABC-1|consent|c1', 'chat-1|consent|c2'])
+  })
 })
 
 describe('holdClosing: the chain held', () => {

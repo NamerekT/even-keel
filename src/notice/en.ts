@@ -3,9 +3,10 @@ import type { SpentWindow } from '../changelog/limit.js'
 import type { CiKind } from '../ci/model.js'
 import type { UpdateBlock } from '../updates/model.js'
 import { STARTUP_NOTICES } from './en-startup.js'
-import { AGENT_NAMES, BUILTIN_FIELDS, FORGES, GIT_STEPS, MODELS_NAMED, MOVE_LABELS, PROVIDER_NAMES, SPENT_WINDOWS, UPDATE_BLOCKS, list, megabytes, npmTrouble, sizeShown, whose, type BuiltinField, type ClaudeRecovery, type GitStep, type MoveLevel, type MoveWhen, type ShownPath } from './en-values.js'
+import type { ConsentAnswer } from '../browser/consents.js'
+import { AGENT_NAMES, BUILTIN_FIELDS, consentAct, FORGES, GIT_STEPS, MODELS_NAMED, MOVE_LABELS, PROVIDER_NAMES, SPENT_WINDOWS, UPDATE_BLOCKS, list, megabytes, npmTrouble, sizeShown, whose, type BuiltinField, type ClaudeRecovery, type ConsentKind, type GitStep, type MoveLevel, type MoveWhen, type ShownPath } from './en-values.js'
 
-export { AGENT_NAMES, FORGES, MODELS_NAMED, PROVIDER_NAMES, megabytes, npmTrouble, sizeShown, whose, type BuiltinField, type GitStep, type MoveLevel } from './en-values.js'
+export { AGENT_NAMES, FORGES, MODELS_NAMED, PROVIDER_NAMES, megabytes, npmTrouble, sizeShown, whose, type BuiltinField, type ConsentKind, type GitStep, type MoveLevel } from './en-values.js'
 
 // The English texts of the server's messages: the log and the English page both read them.
 import { REVIEW_NOTICES } from './en-review.js'
@@ -774,6 +775,7 @@ export const en = {
   'browser.tabClosed': (p: { name: string }) => `The tab ${p.name} was closed. Ask the session to open the page again`,
   'browser.tabCrashed': (p: { name: string }) => `The page in the tab ${p.name} crashed. Ask the session to open it again`,
   'browser.stuck': (p: { name: string }) => `The page in the tab ${p.name} does not react to input. Open the tab again; if it still stands, ask the session to reload the page`,
+  'browser.consentGone': () => 'This request is no longer open: it is answered, or the session closed its tab',
   'browser.noSession': () => 'The tabs of this session cannot be shown: Even Keel did not start it, or it has ended',
   'browser.machineOffline': (p: { name: string }) => `The tab is on machine ${p.name}, which is not connected to the hub now: it opens once the machine is back`,
   'browser.machineOld': (p: { name: string }) => `Machine ${p.name} runs another version of Even Keel, which cannot show its tabs: update Even Keel on it`,
@@ -977,6 +979,8 @@ export const en = {
     `config: ${p.where}.${p.key} is not a kind of commands, known: ${list(p.known)}`,
   'config.commandList': (p: { where: string }) => `config: ${p.where} must be a list of commands`,
   'config.slotCleanup': (p: { where: string }) => `config: ${p.where} must be a list of .gitignore patterns without "!" — what to keep goes into slotCleanup.keep`,
+  'config.browserSites': (p: { where: string; value: string }) => `config: ${p.where}: ${p.value} is not a site, write one such as docs.example.com or localhost:3000`,
+  'config.browserRisky': () => 'config: browser.risky must be a list of words',
   'config.ciKey': (p: { where: string; key: string; known: string[] }) => `config: ${p.where}.${p.key} is not a CI setting, known: ${list(p.known)}`,
   'config.ciKinds':(p: { where: string; known: string[] }) => `config: ${p.where} must be a list of CIs, known: ${list(p.known)}`,
   'config.ciWait': (p: { where: string }) => `config: ${p.where} must be a whole number of minutes, 0 or more, or null`,
@@ -1137,6 +1141,11 @@ export const en = {
   /** A session waits for a secret (BTN-2075): only its name; a task's names `task`, a chat's `project`, `chat` and `chatName`. */
   'eventLog.secret': (p: { task?: string; project?: string; chat?: string; chatName?: string; secret: string }) =>
     p.chat === undefined ? `waits for the secret ${p.secret}` : `${p.chatName === undefined ? 'a chat' : `the chat “${p.chatName}”`} waits for the secret ${p.secret}`,
+  /** A session's browser waits for a person's yes (BTN-2209): `id` is the card's, `label` the button's words; who asks as in `eventLog.secret`. */
+  'eventLog.consent': (p: { task?: string; project?: string; chat?: string; chatName?: string; id: string; kind: ConsentKind; site: string; label?: string }) =>
+    `${p.chat === undefined ? '' : p.chatName === undefined ? 'a chat ' : `the chat “${p.chatName}” `}waits for your yes: ${consentAct(p)}`,
+  'eventLog.consentAnswered': (p: { task?: string; project?: string; chat?: string; chatName?: string; kind: ConsentKind; site: string; label?: string; answer: ConsentAnswer }) =>
+    `${p.chat === undefined ? '' : p.chatName === undefined ? 'a chat ' : `the chat “${p.chatName}” `}${p.answer === 'deny' ? 'may not' : 'may'} ${consentAct(p)}${p.answer === 'project' ? ', and so may the whole project from now on' : ''}`,
   'eventLog.conflict': (p: { project: string; into: string }) => `the carry into ${p.into} hit a conflict`,
   'eventLog.uncommitted': (p: { task: string; path: string }) => `the work is done but not committed, in ${p.path}`,
   'eventLog.unmerged': (p: { task: string; path: string }) => `the work is committed but not merged, in ${p.path}`,

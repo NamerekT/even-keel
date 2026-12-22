@@ -1,5 +1,6 @@
 import { isNoticeKind, type NoticeKind } from './notice/kinds.js'
 import { fail, type NoticeCode } from './notice/notice.js'
+import { DEFAULT_RISKY } from './browser/risky.js'
 import { DEFAULT_CHANGELOG } from './changelog/file.js'
 import { ATTACHMENT_LIMIT_MB } from './builtin/model.js'
 import { DEFAULT_BACKUP } from './storage/backup-model.js'
@@ -213,8 +214,15 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
     contextHandoffs: (body.contextHandoffs ?? true) as boolean,
     checkpointTokens: (body.checkpointTokens ?? null) as number | null,
     checkpointShares: sharesOf(body.checkpointShares),
+    browser: browserSitesOf(body.browser),
     own: ownOf(body.own),
   }
+}
+
+/** A page from before the browser's gate (BTN-2209) sends none: form and base then agree and nothing is written. */
+function browserSitesOf(raw: unknown): NonNullable<ProjectForm['browser']> {
+  const { own, allowed } = mapOf<unknown>(raw ?? {}, 'browser', () => true)
+  return { own: linesOf(own ?? [], 'browser'), allowed: linesOf(allowed ?? [], 'browser') }
 }
 
 /** A page from before the own values sends none: form and base then agree and nothing is written. */
@@ -247,6 +255,8 @@ export function sharedFormOf(body: Record<string, unknown>): SharedForm {
     language: language as Language | null,
     promptLanguage: textOf(promptLanguage, 'promptLanguage') as Language,
     hiddenSkills: linesOf(hiddenSkills, 'hiddenSkills'),
+    // A page from before the browser's gate (BTN-2209) sends none: the default, so nothing is written.
+    browserRisky: linesOf(body.browserRisky ?? DEFAULT_RISKY, 'browserRisky'),
     // A page from before the switch sends none: form and base then agree and nothing is written. `null` — the CLI decides.
     cacheTtl: (cacheTtl === undefined ? DEFAULT_CACHE_TTL : cacheTtl) as CacheTtl | null,
     // A page from before the switch sends none: on, as the default, so nothing is written.

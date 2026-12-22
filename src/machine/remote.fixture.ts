@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import type { AccountView } from '../account/model.js'
+import type { ConsentCard } from '../browser/consents.js'
 import type { LaunchEntry } from '../chain/model.js'
 import type { HandoffSnapshot } from '../chain/snapshots.js'
 import type { AccountTie, LimitsPlan } from '../limits/polls.js'
@@ -48,6 +49,7 @@ export function machineOf() {
     briefs: [] as HubBrief[],
     works: {} as Record<string, Record<string, TaskWork>>,
     gitFound: {} as Record<string, FoundRepository>,
+    consents: [] as ConsentCard[],
     /** What holds the project's packages; absent — they are ready. */
     held: undefined as PackagesHeld | undefined,
   }
@@ -186,6 +188,7 @@ export async function bench(brief?: RemoteDeps['brief'], note?: RemoteDeps['note
       brief: (brief) => void state.briefs.push(brief),
       works: () => state.works,
       gitFound: () => state.gitFound,
+      consents: () => state.consents,
       moves,
       ...(services === undefined ? {} : { services }),
       log: (line) => log.push(line),

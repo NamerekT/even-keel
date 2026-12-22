@@ -155,7 +155,7 @@ export function addFolderOf(notice: Notice | null | undefined): string | null {
 const PROJECT_TABS: Record<ProjectTab, readonly string[]> = {
   repo: ['repo', 'branch', 'mergeInto', 'carryAgent', 'slot', 'changelog', 'color'],
   tracker: ['tracker', 'trackerProject', 'fillMilestone', 'sessionLabels', 'chain'],
-  sessions: ['profile', 'provider', 'accounts', 'brief', 'prompt', 'beforeStart', 'promptLanguage', 'cacheTtl', 'contextHandoffs', 'checkpointTokens', 'checkpointShares'],
+  sessions: ['profile', 'provider', 'accounts', 'brief', 'prompt', 'beforeStart', 'promptLanguage', 'browserOwn', 'browserAllowed', 'cacheTtl', 'contextHandoffs', 'checkpointTokens', 'checkpointShares'],
   machines: ['width', 'componentLanes'],
   ci: ['check', 'afterGreen', 'ci', 'landingHold', 'pullRequests'],
 }
@@ -164,7 +164,7 @@ const SHARED_TABS: Record<Exclude<SharedTab, 'trackers'>, readonly string[]> = {
   chain: ['parallel', 'switchOnLimit', 'brief', 'fillMilestone', 'defaultGit', 'chain'],
   models: ['execution', 'cli', 'cliCheck', 'prompt', 'promptLanguage'],
   launch: ['provider', 'accounts', 'profile', 'profiles'],
-  sessions: ['hiddenSkills', 'context', 'contextHandoffs', 'checkpointTokens', 'checkpointShares', 'cacheTtl', 'keepWarm', 'chatSessions'],
+  sessions: ['hiddenSkills', 'browserRisky', 'context', 'contextHandoffs', 'checkpointTokens', 'checkpointShares', 'cacheTtl', 'keepWarm', 'chatSessions'],
   ci: ['ci', 'landingHold'],
   page: ['language', 'attachmentLimit'],
   signIn: ['allowedHosts'],

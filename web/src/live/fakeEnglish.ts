@@ -6,6 +6,9 @@
 const ENGLISH: Record<string, string> = {
   'Вопрос': 'Question',
   'Браузер и телефон': 'Browser and phone',
+  'отправ*': 'submit',
+  'оплат*': 'buy',
+  'удал*': 'remove',
   'v0.1 — каркас': 'v0.1 — skeleton',
   'v0.2 — удобство': 'v0.2 — comfort',
   'v0.3 — служба': 'v0.3 — service',

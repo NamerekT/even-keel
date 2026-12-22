@@ -30,6 +30,8 @@ const categories = {
   'eventLog.push': 'questions',
   'eventLog.chatAsk': 'questions',
   'eventLog.secret': 'questions',
+  'eventLog.consent': 'questions',
+  'eventLog.consentAnswered': 'questions',
   // An answer or a switch done from a notification (BTN-123): what was done, by the question or account it touched.
   'eventLog.notifyAction': 'questions',
   'eventLog.signInEnds': 'limits',

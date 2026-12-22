@@ -1,6 +1,6 @@
 # The browser of the sessions (BTN-2207, `src/browser/`)
 
-The `browser` package gives a session a headless Chromium on its own machine and eight tools to open a page, act on it, read what changed and see how it looks and moves. The page of Even Keel shows nothing of it yet but what keeps the browser from starting. How a person's page gets a tab's live picture and types into it: [browser/live.md](browser/live.md). A movement as a sheet of frames and one address in many cases: [browser/motion.md](browser/motion.md).
+The `browser` package gives a session a headless Chromium on its own machine and eight tools to open a page, act on it, read what changed and see how it looks and moves. On Even Keel's page a person sees what keeps the browser from starting, and the cards of what it waits for their yes to: foreign sites and risky presses ([browser/consent.md](browser/consent.md)). How a person's page gets a tab's live picture and types into it: [browser/live.md](browser/live.md). A movement as a sheet of frames and one address in many cases: [browser/motion.md](browser/motion.md).
 
 ## Why
 
@@ -16,14 +16,14 @@ One scenario on 2026-12-22, Linux, `playwright-core` 1.64.1: a page with a menu 
 | these tools, a step a call | 8 | 4,440 |
 | these tools, all the steps in one `tab_act` | 2 | 3,676 |
 
-The list of the opened page is 3,459 characters of it, against 12,122 of the tree; the answer to the whole batch is 217. The descriptions of the eight tools are 4,847 characters, 1,871 of them for `tab_motion` and `tab_grid`. The tree of the fourth step held the typed password.
+The list of the opened page is 3,459 characters of it, against 12,122 of the tree; the answer to the whole batch is 217. The descriptions of the eight tools are 5,381 characters, 1,969 of them for `tab_motion` and `tab_grid`. The tree of the fourth step held the typed password.
 
 ## The package
 
 - The plugin `browser` of Even Keel's marketplace (`plugins/browser`), off by default. Its `.mcp.json` names `http://127.0.0.1:4748/browser`; the gateway knows a server entry with the path `/browser` on a local address (`isBrowserUrl`, `src/browser/server.ts`).
 - **It is answered on the machine of the session, never by the hub for it** (`GatewayDeps.browser`), so the browser is beside the session's dev server and works while the hub is away. The route is not in `hubRoutes`.
 - **The caller** is `?task=` of a chain session or `?chat=` of a project chat, put into the address by `sessionPackages`. A call with neither is refused; the probe's `initialize` is answered to anyone.
-- **The call's timeout** in the plugin is 120 s: a first call may wait 40 s for the engine and 20 s for the launch, and the steps of one call have 35 s in all.
+- **The call's timeout** in the plugin is 720 s: a call waits up to 10 minutes for a person's yes ([browser/consent.md](browser/consent.md)). Without one a first call may wait 40 s for the engine and 20 s for the launch, and the steps of one call have 35 s in all.
 
 ## The engine
 
@@ -45,7 +45,7 @@ Seen on 2026-12-22 in an image of this build, as its user `node`: the engine dow
 
 - **It closes** with its last tab, after a grid with none open too. A tab closes after 15 minutes without a call (`IDLE_MS`), when its session has ended (`liveCallers`: missing from two looks 30 s apart, since one look may fall into a restart of the session) and by `tab_close`.
 - **With the service.** `Packages.close()` closes every browser; one that does not close in 5 s is killed with everything under it (`killBrowser`: `taskkill /T` on Windows, the descendants elsewhere). A service that was killed leaves nobody to do so: Chromium quits when its pipe to the service breaks, and for one that did not, the pid and start time in `state/browser/running/` let the next start end it, only on a sure match of both. A download at work is ended too.
-- **The sandbox.** The first launch asks for Chromium's own; where the system refuses it (a container, a Linux that forbids unprivileged user namespaces) the browser runs without it, and the log says so once. A page then has only the renderer's own limits between it and the service's user: a session should open what it works on, not the open web.
+- **The sandbox.** The first launch asks for Chromium's own; where the system refuses it (a container, a Linux that forbids unprivileged user namespaces) the browser runs without it, and the log says so once. A page then has only the renderer's own limits between it and the service's user; a foreign site opens only after a person's yes, but that says nothing of what the site does to the renderer.
 - **The environment** is `sessionBase`, without the credentials of the service.
 
 ## The profile
@@ -72,7 +72,7 @@ Seen on 2026-12-22 in an image of this build, as its user `node`: the engine dow
 - **When it is read.** After the steps `Tab.settle` waits until the requests they started are over and the document has not changed for 150 ms, 3 s at most, 10 s while a new page loads. A page that changes later is what the step `wait` is for.
 - **What is cut is named**: the count of lines left out and how to see them.
 - Every answer with a page's text opens with a line that marks it as data, not instructions.
-- **A popup** becomes a tab of the same caller, `popup-1` and on. Downloads are refused, only http and https addresses open.
+- **A popup** becomes a tab of the same caller, `popup-1` and on. Downloads are refused. Only http and https addresses open; which of them without a person's yes: [browser/consent.md](browser/consent.md).
 
 ## Passwords
 

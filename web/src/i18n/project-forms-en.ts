@@ -403,6 +403,17 @@ export const settingsEN: Messages['settings'] = {
       except: 'Except',
       exceptHint: 'Masks of the files "Strict" and the check before the merge pass over, such as tests, separated by commas. The rule itself still comes for them.',
     },
+    browser: {
+      title: "Sites in the sessions' browser",
+      hint: 'For the browser package. Addresses of the machine itself, such as localhost:3000, are always free, and any other site waits for your answer in the chat. Even Keel itself never opens there. A site covers its subdomains; changes apply at once.',
+      own: "The project's own sites",
+      ownHint: 'A test stand, a staging site. A session opens them, presses and sends there without asking.',
+      ownEmpty: "only the machine's own addresses",
+      allowed: 'Foreign sites that open',
+      allowedHint: 'Sites you allowed for the project from a card in the chat. A session opens them without asking, but sending, paying, deleting and publishing there still ask every time. Remove a site, and it asks again.',
+      allowedEmpty: 'none: every foreign site asks',
+      add: 'Add a site, such as docs.example.com',
+    },
     standards: {
       title: 'Standards',
       hint: 'For a document from any place of the repository: the files of .claude/rules come by themselves, and their switches are under "Rules files". A standard guards some of the files. A session gets it at its first read of such a file, and its first edit of one before that is refused with the document; after a compaction it comes again. Sessions of Claude Code, Codex, Copilot and OpenCode get it through the agent-bridge package.',

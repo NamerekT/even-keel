@@ -109,6 +109,7 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('machines', 'addMachine', () => t.machines.title, () => t.machines.addHint, { when: (state) => !severalMachines(state) }),
   entry('sessions', 'trim', () => t.status.trim, () => t.status.trimHint),
   entry('sessions', 'hiddenSkills', () => t.shared.hiddenSkills, () => t.shared.hiddenSkillsHint),
+  entry('sessions', 'browserRisky', () => t.shared.browserRisky, () => t.shared.browserRiskyHint),
   entry('sessions', 'ruleFiles', () => t.settings.ruleFiles.title, () => t.settings.ruleFiles.hint, { parts: ruleFileParts }),
   entry('sessions', 'protection', () => protectionMessages().title, () => protectionMessages().hint, { parts: protectionParts }),
   entry('sessions', 'context', () => t.shared.context, () => t.shared.contextHint, { parts: () => [t.shared.contextWarn, t.shared.contextDanger] }),
@@ -174,6 +175,8 @@ export const PROJECT_ENTRIES: readonly SettingEntry<ProjectGroup>[] = [
   entry('sessions', 'standards', () => t.settings.standards.title, () => t.settings.standards.hint, {
     parts: () => [t.settings.standards.doc, t.settings.standards.files, t.settings.standards.except, t.settings.standards.shots],
   }),
+  entry('sessions', 'browserOwn', () => t.settings.browser.own, () => t.settings.browser.ownHint),
+  entry('sessions', 'browserAllowed', () => t.settings.browser.allowed, () => t.settings.browser.allowedHint),
   entry('sessions', 'protection', () => protectionMessages().title, () => protectionMessages().hint, { parts: protectionParts }),
   entry('sessions', 'contextHandoffs', () => t.shared.contextHandoffs, () => t.shared.contextHandoffsHint),
   entry('sessions', 'checkpointTokens', () => t.shared.checkpointTokens, () => t.shared.checkpointTokensHint),

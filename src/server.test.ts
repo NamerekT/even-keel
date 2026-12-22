@@ -692,6 +692,14 @@ describe('Even Keel HTTP server', () => {
     expect((await post('/api/secret/remove', { project: 'ABC' })).status).toBe(400)
   })
 
+  it("answers what a session's browser waits for, by one of the three answers (BTN-2209)", async () => {
+    for (const answer of ['once', 'project', 'deny']) expect((await post('/api/consent/answer', { id: 'c1', answer })).status).toBe(200)
+    expect(calls).toEqual([['consent', 'c1', 'once'], ['consent', 'c1', 'project'], ['consent', 'c1', 'deny']])
+    expect((await post('/api/consent/answer', { id: 'c1', answer: 'always' })).status).toBe(400)
+    expect((await post('/api/consent/answer', { answer: 'once' })).status).toBe(400)
+    expect(calls).toHaveLength(3)
+  })
+
   it('writes several credentials at once, null removing one', async () => {
     await post('/api/secrets/update', { values: { TALLY_LLM_URL: 'https://llm.example.com', TALLY_LLM_MODEL: null } })
     expect(calls).toEqual([['secretUpdate', { TALLY_LLM_URL: 'https://llm.example.com', TALLY_LLM_MODEL: null }]])

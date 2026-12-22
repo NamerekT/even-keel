@@ -4,7 +4,7 @@ import { needsCheckedCli } from './agent/providers.js'
 import type { BadgeSettings } from './badge/model.js'
 import type { StatusMoves } from './chain/moves.js'
 import type { ChainRules } from './chain/rules.js'
-import { formsOf, trackerChoices, withSwitches, withExecution, withFeed, withFeedRules, withNewProject, withSourceMoves, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSavedMilestoneOrder, withRenamedLabel, withRenamedMilestone, withBadge, withLeakNorms, withSharedAccount, withSharedForm, withNotice, withNotifications, withNotifyProject, withRuleFile, withTally, withTrackerMove, withUpdates, type Switches, type TrackerMove } from './config-form.js'
+import { formsOf, trackerChoices, withAllowedSite, withSwitches, withExecution, withFeed, withFeedRules, withNewProject, withSourceMoves, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSavedMilestoneOrder, withRenamedLabel, withRenamedMilestone, withBadge, withLeakNorms, withSharedAccount, withSharedForm, withNotice, withNotifications, withNotifyProject, withRuleFile, withTally, withTrackerMove, withUpdates, type Switches, type TrackerMove } from './config-form.js'
 import type { RuleFilePatch, RuleRef } from './projects/ruleFiles.js'
 import type { NoticeKind } from './notice/kinds.js'
 import type { NotifySettings } from './notify/model.js'
@@ -256,6 +256,12 @@ export class ConfigStore {
   saveSwitches(patch: Partial<Switches>): void {
     const changed = Object.entries(patch).filter(([key, on]) => this.current[key as keyof typeof patch] !== on)
     if (changed.length > 0) this.write(withSwitches(this.raw(), Object.fromEntries(changed)))
+  }
+
+  /** Adds a site the project's sessions open without a question (BTN-2209), by the same rule as `saveProject`; one there already writes nothing. */
+  saveAllowedSite(project: string, site: string): void {
+    const id = this.idOf(project)
+    if (this.current.settings[id]?.browser?.allowed.includes(site) !== true) this.write(withAllowedSite(this.raw(), id, site))
   }
 
   /** Writes one `notices` entry (BTN-759), by the same rule as `saveProject`: `project` — its id, `null` — Even Keel's. */

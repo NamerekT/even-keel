@@ -6,12 +6,13 @@ import { secretNames } from '../secret-requests/outcome.js'
 import { notice, withoutDetails, type Notice } from '../notice/notice.js'
 import type { EvenKeelState, FeedView, PackageProblem, ProjectPackages } from '../state.js'
 import type { TrackerView } from '../tracker/health.js'
+import { consentDraft } from './consent.js'
 import type { EventDraft, EventLevel } from './model.js'
 import { pageEvents, type EventsInput, type PageEvent } from './page-events.js'
 import { skipDraft, stopsOf, type SkippedSession, type StopsInput } from './stops.js'
 
 export type WatchInput = EventsInput &
-  Pick<EvenKeelState, 'cliVersions' | 'configError' | 'secretRequests'> &
+  Pick<EvenKeelState, 'cliVersions' | 'configError' | 'secretRequests' | 'browserConsents'> &
   Pick<StopsInput, 'chain' | 'unattended'> & {
     packages: Pick<EvenKeelState['packages'], 'gateway' | 'projects'>
     account: Pick<EvenKeelState['account'], 'accounts' | 'pool'>
@@ -163,6 +164,10 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
     } else if (card.task !== null) {
       conditions.set(key, { level: 'warning', notice: notice('eventLog.secret', { task: card.task, secret: secretNames(card.fields) }), place: { view: 'ask', project: card.project, task: card.task } })
     }
+  }
+  for (const card of state.browserConsents ?? []) {
+    const draft = consentDraft(card, (chat) => state.chats?.find((each) => each.id === chat)?.name ?? null)
+    if (draft !== null) conditions.set(`consent|${card.id}`, draft)
   }
   const stops = stopsOf(state, now)
   for (const { key, project, task, session, stop } of stops.told) {

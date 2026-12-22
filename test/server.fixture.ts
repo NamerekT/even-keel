@@ -125,6 +125,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       setKey: record('key'),
     },
     secrets: { set: record('secretSet'), remove: record('secretRemove'), update: record('secretUpdate') },
+    consents: { answer: async (id, answer) => record('consent')(id, answer) },
     askedSecrets: {
       give: async (id, value, forProject) => record('askedGive')(id, value, forProject),
       decline: record('askedDecline'),

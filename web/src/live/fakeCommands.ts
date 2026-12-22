@@ -26,6 +26,7 @@ import { fakeLaunchCommand } from './fakeLaunch.js'
 import { fakeRunLevelCommand } from './fakeRunLevels.js'
 import { fakeLeaksCommand } from './fakeLeaks.js'
 import { fakeAskedSecretCommand } from './fakeAskedSecrets.js'
+import { fakeConsentCommand } from './fakeConsents.js'
 import { fakeNoticesCommand } from './fakeNotices.js'
 import { fakeNotifyCommand } from './fakeNotify.js'
 import { fakeRuleFilesCommand } from './fakeRuleFiles.js'
@@ -357,6 +358,7 @@ export function fakeCommand(state: EvenKeelState, name: string, body: Record<str
     fakeBadgeCommand(state, name, body) ??
     fakeLeaksCommand(state, name, body) ??
     fakeAskedSecretCommand(state, name, body) ??
+    fakeConsentCommand(state, name, body) ??
     fakeUpdatesCommand(state, name) ??
     fakePackagesCommand(state, name, body) ??
     fakeSecretsCommand(state, name, body) ??

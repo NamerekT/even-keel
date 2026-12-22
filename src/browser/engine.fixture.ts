@@ -21,6 +21,9 @@ export function testEngine(): string | undefined {
   return found
 }
 
+/** A browser whose every address is the project's own. */
+export const ALL_FREE = { addresses: { placeOf: async () => 'free' as const }, rules: () => ({ own: [], allowed: [] }), risky: () => [], unattended: () => false }
+
 export interface Site {
   origin: string
   close(): Promise<void>

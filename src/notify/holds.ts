@@ -1,5 +1,6 @@
 import type { AccountView } from '../account/model.js'
 import { accountNameOf } from '../account/name.js'
+import type { ConsentCard } from '../browser/consents.js'
 import { pushStatus } from '../ci/model.js'
 import { pageEvents, type EventsInput } from '../event-log/page-events.js'
 import { stopOf } from '../event-log/stops.js'
@@ -28,8 +29,8 @@ type Rest = { at: string } | 'going' | 'ended' | 'unknown'
 /**
  * A project's chain, all its lanes at once: one held on an error, one on the limit, one not paused. A project's main:
  * red now; green on its counted CI; `clear` — not red, with no counted CI to say green; `pending` — a push being judged.
- * `stops` — the session of every lane's current task; `secrets` — the secret requests open now (`secretKey`). `skipped` — the skipped tasks by project, `left` — the sessions
- * read of them.
+ * `stops` — the session of every lane's current task; `secrets` — the secret requests and the browsers' cards open now
+ * (`secretKey`). `skipped` — the skipped tasks by project, `left` — the sessions read of them.
  */
 export interface Holds {
   projects: ReadonlySet<string>
@@ -45,6 +46,7 @@ export interface Holds {
 
 export type HoldsInput = EventsInput & {
   secretRequests?: readonly (Pick<SecretRequestCard, 'task' | 'chat'> & { fields: readonly { name: string }[] })[]
+  browserConsents?: readonly Pick<ConsentCard, 'id' | 'task' | 'chat'>[]
   account: AccountView
   config: { projects: Record<string, { branch: string }> }
 }
@@ -53,6 +55,9 @@ export const NO_HOLDS: Holds = Object.freeze({ projects: new Set<string>(), chai
 
 /** A secret request's key: the chat or the task that asks, and the secret's name. */
 export const secretKey = (owner: string, name: string): string => `${owner}|${name}`
+
+/** A browser's card (BTN-2209) among the secret requests: it closes as one does, by its id in place of a name. */
+export const consentKey = (id: string): string => `consent|${id}`
 
 function restOf(session: HoldsInput['sessions'][number] | undefined): Rest {
   if (session === undefined) return 'unknown'
@@ -85,7 +90,11 @@ export function holdsOf(state: HoldsInput): Holds {
   const skipped = state.chain.skipped
   const away = new Set(Object.values(skipped).flat())
   const left = Object.fromEntries(state.sessions.filter((each) => away.has(each.task)).map((each) => [each.sessionId, restOf(each)]))
-  const secrets = new Set((state.secretRequests ?? []).flatMap((card) => (card.chat ?? card.task) === null ? [] : [secretKey((card.chat ?? card.task)!, secretNames(card.fields))]))
+  const asked = [
+    ...(state.secretRequests ?? []).map((card) => ({ owner: card.chat ?? card.task, name: secretNames(card.fields) })),
+    ...(state.browserConsents ?? []).map((card) => ({ owner: card.chat ?? card.task, name: consentKey(card.id) })),
+  ]
+  const secrets = new Set(asked.flatMap(({ owner, name }) => (owner === null ? [] : [secretKey(owner, name)])))
   return { projects: new Set(Object.keys(state.config.projects)), chains, main, branches, stops, secrets, skipped, left, account: state.account }
 }
 

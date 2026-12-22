@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { site, testEngine, type Site } from './engine.fixture.js'
+import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, IDLE_MS, type Caller } from './host.js'
 import type { TabFrame, TabInput, TabSink } from './live.js'
 
@@ -46,6 +46,7 @@ describe.skipIf(engine === undefined)('a watched tab', () => {
     now = 1_000_000
     seen = []
     browsers = new Browsers({
+      ...ALL_FREE,
       dir,
       env: () => process.env,
       live: () => new Set(['ABC-1', 'ABC-2']),

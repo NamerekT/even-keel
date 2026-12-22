@@ -5,6 +5,7 @@ import type { EventEntry } from '../event-log/model.js'
 import { exhaustedReset } from '../limits/model.js'
 import type { Notice } from '../notice/notice.js'
 import type { SessionView } from '../state.js'
+import { consentKey } from './holds.js'
 import type { NotifyEventKind } from './model.js'
 
 /** What a channel may offer to do right from the notification: answer by an option, switch the account. */
@@ -100,9 +101,10 @@ export function classify(entry: EventEntry, input: ClassifyInput): NotifyEvent |
       const task = String(params.task)
       return event('push', `${task}|${text}`, { task })
     }
-    // A secret is given only on the page (BTN-2075): the notification opens it, with no action and no question.
+    // A secret is given only on the page (BTN-2075), and so is a yes to a browser (BTN-2209): the notification opens it, with no action and no question.
+    case 'eventLog.consent':
     case 'eventLog.secret': {
-      const secret = String(params.secret)
+      const secret = entry.notice.code === 'eventLog.consent' ? consentKey(String(params.id)) : String(params.secret)
       if (typeof params.chat === 'string') {
         const chat = { id: params.chat, name: typeof params.chatName === 'string' ? params.chatName : null }
         return event('ask', `${chat.id}|secret|${secret}`, { chat })
