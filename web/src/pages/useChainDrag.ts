@@ -3,6 +3,7 @@ import type { ChainBlock } from '../state.js'
 import { inOrder, pinnedHead, withOrder } from '../ui/chainOrder.js'
 import { moveItem } from '../ui/drag.js'
 import { stillMotion } from '../ui/landing.js'
+import { FAST_MS } from '../ui/motion.js'
 import { clampDrop, clampShift, dragOffsets, dropBounds, edgeStep, nearestIndex, relatives, type Bounds, type Box, type Point } from '../ui/reorder.js'
 import { GLIDE } from './useRowGlide.js'
 
@@ -342,6 +343,14 @@ export function useChainDrag({ listRef, blocks, disabled, onDrop }: Options) {
       window.removeEventListener('scroll', onScroll)
     }
   }, [listRef])
+
+  // Not a CSS animation: that one plays again when new data moves the held card's element in the list.
+  const lifted = drag?.id
+  useLayoutEffect(() => {
+    if (lifted === undefined || stillMotion()) return
+    const card = listRef.current?.querySelector<HTMLElement>('.block--dragged')
+    card?.animate([{ scale: 1, boxShadow: '0 0 0 transparent', offset: 0 }], { duration: FAST_MS, easing: 'ease-out' })
+  }, [listRef, lifted])
 
   // New data under a held card: its shift and the others' are of the new layout before it is painted.
   useLayoutEffect(() => refresh.current())

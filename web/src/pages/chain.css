@@ -50,11 +50,9 @@
   margin-left: var(--blocker-indent);
 }
 
+/* The size of a row is animated by `useRowSizes` alone. */
 .chain .block {
-  transition:
-    min-height 0.3s ease,
-    padding 0.3s ease,
-    background-color 0.3s ease;
+  transition: background-color 0.3s ease;
 }
 
 /* Tiers */
@@ -86,7 +84,7 @@
   /* A press on the line focuses the session, as anywhere on the row (BTN-1788); the full action is in its tip. */
   -webkit-user-select: none;
   user-select: none;
-  animation: action-open var(--motion-step) ease-out var(--beat-take, 0s) both;
+  animation: action-open var(--motion-step) ease-out var(--beat-take, var(--beat-join, 0s)) both;
 }
 
 /* A row that mounts on a switch of the chain's view stands as it is (BTN-1577). */
@@ -686,15 +684,6 @@
   box-shadow: inset 0 0 0 2px var(--group-edge);
 }
 
-.chain .chain__group--glide {
-  transition:
-    background-color var(--motion-step) ease,
-    top var(--motion-step) ease-out,
-    left var(--motion-step) ease-out,
-    width var(--motion-step) ease-out,
-    height var(--motion-step) ease-out;
-}
-
 /* Over the first row, whose focus fill would cover its lower half, and over a row gliding past (z-index 2). A pill in
    the group's colour on the page's fill (BTN-1715); the edge's gap under it keeps the halo off its rounded ends. The line
    runs 1 px above the padding box (its centre is the frame's 1 px border), hence `top: -1px`. */
@@ -760,7 +749,8 @@
 
 /* Room for the caption on the frame's top edge. */
 .chain .block--group-first {
-  margin-top: var(--space-8);
+  --row-top: var(--space-8);
+  margin-top: var(--row-top);
 }
 
 /* The line between two rows of the group, in the middle of the 8 px gap over the row's border. */
@@ -827,7 +817,7 @@
 .chain .block--enter {
   overflow: hidden;
   animation:
-    block-enter 0.5s ease-out var(--beat-enter) both,
+    block-enter 0.5s ease-out var(--beat-enter) backwards,
     block-glow var(--motion-mark) ease-out calc(var(--beat-enter) + 0.4s) both;
 }
 
@@ -900,15 +890,9 @@
   animation: ignite 0.5s ease-out calc(var(--beat-take) + 0.1s) both;
 }
 
-/* The taken block grows into the lead on its own beat, not as soon as the data changes. */
-.chain .block--take {
-  transition-delay: var(--beat-take);
-}
-
-.chain .block--take .block__title {
-  transition:
-    font-size 0.3s ease var(--beat-take),
-    font-weight 0.3s ease var(--beat-take);
+/* The taken block takes the lead's size and fill on its own beat (`useRowSizes`), not as soon as the data changes. */
+.chain .chain__list:not(.chain__list--dragging, .chain__list--settling) .block--take {
+  transition: none;
 }
 
 /* A copy leaving for the archive rides up behind the milestone line, not over its text. */
@@ -936,14 +920,18 @@
   animation: away 6s ease both;
 }
 
+/* `--row-height`: the row's own height, measured (`useRowSizes`), for Firefox, which animates none to `auto`. */
 @keyframes block-enter {
   from {
     height: 0;
     min-height: 0;
-    margin-bottom: -8px;
+    margin-bottom: calc(-8px - var(--row-top, 0px));
     padding-block: 0;
     border-width: 0;
     opacity: 0;
+  }
+  to {
+    height: var(--row-height, auto);
   }
 }
 
@@ -962,6 +950,9 @@
 }
 
 @keyframes block-leave {
+  from {
+    height: var(--row-height, auto);
+  }
   to {
     height: 0;
     min-height: 0;
@@ -974,6 +965,9 @@
 }
 
 @keyframes block-archive {
+  from {
+    height: var(--row-height, auto);
+  }
   30% {
     opacity: 0.9;
     transform: translateY(-6px) scale(0.98);
@@ -1083,7 +1077,6 @@
   .chain .block--take .block__play,
   .chain .block--take .block__number .cache-ring,
   .chain .block--take .lamp,
-  .chain .block--take .block__title,
   .chain .block__now,
   .chain .chain__group,
   .chain .chain__group::before,

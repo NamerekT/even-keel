@@ -1,0 +1,157 @@
+// @vitest-environment happy-dom
+import { act, createElement, useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { STEP_MS } from '../ui/motion.js'
+import { useRowSizes } from './useRowSizes.js'
+
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+
+interface Row {
+  id: string
+  style?: CSSProperties
+  className?: string
+  height?: number
+  copy?: boolean
+}
+
+interface Started {
+  row: string
+  from: Keyframe
+  delay: number
+  cancelled: boolean
+}
+
+let root: Root
+let host: HTMLElement
+let started: Started[]
+let frames: (() => void)[]
+let still: boolean
+let width: number
+
+interface Page {
+  view?: string
+  listWidth?: number
+  calm?: boolean
+}
+
+function Probe({ view = 'p1', listWidth = 900, calm = false, rows }: Page & { rows: Row[] }) {
+  const listRef = useRef<HTMLDivElement>(null)
+  // The width comes with the commit, after what was painted is on record.
+  useLayoutEffect(() => {
+    width = listWidth
+    still = calm
+  })
+  useRowSizes(listRef, view)
+  return createElement(
+    'div',
+    { ref: listRef },
+    rows.map(({ id, style, className = 'block', height = 46, copy }) =>
+      createElement('li', { key: id, className, style, 'data-height': height, ...(copy === true ? { 'data-copy': id } : { 'data-block': id }) }),
+    ),
+  )
+}
+
+const show = (rows: Row[], page: Page = {}) => act(async () => root.render(createElement(Probe, { ...page, rows })))
+/** The browser paints: what the page shows now is what the next change starts from. */
+const paint = () => {
+  for (const frame of frames.splice(0)) frame()
+}
+const row = (id: string) => host.querySelector<HTMLElement>(`[data-block="${id}"], [data-copy="${id}"]`)!
+
+beforeEach(() => {
+  started = []
+  frames = []
+  still = false
+  width = 900
+  vi.stubGlobal('matchMedia', () => ({ matches: still, addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => frames.push(run))
+  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+    configurable: true,
+    get(this: HTMLElement) {
+      return Number(this.dataset.height ?? 0)
+    },
+  })
+  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width })
+  HTMLElement.prototype.animate = function (this: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) {
+    const entry: Started = { row: this.dataset.block!, from: frames[0]!, delay: Number(options.delay ?? 0), cancelled: false }
+    started.push(entry)
+    return {
+      id: '',
+      playState: 'running',
+      cancel: () => (entry.cancelled = true),
+      effect: { updateTiming: ({ delay }: { delay: number }) => (entry.delay = delay) },
+    } as unknown as Animation
+  }
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  host.remove()
+})
+
+describe('useRowSizes', () => {
+  it('grows a row from the size it was painted with', async () => {
+    await show([{ id: 'A-1', style: { minHeight: '46px' } }])
+    paint()
+    await show([{ id: 'A-1', style: { minHeight: '64px' } }])
+    // A lone keyframe without an offset is the end, not the start.
+    expect(started).toMatchObject([{ row: 'A-1', from: { minHeight: '46px', offset: 0 } }])
+  })
+
+  it('leaves a row of the same size alone', async () => {
+    await show([{ id: 'A-1', style: { minHeight: '46px' } }])
+    paint()
+    await show([{ id: 'A-1', style: { minHeight: '46px' } }])
+    expect(started).toEqual([])
+  })
+
+  it('gives the difference of a height no style tells to the bottom margin', async () => {
+    await show([{ id: 'A-1', height: 46 }])
+    paint()
+    await show([{ id: 'A-1', height: 66 }])
+    expect(started).toMatchObject([{ row: 'A-1', from: { marginBottom: '-20px' } }])
+  })
+
+  it('holds a taken row for its beat, which comes in the second render of the same frame', async () => {
+    await show([{ id: 'A-1', style: { minHeight: '46px' } }])
+    paint()
+    await show([{ id: 'A-1', style: { minHeight: '64px' } }])
+    await show([{ id: 'A-1', style: { minHeight: '64px', '--beat-take': `${STEP_MS}ms` } as CSSProperties }])
+    expect(started.filter((each) => !each.cancelled)).toMatchObject([{ from: { minHeight: '46px' }, delay: STEP_MS }])
+  })
+
+  it.each([
+    ['a switch of the view', { view: 'p2' }],
+    ['a new width of the list', { listWidth: 500 }],
+    ['a page that wants no motion', { calm: true }],
+  ])('does not animate %s', async (_, change) => {
+    await show([{ id: 'A-1', style: { minHeight: '46px' } }])
+    paint()
+    await show([{ id: 'A-1', style: { minHeight: '64px' } }], change)
+    await show([{ id: 'A-1', style: { minHeight: '64px' } }], change)
+    expect(started).toEqual([])
+  })
+
+  it('does not animate a row that comes in, and gives it its height to grow to', async () => {
+    await show([{ id: 'A-1' }])
+    paint()
+    await show([{ id: 'A-1' }, { id: 'A-2', height: 58 }])
+    await show([{ id: 'A-1' }, { id: 'A-2', height: 58, className: 'block block--enter' }])
+    expect(started).toEqual([])
+    expect(row('A-2').style.getPropertyValue('--row-height')).toBe('58px')
+    paint()
+    await show([{ id: 'A-1' }, { id: 'A-2', height: 58 }])
+    expect(row('A-2').style.getPropertyValue('--row-height')).toBe('')
+  })
+
+  it('gives the copy of a row that left the height the row was painted with', async () => {
+    await show([{ id: 'A-1', height: 64 }, { id: 'A-2' }])
+    paint()
+    await show([{ id: 'A-2' }])
+    await show([{ id: 'A-1', copy: true, height: 46 }, { id: 'A-2' }])
+    expect(row('A-1').style.getPropertyValue('--row-height')).toBe('64px')
+  })
+})

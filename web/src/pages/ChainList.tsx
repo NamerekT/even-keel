@@ -20,6 +20,7 @@ import { AddGhost } from './AddGhost.js'
 import { placeLeaving, type Mark, type Motion, type Slot } from '../ui/motion.js'
 import { firstGroup, type GroupTone } from '../ui/runningGroup.js'
 import { useRowGlide } from './useRowGlide.js'
+import { useRowSizes } from './useRowSizes.js'
 import { droppedOrder, milestonePage, staysInView, type MilestonePage } from '../ui/chainPage.js'
 import { relatives } from '../ui/reorder.js'
 import './chain.css'
@@ -171,6 +172,7 @@ export function ChainList(props: Props) {
   if (group !== null) lastTone.current = group.tone
   const frameRef = useRef<HTMLDivElement>(null)
   const glide = useRef<(motion: Motion<ChainBlock>) => void>(() => {})
+  useRowSizes(listRef, chainView)
   const motion = useChainMotion(chainView, tasksOf(ordered), new Set([...shown].filter((id) => !isStopName(id))), incoming, grouped, (each) => glide.current(each))
   const switched = useSwitched(chainView)
   const real = blocks.filter((block) => !stands(block))
@@ -564,7 +566,7 @@ function keyChars(blocks: ChainBlock[]): number {
 function LeavingBlock({ block, archived, beat }: { block: ChainBlock; archived: boolean; beat: number }) {
   const style = { '--beat': `${beat}ms` } as CSSProperties
   return (
-    <li className={`block block--${block.lamp} block--past block--leaving${archived ? ' block--archived' : ''}`} style={style} aria-hidden="true" inert>
+    <li className={`block block--${block.lamp} block--past block--leaving${archived ? ' block--archived' : ''}`} style={style} data-copy={block.id} aria-hidden="true" inert>
       <span className="block__number" />
       <div className="block__head">
         <Lamp lamp={block.lamp} />
