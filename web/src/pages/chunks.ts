@@ -1,3 +1,5 @@
-/** The chunks of the windows opened most, shared by their `lazy` and the idle prefetch of `main.tsx`. */
-export const loadTaskCard = () => import('./TaskCard.js')
-export const loadTranscriptWindow = () => import('./TranscriptWindow.js')
+import { chunkOf } from '../ui/chunk.js'
+
+/** The windows opened most, each a chunk that `main.tsx` fetches ahead and `LazyWindow` opens. */
+export const taskCardChunk = chunkOf(async () => (await import('./TaskCard.js')).TaskCard)
+export const transcriptWindowChunk = chunkOf(async () => (await import('./TranscriptWindow.js')).TranscriptWindow)

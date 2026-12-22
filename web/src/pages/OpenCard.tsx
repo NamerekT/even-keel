@@ -1,13 +1,10 @@
-import { lazy, Suspense } from 'react'
 import { useLocation, useMatch, useNavigate, type Location, type NavigateFunction } from 'react-router'
 import type { EvenKeelState } from '../../../src/state.js'
 import { shownWork } from '../../../src/shown-work.js'
 import { t } from '../i18n/index.js'
 import { hasLiveSession, issueLink, taskProject } from '../state.js'
-import { ChunkWait } from '../ui/ChunkWait.js'
-import { loadTaskCard } from './chunks.js'
-
-const TaskCard = lazy(async () => ({ default: (await loadTaskCard()).TaskCard }))
+import { LazyWindow } from '../ui/LazyWindow.js'
+import { taskCardChunk } from './chunks.js'
 
 /** The address parameter of the open card: `?task=<key>` over whatever page is under it. */
 export const CARD_PARAM = 'task'
@@ -52,21 +49,23 @@ interface Props {
 export function OpenCard({ state, task, lift = 0, onOpen, onClose, onChanged = () => {} }: Props) {
   const project = taskProject(state, task)
   return (
-    <Suspense fallback={<ChunkWait size="card" label={t.card.loading} onClose={onClose} />}>
-      <TaskCard
-        task={task}
-        project={project}
-        link={issueLink(state.trackerUrls, task)}
-        tracker={state.trackers.find((view) => view.projects.includes(project))?.title ?? null}
-        refused={state.chain.projects[project]?.refused?.[task] ?? null}
-        work={shownWork(state, project, task)}
-        live={hasLiveSession(state, task)}
-        lift={lift}
-        onOpen={onOpen}
-        onClose={onClose}
-        onChanged={onChanged}
-      />
-    </Suspense>
+    <LazyWindow chunk={taskCardChunk} size="card" label={t.card.loading} onClose={onClose}>
+      {(TaskCard) => (
+        <TaskCard
+          task={task}
+          project={project}
+          link={issueLink(state.trackerUrls, task)}
+          tracker={state.trackers.find((view) => view.projects.includes(project))?.title ?? null}
+          refused={state.chain.projects[project]?.refused?.[task] ?? null}
+          work={shownWork(state, project, task)}
+          live={hasLiveSession(state, task)}
+          lift={lift}
+          onOpen={onOpen}
+          onClose={onClose}
+          onChanged={onChanged}
+        />
+      )}
+    </LazyWindow>
   )
 }
 

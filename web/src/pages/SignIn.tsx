@@ -1,10 +1,11 @@
-import { lazy, Suspense, useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { noticeOf } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { Card } from '../ui/blocks.js'
-import { ChunkWait } from '../ui/ChunkWait.js'
+import { chunkOf } from '../ui/chunk.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import { CameraIcon, KeyIcon } from '../ui/icons.js'
+import { LazyWindow } from '../ui/LazyWindow.js'
 import { secretInput } from '../ui/secret.js'
 import { addPasskey, openedByIp, passkeysWork, signInWithPasskey, type AuthPost, type Refusal } from './passkey.js'
 import { HelpTip } from './settingsParts.js'
@@ -14,7 +15,7 @@ import './signIn.css'
 type Stage = 'form' | 'offer'
 
 /** The camera and the QR decoder load only on "Scan a QR". */
-const QrScanDialog = lazy(async () => ({ default: (await import('./QrScanDialog.js')).QrScanDialog }))
+const qrScanChunk = chunkOf(async () => (await import('./QrScanDialog.js')).QrScanDialog)
 
 const INVITE_GUIDE = 'https://github.com/NamerekT/even-keel/blob/main/docs/guide/remote.md#signing-in-on-a-new-device'
 
@@ -133,9 +134,9 @@ export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet:
             </button>
           )}
           {scanning && (
-            <Suspense fallback={<ChunkWait size="narrow" label={t.signIn.scanStarting} onClose={() => setScanning(false)} />}>
-              <QrScanDialog onFound={(url) => location.assign(url)} onClose={() => setScanning(false)} />
-            </Suspense>
+            <LazyWindow chunk={qrScanChunk} size="narrow" label={t.signIn.scanStarting} onClose={() => setScanning(false)}>
+              {(QrScanDialog) => <QrScanDialog onFound={(url) => location.assign(url)} onClose={() => setScanning(false)} />}
+            </LazyWindow>
           )}
         </Card>
       ) : (
