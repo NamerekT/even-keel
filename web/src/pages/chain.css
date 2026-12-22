@@ -947,7 +947,7 @@
   from {
     height: 0;
     min-height: 0;
-    margin-bottom: calc(-8px - var(--row-top, 0px));
+    margin-bottom: var(--enter-gap, calc(-8px - var(--row-top, 0px)));
     padding-block: 0;
     border-width: 0;
     opacity: 0;

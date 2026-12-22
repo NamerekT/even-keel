@@ -8,6 +8,7 @@ import { isTaskId } from '../../../src/stats/model.js'
 import type { TaskCard as Card } from '../../../src/tracker/card.js'
 import type { TaskStatus } from '../../../src/tracker/model.js'
 import { CodeBlock } from '../ui/CodeBlock.js'
+import { CardPicture } from './CardPicture.js'
 import { remarkTaskRefs, taskRefParts } from './cardTaskRefs.js'
 import '../ui/markdown.css'
 
@@ -69,7 +70,7 @@ function markdownOf(prefixes: Set<string>, localFiles: Set<string>, onOpen: (tas
       return <span>{children}</span>
     },
     img: ({ src, alt }) => typeof src === 'string' && localFiles.has(src)
-      ? <img src={src} alt={alt ?? ''} loading="lazy" style={{ maxWidth: '100%', height: 'auto' }} />
+      ? <CardPicture src={src} alt={alt ?? ''} />
       : (alt ? <span className="markdown__image">[{alt}]</span> : null),
     pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   }

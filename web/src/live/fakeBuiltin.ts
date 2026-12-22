@@ -13,9 +13,10 @@ import { fakeHistory, fakeJournal, fakeJournalQuery } from './fakeJournal.js'
 
 /**
  * `?card=builtin`: every card is one Even Keel keeps itself and edits in place; `?card=conflict` — the first title edit
- * meets the title changed meanwhile (BTN-771), and so does the first description edit (BTN-772). Parents the fake lists no task for get one made up here.
+ * meets the title changed meanwhile (BTN-771), and so does the first description edit (BTN-772); `?card=refused` — every
+ * change is refused (BTN-2233). Parents the fake lists no task for get one made up here.
  */
-export const isBuiltinCard = (mode: string | null): boolean => mode === 'builtin' || mode === 'conflict'
+export const isBuiltinCard = (mode: string | null): boolean => mode === 'builtin' || mode === 'conflict' || mode === 'refused'
 
 const MADE_UP: Record<string, { title: string; parent: string | null }> = {
   'ABC-90': { title: 'Первый выпуск', parent: null },
@@ -92,15 +93,19 @@ function leftOut(tasks: ProjectTask[], purpose: { task: string; field: string } 
   return left
 }
 
+const pictureUrl = (id: string) => `/api/tasks/${id}/files/picture`
+
 /**
- * `?description=html|long|empty` (BTN-772): a description holding raw HTML, so the visual editor is closed to it; one long
+ * `?description=html|long|empty|picture` (BTN-772): a description holding raw HTML, so the visual editor is closed to it; one long
  * enough to scroll inside the editor; none, for the placeholder. Otherwise the shared card's text without its Huly HTML
- * table: a built-in task is Markdown only.
+ * table: a built-in task is Markdown only. `picture` — a picture above the text; the fake has no file under its address,
+ * so a check answers for it itself (Playwright's `route`).
  */
-function fakeDescription(described: string | null, base: string): string {
+function fakeDescription(id: string, described: string | null, base: string): string {
   const markdown = base.replace(/\n\n[^\n]*:\n\n<table>.*<\/table>/s, '')
   if (described === 'empty') return ''
   if (described === 'html') return `${base}\n\nСохранить — <kbd>Ctrl</kbd>+<kbd>Enter</kbd>.`
+  if (described === 'picture') return markdown.replace('\n\n', `\n\n![Экран](${pictureUrl(id)})\n\n`)
   if (described === 'long') return Array.from({ length: 12 }, (_, at) => `## Часть ${at + 1}\n\n${markdown}`).join('\n\n')
   return markdown
 }
@@ -110,7 +115,7 @@ export function fakeBuiltinCard(state: EvenKeelState, id: string, journal: strin
   const task = tasks.find((each) => each.id === id)
   const base = fakeCard({ ...state, tasks }, id, 'builtin')
   if (task === undefined || base === null) return null
-  if (!descriptions.has(id)) descriptions.set(id, fakeDescription(described, base.description))
+  if (!descriptions.has(id)) descriptions.set(id, fakeDescription(id, described, base.description))
   const find = (other: string) => tasks.find((each) => each.id === other)
   const ancestors: TaskRef[] = []
   for (let up = task.parent; up !== null; ) {
@@ -135,7 +140,7 @@ export function fakeBuiltinCard(state: EvenKeelState, id: string, journal: strin
     parent: ancestors.at(-1) ?? null,
     comments: fakeJournal(id, journal),
     history: fakeHistory(journal),
-    attachments: fakeAttachments(id, base.attachments, files),
+    attachments: fakeAttachments(id, described === 'picture' ? [{ file: 'picture', name: 'picture.png', type: 'image/png', size: 48_213, url: pictureUrl(id) }, ...base.attachments] : base.attachments, files),
     related: tasks.filter((each) => related.has(pair(id, each.id))).map(refOf),
     subtasks: tasks.filter((each) => each.parent === id).map((each) => ({ ...refOf(each), milestone: each.milestone?.label ?? null })),
     edit: {
@@ -195,6 +200,7 @@ type Answer = { state: EvenKeelState; result: unknown; refusal?: Error }
 /** A `builtin/*` query against the fake's tasks; `null` — not one of them. */
 export function fakeBuiltinQuery(state: EvenKeelState, name: string, body: Record<string, unknown>, mode: string | null, journal: string | null): Answer | null {
   if (!name.startsWith('builtin/')) return null
+  if (mode === 'refused' && name !== 'builtin/search') return { state, result: null, refusal: fail('builtin.exporting', {}) }
   if (fakeJournalQuery(name, body, journal)) return { state: { ...state }, result: {} }
   const components = fakeComponentQuery(state, name, body)
   if (components !== null) return { state: { ...state }, result: components.result }

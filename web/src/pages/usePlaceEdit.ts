@@ -9,7 +9,7 @@ export interface PlaceEdit {
   /** The field's own handlers. */
   input: {
     onChange: (event: { target: { value: string } }) => void
-    onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
     onBlur: () => void
   }
 }

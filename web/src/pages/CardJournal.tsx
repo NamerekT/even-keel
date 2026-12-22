@@ -13,7 +13,9 @@ import { CardChanges } from './CardChanges.js'
 import { dropDraft, readDraft, writeDraft } from './cardDrafts.js'
 import { sendsReply } from './chatKeys.js'
 import { journalAuthor, journalItems, journalModel, journalWindow, repliesOf, type JournalFilter } from './journalView.js'
+import { CardError } from './CardError.js'
 import type { CardEditor } from './useCardEdit.js'
+import { useNewcomers } from './useCardRows.js'
 
 interface Props {
   task: string
@@ -33,6 +35,7 @@ export function CardJournal({ task, comments, history, editor, render, plain }: 
   const [all, setAll] = useState(false)
   const [filter, setFilter] = useState<JournalFilter>('all')
   const [removing, setRemoving] = useState<string | null>(null)
+  const isNew = useNewcomers(task, comments.flatMap((comment) => comment.journal?.id ?? []))
   const items = journalItems(comments, history ?? [], filter)
   const { shown, hidden } = journalWindow(items, all)
   const journal = history !== undefined || editor !== null || comments.some((comment) => comment.journal !== undefined)
@@ -61,7 +64,8 @@ export function CardJournal({ task, comments, history, editor, render, plain }: 
               comment={item.comment}
               render={render}
               onRemove={editor !== null && item.comment.journal?.by === 'person' ? () => setRemoving(item.comment.journal!.id) : null}
-              busy={editor?.busy ?? false}
+              busy={editor?.saving('builtin/uncomment') ?? false}
+              isNew={item.comment.journal !== undefined && isNew(item.comment.journal.id)}
             />
           ))}
         </ol>
@@ -76,13 +80,13 @@ export function CardJournal({ task, comments, history, editor, render, plain }: 
   )
 }
 
-function Entry({ comment, render, onRemove, busy }: { comment: TaskComment; render: (text: string) => ReactNode; onRemove: (() => void) | null; busy: boolean }) {
+function Entry({ comment, render, onRemove, busy, isNew = false }: { comment: TaskComment; render: (text: string) => ReactNode; onRemove: (() => void) | null; busy: boolean; isNew?: boolean }) {
   const author = journalAuthor(comment, { ...t.card.journal, noAuthor: t.card.noAuthor })
   const model = journalModel(comment.journal?.model)
   const at = new Date(comment.at).toISOString()
   const replies = repliesOf(comment)
   return (
-    <li className={`task-card__comment${comment.journal?.by === 'person' ? ' task-card__comment--mine' : ''}`}>
+    <li className={`task-card__comment${comment.journal?.by === 'person' ? ' task-card__comment--mine' : ''}${isNew ? ' task-card__row--new' : ''}`}>
       <span className="task-card__avatar" aria-hidden="true">
         {comment.journal?.by === 'service' ? <EvenKeelIcon /> : (comment.journal === undefined ? (comment.author ?? '·') : author).trim().charAt(0).toLocaleUpperCase()}
       </span>
@@ -116,6 +120,7 @@ function NoteField({ task, editor }: { task: string; editor: CardEditor }) {
   const [text, setText] = useState(() => readDraft(editor.project, task, 'note')?.to ?? '')
   const [refusal, setRefusal] = useState<Notice | null>(null)
   const drafting = text.trim() !== ''
+  const saving = editor.saving('builtin/comment')
 
   const type = (next: string) => {
     setText(next)
@@ -123,7 +128,7 @@ function NoteField({ task, editor }: { task: string; editor: CardEditor }) {
     else writeDraft(editor.project, task, 'note', { from: '', to: next })
   }
   const send = async () => {
-    if (!drafting || editor.busy) return
+    if (!drafting || saving) return
     setRefusal(null)
     const refused = await editor.run('query', 'builtin/comment', { task, text: text.trim() })
     if (refused === null) type('')
@@ -145,7 +150,8 @@ function NoteField({ task, editor }: { task: string; editor: CardEditor }) {
           aria-label={t.card.journal.note}
           placeholder={coarsePointer ? t.card.journal.touchPlaceholder : t.card.journal.placeholder}
           value={text}
-          readOnly={editor.busy}
+          readOnly={saving}
+          aria-busy={saving || undefined}
           aria-invalid={refusal !== null || undefined}
           onChange={(event) => type(event.target.value)}
           onKeyDown={(event) => {
@@ -154,11 +160,11 @@ function NoteField({ task, editor }: { task: string; editor: CardEditor }) {
             void send()
           }}
         />
-        <button type="submit" className="task-card__note-send" aria-label={t.card.journal.send} title={t.card.journal.send} disabled={!drafting || editor.busy}>
+        <button type="submit" className="task-card__note-send" aria-label={t.card.journal.send} title={t.card.journal.send} disabled={!drafting || saving}>
           <SendIcon />
         </button>
       </div>
-      {refusal !== null && <p className="notice notice--error">{say(refusal)}</p>}
+      <CardError error={refusal} />
     </form>
   )
 }

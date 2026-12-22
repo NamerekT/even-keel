@@ -104,3 +104,27 @@
 .markdown__image {
   color: var(--fg-muted);
 }
+
+.markdown__picture {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Not here yet: a shimmering place, of the picture's own size when the page has shown it before. */
+.markdown__picture--loading {
+  border-radius: var(--radius-control);
+  background: linear-gradient(100deg, var(--surface-muted) 35%, var(--surface) 50%, var(--surface-muted) 65%);
+  background-size: 300% 100%;
+  animation: shimmer var(--motion-skeleton) linear infinite;
+}
+
+.markdown__picture--loading:not([width]) {
+  width: min(100%, 320px);
+  height: 180px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .markdown__picture--loading {
+    animation: none;
+  }
+}

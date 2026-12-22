@@ -32,6 +32,8 @@ interface SuggestFieldProps {
   placeholder?: string
   invalid?: boolean
   disabled?: boolean
+  /** The value is being saved: it cannot be changed, and unlike `disabled` the field keeps the focus. */
+  saving?: boolean
   /** The values in the list in monospace, as the field shows them. */
   mono?: boolean
   /** The options are still read: the list opened meanwhile shows the loader and glides to them once they come (BTN-1257). */
@@ -51,7 +53,7 @@ interface SuggestFieldProps {
  * replaces it; the list opened by focus, a click or an arrow shows every option and narrows only once the user types.
  * The list opens in the top layer like `Select`'s. Arrows move through it, Enter picks, Escape closes the list alone.
  */
-export function SuggestField({ value, options, onChange, id, className = '', label, placeholder, invalid = false, disabled = false, mono = false, loading = false, limit, onKeyDown, onBlur, onPick }: SuggestFieldProps) {
+export function SuggestField({ value, options, onChange, id, className = '', label, placeholder, invalid = false, disabled = false, saving = false, mono = false, loading = false, limit, onKeyDown, onBlur, onPick }: SuggestFieldProps) {
   const [open, setOpen] = useState(false)
   // `null` until the user types: the list then shows every option, whatever the field holds.
   const [typed, setTyped] = useState<string | null>(null)
@@ -112,6 +114,7 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
   }
 
   const show = () => {
+    if (saving) return
     setTyped(null)
     setActive(offersOf(offers, null, limit).findIndex((option) => option.value === value))
     setOpen(true)
@@ -150,6 +153,7 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
       if (listed) setActive(stepOf(key, active, shown.length) ?? -1)
     } else {
       if (key === 'Tab' || key === 'Enter') close()
+      if (key === 'Enter' && saving) return
       onKeyDown?.(event)
     }
   }
@@ -166,8 +170,9 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
         aria-expanded={visible}
         aria-controls={listId}
         aria-activedescendant={listed && active >= 0 ? optionId(active) : undefined}
-        aria-busy={loader !== null || undefined}
+        aria-busy={loader !== null || saving || undefined}
         aria-invalid={invalid || undefined}
+        readOnly={saving}
         autoComplete="off"
         spellCheck={false}
         value={value}

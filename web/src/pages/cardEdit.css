@@ -19,9 +19,11 @@
     background-color var(--motion-fast);
 }
 
-.task-card__title-edit:hover {
-  border-color: var(--border);
-  background: var(--surface-muted);
+@media (hover: hover) {
+  .task-card__title-edit:hover {
+    border-color: var(--border);
+    background: var(--surface-muted);
+  }
 }
 
 .task-card__title-edit:focus-visible {
@@ -29,21 +31,89 @@
   outline-offset: -2px;
 }
 
-.task-card__title-input {
-  display: block;
+/* The field lies over an invisible copy of its text, which gives it the height of the title it replaces. */
+.task-card__title-field {
+  display: grid;
   width: calc(100% + 16px);
   margin: -4px -8px;
+}
+
+.task-card__title-field::after,
+.task-card__title-input {
+  grid-area: 1 / 1;
+  min-width: 0;
+  margin: 0;
   padding: 4px 8px;
   border: 1px solid var(--accent);
   border-radius: var(--radius-control);
-  background: var(--bg);
-  color: var(--fg);
   font: inherit;
   letter-spacing: inherit;
+  text-wrap: balance;
+  white-space-collapse: preserve;
+  overflow-wrap: anywhere;
+}
+
+.task-card__title-field::after {
+  content: attr(data-text) ' ';
+  visibility: hidden;
+}
+
+.task-card__title-input {
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  resize: none;
 }
 
 .task-card__title-input:focus {
   outline: none;
+}
+
+/* On its way to the tracker (BTN-2233): dimmed, so it does not look saved; a quick answer comes before the dimming. */
+.task-card__title-edit[aria-busy='true'],
+.task-card__title-input[aria-busy='true'],
+.task-card__field[aria-busy='true'],
+.task-card__chip-edit[aria-busy='true'],
+.task-card__ref-row[aria-busy='true'] {
+  opacity: 0.6;
+  transition: opacity var(--motion-fast) var(--motion-fast);
+}
+
+/* A row the card got while it is open. Only Chromium unfolds it to `auto`; elsewhere it fades in at its full height. */
+.task-card__row--new,
+.task-card__chip-edit--new {
+  animation: fade-in var(--motion-appear) ease-out;
+}
+
+@supports (interpolate-size: allow-keywords) {
+  .task-card__row--new {
+    --enter-gap: -2px;
+    interpolate-size: allow-keywords;
+    overflow: hidden;
+    animation: block-enter var(--motion-step) ease-out;
+  }
+
+  /* The first label opens the line the labels stand in. */
+  .task-card__chips--new {
+    interpolate-size: allow-keywords;
+    animation: block-enter var(--motion-step) ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-card__title-edit[aria-busy='true'],
+  .task-card__title-input[aria-busy='true'],
+  .task-card__field[aria-busy='true'],
+  .task-card__chip-edit[aria-busy='true'],
+  .task-card__ref-row[aria-busy='true'] {
+    transition: none;
+  }
+
+  .task-card__row--new,
+  .task-card__chips--new,
+  .task-card__chip-edit--new {
+    animation: none;
+  }
 }
 
 /* The status in the head is the pill it was, opening into the fixed statuses. */
@@ -159,11 +229,17 @@ button.task-card__status-pick[aria-expanded='true'] {
   color: var(--fg-muted);
   font: var(--text-13) / 1.45 var(--font);
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
 }
 
-.task-card__ghost:hover:not(:disabled) {
-  background: var(--surface-muted);
-  color: var(--fg);
+/* On a touch screen a hover stays after the tap. */
+@media (hover: hover) {
+  .task-card__ghost:hover:not(:disabled) {
+    background: var(--surface-muted);
+    color: var(--fg);
+  }
 }
 
 .task-card__ghost:focus-visible {
@@ -206,11 +282,16 @@ button.task-card__status-pick[aria-expanded='true'] {
   font: inherit;
   line-height: 1;
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
 }
 
-.task-card__remove:hover:not(:disabled) {
-  background: var(--surface-muted);
-  color: var(--fg);
+@media (hover: hover) {
+  .task-card__remove:hover:not(:disabled) {
+    background: var(--surface-muted);
+    color: var(--fg);
+  }
 }
 
 .task-card__remove:focus-visible {

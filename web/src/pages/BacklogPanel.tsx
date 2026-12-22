@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type SyntheticEvent } from 'react'
 import type { TaskWork } from '../../../src/state.js'
 import type { Task } from '../../../src/tracker/model.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import type { ReadyButton, TaskLinks } from '../state.js'
 import { CloseIcon, FlagIcon, IntoChainIcon, SearchIcon, StackIcon } from '../ui/icons.js'
+import { stillMotion } from '../ui/landing.js'
 import { Links } from '../ui/Links.js'
+import { FAST_MS } from '../ui/motion.js'
 import { pressBlock, pressKey } from '../ui/press.js'
 import { PriorityIcon } from '../ui/Priority.js'
 import type { RunLook } from '../ui/runLabel.js'
@@ -15,9 +17,10 @@ import { HelpTip } from './settingsParts.js'
 import { WorkChip } from '../ui/WorkChip.js'
 import { BACKLOG_PLACE } from '../ui/addGhost.js'
 import { AddGhost } from './AddGhost.js'
-import { sortBacklog, useBacklogOrder } from './backlogOrder.js'
+import { orderMoves, sortBacklog, useBacklogOrder } from './backlogOrder.js'
 import { OrderSwitch } from './OrderSwitch.js'
 import { BACKLOG_PAGE, nextLimit, searchBacklog } from './backlogSearch.js'
+import { CardError } from './CardError.js'
 import { SEG_CLASS, type ChipLook } from './chipLook.js'
 import '../stats/overview.css'
 import './backlog.css'
@@ -91,6 +94,9 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
   const point = useRef(onPoint)
   point.current = onPoint
   const [out, setOut] = useState<{ task: Task; index: number } | null>(null)
+  // The task the service refused to put into the chain: its row unfolds where it left from.
+  const [back, setBack] = useState<string | null>(null)
+  const listRef = useRef<HTMLOListElement>(null)
   // The tasks there as the panel opened: one that comes later unfolds into its place, as a new block of the chain does.
   const known = useRef<ReadonlySet<string> | null>(null)
   known.current ??= new Set(tasks.map((task) => task.id))
@@ -111,6 +117,7 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
   }
   const queryRef = useRef(query)
   queryRef.current = query
+  const glideFrom = useOrderGlide(listRef, order)
 
   useEffect(() => closeRef.current?.focus({ preventScroll: true }), [])
   useEffect(() => () => point.current(null), [])
@@ -122,10 +129,23 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
 
   // mousemove, not mouseenter: Chrome fires a synthetic enter when the row under a still cursor disappears.
   const pointAt = (event: SyntheticEvent) => onPoint((event.target as HTMLElement).closest<HTMLElement>('[data-ready]')?.dataset.ready ?? null)
-  const ready = (task: Task) => {
+  const ready = (task: Task, row: HTMLElement | null) => {
+    // Without motion nothing folds, and no animation's end would take the height off a row that came back.
+    if (row !== null && !stillMotion()) {
+      row.style.setProperty('--row-height', `${row.offsetHeight}px`)
+      // The fold starts from the height of the last layout.
+      void row.offsetHeight
+    }
+    setBack(null)
     setOut({ task, index: found.indexOf(task) })
     onMove(task)
-    void send('task/ready', { task: task.id }).then(() => onSettled(task.id))
+    void send('task/ready', { task: task.id }).then((ok) => {
+      if (!ok) {
+        setOut(null)
+        setBack(task.id)
+      }
+      onSettled(task.id)
+    })
   }
 
   // Escape clears a search first and closes the panel only when there is none.
@@ -151,14 +171,22 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
           </span>
           {searching && <span className="backlog__found">{t.project.backlogFound(found.length, tasks.length)}</span>}
         </h2>
-        <OrderSwitch value={order} label={t.project.backlogOrder} onChange={setOrder} />
+        <OrderSwitch
+          value={order}
+          label={t.project.backlogOrder}
+          onChange={(next) => {
+            glideFrom()
+            setOrder(next)
+          }}
+        />
         <button ref={closeRef} type="button" className="panel__close" aria-label={t.session.closePanel} onClick={onClose}>
           <CloseIcon />
         </button>
       </header>
       <SearchField value={query} onChange={search} />
-      {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
+      <CardError error={failure} />
       <ol
+        ref={listRef}
         className={shown.some((task) => buttonOf(task) !== null) ? 'backlog__list backlog__list--ready' : 'backlog__list'}
         onMouseMove={pointAt}
         onFocus={pointAt}
@@ -179,17 +207,19 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
             <li
               key={task.id}
               {...pressBlock}
-              className={`backlog__row backlog__row--${task.priority}${gone ? ' backlog__row--leaving' : known.current?.has(task.id) === false ? ' backlog__row--new' : ''}`}
+              data-task={task.id}
+              className={`backlog__row backlog__row--${task.priority}${gone ? ' backlog__row--leaving' : task.id === back ? ' backlog__row--back' : known.current?.has(task.id) === false ? ' backlog__row--new' : ''}`}
+              onAnimationEnd={(event) => event.target === event.currentTarget && event.currentTarget.style.removeProperty('--row-height')}
             >
               {button !== null && (
                 <button
                   type="button"
-                  className="backlog__ready"
+                  className={reason === null ? 'backlog__ready' : 'backlog__ready backlog__ready--refused'}
                   disabled={sending || reason !== null}
                   aria-label={t.card.ready}
                   title={reason === null ? undefined : t.chain.readyRefused(say(reason))}
                   data-ready={reason === null ? task.id : undefined}
-                  onClick={() => ready(task)}
+                  onClick={(event) => ready(task, event.currentTarget.closest('li'))}
                 >
                   <IntoChainIcon />
                 </button>
@@ -246,6 +276,32 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
       )}
     </aside>
   )
+}
+
+/** Another order of the list: its rows glide to their new places (FLIP, `orderMoves`); call before the switch. */
+function useOrderGlide(listRef: RefObject<HTMLElement | null>, order: string): () => void {
+  const before = useRef<{ id: string; top: number }[]>([])
+  const rowsOf = () => [...(listRef.current?.querySelectorAll<HTMLElement>('li[data-task]') ?? [])]
+  useLayoutEffect(() => {
+    const old = before.current
+    before.current = []
+    const panel = listRef.current?.closest('.panel')?.getBoundingClientRect()
+    if (old.length === 0 || panel === undefined || stillMotion()) return
+    const rows = new Map(rowsOf().map((row) => [row.dataset.task!, row]))
+    const after = [...rows].map(([id, row]) => ({ id, top: row.getBoundingClientRect().top }))
+    const view = { top: Math.max(0, panel.top), bottom: Math.min(window.innerHeight, panel.bottom) }
+    for (const { id, from, fade, lifted } of orderMoves(old, after, view)) {
+      const zIndex = lifted ? 2 : 1
+      rows.get(id)!.animate(
+        [
+          { translate: `0 ${from}px`, zIndex, ...(fade ? { opacity: 0 } : {}) },
+          { translate: '0 0', zIndex },
+        ],
+        { duration: FAST_MS, easing: 'ease-out' },
+      )
+    }
+  }, [order])
+  return () => (before.current = rowsOf().map((row) => ({ id: row.dataset.task!, top: row.getBoundingClientRect().top })))
 }
 
 /** The backlog's search: a magnifier, the field and a cross that clears it. */

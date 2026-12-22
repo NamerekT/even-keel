@@ -14,7 +14,7 @@ const cardOf = (title: string) => ({ id: 'DEMO-1', title }) as Card
 function editorOf() {
   let answer: (outcome: EditOutcome) => void = () => {}
   const edit = vi.fn<CardEditor['edit']>(() => new Promise<EditOutcome>((resolve) => (answer = resolve)))
-  const editor = { project: 'project-guid', busy: false, edit } as unknown as CardEditor
+  const editor = { project: 'project-guid', busy: false, saving: () => false, edit } as unknown as CardEditor
   return { editor, edit, answer: (outcome: EditOutcome) => act(async () => answer(outcome)) }
 }
 
@@ -39,15 +39,15 @@ const shown = () => host.querySelector('.task-card__title-edit')?.textContent ??
 
 async function type(text: string) {
   await act(async () => host.querySelector<HTMLButtonElement>('.task-card__title-edit')!.click())
-  const input = host.querySelector('input')!
+  const input = host.querySelector('textarea')!
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text)
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, text)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
   return input
 }
 
-const leave = (input: HTMLInputElement) => act(async () => input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+const leave = (input: HTMLElement) => act(async () => input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
 
 describe("the title of a built-in task's card (BTN-1111)", () => {
   it('shows what was typed from the moment the field is left until the card is read anew', async () => {

@@ -28,7 +28,12 @@
   cursor: text;
 }
 
+/* The box and the toolbar stand out of the column by the box's own padding and border: the text keeps its place and its
+   line breaks on the way from the view into the editor and back (BTN-2233). */
 .description {
+  --error-gap: var(--space-8);
+  --box-inset: var(--space-12);
+  --box-out: calc(var(--box-inset) + 1px);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -38,7 +43,7 @@
 /* Files dragged over the editor: the whole editor is the drop zone, as the chat's window. */
 .description__drop {
   position: absolute;
-  inset: 0;
+  inset: 0 calc(-1 * var(--box-out));
   z-index: 2;
   display: grid;
   place-items: center;
@@ -60,6 +65,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  margin-inline: calc(-1 * var(--box-out));
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
@@ -150,8 +156,11 @@
 
 /* The box grows with the text up to what the card shows at once, then scrolls inside: the buttons stay in sight. */
 .description__box {
+  /* Over the toolbar, which it comes out of as the editor opens (`useDescriptionSwap`). */
+  position: relative;
   box-sizing: border-box;
-  width: 100%;
+  width: calc(100% + 2 * var(--box-out));
+  margin-inline: calc(-1 * var(--box-out));
   min-height: 180px;
   max-height: max(240px, calc(100dvh - 380px));
   border: 1px solid var(--border);
@@ -167,13 +176,13 @@
 .description__scroll {
   overflow-y: auto;
   scrollbar-gutter: stable;
-  padding: var(--space-12) calc(var(--space-16) - var(--pane-scrollbar)) var(--space-12) var(--space-16);
+  padding: var(--space-12) calc(var(--box-inset) - var(--pane-scrollbar)) var(--space-12) var(--box-inset);
 }
 
 .description__source {
   display: block;
   field-sizing: content;
-  padding: var(--space-12) var(--space-16);
+  padding: var(--space-12) var(--box-inset);
   resize: vertical;
   font: 400 var(--text-13) / 1.6 var(--mono);
   tab-size: 2;
@@ -221,10 +230,6 @@
 
 .description__visual .tableWrapper {
   overflow-x: auto;
-}
-
-.description__error {
-  margin: 0;
 }
 
 .description__foot,

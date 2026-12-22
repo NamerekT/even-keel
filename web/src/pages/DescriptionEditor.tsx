@@ -3,11 +3,12 @@ import { Extension } from '@tiptap/core'
 import { Placeholder } from '@tiptap/extensions'
 import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import type { Notice } from '../../../src/notice/notice.js'
-import { say, t } from '../i18n/index.js'
+import { t } from '../i18n/index.js'
 import type { AttachedFile } from '../live/connection.js'
 import { Segmented } from '../stats/common.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { Tipped } from '../ui/Tipped.js'
+import { CardError } from './CardError.js'
 import { HelpTip } from './settingsParts.js'
 import { descriptionExtensions, editorMarkdown, htmlToMarkdown, previewLoss, toDoc, type PreviewLoss } from './descriptionDoc.js'
 import { meaningfulHtml } from './descriptionPaste.js'
@@ -141,12 +142,9 @@ export function DescriptionEditor({ start, text, revision, busy, failure, limit,
         ) : (
           <MarkdownEditor field={field} text={text} onText={change} />
         )}
-        {uploads.failure !== null && (
-          <p className="notice notice--error description__error">
-            {say(uploads.failure)} <NoticeFixButton project={null} notice={uploads.failure} />
-          </p>
-        )}
-        {failure !== null && <p className="notice notice--error description__error">{say(failure)}</p>}
+        <CardError error={uploads.failure}>{uploads.failure !== null && <NoticeFixButton project={null} notice={uploads.failure} />}</CardError>
+        <CardError error={failure} />
+
         <div className="description__foot">
           <AttachButton className="description__attach" title={t.card.edit.describe.attachTitle} sending={busy} onAttach={attach} />
           <span className="description__state">{uploads.pending > 0 ? t.card.edit.describe.uploadWait : null}</span>

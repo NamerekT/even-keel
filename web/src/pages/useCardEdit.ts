@@ -5,6 +5,7 @@ import type { QueryOptions } from '../live/connection.js'
 import { useLive } from '../live/context.js'
 import { dropDraft, writeDraft, type DraftField } from './cardDrafts.js'
 import { conflictOf, type Conflict } from './cardEdit.js'
+import { counted, writeKey, type Writes } from './cardWrites.js'
 
 export interface CardConflict extends Conflict {
   task: string
@@ -29,7 +30,10 @@ export interface EditOptions extends QueryOptions {
 export interface CardEditor {
   /** The task's project GUID: the drafts are keyed by it. */
   project: string
+  /** A write of the card is on its way: for a dialog, which holds the whole card. */
   busy: boolean
+  /** A write of this part is on its way (`writeKey`): a control waits for its own write alone. */
+  saving: (key: string) => boolean
   /** The last refusal no field shows under itself. */
   failure: Notice | null
   conflict: CardConflict | null
@@ -47,12 +51,13 @@ export interface CardEditor {
 
 export function useCardEdit(project: string, task: string, onChanged: () => void): CardEditor {
   const { command, query } = useLive()
-  const [busy, setBusy] = useState(false)
+  const [writes, setWrites] = useState<Writes>({})
   const [failure, setFailure] = useState<Notice | null>(null)
   const [conflict, setConflict] = useState<CardConflict | null>(null)
 
   const run: CardEditor['run'] = async (kind, name, body, options) => {
-    setBusy(true)
+    const key = writeKey(name, body)
+    setWrites((now) => counted(now, key, 1))
     try {
       await (kind === 'command' ? command(name, body) : query(name, body, options))
       onChanged()
@@ -60,7 +65,7 @@ export function useCardEdit(project: string, task: string, onChanged: () => void
     } catch (reason) {
       return noticeOf(reason)
     } finally {
-      setBusy(false)
+      setWrites((now) => counted(now, key, -1))
     }
   }
 
@@ -106,5 +111,5 @@ export function useCardEdit(project: string, task: string, onChanged: () => void
     onChanged()
   }
 
-  return { project, busy, failure, conflict, run, call, edit, settle, reload: onChanged }
+  return { project, busy: Object.keys(writes).length > 0, saving: (key) => key in writes, failure, conflict, run, call, edit, settle, reload: onChanged }
 }

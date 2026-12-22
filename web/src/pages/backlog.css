@@ -47,6 +47,15 @@
   white-space: nowrap;
 }
 
+/* On a phone the count is always a line of its own; it hangs into the head's gap, so the search field stays put. */
+@media (max-width: 760px) {
+  .backlog__found {
+    flex-basis: 100%;
+    margin-bottom: -8px;
+    line-height: 1;
+  }
+}
+
 /* The field holds the magnifier at its left and the clearing cross at its right. */
 .backlog__search {
   position: relative;
@@ -141,10 +150,13 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  --enter-gap: -6px;
 }
 
 .backlog__row {
   position: relative;
+  /* Its height in pixels while it folds out and comes back: WebKit and Firefox animate none from or to `auto`. */
+  height: var(--row-height, auto);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'meta' 'name';
@@ -162,8 +174,14 @@
   padding-left: 8px;
 }
 
-.backlog__row:hover {
-  border-color: var(--fg-muted);
+@media (hover: hover) {
+  .backlog__row:hover {
+    border-color: var(--fg-muted);
+  }
+
+  .backlog__row:hover .backlog__key {
+    color: var(--accent);
+  }
 }
 
 .backlog__row--urgent {
@@ -199,10 +217,6 @@
   font-size: var(--text-13);
   font-weight: 600;
   cursor: pointer;
-}
-
-.backlog__row:hover .backlog__key {
-  color: var(--accent);
 }
 
 .backlog__meta > :not(.backlog__key),
@@ -334,8 +348,12 @@
 }
 
 .backlog__ready:disabled {
-  opacity: 0.5;
   cursor: default;
+}
+
+/* Only a task that cannot go is dimmed: a moment's wait for another row's answer would blink over the whole list. */
+.backlog__ready--refused {
+  opacity: 0.5;
 }
 
 .backlog__ready .icon {
@@ -400,7 +418,6 @@
 
 /* Slides out to the left past the panel's edge, fading, then folds so the rows under it close up. */
 .backlog__row.backlog__row--leaving {
-  interpolate-size: allow-keywords;
   /* A flex item stops at its content's height without it, and the rows under it jump the rest when it goes. */
   min-height: 0;
   height: 0;
@@ -557,6 +574,12 @@
     block-glow var(--motion-mark) ease-out 0.4s both;
 }
 
+/* The chain refused the task: its row unfolds where it left from, without a new row's glow. */
+.backlog__row.backlog__row--back {
+  overflow: hidden;
+  animation: block-enter var(--motion-step) ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chain .block.block--ghost,
   .chain__section--ghost,
@@ -564,7 +587,8 @@
     transition: none;
   }
 
-  .backlog__row.backlog__row--new {
+  .backlog__row.backlog__row--new,
+  .backlog__row.backlog__row--back {
     animation: none;
   }
 
