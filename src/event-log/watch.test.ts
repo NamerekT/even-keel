@@ -112,6 +112,14 @@ describe('observe', () => {
     expect(step(waiting, waiting)).toEqual([])
   })
 
+  it("names the secret a session's browser is to type and the whole address (BTN-2210)", () => {
+    const card = { project: 'p1', tab: 'main', site: 'example.com', address: 'https://example.com/login', since: '2026-12-22T10:00:00Z', id: 'c1', kind: 'secret', secret: 'shop', origin: 'https://example.com', task: 'ABC-1', chat: null }
+    const waiting = { ...none, browserConsents: [card] } as unknown as WatchInput
+    expect(step(none, waiting)).toEqual([
+      { level: 'warning', notice: notice('eventLog.consent', { task: 'ABC-1', id: 'c1', kind: 'secret', site: 'https://example.com', secret: 'shop' }), place: { view: 'ask', project: 'p1', task: 'ABC-1' } },
+    ])
+  })
+
   it('gives each kind of event its level and place', () => {
     const red = { ...none, fixes: { p1: [{ id: 'ABC-FIX.1', red: 'abc1234def', at: '2026-11-05T11:00:00Z', end: null }] } } as WatchInput
     expect(step(none, red)).toEqual([

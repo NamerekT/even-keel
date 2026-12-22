@@ -22,6 +22,8 @@ export interface KeptSecretView extends SecretFacts {
   /** The chat's or the task's id for a `chat` or `task` secret; `null` for the project's. */
   owner: string | null
   createdAt: string
+  /** The origins a person let a session's browser type it on (BTN-2210, `docs/browser/secrets.md`); absent — none. */
+  origins?: string[]
 }
 
 interface Row {
@@ -34,6 +36,7 @@ interface Row {
   key: string | null
   label: string | null
   service: string | null
+  origins: string
   /** Read only for a package's key: the pool needs it at once, without the database. */
   value: string | null
 }
@@ -57,7 +60,7 @@ export class KeptSecrets {
   static async load(db: Db): Promise<KeptSecrets> {
     const kept = new KeptSecrets(db)
     const { rows } = await db.query<Row>(
-      'select project_id, name, scope, owner, created_at, package, key, label, service, case when key is null then null else value end as value from asked_secrets',
+      'select project_id, name, scope, owner, created_at, package, key, label, service, origins, case when key is null then null else value end as value from asked_secrets',
     )
     for (const row of rows) {
       const facts: SecretFacts = {
@@ -65,7 +68,7 @@ export class KeptSecrets {
         ...(row.label === null ? {} : { label: row.label }),
         ...(row.service === null ? {} : { service: row.service }),
       }
-      kept.remember(row.project_id, row.name, row.scope, row.owner, row.created_at, facts, row.value ?? '')
+      kept.remember(row.project_id, row.name, row.scope, row.owner, row.created_at, facts, row.value ?? '', JSON.parse(row.origins) as string[])
     }
     return kept
   }
@@ -95,22 +98,59 @@ export class KeptSecrets {
     return Object.fromEntries(bound.map((each) => [each.key!, values.get(each.name)!]))
   }
 
-  /** A new value of the name replaces the old one with its scope, its package key and its description, if any. */
-  async put(project: string, name: string, value: string, scope: SecretScope, owner: string | null, at: string, facts: SecretFacts = {}): Promise<void> {
+  /**
+   * A new value of the name replaces the old one with its scope, its package key and its description, if any; the
+   * addresses it was allowed on go too: it may be another service's by now.
+   */
+  async put(project: string, name: string, value: string, scope: SecretScope, owner: string | null, at: string, facts: SecretFacts = {}, origins: string[] = []): Promise<void> {
     await this.db.query(
-      `insert into asked_secrets (project_id, name, value, scope, owner, created_at, package, key, label, service) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `insert into asked_secrets (project_id, name, value, scope, owner, created_at, package, key, label, service, origins) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        on conflict (project_id, name) do update set value = excluded.value, scope = excluded.scope, owner = excluded.owner,
-         created_at = excluded.created_at, package = excluded.package, key = excluded.key, label = excluded.label, service = excluded.service`,
-      [project, name, value, scope, scope === 'project' ? null : owner, at, facts.package ?? null, facts.key ?? null, facts.label ?? null, facts.service ?? null],
+         created_at = excluded.created_at, package = excluded.package, key = excluded.key, label = excluded.label, service = excluded.service, origins = excluded.origins`,
+      [project, name, value, scope, scope === 'project' ? null : owner, at, facts.package ?? null, facts.key ?? null, facts.label ?? null, facts.service ?? null, JSON.stringify(origins)],
     )
-    this.remember(project, name, scope, owner, at, facts, value)
+    this.remember(project, name, scope, owner, at, facts, value, origins)
   }
 
-  /** "Replace" of the project settings: a new value, the scope and the facts kept; `false` — there is no such secret. */
+  /** Whether a person let the secret be typed on the origin. */
+  allowedOn(project: string, name: string, origin: string): boolean {
+    return this.byProject.get(project)?.get(name)?.origins?.includes(origin) === true
+  }
+
+  /** Lets the secret be typed on the origin from now on; `false` — there is no such secret, or it is a package's key. */
+  async bind(project: string, name: string, origin: string): Promise<boolean> {
+    const known = this.byProject.get(project)?.get(name)
+    if (known === undefined || known.package !== undefined) return false
+    if (!this.allowedOn(project, name, origin)) await this.setOrigins(project, known, [...(known.origins ?? []), origin])
+    return true
+  }
+
+  /** `false` — it was not allowed there. */
+  async unbind(project: string, name: string, origin: string): Promise<boolean> {
+    if (!this.allowedOn(project, name, origin)) return false
+    const known = this.byProject.get(project)!.get(name)!
+    await this.setOrigins(project, known, known.origins!.filter((each) => each !== origin))
+    return true
+  }
+
+  /** The memory first: two changes at once then write the list of both. */
+  private async setOrigins(project: string, known: KeptSecretView, origins: string[]): Promise<void> {
+    const before = known.origins
+    known.origins = origins
+    try {
+      await this.db.query('update asked_secrets set origins = $3 where project_id = $1 and name = $2', [project, known.name, JSON.stringify(origins)])
+    } catch (error) {
+      known.origins = before
+      throw error
+    }
+    if (known.origins.length === 0) delete known.origins
+  }
+
+  /** "Replace" of the project settings: a new value, the scope, the facts and the addresses kept; `false` — there is no such secret. */
   async replace(project: string, name: string, value: string, at: string): Promise<boolean> {
     const known = this.byProject.get(project)?.get(name)
     if (known === undefined) return false
-    await this.put(project, name, value, known.scope, known.owner, at, known)
+    await this.put(project, name, value, known.scope, known.owner, at, known, known.origins)
     return true
   }
 
@@ -178,7 +218,7 @@ export class KeptSecrets {
     this.values.delete(project)
   }
 
-  private remember(project: string, name: string, scope: SecretScope, owner: string | null, at: string, facts: SecretFacts, value: string): void {
+  private remember(project: string, name: string, scope: SecretScope, owner: string | null, at: string, facts: SecretFacts, value: string, origins: string[]): void {
     this.mapOf(project).set(name, {
       name,
       scope,
@@ -187,6 +227,7 @@ export class KeptSecrets {
       ...(facts.package === undefined ? {} : { package: facts.package, key: facts.key! }),
       ...(facts.label === undefined ? {} : { label: facts.label }),
       ...(facts.service === undefined ? {} : { service: facts.service }),
+      ...(origins.length === 0 ? {} : { origins }),
     })
     let values = this.values.get(project)
     if (facts.package === undefined) values?.delete(name)

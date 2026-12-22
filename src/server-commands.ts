@@ -84,6 +84,7 @@ const HUB_ONLY: ReadonlySet<string> = new Set([
   'secret/decline',
   'secret/replace',
   'secret/remove',
+  'secret/unbind',
   // The machine itself looks whether its session still waits, and the person waits for the answer to land.
   'consent/answer',
   'launch/remove',
@@ -329,6 +330,7 @@ export const COMMANDS: Record<string, Command> = {
   'secret/decline': ({ askedSecrets }, body) => askedSecrets.decline(textOf(body.id, 'id')),
   'secret/replace': ({ askedSecrets }, body) => askedSecrets.replace(projectOf(body), nameOf(body), textOf(body.value, 'value')),
   'secret/remove': ({ askedSecrets }, body) => askedSecrets.remove(projectOf(body), nameOf(body)),
+  'secret/unbind': ({ askedSecrets }, body) => askedSecrets.unbind(projectOf(body), nameOf(body), textOf(body.origin, 'origin')),
   'consent/answer': ({ consents }, body) => consents.answer(textOf(body.id, 'id'), consentOf(body.answer)),
   'stats/tally': ({ tally }, body) => tally.set(tallyModeOf(body.mode), tallyDraftOf(body.server)),
   'storage/server': ({ stateDb }, body) => stateDb?.server(formOf(body.server)),

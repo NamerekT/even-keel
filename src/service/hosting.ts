@@ -761,7 +761,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         {
           secret: ctx.runKeySecret,
           kept: ctx.keptSecrets,
-          used: (owner, name) => console.log(`secrets: ${name} of ${projectLabel(ctx.configStore.current, owner.project)} used by ${owner.task === null ? `chat ${owner.chat}` : owner.task}`),
+          used: (owner, name, origin) =>
+            console.log(`secrets: ${name} of ${projectLabel(ctx.configStore.current, owner.project)} used by ${owner.task === null ? `chat ${owner.chat}` : owner.task}${origin === undefined ? '' : ` in a tab on ${origin}`}`),
         },
         body,
       ),

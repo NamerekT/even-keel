@@ -10,12 +10,28 @@ const ANYWHERE_FROM = 4
  */
 export class Hidden {
   private readonly values = new Set<string>()
+  /** Those the person keeps with Even Keel and a session typed by their names (BTN-2210). */
+  private readonly kept = new Set<string>()
   private patterns: RegExp[] | undefined
 
   add(value: string): void {
     if (value.trim() === '' || this.values.has(value)) return
     this.values.add(value)
     this.patterns = undefined
+  }
+
+  keep(value: string): void {
+    this.add(value)
+    this.kept.add(value)
+  }
+
+  get keeps(): boolean {
+    return this.kept.size > 0
+  }
+
+  /** Whether the text shows a kept secret: a picture of it cannot be scrubbed. */
+  shows(text: string): boolean {
+    return patternsOf(this.kept).some((pattern) => pattern.test(text))
   }
 
   scrub(text: string): string {

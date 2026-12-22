@@ -22,8 +22,8 @@ const ofTasks = (count: number) => `${count} ${plural('ru', count, { one: 'за�
 const chats = (count: number) => `${count} ${plural('ru', count, { one: 'чат', few: 'чата', many: 'чатов', other: 'чата' })}`
 
 /** What a session's browser asks for: «нажать „Pay“ на example.com». */
-const consentAct = (p: { kind: ConsentKind; site: string; label?: string }): string =>
-  p.kind === 'open' ? `открыть ${p.site}` : p.kind === 'send' ? `отправить данные на ${p.site}` : p.label === undefined ? `нажать кнопку на ${p.site}` : `нажать «${p.label}» на ${p.site}`
+const consentAct = (p: { kind: ConsentKind; site: string; label?: string; secret?: string }): string =>
+  p.kind === 'secret' ? `ввести секрет ${p.secret} на ${p.site}` : p.kind === 'open' ? `открыть ${p.site}` : p.kind === 'send' ? `отправить данные на ${p.site}` : p.label === undefined ? `нажать кнопку на ${p.site}` : `нажать «${p.label}» на ${p.site}`
 
 const GIT_STEPS: Record<GitStep,(subject: string) => string> = {
   excludeFile: () => 'найти файл exclude в',
@@ -1122,7 +1122,7 @@ export const noticesRu: NoticeTexts = {
   'eventLog.secret': (p) => (p.chat === undefined ? `ждёт секрет ${p.secret}` : `${p.chatName === undefined ? 'чат' : `чат «${p.chatName}»`} ждёт секрет ${p.secret}`),
   'eventLog.consent': (p) => `${p.chat === undefined ? '' : p.chatName === undefined ? 'чат ' : `чат «${p.chatName}» `}ждёт вашего согласия: ${consentAct(p)}`,
   'eventLog.consentAnswered': (p) =>
-    `${p.chat === undefined ? '' : p.chatName === undefined ? 'чату ' : `чату «${p.chatName}» `}${p.answer === 'deny' ? 'нельзя' : 'можно'} ${consentAct(p)}${p.answer === 'project' ? ', как и всему проекту с этого момента' : ''}`,
+    `${p.chat === undefined ? '' : p.chatName === undefined ? 'чату ' : `чату «${p.chatName}» `}${p.answer === 'deny' ? 'нельзя' : 'можно'} ${consentAct(p)}${p.answer === 'project' && p.kind !== 'secret' ? ', как и всему проекту с этого момента' : ''}`,
   'eventLog.conflict': (p) => `перенос в ${p.into} упёрся в конфликт`,
   'eventLog.uncommitted': (p) => `работа сделана, но не закоммичена, в ${p.path}`,
   'eventLog.unmerged': (p) => `работа закоммичена, но не влита, в ${p.path}`,

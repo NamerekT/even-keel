@@ -31,6 +31,7 @@ export function withAskedSecrets(state: EvenKeelState, mode: string | null): Eve
   }
   const kept: KeptSecretView[] = [
     { name: 'NPM_TOKEN', scope: 'project', owner: null, createdAt: new Date(now - 9 * 86_400_000).toISOString(), label: 'Access token with publish rights', service: 'registry.npmjs.org' },
+    { name: 'SHOP_PASSWORD', scope: 'project', owner: null, createdAt: new Date(now - 4 * 86_400_000).toISOString(), service: 'shop.example.com', origins: ['https://shop.example.com', 'https://customer-portal.staging.shop.example.com:8443', 'http://127.0.0.1:3000'] },
     { name: 'STAGING_DB_PASSWORD', scope: 'task', owner: 'ABC-3', createdAt: new Date(now - 2 * 3_600_000).toISOString(), service: 'https://staging-db.example.com/projects/example-project/databases/orders-replica' },
     { name: 'EXAMPLE_API_KEY', scope: 'chat', owner: waitingChatId(PROJECT), createdAt: new Date(now - 25 * 60_000).toISOString() },
   ]
@@ -51,7 +52,7 @@ export function fakeSecretLines(): FeedLine[] {
   }))
 }
 
-/** `secret/give`, `secret/decline`, `secret/replace` and `secret/remove` in the fake; a value is dropped at once. */
+/** `secret/give`, `secret/decline`, `secret/replace`, `secret/unbind` and `secret/remove` in the fake; a value is dropped at once. */
 export function fakeAskedSecretCommand(state: EvenKeelState, name: string, body: Record<string, unknown>): EvenKeelState | null {
   if (!name.startsWith('secret/')) return null
   const requests = state.secretRequests ?? []
@@ -70,6 +71,13 @@ export function fakeAskedSecretCommand(state: EvenKeelState, name: string, body:
   const project = String(body.project)
   const list = kept[project] ?? []
   if (name === 'secret/remove') return { ...state, keptSecrets: { ...kept, [project]: list.filter((each) => each.name !== body.name) } }
+  if (name === 'secret/unbind') {
+    const without = ({ origins = [], ...rest }: KeptSecretView): KeptSecretView => {
+      const left = origins.filter((each) => each !== body.origin)
+      return left.length === 0 ? rest : { ...rest, origins: left }
+    }
+    return { ...state, keptSecrets: { ...kept, [project]: list.map((each) => (each.name === body.name ? without(each) : each)) } }
+  }
   if (name === 'secret/replace') return { ...state, keptSecrets: { ...kept, [project]: list.map((each) => (each.name === body.name ? { ...each, createdAt: new Date().toISOString() } : each)) } }
   return null
 }

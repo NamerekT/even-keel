@@ -35,6 +35,54 @@ export interface Collected {
   fresh: boolean
 }
 
+/** The document of a field a secret is to be typed into: `about:srcdoc` and a sandboxed frame have no origin of their own. */
+export const FIELD_ORIGIN = `(element) => {
+  const view = element.ownerDocument.defaultView
+  return !view || view.origin === 'null' ? 'null' : view.location.origin
+}`
+
+/**
+ * Types a kept secret (BTN-2210) in one go with the last look at the origin, with no key pressed: a key goes to whatever
+ * has the focus by then. `null` — typed. The field is marked first, so that it is covered whatever its type.
+ */
+export const TYPE_SECRET = `(element, { origin, value }) => {
+  const field = element.localName === 'label' && element.control ? element.control : element
+  const view = field.ownerDocument.defaultView
+  if (!view || view.location.origin !== origin) return 'moved'
+  if (field.localName !== 'textarea' && field.localName !== 'input') return 'no field'
+  if (field.disabled || field.readOnly) return 'closed'
+  field[Symbol.for('even-keel.password')] = true
+  field.focus()
+  const before = field.value
+  const set = Object.getOwnPropertyDescriptor(field.localName === 'input' ? view.HTMLInputElement.prototype : view.HTMLTextAreaElement.prototype, 'value').set
+  set.call(field, value)
+  if (field.value !== value) {
+    set.call(field, before)
+    return 'not taken'
+  }
+  field.dispatchEvent(new view.InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText' }))
+  field.dispatchEvent(new view.Event('change', { bubbles: true }))
+  return null
+}`
+
+/** Whether a secret can be typed into the element at all. */
+export const IS_FIELD = `(element) => {
+  const field = element.localName === 'label' && element.control ? element.control : element
+  return field.localName === 'textarea' || (field.localName === 'input' && /^(text|password|email|tel|url|search|number)$/.test(field.type))
+}`
+
+/** What the frame shows a person: its text and the fields that are not covered, shadow trees too. */
+export const SHOWN = `(() => {
+  const mark = Symbol.for('even-keel.password')
+  const shown = [document.body ? document.body.innerText : '']
+  ${WALK}
+  each(document, (element) => {
+    if ((element.localName === 'input' || element.localName === 'textarea') && !element[mark]) shown.push(element.value, element.placeholder)
+    if (element.shadowRoot) for (const child of element.shadowRoot.children) shown.push(child.innerText || '')
+  })
+  return shown.join('\\n')
+})()`
+
 export const COVERED = 'data-even-keel-covered'
 
 /** Before a shot: a password shown as text is drawn as dots (`COVER_STYLE`). */

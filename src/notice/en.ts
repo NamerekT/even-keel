@@ -1142,10 +1142,10 @@ export const en = {
   'eventLog.secret': (p: { task?: string; project?: string; chat?: string; chatName?: string; secret: string }) =>
     p.chat === undefined ? `waits for the secret ${p.secret}` : `${p.chatName === undefined ? 'a chat' : `the chat “${p.chatName}”`} waits for the secret ${p.secret}`,
   /** A session's browser waits for a person's yes (BTN-2209): `id` is the card's, `label` the button's words; who asks as in `eventLog.secret`. */
-  'eventLog.consent': (p: { task?: string; project?: string; chat?: string; chatName?: string; id: string; kind: ConsentKind; site: string; label?: string }) =>
+  'eventLog.consent': (p: { task?: string; project?: string; chat?: string; chatName?: string; id: string; kind: ConsentKind; site: string; label?: string; secret?: string }) =>
     `${p.chat === undefined ? '' : p.chatName === undefined ? 'a chat ' : `the chat “${p.chatName}” `}waits for your yes: ${consentAct(p)}`,
-  'eventLog.consentAnswered': (p: { task?: string; project?: string; chat?: string; chatName?: string; kind: ConsentKind; site: string; label?: string; answer: ConsentAnswer }) =>
-    `${p.chat === undefined ? '' : p.chatName === undefined ? 'a chat ' : `the chat “${p.chatName}” `}${p.answer === 'deny' ? 'may not' : 'may'} ${consentAct(p)}${p.answer === 'project' ? ', and so may the whole project from now on' : ''}`,
+  'eventLog.consentAnswered': (p: { task?: string; project?: string; chat?: string; chatName?: string; kind: ConsentKind; site: string; label?: string; secret?: string; answer: ConsentAnswer }) =>
+    `${p.chat === undefined ? '' : p.chatName === undefined ? 'a chat ' : `the chat “${p.chatName}” `}${p.answer === 'deny' ? 'may not' : 'may'} ${consentAct(p)}${p.answer === 'project' && p.kind !== 'secret' ? ', and so may the whole project from now on' : ''}`,
   'eventLog.conflict': (p: { project: string; into: string }) => `the carry into ${p.into} hit a conflict`,
   'eventLog.uncommitted': (p: { task: string; path: string }) => `the work is done but not committed, in ${p.path}`,
   'eventLog.unmerged': (p: { task: string; path: string }) => `the work is committed but not merged, in ${p.path}`,

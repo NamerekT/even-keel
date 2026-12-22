@@ -93,7 +93,7 @@ The `browser` package gives a session a browser with no window on the machine it
 - **On Linux it needs system libraries.** Where they are missing, the row names the command to run on that machine; it needs `sudo`. The Docker image has them.
 - **Your own addresses are free, foreign sites ask you.** The machine's own addresses, such as `localhost:3000`, open at once, and so do the sites you name under **The project's own sites** in the project's settings → **Sessions**. For any other site a card in the chat asks you first, and a button there that sends, pays, deletes, publishes or signs asks every time ([in the chat](chat.md#a-site-the-session-wants-to-open)). Even Keel's own page never opens there.
 - **Sign-ins are kept for the project** on that machine, so the next session is signed in already. A session sees only its own tabs.
-- **Passwords are hidden** from what the session reads, unless the page itself prints one as plain text and the session takes a picture of it. Use test accounts all the same: the session acts with whatever the browser is signed in to.
+- **Passwords are hidden** from what the session reads, unless the page itself prints one as plain text and the session takes a picture of it. A password you gave Even Keel as a secret the session types by its name, without seeing it, and only on addresses you allowed ([in the chat](chat.md#a-secret-the-session-asks-for)). Use test accounts all the same: the session acts with whatever the browser is signed in to.
 - The browser closes when its session ends, or after 15 minutes without use.
 
 ## What other agents get

@@ -8,6 +8,9 @@ export interface SiteRules {
 
 export const parsed = (raw: string): URL | undefined => (URL.canParse(raw) ? new URL(raw) : undefined)
 
+/** An origin of the web written as the browser writes it, scheme and port with it: what a kept secret is bound to. */
+export const isWebOrigin = (raw: unknown): raw is string => typeof raw === 'string' && /^https?:\/\//.test(raw) && parsed(raw)?.origin === raw
+
 /** The host as names are compared: no brackets, no dot at the end, an IPv4 address written as IPv6 as itself. */
 export function hostOf(url: URL): string {
   const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase()

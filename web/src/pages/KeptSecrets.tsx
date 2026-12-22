@@ -4,13 +4,15 @@ import { formatFullTime, formatStamp } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { Band } from '../ui/blocks.js'
+import { CloseIcon } from '../ui/icons.js'
 import { secretInput } from '../ui/secret.js'
 import { Tipped } from '../ui/Tipped.js'
 import './secretBanner.css'
 
 /**
  * The secrets sessions of the project were given (BTN-2075): a name, how long it lives, what it is for (BTN-2190),
- * when it was given, "Replace" and "Remove". The values never reach the page; a new one goes to the service and is not shown back.
+ * when it was given, the addresses a session's browser types it on, each taken off by its button (BTN-2210), "Replace"
+ * and "Remove". The values never reach the page; a new one goes to the service and is not shown back.
  */
 export function KeptSecrets({ project, secrets }: { project: string; secrets: readonly KeptSecretView[] }) {
   const { send, sending, failure } = useCommand()
@@ -88,6 +90,27 @@ export function KeptSecrets({ project, secrets }: { project: string; secrets: re
                 <button type="button" className="button button--small" disabled={sending} onClick={() => void send('secret/remove', { project, name: secret.name })}>
                   {words.remove}
                 </button>
+              </span>
+            )}
+            {secret.origins !== undefined && (
+              <span className="kept-secrets__origins">
+                <span className="kept-secrets__when">{words.typedOn}</span>
+                {secret.origins.map((origin) => (
+                  <span key={origin} className="kept-secrets__origin">
+                    <span>{origin}</span>
+                    <Tipped inline tip={words.unbindTip}>
+                      <button
+                        type="button"
+                        className="icon-button icon-button--dense"
+                        aria-label={words.unbind(origin)}
+                        disabled={sending}
+                        onClick={() => void send('secret/unbind', { project, name: secret.name, origin })}
+                      >
+                        <CloseIcon />
+                      </button>
+                    </Tipped>
+                  </span>
+                ))}
               </span>
             )}
           </li>

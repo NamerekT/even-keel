@@ -115,6 +115,63 @@ it('step 97 keeps what a secret is called and what it is for, none on the rows b
   }
 })
 
+it('step 100 keeps the addresses a secret may be typed on, none on the rows before it (BTN-2210)', { timeout: 120_000 }, async () => {
+  const frozen = await PGlite.create()
+  const made = await openDatabase(undefined, STEPS.slice(0, 98))
+  const upgraded = await PGlite.create()
+  try {
+    await frozen.exec(fixture(100))
+    expect(await databaseVersion(frozen)).toBe(100)
+    expect(await schemaOf(made)).toEqual(await schemaOf(frozen))
+    await readsWhole(frozen, 100, 100)
+    await insertRows(made, await rowsOf(frozen))
+    expect(await rowsOf(made)).toEqual(await rowsOf(frozen))
+    await upgraded.exec(fixture(99))
+    await upgraded.exec(STEPS[97]!)
+    expect(await schemaOf(upgraded)).toEqual(await schemaOf(made))
+    for (const step of STEPS.slice(98)) await Promise.all([frozen.exec(step), upgraded.exec(step)])
+    const origins = (kept: KeptSecrets) => kept.of(ABC).map((each) => [each.name, each.origins])
+    expect(origins(await KeptSecrets.load(frozen))).toEqual([
+      ['example-token', undefined],
+      ['mail-app-password', ['https://mail.example.com', 'http://127.0.0.1:3000']],
+      ['photos-api-key', undefined],
+    ])
+    expect(origins(await KeptSecrets.load(upgraded)).every(([, list]) => list === undefined)).toBe(true)
+  } finally {
+    await Promise.all([frozen.close(), made.close(), upgraded.close()])
+  }
+})
+
+it('a secret is typed only where a person allowed it: a replaced value keeps the addresses, a new secret of the name has none (BTN-2210)', async () => {
+  const db = await openDatabase(undefined)
+  try {
+    const kept = await KeptSecrets.load(db)
+    const at = '2026-12-10T08:00:00.000Z'
+    const [shop, mail] = ['https://shop.example.com', 'https://mail.example.com']
+    const both = async () => [kept.of(ABC), (await KeptSecrets.load(db)).of(ABC)].map((list) => list.find((each) => each.name === 'pw')?.origins)
+    await kept.put(ABC, 'pw', 'one', 'chat', 'chat-1', at)
+    await kept.put(ABC, 'key', 'two', 'project', null, at, { package: 'photos', key: 'PHOTOS_API_KEY' })
+    expect(kept.allowedOn(ABC, 'pw', shop)).toBe(false)
+    expect(await Promise.all([kept.bind(ABC, 'pw', shop), kept.bind(ABC, 'pw', mail)])).toEqual([true, true])
+    expect(await kept.bind(ABC, 'pw', shop)).toBe(true)
+    expect(await both()).toEqual([[shop, mail], [shop, mail]])
+    expect(await kept.bind(ABC, 'gone', shop)).toBe(false)
+    expect(await kept.bind(ABC, 'key', shop)).toBe(false)
+    expect(kept.allowedOn('other', 'pw', shop)).toBe(false)
+    await kept.carry('chat-1', 'chat-2')
+    await kept.replace(ABC, 'pw', 'three', '2026-12-11T08:00:00.000Z')
+    expect(await both()).toEqual([[shop, mail], [shop, mail]])
+    expect(await kept.unbind(ABC, 'pw', shop)).toBe(true)
+    expect(await kept.unbind(ABC, 'pw', shop)).toBe(false)
+    expect(kept.allowedOn(ABC, 'pw', shop)).toBe(false)
+    expect(kept.allowedOn(ABC, 'pw', mail)).toBe(true)
+    await kept.put(ABC, 'pw', 'four', 'chat', 'chat-2', at)
+    expect(await both()).toEqual([undefined, undefined])
+  } finally {
+    await db.close()
+  }
+})
+
 it("names a session the secrets within its reach, with a description that a replaced value keeps (BTN-2190)", async () => {
   const db = await openDatabase(undefined)
   try {

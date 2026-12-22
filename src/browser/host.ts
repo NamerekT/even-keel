@@ -12,6 +12,7 @@ import { killBrowser, RunningBrowsers } from './left.js'
 import type { TabChannel, TabInput, TabSink } from './live.js'
 import type { Motion, MotionAsk } from './motion.js'
 import { Patience } from './patience.js'
+import type { SecretAnswer } from './secret-answer.js'
 import type { SiteRules } from './sites.js'
 import type { Step } from './steps.js'
 import { addressOf, Tab, type Look, type Shot } from './tab.js'
@@ -59,6 +60,8 @@ export interface BrowsersDeps {
   risky: () => readonly string[]
   /** The chain runs without a person: a task's session is refused at once. */
   unattended: () => boolean
+  /** A kept secret for a tab to type on an origin (`docs/browser/secrets.md`): the hub's answer. */
+  secret: (owner: TabOwner, name: string, origin: string) => Promise<SecretAnswer>
   /** How long a call waits for a person (tests). */
   consentWaitMs?: number
   now?: () => number
@@ -351,10 +354,11 @@ export class Browsers {
     // Left by a browser that was killed; no other can use the profile, so they only stand in the way.
     for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(join(profile, name), { force: true })
     const context = await this.launch(profile, executable)
-    const { addresses, rules, risky, unattended } = this.deps
+    const { addresses, rules, risky, unattended, secret } = this.deps
+    const hidden = new Hidden()
     let gate: Gate
     try {
-      gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), words: risky, unattended, now: () => this.now() })
+      gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
     } catch (error) {
       // A browser nobody watches opens nothing.
       await within(context.close().catch(() => {}), CLOSE_MS)
@@ -366,7 +370,7 @@ export class Browsers {
     const browser: Running = {
       context,
       anchor: context.pages()[0],
-      hidden: new Hidden(),
+      hidden,
       gate,
       tabs: new Map(),
       pid,

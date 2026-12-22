@@ -3,12 +3,14 @@ import { sessionBase } from '../agent/env.js'
 import { Addresses } from '../browser/addresses.js'
 import { Browsers } from '../browser/host.js'
 import { DEFAULT_RISKY } from '../browser/risky.js'
+import { askSecret } from '../browser/secret-answer.js'
 import { BrowserMcp } from '../browser/server.js'
 import { CLAUDE } from '../claude/name.js'
-import { listenOf, type EvenKeelConfig } from '../config.js'
+import { listenOf, localUrlOf, type EvenKeelConfig } from '../config.js'
 import { hubUrlOf, MACHINES_PORT, machinesPortOf } from '../link/address.js'
 import { home as dataHome, root } from '../locations.js'
 import { Packages } from '../packages/service.js'
+import { mintRunKey } from '../secret-requests/run-key.js'
 import { trackerKeyRules } from '../tracker/adapters.js'
 import { installed } from '../updates/watcher.js'
 import type { MachineContext } from './machine-context.js'
@@ -43,6 +45,10 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
     // A hub of an earlier version sends none.
     risky: () => ctx.configStore.current.browserRisky ?? DEFAULT_RISKY,
     unattended: () => ctx.brief.unattended,
+    secret: ({ project, task, chat }, name, origin) => {
+      const signing = ctx.brief.runKey()
+      return askSecret(localUrlOf(ctx.listen), signing === undefined ? undefined : mintRunKey(signing, { project, task, chat }), name, origin)
+    },
   })
   return new Packages({
     // The hub's own machine follows Even Keel's own marketplace; a machine on the network (`planFirst`) the hub's installs (BTN-1689).

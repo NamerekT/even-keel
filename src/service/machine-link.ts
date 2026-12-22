@@ -30,6 +30,7 @@ import { JoinRequests } from '../link/join-requests.js'
 import { MachineNetwork } from './machine-network.js'
 import { sessionTranscripts } from './session-transcripts.js'
 import { BrowserConsents } from './consents.js'
+import { bindSecret } from './secret-requests.js'
 import { tabPlace } from './tab-place.js'
 import type { WatchedTab } from './tab-watches.js'
 import { historyReads } from './task-history.js'
@@ -184,7 +185,7 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
  * the local port runs behind `MachineRunner`, and the two talk through `HubEnd` and `MachineEnd` over a carrier that
  * is a call. Nothing is connected until `start`.
  */
-export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'runsOfProject' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'stats' | 'memory' | 'projectChats' | 'readerTasks' | 'runKeySecret'>, machine: MachineContext): Promise<LinkedMachine> {
+export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'runsOfProject' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'stats' | 'memory' | 'projectChats' | 'readerTasks' | 'runKeySecret' | 'keptSecrets' | 'stateChanged'>, machine: MachineContext): Promise<LinkedMachine> {
   const log = (line: string): void => console.log(line)
   const { machineDb } = ctx
   const memoryFolders = new MemoryFolders(ctx.db)
@@ -783,6 +784,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
         ctx.configStore.saveAllowedSite(project, site)
         log(`page: ${site} opens without a question for ${projectLabel(ctx.configStore.current, project)}`)
       },
+      bindSecret: (project, name, origin) => bindSecret(ctx, project, name, origin),
       chatName: (chat) => ctx.projectChats.refs().find((each) => each.id === chat)?.name ?? null,
       event: (draft) => ctx.eventLog.add(draft),
     }),

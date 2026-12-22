@@ -9,6 +9,8 @@ export interface BrowserConsentsDeps {
   answer: (machine: string, id: string, answer: ConsentAnswer) => Promise<void>
   /** The site opens for the project without a question from now on (`browser.allowed`). */
   allowSite: (project: string, site: string) => void
+  /** The kept secret may be typed on the origin from now on (BTN-2210); throws when there is no such secret any more. */
+  bindSecret: (project: string, name: string, origin: string) => Promise<void>
   chatName: (chat: string) => string | null
   event: (draft: EventDraft) => void
 }
@@ -26,7 +28,11 @@ export class BrowserConsents {
     for (const [machine, cards] of this.deps.machines()) {
       const card = cards.find((each) => each.id === id)
       if (card === undefined) continue
-      if (answer === 'project') {
+      if (card.kind === 'secret') {
+        // Bound before the machine goes on: it asks the hub for the value again.
+        if (answer === 'once') throw fail('request.required', { field: 'answer' })
+        if (answer === 'project') await this.deps.bindSecret(card.project, card.secret ?? '', card.origin ?? '')
+      } else if (answer === 'project') {
         if (card.kind !== 'open') throw fail('request.required', { field: 'answer' })
         this.deps.allowSite(card.project, card.site)
       }

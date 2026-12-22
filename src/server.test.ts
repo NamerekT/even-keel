@@ -680,13 +680,16 @@ describe('Even Keel HTTP server', () => {
     expect(await (await post('/api/secret/give', { id: 'r1', values: { photos: 'photo-key-secret', login: '' }, forProject: true })).text()).not.toContain('photo-key-secret')
     await post('/api/secret/decline', { id: 'r2' })
     expect(await (await post('/api/secret/replace', { project: 'ABC', name: 'photos', value: 'new-secret' })).text()).not.toContain('new-secret')
+    await post('/api/secret/unbind', { project: 'ABC', name: 'photos', origin: 'https://photos.example.com' })
     await post('/api/secret/remove', { project: 'ABC', name: 'photos' })
     expect(calls).toEqual([
       ['askedGive', 'r1', { photos: 'photo-key-secret' }, true],
       ['askedDecline', 'r2'],
       ['askedReplace', 'ABC', 'photos', 'new-secret'],
+      ['askedUnbind', 'ABC', 'photos', 'https://photos.example.com'],
       ['askedRemove', 'ABC', 'photos'],
     ])
+    expect((await post('/api/secret/unbind', { project: 'ABC', name: 'photos' })).status).toBe(400)
     expect((await post('/api/secret/give', { id: 'r1' })).status).toBe(400)
     expect((await post('/api/secret/give', { id: 'r1', values: { photos: 5 } })).status).toBe(400)
     expect((await post('/api/secret/remove', { project: 'ABC' })).status).toBe(400)

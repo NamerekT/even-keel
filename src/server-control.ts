@@ -328,6 +328,8 @@ export interface AskedSecretsControl {
   decline(id: string): void
   replace(project: string, name: string, value: string): Promise<void>
   remove(project: string, name: string): Promise<void>
+  /** The secret is no longer typed on the origin without a question (BTN-2210). */
+  unbind(project: string, name: string, origin: string): Promise<void>
 }
 
 /** What the sessions' browsers wait for a person's yes to (BTN-2209): the chat's banner answers a card. */

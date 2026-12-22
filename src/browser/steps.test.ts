@@ -36,6 +36,15 @@ describe('stepsOf', () => {
     ])
   })
 
+  it('takes the name of a kept secret instead of a text, only to type it', () => {
+    expect(stepsOf([{ do: 'type', on: '#pw', secret: ' shop-password ' }])).toEqual([{ do: 'type', on: '#pw', secret: 'shop-password' }])
+    expect(stepsOf([{ do: 'type', on: '#pw', text: '', secret: 'shop-password' }])).toEqual([{ do: 'type', on: '#pw', secret: 'shop-password' }])
+    expect(() => stepsOf([{ do: 'type', on: '#pw', text: 'a', secret: 'b' }])).toThrow('step 1: type takes text or secret, not both; nothing was done')
+    expect(() => stepsOf([{ do: 'type', on: '#pw', secret: 'my secret' }])).toThrow('secret is the name of a kept secret')
+    expect(() => stepsOf([{ do: 'select', on: '#pw', secret: 'b' }])).toThrow('select takes no secret')
+    expect(stepName({ do: 'type', on: '#pw', secret: 'shop-password' })).toBe('type the secret shop-password in #pw')
+  })
+
   it('reads a list sent as text and a single step', () => {
     expect(stepsOf('[{"do":"reload"}]')).toEqual([{ do: 'reload' }])
     expect(stepsOf({ do: 'reload' })).toEqual([{ do: 'reload' }])

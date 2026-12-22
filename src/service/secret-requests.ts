@@ -1,3 +1,4 @@
+import { isWebOrigin } from '../browser/sites.js'
 import { fail } from '../notice/notice.js'
 import type { AskedSecretsControl } from '../server-control.js'
 import { SecretRequests } from '../secret-requests/requests.js'
@@ -45,7 +46,20 @@ export function askedSecretsControl(ctx: SecretsContext & Pick<ServiceContext, '
       console.log(`page: the secret ${name} of ${label(project)} is removed`)
       ctx.stateChanged()
     },
+    unbind: async (project, name, origin) => {
+      if (!(await ctx.keptSecrets.unbind(project, name, origin))) return
+      console.log(`page: the secret ${name} of ${label(project)} is no longer typed on ${origin}`)
+      ctx.stateChanged()
+    },
   }
+}
+
+/** The person's yes to a tab that is to type the secret on the origin (BTN-2210, `docs/browser/secrets.md`). */
+export async function bindSecret(ctx: Pick<ServiceContext, 'configStore' | 'keptSecrets' | 'stateChanged'>, project: string, name: string, origin: string): Promise<void> {
+  if (!isWebOrigin(origin)) throw fail('request.required', { field: 'origin' })
+  if (!(await ctx.keptSecrets.bind(project, name, origin))) throw fail('askedSecret.unknown', { name })
+  console.log(`page: the secret ${name} of ${projectLabel(ctx.configStore.current, project)} may be typed on ${origin}`)
+  ctx.stateChanged()
 }
 
 type EndContext = Pick<ServiceContext, 'keptSecrets' | 'secretRequests' | 'stateChanged'>

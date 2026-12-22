@@ -12,6 +12,8 @@ export type Scroll = (typeof SCROLLS)[number]
 export type Step =
   | { do: 'click' | 'hover'; on: string }
   | { do: 'type' | 'select'; on: string; text: string }
+  /** `secret` — the name of a kept secret: its value never comes back to the session. */
+  | { do: 'type'; on: string; secret: string }
   | { do: 'press'; on?: string; key: string }
   | { do: 'scroll'; on: string }
   | { do: 'scroll'; to: Scroll }
@@ -19,6 +21,8 @@ export type Step =
   | { do: 'back' | 'reload' }
 
 const REF = /^(?:f\d+)?e\d+$/
+/** As `secret_request` takes it. */
+const SECRET_NAME = /^[A-Za-z0-9._-]{1,64}$/
 
 /** Whether `on` is a ref of the list and not a selector. */
 export const isRef = (on: string) => REF.test(on)
@@ -29,6 +33,7 @@ export const STEP_SCHEMA = {
     do: { type: 'string', enum: [...ACTIONS] },
     on: { type: 'string', description: 'the element: a ref of the list (e12) or a CSS or text= selector' },
     text: { type: 'string', description: 'type: replaces what the field holds; select: the option; press: the key, as Enter or Control+a; wait: the text to appear; scroll without on: down, up, top or bottom' },
+    secret: { type: 'string', description: 'type, instead of text: the name of a kept secret' },
     gone: { type: 'string', description: 'wait: the text to disappear' },
     url: { type: 'string', description: 'wait: a part of the address to come' },
     ms: { type: 'integer', description: `wait: the longest wait, ${WAIT_MS} by default, ${MAX_WAIT_MS} at most; alone — just this pause` },
@@ -70,6 +75,7 @@ function stepOf(raw: unknown, number: number): Step {
   }
   const action = ACTIONS.find((each) => each === step.do)
   const on = field('on')?.trim()
+  const secret = field('secret')?.trim()
   switch (action) {
     case 'click':
     case 'hover':
@@ -77,6 +83,13 @@ function stepOf(raw: unknown, number: number): Step {
     case 'type':
     case 'select':
       if (on === undefined || on === '') throw wrong(`${action} needs on`)
+      if (secret !== undefined && secret !== '') {
+        if (action !== 'type') throw wrong(`${action} takes no secret`)
+        if ((field('text') ?? '') !== '') throw wrong('type takes text or secret, not both')
+        // Not repeated: it may be a password put there by mistake.
+        if (!SECRET_NAME.test(secret)) throw wrong('secret is the name of a kept secret: letters, digits, dots, dashes and underscores')
+        return { do: action, on, secret }
+      }
       return { do: action, on, text: needed('text') }
     case 'press':
       return { do: action, key: needed('text'), ...(on !== undefined && on !== '' && { on }) }
@@ -116,6 +129,7 @@ export function stepName(step: Step): string {
     const [kind, value] = Object.entries(step.for)[0]!
     return `wait for ${kind} ${JSON.stringify(value)}`
   }
+  if ('secret' in step) return `type the secret ${step.secret} in ${step.on}`
   if ('on' in step && step.on !== undefined) return `${step.do} ${step.on}`
   return 'to' in step ? `scroll ${step.to}` : step.do
 }

@@ -131,6 +131,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       decline: record('askedDecline'),
       replace: async (project, name, value) => record('askedReplace')(project, name, value),
       remove: async (project, name) => record('askedRemove')(project, name),
+      unbind: async (project, name, origin) => record('askedUnbind')(project, name, origin),
     },
     tally: { set: async (mode, server) => record('tally')(mode, server) },
     launches: () => [{ task: 'ABC-1' }],

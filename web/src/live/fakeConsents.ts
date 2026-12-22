@@ -5,8 +5,8 @@ import { waitingChatId } from './fakeChats.js'
 const PROJECT = 'ABC'
 
 /**
- * `?consent=open|press|send|long` (BTN-2209): what a session's browser waits for a yes to, over ABC-5's field and the
- * waiting chat's; `long` — a button and an address as long as they come.
+ * `?consent=open|press|send|long|secret` (BTN-2209): what a session's browser waits for a yes to, over ABC-5's field and
+ * the waiting chat's; `long` — a button and an address as long as they come; `secret` — a kept secret to type (BTN-2210).
  */
 export function withConsents(state: EvenKeelState, mode: string | null): EvenKeelState {
   const base = { project: PROJECT, tab: 'main', site: 'docs.example.com', address: 'https://docs.example.com/guide/install', since: new Date(Date.now() - 40_000).toISOString() }
@@ -17,7 +17,9 @@ export function withConsents(state: EvenKeelState, mode: string | null): EvenKee
         ? { ...base, kind: 'send', site: 'forms.example.com', method: 'POST', address: 'https://forms.example.com/api/requests' }
         : mode === 'long'
           ? { ...base, kind: 'press', site: 'customer-portal.staging.shop.example.com', label: 'Delete the workspace, all of its members and every invoice of the last twelve months', address: `https://customer-portal.staging.shop.example.com/${'workspaces/'.repeat(9)}settings`, tab: 'a-tab-with-a-rather-long-name' }
-          : { ...base, kind: 'open' }
+          : mode === 'secret'
+            ? { ...base, kind: 'secret', site: 'shop.example.com:8443', secret: 'SHOP_PASSWORD', origin: 'https://shop.example.com:8443', address: 'https://shop.example.com:8443/login' }
+            : { ...base, kind: 'open' }
   return {
     ...state,
     browserConsents: [

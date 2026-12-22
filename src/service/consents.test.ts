@@ -32,6 +32,10 @@ describe('BrowserConsents', () => {
         calls.push(['answer', machine, id, answer])
       },
       allowSite: (project, site) => void calls.push(['allow', project, site]),
+      bindSecret: async (project, name, origin) => {
+        if (name === 'gone') throw new Error('no such secret')
+        calls.push(['bind', project, name, origin])
+      },
       chatName: (chat) => (chat === 'chat-1b425b210792' ? 'Photos' : null),
       event: (draft) => void calls.push(['event', draft]),
     }
@@ -58,6 +62,38 @@ describe('BrowserConsents', () => {
     await consents.answer('c1', 'project')
     expect(calls.map(([name]) => name)).toEqual(['allow', 'answer', 'event'])
     expect(calls[0]).toEqual(['allow', 'p1', 'example.com'])
+  })
+
+  describe('a kept secret (BTN-2210)', () => {
+    const secret = (name: string) => card('c3', { kind: 'secret', secret: name, site: 'example.com:8443', origin: 'https://example.com:8443' })
+
+    it('is bound to the address before the machine asks for its value again', async () => {
+      machines = [['away', [secret('shop')]]]
+      await consents.answer('c3', 'project')
+      expect(calls).toEqual([
+        ['bind', 'p1', 'shop', 'https://example.com:8443'],
+        ['answer', 'away', 'c3', 'project'],
+        ['event', {
+          level: 'info',
+          notice: { code: 'eventLog.consentAnswered', params: { task: 'ABC-1', kind: 'secret', site: 'https://example.com:8443', secret: 'shop', answer: 'project' } },
+          place: { view: 'ask', project: 'p1', task: 'ABC-1' },
+        }],
+      ])
+    })
+
+    it('is bound by no refusal, nor allowed for one time', async () => {
+      machines = [['away', [secret('shop')]]]
+      await expect(consents.answer('c3', 'once')).rejects.toThrow()
+      expect(calls).toEqual([])
+      await consents.answer('c3', 'deny')
+      expect(calls.map(([name]) => name)).toEqual(['answer', 'event'])
+    })
+
+    it('that is gone by now leaves the card waiting', async () => {
+      machines = [['away', [secret('gone')]]]
+      await expect(consents.answer('c3', 'project')).rejects.toThrow('no such secret')
+      expect(calls).toEqual([])
+    })
   })
 
   it('never turns a yes to a press or a send into a site of the project', async () => {

@@ -1,6 +1,6 @@
 # The browser of the sessions (BTN-2207, `src/browser/`)
 
-The `browser` package gives a session a headless Chromium on its own machine and eight tools to open a page, act on it, read what changed and see how it looks and moves. On Even Keel's page a person sees what keeps the browser from starting, and the cards of what it waits for their yes to: foreign sites and risky presses ([browser/consent.md](browser/consent.md)). How a person's page gets a tab's live picture and types into it: [browser/live.md](browser/live.md). A movement as a sheet of frames and one address in many cases: [browser/motion.md](browser/motion.md).
+The `browser` package gives a session a headless Chromium on its own machine and eight tools to open a page, act on it, read what changed and see how it looks and moves. On Even Keel's page a person sees what keeps the browser from starting, and the cards of what it waits for their yes to: foreign sites and risky presses ([browser/consent.md](browser/consent.md)). How a person's page gets a tab's live picture and types into it: [browser/live.md](browser/live.md). A movement as a sheet of frames and one address in many cases: [browser/motion.md](browser/motion.md). A kept secret typed by its name: [browser/secrets.md](browser/secrets.md).
 
 ## Why
 
@@ -16,7 +16,7 @@ One scenario on 2026-12-22, Linux, `playwright-core` 1.64.1: a page with a menu 
 | these tools, a step a call | 8 | 4,440 |
 | these tools, all the steps in one `tab_act` | 2 | 3,676 |
 
-The list of the opened page is 3,459 characters of it, against 12,122 of the tree; the answer to the whole batch is 217. The descriptions of the eight tools are 5,381 characters, 1,969 of them for `tab_motion` and `tab_grid`. The tree of the fourth step held the typed password.
+The list of the opened page is 3,459 characters of it, against 12,122 of the tree; the answer to the whole batch is 217. The descriptions of the eight tools are 5,638 characters, 1,966 of them for `tab_motion` and `tab_grid`. The tree of the fourth step held the typed password.
 
 ## The package
 
@@ -80,7 +80,7 @@ Seen on 2026-12-22 in an image of this build, as its user `node`: the engine dow
 - A frame that did not answer in time leaves the reading *blind*: the values of all its text fields are hidden then.
 - A picture draws a marked field as dots. **A password the page itself prints as plain text is in the picture**: text can be hidden, pixels cannot.
 - What a step types is never repeated, neither in an answer nor in the log: a failure is told in words of our own (`reasonOf`), since the library's message holds the typed text.
-- The session that types a password knows it all the same: it came through the model.
+- The session that types a password as `text` knows it all the same: it came through the model. A kept secret typed by its name did not ([browser/secrets.md](browser/secrets.md)), and a page that shows one in plain text gives no picture at all.
 
 ## Tests
 

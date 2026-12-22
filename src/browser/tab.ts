@@ -2,7 +2,7 @@ import type { CDPSession, Frame, Locator, Page, Request } from 'playwright-core'
 import { BrowserRefused } from './engine.js'
 import { NO_GATE, type Guard, type Pressed } from './gate.js'
 import type { Hidden } from './hidden.js'
-import { CLICKED, COLLECT, COVER, coverLive, coverStyle, focused, hasText, keyed, quiet, scrollPage, SIDEWAYS, UNCOVER, UNCOVER_LIVE, type Collected, type Sideways } from './in-page.js'
+import { CLICKED, COLLECT, COVER, coverLive, coverStyle, FIELD_ORIGIN, focused, hasText, IS_FIELD, keyed, quiet, scrollPage, SHOWN, SIDEWAYS, TYPE_SECRET, UNCOVER, UNCOVER_LIVE, type Collected, type Sideways } from './in-page.js'
 import { motionOf, type Motion, type MotionAsk } from './motion.js'
 import { changesOf, linesOf, listed, parseSnapshot, partOf, type AriaNode, type PageLine } from './snapshot.js'
 import { isRef, reasonOf, stepName, type Step } from './steps.js'
@@ -48,7 +48,16 @@ export interface Shot {
 }
 
 /** The library calls only a function with the element: a text that is one it would only read. */
-const pressedOf = (element: Locator, source: string, timeout: number): Promise<Pressed> => element.evaluate(new Function(`return ${source}`)() as (element: unknown) => Pressed, undefined, { timeout })
+const functionOf = <T>(source: string) => new Function(`return ${source}`)() as (element: unknown, arg?: unknown) => T
+const pressedOf = (element: Locator, source: string, timeout: number): Promise<Pressed> => element.evaluate(functionOf<Pressed>(source), undefined, { timeout })
+
+/** What `TYPE_SECRET` says when it typed nothing. */
+const NOT_TYPED: Record<string, string> = {
+  moved: 'the page changed meanwhile and nothing was typed: look at it again',
+  'no field': 'the element is no text field',
+  closed: 'the element is not editable',
+  'not taken': 'the field does not take this value: its kind is another, or the value has a line break',
+}
 
 /** The address a session named; only pages of the web, `file://` is a matter of its own (BTN-2211). */
 export function addressOf(raw: string): string {
@@ -66,6 +75,14 @@ export function addressOf(raw: string): string {
   return url.href
 }
 
+function originOf(url: string): string {
+  try {
+    return new URL(url).origin
+  } catch {
+    return 'null'
+  }
+}
+
 /** One tab of a session: the page, what the session has seen of it, and what has gone wrong in it since. */
 export class Tab {
   usedAt = Date.now()
@@ -76,6 +93,8 @@ export class Tab {
   private readonly errors = new Map<string, number>()
   private readonly notes: string[] = []
   private readonly running = new Set<Request>()
+  /** The secrets the steps typed since the last answer, in words. */
+  private readonly typed: string[] = []
   private blind = false
   /** The document came since the session last saw the page: its changes are the whole of it. */
   private fresh = false
@@ -190,9 +209,10 @@ export class Tab {
   async act(steps: Step[]): Promise<{ text: string; failed: boolean }> {
     await this.free()
     if (this.seen === undefined) await this.remember()
+    this.typed.length = 0
     const stopped = await this.run(steps)
     const text = await this.changes()
-    return { text: stopped === undefined ? text : `${this.hidden.scrub(stopped)}\n${text}`, failed: stopped !== undefined }
+    return { text: [...(stopped === undefined ? [] : [this.hidden.scrub(stopped)]), ...this.typed, text].join('\n'), failed: stopped !== undefined }
   }
 
   /** The steps in order; why it stopped, not yet scrubbed, when one of them failed. */
@@ -231,6 +251,7 @@ export class Tab {
     const deadline = Date.now() + this.limits.actMs - this.guard.heldMs()
     const left = () => Math.max(deadline + this.guard.heldMs() - Date.now(), 1)
     try {
+      await this.unseen()
       const { picture, text } = await motionOf(
         {
           page: this.page,
@@ -253,6 +274,7 @@ export class Tab {
         ask,
       )
       await this.collect()
+      if (picture !== undefined) await this.unseen()
       this.late()
       return { picture, text: this.hidden.scrub([text, ...this.told()].join('\n')) }
     } catch (error) {
@@ -273,6 +295,21 @@ export class Tab {
   async shot(options: { on?: string; full?: boolean }): Promise<Shot> {
     await this.free()
     await this.collect()
+    await this.unseen()
+    const shot = await this.picture(options)
+    // The page may have come to show it while the picture was taken.
+    await this.unseen()
+    return shot
+  }
+
+  /** Refuses a picture of a page that shows a kept secret: the text of an answer is scrubbed, a picture cannot be. */
+  private async unseen(): Promise<void> {
+    if (!this.hidden.keeps) return
+    const shown = await Promise.all(this.page.frames().map((frame) => within(frame.evaluate(SHOWN).then(String, () => ''), FRAME_MS)))
+    if (shown.some((text) => text === undefined || this.hidden.shows(text))) throw new BrowserRefused('the page shows a kept secret, so there is no picture of it: read it with tab_look, where the secret is hidden')
+  }
+
+  private async picture(options: { on?: string; full?: boolean }): Promise<Shot> {
     const frames = this.page.frames()
     await Promise.all(frames.map((frame) => within(frame.evaluate(COVER).catch(() => {}), FRAME_MS)))
     const common = { type: 'jpeg' as const, quality: 80, style: coverStyle(this.blind), timeout: this.limits.snapshotMs }
@@ -331,6 +368,7 @@ export class Tab {
       case 'hover':
         return (await this.element(step.on)).hover({ timeout })
       case 'type': {
+        if ('secret' in step) return this.secret(step, timeout)
         const element = await this.element(step.on)
         this.guard.begin()
         return this.through(element.fill(step.text, { timeout }))
@@ -359,6 +397,25 @@ export class Tab {
       case 'wait':
         return this.wait({ ...step, ms: Math.min(step.ms, left) })
     }
+  }
+
+  /**
+   * Types a kept secret by its name (BTN-2210, `docs/browser/secrets.md`). The element is held as it is now, with its
+   * document: a page that goes elsewhere meanwhile, or gives the focus to another field, gets nothing.
+   */
+  private async secret(step: { on: string; secret: string }, timeout: number): Promise<void> {
+    const handle = await (await this.element(step.on)).elementHandle({ timeout })
+    if (!(await handle.evaluate(functionOf<boolean>(IS_FIELD)))) throw new BrowserRefused(NOT_TYPED['no field']!)
+    await handle.waitForElementState('editable', { timeout })
+    const origin = await handle.evaluate(functionOf<string>(FIELD_ORIGIN))
+    if (!/^https?:/.test(origin)) throw new BrowserRefused('the field is in a frame that has no address of its own: a secret is typed only on a known one')
+    this.guard.begin()
+    const value = await this.guard.secret(step.secret, origin, originOf(this.page.url()) !== origin)
+    this.hidden.keep(value)
+    const said = await within(handle.evaluate(functionOf<string | null>(TYPE_SECRET), { origin, value }).catch(() => 'moved'), timeout)
+    if (said === undefined) throw new BrowserRefused('the page does not answer: look whether the secret was typed')
+    if (said !== null) throw new BrowserRefused(this.closed ? 'the tab is closed' : NOT_TYPED[said] ?? NOT_TYPED.moved!)
+    this.typed.push(`typed the secret ${step.secret} on ${origin}`)
   }
 
   /** The yes for the button a key presses: the element's own, or that of the focused element of whichever frame has it. */

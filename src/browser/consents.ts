@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { fail } from '../notice/notice.js'
 
-/** `once` — this step, or this site in this tab until it closes; `project` — the site opens for the project from now on. */
+/** `once` — this step, or this site in this tab until it closes; `project` — the site opens, or the secret is typed there, for the project from now on. */
 export type ConsentAnswer = 'once' | 'project' | 'deny'
 export const CONSENT_ANSWERS: readonly ConsentAnswer[] = ['once', 'project', 'deny']
 
@@ -13,8 +13,14 @@ export interface ConsentCard {
   chat: string | null
   tab: string
   site: string
-  /** `open` — a site not the project's; `press` — a button that says what it does; `send` — a request the press made. */
-  kind: 'open' | 'press' | 'send'
+  /**
+   * `open` — a site not the project's; `press` — a button that says what it does; `send` — a request the press made;
+   * `secret` — a kept secret to type (BTN-2210), allowed for good or not at all.
+   */
+  kind: 'open' | 'press' | 'send' | 'secret'
+  /** The name of the secret, and the whole origin it is to be typed on: the yes binds one to the other. */
+  secret?: string
+  origin?: string
   /** What is written on the button, where it is known. */
   label?: string
   /** The method of a request that sends: `POST`. */

@@ -48,7 +48,9 @@ An allowed site (`browser.allowed`) only opens without a question; presses and s
 | Allow for the project | the site joins `browser.allowed` | not offered |
 | Decline | the session is told | the session is told |
 
-**The way there.** `Consents` (`src/browser/consents.ts`) keeps the cards of a machine in memory. They go up in the facts section `consents` ([pool.md](../machines/pool.md)); `BrowserConsents` (`src/service/consents.ts`) puts those of every machine into the state as `browserConsents`. The page answers with `consent/answer {id, answer}`; the hub writes an allowed site first, then calls `browser.consent` on the machine. A card of a machine off the link stays on the page, and an answer to it fails with `machines.offline`.
+A fourth kind, `secret`, asks to type a kept secret on an address and has only Allow, for good, and Decline: [secrets.md](secrets.md). It asks on the project's own sites too.
+
+**The way there.** `Consents` (`src/browser/consents.ts`) keeps the cards of a machine in memory. They go up in the facts section `consents` ([pool.md](../machines/pool.md)); `BrowserConsents` (`src/service/consents.ts`) puts those of every machine into the state as `browserConsents`. The page answers with `consent/answer {id, answer}`; the hub writes an allowed site or a secret's address first, then calls `browser.consent` on the machine. A card of a machine off the link stays on the page, and an answer to it fails with `machines.offline`.
 
 The event log has an entry for the card and one for the decision ([event-log.md](../web/event-log.md)); the channels get the card as an `ask` ([notify.md](../notify.md)).
 
@@ -71,4 +73,4 @@ Every answer with a page's text opens with a line that says so, and the tools' d
 
 ## Tests
 
-`gate.test.ts` runs the gate on the real headless shell and two local sites, one foreign by its port; `addresses.test.ts` and `risky.test.ts` cover the places and the words, `src/service/consents.test.ts` the hub's side. The card on fake data: `?consent=open|press|send|long`.
+`gate.test.ts` runs the gate on the real headless shell and two local sites, one foreign by its port; `addresses.test.ts` and `risky.test.ts` cover the places and the words, `src/service/consents.test.ts` the hub's side. The card on fake data: `?consent=open|press|send|long|secret`.

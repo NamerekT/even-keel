@@ -1,8 +1,9 @@
 import type { BrowserContext, CDPSession, Page } from 'playwright-core'
 import type { Addresses } from './addresses.js'
-import type { Consents } from './consents.js'
+import type { ConsentCard, Consents } from './consents.js'
 import { BrowserRefused } from './engine.js'
 import { isRisky, isSending } from './risky.js'
+import type { SecretAnswer } from './secret-answer.js'
 import { covers, siteOf, type SiteRules } from './sites.js'
 
 /** What a press starts may come this long after its step. */
@@ -28,6 +29,10 @@ export interface GateDeps {
   words: () => readonly string[]
   unattended: () => boolean
   now: () => number
+  /** Asks the hub for a kept secret to type on `origin`; read anew each time, nothing of it stays here. */
+  secret: (owner: TabOwner, name: string, origin: string) => Promise<SecretAnswer>
+  /** Takes the passwords out of what a card shows: the page writes its own buttons and addresses. */
+  scrub: (text: string) => string
 }
 
 /** What a step is about to press: every name the element has, and the address of its document. */
@@ -35,6 +40,9 @@ export interface Pressed {
   names: string[]
   url: string
 }
+
+/** What a card says beside its kind and its address. */
+type More = Pick<ConsentCard, 'label' | 'method' | 'secret' | 'origin'>
 
 /** The gate as a tab sees it. */
 export interface Guard {
@@ -52,6 +60,8 @@ export interface Guard {
   settled(): void
   /** Waits for the yes a button needs; refused — `BrowserRefused`. */
   press(pressed: Pressed): Promise<void>
+  /** The value of a kept secret to type on `origin`, once a person has allowed it there; `framed` — in a frame of another site. Refused — `BrowserRefused`. */
+  secret(name: string, origin: string, framed: boolean): Promise<string>
   /** Why something of the tab was not let through since the last ask. */
   refusal(): string | undefined
   /** A person clicked or typed in the tab. */
@@ -70,6 +80,7 @@ export const NO_GATE: Guard = {
   begin: () => {},
   settled: () => {},
   press: async () => {},
+  secret: async () => Promise.reject(new BrowserRefused('no secret is kept here')),
   refusal: () => undefined,
   person: () => {},
   close: () => {},
@@ -155,6 +166,10 @@ export class GateTab implements Guard {
 
   press(pressed: Pressed): Promise<void> {
     return this.gate.press(this, pressed)
+  }
+
+  secret(name: string, origin: string, framed: boolean): Promise<string> {
+    return this.gate.secret(this, name, origin, framed)
   }
 
   refusal(): string | undefined {
@@ -276,6 +291,21 @@ export class Gate {
     if (!allowed) throw new BrowserRefused(tab.refusal() ?? 'the tab is closed')
   }
 
+  /** The hub holds what is allowed where: a yes binds the secret there, and the value is asked for again. */
+  async secret(tab: GateTab, name: string, origin: string, framed: boolean): Promise<string> {
+    const get = () => this.deps.secret(tab.owner, name, origin)
+    let said = await get()
+    if (said.kind === 'unbound') {
+      if (framed) throw new BrowserRefused(`the field is in a frame of ${origin}, another site than the page, and the secret ${name} is not allowed there: open the frame's address in a tab of its own to ask for it`)
+      if (!(await this.ask(tab, 'secret', origin, { secret: name, origin }))) throw new BrowserRefused(tab.refusal() ?? 'the tab is closed')
+      said = await get()
+    }
+    if (said.kind === 'value') return said.value
+    if (said.kind === 'away') throw new BrowserRefused(said.why)
+    if (said.kind === 'unbound') throw new BrowserRefused(`the secret ${name} is not allowed on ${origin}: it was changed meanwhile, do the step again`)
+    throw new BrowserRefused(`there is no secret ${name} this session may type: ask the user for it with secret_request of the secrets package, never in the chat (a package's own key is not typed)`)
+  }
+
   private async bind(tab: GateTab, page: Page): Promise<void> {
     try {
       const session = await page.context().newCDPSession(page)
@@ -347,9 +377,9 @@ export class Gate {
   }
 
   /** Asks the person once for all that waits for the same answer. */
-  private ask(tab: GateTab, kind: 'open' | 'press' | 'send', url: string, more: { label?: string; method?: string }): Promise<boolean> {
+  private ask(tab: GateTab, kind: ConsentCard['kind'], url: string, more: More): Promise<boolean> {
     const site = siteOf(url)
-    const key = `${kind}|${site}`
+    const key = more.secret === undefined ? `${kind}|${site}` : `${kind}|${more.origin}|${more.secret}`
     const asked = tab.asking.get(key)
     if (asked !== undefined) return asked
     const mine = this.answered(tab, kind, site, url, more).finally(() => tab.asking.delete(key))
@@ -357,8 +387,10 @@ export class Gate {
     return mine
   }
 
-  private async answered(tab: GateTab, kind: 'open' | 'press' | 'send', site: string, url: string, more: { label?: string; method?: string }): Promise<boolean> {
-    const what = kind === 'open' ? `opening ${site}` : kind === 'press' ? `pressing ${JSON.stringify(more.label)} on ${site}` : `sending to ${site}`
+  private async answered(tab: GateTab, kind: ConsentCard['kind'], site: string, url: string, given: More): Promise<boolean> {
+    const more = { ...given, ...(given.label !== undefined && { label: this.deps.scrub(given.label) }) }
+    const what =
+      kind === 'secret' ? `typing the secret ${more.secret} on ${more.origin}` : kind === 'open' ? `opening ${site}` : kind === 'press' ? `pressing ${JSON.stringify(more.label)} on ${site}` : `sending to ${site}`
     if (tab.closed) return false
     if (tab.owner.task !== null && this.deps.unattended()) {
       tab.refuse(`${what} needs a person's yes, and the chain runs unattended: go on without it and name it in your report`)
@@ -369,7 +401,7 @@ export class Gate {
       return false
     }
     const { project, task, chat, name } = tab.owner
-    const { id, answer } = this.deps.consents.ask({ project, task, chat, tab: name, site, kind, address: addressOf(url), ...more })
+    const { id, answer } = this.deps.consents.ask({ project, task, chat, tab: name, site, kind, address: addressOf(this.deps.scrub(url)), ...more })
     tab.cards.add(id)
     tab.hold()
     const said = await answer

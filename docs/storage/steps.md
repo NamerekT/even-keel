@@ -85,6 +85,8 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 
 - **Step 97** (BTN-2190): `asked_secrets.label` and `service`, what the session called the secret and the service it is for (`docs/sessions/secrets.md`, "Kept already"); null on a secret given before the step. Sample `database-v97/`: the task's secret of 93 with both, the chat's with a service alone, the project's with neither. Test `database-asked-secrets.test.ts`.
 
+- **Step 100** (BTN-2210): `asked_secrets.origins`, a JSON list of the origins a person let a session's browser type the secret on (`docs/browser/secrets.md`); `[]` on a secret given before the step. Sample `database-v100/`: the task's secret of 93 with two addresses. Test `database-asked-secrets.test.ts`.
+
 ### Whose an attachment is
 
 - **Step 98** (BTN-2205): `builtin_files.by_session`, true on a file a session attached to a built-in task: only these count toward the task's ceiling (`docs/trackers/builtin.md`, "The ceiling of a task"); false on every file from before the step. Sample `database-v98/`: ABC-1 with a file of each kind. Test `database-files.test.ts`.

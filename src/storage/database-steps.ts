@@ -547,4 +547,9 @@ export const STEPS: readonly string[] = [
   alter table builtin_labels add column by_session boolean not null default false;
   alter table builtin_history add column label_id text;
   `,
+  // Where a kept secret may be typed by a session's browser (BTN-2210, `docs/browser/secrets.md`): a JSON list of the
+  // origins a person allowed. None on a secret given before.
+  `
+  alter table asked_secrets add column origins text not null default '[]';
+  `,
 ]

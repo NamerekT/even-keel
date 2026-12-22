@@ -39,7 +39,22 @@ describe('the launch key (BTN-2077)', () => {
 })
 
 describe("the hub's answer to ek-secret (BTN-2077)", () => {
-  const kept = { valueFor: vi.fn(async (owner: { task: string | null }, name: string) => (owner.task === 'ABC-7' && name === 'api-key' ? 'v4lue' : undefined)) }
+  const kept = { valueFor: vi.fn(async (owner: { task: string | null }, name: string) => (owner.task === 'ABC-7' && name === 'api-key' ? 'v4lue' : undefined)), allowedOn: (project: string, name: string, origin: string) => project === P && name === 'api-key' && origin === 'https://shop.example.com' }
+
+  it("gives a session's browser the value only for an address a person allowed, and says which (BTN-2210)", async () => {
+    const used = vi.fn()
+    const ask = (body: object) => useSecret({ secret, kept, used }, { key: mintRunKey(secret, task), name: 'api-key', ...body })
+    expect(await ask({ origin: 'https://shop.example.com' })).toEqual({ status: 200, body: { value: 'v4lue', origin: 'https://shop.example.com' } })
+    expect(used.mock.calls).toEqual([[task, 'api-key', 'https://shop.example.com']])
+    for (const origin of ['http://shop.example.com', 'https://shop.example.com:8443', 'https://evil.example.com']) {
+      const refused = await ask({ origin })
+      expect(refused.status).toBe(409)
+      expect(JSON.stringify(refused)).not.toContain('v4lue')
+    }
+    expect((await ask({ name: 'other', origin: 'https://shop.example.com' })).status).toBe(404)
+    for (const origin of ['null', '', 5, null, 'https://shop.example.com/login', 'file://']) expect((await ask({ origin })).status).toBe(400)
+    expect(used).toHaveBeenCalledTimes(1)
+  })
 
   it('gives the value its session may use and logs only the name', async () => {
     const used = vi.fn()
