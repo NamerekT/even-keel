@@ -25,17 +25,20 @@
   contain: inline-size;
 }
 
-/* Folded, the room grows from nothing to its line's height (a row of `1fr` follows its content). */
+/*
+ * Folded, the room grows from nothing to its line's height (a row of `1fr` follows its content). The row's floor is 0:
+ * an `auto` one is the line's own padding and border, and the first frame would open by those 14 px at once.
+ */
 .field-strip--fold > .field-strip__room {
   min-height: 0;
-  grid-template-rows: 1fr;
+  grid-template-rows: minmax(0, 1fr);
   transition:
     grid-template-rows var(--motion-appear) ease-out,
     margin-top var(--motion-appear) ease-out;
 }
 
 .field-strip--fold > .field-strip__room:empty {
-  grid-template-rows: 0fr;
+  grid-template-rows: minmax(0, 0fr);
   margin-top: 0;
 }
 

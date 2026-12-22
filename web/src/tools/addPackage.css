@@ -173,6 +173,11 @@
   overflow-y: hidden;
 }
 
+/* The buttons keep to the gliding edge: a form shorter than the frame would pull them up at once. */
+.add-package__frame[data-gliding] :is(.add-package__form, .add-package__body) {
+  flex: 1 1 auto;
+}
+
 .add-package__body > .notice {
   margin: 0;
 }

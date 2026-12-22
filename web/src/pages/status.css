@@ -5,6 +5,14 @@
   margin-inline: auto;
 }
 
+.status-summary__frame {
+  transition: height var(--motion-fold) ease-out;
+}
+
+.status-summary__frame[data-gliding] {
+  overflow: clip;
+}
+
 .status-summary {
   transition:
     background-color var(--motion-fast) ease,

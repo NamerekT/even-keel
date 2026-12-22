@@ -25,6 +25,22 @@
   width: 100%;
   max-width: 400px;
   box-sizing: border-box;
+  transition: height var(--motion-appear);
+}
+
+/* Another step (`SignInStep`): its words fade in while the card glides to their height. */
+.sign-in__card[data-gliding] {
+  overflow: clip;
+}
+
+.sign-in__card > :not(.ui-card__head) {
+  animation: fade-in var(--motion-appear);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign-in__card > :not(.ui-card__head) {
+    animation: none;
+  }
 }
 
 .sign-in__wide {

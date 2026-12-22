@@ -1,7 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { noticeOf } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
-import { Card } from '../ui/blocks.js'
 import { chunkOf } from '../ui/chunk.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import { FoldSlot } from '../ui/Fold.js'
@@ -10,6 +9,7 @@ import { LazyWindow } from '../ui/LazyWindow.js'
 import { secretInput } from '../ui/secret.js'
 import { addPasskey, openedByIp, passkeysWork, signInWithPasskey, type AuthPost, type Refusal } from './passkey.js'
 import { HelpTip } from './settingsParts.js'
+import { SignInStep } from './SignInStep.js'
 import './settings.css'
 import './signIn.css'
 
@@ -85,7 +85,7 @@ export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet:
         <span className="sign-in__name">Even Keel</span>
       </div>
       {stage === 'form' ? (
-        <Card className="sign-in__card" title={t.signIn.title}>
+        <SignInStep step="form" title={t.signIn.title}>
           {button ? (
             <button type="button" className="button button--primary sign-in__wide" disabled={busy} onClick={() => void withPasskey()}>
               <KeyIcon />
@@ -143,9 +143,9 @@ export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet:
               {(QrScanDialog) => <QrScanDialog onFound={(url) => location.assign(url)} onClose={() => setScanning(false)} />}
             </LazyWindow>
           )}
-        </Card>
+        </SignInStep>
       ) : (
-        <Card className="sign-in__card" title={t.signIn.offerTitle}>
+        <SignInStep step="offer" title={t.signIn.offerTitle}>
           <p className="sign-in__desc">{t.signIn.offerHint}</p>
           {band}
           <div className="sign-in__actions">
@@ -157,7 +157,7 @@ export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet:
               {t.signIn.offerAdd}
             </button>
           </div>
-        </Card>
+        </SignInStep>
       )}
     </main>
   )
