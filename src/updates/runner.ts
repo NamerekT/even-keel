@@ -331,13 +331,14 @@ class Runner {
   /**
    * A later start of the expected version and, for a rebuild, commit, still answering after steadyMs. A rollback
    * expects the version before, or the commit it went on to. A rebuild's service up on a commit merged since gives up
-   * at once: the rollback stops it once the chains settle and builds that commit instead.
+   * at once: the rollback stops it once the chains settle and builds that commit instead. A restart takes any version:
+   * the build on disk may be newer than the process it stopped (BTN-2275).
    */
   private async answer(rollback: boolean): Promise<void> {
     const { plan } = this
     const to = rollback ? this.onward : this.target
     const back = rollback && to === null
-    const version = back ? plan.from.version : (to?.version ?? null)
+    const version = plan.mode === 'restart' ? null : back ? plan.from.version : (to?.version ?? null)
     const commit = plan.mode === 'rebuild' ? (back ? plan.from.commit : to?.tag) : undefined
     const deadline = Date.now() + plan.answerMs
     let last = 'no answer'

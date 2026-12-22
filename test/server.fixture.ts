@@ -108,6 +108,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       showTests: record('showTests'),
       installUpdate: async () => record('installUpdate')(),
       revertUpdate: async () => record('revertUpdate')(),
+      restartService: async () => record('restartService')(),
       closeUpdateResult: record('closeUpdateResult'),
       warmAhead: async (ms) => record('warmAhead')(ms),
     },

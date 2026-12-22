@@ -8,7 +8,8 @@ import type { ReleaseNote, UpdatesView } from '../../../src/updates/release.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
-import { CommandBlock } from '../ui/blocks.js'
+import { useFix } from '../pages/FixButtons.js'
+import { Band, CommandBlock } from '../ui/blocks.js'
 import { CodeBlock } from '../ui/CodeBlock.js'
 import { CloseIcon } from '../ui/icons.js'
 import { ProjectLinks } from '../ui/ProjectLinks.js'
@@ -17,6 +18,9 @@ import { useWindowExit } from '../ui/windowExit.js'
 import '../tools/addPackage.css'
 import '../ui/markdown.css'
 import './updates.css'
+
+const RELEASES = 'https://github.com/NamerekT/even-keel/releases'
+const BY_HAND_GUIDE = 'https://github.com/NamerekT/even-keel/blob/main/docs/guide/updating.md#by-hand'
 
 const listeners = new Set<() => void>()
 let windowOpen = false
@@ -98,8 +102,8 @@ function useUpdateToast(): ReactNode {
 }
 
 /**
- * An update or a revert under way. The service goes down in the middle, so the page reloads itself once it answers
- * with another version: the new code is in the bundle it serves.
+ * An update, a revert or a restart under way. The service goes down in the middle, so the page reloads itself once it
+ * answers with another version, or after a restart from a later start: the new code is in the bundle it serves.
  */
 export function UpdateProgressToast() {
   return <ToastPresence>{useUpdateProgressToast()}</ToastPresence>
@@ -117,6 +121,16 @@ function useUpdateProgressToast(): ReactNode {
   }, [current])
 
   const progress = state?.updates.progress ?? null
+  // A restart may bring back the same version number on newer code (BTN-2275).
+  const restarting = useRef<string | null>(null)
+  const startedAt = state?.startedAt ?? null
+  const restart = progress?.mode === 'restart'
+  useEffect(() => {
+    if (startedAt === null) return
+    if (restarting.current !== null && restarting.current !== startedAt) location.reload()
+    else restarting.current = restart ? startedAt : null
+  }, [startedAt, restart])
+
   if (progress === null) return null
   return (
     <Toast
@@ -249,7 +263,7 @@ function UpdateDialog({ updates }: { updates: UpdatesView }) {
             )}
           </dl>
           {result !== null && <ResultPart result={result} />}
-          {available === null && <p className="update-window__muted">{t.updates.upToDate}</p>}
+          {available === null && <NothingNewer close={close} />}
           {notes.length > 0 && (
             <section className="update-window__releases" aria-label={t.updates.changes}>
               {notes.map((note) => (
@@ -292,6 +306,46 @@ function UpdateDialog({ updates }: { updates: UpdatesView }) {
         ) : null}
       </div>
     </dialog>
+  )
+}
+
+/** No release to offer: the check is off and says so, or the versions the window never offers and the way to them (BTN-2275). */
+function NothingNewer({ close }: { close: () => void }) {
+  const { state } = useLive()
+  const go = useFix()
+  if (state?.config.shared.updates.check === false)
+    return (
+      <Band
+        tone="warn"
+        action={
+          <button
+            type="button"
+            className="button button--small"
+            onClick={() => {
+              close()
+              go({ to: 'shared', tab: 'page' }, null)
+            }}
+          >
+            {t.fix.page}
+          </button>
+        }
+      >
+        {t.updates.checkOff}
+      </Band>
+    )
+  return (
+    <div className="update-window__steps">
+      <p className="update-window__muted">{t.updates.upToDate}</p>
+      <p className="update-window__muted">{t.updates.byHand}</p>
+      <div className="update-window__links">
+        <a href={BY_HAND_GUIDE} target="_blank" rel="noreferrer">
+          {t.updates.howByHand}
+        </a>
+        <a href={RELEASES} target="_blank" rel="noreferrer">
+          {t.updates.allReleases}
+        </a>
+      </div>
+    </div>
   )
 }
 

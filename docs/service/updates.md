@@ -1,6 +1,6 @@
 # Updating from the page (BTN-163, `src/updates/`)
 
-The update window on the page (`docs/web/header.md`, "Updates") sends `updates/install` or `updates/revert`; the service side is `Updater` (`updater.ts`), the process that does the work is `run.ts` over `runner.ts`. The same process runs a rebuild after a green push ("Rebuild mode") and a machine's catch-up with its hub ("Follow mode"). A container has no button at all ("Containers" at the end).
+The update window on the page (`docs/web/header.md`, "Updates") sends `updates/install` or `updates/revert`; the service side is `Updater` (`updater.ts`), the process that does the work is `run.ts` over `runner.ts`. The same process runs a rebuild after a green push ("Rebuild mode"), a restart on the same folder (`updates/restart`, "Restart mode") and a machine's catch-up with its hub ("Follow mode"). A container has no button at all ("Containers" at the end).
 
 ## Who may
 
@@ -108,7 +108,12 @@ After a revert the newer release is offered again as "Update": the button is an 
 
 ## Restart mode (BTN-2163)
 
-`Updater.restart()` stops the service and starts the same code again, for a variable read only at the start: the page's state database form (`src/service/state-db.ts`, [`docs/storage/postgres.md`](../storage/postgres.md#from-the-page-btn-2163)) calls it after writing `.env`. It settles the chains as an update does (progress `mode: 'restart'`), then the process runs stop, start, answer (`stepsOf`) with keep-warm ahead of the stop; the target is the running version and commit, a developer's checkout or a package as it is, so none of "Who may" applies but the service manager: `canRestart()` is false in a container or without `serviceControl`, and the form then refuses with `storage.moveNoRestart`. Only a failed stop is rolled back, by start and answer (`rollbackOf`): no code moved. Its record never reaches the page's result (`resultView`) and offers no revert (`previousOf`); what came of it is the event log's, since a failed start leaves no page to show it on.
+`Updater.restart()` stops the service and starts what is on disk again. Two callers:
+
+- the page's state database form (`src/service/state-db.ts`, [`docs/storage/postgres.md`](../storage/postgres.md#from-the-page-btn-2163)) after writing `.env`, for a variable read only at the start;
+- "Restart" on the stats notice of a Tally database newer than the running code (`updates/restart`, BTN-2275), where the build on disk is newer than the process. The page shows the button while `updates.canRestart` is true.
+
+The build on disk may carry another version number, so the answer step takes any version (`Runner.answer`). The restart settles the chains as an update does (progress `mode: 'restart'`), then the process runs stop, start, answer (`stepsOf`) with keep-warm ahead of the stop; the target is the running version and commit, a developer's checkout or a package as it is, so none of "Who may" applies but the service manager: `canRestart()` is false in a container or without `serviceControl`, and the form then refuses with `storage.moveNoRestart`. Only a failed stop is rolled back, by start and answer (`rollbackOf`): no code moved. Its record never reaches the page's result (`resultView`) and offers no revert (`previousOf`); what came of it is the event log's, since a failed start leaves no page to show it on.
 
 ## Follow mode (BTN-1275)
 

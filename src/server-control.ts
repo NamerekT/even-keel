@@ -284,6 +284,8 @@ export interface SettingsControl {
   installUpdate(): Promise<void>
   /** Its "Revert" to the version the last update came from. */
   revertUpdate(): Promise<void>
+  /** "Restart" where the build on disk is newer than the running service (BTN-2275): the wait of an update, the same code. */
+  restartService(): Promise<void>
   /** "Close" on how the last update or revert ended. */
   closeUpdateResult(): void
   /**

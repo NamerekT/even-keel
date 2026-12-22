@@ -67,7 +67,8 @@ function result(kind: string | null, previous: string): UpdateResultView | null 
  * `?updateResult=<done|step|rollback|rebuild|rebuildOnward|rebuildMoved>` how the last run ended (`rebuild` — the old
  * commit is back, `rebuildOnward` — the rollback built a commit merged meanwhile, `rebuildMoved` — the moved checkout
  * stopped the rollback);
- * `?updateProgress=<settling|running>` an update under way.
+ * `?updateProgress=<settling|running>` an update under way;
+ * `?updateCheck=off` the check for new versions is off (set in `fake.ts`, it is a setting).
  */
 export function fakeUpdates(params: URLSearchParams | null): UpdatesView {
   const version = params?.get('update') ?? ''
@@ -82,6 +83,7 @@ export function fakeUpdates(params: URLSearchParams | null): UpdatesView {
     notes,
     source: params?.get('updateSource') === 'npm' ? 'npm' : 'git',
     blocked: blocked != null && BLOCKS.includes(blocked) ? blocked : null,
+    canRestart: blocked !== 'service' && blocked !== 'container' && blocked !== 'checking',
     previous: previous === '' ? null : { version: previous, blocked: params?.has('storage') === true ? 'storage' : null },
     progress:
       progress == null
@@ -100,6 +102,8 @@ export function fakeUpdatesCommand(state: EvenKeelState, name: string): EvenKeel
     return { ...state, updates: { ...updates, toast: false, result: null, progress: { mode: 'update', target: updates.available.version, phase: 'settling', waiting: ['ABC'] } } }
   if (name === 'updates/revert' && updates.previous !== null)
     return { ...state, updates: { ...updates, result: null, progress: { mode: 'revert', target: updates.previous.version, phase: 'running', waiting: [] } } }
+  if (name === 'updates/restart')
+    return { ...state, updates: { ...updates, result: null, progress: { mode: 'restart', target: updates.current, phase: 'settling', waiting: ['ABC'] } } }
   if (name !== 'updates/mute') return null
   const shared = { ...state.config.shared, updates: { ...state.config.shared.updates, notify: false } }
   return { ...state, updates: { ...updates, toast: false }, config: { ...state.config, shared } }

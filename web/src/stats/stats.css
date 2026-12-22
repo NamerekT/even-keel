@@ -751,6 +751,7 @@
 }
 
 .strip > .notice,
+.strip > .ui-band,
 .strip > .placeholder {
   flex: 1;
 }
@@ -892,6 +893,7 @@
 .strip .tipped,
 .strip dd[title],
 .strip__spark,
+.strip > .ui-band,
 .strip > .notice {
   position: relative;
   z-index: 1;
