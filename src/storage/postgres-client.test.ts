@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { englishOf, noticeOf } from '../notice/notice.js'
-import { connectServer, serverName, ServerWaitError, stateDbSettings } from './postgres-client.js'
+import { connectServer, jsonByText, serverName, ServerWaitError, stateDbSettings } from './postgres-client.js'
 import { lostNotice } from './postgres-read.js'
 
 const SET = { EVEN_KEEL_DB_HOST: 'db.example.com', EVEN_KEEL_DB_NAME: 'even_keel', EVEN_KEEL_DB_PASSWORD: 'fake' }
@@ -43,6 +43,19 @@ describe('the settings of the state database in a Postgres', () => {
     expect(lostNotice({ server: 'db.example.com:5432/even_keel', lostAt: null })).toBeNull()
     expect(lostNotice({ server: 'db.example.com:5432/even_keel', lostAt: '2026-12-17T10:00:00.000Z' }))
       .toEqual({ code: 'storage.serverLost', params: { server: 'db.example.com:5432/even_keel' } })
+  })
+
+  it('tells a json parameter from an array by the text, and says when the text does not tell', () => {
+    expect(jsonByText('select $1::jsonb', 1)).toBe(true)
+    expect(jsonByText('select $1 :: JSON, $1::jsonb', 1)).toBe(true)
+    expect(jsonByText('select unnest($1::text[]), $2::jsonb[]', 1)).toBe(false)
+    expect(jsonByText('select unnest($1::text[]), $2::jsonb[]', 2)).toBe(false)
+    expect(jsonByText('where id = any($1) or other = ANY ( $1 )', 1)).toBe(false)
+    expect(jsonByText('where id = any($12) and body = $1', 1)).toBeUndefined()
+    expect(jsonByText('where id = any($1) or body = $1', 1)).toBeUndefined()
+    expect(jsonByText('insert into t values ($1)', 1)).toBeUndefined()
+    expect(jsonByText('select $1::pg_catalog.jsonb', 1)).toBeUndefined()
+    expect(jsonByText('select 1', 1)).toBeUndefined()
   })
 
   it('waits for a server that does not answer', async () => {

@@ -16,10 +16,18 @@ Why: queries run outside the service's event loop, and the server shows them (`p
 
 ## One connection
 
-`PostgresDatabase` (`src/storage/postgres.ts`) holds one connection for the service's whole life and runs queries and transactions over it one at a time, in the order they were called. The service does not await its writes and relies on that order, so a pool is ruled out; the advisory lock also lives with its connection.
+`PostgresDatabase` (`src/storage/postgres.ts`) holds one connection for the service's whole life and runs queries and transactions over it in the order they were called. The service does not await its writes and relies on that order, so a pool is ruled out; the advisory lock also lives with its connection.
+
+**Reads go out ahead of the answers before them** (BTN-2287, `pipeline` of `pg`). The main thread reads the answers, and after a start it is busy for half a minute: a query sent only after the answer to the one before cost a turn of the event loop each, and the built-in tracker's reads took over 15 seconds on a server that worked for 0.2. `Line` keeps two ways to wait:
+
+- **A read** (`onlyReads`: one statement that starts with `select`, `show`, `values`, `table`, or a `with` that writes nothing) waits until everything called before it is sent.
+- **A write, an `exec` and a transaction** wait until everything called before them is answered. A write sent behind another would be lost with it in a cut; the unanswered reads before it are asked again after a cut and must not see it.
+- **Inside a transaction** every statement goes out at once, writes too: it is done or lost as a whole. Queries from outside wait for its end.
+
+So code that needs several reads calls them together (`Promise.all`), as `withRelations` of the built-in tracker does. An error of one statement does not touch its neighbours outside a transaction.
 
 - `Database` and `Tx` (`src/storage/database.ts`) are what both engines give. Code that takes a `Db` must not use anything of PGlite beyond them.
-- **Values come as PGlite gives them** (`ServerSession`): a `bigint` as a number, a `date` as its UTC midnight, an array for a json parameter as JSON (its type is asked of the server once per text with `prepare`).
+- **Values come as PGlite gives them** (`ServerSession`): a `bigint` as a number, a `date` as its UTC midnight, an array for a json parameter as JSON. Which parameter is json the text tells by its cast (`$1::jsonb`, `$1::text[]`) or `any($1)` (`jsonByText`); only for an array without either is the server asked, once per text, with `prepare`. A new query with an array parameter casts it.
 - **`commit` answered with `ROLLBACK`** — a body that swallowed a failed statement — is an error: nothing was written.
 - **The session's settings**: `search_path`, `timezone = 'UTC'`, no statement or idle timeouts whatever the role's defaults are. Hence a direct connection only: a transaction pooler (PgBouncer) breaks both the settings and the lock.
 - **The order of text** differs: PGlite sorts by `C`, a server by its own collation. In `src/` this changes only the order in which names, labels and components are shown. Code that depends on the order names `collate "C"`.
@@ -42,8 +50,8 @@ Why: queries run outside the service's event loop, and the server shows them (`p
 ## A connection lost while running
 
 - The service reconnects every 3 seconds and logs the loss, each new reason and the return.
-- **Waiting queries stay in the queue** and run in their order once the connection is back. A query cut off mid-way is repeated only when it reads. A write or a transaction fails with a log line (`Writes`: `… not saved`), since the server may have done it.
-- **A silent server** — the machine vanished, the cable is out: a query unanswered for 20 seconds has its session looked up over a new connection (`probe`), and the connection is dropped when the server does not know it or does not answer. The server's own keepalives free the lock of a vanished hub within about a minute.
+- **Waiting queries stay in the queue** and run in their order once the connection is back. Each read sent and not answered is asked again. A write or a transaction fails with a log line (`Writes`: `… not saved`), since the server may have done it.
+- **A silent server** — the machine vanished, the cable is out: when queries wait and none is answered for 20 seconds (`Watch`, one timer for all of them), the session is looked up over a new connection (`probe`), and the connection is dropped when the server does not know it or does not answer. The server's own keepalives free the lock of a vanished hub within about a minute.
 - **The page** has a red banner over every page while the connection is lost (`DatabaseBanner`, `databaseLost` of the state, `storage.serverLost`), with no "Got it": stopping the service then loses the waiting writes. The state is built from memory, so the page goes on.
 - **A stop** waits 5 seconds for the connection (`stopping`), then refuses each waiting write, so that each gets its log line.
 
@@ -80,6 +88,6 @@ Any refusal up to step 3 leaves `.env` and the hub as they were. At the start `o
 
 - **The vacuum** ([`database.md`](database.md#vacuum-srcstoragevacuumts)) does not run: the server has its autovacuum.
 - **The automatic copies** go on into the same folder, read over the connection in one statement.
-- **`EVEN_KEEL_QUERY_STATS`** counts the wait for the server's answer, "waiting for Postgres" in its line, not the main thread's time.
+- **`EVEN_KEEL_QUERY_STATS`** counts the wait for the server's answer, "waiting for Postgres" in its line, not the main thread's time. A read sent behind others counts their wait too, so the sum may exceed the window.
 
 How the tests run on a Postgres is in [`tests.md`](tests.md#the-tests-on-a-postgres-btn-2161).

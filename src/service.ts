@@ -357,7 +357,7 @@ export const service = context
 const stateDb = keptDatabase()
 const db = stateDb.db
 const attachmentsDir = attachmentsDirOf(stateDirOf())
-attachBuiltin(db, attachmentsDir)
+attachBuiltin(db, attachmentsDir, () => stateDb.link?.view().lostAt ?? null)
 const sweepFiles = () => void sweepAttachments(new BuiltinStore(db), attachmentsDir)
 sweepFiles()
 /** The database's writes are not waited for: the dispatcher and the page go on from what they hold in memory. */

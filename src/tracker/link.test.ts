@@ -127,6 +127,31 @@ describe('TrackerLink', () => {
     expect(log).toHaveBeenCalledWith(expect.stringMatching(/tasks.*1 HTTP request/))
     expect(log).toHaveBeenCalledWith(expect.stringMatching(/chainTasks.*2 HTTP requests/))
   })
+
+  it('waits for a tracker that knows it is there, and times out only once it has been away for the whole timeout', async () => {
+    vi.useFakeTimers()
+    let since: number | null = null
+    const source = fakeSource()
+    source.tasks = async () => { await new Promise((resolve) => setTimeout(resolve, 5000)); return [] }
+    const link = new TrackerLink({ name: 'own', connect: async () => source, timeoutMs: 1000, silentSince: () => since, onDiagnostic: () => {} })
+    for (const call of [() => link.run((tracker) => tracker.tasks([]), 'tasks'), () => link.write((tracker) => tracker.tasks([]), 'update')]) {
+      const slow = call()
+      await vi.advanceTimersByTimeAsync(5000)
+      await expect(slow).resolves.toEqual([])
+    }
+
+    source.tasks = () => new Promise(() => {})
+    let failed: unknown
+    void link.run((tracker) => tracker.tasks([]), 'tasks').catch((error: unknown) => (failed = error))
+    await vi.advanceTimersByTimeAsync(1700)
+    since = Date.now()
+    await vi.advanceTimersByTimeAsync(950)
+    expect(failed).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(50)
+    expect(String(failed)).toContain('call timed out')
+    expect(link.health.state).toBe('down')
+  })
+
   it('connects once and reuses the connection', async () => {
     const connect = vi.fn(async () => fakeSource())
     const link = new TrackerLink({ name: 'huly',connect, timeoutMs: 1000 })

@@ -445,6 +445,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 499 | [A tab's live picture between two machines](unverified/packages.md#a-tabs-live-picture-between-two-machines-btn-2208) | anyone watching a session's tab on another machine or through a proxy; a Mac machine; a finger on a phone | the picture lags or stays away, a key combination or a finger's scroll does nothing; the session goes on | BTN-2213 |
 | 500 | [The chat's side panel in real Safari and on an iPhone](unverified/page.md#the-chats-side-panel-in-real-safari-and-on-an-iphone-btn-2219) | anyone opening the panel beside a chat on a Mac or a phone, once a kind of tab is in the service | the feed drifts off its end or its place while the edge is dragged, or the phone's panel stands apart from the window; let the edge go, or close the panel | BTN-2213 |
 | 501 | [The browser's consent on real sites](unverified/packages.md#the-browsers-consent-on-real-sites-btn-2209) | projects with the `browser` package on whose sessions open foreign sites | too many cards for harmless clicks, or a session that gives up while a card is open; allow the site or name it among the project's own | BTN-2213 |
+| 502 | [The built-in tracker right after a start on Postgres](unverified/platforms.md#the-built-in-tracker-right-after-a-start-on-postgres-btn-2287) | installs with `EVEN_KEEL_DB_HOST` and tasks in the built-in tracker | the chain sees no tasks for the first half minute or longer after a start; it goes on by itself | — |
 
 ### Waiting for the event / not checked by choice
 

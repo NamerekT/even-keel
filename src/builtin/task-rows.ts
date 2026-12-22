@@ -198,18 +198,20 @@ const grouped = <T>(rows: readonly T[], keysOf: (row: T) => string[]): Map<strin
 async function withRelations(db: Db, rows: readonly HeadRow[]): Promise<BuiltinTaskHead[]> {
   if (rows.length === 0) return []
   const ids = rows.map((row) => row.id)
-  const labels = await db.query<{ task_id: string; name: string }>(
-    `select tl.task_id, l.name from builtin_task_labels tl join builtin_labels l on l.id = tl.label_id
-      where tl.task_id = any($1) order by lower(l.name)`,
-    [ids],
-  )
-  const links = await db.query<LinkRow>(
-    `select r.from_id, r.to_id, r.kind, a.project_id as from_project, a.number as from_number, b.project_id as to_project, b.number as to_number
-       from builtin_relations r join builtin_tasks a on a.id = r.from_id join builtin_tasks b on b.id = r.to_id
-      where r.from_id = any($1) or r.to_id = any($1)
-      order by b.project_id, b.number, a.project_id, a.number`,
-    [ids],
-  )
+  const [labels, links] = await Promise.all([
+    db.query<{ task_id: string; name: string }>(
+      `select tl.task_id, l.name from builtin_task_labels tl join builtin_labels l on l.id = tl.label_id
+        where tl.task_id = any($1) order by lower(l.name)`,
+      [ids],
+    ),
+    db.query<LinkRow>(
+      `select r.from_id, r.to_id, r.kind, a.project_id as from_project, a.number as from_number, b.project_id as to_project, b.number as to_number
+         from builtin_relations r join builtin_tasks a on a.id = r.from_id join builtin_tasks b on b.id = r.to_id
+        where r.from_id = any($1) or r.to_id = any($1)
+        order by b.project_id, b.number, a.project_id, a.number`,
+      [ids],
+    ),
+  ])
   const labelsOf = grouped(labels.rows, (label) => [label.task_id])
   const linksOf = grouped(links.rows, (link) => [link.from_id, link.to_id])
   return rows.map((row) => {

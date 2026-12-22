@@ -98,6 +98,121 @@ describe.skipIf(TEST_POSTGRES === undefined)('the state database in a Postgres',
     expect((await db.query<{ id: string }>('select x as id from unnest($1::text[]) x', [['p', 'q']])).rows).toEqual([{ id: 'p' }, { id: 'q' }])
   })
 
+  it('tells json from arrays where the text names the type, and asks the server where it does not', async () => {
+    const db = await open()
+    const { rows } = await db.query('select $1::jsonb as list, $2::json as empty, $3::text[] as names, 2 = any($4) as among', [[1, 'b'], [], ['x'], [1, 2]])
+    expect(rows).toEqual([{ list: [1, 'b'], empty: [], names: ['x'], among: true }])
+    await db.exec('create table w (list jsonb, names text[])')
+    const insert = 'insert into w (list, names) values ($1, $2) returning list, names'
+    const answers = await Promise.all([[1], [], ['a']].map((list) => db.query(insert, [list, ['n']])))
+    expect(answers.map((answer) => answer.rows)).toEqual([[1], [], ['a']].map((list) => [{ list, names: ['n'] }]))
+  })
+
+  /** Runs `work` while every turn of the event loop is taken for 10 ms; the turns it needed. */
+  const turnsOf = async (work: () => Promise<unknown>) => {
+    let turns = 0
+    let over = false
+    const busy = () => {
+      for (const until = performance.now() + 10; performance.now() < until; );
+      turns++
+      if (!over) setImmediate(busy)
+    }
+    setImmediate(busy)
+    await work().finally(() => (over = true))
+    return turns
+  }
+
+  it('sends reads ahead: a busy main thread costs them a few turns together, not a turn each', async () => {
+    const db = await withTable()
+    await add(db, 1)
+    const reads = () => Array.from({ length: 100 }, (_, index) =>
+      db.query<{ id: number }>(`select id, ${index % 10} as text from task where id = any($1)`, [[1, index + 2]]))
+    let answers: { rows: unknown[] }[] = []
+    expect(await turnsOf(async () => (answers = await Promise.all(reads())))).toBeLessThan(25)
+    expect(answers.map(({ rows }) => rows)).toEqual(answers.map((_, index) => [{ id: 1, text: index % 10 }]))
+    const inside = () => db.transaction((tx) => Promise.all(Array.from({ length: 100 }, (_, index) => add(tx, index + 2))))
+    expect(await turnsOf(inside)).toBeLessThan(25)
+    expect(await ids(db)).toHaveLength(101)
+  })
+
+  it('shows each read the writes called before it and none called after', async () => {
+    const db = await withTable()
+    const seen: Promise<number[]>[] = []
+    const writes: Promise<unknown>[] = []
+    for (let id = 1; id <= 5; id++) {
+      seen.push(ids(db), ids(db))
+      writes.push(id === 3 ? db.transaction(async (tx) => {
+        await add(tx, id)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }) : add(db, id))
+    }
+    await Promise.all(writes)
+    expect((await Promise.all(seen)).map((each) => each.length)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4])
+  })
+
+  it('keeps the reads around a transaction out of it', async () => {
+    const db = await withTable()
+    const inTransaction = 'select now() = statement_timestamp() as alone, pg_current_xact_id_if_assigned() is not null as writes'
+    const before = [db.query(inTransaction), db.query(inTransaction)]
+    const failed = db.transaction(async (tx) => {
+      await add(tx, 1)
+      await add(tx, 1)
+    }).catch((error: unknown) => String(error))
+    const after = [db.query(inTransaction), db.query(inTransaction)]
+    for (const { rows } of await Promise.all([...before, ...after])) expect(rows).toEqual([{ alone: true, writes: false }])
+    expect(await failed).toMatch(/duplicate key/)
+  })
+
+  it('fails only the read that is wrong', async () => {
+    const db = await withTable()
+    const answers = await Promise.allSettled([
+      db.query('select 1 as n'),
+      db.query('select 1 / $1::int as n', [0]),
+      db.query('select there_is_none', []),
+      db.query('select id from task where body = (select $1)', [['x']]),
+      db.query('select 2 as n'),
+      add(db, 1),
+      ids(db),
+    ])
+    expect(answers.map(({ status }) => status)).toEqual(['fulfilled', 'rejected', 'rejected', 'fulfilled', 'fulfilled', 'fulfilled', 'fulfilled'])
+    expect(answers[4]).toMatchObject({ value: { rows: [{ n: 2 }] } })
+    expect(answers[6]).toMatchObject({ value: [1] })
+    expect(log).toEqual([])
+  })
+
+  it('asks every read sent ahead again after a lost connection, before the write that waits behind them', async () => {
+    const db = await withTable()
+    const slow = db.query('select 7 as n from pg_sleep(0.4)')
+    const reads = [ids(db), ids(db)]
+    const write = add(db, 1)
+    const last = ids(db)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    relay.cut()
+    expect((await slow).rows).toEqual([{ n: 7 }])
+    expect(await Promise.all(reads)).toEqual([[], []])
+    await write
+    expect(await last).toEqual([1])
+  })
+
+  it('answers the reads sent behind a write the connection broke under', async () => {
+    const db = await withTable()
+    const write = db.query('insert into task (id) select 2 from pg_sleep(5)').catch((error: unknown) => error)
+    const reads = [ids(db), ids(db)]
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await onServer(`select pg_terminate_backend(${await lockHolder()})`)
+    expect(await write).toBeInstanceOf(ConnectionLostError)
+    expect(await Promise.all(reads)).toEqual([[], []])
+    expect(log.filter((line) => line.includes('is lost'))).toHaveLength(1)
+  })
+
+  it('asks about a silent connection once, however many reads wait on it', async () => {
+    const db = await open({ probeAfterMs: 100 })
+    const probes = vi.spyOn(db as unknown as { probe(): Promise<void> }, 'probe')
+    await Promise.all([db.query('select pg_sleep(0.25)'), ...Array.from({ length: 20 }, () => db.query('select 1'))])
+    expect(probes.mock.calls.length).toBeLessThanOrEqual(2)
+    expect(log).toEqual([])
+  })
+
   it('lets one process in: the second waits until the first closes', async () => {
     const db = await open()
     const refused = await open().catch((error: unknown) => error)

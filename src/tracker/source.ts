@@ -316,6 +316,11 @@ export interface TrackerSetup {
    * open leads there. `null` — not known (yet: an adapter may learn it on the first read of the tasks).
    */
   projectUrl?(project: string): string | null
+  /**
+   * Optional, for a tracker that knows whether it is there: since when (ms) it cannot answer, `null` — it can, and a call
+   * that waits stands in Even Keel's own queue, which is no silence of the tracker (BTN-2287).
+   */
+  silentSince?(): number | null
 }
 
 /** A key of a project's object in `even-keel.config.json` that names the project in the tracker. */

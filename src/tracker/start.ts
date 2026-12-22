@@ -113,6 +113,7 @@ export function startTracker(view: TrackerView, setup: TrackerSetup, deps: Track
       return tracker
     },
     timeoutMs: TRACKER_TIMEOUT_MS,
+    silentSince: () => current.silentSince?.(),
     onHealth: (health) => {
       const before = view.health
       view.health = health

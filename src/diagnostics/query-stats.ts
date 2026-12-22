@@ -110,7 +110,7 @@ export class QueryStats {
 
   /**
    * A query sent to the Postgres of the state database (BTN-2161): its time is the wait for the answer, network and
-   * server together, without its place in the queue; the main thread is free meanwhile.
+   * server together, and for a read sent behind others (BTN-2287) their answers too; the main thread is free meanwhile.
    */
   async waiting<T>(sql: string, run: () => Promise<T>): Promise<T> {
     if (!this.enabled()) return run()
