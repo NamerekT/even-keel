@@ -13,6 +13,9 @@ What broke the chat before, or would break it next. Read it whole before a chang
 - **"Narrow" is the window's width**, not the chat's: `useNarrow` and the 760/761 px media queries. A chat squeezed by the side panel keeps its desktop layout; what does not fit goes by the chat's own width, `@container chat` in `chatPanel.css` ([`side-panel.md`](side-panel.md)). Look at a change of the head, the feed or the status line at 360 px of the chat too.
 - **Beside an open side panel the task panel lies over the chat** at any width: no third column.
 - **The chat is a modal `<dialog>`** (`showModal`): everything outside is inert. What the user works with beside the chat stands inside the dialog, or the window stops being modal. `useFeedPin` and `useChatViewport` look for that dialog too.
+- **A box that hides what stands past its edge takes `overflow: clip`, not `hidden`** (BTN-2220): the button to the feed's end stands past the edge while it is out of sight, and a focus moved inside scrolled the whole chat 16 px sideways.
+- **Escape with the focus nowhere**, as after a press on an empty place, goes to `body`, not to the dialog, and Chromium does not always let the dialog's `cancel` be prevented (BTN-2220). A layer that takes Escape before the chat closes needs a listener on `window` too (`useStrayEscape`).
+- **A field takes no focus while it is hidden**: with `visibility` in the transition of the way back it is still hidden as the focus comes. Put `visibility` in the transition of the way out only (`chatMini.css`).
 
 ## The field's letters
 

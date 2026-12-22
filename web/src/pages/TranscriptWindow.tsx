@@ -33,6 +33,7 @@ import { COPY_POLL_MS, COPY_WAIT_MS, followCopy, sourceAfter, sourceOf } from '.
 import type { DraftOwner } from './useChatDraft.js'
 import { ChatStatus, ChatUsageButton, useStatusFacts, type StatusFacts } from './ChatStatus.js'
 import { chatEdits } from './chatEdits.js'
+import { escapeFull, FoldChat } from './ChatMini.js'
 import { ChatFrame, PanelToggle } from './ChatSidePanel.js'
 import { ChatPanelOpen, useChatPanel } from './useChatPanel.js'
 import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
@@ -65,6 +66,7 @@ import { ReadFailure } from './ReadFailure.js'
 import './transcript.css'
 // After the two it corrects: the chat's own layout and the task panel's (chatTask.css).
 import './chatPanel.css'
+import './chatMini.css'
 
 const POLL_MS = 5_000
 /** `--motion-fold` with a frame to spare: a jump to a call scrolls once the group's fold has opened. */
@@ -255,7 +257,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const view = useCallback((place: number) => setViewing(mediaKeys.current[place] ?? null), [])
   // An answered question shows as the card of its answer; the one the session waits on is a folded line, its form under the chat.
   // A project chat passes its session as `session`, not `chat` (EKR-179).
-  const pending = (chat?.session ?? ownSession)?.ask?.id
+  const waiting = (chat?.session ?? ownSession)?.ask
+  const pending = waiting?.id
   const entries = useMemo(
     () => (all == null ? null : feedEntries(all.filter((line) => line.ask === undefined || !answered.has(line.ask.id)))),
     [all, answered],
@@ -264,6 +267,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     () => entries?.findLastIndex(isAgentText) ?? -1,
     [entries],
   )
+  const said = useMemo(() => (lines === undefined ? undefined : (entries?.filter(isAgentText).length ?? 0)), [lines, entries])
   const accepts = chat?.accepts === true
   const accept = useCallback(() => composerRef.current?.accept?.(), [])
   const signIn = useSignInEntry(sessionId, entries, onOtherAccount, shut)
@@ -314,7 +318,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const panel = hasPanel && taskPanel.open && !narrow
   const panelShown = panel || (hasPanel && taskPanel.leaving && !narrow)
   const toggleTask = () => {
-    if (!hasPanel) return
+    if (!hasPanel || side.folded) return
     if (narrow && cardTask !== null) onCard?.(cardTask)
     else if (narrow) setChecksScreen(!checksScreen)
     else taskPanel.choose(!taskPanel.open)
@@ -572,13 +576,15 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') event.stopPropagation()
+        escapeFull(event, side)
         onHotkey(event)
       }}
+      onCancel={(event) => escapeFull(event, side)}
       onClick={(event) => event.stopPropagation()}
       {...backdrop}
     >
       <ChatPanelOpen.Provider value={side.open}>
-      <ChatFrame panel={side} narrow={narrow}>
+      <ChatFrame panel={side} narrow={narrow} news={{ said, ask: waiting != null && !answered.has(waiting.id) ? waiting : null }} onClose={shut}>
         {panelShown && (
           <ChatTaskPanel
             project={project ?? ''}
@@ -659,9 +665,13 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             {narrow && <ChatUsageButton facts={facts} scale={scale} {...(sheetCheck === undefined ? {} : { check: sheetCheck })} />}
             <PanelToggle panel={side} narrow={narrow} />
             {headMenu}
-            <button ref={closeRef} type="button" className="panel__close" aria-label={t.session.closeTranscript} onClick={shut}>
-              <CloseIcon />
-            </button>
+            {side.full ? (
+              <FoldChat panel={side} />
+            ) : (
+              <button ref={closeRef} type="button" className="panel__close" aria-label={t.session.closeTranscript} onClick={shut}>
+                <CloseIcon />
+              </button>
+            )}
           </header>
           {lead}
           {error !== null && <ReadFailure error={error} onRetry={retry} />}

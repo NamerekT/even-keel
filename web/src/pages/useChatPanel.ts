@@ -28,11 +28,16 @@ export interface ChatPanelState {
   shown: boolean
   /** Closed and going out: it stays on the page for the length of the motion. */
   leaving: boolean
+  /** The panel takes the whole window and the chat is a small one over it (BTN-2220); `folded` — a bubble. Neither is kept. */
+  full: boolean
+  folded: boolean
   place: PanelPlace
   open: (tab: ChatTab) => void
   close: (id: string) => void
   pick: (id: string) => void
   show: (shown: boolean) => void
+  expand: (full: boolean) => void
+  fold: (folded: boolean) => void
   setPlace: (place: PanelPlace) => void
 }
 
@@ -44,10 +49,16 @@ export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
   const [covers, setCovers] = useState<string | null>(null)
   /** The chat whose panel goes out: another chat in the window has none to see off. */
   const [leaving, setLeaving] = useState<string | null>(null)
+  const [mini, setMini] = useState<{ chat: string; folded: boolean } | null>(null)
   const current = useRef(kept)
   if (current.current.chat !== chat) current.current = { chat, now: readTabs(localStorageOrNone(), chat, shows) }
   const { now } = current.current
   const shown = now.tabs.length > 0 && (narrow ? covers === chat : now.open)
+  const full = shown && !narrow && mini?.chat === chat
+  // Shut or on a phone's width, the panel comes back beside the chat.
+  useEffect(() => {
+    if (!full) setMini(null)
+  }, [full])
 
   const actions = useMemo(() => {
     const change = (to: (now: ChatTabs) => ChatTabs) => {
@@ -96,11 +107,15 @@ export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
     active: out && active === null ? last.current.active : active,
     shown,
     leaving: out,
+    full,
+    folded: full && mini.folded,
     place,
     open: actions.open,
     close: actions.close,
     pick: actions.pick,
     show,
+    expand: (next) => setMini(next ? { chat, folded: false } : null),
+    fold: (next) => setMini({ chat, folded: next }),
     setPlace: (next) => {
       setPlaceState(next)
       writePlace(localStorageOrNone(), next)

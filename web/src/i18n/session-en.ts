@@ -361,6 +361,12 @@ export const sessionEn = {
       closeTab: 'Close the tab',
       loading: 'Opening…',
       gone: 'What this tab showed is gone.',
+      expand: 'Open the panel over the whole window',
+      shrink: 'Back beside the chat',
+      fold: 'Fold the chat into a bubble',
+      unfold: 'Open the chat',
+      news: counted('new message', 'new messages'),
+      waits: { question: 'A question waits for your answer', permission: 'A command waits for your permission' },
     },
     checks: {
       tabs: 'What the panel shows',

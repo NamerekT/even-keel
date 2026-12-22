@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import type { Notice } from '../../../src/notice/notice.js'
 import { t } from '../i18n/index.js'
-import { FileIcon, CloseIcon, PrevIcon, SidePanelIcon, SwapSidesIcon, WebPageIcon } from '../ui/icons.js'
+import { FileIcon, CloseIcon, ExpandIcon, PrevIcon, ShrinkIcon, SidePanelIcon, SwapSidesIcon, WebPageIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
 import { sidewaysWheel } from '../ui/sidewaysWheel.js'
 import { Tipped } from '../ui/Tipped.js'
+import { ChatBubble, NO_NEWS, useMiniFocus, useStrayEscape, type ChatNews } from './ChatMini.js'
 import { tabId, type ChatTab } from './chatTabs.js'
+import { useCornerDrag } from './cornerDrag.js'
 import { chatWidthAt, keyedWidth, shareOf } from './panelSplit.js'
 import { ReadFailure } from './ReadFailure.js'
 import { tabViews, type ChatPanelState } from './useChatPanel.js'
@@ -19,10 +21,22 @@ interface PanelProps {
   narrow: boolean
 }
 
-/** The window's inside (BTN-2219): the chat, and with a tab open the dragged edge and the side panel. */
-export function ChatFrame({ panel, narrow, children }: PanelProps & { children: ReactNode }) {
+interface FrameProps extends PanelProps {
+  /** For the bubble of a chat folded away. */
+  news?: ChatNews
+  /** Closes the whole window. */
+  onClose: () => void
+  children: ReactNode
+}
+
+/**
+ * The window's inside (BTN-2219): the chat, and with a tab open the dragged edge and the side panel. With the panel over
+ * the whole window the same chat stands over it, small (BTN-2220): it is never mounted anew, so its draft and its place
+ * in the feed stay.
+ */
+export function ChatFrame({ panel, narrow, news = NO_NEWS, onClose, children }: FrameProps) {
   const frame = useRef<HTMLDivElement>(null)
-  const { shown, leaving, place, active } = panel
+  const { shown, leaving, full, folded, place, active } = panel
   const there = (shown || leaving) && active !== null
   const covers = shown && narrow
 
@@ -34,26 +48,32 @@ export function ChatFrame({ panel, narrow, children }: PanelProps & { children: 
     frame.current?.querySelector<HTMLElement>(covers ? '.side-panel__back' : '.chat__panel-toggle')?.focus()
   }, [covers])
 
+  useMiniFocus(frame, panel)
+  useStrayEscape(panel)
+  const drag = useCornerDrag(full, place.corner, (corner) => panel.setPlace({ ...place, corner }), '.session-window__body > .panel__head')
+
   return (
     <div
       ref={frame}
-      className={`transcript__frame${there ? ' transcript__frame--paneled' : ''}`}
+      className={`transcript__frame${there ? ' transcript__frame--paneled' : ''}${full ? ' transcript__frame--full' : ''}${folded ? ' transcript__frame--folded' : ''}`}
       data-side={place.side}
+      data-corner={full ? place.corner : undefined}
       data-leaving={leaving || undefined}
       style={{ '--chat-share': place.share } as CSSProperties}
     >
-      <div className="transcript__chat" inert={covers}>
+      <div className="transcript__chat" inert={covers || folded} {...drag}>
         {children}
       </div>
-      {there && !narrow && <PanelEdge panel={panel} />}
-      {there && <SidePanel panel={panel} narrow={narrow} active={active} />}
+      {there && !narrow && !full && <PanelEdge panel={panel} />}
+      {there && <SidePanel panel={panel} narrow={narrow} active={active} onClose={onClose} />}
+      <ChatBubble panel={panel} news={news} />
     </div>
   )
 }
 
 /** The head's button of the panel; none while there is nothing to show. */
 export function PanelToggle({ panel, narrow }: PanelProps) {
-  if (panel.tabs.length === 0) return null
+  if (panel.tabs.length === 0 || panel.full) return null
   const label = panel.shown ? t.session.chat.beside.hide : t.session.chat.beside.show
   return (
     <Tipped inline acts tip={label}>
@@ -130,11 +150,12 @@ function PanelEdge({ panel: { place, setPlace } }: { panel: ChatPanelState }) {
 
 const percent = (share: number) => String(Math.round(share * 100))
 
-function SidePanel({ panel, narrow, active }: PanelProps & { active: ChatTab }) {
+function SidePanel({ panel, narrow, active, onClose }: PanelProps & { active: ChatTab; onClose: () => void }) {
   const text = t.session.chat.beside
   const View = tabViews[active.kind]
   const id = tabId(active)
   const { side } = panel.place
+  const size = panel.full ? text.shrink : text.expand
   return (
     <aside className="side-panel" aria-label={text.panel} inert={panel.leaving}>
       <header className="side-panel__head">
@@ -145,11 +166,27 @@ function SidePanel({ panel, narrow, active }: PanelProps & { active: ChatTab }) 
         )}
         <TabStrip panel={panel} active={id} />
         {!narrow && (
-          <Tipped inline acts tip={text.swap} className="side-panel__swap">
-            <button type="button" className="icon-button" aria-label={text.swap} onClick={() => panel.setPlace({ ...panel.place, side: side === 'right' ? 'left' : 'right' })}>
-              <SwapSidesIcon />
-            </button>
-          </Tipped>
+          <div className="side-panel__buttons">
+            {/* It stays under the pointer: at the edge a second press would close the window. */}
+            <Tipped inline acts tip={size}>
+              <button type="button" className="icon-button side-panel__full" aria-label={size} onClick={() => panel.expand(!panel.full)}>
+                {panel.full ? <ShrinkIcon /> : <ExpandIcon />}
+              </button>
+            </Tipped>
+            {!panel.full && (
+              <Tipped inline acts tip={text.swap} className="side-panel__swap">
+                <button type="button" className="icon-button" aria-label={text.swap} onClick={() => panel.setPlace({ ...panel.place, side: side === 'right' ? 'left' : 'right' })}>
+                  <SwapSidesIcon />
+                </button>
+              </Tipped>
+            )}
+            {/* The small chat's head has no room for the window's own button. */}
+            {panel.full && (
+              <button type="button" className="icon-button side-panel__close" aria-label={t.session.closeTranscript} onClick={onClose}>
+                <CloseIcon />
+              </button>
+            )}
+          </div>
         )}
       </header>
       <div className="side-panel__tab" role="tabpanel" aria-label={active.title}>

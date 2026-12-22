@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
-import { act, createElement } from 'react'
+import { act, createElement, type DialogHTMLAttributes, type SyntheticEvent } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Ask } from '../../../src/sessions/ask.js'
+import { escapeFull, FoldChat, type ChatNews } from './ChatMini.js'
 import { ChatFrame, PanelToggle, TabFrame, watchSize } from './ChatSidePanel.js'
 import type { ChatTab } from './chatTabs.js'
 import { useTaskPanelOpen, type TaskPanelOpen } from './ChatTaskPanel.js'
@@ -19,12 +21,17 @@ let panel: ChatPanelState
 let still = false
 let observed: (() => void)[] = []
 
-function Window({ chat, narrow }: { chat: string; narrow: boolean }) {
+const onClose = vi.fn()
+
+function Window({ chat, narrow, news }: { chat: string; narrow: boolean; news?: ChatNews }) {
   panel = useChatPanel(chat, narrow)
-  return createElement(ChatFrame, { panel, narrow, children: createElement('div', null, createElement(PanelToggle, { panel, narrow }), createElement('textarea')) })
+  const head = createElement('header', { className: 'panel__head' }, createElement('button', { className: 'title' }), createElement(PanelToggle, { panel, narrow }), panel.full && createElement(FoldChat, { panel }))
+  const field = createElement('div', { className: 'chat__row' }, createElement('textarea'))
+  const frame = createElement(ChatFrame, { panel, narrow, news, onClose, children: createElement('div', { className: 'session-window__body' }, head, field) })
+  return createElement('dialog', { open: true, onKeyDown: (event) => escapeFull(event, panel), onCancel: (event: SyntheticEvent<HTMLElement>) => escapeFull(event, panel) } as DialogHTMLAttributes<HTMLElement>, frame)
 }
 
-const show = (chat = 'ABC/ABC-5', narrow = false) => act(async () => root.render(createElement(Window, { chat, narrow })))
+const show = (chat = 'ABC/ABC-5', narrow = false, news?: ChatNews) => act(async () => root.render(createElement(Window, { chat, narrow, news })))
 const does = (step: () => void) => act(async () => step())
 const pass = (ms: number) => act(async () => vi.advanceTimersByTime(ms))
 const find = <T extends HTMLElement>(selector: string) => host.querySelector<T>(selector)
@@ -206,6 +213,153 @@ describe('the edge', () => {
     expect(share()).toBe(0.36)
     await point('pointermove', 990)
     expect(share()).toBe(0.591)
+  })
+})
+
+describe('the panel over the whole window (BTN-2220)', () => {
+  const ROOM = new DOMRect(0, 0, 1500, 900)
+  const ask = (permission?: Ask['permission']): Ask => ({ id: 'a-1', questions: [], ...(permission === undefined ? {} : { permission }) })
+  const frame = () => find('.transcript__frame')!
+  const click = (selector: string) => does(() => find<HTMLButtonElement>(selector)!.click())
+  const escape = () => does(() => (document.activeElement ?? host).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+  const point = (at: string, type: string, clientX: number, clientY: number) =>
+    does(() => find(at)!.dispatchEvent(new PointerEvent(type, { clientX, clientY, pointerId: 1, button: 0, isPrimary: true, bubbles: true })))
+  const news = (said: number, waits: Ask | null = null) => show('ABC/ABC-5', false, { said, ask: waits })
+
+  beforeEach(async () => {
+    onClose.mockClear()
+    await news(3)
+    await does(() => panel.open(PAGE))
+    frame().getBoundingClientRect = () => ROOM
+    const chat = find('.transcript__chat')!
+    chat.setPointerCapture = () => {}
+    chat.getBoundingClientRect = () => new DOMRect(1108, 328, 380, 560)
+    await click('.side-panel__full')
+  })
+
+  it('keeps the same chat with its draft, there and back, and its side and width', async () => {
+    const field = find<HTMLTextAreaElement>('textarea')!
+    field.value = 'a draft'
+    expect(frame().classList).toContain('transcript__frame--full')
+    expect(find('.side-edge')).toBeNull()
+    await click('.chat__fold')
+    await click('.chat-bubble__button')
+    await click('.side-panel__full')
+    expect(frame().classList).not.toContain('transcript__frame--full')
+    expect(find('.side-edge')).not.toBeNull()
+    expect(find('textarea')).toBe(field)
+    expect(field.value).toBe('a draft')
+    expect(panel.place).toMatchObject({ side: 'right', share: 0.38 })
+  })
+
+  it('goes with the pointer by its head, into the nearest corner, and stands there after a reload', async () => {
+    const pressed = vi.fn()
+    find('.title')!.addEventListener('click', pressed)
+    await point('.title', 'pointerdown', 1200, 340)
+    await point('.title', 'pointermove', 1202, 340)
+    expect(frame().dataset.moving).toBeUndefined()
+    await point('.title', 'pointermove', 200, 300)
+    expect(frame().dataset.moving).toBe('')
+    expect(find('.transcript__chat')!.style.transform).toBe('translate(-1000px, -40px)')
+    find('.transcript__chat')!.getBoundingClientRect = () => new DOMRect(108, 20, 380, 560)
+    await point('.title', 'pointerup', 200, 300)
+    await does(() => find('.title')!.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true })))
+    expect(pressed).not.toHaveBeenCalled()
+    expect(frame().dataset.moving).toBeUndefined()
+    expect(frame().dataset.corner).toBe('top-left')
+    expect(find('.transcript__chat')!.style.transform).toBe('')
+    await reload()
+    await news(3)
+    expect(frame().dataset.corner).toBeUndefined()
+    await click('.side-panel__full')
+    expect(frame().dataset.corner).toBe('top-left')
+  })
+
+  it('is not lost by a quick drag, whose first move is already over the page under it', async () => {
+    await point('.title', 'pointerdown', 1200, 340)
+    await point('.side-panel__tab', 'pointermove', 600, 300)
+    expect(find('.transcript__chat')!.style.transform).toBe('translate(-600px, -40px)')
+    await point('.side-panel__tab', 'pointerup', 600, 300)
+    expect(frame().dataset.moving).toBeUndefined()
+    await point('.side-panel__tab', 'pointermove', 700, 300)
+    expect(find('.transcript__chat')!.style.transform).toBe('')
+  })
+
+  it('is not dragged by its field, nor beside the panel', async () => {
+    await point('textarea', 'pointerdown', 1200, 800)
+    await point('textarea', 'pointermove', 200, 300)
+    expect(frame().dataset.moving).toBeUndefined()
+    await click('.side-panel__full')
+    await point('.title', 'pointerdown', 1200, 340)
+    await point('.title', 'pointermove', 200, 300)
+    expect(frame().dataset.moving).toBeUndefined()
+  })
+
+  it('counts on the bubble what came since it was folded, and starts over once opened', async () => {
+    await click('.chat__fold')
+    expect(find('.transcript__chat')?.inert).toBe(true)
+    expect(document.activeElement).toBe(find('.chat-bubble__button'))
+    expect(find('.chat-bubble__count')).toBeNull()
+    await news(5)
+    expect(find('.chat-bubble__count')?.textContent).toBe('2')
+    await news(300)
+    expect(find('.chat-bubble__count')?.textContent).toBe('99+')
+    await click('.chat-bubble__button')
+    expect(find('.chat-bubble')).toBeNull()
+    expect(document.activeElement).toBe(find('textarea'))
+    await click('.chat__fold')
+    expect(find('.chat-bubble__count')).toBeNull()
+  })
+
+  it('shows on the bubble a question or a permission that waits, apart from the count', async () => {
+    await click('.chat__fold')
+    await news(3, ask())
+    expect(find('.chat-bubble')?.dataset.waits).toBe('question')
+    expect(find('.chat-bubble__waits')).not.toBeNull()
+    expect(find('.chat-bubble__count')).toBeNull()
+    await news(4, ask({ tool: 'Bash', several: false }))
+    expect(find('.chat-bubble')?.dataset.waits).toBe('permission')
+    expect(find('.chat-bubble__count')?.textContent).toBe('1')
+    await news(4)
+    expect(find('.chat-bubble__waits')).toBeNull()
+  })
+
+  it('gives its first Escape to the full width, the next one to the window', async () => {
+    find('textarea')!.focus()
+    await escape()
+    expect(panel.full).toBe(false)
+    const cancel = () => new Event('cancel', { cancelable: true })
+    const free = cancel()
+    await does(() => find('dialog')!.dispatchEvent(free))
+    expect(free.defaultPrevented).toBe(false)
+    await click('.side-panel__full')
+    await click('.chat__fold')
+    const taken = cancel()
+    await does(() => find('dialog')!.dispatchEvent(taken))
+    expect([taken.defaultPrevented, panel.full]).toEqual([true, false])
+    expect(document.activeElement).toBe(find('.side-panel__full'))
+  })
+
+  it('takes an Escape pressed with the focus nowhere, unless another window is open over it', async () => {
+    const stray = async () => {
+      const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      await does(() => document.body.dispatchEvent(key))
+      return key.defaultPrevented
+    }
+    const above = document.body.appendChild(document.createElement('dialog'))
+    above.open = true
+    expect([await stray(), panel.full]).toEqual([false, true])
+    above.remove()
+    expect([await stray(), panel.full]).toEqual([true, false])
+    expect(await stray()).toBe(false)
+  })
+
+  it('closes the window from its own head, and comes back beside the chat once hidden', async () => {
+    await click('.side-panel__close')
+    expect(onClose).toHaveBeenCalledOnce()
+    await does(() => panel.show(false))
+    await does(() => panel.show(true))
+    expect(panel.full).toBe(false)
   })
 })
 

@@ -11,6 +11,17 @@ The panel with tabs beside the chat (BTN-2219): its place, the dragged edge, the
 - **The head's button** (`PanelToggle`) is there only while the chat has a tab.
 - **The task panel beside it** lies over the chat at any width, shut until asked for; that choice is not remembered (`useTaskPanelOpen(over)`). One that stood open as a column leaves as a column when the side panel opens (`chat-task--yields`).
 
+## Over the whole window
+
+On a computer the first button in the panel's head (`.side-panel__full`) gives the panel the whole window and the chat becomes a small one over it (BTN-2220): `ChatMini.tsx`, `cornerDrag.ts`, `chatMini.css`. The same button takes the panel back to its side and share. It stands first so that it stays under the pointer: the window's own ✕ moves into this head meanwhile, and a second press at the edge would hit it.
+
+- **It is the same chat**, never mounted anew: `.transcript__chat` changes its place by CSS, so the draft, the reply blocks, the files and the place in the feed stay. Its layout is the squeezed one below, 380 px wide and at most 560 px high; a question in it takes at most half of that.
+- **The corner.** The small window is dragged by its head and goes to the corner nearest to its middle (`cornerAt`). The drag is a `transform` on the element, with `data-moving` on the frame: nothing under it is selected or takes the pointer. The two upper corners stand below the panel's head and the tab's row of controls.
+- **The bubble.** The button in the small head folds the chat into a circle in the same corner; it can be dragged too, and a press that moved less than 4 px opens the chat. The folded chat stays laid out, `visibility: hidden` and `inert`. The count is of the agent's text messages that came since the fold, "99+" at most; a question or a permission request that waits is a separate amber mark and ring.
+- **What is kept**: the corner, with the side and the share, in this browser. The full width and the bubble last while the window is open.
+- **Escape** takes the panel back first and closes the chat next (`escapeFull`, `useStrayEscape`). A menu, a tip or the media viewer open over the chat takes its Escape before both.
+- **The focus** goes along (`useMiniFocus`): into the bubble, back to the field (on a touch screen to the fold button, or its keyboard would come up).
+
 ## A squeezed chat
 
 `useNarrow` goes by the window, so a squeezed chat keeps its desktop layout. What does not fit is laid out by the chat's own width: `.transcript__chat` is the container `chat`, and the rules are in `chatPanel.css`, which `TranscriptWindow` imports after `transcript.css`. Up to 640 px the feed's side fields go from 92 to 16 px, the time shown there on hover is hidden, and the account's name gives way in the status line; up to 520 px the lines changed (the branch's tip has them) and the check's time leave it.

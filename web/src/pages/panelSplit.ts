@@ -1,5 +1,7 @@
 /** Where the chat's side panel stands and how the window is split between the two (BTN-2219). */
 
+import { CORNERS, type Corner } from './cornerDrag.js'
+
 /** The least widths, px; `chatPanel.css` has the same numbers. */
 export const CHAT_MIN = 360
 export const PANEL_MIN = 400
@@ -15,9 +17,11 @@ export interface PanelPlace {
   side: 'left' | 'right'
   /** The chat's part of the window's width, 0…1: it stays through another size of the window. */
   share: number
+  /** Where the small chat stands while the panel takes the whole window (BTN-2220). */
+  corner: Corner
 }
 
-export const DEFAULT_PLACE: PanelPlace = { side: 'right', share: 0.38 }
+export const DEFAULT_PLACE: PanelPlace = { side: 'right', share: 0.38, corner: 'bottom-right' }
 
 /** The chat's width with the edge under the pointer, px. */
 export function chatWidthAt(x: number, frame: Pick<DOMRect, 'left' | 'right'>, side: PanelPlace['side']): number {
@@ -41,10 +45,11 @@ export function keyedWidth(key: string, width: number, frame: number, side: Pane
 
 export function readPlace(storage: Pick<Storage, 'getItem'>): PanelPlace {
   try {
-    const { side, share } = JSON.parse(storage.getItem(KEY) ?? 'null') ?? {}
+    const { side, share, corner } =JSON.parse(storage.getItem(KEY) ?? 'null') ?? {}
     return {
       side: side === 'left' || side === 'right' ? side : DEFAULT_PLACE.side,
       share: typeof share === 'number' && share > 0 && share < 1 ? share : DEFAULT_PLACE.share,
+      corner: CORNERS.find((each) => each === corner) ?? DEFAULT_PLACE.corner,
     }
   } catch {
     return DEFAULT_PLACE

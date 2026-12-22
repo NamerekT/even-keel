@@ -1,0 +1,195 @@
+/* The side panel over the whole window (BTN-2220): the chat is a small window in one of the corners, or a bubble there. The
+   corners at the top stand under the panel's two bars, its tabs and the tab's own controls. */
+
+.transcript__frame--full {
+  --mini-gap: var(--space-12);
+  --mini-top: calc(2 * var(--chat-head) + var(--mini-gap));
+  --mini-height: min(560px, calc(100dvh - 50px - var(--mini-top) - var(--mini-gap)));
+}
+
+/* Over the narrow windows' own place for the panel (chatPanel.css). */
+.transcript__frame.transcript__frame--full[data-corner] > .side-panel {
+  position: static;
+  width: auto;
+  border: 0;
+  box-shadow: none;
+}
+
+.transcript__frame--full > .transcript__chat {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  width: 380px;
+  height: var(--mini-height);
+  /* Not `hidden`: a focus inside would scroll the chat sideways. */
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-composer);
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
+  animation: fade-in var(--motion-appear) ease-out;
+  transition:
+    opacity var(--motion-fast) ease-out,
+    scale var(--motion-fast) ease-out;
+}
+
+/* Folded it stays laid out, so its feed keeps its place. It is visible at once on its way back: a field still hidden at the
+   start of a transition takes no focus. */
+.transcript__frame--folded > .transcript__chat {
+  transition-property: opacity, scale, visibility;
+  opacity: 0;
+  scale: 0.7;
+  visibility: hidden;
+}
+
+.chat-bubble {
+  position: absolute;
+  z-index: 6;
+  width: 52px;
+  height: 52px;
+  touch-action: none;
+  animation: fade-in var(--motion-appear) ease-out;
+}
+
+[data-corner^='top'] > :is(.transcript__chat, .chat-bubble) {
+  top: var(--mini-top);
+}
+
+[data-corner^='bottom'] > :is(.transcript__chat, .chat-bubble) {
+  bottom: var(--mini-gap);
+}
+
+[data-corner$='left'] > :is(.transcript__chat, .chat-bubble) {
+  left: var(--mini-gap);
+}
+
+[data-corner$='right'] > :is(.transcript__chat, .chat-bubble) {
+  right: var(--mini-gap);
+}
+
+[data-corner='top-left'] > .transcript__chat {
+  transform-origin: top left;
+}
+
+[data-corner='top-right'] > .transcript__chat {
+  transform-origin: top right;
+}
+
+[data-corner='bottom-left'] > .transcript__chat {
+  transform-origin: bottom left;
+}
+
+[data-corner='bottom-right'] > .transcript__chat {
+  transform-origin: bottom right;
+}
+
+.transcript__frame--full .session-window__body > .panel__head {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+}
+
+/* The page under the window neither takes the pointer nor is selected by it. */
+.transcript__frame[data-moving] {
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grabbing;
+}
+
+.transcript__frame[data-moving] > * {
+  pointer-events: none;
+}
+
+.transcript__frame[data-moving] > .transcript__chat {
+  transition: none;
+}
+
+/* A question is half of the small window, not of the screen. */
+.transcript__frame--full .ask__scroll {
+  max-height: calc(var(--mini-height) / 2);
+}
+
+.chat__fold,
+.side-panel__close {
+  position: relative;
+  flex: none;
+}
+
+.side-panel__buttons {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.side-panel__buttons .icon,
+.chat__fold .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.chat-bubble__button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--shadow-popover);
+  color: var(--on-fill);
+  cursor: pointer;
+}
+
+.chat-bubble__button > .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.chat-bubble__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[data-waits] .chat-bubble__button {
+  box-shadow:
+    0 0 0 3px var(--lamp-waiting),
+    var(--shadow-popover);
+}
+
+.chat-bubble__count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: var(--fg);
+  color: var(--surface);
+}
+
+.chat-bubble__waits {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--lamp-waiting);
+  color: var(--on-bright);
+}
+
+.chat-bubble__waits .icon {
+  width: 14px;
+  height: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transcript__frame--full > .transcript__chat,
+  .chat-bubble {
+    transition: none;
+    animation: none;
+  }
+}

@@ -108,7 +108,8 @@ export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatt
     const onKey = (event: KeyboardEvent) => {
       // Escape in a dialog over the panel — the task card opened from the chat, the search bar — closes only that dialog.
       if (fromLayerAbove(null, event.target)) return
-      if (event.key === 'Escape') onClose()
+      // With the focus nowhere the key comes from the page itself, whatever is open over it.
+      if (event.key === 'Escape' && document.querySelector('dialog[open]') === null) onClose()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)

@@ -20,6 +20,14 @@
   flex-basis: clamp(360px, calc(var(--chat-share) * 100%), calc(100% - 409px));
 }
 
+/* Not `hidden`: the button to the feed's end stands past the edge while it is out of sight, and a focus inside would scroll
+   the chat sideways to it. */
+.transcript__frame--paneled .session-window__body {
+  overflow: clip;
+  min-width: 0;
+  min-height: 0;
+}
+
 .transcript__frame[data-side='left'] {
   flex-direction: row-reverse;
 }

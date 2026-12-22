@@ -40,10 +40,14 @@ describe('the place kept in the browser', () => {
   const kept = new Map<string, string>()
   const storage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) }
 
-  it('the side and the width come back', () => {
+  it('the side, the width and the corner come back', () => {
     expect(readPlace(storage)).toEqual(DEFAULT_PLACE)
-    writePlace(storage, { side: 'left', share: 0.5 })
-    expect(readPlace(storage)).toEqual({ side: 'left', share: 0.5 })
+    writePlace(storage, { side: 'left', share: 0.5, corner: 'top-left' })
+    expect(readPlace(storage)).toEqual({ side: 'left', share: 0.5, corner: 'top-left' })
+  })
+
+  it('a record made before the corners has the usual one', () => {
+    expect(readPlace({ getItem: () => '{"side":"left","share":0.5}' })).toEqual({ side: 'left', share: 0.5, corner: 'bottom-right' })
   })
 
   it('a broken record is the default', () => {
