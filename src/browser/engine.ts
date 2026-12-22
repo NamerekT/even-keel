@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { notice, type Notice } from '../notice/notice.js'
+import { killBrowser } from './left.js'
 
 /** A refusal the session can act on: its text is the tool's error. */
 export class BrowserRefused extends Error {}
@@ -17,6 +18,10 @@ const OUTPUT_CHARS = 4_000
 const OFFLINE = /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|timed out/i
 const NO_LIBRARY = /error while loading shared libraries: ([^\s:]+)/
 
+/** Told the pid of a process that started, `undefined` once it is gone. */
+type Started = (pid: number | undefined) => void
+export const STOPPING = 'Even Keel is stopping: call again in a minute'
+
 export interface EngineDeps {
   /** Where the browsers of this Even Keel are; Playwright's own layout inside. */
   dir: string
@@ -27,9 +32,9 @@ export interface EngineDeps {
   onChange: () => void
   now?: () => number
   /** The download; Playwright's own installer by default (tests). */
-  install?: (dir: string, env: NodeJS.ProcessEnv) => Promise<{ ok: boolean; output: string }>
+  install?: (dir: string, env: NodeJS.ProcessEnv, started: Started) => Promise<{ ok: boolean; output: string }>
   /** What the engine prints when it cannot start; the real run by default (tests). */
-  check?: (executable: string, env: NodeJS.ProcessEnv) => Promise<string>
+  check?: (executable: string, env: NodeJS.ProcessEnv, started: Started) => Promise<string>
 }
 
 /** `playwright-core`'s folder: `cli.js` and `browsers.json` are not in its `exports`. */
@@ -72,7 +77,18 @@ export class BrowserEngine {
   /** The engine is here and starts. */
   private checked = false
 
+  private stopped = false
+  /** The download or the check at work: neither may outlive the service. */
+  private child: number | undefined
+
   constructor(private readonly deps: EngineDeps) {}
+
+  /** Ends a download at work; none starts again. */
+  async close(): Promise<void> {
+    this.stopped = true
+    if (this.child !== undefined) await killBrowser({ pid: this.child }, this.deps.log)
+    await this.running
+  }
 
   installed(): string | undefined {
     if (this.executable === undefined || !existsSync(this.executable)) this.executable = engineIn(this.deps.dir)
@@ -87,20 +103,22 @@ export class BrowserEngine {
 
   /** A project has the package on: the engine is brought in the background, a failure is tried again every 10 minutes. */
   want(): void {
-    if (this.checked || this.running !== undefined) return
+    if (this.checked || this.stopped || this.running !== undefined) return
     if (this.failed !== undefined && this.now() - this.failed.at < RETRY_MS) return
     this.start()
   }
 
   /** The engine for a call that needs it now; waits for a download up to `waitMs`. */
   async ready(waitMs: number): Promise<string> {
+    if (this.stopped) throw new BrowserRefused(STOPPING)
     if (!this.checked && this.running === undefined) this.start()
     if (this.running !== undefined) {
       let timer: NodeJS.Timeout | undefined
       const late = new Promise<'late'>((resolve) => (timer = setTimeout(() => resolve('late'), waitMs)))
       const outcome = await Promise.race([this.running, late])
       clearTimeout(timer)
-      if (outcome === 'late') throw new BrowserRefused("the browser is being downloaded to this machine, about 120 MB, once: call again in a minute or two")
+      if (this.stopped) throw new BrowserRefused(STOPPING)
+      if (outcome === 'late') throw new BrowserRefused("the browser is being downloaded to this machine, about 130 MB, once: call again in a minute or two")
     }
     const file = this.installed()
     if (file === undefined || this.failed !== undefined) throw new BrowserRefused(refusalOf(this.failed?.notice))
@@ -121,10 +139,12 @@ export class BrowserEngine {
 
   private async bring(): Promise<void> {
     this.failed = undefined
+    const started = (pid: number | undefined) => (this.child = pid)
     try {
       if (this.installed() === undefined) {
         this.deps.log('browser: downloading the engine')
-        const { ok, output } = await (this.deps.install ?? installEngine)(this.deps.dir, this.deps.env())
+        const { ok, output } = await (this.deps.install ?? installEngine)(this.deps.dir, this.deps.env(), started)
+        if (this.stopped) return
         if (!ok || this.installed() === undefined) {
           const last = output.trim().split('\n').at(-1) ?? ''
           this.deps.log(`browser: the engine was not downloaded: ${last.slice(0, 300)}`)
@@ -132,7 +152,7 @@ export class BrowserEngine {
         }
         this.deps.log('browser: the engine is downloaded')
       }
-      const library = NO_LIBRARY.exec(await (this.deps.check ?? checkEngine)(this.installed()!, this.deps.env()))?.[1]
+      const library = NO_LIBRARY.exec(await (this.deps.check ?? checkEngine)(this.installed()!, this.deps.env(), started))?.[1]
       if (library !== undefined) {
         this.deps.log(`browser: the engine cannot start, the system lacks ${library}`)
         return this.fail(notice('browser.noLibraries', { library, command: librariesCommand() }))
@@ -158,10 +178,12 @@ function refusalOf(why: Notice | undefined): string {
   return "there is no browser on this machine and it could not be downloaded: the reason is in Even Keel's log. Tell the user; a later call tries again"
 }
 
-function run(command: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs: number): Promise<{ ok: boolean; output: string }> {
+function run(command: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs: number, started: Started): Promise<{ ok: boolean; output: string }> {
   return new Promise((resolve) => {
     let output = ''
     const child = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, timeout: timeoutMs })
+    started(child.pid)
+    child.once('exit', () => started(undefined))
     const take = (chunk: Buffer) => (output = (output + chunk.toString('utf8')).slice(-OUTPUT_CHARS))
     child.stdout.on('data', take)
     child.stderr.on('data', take)
@@ -171,11 +193,11 @@ function run(command: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs:
 }
 
 /** The folder goes only into the child's environment: sessions inherit the service's, and a project has a Playwright of its own. */
-function installEngine(dir: string, env: NodeJS.ProcessEnv): Promise<{ ok: boolean; output: string }> {
-  return run(process.execPath, [join(library(), 'cli.js'), 'install', ENGINE, '--no-progress'], { ...env, PLAYWRIGHT_BROWSERS_PATH: dir }, INSTALL_TIMEOUT_MS)
+function installEngine(dir: string, env: NodeJS.ProcessEnv, started: Started): Promise<{ ok: boolean; output: string }> {
+  return run(process.execPath, [join(library(), 'cli.js'), 'install', ENGINE, '--no-progress'], { ...env, PLAYWRIGHT_BROWSERS_PATH: dir }, INSTALL_TIMEOUT_MS, started)
 }
 
 /** Only Linux may lack libraries; the dynamic loader says so before the engine's first line. */
-async function checkEngine(executable: string, env: NodeJS.ProcessEnv): Promise<string> {
-  return process.platform === 'linux' ? (await run(executable, ['--version'], env, CHECK_TIMEOUT_MS)).output : ''
+async function checkEngine(executable: string, env: NodeJS.ProcessEnv, started: Started): Promise<string> {
+  return process.platform === 'linux' ? (await run(executable, ['--version'], env, CHECK_TIMEOUT_MS, started)).output : ''
 }

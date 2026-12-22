@@ -16,6 +16,8 @@ const SETTLE_MS = 3_000
 /** A document on its way is waited for longer: a dev server may build the page first. */
 const DOCUMENT_MS = 10_000
 const POLL_MS = 100
+/** The steps of one call: with the last wait and the answer it stays under the minute a CLI gives a call. */
+const ACT_MS = 35_000
 /** What an answer may take; the cut is named in it. */
 export const LIST_CHARS = 6_000
 export const CHANGES_CHARS = 3_000
@@ -81,7 +83,7 @@ export class Tab {
     readonly page: Page,
     private readonly hidden: Hidden,
     /** Shorter ones for tests of what never comes. */
-    private readonly limits = { stepMs: STEP_MS, snapshotMs: SNAPSHOT_MS, settleMs: SETTLE_MS },
+    private readonly limits = { stepMs: STEP_MS, snapshotMs: SNAPSHOT_MS, settleMs: SETTLE_MS, actMs: ACT_MS },
   ) {
     page.on('request', (request) => WAITED.has(request.resourceType()) && this.running.add(request))
     page.on('requestfinished', (request) => this.running.delete(request))
@@ -167,10 +169,13 @@ export class Tab {
   async act(steps: Step[]): Promise<{ text: string; failed: boolean }> {
     if (this.seen === undefined) await this.remember()
     const since = new Set(this.running)
+    const deadline = Date.now() + this.limits.actMs
     let stopped: string | undefined
     for (const [index, step] of steps.entries()) {
       try {
-        await this.step(step)
+        const left = deadline - Date.now()
+        if (left <= 0) throw new BrowserRefused(`the steps of one call have ${this.limits.actMs / 1000} s in all: go on with the rest in another call`)
+        await this.step(step, left)
       } catch (error) {
         const why = error instanceof BrowserRefused ? error.message : reasonOf(error)
         const rest = steps.length - index - 1
@@ -220,8 +225,9 @@ export class Tab {
     await within(this.page.close().catch(() => {}), SETTLE_MS)
   }
 
-  private async step(step: Step): Promise<void> {
+  private async step(step: Step, left: number): Promise<void> {
     const timeout = this.limits.stepMs
+    const load = { waitUntil: 'domcontentloaded' as const, timeout: Math.min(OPEN_MS, left) }
     switch (step.do) {
       case 'click':
         return (await this.element(step.on)).click({ timeout })
@@ -236,12 +242,12 @@ export class Tab {
       case 'scroll':
         return 'on' in step ? (await this.element(step.on)).scrollIntoViewIfNeeded({ timeout }) : void (await this.page.evaluate(scrollPage(step.to)))
       case 'back':
-        if ((await this.page.goBack({ waitUntil: 'domcontentloaded', timeout: OPEN_MS })) === null && this.page.url() === this.address) throw new BrowserRefused('there is no page to go back to')
+        if ((await this.page.goBack(load)) === null && this.page.url() === this.address) throw new BrowserRefused('there is no page to go back to')
         return
       case 'reload':
-        return void (await this.page.reload({ waitUntil: 'domcontentloaded', timeout: OPEN_MS }))
+        return void (await this.page.reload(load))
       case 'wait':
-        return this.wait(step)
+        return this.wait({ ...step, ms: Math.min(step.ms, left) })
     }
   }
 
@@ -257,16 +263,17 @@ export class Tab {
     if (step.for === undefined) return void (await pause(step.ms))
     const wanted = step.for
     const deadline = Date.now() + step.ms
+    const seconds = Math.round(step.ms / 100) / 10
     if ('on' in wanted) {
       return (await this.element(wanted.on)).waitFor({ state: 'visible', timeout: Math.max(step.ms, 1) }).catch((error: unknown) => {
-        throw /Timeout/.test(String(error)) ? new BrowserRefused(`it did not appear in ${step.ms / 1000} s`) : error
+        throw /Timeout/.test(String(error)) ? new BrowserRefused(`it did not appear in ${seconds} s`) : error
       })
     }
     const shows = async (text: string) => (await Promise.all(this.page.frames().map((frame) => within(frame.evaluate(hasText(text)).catch(() => false), FRAME_MS)))).includes(true)
     for (;;) {
       if ('url' in wanted ? this.page.url().includes(wanted.url) : 'text' in wanted ? await shows(wanted.text) : !(await shows(wanted.gone))) return
       if (this.closed) throw new BrowserRefused('the tab is closed')
-      if (Date.now() >= deadline) throw new BrowserRefused(`${'url' in wanted ? 'the address did not come' : 'text' in wanted ? 'the text did not appear' : 'the text did not disappear'} in ${step.ms / 1000} s`)
+      if (Date.now() >= deadline) throw new BrowserRefused(`${'url' in wanted ? 'the address did not come' : 'text' in wanted ? 'the text did not appear' : 'the text did not disappear'} in ${seconds} s`)
       await pause(POLL_MS)
     }
   }

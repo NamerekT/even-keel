@@ -1,7 +1,9 @@
+import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { isAlive } from '../claude/tree.js'
 import { BrowserEngine, engineRevision, type EngineDeps } from './engine.js'
 
 let dir: string
@@ -86,5 +88,25 @@ describe('the browser engine', () => {
     const { made } = engine({ check: async () => missing })
     await expect(made.ready(1_000)).rejects.toThrow(/libnss3\.so.*install-deps chromium-headless-shell/)
     expect(made.problem()).toMatchObject({ code: 'browser.noLibraries', params: { library: 'libnss3.so' } })
+  })
+
+  it('ends a download at work when the service stops, and starts none after it', async () => {
+    let pid: number | undefined
+    const { made } = engine({
+      install: (_dir, _env, started) =>
+        new Promise((resolve) => {
+          const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'], { stdio: 'ignore' })
+          pid = child.pid
+          started(pid)
+          child.once('close', () => resolve({ ok: false, output: '' }))
+        }),
+    })
+    const waiting = made.ready(10_000)
+    const refused = expect(waiting).rejects.toThrow('Even Keel is stopping')
+    await made.close()
+    await refused
+    expect(isAlive(pid)).toBe(false)
+    expect(made.problem()).toBeUndefined()
+    await expect(made.ready(10)).rejects.toThrow('Even Keel is stopping')
   })
 })

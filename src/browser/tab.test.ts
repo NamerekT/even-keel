@@ -46,7 +46,7 @@ describe.skipIf(engine === undefined)('Tab', () => {
   let local: Site
   let tab: Tab
   const act = (...steps: unknown[]) => tab.act(stepsOf(steps))
-  const impatient = (ms: number) => (tab = new Tab('main', tab.page, new Hidden(), { stepMs: ms, snapshotMs: ms * 2, settleMs: ms }))
+  const impatient = (ms: number) => (tab = new Tab('main', tab.page, new Hidden(), { stepMs: ms, snapshotMs: ms * 2, settleMs: ms, actMs: ms }))
   /** The ref of the line with `text`. */
   const refOf = async (text: string) => /\b(?:f\d+)?e\d+\b/.exec((await tab.look({ find: text })).split('\n')[1]!)![0]
 
@@ -143,6 +143,14 @@ describe.skipIf(engine === undefined)('Tab', () => {
     await tab.open(`${local.origin}/`)
     expect(await act({ do: 'click', on: 'text=Add' }, { do: 'wait', text: 'added LINE' })).toEqual({ text: '+ Added line', failed: false })
     expect((await act({ do: 'wait', text: 'Never', ms: 200 })).text).toContain('the text did not appear in 0.2 s')
+  })
+
+  it('stops when the steps of one call take too long together', async () => {
+    impatient(1_000)
+    await tab.open(`${local.origin}/`)
+    const { text, failed } = await act({ do: 'wait', ms: 5_000 }, { do: 'click', on: 'text=Add' })
+    expect(failed).toBe(true)
+    expect(text).toContain('stopped at step 2 of 2 (click text=Add): the steps of one call have 1 s in all: go on with the rest in another call. Done before it: 1.')
   })
 
   it('goes back', async () => {
