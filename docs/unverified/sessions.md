@@ -70,6 +70,10 @@ A resumed session in place was seen to show a fresh session id for under a secon
 
 An open chat keeps its feed, the message just sent and the reader's place while a copy's transcript is not written yet, and then adds the copy's new lines (`docs/web/session-panel/panel.md`, "One window through replies, handoffs and Done"). The window's tests cover the wait, a transcript that never comes, a handoff and a reader who scrolled up; how a copy's lines relate to the old ones was read from five real copies. Not seen live: a real resume with the chat open on the page. **Check:** with the chat open, write to a sleeping session whose job has other flags; when the log says `rare: 18 … resume-copy … transcript=false`, the feed must not go blank or say "not found", and after `transcript-appeared` no line may show twice. **If it is wrong:** close the chat and open it again: it then reads the copy's transcript alone.
 
+## A read from a session's machine ended by its deadline (EKR-237)
+
+A transcript, picture or file read from a machine elsewhere fails after 60 or 120 s without an answer, the page shows the reason with Retry, and a second press on a file still downloading starts no second download (`docs/machines/seam.md`, "The reads have a deadline"; `docs/web/session-panel/media.md`, "One download of a file at a time"). Unit tests cover the deadline, a late answer, a closed request and the presses; an e2e scenario on the scripted agent loses an answer, downloads one file ten times at once and takes the machine off the link between two parts of a file. Not seen on two real machines or in a real browser. Assumed: the browser closes its connection when a download is cancelled, so the hub's count of it ends, over HTTP/2 through a proxy too; a file's part of 6 MB crosses a home uplink within 120 s. **Check:** EKR-242. **If it is wrong:** the link says "Already downloading" for a file that is not, until the page's tab is closed; or a large file over a slow uplink breaks off: download it on the machine itself.
+
 ## A tool approval in an SDK session (BTN-303)
 <!-- checked against: BTN-983 -->
 

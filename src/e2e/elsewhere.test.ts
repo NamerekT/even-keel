@@ -1,9 +1,13 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { Turn, TurnContext } from '../agent/scripted.js'
 import { BuiltinStore } from '../builtin/store.js'
 import type { DispatcherDeps } from '../chain/model.js'
+import { PART_BYTES } from '../machine/carried-file.js'
+import { FILE_READ_MS, READ_MS } from '../machine/read-limits.js'
+import { DONE_EVENT, type CommandDone } from '../machine/runner.js'
 import { commitAndMerge, Gate } from './agent.fixture.js'
 import { Elsewhere, type JoinOptions } from './elsewhere.fixture.js'
 import { exampleInstalls, installExample, keyedServer, updateExample } from './keyed-server.fixture.js'
@@ -273,6 +277,88 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
 
     gate.open()
     await done()
+  })
+
+  it('ends a transcript read whose answer is lost and a download whose machine is gone, and brings ten downloads of one file at once whole (EKR-237)', async () => {
+    let loseFeeds = false
+    let cutAtTail = false
+    let lost = 0
+    // Two parts: the second one, the tail, is told from the first by its size.
+    const bytes = randomBytes(PART_BYTES + 100_000)
+    const tail = bytes.subarray(PART_BYTES).toString('base64').length
+    const machine = await connected(undefined, false, undefined, {
+      transport: (transport) => ({
+        ...transport,
+        events: async (post) => {
+          const valueOf = (event: (typeof post.events)[number]) => (event.type === DONE_EVENT ? (event.payload as CommandDone).value : undefined)
+          if (cutAtTail && post.events.map(valueOf).some((value) => typeof value === 'string' && value.length === tail)) {
+            elsewhere.offLink()
+            throw new Error('the link is cut')
+          }
+          const events = post.events.map((event) => {
+            if (!loseFeeds || (valueOf(event) as { lines?: unknown } | undefined)?.lines === undefined) return event
+            // An answer to a command nobody sent: the hub takes the event, and the read's own answer never comes.
+            lost += 1
+            return { ...event, payload: { seq: 1_000_000 } satisfies CommandDone }
+          })
+          return transport.events({ ...post, events })
+        },
+      }),
+    })
+    const card = await run.answer<{ id: string }>('chats/create', { project: PROJECT_ID, account: ACCOUNT, machine })
+    run.agent.script(card.id, async () => ({ say: 'Hello there.' }))
+    await run.answer('chats/send', { id: card.id, text: 'Hi' })
+    await run.until(() => run.agent.calls.some((call) => call.kind === 'launch' && call.task === card.id), 'the chat launched')
+    const { sessionId, cwd } = run.agent.calls.find((call) => call.kind === 'launch' && call.task === card.id)!
+    await run.until(() => run.service.machineLink.network.holderOf(sessionId) === elsewhere.machine, 'the machine holds the chat session')
+    run.agent.feed = async (home, id) =>
+      id === sessionId && home.dir.startsWith(elsewhere.dir) ? { lines: [{ at: '2026-01-01T09:00:00.000Z', kind: 'text', text: 'Hello there.' }], turn: null } : undefined
+    mkdirSync(join(cwd, '.temp', 'inbox'), { recursive: true })
+    writeFileSync(join(cwd, '.temp', 'inbox', 'clip.mp4'), bytes)
+
+    const { host, port } = run.service.listen
+    /** A read of the page and when it ended, by the service's clock; the clock moves in small steps, so real bytes keep up with it. */
+    const read = (path: string) => {
+      const from = Date.now()
+      const asked: { over?: { status: number; body: Buffer | undefined; ms: number } } = {}
+      void fetch(`http://${host}:${port}/api/sessions/${sessionId}${path}`)
+        .then(async (response) => ({ status: response.status, body: await response.arrayBuffer().then((body) => Buffer.from(body), () => undefined) }))
+        .then((answer) => (asked.over = { ...answer, ms: Date.now() - from }))
+      return asked
+    }
+    const over = async (asked: ReturnType<typeof read>, what: string, step = 100) => {
+      await run.until(() => asked.over !== undefined, what, { step })
+      return asked.over!
+    }
+
+    loseFeeds = true
+    const late = await over(read('/transcript'), 'the read with a lost answer ended')
+    expect(lost).toBe(1)
+    expect(late.status).toBe(400)
+    expect(JSON.parse(late.body!.toString())).toMatchObject({ notice: { code: 'machine.readLate', params: { seconds: READ_MS / 1000 } } })
+    expect(late.ms).toBeGreaterThanOrEqual(READ_MS)
+    expect(late.ms).toBeLessThan(READ_MS + 5_000)
+    loseFeeds = false
+    const again = await over(read('/transcript'), 'the read again answered')
+    expect(JSON.parse(again.body!.toString())).toMatchObject({ lines: [{ text: 'Hello there.' }] })
+
+    const many = Array.from({ length: 10 }, () => read('/files/clip.mp4'))
+    for (const [index, asked] of many.entries()) {
+      const whole = await over(asked, `download ${index + 1} of 10 ended`, 20)
+      expect(whole.status).toBe(200)
+      expect(whole.body?.equals(bytes)).toBe(true)
+    }
+
+    cutAtTail = true
+    const cut = await over(read('/files/clip.mp4'), 'the download of a machine gone ended')
+    expect(run.service.machineLink.network.connected(machine)).toBe(false)
+    expect(cut).toMatchObject({ status: 200, body: undefined })
+    expect(cut.ms).toBeLessThan(FILE_READ_MS + 10_000)
+    cutAtTail = false
+    await elsewhere.backOnLink()
+    await run.until(() => run.service.machineLink.network.connected(machine), 'the machine back on the link')
+    const back = await over(read('/files/clip.mp4'), 'the download after the machine is back ended', 20)
+    expect(back.body?.equals(bytes)).toBe(true)
   })
 
   it('takes a message from the page into a session elsewhere mid-turn: the field is open and its mail hook gets it (BTN-1633)', async () => {

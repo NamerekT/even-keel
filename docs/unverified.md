@@ -384,6 +384,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 485 | [Copilot following what Even Keel's hooks add](unverified/copilot.md#copilot-following-what-even-keels-hooks-add-ekr-229) | chain sessions and chats on Copilot, small models first | the session ignores the handoff request or a chat message sent mid-turn; write again once the turn ends | — |
 | 488 | [An open chat through a resume that starts a copy](unverified/sessions.md#an-open-chat-through-a-resume-that-starts-a-copy-ekr-238) | anyone writing to a sleeping Claude session that resumes as a copy | the feed blinks away or says "not found" for a few seconds, or lines repeat; close the chat and open it again | — |
 | 489 | [The chat going along with an iPhone's keyboard](unverified/page.md#the-chat-going-along-with-an-iphones-keyboard-ekr-239) | anyone typing in a chat on an iPhone or an iPad (seen on an iPhone in the next version, not in v0.4) | the whole chat drops as the keyboard rises and climbs back; nothing typed is lost | — |
+| 490 | [A read from a session's machine ended by its deadline](unverified/sessions.md#a-read-from-a-sessions-machine-ended-by-its-deadline-ekr-237) | anyone opening chats or files of sessions on another machine | a file says "Already downloading" when it is not, or a large one breaks off over a slow uplink | EKR-242 |
 
 ### Waiting for the event / not checked by choice
 
