@@ -1,7 +1,7 @@
 import type { McpAnswer, McpRequest } from '../link/protocol.js'
 import type { Feed } from '../sessions/transcript.js'
 import { refusalText, type TasksScope } from '../taskmcp/calls.js'
-import type { LogbookQuery } from './feed.js'
+import { ownLines, type LogbookQuery } from './feed.js'
 import { LOGBOOK_TOOLS, LogbookMcp, logbookInit, sessionOf, type LogbookSource } from './server.js'
 
 type Message = Record<string, unknown>
@@ -43,7 +43,7 @@ export class MachineLogbook {
         await checked(project, sessionId)
         const feed = await deps.feed(sessionId)
         if (feed === undefined) throw new NotHere()
-        return { lines: feed.lines, machine: 'this machine' }
+        return { lines: ownLines(feed.lines), machine: 'this machine' }
       },
       query: async (project, sessionId, _scope, query) => {
         await checked(project, sessionId)

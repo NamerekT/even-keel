@@ -8,7 +8,8 @@ The area is split by subtopic, a file each in `docs/sessions/`: read this table,
 
 | File | What is in it |
 | --- | --- |
-| [`agents.md`](sessions/agents.md) | The agent adapters and their contract; Claude folder trust; stopping a turn; the Claude CLI and transcripts: the daemon and the binary, live sessions, a silent turn, temporary model errors, the feed, questions, resuming |
+| [`agents.md`](sessions/agents.md) | The agent adapters and their contract; Claude folder trust; stopping a turn; the Claude CLI and transcripts: the daemon and the binary, live sessions, a silent turn, temporary model errors, questions, resuming |
+| [`feed.md`](sessions/feed.md) | The feed of a Claude session: which records become lines, the whole transcript, the history of a session that goes on as a copy |
 | [`messages.md`](sessions/messages.md) | What a session is sent: the reply prompt and chat commands, pictures per agent and what each Claude way of delivery attaches (`@` mentions, image blocks), a prompt too long for the command line in parts |
 | [`codex.md`](sessions/codex.md) | Codex: a turn, a project without git, the registry, the transcript, tool pictures, no Remote Control, limits, flags, the sandbox under the Windows service, its question tools turned off |
 | [`opencode.md`](sessions/opencode.md) | OpenCode: turns, the account and config, the transcript, a silent turn, the `agent-bridge` plugin, OpenCode on Copilot; what is left of the research |

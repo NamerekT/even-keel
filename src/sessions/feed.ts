@@ -91,6 +91,11 @@ export interface FeedLine {
   /** The output of a tool line's call, uncut, only in a read for the logbook that asks for results (`FeedExtras.results`). */
   result?: string
   /**
+   * The session this line was read of, only in a read with `FeedExtras.earlier`: one the read session was copied from,
+   * whose file `entry` counts in. Absent — the session's own line.
+   */
+  earlier?: string
+  /**
    * The arguments of a tool line's call, in Claude's names where the agent's map to them, only in a read that asks for
    * results (`FeedExtras.results`): the page's opened call (BTN-2079).
    */
@@ -105,14 +110,16 @@ export interface FeedLine {
 }
 
 /**
- * What a read of a whole transcript adds to its lines: the logbook's (BTN-1879) and one opened call's (BTN-2079); the
- * page's feed never asks for either.
+ * What a read of a whole transcript adds to its lines: the first two for the logbook (BTN-1879), the first for one opened
+ * call too (BTN-2079), the last for the page.
  */
 export interface FeedExtras {
   /** Tool lines carry their call's output and arguments (`FeedLine.result`, `FeedLine.input`). */
   results?: boolean
   /** The feed carries its subagents' own feeds (`Feed.subagents`). */
   subagents?: boolean
+  /** The feed opens with the lines of the sessions this one is a copy of (EKR-243), where the agent makes copies (Claude). */
+  earlier?: boolean
 }
 
 /** A subagent's own feed, numbered on its own: the main feed's numbers stay the same with it and without. */

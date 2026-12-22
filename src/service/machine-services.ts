@@ -101,8 +101,11 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
   // A file over the link's limit goes as a handle the hub reads a part at a time (EKR-230).
   const shelf = fileShelf()
   const fileOf = (type: string, path: string, limit?: number) => shelf.file(type, path, limit)
-  const feedOf = (sessionId: string, mail = false) =>
-    ctx.inHomes((home) => ctx.agentOf(home).feed(home, sessionId, 0, mail ? mailOf(sessionId) : undefined))
+  /** The session's own file alone, whatever it is a copy of. */
+  const feedOf = (sessionId: string) => ctx.inHomes((home) => ctx.agentOf(home).feed(home, sessionId, 0))
+  /** The feed the page shows, whose files it asks for by their lines: the sessions this one is a copy of come first (EKR-243). */
+  const shownFeed = (sessionId: string) =>
+    ctx.inHomes((home) => ctx.agentOf(home).feed(home, sessionId, 0, mailOf(sessionId), { earlier: true }))
   return {
     account: ctx.account,
     transcript: {
@@ -121,7 +124,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       feed: (sessionId, after) =>
         ctx.inHomes(async (home) => {
           const agent = ctx.agentOf(home)
-          const feed = await agent.feed(home, sessionId, after, mailOf(sessionId))
+          const feed = await agent.feed(home, sessionId, after, mailOf(sessionId), { earlier: true })
           if (feed !== undefined && agent.feedFile !== undefined) void ctx.transcriptWatch.keep(sessionId, () => agent.feedFile!(home, sessionId))
           return feed
         }),
@@ -134,11 +137,11 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         return image === undefined ? undefined : shelf.data(image.type, image.data)
       },
       call: async (sessionId, tool, query) => {
-        const feed = await ctx.inHomes((home) => ctx.agentOf(home).feed(home, sessionId, 0, undefined, { results: true }))
+        const feed = await ctx.inHomes((home) => ctx.agentOf(home).feed(home, sessionId, 0, undefined, { results: true, earlier: true }))
         return feed === undefined ? undefined : callIoOf(feed.lines, tool, query)
       },
       inboxFile: async (sessionId, name) => {
-        const feed = await feedOf(sessionId, true)
+        const feed = await shownFeed(sessionId)
         const named = inboxImage(feed?.lines.flatMap((line) => line.files ?? []) ?? [], name)
         if (named !== undefined) return fileOf(named.type, named.path)
         const workdir = await ctx.inHomes(async (home) => (await ctx.agentOf(home).record(home, sessionId))?.workdir ?? undefined)
@@ -146,7 +149,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         return saved === undefined ? undefined : fileOf(saved.type, saved.path)
       },
       sharedFile: async (sessionId, tool, index) => {
-        const feed = await feedOf(sessionId)
+        const feed = await shownFeed(sessionId)
         const share = feed?.lines.find((line) => line.tool === tool && line.share !== undefined)?.share
         const found = share === undefined ? undefined : sharedFile(share, index)
         return found === undefined ? undefined : fileOf(found.type, found.path, SHARE_LIMIT)

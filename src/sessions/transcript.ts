@@ -174,9 +174,13 @@ export class TranscriptFold {
   ) {}
 
   push(line: string): void {
-    this.summed = undefined
     const entry = parseEntry(line)
-    if (entry === undefined || (entry.isSidechain === true && this.extras.sidechain !== true)) return
+    if (entry !== undefined) this.pushEntry(entry)
+  }
+
+  pushEntry(entry: Entry): void {
+    this.summed = undefined
+    if (entry.isSidechain === true && this.extras.sidechain !== true) return
     if (typeof entry.uuid === 'string') this.entries++
     if (typeof entry.gitBranch === 'string' && entry.gitBranch !== '') this.gitBranch = entry.gitBranch
     if (typeof entry.cwd === 'string' && entry.cwd !== '') this.workdir = entry.cwd

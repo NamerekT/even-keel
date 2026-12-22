@@ -3,7 +3,7 @@ import type { Feed } from '../sessions/transcript.js'
 import { NoticeError } from '../notice/notice.js'
 import { refusalText, type TasksScope } from '../taskmcp/calls.js'
 import type { ArchivedFeed } from './archive.js'
-import { answerOf, type LogbookQuery } from './feed.js'
+import { answerOf, ownLines, type LogbookQuery } from './feed.js'
 import { LogbookRefused, type LogbookAnswer, type LogbookFeed, type LogbookSession, type LogbookSource } from './server.js'
 
 /** The project and machine of the chat whose session it is. */
@@ -100,7 +100,7 @@ export function hubLogbook(deps: HubLogbookDeps): LogbookSource {
         proven = true
         const feed = await deps.feed(sessionId)
         if (feed === undefined) throw unknownSession(sessionId)
-        return { lines: feed.lines, machine: await deps.nameOf(deps.machineOf(sessionId) ?? chat?.machine) }
+        return { lines: ownLines(feed.lines), machine: await deps.nameOf(deps.machineOf(sessionId) ?? chat?.machine) }
       } catch (error) {
         return fromArchive(error, { project, sessionId, scope, chat, proven })
       }
