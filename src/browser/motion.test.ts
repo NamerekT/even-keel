@@ -10,6 +10,11 @@ import { Tab } from './tab.js'
 
 const engine = testEngine()
 
+/** Longer than the movements by enough for a slow machine, which begins them late: what is still going is not finished. */
+const ROOM_MS = 1_500
+/** The page's own scripts, which have a file, said to have held a frame long enough to be seen; how many frames were missed is up to the machine. */
+const blamed = (text: string) => [...text.matchAll(/, (\d+) ms in [^;()\n]+ \([^)]+\)/g)].map(([, ms]) => Number(ms)).filter((ms) => ms >= 50)
+
 const BOX = '#box { width: 120px; height: 80px; background: #e33; }'
 const PAGES = {
   '/smooth': `<title>Smooth</title><style>${BOX} #box { transition: transform .4s linear } #box.on { transform: translateX(200px) }</style>
@@ -58,10 +63,12 @@ describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 
 
   it('claims nothing of a smooth page', async () => {
     await tab.open(`${local.origin}/smooth`)
-    const { picture, text } = await go({ again: stepsOf([{ do: 'click', on: 'text=Go' }]) })
+    const { picture, text } = await go({ again: stepsOf([{ do: 'click', on: 'text=Go' }]), ms: ROOM_MS })
     keep('smooth', picture)
-    expect(text).toMatch(/^moved: transform on div#box\.on \d+–4\d\d ms/)
-    expect(text).toContain('no missed frames, no layout shifts, every movement finished')
+    const [, from, to] = /^moved: transform on div#box\.on (\d+)–(\d+) ms/.exec(text) ?? []
+    expect(Math.abs(Number(to) - Number(from) - 400)).toBeLessThanOrEqual(1)
+    expect(blamed(text)).toEqual([])
+    expect(text).toContain('no layout shifts, every movement finished')
     expect(text).toContain('one clock')
     expect(picture!.subarray(0, 2).toString('hex')).toBe('ffd8')
     // The run was one: the box stays where the step has put it.
@@ -70,9 +77,14 @@ describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 
 
   it('finds a script that holds a frame and what it pushed', async () => {
     await tab.open(`${local.origin}/jerk`)
-    const { picture, text } = await go()
+    const { picture, text } = await go({ ms: ROOM_MS })
     keep('jerk', picture)
-    expect(text).toMatch(/missed frames: \d+ of \d+; longest (1[89]\d|2\d\d) ms at [12]\d\d ms, 1[89]\d ms in hold \(jerk\)/)
+    const [, missed] = /missed frames: (\d+) of \d+; longest /.exec(text) ?? []
+    // 180 ms are ten whole frames of 60 a second; the one that came late is not missed.
+    expect(Number(missed)).toBeGreaterThanOrEqual(9)
+    const [, gap, held] = /(\d+) ms at \d+ ms, (\d+) ms in hold \(jerk\)/.exec(text) ?? []
+    expect(Number(held)).toBeGreaterThanOrEqual(180)
+    expect(Number(gap)).toBeGreaterThanOrEqual(Number(held))
     expect(text).toMatch(/layout shifts: p#below "Below" by 0,\+40 px at \d+ ms/)
     expect(text).toContain('only transform, opacity and filter are animated')
     expect(text).toContain('every movement finished')
@@ -81,11 +93,12 @@ describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 
 
   it("films a script's movement by time, in a run of its own when there is a way back", async () => {
     await tab.open(`${local.origin}/script`)
-    const { picture, text } = await go({ on: '#box', again: stepsOf([{ do: 'reload' }]) })
+    const { picture, text } = await go({ on: '#box', again: stepsOf([{ do: 'reload' }]), ms: ROOM_MS })
     keep('script', picture)
     expect(text).toMatch(/^moved: style of div#box by script \d+–\d+ ms/)
     expect(text).toContain('in a second run, by time')
-    expect(text).toContain('no missed frames, no layout shifts, every movement finished')
+    expect(blamed(text)).toEqual([])
+    expect(text).toContain('no layout shifts, every movement finished')
     expect(text).not.toContain('there was one run')
     expect(picture).toBeDefined()
   })
@@ -94,7 +107,7 @@ describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 
     await tab.open(`${local.origin}/endless`)
     const { text } = await go({ ms: 400 })
     // The loader ran before the step: it is not what the step moved.
-    expect(text).toMatch(/not finished: long on p#late\.on still runs after 4\d\d ms, at \d+ %/)
+    expect(text).toMatch(/not finished: long on p#late\.on still runs after [4-9]\d\d ms, at \d+ %/)
     expect(text).not.toContain('spin')
     const { picture, text: running } = await go({ start: undefined, ms: 600, on: '#box' })
     keep('endless', picture)
@@ -123,7 +136,7 @@ describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 
     const left = () => tab.page.evaluate<number>('box.getBoundingClientRect().left')
     await tab.page.evaluate(record(false))
     await tab.page.click('text=Go')
-    const { zero } = await tab.page.evaluate<Seen>(finish(900))
+    const { zero } = await tab.page.evaluate<Seen>(finish(ROOM_MS))
     expect(await left()).toBe(208)
     await tab.page.evaluate(HOLD)
     await tab.page.evaluate(at(zero - 50))

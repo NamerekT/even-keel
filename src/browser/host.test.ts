@@ -175,9 +175,12 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
     expect(await browsers.list(TWO)).toEqual([])
   })
 
-  it('closes a page no session can reach: one opened with Ctrl is nobody’s popup', async () => {
+  it('closes a page no session can reach: one opened with Ctrl, Cmd on a Mac, is nobody’s popup', async () => {
+    polls = 0
     await browsers.open(ONE, 'main', `${local.origin}/opens`)
-    await act(ONE, { do: 'press', on: 'text=Polling', text: 'Control+Enter' })
+    await act(ONE, { do: 'press', on: 'text=Polling', text: 'ControlOrMeta+Enter' })
+    // Followed in the same tab, the link would poll on whatever the sweep does.
+    expect(await browsers.list(ONE)).toEqual([`main: ${local.origin}/opens "Opens"`])
     await vi.waitFor(() => expect(polls).toBeGreaterThan(2), 5_000)
     await browsers.sweep()
     await vi.waitFor(async () => {

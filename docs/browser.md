@@ -85,3 +85,5 @@ Seen on 2026-12-22 in an image of this build, as its user `node`: the engine dow
 ## Tests
 
 `src/browser/*.test.ts` run on the real headless shell and a local page (`engine.fixture.ts`): `npx playwright-core install chromium-headless-shell` once. A workstation without it skips them, CI has to have it. Do not raise `playwright-core` alone: it and `playwright` drive one build of the engine.
+
+They run on GitHub's Macs too, which draw slowly and without a GPU (BTN-2292). Do not expect a number of missed frames or a movement's start unless the test itself holds the frame; to see a slow page here, send `Emulation.setCPUThrottlingRate` (20–60) to the tab. A shortcut is `ControlOrMeta+…`: Chromium on a Mac takes Cmd, and `Control+Enter` on a link opens it in the same tab.

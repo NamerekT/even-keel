@@ -311,7 +311,9 @@ describe('the link over HTTPS', { timeout: 30_000 }, () => {
       expect(made.log).toContainEqual(expect.stringContaining('a proxy on the way holds it back'))
       proxy.holds = false
       await until(() => made.hub.held(made.token.machine) === undefined, 'the hub to hear the stream flow')
-      expect(made.log).toContainEqual(`link: machine ${made.token.machine} hears the hub over its stream again`)
+      // On a slow machine the hub misses two of these short pulses first, and the next handshake brings the news.
+      const heard = ['hears the hub over its stream again', 'opens its stream without a proxy holding it back']
+      expect(heard.map((each) => `link: machine ${made.token.machine} ${each}`).filter((line) => made.log.includes(line))).not.toEqual([])
       await until(() => made.hub.connected(made.token.machine), 'the machine online on the hub')
       machine.stop()
     } finally {
