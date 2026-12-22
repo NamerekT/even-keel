@@ -42,7 +42,8 @@ export function useRowGlide(
   const framed = useRef(0)
   /** Until when the caption shows: while the frame is shown and a step after, as it fades. */
   const captionUntil = useRef(0)
-  const looping = useRef(false)
+  /** The next frame of the loop that follows the gliding rows; `null` while none runs. */
+  const following = useRef<number | null>(null)
   const shown = useRef(members)
   shown.current = members
 
@@ -90,14 +91,12 @@ export function useRowGlide(
 
   const track = (end: number) => {
     until.current = Math.max(until.current, end)
-    if (looping.current) return
-    looping.current = true
+    if (following.current !== null) return
     const step = () => {
       place()
-      if (performance.now() < until.current) requestAnimationFrame(step)
-      else looping.current = false
+      following.current = performance.now() < until.current ? requestAnimationFrame(step) : null
     }
-    requestAnimationFrame(step)
+    following.current = requestAnimationFrame(step)
   }
 
   play.current = (motion) => {
@@ -178,6 +177,14 @@ export function useRowGlide(
     return () => observer.disconnect()
     // The list and the frame live as long as the page.
   }, [listRef, frameRef])
+
+  useEffect(
+    () => () => {
+      if (following.current !== null) cancelAnimationFrame(following.current)
+      following.current = null
+    },
+    [],
+  )
 }
 
 interface Glide {

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, useLayoutEffect, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { ChainBlock } from '../state.js'
 import type { Motion } from '../ui/motion.js'
 import { useRowGlide } from './useRowGlide.js'
@@ -75,5 +75,31 @@ describe('useRowGlide', () => {
     await show('p2@m1', 'A-1 A-2')
     await show('p2', 'A-2 A-1', motionOf(['A-1']))
     expect(glided).toEqual([])
+  })
+
+  it('follows the rows no more once the list is gone in the middle of a glide', async () => {
+    const frames = new Map<number, FrameRequestCallback>()
+    let asked = 0
+    const request = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((run) => {
+      frames.set(++asked, run)
+      return asked
+    })
+    const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation((id) => void frames.delete(id))
+    onTestFinished(() => {
+      request.mockRestore()
+      cancel.mockRestore()
+    })
+    const paint = () => {
+      const due = [...frames.values()]
+      frames.clear()
+      for (const run of due) run(performance.now())
+    }
+    await show('p1', 'A-1 A-2')
+    await show('p1', 'A-2 A-1', motionOf(['A-1']))
+    paint()
+    expect(frames.size).toBe(1)
+    await act(async () => root.unmount())
+    paint()
+    expect(frames.size).toBe(0)
   })
 })
