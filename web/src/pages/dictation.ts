@@ -51,7 +51,7 @@ export function speechRecognitionOf(scope: SpeechScope): SpeechRecognitionConstr
 }
 
 /** An iPhone or an iPad; an iPad asking for the desktop page passes for a Mac but has touch points. */
-function isAppleTouch({ userAgent, platform, maxTouchPoints }: NonNullable<SpeechScope['navigator']>): boolean {
+export function isAppleTouch({ userAgent, platform, maxTouchPoints }: NonNullable<SpeechScope['navigator']>): boolean {
   return /iPhone|iPad|iPod/.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1)
 }
 

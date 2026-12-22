@@ -88,6 +88,7 @@ One duration per kind (BTN-112), the `--motion-*` tokens:
 | `--motion-sway` | 2.4 s | the loader's boat rocking; its sea at half of it |
 | `--motion-tick` | 2 s | the minute hand of a delivering message's clock; its hour hand at twelve times it |
 | `--motion-night` | 0.8 s | the night sky fading in and out with unattended mode |
+| `--motion-keyboard` | 0.36 s | the chat window going along with the iPhone's keyboard, on a curve of its own |
 
 Folds and their carets have no transition with reduced motion. A new animation takes a token and an existing keyframe rather than a copy. Only the chain's beat choreography (`--beat-*` in `chain.css`) and one-off decorations (the basement, the stats stamp, the scanner) keep their own timings.
 
