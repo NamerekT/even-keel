@@ -206,6 +206,19 @@ describe('checkDraft', () => {
     expect(check.repo.notice).toMatchObject({ code: 'wizard.untrustedRepo', params: { path: 'E:\\foreign', command: 'git config --global --add safe.directory E:/foreign' }, detail: out })
   })
 
+  it.each([
+    ['win32', "'E:/my repo'", '"E:/my repo"'],
+    ['win32', "'E:/Ann'\\''s '\\!' repo'", '"E:/Ann\'s ! repo"'],
+    // PowerShell expands `$` inside double quotes.
+    ['win32', "'E:/my $repo'", "'E:/my $repo'"],
+    ['linux', "'/srv/my repo'", "'/srv/my repo'"],
+  ] as const)('gives the allow command in quotes the shells of %s read: %s', async (platform, printed, given) => {
+    const git = async (): Promise<GitResult> => ({ code: 128, out: `To add an exception for this directory, call:\n\n\tgit config --global --add safe.directory ${printed}\n` })
+    const repo = platform === 'win32' ? 'E:\\foreign' : '/srv/foreign'
+    const check = await checkDraft(deps({ git, platform }), { ...draft, repo })
+    expect(check.repo.notice?.params.command).toBe(`git config --global --add safe.directory ${given}`)
+  })
+
   it('expands a leading ~ to the home folder before asking git (BTN-744)', async () => {
     const git = { 'D:\\new\\src rev-parse --show-toplevel': { code: 0, out: 'D:/new' } }
     const asked: string[] = []

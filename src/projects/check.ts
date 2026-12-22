@@ -138,7 +138,7 @@ export async function checkRepo(
   if (!folders.isFolder(path)) return refuse('wizard.noFolder')
   const top = await git(path, ['rev-parse', '--show-toplevel'])
   if (top.missing === true) return { ...none, notice: notice('git.missing', {}) }
-  if (top.code !== 0) return { ...none, notice: refusedByGit(path, top.out) }
+  if (top.code !== 0) return { ...none, notice: refusedByGit(path, top.out, platform) }
   const root = pathsOf(platform).normalize(top.out.trim())
   const current = await currentBranch(git, root)
   const suggested = await suggestedOf(git, root, adapter, env)
@@ -160,10 +160,22 @@ export async function checkRepo(
  * Why git would not read a folder: another owner has its own words and git's command to allow it, anything else is no
  * repository. Git's answer stays as the detail.
  */
-function refusedByGit(path: string, out: string): Notice {
+function refusedByGit(path: string, out: string, platform: NodeJS.Platform): Notice {
   // The command is the one part of the answer no translation of git changes.
-  const command = /git config --global --add safe\.directory .+/.exec(out)?.[0].trim()
-  return command === undefined ? notice('wizard.notRepo', { path }, { detail: out }) : notice('wizard.untrustedRepo', { path, command }, { detail: out })
+  const printed = /git config --global --add safe\.directory .+/.exec(out)?.[0].trim()
+  if (printed === undefined) return notice('wizard.notRepo', { path }, { detail: out })
+  return notice('wizard.untrustedRepo', { path, command: platform === 'win32' ? forWindows(printed) : printed }, { detail: out })
+}
+
+/**
+ * Git quotes a path for a POSIX shell, and `cmd.exe` takes single quotes as part of the path. Double quotes are read by
+ * it and by PowerShell, unless the path holds what PowerShell expands inside them.
+ */
+function forWindows(command: string): string {
+  return command.replace(/'(.*)'$/, (quoted, inner: string) => {
+    const path = inner.replace(/'\\([!'])'/g, '$1')
+    return /[$`]/.test(path) ? quoted : `"${path}"`
+  })
 }
 
 /**
