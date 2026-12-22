@@ -418,7 +418,9 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Positioned, so that a row gliding to its new place draws over the ones it passes (OrderGlide). */
 .tasks__row {
+  position: relative;
   cursor: pointer;
 }
 

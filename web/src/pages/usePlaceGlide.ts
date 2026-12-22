@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { holdPage } from '../ui/holdPage.js'
 import { stillMotion } from '../ui/landing.js'
 import { FAST_MS } from '../ui/motion.js'
 import { type Place, placeShifts, type Point } from '../ui/reorder.js'
@@ -52,15 +53,6 @@ export function usePlaceGlide(ref: RefObject<HTMLElement | null>, view: string):
     observer.observe(container)
     return () => observer.disconnect()
   }, [ref])
-}
-
-/**
- * The browser's scroll anchoring would follow the card that moved and throw the page with it; it is off only while the
- * new order is laid out, so what appears above the cards later still leaves them in place.
- */
-function holdPage(container: HTMLElement) {
-  container.style.overflowAnchor = 'none'
-  requestAnimationFrame(() => requestAnimationFrame(() => (container.style.overflowAnchor = '')))
 }
 
 /** The places in the container's layout, a running glide's shift not counted. */

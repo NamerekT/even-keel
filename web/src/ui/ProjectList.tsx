@@ -1,5 +1,6 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { FoldBody, FoldToggle } from './Fold.js'
+import { OrderGlide } from './OrderGlide.js'
 import { t } from '../i18n/index.js'
 import { seriesStyle } from './series.js'
 import './projects.css'
@@ -38,6 +39,7 @@ export function ProjectList({
   const compact = useSyncExternalStore(subscribeCompact, compactSnapshot)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
+  const list = useRef<HTMLUListElement>(null)
   const chosen = (project: string) => selected === null || selected.includes(project)
   const max = Math.max(0, ...items.map((each) => each.amount))
   const needle = query.trim().toLowerCase()
@@ -69,9 +71,9 @@ export function ProjectList({
           {items.length === 0 ? (
             <p className="placeholder projects__empty">{empty}</p>
           ) : (
-            <ul className="projects__list">
+            <ul ref={list} className="projects__list">
               {shown.map(({ project, name = project, amount, label }) => (
-                <li key={project} className={chosen(project) ? 'projects__item' : 'projects__item projects__item--off'} style={seriesStyle(colors?.get(project) ?? null)}>
+                <li key={project} data-glide={project} className={chosen(project) ? 'projects__item' : 'projects__item projects__item--off'} style={seriesStyle(colors?.get(project) ?? null)}>
                   <input type="checkbox" checked={chosen(project)} onChange={() => toggle(project)} aria-label={t.stats.projects.include(name)} />
                   {colors !== undefined && <span className="chart__swatch" aria-hidden="true" />}
                   <button type="button" className="projects__name" title={t.stats.projects.only} onClick={() => onChange([project])}>
@@ -85,6 +87,7 @@ export function ProjectList({
               ))}
             </ul>
           )}
+          <OrderGlide list={list} order={items.map((each) => each.project).join('\n')} />
           <div className="projects__foot">
             <button type="button" className="link-button" onClick={() => onChange(null)} disabled={selected === null}>
               {t.stats.projects.selectAll}

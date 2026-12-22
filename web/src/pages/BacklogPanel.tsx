@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type SyntheticEvent } from 'react'
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import type { TaskWork } from '../../../src/state.js'
 import type { Task } from '../../../src/tracker/model.js'
 import { say, t } from '../i18n/index.js'
@@ -7,7 +7,7 @@ import type { ReadyButton, TaskLinks } from '../state.js'
 import { CloseIcon, FlagIcon, IntoChainIcon, SearchIcon, StackIcon } from '../ui/icons.js'
 import { stillMotion } from '../ui/landing.js'
 import { Links } from '../ui/Links.js'
-import { FAST_MS } from '../ui/motion.js'
+import { OrderGlide } from '../ui/OrderGlide.js'
 import { pressBlock, pressKey } from '../ui/press.js'
 import { PriorityIcon } from '../ui/Priority.js'
 import type { RunLook } from '../ui/runLabel.js'
@@ -17,7 +17,7 @@ import { HelpTip } from './settingsParts.js'
 import { WorkChip } from '../ui/WorkChip.js'
 import { BACKLOG_PLACE } from '../ui/addGhost.js'
 import { AddGhost } from './AddGhost.js'
-import { orderMoves, sortBacklog, useBacklogOrder } from './backlogOrder.js'
+import { sortBacklog, useBacklogOrder } from './backlogOrder.js'
 import { OrderSwitch } from './OrderSwitch.js'
 import { BACKLOG_PAGE, nextLimit, searchBacklog } from './backlogSearch.js'
 import { CardError } from './CardError.js'
@@ -117,7 +117,6 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
   }
   const queryRef = useRef(query)
   queryRef.current = query
-  const glideFrom = useOrderGlide(listRef, order)
 
   useEffect(() => closeRef.current?.focus({ preventScroll: true }), [])
   useEffect(() => () => point.current(null), [])
@@ -174,10 +173,7 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
         <OrderSwitch
           value={order}
           label={t.project.backlogOrder}
-          onChange={(next) => {
-            glideFrom()
-            setOrder(next)
-          }}
+          onChange={setOrder}
         />
         <button ref={closeRef} type="button" className="panel__close" aria-label={t.session.closePanel} onClick={onClose}>
           <CloseIcon />
@@ -208,6 +204,7 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
               key={task.id}
               {...pressBlock}
               data-task={task.id}
+              data-glide={task.id}
               className={`backlog__row backlog__row--${task.priority}${gone ? ' backlog__row--leaving' : task.id === back ? ' backlog__row--back' : known.current?.has(task.id) === false ? ' backlog__row--new' : ''}`}
               onAnimationEnd={(event) => event.target === event.currentTarget && event.currentTarget.style.removeProperty('--row-height')}
             >
@@ -266,6 +263,7 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
           )
         })}
       </ol>
+      <OrderGlide list={listRef} order={order} />
       {searching && rows.length === 0 && <p className="placeholder backlog__nothing">{t.project.backlogNothing}</p>}
       {left > 0 && (
         <Tipped tip={t.project.backlogMoreTip(left)} className="backlog__more">
@@ -276,32 +274,6 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
       )}
     </aside>
   )
-}
-
-/** Another order of the list: its rows glide to their new places (FLIP, `orderMoves`); call before the switch. */
-function useOrderGlide(listRef: RefObject<HTMLElement | null>, order: string): () => void {
-  const before = useRef<{ id: string; top: number }[]>([])
-  const rowsOf = () => [...(listRef.current?.querySelectorAll<HTMLElement>('li[data-task]') ?? [])]
-  useLayoutEffect(() => {
-    const old = before.current
-    before.current = []
-    const panel = listRef.current?.closest('.panel')?.getBoundingClientRect()
-    if (old.length === 0 || panel === undefined || stillMotion()) return
-    const rows = new Map(rowsOf().map((row) => [row.dataset.task!, row]))
-    const after = [...rows].map(([id, row]) => ({ id, top: row.getBoundingClientRect().top }))
-    const view = { top: Math.max(0, panel.top), bottom: Math.min(window.innerHeight, panel.bottom) }
-    for (const { id, from, fade, lifted } of orderMoves(old, after, view)) {
-      const zIndex = lifted ? 2 : 1
-      rows.get(id)!.animate(
-        [
-          { translate: `0 ${from}px`, zIndex, ...(fade ? { opacity: 0 } : {}) },
-          { translate: '0 0', zIndex },
-        ],
-        { duration: FAST_MS, easing: 'ease-out' },
-      )
-    }
-  }, [order])
-  return () => (before.current = rowsOf().map((row) => ({ id: row.dataset.task!, top: row.getBoundingClientRect().top })))
 }
 
 /** The backlog's search: a magnifier, the field and a cross that clears it. */
