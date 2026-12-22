@@ -12,7 +12,10 @@ export interface CallOptions {
   maxBuffer?: number
   /** Waits only for the running call and earlier priority ones, not for the ordinary calls queued before it. */
   priority?: boolean
-  /** Runs once the folder is free and holds it until it ends. Must call `launch` once; `extra` goes before the arguments. */
+  /**
+   * Runs once the folder is free and holds it until it ends. Calls `launch` once, `extra` going before the arguments, or
+   * throws instead: the call then fails with that error.
+   */
   around?: (launch: (extra: string[]) => Promise<void>) => Promise<void>
 }
 
@@ -117,7 +120,12 @@ export class FolderCalls {
       const start = async () => {
         if (settled) return
         if (around === undefined) await launch([])
-        else await around(launch).catch(() => {})
+        else
+          await around(launch).catch((error: unknown) => {
+            settled = true
+            clearTimeout(timer)
+            reject(error as Error)
+          })
       }
       this.enqueue(pathKey(folder), { priority, start })
     })

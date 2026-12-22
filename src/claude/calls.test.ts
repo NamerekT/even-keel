@@ -68,6 +68,13 @@ describe('FolderCalls', () => {
     expect(order).toEqual(['before', 'after', 'second'])
   })
 
+  it('fails a call at once when what is around it refuses to launch it, and frees the folder', async () => {
+    const calls = new FolderCalls()
+    const refused = calls.run('/accounts/one', NODE, ['given'], { env, timeoutMs: 20_000, around: async () => Promise.reject(new Error('not now')) })
+    await expect(refused).rejects.toThrow('not now')
+    expect((await calls.run('/accounts/one', NODE, ['-e', 'console.log("next")'], { env, timeoutMs: 20_000 })).stdout.trim()).toBe('next')
+  })
+
   it('never starts a call whose timeout passed while it waited for the folder', async () => {
     const calls = new FolderCalls()
     const marker = join(await mkdtemp(join(tmpdir(), 'even-keel-calls-')), 'ran')

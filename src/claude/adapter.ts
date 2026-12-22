@@ -43,7 +43,7 @@ export const claude: AgentAdapter = {
   checked: CHECKED,
   latest: claudeLatest,
   setup(options) {
-    const { env, timeoutMs, workDir, checkedCli, latestCli, version = CHECKED, log, onCliChange, onCliFailure, onCliProgress, transport, unattended, language, onLimits } = options
+    const { env, timeoutMs, workDir, checkedCli, latestCli, version = CHECKED, log, onCliChange, onCliFailure, onCliProgress, transport, unattended, language, onLimits, settle } = options
     const copy = new PinnedCli({
       dir: join(workDir, 'cli', CLAUDE),
       version,
@@ -61,7 +61,7 @@ export const claude: AgentAdapter = {
     const bin = () => resolveClaudeBinary(env(), pinned())
     const system = () => resolveClaudeBinary(env())
     const onMachine = () => findBinary(system(), env())
-    const cli = new ClaudeCli(bin, timeoutMs, envOf, new FolderCalls(), log)
+    const cli = new ClaudeCli(bin, timeoutMs, envOf, new FolderCalls(), log, settle)
     const oauthShapes = new Map<string, OAuthShape>()
     const observeOAuth = async (home: AccountHome) => {
       const current = await readOAuthShape(home.dir)

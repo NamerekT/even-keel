@@ -98,6 +98,7 @@ export class ClaudeCli {
     private readonly envOf: (home: AccountHome) => NodeJS.ProcessEnv,
     private readonly calls = new FolderCalls(),
     private readonly log: (line: string) => void = () => {},
+    private readonly settle?: (hurried: boolean) => Promise<boolean>,
   ) {}
 
   /** `priority` — a listing the chain waits on (a launch, a resume, a stop) goes ahead of the folder's waiting calls. */
@@ -152,7 +153,8 @@ export class ClaudeCli {
 
   /** A short call that may renew the folder's sign-in: through `FolderCalls`, one at a time and never killed on a timeout. */
   private call(home: AccountHome, args: string[], cwd?: string, maxBuffer?: number, timeoutMs = this.timeoutMs, priority = false) {
-    const around = (launch: (extra: string[]) => Promise<void>) => watchRenewal({ dir: home.dir, key: home.key, args, log: this.log }, launch)
+    const settle = this.settle && (() => this.settle!(priority))
+    const around = (launch: (extra: string[]) => Promise<void>) => watchRenewal({ dir: home.dir, key: home.key, args, log: this.log, settle }, launch)
     return this.calls.run(home.dir, this.bin(), args, { cwd, env: this.envOf(home), timeoutMs, maxBuffer, priority, around })
   }
 

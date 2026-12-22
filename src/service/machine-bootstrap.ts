@@ -1,11 +1,12 @@
 import { type AccountHome } from '../account/homes.js'
 import { saveLedger, type AccountLedger } from '../account/ledger.js'
-import { providerUrl } from '../account/network.js'
+import { providerUrl, renewalDue } from '../account/network.js'
 import { KEY_SPEND_POLL_MS, KEY_SPEND_TAIL_MS, KEY_SPEND_TIMEOUT_MS } from '../account/service-defaults.js'
 import { AccountSettings, loadAccountSettings, saveAccountSettings } from '../account/settingsLayer.js'
 import { KeySpend, readOpenRouterKey } from '../account/spend.js'
 import { SPEND_EVENT } from '../machine/records.js'
 import type { MachineContext } from './machine-context.js'
+import { CLAUDE } from '../claude/name.js'
 import { AGENTS } from '../agent/adapters.js'
 import { CLI_INSTALL_TIMEOUT_MS, CliInstaller } from '../agent/cli-installer.js'
 import { copies } from '../agent/copies.js'
@@ -109,8 +110,11 @@ export function assembleHomeOf(ctx: Pick<ServiceContext, 'homes'>) {
   }
 }
 
-export function assembleOnline(ctx: Pick<ServiceContext, 'reach' | 'homes'>) {
-  return (home: AccountHome) => ctx.reach.up(providerUrl(home.agent, home.agent === OPENCODE ? ctx.homes.apiKeyOf(home) : null))
+export function assembleOnline(ctx: Pick<MachineContext, 'reach' | 'homes' | 'claudeSignIn'>) {
+  return async (home: AccountHome): Promise<boolean> => {
+    const up = await ctx.reach.up(providerUrl(home.agent, home.agent === OPENCODE ? ctx.homes.apiKeyOf(home) : null))
+    return up && (home.agent !== CLAUDE || !renewalDue(ctx.homes.times(home), Date.now()) || ctx.claudeSignIn.ready())
+  }
 }
 
 export function assembleWarmable(ctx: Pick<ServiceContext, 'liveView' | 'sessions' | 'monitor' | 'agentOf' | 'homeOf'>) {

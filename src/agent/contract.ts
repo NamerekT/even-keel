@@ -72,6 +72,11 @@ export interface AgentOptions {
    * read late tells windows older than the read.
    */
   onLimits?: (account: string, limits: SessionLimits, at?: string) => void
+  /**
+   * Optional. Awaited before a short CLI call that may renew the folder's sign-in (Claude, EKR-245): a moment for a
+   * network that comes and goes. `false` — not now, the call fails; never for a `hurried` one, which the chain waits on.
+   */
+  settle?: (hurried: boolean) => Promise<boolean>
 }
 
 /** What a session is started or resumed with. */

@@ -1,10 +1,9 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { RENEWAL_NEAR_MS } from '../account/network.js'
 import { hasOAuthTokens, readOAuthShape, type OAuthShape } from './oauth.js'
 
-/** The CLI renews from about 5 minutes before the access token expires; twice that, for a call that waits on the lock. */
-const DUE_MS = 10 * 60_000
 const FAILURES = 5
 
 export interface RenewalWatch {
@@ -12,6 +11,8 @@ export interface RenewalWatch {
   key: string
   args: string[]
   log: (line: string) => void
+  /** Awaited before a call that may renew, while the folder is held (`SteadyHost`); `false` — not now, the call fails. */
+  settle?: () => Promise<boolean>
   now?: () => number
   uptimeS?: () => number
 }
@@ -21,10 +22,15 @@ export interface RenewalWatch {
  * CLI then gets `--debug-file`, the one place that says what a refresh request failed with. The file is deleted at once.
  */
 export async function watchRenewal(watch: RenewalWatch, launch: (extra: string[]) => Promise<void>): Promise<void> {
-  const { dir, key, args, log, now = Date.now, uptimeS = () => process.uptime() } = watch
-  const before = await readOAuthShape(dir)
+  const { dir, key, args, log, settle, now = Date.now, uptimeS = () => process.uptime() } = watch
+  let before = await readOAuthShape(dir)
+  if (settle !== undefined && due(before, now()) && renewable(before, now())) {
+    const settled = await settle().catch(() => true)
+    before = await readOAuthShape(dir)
+    if (!settled && due(before, now())) throw new Error('the sign-in is due for renewal and the connection to its host comes and goes, waiting for it to hold')
+  }
   const started = now()
-  if (before === null || !hasOAuthTokens(before) || before.expiresAt === null || before.expiresAt - started > DUE_MS) return launch([])
+  if (!due(before, started)) return launch([])
   const uptime = Math.round(uptimeS())
   const temp = await mkdtemp(join(tmpdir(), 'even-keel-renewal-')).catch(() => null)
   if (temp === null) return launch([])
@@ -44,10 +50,21 @@ export async function watchRenewal(watch: RenewalWatch, launch: (extra: string[]
   }
 }
 
-function outcomeOf(before: OAuthShape, after: OAuthShape | null): 'emptied' | 'renewed' | null {
+type Expiring = OAuthShape & { expiresAt: number }
+
+function due(shape: OAuthShape | null, now: number): shape is Expiring {
+  return shape !== null && shape.expiresAt !== null && hasOAuthTokens(shape) && shape.expiresAt - now <= RENEWAL_NEAR_MS
+}
+
+/** A sign-in that is over stays expired for good: waiting would slow each call of the folder and save nothing. */
+function renewable({ refresh, refreshTokenExpiresAt }: OAuthShape, now: number): boolean {
+  return refresh && (refreshTokenExpiresAt === null || refreshTokenExpiresAt > now)
+}
+
+function outcomeOf(before: Expiring, after: OAuthShape | null): 'emptied' | 'renewed' | null {
   if (after === null) return null
   if (!hasOAuthTokens(after)) return 'emptied'
-  return after.expiresAt !== null && after.expiresAt > before.expiresAt! ? 'renewed' : null
+  return after.expiresAt !== null && after.expiresAt > before.expiresAt ? 'renewed' : null
 }
 
 /** The CLI's own words for each failed refresh request, with anything long enough to be a token cut out. */

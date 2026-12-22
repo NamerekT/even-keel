@@ -107,6 +107,7 @@ export interface MachineHost {
   saveAccounts: ReturnType<typeof bootstrap.assembleSaveAccounts>
   homeOf: ReturnType<typeof bootstrap.assembleHomeOf>
   reach: ReturnType<typeof accounts.wireReach>
+  claudeSignIn: ReturnType<typeof accounts.wireClaudeSignIn>
   keySpend: ReturnType<typeof bootstrap.assembleKeySpend>
   online: ReturnType<typeof bootstrap.assembleOnline>
   spendsByKey: ReturnType<typeof limitRecovery>['spendsByKey']
@@ -226,6 +227,7 @@ export async function assembleMachineHost(inputs: MachineHostInputs): Promise<As
     get saveAccounts() { return saveAccounts },
     get homeOf() { return homeOf },
     get reach() { return reach },
+    get claudeSignIn() { return claudeSignIn },
     get keySpend() { return keySpend },
     get online() { return online },
     get spendsByKey() { return spendsByKey },
@@ -323,6 +325,7 @@ export async function assembleMachineHost(inputs: MachineHostInputs): Promise<As
   const saveAccounts = bootstrap.assembleSaveAccounts(host)
   const homeOf = bootstrap.assembleHomeOf(host)
   const reach = accounts.wireReach(machine)
+  const claudeSignIn = accounts.wireClaudeSignIn(machine)
   /**
    * The real spend of chain sessions on an OpenRouter key, by its `usage` (BTN-860); the same read tells the account card
    * what is left of the key's own limit (BTN-847), and the account's balance is read beside it (BTN-868).

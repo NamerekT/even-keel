@@ -22,7 +22,7 @@ async function folder(expiresAt: number | null) {
       seen.push(extra)
       await call(extra[1])
     })
-  return { file, lines, seen, watch }
+  return { dir, file, lines, seen, watch }
 }
 
 describe('watchRenewal', () => {
@@ -64,6 +64,51 @@ describe('watchRenewal', () => {
     const { lines, watch } = await folder(NOW - HOUR)
     await watch(async () => {})
     expect(lines).toEqual([])
+  })
+
+  it('waits before a call that may renew, and only then, even when the wait fails', async () => {
+    const order: string[] = []
+    const { dir } = await folder(NOW - HOUR)
+    const base = { dir, key: 'work', args: ['agents', '--json'], log: () => {}, now: () => NOW, uptimeS: () => 14 }
+    const settle = async () => {
+      order.push('settle')
+      throw new Error('fake')
+    }
+    await watchRenewal({ ...base, settle }, async () => void order.push('call'))
+    const fresh = await folder(NOW + HOUR)
+    await watchRenewal({ ...base, dir: fresh.dir, settle }, async () => void order.push('fresh call'))
+    expect(order).toEqual(['settle', 'call', 'fresh call'])
+  })
+
+  it('takes the call as an ordinary one when the tokens were renewed during the wait', async () => {
+    const { dir, file, lines } = await folder(NOW - HOUR)
+    const seen: string[][] = []
+    const settle = async () => {
+      await writeFile(file, credentials('fake-b', 'fake-s', NOW + 8 * HOUR))
+      return false
+    }
+    await watchRenewal({ dir, key: 'work', args: ['agents'], log: (line) => lines.push(line), now: () => NOW, settle }, async (extra) => void seen.push(extra))
+    expect(seen).toEqual([[]])
+    expect(lines).toEqual([])
+  })
+
+  it('does not wait in a folder with nothing to renew by: its sign-in is over or has no refresh token', async () => {
+    const { dir, file, seen } = await folder(NOW - 800 * HOUR)
+    const over = (refreshToken: string, refreshTokenExpiresAt: number) =>
+      writeFile(file, JSON.stringify({ claudeAiOauth: { accessToken: 'fake-a', refreshToken, expiresAt: NOW - 800 * HOUR, refreshTokenExpiresAt } }))
+    const call = () => watchRenewal({ dir, key: 'work', args: ['agents'], log: () => {}, now: () => NOW, settle: async () => false }, async (extra) => void seen.push(extra))
+    await over('fake-r', NOW - HOUR)
+    await call()
+    await over('', NOW + HOUR)
+    await call()
+    expect(seen).toHaveLength(2)
+  })
+
+  it('does not make the call when the wait says not now', async () => {
+    const { dir, seen } = await folder(NOW - HOUR)
+    const call = watchRenewal({ dir, key: 'work', args: ['agents'], log: () => {}, now: () => NOW, settle: async () => false }, async (extra) => void seen.push(extra))
+    await expect(call).rejects.toThrow('comes and goes')
+    expect(seen).toEqual([])
   })
 
   it('leaves alone a call with a fresh access token, without tokens or without the file', async () => {

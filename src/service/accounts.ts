@@ -1,6 +1,7 @@
 export { wireLogbookWatch, wireMemory, wirePackageHub, briefOn } from './account-packages.js'
 import { homedir, userInfo } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { KEY_CHECK_MS, KEY_CHECK_TIMEOUT_MS, CREDIT_CHECK_MS, KEY_CHECKS, CREDIT_CHECKS, APP_POLL_MS, LOGIN_TIMEOUT_MS, CLOUD_CHECK_PROMPT, CLOUD_CHECK_TIMEOUT_MS, RENEW_AHEAD_MS } from '../account/service-defaults.js'
 import { currentUser, readAwsProfiles } from '../account/aws.js'
 import { readGcloud } from '../account/gcloud.js'
@@ -13,7 +14,7 @@ import { forgetManagementKey, readOpenRouterBalance, saveManagementKey } from '.
 import { transportOf } from '../account/transport.js'
 import { liveSessions, loginBlock, type LoginBlock } from '../account/model.js'
 import { currentAccount } from '../account/current.js'
-import { answers, Reachability } from '../account/network.js'
+import { answers, CLAUDE_SIGN_IN, Reachability, SteadyHost } from '../account/network.js'
 import { VsCodeAccount, vscodeSettingsFile } from '../account/vscode.js'
 import { AccountWatcher } from '../account/watcher.js'
 import { AGENTS } from '../agent/adapters.js'
@@ -174,6 +175,9 @@ export type AccountsContext = Pick<ServiceContext,
   | 'writes'
 >
 
+/** With a last round of answers after it, still under the 30 s a `claude agents` may take. */
+const SETTLE_PATIENCE_MS = 10_000
+
 export function wireRuntimes(ctx: MachineContext): Map<string, Agent> {
   return new Map<string, Agent>(
     Object.entries(AGENTS).map(([name, adapter]) => [
@@ -192,6 +196,7 @@ export function wireRuntimes(ctx: MachineContext): Map<string, Agent> {
         unattended: () => ctx.configStore.current.unattended,
         language: () => ctx.configStore.current.language ?? ctx.promptLanguage(),
         onLimits: (key, reported, at) => ctx.limits.report(key, reported, at),
+        settle: async (hurried) => (await ctx.claudeSignIn.ready(SETTLE_PATIENCE_MS)) || hurried || !ctx.claudeSignIn.shaky(),
       }),
     ]),
   )
@@ -760,6 +765,14 @@ export function wireReach(ctx: MachineContext): Reachability {
     ttlMs: ctx.OFFLINE_RETRY_MS,
     now: () => Date.now(),
     onChange: (url, up) => console.log(up ? `network: ${url} answers again` : `network: ${url} does not answer; account checks and /usage wait for it`),
+  })
+}
+
+export function wireClaudeSignIn(ctx: MachineContext): SteadyHost {
+  return new SteadyHost({
+    probe: () => answers(CLAUDE_SIGN_IN, ctx.NETWORK_PROBE_MS),
+    now: () => Date.now(),
+    wait: (ms) => delay(ms, undefined, { ref: false }),
   })
 }
 
