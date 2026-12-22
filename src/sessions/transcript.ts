@@ -133,6 +133,7 @@ export class TranscriptFold {
   private readonly readFiles = new Map<string, string>()
   private turnStartedAt: string | null = null
   private turnEnded = false
+  private turnAnswered = false
   /** The turn was started by a slash command and the model has not answered in it: a built-in command's output ends it. */
   private commandTurn = false
   private readonly mailSeen = new Set<number>()
@@ -266,6 +267,7 @@ export class TranscriptFold {
               startedAt: this.turnStartedAt,
               tool: [...this.runningTools.values()].pop() ?? null,
               ...(this.turnEnded && { ended: true as const }),
+              ...(this.turnAnswered && { answered: true as const }),
               ...queuedOf(this.queue),
             },
       action: this.action,
@@ -300,6 +302,8 @@ export class TranscriptFold {
     this.commandTurn = false
     const at = entry.timestamp ?? ''
     const blocks = blocksOf(entry.message?.content)
+    // Each block is a line of its own with its message's stop reason: the thinking before the answer has it too.
+    this.turnAnswered = this.turnStartedAt !== null && entry.message?.stop_reason === 'end_turn' && blocks.some((block) => block.type === 'text')
 
     if (entry.isApiErrorMessage === true) {
       const text = flatten(blocks.map((block) => block.text ?? '').join(' '), TEXT_LIMIT) || String(entry.error)
@@ -388,6 +392,7 @@ export class TranscriptFold {
   }
 
   private pushUser(entry: Entry): void {
+    this.turnAnswered = false
     if (this.whole) this.pushImages(entry)
     for (const block of blocksOf(entry.message?.content)) {
       if (block.type !== 'tool_result' || typeof block.tool_use_id !== 'string') continue

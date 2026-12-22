@@ -41,6 +41,14 @@ export function commandTitle(line: FeedLine): string {
   return line.subject ?? line.detail ?? line.text
 }
 
+/** The command in one line the session started in the background last and that still runs; `null` — none. */
+export function backgroundTitle(lines: readonly FeedLine[] | null | undefined, commands: readonly RunningCommand[] | undefined): string | null {
+  const running = new Set((commands ?? []).filter((each) => each.background !== undefined).map((each) => each.tool))
+  if (running.size === 0) return null
+  const line = (lines ?? []).findLast((each) => each.kind === 'tool' && each.tool !== undefined && running.has(each.tool))
+  return line === undefined ? null : (line.detail ?? line.text).replace(/\s+/g, ' ').trim()
+}
+
 /** The commands of a later read, or the ones at hand when nothing changed: the feed's rows draw again only on a change. */
 export function keepCommands(now: RunningCommand[] | undefined, read: RunningCommand[] | undefined): RunningCommand[] | undefined {
   const same = now?.length === read?.length && (now ?? []).every((each, index) => each.tool === read![index]!.tool && each.background === read![index]!.background)

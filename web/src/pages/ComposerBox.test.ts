@@ -71,6 +71,17 @@ it('moves the slash into the field on a press: the button leaves, the field is f
   expect(host.querySelector('.tip')).toBeNull()
 })
 
+it('opens the send button\'s tip on a press only when the press sends nothing', async () => {
+  const send = async (sendOff: boolean) => {
+    const props = { command: handle, text: 'draft', files: [], sending: false, rows: 2, onText() {}, onFiles() {}, onAttach() {}, sendOff }
+    await act(async () => root.render(createElement(ComposerBox, { ...props, ...(sendOff ? { reason: 'Locked' } : { sendTip: 'Goes mid-turn' }) })))
+    await act(async () => host.querySelector<HTMLButtonElement>('.chat__send')!.click())
+    return host.querySelector('.tip')?.textContent
+  }
+  expect(await send(false)).toBeUndefined()
+  expect(await send(true)).toBe('Locked')
+})
+
 it('slides only for a change after the first paint, not for a draft that was already there', async () => {
   await box('draft')
   expect(slot().classList.contains('chat__slash-slot--still')).toBe(true)

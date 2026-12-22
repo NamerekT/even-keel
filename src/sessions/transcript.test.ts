@@ -367,6 +367,27 @@ describe('TranscriptFold', () => {
     expect(fold(lines).summary().turn?.ended).toBeUndefined()
   })
 
+  it('marks the turn answered at the text the model stopped with, before its stop hooks, until the turn goes on', () => {
+    const prompt = (content: string) => JSON.stringify({ type: 'user', timestamp: at(), message: { role: 'user', content } })
+    const said = (id: string, content: unknown[], stop: string) => {
+      const entry = JSON.parse(assistant(id, content)) as { message: Record<string, unknown> }
+      return JSON.stringify({ ...entry, message: { ...entry.message, stop_reason: stop } })
+    }
+    const lines = [prompt('ABC-7'), said('m1', [text('Reading first.')], 'tool_use')]
+    expect(fold(lines).summary().turn?.answered).toBeUndefined()
+
+    lines.push(said('m2', [{ type: 'thinking', thinking: '' }], 'end_turn'))
+    expect(fold(lines).summary().turn?.answered).toBeUndefined()
+
+    lines.push(said('m2', [text('Done.')], 'end_turn'))
+    expect(fold(lines).summary().turn).toMatchObject({ tool: null, answered: true })
+
+    // A stop hook sent the session back to work.
+    const blocked = [...lines, JSON.stringify({ type: 'user', isMeta: true, timestamp: at(), message: { role: 'user', content: 'Stop hook feedback: run the tests.' } })]
+    expect(fold(blocked).summary().turn?.answered).toBeUndefined()
+    expect(fold([...lines, prompt('Go on.')]).summary().turn?.answered).toBeUndefined()
+  })
+
   it('keeps the command of the last call started in the background, for a session that waits on it (BTN-960)', () => {
     const lines = [assistant('m1', [tool('Bash', { command: 'npm run lint' })])]
     expect(fold(lines).summary().backgroundCommand).toBeNull()

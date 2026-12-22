@@ -4,6 +4,7 @@ import type { Mail, SessionMail } from '../../../src/sessions/mail.js'
 import type { EvenKeelState, SessionView } from '../../../src/state.js'
 import { FAKE_PERMISSION } from './fakeChat.js'
 import { session } from './fakeSessions.js'
+import { FakeTurns, TURN_MS } from './fakeTurn.js'
 
 /** The archive's page, as the server's (BTN-1231). */
 const PAGE = 20
@@ -231,10 +232,12 @@ function ownPackagesAfter(body: Record<string, unknown>, old: ChatCard): Pick<Ch
  * The project chats of `dev:fake` (BTN-1231): `?chats=none` — none, `?chats=many` — a dozen active ones, `?chats=long`
  * an OpenCode one with a long model name first, `?chats=packages` a last choice and the first chat with packages of their own, `?chats=empty`
  * an untitled chat with no session too, `?chats=cutOff` the Codex one's turn broken off by a restart, `?chats=packagesChanged` the answered one's
- * session on changed packages; by default four active (waiting, answered unread, working, cold on
+ * session on changed packages, `?chats=live` — a message runs a whole turn (`fakeTurn.ts`); by default four active (waiting, answered unread, working, cold on
  * Codex) and 25 archived. Kept per page load, so a new chat, a message and a read stay until a reload.
+ * `changed` — a chat's session changed by itself, not on a query or a command of the page.
  */
-export function fakeChats(mode: string | null) {
+export function fakeChats(mode: string | null, changed: () => void = () => {}) {
+  const turns = mode === 'live' ? new FakeTurns() : null
   const lists = new Map<string, { active: ChatCard[]; archived: ChatCard[]; choice: ChatChoice | null }>()
   let made = 0
 
@@ -336,6 +339,8 @@ export function fakeChats(mode: string | null) {
     [...cards].sort((a, b) => Number(b.state === 'waiting') - Number(a.state === 'waiting') || b.lastAt.localeCompare(a.lastAt))
 
   return {
+    /** The turns of `?chats=live`; `null` in every other mode. */
+    turns,
     /**
      * The page's mailbox rows of the chats' sessions: a Claude one's inbox is known (BTN-1345), the others ask for mail from
      * their hooks (BTN-1346). The working chat holds a waiting letter, the cold Codex one a returned letter.
@@ -519,10 +524,15 @@ export function fakeChats(mode: string | null) {
           sessionId: hit.found.sessionId ?? `${id}-session`,
           context: hit.found.context ?? { tokens: 18_000, window: 200_000 },
         })
+        const names = (Array.isArray(body.files) ? body.files : []).map((file: { name?: unknown }) => String(file.name))
+        turns?.send(hit.found.sessionId ?? `${id}-session`, text, names)
         setTimeout(() => {
+          // A message sent during the turn starts it again: only the last one's end answers.
+          if (turns !== null && find(id)?.found.lastAt !== at) return
           const now = new Date().toISOString()
           replace(id, { state: 'answered', unread: true, last: { from: 'agent', text: 'Here is what I found: the step waits on a port another run holds.', at: now }, lastAt: now })
-        }, ANSWER_MS)
+          changed()
+        }, turns === null ? ANSWER_MS : TURN_MS)
         // The send went through, but its answer was lost on the way back, as on a service restart (BTN-1847).
         if (mode === 'noAnswer') throw fail('request.noAnswer', {})
         return true

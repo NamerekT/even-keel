@@ -17,6 +17,8 @@ export interface TurnFacts {
   delivering: boolean
   /** The turn has ended and the session waits for its background command (`SessionView.background`); `since` — the turn's last line. */
   background?: { command: string | null; since: string | null } | null
+  /** The same as the feed tells it, ahead of the lamp: the last command that runs in the background; `null` — none. */
+  waits?: { command: string; since: string | null } | null
 }
 
 /**
@@ -25,6 +27,10 @@ export interface TurnFacts {
  * turn: thinking or running a tool. The clock runs from the send of
  * the answer into the turn it began, so it does not jump back when the answer's prompt lands. A turn that has ended
  * while its background command runs waits for that command, not thinks (BTN-960).
+ *
+ * The transcript is heard at once and the lamp only on the service's next pass, up to three seconds and the stop hooks
+ * later, so the transcript wins: an answered turn is over whatever the lamp says, and a turn begun after the wait for a
+ * command ends that wait.
  */
 export type TurnPhase =
   | { kind: 'delivering'; since: string }
@@ -41,6 +47,9 @@ export function turnSession<S extends { lamp: Lamp }>(chat: S | undefined, own: 
   return session === undefined || handing || session.lamp !== 'working' ? null : session
 }
 
+/** A message still queued begins the next turn at once: the session is not at rest between the two. */
+const isOver = (turn: Turn): boolean => (turn.ended === true || turn.answered === true) && (turn.queued ?? []).length === 0
+
 export function turnPhase(facts: TurnFacts, now: number): TurnPhase | null {
   if (!facts.working) return null
   const moments = facts.answers.map((at) => Date.parse(at)).filter((at) => Number.isFinite(at))
@@ -54,8 +63,14 @@ export function turnPhase(facts: TurnFacts, now: number): TurnPhase | null {
       ((turnAt !== null && turnAt >= answer) || (facts.lastReplyAt !== null && Date.parse(facts.lastReplyAt) >= answer) || now - latest > DELIVERY_MS)
     if (!landed) return { kind: 'delivering', since: new Date(answer).toISOString() }
   }
-  if (facts.background !== undefined && facts.background !== null) return { kind: 'background', ...facts.background }
+  const background = facts.background ?? null
+  const waited = background?.since == null ? null : Date.parse(background.since)
+  if (background !== null && (turnAt === null || waited === null || turnAt <= waited)) return { kind: 'background', ...background }
   if (facts.turn === null) return null
-  const since = turnAt === null ? null : answer !== null && turnAt <= answer + DELIVERY_MS ? new Date(answer).toISOString() : facts.turn.startedAt
+  if (isOver(facts.turn)) return facts.waits == null ? null : { kind: 'background', ...facts.waits }
+  // The answer landed in an earlier turn: this one was begun by a background command's end.
+  const replyAt = facts.lastReplyAt === null ? null : Date.parse(facts.lastReplyAt)
+  const later = answer !== null && turnAt !== null && replyAt !== null && replyAt >= answer && turnAt > replyAt
+  const since = turnAt === null ? null : answer !== null && !later && turnAt <= answer + DELIVERY_MS ? new Date(answer).toISOString() : facts.turn.startedAt
   return facts.turn.tool === null ? { kind: 'thinking', since } : { kind: 'running', tool: facts.turn.tool, since }
 }

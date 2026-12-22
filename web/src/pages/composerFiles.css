@@ -124,9 +124,43 @@
 }
 
 /* The "+" itself, in whatever field it stands (the chat, the description editor): its look comes from the field's class. */
-.chat__attach:hover {
+.chat__attach {
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.chat__attach .icon {
+  transition:
+    rotate var(--motion-appear) ease-out,
+    scale var(--motion-fast) ease-out;
+}
+
+.chat__attach:active:not(.chat__attach--off) {
   background: var(--surface-muted);
   color: var(--fg);
+}
+
+.chat__attach:active:not(.chat__attach--off) .icon {
+  scale: 0.85;
+}
+
+/* The pointer's own: after a tap a touch screen keeps the hover, and the "+" would stay lit under its closed sheet. */
+@media (hover: hover) {
+  .chat__attach:hover:not(.chat__attach--off) {
+    background: var(--surface-muted);
+    color: var(--fg);
+  }
+
+  .chat__attach:hover:not(.chat__attach--off) .icon {
+    rotate: 90deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat__attach .icon {
+    transition: none;
+  }
 }
 
 .chat__attach input {
@@ -136,7 +170,8 @@
   opacity: 0;
 }
 
-.chat__attach:focus-within {
+/* The keyboard's focus: a click on the label leaves its input focused too, with no ring. */
+.chat__attach:is(:focus-visible, :has(:focus-visible)) {
   outline: 2px solid var(--accent);
 }
 
@@ -166,14 +201,24 @@
   font-size: var(--text-14);
   text-align: center;
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    scale var(--motion-fast) ease-out;
 }
 
 .attach-sheet__tile:active {
   background: color-mix(in srgb, var(--surface-muted) 92%, var(--fg));
+  scale: 0.96;
 }
 
-.attach-sheet__tile:focus-within {
+.attach-sheet__tile:is(:focus-visible, :has(:focus-visible)) {
   outline: 2px solid var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attach-sheet__tile:active {
+    scale: none;
+  }
 }
 
 .attach-sheet__tile input {

@@ -30,3 +30,12 @@ export function revealElement(element: Element): void {
 export function stillMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
+
+/** A `--motion-*` token of the page in ms, read from the element's styles; `fallback` when it cannot be read. */
+export function motionMs(element: Element, token: string, fallback: number): number {
+  const value = getComputedStyle(element).getPropertyValue(token).trim()
+  const seconds = /^([\d.]+)s$/.exec(value)?.[1]
+  const millis = /^([\d.]+)ms$/.exec(value)?.[1]
+  if (millis !== undefined) return Number(millis)
+  return seconds === undefined ? fallback : Number(seconds) * 1000
+}

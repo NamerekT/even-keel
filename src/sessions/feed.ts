@@ -149,6 +149,8 @@ export interface Turn {
   tool: string | null
   /** Claude wrote the turn's `turn_duration` line: it has ended, though a background job may still run (BTN-1507). */
   ended?: true
+  /** The model stopped with its answer (Claude's `end_turn`): only the stop hooks may still run, or send it back to work. */
+  answered?: true
   /** The user's messages the CLI queued mid-turn and the session has not taken yet (Claude's `queue-operation`); absent — none. */
   queued?: FeedLine[]
 }

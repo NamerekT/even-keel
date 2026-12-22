@@ -14,6 +14,7 @@ import { sendsReply } from './chatKeys.js'
 import { CommandText, type CommandTextHandle } from './CommandText.js'
 import { DictateButton } from './DictateButton.js'
 import { evenKeelMenu, type ChatMenu } from './useChatMenu.js'
+import { useFieldGlide } from './useFieldGlide.js'
 
 interface BoxProps {
   command: RefObject<CommandTextHandle | null>
@@ -53,6 +54,8 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
   const attach = (more: File[]) => {
     if (!sending) onAttach(more)
   }
+  const row = useRef<HTMLDivElement>(null)
+  useFieldGlide(row, text)
   return (
     <div
       className="chat__box"
@@ -66,7 +69,7 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
       {files.length > 0 && (
         <FileStrip files={files} sending={sending} onRemove={(index) => onFiles((now) => now.filter((_, at) => at !== index))} />
       )}
-      <div className={`chat__row${asOpened ? ' chat__row--as-opened' : ''}`}>
+      <div ref={row} className={`chat__row${asOpened ? ' chat__row--as-opened' : ''}`}>
         <AttachButton sending={sending} onAttach={attach} />
         {/* The slot narrows to nothing once the field holds text (BTN-2122): the field takes its place, the shut button is no Tab stop. */}
         {menu !== null && !narrow && (
@@ -105,7 +108,7 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
           }}
         />
         <DictateButton text={text} onText={onText} sending={sending} />
-        <Tipped inline tip={tip ?? ''} off={!tip}>
+        <Tipped inline tip={tip ?? ''} off={!tip} acts={!sendOff}>
           <button
             type="submit"
             className="chat__icon chat__send"

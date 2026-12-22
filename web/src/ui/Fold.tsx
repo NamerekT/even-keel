@@ -69,19 +69,40 @@ export function FoldBody({ open, id, className = '', preview = false, appear = f
     if (open || expanded || !mounted) return
     const node = ref.current!
     const trigger = id === undefined ? null : triggerOf(id)
-    const above = opened.current && trigger !== null && trigger.getBoundingClientRect().top < viewOf(trigger).top
+    const view = opened.current && trigger !== null ? viewOf(trigger) : null
+    const from = trigger?.getBoundingClientRect().top ?? 0
+    const above = view !== null && from < view.top
     if (node.contains(document.activeElement)) trigger?.focus({ preventScroll: true })
     let cancelled = false
+    let frame = 0
+    // A toggle stuck to the top over its long body: the end of the closing body would push it out of view.
+    const hold = () => {
+      if (view === null || above) return
+      const out = from - trigger!.getBoundingClientRect().top
+      if (out > 0.5) view.scroller.scrollTop -= out
+    }
+    const step = () => {
+      hold()
+      frame = requestAnimationFrame(step)
+    }
     const finish = () => {
       if (cancelled) return
+      cancelAnimationFrame(frame)
       if (!preview) setMounted(false)
       if (above) trigger?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      else hold()
       closed.current?.()
     }
     const animations = node.getAnimations()
     if (animations.length === 0) finish()
-    else void Promise.allSettled(animations.map((animation) => animation.finished)).then(finish)
-    return () => { cancelled = true }
+    else {
+      if (view !== null && !above) frame = requestAnimationFrame(step)
+      void Promise.allSettled(animations.map((animation) => animation.finished)).then(finish)
+    }
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frame)
+    }
   }, [open, expanded, mounted, id, preview])
 
   return (
@@ -117,12 +138,12 @@ function revealBelow(body: HTMLElement, trigger: HTMLElement) {
   if (step > 0.5) view.scroller.scrollTop += step
 }
 
-/** Keep a disappearing notice mounted through the shared exit transition. */
-export function FoldPresence({ children, className, onClosed }: { children: ReactNode; className?: string; onClosed?: () => void }) {
+/** Keep a disappearing notice mounted through the shared exit transition. `appear={false}` — one there from the start stands at once. */
+export function FoldPresence({ children, className, appear = true, onClosed }: { children: ReactNode; className?: string; appear?: boolean; onClosed?: () => void }) {
   const shown = children !== null && children !== undefined && children !== false
   const [last, setLast] = useState(children)
   if (shown && last !== children) setLast(children)
-  return <FoldBody open={shown} appear className={className} onClosed={onClosed}>{shown ? children : last}</FoldBody>
+  return <FoldBody open={shown} appear={appear} className={className} onClosed={onClosed}>{shown ? children : last}</FoldBody>
 }
 
 export interface FoldItem { key: string; children: ReactNode }

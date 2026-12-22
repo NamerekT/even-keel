@@ -39,6 +39,9 @@ interface Item {
 }
 
 const BOX = 500
+/** The feed's box now: the chat's foot takes its height from it. */
+let view = BOX
+let wide = 800
 const APPEAR = 200
 let host: HTMLElement
 let root: Root
@@ -55,21 +58,25 @@ function Feed({ list }: { list: Item[] }) {
   feed = useFeedPin(ref, '.lines')
   useLayoutEffect(feed.follow, [list])
   const lines = list.map((item) => createElement('li', { key: item.id, 'data-height': item.height, 'data-answer': item.answer === true ? '' : undefined }))
-  return createElement('div', { ref, className: 'list', ...feed.handlers }, createElement('ol', { className: 'lines' }, lines))
+  return createElement('div', { ref, className: 'list', ...feed.handlers },
+    createElement('button', { type: 'button', className: 'fold', 'aria-expanded': 'true' }),
+    createElement('ol', { className: 'lines' }, lines))
 }
 
 const list = () => host.querySelector<HTMLElement>('.list')!
 const lis = () => [...host.querySelectorAll<HTMLElement>('.lines > li')]
 const heightOf = (element: HTMLElement) => Number(element.dataset.height ?? 0)
 const contentHeight = () => lis().reduce((sum, each) => sum + heightOf(each), 0)
-const end = () => contentHeight() - BOX
+const end = () => contentHeight() - view
 
 /** Lays the feed out as a browser would: its entries stacked, its scroll position clamped to its content. */
 function layOut(box: HTMLElement) {
   let top = 0
+  const clamp = (value: number) => Math.max(0, Math.min(value, end()))
   Object.defineProperty(box, 'scrollHeight', { get: contentHeight, configurable: true })
-  Object.defineProperty(box, 'clientHeight', { get: () => BOX, configurable: true })
-  Object.defineProperty(box, 'scrollTop', { get: () => top, set: (value: number) => (top = Math.max(0, Math.min(value, contentHeight() - BOX))), configurable: true })
+  Object.defineProperty(box, 'clientHeight', { get: () => view, configurable: true })
+  Object.defineProperty(box, 'clientWidth', { get: () => wide, configurable: true })
+  Object.defineProperty(box, 'scrollTop', { get: () => (top = clamp(top)), set: (value: number) => (top = clamp(value)), configurable: true })
   box.getBoundingClientRect = () => ({ top: 0 }) as DOMRect
   box.scrollTo = (() => {}) as never
 }
@@ -134,8 +141,11 @@ beforeEach(async () => {
   root = createRoot(host)
   // The chat opens on a feed already read: its lines come at once, at its end.
   await show(Array.from({ length: 30 }, () => line(100)))
+  view = BOX
   layOut(list())
   await act(async () => feed.pin())
+  // The reader has the feed on view for a while: the late layout of its first lines is over.
+  clock = 5000
 })
 
 afterEach(async () => {
@@ -277,6 +287,135 @@ describe('a feed that follows new lines (BTN-2148)', () => {
     expect(list().scrollTop).toBe(end())
     expect(frames.size).toBe(0)
     expect(feed.pinned.current).toBe(true)
+  })
+
+  /** An entry's height changes by itself, or the foot takes `foot` px more of the window: the resize observer calls `pin`. */
+  const resize = (entry: HTMLElement | null | undefined, by: number) => act(async () => {
+    if (entry == null) view -= by
+    else entry.dataset.height = String(heightOf(entry) + by)
+    feed.pin()
+  })
+  const onScreen = (entry: HTMLElement) => itemTop(entry) - list().scrollTop
+
+  it('glides when an entry on view grows by itself', async () => {
+    const before = list().scrollTop
+    await resize(lis().at(-1)!, 60)
+    expect(list().scrollTop).toBe(before)
+    await run(APPEAR / 2)
+    expect(list().scrollTop).toBeGreaterThan(before)
+    expect(list().scrollTop).toBeLessThan(end())
+    await run(APPEAR)
+    expect(list().scrollTop).toBe(end())
+  })
+
+  it('moves with the foot at once, as one with it', async () => {
+    await resize(null, 30)
+    expect(list().scrollTop).toBe(end())
+    await resize(null, -30)
+    expect(list().scrollTop).toBe(end())
+    expect(frames.size).toBe(0)
+  })
+
+  /** The window or a panel beside takes `by` px of the width, and every line wraps into more rows. */
+  const narrow = (by: number) => act(async () => {
+    wide -= by
+    for (const each of lis()) each.dataset.height = String(heightOf(each) + 10)
+    feed.pin()
+  })
+
+  it('keeps to its end at once while the feed gets narrower: a dragged edge would outrun a glide', async () => {
+    await narrow(40)
+    expect(list().scrollTop).toBe(end())
+    expect(frames.size).toBe(0)
+    await narrow(-40)
+    expect(list().scrollTop).toBe(end())
+  })
+
+  it('ends a glide at the end when the width changes on its way', async () => {
+    await add(line(100))
+    await run(APPEAR / 4)
+    await narrow(40)
+    expect(list().scrollTop).toBe(end())
+    expect(frames.size).toBe(0)
+    expect(feed.pinned.current).toBe(true)
+  })
+
+  it('leaves a feed the reader took up alone when its width changes', async () => {
+    await wheelTo(400)
+    await narrow(40)
+    expect(list().scrollTop).toBe(400)
+  })
+
+  it('keeps the lines on view in place when one above the view changes its height', async () => {
+    const last = lis().at(-1)!
+    const before = onScreen(last)
+    await resize(lis()[2], 50)
+    expect(onScreen(last)).toBe(before)
+    await resize(lis()[2], -80)
+    expect(onScreen(last)).toBe(before)
+    expect(frames.size).toBe(0)
+  })
+
+  it('takes the foot and the lines above along in the middle of a glide', async () => {
+    await add(line(100))
+    await run(APPEAR / 4)
+    const last = lis().at(-1)!
+    const before = onScreen(last)
+    await resize(lis()[2], 50)
+    expect(onScreen(last)).toBeCloseTo(before)
+    await resize(null, 30)
+    expect(onScreen(last)).toBeCloseTo(before - 30)
+    await run(APPEAR * 2)
+    expect(list().scrollTop).toBe(end())
+  })
+
+  it('makes no jump when the end moves away at the last moment of a glide', async () => {
+    await add(line(60))
+    await run(APPEAR - 16)
+    const before = list().scrollTop
+    await resize(lis().at(-1)!, 200)
+    await run(16)
+    expect(list().scrollTop - before).toBeLessThan(80)
+    await run(APPEAR + 50)
+    expect(list().scrollTop).toBe(end())
+  })
+
+  it('glides on from where it is after a frame that came late: a heavy line took it to draw', async () => {
+    const before = list().scrollTop
+    await add(line(200))
+    clock += 400
+    await run(16)
+    expect(list().scrollTop).toBeGreaterThan(before)
+    expect(list().scrollTop).toBeLessThan(end() - 50)
+    await run(APPEAR + 50)
+    expect(list().scrollTop).toBe(end())
+  })
+
+  it('takes late layout of the first lines at once', async () => {
+    await act(async () => feed.refill())
+    await show(Array.from({ length: 12 }, () => line(100)))
+    await resize(lis().at(-1)!, 60)
+    expect(list().scrollTop).toBe(end())
+    expect(frames.size).toBe(0)
+  })
+
+  it('does not go back to the end while a fold the reader closes still shrinks', async () => {
+    const folded = lis().at(-2)!
+    await wheelTo(end() - 60)
+    const before = list().scrollTop
+    await act(async () => host.querySelector<HTMLButtonElement>('.fold')!.click())
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    for (let shrunk = 0; shrunk < 50; shrunk += 10) {
+      await resize(folded, -10)
+      await run(16)
+      expect(list().scrollTop).toBe(before)
+    }
+    // It stopped 10 px short of the end: within the slack, so the feed goes there once the fold is still.
+    await act(async () => vi.advanceTimersByTime(200))
+    await run(APPEAR + 50)
+    vi.useRealTimers()
+    expect(feed.pinned.current).toBe(true)
+    expect(list().scrollTop).toBe(end())
   })
 
   it('fades in a message sent from here once, not again when its transcript line takes its place', async () => {

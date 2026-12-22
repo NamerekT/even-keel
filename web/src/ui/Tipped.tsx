@@ -12,6 +12,8 @@ interface TippedProps {
   inline?: boolean
   /** Keep the tip shut, e.g. while a menu opened by the same press is up. */
   off?: boolean
+  /** A press does its work now, such as a send: it shuts the tip, which else covers what the press brought, on a touch screen until the next one. */
+  acts?: boolean
   className?: string
   children: ReactNode
 }
@@ -19,9 +21,9 @@ interface TippedProps {
 /**
  * Its children with a tip under them, closed by Escape — not the browser's `title`.
  * Pointing opens it once the pointer rests (`OPEN_DELAY_MS`), at once right after another tip; focus or a press opens it at once.
- * Inside a pressable block (`press.ts`) the press opens the block, so there only pointing and the keyboard's focus open the tip.
+ * Inside a pressable block (`press.ts`) the press opens the block, and with `acts` it does the button's work, so there only pointing and the keyboard's focus open the tip.
  */
-export function Tipped({ tip, focusable = false, align = 'end', inline = false, off = false, className, children }: TippedProps) {
+export function Tipped({ tip, focusable = false, align = 'end', inline = false, off = false, acts = false, className, children }: TippedProps) {
   const { shown, anchor, tip: tipRef, show, point, hide, close } = useTip<HTMLElement, HTMLElement>(!off, align)
   const id = useId()
   const tag = inline ? 'span' : 'div'
@@ -37,10 +39,10 @@ export function Tipped({ tip, focusable = false, align = 'end', inline = false, 
       onMouseEnter: point,
       onMouseLeave: hide,
       onFocus: (event: FocusEvent) => {
-        if (!opensBlock(event.target) || event.target.matches(':focus-visible')) show()
+        if (!(acts || opensBlock(event.target)) || event.target.matches(':focus-visible')) show()
       },
       onBlur: hide,
-      onClick: (event: MouseEvent) => (opensBlock(event.target) ? close() : show()),
+      onClick: (event: MouseEvent) => (acts || opensBlock(event.target) ? close() : show()),
       onKeyDown: (event: KeyboardEvent) => {
         if (event.key !== 'Escape' || !shown) return
         event.preventDefault()
