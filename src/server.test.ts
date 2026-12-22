@@ -225,11 +225,11 @@ describe('Even Keel HTTP server', () => {
     }
   })
 
-  it('passes on the update window: update, revert and closing the result', async () => {
-    for (const command of ['install', 'revert', 'seen']) {
+  it('passes on the update window and the restart: update, revert, restart and closing the result', async () => {
+    for (const command of ['install', 'revert', 'restart', 'seen']) {
       expect((await fetch(base + `/api/updates/${command}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBe(200)
     }
-    expect(calls).toEqual(expect.arrayContaining([['installUpdate'], ['revertUpdate'], ['closeUpdateResult']]))
+    expect(calls).toEqual(expect.arrayContaining([['installUpdate'], ['revertUpdate'], ['restartService'], ['closeUpdateResult']]))
   })
 
   it('passes on the update process asking keep-warm to ping ahead of its stop (BTN-1527)', async () => {

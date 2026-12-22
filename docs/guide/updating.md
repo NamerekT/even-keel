@@ -25,7 +25,7 @@ The button is there only when Even Keel runs as a service and its folder is:
 - a global npm install, or
 - a clean git checkout on the tag of the installed version; a clone that you update with `git pull` on the main branch is one.
 
-Otherwise the window says why and you update by hand. A checkout that was on a branch stays on it (moved to the new tag), so a later `git pull` still works.
+Otherwise the window says why and you update by hand. With no newer release the window links here and to the list of releases; with **Check for new versions** off it has a button to that setting. A checkout that was on a branch stays on it (moved to the new tag), so a later `git pull` still works.
 
 ### Reverting
 
@@ -160,7 +160,9 @@ Settings → **Backups** → **Memory mirror** copies the projects' memory to a 
 
 The statistics database is versioned too: the collector brings its schema up to date on its first run after the update, step by step, each step in one transaction. On your own Postgres it does so only when its role owns the tables; otherwise it changes nothing and the log gives the statements to run and the role to run them as.
 
-Going back to an older version does not undo that: the older collector stops on a newer database (one line in the log) and `/stats` says so, until you update again or restore a backup of the database taken before the update (`<state>/tally/pgdata` for the embedded one).
+Going back to an older version does not undo that: the older collector stops on a newer database (one line in the log) and `/stats` says so, until you update again or restore a backup of the database taken before the update (`<state>/tally/pgdata` for the embedded one). **Open updates** next to that message opens the update window.
+
+The same message asks for a restart when the new version is already installed and only the running service is old. **Restart** next to it restarts the service: it waits for the chains as an update does, running sessions are not touched, and the page reloads by itself. Without a service, or in Docker, there is no button: restart Even Keel the way you started it.
 
 ## Going back
 

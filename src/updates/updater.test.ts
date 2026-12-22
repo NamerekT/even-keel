@@ -73,7 +73,7 @@ describe('Updater', () => {
     const { updater: subject } = updater()
     expect(subject.view().blocked).toBe('checking')
     await subject.start()
-    expect(subject.view()).toEqual({ source: 'git', blocked: null, previous: null, progress: null, result: null })
+    expect(subject.view()).toEqual({ source: 'git', blocked: null, canRestart: true, previous: null, progress: null, result: null })
   })
 
   it('updates a global npm package into its prefix, keeping the record in the data folder', async () => {
@@ -151,6 +151,7 @@ describe('Updater', () => {
     const { updater: subject, plans } = updater(extra)
     await subject.start()
     expect(subject.canRestart()).toBe(false)
+    expect(subject.view().canRestart).toBe(false)
     await expect(subject.restart()).rejects.toMatchObject({ notice: { code: 'storage.moveNoRestart' } })
     expect(plans).toEqual([])
   })

@@ -238,6 +238,7 @@ export function createFakeSource(search: string): LiveSource {
     current.state.hulyClient = notice('huly.clientFailed', {}, { detail: 'npm ERR! code ECONNRESET npm ERR! network aborted' })
   }
   if (current.state !== null) current.state.updates = fakeUpdates(params)
+  if (params.get('updateCheck') === 'off' && current.state !== null) current.state.config.shared.updates = { ...current.state.config.shared.updates, check: false }
   if (current.state !== null) current.state.backup = fakeBackup(params.get('backup'))
   if (params.get('database') === 'lost' && current.state !== null) {
     current.state.databaseLost = notice('storage.serverLost', { server: 'db.example.com:5432/even_keel' })

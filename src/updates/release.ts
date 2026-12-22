@@ -37,6 +37,8 @@ export interface UpdatesView {
   source: InstallSource
   /** Why the page offers no "Update"; `null` — it does. */
   blocked: UpdateBlock | null
+  /** The page may restart the service (`updates/restart`): a service manager runs it outside a container. */
+  canRestart: boolean
   /** The version an update came from, for "Revert"; `null` — none. */
   previous: PreviousView | null
   progress: UpdateProgress | null

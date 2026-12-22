@@ -4,12 +4,15 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { TALLY_DISABLED, TALLY_UNCHOSEN } from '../../../src/stats/mode.js'
 import type { StatsAnswer } from '../../../src/stats/model.js'
-import { t } from '../i18n/index.js'
+import { say, t } from '../i18n/index.js'
+import { openUpdateWindow } from '../layout/Updates.js'
 import { every, whenInView } from '../live/background.js'
+import { useLive } from '../live/context.js'
+import { useCommand } from '../live/useCommand.js'
 import { openTab, SHARED_SCOPE } from '../pages/settingsStore.js'
 import { stepPath } from '../pages/setupSteps.js'
 import { issueLink } from '../state.js'
-import { CardHead } from '../ui/blocks.js'
+import { Band, CardHead } from '../ui/blocks.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { missingFields } from './connectionFields.js'
 
@@ -84,11 +87,30 @@ export function AnswerNotice({ loaded, shape = 'lines' }: { loaded: Loaded<unkno
         {t.stats.dbError(loaded.answer.error)} <SettingsLink>{t.stats.connectionLink}</SettingsLink>
       </p>
     )
-  if (loaded.answer.state === 'newer') {
-    const { version, known, restart } = loaded.answer
-    return <p className="notice notice--error">{restart ? t.stats.restart(version, known) : t.stats.newer(version, known)}</p>
-  }
+  if (loaded.answer.state === 'newer') return <NewerNotice {...loaded.answer} />
   return null
+}
+
+/** The database is newer than the running code (BTN-133): the way out is the update window, or a restart when the build on disk knows it. */
+function NewerNotice({ version, known, restart }: { version: number; known: number; restart: boolean }) {
+  const { state } = useLive()
+  const { send, sending, failure } = useCommand()
+  const busy = sending || (state?.updates.progress ?? null) !== null
+  const action = !restart ? (
+    <button type="button" className="button button--small" onClick={openUpdateWindow}>
+      {t.stats.openUpdates}
+    </button>
+  ) : state?.updates.canRestart === true ? (
+    <button type="button" className="button button--small" disabled={busy} onClick={() => void send('updates/restart')}>
+      {t.stats.restartNow}
+    </button>
+  ) : undefined
+  return (
+    <Band tone="error" action={action}>
+      <span>{restart ? t.stats.restart(version, known) : t.stats.newer(version, known)}</span>
+      {failure !== null && <span role="alert">{say(failure)}</span>}
+    </Band>
+  )
 }
 
 /** Stats the user turned off or has not chosen are not an error: a plain note with the way to turn them on. */
