@@ -7,6 +7,8 @@ export const machinePageEn: Messages['machinePage'] = {
   own: 'this machine',
   online: 'online',
   offline: 'off the link',
+  offlineBand: (span) =>
+    `${span === null ? 'The machine is off the link: the hub has not seen it since its own start.' : `The machine has been off the link for ${span}.`} Check that it is on, has a network and that Even Keel runs on it. Its tasks stay with it, and it gets no new ones until it is back.`,
   otherProtocol: (machine, hub, itself) =>
     `The machine is on another build: its link protocol is version ${machine}, the hub's ${hub}. The hub does not take it and gives it no work until it moves to the hub's build${itself ? ', which it usually does by itself' : ''}.`,
   otherProtocolManual: (hub) => `If it has not, install ${hub} on the machine:`,

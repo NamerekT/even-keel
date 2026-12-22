@@ -4,6 +4,7 @@ import { accountName } from '../accountName.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { sameEmail } from '../machineSignIn.js'
+import { DialogFailure } from '../ui/DialogFailure.js'
 import { CheckIcon } from '../ui/icons.js'
 import { useWindowExit } from '../ui/windowExit.js'
 import { AgentIcon, type Send } from './accountParts.js'
@@ -87,7 +88,7 @@ export function HubLinkDialog({ entry, title, link, route, sending, onClose }: {
               </div>
             </fieldset>}
         </div>
-        {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
+        <DialogFailure>{failure !== null && say(failure)}</DialogFailure>
         <footer className="add-package__foot">
           <span className="add-package__spacer" />
           <button type="button" className="button" onClick={onClose} disabled={busy}>{t.common.cancel}</button>

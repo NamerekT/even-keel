@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AccountEntry, AccountView } from '../../src/account/model.js'
+import type { AccountEntry, AccountLogin, AccountView } from '../../src/account/model.js'
 import type { RateLimits } from '../../src/limits/model.js'
 import {
   ACCESS_OWNER,
@@ -12,6 +12,7 @@ import {
   deviceLogin,
   entrySlot,
   foreignAccount,
+  loginStage,
   offeredProviders,
   readinessOf,
   tightestWindow,
@@ -166,6 +167,26 @@ describe('deviceLogin', () => {
     expect(deviceLogin({ ...view(accounts), login: login('claude', 'global') })).toBe(false)
     expect(deviceLogin({ ...view(accounts), login: login('claude', null) })).toBe(false)
     expect(deviceLogin(view(accounts))).toBe(false)
+  })
+})
+
+describe('loginStage', () => {
+  const login: AccountLogin = { agent: 'claude', target: null, startedAt: '10:00', urls: [], deviceCode: null, output: '', error: null, codeSent: false }
+
+  it('changes with what the dialog shows: the link, the device code, the refusal, another try', () => {
+    const stages = [
+      login,
+      { ...login, urls: ['https://example.com'] },
+      { ...login, localUrl: 'http://localhost:1' },
+      { ...login, deviceCode: 'ABCD' },
+      { ...login, error: { code: 'login.failed', params: {} } as unknown as NonNullable<AccountLogin['error']> },
+      { ...login, startedAt: '10:05' },
+    ].map(loginStage)
+    expect(new Set(stages).size).toBe(stages.length)
+  })
+
+  it('stays while the CLI only prints more', () => {
+    expect(loginStage({ ...login, output: 'Waiting…' })).toBe(loginStage(login))
   })
 })
 

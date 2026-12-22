@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import type { EventEntry } from '../../../src/event-log/model.js'
 import type { EvenKeelState } from '../../../src/state.js'
@@ -16,6 +16,7 @@ import { Said } from '../ui/ProjectLinks.js'
 import { Select } from '../ui/Select.js'
 import { Tipped } from '../ui/Tipped.js'
 import { HelpTip } from './settingsParts.js'
+import { useLogGrow } from './useLogGrow.js'
 import './eventLog.css'
 
 const DAY = localized((language) => new Intl.DateTimeFormat(language, { weekday: 'short', day: 'numeric', month: 'long' }))
@@ -80,9 +81,11 @@ export function EventLogPage({ state }: { state: EvenKeelState }) {
   useEffect(() => markRead(newest), [newest])
   const days = daysOf(filtered(log, filter))
   const today = now.toDateString()
+  const list = useRef<HTMLDivElement>(null)
+  useLogGrow(list, days.flatMap((day) => day.entries.map((entry) => entry.id)), search.toString())
 
   return (
-    <div className="page event-log">
+    <div ref={list} className="page event-log">
       <PageHead title={t.events.title} help={<HelpTip text={t.events.help} />} />
       {log.length > 0 && (
         <div className="event-log__filters">
@@ -126,7 +129,7 @@ function EntryList({ entries, state, read }: { entries: EventEntry[]; state: Eve
         const fresh = entry.level !== 'info' && Number(entry.id) > read
         const subject = subjectOf(entry)
         return (
-          <li key={entry.id} className={`event-log__row event-log__row--${entry.level} row-action-host`}>
+          <li key={entry.id} data-entry={entry.id} className={`event-log__row event-log__row--${entry.level} row-action-host`}>
             <Tipped tip={formatFullTime(entry.at)} inline className="event-log__time">
               {marks[index] ? formatLineTime(entry.at) : ''}
             </Tipped>

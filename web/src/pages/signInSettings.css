@@ -20,8 +20,14 @@
   min-height: 44px;
 }
 
-.sign-ins__row + .sign-ins__row {
+/* On the row, not on its `li`: the line folds away with the row. */
+.sign-ins > li + li .sign-ins__row {
   border-top: 1px solid var(--border);
+}
+
+/* The group's own column is wider spaced than a section's. */
+.settings__form > .ui-fold-slot {
+  --fold-gap: var(--space-24);
 }
 
 /* A device signed out as idle (BTN-1891): a record, not a sign-in, so its name is as quiet as its facts. */

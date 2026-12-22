@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { BUILTIN } from '../../../src/builtin/model.js'
 import type { EvenKeelState } from '../../../src/state.js'
@@ -13,9 +13,11 @@ import type { Check } from '../layout/system.js'
 import { useNow } from '../layout/useNow.js'
 import { useCommand } from '../live/useCommand.js'
 import { Band, Card, CardHead, EmptyState, PageHead, TileGrid } from '../ui/blocks.js'
+import { FoldSlot } from '../ui/Fold.js'
 import { TrackerIcon } from '../ui/icons.js'
 import { MachineMark } from '../ui/MachineIcon.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { FixButton, useFix } from './FixButtons.js'
 import { HelpTip } from './settingsParts.js'
 import { openTasks, problemsOf, refreshedProjects, staleReaders } from './status.js'
@@ -95,13 +97,15 @@ function StatusMachines({ state, now }: { state: EvenKeelState; now: Date }) {
                 <CardLine view={view} now={now} />
               </p>
               {/* A machine that cannot work: its fixes are on its page. */}
-              {(view.lamp === 'blocked' || view.lamp === 'offline') && (
-                <div className="status-machine__actions">
-                  <Link to={machinePath(card.id)} className="button button--small">
-                    {t.machinePanel.view.machinePage}
-                  </Link>
-                </div>
-              )}
+              <FoldSlot className="status-check__action">
+                {(view.lamp === 'blocked' || view.lamp === 'offline') && (
+                  <div className="status-machine__actions">
+                    <Link to={machinePath(card.id)} className="button button--small">
+                      {t.machinePanel.view.machinePage}
+                    </Link>
+                  </div>
+                )}
+              </FoldSlot>
             </Card>
           )
         })}
@@ -117,9 +121,20 @@ function idleBuiltin(): Check {
   return { key: name, name: t.system.builtin, level: 'ok', text: t.statusPage.builtinReady, details: [], tracker }
 }
 
-/** "All is well", or the count of problems with the first of them and what fixes it. */
+/** The band of the whole page's state; with its button on a narrow screen it is taller, so another state glides to its height (BTN-2236). */
 function Summary({ checks, retry }: { checks: Check[]; retry: () => void }) {
+  const frame = useRef<HTMLDivElement>(null)
   const problems = problemsOf(checks)
+  useHeightGlide(frame, `${problems.length} ${problems[0]?.key}`)
+  return (
+    <div ref={frame} className="status-summary__frame">
+      <SummaryBand problems={problems} retry={retry} />
+    </div>
+  )
+}
+
+/** "All is well", or the count of problems with the first of them and what fixes it. */
+function SummaryBand({ problems, retry }: { problems: Check[]; retry: () => void }) {
   const first = problems[0]
   if (first === undefined) {
     return (
@@ -157,12 +172,8 @@ function CheckTile({ check, retry, className }: { check: Check; retry: () => voi
         <span className="system__dot" aria-hidden="true" />
         {check.text}
       </p>
-      {check.note !== undefined && <p className="status-check__aside">{check.note}</p>}
-      {check.fix !== undefined && (
-        <div className="status-check__action">
-          <CheckAction check={check} retry={retry} />
-        </div>
-      )}
+      <FoldSlot className="status-check__under">{check.note !== undefined && <p className="status-check__aside">{check.note}</p>}</FoldSlot>
+      <FoldSlot className="status-check__action">{check.fix !== undefined && <CheckAction check={check} retry={retry} />}</FoldSlot>
     </Card>
   )
 }
@@ -235,13 +246,15 @@ function Connection({ state, tracker, now, className }: { state: EvenKeelState; 
         }
         actions={<LinkState tracker={tracker} now={now} open={own ? openTasks(state, tracker.projects) : null} />}
       />
-      {health.state === 'down' && health.error !== null && (
-        <p className="status-connection__error">
-          {own ? t.system.lost : trackerDownText(health)}
-          {/* A notice is the error itself, said in the page's language: no tip repeats it. */}
-          {health.notice === undefined && <HelpTip text={health.error} />}
-        </p>
-      )}
+      <FoldSlot>
+        {health.state === 'down' && health.error !== null && (
+          <p className="status-connection__error">
+            {own ? t.system.lost : trackerDownText(health)}
+            {/* A notice is the error itself, said in the page's language: no tip repeats it. */}
+            {health.notice === undefined && <HelpTip text={health.error} />}
+          </p>
+        )}
+      </FoldSlot>
       {readers.length === 0 ? (
         <EmptyState action={<AddProject />}>{own ? t.statusPage.builtinNoProjects : t.statusPage.noProjects}</EmptyState>
       ) : (

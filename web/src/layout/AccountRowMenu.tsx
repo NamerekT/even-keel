@@ -7,6 +7,7 @@ import { useCommand } from '../live/useCommand.js'
 import { fixLabel, useFix } from '../pages/FixButtons.js'
 import { noticeFixOf } from '../pages/noticeFix.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
+import { DialogFailure } from '../ui/DialogFailure.js'
 import { standBeside } from '../ui/keepBeside.js'
 import { usePopoverMenu } from '../ui/usePopoverMenu.js'
 import { useWindowExit } from '../ui/windowExit.js'
@@ -184,7 +185,7 @@ function RenameAccount({ entry, name, route, sending, onClose }: WindowProps) {
             <input autoFocus className="account__input" autoComplete="off" maxLength={80} value={text} placeholder={name} onChange={(event) => setText(event.target.value)} />
           </label>
         </div>
-        {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
+        <DialogFailure>{failure !== null && say(failure)}</DialogFailure>
         <footer className="add-package__foot">
           <span className="add-package__spacer" />
           <button type="button" className="button" onClick={onClose} disabled={busy}>{t.common.cancel}</button>

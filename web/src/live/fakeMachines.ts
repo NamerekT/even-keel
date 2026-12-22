@@ -49,8 +49,15 @@ export class FakeNetwork {
   private readonly pools = new Map<string, PoolMachine[]>()
 
   /** `repoOf` — a project's folder here, the own machine's row of its pool. */
-  constructor(private readonly mode: string | null, private readonly repoOf: (project: string) => string = () => '') {
+  constructor(private mode: string | null, private readonly repoOf: (project: string) => string = () => '') {
+    this.become(mode)
+  }
+
+  /** The machines of another `?machines=` mode, for the readers to see on their next read (`?then=`, BTN-2236). */
+  become(mode: string | null): void {
+    this.mode = mode
     this.held = mode === 'taken'
+    this.machines = []
     if (mode === null) return
     const joined = (id: string, name: string, report: MachineAbout, online: boolean): MachineView => ({
       id, name, createdAt: Date.now() - 86_400_000, revokedAt: null, inviteExpires: null, joinedAt: Date.now() - 86_000_000, host: report.host, about: report, online, projects: [], taken: [],
@@ -187,7 +194,7 @@ export class FakeNetwork {
   /** The machines with "Own configuration" on (BTN-1745). */
   private readonly ownConfigs = new Set<string>()
   /** With `?machines=taken` (BTN-1262), the laptop's first project's folder is held by a gone machine's mark until taken over. */
-  private held: boolean
+  private held!: boolean
   /** What the row menus of the machines' views changed there (BTN-1584). */
   readonly accounts = new FakeMachineAccounts(() => this.changed())
 

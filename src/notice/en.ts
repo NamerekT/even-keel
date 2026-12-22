@@ -617,7 +617,8 @@ export const en = {
   'login.opencodeMissing': () => 'OpenCode CLI is not found. Install it:\n\n```sh\nnpm install -g opencode-ai\n```',
   'login.copilotMissing': () => 'Copilot CLI is not found. Install it:\n\n```sh\nnpm install -g @github/copilot\n```',
   'login.method': (p: { method: string; known: string[] }) => `there is no way to sign in "${p.method}" here; there are: ${list(p.known)}`,
-  'login.exited': (p: { code: string }) => `claude: sign-in exited with code ${p.code}`,
+  // The exit code is only in the log (`logEnd`): the person gets what the CLI said last.
+  'login.exited': (_: { code: string }) => 'claude: sign-in did not finish',
   'login.setupFailed': (p: { dir: string }) => `claude: signed in, but could not set up the folder ${p.dir}`,
 
   'app.unknown': (p: { app: string }) => `claude: there is no app ${p.app}`,
@@ -1015,7 +1016,7 @@ export const en = {
   'config.token': (p: { host: string }) =>
     `config: host ${p.host} is reachable from the network, so the page needs a token: set EVEN_KEEL_TOKEN in .env (16+ characters) and restart, or set host to 127.0.0.1`,
   'config.tokenShape': () => 'config: EVEN_KEEL_TOKEN must be 16+ characters of A-Z a-z 0-9 . _ ~ + / = -',
-  'auth.wrongKey': () => 'sign-in: that is not the owner key (EVEN_KEEL_TOKEN in the .env of the hub)',
+  'auth.wrongKey': () => 'sign-in: that is not the owner key',
   'auth.keySlowDown': (p: { minutes: number }) => `sign-in: too many wrong owner keys; try the key again in ${p.minutes} min, a passkey works now`,
   'auth.noKey': () => 'sign-in: the owner key is not set on the hub; set EVEN_KEEL_TOKEN in its .env',
   'auth.passkeyRefused': () => 'sign-in: the passkey was not accepted; try again or sign in with the owner key',

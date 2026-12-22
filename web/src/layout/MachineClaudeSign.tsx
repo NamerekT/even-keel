@@ -7,6 +7,7 @@ import { HelpTip } from '../pages/settingsParts.js'
 import { useCommand } from '../live/useCommand.js'
 import { sharedTokens, tokenAccounts } from '../machineAdd.js'
 import { CommandBlock } from '../ui/blocks.js'
+import { DialogFailure } from '../ui/DialogFailure.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import { KeyIcon } from '../ui/icons.js'
 import { secretInput } from '../ui/secret.js'
@@ -121,7 +122,7 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
           </>
         )}
       </div>
-      {band !== null && <p role="alert" className="notice notice--error add-package__failure">{band}</p>}
+      <DialogFailure>{band}</DialogFailure>
       <footer className="add-package__foot">
         <button type="button" className="button" disabled={working} onClick={back}>
           ← {t.account.back}

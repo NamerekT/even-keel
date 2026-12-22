@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import type { JoinView } from '../../../src/access/view.js'
 import { noticeOf } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
-import { Card } from '../ui/blocks.js'
+import { FoldSlot } from '../ui/Fold.js'
 import { KeyIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
 import { followInvite, pauseOrWake } from './inviteFollow.js'
 import { addPasskey, passkeysWork, type AuthPost, type Refusal } from './passkey.js'
+import { SignInStep } from './SignInStep.js'
 import './settings.css'
 import './signIn.css'
 
@@ -102,20 +103,22 @@ export function InviteJoin({
         <span className="sign-in__name">Even Keel</span>
       </div>
       {signedIn ? (
-        <Card className="sign-in__card" title={t.signIn.joinTitle}>
+        <SignInStep step="signedIn" title={t.signIn.joinTitle}>
           <p className="sign-in__desc">{t.signIn.joinSignedIn}</p>
           <a className="button button--primary sign-in__wide" href="/">
             {t.signIn.joinToPage}
           </a>
-        </Card>
+        </SignInStep>
       ) : stage.at === 'offer' ? (
-        <Card className="sign-in__card" title={t.signIn.offerTitle}>
+        <SignInStep step="offer" title={t.signIn.offerTitle}>
           <p className="sign-in__desc">{t.signIn.offerHint}</p>
-          {refusal !== null && (
-            <div className="notice notice--error" role="alert">
-              {refusal}
-            </div>
-          )}
+          <FoldSlot>
+            {refusal !== null && (
+              <div className="notice notice--error" role="alert">
+                {refusal}
+              </div>
+            )}
+          </FoldSlot>
           <div className="sign-in__actions">
             <button type="button" className="button" disabled={busy} onClick={entered}>
               {t.signIn.offerLater}
@@ -125,16 +128,19 @@ export function InviteJoin({
               {t.signIn.offerAdd}
             </button>
           </div>
-        </Card>
+        </SignInStep>
       ) : (
-        <Card className="sign-in__card" title={t.signIn.joinTitle}>
+        <SignInStep step={stepOf(stage)} title={t.signIn.joinTitle}>
           <JoinBody stage={stage} retry={() => void follow()} />
-          {lost && <p className="sign-in__desc sign-in__center">{t.signIn.joinReconnecting}</p>}
-        </Card>
+          <FoldSlot>{lost && <p className="sign-in__desc sign-in__center">{t.signIn.joinReconnecting}</p>}</FoldSlot>
+        </SignInStep>
       )}
     </main>
   )
 }
+
+/** What the card shows at a stage: the loader stands through the opening and the admission, each answer is a step. */
+const stepOf = (stage: Stage): string => (stage.at !== 'view' ? stage.at : stage.view.state === 'admitted' ? 'opening' : stage.view.state)
 
 function JoinBody({ stage, retry }: { stage: Stage; retry: () => void }) {
   if (stage.at === 'opening') return <Loading busy label={t.signIn.joinOpening} fit="block" />

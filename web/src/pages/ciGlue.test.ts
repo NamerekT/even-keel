@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { CiRun, PushRuns } from '../../../src/ci/model.js'
 import { t } from '../i18n/index.js'
-import { AfterGreen, MirrorTime, PushTitle, pushTip, Timing } from './CiChip.js'
+import { AfterGreen, MirrorTime } from './CiChip.js'
+import { PushTitle, pushTip, Timing } from './CiRuns.js'
 
 const NOW = new Date('2026-10-12T12:00:00Z')
 

@@ -9,6 +9,7 @@ import { overageTexts, say, t } from '../i18n/index.js'
 import { tokenTip } from '../longToken.js'
 import { formatUsd } from '../stats/format.js'
 import { Band, Card } from '../ui/blocks.js'
+import { FoldPresence } from '../ui/Fold.js'
 import { seriesStyle } from '../ui/series.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AccountRowMenu } from './AccountRowMenu.js'
@@ -162,13 +163,13 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
     link={{ linked: machine.hub.accounts.find((each) => each.key === machine.linked.get(entry.key)) ?? null, now: machine.hubFolders.get(entry.key) ?? null, hub: machine.hub.accounts }}>
 
     {grid}
-    {token !== undefined && <MachineTokenNote token={token} machine={machine} />}
-    {outgrown !== undefined && <Band tone="warn" className="account-problem" action={
+    <FoldPresence appear={false}>{token !== undefined && (token.sessionsOnly || token.limitsDiffer) && <MachineTokenNote token={token} machine={machine} />}</FoldPresence>
+    <FoldPresence appear={false}>{outgrown !== undefined && <Band tone="warn" className="account-problem" action={
       <button type="button" className="button button--small" disabled={machine.busy} onClick={() => void machine.send('account/unlink', { account: entry.key })}>{t.common.hide}</button>
-    }>{say(outgrown)}</Band>}
-    {entry.removing && <Band tone="warn" className="account-problem" action={<KeepButton entry={entry} sending={machine.busy} send={machine.send} />}>
+    }>{say(outgrown)}</Band>}</FoldPresence>
+    <FoldPresence appear={false}>{entry.removing === true && <Band tone="warn" className="account-problem" action={<KeepButton entry={entry} sending={machine.busy} send={machine.send} />}>
       {t.account.removing}{entry.sessions.length > 0 ? t.account.removingAlive(entry.sessions.join(', ')) : ''}
-    </Band>}
+    </Band>}</FoldPresence>
   </AccountRowMenu>
 }
 

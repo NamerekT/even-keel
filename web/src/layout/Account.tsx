@@ -5,6 +5,7 @@ import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { MACHINE_PARAM } from '../machineView.js'
 import { NoticeFixButton } from '../pages/FixButtons.js'
+import { FoldSlot } from '../ui/Fold.js'
 import { CloseIcon } from '../ui/icons.js'
 import { useSpend, useTokens, type Spend, type Tokens } from './accountParts.js'
 import { useMachineRows } from './MachineAccounts.js'
@@ -67,6 +68,6 @@ export function AccountPanel({ account, spend, tokens, onClose, leaving, machine
       {machine === undefined && <><AccountProblems view={account} now={now} /><AccountSettingsEdits {...props} /></>}
       {account.accounts.length === 0 ? <p className="queue__empty">{t.account.groupEmpty}</p> : <AccountGroups {...props} />}
     </section>
-    {failure !== null && <p className="notice notice--error queue__error">{say(failure)}{machine === undefined && <> <NoticeFixButton project={null} notice={failure} /></>}</p>}
+    <FoldSlot>{failure !== null && <p className="notice notice--error queue__error">{say(failure)}{machine === undefined && <> <NoticeFixButton project={null} notice={failure} /></>}</p>}</FoldSlot>
   </aside>
 }

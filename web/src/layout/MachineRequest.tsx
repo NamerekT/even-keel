@@ -8,7 +8,9 @@ import { joinedMachine, osLabel, shownRequests } from '../machineAdd.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { Fact, FactList } from '../ui/blocks.js'
+import { DialogFailure } from '../ui/DialogFailure.js'
 import { CloseIcon, ServerIcon } from '../ui/icons.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { useOpenAddMachine } from './AddMachineDialog.js'
 import { useNow } from './useNow.js'
 import '../tools/addPackage.css'
@@ -57,6 +59,8 @@ function RequestWindow({ request, admitted, more, onDone, onAdmitted }: RequestW
   const [sending, setSending] = useState<'admit' | 'decline' | null>(null)
   const [failure, setFailure] = useState<Notice | null>(null)
   const backdrop = useBackdropClose(dialog, onDone)
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, admitted)
 
   useLayoutEffect(() => {
     if (dialog.current?.open === false) dialog.current.showModal()
@@ -90,7 +94,7 @@ function RequestWindow({ request, admitted, more, onDone, onAdmitted }: RequestW
       }}
       {...backdrop}
     >
-      <div className="add-package__frame add-machine__frame">
+      <div ref={frame} className="add-package__frame add-package__frame--steps add-machine__frame">
         <header className="add-package__head">
           <span className="add-machine__icon" aria-hidden="true">
             <ServerIcon />
@@ -108,11 +112,7 @@ function RequestWindow({ request, admitted, more, onDone, onAdmitted }: RequestW
           </button>
         </header>
         {admitted !== undefined ? <AdmittedWait machine={admitted} onDone={onDone} /> : request !== undefined && <RequestFacts request={request} />}
-        {failure !== null && (
-          <p role="alert" className="notice notice--error add-package__failure">
-            {say(failure)}
-          </p>
-        )}
+        <DialogFailure>{failure !== null && say(failure)}</DialogFailure>
         <footer className="add-package__foot">
           <span className="add-package__spacer" />
           {admitted !== undefined ? (

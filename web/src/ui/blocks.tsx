@@ -1,4 +1,4 @@
-import { useEffect, useState, type HTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react'
 import { t } from '../i18n/index.js'
 import { CheckIcon, CopyIcon } from './icons.js'
 import { Tipped } from './Tipped.js'
@@ -37,6 +37,7 @@ interface CardProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   /** The title's id; the card is then labelled by it. */
   titleId?: string
   actions?: ReactNode
+  ref?: Ref<HTMLElement>
   children: ReactNode
 }
 

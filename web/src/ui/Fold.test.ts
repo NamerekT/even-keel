@@ -3,7 +3,7 @@ import { act, createElement, Fragment } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FoldBody, FoldPresence } from './Fold.js'
+import { FoldBody, FoldList, FoldPresence, FoldRows, FoldSlot } from './Fold.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
@@ -92,5 +92,61 @@ describe('FoldBody', () => {
 
   it('grows a notice in when it shows up', () => {
     expect(renderToStaticMarkup(createElement(FoldPresence, null, 'a notice'))).not.toContain('ui-fold__body--open')
+  })
+})
+
+describe('FoldSlot', () => {
+  it('stands at once with what is there from the start, and takes the gap back while empty (BTN-2236)', () => {
+    expect(renderToStaticMarkup(createElement(FoldSlot, null, 'a notice'))).toContain('ui-fold__body--open')
+    const empty = renderToStaticMarkup(createElement(FoldSlot, null, null))
+    expect(empty).toContain('ui-fold-slot')
+    expect(empty).not.toContain('ui-fold__body--open')
+  })
+})
+
+describe('FoldList', () => {
+  const item = (key: string) => ({ key, children: key })
+
+  it('with `appear={false}` only what comes later grows in (BTN-2236)', async () => {
+    expect(renderToStaticMarkup(createElement(FoldList, { items: [item('a')], appear: false }))).toContain('ui-fold__body--open')
+    expect(renderToStaticMarkup(createElement(FoldList, { items: [item('a')] }))).not.toContain('ui-fold__body--open')
+    // The body reads its height right before it opens: a class without `--open` then is a body growing from nothing.
+    const grown: string[] = []
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      if (!this.className.includes('--open')) grown.push(this.textContent!)
+      return 0
+    })
+    const list = (...keys: string[]) => act(async () => root.render(createElement(FoldList, { items: keys.map(item), appear: false })))
+    await list('a')
+    expect(grown).toEqual([])
+    await list('a', 'b')
+    expect(grown).toEqual(['b'])
+  })
+
+  it('grows in the first item of a list that was empty', async () => {
+    const grown: string[] = []
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      if (!this.className.includes('--open')) grown.push(this.textContent!)
+      return 0
+    })
+    const list = (...keys: string[]) => act(async () => root.render(createElement(FoldList, { items: keys.map(item), appear: false })))
+    await list()
+    await list('a')
+    expect(grown).toEqual(['a'])
+  })
+})
+
+describe('FoldRows', () => {
+  const rows = (...keys: string[]) => createElement(FoldRows, { items: keys.map((key) => ({ key, children: key })), className: 'names' })
+
+  it('is a list whose only children are its items, and nothing while there are none (BTN-2236)', async () => {
+    await act(async () => root.render(rows('a', 'b')))
+    const list = host.querySelector('ul.names')!
+    expect([...list.children].map((each) => each.tagName)).toEqual(['LI', 'LI'])
+    expect(list.textContent).toBe('ab')
+    await act(async () => root.render(rows('b')))
+    expect(host.querySelector('ul.names')!.textContent).toBe('b')
+    await act(async () => root.render(rows()))
+    expect(host.querySelector('ul')).toBeNull()
   })
 })

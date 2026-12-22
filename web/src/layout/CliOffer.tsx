@@ -7,6 +7,7 @@ import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { CommandBlock } from '../ui/blocks.js'
+import { DialogFailure } from '../ui/DialogFailure.js'
 import { CloseIcon } from '../ui/icons.js'
 import type { CliSource } from './cliLock.js'
 import { cliOfferOf, type CliAction, type CliHere } from './cliOfferOf.js'
@@ -84,7 +85,7 @@ function CliConsentDialog({ provider, source, onClose }: { provider: string; sou
       <div className="add-package__body">
         <p className="add-package__question">{source === 'latest' ? text.askLatestNote : text.askNote}</p>
       </div>
-      {failure && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
+      <DialogFailure>{failure && say(failure)}</DialogFailure>
       <footer className="add-package__foot">
         <span className="add-package__spacer" />
         <button type="button" className="button" disabled={sending} onClick={() => onClose(false)}>{t.common.cancel}</button>

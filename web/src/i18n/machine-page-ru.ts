@@ -6,6 +6,8 @@ export const machinePageRu = {
   own: 'эта машина',
   online: 'на связи',
   offline: 'не на связи',
+  offlineBand: (span: string | null) =>
+    `${span === null ? 'Машины нет на связи: с запуска хаба он её не видел.' : `Машины нет на связи ${span}.`} Проверьте, что она включена, в сети и что Even Keel на ней запущен. Её задачи остаются за ней, новых она не получит, пока не вернётся.`,
   /** `itself` — the machine can move by itself: not in a container, no stuck update (BTN-1945). */
   otherProtocol: (machine: number, hub: number, itself: boolean) =>
     `Машина на другой сборке: у неё протокол связи версии ${machine}, у хаба — ${hub}. Хаб её не принимает и работы не даёт, пока она не перейдёт на сборку хаба${itself ? ' — обычно она делает это сама' : ''}.`,

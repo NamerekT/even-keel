@@ -5,6 +5,7 @@ import { HUB_PLACE } from '../accountAdd.js'
 import type { Provider } from '../accounts.js'
 import type { MachineAddChoice } from '../machineAdd.js'
 import { t } from '../i18n/index.js'
+import { DialogFailure } from '../ui/DialogFailure.js'
 import { CheckIcon } from '../ui/icons.js'
 import { MachineMark } from '../ui/MachineIcon.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -118,7 +119,7 @@ export function MachineAgents({ machine, accounts, busy, failure, back, onPick, 
         <p className="add-package__lead">{t.addAccount.providerLead}</p>
         <ProviderTiles missing={missing} missingTip={t.machinePanel.view.addNoCli(machine.name)} busy={busy} onPick={(each) => (missing(each) ? setInstalling(each) : setProvider(each))} />
       </div>
-      {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{failure}</p>}
+      <DialogFailure>{failure}</DialogFailure>
       {back !== null && (
         <footer className="add-package__foot">
           <button type="button" className="button" disabled={busy} onClick={back}>

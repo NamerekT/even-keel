@@ -106,6 +106,17 @@ function isHulyState(value: string | null): value is TrackerLinkState {
   return value === 'off' || value === 'connecting' || value === 'live' || value === 'down'
 }
 
+/** The address `then` turns `params` into: its keys over the page's, an empty value takes a key away. */
+export function thenParams(params: URLSearchParams, then: string): URLSearchParams {
+  const next = new URLSearchParams(params)
+  next.delete('then')
+  for (const [key, value] of new URLSearchParams(then)) {
+    if (value === '') next.delete(key)
+    else next.set(key, value)
+  }
+  return next
+}
+
 export function createFakeSource(search: string): LiveSource {
   const params = new URLSearchParams(search)
   // `?host=terminal` — Even Keel runs from `npm start` or the tray: the trust commands give no `runas` (BTN-687).
@@ -773,6 +784,20 @@ export function createFakeSource(search: string): LiveSource {
     setTimeout(() => {
       current = { ...current, state: fakeEvent(current.state!, event) }
       notify()
+    }, EVENT_MS)
+  }
+
+  // `?then=<query>`: the state of another address in the same place, for a look at the change itself (BTN-2236).
+  const then = params.get('then')
+  if (then !== null) {
+    const next = thenParams(params, then)
+    setTimeout(() => {
+      const { state } = createFakeSource(`?${next}`).snapshot()
+      network.become(next.get('machines'))
+      const nextLink = next.get('link')
+      current = { ...current, state, link: isLink(nextLink) ? nextLink : 'live' }
+      notify()
+      network.changed()
     }, EVENT_MS)
   }
 

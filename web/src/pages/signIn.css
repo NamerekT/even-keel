@@ -25,11 +25,29 @@
   width: 100%;
   max-width: 400px;
   box-sizing: border-box;
+  transition: height var(--motion-appear);
+}
+
+/* Another step (`SignInStep`): its words fade in while the card glides to their height. */
+.sign-in__card[data-gliding] {
+  overflow: clip;
+}
+
+.sign-in__card > :not(.ui-card__head) {
+  animation: fade-in var(--motion-appear);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign-in__card > :not(.ui-card__head) {
+    animation: none;
+  }
 }
 
 .sign-in__wide {
   width: 100%;
   padding-block: var(--space-8);
+  /* A link among them is no button and would keep its label at the left. */
+  text-align: center;
 }
 
 .sign-in__state,

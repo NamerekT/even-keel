@@ -7,9 +7,13 @@ import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { agentLabel } from '../accountName.js'
+import { loginStage } from '../accounts.js'
 import { fullSignIn, hubSessionsOnly, machineLogin, machineLoginFacts, machineMarks, machineSend } from '../machineSignIn.js'
 import { Fact, FactList } from '../ui/blocks.js'
 import { MachineLabels } from '../ui/MachineLabel.js'
+import { DialogFailure } from '../ui/DialogFailure.js'
+import { FoldPresence } from '../ui/Fold.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { Tipped } from '../ui/Tipped.js'
 import { LOGIN_FOCUS, LoginSteps, type Send } from './accountParts.js'
 import { CloseIcon } from '../ui/icons.js'
@@ -23,11 +27,10 @@ import './machineAccounts.css'
  */
 export function MachineNotes({ entry, send, sending }: { entry: AccountEntry; send: Send; sending: boolean }) {
   const { state } = useLive()
-  if (!hubSessionsOnly(entry, state?.account?.accounts ?? [])) return null
   const busy = sending || machineLogin(state?.machineSignIns) !== undefined
-  return <div className="account-machines">
+  return <FoldPresence appear={false}>{hubSessionsOnly(entry, state?.account?.accounts ?? []) && <div className="account-machines">
     <div className="account-machines__row"><SessionsOnly email={null} send={send} sending={busy} /></div>
-  </div>
+  </div>}</FoldPresence>
 }
 
 /**
@@ -90,9 +93,11 @@ export function MachineLoginDialog() {
 function MachineLogin({ state, machine, login }: { state: EvenKeelState; machine: MachineSignIn; login: NonNullable<MachineSignIn['login']> }) {
   const { send, sending, failure } = useCommand()
   const dialog = useRef<HTMLDialogElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
   const title = useId()
 
   useWindowExit(dialog)
+  useHeightGlide(frame, loginStage(login))
   useEffect(() => {
     if (dialog.current?.open !== false) return
     dialog.current.showModal()
@@ -113,7 +118,7 @@ function MachineLogin({ state, machine, login }: { state: EvenKeelState; machine
         cancel()
       }}
     >
-      <div className="add-package__frame">
+      <div ref={frame} className="add-package__frame add-package__frame--steps">
         <header className="add-package__head">
           <h2 id={title} className="add-package__title">{t.account.machineLogin(agentLabel(login.agent), machine.name)}</h2>
           <button type="button" className="panel__close" aria-label={t.account.cancelLogin} disabled={sending} onClick={cancel}>
@@ -135,7 +140,7 @@ function MachineLogin({ state, machine, login }: { state: EvenKeelState; machine
           <p className="login-rows__aside">{t.account.machineLoginNote}</p>
           <LoginSteps login={login} device={login.agent === CODEX || login.agent === OPENCODE} sending={sending} send={remote} />
         </div>
-        {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
+        <DialogFailure>{failure !== null && say(failure)}</DialogFailure>
         {login.error === null && (
           <footer className="add-package__foot">
             <span className="add-package__spacer" />

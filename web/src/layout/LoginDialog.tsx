@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef } from 'react'
 import type { AccountView } from '../../../src/account/model.js'
-import { deviceLogin } from '../accounts.js'
+import { deviceLogin, loginStage } from '../accounts.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { LOGIN_FOCUS, LoginSteps, loginHeading } from './accountParts.js'
+import { DialogFailure } from '../ui/DialogFailure.js'
 import { CloseIcon } from '../ui/icons.js'
+import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { useWindowExit } from '../ui/windowExit.js'
 import '../tools/addPackage.css'
 
@@ -16,10 +18,12 @@ import '../tools/addPackage.css'
 export function LoginDialog({ account }: { account: AccountView }) {
   const { send, sending, failure } = useCommand()
   const dialog = useRef<HTMLDialogElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
   const title = useId()
   const { login } = account
 
   useWindowExit(dialog)
+  useHeightGlide(frame, login === null ? null : loginStage(login))
   useEffect(() => {
     if (dialog.current?.open !== false) return
     dialog.current.showModal()
@@ -41,7 +45,7 @@ export function LoginDialog({ account }: { account: AccountView }) {
         cancel()
       }}
     >
-      <div className="add-package__frame">
+      <div ref={frame} className="add-package__frame add-package__frame--steps">
         <header className="add-package__head">
           <h2 id={title} className="add-package__title">
             {loginHeading(account)}
@@ -53,7 +57,7 @@ export function LoginDialog({ account }: { account: AccountView }) {
         <div className="add-package__body">
           <LoginSteps login={login} device={deviceLogin(account)} sending={sending} send={send} />
         </div>
-        {failure !== null && <p role="alert" className="notice notice--error add-package__failure">{say(failure)}</p>}
+        <DialogFailure>{failure !== null && say(failure)}</DialogFailure>
         {login.error === null && (
           <footer className="add-package__foot">
             <span className="add-package__spacer" />

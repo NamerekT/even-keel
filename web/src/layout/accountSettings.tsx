@@ -57,11 +57,11 @@ export function AccountSettingsEdits({ view, send, sending }: { view: AccountVie
             {CHOICES.map((choice) => <span key={choice} className="button button--small">{t.account.settingsEdit[choice]}</span>)}
           </span>
         </div>
-        <FoldList items={edits.map((edit) => ({ key: edit.key, children: <EditRow edit={edit} sending={sending} onChoose={(choice) => void resolve(entry, [edit], choice)} /> }))} />
+        <FoldList items={edits.map((edit) => ({ key: edit.key, children: <EditRow edit={edit} sending={sending} onChoose={(choice) => void resolve(entry, [edit], choice)} /> }))} appear={false} />
       </div>
     </Band> }]
   })
-  return <FoldList items={bands} className="account-settings-bands" />
+  return <FoldList items={bands} appear={false} gapless />
 }
 
 function EditRow({ edit, sending, onChoose }: { edit: SettingsEdit; sending: boolean; onChoose: (choice: Choice) => void }) {

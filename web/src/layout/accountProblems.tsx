@@ -7,6 +7,7 @@ import { t } from '../i18n/index.js'
 import { tokenState } from '../longToken.js'
 import { openTab, SHARED_SCOPE } from '../pages/settingsStore.js'
 import { Band } from '../ui/blocks.js'
+import { FoldPresence, FoldSlot } from '../ui/Fold.js'
 import { stillMotion } from '../ui/landing.js'
 import { AccountNotes, NoteActions, signInMixup, type Send } from './accountParts.js'
 
@@ -73,16 +74,15 @@ function summaryName(entry: AccountEntry, accounts: AccountEntry[]): string {
  */
 export function AccountProblems({ view, now, page = false }: { view: AccountView; now: Date; page?: boolean }) {
   const found = view.accounts.map((entry) => ({ entry, tone: problemTone(entry, view, now) })).filter((each) => each.tone !== null)
-  if (found.length === 0) return null
   const words = t.account.problems(found.length)
   const link = (entry: AccountEntry) => {
     const name = summaryName(entry, view.accounts)
     return page ? <AnchorLink anchor={accountAnchor(entry.key)} onClick={() => goToAccount(entry.key)}>{name}</AnchorLink>
       : <button type="button" className="account-problems__name" onClick={() => goToAccount(entry.key)}>{name}</button>
   }
-  return <Band tone={found.some((each) => each.tone === 'error') ? 'error' : 'warn'} className="account-problems">
+  return <FoldSlot>{found.length > 0 && <Band tone={found.some((each) => each.tone === 'error') ? 'error' : 'warn'} className="account-problems">
     <span>{words.before}{found.map(({ entry }, index) => <Fragment key={entry.key}>{index > 0 && ', '}{link(entry)}</Fragment>)}{words.after}</span>
-  </Band>
+  </Band>}</FoldSlot>
 }
 
 /** A name leading to its account's row; the page's query, the machine of the view with it, stays (BTN-1575). */
@@ -102,8 +102,7 @@ interface ProblemProps {
 /** The account's problems under its row, each with its fix: red for an error, yellow for a warning. */
 export function AccountProblem({ entry, view, now, send, sending }: ProblemProps) {
   const tone = problemTone(entry, view, now)
-  if (tone === null) return null
-  return <Band tone={tone} className="account-problem" action={<>
+  return <FoldPresence appear={false}>{tone !== null && <Band tone={tone} className="account-problem" action={<>
     <NoteActions entry={entry} view={view} now={now} send={send} sending={sending} />
     {entry.error !== null && !entry.needsLogin && <a className="button button--small" href="/status">{t.account.checkConnection}</a>}
     {launchBlock(view, entry.key)?.code === 'account.planLapsed' &&
@@ -111,5 +110,5 @@ export function AccountProblem({ entry, view, now, send, sending }: ProblemProps
     {launchBlock(view, entry.key)?.code === 'account.extraFree' && <Link className="button button--small" to="/settings" onClick={() => openTab(SHARED_SCOPE, 'launch')}>{t.shared.launch}</Link>}
   </>}>
     <AccountNotes entry={entry} view={view} now={now} send={send} sending={sending} bare />
-  </Band>
+  </Band>}</FoldPresence>
 }

@@ -120,6 +120,18 @@
   flex-direction: column;
   gap: var(--space-8);
   min-width: 0;
+  --fold-gap: var(--space-8);
+}
+
+/* An error and the button that mends it, where it has one. */
+.ci__trouble {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
+}
+
+.ci__trouble > .ci__notice {
+  justify-self: stretch;
 }
 
 /* A mirror of the first CI is one line until it is opened. */
@@ -383,6 +395,13 @@
   height: 100%;
   border-radius: var(--radius-pill);
   background: var(--lamp-working);
+  transition: width var(--motion-step) linear, background-color var(--motion-fast) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ci__fill {
+    transition: none;
+  }
 }
 
 .ci__progress--over .ci__fill {
@@ -404,10 +423,20 @@
   overflow-wrap: anywhere;
 }
 
+/* Another push's block is of another height: the panel glides to it (`useHeightGlide`). */
+.ci__push {
+  transition: height var(--motion-fold) ease-out;
+}
+
+.ci__push[data-gliding] {
+  overflow: clip;
+}
+
 .ci__block {
+  --fold-gap: var(--space-6);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-6);
 }
 
 .ci__fold {

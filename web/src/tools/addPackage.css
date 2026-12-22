@@ -40,6 +40,11 @@
   transition: height var(--motion-appear) ease-out;
 }
 
+/* The refusal over the foot keeps its height: the body scrolls instead. */
+.dialog-failure {
+  flex: none;
+}
+
 .add-package__head {
   display: flex;
   align-items: center;
@@ -166,6 +171,11 @@
    gutter stays, so the width does not change. */
 .add-package__frame[data-gliding] .add-package__body {
   overflow-y: hidden;
+}
+
+/* The buttons keep to the gliding edge: a form shorter than the frame would pull them up at once. */
+.add-package__frame[data-gliding] :is(.add-package__form, .add-package__body) {
+  flex: 1 1 auto;
 }
 
 .add-package__body > .notice {

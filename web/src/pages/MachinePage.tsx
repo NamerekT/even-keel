@@ -6,7 +6,8 @@ import { formatAgo } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { checkText } from '../layout/MachineJoined.js'
 import { useNow } from '../layout/useNow.js'
-import { usePaintMachineStrip } from '../layout/MachineFilter.js'
+import { useMachineFilter, usePaintMachineStrip } from '../layout/MachineFilter.js'
+import { spanOf } from '../layout/MachinePanel.js'
 import { every } from '../live/background.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
@@ -18,6 +19,7 @@ import { projectPath } from '../state.js'
 import { packagesPath } from '../tools/packageGroups.js'
 import { Band, Card, CommandBlock, EmptyState, Fact, FactList, PageHead } from '../ui/blocks.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
+import { FoldList, FoldSlot } from '../ui/Fold.js'
 import { Lamp } from '../ui/Lamp.js'
 import { MachineMark } from '../ui/MachineIcon.js'
 import { Loading } from '../ui/Loader.js'
@@ -58,6 +60,19 @@ function ContainerSteps({ version }: { version: string }) {
     </span>
   )
 }
+
+/**
+ * A machine elsewhere off the link and for how long (`ms`, `null` — the hub did not see it go), or `null` where it is on
+ * the link or another band knows the cause: another protocol, a proxy that holds the stream (BTN-2236).
+ */
+export function offTheLink(page: Pick<MachinePageView, 'own' | 'online' | 'build' | 'streamHeld'>, since: number | null | undefined, now: number): { ms: number | null } | null {
+  if (page.own || page.online || page.build?.gap === 'protocol' || page.streamHeld !== undefined) return null
+  return { ms: since == null ? null : now - since }
+}
+
+/** Whether `VersionBands` has anything to say: another protocol, or an update that got stuck. */
+const hasVersionBand = (page: MachinePageView): boolean =>
+  !page.own && page.about !== null && page.build !== undefined && (page.build.gap === 'protocol' || page.about.follow !== undefined)
 
 /**
  * The bands of a machine elsewhere on another build. Another protocol is refused at the handshake (BTN-1609): one band
@@ -103,6 +118,14 @@ export function VersionBands({ page, reload }: { page: MachinePageView; reload: 
 }
 
 /**
+ * What stays on screen after a failed read: the page read before, unless the hub itself says there is no such machine.
+ * A lost network or a hub that restarts says nothing about the machine (BTN-2236).
+ */
+export function pageAfterFailure<T>(shown: T | null | false, code: string): T | false {
+  return shown === null || code === 'machines.unknown' ? false : shown
+}
+
+/**
  * The machine's page, read again at each `machines` event, every `REREAD_MS` and at `reload`, whose promise ends once
  * that read has landed; `null` while read, `false` — none.
  */
@@ -115,8 +138,7 @@ function useMachinePage(machine: string): { page: MachinePageView | null | false
     const load = () =>
       read<MachinePageView>('machines/view', { machine }).then(
         (next) => void (live && setPage(next)),
-        // A phone back in view reads before its network is up: the page read before stays.
-        (error: unknown) => void (live && setPage((shown) => (shown !== null && noticeOf(error).code === 'request.noAnswer' ? shown : false))),
+        (error: unknown) => void (live && setPage((shown) => pageAfterFailure(shown, noticeOf(error).code))),
       )
     loader.current = load
     void load()
@@ -158,6 +180,8 @@ function MachineView({ state, page, reload }: { state: EvenKeelState; page: Mach
   const shown = painting ?? page.color
   usePaintMachineStrip(shown)
   const text = t.machinePage
+  const { cards } = useMachineFilter()
+  const off = offTheLink(page, cards.find((card) => card.id === page.id)?.offlineSince, now.getTime())
   const revoke = async () => {
     if (await send('machines/revoke', { machine: page.id })) navigate('/')
   }
@@ -172,18 +196,19 @@ function MachineView({ state, page, reload }: { state: EvenKeelState; page: Mach
         <span className={`chip machine-page__state${page.online ? ' machine-page__state--online' : ''}`}>{page.online ? text.online : text.offline}</span>
         {page.own && <span className="tag">{text.own}</span>}
       </PageHead>
-      <VersionBands page={page} reload={reload} />
-      {page.streamHeld !== undefined && <Band tone="warn" action={<FixButton project={null} fix={{ to: 'guide', href: PROXY_GUIDE }} />}>{text.streamHeld}</Band>}
-      {page.stateTooLarge !== undefined && <Band tone="warn">{text.stateTooLarge(page.stateTooLarge.bytes)}</Band>}
-      {page.taken.map((each) => (
-        <Band key={each.project} tone="warn" action={<TakeOverButton project={each.project} owner={each.machine} name={each.name} machine={page.id} className="button button--small" />}>
+      <FoldSlot>{off !== null && <Band tone="warn">{text.offlineBand(off.ms === null ? null : spanOf(off.ms))}</Band>}</FoldSlot>
+      <FoldSlot>{hasVersionBand(page) && <VersionBands page={page} reload={reload} />}</FoldSlot>
+      <FoldSlot>{page.streamHeld !== undefined && <Band tone="warn" action={<FixButton project={null} fix={{ to: 'guide', href: PROXY_GUIDE }} />}>{text.streamHeld}</Band>}</FoldSlot>
+      <FoldSlot>{page.stateTooLarge !== undefined && <Band tone="warn">{text.stateTooLarge(page.stateTooLarge.bytes)}</Band>}</FoldSlot>
+      <FoldList gapless appear={false} items={page.taken.map((each) => ({ key: each.project, children: (
+        <Band tone="warn" action={<TakeOverButton project={each.project} owner={each.machine} name={each.name} machine={page.id} className="button button--small" />}>
           <span><ProjectLabel project={each.project} /> — {text.taken(each.name)}</span>
         </Band>
-      ))}
-      {Object.entries(state.machineDrift ?? {}).flatMap(([project, machines]) => {
+      ) }))} />
+      <FoldList gapless appear={false} items={Object.entries(state.machineDrift ?? {}).flatMap(([project, machines]) => {
         const drift = machines[page.id]
-        return drift === undefined ? [] : [<BranchDriftBand key={`drift:${project}`} project={project} drift={drift} machine={page.id} lead={<ProjectLabel project={project} />} />]
-      })}
+        return drift === undefined ? [] : [{ key: project, children: <BranchDriftBand project={project} drift={drift} machine={page.id} lead={<ProjectLabel project={project} />} /> }]
+      })} />
       <div className="machine-page__grid">
         <div className="machine-page__column">
           <SettingsCard page={page} reload={reload} show={setPainting} />
@@ -345,11 +370,13 @@ function SettingsCard({ page, reload, show }: { page: MachinePageView; reload: (
           onChange={(on) => ownConfig.set(page.id, on)}
         />
       )}
-      {failure !== null && (
-        <p role="alert" className="notice notice--error">
-          {say(failure)}
-        </p>
-      )}
+      <FoldSlot>
+        {failure !== null && (
+          <p role="alert" className="notice notice--error">
+            {say(failure)}
+          </p>
+        )}
+      </FoldSlot>
     </Card>
   )
 }
@@ -427,19 +454,21 @@ function ReportCard({ state, page, now, reload }: { state: EvenKeelState; page: 
           </Fact>
         )}
       </FactList>
-      {page.online && (about.git !== null || offersUpdate(page)) && (
-        <div className="machine-page__report-actions">
-          {about.git !== null && (
-            <IdentityButton
-              className="button button--small"
-              label={about.gitUser ? text.gitChange : text.gitSet}
-              machine={{ id: page.id, name: page.name, gitName: about.gitName, gitEmail: about.gitEmail }}
-              onSaved={reload}
-            />
-          )}
-          {offersUpdate(page) && <UpdateButton machine={page.id} reload={reload} />}
-        </div>
-      )}
+      <FoldSlot>
+        {page.online && (about.git !== null || offersUpdate(page)) && (
+          <div className="machine-page__report-actions">
+            {about.git !== null && (
+              <IdentityButton
+                className="button button--small"
+                label={about.gitUser ? text.gitChange : text.gitSet}
+                machine={{ id: page.id, name: page.name, gitName: about.gitName, gitEmail: about.gitEmail }}
+                onSaved={reload}
+              />
+            )}
+            {offersUpdate(page) && <UpdateButton machine={page.id} reload={reload} />}
+          </div>
+        )}
+      </FoldSlot>
     </Card>
   )
 }
