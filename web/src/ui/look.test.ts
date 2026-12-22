@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BlockLamp } from '../state.js'
-import { isRework, railsOf, showsAction, tiersOf } from './look.js'
+import { railsOf, showsAction, tiersOf } from './look.js'
 
 const item = (id: string, lamp: BlockLamp = 'ahead', current = false, live = false) => ({ id, lamp, current, live })
 
@@ -78,13 +78,5 @@ describe('railsOf', () => {
     const one = railsOf([row('A', 'P'), row('B', 'P')]).get('A')![0]!.hue
     const two = railsOf([row('X'), row('A', 'P'), row('C', 'Q'), row('B', 'P')]).get('A')![0]!.hue
     expect(one).toBe(two)
-  })
-})
-
-describe('isRework', () => {
-  it('knows the rework label in both languages, in any case', () => {
-    expect(isRework(['Переделка'])).toBe(true)
-    expect(isRework(['rework'])).toBe(true)
-    expect(isRework(['Sonnet'])).toBe(false)
   })
 })

@@ -9,7 +9,6 @@ const ENGLISH: Record<string, string> = {
   'v0.1 — каркас': 'v0.1 — skeleton',
   'v0.2 — удобство': 'v0.2 — comfort',
   'v0.3 — служба': 'v0.3 — service',
-  'Переделка': 'Rework',
   'Каркас сервера': 'Server skeleton',
   'Чтение задач из трекера': 'Read tasks from the tracker',
   'Опрос трекера по расписанию': 'Poll the tracker on a schedule',

@@ -122,12 +122,11 @@ export function runLabelText({ provider, model }: RunLabel): string {
 export const QUESTION_LABELS = ['Question', 'Вопрос']
 
 /**
- * The labels of a task filed on top of a done one (EKR-205): a defect in the done work, or work that is not what was
- * asked. Tally counts a task with either as a follow-up of the task it relates to — keep in step with the label test of
- * its `task_followups` (`tally/src/migrations/10-rework-label.sql`).
+ * The label of a task about a defect in done work (EKR-205). Tally counts such a task as a follow-up of the task it
+ * relates to — keep in step with the label test of its `task_followups` (`tally/src/migrations/10-rework-label.sql`),
+ * which also takes the rework labels of tasks filed before BTN-2278.
  */
 export const BUG_LABELS = ['Bug']
-export const REWORK_LABELS = ['Переделка', 'Rework']
 
 export interface StatusChange {
   id: string

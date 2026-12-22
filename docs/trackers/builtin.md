@@ -8,7 +8,7 @@ Its copy into another tracker and the import into it are in [`copy.md`](copy.md)
 
 - **Statuses** (`model.ts`) are fixed: Backlog (`UnStarted`), Todo (`ToDo`), In Progress and In Review (`Active`), Done (`Won`), Canceled and Duplicate (`Lost`).
 - **Priorities** are `none`, `low`, `medium`, `high`, `urgent`.
-- **Labels** are a project's list, each with a color picked by its name; `Question`, `Bug` and `Rework` are offered everywhere.
+- **Labels** are a project's list, each with a color picked by its name; `Question` and `Bug` are offered everywhere. `Rework` was too until BTN-2278: a project whose tasks carry it keeps it as a label of its own.
 - **Milestones** are a project's list with an optional date, ordered by date, the undated after, then by name with numbers as numbers (v0.10 after v0.9).
 - **A task** (`store.ts`, `BuiltinStore`) is named by its project's GUID and its number; the number is one past the last of every project of the same key, so `<KEY>-<N>` stays one task (`BuiltinNames` in `source.ts` maps both ways).
 - **A parent** is of the same project, any depth, a cycle refused (`builtin.parentCycle`).
@@ -156,4 +156,4 @@ Sessions edit its tasks through Even Keel's own tasks server ([`tasks-server.md`
 
 ## Tally
 
-Tally reads the tasks from the state database each run and counts a rework by `Rework` as well as `Переделка`, on `/stats` and in its own views (`docs/tally/cost.md`, "Tasks from the trackers").
+Tally reads the tasks from the state database each run (`docs/tally/cost.md`, "Tasks from the trackers"); its follow-ups count `Bug` and, on older tasks, `Rework`.

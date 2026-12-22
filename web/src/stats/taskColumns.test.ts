@@ -23,7 +23,6 @@ function task(id: string, fields: Partial<StatsTaskRow> = {}): StatsTaskRow {
     compactsAuto: 0,
     compactsManual: 0,
     spans: 0,
-    rework: false,
     estimateH: null,
     activeS: null,
     waitS: null,
@@ -49,9 +48,9 @@ describe('shownColumns', () => {
   it('shows a column as soon as one task fills it', () => {
     const rows = [
       task('ABC-1'),
-      task('ABC-2', { limit: 3, estimateH: 1, activeS: 600, waitS: 60, checkpoints: 1, compactsManual: 1, spans: 2, rework: true }),
+      task('ABC-2', { limit: 3, estimateH: 1, activeS: 600, waitS: 60, checkpoints: 1, compactsManual: 1, spans: 2 }),
     ]
-    expect(keys(rows)).toEqual(['task', 'status', 'cost', 'limit', 'estimate', 'active', 'wait', 'sessions', 'handoffs', 'compacts', 'spans', 'rework'])
+    expect(keys(rows)).toEqual(['task', 'status', 'cost', 'limit', 'estimate', 'active', 'wait', 'sessions', 'handoffs', 'compacts', 'spans'])
   })
 
   it('counts automatic and manual compactions together', () => {

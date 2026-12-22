@@ -92,7 +92,6 @@ export interface StatsTaskRow {
   compactsAuto: number
   compactsManual: number
   spans: number
-  rework: boolean
   // Times of the whole task (BTN-55), not only of the period; null when the task has no turns yet.
   estimateH: number | null
   activeS: number | null

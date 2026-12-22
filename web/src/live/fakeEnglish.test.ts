@@ -48,8 +48,8 @@ describe('content=en', () => {
   })
 
   it('copies the value and leaves strings outside the dictionary alone', () => {
-    const value = { title: 'Страница проекта', other: 'kept', list: ['Переделка', 3, null] }
-    expect(withEnglishContent(value)).toEqual({ title: 'Project page', other: 'kept', list: ['Rework', 3, null] })
+    const value = { title: 'Страница проекта', other: 'kept', list: ['Вопрос', 3, null] }
+    expect(withEnglishContent(value)).toEqual({ title: 'Project page', other: 'kept', list: ['Question', 3, null] })
     expect(value.title).toBe('Страница проекта')
   })
 })

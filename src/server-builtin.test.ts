@@ -168,7 +168,7 @@ describe('the built-in tracker over HTTP', () => {
     const leaf = await source.card!('ABC-3')
     expect(leaf.edit!.ancestors.map((task) => task.id)).toEqual(['ABC-1', 'ABC-2'])
     expect(leaf.edit!.labels).toEqual([
-      { name: 'Question', builtin: true }, { name: 'Bug', builtin: true }, { name: 'Rework', builtin: true },
+      { name: 'Question', builtin: true }, { name: 'Bug', builtin: true },
       { name: 'Claude | opus', builtin: false }, { name: 'Later', builtin: false },
     ])
     // One list for every tracker's card (BTN-1152): the subtasks are the card's, not its editing's.

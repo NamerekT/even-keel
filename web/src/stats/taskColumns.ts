@@ -1,7 +1,7 @@
 import type { StatsTaskRow } from '../../../src/stats/model.js'
 import { language } from '../i18n/index.js'
 
-export type Column = 'task' | 'project' | 'status' | 'cost' | 'limit' | 'estimate' | 'active' | 'wait' | 'sessions' | 'handoffs' | 'compacts' | 'spans' | 'rework'
+export type Column = 'task' | 'project' | 'status' | 'cost' | 'limit' | 'estimate' | 'active' | 'wait' | 'sessions' | 'handoffs' | 'compacts' | 'spans'
 
 export interface TaskColumn {
   key: Column
@@ -21,7 +21,6 @@ export const COLUMNS: TaskColumn[] = [
   { key: 'handoffs', numeric: true },
   { key: 'compacts', numeric: true },
   { key: 'spans', numeric: true },
-  { key: 'rework', numeric: true },
 ]
 
 export const handoffs = (row: StatsTaskRow) => row.relays + row.checkpoints + row.restarts
@@ -47,8 +46,6 @@ function value(row: StatsTaskRow, column: Column): string | number {
       return handoffs(row)
     case 'compacts':
       return compacts(row)
-    case 'rework':
-      return row.rework ? 1 : 0
     default:
       return row[column]
   }
@@ -83,8 +80,6 @@ function filled(row: StatsTaskRow, column: Column): boolean {
       return compacts(row) > 0
     case 'spans':
       return row.spans > 0
-    case 'rework':
-      return row.rework
     case 'project':
       return true
   }
